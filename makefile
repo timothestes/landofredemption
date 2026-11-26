@@ -43,6 +43,7 @@ help:
 	@echo "  make pull-card-overrides - Sync catalog admin edits into the overlay"
 	@echo "  make pull-card-artists - Snapshot artist credits from the community card-list sheet"
 	@echo "  make pull-beginnings - Pull the Beginnings teaching cards from the Forge into the lesson"
+	@echo "  make learn-mascot    - Convert the Baboony Tim frames (tmp/baboony_tim) for the Learn to play lesson"
 	@echo ""
 
 # Install dependencies
@@ -158,4 +159,10 @@ pull-beginnings:
 	@echo "📥 Pulling the Beginnings set from the Forge..."
 	@npx tsx --env-file=.env.local --tsconfig scripts/learn/tsconfig.json scripts/learn/beginnings/pull.ts --fonts "$(FORGE_FONTS_DIR)"
 
-.PHONY: all install run dev dev-windows build start stop setup clean fresh update-paragons paragons update-cards cards update-scan-cues pull-forge-releases pull-card-overrides pull-card-artists forge-frames forge-fonts forge-font-metrics pull-beginnings
+# Convert the Baboony Tim frames the Learn to play lesson uses into public/learn/baboony-tim.
+# The originals are gitignored (tmp/); only the converted WebP files are committed.
+BABOONY_TIM_DIR ?= tmp/baboony_tim
+learn-mascot:
+	@node scripts/learn/convert-baboony-tim.mjs "$(BABOONY_TIM_DIR)"
+
+.PHONY: all install run dev dev-windows build start stop setup clean fresh update-paragons paragons update-cards cards update-scan-cues pull-forge-releases pull-card-overrides pull-card-artists forge-frames forge-fonts forge-font-metrics pull-beginnings learn-mascot

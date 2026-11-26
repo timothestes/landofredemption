@@ -1,0 +1,221 @@
+'use client';
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useInputMode } from '@/app/shared/hooks/useInputMode';
+import BaboonyTim, { type TimMood } from './BaboonyTim';
+import { isCompactViewport, placeTutorBubble, type Rect } from './tutorBubblePlacement';
+import { usePrefersReducedMotion } from './usePrefersReducedMotion';
+import { useViewportSize } from './useViewportSize';
+
+/** Above the table, its toasts and banners (800); below its result modal (900) and dialogs (1000). */
+export const TUTOR_BUBBLE_Z = 850;
+
+/** The play table's turn bar, which the bubble sits under when no `bounds` is given. */
+const TURN_BAR_PX = 48;
+
+/** The text appears this many characters at a time, this often: about 50 a second. */
+const TYPE_CHARS = 3;
+const TYPE_MS = 60;
+
+export interface TutorBubbleProps {
+  /** What Tim says. One or two short sentences. */
+  text: string;
+  /** Default `excited`. */
+  mood?: TimMood;
+  /** Page rect of the card, zone or control this bubble points at. The bubble never covers it. */
+  targetRect?: Rect | null;
+  /** Page rects the bubble must also keep off: the learner's hand, the open battle zone. */
+  avoidRects?: Rect[];
+  /**
+   * The page rect the bubble may use. Default: the whole viewport below the
+   * turn bar. Pass the table's own rect when a side panel is open.
+   */
+  bounds?: Rect | null;
+  /** `say` steps pass this and get a Next button. `do` steps leave it out. */
+  onNext?: () => void;
+  /** Default "Next". */
+  nextLabel?: string;
+}
+
+/** The text so far, and whether all of it is showing. */
+function useTypedText(text: string, instant: boolean) {
+  const [count, setCount] = useState(0);
+  const [typing, setTyping] = useState(text);
+  if (typing !== text) {
+    setTyping(text);
+    setCount(0);
+  }
+  const done = instant || count >= text.length;
+
+  useEffect(() => {
+    if (done) return;
+    const id = setInterval(() => setCount((c) => c + TYPE_CHARS), TYPE_MS);
+    return () => clearInterval(id);
+  }, [done, text]);
+
+  return { shown: done ? text : text.slice(0, count), done, finish: () => setCount(text.length) };
+}
+
+/**
+ * Baboony Tim's speech bubble: a DOM overlay for the play table. It measures
+ * itself and picks a spot clear of what it is pointing at (see
+ * tutorBubblePlacement). To say the same line twice in a row, give it a new
+ * `key` so the text types out again.
+ */
+export default function TutorBubble({
+  text,
+  mood = 'excited',
+  targetRect = null,
+  avoidRects,
+  bounds = null,
+  onNext,
+  nextLabel = 'Next',
+}: TutorBubbleProps) {
+  const reducedMotion = usePrefersReducedMotion();
+  const isTouch = useInputMode() === 'touch';
+  const { shown, done, finish } = useTypedText(text, reducedMotion);
+
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const viewport = useViewportSize();
+  const [nextHover, setNextHover] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const next = { width: el.offsetWidth, height: el.offsetHeight };
+      setSize((prev) => (prev && prev.width === next.width && prev.height === next.height ? prev : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const compact = viewport ? isCompactViewport(viewport.width, viewport.height) : false;
+  const area: Rect | null =
+    bounds ??
+    (viewport
+      ? { left: 0, top: TURN_BAR_PX, width: viewport.width, height: viewport.height - TURN_BAR_PX }
+      : null);
+  const placement =
+    size && area
+      ? placeTutorBubble({ bounds: area, bubble: size, target: targetRect, avoid: avoidRects ?? [] })
+      : null;
+
+  // He points once he has finished talking: the pointing pose has one mouth.
+  const pointing = Boolean(targetRect) && done;
+  const targetIsLeft =
+    targetRect && placement && size
+      ? targetRect.left + targetRect.width / 2 < placement.left + size.width / 2
+      : false;
+
+  const handleNext = () => {
+    if (!done) finish();
+    else onNext?.();
+  };
+
+  return (
+    <div
+      ref={ref}
+      role="status"
+      data-lesson-bubble={placement?.spot ?? ''}
+      onClick={done ? undefined : finish}
+      style={{
+        position: 'fixed',
+        left: placement?.left,
+        top: placement?.top,
+        visibility: placement ? 'visible' : 'hidden',
+        zIndex: TUTOR_BUBBLE_Z,
+        boxSizing: 'border-box',
+        // On a phone the table has little room: a short line gets a short bubble.
+        width: compact ? 'max-content' : 'min(390px, calc(100vw - 24px))',
+        maxWidth: 'min(400px, calc(100vw - 24px))',
+        display: 'flex',
+        alignItems: 'center',
+        gap: compact ? 8 : 12,
+        padding: compact ? '6px 8px 6px 6px' : '10px 14px 10px 8px',
+        background: 'rgba(var(--gf-bg-dark-rgb), 0.97)',
+        border: '1px solid rgba(var(--gf-accent-rgb), 0.4)',
+        borderRadius: 10,
+        boxShadow: '0 8px 32px rgba(0,0,0,0.55), 0 0 0 1px rgba(var(--gf-accent-rgb), 0.08)',
+        transition: placement && !reducedMotion ? 'left 0.2s ease-out, top 0.2s ease-out' : undefined,
+      }}
+    >
+      <BaboonyTim
+        variant={compact ? 'head' : 'body'}
+        mood={mood}
+        talking={!done}
+        pointing={pointing}
+        flip={pointing && targetIsLeft}
+        size={compact ? 48 : 96}
+      />
+
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          display: 'flex',
+          flexDirection: compact ? 'row' : 'column',
+          alignItems: compact ? 'center' : 'stretch',
+          gap: compact ? 8 : 10,
+        }}
+      >
+        {/* The whole line is laid out unseen so the bubble keeps one size while it types. */}
+        <p
+          style={{
+            position: 'relative',
+            flex: 1,
+            margin: 0,
+            fontFamily: 'Georgia, serif',
+            fontSize: compact ? 13 : 15,
+            lineHeight: 1.45,
+            color: 'transparent',
+          }}
+        >
+          {text}
+          <span
+            aria-hidden
+            style={{ position: 'absolute', inset: 0, color: 'var(--gf-text-bright)' }}
+          >
+            {shown}
+          </span>
+        </p>
+
+        {onNext && (
+          <button
+            type="button"
+            data-lesson-next
+            onClick={(e) => {
+              e.stopPropagation();
+              handleNext();
+            }}
+            onMouseEnter={() => setNextHover(true)}
+            onMouseLeave={() => setNextHover(false)}
+            style={{
+              alignSelf: compact ? 'center' : 'flex-end',
+              flexShrink: 0,
+              padding: '6px 16px',
+              minHeight: isTouch || compact ? 44 : 32,
+              borderRadius: 4,
+              border: `1px solid rgba(var(--gf-accent-rgb), ${nextHover ? 0.75 : 0.45})`,
+              background: `rgba(var(--gf-accent-rgb), ${nextHover ? 0.3 : 0.15})`,
+              color: 'var(--gf-text-bright)',
+              fontFamily: 'var(--font-cinzel), Georgia, serif',
+              fontSize: 12,
+              fontWeight: 700,
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              whiteSpace: 'nowrap',
+              cursor: 'pointer',
+              transition: 'background 0.14s, border-color 0.14s',
+            }}
+          >
+            {nextLabel}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
