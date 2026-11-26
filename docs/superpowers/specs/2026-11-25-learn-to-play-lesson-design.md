@@ -34,6 +34,14 @@ These are settled. Do not reopen them.
    `tmp/baboony_tim/`.
 7. **v1 is the scripted lesson only.** A free-playing opponent with its own
    deck is a later project.
+8. **The teaching cards live in a Forge set called Beginnings** (added
+   2026-11-26). The art is cut from the old printed cards, but each card is
+   drawn fresh by the Forge templater, and Tim edits them in the Forge from
+   then on. The lesson's images and card data are pulled from that set.
+9. **No red and no evil gold in the beginner set** (added 2026-11-26). One
+   deck is gold Judges on offence with black Philistines on defence. The other
+   is David's mighty men on offence, printed purple instead of red, with
+   Egyptians on defence, printed pale green instead of evil gold.
 
 Everything else in this document is my call unless marked otherwise, and is
 open to correction.
@@ -544,6 +552,21 @@ off screen on a phone, pan the camera to it first.
 
 ### 7. The teaching cards
 
+> **Superseded in part on 2026-11-26** by decisions 8 and 9. What was built:
+> the cards are a private Forge set, **Beginnings** (24 cards), owned by the
+> `baboonytim` account. `scripts/learn/beginnings/seed.ts` created it from
+> `cards.json` (source scan, crop and fields per card) and is not needed again;
+> the Forge copy is the one that counts. `make pull-beginnings`
+> (`scripts/learn/beginnings/pull.ts`) reads the set's working copies, draws
+> each card with the Forge renderer (or uses a finished image if one was
+> uploaded in the Studio), and writes `public/learn/cards/<key>.jpg` (500×700)
+> and `app/learn/lessons/beginnings.generated.json`. Run it after editing the
+> set and commit the result. Each card also carries the whole original picture
+> as its image to crop from in the Studio. The soft-art risk below turned out
+> as predicted: fine at table size, visibly soft at full size; a better scan
+> can be dropped onto a card in the Studio at any time. The rest of this
+> section is the original plan, kept for the reasoning.
+
 **What they are.** About a dozen custom cards. Each has a name, type, brigade,
 strength/toughness, alignment, a scripture reference, and either no ability
 text or one short line. They exist only in the lesson data: not in
@@ -619,19 +642,31 @@ Rules the lesson states, each of which Tim should confirm as worded:
   losing the soul chooses which one to give up (this table's Type 1 rule).
 - A Dominant can be played at any time.
 
-Draft cast (art from `Main`; real numbers except where marked):
+Cast, as recast on 2026-11-26 (decision 9). Every number is the printed one;
+what is custom is the brigade, marked. The beats below were written for the
+first draft cast: read Othniel for Silas, Philistine Shield Bearer for Ahab,
+Abishai for the 8/8 Hero and Pharaoh for Jezebel.
 
 | Seat | Card | Type | Brigade | Numbers |
 |---|---|---|---|---|
-| Learner | Silas | Hero | Blue | 4/4 |
-| Learner | Strength | Good enhancement | Blue | 3/3 |
-| Learner | Ahab | Evil Character | Brown | 6/6 |
-| Learner | Son of God | Dominant | n/a | rescues one Lost Soul |
+| Learner | Othniel | Hero | Gold | 4/4 |
+| Learner | Strength | Good enhancement | Gold (printed blue) | 3/3 |
+| Learner | Philistine Shield Bearer (the printed Philistine Armor Bearer, renamed because that name has right-click abilities on the table) | Evil Character | Black | 6/6 |
+| Learner | Son of God | Dominant | n/a | "Rescue any Lost Soul in play." |
 | Learner | three Lost Souls | Lost Soul | n/a | n/a |
-| Opponent | Asahel | Hero | Red | 4/4 |
-| Opponent | a second Hero (art: Joab) | Hero | Red | 8/8 (custom; the printed card is 6/6) |
-| Opponent | Jezebel | Evil Character | Crimson | 6/6 |
+| Learner, filler | Samuel 4/4, Gideon 6/6, Samson 6/6, Dedication of Samuel 2/2 | Hero / good enhancement | Gold | as shown |
+| Learner, filler | Goliath 10/10, Goliath's Spear 2/1 | Evil Character / evil enhancement | Black | as shown |
+| Opponent | Asahel | Hero | Purple (printed red) | 4/4 |
+| Opponent | Abishai | Hero | Purple (printed red) | 8/8 |
+| Opponent | Pharaoh | Evil Character | Pale Green (printed evil gold) | 6/6 |
 | Opponent | three Lost Souls | Lost Soul | n/a | n/a |
+| Opponent, filler | Joab 6/6, Jonathan 6/6, Bravery of David 2/2, Loyalty of Jonathan 2/2 | Hero / good enhancement | Purple (Joab and Bravery of David printed red) | as shown |
+| Opponent, filler | Taskmaster 6/6, Lance 2/2 | Evil Character / evil enhancement | Pale Green (Taskmaster printed evil gold) | as shown |
+
+The five Lost Souls are named for what their picture shows: Prisoner, Shut
+Door, Captive, Widow, Lost Boy. Deborah was left out only because a modern
+card with that exact name has right-click abilities on the table; so were
+Hannah, Faith and Hope.
 
 Each deck also needs a few plain filler cards behind these so the 3-card draws
 never run the deck out. The opening hand is small (only what the first turn
