@@ -569,5 +569,518 @@
       "scripture": "My people hath been lost sheep: their shepherds have caused them to go astray, they have turned them away on the mountains: they have gone from mountain to hill, they have forgotten their restingplace.",
       "artistCredit": "Jamison Services, Inc."
     }
+  },
+  {
+    "key": "ehud",
+    "source": { "imgFile": "299-Ehud", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 28, "y": 47, "w": 288, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Ehud", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 8, "toughness": 5, "class": ["Warrior"], "identifiers": ["Judge"], "reference": "Judges 3:15",
+      "scripture": "But when the children of Israel cried unto the Lord, the Lord raised them up a deliverer, Ehud the son of Gera, a Benjamite, a man lefthanded: and by him the children of Israel sent a present unto Eglon the king of Moab.",
+      "artistCredit": "Youth Life Creations, Inc."
+    }
+  },
+  {
+    "key": "tola",
+    "source": { "imgFile": "Tola_(Ki)", "crop": { "x": 33, "y": 58, "w": 280, "h": 256 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 268 } },
+    "data": {
+      "name": "Tola", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 6, "toughness": 4, "identifiers": ["Judge"], "reference": "Judges 10:1",
+      "scripture": "And after Abimelech there arose to defend Israel Tola the son of Puah, the son of Dodo, a man of Issachar; and he dwelt in Shamir in mount Ephraim."
+    }
+  },
+  {
+    "key": "barak",
+    "source": { "imgFile": "Barak_(CoW)", "crop": { "x": 50, "y": 47, "w": 260, "h": 238 }, "whole": { "x": 28, "y": 46, "w": 284, "h": 257 }, "keyline": false },
+    "data": {
+      "name": "Barak", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 5, "toughness": 4, "class": ["Warrior"], "reference": "Judges 4:10",
+      "scripture": "And Barak called Zebulun and Naphtali to Kedesh; and he went up with ten thousand men at his feet: and Deborah went up with him.",
+      "artistCredit": "Youth Life Creations, Inc."
+    }
+  },
+  {
+    "key": "gideons-300",
+    "source": { "imgFile": "Gideons_300_(Promo)", "crop": { "x": 52, "y": 47, "w": 260, "h": 238 }, "whole": { "x": 30, "y": 46, "w": 284, "h": 257 }, "keyline": false },
+    "data": {
+      "name": "Gideon's 300", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 3, "toughness": 3, "class": ["Warrior"], "reference": "Judges 7:7",
+      "scripture": "And the Lord said unto Gideon, By the three hundred men that lapped will I save you, and deliver the Midianites into thine hand: and let all the other people go every man unto his place.",
+      "artistCredit": "H.A. Dixon"
+    }
+  },
+  {
+    "key": "naomi",
+    "source": { "imgFile": "Naomi_(Wo)", "crop": { "x": 33, "y": 80, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Naomi", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 5, "toughness": 5, "reference": "Ruth 4:14",
+      "scripture": "And the women said unto Naomi, Blessed be the Lord, which hath not left thee this day without a kinsman, that his name may be famous in Israel.",
+      "artistCredit": "Bill Hodgson"
+    }
+  },
+  {
+    "key": "ruth",
+    "source": { "imgFile": "Ruth_(UL)", "crop": { "x": 33, "y": 70, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Ruth", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 4, "toughness": 4, "reference": "Ruth 3:11",
+      "scripture": "And now, my daughter (Ruth), fear not; I will do to thee all that thou requirest: for all the city of my people doth know that thou art a virtuous woman.",
+      "artistCredit": "Jeff Anderson"
+    }
+  },
+  {
+    "key": "shamgars-oxgoad",
+    "source": { "imgFile": "Shamgar's_Oxgoad_(J)", "crop": { "x": 40, "y": 60, "w": 268, "h": 245 }, "whole": { "x": 40, "y": 58, "w": 268, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Shamgar's Oxgoad", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 6, "toughness": 0, "reference": "Judges 3:31",
+      "scripture": "And after him was Shamgar the son of Anath, which slew of the Philistines six hundred men with an ox goad: and he also delivered Israel.",
+      "artistCredit": "Youth Life Creations, Inc."
+    }
+  },
+  {
+    "key": "philistine-archer",
+    "source": { "imgFile": "L39-Philistine-Archer", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Philistine Archer", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 3, "toughness": 5, "class": ["Warrior"], "reference": "I Samuel 31:3",
+      "scripture": "And the battle went sore against Saul, and the archers hit him; and he was sore wounded of the archers.",
+      "artistCredit": "Jozef Brandt"
+    }
+  },
+  {
+    "key": "servants-of-achish",
+    "source": { "imgFile": "LoC_181-Servants-of-Achish", "crop": { "x": 32, "y": 51, "w": 278, "h": 254 }, "whole": { "x": 31, "y": 49, "w": 283, "h": 257 }, "keyline": false },
+    "data": {
+      "name": "Servants of Achish", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 2, "toughness": 3, "reference": "I Samuel 21:11",
+      "scripture": "And the servants of Achish said unto him, Is not this David the king of the land? did they not sing one to another of him in dances, saying, Saul hath slain his thousands, and David his ten thousands?",
+      "artistCredit": "Gerard Seghers"
+    }
+  },
+  {
+    "key": "philistine-charioteers",
+    "source": { "imgFile": "L38-Philistine-Charioteers", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Philistine Charioteers", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 6, "toughness": 8, "class": ["Warrior"], "reference": "I Samuel 13:5",
+      "scripture": "And the Philistines gathered themselves together to fight with Israel, thirty thousand chariots, and six thousand horsemen, and people as the sand which is on the sea shore in multitude...",
+      "artistCredit": "Briton Riviere"
+    }
+  },
+  {
+    "key": "philistine-raiders",
+    "source": { "imgFile": "L37-Philistine-Raiders", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Philistine Raiders", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 7, "toughness": 6, "class": ["Warrior"], "reference": "I Samuel 13:17",
+      "scripture": "And the spoilers came out of the camp of the Philistines in three companies: one company turned unto the way that leadeth to Ophrah, unto the land of Shual."
+    }
+  },
+  {
+    "key": "the-twelve-fingered-giant",
+    "source": { "imgFile": "147-The-Twelve-Fingered-Giant", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "The Twelve-Fingered Giant", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 6, "toughness": 12, "class": ["Warrior"], "reference": "I Chronicles 20:6",
+      "scripture": "And yet again there was war at Gath, where was a man of great stature, whose fingers and toes were four and twenty, six on each hand, and six on each foot: and he also was the son of the giant.",
+      "artistCredit": "William Hartman K."
+    }
+  },
+  {
+    "key": "lahmi",
+    "source": { "imgFile": "Lahmi_(I)", "crop": { "x": 82, "y": 100, "w": 223, "h": 204 }, "whole": { "x": 37, "y": 58, "w": 268, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Lahmi", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 10, "toughness": 10, "class": ["Warrior"], "reference": "I Chronicles 20:5",
+      "scripture": "And there was war again with the Philistines; and Elhanan the son of Jair slew Lahmi the brother of Goliath the Gittite, whose spear staff was like a weaver's beam.",
+      "artistCredit": "Jamison Services, Inc."
+    }
+  },
+  {
+    "key": "king-achish",
+    "source": { "imgFile": "L42-King-Achish", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "King Achish", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 11, "toughness": 10, "class": ["Warrior"], "reference": "I Samuel 21:12",
+      "scripture": "And David laid up these words in his heart, and was sore afraid of Achish the king of Gath.",
+      "artistCredit": "Jim Padgett"
+    }
+  },
+  {
+    "key": "goliaths-armor",
+    "source": { "imgFile": "LoC_227-Goliaths-Armor", "crop": { "x": 52, "y": 51, "w": 261, "h": 238 }, "whole": { "x": 31, "y": 49, "w": 283, "h": 257 }, "keyline": false },
+    "data": {
+      "name": "Goliath's Armor", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 0, "toughness": 6, "class": ["Weapon"], "reference": "I Samuel 17:5-6",
+      "scripture": "And he had an helmet of brass upon his head, and he was armed with a coat of mail; and the weight of the coat was five thousand shekels of brass. And he had greaves of brass upon his legs, and a target of brass between his shoulders.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "ishbibenobs-sword",
+    "source": { "imgFile": "Ishbibenob's_Sword_(I)", "crop": { "x": 82, "y": 90, "w": 223, "h": 204 }, "whole": { "x": 37, "y": 58, "w": 268, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Ishbibenob's Sword", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 3, "toughness": 2, "class": ["Weapon"], "reference": "II Samuel 21:16",
+      "scripture": "And Ishbibenob, which was of the sons of the giant, the weight of whose spear weighed three hundred shekels of brass in weight, he being girded with a new sword, thought to have slain David.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "ishbibenobs-spear",
+    "source": { "imgFile": "Ishbibenob's_Spear_(I)", "crop": { "x": 82, "y": 72, "w": 223, "h": 204 }, "whole": { "x": 37, "y": 58, "w": 268, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Ishbibenob's Spear", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 5, "toughness": 0, "class": ["Weapon"], "reference": "II Samuel 21:16",
+      "scripture": "And Ishbibenob, which was of the sons of the giant, the weight of whose spear weighed three hundred shekels of brass in weight, he being girded with a new sword, thought to have slain David.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "philistine-chariots",
+    "source": { "imgFile": "L56-Philistine-Chariots", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Philistine Chariots", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 2, "toughness": 4, "class": ["Weapon"], "reference": "I Samuel 13:5",
+      "scripture": "And the Philistines gathered themselves together to fight with Israel, thirty thousand chariots, and six thousand horsemen, and people as the sand which is on the sea shore in multitude...",
+      "artistCredit": "Pacific Press / GoodSalt.com"
+    }
+  },
+  {
+    "key": "gathering-the-armies",
+    "source": { "imgFile": "L47-Gathering-Armies", "crop": { "x": 33, "y": 50, "w": 282, "h": 258 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Gathering the Armies", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 3, "toughness": 3, "reference": "I Samuel 17:1",
+      "scripture": "Now the Philistines gathered together their armies to battle, and were gathered together at Shochoh, which belongeth to Judah, and pitched between Shochoh and Azekah, in Ephesdammim.",
+      "artistCredit": "J.J. Trube"
+    }
+  },
+  {
+    "key": "displeased-philistines",
+    "source": { "imgFile": "L50-Displeased-Philistines", "crop": { "x": 33, "y": 50, "w": 282, "h": 258 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Displeased Philistines", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 1, "toughness": 5, "reference": "I Samuel 29:7",
+      "scripture": "Wherefore now return, and go in peace, that thou displease not the lords of the Philistines."
+    }
+  },
+  {
+    "key": "no-blacksmiths-in-israel",
+    "source": { "imgFile": "L49-No-Blacksmiths-in-Israel", "crop": { "x": 50, "y": 50, "w": 265, "h": 242 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "No Blacksmiths in Israel", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 4, "toughness": 2, "reference": "I Samuel 13:19",
+      "scripture": "Now there was no smith found throughout all the land of Israel: for the Philistines said, Lest the Hebrews make them swords or spears.",
+      "artistCredit": "Francois Perrier"
+    }
+  },
+  {
+    "key": "bringing-fear",
+    "source": { "imgFile": "LR44-Bringing-Fear", "crop": { "x": 30, "y": 56, "w": 284, "h": 260 }, "whole": { "x": 16, "y": 54, "w": 312, "h": 266 }, "keyline": false },
+    "data": {
+      "name": "Bringing Fear", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 3, "toughness": 3, "reference": "I Samuel 17:11",
+      "scripture": "When Saul and all Israel heard those words of the Philistine, they were dismayed, and greatly afraid.",
+      "artistCredit": "Patrick Scott"
+    }
+  },
+  {
+    "key": "elhanan",
+    "source": { "imgFile": "Elhanan_(Wa)", "crop": { "x": 33, "y": 56, "w": 280, "h": 256 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 280 } },
+    "data": {
+      "name": "Elhanan", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 10, "toughness": 10, "reference": "II Samuel 21:19",
+      "scripture": "And there was again a battle in Gob with the Philistines, where Elhanan the son of Jaareoregim, a Bethlehemite, slew the brother of Goliath the Gittite, the staff of whose spear was like a weaver's beam.",
+      "artistCredit": "Michael Ulrich"
+    }
+  },
+  {
+    "key": "abiathar",
+    "source": { "imgFile": "056-Abiathar-the-Survivor", "crop": { "x": 31, "y": 50, "w": 282, "h": 258 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Abiathar", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 3, "toughness": 4, "reference": "I Samuel 22:20",
+      "scripture": "And one of the sons of Ahimelech the son of Ahitub, named Abiathar, escaped, and fled after David."
+    }
+  },
+  {
+    "key": "jashobeams-spear",
+    "source": { "imgFile": "Jashobeam's_Spear_(Wa)", "crop": { "x": 35, "y": 66, "w": 278, "h": 254 } },
+    "data": {
+      "name": "Jashobeam's Spear", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 4, "toughness": 3, "reference": "I Chronicles 11:11",
+      "scripture": "And this is the number of the mighty men whom David had; Jashobeam, an Hachmonite, the chief of the captains: he lifted up his spear against three hundred slain by him at one time.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "hinds-feet",
+    "source": { "imgFile": "Hinds_Feet_(Pr)", "crop": { "x": 33, "y": 84, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Hinds' Feet", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 3, "toughness": 1, "reference": "II Samuel 22:34-35",
+      "scripture": "He maketh my feet like hinds' feet: and setteth me upon my high places. He teacheth my hands to war; so that a bow of steel is broken by mine arms.",
+      "artistCredit": "Todd DeMelle"
+    }
+  },
+  {
+    "key": "sauls-spear",
+    "source": { "imgFile": "Saul's_Spear_(Wa)", "crop": { "x": 33, "y": 56, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Saul's Spear", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 4, "toughness": 2, "reference": "I Samuel 26:22",
+      "scripture": "And David answered and said, Behold the king's spear! and let one of the young men come over and fetch it.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "pharaohs-butler",
+    "source": { "imgFile": "121-Pharaohs-Cupbearer", "crop": { "x": 31, "y": 50, "w": 282, "h": 258 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Pharaoh's Butler", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 1, "toughness": 2, "reference": "Genesis 40:2",
+      "scripture": "And Pharaoh was wroth against two of his officers, against the chief of the butlers, and against the chief of the bakers.",
+      "artistCredit": "Providence Lithograph Co."
+    }
+  },
+  {
+    "key": "egyptian-soothsayers",
+    "source": { "imgFile": "K40-Egyptian-Soothsayers", "crop": { "x": 33, "y": 50, "w": 282, "h": 258 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Egyptian Soothsayers", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 4, "toughness": 3, "reference": "Exodus 7:11",
+      "scripture": "Then Pharaoh also called the wise men and the sorcerers: now the magicians of Egypt, they also did in like manner with their enchantments."
+    }
+  },
+  {
+    "key": "egyptian-harvesters",
+    "source": { "imgFile": "118-Grain-Tenders", "crop": { "x": 31, "y": 50, "w": 282, "h": 258 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Egyptian Harvesters", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 3, "toughness": 7, "reference": "Genesis 42:25",
+      "scripture": "Then Joseph commanded to fill their sacks with corn, and to restore every man's money into his sack, and to give them provision for the way: and thus did he unto them."
+    }
+  },
+  {
+    "key": "egyptian-charioteers",
+    "source": { "imgFile": "K38-Egyptian-Charioteers", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Egyptian Charioteers", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 6, "toughness": 8, "class": ["Warrior"], "reference": "Exodus 14:7",
+      "scripture": "And he took six hundred chosen chariots, and all the chariots of Egypt, and captains over every one of them.",
+      "artistCredit": "Heroes of the Bible"
+    }
+  },
+  {
+    "key": "pharaohs-horsemen",
+    "source": { "imgFile": "K37-Egyptian-Horsemen", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Pharaoh's Horsemen", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 7, "toughness": 6, "class": ["Warrior"], "reference": "Exodus 14:23",
+      "scripture": "And the Egyptians pursued, and went in after them to the midst of the sea, even all Pharaoh's horses, his chariots, and his horsemen.",
+      "artistCredit": "Jeff Preston / GoodSalt.com"
+    }
+  },
+  {
+    "key": "tall-egyptian",
+    "source": { "imgFile": "215-Huge-Egyptian", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Tall Egyptian", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 9, "toughness": 9, "class": ["Warrior"], "reference": "II Samuel 23:21",
+      "scripture": "And he slew an Egyptian, a goodly man: and the Egyptian had a spear in his hand; but he went down to him with a staff, and plucked the spear out of the Egyptian's hand, and slew him with his own spear.",
+      "artistCredit": "William Hartman K."
+    }
+  },
+  {
+    "key": "captain-potiphar",
+    "source": { "imgFile": "114-Captain-Potiphar", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Captain Potiphar", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 11, "toughness": 9, "class": ["Warrior"], "reference": "Genesis 39:1",
+      "scripture": "And Joseph was brought down to Egypt; and Potiphar, an officer of Pharaoh, captain of the guard, an Egyptian, bought him of the hands of the Ishmeelites, which had brought him down thither.",
+      "artistCredit": "Ludwig Deutsch"
+    }
+  },
+  {
+    "key": "egyptian-spears",
+    "source": { "imgFile": "K48-Egyptian-Spear", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Egyptian Spears", "cardType": ["EE"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 5, "toughness": 0, "class": ["Weapon"], "reference": "Exodus 14:9",
+      "scripture": "But the Egyptians pursued after them, all the horses and chariots of Pharaoh, and his horsemen, and his army, and overtook them encamping by the sea, beside Pihahiroth, before Baalzephon.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "egyptian-chariots",
+    "source": { "imgFile": "K56-Egyptian-Chariots", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Egyptian Chariots", "cardType": ["EE"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 2, "toughness": 4, "class": ["Weapon"], "reference": "Exodus 14:9",
+      "scripture": "But the Egyptians pursued after them, all the horses and chariots of Pharaoh, and his horsemen, and his army, and overtook them encamping by the sea, beside Pihahiroth, before Baalzephon.",
+      "artistCredit": "lookandlearn.com"
+    }
+  },
+  {
+    "key": "gathering-soothsayers",
+    "source": { "imgFile": "K47-Gathering-Soothsayers", "crop": { "x": 33, "y": 50, "w": 282, "h": 258 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Gathering Soothsayers", "cardType": ["EE"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 3, "toughness": 3, "reference": "Exodus 7:11",
+      "scripture": "Then Pharaoh also called the wise men and the sorcerers: now the magicians of Egypt, they also did in like manner with their enchantments.",
+      "artistCredit": "Jean Adrien Guignet"
+    }
+  },
+  {
+    "key": "no-straw",
+    "source": { "imgFile": "No_Straw_(CoW)", "crop": { "x": 32, "y": 47, "w": 280, "h": 256 }, "whole": { "x": 31, "y": 45, "w": 285, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "No Straw!", "cardType": ["EE"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 3, "toughness": 3, "reference": "Exodus 5:7",
+      "scripture": "Ye shall no more give the people straw to make brick, as heretofore: let them go and gather straw for themselves.",
+      "artistCredit": "William Hole"
+    }
+  },
+  {
+    "key": "mimicking-miracles",
+    "source": { "imgFile": "Mimicking_Miracles_(CoW)", "crop": { "x": 32, "y": 47, "w": 280, "h": 256 }, "whole": { "x": 31, "y": 45, "w": 285, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Mimicking Miracles", "cardType": ["EE"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 4, "toughness": 2, "reference": "Exodus 7:12",
+      "scripture": "For they cast down every man his rod, and they became serpents: but Aaron's rod swallowed up their rods.",
+      "artistCredit": "Nicolas Poussin"
+    }
+  },
+  {
+    "key": "sold-into-egypt",
+    "source": { "imgFile": "126-Slave-to-Egypt", "crop": { "x": 31, "y": 50, "w": 282, "h": 258 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Sold into Egypt", "cardType": ["EE"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 1, "toughness": 3, "reference": "Genesis 39:1",
+      "scripture": "And Joseph was brought down to Egypt; and Potiphar, an officer of Pharaoh, captain of the guard, an Egyptian, bought him of the hands of the Ishmeelites, which had brought him down thither.",
+      "artistCredit": "Balthasar Beschey"
+    }
+  },
+  {
+    "key": "dream-of-pharaoh",
+    "source": { "imgFile": "128-Pharaohs-Dream-R", "crop": { "x": 31, "y": 50, "w": 282, "h": 258 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Dream of Pharaoh", "cardType": ["EE"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 0, "toughness": 3, "reference": "Genesis 41:1",
+      "scripture": "And it came to pass at the end of two full years, that Pharaoh dreamed: and, behold, he stood by the river.",
+      "artistCredit": "Gustave Dore"
+    }
+  },
+  {
+    "key": "new-jerusalem",
+    "source": { "imgFile": "New-Jerusalem-IJ", "crop": { "x": 32, "y": 51, "w": 278, "h": 254 }, "whole": { "x": 30, "y": 49, "w": 284, "h": 257 }, "keyline": false },
+    "data": {
+      "name": "New Jerusalem", "cardType": ["Dominant"], "alignment": "Good",
+      "reference": "Revelation 3:12",
+      "scripture": "...and I will write upon him the name of my God, and the name of the city of my God, which is new Jerusalem, which cometh down out of heaven from my God...",
+      "artistCredit": "Michael Carroll"
+    }
+  },
+  {
+    "key": "harvest-time",
+    "source": { "imgFile": "002-Harvest-Time", "crop": { "x": 32, "y": 51, "w": 278, "h": 254 }, "whole": { "x": 30, "y": 49, "w": 284, "h": 257 }, "keyline": false },
+    "data": {
+      "name": "Harvest Time", "cardType": ["Dominant"], "alignment": "Good",
+      "reference": "John 4:35",
+      "scripture": "Say not ye, There are yet four months, and then cometh harvest? behold, I say unto you, Lift up your eyes, and look on the fields; for they are white already to harvest.",
+      "artistCredit": "Jamison Services, Inc."
+    }
+  },
+  {
+    "key": "pillar-of-fire",
+    "source": { "imgFile": "L2-Pillar-of-Fire", "crop": { "x": 33, "y": 50, "w": 282, "h": 258 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Pillar of Fire", "cardType": ["Dominant"], "alignment": "Good",
+      "reference": "Exodus 14:24",
+      "scripture": "And it came to pass, that in the morning watch the Lord looked unto the host of the Egyptians through the pillar of fire and of the cloud, and troubled the host of the Egyptians.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "ark-of-the-covenant",
+    "source": { "imgFile": "03-Ark-of-the-Covenant-R", "crop": { "x": 31, "y": 54, "w": 278, "h": 254 }, "whole": { "x": 30, "y": 52, "w": 282, "h": 257 }, "keyline": false },
+    "data": {
+      "name": "Ark of the Covenant", "cardType": ["Artifact"], "alignment": "Neutral",
+      "reference": "Revelation 11:19",
+      "scripture": "And the temple of God was opened in heaven, and there was seen in his temple the ark of his testament: and there were lightnings, and voices, and thunderings, and an earthquake, and great hail.",
+      "artistCredit": "Michael Ulrich"
+    }
+  },
+  {
+    "key": "wall-of-protection",
+    "source": { "imgFile": "Wall_of_Protection_(Ap)", "crop": { "x": 71, "y": 62, "w": 210, "h": 192 }, "whole": { "x": 35, "y": 50, "w": 276, "h": 204 } },
+    "data": {
+      "name": "Wall of Protection", "cardType": ["Fortress"], "alignment": "Good",
+      "reference": "I Kings 9:15",
+      "scripture": "And this is the reason of the levy which king Solomon raised; for to build the house of the Lord, and his own house, and Millo, and the wall of Jerusalem, and Hazor, and Megiddo, and Gezer.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "goshen",
+    "source": { "imgFile": "LoC_023-Goshen-R", "crop": { "x": 32, "y": 51, "w": 278, "h": 254 }, "whole": { "x": 31, "y": 49, "w": 283, "h": 257 }, "keyline": false },
+    "data": {
+      "name": "Goshen", "cardType": ["Fortress"], "alignment": "Good",
+      "reference": "Genesis 45:10",
+      "scripture": "And thou shalt dwell in the land of Goshen, and thou shalt be near unto me, thou, and thy children, and thy children's children, and thy flocks, and thy herds, and all that thou hast.",
+      "artistCredit": "Jamison Services, Inc."
+    }
+  },
+  {
+    "key": "judges-seat",
+    "source": { "imgFile": "Judges-Seat-IJ", "crop": { "x": 32, "y": 51, "w": 278, "h": 254 }, "whole": { "x": 30, "y": 49, "w": 284, "h": 257 }, "keyline": false },
+    "data": {
+      "name": "Judge's Seat", "cardType": ["Fortress"], "alignment": "Good",
+      "reference": "Judges 2:16",
+      "scripture": "Nevertheless the Lord raised up judges, which delivered them out of the hand of those that spoiled them.",
+      "artistCredit": "Jeff Preston / GoodSalt.com"
+    }
+  },
+  {
+    "key": "philistine-outpost",
+    "source": { "imgFile": "Philistine-Outpost-IJ", "crop": { "x": 32, "y": 51, "w": 278, "h": 254 }, "whole": { "x": 30, "y": 49, "w": 284, "h": 257 }, "keyline": false },
+    "data": {
+      "name": "Philistine Outpost", "cardType": ["Fortress"], "alignment": "Evil",
+      "reference": "I Samuel 14:12",
+      "scripture": "And the men of the garrison answered Jonathan and his armourbearer, and said, Come up to us, and we will shew you a thing. And Jonathan said unto his armourbearer, Come up after me: for the Lord hath delivered them into the hand of Israel.",
+      "artistCredit": "William Hole"
+    }
+  },
+  {
+    "key": "pharaohs-throne-room",
+    "source": { "imgFile": "020-Pharaohs-Throne-Room-R", "crop": { "x": 31, "y": 50, "w": 282, "h": 258 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Pharaoh's Throne Room", "cardType": ["Fortress"], "alignment": "Evil",
+      "reference": "Genesis 41:40",
+      "scripture": "Thou shalt be over my house, and according unto thy word shall all my people be ruled: only in the throne will I be greater than thou.",
+      "artistCredit": "Jean Adrien Guignet"
+    }
+  },
+  {
+    "key": "lost-soul-shepherds",
+    "source": { "imgFile": "L7-Lost-Soul-ISamuel-25_7", "crop": { "x": 34, "y": 48, "w": 280, "h": 256 }, "whole": { "x": 32, "y": 47, "w": 284, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Lost Soul \"Shepherds\" [I Samuel 25:7]", "cardType": ["LostSoul"], "alignment": "Neutral",
+      "identifiers": ["\"Shepherds\""], "reference": "I Samuel 25:7",
+      "scripture": "And now I have heard that thou hast shearers: now thy shepherds which were with us, we hurt them not, neither was there ought missing unto them, all the while they were in Carmel."
+    }
+  },
+  {
+    "key": "lost-soul-little-ones",
+    "source": { "imgFile": "K10-Lost-Soul-Exodus-10_10", "crop": { "x": 34, "y": 48, "w": 280, "h": 256 }, "whole": { "x": 32, "y": 47, "w": 284, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Lost Soul \"Little Ones\" [Exodus 10:10]", "cardType": ["LostSoul"], "alignment": "Neutral",
+      "identifiers": ["\"Little Ones\""], "reference": "Exodus 10:10",
+      "scripture": "And he said unto them, Let the Lord be so with you, as I will let you go, and your little ones: look to it; for evil is before you.",
+      "artistCredit": "Christian Köhler"
+    }
   }
 ]
