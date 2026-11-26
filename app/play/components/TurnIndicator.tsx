@@ -316,7 +316,8 @@ interface TurnIndicatorProps {
   /** Solo: the deck name of the seat in hand (concede confirm copy). */
   seatInHandName?: string;
   /** "Learn to play" lesson games only: replaces the exit button and Concede
-   *  with one "Leave lesson" button that calls this. */
+   *  with one "Leave lesson" button. It asks first ("Leave the lesson?"),
+   *  then calls this. */
   onLeaveLesson?: () => void;
 }
 
@@ -1462,7 +1463,8 @@ export default function TurnIndicator({
         {onLeaveLesson && (
           <button
             data-lesson-target="leave-lesson"
-            onClick={onLeaveLesson}
+            // One stray tap on a phone should not throw the lesson away: ask.
+            onClick={() => setShowLeaveConfirm(true)}
             title="End the lesson"
             style={{
               padding: isTouchBar ? '5px 8px' : '5px 12px',
@@ -1701,7 +1703,7 @@ export default function TurnIndicator({
               letterSpacing: '0.18em',
               textTransform: 'uppercase',
               color: 'rgba(var(--gf-accent-rgb), 0.5)',
-            }}>Leave Game</p>
+            }}>{onLeaveLesson ? 'Leave lesson' : 'Leave Game'}</p>
             <h2 style={{
               fontFamily: 'var(--font-cinzel), Georgia, serif',
               fontSize: FZ.headline,
@@ -1709,13 +1711,15 @@ export default function TurnIndicator({
               color: 'var(--gf-text-bright)',
               marginTop: 8,
               textShadow: '0 1px 4px rgba(0,0,0,0.5)',
-            }}>Return to lobby?</h2>
+            }}>{onLeaveLesson ? 'Leave the lesson?' : 'Return to lobby?'}</h2>
             <p style={{
               marginTop: 8,
               fontFamily: 'Georgia, serif',
               fontSize: FZ.bodyLg,
               color: 'rgba(var(--gf-accent-rgb), 0.5)',
-            }}>{readOnly
+            }}>{onLeaveLesson
+              ? 'It starts from the beginning next time.'
+              : readOnly
               ? 'You will stop spectating. The game will continue.'
               : 'This will end the game and count as a resignation.'}</p>
 
@@ -1737,11 +1741,16 @@ export default function TurnIndicator({
                   cursor: 'pointer',
                 }}
               >
-                Cancel
+                {onLeaveLesson ? 'Stay' : 'Cancel'}
               </button>
               <button
+                data-lesson-leave-confirm={onLeaveLesson ? '' : undefined}
                 onClick={() => {
                   setShowLeaveConfirm(false);
+                  if (onLeaveLesson) {
+                    onLeaveLesson();
+                    return;
+                  }
                   onConcede?.();
                   window.location.href = lobbyPath;
                 }}

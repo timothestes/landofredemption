@@ -74,7 +74,8 @@ export interface GameToolbarProps {
    *  requests, which ask the other human ("Your init" is an instant pass and stays). Goldfish and two-human games omit it. */
   soloSeat?: { deckName: string; onSwap: () => void };
   /** "Learn to play" lesson games only (which are solo games, so `soloSeat`
-   *  is still passed): no seat-swap pill and no Undo button. */
+   *  is still passed): no seat-swap pill, no Undo, and no "Your init" or "OK"
+   *  (there is nobody on the far seat to pass to or signal). */
   lesson?: boolean;
 }
 
@@ -198,7 +199,7 @@ export function GameToolbar({
     // Your initiative (give to opponent) — instant, no handshake. Icon
     // shows the opponent's current role: skull on my turn (they're defending),
     // book on their turn (they're attacking).
-    ...(isMultiplayer && !isFinished ? [{
+    ...(isMultiplayer && !isFinished && !lesson ? [{
       icon: isMyTurn ? Skull : BookOpen,
       key: 'your-initiative',
       label: 'Your init',
@@ -217,7 +218,7 @@ export function GameToolbar({
       disabled: !!hasPendingInitiative,
     }] : []),
     // OK / thumbs-up emote — multiplayer only, 2s client-side cooldown
-    ...(isMultiplayer && !isFinished && onSendEmote ? [{
+    ...(isMultiplayer && !isFinished && onSendEmote && !lesson ? [{
       icon: ThumbsUp,
       key: 'emote-thumbs-up',
       label: 'OK',

@@ -11,7 +11,7 @@ import {
 } from '../lessonGate';
 import { gateViewOf } from '../useGatedGameState';
 import { readLessonTable } from '../lessonTable';
-import { getLessonSetup, lessonGameParams } from '../lessonHost';
+import { getLesson, getLessonSetup } from '../lessonHost';
 
 // Seat 0 is the learner (player id 10), seat 1 the scripted seat (id 20).
 const cards: Record<string, { zone: string; ownerSeat: 0 | 1 }> = {
@@ -213,14 +213,15 @@ describe('reading the table', () => {
 });
 
 describe('hosting a lesson', () => {
-  it('asks for a lesson with empty user fields', () => {
-    expect(lessonGameParams('first-battle')).toEqual({
-      role: 'lesson', lessonId: 'first-battle', deckId: '', displayName: '', supabaseUserId: '',
-    });
+  it('knows first-battle, and nothing else', () => {
+    expect(getLesson('first-battle')?.id).toBe('first-battle');
+    for (const id of ['nope', '', 'constructor', 'toString', '__proto__']) {
+      expect(getLesson(id), id).toBeNull();
+      expect(getLessonSetup(id), id).toBeNull();
+    }
   });
 
-  it('has a setup the server will accept for first-battle, and none for an unknown id', () => {
-    expect(getLessonSetup('nope')).toBeNull();
+  it('has a setup the server will accept for first-battle', () => {
     const setup = getLessonSetup('first-battle')!;
     for (const deckData of [setup.deckDataLearner, setup.deckDataOpponent]) {
       const deck = JSON.parse(deckData) as Array<{ cardName: string; cardSet: string; cardImgFile: string }>;

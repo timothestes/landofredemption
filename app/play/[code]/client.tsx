@@ -2017,6 +2017,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
       <RotateDevicePrompt
         onContinueAnyway={dismissPortraitGate}
         lobbyHref={lobbyPath}
+        lobbyLabel={isLesson ? 'Back to Learn to play' : undefined}
       />
     );
   }

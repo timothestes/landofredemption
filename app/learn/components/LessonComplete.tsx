@@ -20,6 +20,10 @@ export interface LessonCompleteProps {
   onPlayAgain: () => void;
   /** Tim's closing line. */
   line?: string;
+  /** One line on how a real game differs, under the list. */
+  note?: string;
+  /** The learner followed one of the links off the table. */
+  onLeave?: () => void;
 }
 
 const LABEL: CSSProperties = {
@@ -43,11 +47,14 @@ function NextStep({
   detail,
   href,
   external = false,
+  onFollow,
 }: {
   title: string;
   detail: string;
   href: string;
   external?: boolean;
+  /** Called when a link that leaves this page is followed. */
+  onFollow?: () => void;
 }) {
   const [hover, setHover] = useState(false);
   const style: CSSProperties = {
@@ -84,7 +91,7 @@ function NextStep({
       {body}
     </a>
   ) : (
-    <Link href={href} prefetch={false} style={style} {...hoverProps}>
+    <Link href={href} prefetch={false} style={style} onClick={onFollow} {...hoverProps}>
       {body}
     </Link>
   );
@@ -99,6 +106,8 @@ export default function LessonComplete({
   learned,
   onPlayAgain,
   line = 'Well done. You rescued three Lost Souls.',
+  note = 'A real game goes to five Lost Souls. This lesson stopped at three.',
+  onLeave,
 }: LessonCompleteProps) {
   const viewport = useViewportSize();
   const compact = viewport ? isCompactViewport(viewport.width, viewport.height) : false;
@@ -184,16 +193,16 @@ export default function LessonComplete({
               ))}
             </ul>
             <p style={{ ...BODY, margin: '12px 0 0', color: 'var(--gf-text-bright)' }}>
-              A real game goes to five Lost Souls. This lesson stopped at three.
+              {note}
             </p>
           </div>
 
           <div>
             <p style={LABEL}>What to do next</p>
             <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <NextStep title="Practice alone" detail="Play a starter deck by yourself. No account needed." href="/goldfish" />
+              <NextStep title="Practice alone" detail="Play a starter deck by yourself. No account needed." href="/goldfish" onFollow={onLeave} />
               <NextStep title="Read the rules" detail="The official rulebook (PDF)." href={DOCS.reg} external />
-              <NextStep title="Create an account" detail="Build decks and play other people." href="/sign-up" />
+              <NextStep title="Create an account" detail="Build decks and play other people." href="/sign-up" onFollow={onLeave} />
             </div>
             <button
               type="button"
