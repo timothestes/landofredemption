@@ -1,0 +1,263 @@
+// Types for a "Learn to play" lesson (design spec sections 5 and 8). A lesson
+// is plain data: the teaching cards, each seat's deck in dealt order, each
+// seat's opening hand size, and an ordered list of steps. Nothing here imports
+// React, the play table or SpacetimeDB.
+
+export type Seat = 0 | 1;
+
+/** Zone names as the game server stores them on a card row. */
+export type LessonZone =
+  | 'deck'
+  | 'hand'
+  | 'territory'
+  | 'battle'
+  | 'discard'
+  | 'land-of-bondage'
+  | 'land-of-redemption';
+
+export type Phase = 'draw' | 'upkeep' | 'preparation' | 'battle' | 'discard';
+
+/** Baboony Tim's frame sets. `happy` is the idle face. */
+export type Mood = 'excited' | 'question' | 'surprised' | 'sad' | 'happy';
+
+/**
+ * Controls outside the canvas that a step can point at or switch on. Each is
+ * the value of the control's `data-lesson-target` attribute.
+ */
+export type LessonControl = 'end-turn' | 'phase-bar' | 'win-battle' | 'battle-lost' | 'soul-chooser';
+
+// ---------------------------------------------------------------------------
+// Cards
+// ---------------------------------------------------------------------------
+
+export type LessonCardType = 'Hero' | 'Evil Character' | 'GE' | 'EE' | 'Dominant' | 'Lost Soul';
+
+export interface LessonCard {
+  /** File key: the image is `/learn/cards/<key>.jpg`. */
+  key: string;
+  /** Shown on the table and used by steps to name the card. Unique within a seat's deck. */
+  name: string;
+  /** Same strings the card catalog uses ('GE' / 'EE' for enhancements). */
+  type: LessonCardType;
+  brigade: string;
+  strength: string;
+  toughness: string;
+  alignment: 'Good' | 'Evil' | 'Neutral';
+  reference: string;
+  /** No ability text, or one short line. */
+  ability: string;
+  cardSet: 'Lesson';
+  cardImgFile: string;
+}
+
+/**
+ * One entry of the deck JSON the game server deals from. Field names match
+ * what `insertCardsShuffleDraw` reads (the same shape as `GameCardData` in
+ * app/play/actions.ts).
+ */
+export interface LessonDeckCard {
+  cardName: string;
+  cardSet: string;
+  cardImgFile: string;
+  cardType: string;
+  brigade: string;
+  strength: string;
+  toughness: string;
+  alignment: string;
+  identifier: string;
+  reference: string;
+  specialAbility: string;
+  isReserve: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// What a step can refer to
+// ---------------------------------------------------------------------------
+
+/** A card, named by the seat it was dealt to and its name. */
+export interface CardRef {
+  seat: Seat;
+  name: string;
+}
+
+/**
+ * A zone on one seat's side of the table. For `battle`, `seat` is the half of
+ * the battle zone (each seat plays into its own half).
+ */
+export interface ZoneRef {
+  zone: LessonZone;
+  seat: Seat;
+}
+
+export type LessonTarget =
+  | { kind: 'card'; card: CardRef }
+  | { kind: 'zone'; zone: LessonZone; seat: Seat }
+  | { kind: 'control'; control: LessonControl };
+
+/** One speech bubble: one or two short sentences. */
+export interface Bubble {
+  text: string;
+  mood: Mood;
+  /** The thing Tim points at. It is ringed and the rest of the table dims. */
+  pointAt?: LessonTarget;
+}
+
+/** Owner-local table coordinates, 0 to 1, as the server stores them. */
+export interface TablePos {
+  x: number;
+  y: number;
+}
+
+// ---------------------------------------------------------------------------
+// Steps
+// ---------------------------------------------------------------------------
+
+/** What a `do` step waits for. Read from the table's state, never from a log. */
+export type Expectation =
+  /** The card is in `zone`, owned by `seat`. */
+  | { type: 'cardInZone'; card: CardRef; zone: LessonZone; seat: Seat }
+  /** The card is in battle, fighting on `side`'s half. */
+  | { type: 'cardInBattle'; card: CardRef; side: Seat }
+  | { type: 'phase'; phase: Phase }
+  | { type: 'turn'; seat: Seat }
+  | { type: 'battle'; state: 'none' | 'active' | 'awaiting-soul' }
+  /** `seat` has exactly `count` souls in its Land of Redemption. */
+  | { type: 'souls'; seat: Seat; count: number };
+
+/** One card the learner may pick up, where it must be, and where it may go. */
+export interface AllowedMove {
+  card: CardRef;
+  from: ZoneRef;
+  to: ZoneRef;
+}
+
+/** Everything a `do` step switches on. Anything not listed stays off. */
+export interface Allowance {
+  moves?: AllowedMove[];
+  controls?: LessonControl[];
+}
+
+/** The scripted opponent's vocabulary. */
+export type OpponentAction =
+  | { type: 'playToTerritory'; card: CardRef; at?: TablePos }
+  | { type: 'attack'; hero: CardRef; at?: TablePos }
+  | { type: 'block'; character: CardRef; at?: TablePos }
+  /** Without `at`, the enhancement lands beside the character it is played on. */
+  | { type: 'playEnhancement'; card: CardRef; on: CardRef; at?: TablePos }
+  | { type: 'discard'; card: CardRef }
+  /** The opponent attacked and won: the learner now chooses a soul to give up. */
+  | { type: 'claimBattle' }
+  /**
+   * The opponent lost. As the attacker it walks away and the battle ends with
+   * no soul. As the defender it accepts the loss and a soul is owed.
+   */
+  | { type: 'concedeBattle'; as: 'attacker' | 'defender' }
+  | { type: 'chooseSoul'; soul: CardRef }
+  | { type: 'setPhase'; phase: Phase }
+  | { type: 'endTurn' };
+
+interface StepBase {
+  /** Stable name for the step, for tests and for a dev "skip to step". */
+  id: string;
+  /**
+   * The phase the turn bar should show during this step. The lesson sets it
+   * (on either seat's turn); the learner is never asked to.
+   */
+  phase?: Phase;
+}
+
+/** Tim speaks. Moves on when the learner taps Next on the last bubble. */
+export interface SayStep extends StepBase {
+  kind: 'say';
+  bubbles: Bubble[];
+}
+
+/** Tim gives an instruction. Moves on when the table matches `expect`. */
+export interface DoStep extends StepBase {
+  kind: 'do';
+  bubble: Bubble;
+  allow: Allowance;
+  expect: Expectation[];
+  /** Two or three short lines for when the learner tries something else. */
+  notThatOne: string[];
+}
+
+/** The script plays the opponent. Moves on when the last action has been applied. */
+export interface OpponentStep extends StepBase {
+  kind: 'opponent';
+  bubble?: Bubble;
+  actions: OpponentAction[];
+}
+
+/** The completion screen. */
+export interface CompleteStep extends StepBase {
+  kind: 'complete';
+  bubble: Bubble;
+  /** What the learner did, four or five short bullets. */
+  learned: string[];
+  /** One line on how a real game differs. */
+  note: string;
+}
+
+export type Step = SayStep | DoStep | OpponentStep | CompleteStep;
+
+// ---------------------------------------------------------------------------
+// The lesson
+// ---------------------------------------------------------------------------
+
+export interface LessonSeat {
+  displayName: string;
+  /** Dealt order: the first card is the top of the deck. */
+  deck: LessonCard[];
+  /** Cards drawn into the opening hand. Lost Souls on the way do not count. */
+  handSize: number;
+}
+
+export interface Lesson {
+  /** At most 40 characters (a server cap). */
+  id: string;
+  learnerSeat: Seat;
+  firstSeat: Seat;
+  /** Indexed by seat. */
+  seats: [LessonSeat, LessonSeat];
+  steps: Step[];
+  /** What Tim says when a scripted move is rejected and the lesson has to stop. */
+  stopped: Bubble;
+}
+
+// ---------------------------------------------------------------------------
+// The table, as the runner sees it
+// ---------------------------------------------------------------------------
+
+export interface TableCard {
+  /** The card row's id, as a string. */
+  id: string;
+  name: string;
+  /** The seat the card was dealt to (the row's `originalOwnerId`). Never changes. */
+  homeSeat: Seat;
+  /** The seat that owns the card now. A rescued soul belongs to its rescuer. */
+  ownerSeat: Seat;
+  zone: string;
+  /** Order within a pile. In a deck, the lowest index is the top card. */
+  zoneIndex: number;
+  /** Owner-local position, 0 to 1. Null when the row's position is blank. */
+  posX: number | null;
+  posY: number | null;
+}
+
+/**
+ * A plain snapshot of one game. Build it from a single consistent read of the
+ * client cache: a snapshot that mixes rows from before and after one server
+ * transaction can make the runner undo a legitimate move.
+ */
+export interface TableSnapshot {
+  cards: TableCard[];
+  turnSeat: Seat;
+  phase: string;
+  battleState: '' | 'active' | 'awaiting-soul';
+  /**
+   * A card's width as a fraction of the battle zone's width, the same value
+   * the table gives `battleSideOf`. 0 is fine when the layout is not known.
+   */
+  battleCardRelW: number;
+}

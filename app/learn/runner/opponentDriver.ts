@@ -1,0 +1,179 @@
+// Carries out one opponent action on the play table by calling the ordinary
+// game reducers. It knows nothing about lessons, steps or the tutor: something
+// else decides the action, and this turns it into reducer calls. It has no
+// SpacetimeDB import either; the caller passes in an object of functions that
+// call the reducers, so it runs against fakes in tests.
+//
+// Which seat each reducer acts as in a one-person game is fixed by the server
+// (see the lesson design spec, "How the existing pieces work today"):
+// `enterBattle` acts as the card's owner, `setPhase` / `endTurn` /
+// `resolveBattle` / `endBattle` as whoever's turn it is, `surrenderSoul` as
+// the defender, and `moveCard` leaves the card with its owner.
+
+type Seat = 0 | 1;
+
+/** Owner-local table coordinates, 0 to 1. */
+export interface TablePos {
+  x: number;
+  y: number;
+}
+
+/**
+ * The reducer calls the driver needs. Each returns a promise that resolves
+ * once the server has accepted the call and the client cache has applied it,
+ * and rejects when the server refuses it. Card ids are row ids as strings.
+ */
+export interface LessonReducers {
+  /**
+   * `toSeat` is the seat whose zone the card lands in (`targetOwnerId` on the
+   * server); null leaves the card with its current owner.
+   */
+  moveCard(cardId: string, toZone: string, posX: string, posY: string, toSeat: Seat | null): Promise<unknown>;
+  enterBattle(cardId: string, posX: string, posY: string): Promise<unknown>;
+  resolveBattle(): Promise<unknown>;
+  endBattle(): Promise<unknown>;
+  surrenderSoul(cardId: string): Promise<unknown>;
+  setPhase(phase: string): Promise<unknown>;
+  endTurn(): Promise<unknown>;
+  moveCardToTopOfDeck(cardId: string): Promise<unknown>;
+}
+
+/** One opponent action, with its cards already looked up. */
+export type DriverAction =
+  | { type: 'playToTerritory'; cardId: string; seat: Seat; at?: TablePos }
+  | { type: 'attack'; cardId: string; at?: TablePos }
+  | { type: 'block'; cardId: string; at?: TablePos }
+  | { type: 'playEnhancement'; cardId: string; seat: Seat; at?: TablePos }
+  | { type: 'discard'; cardId: string; seat: Seat }
+  /** The opponent attacked and won. */
+  | { type: 'claimBattle' }
+  /** The opponent lost: as the attacker it ends the battle, as the defender it owes a soul. */
+  | { type: 'concedeBattle'; as: 'attacker' | 'defender' }
+  | { type: 'chooseSoul'; cardId: string }
+  | { type: 'setPhase'; phase: string }
+  | { type: 'endTurn' };
+
+/** Puts a card back where the lesson expects it. */
+export type RepairAction =
+  | { type: 'returnCard'; cardId: string; toZone: string; toSeat: Seat; at: TablePos | null }
+  | { type: 'toTopOfDeck'; cardId: string };
+
+export interface DriverFailure {
+  /** The action that was being carried out. */
+  action: DriverAction['type'] | RepairAction['type'];
+  /** The reducer call the server refused. */
+  reducer: keyof LessonReducers;
+  message: string;
+}
+
+export type DriverResult = { status: 'done' } | { status: 'rejected'; failure: DriverFailure };
+
+/** A sensible pause before each opponent action, so the learner can follow. The caller waits. */
+export const OPPONENT_PAUSE_MS = 900;
+
+// Default spots, in the card owner's own coordinates. An empty position
+// renders at the zone's left edge, so every free-form move gets one.
+export const TERRITORY_SPOT: TablePos = { x: 0.45, y: 0.3 };
+export const BATTLE_CHARACTER_SPOT: TablePos = { x: 0.6, y: 0.05 };
+export const BATTLE_ENHANCEMENT_SPOT: TablePos = { x: 0.72, y: 0.05 };
+
+// Each seat plays into its own right half of the battle zone, and a card
+// fights for the side its centre sits on (`battleSideOf`). A left edge at or
+// past the middle keeps the centre on the owner's half whatever the card's
+// width; the upper bound keeps the card inside the zone.
+const OWN_HALF_MIN_X = 0.5;
+const OWN_HALF_MAX_X = 0.93;
+
+/** Moves a battle position onto the card owner's half if it is not already there. */
+export function onOwnHalf(pos: TablePos): TablePos {
+  return { x: Math.min(Math.max(pos.x, OWN_HALF_MIN_X), OWN_HALF_MAX_X), y: pos.y };
+}
+
+type ReducerCall = { [K in keyof LessonReducers]: { reducer: K; args: Parameters<LessonReducers[K]> } }[keyof LessonReducers];
+
+function call<K extends keyof LessonReducers>(reducer: K, ...args: Parameters<LessonReducers[K]>): ReducerCall {
+  return { reducer, args } as ReducerCall;
+}
+
+/** The reducer calls one opponent action turns into, in order. */
+export function planAction(action: DriverAction): ReducerCall[] {
+  switch (action.type) {
+    case 'playToTerritory': {
+      const at = action.at ?? TERRITORY_SPOT;
+      return [call('moveCard', action.cardId, 'territory', String(at.x), String(at.y), action.seat)];
+    }
+    case 'attack':
+    case 'block': {
+      // enterBattle opens the battle zone if it is closed and moves the card
+      // in one step. It acts as the card's owner.
+      const at = onOwnHalf(action.at ?? BATTLE_CHARACTER_SPOT);
+      return [call('enterBattle', action.cardId, String(at.x), String(at.y))];
+    }
+    case 'playEnhancement': {
+      const at = onOwnHalf(action.at ?? BATTLE_ENHANCEMENT_SPOT);
+      return [call('moveCard', action.cardId, 'battle', String(at.x), String(at.y), action.seat)];
+    }
+    case 'discard':
+      // A pile has no positions.
+      return [call('moveCard', action.cardId, 'discard', '', '', action.seat)];
+    case 'claimBattle':
+      return [call('resolveBattle')];
+    case 'concedeBattle':
+      return [action.as === 'attacker' ? call('endBattle') : call('resolveBattle')];
+    case 'chooseSoul':
+      return [call('surrenderSoul', action.cardId)];
+    case 'setPhase':
+      return [call('setPhase', action.phase)];
+    case 'endTurn':
+      return [call('endTurn')];
+  }
+}
+
+/** The reducer calls one repair turns into. */
+export function planRepair(repair: RepairAction): ReducerCall[] {
+  if (repair.type === 'toTopOfDeck') return [call('moveCardToTopOfDeck', repair.cardId)];
+  // Free-form zones always get a position; piles have none.
+  const at =
+    repair.toZone === 'battle'
+      ? onOwnHalf(repair.at ?? BATTLE_CHARACTER_SPOT)
+      : repair.toZone === 'territory'
+        ? (repair.at ?? TERRITORY_SPOT)
+        : null;
+  return [
+    call('moveCard', repair.cardId, repair.toZone, at ? String(at.x) : '', at ? String(at.y) : '', repair.toSeat),
+  ];
+}
+
+async function runCalls(
+  action: DriverFailure['action'],
+  calls: ReducerCall[],
+  reducers: LessonReducers,
+): Promise<DriverResult> {
+  for (const c of calls) {
+    try {
+      // Each call is awaited before the next is sent.
+      await (reducers[c.reducer] as (...args: unknown[]) => Promise<unknown>)(...c.args);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      return { status: 'rejected', failure: { action, reducer: c.reducer, message } };
+    }
+  }
+  return { status: 'done' };
+}
+
+/**
+ * Carries out one opponent action. A refused reducer call comes back as
+ * `{ status: 'rejected' }`; it is never thrown.
+ */
+export function runOpponentAction(action: DriverAction, reducers: LessonReducers): Promise<DriverResult> {
+  return runCalls(action.type, planAction(action), reducers);
+}
+
+/** Carries out repairs one after another, stopping at the first refused call. */
+export async function runRepairs(repairs: RepairAction[], reducers: LessonReducers): Promise<DriverResult> {
+  for (const repair of repairs) {
+    const result = await runCalls(repair.type, planRepair(repair), reducers);
+    if (result.status === 'rejected') return result;
+  }
+  return { status: 'done' };
+}
