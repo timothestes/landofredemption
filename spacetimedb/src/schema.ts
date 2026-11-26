@@ -669,6 +669,23 @@ export const SoloGame = table(
 );
 
 // ---------------------------------------------------------------------------
+// 23. LessonGame — marks a solo game as a "Learn to play" lesson. A lesson
+//     game also has a SoloGame row, so every solo behaviour applies; this row
+//     adds the differences: the seat in hand stays on learnerSeat at the turn
+//     flip, and the game is deleted (not kept as 'finished') when it ends or
+//     goes stale. lessonId names the lesson the client is running. A separate
+//     table, not Game columns, for the same BSATN reason as SoloGame.
+// ---------------------------------------------------------------------------
+export const LessonGame = table(
+  { name: 'lesson_game', public: true },
+  {
+    gameId: t.u64().primaryKey(),
+    learnerSeat: t.u64(),
+    lessonId: t.string(),
+  }
+);
+
+// ---------------------------------------------------------------------------
 // Schema export
 // ---------------------------------------------------------------------------
 const spacetimedb = schema({
@@ -697,6 +714,7 @@ const spacetimedb = schema({
   TurnStop,
   StopHoldTimeout,
   SoloGame,
+  LessonGame,
 });
 
 export default spacetimedb;

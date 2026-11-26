@@ -168,6 +168,13 @@ export const GameAction = __t.object("GameAction", {
 });
 export type GameAction = __Infer<typeof GameAction>;
 
+export const LessonGame = __t.object("LessonGame", {
+  gameId: __t.u64(),
+  learnerSeat: __t.u64(),
+  lessonId: __t.string(),
+});
+export type LessonGame = __Infer<typeof LessonGame>;
+
 export const Player = __t.object("Player", {
   id: __t.u64(),
   gameId: __t.u64(),
