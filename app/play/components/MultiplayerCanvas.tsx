@@ -7162,14 +7162,22 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       // surrender_soul rule: T1 the defender picks, T2/Paragon the attacker.
       const defenderSeat = attackerSeat === '0' ? '1' : '0';
       const chooserSeat = normalizedFormat === 'T1' ? defenderSeat : attackerSeat;
-      // Solo: the one human picks for whichever seat chooses.
-      statusText = isSolo
+      // Solo: the one human picks for whichever seat chooses. Lesson: the
+      // learner picks only for their own seat; a script picks for the other.
+      statusText = isLesson
+        ? chooserSeat === mySeatStr
+          ? 'Choose a Lost Soul to give up'
+          : `Waiting for ${nameForSeat(chooserSeat)} to choose a soul…`
+        : isSolo
         ? `Choose a soul for ${nameForSeat(chooserSeat)}`
         : `Waiting for ${nameForSeat(chooserSeat)} to choose a soul…`;
     }
+    const attackerLabel = isLesson && attackerSeat === mySeatStr
+      ? 'You are attacking' // the learner's seat is named "You"
+      : `${nameForSeat(attackerSeat)} attacking`;
     const headerText =
       statusText ||
-      `${nameForSeat(attackerSeat)} attacking — ${stakesLostSoulCount >= 1 ? 'Rescue attempt' : 'Battle challenge'}`;
+      `${attackerLabel} — ${stakesLostSoulCount >= 1 ? 'Rescue attempt' : 'Battle challenge'}`;
 
     const chipWidth = 64 * fsGrowth(11);
     const chipHeight = 20;
@@ -7327,6 +7335,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     gameState.opponentPlayer,
     scale,
     isSolo,
+    isLesson,
   ]);
 
   // Drag-target guidance cue (PR #197 product direction: "if it's the
@@ -10626,6 +10635,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               ? gameState.isMyTurn
                 ? `${gameState.myPlayer.displayName ?? 'Player 1'}'s turn`
                 : `${gameState.opponentPlayer?.displayName ?? 'Player 2'}'s turn`
+              : isLesson
+              // A lesson names the learner "You": "You's turn (you)" is not a sentence.
+              ? gameState.isMyTurn ? 'Your turn' : `${gameState.opponentPlayer?.displayName ?? 'Opponent'}'s turn`
               : gameState.isMyTurn
               ? `${gameState.myPlayer.displayName ?? 'You'}'s turn (you)`
               : `${gameState.opponentPlayer?.displayName ?? 'Opponent'}'s turn`}

@@ -1,21 +1,30 @@
 'use client';
 
 // The lesson layer: everything a "Learn to play" lesson puts on top of the
-// play table (the tutor, his speech bubble, the highlight, the completion
-// screen) and the script that plays the far seat.
+// play table. Baboony Tim's speech bubble, the ring around what he points at,
+// the completion screen, and the runner that reads the table, sets the gate
+// and plays the far seat.
 //
-// THIS FILE IS A STUB. It closes the gate (the learner can do nothing but
-// read cards and leave) and, in development with `?lessondebug=1` in the URL,
-// shows a panel for opening the gate by hand and drawing the rects the canvas
-// reports. Whoever builds the real tutor replaces the body of LessonLayer and
-// keeps LessonLayerProps.
+// The rules of the lesson are not here: the steps and every line Tim says are
+// in app/learn/lessons, and what happens next is decided by the pure runner in
+// app/learn/runner. This file measures the screen and wires those to the table.
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import type { GameState } from '@/app/play/hooks/useGameState';
-import type { LessonCanvasHandle, LessonRect } from './lessonCanvasHandle';
-import type { LessonControl, LessonDenied, LessonGate, LessonSeat } from './lessonGate';
+import { useInputMode } from '@/app/shared/hooks/useInputMode';
+import LessonComplete from '@/app/learn/components/LessonComplete';
+import LessonHighlight, { useFollowed, useLessonTargetRect } from '@/app/learn/components/LessonHighlight';
+import TutorBubble, { TUTOR_BUBBLE_Z } from '@/app/learn/components/TutorBubble';
+import { preloadBaboonyTim } from '@/app/learn/components/baboonyTimFrames';
+import type { Rect } from '@/app/learn/components/tutorBubblePlacement';
+import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
+import { startLesson } from '@/app/learn/startLesson';
+import type { LessonCanvasHandle } from './lessonCanvasHandle';
+import type { LessonDenied, LessonGate, LessonSeat } from './lessonGate';
+import { getLesson } from './lessonHost';
 import { readLessonTable } from './lessonTable';
+import { LessonDebugPanel, useLessonDebugFlag } from './LessonDebugPanel';
 
 /**
  * Reducer calls for the script to play the far seat (and to put right
@@ -29,8 +38,7 @@ import { readLessonTable } from './lessonTable';
  */
 export interface LessonTableActions {
   /** `toSeat` names the seat that will own the card (sent as that seat's
-   *  player id); null leaves the card with its owner. Always null for
-   *  'battle': the Field of Battle never changes a card's owner. */
+   *  player id); null leaves the card with its owner. */
   moveCard: (cardId: string | bigint, toZone: string, posX: string, posY: string, toSeat: LessonSeat | null) => Promise<void>;
   /** Acts as the card's owner. Opens the battle if none is open. */
   enterBattle: (cardId: string | bigint, posX: string, posY: string) => Promise<void>;
@@ -56,10 +64,6 @@ export interface LessonLayerProps {
    * The table, from the play page's useGameState. In a lesson `myPlayer` and
    * `myCards` are always the learner's and `opponentPlayer` /
    * `opponentCards` the scripted seat's, whoever's turn it is.
-   * `readLessonTable(gameState, canvas?.getBattleCardRelWidth())` turns one
-   * render's worth into a plain snapshot (every card's id, name, zone,
-   * zoneIndex, position, owner seat and home seat, plus turn, phase and
-   * battle state).
    */
   gameState: GameState;
   /** Reducer calls, ungated. See LessonTableActions. */
@@ -70,268 +74,231 @@ export interface LessonLayerProps {
   /**
    * What the learner may do. The table starts closed and stays closed until
    * this is called; pass `{ moves: [], controls: [] }` (or null) to close it
-   * again. Put `onDenied` on the gate to hear about refused attempts. Pass a
-   * new object only when the gate changes: the table re-renders on each one.
+   * again. A new object re-renders the table, so one is passed only when the
+   * gate changes.
    */
   setGate: (gate: LessonGate | null) => void;
-  /**
-   * Delete the lesson game on the server. Resolves once it is gone. It does
-   * not navigate: call it from the completion screen, and before starting
-   * the lesson again. "Leave lesson" in the turn bar does this itself and
-   * then goes to /learn.
-   */
+  /** Delete the lesson game on the server. Resolves once it is gone. It does
+   *  not navigate. */
   endLesson: () => Promise<void>;
 }
 
-export function LessonLayer(props: LessonLayerProps) {
-  const { setGate } = props;
-  const debug = useLessonDebugFlag();
+// ---------------------------------------------------------------------------
+// Measuring the screen
+// ---------------------------------------------------------------------------
 
-  // The stub's whole job: keep the table closed.
-  useEffect(() => {
-    if (debug) return; // the debug panel owns the gate
-    setGate({ moves: [], controls: [] });
-    return () => setGate(null);
-  }, [setGate, debug]);
+const toRect = (r: { x: number; y: number; width: number; height: number } | null): Rect | null =>
+  r ? { left: r.x - window.scrollX, top: r.y - window.scrollY, width: r.width, height: r.height } : null;
 
-  return debug ? <LessonDebugPanel {...props} /> : null;
+const domRect = (selector: string): Rect | null => {
+  const box = document.querySelector(selector)?.getBoundingClientRect();
+  return box && box.width > 0 && box.height > 0
+    ? { left: box.left, top: box.top, width: box.width, height: box.height }
+    : null;
+};
+
+const sameRects = (a: Rect[], b: Rect[]) =>
+  a.length === b.length &&
+  a.every((r, i) =>
+    Math.abs(r.left - b[i].left) < 0.5 && Math.abs(r.top - b[i].top) < 0.5 &&
+    Math.abs(r.width - b[i].width) < 0.5 && Math.abs(r.height - b[i].height) < 0.5);
+
+/**
+ * The table's part of the screen, as [whole height, below the turn bar]: the
+ * panel beside the table is left out of both. The first is what the highlight
+ * dims (the turn bar's controls can be pointed at); the second is where the
+ * bubble may sit.
+ */
+function measureTableArea(): Rect[] {
+  if (typeof document === 'undefined') return [];
+  const bar = document.querySelector('[data-phase-bar]')?.getBoundingClientRect();
+  const panel = document.querySelector('[data-right-panel]')?.getBoundingClientRect();
+  const top = bar ? bar.bottom : 48;
+  const right = panel ? panel.left : window.innerWidth;
+  return [
+    { left: 0, top: 0, width: right, height: window.innerHeight },
+    { left: 0, top, width: right, height: window.innerHeight - top },
+  ];
+}
+
+/** What the bubble keeps off besides its target. */
+function measureKeepClear(
+  canvas: LessonCanvasHandle | null,
+  learnerSeat: LessonSeat,
+  battleOpen: boolean,
+  isTouch: boolean,
+): Rect[] {
+  if (typeof document === 'undefined') return [];
+  const rects: Array<Rect | null> = [
+    // The learner's hand, every step: it is where their next card is.
+    toRect(canvas?.getZoneRect('hand', learnerSeat) ?? null),
+    battleOpen ? toRect(canvas?.getZoneRect('battle', learnerSeat) ?? null) : null,
+  ];
+  if (isTouch) {
+    // The camera buttons, and the bar of places an armed card may go.
+    rects.push(domRect('[data-testid="touch-controls"]'), domRect('[data-testid="destination-rail"]'));
+  }
+  return rects.filter((r): r is Rect => r !== null);
 }
 
 // ---------------------------------------------------------------------------
-// Development only: open the gate by hand, see what the canvas reports
+// The layer
 // ---------------------------------------------------------------------------
 
-function useLessonDebugFlag(): boolean {
-  const [on, setOn] = useState(false);
+export function LessonLayer({ lessonId, gameState, actions, canvas, setGate, endLesson }: LessonLayerProps) {
+  const router = useRouter();
+  const debugMode = useLessonDebugFlag();
+  const debug = debugMode !== 'off';
+  const isTouch = useInputMode() === 'touch';
+  const lesson = useMemo(() => getLesson(lessonId), [lessonId]);
+  const learnerSeat: LessonSeat = lesson?.learnerSeat ?? 0;
+
+  // Every mascot frame is loaded before Tim says a word, so a change of mood
+  // never flashes. A slow network does not hold the lesson for ever.
+  const [framesReady, setFramesReady] = useState(false);
   useEffect(() => {
-    if (process.env.NODE_ENV === 'production') return;
-    setOn(new URLSearchParams(window.location.search).get('lessondebug') === '1');
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      setFramesReady(true);
+    };
+    preloadBaboonyTim().then(finish, finish);
+    const giveUp = setTimeout(finish, 4000);
+    return () => {
+      done = true;
+      clearTimeout(giveUp);
+    };
   }, []);
-  return on;
-}
 
-const DEBUG_CONTROLS: LessonControl[] = [
-  'end-turn', 'phase-bar', 'win-battle', 'battle-lost', 'end-battle', 'soul-chooser', 'draw', 'shuffle', 'roll',
-];
-const DEBUG_ZONES = [
-  'hand', 'territory', 'battle', 'discard', 'deck', 'reserve', 'banish', 'land-of-bondage', 'land-of-redemption',
-];
-
-interface DebugMove { cardId: string; zone: string; seat: LessonSeat }
-
-function LessonDebugPanel({ gameState, canvas, setGate, endLesson, lessonId, actions }: LessonLayerProps) {
-  const [moves, setMoves] = useState<DebugMove[]>([]);
-  const [controls, setControls] = useState<string[]>([]);
+  // Development: the debug panel can take the gate off the runner.
+  const [manual, setManual] = useState(false);
   const [denied, setDenied] = useState<LessonDenied[]>([]);
-  const [showRects, setShowRects] = useState(false);
-  const [open, setOpen] = useState(true);
-  const [pick, setPick] = useState<DebugMove>({ cardId: '', zone: 'territory', seat: 0 });
+  const clearDenied = useCallback(() => setDenied([]), []);
 
   const table = readLessonTable(gameState, canvas?.getBattleCardRelWidth() ?? 0);
-  const tableRef = useRef(table);
-  tableRef.current = table;
+  const runner = useLessonRunner(lesson, table, actions, manual || !framesReady);
+  const { out, miss } = runner;
 
-  // One gate object per change, as the real tutor must do.
-  const gate = useMemo<LessonGate>(() => {
-    const byCard = new Map<string, Array<{ zone: string; seat: LessonSeat }>>();
-    for (const m of moves) {
-      byCard.set(m.cardId, [...(byCard.get(m.cardId) ?? []), { zone: m.zone, seat: m.seat }]);
-    }
-    return {
-      moves: [...byCard].map(([cardId, to]) => ({ cardId, to })),
-      controls,
-      onDenied: (what) => setDenied((d) => [...d, what]),
-    };
-  }, [moves, controls]);
+  // ---- The gate follows the runner ----
+  const onDenied = useCallback((what: LessonDenied) => {
+    if (debug) setDenied((d) => [...d.slice(-49), what]);
+    miss(what.kind === 'drop');
+  }, [debug, miss]);
+  const logDenied = useCallback((what: LessonDenied) => setDenied((d) => [...d.slice(-49), what]), []);
+  const gateRef = useRef(out?.gate ?? null);
+  gateRef.current = out?.gate ?? null;
+  const gateKey = out ? JSON.stringify(out.gate) : '';
   useEffect(() => {
-    setGate(gate);
-    return () => setGate(null);
-  }, [gate, setGate]);
+    if (manual) return;
+    const gate = gateRef.current;
+    setGate({ moves: gate?.moves ?? [], controls: gate?.controls ?? [], onDenied });
+  }, [gateKey, manual, setGate, onDenied]);
+  useEffect(() => () => setGate(null), [setGate]);
+  const setManualGate = useCallback(
+    (gate: LessonGate) => setGate({ ...gate, onDenied: logDenied }),
+    [setGate, logDenied],
+  );
 
-  // For Playwright and the console.
-  const hook = useRef({ denied, moves, controls });
-  hook.current = { denied, moves, controls };
-  useEffect(() => {
-    (window as any).__lessonDebug = {
-      lessonId,
-      actions,
-      endLesson,
-      denied: () => hook.current.denied,
-      gate: () => ({ moves: hook.current.moves, controls: hook.current.controls }),
-      table: () => tableRef.current,
-      /** allow('Othniel', 'territory', 0) — by card name or id. */
-      allow: (card: string, zone: string, seat: LessonSeat) => {
-        const found = tableRef.current?.cards.find((c) => c.id === card || c.name === card || c.name.startsWith(card));
-        if (!found) return false;
-        setMoves((m) => [...m, { cardId: found.id, zone, seat }]);
-        return true;
-      },
-      allowControl: (control: string) => setControls((c) => (c.includes(control) ? c : [...c, control])),
-      closeGate: () => { setMoves([]); setControls([]); },
-      clearDenied: () => setDenied([]),
-      showRects: (on: boolean) => setShowRects(on),
-      showPanel: (on: boolean) => setOpen(on),
-      cardRect: (card: string) => {
-        const found = tableRef.current?.cards.find((c) => c.id === card || c.name === card || c.name.startsWith(card));
-        return found && canvas ? canvas.getCardRect(found.id) : null;
-      },
-      zoneRect: (zone: string, seat: LessonSeat) => (canvas ? canvas.getZoneRect(zone, seat) : null),
-      showWholeBoard: () => canvas?.showWholeBoard(),
-    };
-    return () => { delete (window as any).__lessonDebug; };
-  }, [lessonId, actions, endLesson, canvas]);
+  // ---- Starting over, and leaving ----
+  const leavingRef = useRef(false);
+  const startOver = useCallback(() => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    // A fresh game under a fresh code; the play page remounts for it.
+    void endLesson().then(() => startLesson((path) => router.replace(path), lessonId));
+  }, [endLesson, router, lessonId]);
+  const endOnLeave = useCallback(() => {
+    void endLesson();
+  }, [endLesson]);
 
-  const cards = table?.cards ?? [];
-  const visibleCards = cards.filter((c) => c.zone !== 'deck');
+  // ---- What is on screen ----
+  const status = out?.status ?? 'loading';
+  const complete = status === 'complete';
+  const tutor = !complete && !manual ? out?.tutor ?? null : null;
+  const targetRect = useLessonTargetRect(
+    tutor ? out?.highlight ?? null : null,
+    canvas,
+    // A new occasion each time Tim says something new.
+    `${out?.stepId ?? ''}|${tutor?.text ?? ''}`,
+  );
+  const [dimArea, bubbleArea] = useFollowed(canvas, measureTableArea, sameRects);
+  const battleOpen = !!table && (table.battleState !== '' || table.phase === 'battle');
+  const keepClear = useFollowed(
+    canvas,
+    () => measureKeepClear(canvas, learnerSeat, battleOpen, isTouch),
+    sameRects,
+  );
+  // On touch the soul chooser comes with a shield over the whole table (a
+  // missed tap must not reach the board), and on a phone it fills most of the
+  // screen. The bubble goes above the shield and into the strip the chooser
+  // leaves. The hand is under the shield then, so it need not be kept clear.
+  const [chooserSheet] = useFollowed(
+    canvas,
+    () => (isTouch && typeof document !== 'undefined' ? [domRect('[data-soul-chooser]')].filter((r): r is Rect => r !== null) : []),
+    sameRects,
+  );
+
+  // "Leave the lesson?" is the table's own dialog. On a phone the turn bar it
+  // lives in sits under everything else on the table, so Tim steps aside
+  // rather than talk over the question.
+  const leaveAsked = useFollowed(
+    canvas,
+    () => typeof document !== 'undefined' && document.querySelector('[data-lesson-leave-confirm]') !== null,
+    Object.is,
+  );
+
+  if (!lesson) return null;
+  const completeStep = lesson.steps.find((s) => s.kind === 'complete');
+  const showTutor = tutor !== null && !leaveAsked;
 
   return (
     <>
-      {showRects && canvas && <LessonRectOutlines canvas={canvas} cardIds={cards.map((c) => c.id)} />}
-      <div
-        data-lesson-debug
-        style={{
-          // Top right: over the card preview on a desktop, clear of both hands,
-          // both Lands of Bondage and the turn bar's buttons.
-          position: 'fixed', top: 56, right: 8, zIndex: 2000, width: open ? 300 : 'auto',
-          maxHeight: 'calc(100dvh - 72px)', overflowY: 'auto',
-          background: 'rgba(10, 10, 14, 0.94)', color: '#e5e5e5', border: '1px solid #555', borderRadius: 6,
-          font: '11px/1.35 ui-monospace, monospace', padding: 8,
-        }}
-      >
-        <button type="button" onClick={() => setOpen((o) => !o)} style={debugButton}>
-          {open ? 'lesson debug (hide)' : 'lesson debug'}
-        </button>
-        {open && (
-          <div style={{ marginTop: 6, display: 'grid', gap: 6 }}>
-            <div>
-              turn: seat {table?.turnSeat ?? '?'} · phase: {table?.phase ?? '?'} · battle: {table?.battleState || 'none'}
-            </div>
-            <div style={{ display: 'grid', gap: 4 }}>
-              <select
-                data-testid="lesson-debug-card"
-                value={pick.cardId}
-                onChange={(e) => setPick((p) => ({ ...p, cardId: e.target.value }))}
-                style={debugField}
-              >
-                <option value="">card…</option>
-                {visibleCards.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} (seat {c.ownerSeat}, {c.zone})
-                  </option>
-                ))}
-              </select>
-              <div style={{ display: 'flex', gap: 4 }}>
-                <select
-                  data-testid="lesson-debug-zone"
-                  value={pick.zone}
-                  onChange={(e) => setPick((p) => ({ ...p, zone: e.target.value }))}
-                  style={debugField}
-                >
-                  {DEBUG_ZONES.map((z) => <option key={z} value={z}>{z}</option>)}
-                </select>
-                <select
-                  data-testid="lesson-debug-seat"
-                  value={pick.seat}
-                  onChange={(e) => setPick((p) => ({ ...p, seat: e.target.value === '1' ? 1 : 0 }))}
-                  style={debugField}
-                >
-                  <option value={0}>seat 0</option>
-                  <option value={1}>seat 1</option>
-                </select>
-                <button
-                  type="button"
-                  data-testid="lesson-debug-allow-move"
-                  disabled={!pick.cardId}
-                  onClick={() => setMoves((m) => [...m, pick])}
-                  style={debugButton}
-                >
-                  allow
-                </button>
-              </div>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-              {DEBUG_CONTROLS.map((c) => (
-                <label key={c} style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
-                  <input
-                    type="checkbox"
-                    data-testid={`lesson-debug-control-${c}`}
-                    checked={controls.includes(c)}
-                    onChange={(e) => setControls((cur) => (e.target.checked ? [...cur, c] : cur.filter((x) => x !== c)))}
-                  />
-                  {c}
-                </label>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-              <button type="button" data-testid="lesson-debug-close" onClick={() => { setMoves([]); setControls([]); }} style={debugButton}>
-                close gate
-              </button>
-              <button type="button" data-testid="lesson-debug-rects" onClick={() => setShowRects((s) => !s)} style={debugButton}>
-                {showRects ? 'hide rects' : 'show rects'}
-              </button>
-              <button type="button" onClick={() => setDenied([])} style={debugButton}>clear denied</button>
-            </div>
-            <div>
-              gate moves: {moves.length === 0 ? 'none' : moves.map((m) => {
-                const name = cards.find((c) => c.id === m.cardId)?.name ?? m.cardId;
-                return `${name} → ${m.zone}/${m.seat}`;
-              }).join('; ')}
-            </div>
-            <div data-testid="lesson-debug-denied">
-              denied ({denied.length}): {denied.slice(-6).map((d) => JSON.stringify(d)).join(' ')}
-            </div>
-          </div>
-        )}
-      </div>
+      {/* The chooser's sheet already dims the table and stands alone on it. */}
+      {showTutor && !chooserSheet && <LessonHighlight rect={targetRect} bounds={dimArea ?? null} />}
+      {showTutor && tutor && (
+        <TutorBubble
+          key={runner.lineKey}
+          text={tutor.text}
+          mood={tutor.mood}
+          targetRect={targetRect}
+          avoidRects={chooserSheet ? [chooserSheet] : keepClear}
+          bounds={bubbleArea ?? null}
+          zIndex={chooserSheet ? TUTOR_BUBBLE_Z + 100 : undefined}
+          margin={chooserSheet ? 2 : undefined}
+          clearance={chooserSheet ? 0 : undefined}
+          onNext={status === 'stopped' ? startOver : tutor.showNext ? runner.next : undefined}
+          nextLabel={status === 'stopped' ? 'Restart' : undefined}
+        />
+      )}
+      {complete && completeStep?.kind === 'complete' && (
+        <LessonComplete
+          lessonId={lesson.id}
+          line={completeStep.bubble.text}
+          learned={completeStep.learned}
+          note={completeStep.note}
+          onPlayAgain={startOver}
+          onLeave={endOnLeave}
+        />
+      )}
+      {debug && (
+        <LessonDebugPanel
+          lessonId={lessonId}
+          stepIds={lesson.steps.map((s) => s.id)}
+          table={table}
+          out={out}
+          canvas={canvas}
+          actions={actions}
+          endLesson={endLesson}
+          denied={denied}
+          clearDenied={clearDenied}
+          manual={manual}
+          setManual={setManual}
+          setManualGate={setManualGate}
+          fastForwardTo={runner.fastForwardTo}
+          hooksOnly={debugMode === 'hooks'}
+        />
+      )}
     </>
-  );
-}
-
-const debugButton: CSSProperties = {
-  background: '#2a2a33', color: '#e5e5e5', border: '1px solid #666', borderRadius: 4,
-  padding: '2px 6px', font: 'inherit', cursor: 'pointer',
-};
-const debugField: CSSProperties = {
-  background: '#16161c', color: '#e5e5e5', border: '1px solid #666', borderRadius: 4,
-  padding: '2px 4px', font: 'inherit', minWidth: 0, flex: 1,
-};
-
-/** Outlines every card and zone rect the canvas reports, re-measured whenever
- *  the canvas says they may have moved. */
-function LessonRectOutlines({ canvas, cardIds }: { canvas: LessonCanvasHandle; cardIds: string[] }) {
-  const [, setTick] = useState(0);
-  useEffect(() => canvas.subscribe(() => setTick((t) => t + 1)), [canvas]);
-
-  const boxes: Array<{ key: string; rect: LessonRect; color: string; label?: string }> = [];
-  for (const seat of [0, 1] as const) {
-    for (const zone of DEBUG_ZONES) {
-      if (zone === 'battle' && seat === 1) continue;
-      const rect = canvas.getZoneRect(zone, seat);
-      if (rect) boxes.push({ key: `z-${zone}-${seat}`, rect, color: seat === 0 ? '#38bdf8' : '#f472b6', label: zone === 'battle' ? 'battle' : `${zone}/${seat}` });
-    }
-  }
-  for (const id of cardIds) {
-    const rect = canvas.getCardRect(id);
-    if (rect) boxes.push({ key: `c-${id}`, rect, color: '#a3e635' });
-  }
-
-  // On <body>, so `absolute` left/top are page coordinates.
-  return createPortal(
-    <div data-lesson-rects style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0, pointerEvents: 'none', zIndex: 1900 }}>
-      {boxes.map(({ key, rect, color, label }) => (
-        <div
-          key={key}
-          data-rect={key}
-          style={{
-            position: 'absolute', left: rect.x, top: rect.y, width: rect.width, height: rect.height,
-            boxSizing: 'border-box', border: `1.5px ${label ? 'dashed' : 'solid'} ${color}`, color,
-            font: '9px ui-monospace, monospace',
-          }}
-        >
-          {label}
-        </div>
-      ))}
-    </div>,
-    document.body,
   );
 }

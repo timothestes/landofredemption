@@ -35,6 +35,15 @@ export interface TutorBubbleProps {
   onNext?: () => void;
   /** Default "Next". */
   nextLabel?: string;
+  /**
+   * For the one moment the table puts a full-screen sheet up (the soul
+   * chooser on a phone): sit above it, and squeeze into whatever strip it
+   * leaves. `zIndex` defaults to TUTOR_BUBBLE_Z; `margin` and `clearance` to
+   * the placement's own defaults (see tutorBubblePlacement).
+   */
+  zIndex?: number;
+  margin?: number;
+  clearance?: number;
 }
 
 /** The text so far, and whether all of it is showing. */
@@ -70,6 +79,9 @@ export default function TutorBubble({
   bounds = null,
   onNext,
   nextLabel = 'Next',
+  zIndex = TUTOR_BUBBLE_Z,
+  margin,
+  clearance,
 }: TutorBubbleProps) {
   const reducedMotion = usePrefersReducedMotion();
   const isTouch = useInputMode() === 'touch';
@@ -101,7 +113,7 @@ export default function TutorBubble({
       : null);
   const placement =
     size && area
-      ? placeTutorBubble({ bounds: area, bubble: size, target: targetRect, avoid: avoidRects ?? [] })
+      ? placeTutorBubble({ bounds: area, bubble: size, target: targetRect, avoid: avoidRects ?? [], margin, clearance })
       : null;
 
   // He points once he has finished talking: the pointing pose has one mouth.
@@ -127,7 +139,7 @@ export default function TutorBubble({
         left: placement?.left,
         top: placement?.top,
         visibility: placement ? 'visible' : 'hidden',
-        zIndex: TUTOR_BUBBLE_Z,
+        zIndex,
         boxSizing: 'border-box',
         // On a phone the table has little room: a short line gets a short bubble.
         width: compact ? 'max-content' : 'min(390px, calc(100vw - 24px))',
