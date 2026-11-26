@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
 import { Stage, Layer, Rect, Text, Group, Line, Circle, Image as KonvaImage } from 'react-konva';
 import type Konva from 'konva';
 import KonvaLib from 'konva';
@@ -23,11 +23,22 @@ import { MILL_STAGGER_MS } from '@/app/shared/hooks/dealAnimationCore';
 import { useHandLayoutTween } from '@/app/shared/hooks/useHandLayoutTween';
 import { DealLayer, type DealSpriteSpec } from '@/app/shared/components/DealLayer';
 import {
-  GameCardNode,
+  GameCardNode as BaseGameCardNode,
   CardBackShape,
   cardBackListeners,
   cardBackLoaded,
+  type GameCardNodeProps,
 } from '../../shared/components/GameCardNode';
+import {
+  gateAllowsControl,
+  gateAllowsMove,
+  gateAllowsPickup,
+  type LessonDenied,
+  type LessonGate,
+  type LessonSeat,
+} from '../lesson/lessonGate';
+import { useGatedGameState } from '../lesson/useGatedGameState';
+import type { LessonCanvasHandle, LessonRect } from '../lesson/lessonCanvasHandle';
 import { DeckShuffleEffect, DeckStackUnderlay } from '../../shared/components/DeckStack';
 import { fitDeckStackCardHeight, layoutDeckStack } from '../../shared/layout/deckStack';
 import { useSelectionState, type CardBound } from '../../goldfish/hooks/useSelectionState';
@@ -457,6 +468,31 @@ export function canViewerToggleMeek(
 }
 
 // ---------------------------------------------------------------------------
+// Lesson gate: which cards may be picked up
+// ---------------------------------------------------------------------------
+
+/** The card ids the lesson gate lets the learner pick up; null when the
+ *  table has no gate (every game that is not a lesson). */
+const LessonPickContext = React.createContext<ReadonlySet<string> | null>(null);
+
+/**
+ * Every card on this canvas renders through here, so a lesson gate cannot be
+ * missed at one of the many card render sites: with a gate, a card it does
+ * not name is not draggable at all (it never leaves its place, so there is
+ * nothing to snap back). With no gate this passes straight through.
+ */
+const GameCardNode = React.memo(function GatedGameCardNode(props: GameCardNodeProps) {
+  const pickable = React.useContext(LessonPickContext);
+  if (!pickable) return <BaseGameCardNode {...props} />;
+  return (
+    <BaseGameCardNode
+      {...props}
+      isDraggable={(props.isDraggable ?? true) && pickable.has(props.card.instanceId)}
+    />
+  );
+});
+
+// ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
 
@@ -495,6 +531,17 @@ interface MultiplayerCanvasProps {
    *  pass nothing (the spectator shell) keep the container-height fallback
    *  bit-identical. */
   compactLayout?: boolean;
+  /**
+   * "Learn to play" lessons only; absent in every other game. When present
+   * the table is default-deny: nothing can be picked up, tapped, dropped,
+   * opened, selected, or resolved unless the gate names it (see
+   * app/play/lesson/lessonGate.ts). Reading a card stays open: hover preview,
+   * the loupe, and the full-screen reader on double-click or long-press.
+   */
+  lessonGate?: LessonGate | null;
+  /** Receives the handle an overlay uses to ask where cards and zones are,
+   *  and null on unmount. See app/play/lesson/lessonCanvasHandle.ts. */
+  onLessonHandle?: (handle: LessonCanvasHandle | null) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -516,7 +563,7 @@ function isSoulChooserSeat(mySeat: string, opponentSeat: string, attackerSeat: s
   return mySeat === chooserSeat;
 }
 
-export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSearchModalChange, isTimerVisible, onToggleTimer, getImage, chatScale, setChatScale, resetChatScale, minChatScale, maxChatScale, chatStep, viewerKind = 'player', forgeResolver, compactLayout }: MultiplayerCanvasProps) {
+export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSearchModalChange, isTimerVisible, onToggleTimer, getImage, chatScale, setChatScale, resetChatScale, minChatScale, maxChatScale, chatStep, viewerKind = 'player', forgeResolver, compactLayout, lessonGate, onLessonHandle }: MultiplayerCanvasProps) {
   const { setPreviewCard, isLoupeVisible, isPreviewFlipped } = useCardPreview();
   // Spectators may NEVER drag cards — even visually. Every `isDraggable` site
   // ANDs against this flag.
@@ -581,7 +628,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // one — its subscriptions will match zero rows when effectiveGameId === 0n.
   const playerGameState = useGameState(viewerKind === 'spectator' ? 0n : gameId, forgeResolver);
   const spectatorGameState = useSpectatorGameState(viewerKind === 'spectator' ? gameId : null, forgeResolver);
-  const gameState = viewerKind === 'spectator' ? spectatorGameState : playerGameState;
+  // With a lesson gate every action below asks the gate before it reaches a
+  // reducer (default-deny, see lessonGate.ts). With no gate this is the state
+  // object itself, untouched.
+  const gameState = useGatedGameState(
+    viewerKind === 'spectator' ? spectatorGameState : playerGameState,
+    lessonGate,
+  );
   // Shuffles seen since the game loaded, per deck. A pile animates when its
   // number goes up.
   const deckShuffleTicks = useDeckShuffleTicks(gameState.gameActions, gameState.isActionsReady, [
@@ -591,6 +644,42 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // Solo (Deck Bracket): one human holds both seats, so nothing is hidden and
   // every two-human consent prompt is moot. Spectators never get this.
   const isSolo = viewerKind !== 'spectator' && playerGameState.isSolo;
+  // Lesson: a solo game where a script plays the far seat. That seat's hidden
+  // cards stay hidden, and only the learner's own choices are offered. Every
+  // other one-person behaviour stays keyed on isSolo.
+  const isLesson = viewerKind !== 'spectator' && playerGameState.isLesson;
+  const revealAllSeats = isSolo && !isLesson;
+
+  // ---- Lesson gate (absent outside lessons) ----
+  const lessonGateRef = useRef<LessonGate | null>(lessonGate ?? null);
+  lessonGateRef.current = lessonGate ?? null;
+  /** Set further down (notifyLessonLayout); the drag handlers above it call
+   *  through this so an overlay can follow a card while it is dragged. */
+  const notifyLessonLayoutRef = useRef<() => void>(() => {});
+  const lessonPickable = useMemo(
+    () => (lessonGate ? new Set(lessonGate.moves.map((m) => m.cardId)) : null),
+    [lessonGate],
+  );
+  const lessonMySeat: LessonSeat = playerGameState.myPlayer?.seat === 1n ? 1 : 0;
+  /** The seat behind a zone hit's owner ('shared' has none). */
+  const lessonSeatOfOwner = useCallback(
+    (owner: 'my' | 'opponent' | 'shared'): LessonSeat | undefined =>
+      owner === 'my' ? lessonMySeat : owner === 'opponent' ? (lessonMySeat === 0 ? 1 : 0) : undefined,
+    [lessonMySeat],
+  );
+  const lessonDeny = useCallback((what: LessonDenied) => {
+    lessonGateRef.current?.onDenied?.(what);
+  }, []);
+  // One refusal per attempt: a press that turns into a drag attempt and then
+  // ends as a click on the same card is one "not that one", not three.
+  const lastCardDenyRef = useRef<{ cardId: string; at: number } | null>(null);
+  const lessonDenyCard = useCallback((cardId: string, detail: string) => {
+    const now = performance.now();
+    const last = lastCardDenyRef.current;
+    if (last && last.cardId === cardId && now - last.at < 600) return;
+    lastCardDenyRef.current = { cardId, at: now };
+    lessonDeny({ kind: 'card', cardId, detail });
+  }, [lessonDeny]);
   const {
     myCards,
     opponentCards,
@@ -1333,7 +1422,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   const oppShareHand = gameState.opponentPlayer?.shareHandWithSpectators ?? false;
   const canViewMyReserve =
     !isSpectator || myShareHand || (gameState.myPlayer?.reserveRevealed ?? false);
-  const canViewOppReserve = isSolo || (isSpectator
+  const canViewOppReserve = revealAllSeats || (isSpectator
     ? (oppShareHand || (gameState.opponentPlayer?.reserveRevealed ?? false))
     : (gameState.opponentPlayer?.reserveRevealed ?? false));
 
@@ -1343,7 +1432,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
    *  PRIVATE data, so the same consent rules have to be answered here too.
    *  True = render a card back and never open a reader for it. */
   const isCardFaceHiddenFromViewer = useCallback((card: GameCard): boolean => {
-    if (isSolo) return false;
+    if (revealAllSeats) return false;
     const revealedNow = typeof card.revealUntil === 'number' && card.revealUntil > Date.now();
     if (revealedNow) return false;
     if (card.zone === 'hand') {
@@ -1365,7 +1454,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       card.ownerId,
       { myShareHand, oppShareHand },
     );
-  }, [isSolo, isSpectator, gameState.myPlayer, gameState.opponentPlayer, myShareHand, oppShareHand, canViewMyReserve, canViewOppReserve]);
+  }, [revealAllSeats, isSpectator, gameState.myPlayer, gameState.opponentPlayer, myShareHand, oppShareHand, canViewMyReserve, canViewOppReserve]);
 
   // ---- Stage ref ----
   const stageRef = useRef<Konva.Stage>(null);
@@ -2887,6 +2976,65 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     setSoulDeckPeekState(null);
   }, []);
 
+  // ---- Lesson gate: menus, pile windows and browse sheets never open ----
+  // One chokepoint for every way in (right-click, long-press, pile click or
+  // tap, the toolbar): whatever asked for one of these surfaces, it is closed
+  // again before the browser paints, and the tutor is told. The card reader
+  // is not on this list (reading a card is always allowed), nor is the
+  // deck-drop popup, which only follows a drop the gate allowed.
+  const lessonBlockedSurface: LessonDenied | null = !lessonGate ? null
+    : contextMenu ? { kind: 'menu', cardId: contextMenu.card.instanceId, detail: 'card-menu' }
+    : multiCardContextMenu ? { kind: 'menu', detail: 'multi-card-menu' }
+    : deckMenu ? { kind: 'menu', zone: 'deck', seat: lessonSeatOfOwner('my'), detail: 'deck-menu' }
+    : opponentDeckMenu ? { kind: 'menu', zone: 'deck', seat: lessonSeatOfOwner('opponent'), detail: 'deck-menu' }
+    : browseMyZone ? { kind: 'zone', zone: browseMyZone, seat: lessonSeatOfOwner('my') }
+    : browseOpponentZone ? { kind: 'zone', zone: browseOpponentZone, seat: lessonSeatOfOwner('opponent') }
+    : handMenu ? { kind: 'menu', zone: 'hand', seat: lessonSeatOfOwner('my'), detail: 'zone-menu' }
+    : opponentHandMenu ? { kind: 'menu', zone: 'hand', seat: lessonSeatOfOwner('opponent'), detail: 'zone-menu' }
+    : reserveMenu ? { kind: 'menu', zone: 'reserve', seat: lessonSeatOfOwner('my'), detail: 'zone-menu' }
+    : opponentReserveMenu ? { kind: 'menu', zone: 'reserve', seat: lessonSeatOfOwner('opponent'), detail: 'zone-menu' }
+    : lorMenu ? { kind: 'menu', zone: 'land-of-redemption', seat: lessonSeatOfOwner('my'), detail: 'zone-menu' }
+    : zoneMenu ? { kind: 'menu', zone: 'land-of-bondage', detail: 'zone-menu' }
+    : opponentZoneMenu ? { kind: 'menu', zone: opponentZoneMenu.zone, seat: lessonSeatOfOwner('opponent'), detail: 'zone-menu' }
+    : (notePopover || showDeckSearch || peekState || lookState || exchangeState || boardBrowseOpen
+        || browseSharedLob || browseBattle || opponentPeekState || opponentLookState || soulDeckMenu
+        || browseSoulDeck || soulDeckLookState || soulDeckPeekState)
+      ? { kind: 'menu', detail: 'window' }
+    : null;
+  const lessonBlockedSurfaceKey = lessonBlockedSurface ? JSON.stringify(lessonBlockedSurface) : '';
+  useLayoutEffect(() => {
+    if (!lessonBlockedSurface) return;
+    setContextMenu(null);
+    setMultiCardContextMenu(null);
+    setNotePopover(null);
+    setZoneMenu(null);
+    setDeckMenu(null);
+    setLorMenu(null);
+    setShowDeckSearch(false);
+    setPeekState(null);
+    setLookState(null);
+    setExchangeState(null);
+    setBrowseMyZone(null);
+    setBrowseOpponentZone(null);
+    setBoardBrowseOpen(false);
+    setBrowseSharedLob(false);
+    setBrowseBattle(false);
+    setOpponentZoneMenu(null);
+    setOpponentDeckMenu(null);
+    setOpponentPeekState(null);
+    setOpponentLookState(null);
+    setHandMenu(null);
+    setOpponentHandMenu(null);
+    setReserveMenu(null);
+    setOpponentReserveMenu(null);
+    setSoulDeckMenu(null);
+    setBrowseSoulDeck(false);
+    setSoulDeckLookState(null);
+    setSoulDeckPeekState(null);
+    lessonDeny(lessonBlockedSurface);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lessonBlockedSurfaceKey]);
+
   // ---- moveDeckCardsToZone helper ----
   const moveDeckCardsToZone = useCallback((
     position: 'top' | 'bottom' | 'random',
@@ -3133,6 +3281,27 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     } else {
       cardNodeRefs.current.delete(instanceId);
     }
+  }, []);
+
+  // Face-down cards in the far hand are drawn as plain card backs, outside
+  // the map above. Kept apart so nothing else here ever treats one as a card
+  // node; only the lesson handle's getCardRect reads it.
+  const cardBackNodeRefs = useRef<Map<string, Konva.Group>>(new Map());
+
+  // Lesson gate: the refused card a press (mouse button or finger) began on,
+  // and where. Null when the press began anywhere else.
+  const lessonPressRef = useRef<{ cardId: string; x: number; y: number } | null>(null);
+  const lessonPressedCard = useCallback((target: Konva.Node, x: number, y: number) => {
+    const gate = lessonGateRef.current;
+    if (!gate) return null;
+    let cur: Konva.Node | null = target;
+    while (cur) {
+      for (const [id, node] of cardNodeRefs.current) {
+        if (node === cur) return gateAllowsPickup(gate, id) ? null : { cardId: id, x, y };
+      }
+      cur = cur.getParent();
+    }
+    return null;
   }, []);
 
   // Smooth hand re-layout: when cards enter/leave the hand the remaining
@@ -4295,6 +4464,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         setDragHoverZone(zoneKey);
       }
 
+      notifyLessonLayoutRef.current();
+
       // Multi-card drag: move the single ghost image
       const ghost = dragGhostRef.current;
       if (ghost) {
@@ -4327,6 +4498,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
 
       // Reset drag state
       isDraggingRef.current = false;
+      notifyLessonLayoutRef.current();
       // Delay revealing drag-only overlays (e.g. detach icons) until the
       // SpacetimeDB subscription has a chance to deliver the new posX/posY.
       // Without the delay, the overlay renders from stale state for a frame
@@ -4567,6 +4739,35 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         }
         snapBack();
         return;
+      }
+
+      // Lesson gate: an allowed card may only be put where the gate says.
+      // Anywhere else it goes back where it was, with no reducer call. Checked
+      // before every drop path below (equip, attach, reorder, move, battle).
+      const dropGate = lessonGateRef.current;
+      if (dropGate) {
+        const dropSeat = lessonSeatOfOwner(hit.owner);
+        const refusedId = cardIds.find((id) => !gateAllowsMove(dropGate, id, hit.zone, dropSeat));
+        if (refusedId !== undefined || cardIds.length === 0) {
+          if (followerOffsets && originalPos) {
+            for (const [id, offset] of followerOffsets) {
+              const fNode = cardNodeRefs.current.get(id);
+              if (fNode) {
+                fNode.x(originalPos.x + offset.dx);
+                fNode.y(originalPos.y + offset.dy);
+              }
+            }
+          }
+          snapBack();
+          // Putting a card back down on the zone it came from is not a wrong
+          // answer, so the tutor is not told.
+          const putBack = hit.zone === sourceZone
+            && (hit.zone === 'battle' || hit.owner === (card.ownerId === 'player1' ? 'my' : 'opponent'));
+          if (!putBack) {
+            lessonDeny({ kind: 'drop', cardId: refusedId ?? card.instanceId, zone: hit.zone, seat: dropSeat });
+          }
+          return;
+        }
       }
 
       const targetZone = hit.zone;
@@ -5290,6 +5491,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       gameState,
       counters,
       forgeResolver,
+      lessonSeatOfOwner,
+      lessonDeny,
     ],
   );
 
@@ -5585,6 +5788,98 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     };
   }, [camera, jumpTargets, jumpTo, resetCamera, mpLayout, scale, offsetX, offsetY]);
 
+  // ---- Where things are, for a lesson overlay (onLessonHandle) ----
+  // The handle is created once and reads the latest layout through a ref, so
+  // whoever holds it never has a stale copy.
+  const lessonGeometryRef = useRef({
+    myZones, opponentZones, myHandRect, opponentHandRect, battleBandRect,
+    scale, offsetX, offsetY, mySeat: lessonMySeat, battleCardRelW: 0,
+    showWholeBoard: () => {},
+  });
+  lessonGeometryRef.current = {
+    myZones, opponentZones, myHandRect, opponentHandRect, battleBandRect,
+    scale, offsetX, offsetY, mySeat: lessonMySeat,
+    // The same value battleCardEntries gives battleSideOf.
+    battleCardRelW: battleBandRect && battleBandRect.width > 0 ? rawMain.cardWidth / battleBandRect.width : 0,
+    // What a double-tap on bare board does when zoomed in.
+    showWholeBoard: () => {
+      if (!isTouch) return;
+      const fitTarget = jumpTargets.find((t) => t.id === 'fit');
+      if (fitTarget && fitTarget.rect) jumpToTarget(fitTarget);
+      else { resetCamera(); setActiveJumpId('fit'); }
+    },
+  };
+  const lessonLayoutListenersRef = useRef(new Set<() => void>());
+  const lessonLayoutFrameRef = useRef<number | null>(null);
+  const notifyLessonLayout = useCallback(() => {
+    if (lessonLayoutListenersRef.current.size === 0 || lessonLayoutFrameRef.current !== null) return;
+    lessonLayoutFrameRef.current = requestAnimationFrame(() => {
+      lessonLayoutFrameRef.current = null;
+      for (const listener of [...lessonLayoutListenersRef.current]) listener();
+    });
+  }, []);
+  notifyLessonLayoutRef.current = notifyLessonLayout;
+  const lessonHandle = useMemo<LessonCanvasHandle>(() => {
+    /** The stage's top-left corner in page coordinates. */
+    const stageOrigin = () => {
+      const stage = stageRef.current;
+      if (!stage) return null;
+      const box = stage.container().getBoundingClientRect();
+      return { x: box.left + window.scrollX, y: box.top + window.scrollY };
+    };
+    return {
+      getCardRect: (cardInstanceId): LessonRect | null => {
+        const id = String(cardInstanceId);
+        const node = cardNodeRefs.current.get(id) ?? cardBackNodeRefs.current.get(id);
+        const origin = stageOrigin();
+        if (!node || !origin || !node.getStage() || !node.isVisible()) return null;
+        // Relative to the stage, with the layer's camera transform applied.
+        const r = node.getClientRect({ skipShadow: true, skipStroke: true });
+        return { x: origin.x + r.x, y: origin.y + r.y, width: r.width, height: r.height };
+      },
+      getZoneRect: (zone, seat): LessonRect | null => {
+        const g = lessonGeometryRef.current;
+        const origin = stageOrigin();
+        if (!origin) return null;
+        const mine = seat === g.mySeat;
+        const rect =
+          zone === 'battle' ? g.battleBandRect
+            : zone === 'hand' ? (mine ? g.myHandRect : g.opponentHandRect)
+            : (mine ? g.myZones : g.opponentZones)[zone];
+        if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+        const topLeft = virtualToScreen(rect.x, rect.y, g.scale, g.offsetX, g.offsetY);
+        const bottomRight = virtualToScreen(rect.x + rect.width, rect.y + rect.height, g.scale, g.offsetX, g.offsetY);
+        return {
+          x: origin.x + topLeft.x,
+          y: origin.y + topLeft.y,
+          width: bottomRight.x - topLeft.x,
+          height: bottomRight.y - topLeft.y,
+        };
+      },
+      getBattleCardRelWidth: () => lessonGeometryRef.current.battleCardRelW,
+      showWholeBoard: () => lessonGeometryRef.current.showWholeBoard(),
+      subscribe: (listener) => {
+        lessonLayoutListenersRef.current.add(listener);
+        return () => { lessonLayoutListenersRef.current.delete(listener); };
+      },
+    };
+  }, []);
+  useEffect(() => {
+    if (!onLessonHandle) return;
+    onLessonHandle(lessonHandle);
+    return () => onLessonHandle(null);
+  }, [onLessonHandle, lessonHandle]);
+  // Tell listeners when layout, camera or cards change, and once more after
+  // the table's glides (hand re-layout, battle reflow: 200ms) have settled.
+  useEffect(() => {
+    notifyLessonLayout();
+    const settle = setTimeout(notifyLessonLayout, 280);
+    return () => clearTimeout(settle);
+  }, [notifyLessonLayout, scale, offsetX, offsetY, containerWidth, containerHeight, mpLayout, myCards, opponentCards, cardScale, isSpreadHand]);
+  useEffect(() => () => {
+    if (lessonLayoutFrameRef.current !== null) cancelAnimationFrame(lessonLayoutFrameRef.current);
+  }, []);
+
   // ---- Sidebar pile / LoB long-press (touch) ----
   // Pile menus (deck actions, LoR, token spawn on LoB) opened only via
   // onContextMenu, which iOS never fires for canvas long-presses — so touch
@@ -5643,6 +5938,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   const handleTapMoveCommit = useCallback((move: CommitMove) => {
     const id = BigInt(move.cardId);
     const card = findAnyCardById(move.cardId);
+
+    // Lesson gate: the same rule the drag path applies at drop time.
+    const tapGate = lessonGateRef.current;
+    if (tapGate) {
+      const tapSeat = lessonSeatOfOwner(move.toOwner);
+      if (!gateAllowsMove(tapGate, move.cardId, move.toZone, tapSeat)) {
+        lessonDeny({ kind: 'drop', cardId: move.cardId, zone: move.toZone, seat: tapSeat });
+        return;
+      }
+    }
 
     // Battle drops NEVER transfer ownership (battle spec section 4) and the
     // band is shared table space, so an owner id here would hand the
@@ -5727,7 +6032,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     );
     const db = toDbPos(adjX, adjY, zoneRect, targetOwner, clampOpts);
     moveCard(id, move.toZone, '', String(db.x), String(db.y), targetOwnerId);
-  }, [gameState.myPlayer, gameState.opponentPlayer, moveCard, myZones, opponentZones, myCards, opponentCards, cardWidth, cardHeight, battleBandRect, mpLayout, findAnyCardById]);
+  }, [gameState.myPlayer, gameState.opponentPlayer, moveCard, myZones, opponentZones, myCards, opponentCards, cardWidth, cardHeight, battleBandRect, mpLayout, findAnyCardById, lessonSeatOfOwner, lessonDeny]);
 
   const {
     state: tapMoveState, dispatch: tapMoveDispatch, reset: tapMoveReset,
@@ -5750,6 +6055,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       tapMoveReset();
     }
   }, [tapMoveState, gameStatus, findAnyCardById, gameState.myPlayer, tapMoveReset]);
+
+  // Lesson gate: a card the gate stops naming (the step moved on) is disarmed.
+  useEffect(() => {
+    if (!lessonPickable || tapMoveState.kind !== 'armed') return;
+    if (!lessonPickable.has(tapMoveState.cardId)) tapMoveReset();
+  }, [lessonPickable, tapMoveState, tapMoveReset]);
 
   // Lets global CSS lift the floating toolbar out of the rail's way.
   useEffect(() => {
@@ -5812,6 +6123,23 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           break;
         }
         cur = cur.getParent();
+      }
+    }
+
+    // Lesson gate: a finger that lands on a refused card and travels, with the
+    // board at its fit zoom (where a one-finger pan does nothing), is a
+    // pick-up attempt. Zoomed in, the same gesture pans and is left alone.
+    if (lessonGateRef.current) {
+      if (pointers.length !== 1) {
+        lessonPressRef.current = null;
+      } else if (e.type === 'touchstart') {
+        lessonPressRef.current = lessonPressedCard(e.target as Konva.Node, pointers[0].x, pointers[0].y);
+      } else if (lessonPressRef.current && !isZoomed) {
+        const press = lessonPressRef.current;
+        if (Math.hypot(pointers[0].x - press.x, pointers[0].y - press.y) > LONG_PRESS_MOVE_TOLERANCE) {
+          lessonPressRef.current = null;
+          lessonDenyCard(press.cardId, 'pickup');
+        }
       }
     }
 
@@ -5885,9 +6213,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     // still "Fit" and the button should stay lit.
     if (e.type === 'touchmove' && isZoomed) setActiveJumpId(null);
     onCameraPointers(pointers);
-  }, [isTouch, isZoomed, onCameraPointers, collectPointers]);
+  }, [isTouch, isZoomed, onCameraPointers, collectPointers, lessonPressedCard, lessonDenyCard]);
 
   const handleStageTouchEnd = useCallback((e: Konva.KonvaEventObject<TouchEvent>) => {
+    lessonPressRef.current = null;
     if (!isTouch) return;
     onCameraPointers(collectPointers(e.evt));
     touchStartPtRef.current = null;
@@ -5961,6 +6290,33 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
 
   const handleCardClick = useCallback(
     (card: GameCard, e: Konva.KonvaEventObject<MouseEvent>) => {
+      // Lesson gate: a click or tap on a card the gate does not name is
+      // refused. A named card falls through on touch (the tap arms it for
+      // tap-to-move, whoever owns it); with a mouse a click does nothing more,
+      // so there is no selecting in a lesson.
+      const clickGate = lessonGateRef.current;
+      if (clickGate) {
+        // A right-click also arrives here; its refusal is the menu's.
+        if (!isPrimaryPointer(e.evt)) return;
+        if (!gateAllowsPickup(clickGate, card.instanceId)) {
+          // Touch, with a card already armed: the finger was aimed at the zone
+          // this card happens to sit in (a Hero waiting in the battle zone).
+          // Leave it to the stage tap, which resolves the zone under the tap.
+          if (isTouch && tapMoveStateRef.current.kind === 'armed') return;
+          cardTapHandledRef.current = true;
+          lessonDenyCard(card.instanceId, isTouch ? 'tap' : 'click');
+          return;
+        }
+        if (!isTouch) return;
+        cardTapHandledRef.current = true;
+        tapMoveDispatch({
+          type: 'tapCard',
+          cardId: card.instanceId,
+          zone: card.zone as ZoneId,
+          owner: card.ownerId === 'player1' ? 'my' : 'opponent',
+        });
+        return;
+      }
       // REG pre-game star step: while my selection window is open, clicking a
       // star card in my hand picks it for the reveal instead of touching
       // marquee selection. Ahead of the left-click counter so a second click
@@ -6019,7 +6375,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         clearSelection();
       }
     },
-    [selectedIds, clearSelection, toggleSelect, starWindowOpen, toggleStarPick, isTouch, isSpectator, tapMoveDispatch, isCardFaceHiddenFromViewer],
+    [selectedIds, clearSelection, toggleSelect, starWindowOpen, toggleStarPick, isTouch, isSpectator, tapMoveDispatch, isCardFaceHiddenFromViewer, lessonDenyCard],
   );
 
   const handleCardContextMenu = useCallback(
@@ -6067,11 +6423,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     // GameCardNode calls this immediately before stopDrag(). Marking the drag
     // cancelled here makes the resulting dragend a no-op instead of a move.
     if (isDraggingRef.current) dragCancelledRef.current = true;
+    // Lesson gate: there is no card menu, so a long-press reads the card.
+    if (lessonGateRef.current) {
+      if (!isCardFaceHiddenFromViewer(card)) setReaderCard(card);
+      return;
+    }
     handleCardContextMenu(card, {
       evt: { clientX: p.x, clientY: p.y, preventDefault() {} },
       cancelBubble: false,
     } as unknown as Konva.KonvaEventObject<PointerEvent>);
-  }, [handleCardContextMenu]);
+  }, [handleCardContextMenu, isCardFaceHiddenFromViewer]);
 
   /** The player kept dragging after the long-press menu appeared: they were
    *  aiming, not asking for a menu. Take it back rather than making them
@@ -6082,6 +6443,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
 
   // Double-click toggles meek on any card (yours or an opponent's you control)
   const handleDblClick = useCallback((card: GameCard) => {
+    // Lesson gate: a double-click reads the card (the full-screen reader)
+    // instead of turning it meek. On touch the long-press does that, and a
+    // double-tap is two taps.
+    if (lessonGateRef.current) {
+      if (!isTouch && !isCardFaceHiddenFromViewer(card)) setReaderCard(card);
+      return;
+    }
     if (leftClicksSinceContextMenuRef.current < 2) return;
     // Any player may toggle meek; spectators are read-only.
     if (!canViewerToggleMeek(isSpectator ? 'spectator' : 'player')) return;
@@ -6097,7 +6465,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       isMeek: willBeMeek,
       notes: card.notes,
     });
-  }, [multiplayerActions, setPreviewCard, isSpectator]);
+  }, [multiplayerActions, setPreviewCard, isSpectator, isTouch, isCardFaceHiddenFromViewer]);
   const noopDblClick = useCallback((_card: GameCard) => {}, []);
   const noopContextMenu = useCallback((_card: GameCard, _e: Konva.KonvaEventObject<PointerEvent>) => {}, []);
   const noopMouseEnter = useCallback((_card: GameCard, _e: Konva.KonvaEventObject<MouseEvent>) => {}, []);
@@ -6124,7 +6492,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           isSpectator ? 'spectator' : 'player',
           card.ownerId,
           { myShareHand, oppShareHand },
-          isSolo,
+          revealAllSeats,
         )
       ) {
         setHoveredCard(null);
@@ -6141,7 +6509,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       setHoverReady(false);
       hoverTimerRef.current = setTimeout(() => setHoverReady(true), 250);
     },
-    [startHoverAnimation, isSpectator, myShareHand, oppShareHand, isSolo],
+    [startHoverAnimation, isSpectator, myShareHand, oppShareHand, revealAllSeats],
   );
 
   const handleMouseLeave = useCallback(() => {
@@ -7277,6 +7645,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       // the contextmenu, so the hand Rect's onContextMenu never fires.
       if (!isPrimaryPointer(e.evt) || e.evt.ctrlKey || e.evt.metaKey) return;
 
+      // Lesson gate: no marquee selection. A press on a card the gate does
+      // not name is remembered, so that dragging away from it (the card is
+      // not draggable and stays put) can be reported as a refused pick-up.
+      if (lessonGateRef.current) {
+        lessonPressRef.current = lessonPressedCard(e.target, e.evt.clientX, e.evt.clientY);
+        return;
+      }
+
       // Only start selection on empty canvas (not on cards or clickable zones).
       // Walks target + ancestors; treats anything draggable, named "zone-click",
       // or with a click/tap listener as interactive so we don't swallow the click.
@@ -7312,7 +7688,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       // handleStageMouseUp.
       layer.listening(false);
     },
-    [selectedIds.size, clearSelection, startSelectionDrag],
+    [selectedIds.size, clearSelection, startSelectionDrag, lessonPressedCard],
   );
 
   const handleStageMouseMove = useCallback(
@@ -7322,6 +7698,18 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       mousePosRef.current = clientPos;
       if (hoveredCard) {
         queueMousePos(clientPos);
+      }
+
+      // Lesson gate: a press on a refused card that travels is a pick-up
+      // attempt (see handleStageMouseDown).
+      const press = lessonPressRef.current;
+      if (press) {
+        if ((e.evt.buttons & 1) === 0) {
+          lessonPressRef.current = null;
+        } else if (Math.hypot(clientPos.x - press.x, clientPos.y - press.y) > LONG_PRESS_MOVE_TOLERANCE) {
+          lessonPressRef.current = null;
+          lessonDenyCard(press.cardId, 'pickup');
+        }
       }
 
       if (!isSelectingRef.current) return;
@@ -7338,11 +7726,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         updateSelectionDrag(pos.x, pos.y, allCardBounds, e.evt.shiftKey);
       }
     },
-    [updateSelectionDrag, allCardBounds, isSelectingRef, onRectChangeRef, hoveredCard, queueMousePos],
+    [updateSelectionDrag, allCardBounds, isSelectingRef, onRectChangeRef, hoveredCard, queueMousePos, lessonDenyCard],
   );
 
   const handleStageMouseUp = useCallback(
     (e: Konva.KonvaEventObject<MouseEvent>) => {
+      lessonPressRef.current = null;
       if (!isSelectingRef.current) return;
       endSelectionDrag(e.evt.shiftKey);
       // Re-enable layer listening (silenced in handleStageMouseDown for perf).
@@ -7438,6 +7827,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         onTouchMove={handleStageTouch}
         onTouchEnd={handleStageTouchEnd}
       >
+        {/* Lesson gate: which cards may be picked up (null = no gate). Read by
+            the gated GameCardNode at the top of this file. */}
+        <LessonPickContext.Provider value={lessonPickable}>
         {/* Game layer — all content in 1920x1080 virtual coords */}
         <Layer
           ref={gameLayerRef as any}
@@ -8719,7 +9111,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                 {/* Only the top card drags; the rest of the stack, the count
                     and the label stay where the deck is. */}
                 <Group
-                  draggable={true}
+                  draggable={!lessonGate}
                   onDragStart={handleSoulDeckPileDragStart}
                   onDragEnd={handleSoulDeckPileDragEnd}
                 >
@@ -9426,7 +9818,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               : (revealedReserveCard ?? cards[cards.length - 1]);
             const topReserveCardRevealed = !!revealedReserveCard;
             const showFace = ((zoneKey === 'discard' || zoneKey === 'land-of-redemption' || zoneKey === 'banish') && topCard && !topCard.isFlipped)
-              || (zoneKey === 'reserve' && topCard && (isSolo || oppReserveRevealed || topReserveCardRevealed || (isSpectator && oppShareHand)))
+              || (zoneKey === 'reserve' && topCard && (revealAllSeats || oppReserveRevealed || topReserveCardRevealed || (isSpectator && oppShareHand)))
               || (oppTopDeckRevealed && topCard);
 
             const openOppPileGroupMenu = (pt: { x: number; y: number }) => {
@@ -9722,7 +10114,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                   // but don't render the real card back yet.
                   if (card && oppDealingIds.has(String(card.id))) return null;
                   const nowMicros = BigInt(Date.now()) * 1000n;
-                  if (card && isHandCardFaceVisible(card, oppHandViewerKind, gameState.opponentPlayer, nowMicros, isSolo)) {
+                  if (card && isHandCardFaceVisible(card, oppHandViewerKind, gameState.opponentPlayer, nowMicros, revealAllSeats)) {
                     const gameCard = adaptCard(card, 'player2');
                     return (
                       <GameCardNode
@@ -9752,7 +10144,17 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                     );
                   }
                   return (
-                    <Group key={`opp-hand-${i}`} x={pos.x} y={pos.y}>
+                    <Group
+                      key={`opp-hand-${i}`}
+                      x={pos.x}
+                      y={pos.y}
+                      // Only so the lesson handle can say where this card is
+                      // (getCardRect); a card back takes no part in drags.
+                      ref={card ? (node: Konva.Group | null) => {
+                        if (node) cardBackNodeRefs.current.set(String(card.id), node);
+                        else cardBackNodeRefs.current.delete(String(card.id));
+                      } : undefined}
+                    >
                       <CardBackShape width={oppHandCard.cardWidth} height={oppHandCard.cardHeight} />
                     </Group>
                   );
@@ -10161,6 +10563,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             perfectDrawEnabled={false}
           />
         </Layer>
+        </LessonPickContext.Provider>
       </Stage>
 
       {/* ================================================================
@@ -10403,7 +10806,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           opponentSeat={gameState.opponentPlayer ? String(gameState.opponentPlayer.seat) : ''}
           attackerSeat={gameState.battleAttackerSeat}
           isSpectator={isSpectator}
-          isSolo={isSolo}
+          // Lesson: the chooser shows only when the choice is the learner's
+          // (a script picks for the far seat), so the two-seat rule applies.
+          isSolo={isSolo && !isLesson}
           format={normalizedFormat}
           myPlayerName={gameState.myPlayer?.displayName || 'Player 1'}
           opponentPlayerName={gameState.opponentPlayer?.displayName || 'Player 2'}
@@ -10414,6 +10819,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           onResolveBattle={gameState.resolveBattle}
           onEndBattle={gameState.endBattle}
           onSurrenderSoul={gameState.surrenderSoul}
+          // Lesson gate: a pick the gate refuses is never sent, so the chooser
+          // must not lock itself waiting on it.
+          canPickSoul={lessonGate ? () => {
+            if (gateAllowsControl(lessonGate, 'soul-chooser')) return true;
+            lessonDeny({ kind: 'control', control: 'soul-chooser' });
+            return false;
+          } : undefined}
           holdPhase={gameState.holdPhase}
           compact={useCompactLayout}
           suppressResolution={isTouch && tapMoveState.kind === 'armed'}
@@ -10760,7 +11172,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
 
       {!isSpectator && opponentReserveMenu && (() => {
         // Solo: the reserve is already visible, so "look" replaces "ask to reveal".
-        const oppReserveRevealed = isSolo || (gameState.opponentPlayer?.reserveRevealed ?? false);
+        const oppReserveRevealed = revealAllSeats || (gameState.opponentPlayer?.reserveRevealed ?? false);
         const oppReserveCards = opponentCards['reserve'] ?? [];
         const oppId = gameState.opponentPlayer?.id;
         const randomOppReserveToDiscard = (count: number) => {
@@ -11959,7 +12371,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         !(
           gameState.battleState === 'awaiting-soul' &&
           !isSpectator &&
-          (isSolo || isSoulChooserSeat(
+          ((isSolo && !isLesson) || isSoulChooserSeat(
             gameState.myPlayer ? String(gameState.myPlayer.seat) : '',
             gameState.opponentPlayer ? String(gameState.opponentPlayer.seat) : '',
             gameState.battleAttackerSeat,
@@ -11972,7 +12384,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           activeId={activeJumpId}
           canPanHorizontally={canPanHorizontally}
           onPanHorizontal={panHorizontal}
-          onBrowseBoard={() => { closeAllMenus(); setBoardBrowseOpen(true); }}
+          // Lesson gate: no browse sheets, so no button for them.
+          onBrowseBoard={lessonGate ? undefined : () => { closeAllMenus(); setBoardBrowseOpen(true); }}
           // Portrait: the expanded cluster sat directly on the opponent's
           // hand row (the portrait fit is a card-wide column, so the row is
           // exactly under the top-right dock) and hid it entirely.
@@ -12040,6 +12453,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               : undefined
           }
           wrap={portraitBoard}
+          // Lesson gate: offer only the places the armed card may go.
+          allow={lessonGate && tapMoveState.kind === 'armed'
+            ? (zone, owner) => gateAllowsMove(lessonGate, tapMoveState.cardId, zone, lessonSeatOfOwner(owner))
+            : undefined}
           onPick={(zone, owner) => tapMoveDispatch({ type: 'tapDestinationChip', zone, owner })}
           onCancel={tapMoveReset}
           onSideChange={(s) => tapMoveDispatch({ type: 'setSide', side: s })}

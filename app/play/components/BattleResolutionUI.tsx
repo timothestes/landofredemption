@@ -84,6 +84,10 @@ interface BattleResolutionUIProps {
    *  phase-progress on the attacker's turn, so those need an explicit control. */
   onEndBattle: () => void;
   onSurrenderSoul: (cardInstanceId: bigint) => void;
+  /** Lesson games only: asked before a soul pick is sent. False means the
+   *  pick is not allowed right now, and the chooser stays ready for another
+   *  try instead of locking on a pick that was never sent. */
+  canPickSoul?: () => boolean;
   /** Phase Stops: phase currently holding the turn ('' = no hold). end_battle/
    *  resolve_battle/surrender_soul are all hold-gated server-side for BOTH
    *  players (spec §5.4) — the conclude buttons below are disabled to match
@@ -126,6 +130,7 @@ function ResolutionButton({
   disabled,
   title,
   compact,
+  lessonTarget,
 }: {
   label: string;
   tone: Tone;
@@ -135,10 +140,13 @@ function ResolutionButton({
   title?: string;
   /** Phone layout: tighter padding + smaller type (labels shrink too). */
   compact?: boolean;
+  /** Stable name a "Learn to play" lesson finds this button by. */
+  lessonTarget: string;
 }) {
   const t = TONE_STYLE[tone];
   return (
     <button
+      data-lesson-target={lessonTarget}
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
       title={title}
@@ -201,6 +209,7 @@ function AwaitingSoulUI({
   pendingSoulId,
   setPendingSoulId,
   onSurrenderSoul,
+  canPickSoul,
   onEndBattle,
   compact,
 }: {
@@ -222,6 +231,7 @@ function AwaitingSoulUI({
   pendingSoulId: bigint | null;
   setPendingSoulId: (id: bigint | null) => void;
   onSurrenderSoul: (cardInstanceId: bigint) => void;
+  canPickSoul?: () => boolean;
   /** Bare dispatch (no confirm) — used by both the chooser's own "no souls
    *  left" button above and the non-chooser's escape-hatch button below. */
   onEndBattle: () => void;
@@ -266,6 +276,7 @@ function AwaitingSoulUI({
 
   const handlePick = (cardId: bigint) => {
     if (pendingSoulId !== null) return;
+    if (canPickSoul && !canPickSoul()) return;
     setPendingSoulId(cardId);
     onSurrenderSoul(cardId);
   };
@@ -286,6 +297,7 @@ function AwaitingSoulUI({
     >
       <div
         data-soul-chooser
+        data-lesson-target="soul-chooser"
         style={{
           position: 'absolute',
           // Compact anchors to the container centre — the band midline is a
@@ -512,6 +524,7 @@ export default function BattleResolutionUI({
   onResolveBattle,
   onEndBattle,
   onSurrenderSoul,
+  canPickSoul,
   holdPhase,
   compact,
   suppressResolution,
@@ -561,6 +574,7 @@ export default function BattleResolutionUI({
         pendingSoulId={pendingSoulId}
         setPendingSoulId={setPendingSoulId}
         onSurrenderSoul={onSurrenderSoul}
+        canPickSoul={canPickSoul}
         onEndBattle={onEndBattle}
         compact={compact}
       />
@@ -608,6 +622,7 @@ export default function BattleResolutionUI({
           <ResolutionButton
             label={compact ? BUTTON_COPY['claim-victory'].compactLabel : BUTTON_COPY['claim-victory'].label}
             tone="gold"
+            lessonTarget="win-battle"
             onClick={onResolveBattle}
             disabled={isTurnHeld}
             title={holdTitle}
@@ -618,6 +633,7 @@ export default function BattleResolutionUI({
           <ResolutionButton
             label={compact ? BUTTON_COPY['battle-lost'].compactLabel : BUTTON_COPY['battle-lost'].label}
             tone="red"
+            lessonTarget="battle-lost"
             onClick={onResolveBattle}
             disabled={isTurnHeld}
             title={holdTitle}
@@ -635,6 +651,7 @@ export default function BattleResolutionUI({
           <ResolutionButton
             label={compact ? BUTTON_COPY['end-battle'].compactLabel : BUTTON_COPY['end-battle'].label}
             tone="neutral"
+            lessonTarget="end-battle"
             onClick={onEndBattle}
             disabled={isTurnHeld}
             title={holdTitle}
