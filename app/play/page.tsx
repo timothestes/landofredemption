@@ -35,6 +35,16 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
               <Link href="/sign-up">Create an account</Link>
             </Button>
           </div>
+          <p className="mt-4 text-sm text-muted-foreground">
+            New here?{' '}
+            <Link
+              href="/learn"
+              prefetch={false}
+              className="inline-flex min-h-11 items-center underline underline-offset-2 transition-colors hover:text-foreground"
+            >
+              Learn to play first
+            </Link>
+          </p>
         </div>
       </>
     );

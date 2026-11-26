@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import type { IconType } from "react-icons";
-import { HiMenu, HiDocumentText, HiUserAdd, HiShieldCheck, HiGlobeAlt, HiSparkles, HiCalendar, HiCollection, HiChartBar, HiKey, HiClipboardList, HiShoppingCart, HiPencilAlt, HiNewspaper, HiViewList } from "react-icons/hi";
+import { HiMenu, HiDocumentText, HiUserAdd, HiShieldCheck, HiGlobeAlt, HiSparkles, HiCalendar, HiCollection, HiChartBar, HiKey, HiClipboardList, HiShoppingCart, HiPencilAlt, HiNewspaper, HiViewList, HiAcademicCap } from "react-icons/hi";
 import { GiCrossedSwords, GiAnvil } from "react-icons/gi";
 import { IoClose } from "react-icons/io5";
 import { FaTrophy, FaBookOpen } from "react-icons/fa6";
@@ -35,6 +35,7 @@ export const navLinks: NavLink[] = [
   // Hidden until Nationals 2026 registration reopens next year — re-enable this link and the NATIONALS_CONFIG import above.
   // { href: "/register", label: NATIONALS_CONFIG.adminOnly ? `${NATIONALS_CONFIG.displayName} (Admin Only)` : `${NATIONALS_CONFIG.displayName}`, icon: HiUserAdd, highlight: true },
   { href: "/play", label: "Play", icon: GiCrossedSwords },
+  { href: "/learn", label: "Learn", icon: HiAcademicCap, prefetch: false },
   { href: "/decklist/card-search?new=true", label: "Deck Builder", icon: TbSearch, prefetch: false },
   { href: "/spoilers", label: "Spoilers", icon: HiSparkles },
   { href: "/articles", label: "Articles", icon: HiNewspaper },
@@ -210,7 +211,7 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
                   key={link.href}
                   href={link.href}
                   prefetch={link.prefetch}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
+                  className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors
                     ${isHighlight
                       ? 'border-2 border-primary text-primary hover:bg-primary/10'
                       : isActive(link.href)
@@ -377,7 +378,7 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
             {!hideGameLinks && (
               <Link
                 href="/play"
-                className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
+                className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors
                   ${isActive('/play')
                   ? 'bg-muted text-foreground'
                   : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -392,7 +393,7 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
             <div className="relative">
               <button
                 onClick={toggleTournaments}
-                className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
+                className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors
                   ${isTournamentsOpen || isActive('/tournaments') || isActive('/tracker/tournaments')
                     ? 'bg-muted text-foreground'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -444,7 +445,7 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
                   key={link.href}
                   href={link.href}
                   prefetch={link.prefetch}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
+                  className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors
                     ${isHighlight
                       ? 'border-2 border-primary text-primary hover:bg-primary/10'
                       : isActive(link.href)
@@ -463,7 +464,7 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
               <div className="relative">
                 <button
                   onClick={toggleDecks}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
+                  className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors
                     ${isDecksOpen || isActive('/decklist')
                       ? 'bg-muted text-foreground'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -508,7 +509,7 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
             {/* Spoilers link - after Decks */}
             <Link
               href="/spoilers"
-              className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
+              className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors
                 ${isActive('/spoilers')
                 ? 'bg-muted text-foreground'
                 : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -521,7 +522,7 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
             {/* Articles link - after Spoilers */}
             <Link
               href="/articles"
-              className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
+              className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors
                 ${isActive('/articles')
                 ? 'bg-muted text-foreground'
                 : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -535,7 +536,7 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
             <div className="relative">
               <button
                 onClick={toggleResources}
-                className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
+                className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors
                   ${isResourcesOpen
                     ? 'bg-muted text-foreground'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -612,8 +613,8 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
       {isMobileMenuOpen && (
         <div className="lg:hidden border-t border-border max-h-[calc(100dvh-4rem)] overflow-y-auto">
           <div className="px-2 pt-2 pb-3 space-y-1">
-            {/* Play + Nationals links */}
-            {!hideGameLinks && navLinks.slice(0, 2).map((link) => {
+            {/* Play, Learn and Deck Builder (and Nationals when it is on) */}
+            {!hideGameLinks && navLinks.slice(0, 3).map((link) => {
               if (link.authRequired && !user) return null;
               const Icon = link.icon;
               const isHighlight = link.highlight;
@@ -869,7 +870,7 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
             )}
 
             {/* Rest of nav links (Spoilers) - after Decks */}
-            {navLinks.slice(2).map((link) => {
+            {navLinks.slice(3).map((link) => {
               if (link.authRequired && !user) return null;
               const Icon = link.icon;
               const isHighlight = link.highlight;

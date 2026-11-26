@@ -1,0 +1,228 @@
+'use client';
+
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import Link from 'next/link';
+import { DOCS } from '@/lib/resources';
+import { markLessonDone } from '../lessonProgress';
+import BaboonyTim from './BaboonyTim';
+import { isCompactViewport } from './tutorBubblePlacement';
+import { useViewportSize } from './useViewportSize';
+
+/** Over everything on the table, like its own result modal. */
+const COMPLETE_Z = 900;
+
+export interface LessonCompleteProps {
+  /** Which lesson was finished. Remembered in this browser so /learn can show it as done. */
+  lessonId: string;
+  /** Four or five things the learner just did, one short line each. */
+  learned: string[];
+  /** "Play the lesson again". */
+  onPlayAgain: () => void;
+  /** Tim's closing line. */
+  line?: string;
+}
+
+const LABEL: CSSProperties = {
+  margin: 0,
+  fontFamily: 'var(--font-cinzel), Georgia, serif',
+  fontSize: 10,
+  letterSpacing: '0.18em',
+  textTransform: 'uppercase',
+  color: 'rgba(var(--gf-accent-rgb), 0.7)',
+};
+
+const BODY: CSSProperties = {
+  fontFamily: 'Georgia, serif',
+  fontSize: 14,
+  lineHeight: 1.45,
+  color: 'var(--gf-text)',
+};
+
+function NextStep({
+  title,
+  detail,
+  href,
+  external = false,
+}: {
+  title: string;
+  detail: string;
+  href: string;
+  external?: boolean;
+}) {
+  const [hover, setHover] = useState(false);
+  const style: CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 44,
+    padding: '6px 12px',
+    borderRadius: 6,
+    background: `rgba(var(--gf-accent-rgb), ${hover ? 0.2 : 0.08})`,
+    textDecoration: 'none',
+    transition: 'background 0.14s',
+  };
+  const body: ReactNode = (
+    <>
+      <span>
+        <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontSize: 14, color: 'var(--gf-text-bright)' }}>
+          {title}
+        </span>
+        <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontSize: 12, color: 'var(--gf-text)' }}>
+          {detail}
+        </span>
+      </span>
+      <span aria-hidden style={{ color: 'rgba(var(--gf-accent-rgb), 0.7)', fontSize: 14 }}>
+        {external ? '↗' : '→'}
+      </span>
+    </>
+  );
+  const hoverProps = { onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false) };
+
+  return external ? (
+    <a href={href} target="_blank" rel="noopener noreferrer" style={style} {...hoverProps}>
+      {body}
+    </a>
+  ) : (
+    <Link href={href} prefetch={false} style={style} {...hoverProps}>
+      {body}
+    </Link>
+  );
+}
+
+/**
+ * The lesson's own ending, shown in place of the table's game-over overlay:
+ * a line from Tim, what the learner did, and where to go next.
+ */
+export default function LessonComplete({
+  lessonId,
+  learned,
+  onPlayAgain,
+  line = 'Well done. You rescued three Lost Souls.',
+}: LessonCompleteProps) {
+  const viewport = useViewportSize();
+  const compact = viewport ? isCompactViewport(viewport.width, viewport.height) : false;
+  const [talking, setTalking] = useState(true);
+  const [againHover, setAgainHover] = useState(false);
+
+  useEffect(() => {
+    markLessonDone(lessonId);
+  }, [lessonId]);
+
+  // He says his line, then stands and blinks.
+  useEffect(() => {
+    const id = setTimeout(() => setTalking(false), 1600);
+    return () => clearTimeout(id);
+  }, []);
+
+  return (
+    <div
+      data-lesson-complete
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: COMPLETE_Z,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 12,
+        background: 'rgba(var(--gf-deep-rgb), 0.8)',
+        backdropFilter: 'blur(3px)',
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Lesson complete"
+        style={{
+          boxSizing: 'border-box',
+          width: '100%',
+          maxWidth: 720,
+          maxHeight: '100%',
+          overflowY: 'auto',
+          padding: compact ? '14px 16px' : '24px 28px',
+          background: 'rgba(var(--gf-bg-dark-rgb), 0.97)',
+          border: '1px solid rgba(var(--gf-accent-rgb), 0.4)',
+          borderRadius: 10,
+          boxShadow: '0 8px 48px rgba(0,0,0,0.6), 0 0 0 1px rgba(var(--gf-accent-rgb), 0.08)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 12 : 20 }}>
+          <BaboonyTim variant="standing" talking={talking} size={compact ? 64 : 120} />
+          <div style={{ minWidth: 0 }}>
+            <p style={LABEL}>Lesson complete</p>
+            <h2
+              style={{
+                margin: '6px 0 0',
+                fontFamily: 'var(--font-cinzel), Georgia, serif',
+                fontSize: compact ? 17 : 22,
+                fontWeight: 700,
+                lineHeight: 1.25,
+                color: 'var(--gf-text-bright)',
+              }}
+            >
+              {line}
+            </h2>
+          </div>
+        </div>
+
+        <div
+          style={{
+            marginTop: compact ? 12 : 22,
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+            gap: compact ? '12px 24px' : '20px 32px',
+          }}
+        >
+          <div>
+            <p style={LABEL}>What you learned</p>
+            <ul style={{ ...BODY, margin: '8px 0 0', padding: '0 0 0 18px', listStyle: 'disc' }}>
+              {learned.map((item) => (
+                <li key={item} style={{ marginTop: 3 }}>
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <p style={{ ...BODY, margin: '12px 0 0', color: 'var(--gf-text-bright)' }}>
+              A real game goes to five Lost Souls. This lesson stopped at three.
+            </p>
+          </div>
+
+          <div>
+            <p style={LABEL}>What to do next</p>
+            <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <NextStep title="Practice alone" detail="Play a starter deck by yourself. No account needed." href="/goldfish" />
+              <NextStep title="Read the rules" detail="The official rulebook (PDF)." href={DOCS.reg} external />
+              <NextStep title="Create an account" detail="Build decks and play other people." href="/sign-up" />
+            </div>
+            <button
+              type="button"
+              onClick={onPlayAgain}
+              onMouseEnter={() => setAgainHover(true)}
+              onMouseLeave={() => setAgainHover(false)}
+              style={{
+                marginTop: 12,
+                width: '100%',
+                minHeight: 44,
+                padding: '8px 16px',
+                borderRadius: 4,
+                border: `1px solid rgba(var(--gf-accent-rgb), ${againHover ? 0.75 : 0.45})`,
+                background: `rgba(var(--gf-accent-rgb), ${againHover ? 0.3 : 0.15})`,
+                color: 'var(--gf-text-bright)',
+                fontFamily: 'var(--font-cinzel), Georgia, serif',
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                cursor: 'pointer',
+                transition: 'background 0.14s, border-color 0.14s',
+              }}
+            >
+              Play the lesson again
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
