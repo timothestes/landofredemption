@@ -1,0 +1,265 @@
+// The lesson gate: what the learner may do on the play table right now.
+//
+// A "Learn to play" lesson runs on the real table, and one stray action breaks
+// the script (a draw changes the written card order). So when a gate is
+// present the table is default-deny: nothing can be picked up, dropped,
+// opened or pressed unless the gate names it. Reading a card and "Leave
+// lesson" are never gated.
+//
+// Pure: no React, no SpacetimeDB. MultiplayerCanvas and the play page both
+// read a gate through the helpers here, and every reducer the table can call
+// is judged by judgeGatedCall as a last line of defence.
+//
+// Spec: docs/superpowers/specs/2026-11-25-learn-to-play-lesson-design.md §4.
+
+export type LessonSeat = 0 | 1;
+
+/** A place a card may be put: a zone on one seat's side of the table. Zones
+ *  are the table's own names ('hand', 'territory', 'battle', 'discard',
+ *  'deck', 'reserve', 'banish', 'land-of-bondage', 'land-of-redemption').
+ *  The Field of Battle is one shared band, so `seat` is ignored for 'battle'. */
+export interface LessonDestination {
+  zone: string;
+  seat: LessonSeat;
+}
+
+/** One card the learner may pick up, and where it may be put down. `cardId`
+ *  is the card instance id as a string (String(row.id)). The card may belong
+ *  to either seat. */
+export interface LessonMove {
+  cardId: string;
+  to: readonly LessonDestination[];
+}
+
+/** Controls a gate can switch on. Each is also the control's
+ *  `data-lesson-target` value in the DOM. */
+export type LessonControl =
+  | 'end-turn'      // End Turn (turn bar and toolbar), and Enter on the last phase
+  | 'phase-bar'     // phase chips, the previous/next arrows, Enter for next phase
+  | 'win-battle'    // "Win Battle" (the learner is the attacker)
+  | 'battle-lost'   // "Battle Lost" (the learner is the defender)
+  | 'end-battle'    // "End Battle", and "Decline" in the soul chooser
+  | 'soul-chooser'  // picking a soul in the chooser
+  | 'draw'          // Draw button and the D hotkey
+  | 'shuffle'       // the S hotkey
+  | 'roll';         // Roll button and the R hotkey
+
+/** What the learner tried that the gate refused. */
+export interface LessonDenied {
+  kind:
+    | 'card'      // picked up, tapped or clicked a card that is not in `moves`
+    | 'drop'      // put an allowed card somewhere it may not go
+    | 'zone'      // clicked a pile
+    | 'menu'      // opened a card, deck or zone menu
+    | 'control'   // pressed a control that is not live
+    | 'hotkey'    // pressed a game hotkey that is not live
+    | 'action';   // any other table action
+  cardId?: string;
+  zone?: string;
+  seat?: LessonSeat;
+  /** The control a 'control' or 'hotkey' refusal maps to. */
+  control?: string;
+  /** A short machine-readable note: the hotkey, the menu, the reducer name. */
+  detail?: string;
+}
+
+export interface LessonGate {
+  moves: readonly LessonMove[];
+  /** LessonControl values. Typed as strings so a lesson's own data can be
+   *  passed straight through; an unknown name simply enables nothing. */
+  controls: readonly string[];
+  /** Called once per refused attempt, so the tutor can say "not that one". */
+  onDenied?: (what: LessonDenied) => void;
+}
+
+/** Allows nothing. The table uses this for a lesson until a gate is set. */
+export const LESSON_GATE_CLOSED: LessonGate = { moves: [], controls: [] };
+
+export function gateAllowsPickup(gate: LessonGate, cardId: string): boolean {
+  return gate.moves.some((m) => m.cardId === cardId);
+}
+
+export function gateDestinations(gate: LessonGate, cardId: string): LessonDestination[] {
+  return gate.moves.filter((m) => m.cardId === cardId).flatMap((m) => m.to);
+}
+
+export function gateAllowsMove(
+  gate: LessonGate,
+  cardId: string,
+  zone: string,
+  seat: LessonSeat | undefined,
+): boolean {
+  return gateDestinations(gate, cardId).some(
+    (d) => d.zone === zone && (zone === 'battle' || d.seat === seat),
+  );
+}
+
+export function gateAllowsControl(gate: LessonGate, control: LessonControl): boolean {
+  return gate.controls.includes(control);
+}
+
+// ---------------------------------------------------------------------------
+// The reducer-level judgement
+// ---------------------------------------------------------------------------
+
+/** The little the judgement needs to know about the table. */
+export interface GateTableView {
+  /** Where a card is now, and which seat owns it. */
+  findCard: (cardId: string) => { zone: string; ownerSeat: LessonSeat } | undefined;
+  /** The seat of a player row id, or undefined for anything else ('0' is the
+   *  Paragon shared owner). */
+  seatOfPlayer: (playerId: string) => LessonSeat | undefined;
+  /** The learner's seat. */
+  mySeat: LessonSeat;
+  /** '' | '0' | '1' */
+  battleAttackerSeat: string;
+}
+
+export type GateVerdict =
+  | { allowed: true }
+  /** `denied` is null when the refusal is not worth a word from the tutor
+   *  (an allowed card put back down where it was). */
+  | { allowed: false; denied: LessonDenied | null };
+
+const ALLOW: GateVerdict = { allowed: true };
+
+function judgeMove(
+  gate: LessonGate,
+  view: GateTableView,
+  cardId: string,
+  zone: string,
+  targetOwnerId: string,
+): GateVerdict {
+  if (!gateAllowsPickup(gate, cardId)) {
+    return { allowed: false, denied: { kind: 'card', cardId } };
+  }
+  // An empty targetOwnerId leaves the card with its owner.
+  const seat = targetOwnerId ? view.seatOfPlayer(targetOwnerId) : view.findCard(cardId)?.ownerSeat;
+  if (gateAllowsMove(gate, cardId, zone, seat)) return ALLOW;
+  return { allowed: false, denied: { kind: 'drop', cardId, zone, seat } };
+}
+
+function judgeControl(gate: LessonGate, control: LessonControl): GateVerdict {
+  if (gateAllowsControl(gate, control)) return ALLOW;
+  return { allowed: false, denied: { kind: 'control', control } };
+}
+
+function parseIds(json: unknown): string[] | null {
+  try {
+    const ids = JSON.parse(String(json));
+    return Array.isArray(ids) ? ids.map(String) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether the gate lets the table call a game-state action (a reducer
+ * wrapper from useGameState, by its name there) with these arguments.
+ * Anything not listed is refused: a new table action is off in lessons until
+ * someone decides otherwise here.
+ */
+export function judgeGatedCall(
+  gate: LessonGate,
+  name: string,
+  args: readonly unknown[],
+  view: GateTableView,
+): GateVerdict {
+  switch (name) {
+    case 'moveCard':
+      // (cardInstanceId, toZone, zoneIndex, posX, posY, targetOwnerId)
+      return judgeMove(gate, view, String(args[0]), String(args[1]), String(args[5] ?? ''));
+
+    case 'moveCardsBatch': {
+      // (cardInstanceIds JSON, toZone, positions, targetOwnerId, fromSource)
+      const ids = parseIds(args[0]);
+      if (!ids || ids.length === 0) return { allowed: false, denied: { kind: 'action', detail: name } };
+      for (const id of ids) {
+        const verdict = judgeMove(gate, view, id, String(args[1]), String(args[3] ?? ''));
+        if (!verdict.allowed) return verdict;
+      }
+      return ALLOW;
+    }
+
+    case 'enterBattle':
+      return judgeMove(gate, view, String(args[0]), 'battle', '');
+
+    case 'updateCardPosition': {
+      // A nudge inside the zone the card is already in.
+      const cardId = String(args[0]);
+      const card = view.findCard(cardId);
+      if (card && gateAllowsMove(gate, cardId, card.zone, card.ownerSeat)) return ALLOW;
+      return { allowed: false, denied: null };
+    }
+
+    case 'moveCardToTopOfDeck':
+    case 'moveCardToBottomOfDeck':
+    case 'shuffleCardIntoDeck': {
+      const cardId = String(args[0]);
+      if (!gateAllowsPickup(gate, cardId)) return { allowed: false, denied: { kind: 'card', cardId } };
+      const seat = view.findCard(cardId)?.ownerSeat;
+      if (gateAllowsMove(gate, cardId, 'deck', seat)) return ALLOW;
+      return { allowed: false, denied: { kind: 'drop', cardId, zone: 'deck', seat } };
+    }
+
+    case 'reorderHand':
+    case 'reorderLob': {
+      // Reordering follows a drop back onto the card's own zone.
+      const zone = name === 'reorderHand' ? 'hand' : 'land-of-bondage';
+      const open = gate.moves.some((m) => m.to.some((d) => d.zone === zone && d.seat === view.mySeat));
+      return open ? ALLOW : { allowed: false, denied: null };
+    }
+
+    case 'endTurn':
+      return judgeControl(gate, 'end-turn');
+    case 'setPhase':
+      return judgeControl(gate, 'phase-bar');
+    case 'resolveBattle':
+      // One reducer behind two buttons: the attacker sees "Win Battle", the
+      // defender "Battle Lost".
+      return judgeControl(gate, view.battleAttackerSeat === String(view.mySeat) ? 'win-battle' : 'battle-lost');
+    case 'endBattle':
+      return judgeControl(gate, 'end-battle');
+    case 'surrenderSoul':
+    case 'surrenderLostSoul':
+    case 'rescueLostSoul':
+      return judgeControl(gate, 'soul-chooser');
+    case 'drawCard':
+    case 'drawMultiple':
+      return judgeControl(gate, 'draw');
+    case 'shuffleDeck':
+      return judgeControl(gate, 'shuffle');
+    case 'rollDice':
+      return judgeControl(gate, 'roll');
+
+    default:
+      return { allowed: false, denied: { kind: 'action', detail: name } };
+  }
+}
+
+/**
+ * A stand-in for `actions` whose functions ask the gate first. A refused call
+ * does nothing but tell `onDenied`. `current` is read on every call, so one
+ * wrapper serves the life of the table: build it once and keep it.
+ *
+ * Only function-valued keys present when it is built are wrapped; everything
+ * else on the object is read through untouched by the caller.
+ */
+export function gateActions<T extends object>(
+  names: readonly (keyof T & string)[],
+  current: () => { actions: T; gate: LessonGate; view: GateTableView },
+): Partial<Record<keyof T & string, (...args: unknown[]) => unknown>> {
+  const wrapped: Partial<Record<keyof T & string, (...args: unknown[]) => unknown>> = {};
+  for (const name of names) {
+    wrapped[name] = (...args: unknown[]) => {
+      const { actions, gate, view } = current();
+      const verdict = judgeGatedCall(gate, name, args, view);
+      if (verdict.allowed === false) {
+        if (verdict.denied) gate.onDenied?.(verdict.denied);
+        return undefined;
+      }
+      return (actions[name] as unknown as (...a: unknown[]) => unknown)(...args);
+    };
+  }
+  return wrapped;
+}

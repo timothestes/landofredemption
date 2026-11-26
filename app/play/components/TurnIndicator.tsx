@@ -315,6 +315,9 @@ interface TurnIndicatorProps {
   isSolo?: boolean;
   /** Solo: the deck name of the seat in hand (concede confirm copy). */
   seatInHandName?: string;
+  /** "Learn to play" lesson games only: replaces the exit button and Concede
+   *  with one "Leave lesson" button that calls this. */
+  onLeaveLesson?: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -360,6 +363,7 @@ export default function TurnIndicator({
   onToggleStop,
   isSolo = false,
   seatInHandName,
+  onLeaveLesson,
 }: TurnIndicatorProps) {
   const [showConcedeConfirm, setShowConcedeConfirm] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
@@ -543,6 +547,7 @@ export default function TurnIndicator({
   // leaving no visible way to end the turn.
   const endTurnButton = !readOnly && !pregameStep ? (
     <button
+      data-lesson-target="end-turn"
       onClick={onEndTurn}
       disabled={!isMyTurn || heldAgainstMe}
       title={
@@ -645,8 +650,8 @@ export default function TurnIndicator({
           flexShrink: isTouchBar ? 0 : undefined,
         }}
       >
-      {/* Exit to lobby */}
-      <button
+      {/* Exit to lobby (a lesson has "Leave lesson" on the right instead) */}
+      {!onLeaveLesson && <button
         onClick={() => isFinished ? window.location.href = lobbyPath : setShowLeaveConfirm(true)}
         title="Back to lobby"
         style={{
@@ -677,7 +682,7 @@ export default function TurnIndicator({
           <polyline points="8 17 3 12 8 7" />
           <line x1="3" y1="12" x2="15" y2="12" />
         </svg>
-      </button>
+      </button>}
 
       {/* Touch-only compact turn chip. On pointer the TURN N / NAME's-turn
           block is a canvas overlay, but on touch that overlay sits under
@@ -1015,6 +1020,7 @@ export default function TurnIndicator({
             set, so it is a false affordance, and hiding only one of the pair
             leaves the pre-game chips visually off-centre. */}
         {!pregameStep && <button
+          data-lesson-target="phase-prev"
           onClick={readOnly ? undefined : handlePrevPhase}
           disabled={readOnly || !isMyTurn || isFirstPhase || heldAgainstMe}
           title="Previous phase"
@@ -1037,6 +1043,7 @@ export default function TurnIndicator({
 
         <div
           ref={phaseRowRef}
+          data-lesson-target="phase-bar"
           style={{
             position: 'relative',
             display: 'flex',
@@ -1228,6 +1235,7 @@ export default function TurnIndicator({
         {/* Next phase / End Turn arrow. Hidden during the pre-game: the turn
             machinery is server-gated there, so it would be a false affordance. */}
         {!pregameStep && <button
+          data-lesson-target="phase-next"
           onClick={readOnly ? undefined : handleNextPhase}
           disabled={readOnly || !isMyTurn || heldAgainstMe}
           title={isLastPhase ? 'End turn' : 'Next phase'}
@@ -1449,6 +1457,37 @@ export default function TurnIndicator({
             }}
           >
             Claim Victory
+          </button>
+        )}
+        {onLeaveLesson && (
+          <button
+            data-lesson-target="leave-lesson"
+            onClick={onLeaveLesson}
+            title="End the lesson"
+            style={{
+              padding: isTouchBar ? '5px 8px' : '5px 12px',
+              background: 'transparent',
+              border: '1px solid rgba(var(--gf-border-rgb), 0.5)',
+              borderRadius: 4,
+              cursor: 'pointer',
+              fontFamily: 'var(--font-cinzel), Georgia, serif',
+              fontSize: FZ.ui,
+              letterSpacing: '0.07em',
+              textTransform: 'uppercase',
+              color: 'rgba(var(--gf-text-bright-rgb), 0.75)',
+              transition: 'background 0.15s, border-color 0.15s, color 0.15s',
+              whiteSpace: 'nowrap',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = 'rgba(var(--gf-accent-rgb), 0.12)';
+              e.currentTarget.style.color = 'var(--gf-text-bright)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = 'transparent';
+              e.currentTarget.style.color = 'rgba(var(--gf-text-bright-rgb), 0.75)';
+            }}
+          >
+            Leave lesson
           </button>
         )}
         {!isFinished && !disconnectTimeoutFired && onConcede && !readOnly && (

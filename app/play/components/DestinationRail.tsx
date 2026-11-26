@@ -23,6 +23,8 @@ interface DestinationRailProps {
    *  tall portrait column has the vertical room the landscape hand strip
    *  doesn't. */
   wrap?: boolean;
+  /** Lesson games only: keep just the destinations this allows. */
+  allow?: (zone: ZoneId, owner: ZoneOwner) => boolean;
   onPick: (zone: ZoneId, owner: ZoneOwner) => void;
   onCancel: () => void;
   /** The segmented Mine/Theirs/Shared control drives the armed state's `side`
@@ -59,7 +61,7 @@ function label(zone: ZoneId): string {
  * the camera happens to be showing.
  */
 export function DestinationRail({
-  state, format, cardName, isLostSoul = false, handBandHeight = 0, wrap = false, onPick, onCancel, onSideChange,
+  state, format, cardName, isLostSoul = false, handBandHeight = 0, wrap = false, allow, onPick, onCancel, onSideChange,
 }: DestinationRailProps) {
   // The side lives in the tap-to-move reducer (tapCard resets it to 'my', so
   // the rail never opens on a stale tab from the previous move).
@@ -70,7 +72,7 @@ export function DestinationRail({
     return legalDestinations(state.sourceZone, state.sourceOwner, format, { isLostSoul });
   }, [state, format, isLostSoul]);
 
-  const visible = destinations.filter((d) => d.owner === side);
+  const visible = destinations.filter((d) => d.owner === side && (!allow || allow(d.zone, d.owner)));
   const hasShared = destinations.some((d) => d.owner === 'shared');
   const sides: ZoneOwner[] = hasShared ? ['my', 'opponent', 'shared'] : ['my', 'opponent'];
 

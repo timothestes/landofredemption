@@ -58,6 +58,11 @@ import { resolveWinnerSeat, soulsBySeat } from '@/app/play/lib/bracketResult';
 import { loadBracketSeatDeckAction, recordBracketGameResultAction, setBracketGameHostSideAction, startBracketGameAction } from '@/app/brackets/actions';
 import BracketGameOverOverlay, { type BracketSeriesOutcome } from '@/app/play/components/BracketGameOverOverlay';
 import { BracketRecoveryScreen, type BracketRecoveryReason } from '@/app/play/components/BracketRecoveryScreen';
+import { LessonLayer, type LessonTableActions } from '@/app/play/lesson/LessonLayer';
+import { LESSON_HOME_PATH, getLessonSetup } from '@/app/play/lesson/lessonHost';
+import { LESSON_GATE_CLOSED, gateAllowsControl, type LessonGate } from '@/app/play/lesson/lessonGate';
+import { useGatedGameState } from '@/app/play/lesson/useGatedGameState';
+import type { LessonCanvasHandle } from '@/app/play/lesson/lessonCanvasHandle';
 
 // Konva requires browser APIs — lazy-load to avoid SSR issues
 const MultiplayerCanvas = dynamic(
@@ -71,7 +76,12 @@ const MultiplayerCanvas = dynamic(
 const SESSION_KEY_PREFIX = 'stdb_game_params_';
 
 interface GameParams {
-  role: 'create' | 'join' | 'solo';
+  /** 'lesson' is a "Learn to play" lesson: a solo game with a scripted far
+   *  seat, open to signed-out visitors. Its decks come from `lessonId`
+   *  (app/play/lesson/lessonHost.ts), and the user fields are empty. */
+  role: 'create' | 'join' | 'solo' | 'lesson';
+  /** Lesson only. */
+  lessonId?: string;
   deckId: string;
   displayName: string;
   supabaseUserId: string;
@@ -336,9 +346,27 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   const [forgeResolver, setForgeResolver] = useState<ForgeResolverMap | null>(null);
   const [forgeDeckMeta, setForgeDeckMeta] = useState<{ paragon: string; format: string } | null>(null);
 
+  // Lesson: both decks are bundled with the site. Nothing is fetched, and no
+  // server action runs, so this works with no account.
+  const isLessonRole = gameParams?.role === 'lesson';
+  const lessonId = isLessonRole ? gameParams?.lessonId ?? '' : '';
+  const lessonSetup = useMemo(() => (isLessonRole ? getLessonSetup(lessonId) : null), [isLessonRole, lessonId]);
+  // True once create_lesson_game has been applied. Until then a game under
+  // this code is the previous sitting's, which that same call deletes.
+  const [lessonCreated, setLessonCreated] = useState(false);
+
   useEffect(() => {
     if (!gameParams || deckData !== null) return;
     let cancelled = false;
+    if (gameParams.role === 'lesson') {
+      if (!lessonSetup) {
+        setLifecycle('error');
+        return;
+      }
+      setDeckDataB(lessonSetup.deckDataOpponent);
+      setDeckData(lessonSetup.deckDataLearner);
+      return;
+    }
     if (gameParams.isForge) {
       loadForgeDeckForGame(gameParams.deckId)
         .then((r) => {
@@ -395,7 +423,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
         });
     }
     return () => { cancelled = true; };
-  }, [gameParams, deckData]);
+  }, [gameParams, deckData, lessonSetup]);
 
   useEffect(() => {
     if (!deckLoadError) return;
@@ -405,7 +433,28 @@ function GameInner({ code, isConnected }: GameInnerProps) {
 
   // Must be declared before the reducer effect so isGamesReady is available
   // in the dependency array (which is evaluated during render).
-  const gameState = useGameState(gameId ?? BigInt(0), forgeResolver);
+  const rawGameState = useGameState(gameId ?? BigInt(0), forgeResolver);
+
+  // ---- Lesson game ("Learn to play") ----
+  // The gate says what the learner may do right now. A lesson's table is
+  // closed (nothing allowed) until the lesson layer sets one; every other
+  // game has no gate at all. With a gate, every action on `gameState` below
+  // asks it first (app/play/lesson/lessonGate.ts), so the toolbar, the turn
+  // bar and the hotkeys are default-deny without each needing its own check.
+  const isLesson = isLessonRole || rawGameState.isLesson;
+  const [lessonGate, setLessonGate] = useState<LessonGate | null>(null);
+  const activeLessonGate = isLesson ? (lessonGate ?? LESSON_GATE_CLOSED) : undefined;
+  const [lessonCanvas, setLessonCanvas] = useState<LessonCanvasHandle | null>(null);
+  const gameState = useGatedGameState(rawGameState, activeLessonGate);
+  // Latched when the lesson's table first has everything it needs (the Game,
+  // SoloGame and LessonGame rows). `lessonEnded` is the other end: the game
+  // was there and has been deleted (end_lesson_game).
+  const [lessonTableReady, setLessonTableReady] = useState(false);
+  const lessonRowsPresent = !!rawGameState.game && rawGameState.isSolo && rawGameState.isLesson;
+  useEffect(() => {
+    if (isLessonRole && lessonRowsPresent) setLessonTableReady(true);
+  }, [isLessonRole, lessonRowsPresent]);
+  const lessonEnded = isLessonRole && lessonTableReady && !rawGameState.game;
 
   // End Turn guard (spec §8): TurnIndicator's onEndTurn, GameToolbar's
   // onEndTurn, and the Enter-key hotkey (onAdvancePhase below) all dispatch
@@ -415,12 +464,15 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   // showConcedeConfirm is local to Concede only). Reuses the
   // reloadDeckConfirm modal's visual idiom, rendered near it below.
   const requestEndTurn = useCallback(() => {
-    if (gameState.game?.battleState === 'awaiting-soul') {
+    // Lesson: a refused End Turn is refused before the confirm, not after it.
+    const confirmFirst = gameState.game?.battleState === 'awaiting-soul'
+      && (!activeLessonGate || gateAllowsControl(activeLessonGate, 'end-turn'));
+    if (confirmFirst) {
       setShowBattleEndTurnConfirm(true);
     } else {
       gameState.endTurn();
     }
-  }, [gameState.game?.battleState, gameState.endTurn]);
+  }, [gameState.game?.battleState, gameState.endTurn, activeLessonGate]);
 
   const isForge = gameParams?.isForge === true || gameState.isForgeGame;
 
@@ -481,8 +533,9 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   const overlayTurnBar = compactTouchShell;
 
   // Where "Back to lobby" / exit / stale-game redirects land. Forge games
-  // return to the Forge play lobby; everyone else to the public play lobby.
-  const lobbyPath = isForge ? '/forge/play' : '/play';
+  // return to the Forge play lobby, a lesson to the Learn page; everyone else
+  // to the public play lobby.
+  const lobbyPath = isLesson ? LESSON_HOME_PATH : isForge ? '/forge/play' : '/play';
 
   // Forge resolver fetch — loads the viewer's RLS-granted card text/art map
   // once we know this is a forge game. Fetched once and cached in state.
@@ -669,6 +722,57 @@ function GameInner({ code, isConnected }: GameInnerProps) {
     }
   }, [conn, gameId]);
 
+  // ---- Lesson: ending the game, and the script's reducer calls ----
+  // Delete the lesson game and all of its rows. Resolves once the server has
+  // done it, or after a few seconds if the server never answers, so nothing
+  // that awaits it can hang (the stale-game cleanup removes it later).
+  const endLesson = useCallback(async () => {
+    if (!conn || gameId === null) return;
+    await Promise.race([
+      Promise.resolve(conn.reducers.endLessonGame({ gameId })).catch((e: unknown) => {
+        console.error('Could not end the lesson game:', e);
+      }),
+      new Promise((resolve) => setTimeout(resolve, 4000)),
+    ]);
+  }, [conn, gameId]);
+
+  const leaveLesson = useCallback(() => {
+    setIsLeaving(true);
+    void endLesson().then(() => router.push(LESSON_HOME_PATH));
+  }, [endLesson, router]);
+
+  // Straight to the reducers: the script plays the far seat, which the gate
+  // (the learner's leash) must not stop.
+  const lessonPlayersRef = useRef<Array<{ id: bigint; seat: bigint }>>([]);
+  lessonPlayersRef.current = rawGameState.allPlayers.filter((p) => p.gameId === gameId);
+  const lessonActions = useMemo<LessonTableActions | null>(() => {
+    if (!conn || gameId === null) return null;
+    const done = (call: unknown): Promise<void> => Promise.resolve(call).then(() => undefined);
+    return {
+      moveCard: (cardId, toZone, posX, posY, toSeat) => {
+        let targetOwnerId = '';
+        if (toSeat !== null) {
+          const owner = lessonPlayersRef.current.find((p) => Number(p.seat) === toSeat);
+          if (!owner) return Promise.reject(new Error(`No player in seat ${toSeat}`));
+          targetOwnerId = String(owner.id);
+        }
+        return done(conn.reducers.moveCard({
+          gameId, cardInstanceId: BigInt(cardId), toZone, zoneIndex: '', posX, posY, targetOwnerId,
+        }));
+      },
+      enterBattle: (cardId, posX, posY) =>
+        done(conn.reducers.enterBattle({ gameId, cardInstanceId: BigInt(cardId), posX, posY })),
+      resolveBattle: () => done(conn.reducers.resolveBattle({ gameId })),
+      endBattle: () => done(conn.reducers.endBattle({ gameId })),
+      surrenderSoul: (cardId) => done(conn.reducers.surrenderSoul({ gameId, cardInstanceId: BigInt(cardId) })),
+      rescueLostSoul: (cardId) => done(conn.reducers.rescueLostSoul({ gameId, cardInstanceId: BigInt(cardId) })),
+      setPhase: (phase) => done(conn.reducers.setPhase({ gameId, phase })),
+      endTurn: () => done(conn.reducers.endTurn({ gameId })),
+      moveCardToTopOfDeck: (cardId) =>
+        done(conn.reducers.moveCardToTopOfDeck({ gameId, cardInstanceId: BigInt(cardId) })),
+    };
+  }, [conn, gameId]);
+
   // Track unread chat messages at this level so the count survives ChatPanel
   // unmounting when the right panel collapses.
   const [unreadChatCount, setUnreadChatCount] = useState(0);
@@ -787,15 +891,18 @@ function GameInner({ code, isConnected }: GameInnerProps) {
     onToggleSpreadHand: toggleSpreadHand,
     onToggleLoupe: toggleLoupe,
     onAdvancePhase: requestEndTurn,
-    onUndo: handleUndo,
+    // Lesson: no undo. The other game hotkeys run through the gated
+    // `gameState` above, so D, S, R and Enter are refused unless allowed.
+    onUndo: isLesson ? undefined : handleUndo,
   });
 
   // Solo (Deck Bracket): W swaps the seat in hand. A separate listener, not
-  // useGameHotkeys, so goldfish and two-human games are untouched.
+  // useGameHotkeys, so goldfish and two-human games are untouched. Not in a
+  // lesson: the learner keeps one seat.
   const isSoloGame = gameState.isSolo;
   const swapSeat = gameState.swapSeat;
   useEffect(() => {
-    if (!isSoloGame || lifecycle !== 'playing') return;
+    if (!isSoloGame || isLesson || lifecycle !== 'playing') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'w' && e.key !== 'W') return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -806,7 +913,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isSoloGame, lifecycle, swapSeat]);
+  }, [isSoloGame, isLesson, lifecycle, swapSeat]);
 
   // Once subscription data is ready, call the appropriate reducer once.
   // Gate on BOTH Game and Player subscriptions being applied. Game alone isn't
@@ -844,6 +951,35 @@ function GameInner({ code, isConnected }: GameInnerProps) {
     // Solo needs both decks, and the identity for the reconnect check below
     // (a solo game whose Player rows aren't ours was started on another device).
     if (gameParams.role === 'solo' && (deckDataB === null || !gameState.identityHex)) return;
+
+    // Lesson: always a fresh game. A lesson does not resume (the tutor starts
+    // from the first step on every mount), so a game left under this code by
+    // an earlier sitting is never reused: create_lesson_game deletes this
+    // identity's earlier lesson games before it makes the new one, which also
+    // frees the code. No reconnect check, no deck loading, no bracket.
+    if (gameParams.role === 'lesson') {
+      if (!lessonSetup) return;
+      didCallReducer.current = true;
+      setLifecycle('creating');
+      conn.reducers.createLessonGame({
+        code,
+        lessonId: lessonSetup.lessonId,
+        displayNameLearner: lessonSetup.displayNameLearner,
+        displayNameOpponent: lessonSetup.displayNameOpponent,
+        deckDataLearner: lessonSetup.deckDataLearner,
+        deckDataOpponent: lessonSetup.deckDataOpponent,
+        handSizeLearner: BigInt(lessonSetup.handSizeLearner),
+        handSizeOpponent: BigInt(lessonSetup.handSizeOpponent),
+        firstSeat: BigInt(lessonSetup.firstSeat),
+      }).then(
+        () => setLessonCreated(true),
+        (e: unknown) => {
+          console.error('Could not start the lesson:', e);
+          setLifecycle('error');
+        },
+      );
+      return;
+    }
 
     didCallReducer.current = true;
 
@@ -1042,7 +1178,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
       setErrorMessage(e instanceof Error ? e.message : 'Failed to initialize game');
       setLifecycle('error');
     }
-  }, [gameState.isGamesReady, gameState.isPlayersReady, conn, code, gameParams, deckData, gameState.identityHex, forgeDeckMeta, deckDataB, soloParagons, bracketParagon]);
+  }, [gameState.isGamesReady, gameState.isPlayersReady, conn, code, gameParams, deckData, gameState.identityHex, forgeDeckMeta, deckDataB, soloParagons, bracketParagon, lessonSetup]);
 
   // Also get raw game list to find our game by code before we know the ID
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -1050,6 +1186,8 @@ function GameInner({ code, isConnected }: GameInnerProps) {
 
   useEffect(() => {
     if (gameId !== null) return; // Already discovered
+    // Lesson: wait for this sitting's game (see lessonCreated).
+    if (isLessonRole && !lessonCreated) return;
     const { allGames } = gameState;
     if (!allGames) return;
     const gamesWithCode = allGames.filter((g: any) => g.code === code);
@@ -1063,7 +1201,16 @@ function GameInner({ code, isConnected }: GameInnerProps) {
       console.log('[game-debug] discovery — selected game:', String(found.id), 'status:', found.status);
       setGameId(found.id);
     }
-  }, [gameState.allGames, code, gameId]);
+  }, [gameState.allGames, code, gameId, isLessonRole, lessonCreated]);
+
+  // Lesson: the server never answered (unreachable, or the create call was
+  // lost). Stop waiting and offer a retry. If the game does turn up later, the
+  // lifecycle sync below takes the table out of the error state by itself.
+  useEffect(() => {
+    if (!isLessonRole || lifecycle !== 'creating') return;
+    const timeout = setTimeout(() => setLifecycle('error'), 15000);
+    return () => clearTimeout(timeout);
+  }, [isLessonRole, lifecycle]);
 
   // Fast detection: once subscription data arrives and we're still 'joining',
   // check if a game with our code exists. If not, fail immediately.
@@ -1381,8 +1528,42 @@ function GameInner({ code, isConnected }: GameInnerProps) {
           style={{ background: 'radial-gradient(ellipse 90% 85% at 50% 50%, transparent 60%, rgba(0,0,0,0.85) 100%)' }}
         />
         <p className="relative z-10 font-cinzel text-sm tracking-wide text-amber-200/70">
-          Returning to lobby...
+          {isLesson ? 'Leaving the lesson...' : 'Returning to lobby...'}
         </p>
+      </div>
+    );
+  }
+
+  // Lesson: one plain state for "the server is unreachable", "the create call
+  // was rejected" and "no such lesson". No sign-in prompt, no lobby link. The
+  // retry reloads the page: the session parameters are still there, and a
+  // reload also gets a fresh connection.
+  if (lifecycle === 'error' && isLessonRole) {
+    return (
+      <div className="fixed inset-0 flex flex-col items-center justify-center bg-black">
+        <div
+          className="absolute inset-0 bg-cover bg-no-repeat opacity-40"
+          style={{ backgroundImage: gameBackground, backgroundPosition: 'center 70%' }}
+        />
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{ background: 'radial-gradient(ellipse 90% 85% at 50% 50%, transparent 60%, rgba(0,0,0,0.85) 100%)' }}
+        />
+        <div
+          data-lesson-start-error
+          className="relative z-10 rounded-xl border border-[rgba(var(--gf-border-rgb),0.3)] bg-black/60 backdrop-blur-sm p-8 text-center max-w-sm mx-4"
+        >
+          <p className="text-base font-semibold font-cinzel text-amber-200/90">
+            The lesson can&apos;t start right now.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-6 inline-block rounded border border-[rgba(var(--gf-accent-rgb),0.45)] bg-[rgba(var(--gf-accent-rgb),0.15)] px-5 py-2.5 font-cinzel text-xs font-bold uppercase tracking-wider text-amber-200/90 hover:bg-[rgba(var(--gf-accent-rgb),0.25)] transition-colors"
+          >
+            Try again
+          </button>
+        </div>
       </div>
     );
   }
@@ -1496,7 +1677,11 @@ function GameInner({ code, isConnected }: GameInnerProps) {
 
   // Solo: hold the loading screen until the SoloGame row lands (it can apply a
   // frame after the Game row) so the table never renders without a seat in hand.
-  const awaitingSolo = gameParams?.role === 'solo' && !gameState.isSolo;
+  // A lesson waits for its LessonGame row the same way, once: after the game
+  // has been ended the rows are gone again, and that is not "still loading".
+  const awaitingSolo =
+    (gameParams?.role === 'solo' && !gameState.isSolo) ||
+    (isLessonRole && !lessonTableReady);
 
   if (lifecycle === 'creating' || lifecycle === 'joining' || (!isConnected && !isActive) || awaitingSolo) {
     return (
@@ -1806,6 +1991,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
       myPlayerId={gameState.myPlayer?.id ?? BigInt(0)}
       onSendChat={gameState.sendChat}
       hideChat={gameState.isSolo}
+      hideLog={isLesson}
       playerNames={playerNameMap}
       chatScale={chatScale}
       unreadChatCount={unreadChatCount}
@@ -1952,8 +2138,11 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   }
 
   // lifecycle === 'finished' — show canvas (frozen) with GameOverOverlay on top,
-  // or render the overlay standalone if canvas data is unavailable.
-  if (lifecycle === 'finished') {
+  // or render the overlay standalone if canvas data is unavailable. Not for a
+  // lesson: it has no game-over overlay, rematch or Play Again of the table's
+  // own (the lesson layer shows its completion screen), so a lesson game falls
+  // through to the table below whatever its status.
+  if (lifecycle === 'finished' && !isLesson) {
     const { label: endLabel, winnerName } = deriveEndReason(gameState.gameActions, gameState.myPlayer);
     // "Opponent left" — either the 5-min disconnect timeout fired, or the
     // opponent has dropped presence (explicitly left to lobby, closed tab, etc.).
@@ -2246,6 +2435,38 @@ function GameInner({ code, isConnected }: GameInnerProps) {
     );
   }
 
+  // The slot for the lesson layer (tutor, bubble, highlight, completion
+  // screen, and the script that plays the far seat). Keyed, and under a root
+  // <div> in both returns below, so it keeps its state when the game is
+  // ended and the table goes away.
+  const lessonLayer = isLesson && lessonActions ? (
+    <LessonLayer
+      key="lesson-layer"
+      lessonId={lessonId}
+      gameState={gameState}
+      actions={lessonActions}
+      canvas={lessonCanvas}
+      setGate={setLessonGate}
+      endLesson={endLesson}
+    />
+  ) : null;
+
+  // Lesson over and its game deleted (endLesson): the table has nothing left
+  // to show, so only the backdrop and the lesson layer remain.
+  if (lessonEnded) {
+    return (
+      <div
+        data-lesson-ended
+        style={{
+          display: 'flex', width: '100vw', height: '100dvh', backgroundColor: '#000',
+          backgroundImage: gameBackground, backgroundSize: 'cover', backgroundPosition: 'center',
+        }}
+      >
+        {lessonLayer}
+      </div>
+    );
+  }
+
   // lifecycle === 'playing' — two-column layout: canvas + right panel (preview + chat)
   return (
     <div style={{
@@ -2278,7 +2499,10 @@ function GameInner({ code, isConnected }: GameInnerProps) {
             pregameStep={pregameStep}
             onSetPhase={gameState.setPhase}
             onEndTurn={requestEndTurn}
-            onConcede={gameState.resignGame}
+            // Lesson: "Leave lesson" takes the place of the exit button and
+            // Concede. It is never gated.
+            onConcede={isLesson ? undefined : gameState.resignGame}
+            onLeaveLesson={isLesson ? leaveLesson : undefined}
             onRequestPriority={() => gameState.requestZoneSearch('action-priority')}
             hasPendingPriority={gameState.zoneSearchRequests.some(
               (r: any) => r.zone === 'action-priority' && r.status === 'pending' && r.requesterId === gameState.myPlayer?.id
@@ -2302,7 +2526,10 @@ function GameInner({ code, isConnected }: GameInnerProps) {
         </div>
         <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
           {gameId !== null && (
-            <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} undoStack={undoStack} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
+            // Lesson: no load-deck item in the gear menu and no undo stack; the
+            // gate makes the table default-deny, and the handle tells the lesson
+            // layer where cards and zones are.
+            <MultiplayerCanvas gameId={gameId} onLoadDeck={isLesson ? undefined : () => setShowReloadDeckPicker(true)} undoStack={isLesson ? undefined : undoStack} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} lessonGate={activeLessonGate} onLessonHandle={isLesson ? setLessonCanvas : undefined} />
           )}
           <ImageLoadingGate open={!imagesGateOpen} progress={imageLoadProgress} />
           {/* Quick action toolbar — floating above hand area */}
@@ -2362,6 +2589,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
             soloSeat={gameState.isSolo
               ? { deckName: gameState.myPlayer?.displayName ?? '', onSwap: gameState.swapSeat }
               : undefined}
+            lesson={isLesson}
           />
           <EmoteOverlay emotes={gameState.emotes} myPlayerId={gameState.myPlayer?.id ?? null} />
           <GameToastContainer />
@@ -2379,15 +2607,19 @@ function GameInner({ code, isConnected }: GameInnerProps) {
         </div>
       </div>
 
-      {/* Right panel — preview on top, chat below */}
-      {rightPanel}
+      {/* Right panel — preview on top, chat below. A lesson has no chat and no
+          log, which leaves the card preview; on touch that is hidden too (the
+          reader takes its place), so there is no panel at all. */}
+      {isLesson && shellInputMode === 'touch' ? null : rightPanel}
+
+      {lessonLayer}
 
       {/* Paragon drawer — self-hides when paragons list is empty. Rendered at
           the top level so it's a DOM sibling to the Konva canvas, not inside. */}
       <ParagonDrawer paragons={paragonEntries} />
 
-      {/* Deck reload picker */}
-      {isForge ? (
+      {/* Deck reload picker (never in a lesson) */}
+      {isLesson ? null : isForge ? (
         <ForgeDeckPickerModal
           open={showReloadDeckPicker}
           onOpenChange={setShowReloadDeckPicker}
