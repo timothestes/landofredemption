@@ -1,0 +1,243 @@
+[
+  {
+    "key": "othniel",
+    "source": { "imgFile": "Othniel_(A)", "crop": { "x": 33, "y": 56, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Othniel", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 4, "toughness": 4, "reference": "Judges 3:9",
+      "scripture": "And when the children of Israel cried unto the Lord, the Lord raised up a deliverer to the children of Israel, who delivered them, even Othniel the son of Kenaz, Caleb's younger brother.",
+      "artistCredit": "Michelle Spalding"
+    }
+  },
+  {
+    "key": "samuel",
+    "source": { "imgFile": "Samuel_(UL)", "crop": { "x": 33, "y": 56, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Samuel", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 4, "toughness": 4, "reference": "I Samuel 7:15-16",
+      "scripture": "And Samuel judged Israel all the days of his life. And he went from year to year in circuit to Bethel, and Gilgal, and Mizpeh, and judged Israel in all those places.",
+      "artistCredit": "Greg Loudin"
+    }
+  },
+  {
+    "key": "gideon",
+    "source": { "imgFile": "Gideon_(UL)", "crop": { "x": 33, "y": 95, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Gideon", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 6, "toughness": 6, "reference": "Judges 7:5",
+      "scripture": "...and the Lord said unto Gideon, Every one that lappeth of the water with his tongue, as a dog lappeth, him shalt thou set by himself; likewise every one that boweth down upon his knees to drink.",
+      "artistCredit": "Steve Guluk"
+    }
+  },
+  {
+    "key": "samson",
+    "source": { "imgFile": "Samson_(UL)", "crop": { "x": 33, "y": 62, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Samson", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 6, "toughness": 6, "reference": "Judges 14:5-6",
+      "scripture": "...and, behold, a young lion roared against him. And the Spirit of the Lord came mightily upon him, and he rent him as he would have rent a kid...",
+      "artistCredit": "Mark Poole"
+    }
+  },
+  {
+    "key": "strength",
+    "source": { "imgFile": "Strength_(UL)", "crop": { "x": 33, "y": 70, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Strength", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 3, "toughness": 3, "reference": "Isaiah 40:31",
+      "scripture": "But they that wait upon the Lord shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.",
+      "artistCredit": "Todd DeMelle"
+    }
+  },
+  {
+    "key": "dedication-of-samuel",
+    "source": { "imgFile": "Dedication_of_Samuel_(UL)", "crop": { "x": 33, "y": 54, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Dedication of Samuel", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 2, "toughness": 2, "reference": "I Samuel 3:19-20",
+      "scripture": "And Samuel grew, and the Lord was with him, and did let none of his words fall to the ground. And all Israel from Dan even to Beersheba knew that Samuel was established to be a prophet of the Lord.",
+      "artistCredit": "Steve Guluk"
+    }
+  },
+  {
+    "key": "philistine-shield-bearer",
+    "source": { "imgFile": "LoC_178-Philistine-Armor-Bearer", "crop": { "x": 50, "y": 52, "w": 266, "h": 243 }, "whole": { "x": 36, "y": 50, "w": 280, "h": 254 } },
+    "data": {
+      "name": "Philistine Shield Bearer", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 6, "toughness": 6, "reference": "I Samuel 17:41",
+      "scripture": "And the Philistine came on and drew near unto David; and the man that bare the shield went before him.",
+      "artistCredit": "Heroes of the Bible"
+    }
+  },
+  {
+    "key": "goliath",
+    "source": { "imgFile": "Goliath_(UL)", "crop": { "x": 33, "y": 56, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Goliath", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 10, "toughness": 10, "reference": "I Samuel 17:44",
+      "scripture": "And the Philistine said to David, Come to me, and I will give thy flesh unto the fowls of the air, and to the beasts of the field.",
+      "artistCredit": "Michael Carroll"
+    }
+  },
+  {
+    "key": "goliaths-spear",
+    "source": { "imgFile": "Goliath's_Spear_(UL)", "crop": { "x": 33, "y": 60, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Goliath's Spear", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 2, "toughness": 1, "reference": "I Samuel 17:7",
+      "scripture": "And the staff of his spear was like a weaver's beam; and his spear's head weighed six hundred shekels of iron...",
+      "artistCredit": "Steve Firchow"
+    }
+  },
+  {
+    "key": "son-of-god",
+    "source": { "imgFile": "Son_of_God_(A)", "crop": { "x": 33, "y": 56, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Son of God", "cardType": ["Dominant"], "alignment": "Good",
+      "rawText": "Rescue any Lost Soul in play.",
+      "reference": "Revelation 1:12-13",
+      "scripture": "And I turned to see the voice that spake with me. And being turned, I saw seven golden candlesticks; and in the midst of the seven candlesticks one like unto the Son of man...",
+      "artistCredit": "Michael Carroll"
+    }
+  },
+  {
+    "key": "asahel",
+    "source": { "imgFile": "Asahel_(UL)", "crop": { "x": 33, "y": 58, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Asahel", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 4, "toughness": 4, "reference": "II Samuel 2:18",
+      "scripture": "And there were three sons of Zeruiah there, Joab, and Abishai, and Asahel: and Asahel was as light of foot as a wild roe.",
+      "artistCredit": "Greg Loudin"
+    }
+  },
+  {
+    "key": "abishai",
+    "source": { "imgFile": "Abishai_(Wa)", "crop": { "x": 36, "y": 58, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Abishai", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 8, "toughness": 8, "reference": "I Chronicles 11:20",
+      "scripture": "And Abishai the brother of Joab, he was chief of the three: for lifting up his spear against three hundred, he slew them, and had a name among the three.",
+      "artistCredit": "Michael Ulrich"
+    }
+  },
+  {
+    "key": "joab",
+    "source": { "imgFile": "Joab_(UL)", "crop": { "x": 33, "y": 54, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Joab", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 6, "toughness": 6, "reference": "I Chronicles 11:6",
+      "scripture": "And David said, Whosoever smiteth the Jebusites first shall be chief and captain. So Joab the son of Zeruiah went first up, and was chief.",
+      "artistCredit": "Elizabeth Whelan"
+    }
+  },
+  {
+    "key": "jonathan",
+    "source": { "imgFile": "Jonathan_(UL)", "crop": { "x": 33, "y": 58, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Jonathan", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 6, "toughness": 6, "reference": "II Samuel 21:20-21",
+      "scripture": "And there was yet a battle in Gath, where was a man of great stature... And when he defied Israel, Jonathan the son of Shimeah the brother of David slew him.",
+      "artistCredit": "Steve Chappel"
+    }
+  },
+  {
+    "key": "bravery-of-david",
+    "source": { "imgFile": "Bravery_of_David_(UL)", "crop": { "x": 33, "y": 54, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Bravery of David", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 2, "toughness": 2, "reference": "I Samuel 17:45",
+      "scripture": "Then said David to the Philistine, Thou comest to me with a sword, and with a spear, and with a shield: but I come to thee in the name of the Lord of hosts...",
+      "artistCredit": "Joe Boulden"
+    }
+  },
+  {
+    "key": "loyalty-of-jonathan",
+    "source": { "imgFile": "Loyalty_of_Jonathan_(UL)", "crop": { "x": 33, "y": 62, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Loyalty of Jonathan", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 2, "toughness": 2, "reference": "I Samuel 19:4",
+      "scripture": "And Jonathan spake good of David unto Saul his father, and said unto him, Let not the king sin against his servant, against David; because he hath not sinned against thee...",
+      "artistCredit": "Ken Meyer"
+    }
+  },
+  {
+    "key": "pharaoh",
+    "source": { "imgFile": "Pharaoh_(UL)", "crop": { "x": 33, "y": 54, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Pharaoh", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 6, "toughness": 6, "reference": "Exodus 5:23",
+      "scripture": "For since I came to Pharaoh to speak in thy name, he hath done evil to this people; neither hast thou delivered thy people at all.",
+      "artistCredit": "Steve Firchow"
+    }
+  },
+  {
+    "key": "taskmaster",
+    "source": { "imgFile": "Taskmaster_(UL)", "crop": { "x": 33, "y": 64, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Taskmaster", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 6, "toughness": 6, "reference": "Exodus 1:11",
+      "scripture": "Therefore they did set over them taskmasters to afflict them with their burdens.",
+      "artistCredit": "Steve Firchow"
+    }
+  },
+  {
+    "key": "lance",
+    "source": { "imgFile": "Lance_(UL)", "crop": { "x": 33, "y": 66, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Lance", "cardType": ["EE"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 2, "toughness": 2, "reference": "Jeremiah 50:42",
+      "scripture": "They shall hold the bow and the lance: they are cruel, and will not shew mercy: their voice shall roar like the sea, and they shall ride upon horses...",
+      "artistCredit": "Valerie Leeds"
+    }
+  },
+  {
+    "key": "lost-soul-prisoner",
+    "source": { "imgFile": "Lost_Soul_Isaiah_42_7_(UL)", "crop": { "x": 33, "y": 100, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Lost Soul \"Prisoner\" [Isaiah 42:7]", "cardType": ["LostSoul"], "alignment": "Neutral",
+      "identifiers": ["\"Prisoner\""], "reference": "Isaiah 42:7",
+      "scripture": "...to bring out the prisoners from the prison, and them that sit in darkness out of the prison house.",
+      "artistCredit": "Elizabeth Whelan"
+    }
+  },
+  {
+    "key": "lost-soul-shut-door",
+    "source": { "imgFile": "Lost_Soul_Luke_13_25_(UL)", "crop": { "x": 33, "y": 62, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Lost Soul \"Shut Door\" [Luke 13:25]", "cardType": ["LostSoul"], "alignment": "Neutral",
+      "identifiers": ["\"Shut Door\""], "reference": "Luke 13:25",
+      "scripture": "When once the master of the house is risen up, and hath shut to the door, and ye begin to stand without, and to knock at the door, saying, Lord, Lord, open unto us...",
+      "artistCredit": "Elizabeth Whelan"
+    }
+  },
+  {
+    "key": "lost-soul-captive",
+    "source": { "imgFile": "Lost_Soul_II_Timothy_2_26_(UL)", "crop": { "x": 33, "y": 66, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Lost Soul \"Captive\" [II Timothy 2:26]", "cardType": ["LostSoul"], "alignment": "Neutral",
+      "identifiers": ["\"Captive\""], "reference": "II Timothy 2:26",
+      "scripture": "And that they may recover themselves out of the snare of the devil, who are taken captive by him at his will.",
+      "artistCredit": "Michael Ulrich"
+    }
+  },
+  {
+    "key": "lost-soul-widow",
+    "source": { "imgFile": "Lost_Soul_I_Kings_17_12_(UL)", "crop": { "x": 33, "y": 58, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Lost Soul \"Widow\" [I Kings 17:12]", "cardType": ["LostSoul"], "alignment": "Neutral",
+      "identifiers": ["\"Widow\""], "reference": "I Kings 17:12",
+      "scripture": "And she said, As the Lord thy God liveth, I have not a cake, but a handful of meal in a barrel, and a little oil in a cruse...",
+      "artistCredit": "Valerie Leeds"
+    }
+  },
+  {
+    "key": "lost-soul-lost-boy",
+    "source": { "imgFile": "Lost_Soul_Ezekiel_34_12_(A)", "crop": { "x": 33, "y": 78, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Lost Soul \"Lost Boy\" [Ezekiel 34:12]", "cardType": ["LostSoul"], "alignment": "Neutral",
+      "identifiers": ["\"Lost Boy\""], "reference": "Ezekiel 34:12",
+      "scripture": "As a shepherd seeketh out his flock in the day that he is among his sheep that are scattered; so will I seek out my sheep...",
+      "artistCredit": "Steve Firchow"
+    }
+  }
+]
