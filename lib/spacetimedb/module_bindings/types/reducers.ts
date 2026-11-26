@@ -16,6 +16,7 @@ import ClearRevealedCardsReducer from "../clear_revealed_cards_reducer";
 import CompleteZoneSearchReducer from "../complete_zone_search_reducer";
 import CreateForgeGameReducer from "../create_forge_game_reducer";
 import CreateGameReducer from "../create_game_reducer";
+import CreateLessonGameReducer from "../create_lesson_game_reducer";
 import CreateSoloGameReducer from "../create_solo_game_reducer";
 import DenyZoneSearchReducer from "../deny_zone_search_reducer";
 import DetachCardReducer from "../detach_card_reducer";
@@ -23,6 +24,7 @@ import DiscardReserveCharactersExecuteReducer from "../discard_reserve_character
 import DrawCardReducer from "../draw_card_reducer";
 import DrawMultipleReducer from "../draw_multiple_reducer";
 import EndBattleReducer from "../end_battle_reducer";
+import EndLessonGameReducer from "../end_lesson_game_reducer";
 import EndTurnReducer from "../end_turn_reducer";
 import EnterBattleReducer from "../enter_battle_reducer";
 import ExchangeCardsReducer from "../exchange_cards_reducer";
@@ -124,6 +126,7 @@ export type ClearRevealedCardsParams = __Infer<typeof ClearRevealedCardsReducer>
 export type CompleteZoneSearchParams = __Infer<typeof CompleteZoneSearchReducer>;
 export type CreateForgeGameParams = __Infer<typeof CreateForgeGameReducer>;
 export type CreateGameParams = __Infer<typeof CreateGameReducer>;
+export type CreateLessonGameParams = __Infer<typeof CreateLessonGameReducer>;
 export type CreateSoloGameParams = __Infer<typeof CreateSoloGameReducer>;
 export type DenyZoneSearchParams = __Infer<typeof DenyZoneSearchReducer>;
 export type DetachCardParams = __Infer<typeof DetachCardReducer>;
@@ -131,6 +134,7 @@ export type DiscardReserveCharactersExecuteParams = __Infer<typeof DiscardReserv
 export type DrawCardParams = __Infer<typeof DrawCardReducer>;
 export type DrawMultipleParams = __Infer<typeof DrawMultipleReducer>;
 export type EndBattleParams = __Infer<typeof EndBattleReducer>;
+export type EndLessonGameParams = __Infer<typeof EndLessonGameReducer>;
 export type EndTurnParams = __Infer<typeof EndTurnReducer>;
 export type EnterBattleParams = __Infer<typeof EnterBattleReducer>;
 export type ExchangeCardsParams = __Infer<typeof ExchangeCardsReducer>;
