@@ -46,7 +46,10 @@ export interface LessonCard {
   reference: string;
   /** No ability text, or one short line. */
   ability: string;
-  cardSet: 'Lesson';
+  /** The catalog's identifier, for example a Lost Soul's nickname. Usually blank. */
+  identifier: string;
+  /** Always 'Lesson', so nothing mistakes the card for a real printing. */
+  cardSet: string;
   cardImgFile: string;
 }
 

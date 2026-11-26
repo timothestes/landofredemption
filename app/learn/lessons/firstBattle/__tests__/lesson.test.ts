@@ -53,6 +53,33 @@ describe('first-battle lesson: the teaching cards', () => {
     expect(new Set(FIRST_BATTLE_CARDS.map((c) => c.name)).size).toBe(FIRST_BATTLE_CARDS.length);
   });
 
+  it('are the 24 cards of the generated file, with types the table understands', () => {
+    expect(FIRST_BATTLE_CARDS).toHaveLength(24);
+    for (const c of FIRST_BATTLE_CARDS) {
+      expect(['Hero', 'Evil Character', 'GE', 'EE', 'Dominant', 'Lost Soul'], c.name).toContain(c.type);
+      expect(['Good', 'Evil', 'Neutral'], c.name).toContain(c.alignment);
+    }
+  });
+
+  // The card data is generated, so an edit in the Forge can change a number
+  // under a line Tim says. These are the numbers and colours his lines quote.
+  it('still have the numbers and brigades Tim reads out', () => {
+    const numbers = (name: string) => {
+      const c = FIRST_BATTLE_CARDS.find((x) => x.name === name)!;
+      return `${c.strength}/${c.toughness}`;
+    };
+    expect(numbers('Othniel')).toBe('4/4');
+    expect(numbers('Strength')).toBe('3/3');
+    expect(numbers('Philistine Shield Bearer')).toBe('6/6');
+    expect(numbers('Asahel')).toBe('4/4');
+    expect(numbers('Pharaoh')).toBe('6/6');
+    expect(numbers('Abishai')).toBe('8/8');
+    const brigade = (name: string) => FIRST_BATTLE_CARDS.find((x) => x.name === name)!.brigade;
+    expect(brigade('Strength')).toBe(brigade('Othniel'));
+    expect(brigade('Othniel')).toMatch(/gold/i);
+    expect(FIRST_BATTLE_CARDS.find((x) => x.name === 'Son of God')!.type).toBe('Dominant');
+  });
+
   it('have no right-click abilities registered under their names', () => {
     for (const c of FIRST_BATTLE_CARDS) expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
   });
@@ -104,7 +131,7 @@ describe('first-battle lesson: the decks', () => {
     });
     expect(JSON.parse(toDeckData(decks[0]))[3]).toEqual({
       cardName: 'Othniel', cardSet: 'Lesson', cardImgFile: '/learn/cards/othniel.jpg', cardType: 'Hero',
-      brigade: 'Gold', strength: '4', toughness: '4', alignment: 'Good', identifier: '',
+      brigade: 'Good Gold', strength: '4', toughness: '4', alignment: 'Good', identifier: '',
       reference: 'Judges 3:9', specialAbility: '', isReserve: false,
     });
   });
