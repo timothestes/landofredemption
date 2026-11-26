@@ -79,7 +79,7 @@ async function main() {
     const title = c.data.name ?? c.key;
     if (existing.has(title)) { console.log(`keep  ${title}`); continue; }
     if (!apply || !set) { console.log(`would add ${title}`); continue; }
-    const art = await cropArt(await readScan(scanDir, c.source.imgFile), c.source.crop);
+    const art = await cropArt(await readScan(scanDir, c.source.imgFile), c.source.crop, c.source.keyline !== false);
     // Stored as it is, not through the Forge's upload normalizer: that trims white margins,
     // and a crop with a pale corner would lose an edge.
     const blob = await put(`forge-art/${randomUUID()}`, art, {
@@ -121,7 +121,7 @@ async function main() {
       const c = byTitle.get(row.title ?? "");
       if (!c || hasImages.has(row.id) || !row.working_art_key || row.working_art_key !== row.working_art_original_key) continue;
       if (!apply) { console.log(`would add crop source for ${row.title}`); continue; }
-      const whole = await fullArt(await readScan(scanDir, c.source.imgFile), c.source.whole);
+      const whole = await fullArt(await readScan(scanDir, c.source.imgFile), c.source.whole, c.source.keyline !== false);
       const blob = await put(`forge-art/${randomUUID()}`, whole, {
         access: "private", addRandomSuffix: false, contentType: "image/jpeg", ...blobAuth,
       });

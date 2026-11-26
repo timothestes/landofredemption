@@ -19,7 +19,7 @@ export type BeginningsCard = {
   key: string;
   /** `crop` is what the card shows; `whole` is the full picture on a scan that is not in the
    *  1995 frame (artCrop.ts knows where that frame keeps it). */
-  source: { imgFile: string; crop: Crop; whole?: Crop };
+  source: { imgFile: string; crop: Crop; whole?: Crop; /** false: a later frame, no pale line round the art. */ keyline?: boolean };
   data: DesignCard;
 };
 
@@ -68,7 +68,7 @@ async function main() {
   let degraded = 0;
   for (const c of cards) {
     if (only.length && !only.includes(c.key)) continue;
-    const cropped = await cropArt(await readScan(scanDir, c.source.imgFile), c.source.crop);
+    const cropped = await cropArt(await readScan(scanDir, c.source.imgFile), c.source.crop, c.source.keyline !== false);
     art.set(c.key, cropped);
     writeFileSync(path.join(outDir, "art", `${c.key}.jpg`), cropped);
     const out = await renderCardImage({ data: c.data, artKey: c.key, year }, io);

@@ -61,7 +61,7 @@
   },
   {
     "key": "philistine-shield-bearer",
-    "source": { "imgFile": "LoC_178-Philistine-Armor-Bearer", "crop": { "x": 50, "y": 52, "w": 266, "h": 243 }, "whole": { "x": 36, "y": 50, "w": 280, "h": 254 } },
+    "source": { "imgFile": "LoC_178-Philistine-Armor-Bearer", "crop": { "x": 50, "y": 52, "w": 266, "h": 243 }, "whole": { "x": 36, "y": 50, "w": 280, "h": 254 }, "keyline": false },
     "data": {
       "name": "Philistine Shield Bearer", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Black"],
       "strength": 6, "toughness": 6, "reference": "I Samuel 17:41",
