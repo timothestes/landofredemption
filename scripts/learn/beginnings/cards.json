@@ -239,5 +239,335 @@
       "scripture": "As a shepherd seeketh out his flock in the day that he is among his sheep that are scattered; so will I seek out my sheep...",
       "artistCredit": "Steve Firchow"
     }
+  },
+  {
+    "key": "angel-of-the-lord",
+    "source": { "imgFile": "Angel_of_the_Lord_(A)", "crop": { "x": 35, "y": 52, "w": 276, "h": 252 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 258 } },
+    "data": {
+      "name": "Angel of the Lord", "cardType": ["Dominant"], "alignment": "Good",
+      "reference": "Acts 12:23",
+      "scripture": "And immediately the angel of the Lord smote him, because he gave not God the glory...",
+      "artistCredit": "Michael Carroll"
+    }
+  },
+  {
+    "key": "christian-martyr",
+    "source": { "imgFile": "Christian_Martyr_(A)", "crop": { "x": 90, "y": 50, "w": 214, "h": 196 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 282 } },
+    "data": {
+      "name": "Christian Martyr", "cardType": ["Dominant"], "alignment": "Evil",
+      "reference": "Revelation 11:7",
+      "scripture": "And when they shall have finished their testimony, the beast that ascendeth out of the bottomless pit shall make war against them, and shall overcome them, and kill them.",
+      "artistCredit": "Joe Boulden"
+    }
+  },
+  {
+    "key": "burial",
+    "source": { "imgFile": "Burial_(B)", "crop": { "x": 33, "y": 72, "w": 280, "h": 256 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 296 } },
+    "data": {
+      "name": "Burial", "cardType": ["Dominant"], "alignment": "Evil",
+      "reference": "Matthew 27:7",
+      "scripture": "And they took counsel, and bought with them the potter's field, to bury strangers in.",
+      "artistCredit": "Ben Go"
+    }
+  },
+  {
+    "key": "wool-fleece",
+    "source": { "imgFile": "Wool_Fleece_(Pa)", "crop": { "x": 33, "y": 54, "w": 280, "h": 256 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 266 } },
+    "data": {
+      "name": "Wool Fleece", "cardType": ["Artifact"], "alignment": "Neutral",
+      "reference": "Judges 6:37",
+      "scripture": "Behold, I will put a fleece of wool in the floor; and if the dew be on the fleece only, and it be dry upon all the earth beside, then shall I know that thou wilt save Israel by mine hand, as thou hast said.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "davids-harp",
+    "source": { "imgFile": "K4-Davids-Harp", "crop": { "x": 43, "y": 68, "w": 263, "h": 240 }, "whole": { "x": 34, "y": 49, "w": 286, "h": 260 }, "keyline": false },
+    "data": {
+      "name": "David's Harp", "cardType": ["Artifact"], "alignment": "Neutral",
+      "reference": "I Samuel 16:23",
+      "scripture": "And it came to pass, when the evil spirit from God was upon Saul, that David took an harp, and played with his hand: so Saul was refreshed, and was well, and the evil spirit departed from him.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "altar-of-dagon",
+    "source": { "imgFile": "Altar_of_Dagon_(Pa)", "crop": { "x": 37, "y": 52, "w": 271, "h": 248 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 252 } },
+    "data": {
+      "name": "Altar of Dagon", "cardType": ["Artifact"], "alignment": "Neutral",
+      "reference": "Judges 16:23",
+      "scripture": "Then the lords of the Philistines gathered them together for to offer a great sacrifice unto Dagon their god, and to rejoice: for they said, Our god hath delivered Samson our enemy into our hand.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "tables-of-the-law",
+    "source": { "imgFile": "Tables_of_the_Law_(Wa)", "crop": { "x": 37, "y": 54, "w": 271, "h": 248 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 254 } },
+    "data": {
+      "name": "Tables of the Law", "cardType": ["Artifact"], "alignment": "Neutral",
+      "reference": "Exodus 24:12",
+      "scripture": "And the Lord said unto Moses, Come up to me into the mount, and be there: and I will give thee tables of stone, and a law, and commandments which I have written; that thou mayest teach them.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "davids-tent",
+    "source": { "imgFile": "K5-Davids-Tent", "crop": { "x": 43, "y": 68, "w": 263, "h": 240 }, "whole": { "x": 34, "y": 49, "w": 286, "h": 260 }, "keyline": false },
+    "data": {
+      "name": "David's Tent", "cardType": ["Fortress"], "alignment": "Good",
+      "reference": "I Samuel 17:54",
+      "scripture": "And David took the head of the Philistine, and brought it to Jerusalem; but he put his armour in his tent.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "storehouse",
+    "source": { "imgFile": "Storehouse_(Pa)", "crop": { "x": 105, "y": 48, "w": 201, "h": 184 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 186 } },
+    "data": {
+      "name": "Storehouse", "cardType": ["Fortress"], "alignment": "Good",
+      "reference": "Genesis 41:56",
+      "scripture": "And the famine was over all the face of the earth: and Joseph opened all the storehouses, and sold unto the Egyptians; and the famine waxed sore in the land of Egypt.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "deborah-the-judge",
+    "source": { "imgFile": "Deborah_(UL)", "crop": { "x": 33, "y": 56, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Deborah the Judge", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 4, "toughness": 4, "reference": "Judges 4:4",
+      "scripture": "And Deborah, a prophetess, the wife of Lapidoth, she judged Israel at that time.",
+      "artistCredit": "Greg Loudin"
+    }
+  },
+  {
+    "key": "shamgar",
+    "source": { "imgFile": "Shamgar_(UL)", "crop": { "x": 33, "y": 56, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Shamgar", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 6, "toughness": 6, "reference": "Judges 3:31",
+      "scripture": "And after him (Ehud) was Shamgar the son of Anath, which slew of the Philistines six hundred men with an oxgoad: and he also delivered Israel.",
+      "artistCredit": "Joe Boulden"
+    }
+  },
+  {
+    "key": "jephthah",
+    "source": { "imgFile": "Jephthah_(Pa)", "crop": { "x": 45, "y": 56, "w": 239, "h": 218 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 226 } },
+    "data": {
+      "name": "Jephthah", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 7, "toughness": 4, "reference": "Judges 11:11",
+      "scripture": "Then Jephthah went with the elders of Gilead, and the people made him head and captain over them: and Jephthah uttered all his words before the Lord in Mizpeh.",
+      "artistCredit": "Guy Rowe"
+    }
+  },
+  {
+    "key": "sling",
+    "source": { "imgFile": "Sling_(Wa)", "crop": { "x": 36, "y": 72, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Sling", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 4, "toughness": 2, "reference": "Judges 20:16",
+      "scripture": "Among all this people there were seven hundred chosen men lefthanded; every one could sling stones at an hair breadth, and not miss.",
+      "artistCredit": "Jamison Services, Inc."
+    }
+  },
+  {
+    "key": "ehuds-dagger",
+    "source": { "imgFile": "Ehud's_Dagger_(UL)", "crop": { "x": 33, "y": 84, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Ehud's Dagger", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 2, "toughness": 0, "reference": "Judges 3:16",
+      "scripture": "But Ehud made him a dagger which had two edges, of a cubit length; and he did gird it under his raiment upon his right thigh.",
+      "artistCredit": "Scott Sava"
+    }
+  },
+  {
+    "key": "wisdom",
+    "source": { "imgFile": "Wisdom_(UL)", "crop": { "x": 33, "y": 90, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Wisdom", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 2, "toughness": 2, "reference": "II Timothy 3:15",
+      "scripture": "And that from a child thou hast known the holy scriptures, which are able to make thee wise unto salvation through faith which is in Christ Jesus.",
+      "artistCredit": "Michelle Spalding"
+    }
+  },
+  {
+    "key": "ishbibenob",
+    "source": { "imgFile": "Ishbibenob_(Wa)", "crop": { "x": 35, "y": 52, "w": 276, "h": 252 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Ishbibenob", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 8, "toughness": 10, "reference": "II Samuel 21:16",
+      "scripture": "And Ishbibenob, which was of the sons of the giant, the weight of whose spear weighed three hundred shekels of brass in weight, he being girded with a new sword, thought to have slain David.",
+      "artistCredit": "Jamison Services, Inc."
+    }
+  },
+  {
+    "key": "priests-of-dagon",
+    "source": { "imgFile": "L40-Priests-of-Dagon", "crop": { "x": 43, "y": 68, "w": 263, "h": 240 }, "whole": { "x": 34, "y": 49, "w": 286, "h": 260 }, "keyline": false },
+    "data": {
+      "name": "Priests of Dagon", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 4, "toughness": 3, "reference": "I Samuel 5:5",
+      "scripture": "Therefore neither the priests of Dagon, nor any that come into Dagon's house, tread on the threshold of Dagon in Ashdod unto this day.",
+      "artistCredit": "Camillo Miola"
+    }
+  },
+  {
+    "key": "philistine-governors",
+    "source": { "imgFile": "L43-Philistine-Governors", "crop": { "x": 48, "y": 70, "w": 262, "h": 239 }, "whole": { "x": 34, "y": 49, "w": 286, "h": 260 }, "keyline": false },
+    "data": {
+      "name": "Philistine Governors", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 2, "toughness": 4, "reference": "I Samuel 29:2",
+      "scripture": "And the lords of the Philistines passed on by hundreds, and by thousands: but David and his men passed on in the rereward with Achish.",
+      "artistCredit": "Arpad Feszty"
+    }
+  },
+  {
+    "key": "lahmis-spear",
+    "source": { "imgFile": "Lahmi's_Spear_(Wa)", "crop": { "x": 35, "y": 58, "w": 278, "h": 254 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 284 } },
+    "data": {
+      "name": "Lahmi's Spear", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 3, "toughness": 4, "reference": "I Chronicles 20:5",
+      "scripture": "And there was war again with the Philistines; and Elhanan the son of Jair slew Lahmi the brother of Goliath the Gittite, whose spear staff was like a weaver's beam.",
+      "artistCredit": "Jamison Services, Inc."
+    }
+  },
+  {
+    "key": "chariots-of-iron",
+    "source": { "imgFile": "Chariots_of_Iron_(UL)", "crop": { "x": 33, "y": 60, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Chariots of Iron", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 2, "toughness": 2, "reference": "Judges 1:19",
+      "scripture": "And the Lord was with Judah; and he drave out the inhabitants of the mountain; but could not drive out the inhabitants of the valley, because they had chariots of iron.",
+      "artistCredit": "Michael Ulrich"
+    }
+  },
+  {
+    "key": "david",
+    "source": { "imgFile": "David_(Red)_(Wa)", "crop": { "x": 52, "y": 56, "w": 245, "h": 224 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 232 } },
+    "data": {
+      "name": "David", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 10, "toughness": 3, "reference": "I Samuel 17:37",
+      "scripture": "David said moreover, The Lord that delivered me out of the paw of the lion, and out of the paw of the bear, he will deliver me out of the hand of this Philistine.",
+      "artistCredit": "Jamison Services, Inc."
+    }
+  },
+  {
+    "key": "eleazar",
+    "source": { "imgFile": "Eleazar_(Wa)", "crop": { "x": 33, "y": 56, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Eleazar", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 7, "toughness": 2, "reference": "II Samuel 23:10",
+      "scripture": "He arose, and smote the Philistines until his hand was weary, and his hand clave unto the sword: and the Lord wrought a great victory that day; and the people returned after him only to spoil.",
+      "artistCredit": "Michael Ulrich"
+    }
+  },
+  {
+    "key": "shammah",
+    "source": { "imgFile": "Shammah_(Wa)", "crop": { "x": 35, "y": 56, "w": 278, "h": 254 } },
+    "data": {
+      "name": "Shammah", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 5, "toughness": 2, "reference": "II Samuel 23:12",
+      "scripture": "But he stood in the midst of the ground, and defended it, and slew the Philistines: and the Lord wrought a great victory.",
+      "artistCredit": "Dave Eadie"
+    }
+  },
+  {
+    "key": "hushai",
+    "source": { "imgFile": "Hushai_(UL)", "crop": { "x": 33, "y": 56, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Hushai", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 4, "toughness": 4, "reference": "II Samuel 15:37",
+      "scripture": "So Hushai David's friend came into the city, and Absalom came into Jerusalem.",
+      "artistCredit": "Michelle Spalding"
+    }
+  },
+  {
+    "key": "davids-staff",
+    "source": { "imgFile": "David's_Staff_(UL)", "crop": { "x": 33, "y": 56, "w": 280, "h": 256 } },
+    "data": {
+      "name": "David's Staff", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 2, "toughness": 2, "reference": "I Samuel 17:40",
+      "scripture": "And he took his staff in his hand...and he drew near to the Philistine.",
+      "artistCredit": "Tim Wilson"
+    }
+  },
+  {
+    "key": "five-smooth-stones",
+    "source": { "imgFile": "Five_Smooth_Stones_(UL)", "crop": { "x": 33, "y": 100, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Five Smooth Stones", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 2, "toughness": 0, "reference": "I Samuel 17:40",
+      "scripture": "And he took his staff in his hand, and chose him five smooth stones out of the brook, and put them in a shepherd's bag... and his sling was in his hand: and he drew near to the Philistine.",
+      "artistCredit": "Tom Simonton"
+    }
+  },
+  {
+    "key": "egyptian-wise-men",
+    "source": { "imgFile": "Egyptian_Wise_Men_(Pa)", "crop": { "x": 37, "y": 52, "w": 271, "h": 248 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 252 } },
+    "data": {
+      "name": "Egyptian Wise Men", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 1, "toughness": 3, "reference": "Genesis 41:8",
+      "scripture": "...and he sent and called for all the magicians of Egypt, and all the wise men thereof: and Pharaoh told them his dream; but there was none that could interpret them unto Pharaoh.",
+      "artistCredit": "Artist Unknown"
+    }
+  },
+  {
+    "key": "egyptian-archer",
+    "source": { "imgFile": "K39-Egyptian-Archer", "crop": { "x": 52, "y": 68, "w": 262, "h": 239 }, "whole": { "x": 34, "y": 49, "w": 286, "h": 260 }, "keyline": false },
+    "data": {
+      "name": "Egyptian Archer", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 3, "toughness": 5, "reference": "Exodus 14:4",
+      "scripture": "And I will harden Pharaoh's heart, that he shall follow after them; and I will be honoured upon Pharaoh, and upon all his host; that the Egyptians may know that I am the Lord. And they did so.",
+      "artistCredit": "Artist Unknown"
+    }
+  },
+  {
+    "key": "chariots-of-the-sun",
+    "source": { "imgFile": "Chariots_of_the_Sun_(UL)", "crop": { "x": 33, "y": 90, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Chariots of the Sun", "cardType": ["EE"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 2, "toughness": 2, "reference": "II Kings 23:11",
+      "scripture": "And he took away the horses that the kings of Judah had given to the sun, at the entering in of the house of the Lord...and burned the chariots of the sun with fire.",
+      "artistCredit": "Michael Carroll"
+    }
+  },
+  {
+    "key": "sword",
+    "source": { "imgFile": "Sword_(Wa)", "crop": { "x": 35, "y": 62, "w": 278, "h": 254 } },
+    "data": {
+      "name": "Sword", "cardType": ["EE"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 3, "toughness": 4, "reference": "Exodus 15:9",
+      "scripture": "The enemy said, I will pursue, I will overtake, I will divide the spoil... I will draw my sword, my hand shall destroy them.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "abusive-taskmasters",
+    "source": { "imgFile": "Abusive_Taskmasters_(Pa)", "crop": { "x": 72, "y": 59, "w": 221, "h": 202 }, "whole": { "x": 33, "y": 48, "w": 280, "h": 213 } },
+    "data": {
+      "name": "Abusive Taskmasters", "cardType": ["EE"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 2, "toughness": 4, "reference": "Exodus 1:11",
+      "scripture": "Therefore they did set over them taskmasters to afflict them with their burdens. And they built for Pharaoh treasure cities, Pithom and Raamses.",
+      "artistCredit": "Artist Unknown"
+    }
+  },
+  {
+    "key": "lost-soul-scattered",
+    "source": { "imgFile": "Lost_Soul_Ezekiel_36_19_(B)", "crop": { "x": 33, "y": 58, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Lost Soul \"Scattered\" [Ezekiel 36:19]", "cardType": ["LostSoul"], "alignment": "Neutral",
+      "identifiers": ["\"Scattered\""], "reference": "Ezekiel 36:19",
+      "scripture": "And I scattered them among the heathen, and they were dispersed through the countries: according to their way and according to their doings I judged them.",
+      "artistCredit": "Tom Simonton"
+    }
+  },
+  {
+    "key": "lost-soul-astray",
+    "source": { "imgFile": "Lost_Soul_Jeremiah_50_6_(Wa)", "crop": { "x": 35, "y": 58, "w": 278, "h": 254 } },
+    "data": {
+      "name": "Lost Soul \"Astray\" [Jeremiah 50:6]", "cardType": ["LostSoul"], "alignment": "Neutral",
+      "identifiers": ["\"Astray\""], "reference": "Jeremiah 50:6",
+      "scripture": "My people hath been lost sheep: their shepherds have caused them to go astray, they have turned them away on the mountains: they have gone from mountain to hill, they have forgotten their restingplace.",
+      "artistCredit": "Jamison Services, Inc."
+    }
   }
 ]
