@@ -461,13 +461,13 @@
     }
   },
   {
-    "key": "shammah",
-    "source": { "imgFile": "Shammah_(Wa)", "crop": { "x": 35, "y": 56, "w": 278, "h": 254 } },
+    "key": "benaiah",
+    "source": { "imgFile": "129-Benaiah", "crop": { "x": 38, "y": 52, "w": 270, "h": 247 }, "whole": { "x": 33, "y": 48, "w": 286, "h": 262 }, "keyline": false },
     "data": {
-      "name": "Shammah", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
-      "strength": 5, "toughness": 2, "reference": "II Samuel 23:12",
-      "scripture": "But he stood in the midst of the ground, and defended it, and slew the Philistines: and the Lord wrought a great victory.",
-      "artistCredit": "Dave Eadie"
+      "name": "Benaiah", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 8, "toughness": 8, "class": ["Warrior"], "reference": "I Chronicles 11:22",
+      "scripture": "Benaiah the son of Jehoiada, the son of a valiant man of Kabzeel, who had done many acts; he slew two lionlike men of Moab: also he went down and slew a lion in a pit in a snowy day.",
+      "artistCredit": "J.J. Tissot"
     }
   },
   {

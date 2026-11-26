@@ -5,7 +5,8 @@
 // without it, it only prints what it would do.
 //
 //   npx tsx --env-file=.env.local --tsconfig scripts/learn/tsconfig.json \
-//       scripts/learn/beginnings/seed.ts --owner-id <auth user id> --scans /abs/scans [--apply]
+//       scripts/learn/beginnings/seed.ts --owner-id <auth user id> --scans /abs/scans \
+//       [--only key,key] [--apply]
 //
 // --owner-id is the Forge member who will own the set and its cards (creator and set elder).
 import { randomUUID } from "node:crypto";
@@ -36,7 +37,14 @@ async function main() {
   const apply = process.argv.includes("--apply");
   const ownerId = arg("owner-id");
   const scanDir = arg("scans");
-  const cards: BeginningsCard[] = JSON.parse(readFileSync(path.join(__dirname, "cards.json"), "utf8"));
+  // --only key,key limits the run to those cards. Use it once the set is being edited in the
+  // Forge: a card renamed or removed there no longer matches its title here, and a run
+  // without --only would add it back.
+  const only = arg("only", "").split(",").map((s) => s.trim()).filter(Boolean);
+  const all: BeginningsCard[] = JSON.parse(readFileSync(path.join(__dirname, "cards.json"), "utf8"));
+  const cards = only.length ? all.filter((c) => only.includes(c.key)) : all;
+  const missing = only.filter((k) => !all.some((c) => c.key === k));
+  if (missing.length) throw new Error(`no such card key in cards.json: ${missing.join(", ")}`);
 
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   const blobAuth = process.env.FORGE_BLOB_READ_WRITE_TOKEN
