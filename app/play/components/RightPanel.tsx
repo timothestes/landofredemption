@@ -42,6 +42,10 @@ interface RightPanelProps {
   /** Solo game: no one to chat with — the chat surfaces (Chat and All tabs,
    *  both of which carry the message box) are hidden and the panel shows Log. */
   hideChat?: boolean;
+  /** Lesson game: no chat and no log either (a script plays the far seat, and
+   *  its moves would be logged under the learner's name). The panel is the
+   *  card preview alone. */
+  hideLog?: boolean;
   // ---- Spectator-controls subsection (player-mode only) ----
   spectators?: Array<{ id: bigint; identity: { toHexString: () => string }; displayName: string }>;
   myIdentityHex?: string;
@@ -74,6 +78,7 @@ export default function RightPanel({
   unreadChatCount = 0,
   chatDisabled = false,
   hideChat = false,
+  hideLog = false,
   spectators,
   myIdentityHex,
   shareHandWithSpectators,
@@ -134,7 +139,9 @@ export default function RightPanel({
       <button
         onClick={toggleLoupe}
         title={isLoupeVisible ? 'Hide panel (Tab)' : 'Show panel (Tab)'}
-        aria-label={isLoupeVisible ? 'Hide chat and game log' : 'Show chat and game log'}
+        aria-label={hideLog
+          ? (isLoupeVisible ? 'Hide card preview' : 'Show card preview')
+          : (isLoupeVisible ? 'Hide chat and game log' : 'Show chat and game log')}
         style={{
           width: '100%',
           height: isRail ? 'auto' : 48,
@@ -170,7 +177,7 @@ export default function RightPanel({
               textTransform: 'uppercase',
               whiteSpace: 'nowrap',
             }}>
-              {isTouch ? (hideChat ? 'Log' : 'Chat & Log') : 'Preview'}
+              {isTouch && !hideLog ? (hideChat ? 'Log' : 'Chat & Log') : 'Preview'}
             </span>
           </>
         ) : (
@@ -219,7 +226,7 @@ export default function RightPanel({
                   opacity: 0.8,
                 }}
               >
-                {hideChat ? 'Log' : 'Chat & Log'}
+                {hideLog ? 'Preview' : hideChat ? 'Log' : 'Chat & Log'}
               </span>
             )}
           </>
@@ -310,7 +317,7 @@ export default function RightPanel({
               </div>
             )}
           </div>
-          <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', borderTop: '1px solid rgba(var(--gf-border-rgb), 0.3)' }}>
+          {!hideLog && <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', borderTop: '1px solid rgba(var(--gf-border-rgb), 0.3)' }}>
             <ChatPanel
               chatMessages={chatMessages}
               gameActions={gameActions}
@@ -336,7 +343,7 @@ export default function RightPanel({
               draft={chatDraft}
               onDraftChange={setChatDraft}
             />
-          </div>
+          </div>}
         </>
       )}
     </div>
