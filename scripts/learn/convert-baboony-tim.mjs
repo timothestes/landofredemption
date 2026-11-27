@@ -1,7 +1,7 @@
 // Converts the Baboony Tim frames the Learn to play lesson uses into WebP under
 // public/learn/baboony-tim/. Only the sitting figure in the exp_* folders is used,
-// with the pointing pose and the head-only pair. The originals (PNGs, 1000 or
-// 2000 px square) are gitignored in tmp/baboony_tim/; only this script and its output are committed.
+// with the pointing pose. The originals (PNGs, 1000 or 2000 px square) are
+// gitignored in tmp/baboony_tim/; only this script and its output are committed.
 //
 //   node scripts/learn/convert-baboony-tim.mjs [source-dir]
 //
@@ -13,8 +13,8 @@
 //   - exp_happy has no eyes-open, mouth-open frame.
 //   - "just face with open mouth" and "just face with closed mouth" have the SAME
 //     mouth. They differ in the eyes (open and closed), so they are a blink pair,
-//     not a talking pair. The talking heads are cropped from the expression
-//     frames instead.
+//     not a talking pair, and are not used. Every head is cropped from the
+//     sitting figure instead.
 
 import { mkdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -27,7 +27,7 @@ const OUT = path.join(REPO, 'public/learn/baboony-tim');
 
 const BODY_PX = 512;
 const HEAD_PX = 256;
-// Head frames share the head-only pair's shape (582 x 536 once the pair is registered).
+// The shape of a head frame, height over width.
 const HEAD_ASPECT = 536 / 582;
 const HEAD_H = Math.round(HEAD_PX * HEAD_ASPECT);
 
@@ -52,17 +52,24 @@ const expression = (mood, file) => {
     }
   }
 };
-expression('excited', (e, m) => `exp_excited/Excited-Eyes${e}-Mouth${m}.png`);
+// exp_excited is left out on purpose: the site owner does not want that face used.
 expression('question', (e, m) => `exp_question/Eyes${e}_Mouth${m}.png`);
 expression('surprised', (e, m) => `exp_suprised/Suprised-Eyes${e}-Mouth${m}.png`);
 expression('sad', (e, m) => `exp_sad/Sad-Eyes${e}-Mouth${m}.png`);
 
-jobs.push(
-  ['exp_happy/Open2.png', 'happy-eyes-open-mouth-closed', 'body'],
-  ['exp_happy/Closed2.png', 'happy-eyes-closed-mouth-closed', 'body'],
-  ['exp_happy/Closed1.png', 'happy-eyes-closed-mouth-open', 'body'],
-  ['Pointing.png', 'pointing', 'body'],
-);
+// Happy, his everyday face. Open1.png (eyes open, mouth open) is missing; when it
+// turns up, add it here as 'happy-eyes-open-mouth-open' and give happy a `talk`
+// frame in app/learn/components/baboonyTimFrames.ts.
+for (const [file, name] of [
+  ['exp_happy/Open2.png', 'happy-eyes-open-mouth-closed'],
+  ['exp_happy/Closed2.png', 'happy-eyes-closed-mouth-closed'],
+  ['exp_happy/Closed1.png', 'happy-eyes-closed-mouth-open'],
+]) {
+  jobs.push([file, name, 'body']);
+  jobs.push([file, `head-${name}`, 'head-crop', 'happy']);
+}
+
+jobs.push(['Pointing.png', 'pointing', 'body']);
 
 const webp = (img) => img.webp({ quality: 82, alphaQuality: 100, effort: 6 });
 
@@ -86,21 +93,6 @@ async function headCrop(src, out, mood) {
   ).toFile(out);
 }
 
-// The head-only pair is drawn 2 px right and 3 px up in the eyes-closed file
-// (580 x 536) relative to the eyes-open one (580 x 532). Put both on one 582 x 536
-// canvas at the offsets that make the hair line up exactly, so a blink does not jump.
-async function headPair() {
-  const place = async (file, left, top, name) => {
-    const canvas = await sharp({ create: { width: 582, height: 536, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-      .composite([{ input: path.join(SRC, file), left, top }])
-      .png()
-      .toBuffer();
-    await webp(sharp(canvas).resize(HEAD_PX, HEAD_H, { fit: 'fill' })).toFile(path.join(OUT, `${name}.webp`));
-  };
-  await place('just face with open mouth.png', 0, 3, 'head-happy-eyes-open');
-  await place('just face with closed mouth.png', 2, 0, 'head-happy-eyes-closed');
-}
-
 await stat(SRC).catch(() => {
   console.error(`No mascot originals at ${SRC}. Pass the folder as the first argument.`);
   process.exit(1);
@@ -114,6 +106,5 @@ for (const [file, name, kind, mood] of jobs) {
   if (kind === 'body') await body(src, out);
   else await headCrop(src, out, mood);
 }
-await headPair();
 
-console.log(`Wrote ${jobs.length + 2} frames to ${path.relative(REPO, OUT)}/`);
+console.log(`Wrote ${jobs.length} frames to ${path.relative(REPO, OUT)}/`);

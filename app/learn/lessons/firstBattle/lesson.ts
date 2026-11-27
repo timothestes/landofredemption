@@ -134,8 +134,8 @@ export const firstBattleLesson: Lesson = {
       id: 'welcome',
       kind: 'say',
       bubbles: [
-        tim('excited', "Hi, I'm BaboonyTim! Let's play your first game of Redemption."),
-        tim('excited', 'You win by rescuing Lost Souls. A real game goes to five, but today we stop at three.'),
+        tim('happy', "Hi, I'm BaboonyTim! Let's play your first game of Redemption."),
+        tim('happy', 'You win by rescuing Lost Souls. A real game goes to five, but today we stop at three.'),
         tim('happy', 'This is your hand. Only you can see it.', atZone('hand', LEARNER)),
         tim('happy', 'A real game starts with eight cards. Today you start with two.', atZone('hand', LEARNER)),
         tim('happy', 'This is your deck. You draw three cards at the start of each turn, but not on the very first turn.', atZone('deck', LEARNER)),
@@ -189,7 +189,7 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'Your opponent may block with an Evil Character.'),
-        tim('excited', 'They have none this turn. Nobody stands in Samson\'s way!'),
+        tim('happy', 'They have none this turn. Nobody stands in Samson\'s way!'),
       ],
     },
     {
@@ -210,7 +210,7 @@ export const firstBattleLesson: Lesson = {
       id: 'redeemed-1',
       kind: 'say',
       bubbles: [
-        tim('excited', 'That soul is in your Land of Redemption now. One rescued, two to go!', atZone('land-of-redemption', LEARNER)),
+        tim('happy', 'That soul is in your Land of Redemption now. One rescued, two to go!', atZone('land-of-redemption', LEARNER)),
         tim('happy', 'Samson went back to your territory, ready for next time.', atCard(samson)),
       ],
     },
@@ -264,7 +264,7 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'A character is defeated when the strength against it is equal to or more than its toughness.'),
-        tim('excited', 'Your strength is 6. Asahel\'s toughness is only 4, so Asahel is defeated.', atCard(asahel)),
+        tim('happy', 'Your strength is 6. Asahel\'s toughness is only 4, so Asahel is defeated.', atCard(asahel)),
         tim('happy', 'Asahel\'s strength of 4 cannot reach a toughness of 8. Your Charioteers stand.', atCard(charioteers)),
       ],
     },
@@ -332,7 +332,7 @@ export const firstBattleLesson: Lesson = {
       id: 'numbers-2',
       kind: 'say',
       bubbles: [
-        tim('excited', 'Now Samson is 14 / 14. His 14 beats Goliath\'s toughness of 12.', atCard(samson)),
+        tim('happy', 'Now Samson is 14 / 14. His 14 beats Goliath\'s toughness of 12.', atCard(samson)),
         tim('happy', 'So now your opponent is losing, and they may play next.'),
       ],
     },
@@ -366,7 +366,7 @@ export const firstBattleLesson: Lesson = {
       id: 'numbers-3',
       kind: 'say',
       bubbles: [
-        tim('excited', 'Samson is 16 / 16. His 16 beats Goliath\'s toughness of 15.', atCard(samson)),
+        tim('happy', 'Samson is 16 / 16. His 16 beats Goliath\'s toughness of 15.', atCard(samson)),
         tim('happy', 'Your opponent is losing again, and has nothing left to play. The battle is yours.'),
       ],
     },
@@ -391,7 +391,7 @@ export const firstBattleLesson: Lesson = {
       id: 'redeemed-2',
       kind: 'say',
       bubbles: [
-        tim('excited', 'Two souls rescued! One more to go.', atZone('land-of-redemption', LEARNER)),
+        tim('happy', 'Two souls rescued! One more to go.', atZone('land-of-redemption', LEARNER)),
         tim('happy', 'The enhancements are used up. Yours went to your discard pile.', atZone('discard', LEARNER)),
       ],
     },
@@ -479,7 +479,7 @@ export const firstBattleLesson: Lesson = {
       id: 'dominant',
       kind: 'say',
       bubbles: [
-        tim('excited', 'Look what you drew: Son of God! It is a Dominant.', atCard(sonOfGod)),
+        tim('happy', 'Look what you drew: Son of God! It is a Dominant.', atCard(sonOfGod)),
         tim('happy', 'A Dominant can be played at any time. This one rescues a Lost Soul with no battle at all.', atCard(sonOfGod)),
       ],
     },
@@ -512,7 +512,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'done',
       kind: 'complete',
-      bubble: tim('excited', 'Three Lost Souls rescued. You just played Redemption!'),
+      bubble: tim('happy', 'Three Lost Souls rescued. You just played Redemption!'),
       learned: [
         'Heroes make rescue attempts, and Evil Characters block them.',
         'A character is defeated when the strength against it is equal to or more than its toughness.',

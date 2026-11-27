@@ -235,7 +235,7 @@ describe('first-battle lesson: Tim\'s lines', () => {
   it('use a mood the mascot has frames for', () => {
     for (const step of steps) {
       for (const b of bubblesOf(step)) {
-        expect(['excited', 'question', 'surprised', 'sad', 'happy'], step.id).toContain(b.mood);
+        expect(['happy', 'question', 'surprised', 'sad'], step.id).toContain(b.mood);
       }
     }
   });

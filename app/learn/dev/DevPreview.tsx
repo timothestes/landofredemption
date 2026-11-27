@@ -9,10 +9,9 @@ import { useViewportSize } from '../components/useViewportSize';
 
 export type DevView = 'bubble' | 'frames' | 'complete';
 
-const MOODS: TimMood[] = ['excited', 'question', 'surprised', 'sad', 'happy'];
+const MOODS: TimMood[] = ['happy', 'question', 'surprised', 'sad'];
 
 const LINES: Record<TimMood, string> = {
-  excited: 'This is your hand. Only you can see it.',
   question: 'Not that one. Pick up Silas.',
   surprised: 'Jezebel blocks! She is 6/6, and Silas is only 4/4.',
   sad: 'Ahab lost that battle. Put him in your discard pile.',
@@ -109,7 +108,7 @@ export default function DevPreview({ initialView }: { initialView: DevView }) {
   const compact = viewport ? isCompactViewport(viewport.width, viewport.height) : false;
 
   const [view, setView] = useState<DevView>(initialView);
-  const [mood, setMood] = useState<TimMood>('excited');
+  const [mood, setMood] = useState<TimMood>('happy');
   const [hasNext, setHasNext] = useState(true);
   const [hasTarget, setHasTarget] = useState(true);
   const [battleOpen, setBattleOpen] = useState(false);

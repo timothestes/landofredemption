@@ -18,7 +18,7 @@ export type LessonZone =
 export type Phase = 'draw' | 'upkeep' | 'preparation' | 'battle' | 'discard';
 
 /** Baboony Tim's frame sets. `happy` is the idle face. */
-export type Mood = 'excited' | 'question' | 'surprised' | 'sad' | 'happy';
+export type Mood = 'happy' | 'question' | 'surprised' | 'sad';
 
 /**
  * Controls outside the canvas that a step can point at or switch on. Each is

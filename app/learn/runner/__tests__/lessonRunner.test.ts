@@ -41,7 +41,7 @@ const mini: Lesson = {
       id: 'hello',
       kind: 'say',
       bubbles: [
-        { text: 'Hello.', mood: 'excited' },
+        { text: 'Hello.', mood: 'happy' },
         { text: 'This is Samson.', mood: 'happy', pointAt: { kind: 'card', card: hero } },
       ],
     },
@@ -79,7 +79,7 @@ const mini: Lesson = {
       actions: [{ type: 'playToTerritory', card: asahel }, { type: 'endTurn' }],
     },
     { id: 'after', kind: 'say', bubbles: [{ text: 'Your turn again.', mood: 'happy' }] },
-    { id: 'done', kind: 'complete', bubble: { text: 'Done.', mood: 'excited' }, learned: [], note: '' },
+    { id: 'done', kind: 'complete', bubble: { text: 'Done.', mood: 'happy' }, learned: [], note: '' },
   ],
 };
 
@@ -138,7 +138,7 @@ describe('lesson runner: say', () => {
     const model = createTableModel(mini);
     let out = await settle(model, startProgress());
     expect(out.status).toBe('say');
-    expect(out.tutor).toEqual({ text: 'Hello.', mood: 'excited', pointing: false, showNext: true });
+    expect(out.tutor).toEqual({ text: 'Hello.', mood: 'happy', pointing: false, showNext: true });
     expect(out.highlight).toBeNull();
     expect(out.gate).toEqual({ moves: [], controls: [] });
 
@@ -370,7 +370,7 @@ describe('lesson runner: complete', () => {
     const model = createTableModel(mini);
     const { out, trace } = await playLesson(mini, model);
     expect(out.status).toBe('complete');
-    expect(out.tutor).toEqual({ text: 'Done.', mood: 'excited', pointing: false, showNext: false });
+    expect(out.tutor).toEqual({ text: 'Done.', mood: 'happy', pointing: false, showNext: false });
     expect([...new Set(trace.map((t) => t.stepId))]).toEqual(mini.steps.map((s) => s.id));
     expect(trace.some((t) => t.next.kind === 'repair')).toBe(false);
   });

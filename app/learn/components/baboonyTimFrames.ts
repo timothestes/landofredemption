@@ -2,7 +2,8 @@
 // here so it can be tested in node. The files are written by
 // scripts/learn/convert-baboony-tim.mjs.
 
-export type TimMood = 'excited' | 'question' | 'surprised' | 'sad' | 'happy';
+// The artist also drew an "excited" face. The site owner does not want it used.
+export type TimMood = 'happy' | 'question' | 'surprised' | 'sad';
 export type TimVariant = 'body' | 'head';
 
 /** One pose's frames. Only `rest` (eyes open, mouth closed) is always drawn. */
@@ -25,29 +26,27 @@ const four = (name: string): FrameSet => ({
   talkBlink: `${BASE}/${name}-eyes-closed-mouth-open.webp`,
 });
 
+// Happy is his everyday face. Its eyes-open, mouth-open drawing (Open1.png) is
+// missing, so until it turns up he talks with his eyes shut. When it does, add
+// it to the converter and make this `four`.
+const happy = (name: string): FrameSet => ({
+  rest: `${BASE}/${name}-eyes-open-mouth-closed.webp`,
+  blink: `${BASE}/${name}-eyes-closed-mouth-closed.webp`,
+  talkBlink: `${BASE}/${name}-eyes-closed-mouth-open.webp`,
+});
+
 const BODY: Record<TimMood, FrameSet> = {
-  excited: four('excited'),
+  happy: happy('happy'),
   question: four('question'),
   surprised: four('surprised'),
   sad: four('sad'),
-  // Drawn without an eyes-open, mouth-open frame: he talks with his eyes shut.
-  happy: {
-    rest: `${BASE}/happy-eyes-open-mouth-closed.webp`,
-    blink: `${BASE}/happy-eyes-closed-mouth-closed.webp`,
-    talkBlink: `${BASE}/happy-eyes-closed-mouth-open.webp`,
-  },
 };
 
 const HEAD: Record<TimMood, FrameSet> = {
-  excited: four('head-excited'),
+  happy: happy('head-happy'),
   question: four('head-question'),
   surprised: four('head-surprised'),
   sad: four('head-sad'),
-  // The artist's head-only pair. One mouth, so this face blinks but does not talk.
-  happy: {
-    rest: `${BASE}/head-happy-eyes-open.webp`,
-    blink: `${BASE}/head-happy-eyes-closed.webp`,
-  },
 };
 
 /** The one pointing pose (full body, arm out to his left, the viewer's right). */

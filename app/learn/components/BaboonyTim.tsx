@@ -32,7 +32,7 @@ const BLINK_GAP_MIN_MS = 3000;
 const BLINK_GAP_MAX_MS = 6000;
 
 export interface BaboonyTimProps {
-  /** Default `excited`. */
+  /** Default `happy`. */
   mood?: TimMood;
   /** Moves the mouth. It stops closed the moment this goes false. */
   talking?: boolean;
@@ -72,7 +72,7 @@ function play(el: HTMLElement | null, move: TimMotion, options?: KeyframeAnimati
  * one frame and does not move.
  */
 export default function BaboonyTim({
-  mood = 'excited',
+  mood = 'happy',
   talking = false,
   saying,
   pointing = false,
