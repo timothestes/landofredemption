@@ -13,16 +13,7 @@ export interface LessonGameParams {
   supabaseUserId: '';
 }
 
-/**
- * Starts a lesson the way a Gauntlet starts a one-person game: make a six
- * character game code, leave the table's parameters in sessionStorage under
- * `stdb_game_params_<CODE>`, then open `/play/<CODE>`.
- */
-export function startLesson(
-  navigate: (path: string) => void,
-  lessonId: string = FIRST_BATTLE_LESSON_ID,
-): void {
-  const code = generateGameCode();
+function openLessonTable(navigate: (path: string) => void, code: string, lessonId: string): void {
   const params: LessonGameParams = {
     role: 'lesson',
     lessonId,
@@ -32,4 +23,29 @@ export function startLesson(
   };
   sessionStorage.setItem(SESSION_KEY_PREFIX + code, JSON.stringify(params));
   navigate(`/play/${code}`);
+}
+
+/**
+ * Starts a lesson the way a Gauntlet starts a one-person game: make a six
+ * character game code, leave the table's parameters in sessionStorage under
+ * `stdb_game_params_<CODE>`, then open `/play/<CODE>`.
+ */
+export function startLesson(
+  navigate: (path: string) => void,
+  lessonId: string = FIRST_BATTLE_LESSON_ID,
+): void {
+  openLessonTable(navigate, generateGameCode(), lessonId);
+}
+
+/**
+ * Goes back to a lesson already under way on the table at `/play/<code>`
+ * (see app/learn/runner/lessonResume.ts). The table picks the lesson up where
+ * it was if its game is still there, and starts a new one if it is not.
+ */
+export function continueLesson(
+  navigate: (path: string) => void,
+  code: string,
+  lessonId: string = FIRST_BATTLE_LESSON_ID,
+): void {
+  openLessonTable(navigate, code, lessonId);
 }

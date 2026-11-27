@@ -110,11 +110,11 @@ export function LessonDebugPanel({
       table: () => tableRef.current,
       denied: () => deniedRef.current,
       clearDenied,
-      /** Where the runner is: status, step id, Tim's line, the gate, what it pointed at. */
+      /** Where the runner is: status, step id, Tim's line, the gate, what it pointed at, whether the opponent is thinking. */
       state: () => {
         const o = outRef.current;
         return o
-          ? { status: o.status, stepId: o.stepId, tutor: o.tutor, gate: o.gate, highlight: o.highlight, next: o.next.kind, failure: o.failure, progress: o.progress }
+          ? { status: o.status, stepId: o.stepId, tutor: o.tutor, gate: o.gate, highlight: o.highlight, thinking: o.thinking, next: o.next.kind, failure: o.failure, progress: o.progress }
           : null;
       },
       /** Play forward by itself, without pauses, until this step is showing. */

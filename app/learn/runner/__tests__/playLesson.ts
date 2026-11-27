@@ -6,6 +6,7 @@
 import type { Lesson } from '../../lessons/types';
 import {
   failLesson,
+  finishOpponentStep,
   nextBubble,
   runLesson,
   startProgress,
@@ -79,6 +80,9 @@ export async function playLesson(
     } else if (next.kind === 'repair') {
       const result = await runRepairs(next.repairs, reducers);
       if (result.status === 'rejected') progress = failLesson(progress, result.failure);
+    } else if (next.kind === 'linger') {
+      // The glue waits out the line's reading time here. A test does not.
+      progress = finishOpponentStep(lesson, progress);
     } else if (out.status === 'say') {
       progress = nextBubble(lesson, progress);
     } else if (out.status === 'do') {

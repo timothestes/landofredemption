@@ -5,18 +5,33 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { isLessonDone } from './lessonProgress';
-import { FIRST_BATTLE_LESSON_ID, startLesson } from './startLesson';
+import { canOfferContinue, readSavedPosition } from './runner/lessonResume';
+import { FIRST_BATTLE_LESSON_ID, continueLesson, startLesson } from './startLesson';
 
-/** The one button on /learn, and the line that says the lesson is already done. */
+/**
+ * The button on /learn, the line that says the lesson is already done, and,
+ * when a lesson was left part-way a short while ago, the way back into it.
+ */
 export default function LearnStart() {
   const router = useRouter();
   const [done, setDone] = useState(false);
-  const [starting, setStarting] = useState(false);
+  /** The table code of a lesson left unfinished, when there is one to go back to. */
+  const [unfinishedCode, setUnfinishedCode] = useState<string | null>(null);
+  const [starting, setStarting] = useState<'start' | 'continue' | null>(null);
 
-  // Read after mount: the server cannot know what this browser has finished.
+  // Read after mount: the server cannot know what this browser has done.
   useEffect(() => {
     setDone(isLessonDone(FIRST_BATTLE_LESSON_ID));
+    const saved = readSavedPosition(FIRST_BATTLE_LESSON_ID);
+    setUnfinishedCode(canOfferContinue(saved, FIRST_BATTLE_LESSON_ID, Date.now()) ? saved.code : null);
   }, []);
+
+  const start = () => {
+    setStarting('start');
+    startLesson((path) => router.push(path));
+  };
+  const primary =
+    'inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-70 sm:w-auto';
 
   return (
     <div className="flex flex-col gap-3">
@@ -26,17 +41,33 @@ export default function LearnStart() {
           You finished this lesson.
         </p>
       )}
-      <button
-        type="button"
-        disabled={starting}
-        onClick={() => {
-          setStarting(true);
-          startLesson((path) => router.push(path));
-        }}
-        className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-70 sm:w-auto sm:self-start"
-      >
-        {starting ? 'Starting…' : done ? 'Play the lesson again' : 'Start the lesson'}
-      </button>
+      {unfinishedCode ? (
+        <div className="flex flex-col gap-x-5 gap-y-1 sm:flex-row sm:items-center">
+          <button
+            type="button"
+            disabled={starting !== null}
+            onClick={() => {
+              setStarting('continue');
+              continueLesson((path) => router.push(path), unfinishedCode);
+            }}
+            className={primary}
+          >
+            {starting === 'continue' ? 'Opening…' : 'Continue the lesson'}
+          </button>
+          <button
+            type="button"
+            disabled={starting !== null}
+            onClick={start}
+            className="inline-flex min-h-11 items-center justify-center text-sm text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground disabled:opacity-70 sm:min-h-0"
+          >
+            {starting === 'start' ? 'Starting…' : 'Start from the beginning'}
+          </button>
+        </div>
+      ) : (
+        <button type="button" disabled={starting !== null} onClick={start} className={`${primary} sm:self-start`}>
+          {starting === 'start' ? 'Starting…' : done ? 'Play the lesson again' : 'Start the lesson'}
+        </button>
+      )}
       {done && (
         <p className="text-sm text-muted-foreground">
           Next:{' '}

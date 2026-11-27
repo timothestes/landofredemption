@@ -2,28 +2,40 @@
 
 // The lesson layer: everything a "Learn to play" lesson puts on top of the
 // play table. Baboony Tim's speech bubble, the ring around what he points at,
-// the completion screen, and the runner that reads the table, sets the gate
-// and plays the far seat.
+// the note that the opponent is thinking, the completion screen, and the
+// runner that reads the table, sets the gate and plays the far seat.
 //
 // The rules of the lesson are not here: the steps and every line Tim says are
 // in app/learn/lessons, and what happens next is decided by the pure runner in
-// app/learn/runner. This file measures the screen and wires those to the table.
+// app/learn/runner. This file measures the screen and wires those to the
+// table. It also saves the runner's place as it goes, so a reload of the page
+// picks the lesson up where it was (app/learn/runner/lessonResume.ts).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { GameState } from '@/app/play/hooks/useGameState';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import LessonComplete from '@/app/learn/components/LessonComplete';
 import LessonHighlight, { useFollowed, useLessonTargetRect } from '@/app/learn/components/LessonHighlight';
+import OpponentThinking from '@/app/learn/components/OpponentThinking';
 import TutorBubble, { TUTOR_BUBBLE_Z } from '@/app/learn/components/TutorBubble';
 import { preloadBaboonyTim } from '@/app/learn/components/baboonyTimFrames';
 import type { Rect } from '@/app/learn/components/tutorBubblePlacement';
+import type { LessonProgress } from '@/app/learn/runner/lessonRunner';
+import {
+  readSavedPosition,
+  resumeProgress,
+  samePosition,
+  toSavedPosition,
+  writeSavedPosition,
+  type SavedPosition,
+} from '@/app/learn/runner/lessonResume';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
 import { startLesson } from '@/app/learn/startLesson';
 import type { LessonCanvasHandle } from './lessonCanvasHandle';
 import type { LessonDenied, LessonGate, LessonSeat } from './lessonGate';
 import { getLesson } from './lessonHost';
-import { readLessonTable } from './lessonTable';
+import { readLessonTable, type LessonTableSnapshot } from './lessonTable';
 import { LessonDebugPanel, useLessonDebugFlag } from './LessonDebugPanel';
 
 /**
@@ -60,6 +72,13 @@ export interface LessonTableActions {
 export interface LessonLayerProps {
   /** The lesson being taken, from the session parameters ('first-battle'). */
   lessonId: string;
+  /**
+   * The game the lesson is on: the code in the table's address and the game
+   * row's id. The learner's place is saved for this game only, and a place
+   * saved for it is where the lesson picks up.
+   */
+  gameCode: string;
+  gameId: string;
   /**
    * The table, from the play page's useGameState. In a lesson `myPlayer` and
    * `myCards` are always the learner's and `opponentPlayer` /
@@ -141,17 +160,115 @@ function measureKeepClear(
   return rects.filter((r): r is Rect => r !== null);
 }
 
+/** Room left under the opponent's hand count for the count itself. */
+const HAND_LABEL_PX = 18;
+
+/**
+ * What the "Opponent is thinking" note needs to know about the opponent's
+ * side of the table, as [their half of the playing field, their hand strip,
+ * the gap under their hand count, ...their cards]. Empty until the canvas can
+ * say. The half is everything between the turn bar and the battle zone,
+ * without the column of piles at the side. The gap is the bit of that column
+ * between the hand count and the first pile: wide enough for the note on a
+ * desktop, too narrow on a phone (the note then finds room on the field).
+ */
+function measureOpponentSide(
+  canvas: LessonCanvasHandle | null,
+  table: LessonTableSnapshot | null,
+  opponentSeat: LessonSeat,
+  tableArea: Rect | null,
+): Rect[] {
+  if (!canvas || !table || !tableArea) return [];
+  const zone = (name: string) => toRect(canvas.getZoneRect(name, opponentSeat));
+  const [territory, hand, battle, discard, redemption] = ['territory', 'hand', 'battle', 'discard', 'land-of-redemption'].map(zone);
+  if (!territory || !hand || !battle) return [];
+  const half: Rect = { left: territory.left, top: tableArea.top, width: territory.width, height: battle.top - tableArea.top };
+  const gapTop = hand.top + HAND_LABEL_PX;
+  const gap: Rect =
+    discard && redemption
+      ? { left: redemption.left, top: gapTop, width: redemption.width, height: discard.top - gapTop }
+      : { left: 0, top: 0, width: 0, height: 0 };
+  const cards = table.cards
+    .filter((c) => c.ownerSeat === opponentSeat && ['hand', 'territory', 'land-of-bondage'].includes(c.zone))
+    .map((c) => toRect(canvas.getCardRect(c.id)))
+    .filter((r): r is Rect => r !== null);
+  return [half, hand, gap, ...cards];
+}
+
+/** What the "Opponent is thinking" note never covers, besides Tim's bubble and his target. */
+function measureThinkingKeepOff(canvas: LessonCanvasHandle | null, learnerSeat: LessonSeat, isTouch: boolean): Rect[] {
+  if (typeof document === 'undefined') return [];
+  const rects: Array<Rect | null> = [
+    // Where the battle is, or will be when the opponent's move opens it.
+    toRect(canvas?.getZoneRect('battle', learnerSeat) ?? null),
+  ];
+  if (isTouch) rects.push(domRect('[data-testid="touch-controls"]'), domRect('[data-testid="destination-rail"]'));
+  return rects.filter((r): r is Rect => r !== null);
+}
+
+/**
+ * Where Tim's bubble is, read every frame while `active`, and null until it
+ * has taken its place. The bubble arrives in the middle of the opponent's
+ * thinking (with their first move) and glides when it changes place, and the
+ * note has to be out from under it the whole time, so the few-times-a-second
+ * reading the rest of this layer uses is too slow here.
+ */
+function useBubbleRect(active: boolean): Rect | null {
+  const [rect, setRect] = useState<Rect | null>(null);
+  const read = useCallback(() => {
+    const el = document.querySelector<HTMLElement>('[data-lesson-bubble]');
+    const next = el && el.style.visibility !== 'hidden' ? domRect('[data-lesson-bubble]') : null;
+    setRect((prev) => (prev === next || (prev && next && sameRects([prev], [next])) ? prev : next));
+  }, []);
+  useEffect(() => {
+    if (!active) {
+      setRect(null);
+      return;
+    }
+    let frame = 0;
+    const tick = () => {
+      read();
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, [active, read]);
+  // The layer has just handed the bubble somewhere new to sit (a new line, a
+  // new target): read that before it is painted, so the note moves with it.
+  useLayoutEffect(() => {
+    if (active) read();
+  });
+  return active ? rect : null;
+}
+
 // ---------------------------------------------------------------------------
 // The layer
 // ---------------------------------------------------------------------------
 
-export function LessonLayer({ lessonId, gameState, actions, canvas, setGate, endLesson }: LessonLayerProps) {
+export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, canvas, setGate, endLesson }: LessonLayerProps) {
   const router = useRouter();
   const debugMode = useLessonDebugFlag();
   const debug = debugMode !== 'off';
   const isTouch = useInputMode() === 'touch';
   const lesson = useMemo(() => getLesson(lessonId), [lessonId]);
   const learnerSeat: LessonSeat = lesson?.learnerSeat ?? 0;
+  const opponentSeat: LessonSeat = learnerSeat === 0 ? 1 : 0;
+
+  // ---- The learner's place, kept across a reload ----
+  // Read once, when the layer mounts: a place saved for this very game (and
+  // this very script) is where the runner starts. From then on every change
+  // of place is saved.
+  const [resumeFrom] = useState(() =>
+    lesson ? resumeProgress(lesson, { code: gameCode, gameId }, readSavedPosition(lesson.id)) : null,
+  );
+  const lastSavedRef = useRef<SavedPosition | null>(null);
+  const savePlace = useCallback((progress: LessonProgress) => {
+    if (!lesson) return;
+    const position = toSavedPosition(lesson, { code: gameCode, gameId }, progress, Date.now());
+    if (lastSavedRef.current && samePosition(lastSavedRef.current, position)) return;
+    lastSavedRef.current = position;
+    writeSavedPosition(position);
+  }, [lesson, gameCode, gameId]);
 
   // Every mascot frame is loaded before Tim says a word, so a change of mood
   // never flashes. A slow network does not hold the lesson for ever.
@@ -177,7 +294,10 @@ export function LessonLayer({ lessonId, gameState, actions, canvas, setGate, end
   const clearDenied = useCallback(() => setDenied([]), []);
 
   const table = readLessonTable(gameState, canvas?.getBattleCardRelWidth() ?? 0);
-  const runner = useLessonRunner(lesson, table, actions, manual || !framesReady);
+  const runner = useLessonRunner(lesson, table, actions, manual || !framesReady, {
+    resumeFrom,
+    onProgress: savePlace,
+  });
   const { out, miss } = runner;
 
   // ---- The gate follows the runner ----
@@ -248,18 +368,48 @@ export function LessonLayer({ lessonId, gameState, actions, canvas, setGate, end
     Object.is,
   );
 
+  // ---- The opponent is thinking ----
+  // Shown for as long as the runner is waiting on the scripted opponent, so
+  // the table never looks frozen. Nothing is measured while it is not showing.
+  const showTutor = tutor !== null && !leaveAsked;
+  const thinking = !manual && !leaveAsked && (out?.thinking ?? false);
+  const [opponentHalf, opponentHand, handCountGap, ...opponentCards] = useFollowed(
+    canvas,
+    () => (thinking ? measureOpponentSide(canvas, table, opponentSeat, bubbleArea ?? null) : []),
+    sameRects,
+  );
+  const tableKeepOff = useFollowed(
+    canvas,
+    () => (thinking ? measureThinkingKeepOff(canvas, learnerSeat, isTouch) : []),
+    sameRects,
+  );
+  const bubbleRect = useBubbleRect(thinking && showTutor);
+  const thinkingKeepOff = [...tableKeepOff, ...(bubbleRect ? [bubbleRect] : []), ...(showTutor && targetRect ? [targetRect] : [])];
+
   if (!lesson) return null;
   const completeStep = lesson.steps.find((s) => s.kind === 'complete');
-  const showTutor = tutor !== null && !leaveAsked;
   // Tim shakes his head at a refused move, and hops at the first line after
-  // the learner has done what a step asked.
-  const justDid = lesson.steps[(out?.progress.stepIndex ?? 0) - 1]?.kind === 'do' && out?.progress.bubbleIndex === 0;
+  // the learner has done what a step asked (but not when that line is only
+  // being said again after a reload).
+  const justDid =
+    !runner.resumed &&
+    lesson.steps[(out?.progress.stepIndex ?? 0) - 1]?.kind === 'do' && out?.progress.bubbleIndex === 0;
   const reaction = runner.lineKey !== 'line' ? 'oops' : justDid && status !== 'stopped' ? 'cheer' : undefined;
 
   return (
     <>
       {/* The chooser's sheet already dims the table and stands alone on it. */}
       {showTutor && !chooserSheet && <LessonHighlight rect={targetRect} bounds={dimArea ?? null} />}
+      {/* While Tim's bubble is still taking its place, the note waits for it. */}
+      {thinking && (!showTutor || bubbleRect) && (
+        <OpponentThinking
+          bounds={opponentHalf ?? null}
+          slots={handCountGap ? [handCountGap] : []}
+          hand={opponentHand ?? null}
+          keepOff={thinkingKeepOff}
+          cards={opponentCards}
+        />
+      )}
       {showTutor && tutor && (
         <TutorBubble
           key={runner.lineKey}

@@ -5,14 +5,16 @@
 // what the runner asks for through the opponent driver. It holds no wording
 // and no rules: those are in the lesson data and the runner.
 //
-// The one thing it adds is time. The runner answers at once; a person needs a
-// moment to read what Tim said before the opponent moves, and a moment to see
-// the move before Tim says the next thing.
+// The one thing it adds is time. The runner answers at once; the opponent
+// needs a moment to "think" before each move, and a person needs a moment to
+// read what Tim said about it before he says the next thing. How long each
+// of those is lives in opponentPacing.ts.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Lesson, TableSnapshot } from '../lessons/types';
 import {
   failLesson,
+  finishOpponentStep,
   nextBubble,
   noteMiss,
   runLesson,
@@ -20,20 +22,27 @@ import {
   type LessonProgress,
   type RunnerOutput,
 } from './lessonRunner';
-import { OPPONENT_PAUSE_MS, runOpponentAction, runRepairs, type LessonReducers } from './opponentDriver';
+import { runOpponentAction, runRepairs, type LessonReducers } from './opponentDriver';
+import { lingerMs, thinkingPauseMs } from './opponentPacing';
+
+export { readingTimeMs } from './opponentPacing';
 
 /** A changed table is read after this long, so every row of one server
  *  transaction has reached React before the runner looks. */
 const SETTLE_MS = 40;
 /** After a scripted call the table is given this long to show its result. */
 const AFTER_CALL_MS = 120;
-/** How long a move is left on show before Tim's next line replaces this one. */
-const LINGER_MS = 1000;
+/** The most a slow trip to the game server may take off a "thinking" pause. */
+const MAX_TRIP_ALLOWANCE_MS = 250;
 
-/** Time to read a line before the opponent acts on it. The bubble types at
- *  about 50 characters a second; this allows for that and a read-through. */
-export function readingTimeMs(text: string): number {
-  return Math.min(6000, Math.max(1600, 600 + text.length * 50));
+export interface LessonRunnerOptions {
+  /**
+   * Where to pick the lesson up (a reload: see lessonResume.ts), or null to
+   * start from the first step. Read once, when the runner mounts.
+   */
+  resumeFrom?: LessonProgress | null;
+  /** Told the progress after every look at the table, for saving. */
+  onProgress?: (progress: LessonProgress) => void;
 }
 
 export interface LessonRunnerState {
@@ -45,6 +54,11 @@ export interface LessonRunnerState {
    * said afresh even when it is the same line as last time.
    */
   lineKey: string;
+  /**
+   * True while the lesson is still on the line it was picked up at after a
+   * reload: Tim is saying it again, not reacting to something just done.
+   */
+  resumed: boolean;
   /** The learner tapped Next. */
   next: () => void;
   /** The learner tried something the table refused. Pass true when it was
@@ -94,11 +108,16 @@ export function useLessonRunner(
   table: TableSnapshot | null,
   reducers: LessonReducers,
   paused = false,
+  options: LessonRunnerOptions = {},
 ): LessonRunnerState {
   const [out, setOut] = useState<RunnerOutput | null>(null);
   const [tick, setTick] = useState(0);
 
-  const progressRef = useRef<LessonProgress>(startProgress());
+  // Only the first render's `resumeFrom` counts.
+  const [resumedAt] = useState(() => options.resumeFrom ?? null);
+  const progressRef = useRef<LessonProgress>(resumedAt ?? startProgress());
+  const onProgressRef = useRef(options.onProgress);
+  onProgressRef.current = options.onProgress;
   const tableRef = useRef(table);
   tableRef.current = table;
   const reducersRef = useRef(reducers);
@@ -114,6 +133,10 @@ export function useLessonRunner(
   const outKeyRef = useRef('');
   /** The line now showing, and when it appeared. */
   const lineRef = useRef<{ text: string; since: number }>({ text: '', since: 0 });
+  /** Whether the opponent is thinking, and since when: the step began, or its last action landed. */
+  const thinkingRef = useRef<{ on: boolean; since: number }>({ on: false, since: 0 });
+  /** How long the last scripted call took to come back from the game server. */
+  const callMsRef = useRef(0);
   const fastForwardRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -128,6 +151,7 @@ export function useLessonRunner(
 
     const result = runLesson(currentLesson, progressRef.current, currentTable);
     progressRef.current = result.progress;
+    onProgressRef.current?.(result.progress);
     const key = JSON.stringify(result);
     if (key !== outKeyRef.current) {
       outKeyRef.current = key;
@@ -135,6 +159,7 @@ export function useLessonRunner(
     }
     const text = result.tutor?.text ?? '';
     if (text !== lineRef.current.text) lineRef.current = { text, since: Date.now() };
+    if (result.thinking !== thinkingRef.current.on) thinkingRef.current = { on: result.thinking, since: Date.now() };
 
     let fast = fastForwardRef.current !== null;
     if (fast && (result.stepId === fastForwardRef.current || result.status === 'complete' || result.status === 'stopped')) {
@@ -148,25 +173,47 @@ export function useLessonRunner(
 
     busyRef.current = true;
     const run = async () => {
-      let lingerMs = 0;
+      // A scripted call needs a moment to show on the table; a step that only
+      // moved on in the runner's own books does not.
+      let afterMs = AFTER_CALL_MS;
       try {
         if (move.kind === 'wait') {
           // Fast-forward: stand in for the learner.
           if (result.status === 'say') progressRef.current = nextBubble(currentLesson, progressRef.current);
           else await actAsLearner(result, currentTable, currentLesson, reducersRef.current);
+        } else if (move.kind === 'linger') {
+          // The opponent's last move is on the table. Its line stays up for
+          // the rest of its reading time, then the lesson moves on.
+          if (!fast) await sleep(lingerMs(lineRef.current.text, Date.now() - lineRef.current.since));
+          if (!aliveRef.current) return;
+          progressRef.current = finishOpponentStep(currentLesson, progressRef.current);
+          afterMs = 0;
         } else {
+          // The opponent "thinks" before each of its moves. The indicator has
+          // been showing since the runner's answer first said `thinking`, so
+          // the pause counts from then (or from its last move), not from now.
+          // The move itself takes a moment to reach the table (a trip to the
+          // game server), which the learner also sees as thinking; the last
+          // trip's time is taken off as the best guess at this one's.
           if (move.kind === 'opponent' && !fast) {
-            // Long enough to read the line the move belongs to, and never less
-            // than the driver's own pause between two moves.
-            const readFor = readingTimeMs(lineRef.current.text) - (Date.now() - lineRef.current.since);
-            await sleep(Math.max(OPPONENT_PAUSE_MS, lineRef.current.text ? readFor : 0));
-            lingerMs = LINGER_MS;
+            const thoughtFor = Date.now() - thinkingRef.current.since;
+            const trip = Math.min(callMsRef.current, MAX_TRIP_ALLOWANCE_MS);
+            await sleep(Math.max(0, thinkingPauseMs(move.first, Math.random()) - thoughtFor - trip));
           }
           if (!aliveRef.current) return;
+          const sentAt = Date.now();
           const done =
             move.kind === 'repair'
               ? await runRepairs(move.repairs, reducersRef.current)
               : await runOpponentAction(move.action, reducersRef.current);
+          if (move.kind !== 'repair') callMsRef.current = Date.now() - sentAt;
+          if (move.kind === 'opponent') {
+            // That move is on the table: any thinking from here is about the
+            // next one. The runner is waiting to see this move (it will not
+            // send it twice), so it can look again at once and say its line.
+            thinkingRef.current = { ...thinkingRef.current, since: Date.now() };
+            afterMs = 0;
+          }
           if (done.status === 'rejected') {
             console.error('Lesson: a scripted call was rejected', done.failure);
             progressRef.current = failLesson(progressRef.current, done.failure);
@@ -178,7 +225,7 @@ export function useLessonRunner(
         fastForwardRef.current = null;
       }
       if (!aliveRef.current) return;
-      await sleep(AFTER_CALL_MS + lingerMs);
+      if (afterMs > 0) await sleep(afterMs);
       busyRef.current = false;
       if (aliveRef.current) setTick((t) => t + 1);
     };
@@ -226,5 +273,8 @@ export function useLessonRunner(
 
   const progress = out?.progress;
   const lineKey = progress && progress.missCount > 0 ? `miss-${progress.stepIndex}-${progress.missCount}` : 'line';
-  return { out, lineKey, next, miss, fastForwardTo };
+  const resumed =
+    !!resumedAt && !!progress &&
+    progress.stepIndex === resumedAt.stepIndex && progress.bubbleIndex === resumedAt.bubbleIndex;
+  return { out, lineKey, resumed, next, miss, fastForwardTo };
 }

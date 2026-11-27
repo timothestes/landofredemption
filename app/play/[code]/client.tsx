@@ -59,7 +59,9 @@ import { loadBracketSeatDeckAction, recordBracketGameResultAction, setBracketGam
 import BracketGameOverOverlay, { type BracketSeriesOutcome } from '@/app/play/components/BracketGameOverOverlay';
 import { BracketRecoveryScreen, type BracketRecoveryReason } from '@/app/play/components/BracketRecoveryScreen';
 import { LessonLayer, type LessonTableActions } from '@/app/play/lesson/LessonLayer';
-import { LESSON_HOME_PATH, getLessonSetup } from '@/app/play/lesson/lessonHost';
+import { LESSON_HOME_PATH, getLesson, getLessonSetup } from '@/app/play/lesson/lessonHost';
+import { clearSavedPosition, forgetLessonGame, readSavedPosition, resumeProgress } from '@/app/learn/runner/lessonResume';
+import { startLesson } from '@/app/learn/startLesson';
 import { LESSON_GATE_CLOSED, gateAllowsControl, type LessonGate } from '@/app/play/lesson/lessonGate';
 import { useGatedGameState } from '@/app/play/lesson/useGatedGameState';
 import type { LessonCanvasHandle } from '@/app/play/lesson/lessonCanvasHandle';
@@ -351,8 +353,10 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   const isLessonRole = gameParams?.role === 'lesson';
   const lessonId = isLessonRole ? gameParams?.lessonId ?? '' : '';
   const lessonSetup = useMemo(() => (isLessonRole ? getLessonSetup(lessonId) : null), [isLessonRole, lessonId]);
-  // True once create_lesson_game has been applied. Until then a game under
-  // this code is the previous sitting's, which that same call deletes.
+  // True once this mount knows which game is its own: create_lesson_game has
+  // been applied, or the game already there is being picked up after a
+  // reload. Until then a game under this code may be an earlier one that the
+  // create call is about to delete.
   const [lessonCreated, setLessonCreated] = useState(false);
 
   useEffect(() => {
@@ -725,16 +729,19 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   // ---- Lesson: ending the game, and the script's reducer calls ----
   // Delete the lesson game and all of its rows. Resolves once the server has
   // done it, or after a few seconds if the server never answers, so nothing
-  // that awaits it can hang (the stale-game cleanup removes it later).
+  // that awaits it can hang (the stale-game cleanup removes it later). The
+  // learner's saved place goes with it: leaving, and playing again, start
+  // from the beginning next time.
   const endLesson = useCallback(async () => {
     if (!conn || gameId === null) return;
+    forgetLessonGame(lessonId, String(gameId));
     await Promise.race([
       Promise.resolve(conn.reducers.endLessonGame({ gameId })).catch((e: unknown) => {
         console.error('Could not end the lesson game:', e);
       }),
       new Promise((resolve) => setTimeout(resolve, 4000)),
     ]);
-  }, [conn, gameId]);
+  }, [conn, gameId, lessonId]);
 
   const leaveLesson = useCallback(() => {
     setIsLeaving(true);
@@ -952,14 +959,47 @@ function GameInner({ code, isConnected }: GameInnerProps) {
     // (a solo game whose Player rows aren't ours was started on another device).
     if (gameParams.role === 'solo' && (deckDataB === null || !gameState.identityHex)) return;
 
-    // Lesson: always a fresh game. A lesson does not resume (the tutor starts
-    // from the first step on every mount), so a game left under this code by
-    // an earlier sitting is never reused: create_lesson_game deletes this
-    // identity's earlier lesson games before it makes the new one, which also
-    // frees the code. No reconnect check, no deck loading, no bracket.
+    // Lesson. No deck loading, no bracket. A reload of the lesson page (or
+    // coming back to it) finds the game still on the server, and the lesson
+    // picks up where the learner was: when the game under this code is this
+    // browser's own, and the place saved in this browser is for that very
+    // game and the script as it is now, nothing is created and the table
+    // opens on it (app/learn/runner/lessonResume.ts; the lesson layer reads
+    // the same place). Anything else is a fresh game from the first step:
+    // create_lesson_game deletes this identity's earlier lesson games before
+    // it makes the new one, which also frees the code.
     if (gameParams.role === 'lesson') {
       if (!lessonSetup) return;
+      const existingLessonGame = (gameState.allGames || []).find(
+        (g: any) => g.code === code && g.status !== 'finished'
+      );
+      if (existingLessonGame) {
+        // Whose game it is cannot be told until the connection has an identity.
+        if (!gameState.identityHex) return;
+        const mine = (gameState.allPlayers || []).some(
+          (p: any) => p.gameId === existingLessonGame.id
+            && (p.identity as any)?.toHexString?.() === gameState.identityHex
+        );
+        const lesson = getLesson(lessonSetup.lessonId);
+        const place = readSavedPosition(lessonSetup.lessonId);
+        if (mine && lesson && resumeProgress(lesson, { code, gameId: String(existingLessonGame.id) }, place)) {
+          didCallReducer.current = true;
+          setLessonCreated(true);
+          setGameId(existingLessonGame.id);
+          return; // lifecycle sync effect handles the rest
+        }
+        if (!mine) {
+          // The code belongs to a game this browser cannot play (it has lost
+          // the identity that made it). Creating under the same code would be
+          // refused, so the lesson starts again under a new one.
+          didCallReducer.current = true;
+          clearSavedPosition(lessonSetup.lessonId);
+          startLesson((path) => router.replace(path), lessonSetup.lessonId);
+          return;
+        }
+      }
       didCallReducer.current = true;
+      clearSavedPosition(lessonSetup.lessonId);
       setLifecycle('creating');
       conn.reducers.createLessonGame({
         code,
@@ -2440,10 +2480,12 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   // screen, and the script that plays the far seat). Keyed, and under a root
   // <div> in both returns below, so it keeps its state when the game is
   // ended and the table goes away.
-  const lessonLayer = isLesson && lessonActions ? (
+  const lessonLayer = isLesson && lessonActions && gameId !== null ? (
     <LessonLayer
       key="lesson-layer"
       lessonId={lessonId}
+      gameCode={code}
+      gameId={String(gameId)}
       gameState={gameState}
       actions={lessonActions}
       canvas={lessonCanvas}
