@@ -29,7 +29,10 @@ function linesOf(step: Step): string[] {
 
 function refsOf(step: Step): CardRef[] {
   const refs: CardRef[] = [];
-  const target = (t: LessonTarget | undefined) => { if (t && t.kind === 'card') refs.push(t.card); };
+  const target = (t: LessonTarget | undefined) => {
+    if (t && t.kind === 'card') refs.push(t.card);
+    if (t && t.kind === 'cards') refs.push(...t.cards);
+  };
   bubblesOf(step).forEach((b) => {
     target(b.pointAt);
     if (b.preview) refs.push(b.preview);
@@ -41,7 +44,7 @@ function refsOf(step: Step): CardRef[] {
   }
   if (step.kind === 'opponent') {
     for (const a of step.actions) {
-      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote') refs.push(a.card);
+      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote' || a.type === 'arrange') refs.push(a.card);
       if (a.type === 'attack') refs.push(a.hero);
       if (a.type === 'block') refs.push(a.character);
       if (a.type === 'playEnhancement') refs.push(a.card, a.on);
@@ -245,15 +248,66 @@ describe('band-and-negate lesson: the steps', () => {
     });
   });
 
-  // A step that acts out an ability only stamps or moves cards: the opponent
-  // decides nothing in it, so the "thinking" sign has nothing to say.
+  // A step that acts out an ability only stamps, moves or tidies cards: the
+  // opponent decides nothing in it, so the "thinking" sign has nothing to say.
   it('mark as an ability\'s effect exactly the steps that only stamp or move cards', () => {
     const effects = lesson.steps.filter((s) => s.kind === 'opponent' && s.abilityEffect).map((s) => s.id);
     expect(effects).toEqual(['band-undone', 'after-stalemate', 'negated']);
     for (const step of lesson.steps) {
       if (step.kind !== 'opponent') continue;
-      const onlyEffects = step.actions.length > 0 && step.actions.every((a) => a.type === 'setNote' || a.type === 'moveCard');
+      const onlyEffects =
+        step.actions.some((a) => a.type === 'setNote' || a.type === 'moveCard') &&
+        step.actions.every((a) => a.type === 'setNote' || a.type === 'moveCard' || a.type === 'arrange');
       expect(!!step.abilityEffect, step.id).toBe(onlyEffects);
+    }
+  });
+
+  // The site owner's review of the first lesson (2026-11-27): a turn change
+  // is three beats. The opponent ends its turn in a step of its own, then "your
+  // turn", with the three cards just drawn ringed.
+  it('change turns in three beats: the opponent ends, then the cards the learner drew are ringed', () => {
+    const ends = lesson.steps.flatMap((s, i) => (s.kind === 'opponent' && s.actions.some((a) => a.type === 'endTurn') ? [i] : []));
+    expect(ends.map((i) => lesson.steps[i].id)).toEqual(['opp-ends-2', 'opp-ends-4', 'opp-ends-6']);
+    for (const i of ends) {
+      const end = lesson.steps[i];
+      if (end.kind !== 'opponent') throw new Error('an opponent step');
+      expect(end.actions, end.id).toEqual([{ type: 'endTurn' }]);
+      expect(end.bubble?.text, end.id).toMatch(/end their turn/);
+
+      const next = lesson.steps[i + 1];
+      if (next.kind !== 'say') throw new Error(`${next.id} is Tim speaking`);
+      const first = next.bubbles[0];
+      expect(first.text, next.id).toMatch(/^Your turn/);
+      // Exactly the three cards the deck gives: the script's own count of the deck before and after.
+      const drawn = scriptAt(lesson, i).decks[0].filter((c) => c.type !== 'Lost Soul').slice(0, 3).map((c) => c.name);
+      expect(scriptAt(lesson, i + 1).decks[0].map((c) => c.name)).not.toEqual(expect.arrayContaining(drawn));
+      expect(first.pointAt, next.id).toEqual({ kind: 'cards', cards: drawn.map((name) => ({ seat: 0, name })) });
+    }
+  });
+
+  it('ask for the Horsemen\'s draw at the Draw button', () => {
+    const step = lesson.steps.find((s) => s.id === 'use-ability')!;
+    if (step.kind !== 'do') throw new Error('use-ability is a do step');
+    expect(step.bubble.pointAt).toEqual({ kind: 'control', control: 'draw' });
+    expect(step.allow).toEqual({ controls: ['draw'] });
+    expect(step.draws).toBe(2);
+  });
+
+  // The script keeps both territories in rows, so no card comes home on top of another.
+  it('slide every character that came home from the hand to a place of its own', () => {
+    const arranged = lesson.steps.flatMap((s) =>
+      s.kind === 'opponent' ? s.actions.flatMap((a) => (a.type === 'arrange' ? [[`${a.card.seat}:${a.card.name}`, a.at.x, a.at.y] as const] : [])) : [],
+    );
+    expect(arranged.map(([card]) => card)).toEqual([
+      '0:Deborah the Judge', '0:Samson', '0:Egyptian Archer', '0:Egyptian Charioteers',
+      '1:The Twelve-Fingered Giant', "0:Pharaoh's Horsemen", '0:Gideon',
+    ]);
+    // No two cards of one seat are sent to the same spot, or within a card's width of it.
+    for (const [card, x, y] of arranged) {
+      for (const [other, ox, oy] of arranged) {
+        if (card === other || card[0] !== other[0]) continue;
+        expect(Math.abs(x - ox) >= 0.08 || Math.abs(y - oy) >= 0.3, `${card} and ${other}`).toBe(true);
+      }
     }
   });
 
@@ -309,7 +363,8 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
   it('name the outcome, not the gesture', () => {
     for (const step of steps) {
       for (const line of linesOf(step)) {
-        expect(line, step.id).not.toMatch(/\b(drag|drop|click|tap|press|swipe|hover)/i);
+        // "dragon" (the Evil Character icon) is not a gesture.
+        expect(line, step.id).not.toMatch(/\b(drag(?!on)|drop|click|tap|press|swipe|hover)/i);
       }
     }
   });
@@ -344,6 +399,31 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
     }
     // Most of his lines name a card: the check above is not passing on nothing.
     expect(naming).toBeGreaterThan(80);
+  });
+
+  // Initiative was named in the first lesson. Here it is used, in every battle
+  // where a player may play, and never introduced again.
+  it('use the word initiative for who may play, without teaching it as new', () => {
+    const said = lesson.steps.filter((s) => linesOf(s).some((line) => /initiative/i.test(line))).map((s) => s.id);
+    expect(said).toEqual([
+      'numbers-band', 'opp-loses-1', 'play-strength', 'stalemate', 'opp-passes',
+      'their-band', 'win-2', 'opp-blocks-last', 'negate-stays',
+    ]);
+    for (const step of lesson.steps) {
+      for (const line of linesOf(step)) expect(line, step.id).not.toMatch(/may play next|called initiative|is called/);
+    }
+  });
+
+  // "Straight away" is how the first lesson used to tell it: the site owner's
+  // review took it out. A block, then the numbers, then the initiative.
+  it('never have a card played "straight away"', () => {
+    for (const step of lesson.steps) {
+      for (const line of linesOf(step)) expect(line, step.id).not.toMatch(/straight away/i);
+      if (step.kind !== 'opponent') continue;
+      const kinds = step.actions.map((a) => a.type);
+      // No step both blocks and plays an enhancement.
+      expect(kinds.includes('block') && kinds.includes('playEnhancement'), step.id).toBe(false);
+    }
   });
 
   it('use a mood the mascot has frames for', () => {

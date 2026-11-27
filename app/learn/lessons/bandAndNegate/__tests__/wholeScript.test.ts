@@ -24,6 +24,9 @@ const hand = (model: TableModel, seat: Seat) => model.cards().filter((c) => c.zo
 const held = (model: TableModel, seat: Seat, type: string) => hand(model, seat).filter((c) => c.def.type === type).map((c) => c.def.name);
 const at = (model: TableModel, ref: CardRef) => findCard(model.snapshot(), ref)!;
 
+/** Where a card lies in a territory, in its owner's own coordinates. */
+const spot = (model: TableModel, ref: CardRef) => [at(model, ref).posX, at(model, ref).posY];
+
 /** Each side's numbers added up, as the foot of the battle zone shows them: the learner's, then the opponent's. */
 function totals(model: TableModel): string {
   const side = (seat: Seat) => {
@@ -119,8 +122,20 @@ describe('band-and-negate lesson: the whole script', () => {
           expect(namesIn(model, 'battle', OPPONENT)).toEqual(['Abishai']);
         }
         if (o.stepId === 'turn-3') {
-          // "Three new cards."
+          // "These are the three cards you drew": ringed, and in the hand.
           expect(hand(model, LEARNER)).toHaveLength(7);
+          expect(o.highlight).toEqual({
+            kind: 'cards',
+            cardIds: ['Strength', 'Tall Egyptian', 'Eli'].map((name) => at(model, mine(name)).id),
+          });
+          expect(namesIn(model, 'hand', LEARNER).slice(-3)).toEqual(['Strength', 'Tall Egyptian', 'Eli']);
+          // Both territories are in rows: Heroes on top, the blockers under them.
+          expect(spot(model, mine('Deborah the Judge'))).toEqual([0.03, 0.05]);
+          expect(spot(model, mine('Samson'))).toEqual([0.12, 0.05]);
+          expect(spot(model, mine('Egyptian Archer'))).toEqual([0.03, 0.45]);
+          expect(spot(model, mine('Egyptian Charioteers'))).toEqual([0.12, 0.45]);
+          expect(spot(model, theirs('Joab'))).toEqual([0.34, 0.3]);
+          expect(spot(model, theirs('Hushai'))).toEqual([0.42, 0.3]);
         }
         if (o.stepId === 'attack-again') {
           // Both from the territory this time, and the Giant from their hand.
@@ -134,6 +149,7 @@ describe('band-and-negate lesson: the whole script', () => {
           // The band is undone: Samson is back on the spot he left, and
           // Deborah is stamped and still fighting.
           expect(at(model, mine('Samson'))).toMatchObject({ zone: 'territory', ownerSeat: LEARNER, ...samsonHome });
+          expect(spot(model, mine('Samson'))).toEqual([0.12, 0.05]);
           expect(at(model, mine('Deborah the Judge'))).toMatchObject({ zone: 'battle', note: 'Negated' });
           expect(totals(model)).toBe('4/4 v 6/12');
           expect(initiative(model)).toEqual(losing(LEARNER));
@@ -174,9 +190,17 @@ describe('band-and-negate lesson: the whole script', () => {
           expect(held(model, OPPONENT, 'GE')).toEqual([]);
         }
         if (o.stepId === 'turn-5') {
-          // "The Twelve-Fingered Giant is still over there."
+          // "Three more cards", ringed.
+          expect(o.highlight).toEqual({
+            kind: 'cards',
+            cardIds: ["Ehud's Dagger", "Gideon's 300", 'Pharaoh, Hard Hearted'].map((name) => at(model, mine(name)).id),
+          });
+          // "The Twelve-Fingered Giant is still over there": at the end of their row.
           expect(at(model, theirs('The Twelve-Fingered Giant')).zone).toBe('territory');
+          expect(spot(model, theirs('The Twelve-Fingered Giant'))).toEqual([0.5, 0.3]);
           expect(namesIn(model, 'territory', LEARNER)).toContain('Samson');
+          // The Horsemen joined the blockers' row.
+          expect(spot(model, mine("Pharaoh's Horsemen"))).toEqual([0.21, 0.45]);
         }
         if (o.stepId === 'attack-alone') {
           // Their pair then blocks "from their hand".
@@ -226,7 +250,12 @@ describe('band-and-negate lesson: the whole script', () => {
         if (o.stepId === 'turn-7') {
           // The Governors block "from their territory"; the learner drew the negate.
           expect(at(model, theirs('Philistine Governors')).zone).toBe('territory');
-          expect(namesIn(model, 'hand', LEARNER)).toContain('The Sword of Gideon');
+          expect(spot(model, theirs('Philistine Governors'))).toEqual([0.58, 0.3]);
+          expect(spot(model, mine('Gideon'))).toEqual([0.21, 0.05]);
+          expect(o.highlight).toEqual({
+            kind: 'cards',
+            cardIds: ['The Sword of Gideon', 'Honey from a Lion', "Deborah's Palm Tree"].map((name) => at(model, mine(name)).id),
+          });
         }
         if (o.stepId === 'opp-plays-sword') {
           // "At 2 / 4 they are losing, so they may play."
