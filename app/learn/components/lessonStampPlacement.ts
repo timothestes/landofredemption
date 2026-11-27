@@ -14,6 +14,8 @@ const PLATE_PAD_EM = 0.45;
 const MIN_FONT_PX = 8;
 /** A short word on a big card stops growing here. */
 const MAX_FONT_OF_CARD_WIDTH = 0.3;
+/** The plate never grows past this, however long the note: the rest is cut off. */
+const MAX_PLATE_OF_CARD_WIDTH = 1.6;
 
 /** A card to stamp: its row id and the note on it, which is the stamp's word. */
 export interface StampedCard {
@@ -39,16 +41,20 @@ export interface StampLayout {
  * The stamp for a note of `text` over a card drawn at `card`. The letters are
  * as large as will fit the plate on one line: seven letters ("NEGATED") come
  * out about 11px on a phone's 59px card, nine ("PREVENTED") about 9px and
- * eleven ("INTERRUPTED") 8px.
+ * eleven ("INTERRUPTED") 8px, the smallest. A word too long for the plate at
+ * that size gets a wider plate, up to a limit.
  */
 export function stampLayout(card: Rect, text: string): StampLayout {
-  const width = card.width * (1 + PLATE_OVERHANG * 2);
+  const usual = card.width * (1 + PLATE_OVERHANG * 2);
   const letters = Math.max(1, text.length);
-  const fitted = width / (letters * GLYPH_WIDTH_EM + PLATE_PAD_EM * 2);
-  const fontSize = Math.max(MIN_FONT_PX, Math.min(fitted, card.width * MAX_FONT_OF_CARD_WIDTH));
+  const emsWide = letters * GLYPH_WIDTH_EM + PLATE_PAD_EM * 2;
+  const fontSize = Math.max(MIN_FONT_PX, Math.min(usual / emsWide, card.width * MAX_FONT_OF_CARD_WIDTH));
+  // A long word on a small card is at the smallest letters already: the plate
+  // grows to hold it instead (a desktop's cards are narrower than a phone's).
+  const width = Math.min(Math.max(usual, fontSize * emsWide), card.width * MAX_PLATE_OF_CARD_WIDTH);
   const height = fontSize * 1.7;
   return {
-    left: card.left - card.width * PLATE_OVERHANG,
+    left: card.left + card.width / 2 - width / 2,
     top: card.top + card.height * PLATE_CENTRE_Y - height / 2,
     width,
     height,

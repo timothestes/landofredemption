@@ -35,12 +35,23 @@ describe('the stamp over a card with a note', () => {
     expect(plate.top + plate.height).toBeLessThan(PHONE_CARD.top + PHONE_CARD.height);
   });
 
-  it.each(['NEGATED', 'PREVENTED', 'INTERRUPTED'])('prints %s large enough to read on a phone', (word) => {
-    const plate = stampLayout(PHONE_CARD, word);
-    // The table's own note pill is about 5px tall there.
-    expect(plate.fontSize).toBeGreaterThanOrEqual(8);
-    // And the word fits the plate on one line (bold capitals run about 0.74 of the font size each).
-    expect(word.length * plate.fontSize * 0.74).toBeLessThanOrEqual(plate.width);
+  it.each(['NEGATED', 'PREVENTED', 'INTERRUPTED'])('prints %s large enough to read, whole, on a phone and a desktop', (word) => {
+    for (const card of [PHONE_CARD, DESKTOP_CARD]) {
+      const plate = stampLayout(card, word);
+      // The table's own note pill is about 5px tall on a phone.
+      expect(plate.fontSize).toBeGreaterThanOrEqual(8);
+      // The word fits the plate on one line, with room inside the border
+      // (bold capitals run about 0.74 of the font size each).
+      expect(word.length * plate.fontSize * 0.74 + plate.fontSize * 0.8).toBeLessThanOrEqual(plate.width);
+      // Still centred on the card.
+      expect(plate.left + plate.width / 2).toBeCloseTo(card.left + card.width / 2, 5);
+    }
+  });
+
+  it('widens the plate for a long word on a small card, and stops at a limit', () => {
+    // A desktop's cards are narrower than a phone's: eleven letters need more than the usual plate.
+    expect(stampLayout(DESKTOP_CARD, 'INTERRUPTED').width).toBeGreaterThan(stampLayout(DESKTOP_CARD, 'NEGATED').width);
+    expect(stampLayout(DESKTOP_CARD, 'X'.repeat(40)).width).toBeLessThanOrEqual(DESKTOP_CARD.width * 1.6);
   });
 
   it('prints a shorter word larger', () => {
