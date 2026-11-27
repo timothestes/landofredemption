@@ -1373,6 +1373,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     if (viewerKind === 'spectator' && !gameState.myPlayer?.shareHandWithSpectators) {
       return { total: 0, good: 0, evil: 0, neutral: 0 };
     }
+    // Lesson: the tally is a deck-building aid, and one more thing for a
+    // first-time player to wonder about. A zero total draws nothing.
+    if (isLesson) return { total: 0, good: 0, evil: 0, neutral: 0 };
     return computeHandBrigades(
       (myCards['hand'] ?? []).map(c => ({
         cardName: c.cardName,
@@ -1381,7 +1384,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         type: c.cardType,
       })),
     );
-  }, [myCards, viewerKind, gameState.myPlayer?.shareHandWithSpectators]);
+  }, [myCards, viewerKind, gameState.myPlayer?.shareHandWithSpectators, isLesson]);
 
   // Opponent brigade counts — only meaningful when their hand is revealed to
   // me, and only over cards captured in the reveal snapshot (cards drawn

@@ -2,9 +2,11 @@
 // every character leaves an open battle.
 //
 // A character may be moved out of a battle for one of two reasons. The
-// numbers have it losing outright and it is discarded; or a card's ability
-// took it out, which the script has to say, by naming the card in the step's
-// `leavesBattleByAbility`. Anything else is refused, as the game server would
+// numbers have it defeated and it is discarded (its side losing outright, or
+// both sides defeated at once in a mutual destruction, where each character
+// is discarded in turn); or a card's ability took it out, which the script
+// has to say, by naming the card in the step's `leavesBattleByAbility`.
+// Anything else is refused, as the game server would
 // refuse a call, and written down in `problems`: a scripted discard of a
 // character that was not losing is a mistake in the numbers or the deck
 // order, and that is what this catches. A test asserts `problems` is empty.
@@ -60,6 +62,8 @@ export function withBattleChecks(lesson: Lesson, model: TableModel): BattleCheck
   const defeated: string[] = [];
   const byAbility: string[] = [];
   const problems: string[] = [];
+  /** Characters that were in a mutual destruction when its first one was discarded. */
+  const doomed = new Set<string>();
   let stepId: string | null = null;
 
   const checked: TableModel = {
@@ -74,8 +78,20 @@ export function withBattleChecks(lesson: Lesson, model: TableModel): BattleCheck
         if (declared) {
           byAbility.push(card.def.name);
         } else {
-          // No tie, no stalemate: the side losing by the numbers is this card's.
-          const beaten = toZone === 'discard' && JSON.stringify(initiative(model)) === JSON.stringify(losing(card.ownerSeat));
+          let beaten = false;
+          if (toZone === 'discard' && doomed.delete(card.id)) {
+            beaten = true;
+          } else if (toZone === 'discard') {
+            const state = initiative(model, card.ownerSeat);
+            if (state.kind === 'initiative' && state.reason === 'mutual-destruction') {
+              // Both sides are defeated at once. The others follow this one out.
+              for (const c of model.cards()) if (c.zone === 'battle' && isCharacter(c) && c !== card) doomed.add(c.id);
+              beaten = true;
+            } else {
+              // No tie, no stalemate: the side losing by the numbers is this card's.
+              beaten = JSON.stringify(initiative(model)) === JSON.stringify(losing(card.ownerSeat));
+            }
+          }
           if (!beaten) {
             const problem =
               toZone === 'discard'

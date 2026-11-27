@@ -148,18 +148,31 @@ function measureTableArea(): Rect[] {
   ];
 }
 
-/** What the bubble keeps off besides its target. */
+/** Zones whose cards lie face up on the table, each with a place of its own. */
+const OPEN_ZONES = ['territory', 'land-of-bondage', 'land-of-redemption'];
+/** Zones the bubble keeps off as a whole, for both seats: the hands and the piles. */
+const KEPT_ZONES = ['hand', 'deck', 'discard'];
+
+/**
+ * What the bubble keeps off besides its target: everything the learner may
+ * need to see. That is both hands and both seats' piles, the open battle
+ * zone, and every card lying on the table (the Lost Souls in both Lands of
+ * Bondage, the characters in both territories, the rescued souls). What is
+ * left for Tim is bare table.
+ */
 function measureKeepClear(
   canvas: LessonCanvasHandle | null,
-  learnerSeat: LessonSeat,
+  table: LessonTableSnapshot | null,
   battleOpen: boolean,
   isTouch: boolean,
 ): Rect[] {
   if (typeof document === 'undefined') return [];
   const rects: Array<Rect | null> = [
-    // The learner's hand, every step: it is where their next card is.
-    toRect(canvas?.getZoneRect('hand', learnerSeat) ?? null),
-    battleOpen ? toRect(canvas?.getZoneRect('battle', learnerSeat) ?? null) : null,
+    ...([0, 1] as const).flatMap((seat) => KEPT_ZONES.map((zone) => toRect(canvas?.getZoneRect(zone, seat) ?? null))),
+    battleOpen ? toRect(canvas?.getZoneRect('battle', 0) ?? null) : null,
+    ...(table?.cards ?? [])
+      .filter((c) => OPEN_ZONES.includes(c.zone))
+      .map((c) => toRect(canvas?.getCardRect(c.id) ?? null)),
   ];
   if (isTouch) {
     // The camera buttons, and the bar of places an armed card may go.
@@ -363,8 +376,16 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     if (previewCard) setPreviewCard({ cardName: previewCard.name, cardImgFile: previewCard.cardImgFile });
   }, [previewLine, previewCard, setPreviewCard]);
 
+  // On touch the toolbar is folded down to one button, so its Draw button is
+  // not on screen to be ringed. The learner's own deck draws a card too, and
+  // is always there: Tim points at that instead.
+  const pointedAt = out?.highlight ?? null;
+  const highlight: typeof pointedAt =
+    isTouch && pointedAt?.kind === 'control' && pointedAt.control === 'draw'
+      ? { kind: 'zone', zone: 'deck', seat: learnerSeat }
+      : pointedAt;
   const targetRect = useLessonTargetRect(
-    tutor ? out?.highlight ?? null : null,
+    tutor ? highlight : null,
     canvas,
     // A new occasion each time Tim says something new.
     `${out?.stepId ?? ''}|${tutor?.text ?? ''}`,
@@ -373,7 +394,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const battleOpen = !!table && (table.battleState !== '' || table.phase === 'battle');
   const keepClear = useFollowed(
     canvas,
-    () => measureKeepClear(canvas, learnerSeat, battleOpen, isTouch),
+    () => measureKeepClear(canvas, table, battleOpen, isTouch),
     sameRects,
   );
   // On touch the soul chooser comes with a shield over the whole table (a

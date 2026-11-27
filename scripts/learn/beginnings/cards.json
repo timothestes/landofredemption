@@ -945,6 +945,16 @@
     }
   },
   {
+    "key": "ruthless",
+    "source": { "imgFile": "K50-Ruthless", "crop": { "x": 33, "y": 50, "w": 282, "h": 258 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Ruthless", "cardType": ["EE"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 3, "toughness": 3, "reference": "Exodus 1:14",
+      "scripture": "And they made their lives bitter with hard bondage, in morter, and in brick, and in all manner of service in the field: all their service, wherein they made them serve, was with rigour.",
+      "artistCredit": "Lars Justinen / GoodSalt.com"
+    }
+  },
+  {
     "key": "mimicking-miracles",
     "source": { "imgFile": "Mimicking_Miracles_(CoW)", "crop": { "x": 32, "y": 47, "w": 280, "h": 256 }, "whole": { "x": 31, "y": 45, "w": 285, "h": 258 }, "keyline": false },
     "data": {

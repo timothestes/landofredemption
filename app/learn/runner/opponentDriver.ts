@@ -47,6 +47,8 @@ export type DriverAction =
   | { type: 'block'; cardId: string; at?: TablePos }
   | { type: 'playEnhancement'; cardId: string; seat: Seat; at?: TablePos }
   | { type: 'discard'; cardId: string; seat: Seat }
+  /** A card already in `seat`'s territory slides to another spot in it. */
+  | { type: 'arrange'; cardId: string; seat: Seat; at: TablePos }
   /** Acting out an ability: the card goes to `toZone` on `toSeat`'s side (null: it stays its owner's). */
   | { type: 'moveCard'; cardId: string; toZone: string; toSeat: Seat | null; at?: TablePos }
   | { type: 'setNote'; cardId: string; text: string }
@@ -118,6 +120,8 @@ export function planAction(action: DriverAction): ReducerCall[] {
     case 'discard':
       // A pile has no positions.
       return [call('moveCard', action.cardId, 'discard', '', '', action.seat)];
+    case 'arrange':
+      return [call('moveCard', action.cardId, 'territory', String(action.at.x), String(action.at.y), action.seat)];
     case 'moveCard': {
       // Free-form zones always get a position; piles and hands have none.
       const at =

@@ -96,18 +96,22 @@ describe('the lesson after this one', () => {
     const withNext = endScreen(two, 'first-battle');
     expect(withNext).toContain('data-lesson-next-lesson="made-up-second"');
     expect(withNext).toContain('Next lesson: A second game');
-    expect(withNext).toContain('Something new. About 12 minutes.');
 
+    // After the last lesson the one filled button is practice instead.
     const last = endScreen(two, 'made-up-second');
     expect(last).not.toContain('data-lesson-next-lesson');
     expect(last).not.toContain('Next lesson');
+    expect(last).toContain('Practice with a starter deck');
   });
 
+  // The end screen is kept short (the site owner, 2026-11-27): one way on,
+  // "Play again", and a quiet row of links.
   it('leaves the other next steps on the end screen either way', () => {
     for (const html of [endScreen(two, 'first-battle'), endScreen(two, 'made-up-second')]) {
-      for (const step of ['Practice alone', 'Read the rules', 'Create an account', 'Play the lesson again']) {
+      for (const step of ['href="/goldfish"', 'Read the rules', 'Create an account', 'Play again']) {
         expect(html, step).toContain(step);
       }
     }
+    expect(endScreen(two, 'first-battle')).toContain('Practice alone');
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { DOCS } from '@/lib/resources';
 import type { LessonInfo } from '../lessonList';
@@ -17,17 +17,17 @@ const COMPLETE_Z = 900;
 export interface LessonCompleteProps {
   /** Which lesson was finished. Remembered in this browser so /learn can show it as done. */
   lessonId: string;
-  /** Four or five things the learner just did, one short line each. */
+  /** What the lesson covered, a few words each. Shown as one quiet line. */
   learned: string[];
-  /** "Play the lesson again". */
+  /** "Play again". */
   onPlayAgain: () => void;
   /** Tim's closing line. */
   line?: string;
-  /** One line on how a real game differs, under the list. */
+  /** One line on how a real game differs. */
   note?: string;
   /** The learner followed one of the links off the table. */
   onLeave?: () => void;
-  /** The lesson after this one (lessonAfter in ../lessonList). Left out after the last lesson. */
+  /** The lesson after this one (lessonAfter in ../lessonList). Left out (or null) after the last lesson. */
   nextLesson?: LessonInfo | null;
   /** "Next lesson": start `nextLesson`. */
   onNextLesson?: () => void;
@@ -43,126 +43,54 @@ const LABEL: CSSProperties = {
 };
 
 const BODY: CSSProperties = {
+  margin: 0,
   fontFamily: 'Georgia, serif',
   fontSize: 14,
   lineHeight: 1.45,
   color: 'var(--gf-text)',
 };
 
-function NextStep({
-  title,
-  detail,
-  href,
-  external = false,
-  onFollow,
-}: {
-  title: string;
-  detail: string;
-  href: string;
-  external?: boolean;
-  /** Called when a link that leaves this page is followed. */
-  onFollow?: () => void;
-}) {
-  const [hover, setHover] = useState(false);
-  const style: CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    minHeight: 44,
-    padding: '6px 12px',
-    borderRadius: 6,
-    background: `rgba(var(--gf-accent-rgb), ${hover ? 0.2 : 0.08})`,
-    textDecoration: 'none',
-    transition: 'background 0.14s',
-  };
-  const body: ReactNode = (
-    <>
-      <span>
-        <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontSize: 14, color: 'var(--gf-text-bright)' }}>
-          {title}
-        </span>
-        <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontSize: 12, color: 'var(--gf-text)' }}>
-          {detail}
-        </span>
-      </span>
-      <span aria-hidden style={{ color: 'rgba(var(--gf-accent-rgb), 0.7)', fontSize: 14 }}>
-        {external ? '↗' : '→'}
-      </span>
-    </>
-  );
-  const hoverProps = { onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false) };
+const BUTTON: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 8,
+  boxSizing: 'border-box',
+  minHeight: 44,
+  padding: '8px 18px',
+  borderRadius: 6,
+  fontFamily: 'var(--font-cinzel), Georgia, serif',
+  fontSize: 13,
+  fontWeight: 700,
+  letterSpacing: '0.08em',
+  textTransform: 'uppercase',
+  textDecoration: 'none',
+  cursor: 'pointer',
+  transition: 'background 0.14s, border-color 0.14s',
+};
 
-  return external ? (
-    <a href={href} target="_blank" rel="noopener noreferrer" style={style} {...hoverProps}>
-      {body}
-    </a>
-  ) : (
-    <Link href={href} prefetch={false} style={style} onClick={onFollow} {...hoverProps}>
-      {body}
-    </Link>
-  );
-}
-
-/** The way on to the lesson after this one: the one filled button on the end screen. */
-function NextLesson({ lesson, onStart }: { lesson: LessonInfo; onStart: () => void }) {
-  const [hover, setHover] = useState(false);
-  const [started, setStarted] = useState(false);
-  const ink = 'var(--gf-bg)';
-  return (
-    <button
-      type="button"
-      data-lesson-next-lesson={lesson.id}
-      disabled={started}
-      onClick={() => {
-        setStarted(true);
-        onStart();
-      }}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-        width: '100%',
-        minHeight: 44,
-        padding: '6px 12px',
-        borderRadius: 6,
-        border: 'none',
-        background: hover && !started ? 'var(--gf-gold)' : 'var(--gf-text-bright)',
-        opacity: started ? 0.7 : 1,
-        textAlign: 'left',
-        cursor: started ? 'default' : 'pointer',
-        transition: 'background 0.14s',
-      }}
-    >
-      <span>
-        <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontSize: 14, fontWeight: 700, color: ink }}>
-          {started ? 'Starting…' : `Next lesson: ${lesson.title}`}
-        </span>
-        <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontSize: 12, color: ink }}>
-          {lesson.teaches}. About {lesson.minutes} minutes.
-        </span>
-      </span>
-      <span aria-hidden style={{ color: ink, fontSize: 14 }}>
-        →
-      </span>
-    </button>
-  );
-}
+const QUIET_LINK: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: 44,
+  fontFamily: 'Georgia, serif',
+  fontSize: 13,
+  color: 'var(--gf-text)',
+  textDecoration: 'underline',
+  textUnderlineOffset: 3,
+};
 
 /**
- * The lesson's own ending, shown in place of the table's game-over overlay:
- * a line from Tim, what the learner did, and where to go next. When another
- * lesson follows, that comes first.
+ * The lesson's own ending, shown in place of the table's game-over overlay.
+ * It is short on purpose: Tim's last line, one way on (the next lesson, or
+ * practice when there is none), and a quiet row of the other places to go.
  */
 export default function LessonComplete({
   lessonId,
   learned,
   onPlayAgain,
-  line = 'Well done. You rescued three Lost Souls.',
-  note = 'A real game goes to five Lost Souls. This lesson stopped at three.',
+  line = 'Well done. You won the game!',
+  note,
   onLeave,
   nextLesson = null,
   onNextLesson,
@@ -170,7 +98,9 @@ export default function LessonComplete({
   const viewport = useViewportSize();
   const compact = viewport ? isCompactViewport(viewport.width, viewport.height) : false;
   const [talking, setTalking] = useState(true);
+  const [onwardHover, setOnwardHover] = useState(false);
   const [againHover, setAgainHover] = useState(false);
+  const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     markLessonDone(lessonId);
@@ -181,6 +111,17 @@ export default function LessonComplete({
     const id = setTimeout(() => setTalking(false), planSpeech(line).durationMs);
     return () => clearTimeout(id);
   }, [line]);
+
+  // The one filled button: the way on.
+  const onward: CSSProperties = {
+    ...BUTTON,
+    flex: '1 1 220px',
+    border: 'none',
+    background: onwardHover && !starting ? 'var(--gf-gold)' : 'var(--gf-text-bright)',
+    color: 'var(--gf-bg)',
+    opacity: starting ? 0.7 : 1,
+  };
+  const onwardHoverProps = { onMouseEnter: () => setOnwardHover(true), onMouseLeave: () => setOnwardHover(false) };
 
   return (
     <div
@@ -204,7 +145,7 @@ export default function LessonComplete({
         style={{
           boxSizing: 'border-box',
           width: '100%',
-          maxWidth: 720,
+          maxWidth: 560,
           maxHeight: '100%',
           overflowY: 'auto',
           padding: compact ? '14px 16px' : '24px 28px',
@@ -235,66 +176,65 @@ export default function LessonComplete({
           </div>
         </div>
 
-        <div
-          style={{
-            marginTop: compact ? 12 : 22,
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-            gap: compact ? '12px 24px' : '20px 32px',
-          }}
-        >
-          <div>
-            <p style={LABEL}>What you learned</p>
-            <ul style={{ ...BODY, margin: '8px 0 0', padding: '0 0 0 18px', listStyle: 'disc' }}>
-              {learned.map((item) => (
-                <li key={item} style={{ marginTop: 3 }}>
-                  {item}
-                </li>
-              ))}
-            </ul>
-            <p style={{ ...BODY, margin: '12px 0 0', color: 'var(--gf-text-bright)' }}>
-              {note}
-            </p>
-          </div>
+        {learned.length > 0 && (
+          <p data-lesson-learned style={{ ...BODY, marginTop: compact ? 10 : 18 }}>
+            <span style={{ color: 'var(--gf-text-bright)' }}>You learned: </span>
+            {learned.join(' · ')}
+          </p>
+        )}
+        {note && <p style={{ ...BODY, marginTop: 6 }}>{note}</p>}
 
-          <div>
-            <p style={LABEL}>What to do next</p>
-            <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {nextLesson && onNextLesson && <NextLesson lesson={nextLesson} onStart={onNextLesson} />}
-              <NextStep title="Practice alone" detail="Play a starter deck by yourself. No account needed." href="/goldfish" onFollow={onLeave} />
-              <NextStep title="Read the rules" detail="The official rulebook (PDF)." href={DOCS.reg} external />
-              {/* On a phone the next lesson takes this row's place, so "Play the
-                  lesson again" stays on screen; the last lesson shows it again. */}
-              {!(compact && nextLesson && onNextLesson) && (
-                <NextStep title="Create an account" detail="Build decks and play other people." href="/sign-up" onFollow={onLeave} />
-              )}
-            </div>
+        <div style={{ marginTop: compact ? 12 : 20, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {nextLesson && onNextLesson ? (
             <button
               type="button"
-              onClick={onPlayAgain}
-              onMouseEnter={() => setAgainHover(true)}
-              onMouseLeave={() => setAgainHover(false)}
-              style={{
-                marginTop: 12,
-                width: '100%',
-                minHeight: 44,
-                padding: '8px 16px',
-                borderRadius: 4,
-                border: `1px solid rgba(var(--gf-accent-rgb), ${againHover ? 0.75 : 0.45})`,
-                background: `rgba(var(--gf-accent-rgb), ${againHover ? 0.3 : 0.15})`,
-                color: 'var(--gf-text-bright)',
-                fontFamily: 'var(--font-cinzel), Georgia, serif',
-                fontSize: 12,
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                cursor: 'pointer',
-                transition: 'background 0.14s, border-color 0.14s',
+              data-lesson-next-lesson={nextLesson.id}
+              disabled={starting}
+              onClick={() => {
+                setStarting(true);
+                onNextLesson();
               }}
+              style={{ ...onward, cursor: starting ? 'default' : 'pointer' }}
+              {...onwardHoverProps}
             >
-              Play the lesson again
+              {starting ? 'Starting…' : `Next lesson: ${nextLesson.title}`}
+              <span aria-hidden>→</span>
             </button>
-          </div>
+          ) : (
+            <Link href="/goldfish" prefetch={false} onClick={onLeave} style={onward} {...onwardHoverProps}>
+              Practice with a starter deck
+              <span aria-hidden>→</span>
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={onPlayAgain}
+            onMouseEnter={() => setAgainHover(true)}
+            onMouseLeave={() => setAgainHover(false)}
+            style={{
+              ...BUTTON,
+              flex: '0 1 auto',
+              border: `1px solid rgba(var(--gf-accent-rgb), ${againHover ? 0.75 : 0.45})`,
+              background: `rgba(var(--gf-accent-rgb), ${againHover ? 0.3 : 0.15})`,
+              color: 'var(--gf-text-bright)',
+            }}
+          >
+            Play again
+          </button>
+        </div>
+
+        <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', columnGap: 20 }}>
+          {nextLesson && onNextLesson && (
+            <Link href="/goldfish" prefetch={false} onClick={onLeave} style={QUIET_LINK}>
+              Practice alone
+            </Link>
+          )}
+          <a href={DOCS.reg} target="_blank" rel="noopener noreferrer" style={QUIET_LINK}>
+            Read the rules
+          </a>
+          <Link href="/sign-up" prefetch={false} onClick={onLeave} style={QUIET_LINK}>
+            Create an account
+          </Link>
         </div>
       </div>
     </div>

@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
+import { LINE_ICONS } from '../lessons/types';
 import BaboonyTim, { type TimMood } from './BaboonyTim';
 import { charsShownAt, planSpeech } from './baboonyTimMotion';
 import { isCompactViewport, placeTutorBubble, type Rect } from './tutorBubblePlacement';
@@ -77,6 +78,37 @@ export function speechRow(compact: boolean, side: SpeechSide = 'left'): CSSPrope
 /** The words in a balloon. */
 export function speechText(compact: boolean): CSSProperties {
   return { margin: 0, fontFamily: 'Georgia, serif', fontSize: compact ? 16 : 19, fontWeight: 400, lineHeight: 1.4, color: WORDS };
+}
+
+const ICONS = Object.values(LINE_ICONS);
+const ICON_CHARS = new RegExp(`([${ICONS.map((icon) => icon.char).join('')}])`);
+
+/**
+ * A line of Tim's as it is drawn: its words, with the small card icons a line
+ * can carry (LINE_ICONS) drawn where their characters are. `unseen` is for the
+ * copy of the line that only holds the balloon's size.
+ */
+export function speechLine(text: string, unseen = false): ReactNode[] {
+  return text.split(ICON_CHARS).map((part, i) => {
+    const icon = ICONS.find((x) => x.char === part);
+    if (!icon) return part;
+    return (
+      <img
+        key={i}
+        src={icon.src}
+        alt={unseen ? '' : icon.alt}
+        draggable={false}
+        style={{
+          display: 'inline-block',
+          height: '1.15em',
+          width: 'auto',
+          margin: '0 1px',
+          verticalAlign: '-0.22em',
+          visibility: unseen ? 'hidden' : undefined,
+        }}
+      />
+    );
+  });
 }
 
 /**
@@ -302,22 +334,40 @@ export default function TutorBubble({
   }, []);
 
   const compact = viewport ? isCompactViewport(viewport.width, viewport.height) : false;
-  const area: Rect | null =
-    bounds ??
-    (viewport
-      ? { left: 0, top: TURN_BAR_PX, width: viewport.width, height: viewport.height - TURN_BAR_PX }
-      : null);
-  const placement =
-    size && area
-      ? placeTutorBubble({ bounds: area, bubble: size, target: targetRect, avoid: avoidRects ?? [], margin, clearance })
-      : null;
+  const viewportWidth = viewport?.width;
+  const viewportHeight = viewport?.height;
+  const area: Rect | null = useMemo(
+    () =>
+      bounds ??
+      (viewportWidth !== undefined && viewportHeight !== undefined
+        ? { left: 0, top: TURN_BAR_PX, width: viewportWidth, height: viewportHeight - TURN_BAR_PX }
+        : null),
+    [bounds, viewportWidth, viewportHeight],
+  );
+  const timWidth = compact ? DISC_PX : TIM_PX.body;
 
-  // He points once he has finished talking: the pointing pose has one mouth.
-  const pointing = Boolean(targetRect) && done;
-  const targetIsLeft =
-    targetRect && placement && size
-      ? targetRect.left + targetRect.width / 2 < placement.left + size.width / 2
-      : false;
+  // He sits right beside what he points at, and stays where he is for a line
+  // that points at nothing (see tutorBubblePlacement). Worked out again only
+  // when something it depends on has moved, not on every letter typed.
+  const placedRef = useRef<{ left: number; top: number } | null>(null);
+  const placement = useMemo(
+    () =>
+      size && area
+        ? placeTutorBubble({
+            bounds: area,
+            bubble: size,
+            target: targetRect,
+            avoid: avoidRects ?? [],
+            margin,
+            clearance,
+            timWidth,
+            timSide: compact ? 'left' : 'near',
+            previous: placedRef.current,
+          })
+        : null,
+    [size, area, targetRect, avoidRects, margin, clearance, timWidth, compact],
+  );
+  if (placement) placedRef.current = { left: placement.left, top: placement.top };
 
   // The sitting figure points with a whole arm, so he sits at the end of the
   // box nearer the target and points away from his own words; the balloon is
@@ -325,8 +375,15 @@ export default function TutorBubble({
   // The box is the same size either way, so this never moves the box. The
   // head has no arm: it keeps to the left.
   const sideRef = useRef<SpeechSide>('left');
-  if (targetRect && placement) sideRef.current = targetIsLeft ? 'left' : 'right';
+  if (placement?.side) sideRef.current = placement.side;
   const side: SpeechSide = compact ? 'left' : sideRef.current;
+
+  // He points once he has finished talking: the pointing pose has one mouth.
+  // The drawn arm reaches to the viewer's right; it is mirrored for a target
+  // on his other side.
+  const pointing = Boolean(targetRect) && done;
+  const timCentre = placement && size ? (side === 'left' ? placement.left + timWidth / 2 : placement.left + size.width - timWidth / 2) : 0;
+  const targetIsLeft = targetRect && placement ? targetRect.left + targetRect.width / 2 < timCentre : false;
 
   const handleNext = () => {
     if (!done) finish();
@@ -374,9 +431,9 @@ export default function TutorBubble({
       <SpeechBalloon side={side} compact={compact} popKey={text}>
         {/* The whole line is laid out unseen so the balloon keeps one size while it types. */}
         <p style={{ ...speechText(compact), position: 'relative', flex: compact ? 1 : undefined, color: 'transparent' }}>
-          {text}
+          {speechLine(text, true)}
           <span aria-hidden style={{ position: 'absolute', inset: 0, color: WORDS }}>
-            {shown}
+            {speechLine(shown)}
           </span>
         </p>
 

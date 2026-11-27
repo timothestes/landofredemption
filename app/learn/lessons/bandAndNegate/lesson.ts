@@ -853,14 +853,8 @@ export const bandAndNegateLesson: Lesson = {
       id: 'done',
       kind: 'complete',
       bubble: tim('happy', 'Three Lost Souls rescued. You won again!'),
-      learned: [
-        'A card that says band brings a friend into battle, and the whole side adds up.',
-        'To negate an ability is to undo it. The negated card stays, and its numbers still count.',
-        'In a stalemate nobody is rescued. The player who did not play the last card may play next.',
-        'Whoever plays a card carries out its ability and chooses its target.',
-        'When an ability would take your last character out of battle, you get one chance to answer.',
-        'At the end of your turn you may keep eight cards at most.',
-      ],
+      // A few words each: the end screen shows them on one line.
+      learned: ['Banding', 'Negating an ability', 'Stalemates', 'Choosing a target', 'One chance to answer', 'The hand limit of eight'],
       note: 'Next lesson: prevent and interrupt, two more ways to answer a card.',
     },
   ],

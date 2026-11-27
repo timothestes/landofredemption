@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import TopNav from '@/components/top-nav';
 import SiteFooter from '@/components/site-footer';
 import { DOCS } from '@/lib/resources';
-import BaboonyTim from './components/BaboonyTim';
+import LearnMascot from './LearnMascot';
 import LearnStart from './LearnStart';
 import { LESSON_LIST } from './lessons/registry';
 
@@ -24,7 +24,7 @@ export default function LearnPage() {
         <h1 className="font-cinzel text-3xl font-bold tracking-tight sm:text-4xl">Learn to play</h1>
 
         <div className="mt-6 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-5 sm:mt-10 sm:gap-x-10">
-          <BaboonyTim className="w-28 sm:row-span-2 sm:w-56" />
+          <LearnMascot className="w-28 sm:row-span-2 sm:w-56" />
           <div className="sm:self-end">
             <p className="text-xl font-semibold sm:text-2xl">Never played Redemption?</p>
             <p className="mt-2 max-w-md text-muted-foreground sm:text-lg">

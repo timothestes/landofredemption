@@ -73,6 +73,12 @@ describe('opponent driver: one action, the reducer calls it becomes', () => {
     expect(await callsFor({ type: 'discard', cardId: '7', seat: 1 })).toEqual([['moveCard', '7', 'discard', '', '', 1]]);
   });
 
+  it('slides a card to another spot in its territory', async () => {
+    expect(await callsFor({ type: 'arrange', cardId: '4', seat: 0, at: { x: 0.03, y: 0.38 } })).toEqual([
+      ['moveCard', '4', 'territory', '0.03', '0.38', 0],
+    ]);
+  });
+
   it('moves a card for an ability: a position in territory and in battle, none in a pile or a hand', async () => {
     expect(await callsFor({ type: 'moveCard', cardId: '7', toZone: 'territory', toSeat: 0, at: { x: 0.2, y: 0.6 } })).toEqual([
       ['moveCard', '7', 'territory', '0.2', '0.6', 0],
