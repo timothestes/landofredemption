@@ -1,4 +1,5 @@
-// Brings the Beginnings set out of the Forge and into the lesson: one image per card under
+// Brings the lesson's cards out of the Forge set Beginnings (the ones named in
+// app/learn/lessons/firstBattle/cardNames.ts) and into the lesson: one image per card under
 // public/learn/cards/, and the cards' data in app/learn/lessons/beginnings.generated.json.
 // The Forge is where the cards are edited; run this after editing them there, and commit what
 // it writes. It reads each card's working copy (what the Studio shows now), not a released
@@ -17,6 +18,7 @@ import { get } from "@vercel/blob";
 import { renderCardImage, type RenderIO } from "@/app/forge/lib/renderCard";
 import { designCardToCatalogRow } from "@/app/forge/lib/catalogRow";
 import type { DesignCard } from "@/app/forge/lib/designCard";
+import { CARD_NAMES } from "@/app/learn/lessons/firstBattle/cardNames";
 
 const SET_SLUG = "beginnings";
 const IMAGE_DIR = path.join(process.cwd(), "public", "learn", "cards");
@@ -72,12 +74,24 @@ async function main() {
     .neq("status", "archived");
   if (error) throw error;
 
+  // Only the cards a lesson uses come out of the Forge; the rest of the set stays there.
+  const wanted = new Set<string>(Object.values(CARD_NAMES));
+  const lessonRows = (rows ?? []).filter((r) => wanted.has((r.title ?? "").trim()));
+  const found = new Set(lessonRows.map((r) => (r.title ?? "").trim()));
+  const missing = [...wanted].filter((name) => !found.has(name));
+  if (missing.length) {
+    throw new Error(
+      `not in the Beginnings set (renamed or archived?): ${missing.join("; ")}. ` +
+        "Fix the names in app/learn/lessons/firstBattle/cardNames.ts",
+    );
+  }
+
   mkdirSync(IMAGE_DIR, { recursive: true });
   const year = new Date().getFullYear();
   const out: (ReturnType<typeof designCardToCatalogRow> & { key: string })[] = [];
   const keys = new Set<string>();
   let degraded = 0;
-  for (const row of rows ?? []) {
+  for (const row of lessonRows) {
     const data = (row.working_snapshot ?? {}) as DesignCard;
     const title = (row.title ?? data.name ?? "").trim();
     const key = cardKey(title);

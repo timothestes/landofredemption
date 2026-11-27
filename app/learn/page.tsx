@@ -27,7 +27,7 @@ export default function LearnPage() {
           <div className="sm:self-end">
             <p className="text-xl font-semibold sm:text-2xl">Never played Redemption?</p>
             <p className="mt-2 max-w-md text-muted-foreground sm:text-lg">
-              Play a short first battle on the real table. Baboony Tim walks you through each step.
+              Play a short first battle on the real table. BaboonyTim walks you through each step.
             </p>
             <p className="mt-3 text-sm text-muted-foreground">
               About 5 minutes. No account needed. On a phone, hold it sideways.

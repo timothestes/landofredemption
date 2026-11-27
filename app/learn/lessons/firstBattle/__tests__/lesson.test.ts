@@ -68,15 +68,20 @@ describe('first-battle lesson: the teaching cards', () => {
       const c = FIRST_BATTLE_CARDS.find((x) => x.name === name)!;
       return `${c.strength}/${c.toughness}`;
     };
-    expect(numbers('Othniel')).toBe('4/4');
-    expect(numbers('Strength')).toBe('3/3');
-    expect(numbers('Philistine Shield Bearer')).toBe('6/6');
+    expect(numbers('Samson')).toBe('10/10');
+    expect(numbers('Strength')).toBe('4/4');
+    expect(numbers('Wisdom')).toBe('2/2');
+    expect(numbers('Egyptian Charioteers')).toBe('6/8');
     expect(numbers('Asahel')).toBe('4/4');
-    expect(numbers('Pharaoh')).toBe('6/6');
+    expect(numbers('Goliath')).toBe('12/12');
+    expect(numbers('Come and Fight')).toBe('3/3');
     expect(numbers('Abishai')).toBe('8/8');
     const brigade = (name: string) => FIRST_BATTLE_CARDS.find((x) => x.name === name)!.brigade;
-    expect(brigade('Strength')).toBe(brigade('Othniel'));
-    expect(brigade('Othniel')).toMatch(/gold/i);
+    expect(brigade('Strength')).toBe(brigade('Samson'));
+    expect(brigade('Wisdom')).toBe(brigade('Samson'));
+    expect(brigade('Samson')).toMatch(/gold/i);
+    expect(brigade('Come and Fight')).toBe(brigade('Goliath'));
+    expect(brigade('Goliath')).toMatch(/black/i);
     expect(FIRST_BATTLE_CARDS.find((x) => x.name === 'Son of God')!.type).toBe('Dominant');
   });
 
@@ -130,9 +135,9 @@ describe('first-battle lesson: the decks', () => {
       }
     });
     expect(JSON.parse(toDeckData(decks[0]))[3]).toEqual({
-      cardName: 'Othniel', cardSet: 'Lesson', cardImgFile: '/learn/cards/othniel.jpg', cardType: 'Hero',
-      brigade: 'Good Gold', strength: '4', toughness: '4', alignment: 'Good', identifier: '',
-      reference: 'Judges 3:9', specialAbility: '', isReserve: false,
+      cardName: 'Samson', cardSet: 'Lesson', cardImgFile: '/learn/cards/samson.jpg', cardType: 'Hero',
+      brigade: 'Good Gold', strength: '10', toughness: '10', alignment: 'Good', identifier: 'Judge',
+      reference: 'Judges 14:5-6', specialAbility: '', isReserve: false,
     });
   });
 

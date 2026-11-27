@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ASAHEL, GIDEON, JOAB, JONATHAN, LOST_SOUL_WIDOW, OTHNIEL, PHARAOH, SAMSON, SAMUEL, STRENGTH, TASKMASTER,
+  ASAHEL, COME_AND_FIGHT, GIDEON, GOLIATH, HUSHAI, JEPHTHAH, JOAB, LOST_SOUL_WIDOW, SAMSON, STRENGTH, TALL_EGYPTIAN,
 } from '../../lessons/firstBattle/cards';
 import type { Lesson, TableSnapshot } from '../../lessons/types';
 import {
@@ -21,7 +21,7 @@ import { runOpponentAction, runRepairs, type LessonReducers } from '../opponentD
 import { createTableModel, type TableModel } from '../tableModel';
 import { playLesson } from './playLesson';
 
-const othniel = { seat: 0, name: OTHNIEL.name } as const;
+const hero = { seat: 0, name: SAMSON.name } as const;
 const asahel = { seat: 1, name: ASAHEL.name } as const;
 
 // A short lesson with one of everything.
@@ -30,10 +30,10 @@ const mini: Lesson = {
   learnerSeat: 0,
   firstSeat: 0,
   seats: [
-    // Opening hand: Othniel. Next turn's draw: Samuel, Gideon, Samson.
-    { displayName: 'You', deck: [OTHNIEL, SAMUEL, GIDEON, SAMSON, STRENGTH], handSize: 1 },
-    // Opening hand: Asahel (the soul goes to the Land of Bondage). Next draw: Joab, Jonathan, Pharaoh.
-    { displayName: 'Opponent', deck: [LOST_SOUL_WIDOW, ASAHEL, JOAB, JONATHAN, PHARAOH, TASKMASTER], handSize: 1 },
+    // Opening hand: Samson. Next turn's draw: Tall Egyptian, Gideon, Jephthah.
+    { displayName: 'You', deck: [SAMSON, TALL_EGYPTIAN, GIDEON, JEPHTHAH, STRENGTH], handSize: 1 },
+    // Opening hand: Asahel (the soul goes to the Land of Bondage). Next draw: Joab, Hushai, Goliath.
+    { displayName: 'Opponent', deck: [LOST_SOUL_WIDOW, ASAHEL, JOAB, HUSHAI, GOLIATH, COME_AND_FIGHT], handSize: 1 },
   ],
   stopped: { text: 'Stopped.', mood: 'sad' },
   steps: [
@@ -42,26 +42,26 @@ const mini: Lesson = {
       kind: 'say',
       bubbles: [
         { text: 'Hello.', mood: 'excited' },
-        { text: 'This is Othniel.', mood: 'happy', pointAt: { kind: 'card', card: othniel } },
+        { text: 'This is Samson.', mood: 'happy', pointAt: { kind: 'card', card: hero } },
       ],
     },
     {
       id: 'place',
       kind: 'do',
       phase: 'preparation',
-      bubble: { text: 'Put Othniel in your territory.', mood: 'question', pointAt: { kind: 'card', card: othniel } },
-      allow: { moves: [{ card: othniel, from: { zone: 'hand', seat: 0 }, to: { zone: 'territory', seat: 0 } }] },
-      expect: [{ type: 'cardInZone', card: othniel, zone: 'territory', seat: 0 }],
-      notThatOne: ['Not that one.', 'Othniel.'],
+      bubble: { text: 'Put Samson in your territory.', mood: 'question', pointAt: { kind: 'card', card: hero } },
+      allow: { moves: [{ card: hero, from: { zone: 'hand', seat: 0 }, to: { zone: 'territory', seat: 0 } }] },
+      expect: [{ type: 'cardInZone', card: hero, zone: 'territory', seat: 0 }],
+      notThatOne: ['Not that one.', 'Samson.'],
     },
     {
       id: 'attack',
       kind: 'do',
       phase: 'battle',
-      bubble: { text: 'Put Othniel into battle.', mood: 'question' },
-      allow: { moves: [{ card: othniel, from: { zone: 'territory', seat: 0 }, to: { zone: 'battle', seat: 0 } }] },
-      expect: [{ type: 'cardInBattle', card: othniel, side: 0 }],
-      notThatOne: ['Not that one.', 'Othniel.'],
+      bubble: { text: 'Put Samson into battle.', mood: 'question' },
+      allow: { moves: [{ card: hero, from: { zone: 'territory', seat: 0 }, to: { zone: 'battle', seat: 0 } }] },
+      expect: [{ type: 'cardInBattle', card: hero, side: 0 }],
+      notThatOne: ['Not that one.', 'Samson.'],
     },
     {
       id: 'end',
@@ -143,8 +143,8 @@ describe('lesson runner: say', () => {
     expect(out.gate).toEqual({ moves: [], controls: [] });
 
     out = await settle(model, nextBubble(mini, out.progress));
-    expect(out.tutor).toEqual({ text: 'This is Othniel.', mood: 'happy', pointing: true, showNext: true });
-    expect(out.highlight).toEqual({ kind: 'card', cardId: id(model, othniel), card: othniel });
+    expect(out.tutor).toEqual({ text: 'This is Samson.', mood: 'happy', pointing: true, showNext: true });
+    expect(out.highlight).toEqual({ kind: 'card', cardId: id(model, hero), card: hero });
 
     out = await settle(model, nextBubble(mini, out.progress));
     expect(out.stepId).toBe('place');
@@ -169,22 +169,22 @@ describe('lesson runner: do', () => {
   it('allows only what the step names', async () => {
     const { model, out } = await playTo('place');
     expect(model.snapshot().phase).toBe('preparation');
-    expect(out.tutor).toEqual({ text: 'Put Othniel in your territory.', mood: 'question', pointing: true, showNext: false });
+    expect(out.tutor).toEqual({ text: 'Put Samson in your territory.', mood: 'question', pointing: true, showNext: false });
     expect(out.gate).toEqual({
-      moves: [{ cardId: id(model, othniel), cardName: 'Othniel', to: [{ zone: 'territory', seat: 0 }] }],
+      moves: [{ cardId: id(model, hero), cardName: 'Samson', to: [{ zone: 'territory', seat: 0 }] }],
       controls: [],
     });
-    expect(canPickUp(out.gate, id(model, othniel))).toBe(true);
-    expect(canDropOn(out.gate, id(model, othniel), 'territory', 0)).toBe(true);
-    expect(canDropOn(out.gate, id(model, othniel), 'discard', 0)).toBe(false);
-    expect(canDropOn(out.gate, id(model, othniel), 'territory', 1)).toBe(false);
+    expect(canPickUp(out.gate, id(model, hero))).toBe(true);
+    expect(canDropOn(out.gate, id(model, hero), 'territory', 0)).toBe(true);
+    expect(canDropOn(out.gate, id(model, hero), 'discard', 0)).toBe(false);
+    expect(canDropOn(out.gate, id(model, hero), 'territory', 1)).toBe(false);
     expect(canPickUp(out.gate, id(model, asahel))).toBe(false);
     expect(isControlLive(out.gate, 'end-turn')).toBe(false);
   });
 
   it('moves on when the table matches the expectation', async () => {
     const { model, out } = await playTo('place');
-    await model.moveCard(id(model, othniel), 'territory', '0.3', '0.4', 0);
+    await model.moveCard(id(model, hero), 'territory', '0.3', '0.4', 0);
     const after = await settle(model, out.progress);
     expect(after.stepId).toBe('attack');
     expect(after.progress.stepIndex).toBe(out.progress.stepIndex + 1);
@@ -208,7 +208,7 @@ describe('lesson runner: do', () => {
       for (let i = 0; i < misses; i++) progress = noteMiss(progress);
       return runLesson(mini, progress, model.snapshot()).tutor;
     });
-    expect(lines.map((l) => l!.text)).toEqual(['Not that one.', 'Othniel.', 'Not that one.']);
+    expect(lines.map((l) => l!.text)).toEqual(['Not that one.', 'Samson.', 'Not that one.']);
     expect(lines[0]).toMatchObject({ mood: 'question', pointing: true, showNext: false });
   });
 });
@@ -222,7 +222,7 @@ describe('lesson runner: putting off-script changes right', () => {
     const repair = runLesson(mini, out.progress, model.snapshot());
     expect(repair.next).toEqual({
       kind: 'repair',
-      repairs: [{ type: 'toTopOfDeck', cardId: id(model, { seat: 0, name: 'Samuel' }) }],
+      repairs: [{ type: 'toTopOfDeck', cardId: id(model, { seat: 0, name: 'Tall Egyptian' }) }],
       silent: false,
     });
     expect(repair.gate).toEqual({ moves: [], controls: [] });
@@ -242,7 +242,7 @@ describe('lesson runner: putting off-script changes right', () => {
     const repair = runLesson(mini, out.progress, model.snapshot());
     // Deepest first, so the original top card ends on top.
     expect(repair.next).toMatchObject({
-      repairs: ['Samson', 'Gideon', 'Samuel'].map((name) => ({ type: 'toTopOfDeck', cardId: id(model, { seat: 0, name }) })),
+      repairs: ['Jephthah, the Rash', 'Gideon', 'Tall Egyptian'].map((name) => ({ type: 'toTopOfDeck', cardId: id(model, { seat: 0, name }) })),
     });
     await settle(model, out.progress);
     expect(deckOf(model, 0)).toEqual(before);
@@ -251,15 +251,15 @@ describe('lesson runner: putting off-script changes right', () => {
 
   it('moves a card back from a zone the step did not allow', async () => {
     const { model, out } = await playTo('place');
-    await model.moveCard(id(model, othniel), 'discard', '', '', 0);
+    await model.moveCard(id(model, hero), 'discard', '', '', 0);
     const repair = runLesson(mini, out.progress, model.snapshot());
     expect(repair.next).toEqual({
       kind: 'repair',
-      repairs: [{ type: 'returnCard', cardId: id(model, othniel), toZone: 'hand', toSeat: 0, at: null }],
+      repairs: [{ type: 'returnCard', cardId: id(model, hero), toZone: 'hand', toSeat: 0, at: null }],
       silent: false,
     });
     const after = await settle(model, out.progress);
-    expect(zoneOf(model, othniel)).toBe('hand');
+    expect(zoneOf(model, hero)).toBe('hand');
     expect(after.tutor!.text).toBe('Not that one.');
     expect(after.gate.moves).toHaveLength(1);
   });
@@ -275,10 +275,10 @@ describe('lesson runner: putting off-script changes right', () => {
   it('also watches while Tim is talking', async () => {
     const model = createTableModel(mini);
     const out = await settle(model, startProgress());
-    await model.moveCard(id(model, othniel), 'territory', '0.3', '0.4', 0);
+    await model.moveCard(id(model, hero), 'territory', '0.3', '0.4', 0);
     expect(runLesson(mini, out.progress, model.snapshot()).next).toMatchObject({ kind: 'repair', silent: true });
     const after = await settle(model, out.progress);
-    expect(zoneOf(model, othniel)).toBe('hand');
+    expect(zoneOf(model, hero)).toBe('hand');
     expect(after.stepId).toBe('hello');
     expect(after.tutor!.text).toBe('Hello.');
   });
@@ -286,13 +286,13 @@ describe('lesson runner: putting off-script changes right', () => {
   it('slides a card dropped on the wrong half of the battle zone onto its own half, without comment', async () => {
     const { model, out } = await playTo('attack');
     expect(model.snapshot()).toMatchObject({ phase: 'battle', battleState: 'active' });
-    await model.moveCard(id(model, othniel), 'battle', '0.1', '0.05', null);
+    await model.moveCard(id(model, hero), 'battle', '0.1', '0.05', null);
 
     const repair = runLesson(mini, out.progress, model.snapshot());
     expect(repair.stepId).toBe('attack');
     expect(repair.next).toMatchObject({ kind: 'repair', silent: true });
     expect(repair.progress.missCount).toBe(0);
-    expect(repair.tutor!.text).toBe('Put Othniel into battle.');
+    expect(repair.tutor!.text).toBe('Put Samson into battle.');
 
     const after = await settle(model, out.progress);
     expect(after.stepId).toBe('end');
@@ -303,7 +303,7 @@ describe('lesson runner: putting off-script changes right', () => {
     // The table as it was just before the opponent ended its turn: the
     // learner's three new cards are still in the deck.
     const stale = model.snapshot();
-    for (const name of ['Samuel', 'Gideon', 'Samson']) {
+    for (const name of ['Tall Egyptian', 'Gideon', 'Jephthah, the Rash']) {
       const c = stale.cards.find((x) => x.homeSeat === 0 && x.name === name)!;
       c.zone = 'deck';
     }

@@ -73,13 +73,26 @@ describe('first-battle lesson: the whole script', () => {
           expect(initiative(model)).toEqual({ kind: 'waiting-blocker' });
           expect(hand(model, OPPONENT).filter((c) => c.def.type === 'Evil Character')).toEqual([]);
         }
+        if (o.stepId === 'losing') {
+          // "Right now Samson is losing."
+          expect(initiative(model)).toEqual({ kind: 'initiative', seat: String(LEARNER), reason: 'losing' });
+        }
         if (o.stepId === 'numbers-2') {
-          // "Your opponent is losing now, and has nothing to play."
+          // "So now your opponent is losing, and they may play next."
+          expect(initiative(model)).toEqual({ kind: 'initiative', seat: String(OPPONENT), reason: 'losing' });
+          expect(hand(model, OPPONENT).filter((c) => c.def.type === 'EE').map((c) => c.def.name)).toEqual(['Come and Fight']);
+        }
+        if (o.stepId === 'losing-again') {
+          // "You are losing again, so it is your turn to play."
+          expect(initiative(model)).toEqual({ kind: 'initiative', seat: String(LEARNER), reason: 'losing' });
+        }
+        if (o.stepId === 'numbers-3') {
+          // "Your opponent is losing again, and has nothing left to play."
           expect(initiative(model)).toEqual({ kind: 'initiative', seat: String(OPPONENT), reason: 'losing' });
           expect(hand(model, OPPONENT).filter((c) => c.def.type === 'EE')).toEqual([]);
         }
         if (o.stepId === 'losing-2') {
-          // "You have no evil enhancement to help him."
+          // "You have no evil enhancement to help them."
           expect(initiative(model)).toEqual({ kind: 'initiative', seat: String(LEARNER), reason: 'losing' });
           expect(hand(model, LEARNER).filter((c) => c.def.alignment === 'Evil')).toEqual([]);
         }
@@ -99,7 +112,7 @@ describe('first-battle lesson: the whole script', () => {
     expect(trace.filter((t) => t.next.kind === 'repair')).toEqual([]);
 
     // Three battles were decided by the numbers; the first rescue was unblocked.
-    expect(defeated).toEqual(['Asahel', 'Pharaoh', 'Philistine Shield Bearer']);
+    expect(defeated).toEqual(['Asahel', 'Goliath', 'Egyptian Charioteers']);
 
     // Where everything ended up.
     expect(namesIn(model, 'land-of-redemption', LEARNER)).toEqual([
@@ -107,19 +120,19 @@ describe('first-battle lesson: the whole script', () => {
       'Lost Soul "Lost Boy" [Ezekiel 34:12]',
       'Lost Soul "Prisoner" [Isaiah 42:7]',
     ]);
-    expect(namesIn(model, 'territory', LEARNER).sort()).toEqual(['Othniel', 'Son of God']);
-    expect(namesIn(model, 'discard', LEARNER).sort()).toEqual(['Philistine Shield Bearer', 'Strength']);
-    expect(namesIn(model, 'hand', LEARNER).sort()).toEqual(['Dedication of Samuel', 'Gideon', 'Samson', 'Samuel']);
+    expect(namesIn(model, 'territory', LEARNER).sort()).toEqual(['Samson', 'Son of God']);
+    expect(namesIn(model, 'discard', LEARNER).sort()).toEqual(['Egyptian Charioteers', 'Strength', 'Wisdom']);
+    expect(namesIn(model, 'hand', LEARNER).sort()).toEqual(['Gideon', 'Jephthah, the Rash', 'Tall Egyptian']);
     expect(namesIn(model, 'territory', OPPONENT)).toEqual(['Abishai']);
-    expect(namesIn(model, 'discard', OPPONENT).sort()).toEqual(['Asahel', 'Pharaoh']);
-    expect(namesIn(model, 'deck', LEARNER)).toEqual(['Goliath', "Goliath's Spear"]);
-    expect(namesIn(model, 'deck', OPPONENT)).toEqual(['Lance']);
+    expect(namesIn(model, 'discard', OPPONENT).sort()).toEqual(['Asahel', 'Come and Fight', 'Goliath']);
+    expect(namesIn(model, 'deck', LEARNER)).toEqual(["Pharaoh's Horsemen", "Pharaoh's Butler"]);
+    expect(namesIn(model, 'deck', OPPONENT)).toEqual(['David']);
     expect(model.snapshot()).toMatchObject({ turnSeat: LEARNER, battleState: '' });
   });
 
   it('deals the opening the first turn needs', () => {
     const model = createTableModel(lesson);
-    expect(namesIn(model, 'hand', LEARNER)).toEqual(['Othniel', 'Philistine Shield Bearer']);
+    expect(namesIn(model, 'hand', LEARNER)).toEqual(['Samson', 'Egyptian Charioteers']);
     expect(namesIn(model, 'hand', OPPONENT)).toEqual(['Asahel', 'Joab']);
     expect(namesIn(model, 'land-of-bondage', LEARNER)).toHaveLength(3);
     expect(namesIn(model, 'land-of-bondage', OPPONENT)).toHaveLength(3);
@@ -136,13 +149,14 @@ describe('first-battle lesson: the whole script', () => {
       },
     });
     expect(phaseAt.get('welcome')).toBe('draw');
-    expect(phaseAt.get('place-othniel')).toBe('preparation');
+    expect(phaseAt.get('place-hero')).toBe('preparation');
     expect(phaseAt.get('attack-1')).toBe('battle');
     // The server moves on to discard when a battle ends in the battle phase.
     expect(phaseAt.get('end-turn-1')).toBe('discard');
     expect(phaseAt.get('block-1')).toBe('battle');
     expect(phaseAt.get('turn-3')).toBe('draw');
     expect(phaseAt.get('play-strength')).toBe('battle');
+    expect(phaseAt.get('play-wisdom')).toBe('battle');
     expect(phaseAt.get('give-soul')).toBe('battle');
     expect(phaseAt.get('dominant')).toBe('draw');
   });
@@ -167,8 +181,8 @@ describe('first-battle lesson: the whole script', () => {
     expect(out.status).toBe('complete');
     expect(repairs).toBe(lesson.steps.filter((s) => s.kind === 'do').length);
     expect(soulsRedeemed(model.snapshot(), LEARNER)).toBe(3);
-    expect(namesIn(model, 'deck', LEARNER)).toEqual(['Goliath', "Goliath's Spear"]);
-    expect(namesIn(model, 'hand', LEARNER).sort()).toEqual(['Dedication of Samuel', 'Gideon', 'Samson', 'Samuel']);
+    expect(namesIn(model, 'deck', LEARNER)).toEqual(["Pharaoh's Horsemen", "Pharaoh's Butler"]);
+    expect(namesIn(model, 'hand', LEARNER).sort()).toEqual(['Gideon', 'Jephthah, the Rash', 'Tall Egyptian']);
   });
 
   it('stops, rather than hangs, when the game server refuses a scripted move', async () => {
