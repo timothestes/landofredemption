@@ -21,13 +21,13 @@ const BLINK_GAP_MIN_MS = 3000;
 const BLINK_GAP_MAX_MS = 6000;
 
 export interface BaboonyTimProps {
-  /** Ignored by the standing pose, which has one face. Default `excited`. */
+  /** Default `excited`. */
   mood?: TimMood;
   /** Moves the mouth. It stops closed the moment this goes false. */
   talking?: boolean;
-  /** Holds the pointing pose. Full body only; the head and standing poses ignore it. */
+  /** Holds the pointing pose. Full body only; the head ignores it. */
   pointing?: boolean;
-  /** `body` sits, `head` is the small avatar, `standing` is the full figure. Default `body`. */
+  /** `body` is the sitting figure, `head` is the small avatar. Default `body`. */
   variant?: TimVariant;
   /** Width in CSS pixels; leave it out to size him with `className`. The height follows the frame's shape. */
   size?: number;
