@@ -197,7 +197,7 @@ the card node refs (`cardNodeRefs`, around line 3129) are internal.
 /learn
 ┌──────────────────────────────────────────────────────────┐
 │  Learn to play                                           │
-│  [Baboony Tim, standing]   Never played Redemption?      │
+│  [Baboony Tim, sitting]    Never played Redemption?      │
 │                            Play a short first battle.    │
 │                            About 5 minutes. No account.  │
 │                            [ Start the lesson ]          │
@@ -507,13 +507,12 @@ files are in Tim's main checkout at
 
 | Set | Frames | Use |
 |---|---|---|
-| `exp_excited` | eyes open/closed × mouth open/closed | default talking face; praise |
+| `exp_excited` | eyes open/closed × mouth open/closed | default talking face; praise; the `/learn` page and the completion screen |
 | `exp_question` | all four (hand on chin) | asking the learner to do something; "not that one" |
 | `exp_suprised` | all four | the opponent blocks or attacks |
 | `exp_sad` | all four | a lost battle |
 | `exp_angry` | all four | not used in v1 |
 | `exp_happy` | `Closed1`, `Closed2`, `Open2` (three frames, no clear talking pair) | idle between bubbles |
-| `beeg_monkey` | `1`–`4`: standing, eyes open/closed × mouth open/closed | the `/learn` page and the completion screen |
 | `Pointing.png` | one pose | when a bubble points at something |
 | `just face with open/closed mouth.png` | two frames, head only | the compact avatar on a phone |
 | `SeeNoEvil.png`, `smirk.png`, `no glasses.png` | one pose each | not used in v1 |

@@ -18,8 +18,8 @@ const idle = { talking: false, mouthOpen: false, eyesClosed: false };
 
 describe('Baboony Tim frames', () => {
   it('every frame the mascot can show is a file under public/', () => {
-    expect(BABOONY_TIM_FRAMES.length).toBe(42);
-    expect(new Set(BABOONY_TIM_FRAMES).size).toBe(42);
+    expect(BABOONY_TIM_FRAMES.length).toBe(38);
+    expect(new Set(BABOONY_TIM_FRAMES).size).toBe(38);
     for (const url of BABOONY_TIM_FRAMES) {
       expect(existsSync(path.join(PUBLIC_DIR, url)), url).toBe(true);
     }
@@ -29,7 +29,6 @@ describe('Baboony Tim frames', () => {
     expect(baboonyTimFrames('body')).toHaveLength(20);
     expect(baboonyTimFrames('body')).toContain(POINTING_FRAME);
     expect(baboonyTimFrames('head')).toHaveLength(18);
-    expect(baboonyTimFrames('standing')).toHaveLength(4);
   });
 
   it('rests with eyes open and mouth closed in every mood', () => {
@@ -67,9 +66,5 @@ describe('Baboony Tim frames', () => {
     expect(canTalk(set)).toBe(false);
     expect(pickFrame(set, { talking: true, mouthOpen: true, eyesClosed: false })).toBe(set.rest);
     expect(pickFrame(set, { talking: true, mouthOpen: true, eyesClosed: true })).toBe(set.blink);
-  });
-
-  it('the standing pose ignores mood', () => {
-    expect(frameSetFor('standing', 'sad')).toBe(frameSetFor('standing', 'excited'));
   });
 });

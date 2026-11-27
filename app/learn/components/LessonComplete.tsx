@@ -119,7 +119,7 @@ export default function LessonComplete({
     markLessonDone(lessonId);
   }, [lessonId]);
 
-  // He says his line, then stands and blinks.
+  // He says his line, then sits and blinks.
   useEffect(() => {
     const id = setTimeout(() => setTalking(false), planSpeech(line).durationMs);
     return () => clearTimeout(id);
@@ -158,7 +158,7 @@ export default function LessonComplete({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 12 : 20 }}>
-          <BaboonyTim variant="standing" talking={talking} saying={line} gesture="dance" size={compact ? 64 : 120} />
+          <BaboonyTim talking={talking} saying={line} gesture="dance" size={compact ? 64 : 120} />
           <div style={{ minWidth: 0 }}>
             <p style={LABEL}>Lesson complete</p>
             <h2

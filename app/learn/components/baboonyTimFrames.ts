@@ -3,7 +3,7 @@
 // scripts/learn/convert-baboony-tim.mjs.
 
 export type TimMood = 'excited' | 'question' | 'surprised' | 'sad' | 'happy';
-export type TimVariant = 'body' | 'head' | 'standing';
+export type TimVariant = 'body' | 'head';
 
 /** One pose's frames. Only `rest` (eyes open, mouth closed) is always drawn. */
 export interface FrameSet {
@@ -50,21 +50,16 @@ const HEAD: Record<TimMood, FrameSet> = {
   },
 };
 
-const STANDING = four('standing');
-
 /** The one pointing pose (full body, arm out to his left, the viewer's right). */
 export const POINTING_FRAME = `${BASE}/pointing.webp`;
 
 /** Intrinsic pixel size of each variant's files. */
 export const FRAME_SIZE: Record<TimVariant, { width: number; height: number }> = {
   body: { width: 512, height: 512 },
-  standing: { width: 512, height: 512 },
   head: { width: 256, height: 236 },
 };
 
-/** The standing pose has one mood, so `mood` is ignored there. */
 export function frameSetFor(variant: TimVariant, mood: TimMood): FrameSet {
-  if (variant === 'standing') return STANDING;
   return (variant === 'head' ? HEAD : BODY)[mood];
 }
 
@@ -95,7 +90,6 @@ const framesOf = (set: FrameSet): string[] =>
 
 /** Every frame a variant can show, in any mood, talking or pointing. */
 export function baboonyTimFrames(variant: TimVariant): string[] {
-  if (variant === 'standing') return framesOf(STANDING);
   if (variant === 'head') return Object.values(HEAD).flatMap(framesOf);
   return [...Object.values(BODY).flatMap(framesOf), POINTING_FRAME];
 }
@@ -104,7 +98,6 @@ export function baboonyTimFrames(variant: TimVariant): string[] {
 export const BABOONY_TIM_FRAMES: string[] = [
   ...baboonyTimFrames('body'),
   ...baboonyTimFrames('head'),
-  ...baboonyTimFrames('standing'),
 ];
 
 // Loaded images are kept so the browser does not drop them: an image this
@@ -117,7 +110,7 @@ const retained: HTMLImageElement[] = [];
  * when they are ready to show. A frame that fails to load does not reject: the
  * mascot is decoration and must not hold the lesson up. Safe to call twice.
  */
-export function preloadBaboonyTim(variants: TimVariant[] = ['body', 'head', 'standing']): Promise<void> {
+export function preloadBaboonyTim(variants: TimVariant[] = ['body', 'head']): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
   const urls = variants.flatMap(baboonyTimFrames);
   return Promise.all(

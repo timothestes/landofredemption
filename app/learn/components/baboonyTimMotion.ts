@@ -130,7 +130,6 @@ function motion(durationMs: number, steps: Step[]): TimMotion {
  */
 export const MOTION_ORIGIN: Record<TimVariant, string> = {
   body: '50% 92%',
-  standing: '50% 92%',
   head: '50% 100%',
 };
 

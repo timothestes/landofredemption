@@ -100,11 +100,6 @@ function Frames() {
           cell(`${mood}, talking`, <BaboonyTim variant="head" mood={mood} talking size={64} />),
         ])}
       </div>
-      <h2 style={heading}>Standing</h2>
-      <div style={row}>
-        {cell('standing', <BaboonyTim variant="standing" size={150} />)}
-        {cell('standing, talking', <BaboonyTim variant="standing" talking size={150} />)}
-      </div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // Converts the Baboony Tim frames the Learn to play lesson uses into WebP under
-// public/learn/baboony-tim/. The originals (33 PNGs, 1000 or 2000 px square) are
-// gitignored in tmp/baboony_tim/; only this script and its output are committed.
+// public/learn/baboony-tim/. Only the sitting figure in the exp_* folders is used,
+// with the pointing pose and the head-only pair. The originals (PNGs, 1000 or
+// 2000 px square) are gitignored in tmp/baboony_tim/; only this script and its output are committed.
 //
 //   node scripts/learn/convert-baboony-tim.mjs [source-dir]
 //
@@ -9,7 +10,6 @@
 // BABOONY_TIM_DIR=...`).
 //
 // File names say what is drawn, which is not always what the original is called:
-//   - beeg_monkey 1-4 are eyes open/closed x mouth open/closed, in that order.
 //   - exp_happy has no eyes-open, mouth-open frame.
 //   - "just face with open mouth" and "just face with closed mouth" have the SAME
 //     mouth. They differ in the eyes (open and closed), so they are a blink pair,
@@ -61,10 +61,6 @@ jobs.push(
   ['exp_happy/Open2.png', 'happy-eyes-open-mouth-closed', 'body'],
   ['exp_happy/Closed2.png', 'happy-eyes-closed-mouth-closed', 'body'],
   ['exp_happy/Closed1.png', 'happy-eyes-closed-mouth-open', 'body'],
-  ['beeg_monkey/1.png', 'standing-eyes-open-mouth-open', 'body'],
-  ['beeg_monkey/2.png', 'standing-eyes-open-mouth-closed', 'body'],
-  ['beeg_monkey/3.png', 'standing-eyes-closed-mouth-open', 'body'],
-  ['beeg_monkey/4.png', 'standing-eyes-closed-mouth-closed', 'body'],
   ['Pointing.png', 'pointing', 'body'],
 );
 
