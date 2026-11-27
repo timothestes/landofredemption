@@ -1,0 +1,32 @@
+import { useId } from 'react';
+import { ART_SIZE, type Eye } from './baboonyTimGaze';
+
+/**
+ * Eyes that move, laid over a drawing of BaboonyTim: each drawn pupil is painted
+ * out with white and a new one drawn, both cut to what shows through the glasses.
+ * The pupils sit where `--tim-gaze` (a CSS transform) on an ancestor puts them.
+ */
+export default function BaboonyTimEyes({ eyes }: { eyes: Eye[] }) {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  return (
+    <svg
+      viewBox={`0 0 ${ART_SIZE} ${ART_SIZE}`}
+      aria-hidden
+      data-tim-eyes
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+    >
+      {eyes.map(({ pupil, glint, outline }, i) => (
+        <g key={i} clipPath={`url(#tim-eye-${id}-${i})`}>
+          <clipPath id={`tim-eye-${id}-${i}`}>
+            <polygon points={outline} />
+          </clipPath>
+          <polygon points={outline} fill="#fff" />
+          <g style={{ transform: 'var(--tim-gaze)' }}>
+            <ellipse {...pupil} fill="#000" />
+            <ellipse {...glint} fill="#fff" />
+          </g>
+        </g>
+      ))}
+    </svg>
+  );
+}
