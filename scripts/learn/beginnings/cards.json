@@ -1082,5 +1082,140 @@
       "scripture": "And he said unto them, Let the Lord be so with you, as I will let you go, and your little ones: look to it; for evil is before you.",
       "artistCredit": "Christian Köhler"
     }
+  },
+  {
+    "key": "sword-of-gideon",
+    "source": { "imgFile": "The_Sword_of_Gideon_(J)", "crop": { "x": 80, "y": 66, "w": 230, "h": 210 }, "whole": { "x": 40, "y": 58, "w": 270, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "The Sword of Gideon", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 2, "toughness": 2, "class": ["Weapon"],
+      "rawText": "Negate an Evil Enhancement.", "reference": "Judges 7:14",
+      "scripture": "And his fellow answered and said, This is nothing else save the sword of Gideon the son of Joash, a man of Israel: for into his hand hath God delivered Midian, and all the host."
+    }
+  },
+  {
+    "key": "trumpets-and-torches",
+    "source": { "imgFile": "Trumpets_and_Torches_(J)", "crop": { "x": 40, "y": 60, "w": 268, "h": 245 }, "whole": { "x": 40, "y": 58, "w": 270, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Trumpets and Torches", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 2, "toughness": 2,
+      "rawText": "Interrupt the battle. You may play a good Enhancement.", "reference": "Judges 7:20",
+      "scripture": "And the three companies blew the trumpets, and brake the pitchers, and held the lamps in their left hands, and the trumpets in their right hands to blow withal: and they cried, The sword of the Lord, and of Gideon."
+    }
+  },
+  {
+    "key": "prayer-at-mizpeh",
+    "source": { "imgFile": "Faith_of_Samuel_(CoW)", "crop": { "x": 70, "y": 48, "w": 244, "h": 223 }, "whole": { "x": 30, "y": 46, "w": 287, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Prayer at Mizpeh", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 2, "toughness": 3,
+      "rawText": "Prevent the next Evil Enhancement.", "reference": "I Samuel 7:5",
+      "scripture": "And Samuel said, Gather all Israel to Mizpeh, and I will pray for you unto the Lord.",
+      "artistCredit": "O.A. Stemler"
+    }
+  },
+  {
+    "key": "deborahs-directive",
+    "source": { "imgFile": "075-Deborahs-Directive", "crop": { "x": 42, "y": 48, "w": 272, "h": 248 }, "whole": { "x": 27, "y": 47, "w": 291, "h": 252 }, "keyline": false },
+    "data": {
+      "name": "Deborah's Directive", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 1, "toughness": 1,
+      "rawText": "Hero may band to a Judge.", "reference": "Judges 4:6",
+      "scripture": "And she sent and called Barak the son of Abinoam out of Kedeshnaphtali, and said unto him, Hath not the Lord God of Israel commanded, saying, Go and draw toward mount Tabor, and take with thee ten thousand men of the children of Naphtali and of the children of Zebulun?",
+      "artistCredit": "Jeff Preston / GoodSalt.com"
+    }
+  },
+  {
+    "key": "samsons-strength",
+    "source": { "imgFile": "Samson's_Strength_(J)", "crop": { "x": 40, "y": 60, "w": 268, "h": 245 }, "whole": { "x": 40, "y": 58, "w": 270, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Samson's Strength", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 3, "toughness": 1, "reference": "Judges 14:6",
+      "scripture": "And the Spirit of the Lord came mightily upon him, and he rent him as he would have rent a kid, and he had nothing in his hand: but he told not his father or his mother what he had done.",
+      "artistCredit": "C.E. Brock"
+    }
+  },
+  {
+    "key": "deborahs-palm-tree",
+    "source": { "imgFile": "068-Deborah-the-Brave", "crop": { "x": 34, "y": 48, "w": 279, "h": 255 }, "whole": { "x": 27, "y": 46, "w": 292, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Deborah's Palm Tree", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 1, "toughness": 3, "reference": "Judges 4:5",
+      "scripture": "And she dwelt under the palm tree of Deborah between Ramah and Bethel in mount Ephraim: and the children of Israel came up to her for judgment.",
+      "artistCredit": "Charles Landelle"
+    }
+  },
+  {
+    "key": "eli",
+    "source": { "imgFile": "052-Eli-Samuels-Mentor", "crop": { "x": 32, "y": 48, "w": 279, "h": 255 }, "whole": { "x": 27, "y": 46, "w": 292, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Eli", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 8, "toughness": 8, "identifiers": ["Judge"], "reference": "I Samuel 3:9",
+      "scripture": "Therefore Eli said unto Samuel, Go, lie down: and it shall be, if he call thee, that thou shalt say, Speak, Lord; for thy servant heareth. So Samuel went and lay down in his place.",
+      "artistCredit": "John Singleton Copley"
+    }
+  },
+  {
+    "key": "hannah-mother-of-samuel",
+    "source": { "imgFile": "K21-Hannah", "crop": { "x": 34, "y": 48, "w": 279, "h": 255 }, "whole": { "x": 30, "y": 46, "w": 288, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Hannah, Mother of Samuel", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 2, "toughness": 2, "reference": "I Samuel 1:27-28",
+      "scripture": "For this child I prayed; and the Lord hath given me my petition which I asked of him: Therefore also I have lent him to the Lord; as long as he liveth he shall be lent to the Lord...",
+      "artistCredit": "Solomon Alexander Hart"
+    }
+  },
+  {
+    "key": "shields-of-gold",
+    "source": { "imgFile": "LR48-Gold-Shield", "crop": { "x": 46, "y": 52, "w": 280, "h": 256 }, "whole": { "x": 10, "y": 48, "w": 325, "h": 276 }, "keyline": false },
+    "data": {
+      "name": "Shields of Gold", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 2, "toughness": 2, "class": ["Weapon"], "reference": "II Samuel 8:7",
+      "scripture": "And David took the shields of gold that were on the servants of Hadadezer, and brought them to Jerusalem.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "royal-parade",
+    "source": { "imgFile": "LoC_153-Royal-Parade-R", "crop": { "x": 34, "y": 51, "w": 277, "h": 253 }, "whole": { "x": 27, "y": 46, "w": 292, "h": 260 }, "keyline": false },
+    "data": {
+      "name": "Royal Parade", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 3, "toughness": 3, "reference": "II Samuel 6:14-15",
+      "scripture": "And David danced before the Lord with all his might; and David was girded with a linen ephod. So David and all the house of Israel brought up the ark of the Lord with shouting, and with the sound of the trumpet.",
+      "artistCredit": "Florence Church"
+    }
+  },
+  {
+    "key": "jonathans-arrows",
+    "source": { "imgFile": "058-Prince-Jonathan", "crop": { "x": 50, "y": 48, "w": 268, "h": 245 }, "whole": { "x": 29, "y": 46, "w": 290, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Jonathan's Arrows", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 3, "toughness": 1, "class": ["Weapon"],
+      "rawText": "Negate an Evil Enhancement.", "reference": "I Samuel 20:36",
+      "scripture": "And he said unto his lad, Run, find out now the arrows which I shoot. And as the lad ran, he shot an arrow beyond him.",
+      "artistCredit": "Frederic Leighton"
+    }
+  },
+  {
+    "key": "counsel-of-abigail",
+    "source": { "imgFile": "LR47-Counsel-of-Abigail", "crop": { "x": 30, "y": 50, "w": 290, "h": 265 }, "whole": { "x": 10, "y": 48, "w": 325, "h": 276 }, "keyline": false },
+    "data": {
+      "name": "Counsel of Abigail", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 1, "toughness": 3,
+      "rawText": "Interrupt the battle. You may play a good Enhancement.", "reference": "I Samuel 25:33",
+      "scripture": "And blessed be thy advice, and blessed be thou, which hast kept me this day from coming to shed blood, and from avenging myself with mine own hand.",
+      "artistCredit": "Sue Dawe"
+    }
+  },
+  {
+    "key": "kindness-of-david",
+    "source": { "imgFile": "101-Mephibosheth", "crop": { "x": 36, "y": 46, "w": 279, "h": 255 }, "whole": { "x": 27, "y": 46, "w": 292, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Kindness of David", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 1, "toughness": 1,
+      "rawText": "Draw 2 cards.", "reference": "II Samuel 9:7",
+      "scripture": "And David said unto him, Fear not: for I will surely shew thee kindness for Jonathan thy father's sake, and will restore thee all the land of Saul thy father; and thou shalt eat bread at my table continually.",
+      "artistCredit": "O.A. Stemler"
+    }
   }
 ]
