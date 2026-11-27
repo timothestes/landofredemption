@@ -121,7 +121,7 @@ describe('first-battle lesson: the whole script', () => {
       'Lost Soul "Prisoner" [Isaiah 42:7]',
     ]);
     expect(namesIn(model, 'territory', LEARNER).sort()).toEqual(['Samson', 'Son of God']);
-    expect(namesIn(model, 'discard', LEARNER).sort()).toEqual(['Egyptian Charioteers', 'Strength', 'Wisdom']);
+    expect(namesIn(model, 'discard', LEARNER).sort()).toEqual(['Egyptian Charioteers', 'Honey from a Lion', 'Strength']);
     expect(namesIn(model, 'hand', LEARNER).sort()).toEqual(['Gideon', 'Jephthah, the Rash', 'Tall Egyptian']);
     expect(namesIn(model, 'territory', OPPONENT)).toEqual(['Abishai']);
     expect(namesIn(model, 'discard', OPPONENT).sort()).toEqual(['Asahel', 'Come and Fight', 'Goliath']);
@@ -156,7 +156,7 @@ describe('first-battle lesson: the whole script', () => {
     expect(phaseAt.get('block-1')).toBe('battle');
     expect(phaseAt.get('turn-3')).toBe('draw');
     expect(phaseAt.get('play-strength')).toBe('battle');
-    expect(phaseAt.get('play-wisdom')).toBe('battle');
+    expect(phaseAt.get('play-second')).toBe('battle');
     expect(phaseAt.get('give-soul')).toBe('battle');
     expect(phaseAt.get('dominant')).toBe('draw');
   });

@@ -7,7 +7,7 @@ export const CARD_NAMES = {
   // The learner: gold Judges, with pale green Egyptians to block.
   SAMSON: 'Samson',
   STRENGTH: 'Strength',
-  WISDOM: 'Wisdom',
+  HONEY_FROM_A_LION: 'Honey from a Lion',
   EGYPTIAN_CHARIOTEERS: 'Egyptian Charioteers',
   SON_OF_GOD: 'Son of God',
   GIDEON: 'Gideon',

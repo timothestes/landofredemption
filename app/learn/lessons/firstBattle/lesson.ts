@@ -20,6 +20,7 @@ import {
   ELEAZAR,
   GIDEON,
   GOLIATH,
+  HONEY_FROM_A_LION,
   HUSHAI,
   JEPHTHAH,
   JOAB,
@@ -34,7 +35,6 @@ import {
   SON_OF_GOD,
   STRENGTH,
   TALL_EGYPTIAN,
-  WISDOM,
   toDeckData,
 } from './cards';
 
@@ -59,7 +59,7 @@ const LEARNER_DECK: LessonCard[] = [
   SAMSON, EGYPTIAN_CHARIOTEERS,
   // Turn 3: the two enhancements Samson needs against Goliath, and a Hero.
   // No evil card here: one could save the Charioteers on turn 4.
-  STRENGTH, WISDOM, GIDEON,
+  STRENGTH, HONEY_FROM_A_LION, GIDEON,
   // Turn 5.
   SON_OF_GOD, JEPHTHAH, TALL_EGYPTIAN,
   // Never drawn. Keeps the deck from running out.
@@ -71,7 +71,7 @@ const OPPONENT_DECK: LessonCard[] = [
   LOST_SOUL_WIDOW, LOST_SOUL_LOST_BOY, LOST_SOUL_PRISONER,
   ASAHEL, JOAB,
   // Turn 2: Goliath and the one evil enhancement. No purple enhancement (it
-  // would help Asahel) and no second black one (it would beat Wisdom on turn 3).
+  // would help Asahel) and no second black one (it would beat Honey from a Lion on turn 3).
   GOLIATH, COME_AND_FIGHT, HUSHAI,
   // Turn 4.
   ABISHAI, BENAIAH, ELEAZAR,
@@ -101,7 +101,7 @@ const theirBondage = { zone: 'land-of-bondage', seat: OPPONENT } as const;
 
 const samson = mine(SAMSON);
 const strength = mine(STRENGTH);
-const wisdom = mine(WISDOM);
+const honey = mine(HONEY_FROM_A_LION);
 const charioteers = mine(EGYPTIAN_CHARIOTEERS);
 const sonOfGod = mine(SON_OF_GOD);
 const asahel = theirs(ASAHEL);
@@ -244,6 +244,7 @@ export const firstBattleLesson: Lesson = {
       bubbles: [
         tim('happy', 'You hold evil cards too. Egyptian Charioteers is an Evil Character, and Evil Characters block.', atCard(charioteers)),
         tim('happy', 'The first number is strength and the second is toughness. This card is 6 / 8.', atCard(charioteers)),
+        tim('happy', 'It also has a special ability written on it. Today we only use the numbers.', atCard(charioteers)),
       ],
     },
     {
@@ -280,7 +281,7 @@ export const firstBattleLesson: Lesson = {
 
     // --- Turn 3, learner: Samson against Goliath ----------------------------
     // The lead changes hands with every card: Goliath blocks (ahead), Strength
-    // (Samson ahead), Come and Fight (Goliath ahead), Wisdom (Samson wins).
+    // (Samson ahead), Come and Fight (Goliath ahead), Honey from a Lion (Samson wins).
     {
       id: 'turn-3',
       kind: 'say',
@@ -346,20 +347,19 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('sad', 'Goliath is 15 / 15 now. His 15 beats Samson\'s toughness of 14.', atCard(goliath)),
-        tim('happy', 'You are losing again, so it is your turn to play. Wisdom is gold too.', atCard(wisdom)),
-        tim('happy', 'Some cards have a special ability written on them. Today we only use the numbers.', atCard(wisdom)),
+        tim('happy', 'You are losing again, so it is your turn to play. Honey from a Lion is gold too.', atCard(honey)),
       ],
     },
     {
-      id: 'play-wisdom',
+      id: 'play-second',
       kind: 'do',
-      bubble: tim('question', 'Play Wisdom on Samson. Put it into battle with him.', atCard(wisdom)),
-      allow: { moves: [{ card: wisdom, from: myHand, to: myBattleSide }] },
-      expect: [{ type: 'cardInBattle', card: wisdom, side: LEARNER }],
+      bubble: tim('question', 'Play Honey from a Lion on Samson. Put it into battle with him.', atCard(honey)),
+      allow: { moves: [{ card: honey, from: myHand, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: honey, side: LEARNER }],
       notThatOne: [
-        'Not that one. Wisdom is the enhancement to play now.',
-        'Wisdom goes into battle, next to Samson.',
-        'Try again. Wisdom, into battle.',
+        'Not that one. Honey from a Lion is the enhancement to play now.',
+        'Honey from a Lion goes into battle, next to Samson.',
+        'Try again. Honey from a Lion, into battle.',
       ],
     },
     {

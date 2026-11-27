@@ -49,7 +49,7 @@ function card(name: string): LessonCard {
 
 export const SAMSON = card(N.SAMSON);
 export const STRENGTH = card(N.STRENGTH);
-export const WISDOM = card(N.WISDOM);
+export const HONEY_FROM_A_LION = card(N.HONEY_FROM_A_LION);
 export const EGYPTIAN_CHARIOTEERS = card(N.EGYPTIAN_CHARIOTEERS);
 export const SON_OF_GOD = card(N.SON_OF_GOD);
 

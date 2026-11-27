@@ -106,7 +106,7 @@
     "toughness": "8",
     "class": "Warrior",
     "identifier": "",
-    "specialAbility": "",
+    "specialAbility": "If an Evil Weapon is in battle, protect this character from harm.",
     "rarity": "",
     "reference": "Exodus 14:7",
     "alignment": "Evil",
@@ -169,6 +169,25 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "Michael Carroll"
+  },
+  {
+    "key": "honey-from-a-lion",
+    "name": "Honey from a Lion",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/honey-from-a-lion.jpg",
+    "officialSet": "Beginnings",
+    "type": "GE",
+    "brigade": "Good Gold",
+    "strength": "2",
+    "toughness": "2",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "",
+    "rarity": "",
+    "reference": "Judges 14:8",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": ""
   },
   {
     "key": "hushai",
@@ -353,7 +372,7 @@
     "toughness": "6",
     "class": "Warrior",
     "identifier": "",
-    "specialAbility": "",
+    "specialAbility": "Draw 2 cards.",
     "rarity": "",
     "reference": "Exodus 14:23",
     "alignment": "Evil",
@@ -435,24 +454,5 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "William Hartman K."
-  },
-  {
-    "key": "wisdom",
-    "name": "Wisdom",
-    "set": "Lesson",
-    "imgFile": "/learn/cards/wisdom.jpg",
-    "officialSet": "Beginnings",
-    "type": "GE",
-    "brigade": "Good Gold",
-    "strength": "2",
-    "toughness": "2",
-    "class": "",
-    "identifier": "",
-    "specialAbility": "Protect your Heroes from Harm until end of turn.",
-    "rarity": "",
-    "reference": "II Timothy 3:15",
-    "alignment": "Good",
-    "legality": "Rotation",
-    "artist": "Michelle Spalding"
   }
 ]

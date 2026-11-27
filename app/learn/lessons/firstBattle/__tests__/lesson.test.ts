@@ -70,7 +70,7 @@ describe('first-battle lesson: the teaching cards', () => {
     };
     expect(numbers('Samson')).toBe('10/10');
     expect(numbers('Strength')).toBe('4/4');
-    expect(numbers('Wisdom')).toBe('2/2');
+    expect(numbers('Honey from a Lion')).toBe('2/2');
     expect(numbers('Egyptian Charioteers')).toBe('6/8');
     expect(numbers('Asahel')).toBe('4/4');
     expect(numbers('Goliath')).toBe('12/12');
@@ -78,7 +78,7 @@ describe('first-battle lesson: the teaching cards', () => {
     expect(numbers('Abishai')).toBe('8/8');
     const brigade = (name: string) => FIRST_BATTLE_CARDS.find((x) => x.name === name)!.brigade;
     expect(brigade('Strength')).toBe(brigade('Samson'));
-    expect(brigade('Wisdom')).toBe(brigade('Samson'));
+    expect(brigade('Honey from a Lion')).toBe(brigade('Samson'));
     expect(brigade('Samson')).toMatch(/gold/i);
     expect(brigade('Come and Fight')).toBe(brigade('Goliath'));
     expect(brigade('Goliath')).toMatch(/black/i);
