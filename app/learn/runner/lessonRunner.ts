@@ -276,8 +276,17 @@ interface ScriptState {
   turnSeat: Seat;
   /** Each seat's deck when the step begins, top card first. */
   decks: [LessonCard[], LessonCard[]];
-  /** The seat that draws during this step, if the step ends a turn. */
+  /**
+   * The seat whose deck changes during this step: the one whose turn begins
+   * when the step ends a turn, or the learner in a step where a card's ability
+   * has them draw.
+   */
   drawsDuring: Seat | null;
+}
+
+/** Cards the learner draws by a card's ability during this step. */
+function abilityDraws(step: Step | undefined): number {
+  return step && step.kind === 'do' ? (step.draws ?? 0) : 0;
 }
 
 /**
@@ -290,13 +299,17 @@ export function scriptAt(lesson: Lesson, stepIndex: number): ScriptState {
     afterDraw(lesson.seats[0].deck, lesson.seats[0].handSize),
     afterDraw(lesson.seats[1].deck, lesson.seats[1].handSize),
   ];
+  const learner = lesson.learnerSeat;
   for (let i = 0; i < stepIndex && i < lesson.steps.length; i++) {
-    if (!endsTurn(lesson.steps[i])) continue;
+    const past = lesson.steps[i];
+    decks[learner] = afterDraw(decks[learner], abilityDraws(past));
+    if (!endsTurn(past)) continue;
     turnSeat = other(turnSeat);
     decks[turnSeat] = afterDraw(decks[turnSeat], TURN_DRAW);
   }
   const step = lesson.steps[stepIndex];
-  return { turnSeat, decks, drawsDuring: step && endsTurn(step) ? other(turnSeat) : null };
+  const drawsDuring = step && endsTurn(step) ? other(turnSeat) : abilityDraws(step) > 0 ? learner : null;
+  return { turnSeat, decks, drawsDuring };
 }
 
 /** Card names the script expects in a seat's deck when a step begins, top first. */

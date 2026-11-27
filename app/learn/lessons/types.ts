@@ -24,7 +24,14 @@ export type Mood = 'happy' | 'question' | 'surprised' | 'sad';
  * Controls outside the canvas that a step can point at or switch on. Each is
  * the value of the control's `data-lesson-target` attribute.
  */
-export type LessonControl = 'end-turn' | 'phase-bar' | 'win-battle' | 'battle-lost' | 'soul-chooser';
+export type LessonControl =
+  | 'end-turn'
+  | 'phase-bar'
+  | 'win-battle'
+  | 'battle-lost'
+  | 'soul-chooser'
+  /** Taking the top card of the learner's own deck: the deck itself, or the Draw button. */
+  | 'draw';
 
 // ---------------------------------------------------------------------------
 // Cards
@@ -183,6 +190,13 @@ export interface DoStep extends StepBase {
   expect: Expectation[];
   /** Two or three short lines for when the learner tries something else. */
   notThatOne: string[];
+  /**
+   * Cards the learner draws from their own deck during this step, because a
+   * card's ability says so. The step allows the `draw` control and expects the
+   * drawn cards in hand; this number is how the script knows what the deck
+   * holds afterwards.
+   */
+  draws?: number;
 }
 
 /** The script plays the opponent. Moves on when the last action has been applied. */

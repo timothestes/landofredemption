@@ -42,6 +42,8 @@ export async function learnerActs(model: TableModel, gate: LessonGate): Promise<
   }
   const control = gate.controls[0];
   if (control === 'end-turn') return void (await model.endTurn());
+  // One card at a time, as a press on the deck does.
+  if (control === 'draw') return model.draw(0, 1);
   // Win Battle and Battle Lost are the same reducer.
   if (control === 'win-battle' || control === 'battle-lost') return void (await model.resolveBattle());
   if (control === 'soul-chooser') {

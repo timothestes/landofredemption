@@ -1,7 +1,31 @@
 # Learn to Play: a guided first battle with Baboony Tim
 
 Date: 2026-11-25
-Status: design, awaiting Tim's approval
+Status: approved and built; changed by Tim on 2026-11-26 (below)
+
+## Changed after approval (2026-11-26)
+
+Tim played the first build and asked for these. Where they disagree with the
+rest of this document, they win; `app/learn/lessons/firstBattle/lesson.ts` is
+the script as it stands.
+
+- **A whole game, not a short battle.** Five Lost Souls to win, eight cards in
+  each opening hand, a real draw every turn, the hand limit of eight, and
+  special abilities. Sections 1 and 8 describe the earlier three-soul,
+  two-card version.
+- **Abilities are taught.** Pharaoh's Horsemen ("Draw 2 cards.") introduces a
+  character's special ability; the learner carries it out by taking two cards
+  from their own deck. Ehud's Dagger introduces an enhancement's.
+- **The cast.** Samson meets Goliath in the first blocked battle, with Strength,
+  Come and Fight and Honey from a Lion. The learner plays gold Judges and pale
+  green Egyptians; the opponent purple mighty men and black Philistines.
+- **The mascot.** His name is written "BaboonyTim". Only the sitting figure
+  from the `exp_*` folders is him; the rounder standing one is not used, and
+  neither is the excited expression. He moves (bobs to the line, reacts,
+  breathes) and his bubble and text are larger.
+- **Also asked for:** a bubble that reads as speech, a sign that the opponent
+  is "thinking" before it acts, and a reload that comes back to the same step
+  instead of starting over (section 9 said a reload starts over).
 
 ## Why
 

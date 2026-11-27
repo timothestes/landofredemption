@@ -7935,6 +7935,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               // commits it into this pile) — opening a browse/menu on top of
               // the commit buried the board under an unrequested surface.
               if (isTouch && tapMoveStateRef.current.kind === 'armed') return;
+              // A lesson step that has the learner draw: a press anywhere on
+              // their deck's cell takes the top card (the pile's own art has
+              // the same handler further down).
+              if (key === 'deck' && lessonGate && gateAllowsControl(lessonGate, 'draw')) { gameState.drawCard(); return; }
               if (key === 'discard' || key === 'banish') setBrowseMyZone(key);
               else if (key === 'reserve' && canViewMyReserve) setBrowseMyZone('reserve');
               // Viewing rescued souls is the whole point of the LoR pile —
@@ -8556,7 +8560,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             const cards = myCards[zoneKey];
             if (!cards || cards.length === 0) return null;
             const zone = myZones[zoneKey];
-            const sorted = [...cards].sort((a, b) => Number(a.zoneIndex) - Number(b.zoneIndex));
+            // In a lesson, the card the step asks for is drawn last, so a card
+            // the learner set down over it can never hide it or take its taps.
+            const lessonOnTop = (c: CardInstance) => (lessonPickable?.has(String(c.id)) ? 1 : 0);
+            const sorted = [...cards].sort((a, b) => lessonOnTop(a) - lessonOnTop(b) || Number(a.zoneIndex) - Number(b.zoneIndex));
             const unequipped = sorted.filter((c) => c.equippedToInstanceId === 0n);
             const renderCard = (card: CardInstance, overridePos?: { x: number; y: number }) => {
               const gameCard = adaptCard(card, 'player1');
@@ -9471,10 +9478,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               else if (zoneKey === 'reserve') setReserveMenu(pt);
               else if (zoneKey === 'discard' || zoneKey === 'banish') setBrowseMyZone(zoneKey);
             };
+            // In a lesson, when a step has the learner draw, a press on their
+            // own deck takes its top card: the same gesture on a phone and a
+            // desktop, with nothing to open first.
+            const lessonDraw = zoneKey === 'deck' && !!lessonGate && gateAllowsControl(lessonGate, 'draw');
             return (
               <Group
                 key={`my-pile-${zoneKey}`}
-                onClick={zoneKey !== 'deck' && !(zoneKey === 'reserve' && !canViewMyReserve) ? (e: Konva.KonvaEventObject<PointerEvent>) => {
+                onClick={lessonDraw ? (e: Konva.KonvaEventObject<PointerEvent>) => {
+                  if (isPrimaryPointer(e.evt)) gameState.drawCard();
+                } : zoneKey !== 'deck' && !(zoneKey === 'reserve' && !canViewMyReserve) ? (e: Konva.KonvaEventObject<PointerEvent>) => {
                   if (!isPrimaryPointer(e.evt)) return;  // TouchEvent has no `button`
                   setBrowseMyZone(zoneKey);
                 } : undefined}
@@ -9485,6 +9498,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                 // draw X / search / reveal).
                 onTap={(e: Konva.KonvaEventObject<TouchEvent>) => {
                   if (zoneLongPressFiredRef.current) { zoneLongPressFiredRef.current = false; return; }
+                  if (lessonDraw) { gameState.drawCard(); return; }
                   const t = (e.evt as TouchEvent).changedTouches?.[0];
                   const pt = t ? { x: t.clientX, y: t.clientY } : { x: 0, y: 0 };
                   if (zoneKey === 'deck' || (zoneKey === 'reserve' && !canViewMyReserve)) openMyPileGroupMenu(pt);

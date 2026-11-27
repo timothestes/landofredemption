@@ -46,15 +46,13 @@ describe('first-battle lesson: the teaching cards', () => {
       expect(c.cardSet).toBe('Lesson');
       expect(c.key).toMatch(/^[a-z]+(-[a-z]+)*$/);
       expect(c.cardImgFile).toBe(`/learn/cards/${c.key}.jpg`);
-      // No ability text, or one short line.
-      expect(c.ability.split(/[.!?]\s/).length).toBe(1);
     }
     expect(new Set(FIRST_BATTLE_CARDS.map((c) => c.key)).size).toBe(FIRST_BATTLE_CARDS.length);
     expect(new Set(FIRST_BATTLE_CARDS.map((c) => c.name)).size).toBe(FIRST_BATTLE_CARDS.length);
   });
 
-  it('are the 24 cards of the generated file, with types the table understands', () => {
-    expect(FIRST_BATTLE_CARDS).toHaveLength(24);
+  it('are the 44 cards of the generated file, with types the table understands', () => {
+    expect(FIRST_BATTLE_CARDS).toHaveLength(44);
     for (const c of FIRST_BATTLE_CARDS) {
       expect(['Hero', 'Evil Character', 'GE', 'EE', 'Dominant', 'Lost Soul'], c.name).toContain(c.type);
       expect(['Good', 'Evil', 'Neutral'], c.name).toContain(c.alignment);
@@ -76,13 +74,33 @@ describe('first-battle lesson: the teaching cards', () => {
     expect(numbers('Goliath')).toBe('12/12');
     expect(numbers('Come and Fight')).toBe('3/3');
     expect(numbers('Abishai')).toBe('8/8');
+    expect(numbers("Pharaoh's Horsemen")).toBe('7/6');
+    expect(numbers('Tall Egyptian')).toBe('9/9');
+    expect(numbers('Philistine Governors')).toBe('2/4');
+    expect(numbers('No Blacksmiths in Israel')).toBe('4/2');
+    expect(numbers('The Twelve-Fingered Giant')).toBe('6/12');
     const brigade = (name: string) => FIRST_BATTLE_CARDS.find((x) => x.name === name)!.brigade;
     expect(brigade('Strength')).toBe(brigade('Samson'));
     expect(brigade('Honey from a Lion')).toBe(brigade('Samson'));
+    expect(brigade("Ehud's Dagger")).toBe(brigade('Samson'));
     expect(brigade('Samson')).toMatch(/gold/i);
     expect(brigade('Come and Fight')).toBe(brigade('Goliath'));
+    expect(brigade('No Blacksmiths in Israel')).toBe(brigade('Philistine Governors'));
     expect(brigade('Goliath')).toMatch(/black/i);
     expect(FIRST_BATTLE_CARDS.find((x) => x.name === 'Son of God')!.type).toBe('Dominant');
+  });
+
+  // The same goes for the special abilities he reads out or leans on.
+  it('still have the special abilities Tim reads out', () => {
+    const ability = (name: string) => FIRST_BATTLE_CARDS.find((x) => x.name === name)!.ability;
+    expect(ability("Pharaoh's Horsemen")).toBe('Draw 2 cards.');
+    expect(ability("Ehud's Dagger")).toBe('Discard an evil character.');
+    expect(ability('Egyptian Charioteers')).not.toBe('');
+    // The cards whose battles he explains by numbers alone.
+    for (const name of ['Samson', 'Goliath', 'Asahel', 'Abishai', 'Tall Egyptian', 'Philistine Governors',
+      'Strength', 'Honey from a Lion', 'Come and Fight', 'No Blacksmiths in Israel', "Pharaoh's Butler"]) {
+      expect(ability(name), name).toBe('');
+    }
   });
 
   it('have no right-click abilities registered under their names', () => {
@@ -99,7 +117,7 @@ describe('first-battle lesson: the teaching cards', () => {
 
   it('name every Lost Soul so the game server recognises it', () => {
     const souls = FIRST_BATTLE_CARDS.filter((c) => c.type === 'Lost Soul');
-    expect(souls).toHaveLength(5);
+    expect(souls).toHaveLength(6);
     for (const c of FIRST_BATTLE_CARDS) {
       expect(c.name.toLowerCase().includes('lost soul'), c.name).toBe(c.type === 'Lost Soul');
     }
@@ -116,8 +134,13 @@ describe('first-battle lesson: the decks', () => {
     for (const c of FIRST_BATTLE_CARDS) expect(decks.some((d) => d.includes(c)), c.name).toBe(true);
   });
 
-  it('hold three Lost Souls each', () => {
-    for (const deck of decks) expect(deck.filter((c) => c.type === 'Lost Soul')).toHaveLength(3);
+  it('hold the Lost Souls the game needs: five for the learner to rescue, three for the opponent to go after', () => {
+    expect(decks[lesson.learnerSeat].filter((c) => c.type === 'Lost Soul')).toHaveLength(3);
+    expect(decks[lesson.learnerSeat === 0 ? 1 : 0].filter((c) => c.type === 'Lost Soul')).toHaveLength(5);
+  });
+
+  it('deal a full hand of eight to both seats', () => {
+    expect(lesson.seats.map((s) => s.handSize)).toEqual([8, 8]);
   });
 
   it('turn into the deck JSON the game server deals from, in dealt order', () => {
@@ -134,7 +157,7 @@ describe('first-battle lesson: the decks', () => {
         expect(row.cardSet).toBe('Lesson');
       }
     });
-    expect(JSON.parse(toDeckData(decks[0]))[3]).toEqual({
+    expect(JSON.parse(toDeckData(decks[0]))[2]).toEqual({
       cardName: 'Samson', cardSet: 'Lesson', cardImgFile: '/learn/cards/samson.jpg', cardType: 'Hero',
       brigade: 'Good Gold', strength: '10', toughness: '10', alignment: 'Good', identifier: 'Judge',
       reference: 'Judges 14:5-6', specialAbility: '', isReserve: false,
