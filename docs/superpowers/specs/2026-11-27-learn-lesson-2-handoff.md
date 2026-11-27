@@ -128,7 +128,25 @@ Teaching cards live in a private set called "Beginnings" in the site's card desi
 | David | purple Hero | 10/3 | none |
 | Hinds' Feet | purple Enhancement | 3/1 | Negate other cards in battle. |
 
-- A fourth batch of cards was being added on 2026-11-27 (more gold cards and purple enhancements, among them a gold enhancement that only negates). Look for them in the set and prefer the pure negate over Sling for the learner's own negate, because Sling also discards and so cannot show that a negated card stays on the table.
+- A fourth batch of thirteen cards went into the set as drafts on 2026-11-27, and Tim may since have edited, renamed or archived any of them, so check before use:
+
+| Card | Side | Numbers | Ability |
+|---|---|---|---|
+| The Sword of Gideon | gold Enhancement, Weapon | 2/2 | Negate an Evil Enhancement. |
+| Trumpets and Torches | gold Enhancement | 2/2 | Interrupt the battle. You may play a good Enhancement. |
+| Prayer at Mizpeh | gold Enhancement | 2/3 | Prevent the next Evil Enhancement. |
+| Deborah's Directive | gold Enhancement | 1/1 | Hero may band to a Judge. |
+| Samson's Strength | gold Enhancement | 3/1 | none |
+| Deborah's Palm Tree | gold Enhancement | 1/3 | none |
+| Eli | gold Hero, Judge | 8/8 | none |
+| Hannah, Mother of Samuel | gold Hero | 2/2 | none |
+| Shields of Gold | purple Enhancement, Weapon | 2/2 | none |
+| Royal Parade | purple Enhancement | 3/3 | none |
+| Jonathan's Arrows | purple Enhancement, Weapon | 3/1 | Negate an Evil Enhancement. |
+| Counsel of Abigail | purple Enhancement | 1/3 | Interrupt the battle. You may play a good Enhancement. |
+| Kindness of David | purple Enhancement | 1/1 | Draw 2 cards. |
+
+- For the learner's own negate (scene 5) use The Sword of Gideon, not Sling: Sling also discards, so it cannot show that a negated card stays on the table with its numbers. With it Samson is 12/12 against the Governors' 5/8. It is a weapon, so discard it after the battle.
 - Keep these out of the learner's hand, because their wording would confuse this lesson: Barak ("May band to opponent's hero."), Shamgar ("Prevent enhancements.", lesson 3), Tola and Samuel (abilities that go off if banded to).
 - Pulling: `scripts/learn/beginnings/pull.ts` writes the card images under `public/learn/cards/` and the data file. It imports lesson 1's name list only and stops on a name it cannot find, so it must take the union of every lesson's names. It needs `--env-file=.env.local` relative to the worktree, and Node here refuses an absolute path for that flag: write a three-line shell script that does `cd` to the worktree and then `exec npx tsx --env-file=.env.local --tsconfig scripts/learn/tsconfig.json scripts/learn/beginnings/pull.ts --fonts /Users/timestes/projects/redemption-tournament-tracker/tmp`.
 - A lesson card whose name exactly matches a modern catalog card with right-click abilities would get those abilities on the table. Each lesson's test checks its own names; keep that test for lesson 2.
