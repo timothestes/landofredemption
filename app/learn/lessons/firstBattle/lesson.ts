@@ -12,12 +12,23 @@
 // card, so the cast can change without renaming steps.
 //
 // The game, turn by turn (the learner's souls / the opponent's):
-//   1  learner   Samson is not blocked.                                  1 / 0
-//   2  opponent  Asahel attacks; Egyptian Charioteers block and win.
-//   3  learner   Samson against Goliath: Strength, Come and Fight, Honey. 2 / 0
-//   4  opponent  Abishai attacks; Pharaoh's Horsemen block for their
-//                ability (draw 2) and lose.                              2 / 1
+//   1  learner   Samson attacks from hand and is not blocked.            1 / 0
+//   2  opponent  Asahel attacks from territory; Egyptian Charioteers
+//                block from hand and win.
+//   3  learner   Samson attacks from territory; Goliath blocks from hand.
+//                Strength, Come and Fight, Honey.                        2 / 0
+//   4  opponent  Abishai attacks from hand; Pharaoh's Horsemen block for
+//                their ability (draw 2) and lose.                        2 / 1
 //   5  learner   Samson beats the Governors; Son of God wins the game.   4 / 1
+//
+// A character can attack or block straight from a hand as well as from a
+// territory. The site owner asked (2026-11-27) for the lesson to say so again
+// and again, so both are shown, by both players, and Tim says which it is.
+//
+// Tim's lines about who is winning a battle point at the battle's totals (each
+// side's numbers added up). Any line that names a card shows it in the card
+// preview beside the table: through `pointAt`, or `preview` when the line
+// points somewhere else.
 //
 // A full game goes to five. The site owner cut this one to four (2026-11-27) to
 // keep the first lesson short; the hand limit, stalemates and an enhancement's
@@ -136,8 +147,9 @@ const theirs = (c: LessonCard): CardRef => ({ seat: OPPONENT, name: c.name });
 const atCard = (card: CardRef): LessonTarget => ({ kind: 'card', card });
 const atZone = (zone: LessonZone, seat: Seat): LessonTarget => ({ kind: 'zone', zone, seat });
 const atControl = (control: LessonControl): LessonTarget => ({ kind: 'control', control });
+const atTotals: LessonTarget = { kind: 'battleTotals' };
 
-const tim = (mood: Mood, text: string, pointAt?: LessonTarget): Bubble => ({ text, mood, pointAt });
+const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef): Bubble => ({ text, mood, pointAt, preview });
 
 const myHand = { zone: 'hand', seat: LEARNER } as const;
 const myTerritory = { zone: 'territory', seat: LEARNER } as const;
@@ -207,28 +219,7 @@ export const firstBattleLesson: Lesson = {
       ],
     },
 
-    // --- Turn 1, learner: an unblocked rescue -------------------------------
-    {
-      id: 'read-hero',
-      kind: 'say',
-      bubbles: [
-        tim('happy', 'This is Samson. He is a Hero, and Heroes rescue Lost Souls.', atCard(samson)),
-        tim('happy', 'A character fights from your territory. That is the open space in front of you.', atZone('territory', LEARNER)),
-      ],
-    },
-    {
-      id: 'place-hero',
-      kind: 'do',
-      phase: 'preparation',
-      bubble: tim('question', 'Put Samson in your territory.', atCard(samson)),
-      allow: { moves: [{ card: samson, from: myHand, to: myTerritory }] },
-      expect: [{ type: 'cardInZone', card: samson, zone: 'territory', seat: LEARNER }],
-      notThatOne: [
-        'Not quite. Take Samson from your hand and put him in your territory.',
-        'Samson goes in your territory, the open space in front of you.',
-        'Try again. Samson, from your hand into your territory.',
-      ],
-    },
+    // --- Turn 1, learner: an unblocked rescue, straight from the hand --------
     {
       id: 'phase-bar',
       kind: 'say',
@@ -237,30 +228,38 @@ export const firstBattleLesson: Lesson = {
       ],
     },
     {
+      id: 'read-hero',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'This is Samson. He is a Hero, and Heroes rescue Lost Souls.', atCard(samson)),
+        tim('happy', 'A Hero can go into battle straight from your hand. He does not have to be on the table first.', atCard(samson)),
+      ],
+    },
+    {
       id: 'attack-1',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'Now make a rescue attempt. Put Samson into battle, in the middle of the table.', atCard(samson)),
-      allow: { moves: [{ card: samson, from: myTerritory, to: myBattleSide }] },
+      bubble: tim('question', 'Make a rescue attempt. Put Samson into battle, straight from your hand.', atCard(samson)),
+      allow: { moves: [{ card: samson, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: samson, side: LEARNER }],
       notThatOne: [
-        'Not quite. Take Samson from your territory and put him into battle.',
+        'Not quite. Take Samson from your hand and put him into battle.',
         'Put Samson in the battle zone, in the middle of the table.',
-        'Almost. Samson, from your territory into battle.',
+        'Almost. Samson, from your hand into battle.',
       ],
     },
     {
       id: 'unblocked',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Your opponent may block with an Evil Character.'),
-        tim('happy', 'They have none to play this turn. Nobody stands in Samson\'s way!'),
+        tim('happy', 'Your opponent may block with an Evil Character, from their hand or from their territory.'),
+        tim('happy', 'They have none to play this turn. Nobody stands in Samson\'s way!', undefined, samson),
       ],
     },
     {
       id: 'win-1',
       kind: 'do',
-      bubble: tim('question', 'A Hero who is not blocked rescues a Lost Soul. Choose Win Battle.', atControl('win-battle')),
+      bubble: tim('question', 'A Hero who is not blocked rescues a Lost Soul. Choose Win Battle.', atControl('win-battle'), samson),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that. Choose Win Battle, beside the battle zone.', 'Samson was not blocked, so the battle is yours. Choose Win Battle.'],
@@ -276,7 +275,8 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'That soul is in your Land of Redemption now. One rescued, three to go!', atZone('land-of-redemption', LEARNER)),
-        tim('happy', 'Samson went back to your territory, ready for next time.', atCard(samson)),
+        tim('happy', 'Samson stays on the table, in your territory: the open space in front of you.', atCard(samson)),
+        tim('happy', 'A character in your territory can go into battle from there on a later turn.', atZone('territory', LEARNER)),
       ],
     },
     {
@@ -301,18 +301,18 @@ export const firstBattleLesson: Lesson = {
       id: 'opp-plays-1',
       kind: 'opponent',
       phase: 'preparation',
-      bubble: tim('happy', 'They put three characters in their territory. You may play as many as you like on your turn.'),
+      bubble: tim('happy', 'They put three Heroes in their territory. You may put as many characters in yours as you like.'),
       actions: [
         { type: 'playToTerritory', card: asahel, at: LEFT },
         { type: 'playToTerritory', card: joab, at: MIDDLE },
-        { type: 'playToTerritory', card: goliath, at: RIGHT },
+        { type: 'playToTerritory', card: hushai, at: RIGHT },
       ],
     },
     {
       id: 'opp-attacks-1',
       kind: 'opponent',
       phase: 'battle',
-      bubble: tim('surprised', 'Asahel is attacking! He wants one of your Lost Souls.'),
+      bubble: tim('surprised', 'Asahel attacks from their territory! He wants one of your Lost Souls.', undefined, asahel),
       actions: [{ type: 'attack', hero: asahel }],
     },
     {
@@ -320,6 +320,7 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'Egyptian Charioteers is an Evil Character, and Evil Characters block.', atCard(charioteers)),
+        tim('happy', 'A blocker can come straight from your hand, just as Samson did.', atCard(charioteers)),
         tim('happy', 'The first number on a character is its strength and the second is its toughness. This one is 6 / 8.', atCard(charioteers)),
         tim('happy', 'It has a special ability written under its picture too. We will come to those soon.', atCard(charioteers)),
       ],
@@ -327,7 +328,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'block-1',
       kind: 'do',
-      bubble: tim('question', 'Block the rescue. Put Egyptian Charioteers into battle.', atCard(charioteers)),
+      bubble: tim('question', 'Block the rescue. Put Egyptian Charioteers into battle, straight from your hand.', atCard(charioteers)),
       allow: { moves: [{ card: charioteers, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: charioteers, side: LEARNER }],
       notThatOne: [
@@ -343,12 +344,13 @@ export const firstBattleLesson: Lesson = {
         tim('happy', 'A character is defeated when the strength against it is equal to or more than its toughness.'),
         tim('happy', 'Your Charioteers have a strength of 6. Asahel\'s toughness is only 4, so Asahel is defeated.', atCard(asahel)),
         tim('happy', 'Asahel\'s strength of 4 cannot reach a toughness of 8. Your Charioteers stand.', atCard(charioteers)),
+        tim('happy', 'These numbers add up each side of the battle, so you can see who is winning. Yours are on the right.', atTotals),
       ],
     },
     {
       id: 'opp-loses-1',
       kind: 'opponent',
-      bubble: tim('happy', 'A defeated character goes to its owner\'s discard pile, and the rescue fails.'),
+      bubble: tim('happy', 'A defeated character goes to its owner\'s discard pile, and the rescue fails.', undefined, asahel),
       actions: [
         { type: 'discard', card: asahel },
         { type: 'concedeBattle', as: 'attacker' },
@@ -371,7 +373,7 @@ export const firstBattleLesson: Lesson = {
       id: 'attack-2',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'Go for another soul. Put Samson into battle.', atCard(samson)),
+      bubble: tim('question', 'Go for another soul. This time Samson attacks from your territory, so put him into battle from there.', atCard(samson)),
       allow: { moves: [{ card: samson, from: myTerritory, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: samson, side: LEARNER }],
       notThatOne: [
@@ -383,15 +385,15 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'opp-blocks',
       kind: 'opponent',
-      bubble: tim('surprised', 'This time your opponent blocks with Goliath!'),
+      bubble: tim('surprised', 'Your opponent blocks with Goliath, straight from their hand! You could not see him coming.', undefined, goliath),
       actions: [{ type: 'block', character: goliath }],
     },
     {
       id: 'losing',
       kind: 'say',
       bubbles: [
-        tim('sad', 'Goliath is 12 / 12 and Samson is 10 / 10. Right now Samson is losing.', atCard(goliath)),
-        tim('happy', 'The player who is losing may play next. That is you.'),
+        tim('sad', 'Goliath is 12 / 12 and Samson is 10 / 10. Right now Samson is losing.', atTotals, goliath),
+        tim('happy', 'The player who is losing may play next. That is you.', atTotals),
         tim('happy', 'You hold an enhancement called Strength. It adds its numbers, 4 / 4, to a character of the same brigade.', atCard(strength)),
         tim('happy', 'Brigade means colour. The Strength card is gold and so is Samson, so it fits.', atCard(strength)),
       ],
@@ -412,21 +414,21 @@ export const firstBattleLesson: Lesson = {
       id: 'numbers-2',
       kind: 'say',
       bubbles: [
-        tim('happy', '10 and 4 make 14. Samson is 14 / 14 now, and his 14 beats Goliath\'s toughness of 12.', atCard(samson)),
-        tim('happy', 'So now your opponent is losing, and they may play next.'),
+        tim('happy', '10 and 4 make 14. Samson is 14 / 14 now, and his 14 beats Goliath\'s toughness of 12.', atTotals, samson),
+        tim('happy', 'So now your opponent is losing, and they may play next.', atTotals),
       ],
     },
     {
       id: 'opp-enhances',
       kind: 'opponent',
-      bubble: tim('surprised', 'They play Come and Fight! It is an evil enhancement, black like Goliath, and it adds 3 / 3.'),
+      bubble: tim('surprised', 'They play Come and Fight! It is an evil enhancement, black like Goliath, and it adds 3 / 3.', undefined, comeAndFight),
       actions: [{ type: 'playEnhancement', card: comeAndFight, on: goliath }],
     },
     {
       id: 'losing-again',
       kind: 'say',
       bubbles: [
-        tim('sad', 'Goliath is 15 / 15 now. His 15 beats Samson\'s toughness of 14.', atCard(goliath)),
+        tim('sad', 'Goliath is 15 / 15 now. His 15 beats Samson\'s toughness of 14.', atTotals, goliath),
         tim('happy', 'You are losing again, so you may play next. Honey from a Lion is gold too, and adds 2 / 2.', atCard(honey)),
       ],
     },
@@ -446,14 +448,14 @@ export const firstBattleLesson: Lesson = {
       id: 'numbers-3',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Samson is 16 / 16. His 16 beats Goliath\'s toughness of 15.', atCard(samson)),
-        tim('happy', 'Your opponent is losing again, and has no black enhancement left to play. The battle is yours.'),
+        tim('happy', 'Samson is 16 / 16. His 16 beats Goliath\'s toughness of 15.', atTotals, samson),
+        tim('happy', 'Your opponent is losing again, and has no black enhancement left to play. The battle is yours.', atTotals),
       ],
     },
     {
       id: 'win-2',
       kind: 'do',
-      bubble: tim('question', 'Choose Win Battle.', atControl('win-battle')),
+      bubble: tim('question', 'Choose Win Battle.', atControl('win-battle'), samson),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that. Choose Win Battle, beside the battle zone.', 'Samson beat Goliath, so the battle is yours. Choose Win Battle.'],
@@ -461,7 +463,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'soul-2',
       kind: 'opponent',
-      bubble: tim('happy', 'Goliath is defeated, so your opponent discards him. Then they give up another Lost Soul.'),
+      bubble: tim('happy', 'Goliath is defeated, so your opponent discards him. Then they give up another Lost Soul.', undefined, goliath),
       actions: [
         { type: 'discard', card: goliath },
         { type: 'chooseSoul', soul: theirSecondSoul },
@@ -489,17 +491,14 @@ export const firstBattleLesson: Lesson = {
       id: 'opp-plays-2',
       kind: 'opponent',
       phase: 'preparation',
-      bubble: tim('happy', 'Your opponent draws, and plays two more characters. One is a bigger Hero.'),
-      actions: [
-        { type: 'playToTerritory', card: abishai, at: LEFT },
-        { type: 'playToTerritory', card: governors, at: RIGHT },
-      ],
+      bubble: tim('happy', 'Your opponent draws, and puts Philistine Governors in their territory.', undefined, governors),
+      actions: [{ type: 'playToTerritory', card: governors, at: LEFT }],
     },
     {
       id: 'opp-attacks-2',
       kind: 'opponent',
       phase: 'battle',
-      bubble: tim('surprised', 'Abishai attacks! He is 8 / 8.'),
+      bubble: tim('surprised', 'Abishai attacks, straight from their hand! He is 8 / 8.', undefined, abishai),
       actions: [{ type: 'attack', hero: abishai }],
     },
     {
@@ -514,7 +513,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'block-2',
       kind: 'do',
-      bubble: tim('question', 'Block with Pharaoh\'s Horsemen. Put them into battle.', atCard(horsemen)),
+      bubble: tim('question', 'Block with Pharaoh\'s Horsemen. Put them into battle from your hand.', atCard(horsemen)),
       allow: { moves: [{ card: horsemen, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: horsemen, side: LEARNER }],
       notThatOne: [
@@ -526,7 +525,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'use-ability',
       kind: 'do',
-      bubble: tim('question', 'Now do what the card says. Take two cards from the top of your deck.', atZone('deck', LEARNER)),
+      bubble: tim('question', 'Now do what the card says. Take two cards from the top of your deck.', atZone('deck', LEARNER), horsemen),
       allow: { controls: ['draw'] },
       draws: 2,
       expect: [
@@ -543,8 +542,8 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'Two new cards, thanks to the Horsemen. One is Tall Egyptian, a 9 / 9 blocker.', atCard(tallEgyptian)),
-        tim('sad', 'Back to the battle. Abishai\'s strength is 8 and the Horsemen\'s toughness is 6, so they are defeated.', atCard(abishai)),
-        tim('sad', 'You are losing, so you may play next. But you hold no evil enhancement, so this battle is lost.'),
+        tim('sad', 'Back to the battle. Abishai\'s strength is 8 and the Horsemen\'s toughness is 6, so they are defeated.', atTotals, abishai),
+        tim('sad', 'You are losing, so you may play next. But you hold no evil enhancement, so this battle is lost.', atTotals),
       ],
     },
     {
@@ -562,7 +561,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'concede',
       kind: 'do',
-      bubble: tim('question', 'Abishai won, so say so. Choose Battle Lost.', atControl('battle-lost')),
+      bubble: tim('question', 'Abishai won, so say so. Choose Battle Lost.', atControl('battle-lost'), abishai),
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that. Choose Battle Lost, beside the battle zone.', 'Abishai won this battle. Choose Battle Lost to say so.'],
@@ -595,7 +594,7 @@ export const firstBattleLesson: Lesson = {
       id: 'attack-3',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'Attack again. Put Samson into battle.', atCard(samson)),
+      bubble: tim('question', 'Attack again. Put Samson into battle from your territory.', atCard(samson)),
       allow: { moves: [{ card: samson, from: myTerritory, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: samson, side: LEARNER }],
       notThatOne: [
@@ -607,7 +606,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'opp-blocks-2',
       kind: 'opponent',
-      bubble: tim('surprised', 'They block with Philistine Governors, and play an evil enhancement on them straight away.'),
+      bubble: tim('surprised', 'They block with Philistine Governors, and play an evil enhancement on them straight away.', undefined, governors),
       actions: [
         { type: 'block', character: governors },
         { type: 'playEnhancement', card: noBlacksmiths, on: governors },
@@ -617,14 +616,14 @@ export const firstBattleLesson: Lesson = {
       id: 'numbers-5',
       kind: 'say',
       bubbles: [
-        tim('happy', 'The Governors are 2 / 4. No Blacksmiths in Israel adds 4 / 2, which makes them 6 / 6.', atCard(governors)),
-        tim('happy', 'Samson\'s 10 still beats a toughness of 6, and their 6 cannot reach his 10. You win without playing a card.'),
+        tim('happy', 'The Governors are 2 / 4. No Blacksmiths in Israel adds 4 / 2, which makes them 6 / 6.', atTotals, noBlacksmiths),
+        tim('happy', 'Samson\'s 10 still beats a toughness of 6, and their 6 cannot reach his 10. You win without playing a card.', atTotals, samson),
       ],
     },
     {
       id: 'win-3',
       kind: 'do',
-      bubble: tim('question', 'Choose Win Battle.', atControl('win-battle')),
+      bubble: tim('question', 'Choose Win Battle.', atControl('win-battle'), samson),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that. Choose Win Battle, beside the battle zone.', 'Samson beat the Governors, so the battle is yours. Choose Win Battle.'],
@@ -632,7 +631,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'soul-3',
       kind: 'opponent',
-      bubble: tim('happy', 'Your opponent discards the Governors and gives up a Lost Soul. That is three!'),
+      bubble: tim('happy', 'Your opponent discards the Governors and gives up a Lost Soul. That is three!', undefined, governors),
       actions: [
         { type: 'discard', card: governors },
         { type: 'chooseSoul', soul: theirThirdSoul },
@@ -680,7 +679,7 @@ export const firstBattleLesson: Lesson = {
       kind: 'complete',
       bubble: tim('happy', 'Four Lost Souls rescued. You won your first game of Redemption!'),
       learned: [
-        'Heroes make rescue attempts, and Evil Characters block them.',
+        'Heroes make rescue attempts and Evil Characters block them, from your hand or your territory.',
         'A character is defeated when the strength against it is equal to or more than its toughness.',
         'An enhancement adds its numbers to a character of the same brigade.',
         'The player who is losing a battle may play next.',

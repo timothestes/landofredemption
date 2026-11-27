@@ -146,12 +146,12 @@ describe('lesson runner: say', () => {
     const model = createTableModel(mini);
     let out = await settle(model, startProgress());
     expect(out.status).toBe('say');
-    expect(out.tutor).toEqual({ text: 'Hello.', mood: 'happy', pointing: false, showNext: true });
+    expect(out.tutor).toEqual({ text: 'Hello.', mood: 'happy', pointing: false, showNext: true, preview: null });
     expect(out.highlight).toBeNull();
     expect(out.gate).toEqual({ moves: [], controls: [] });
 
     out = await settle(model, nextBubble(mini, out.progress));
-    expect(out.tutor).toEqual({ text: 'This is Samson.', mood: 'happy', pointing: true, showNext: true });
+    expect(out.tutor).toEqual({ text: 'This is Samson.', mood: 'happy', pointing: true, showNext: true, preview: hero });
     expect(out.highlight).toEqual({ kind: 'card', cardId: id(model, hero), card: hero });
 
     out = await settle(model, nextBubble(mini, out.progress));
@@ -162,6 +162,39 @@ describe('lesson runner: say', () => {
   it('ignores Next outside a say step', async () => {
     const { out } = await playTo('place');
     expect(nextBubble(mini, out.progress)).toBe(out.progress);
+  });
+});
+
+describe('lesson runner: the card preview and the battle totals', () => {
+  // The attack step points at the battle totals and names Samson for the preview.
+  const totals: Lesson = {
+    ...mini,
+    steps: mini.steps.map((s) =>
+      s.id === 'attack' && s.kind === 'do'
+        ? { ...s, bubble: { ...s.bubble, pointAt: { kind: 'battleTotals' }, preview: hero } }
+        : s),
+  };
+
+  it('shows the card a line names even when it points elsewhere, and keeps it through "not that one"', async () => {
+    const model = createTableModel(totals);
+    let reached: RunnerOutput | null = null;
+    await playLesson(totals, model, {
+      onOutput: (out) => {
+        if (!reached && out.stepId === 'attack' && out.next.kind === 'wait') {
+          reached = out;
+          throw new Stop();
+        }
+      },
+    }).catch((e) => {
+      if (!(e instanceof Stop)) throw e;
+    });
+    const out = reached as RunnerOutput | null;
+    expect(out?.tutor).toEqual({ text: 'Put Samson into battle.', mood: 'question', pointing: true, showNext: false, preview: hero });
+    expect(out?.highlight).toEqual({ kind: 'battleTotals' });
+
+    const missed = runLesson(totals, noteMiss(out!.progress), model.snapshot());
+    expect(missed.tutor).toMatchObject({ text: 'Not that one.', preview: hero });
+    expect(missed.highlight).toEqual({ kind: 'battleTotals' });
   });
 });
 
@@ -177,7 +210,7 @@ describe('lesson runner: do', () => {
   it('allows only what the step names', async () => {
     const { model, out } = await playTo('place');
     expect(model.snapshot().phase).toBe('preparation');
-    expect(out.tutor).toEqual({ text: 'Put Samson in your territory.', mood: 'question', pointing: true, showNext: false });
+    expect(out.tutor).toEqual({ text: 'Put Samson in your territory.', mood: 'question', pointing: true, showNext: false, preview: hero });
     expect(out.gate).toEqual({
       moves: [{ cardId: id(model, hero), cardName: 'Samson', to: [{ zone: 'territory', seat: 0 }] }],
       controls: [],
@@ -325,7 +358,7 @@ describe('lesson runner: putting off-script changes right', () => {
 });
 
 describe('lesson runner: opponent', () => {
-  const theirLine = { text: 'Their turn.', mood: 'surprised', pointing: false, showNext: false };
+  const theirLine = { text: 'Their turn.', mood: 'surprised', pointing: false, showNext: false, preview: null };
 
   it('thinks, then acts and speaks, then thinks before each later action, then leaves the line up', async () => {
     const { model, out: atEnd } = await playTo('end');
@@ -428,7 +461,7 @@ describe('lesson runner: opponent', () => {
     const out = await settle(model, atEnd.progress, refusing);
     expect(out.status).toBe('stopped');
     expect(out.thinking).toBe(false);
-    expect(out.tutor).toEqual({ text: 'Stopped.', mood: 'sad', pointing: false, showNext: false });
+    expect(out.tutor).toEqual({ text: 'Stopped.', mood: 'sad', pointing: false, showNext: false, preview: null });
     expect(out.failure).toEqual({ action: 'playToTerritory', reducer: 'moveCard', message: 'Not your card' });
     expect(out.gate).toEqual({ moves: [], controls: [] });
     expect(out.next).toEqual({ kind: 'wait' });
@@ -442,7 +475,7 @@ describe('lesson runner: complete', () => {
     const model = createTableModel(mini);
     const { out, trace } = await playLesson(mini, model);
     expect(out.status).toBe('complete');
-    expect(out.tutor).toEqual({ text: 'Done.', mood: 'happy', pointing: false, showNext: false });
+    expect(out.tutor).toEqual({ text: 'Done.', mood: 'happy', pointing: false, showNext: false, preview: null });
     expect([...new Set(trace.map((t) => t.stepId))]).toEqual(mini.steps.map((s) => s.id));
     expect(trace.some((t) => t.next.kind === 'repair')).toBe(false);
   });

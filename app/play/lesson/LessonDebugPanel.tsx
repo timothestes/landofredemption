@@ -138,6 +138,7 @@ export function LessonDebugPanel({
         return found && canvas ? canvas.getCardRect(found.id) : null;
       },
       zoneRect: (zone: string, seat: LessonSeat) => (canvas ? canvas.getZoneRect(zone, seat) : null),
+      battleTotalsRect: () => (canvas ? canvas.getBattleTotalsRect() : null),
       showWholeBoard: () => canvas?.showWholeBoard(),
     };
     return () => { delete (window as any).__lessonDebug; };

@@ -147,12 +147,15 @@ export interface TutorLine {
   pointing: boolean;
   /** Show a Next button (`say` steps only). */
   showNext: boolean;
+  /** The card to show in the card preview: the line's `preview`, or else the card it points at. */
+  preview: CardRef | null;
 }
 
 export type ResolvedTarget =
   | { kind: 'card'; cardId: string; card: CardRef }
   | { kind: 'zone'; zone: LessonZone; seat: Seat }
-  | { kind: 'control'; control: LessonControl };
+  | { kind: 'control'; control: LessonControl }
+  | { kind: 'battleTotals' };
 
 /** What the learner may do right now. Everything not listed is off. */
 export interface LessonGate {
@@ -271,7 +274,8 @@ function resolveTarget(target: LessonTarget | undefined, cards: CardIndex): Reso
 }
 
 function tutorLine(bubble: Bubble, showNext: boolean): TutorLine {
-  return { text: bubble.text, mood: bubble.mood, pointing: bubble.pointAt !== undefined, showNext };
+  const preview = bubble.preview ?? (bubble.pointAt?.kind === 'card' ? bubble.pointAt.card : null);
+  return { text: bubble.text, mood: bubble.mood, pointing: bubble.pointAt !== undefined, showNext, preview };
 }
 
 // ---------------------------------------------------------------------------
@@ -551,7 +555,7 @@ function buildGate(step: DoStep, cards: CardIndex): LessonGate {
 function doBubble(step: DoStep, missCount: number): Bubble {
   if (missCount === 0 || step.notThatOne.length === 0) return step.bubble;
   const text = step.notThatOne[(missCount - 1) % step.notThatOne.length];
-  return { text, mood: 'question', pointAt: step.bubble.pointAt };
+  return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview };
 }
 
 function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot): Evaluation {

@@ -23,7 +23,10 @@ function linesOf(step: Step): string[] {
 function refsOf(step: Step): CardRef[] {
   const refs: CardRef[] = [];
   const target = (t: LessonTarget | undefined) => { if (t && t.kind === 'card') refs.push(t.card); };
-  bubblesOf(step).forEach((b) => target(b.pointAt));
+  bubblesOf(step).forEach((b) => {
+    target(b.pointAt);
+    if (b.preview) refs.push(b.preview);
+  });
   if (step.kind === 'do') {
     for (const m of step.allow.moves ?? []) refs.push(m.card);
     for (const e of step.expect) if (e.type === 'cardInZone' || e.type === 'cardInBattle') refs.push(e.card);
@@ -251,6 +254,25 @@ describe('first-battle lesson: Tim\'s lines', () => {
     for (const step of steps) {
       for (const line of linesOf(step)) {
         expect(line, step.id).not.toMatch(/\b(drag|drop|click|tap|press|swipe|hover)/i);
+      }
+    }
+  });
+
+  // The site owner's rule (2026-11-27): a line that refers to a card shows
+  // that card in the preview beside the table.
+  it('show a card in the preview whenever they name one', () => {
+    const names = [...new Set(decks.flat().filter((c) => c.type !== 'Lost Soul').map((c) => c.name))];
+    // The short names his lines use for some cards.
+    const shortNames = ['Charioteers', 'Horsemen', 'Governors'];
+    for (const step of steps) {
+      if (step.kind === 'complete') continue;
+      const lines = step.kind === 'do'
+        ? [step.bubble, ...step.notThatOne.map((text) => ({ ...step.bubble, text }))]
+        : bubblesOf(step);
+      for (const b of lines) {
+        if (![...names, ...shortNames].some((n) => b.text.includes(n))) continue;
+        const shown = b.preview ?? (b.pointAt?.kind === 'card' ? b.pointAt.card : undefined);
+        expect(shown, `${step.id}: ${b.text}`).toBeDefined();
       }
     }
   });

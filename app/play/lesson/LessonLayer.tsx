@@ -2,7 +2,8 @@
 
 // The lesson layer: everything a "Learn to play" lesson puts on top of the
 // play table. Baboony Tim's speech bubble, the ring around what he points at,
-// the note that the opponent is thinking, the completion screen, and the
+// the card he names (shown in the card preview beside the table), the note
+// that the opponent is thinking, the completion screen, and the
 // runner that reads the table, sets the gate and plays the far seat.
 //
 // The rules of the lesson are not here: the steps and every line Tim says are
@@ -15,6 +16,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useRouter } from 'next/navigation';
 import type { GameState } from '@/app/play/hooks/useGameState';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
+import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import LessonComplete from '@/app/learn/components/LessonComplete';
 import LessonHighlight, { useFollowed, useLessonTargetRect } from '@/app/learn/components/LessonHighlight';
 import OpponentThinking from '@/app/learn/components/OpponentThinking';
@@ -336,6 +338,21 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const status = out?.status ?? 'loading';
   const complete = status === 'complete';
   const tutor = !complete && !manual ? out?.tutor ?? null : null;
+
+  // ---- The card Tim names, in the card preview beside the table ----
+  // Each new line that names a card shows it there, as hovering it would. A
+  // line that names none leaves the preview as it was, as the table does when
+  // the pointer leaves a card.
+  const { setPreviewCard } = useCardPreview();
+  const previewRef = tutor?.preview ?? null;
+  const previewCard = lesson && previewRef
+    ? lesson.seats[previewRef.seat].deck.find((c) => c.name === previewRef.name)
+    : undefined;
+  const previewLine = previewCard ? `${out?.stepId ?? ''}|${tutor?.text ?? ''}` : '';
+  useEffect(() => {
+    if (previewCard) setPreviewCard({ cardName: previewCard.name, cardImgFile: previewCard.cardImgFile });
+  }, [previewLine, previewCard, setPreviewCard]);
+
   const targetRect = useLessonTargetRect(
     tutor ? out?.highlight ?? null : null,
     canvas,

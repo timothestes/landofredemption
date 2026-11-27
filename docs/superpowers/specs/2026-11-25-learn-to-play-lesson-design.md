@@ -30,6 +30,17 @@ the script as it stands.
 - **Also asked for:** a bubble that reads as speech, a sign that the opponent
   is "thinking" before it acts, and a reload that comes back to the same step
   instead of starting over (section 9 said a reload starts over).
+- **2026-11-27: from the hand, the totals, the preview.** Tim's words: "help
+  the lesson iterate that characters can block and attack from hand"; "for
+  pointing out who is winning in battle, can we highlight the battle zone
+  numbers?"; "if you are trying to reference a card, you should always try to
+  highlight it in the preview pane". So Samson's first attack comes straight
+  from the hand (the step that put him in the territory first is gone), Goliath
+  blocks and Abishai attacks straight from the opponent's hand, and Tim says
+  each time which it is. A line can point at the battle totals (target
+  `battleTotals`), and every line about who is winning does. Any line that
+  names a card shows it in the card preview (`Bubble.preview`, or the card it
+  points at); a test holds every line to that.
 
 ## Why
 

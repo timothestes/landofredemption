@@ -74,7 +74,10 @@ export function measureLessonTarget(target: ResolvedTarget | null, canvas: Lesso
     return box.width > 0 && box.height > 0 ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;
   }
   if (!canvas) return null;
-  const rect = target.kind === 'card' ? canvas.getCardRect(target.cardId) : canvas.getZoneRect(target.zone, target.seat);
+  const rect =
+    target.kind === 'card' ? canvas.getCardRect(target.cardId)
+      : target.kind === 'battleTotals' ? canvas.getBattleTotalsRect()
+      : canvas.getZoneRect(target.zone, target.seat);
   // The handle answers in page coordinates; the overlay is fixed to the viewport.
   return rect
     ? { left: rect.x - window.scrollX, top: rect.y - window.scrollY, width: rect.width, height: rect.height }

@@ -64,6 +64,9 @@ Facts that are easy to miss:
 - Each line: one or two short sentences, at most 125 characters, and it names the outcome, never the gesture (no drag, drop, click, tap, press, swipe, hover), because a phone taps where a desktop drags. Tests enforce this.
 - Every "not that one" line restates the whole instruction, because it replaces the bubble.
 - Plain words. He reads a card's ability aloud before it is used ("Under its picture it says: ...").
+- Tim's rule (2026-11-27): "if you are trying to reference a card, you should always try to highlight it in the preview pane". A line that names a card shows it in the card preview: point at the card, or give the bubble `preview` when it points somewhere else. Lesson 1's test "show a card in the preview whenever they name one" is the pattern to copy. Never preview a card the learner cannot see (in a hand or a deck).
+- A line about who is winning a battle points at the battle totals (`{ kind: 'battleTotals' }`, the two numbers at the foot of the battle zone), as lesson 1 does; Tim asked for it the same day.
+- Characters attack and block from the hand as well as the territory, and Tim asked that the lessons keep saying so: when a character goes into battle, Tim says which it came from.
 - Character, as suggested by an earlier design pass and not yet confirmed by Tim, so keep it light: a keen student of the game, not a master. He reads cards aloud and counts twice. He is never wrong about a rule but can be surprised by the opponent. Wins are "you", losses are "us". At most one light joke a lesson, no banana jokes. He says "Good game" at the end. On return he names one moment from the last lesson ("Last time Samson did all the work. Today he gets some help.").
 
 ## The rules being taught (REG v11.1)

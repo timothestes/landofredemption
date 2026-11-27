@@ -33,6 +33,12 @@ export interface LessonCanvasHandle {
    * opens. Null for a zone the table does not have.
    */
   getZoneRect: (zone: string, seat: LessonSeat) => LessonRect | null;
+  /**
+   * Where the two totals at the foot of the battle zone are (each side's
+   * strength / toughness added up), as one rect around both. Null while no
+   * battle is open or no card is in it yet, when the totals are not drawn.
+   */
+  getBattleTotalsRect: () => LessonRect | null;
   /** A card's width as a fraction of the battle zone's width: the `cardRelW`
    *  the table gives `battleSideOf`. 0 until the canvas has been laid out. */
   getBattleCardRelWidth: () => number;

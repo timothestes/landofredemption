@@ -68,6 +68,18 @@ describe('first-battle lesson: the whole script', () => {
 
     const { out, trace } = await playLesson(lesson, model, {
       onOutput: (o) => {
+        // The card preview never shows a card the learner cannot see.
+        const preview = o.tutor?.preview;
+        if (preview && preview.seat === OPPONENT) {
+          const shown = model.cards().find((c) => c.homeSeat === OPPONENT && c.def.name === preview.name)!;
+          expect(['hand', 'deck'], `${o.stepId}: ${preview.name}`).not.toContain(shown.zone);
+        }
+        // Tim points at the battle totals only while they are drawn.
+        if (o.highlight?.kind === 'battleTotals') {
+          expect(model.snapshot().battleState, o.stepId ?? '').toBe('active');
+          expect(model.cards().some((c) => c.zone === 'battle'), o.stepId ?? '').toBe(true);
+        }
+
         if (o.stepId === null || seenAt.has(o.stepId)) return;
         seenAt.set(o.stepId, o);
 
@@ -92,6 +104,27 @@ describe('first-battle lesson: the whole script', () => {
           expect(initiative(model)).toEqual(losing(OPPONENT));
           // The opponent has no good enhancement to save Asahel with.
           expect(held(model, OPPONENT, 'GE')).toEqual([]);
+        }
+        if (o.stepId === 'attack-1') {
+          // "Put Samson into battle, straight from your hand."
+          expect(namesIn(model, 'hand', LEARNER)).toContain('Samson');
+          expect(namesIn(model, 'territory', LEARNER)).toEqual([]);
+        }
+        if (o.stepId === 'block-1') {
+          // "Put Egyptian Charioteers into battle, straight from your hand."
+          expect(namesIn(model, 'hand', LEARNER)).toContain('Egyptian Charioteers');
+        }
+        if (o.stepId === 'attack-2') {
+          // "This time Samson attacks from your territory."
+          expect(namesIn(model, 'territory', LEARNER)).toContain('Samson');
+          // Goliath then blocks from their hand: "You could not see him coming."
+          expect(namesIn(model, 'hand', OPPONENT)).toContain('Goliath');
+          const evilOut = model.cards().filter((c) => c.ownerSeat === OPPONENT && c.zone === 'territory' && c.def.type === 'Evil Character');
+          expect(evilOut).toEqual([]);
+        }
+        if (o.stepId === 'opp-plays-2') {
+          // Abishai attacks "straight from their hand".
+          expect(namesIn(model, 'hand', OPPONENT)).toContain('Abishai');
         }
         if (o.stepId === 'turn-3') {
           // "You drew a Lost Soul ... and three new cards."
@@ -178,7 +211,7 @@ describe('first-battle lesson: the whole script', () => {
     expect(namesIn(model, 'territory', LEARNER).sort()).toEqual(['Egyptian Charioteers', 'Samson']);
     // A Dominant is discarded once it has been played.
     expect(namesIn(model, 'discard', LEARNER).sort()).toEqual(['Honey from a Lion', "Pharaoh's Horsemen", 'Son of God', 'Strength']);
-    expect(namesIn(model, 'territory', OPPONENT).sort()).toEqual(['Abishai', 'Joab']);
+    expect(namesIn(model, 'territory', OPPONENT).sort()).toEqual(['Abishai', 'Hushai', 'Joab']);
     expect(namesIn(model, 'discard', OPPONENT).sort()).toEqual([
       'Asahel', 'Come and Fight', 'Goliath', 'No Blacksmiths in Israel', 'Philistine Governors',
     ]);
@@ -210,7 +243,6 @@ describe('first-battle lesson: the whole script', () => {
       },
     });
     expect(phaseAt.get('welcome')).toBe('draw');
-    expect(phaseAt.get('place-hero')).toBe('preparation');
     expect(phaseAt.get('attack-1')).toBe('battle');
     // The server moves on to discard when a battle ends in the battle phase.
     expect(phaseAt.get('end-turn-1')).toBe('discard');

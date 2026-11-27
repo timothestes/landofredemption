@@ -102,7 +102,10 @@ export interface ZoneRef {
 export type LessonTarget =
   | { kind: 'card'; card: CardRef }
   | { kind: 'zone'; zone: LessonZone; seat: Seat }
-  | { kind: 'control'; control: LessonControl };
+  | { kind: 'control'; control: LessonControl }
+  /** The two numbers at the foot of an open battle: each side's strength and
+   *  toughness added up, the opponent's left of the middle and the learner's right. */
+  | { kind: 'battleTotals' };
 
 /** One speech bubble: one or two short sentences. */
 export interface Bubble {
@@ -110,6 +113,12 @@ export interface Bubble {
   mood: Mood;
   /** The thing Tim points at. It is ringed and the rest of the table dims. */
   pointAt?: LessonTarget;
+  /**
+   * The card shown in the card preview beside the table while this line is
+   * up. Defaults to the card `pointAt` names. Give it whenever a line names a
+   * card it does not point at, so the learner can read the card Tim means.
+   */
+  preview?: CardRef;
 }
 
 /** Owner-local table coordinates, 0 to 1, as the server stores them. */

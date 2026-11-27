@@ -5819,6 +5819,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     });
   }, []);
   notifyLessonLayoutRef.current = notifyLessonLayout;
+  // The battle totals chips' group; only the lesson handle reads it.
+  const battleTotalsRef = useRef<Konva.Group | null>(null);
   const lessonHandle = useMemo<LessonCanvasHandle>(() => {
     /** The stage's top-left corner in page coordinates. */
     const stageOrigin = () => {
@@ -5855,6 +5857,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           width: bottomRight.x - topLeft.x,
           height: bottomRight.y - topLeft.y,
         };
+      },
+      getBattleTotalsRect: (): LessonRect | null => {
+        const node = battleTotalsRef.current;
+        const origin = stageOrigin();
+        if (!node || !origin || !node.getStage()) return null;
+        const r = node.getClientRect({ skipShadow: true, skipStroke: true });
+        if (r.width <= 0 || r.height <= 0) return null;
+        return { x: origin.x + r.x, y: origin.y + r.y, width: r.width, height: r.height };
       },
       getBattleCardRelWidth: () => lessonGeometryRef.current.battleCardRelW,
       showWholeBoard: () => lessonGeometryRef.current.showWholeBoard(),
@@ -7268,13 +7278,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           </>
         )}
 
+        {/* Both totals chips, grouped so a lesson can ring them together
+            (the lesson handle's getBattleTotalsRect). */}
+        {showChips && (
+        <Group ref={battleTotalsRef}>
         {/* Opponent-seat totals chip — flanks the vertical centerline on
             the left, anchored to the BOTTOM of the band (product direction,
             PR #197: "move the numbers to the bottom of the band"; previously
             vertically centered). Halves are viewer-relative (spec §3: every
             player plays into their own right half), so the opponent's
             totals sit on my left. */}
-        {showChips && (
           <Group x={midX - 10 - chipWidth} y={band.y + band.height - 8 - chipHeight}>
             <Rect width={chipWidth} height={chipHeight} fill="rgba(10,5,5,0.82)" stroke="#6496e0" strokeWidth={1} cornerRadius={4} perfectDrawEnabled={false} />
             <Text
@@ -7289,12 +7302,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               perfectDrawEnabled={false}
             />
           </Group>
-        )}
 
         {/* My-seat totals chip — flanks the vertical centerline on the
             right, anchored to the BOTTOM of the band, 8px above its bottom
             edge. My cards always render on my own right half. */}
-        {showChips && (
           <Group x={midX + 10} y={band.y + band.height - 8 - chipHeight}>
             <Rect width={chipWidth} height={chipHeight} fill="rgba(10,5,5,0.82)" stroke="#c4955a" strokeWidth={1} cornerRadius={4} perfectDrawEnabled={false} />
             <Text
@@ -7309,6 +7320,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               perfectDrawEnabled={false}
             />
           </Group>
+        </Group>
         )}
 
       </Group>
