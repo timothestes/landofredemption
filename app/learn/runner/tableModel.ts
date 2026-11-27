@@ -8,8 +8,9 @@
 //
 // Not used by the app. Keep it in step with the reducers it mirrors:
 // drawCardsForPlayer, move_card, enter_battle, resolve_battle, surrender_soul,
-// end_battle, runBattleAutoReturn, set_phase, end_turn / performTurnFlip and
-// move_card_to_top_of_deck.
+// end_battle, runBattleAutoReturn, set_phase, end_turn / performTurnFlip,
+// move_card_to_top_of_deck and set_note (with leavePlayFieldOverrides, which
+// drops a note when its card leaves play).
 
 import type { Lesson, LessonCard, Seat, TableSnapshot } from '../lessons/types';
 import { TURN_DRAW } from './lessonRunner';
@@ -29,6 +30,8 @@ export interface ModelCard {
   originZone: string;
   originPosX: string;
   originPosY: string;
+  /** The note written on the card, '' for none. */
+  notes: string;
 }
 
 export interface TableModel extends LessonReducers {
@@ -45,6 +48,9 @@ const PHASES = ['draw', 'upkeep', 'preparation', 'battle', 'discard'];
 const PILES_THAT_GO_HOME = ['discard', 'reserve', 'banish'];
 const HOME_ZONES = ['deck', 'discard', 'reserve', 'banish', 'hand', 'land-of-bondage'];
 const HIDDEN_HOME_ZONES = ['deck', 'discard', 'reserve', 'banish', 'hand'];
+/** Where a card is in play (spacetimedb/src/playField.ts). A note lasts only there. */
+const ON_FIELD_ZONES = ['territory', 'land-of-bondage', 'battle'];
+const NOTE_MAX_CHARS = 40;
 /** A card's width as a fraction of the battle zone's, at the reference layout. */
 const CARD_REL_W = 0.065;
 
@@ -117,6 +123,7 @@ export function createTableModel(lesson: Lesson): TableModel {
         originZone: '',
         originPosX: '',
         originPosY: '',
+        notes: '',
       });
     });
     drawCards(seat, s.handSize);
@@ -148,6 +155,8 @@ export function createTableModel(lesson: Lesson): TableModel {
       card.originPosX = '';
       card.originPosY = '';
     }
+    // A note lasts while its card is in play, the trip into battle and back included.
+    if (ON_FIELD_ZONES.includes(card.zone) && !ON_FIELD_ZONES.includes(zone)) card.notes = '';
     // Leave the old pile first so the new index is not counted against itself.
     card.zone = '';
     card.zoneIndex = zone === 'hand' ? inZone(owner, 'hand').length : nextIndex(owner, zone);
@@ -191,6 +200,10 @@ export function createTableModel(lesson: Lesson): TableModel {
         zoneIndex: c.zoneIndex,
         posX: c.posX === '' ? null : parseFloat(c.posX),
         posY: c.posY === '' ? null : parseFloat(c.posY),
+        note: c.notes,
+        originZone: c.originZone,
+        originPosX: c.originPosX === '' ? null : parseFloat(c.originPosX),
+        originPosY: c.originPosY === '' ? null : parseFloat(c.originPosY),
       })),
       turnSeat,
       phase,
@@ -293,7 +306,16 @@ export function createTableModel(lesson: Lesson): TableModel {
       card.ownerSeat = card.homeSeat;
       card.posX = '';
       card.posY = '';
+      if (ON_FIELD_ZONES.includes(from.zone)) card.notes = '';
       if (from.zone === 'hand' || from.zone === 'land-of-bondage') compact(from.owner, from.zone);
+    },
+
+    // set_note: any card in the game, by either seat.
+    async setNote(cardId, text) {
+      const card = find(cardId);
+      const trimmed = text.trim();
+      if (trimmed.length > NOTE_MAX_CHARS) throw new Error('Note too long (max 40 chars)');
+      card.notes = trimmed;
     },
   };
 }

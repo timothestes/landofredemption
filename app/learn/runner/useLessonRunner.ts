@@ -22,6 +22,7 @@ import {
   type LessonProgress,
   type RunnerOutput,
 } from './lessonRunner';
+import { freeBattleSlot } from './battleSlots';
 import { runOpponentAction, runRepairs, type LessonReducers } from './opponentDriver';
 import { lingerMs, thinkingPauseMs } from './opponentPacing';
 
@@ -80,8 +81,11 @@ async function actAsLearner(out: RunnerOutput, table: TableSnapshot, lesson: Les
   if (move) {
     const to = move.to[0];
     if (to.zone === 'battle') {
-      if (table.battleState === '') await reducers.enterBattle(move.cardId, '0.62', '0.05');
-      else await reducers.moveCard(move.cardId, 'battle', '0.62', '0.05', null);
+      // Beside the cards already there, as a learner would put it.
+      const mine = table.cards.filter((c) => c.zone === 'battle' && c.ownerSeat === lesson.learnerSeat && c.posX !== null);
+      const at = freeBattleSlot(mine.map((c) => c.posX as number), table.battleCardRelW);
+      if (table.battleState === '') await reducers.enterBattle(move.cardId, String(at.x), String(at.y));
+      else await reducers.moveCard(move.cardId, 'battle', String(at.x), String(at.y), null);
     } else if (to.zone === 'territory') {
       await reducers.moveCard(move.cardId, 'territory', '0.3', '0.4', to.seat);
     } else {
@@ -92,6 +96,7 @@ async function actAsLearner(out: RunnerOutput, table: TableSnapshot, lesson: Les
   const control = out.gate.controls[0];
   if (control === 'end-turn') await reducers.endTurn();
   else if (control === 'win-battle' || control === 'battle-lost') await reducers.resolveBattle();
+  else if (control === 'end-battle') await reducers.endBattle();
   else if (control === 'soul-chooser') {
     const soul = table.cards.find((c) => c.zone === 'land-of-bondage' && c.ownerSeat === lesson.learnerSeat);
     if (soul) await reducers.surrenderSoul(soul.id);
@@ -134,7 +139,7 @@ export function useLessonRunner(
   /** The line now showing, and when it appeared. */
   const lineRef = useRef<{ text: string; since: number }>({ text: '', since: 0 });
   /** Whether the opponent is thinking, and since when: the step began, or its last action landed. */
-  const thinkingRef = useRef<{ on: boolean; since: number }>({ on: false, since: 0 });
+  const thinkingRef = useRef<{ on: boolean; since: number; stepId: string | null }>({ on: false, since: 0, stepId: null });
   /** How long the last scripted call took to come back from the game server. */
   const callMsRef = useRef(0);
   const fastForwardRef = useRef<string | null>(null);
@@ -159,7 +164,11 @@ export function useLessonRunner(
     }
     const text = result.tutor?.text ?? '';
     if (text !== lineRef.current.text) lineRef.current = { text, since: Date.now() };
-    if (result.thinking !== thinkingRef.current.on) thinkingRef.current = { on: result.thinking, since: Date.now() };
+    // A step that acts out an ability never says `thinking`, so the wait
+    // before its first move is counted from when the step began.
+    if (result.thinking !== thinkingRef.current.on || result.stepId !== thinkingRef.current.stepId) {
+      thinkingRef.current = { on: result.thinking, since: Date.now(), stepId: result.stepId };
+    }
 
     let fast = fastForwardRef.current !== null;
     if (fast && (result.stepId === fastForwardRef.current || result.status === 'complete' || result.status === 'stopped')) {

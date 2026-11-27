@@ -68,6 +68,10 @@ export interface LessonGate {
   /** LessonControl values. Typed as strings so a lesson's own data can be
    *  passed straight through; an unknown name simply enables nothing. */
   controls: readonly string[];
+  /** The line for the banner along the top of the battle zone, in place of
+   *  the table's own ("Initiative: …"), which goes by the numbers alone.
+   *  Absent or empty: the table's line. */
+  battleBanner?: string;
   /** Called once per refused attempt, so the tutor can say "not that one". */
   onDenied?: (what: LessonDenied) => void;
 }

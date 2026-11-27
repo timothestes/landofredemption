@@ -48,13 +48,8 @@ import type {
   TableSnapshot,
   ZoneRef,
 } from '../lessons/types';
-import {
-  BATTLE_CHARACTER_SPOT,
-  BATTLE_ENHANCEMENT_SPOT,
-  type DriverAction,
-  type DriverFailure,
-  type RepairAction,
-} from './opponentDriver';
+import { freeBattleSlot, isStackedInBattle } from './battleSlots';
+import type { DriverAction, DriverFailure, RepairAction, TablePos } from './opponentDriver';
 
 /** Cards drawn at the start of every turn but the first. */
 export const TURN_DRAW = 3;
@@ -203,8 +198,12 @@ export interface RunnerOutput {
   highlight: ResolvedTarget | null;
   gate: LessonGate;
   /** The lesson is waiting for the scripted opponent to act: an opponent
-   *  step with an action still to land. */
+   *  step with an action still to land. Never set while a step acts out an
+   *  ability (`abilityEffect`): nobody is deciding anything then. */
   thinking: boolean;
+  /** The step's own line for the banner over the battle zone, or null to
+   *  leave the table's there. */
+  banner: string | null;
   next: NextMove;
   failure: DriverFailure | null;
 }
@@ -432,23 +431,56 @@ function strayCardRepairs(baseline: Baseline, table: TableSnapshot, allowed: All
   return repairs;
 }
 
-function lessonCard(lesson: Lesson, card: TableCard): LessonCard | undefined {
-  return lesson.seats[card.homeSeat].deck.find((c) => c.name === card.name);
+// ---------------------------------------------------------------------------
+// Places in battle
+// ---------------------------------------------------------------------------
+
+/** Where the other cards on a card's side of the battle are. */
+function battleNeighbours(card: TableCard, table: TableSnapshot): number[] {
+  return table.cards
+    .filter((c) => c.zone === 'battle' && c.ownerSeat === card.ownerSeat && c.id !== card.id && c.posX !== null)
+    .map((c) => c.posX as number);
+}
+
+/** The first free place on the card's own side of the battle (see battleSlots.ts). */
+function battleSlotFor(card: TableCard, table: TableSnapshot): TablePos {
+  return freeBattleSlot(battleNeighbours(card, table), table.battleCardRelW);
 }
 
 /**
  * A card the step wants in battle that is there but on the wrong half (the
- * learner dropped it across the middle). It is slid onto its owner's half.
+ * learner dropped it across the middle). It is slid to a free place on its
+ * owner's half.
  */
-function wrongSideRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
+function wrongSideRepairs(step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
   const repairs: RepairAction[] = [];
   for (const e of step.expect) {
     if (e.type !== 'cardInBattle') continue;
     const c = cards.get(refKey(e.card.seat, e.card.name));
     if (!c || c.zone !== 'battle' || c.ownerSeat !== e.side || battleSide(c, table) === e.side) continue;
-    const type = lessonCard(lesson, c)?.type;
-    const spot = type === 'GE' || type === 'EE' ? BATTLE_ENHANCEMENT_SPOT : BATTLE_CHARACTER_SPOT;
-    repairs.push({ type: 'returnCard', cardId: c.id, toZone: 'battle', toSeat: c.ownerSeat, at: spot });
+    repairs.push({ type: 'returnCard', cardId: c.id, toZone: 'battle', toSeat: c.ownerSeat, at: battleSlotFor(c, table) });
+  }
+  return repairs;
+}
+
+/**
+ * A card the step wanted in battle that the learner put on top of another
+ * card of their side (a tap on the same spot twice, or a drop onto the hero
+ * it is played on). It is slid to a free place beside the others, so every
+ * card in battle can be read.
+ */
+function stackedRepairs(step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
+  const repairs: RepairAction[] = [];
+  for (const e of step.expect) {
+    if (e.type !== 'cardInBattle') continue;
+    const c = cards.get(refKey(e.card.seat, e.card.name));
+    if (!c || c.zone !== 'battle' || c.posX === null) continue;
+    const others = battleNeighbours(c, table);
+    if (!isStackedInBattle(c.posX, others, table.battleCardRelW)) continue;
+    const slot = freeBattleSlot(others, table.battleCardRelW);
+    // A side with no room left overlaps whatever is done: the card stays put.
+    if (isStackedInBattle(slot.x, others, table.battleCardRelW)) continue;
+    repairs.push({ type: 'returnCard', cardId: c.id, toZone: 'battle', toSeat: c.ownerSeat, at: slot });
   }
   return repairs;
 }
@@ -457,34 +489,49 @@ function wrongSideRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, ca
 // Opponent actions
 // ---------------------------------------------------------------------------
 
-function resolveAction(action: OpponentAction, cards: CardIndex): DriverAction | null {
-  const id = (ref: CardRef) => cards.get(refKey(ref.seat, ref.name))?.id;
+function resolveAction(action: OpponentAction, table: TableSnapshot, cards: CardIndex): DriverAction | null {
+  const card = (ref: CardRef) => cards.get(refKey(ref.seat, ref.name));
+  const id = (ref: CardRef) => card(ref)?.id;
   switch (action.type) {
     case 'playToTerritory': {
       const cardId = id(action.card);
       return cardId ? { type: 'playToTerritory', cardId, seat: action.card.seat, at: action.at } : null;
     }
     case 'attack': {
-      const cardId = id(action.hero);
-      return cardId ? { type: 'attack', cardId, at: action.at } : null;
+      const c = card(action.hero);
+      return c ? { type: 'attack', cardId: c.id, at: action.at ?? battleSlotFor(c, table) } : null;
     }
     case 'block': {
-      const cardId = id(action.character);
-      return cardId ? { type: 'block', cardId, at: action.at } : null;
+      const c = card(action.character);
+      return c ? { type: 'block', cardId: c.id, at: action.at ?? battleSlotFor(c, table) } : null;
     }
     case 'playEnhancement': {
-      const cardId = id(action.card);
-      if (!cardId) return null;
-      const on = cards.get(refKey(action.on.seat, action.on.name));
-      const beside =
-        on && on.zone === 'battle' && on.posX !== null
-          ? { x: on.posX + (BATTLE_ENHANCEMENT_SPOT.x - BATTLE_CHARACTER_SPOT.x), y: on.posY ?? BATTLE_ENHANCEMENT_SPOT.y }
-          : undefined;
-      return { type: 'playEnhancement', cardId, seat: action.card.seat, at: action.at ?? beside };
+      const c = card(action.card);
+      return c
+        ? { type: 'playEnhancement', cardId: c.id, seat: action.card.seat, at: action.at ?? battleSlotFor(c, table) }
+        : null;
     }
     case 'discard': {
       const cardId = id(action.card);
       return cardId ? { type: 'discard', cardId, seat: action.card.seat } : null;
+    }
+    case 'moveCard': {
+      const c = card(action.card);
+      if (!c) return null;
+      const { zone, seat } = action.to;
+      let at = action.at;
+      if (!at && zone === 'battle') at = battleSlotFor(c, table);
+      // A character sent home from a battle goes back to the spot it left.
+      const wentInFromThere = c.zone === 'battle' && c.originZone === 'territory' && c.ownerSeat === seat;
+      if (!at && zone === 'territory' && wentInFromThere && c.originPosX !== null && c.originPosY !== null) {
+        at = { x: c.originPosX, y: c.originPosY };
+      }
+      // A card in battle stays its owner's: naming a seat there would hand it over.
+      return { type: 'moveCard', cardId: c.id, toZone: zone, toSeat: zone === 'battle' ? null : seat, at };
+    }
+    case 'setNote': {
+      const cardId = id(action.card);
+      return cardId ? { type: 'setNote', cardId, text: action.text } : null;
     }
     case 'chooseSoul': {
       const cardId = id(action.soul);
@@ -512,6 +559,15 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
       return zoneOf(action.card) === 'battle';
     case 'discard':
       return zoneOf(action.card) === 'discard';
+    case 'moveCard': {
+      const c = cards.get(refKey(action.card.seat, action.card.name));
+      const { zone, seat } = action.to;
+      // In battle a card keeps its owner, and a discard pile is always the card's own.
+      return !!c && c.zone === zone && (zone === 'battle' || zone === 'discard' || c.ownerSeat === seat);
+    }
+    case 'setNote':
+      // The table trims a note before it stores it.
+      return cards.get(refKey(action.card.seat, action.card.name))?.note === action.text.trim();
     case 'chooseSoul':
       return zoneOf(action.soul) === 'land-of-redemption';
     case 'claimBattle':
@@ -568,6 +624,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
       highlight: null,
       gate: EMPTY_GATE,
       thinking: false,
+      banner: p.failure ? null : (lesson.steps[p.stepIndex]?.banner ?? null),
       next: { kind: 'wait' },
       failure: p.failure,
       ...output,
@@ -601,7 +658,17 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   if (step.kind === 'opponent') return evaluateOpponent(lesson, step, progress, table, cards, settled);
 
   if (step.kind === 'do' && step.expect.every((e) => isMet(e, table, cards))) {
-    return advance(atStep(progress.stepIndex + 1));
+    const stacked = stackedRepairs(step, table, cards);
+    if (stacked.length === 0) return advance(atStep(progress.stepIndex + 1));
+    // Done, but for a card that landed on top of another. It is slid to a
+    // free place first, under the line the learner has just followed.
+    const bubble = doBubble(step, progress.missCount);
+    return settled({
+      status: 'do',
+      tutor: tutorLine(bubble, false),
+      highlight: resolveTarget(bubble.pointAt, cards),
+      next: { kind: 'repair', repairs: stacked, silent: true },
+    });
   }
 
   // From here the lesson is waiting on the learner (Next, or the step's
@@ -638,7 +705,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   }
 
   if (step.kind === 'do') {
-    const wrongSide = wrongSideRepairs(lesson, step, table, cards);
+    const wrongSide = wrongSideRepairs(step, table, cards);
     if (wrongSide.length > 0) return show(progress, { next: { kind: 'repair', repairs: wrongSide, silent: true } });
   }
 
@@ -667,7 +734,7 @@ function evaluateOpponent(
         status: 'opponent',
         tutor: bubble ? tutorLine(bubble, false) : null,
         highlight: resolveTarget(bubble?.pointAt, cards),
-        thinking: p.actionIndex < step.actions.length,
+        thinking: !step.abilityEffect && p.actionIndex < step.actions.length,
         next,
       },
       p,
@@ -695,11 +762,12 @@ function evaluateOpponent(
 
   if (progress.actionSent) return show(progress, { kind: 'wait' });
 
-  const resolved = resolveAction(action, cards);
+  const resolved = resolveAction(action, table, cards);
   if (!resolved) return show(progress, { kind: 'wait' });
+  // Acting out an ability is not a decision: no long "thinking" pause.
   return show(
     { ...progress, actionSent: true },
-    { kind: 'opponent', action: resolved, first: progress.actionIndex === 0 },
+    { kind: 'opponent', action: resolved, first: progress.actionIndex === 0 && !step.abilityEffect },
   );
 }
 

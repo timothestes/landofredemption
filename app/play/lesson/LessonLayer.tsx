@@ -19,6 +19,7 @@ import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import LessonComplete from '@/app/learn/components/LessonComplete';
 import LessonHighlight, { useFollowed, useLessonTargetRect } from '@/app/learn/components/LessonHighlight';
+import LessonStamps from '@/app/learn/components/LessonStamp';
 import OpponentThinking from '@/app/learn/components/OpponentThinking';
 import TutorBubble, { TUTOR_BUBBLE_Z } from '@/app/learn/components/TutorBubble';
 import { preloadBaboonyTim } from '@/app/learn/components/baboonyTimFrames';
@@ -69,6 +70,8 @@ export interface LessonTableActions {
   /** Acts as whoever's turn it is. */
   endTurn: () => Promise<void>;
   moveCardToTopOfDeck: (cardId: string | bigint) => Promise<void>;
+  /** Writes the note on a card (at most 40 characters); '' clears it. */
+  setNote: (cardId: string | bigint, text: string) => Promise<void>;
 }
 
 export interface LessonLayerProps {
@@ -311,11 +314,13 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const gateRef = useRef(out?.gate ?? null);
   gateRef.current = out?.gate ?? null;
   const gateKey = out ? JSON.stringify(out.gate) : '';
+  // The step's own line for the banner over the battle zone travels with the gate.
+  const battleBanner = out?.banner ?? '';
   useEffect(() => {
     if (manual) return;
     const gate = gateRef.current;
-    setGate({ moves: gate?.moves ?? [], controls: gate?.controls ?? [], onDenied });
-  }, [gateKey, manual, setGate, onDenied]);
+    setGate({ moves: gate?.moves ?? [], controls: gate?.controls ?? [], battleBanner, onDenied });
+  }, [gateKey, battleBanner, manual, setGate, onDenied]);
   useEffect(() => () => setGate(null), [setGate]);
   const setManualGate = useCallback(
     (gate: LessonGate) => setGate({ ...gate, onDenied: logDenied }),
@@ -415,6 +420,8 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
 
   return (
     <>
+      {/* A card with a note ("Negated") has it stamped across it in large letters. */}
+      {!complete && <LessonStamps cards={(table?.cards ?? []).filter((c) => c.note !== '')} canvas={canvas} />}
       {/* The chooser's sheet already dims the table and stands alone on it. */}
       {showTutor && !chooserSheet && <LessonHighlight rect={targetRect} bounds={dimArea ?? null} />}
       {/* While Tim's bubble is still taking its place, the note waits for it. */}

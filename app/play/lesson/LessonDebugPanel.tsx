@@ -74,6 +74,7 @@ export function LessonDebugPanel({
 }: LessonDebugPanelProps) {
   const [moves, setMoves] = useState<DebugMove[]>([]);
   const [controls, setControls] = useState<string[]>([]);
+  const [banner, setBanner] = useState('');
   const [showRects, setShowRects] = useState(false);
   const [open, setOpen] = useState(true);
   const [pick, setPick] = useState<DebugMove>({ cardId: '', zone: 'territory', seat: 0 });
@@ -94,8 +95,8 @@ export function LessonDebugPanel({
     for (const m of moves) {
       byCard.set(m.cardId, [...(byCard.get(m.cardId) ?? []), { zone: m.zone, seat: m.seat }]);
     }
-    return { moves: [...byCard].map(([cardId, to]) => ({ cardId, to })), controls };
-  }, [moves, controls]);
+    return { moves: [...byCard].map(([cardId, to]) => ({ cardId, to })), controls, battleBanner: banner };
+  }, [moves, controls, banner]);
   useEffect(() => {
     if (manual) setManualGate(manualGate);
   }, [manual, manualGate, setManualGate]);
@@ -130,7 +131,9 @@ export function LessonDebugPanel({
         return true;
       },
       allowControl: (control: string) => setControls((c) => (c.includes(control) ? c : [...c, control])),
-      closeGate: () => { setMoves([]); setControls([]); },
+      closeGate: () => { setMoves([]); setControls([]); setBanner(''); },
+      /** While manual: the line for the banner over the battle zone ('' gives the table's own back). */
+      banner: (text: string) => setBanner(text),
       showRects: (on: boolean) => setShowRects(on),
       showPanel: (on: boolean) => setOpen(on),
       cardRect: (card: string) => {

@@ -1,0 +1,46 @@
+// How big the stamp over a card with a note is, and where it sits. Pure, so
+// it is tested in node.
+
+import type { Rect } from './tutorBubblePlacement';
+
+/** The plate is a little wider than the card, so a long word still has room. */
+const PLATE_OVERHANG = 0.08;
+/** The plate's middle, down the card: over the picture, clear of the name and the numbers. */
+const PLATE_CENTRE_Y = 0.46;
+/** A bold capital with its letter-spacing, as a fraction of the font size. */
+const GLYPH_WIDTH_EM = 0.74;
+/** Space inside the plate's border, each side, in font sizes. */
+const PLATE_PAD_EM = 0.45;
+const MIN_FONT_PX = 8;
+/** A short word on a big card stops growing here. */
+const MAX_FONT_OF_CARD_WIDTH = 0.3;
+
+export interface StampLayout {
+  /** The plate's box before it is tilted, in the same coordinates as the card's rect. */
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  fontSize: number;
+}
+
+/**
+ * The stamp for a note of `text` over a card drawn at `card`. The letters are
+ * as large as will fit the plate on one line: seven letters ("NEGATED") come
+ * out about 11px on a phone's 59px card, nine ("PREVENTED") about 9px and
+ * eleven ("INTERRUPTED") 8px.
+ */
+export function stampLayout(card: Rect, text: string): StampLayout {
+  const width = card.width * (1 + PLATE_OVERHANG * 2);
+  const letters = Math.max(1, text.length);
+  const fitted = width / (letters * GLYPH_WIDTH_EM + PLATE_PAD_EM * 2);
+  const fontSize = Math.max(MIN_FONT_PX, Math.min(fitted, card.width * MAX_FONT_OF_CARD_WIDTH));
+  const height = fontSize * 1.7;
+  return {
+    left: card.left - card.width * PLATE_OVERHANG,
+    top: card.top + card.height * PLATE_CENTRE_Y - height / 2,
+    width,
+    height,
+    fontSize,
+  };
+}

@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { stampLayout } from '../lessonStampPlacement';
+
+// A card in battle on a phone held sideways, and on a desktop.
+const PHONE_CARD = { left: 500, top: 150, width: 59, height: 83 };
+const DESKTOP_CARD = { left: 500, top: 340, width: 54, height: 76 };
+const BIG_CARD = { left: 100, top: 100, width: 160, height: 224 };
+
+describe('the stamp over a card with a note', () => {
+  it('sits across the card, a little wider than it, centred on it', () => {
+    const plate = stampLayout(PHONE_CARD, 'NEGATED');
+    expect(plate.width).toBeGreaterThan(PHONE_CARD.width);
+    expect(plate.width).toBeLessThan(PHONE_CARD.width * 1.25);
+    expect(plate.left + plate.width / 2).toBeCloseTo(PHONE_CARD.left + PHONE_CARD.width / 2, 5);
+    // Over the picture: inside the card, top to bottom.
+    expect(plate.top).toBeGreaterThan(PHONE_CARD.top);
+    expect(plate.top + plate.height).toBeLessThan(PHONE_CARD.top + PHONE_CARD.height);
+  });
+
+  it.each(['NEGATED', 'PREVENTED', 'INTERRUPTED'])('prints %s large enough to read on a phone', (word) => {
+    const plate = stampLayout(PHONE_CARD, word);
+    // The table's own note pill is about 5px tall there.
+    expect(plate.fontSize).toBeGreaterThanOrEqual(8);
+    // And the word fits the plate on one line (bold capitals run about 0.74 of the font size each).
+    expect(word.length * plate.fontSize * 0.74).toBeLessThanOrEqual(plate.width);
+  });
+
+  it('prints a shorter word larger', () => {
+    expect(stampLayout(PHONE_CARD, 'NEGATED').fontSize).toBeGreaterThan(stampLayout(PHONE_CARD, 'INTERRUPTED').fontSize);
+    expect(stampLayout(PHONE_CARD, 'NEGATED').fontSize).toBeGreaterThanOrEqual(11);
+  });
+
+  it('grows with the card, up to a limit for a short word', () => {
+    expect(stampLayout(DESKTOP_CARD, 'NEGATED').fontSize).toBeLessThan(stampLayout(BIG_CARD, 'NEGATED').fontSize);
+    expect(stampLayout(BIG_CARD, 'NO').fontSize).toBeLessThanOrEqual(BIG_CARD.width * 0.3);
+  });
+
+  it('never goes below a readable size, however long the note', () => {
+    expect(stampLayout(PHONE_CARD, 'X'.repeat(40)).fontSize).toBe(8);
+    expect(stampLayout(PHONE_CARD, '').fontSize).toBeGreaterThan(0);
+  });
+});
