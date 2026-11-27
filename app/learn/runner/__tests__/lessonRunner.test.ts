@@ -9,6 +9,7 @@ import {
   expectedDeck,
   failLesson,
   findCard,
+  finishOpponentStep,
   isControlLive,
   nextBubble,
   noteMiss,
@@ -88,12 +89,19 @@ const zoneOf = (model: TableModel, ref: { seat: 0 | 1; name: string }) => findCa
 const deckOf = (model: TableModel, seat: 0 | 1) =>
   model.cards().filter((c) => c.zone === 'deck' && c.ownerSeat === seat).sort((a, b) => a.zoneIndex - b.zoneIndex).map((c) => c.def.name);
 
-/** Evaluates, carrying out phase changes, opponent actions and repairs, until the runner waits. */
+/**
+ * Evaluates, carrying out phase changes, opponent actions and repairs, and
+ * moving on from a finished opponent step, until the runner waits.
+ */
 async function settle(model: TableModel, progress: LessonProgress, reducers: LessonReducers = model): Promise<RunnerOutput> {
   for (let i = 0; i < 50; i++) {
     const out = runLesson(mini, progress, model.snapshot());
     progress = out.progress;
     if (out.next.kind === 'wait') return out;
+    if (out.next.kind === 'linger') {
+      progress = finishOpponentStep(mini, progress);
+      continue;
+    }
     const result =
       out.next.kind === 'repair'
         ? await runRepairs(out.next.repairs, reducers)
@@ -317,36 +325,99 @@ describe('lesson runner: putting off-script changes right', () => {
 });
 
 describe('lesson runner: opponent', () => {
-  it('hands out one action at a time and waits to see each on the table', async () => {
+  const theirLine = { text: 'Their turn.', mood: 'surprised', pointing: false, showNext: false };
+
+  it('thinks, then acts and speaks, then thinks before each later action, then leaves the line up', async () => {
     const { model, out: atEnd } = await playTo('end');
     await model.endTurn();
 
-    // The step's phase first.
+    // The step's phase first. The opponent is thinking from the start, and
+    // Tim says nothing about a move that is not on the table yet.
     let out = runLesson(mini, atEnd.progress, model.snapshot());
     expect(out.status).toBe('opponent');
-    expect(out.tutor).toEqual({ text: 'Their turn.', mood: 'surprised', pointing: false, showNext: false });
+    expect(out.thinking).toBe(true);
+    expect(out.tutor).toBeNull();
     expect(out.next).toEqual({ kind: 'setPhase', action: { type: 'setPhase', phase: 'preparation' } });
     await model.setPhase('preparation');
 
+    // The first action, after the longer pause. Still no line.
     out = runLesson(mini, out.progress, model.snapshot());
     expect(out.next).toEqual({
       kind: 'opponent',
       action: { type: 'playToTerritory', cardId: id(model, asahel), seat: 1, at: undefined },
+      first: true,
     });
+    expect(out.thinking).toBe(true);
+    expect(out.tutor).toBeNull();
     expect(out.gate).toEqual({ moves: [], controls: [] });
 
     // Asked again before the move shows on the table: wait, do not send it twice.
-    expect(runLesson(mini, out.progress, model.snapshot()).next).toEqual({ kind: 'wait' });
+    const waiting = runLesson(mini, out.progress, model.snapshot());
+    expect(waiting.next).toEqual({ kind: 'wait' });
+    expect(waiting.thinking).toBe(true);
+    expect(waiting.tutor).toBeNull();
 
+    // The first action lands: the line appears with it, and the opponent is
+    // already thinking about the next one, which follows the shorter pause.
     await runOpponentAction({ type: 'playToTerritory', cardId: id(model, asahel), seat: 1 }, model);
     expect(findCard(model.snapshot(), asahel)).toMatchObject({ zone: 'territory', ownerSeat: 1 });
     out = runLesson(mini, out.progress, model.snapshot());
-    expect(out.next).toEqual({ kind: 'opponent', action: { type: 'endTurn' } });
+    expect(out.tutor).toEqual(theirLine);
+    expect(out.thinking).toBe(true);
+    expect(out.next).toEqual({ kind: 'opponent', action: { type: 'endTurn' }, first: false });
 
+    // The last action lands: no more thinking. The step does not move on by
+    // itself; its line stays up until the caller has given it its reading time.
     await model.endTurn();
     out = runLesson(mini, out.progress, model.snapshot());
+    expect(out.stepId).toBe('opponent');
+    expect(out.status).toBe('opponent');
+    expect(out.tutor).toEqual(theirLine);
+    expect(out.thinking).toBe(false);
+    expect(out.next).toEqual({ kind: 'linger' });
+    expect(runLesson(mini, out.progress, model.snapshot()).next).toEqual({ kind: 'linger' });
+
+    out = runLesson(mini, finishOpponentStep(mini, out.progress), model.snapshot());
     expect(out.stepId).toBe('after');
     expect(out.status).toBe('say');
+    expect(out.thinking).toBe(false);
+  });
+
+  it('does not move on from an opponent step that still has an action to land', async () => {
+    const { model, out: atEnd } = await playTo('end');
+    await model.endTurn();
+    const out = runLesson(mini, atEnd.progress, model.snapshot());
+    expect(out.status).toBe('opponent');
+    expect(finishOpponentStep(mini, out.progress)).toBe(out.progress);
+  });
+
+  it('leaves every other kind of step alone when asked to finish an opponent step', async () => {
+    const { out } = await playTo('place');
+    expect(finishOpponentStep(mini, out.progress)).toBe(out.progress);
+  });
+
+  it('just thinks and acts when the step has no line', async () => {
+    const silent: Lesson = {
+      ...mini,
+      steps: mini.steps.map((s) => (s.kind === 'opponent' ? { ...s, bubble: undefined } : s)),
+    };
+    const model = createTableModel(silent);
+    const seen: RunnerOutput[] = [];
+    await playLesson(silent, model, { onOutput: (o) => { if (o.stepId === 'opponent') seen.push(o); } });
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((o) => o.tutor === null)).toBe(true);
+    expect(seen.filter((o) => o.next.kind === 'opponent').map((o) => o.thinking)).toEqual([true, true]);
+    expect(seen[seen.length - 1]).toMatchObject({ next: { kind: 'linger' }, thinking: false });
+  });
+
+  it('is only "thinking" while it is the opponent the lesson is waiting on', async () => {
+    const model = createTableModel(mini);
+    const thinkingAt = new Map<string, boolean[]>();
+    await playLesson(mini, model, {
+      onOutput: (o) => thinkingAt.set(o.status, [...(thinkingAt.get(o.status) ?? []), o.thinking]),
+    });
+    for (const status of ['say', 'do', 'complete']) expect(thinkingAt.get(status)!.some(Boolean), status).toBe(false);
+    expect(thinkingAt.get('opponent')!.some(Boolean)).toBe(true);
   });
 
   it('stops the lesson when a scripted call is rejected', async () => {
@@ -356,6 +427,7 @@ describe('lesson runner: opponent', () => {
 
     const out = await settle(model, atEnd.progress, refusing);
     expect(out.status).toBe('stopped');
+    expect(out.thinking).toBe(false);
     expect(out.tutor).toEqual({ text: 'Stopped.', mood: 'sad', pointing: false, showNext: false });
     expect(out.failure).toEqual({ action: 'playToTerritory', reducer: 'moveCard', message: 'Not your card' });
     expect(out.gate).toEqual({ moves: [], controls: [] });

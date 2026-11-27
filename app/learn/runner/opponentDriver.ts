@@ -68,9 +68,6 @@ export interface DriverFailure {
 
 export type DriverResult = { status: 'done' } | { status: 'rejected'; failure: DriverFailure };
 
-/** A sensible pause before each opponent action, so the learner can follow. The caller waits. */
-export const OPPONENT_PAUSE_MS = 900;
-
 // Default spots, in the card owner's own coordinates. An empty position
 // renders at the zone's left edge, so every free-form move gets one.
 export const TERRITORY_SPOT: TablePos = { x: 0.45, y: 0.3 };

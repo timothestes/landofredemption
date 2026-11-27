@@ -7,16 +7,22 @@
 //
 //   const out = runLesson(lesson, progress, table);
 //   progress = out.progress;                    // always keep this
-//   render out.tutor, out.highlight, out.gate
+//   render out.tutor, out.highlight, out.gate, out.thinking
 //   switch (out.next.kind) {
 //     case 'wait':     nothing to do. Call runLesson again when the table
 //                      changes, or after nextBubble() / noteMiss().
-//     case 'opponent': wait OPPONENT_PAUSE_MS, then runOpponentAction(out.next.action)
+//     case 'opponent': wait thinkingPauseMs(out.next.first, …), then
+//                      runOpponentAction(out.next.action)
 //     case 'setPhase': runOpponentAction(out.next.action), no pause
 //     case 'repair':   runRepairs(out.next.repairs)
+//     case 'linger':   wait lingerMs(…), then
+//                      progress = finishOpponentStep(lesson, progress)
 //   }
 //   If the driver reports a rejected call: progress = failLesson(progress, failure).
 //   Do not call runLesson again while one of those is still in flight.
+//
+// The pauses are in opponentPacing.ts. To pick a lesson up after a reload,
+// start from the progress lessonResume.ts gives back instead of startProgress().
 //
 // All wording lives in the lesson data. Nothing in this file is shown to the
 // learner.
@@ -114,6 +120,17 @@ export function noteMiss(progress: LessonProgress): LessonProgress {
   return { ...progress, missCount: progress.missCount + 1 };
 }
 
+/**
+ * An opponent step's line has had its reading time (the caller waited out a
+ * `linger`). Moves on to the next step; anywhere else it changes nothing.
+ */
+export function finishOpponentStep(lesson: Lesson, progress: LessonProgress): LessonProgress {
+  const step = lesson.steps[progress.stepIndex];
+  if (!step || step.kind !== 'opponent' || progress.failure) return progress;
+  if (progress.actionIndex < step.actions.length) return progress;
+  return atStep(progress.stepIndex + 1);
+}
+
 /** A scripted call was rejected. The lesson stops until it is restarted. */
 export function failLesson(progress: LessonProgress, failure: DriverFailure): LessonProgress {
   return { ...progress, failure };
@@ -162,12 +179,16 @@ export function isControlLive(gate: LessonGate, control: LessonControl): boolean
 export type NextMove =
   /** Nothing to carry out. Waiting on the learner, or on the table to catch up. */
   | { kind: 'wait' }
-  /** Play this opponent action. */
-  | { kind: 'opponent'; action: DriverAction }
+  /** Play this opponent action. `first`: it is its step's first action, which
+   *  follows the longer "thinking" pause. */
+  | { kind: 'opponent'; action: DriverAction; first: boolean }
   /** Move the turn bar. Same call as an opponent action, without the pause. */
   | { kind: 'setPhase'; action: DriverAction }
   /** Put off-script cards back. `silent`: Tim's line does not change. */
-  | { kind: 'repair'; repairs: RepairAction[]; silent: boolean };
+  | { kind: 'repair'; repairs: RepairAction[]; silent: boolean }
+  /** Every action of an opponent step has landed. Leave its line up for the
+   *  rest of its reading time, then call finishOpponentStep. */
+  | { kind: 'linger' };
 
 export interface RunnerOutput {
   /** The progress to keep. It differs from the input when the lesson moved on. */
@@ -178,6 +199,9 @@ export interface RunnerOutput {
   tutor: TutorLine | null;
   highlight: ResolvedTarget | null;
   gate: LessonGate;
+  /** The lesson is waiting for the scripted opponent to act: an opponent
+   *  step with an action still to land. */
+  thinking: boolean;
   next: NextMove;
   failure: DriverFailure | null;
 }
@@ -526,6 +550,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
       tutor: null,
       highlight: null,
       gate: EMPTY_GATE,
+      thinking: false,
       next: { kind: 'wait' },
       failure: p.failure,
       ...output,
@@ -615,18 +640,34 @@ function evaluateOpponent(
   cards: CardIndex,
   settled: (output: Partial<RunnerOutput> & Pick<RunnerOutput, 'status'>, p?: LessonProgress) => Evaluation,
 ): Evaluation {
-  const show = (p: LessonProgress, next: NextMove): Evaluation =>
-    settled(
+  const show = (p: LessonProgress, next: NextMove): Evaluation => {
+    // Tim does not announce a move before it is on the table: the step's
+    // line appears when its first action lands. Until then the learner sees
+    // only that the opponent is thinking.
+    const bubble = p.actionIndex > 0 || step.actions.length === 0 ? step.bubble : undefined;
+    return settled(
       {
         status: 'opponent',
-        tutor: step.bubble ? tutorLine(step.bubble, false) : null,
-        highlight: resolveTarget(step.bubble?.pointAt, cards),
+        tutor: bubble ? tutorLine(bubble, false) : null,
+        highlight: resolveTarget(bubble?.pointAt, cards),
+        thinking: p.actionIndex < step.actions.length,
         next,
       },
       p,
     );
+  };
 
-  if (progress.actionIndex >= step.actions.length) return advance(atStep(progress.stepIndex + 1));
+  // Every action has landed. The caller gives the line its reading time and
+  // then moves on with finishOpponentStep.
+  if (progress.actionIndex >= step.actions.length) return show(progress, { kind: 'linger' });
+
+  // Checked before the step's phase: a lesson picked up after a reload can
+  // find the action already on the table, and must not then go back and set
+  // a phase the action has since moved on from.
+  const action = step.actions[progress.actionIndex];
+  if (isApplied(action, table, cards, other(lesson.learnerSeat))) {
+    return advance({ ...progress, actionIndex: progress.actionIndex + 1, actionSent: false });
+  }
 
   // The step's own phase is set once, before its first action. A setPhase
   // action later in the list is free to change it.
@@ -635,15 +676,14 @@ function evaluateOpponent(
     if (phaseMove) return show(progress, phaseMove);
   }
 
-  const action = step.actions[progress.actionIndex];
-  if (isApplied(action, table, cards, other(lesson.learnerSeat))) {
-    return advance({ ...progress, actionIndex: progress.actionIndex + 1, actionSent: false });
-  }
   if (progress.actionSent) return show(progress, { kind: 'wait' });
 
   const resolved = resolveAction(action, cards);
   if (!resolved) return show(progress, { kind: 'wait' });
-  return show({ ...progress, actionSent: true }, { kind: 'opponent', action: resolved });
+  return show(
+    { ...progress, actionSent: true },
+    { kind: 'opponent', action: resolved, first: progress.actionIndex === 0 },
+  );
 }
 
 /**
