@@ -1,6 +1,6 @@
-// Brings the lesson's cards out of the Forge set Beginnings (the ones named in
-// app/learn/lessons/firstBattle/cardNames.ts) and into the lesson: one image per card under
-// public/learn/cards/, and the cards' data in app/learn/lessons/beginnings.generated.json.
+// Brings the lessons' cards out of the Forge set Beginnings (the ones named in
+// app/learn/lessons/cardNames.ts, the one list for every lesson) and into the lessons: one image
+// per card under public/learn/cards/, and the cards' data in app/learn/lessons/beginnings.generated.json.
 // The Forge is where the cards are edited; run this after editing them there, and commit what
 // it writes. It reads each card's working copy (what the Studio shows now), not a released
 // version. READS the live database and the private Forge blob store; writes only local files.
@@ -18,7 +18,7 @@ import { get } from "@vercel/blob";
 import { renderCardImage, type RenderIO } from "@/app/forge/lib/renderCard";
 import { designCardToCatalogRow } from "@/app/forge/lib/catalogRow";
 import type { DesignCard } from "@/app/forge/lib/designCard";
-import { CARD_NAMES } from "@/app/learn/lessons/firstBattle/cardNames";
+import { CARD_NAMES } from "@/app/learn/lessons/cardNames";
 
 const SET_SLUG = "beginnings";
 const IMAGE_DIR = path.join(process.cwd(), "public", "learn", "cards");
@@ -82,7 +82,7 @@ async function main() {
   if (missing.length) {
     throw new Error(
       `not in the Beginnings set (renamed or archived?): ${missing.join("; ")}. ` +
-        "Fix the names in app/learn/lessons/firstBattle/cardNames.ts",
+        "Fix the names in app/learn/lessons/cardNames.ts",
     );
   }
 

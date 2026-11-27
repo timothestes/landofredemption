@@ -33,6 +33,8 @@ import {
   type SavedPosition,
 } from '@/app/learn/runner/lessonResume';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
+import { lessonAfter } from '@/app/learn/lessonList';
+import { LESSON_LIST } from '@/app/learn/lessons/registry';
 import { startLesson } from '@/app/learn/startLesson';
 import type { LessonCanvasHandle } from './lessonCanvasHandle';
 import type { LessonDenied, LessonGate, LessonSeat } from './lessonGate';
@@ -324,12 +326,14 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
 
   // ---- Starting over, and leaving ----
   const leavingRef = useRef(false);
-  const startOver = useCallback(() => {
+  const openLesson = useCallback((id: string) => {
     if (leavingRef.current) return;
     leavingRef.current = true;
     // A fresh game under a fresh code; the play page remounts for it.
-    void endLesson().then(() => startLesson((path) => router.replace(path), lessonId));
-  }, [endLesson, router, lessonId]);
+    void endLesson().then(() => startLesson((path) => router.replace(path), id));
+  }, [endLesson, router]);
+  const startOver = useCallback(() => openLesson(lessonId), [openLesson, lessonId]);
+  const nextLesson = lessonAfter(LESSON_LIST, lessonId);
   const endOnLeave = useCallback(() => {
     void endLesson();
   }, [endLesson]);
@@ -451,6 +455,8 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           note={completeStep.note}
           onPlayAgain={startOver}
           onLeave={endOnLeave}
+          nextLesson={nextLesson}
+          onNextLesson={nextLesson ? () => openLesson(nextLesson.id) : undefined}
         />
       )}
       {debug && (

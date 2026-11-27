@@ -4,6 +4,7 @@ import SiteFooter from '@/components/site-footer';
 import { DOCS } from '@/lib/resources';
 import BaboonyTim from './components/BaboonyTim';
 import LearnStart from './LearnStart';
+import { LESSON_LIST } from './lessons/registry';
 
 export const metadata: Metadata = {
   title: 'Learn to Play',
@@ -27,15 +28,17 @@ export default function LearnPage() {
           <div className="sm:self-end">
             <p className="text-xl font-semibold sm:text-2xl">Never played Redemption?</p>
             <p className="mt-2 max-w-md text-muted-foreground sm:text-lg">
-              Play a short first game on the real table. BaboonyTim walks you through each step.
+              Learn by playing on the real table. BaboonyTim walks you through each step.
             </p>
             <p className="mt-3 text-sm text-muted-foreground">
-              About 10 minutes. No account needed. On a phone, hold it sideways.
+              No account needed. On a phone, hold it sideways.
             </p>
           </div>
-          {/* On a phone the button runs the full width under both columns. */}
-          <div className="col-span-2 sm:col-span-1 sm:col-start-2 sm:self-start">
-            <LearnStart />
+          {/* On a phone the lessons run the full width under both columns. The
+              list is handed over as plain rows, so the page does not send the
+              lessons' scripts to the browser. */}
+          <div className="col-span-2 sm:col-span-1 sm:col-start-2 sm:max-w-xl sm:self-start">
+            <LearnStart lessons={LESSON_LIST} />
           </div>
         </div>
 

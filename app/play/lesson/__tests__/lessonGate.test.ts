@@ -12,6 +12,8 @@ import {
 import { gateViewOf } from '../useGatedGameState';
 import { readLessonTable } from '../lessonTable';
 import { getLesson, getLessonSetup } from '../lessonHost';
+import { firstBattleGameSetup } from '@/app/learn/lessons/firstBattle/lesson';
+import { LESSONS } from '@/app/learn/lessons/registry';
 
 // Seat 0 is the learner (player id 10), seat 1 the scripted seat (id 20).
 const cards: Record<string, { zone: string; ownerSeat: 0 | 1 }> = {
@@ -236,16 +238,31 @@ describe('reading the table', () => {
 });
 
 describe('hosting a lesson', () => {
-  it('knows first-battle, and nothing else', () => {
-    expect(getLesson('first-battle')?.id).toBe('first-battle');
-    for (const id of ['nope', '', 'constructor', 'toString', '__proto__']) {
+  const ids = LESSONS.map((e) => e.lesson.id);
+
+  it('knows every registered lesson by its id, first-battle first', () => {
+    expect(ids[0]).toBe('first-battle');
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const { lesson } of LESSONS) {
+      expect(getLesson(lesson.id)).toBe(lesson);
+      expect(getLessonSetup(lesson.id)?.lessonId).toBe(lesson.id);
+    }
+  });
+
+  it('knows no other id', () => {
+    for (const id of ['nope', '', 'constructor', 'toString', '__proto__', 'length', '0', 'first-battle ', 'First-Battle']) {
+      expect(ids, id).not.toContain(id);
       expect(getLesson(id), id).toBeNull();
       expect(getLessonSetup(id), id).toBeNull();
     }
   });
 
-  it('has a setup the server will accept for first-battle', () => {
-    const setup = getLessonSetup('first-battle')!;
+  it('builds for first-battle the setup its own script gives', () => {
+    expect(getLessonSetup('first-battle')).toEqual(firstBattleGameSetup());
+  });
+
+  it.each(ids)('has a setup the server will accept for %s', (id) => {
+    const setup = getLessonSetup(id)!;
     for (const deckData of [setup.deckDataLearner, setup.deckDataOpponent]) {
       const deck = JSON.parse(deckData) as Array<{ cardName: string; cardSet: string; cardImgFile: string }>;
       // The caps in spacetimedb/src/lessonGame.ts.
@@ -262,5 +279,7 @@ describe('hosting a lesson', () => {
     expect(setup.handSizeLearner).toBeLessThanOrEqual(16);
     expect(setup.handSizeOpponent).toBeLessThanOrEqual(16);
     expect(setup.lessonId.length).toBeLessThanOrEqual(40);
+    // The game server seats the learner at 0.
+    expect(getLesson(id)!.learnerSeat).toBe(0);
   });
 });
