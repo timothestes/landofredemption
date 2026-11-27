@@ -251,6 +251,10 @@ export function LessonLayer({ lessonId, gameState, actions, canvas, setGate, end
   if (!lesson) return null;
   const completeStep = lesson.steps.find((s) => s.kind === 'complete');
   const showTutor = tutor !== null && !leaveAsked;
+  // Tim shakes his head at a refused move, and hops at the first line after
+  // the learner has done what a step asked.
+  const justDid = lesson.steps[(out?.progress.stepIndex ?? 0) - 1]?.kind === 'do' && out?.progress.bubbleIndex === 0;
+  const reaction = runner.lineKey !== 'line' ? 'oops' : justDid && status !== 'stopped' ? 'cheer' : undefined;
 
   return (
     <>
@@ -261,6 +265,7 @@ export function LessonLayer({ lessonId, gameState, actions, canvas, setGate, end
           key={runner.lineKey}
           text={tutor.text}
           mood={tutor.mood}
+          reaction={reaction}
           targetRect={targetRect}
           avoidRects={chooserSheet ? [chooserSheet] : keepClear}
           bounds={bubbleArea ?? null}

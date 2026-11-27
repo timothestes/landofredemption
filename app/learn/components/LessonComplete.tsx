@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { DOCS } from '@/lib/resources';
 import { markLessonDone } from '../lessonProgress';
 import BaboonyTim from './BaboonyTim';
+import { planSpeech } from './baboonyTimMotion';
 import { isCompactViewport } from './tutorBubblePlacement';
 import { useViewportSize } from './useViewportSize';
 
@@ -120,9 +121,9 @@ export default function LessonComplete({
 
   // He says his line, then stands and blinks.
   useEffect(() => {
-    const id = setTimeout(() => setTalking(false), 1600);
+    const id = setTimeout(() => setTalking(false), planSpeech(line).durationMs);
     return () => clearTimeout(id);
-  }, []);
+  }, [line]);
 
   return (
     <div
@@ -157,7 +158,7 @@ export default function LessonComplete({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 12 : 20 }}>
-          <BaboonyTim variant="standing" talking={talking} size={compact ? 64 : 120} />
+          <BaboonyTim variant="standing" talking={talking} saying={line} gesture="dance" size={compact ? 64 : 120} />
           <div style={{ minWidth: 0 }}>
             <p style={LABEL}>Lesson complete</p>
             <h2

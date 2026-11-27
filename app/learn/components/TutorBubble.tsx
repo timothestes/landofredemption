@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import BaboonyTim, { type TimMood } from './BaboonyTim';
+import { charsShownAt, planSpeech } from './baboonyTimMotion';
 import { isCompactViewport, placeTutorBubble, type Rect } from './tutorBubblePlacement';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { useViewportSize } from './useViewportSize';
@@ -13,8 +14,7 @@ export const TUTOR_BUBBLE_Z = 850;
 /** The play table's turn bar, which the bubble sits under when no `bounds` is given. */
 const TURN_BAR_PX = 48;
 
-/** The text appears this many characters at a time, this often: about 50 a second. */
-const TYPE_CHARS = 3;
+/** The text on screen is brought up to date this often. How fast it appears is in planSpeech. */
 const TYPE_MS = 60;
 
 export interface TutorBubbleProps {
@@ -36,6 +36,12 @@ export interface TutorBubbleProps {
   /** Default "Next". */
   nextLabel?: string;
   /**
+   * How Tim takes the line: `cheer` when the learner has just done what was
+   * asked, `oops` when a move was refused. Left out, he gives a small pop, as
+   * he does for every new line.
+   */
+  reaction?: 'cheer' | 'oops';
+  /**
    * For the one moment the table puts a full-screen sheet up (the soul
    * chooser on a phone): sit above it, and squeeze into whatever strip it
    * leaves. `zIndex` defaults to TUTOR_BUBBLE_Z; `margin` and `clearance` to
@@ -56,9 +62,12 @@ function useTypedText(text: string, instant: boolean) {
   }
   const done = instant || count >= text.length;
 
+  // The same plan times Tim's mouth and his bob, so the words appear as he says them.
   useEffect(() => {
     if (done) return;
-    const id = setInterval(() => setCount((c) => c + TYPE_CHARS), TYPE_MS);
+    const plan = planSpeech(text);
+    const start = performance.now();
+    const id = setInterval(() => setCount(charsShownAt(plan, performance.now() - start)), TYPE_MS);
     return () => clearInterval(id);
   }, [done, text]);
 
@@ -79,6 +88,7 @@ export default function TutorBubble({
   bounds = null,
   onNext,
   nextLabel = 'Next',
+  reaction,
   zIndex = TUTOR_BUBBLE_Z,
   margin,
   clearance,
@@ -159,6 +169,9 @@ export default function TutorBubble({
         variant={compact ? 'head' : 'body'}
         mood={mood}
         talking={!done}
+        saying={text}
+        gesture={reaction ?? 'pop'}
+        gestureKey={text}
         pointing={pointing}
         flip={pointing && targetIsLeft}
         size={compact ? 48 : 96}

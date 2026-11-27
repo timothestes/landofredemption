@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   FRAME_SIZE,
   POINTING_FRAME,
@@ -10,11 +10,22 @@ import {
   type TimMood,
   type TimVariant,
 } from './baboonyTimFrames';
+import {
+  BREATH,
+  GESTURES,
+  MOTION_ORIGIN,
+  leanMotion,
+  mouthTimes,
+  planSpeech,
+  talkMotion,
+  type TimGesture,
+  type TimMotion,
+} from './baboonyTimMotion';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 
-export type { TimMood, TimVariant };
+export type { TimGesture, TimMood, TimVariant };
 
-/** The mouth changes this often while he talks: about three open-and-shut a second. */
+/** With no line to follow, the mouth changes this often: about three open-and-shut a second. */
 const MOUTH_MS = 150;
 const BLINK_MS = 120;
 const BLINK_GAP_MIN_MS = 3000;
@@ -25,8 +36,20 @@ export interface BaboonyTimProps {
   mood?: TimMood;
   /** Moves the mouth. It stops closed the moment this goes false. */
   talking?: boolean;
-  /** Holds the pointing pose. Full body only; the head and standing poses ignore it. */
+  /**
+   * The line he is saying while `talking`. His mouth and his bob follow its
+   * words and stop at its commas and full stops (see planSpeech). Left out,
+   * the mouth opens and shuts at a fixed rate and he does not bob.
+   */
+  saying?: string;
+  /**
+   * Holds the pointing pose (full body only) and leans him towards the thing:
+   * to the viewer's right, or left with `flip`.
+   */
   pointing?: boolean;
+  /** A one-off move. It plays when he appears, and again whenever this or `gestureKey` changes. */
+  gesture?: TimGesture;
+  gestureKey?: string | number;
   /** `body` sits, `head` is the small avatar, `standing` is the full figure. Default `body`. */
   variant?: TimVariant;
   /** Width in CSS pixels; leave it out to size him with `className`. The height follows the frame's shape. */
@@ -37,28 +60,42 @@ export interface BaboonyTimProps {
   style?: CSSProperties;
 }
 
+function play(el: HTMLElement | null, move: TimMotion, options?: KeyframeAnimationOptions) {
+  return el?.animate?.(move.keyframes, { duration: move.durationMs, ...options });
+}
+
 /**
- * Baboony Tim, animated by swapping frames: the mouth while he talks, a blink
- * every few seconds. A change of mood is a hard cut. With reduced motion he
- * holds one frame.
+ * Baboony Tim. His face is animated by swapping drawn frames: the mouth while
+ * he talks, a blink every few seconds. His body is moved by transforms on the
+ * three boxes around the drawing, one job each: one-off gestures, the bob of a
+ * line (or the lean of a point), and breathing. With reduced motion he holds
+ * one frame and does not move.
  */
 export default function BaboonyTim({
   mood = 'excited',
   talking = false,
+  saying,
   pointing = false,
+  gesture,
+  gestureKey,
   variant = 'body',
   size,
   flip = false,
   className,
   style,
 }: BaboonyTimProps) {
-  const reducedMotion = usePrefersReducedMotion();
+  const moving = !usePrefersReducedMotion();
   const holdPointing = pointing && variant === 'body';
-  const animate = !reducedMotion && !holdPointing;
+  // The pointing pose is one drawing: no mouth to move, no eyes to shut.
+  const animate = moving && !holdPointing;
   const speaking = talking && animate;
+  const plan = useMemo(() => (saying ? planSpeech(saying) : null), [saying]);
 
   const [mouthOpen, setMouthOpen] = useState(false);
   const [eyesClosed, setEyesClosed] = useState(false);
+  const gestureRef = useRef<HTMLSpanElement | null>(null);
+  const poseRef = useRef<HTMLSpanElement | null>(null);
+  const breathRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
     void preloadBaboonyTim([variant]);
@@ -67,9 +104,13 @@ export default function BaboonyTim({
   useEffect(() => {
     if (!speaking) return;
     setMouthOpen(true);
-    const id = setInterval(() => setMouthOpen((open) => !open), MOUTH_MS);
-    return () => clearInterval(id);
-  }, [speaking]);
+    if (!plan) {
+      const id = setInterval(() => setMouthOpen((open) => !open), MOUTH_MS);
+      return () => clearInterval(id);
+    }
+    const timers = mouthTimes(plan).map(({ atMs, open }) => setTimeout(() => setMouthOpen(open), atMs));
+    return () => timers.forEach(clearTimeout);
+  }, [speaking, plan]);
 
   useEffect(() => {
     if (!animate) return;
@@ -91,6 +132,31 @@ export default function BaboonyTim({
     };
   }, [animate]);
 
+  // He breathes for as long as he is on screen.
+  useEffect(() => {
+    if (!moving) return;
+    const breath = play(breathRef.current, BREATH, { iterations: Infinity });
+    return () => breath?.cancel();
+  }, [moving]);
+
+  // Talking, he bobs to the line. Pointing, he leans towards the thing and stays there.
+  useEffect(() => {
+    if (!moving) return;
+    const move =
+      speaking && plan
+        ? play(poseRef.current, talkMotion(plan, variant))
+        : pointing
+          ? play(poseRef.current, leanMotion(variant, flip ? -1 : 1), { fill: 'forwards' })
+          : undefined;
+    return () => move?.cancel();
+  }, [moving, speaking, plan, pointing, flip, variant]);
+
+  useEffect(() => {
+    if (!moving || !gesture) return;
+    const move = play(gestureRef.current, GESTURES[gesture]);
+    return () => move?.cancel();
+  }, [moving, gesture, gestureKey]);
+
   const src = holdPointing
     ? POINTING_FRAME
     : pickFrame(frameSetFor(variant, mood), {
@@ -100,30 +166,46 @@ export default function BaboonyTim({
       });
 
   const frame = FRAME_SIZE[variant];
+  const box: CSSProperties = { display: 'block', transformOrigin: MOTION_ORIGIN[variant] };
 
   return (
-    // A plain img: the frames are already sized, and an optimizer URL would not
-    // match what preloadBaboonyTim loaded.
-    <img
-      src={src}
-      alt=""
-      aria-hidden
-      draggable={false}
-      decoding="sync"
-      width={frame.width}
-      height={frame.height}
+    <span
+      ref={gestureRef}
       className={className}
+      // A tap on him gets a wiggle. He is not a control: it does nothing else.
+      onClick={moving ? () => play(gestureRef.current, GESTURES.wiggle) : undefined}
       style={{
-        display: 'block',
+        ...box,
         // No size given: the width comes from className, or the file's own size.
         width: size,
-        height: 'auto',
-        aspectRatio: `${frame.width} / ${frame.height}`,
+        maxWidth: size === undefined ? frame.width : undefined,
         flexShrink: 0,
-        userSelect: 'none',
-        transform: flip ? 'scaleX(-1)' : undefined,
         ...style,
       }}
-    />
+    >
+      <span ref={poseRef} style={box}>
+        <span ref={breathRef} style={box}>
+          {/* A plain img: the frames are already sized, and an optimizer URL would
+              not match what preloadBaboonyTim loaded. */}
+          <img
+            src={src}
+            alt=""
+            aria-hidden
+            draggable={false}
+            decoding="sync"
+            width={frame.width}
+            height={frame.height}
+            style={{
+              display: 'block',
+              width: '100%',
+              height: 'auto',
+              aspectRatio: `${frame.width} / ${frame.height}`,
+              userSelect: 'none',
+              transform: flip ? 'scaleX(-1)' : undefined,
+            }}
+          />
+        </span>
+      </span>
+    </span>
   );
 }

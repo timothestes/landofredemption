@@ -119,6 +119,7 @@ export default function DevPreview({ initialView }: { initialView: DevView }) {
   const [hasTarget, setHasTarget] = useState(true);
   const [battleOpen, setBattleOpen] = useState(false);
   const [replay, setReplay] = useState(0);
+  const [reaction, setReaction] = useState<'' | 'cheer' | 'oops'>('');
   const [pos, setPos] = useState({ x: 120, y: 90 });
   const drag = useRef<{ dx: number; dy: number } | null>(null);
 
@@ -176,6 +177,14 @@ export default function DevPreview({ initialView }: { initialView: DevView }) {
               </select>
             </label>
             <label style={CONTROL}>
+              Reaction
+              <select data-dev="reaction" value={reaction} onChange={(e) => setReaction(e.target.value as typeof reaction)} style={FIELD}>
+                <option value="">new line</option>
+                <option value="cheer">cheer</option>
+                <option value="oops">oops</option>
+              </select>
+            </label>
+            <label style={CONTROL}>
               <input data-dev="next" type="checkbox" checked={hasNext} onChange={(e) => setHasNext(e.target.checked)} />
               Next button
             </label>
@@ -225,6 +234,7 @@ export default function DevPreview({ initialView }: { initialView: DevView }) {
             key={`${mood}-${replay}`}
             text={LINES[mood]}
             mood={mood}
+            reaction={reaction || undefined}
             targetRect={hasTarget ? targetRect : null}
             avoidRects={battleOpen ? [handRect, battleRect] : [handRect]}
             onNext={hasNext ? () => setMood(MOODS[(MOODS.indexOf(mood) + 1) % MOODS.length]) : undefined}
