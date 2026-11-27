@@ -193,9 +193,10 @@ describe('first-battle lesson: the whole script', () => {
     ]);
     expect(namesIn(model, 'land-of-bondage', OPPONENT)).toEqual([]);
     expect(namesIn(model, 'land-of-bondage', LEARNER)).toHaveLength(2);
-    expect(namesIn(model, 'territory', LEARNER).sort()).toEqual(['Egyptian Charioteers', 'Samson', 'Son of God', 'Tall Egyptian']);
+    expect(namesIn(model, 'territory', LEARNER).sort()).toEqual(['Egyptian Charioteers', 'Samson', 'Tall Egyptian']);
+    // A Dominant is discarded once it has been played.
     expect(namesIn(model, 'discard', LEARNER).sort()).toEqual([
-      "Ehud's Dagger", 'Honey from a Lion', "Pharaoh's Butler", "Pharaoh's Horsemen", 'Strength',
+      "Ehud's Dagger", 'Honey from a Lion', "Pharaoh's Butler", "Pharaoh's Horsemen", 'Son of God', 'Strength',
     ]);
     expect(namesIn(model, 'territory', OPPONENT).sort()).toEqual(['Hushai', 'Joab']);
     expect(namesIn(model, 'discard', OPPONENT).sort()).toEqual([

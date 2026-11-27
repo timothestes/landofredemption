@@ -683,18 +683,31 @@ export const firstBattleLesson: Lesson = {
       ],
     },
     {
+      id: 'discard-dominant',
+      kind: 'do',
+      bubble: tim('question', 'A Dominant is used once. Put Son of God in your discard pile.', atCard(sonOfGod)),
+      allow: { moves: [{ card: sonOfGod, from: myTerritory, to: myDiscard }] },
+      expect: [{ type: 'cardInZone', card: sonOfGod, zone: 'discard', seat: LEARNER }],
+      notThatOne: [
+        'Not quite. Son of God has done its work, so put it in your discard pile.',
+        'Take Son of God from your territory and put it in your discard pile.',
+        'Try again. Son of God, from your territory to your discard pile.',
+      ],
+    },
+    {
       id: 'hand-limit',
       kind: 'say',
       bubbles: [
         tim('happy', 'Four souls! One more wins the game.', atZone('land-of-redemption', LEARNER)),
-        tim('happy', 'You may keep eight cards at the end of your turn. You hold nine, so one has to go.', atZone('hand', LEARNER)),
+        tim('happy', 'You may keep eight cards at the end of your turn. You hold nine, which is one too many.', atZone('hand', LEARNER)),
+        tim('happy', 'You can put a character in your territory, or discard a card. Pharaoh\'s Butler is your weakest, so let him go.', atCard(butler)),
       ],
     },
     {
       id: 'discard-down',
       kind: 'do',
       phase: 'discard',
-      bubble: tim('question', 'Pharaoh\'s Butler is your weakest card. Put him in your discard pile.', atCard(butler)),
+      bubble: tim('question', 'Put Pharaoh\'s Butler in your discard pile.', atCard(butler)),
       allow: { moves: [{ card: butler, from: myHand, to: myDiscard }] },
       expect: [{ type: 'cardInZone', card: butler, zone: 'discard', seat: LEARNER }],
       notThatOne: [
@@ -791,8 +804,9 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('sad', 'The Giant is 6 / 12. Samson\'s 10 cannot reach 12, and the Giant\'s 6 cannot reach Samson\'s 10.', atCard(giant)),
-        tim('sad', 'Nobody is defeated. That is a stalemate, and a stalemate rescues nothing.'),
-        tim('happy', 'But you just drew Ehud\'s Dagger. It is a gold enhancement, and enhancements can have special abilities too.', atCard(dagger)),
+        tim('sad', 'Neither can defeat the other. That is a stalemate, and a stalemate rescues nothing.'),
+        tim('question', 'In a stalemate, the player who did not play the last card may play next. They played the Giant, so that is you.'),
+        tim('happy', 'And you just drew Ehud\'s Dagger. It is a gold enhancement, and enhancements can have special abilities too.', atCard(dagger)),
         tim('happy', 'Under its picture it says: Discard an evil character.', atCard(dagger)),
       ],
     },
@@ -811,7 +825,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'ability-works',
       kind: 'opponent',
-      bubble: tim('happy', 'The card says discard an Evil Character, so your opponent has to discard the Giant!'),
+      bubble: tim('happy', 'You played the card, so you choose which Evil Character: the Giant. He goes to their discard pile!'),
       actions: [{ type: 'discard', card: giant }],
     },
     {
