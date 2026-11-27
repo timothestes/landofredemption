@@ -45,6 +45,8 @@ export type DriverAction =
   | { type: 'block'; cardId: string; at?: TablePos }
   | { type: 'playEnhancement'; cardId: string; seat: Seat; at?: TablePos }
   | { type: 'discard'; cardId: string; seat: Seat }
+  /** A card already in `seat`'s territory slides to another spot in it. */
+  | { type: 'arrange'; cardId: string; seat: Seat; at: TablePos }
   /** The opponent attacked and won. */
   | { type: 'claimBattle' }
   /** The opponent lost: as the attacker it ends the battle, as the defender it owes a soul. */
@@ -113,6 +115,8 @@ export function planAction(action: DriverAction): ReducerCall[] {
     case 'discard':
       // A pile has no positions.
       return [call('moveCard', action.cardId, 'discard', '', '', action.seat)];
+    case 'arrange':
+      return [call('moveCard', action.cardId, 'territory', String(action.at.x), String(action.at.y), action.seat)];
     case 'claimBattle':
       return [call('resolveBattle')];
     case 'concedeBattle':

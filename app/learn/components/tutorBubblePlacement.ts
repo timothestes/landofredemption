@@ -1,4 +1,11 @@
 // Where Baboony Tim's speech bubble sits. Pure, so it is tested in node.
+//
+// Two things decide it. He never sits on something the learner needs to see
+// (his target, the cards on the table, the hands, the piles), and when he is
+// pointing at something he sits right beside it, with his own end of the box
+// (not his words) nearest to it. With nothing to point at he stays where he
+// is, and before his first line he sits as near the upper left as the cards
+// there allow.
 
 /** A box in page coordinates. A DOMRect fits. */
 export interface Rect {
@@ -8,55 +15,69 @@ export interface Rect {
   height: number;
 }
 
+/** Which end of the box Tim is at. */
+export type BubbleSide = 'left' | 'right';
+
 export type BubbleSpot =
-  | 'top-left'
-  | 'top-right'
-  | 'bottom-right'
-  | 'bottom-left'
-  | 'middle-left'
-  | 'middle-right'
-  /** None of the usual spots was clear: a free strip beside something being kept clear. */
-  | 'gap';
+  /** Beside the thing he is pointing at. */
+  | 'beside-target'
+  /** Nothing to point at and nowhere to stay: the upper left, or as near it as is clear. */
+  | 'home'
+  /** Where he already was. */
+  | 'stay';
 
 export interface BubblePlacementInput {
   /** The area the bubble may use: the table, below the turn bar. */
   bounds: Rect;
-  /** The bubble's own measured size. */
+  /** The bubble's own measured size: Tim and his balloon together. */
   bubble: { width: number; height: number };
   /** What the bubble is pointing at, or null when it points at nothing. */
   target: Rect | null;
-  /** Things it must not cover: the learner's hand, the open battle zone. */
+  /** Things it must not cover: cards on the table, the hands, the piles, the open battle zone. */
   avoid: Rect[];
   /** Gap kept from the edges of `bounds`. Default 12. */
   margin?: number;
   /** Gap kept around the target and the avoided boxes. Default 8. */
   clearance?: number;
+  /**
+   * How wide Tim is at his end of the box. It is that end which is brought
+   * next to the target. Default: the whole box counts as him.
+   */
+  timWidth?: number;
+  /**
+   * `near` (the default): Tim takes whichever end of the box is nearer the
+   * target. `left`: he is always at the left end (the head on a phone, which
+   * has no arm to point with).
+   */
+  timSide?: 'near' | 'left';
+  /**
+   * Where the box is now, if it is on screen. He does not hop between two
+   * spots that are about as good, and with no target he stays put unless
+   * something he must not cover has moved under him.
+   */
+  previous?: { left: number; top: number } | null;
 }
 
 export interface BubblePlacement {
   spot: BubbleSpot;
   left: number;
   top: number;
+  /** The end of the box Tim should be at. Null with no target: he keeps the end he had. */
+  side: BubbleSide | null;
   /** True when no spot was clear and this is the one that covers least. */
   cramped: boolean;
 }
 
-/**
- * Home is the upper left, under the turn bar. When the target or an avoided
- * box is under a spot, the next one is tried: across to the upper right first,
- * then the lower corners, then the middle of either side.
- */
-const SPOT_ORDER: Exclude<BubbleSpot, 'gap'>[] = [
-  'top-left',
-  'top-right',
-  'bottom-right',
-  'bottom-left',
-  'middle-left',
-  'middle-right',
-];
-
+/** Spots are tried this far apart, as well as the ones that touch the target. */
+const GRID_PX = 16;
 /** Covering the target is far worse than covering an avoided box. */
 const TARGET_WEIGHT = 1000;
+/** One square pixel over an avoided box costs as much as this many pixels of distance. */
+const AVOID_WEIGHT = 40;
+/** A spot directly above or below the target is this much "further" than one beside it: his arm points sideways. */
+const VERTICAL_WEIGHT = 1.5;
+/** A new spot has to be better than the current one by more than this many pixels to be worth a move. */
+const STAY_PX = 32;
 
 function overlapArea(a: Rect, b: Rect): number {
   const w = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
@@ -68,65 +89,122 @@ function grow(rect: Rect, by: number): Rect {
   return { left: rect.left - by, top: rect.top - by, width: rect.width + by * 2, height: rect.height + by * 2 };
 }
 
+/** How far apart two boxes are, with the up-and-down part counted for more. 0 when they touch or overlap. */
+function gapBetween(a: Rect, b: Rect): number {
+  const dx = Math.max(0, b.left - (a.left + a.width), a.left - (b.left + b.width));
+  const dy = Math.max(0, b.top - (a.top + a.height), a.top - (b.top + b.height));
+  return Math.hypot(dx, dy * VERTICAL_WEIGHT);
+}
+
+function steps(from: number, to: number): number[] {
+  const out: number[] = [];
+  for (let v = from; v < to; v += GRID_PX) out.push(v);
+  out.push(to);
+  return out;
+}
+
 export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
   const { bounds, bubble, target, avoid } = input;
   const margin = input.margin ?? 12;
   const clearance = input.clearance ?? 8;
+  const timWidth = Math.min(input.timWidth ?? bubble.width, bubble.width);
+  const timSide = input.timSide ?? 'near';
 
   // A bubble wider or taller than the bounds is pinned to the top left corner.
   const minLeft = bounds.left + margin;
   const minTop = bounds.top + margin;
   const maxLeft = Math.max(minLeft, bounds.left + bounds.width - margin - bubble.width);
   const maxTop = Math.max(minTop, bounds.top + bounds.height - margin - bubble.height);
-  const midTop = Math.max(minTop, bounds.top + (bounds.height - bubble.height) / 2);
-
-  const corner: Record<Exclude<BubbleSpot, 'gap'>, { left: number; top: number }> = {
-    'top-left': { left: minLeft, top: minTop },
-    'top-right': { left: maxLeft, top: minTop },
-    'bottom-right': { left: maxLeft, top: maxTop },
-    'bottom-left': { left: minLeft, top: maxTop },
-    'middle-left': { left: minLeft, top: midTop },
-    'middle-right': { left: maxLeft, top: midTop },
-  };
+  const clampLeft = (left: number) => Math.min(maxLeft, Math.max(minLeft, left));
+  const clampTop = (top: number) => Math.min(maxTop, Math.max(minTop, top));
 
   const keepOffTarget = target ? grow(target, clearance) : null;
   const keepOff = avoid.map((rect) => grow(rect, clearance));
+  const previous = input.previous ? { left: clampLeft(input.previous.left), top: clampTop(input.previous.top) } : null;
+  // With nothing to point at, he wants to be where he is, or else at home.
+  const anchor = previous ?? { left: minLeft, top: minTop };
 
-  const costAt = (left: number, top: number): number => {
+  const covered = (left: number, top: number): number => {
     const box: Rect = { left, top, width: bubble.width, height: bubble.height };
     return (
       (keepOffTarget ? overlapArea(box, keepOffTarget) * TARGET_WEIGHT : 0) +
-      keepOff.reduce((sum, rect) => sum + overlapArea(box, rect), 0)
+      keepOff.reduce((sum, rect) => sum + overlapArea(box, rect) * AVOID_WEIGHT, 0)
     );
   };
 
-  let best: BubblePlacement | null = null;
-  let bestCost = Infinity;
-  for (const spot of SPOT_ORDER) {
-    const { left, top } = corner[spot];
-    const cost = costAt(left, top);
-    if (cost === 0) return { spot, left, top, cramped: false };
-    if (cost < bestCost) {
-      bestCost = cost;
-      best = { spot, left, top, cramped: true };
+  /** How far Tim's end of a box at (left, top) is from the target, and which end that is. */
+  const reach = (left: number, top: number): { distance: number; side: BubbleSide } => {
+    const end = (side: BubbleSide): Rect => ({
+      left: side === 'left' ? left : left + bubble.width - timWidth,
+      top,
+      width: timWidth,
+      height: bubble.height,
+    });
+    const fromLeft = gapBetween(end('left'), target!);
+    if (timSide === 'left') return { distance: fromLeft, side: 'left' };
+    const fromRight = gapBetween(end('right'), target!);
+    if (fromLeft !== fromRight) return fromLeft < fromRight ? { distance: fromLeft, side: 'left' } : { distance: fromRight, side: 'right' };
+    // Level: the end on the target's side of the box.
+    const targetIsLeft = target!.left + target!.width / 2 < left + bubble.width / 2;
+    return { distance: fromLeft, side: targetIsLeft ? 'left' : 'right' };
+  };
+
+  const score = (left: number, top: number) => {
+    const over = covered(left, top);
+    if (target) {
+      const { distance, side } = reach(left, top);
+      return { cost: over + distance, over, side: side as BubbleSide | null };
     }
+    return { cost: over + Math.hypot(left - anchor.left, top - anchor.top), over, side: null };
+  };
+
+  const lefts = steps(minLeft, maxLeft);
+  const tops = steps(minTop, maxTop);
+  // The spots that just clear something, which the grid would only come near:
+  // on a phone the one free strip can be a few pixels taller than the bubble.
+  for (const rect of keepOff) {
+    lefts.push(clampLeft(rect.left - bubble.width), clampLeft(rect.left + rect.width));
+    tops.push(clampTop(rect.top - bubble.height), clampTop(rect.top + rect.height));
+  }
+  if (keepOffTarget) {
+    // The spots that touch the target, which the grid would only come near.
+    const right = keepOffTarget.left + keepOffTarget.width;
+    const bottom = keepOffTarget.top + keepOffTarget.height;
+    const middleX = keepOffTarget.left + keepOffTarget.width / 2;
+    lefts.push(
+      clampLeft(keepOffTarget.left - bubble.width),
+      clampLeft(right),
+      clampLeft(middleX - timWidth / 2),
+      clampLeft(middleX - bubble.width + timWidth / 2),
+    );
+    tops.push(
+      clampTop(keepOffTarget.top - bubble.height),
+      clampTop(bottom),
+      clampTop(keepOffTarget.top + keepOffTarget.height / 2 - bubble.height / 2),
+    );
   }
 
-  // No usual spot is clear (a phone held sideways with a battle open leaves
-  // little room). Look for a gap right beside something being kept clear, at
-  // either side of the table, and take the highest one.
-  const boxes = keepOffTarget ? [keepOffTarget, ...keepOff] : keepOff;
-  const tops = boxes
-    .flatMap((rect) => [rect.top - bubble.height, rect.top + rect.height])
-    .filter((top) => top >= minTop && top <= maxTop)
-    .sort((a, b) => a - b);
+  let best = { left: minLeft, top: minTop, ...score(minLeft, minTop) };
   for (const top of tops) {
-    for (const left of [minLeft, maxLeft]) {
-      if (costAt(left, top) === 0) return { spot: 'gap', left, top, cramped: false };
+    for (const left of lefts) {
+      const s = score(left, top);
+      if (s.cost < best.cost) best = { left, top, ...s };
     }
   }
 
-  return best!;
+  if (previous) {
+    const stay = score(previous.left, previous.top);
+    if (stay.cost <= best.cost + STAY_PX) {
+      return { spot: 'stay', left: previous.left, top: previous.top, side: stay.side, cramped: stay.over > 0 };
+    }
+  }
+  return {
+    spot: target ? 'beside-target' : 'home',
+    left: best.left,
+    top: best.top,
+    side: best.side,
+    cramped: best.over > 0,
+  };
 }
 
 /**

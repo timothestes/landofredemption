@@ -42,6 +42,8 @@ export interface BaboonyTimProps {
    * the mouth opens and shuts at a fixed rate and he does not bob.
    */
   saying?: string;
+  /** Holds his mouth open, as in a laugh, for as long as it is true. */
+  mouthOpen?: boolean;
   /**
    * Holds the pointing pose (full body only) and leans him towards the thing:
    * to the viewer's right, or left with `flip`.
@@ -75,6 +77,7 @@ export default function BaboonyTim({
   mood = 'happy',
   talking = false,
   saying,
+  mouthOpen: holdMouthOpen = false,
   pointing = false,
   gesture,
   gestureKey,
@@ -160,8 +163,8 @@ export default function BaboonyTim({
   const src = holdPointing
     ? POINTING_FRAME
     : pickFrame(frameSetFor(variant, mood), {
-        talking: speaking,
-        mouthOpen: speaking && mouthOpen,
+        talking: speaking || (holdMouthOpen && animate),
+        mouthOpen: (speaking && mouthOpen) || (holdMouthOpen && animate),
         eyesClosed: animate && eyesClosed,
       });
 

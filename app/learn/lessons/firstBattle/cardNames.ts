@@ -24,6 +24,8 @@ export const CARD_NAMES = {
   EGYPTIAN_HARVESTERS: 'Egyptian Harvesters',
   EGYPTIAN_SOOTHSAYERS: 'Egyptian Soothsayers',
   PHARAOH: 'Pharaoh, Hard Hearted',
+  // An evil enhancement that is numbers only (3 / 3, no ability).
+  PALE_GREEN_ENHANCEMENT: 'Ruthless',
   SON_OF_GOD: 'Son of God',
 
   // The opponent: purple mighty men, with black Philistines to block.
@@ -45,6 +47,8 @@ export const CARD_NAMES = {
   ISHBIBENOB: 'Ishbibenob',
   COME_AND_FIGHT: 'Come and Fight',
   NO_BLACKSMITHS: 'No Blacksmiths in Israel',
+  ISHBIBENOBS_SPEAR: "Ishbibenob's Spear",
+  ROYAL_PARADE: 'Royal Parade',
 
   LOST_SOUL_PRISONER: 'Lost Soul "Prisoner" [Isaiah 42:7]',
   LOST_SOUL_SHUT_DOOR: 'Lost Soul "Shut Door" [Luke 13:25]',

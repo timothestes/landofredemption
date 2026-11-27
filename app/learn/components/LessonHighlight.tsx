@@ -74,6 +74,16 @@ export function measureLessonTarget(target: ResolvedTarget | null, canvas: Lesso
     return box.width > 0 && box.height > 0 ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;
   }
   if (!canvas) return null;
+  if (target.kind === 'cards') {
+    // One box around every one of the cards that is drawn on the table.
+    const rects = target.cardIds.flatMap((id) => canvas.getCardRect(id) ?? []);
+    if (rects.length === 0) return null;
+    const left = Math.min(...rects.map((r) => r.x));
+    const top = Math.min(...rects.map((r) => r.y));
+    const right = Math.max(...rects.map((r) => r.x + r.width));
+    const bottom = Math.max(...rects.map((r) => r.y + r.height));
+    return { left: left - window.scrollX, top: top - window.scrollY, width: right - left, height: bottom - top };
+  }
   const rect =
     target.kind === 'card' ? canvas.getCardRect(target.cardId)
       : target.kind === 'battleTotals' ? canvas.getBattleTotalsRect()

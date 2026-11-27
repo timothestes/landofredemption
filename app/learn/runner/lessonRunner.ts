@@ -153,6 +153,8 @@ export interface TutorLine {
 
 export type ResolvedTarget =
   | { kind: 'card'; cardId: string; card: CardRef }
+  /** The ones of the cards that are on the table, at least one. */
+  | { kind: 'cards'; cardIds: string[] }
   | { kind: 'zone'; zone: LessonZone; seat: Seat }
   | { kind: 'control'; control: LessonControl }
   | { kind: 'battleTotals' };
@@ -268,6 +270,10 @@ function isMet(expectation: Expectation, table: TableSnapshot, cards: CardIndex)
 
 function resolveTarget(target: LessonTarget | undefined, cards: CardIndex): ResolvedTarget | null {
   if (!target) return null;
+  if (target.kind === 'cards') {
+    const cardIds = target.cards.flatMap((ref) => cards.get(refKey(ref.seat, ref.name))?.id ?? []);
+    return cardIds.length > 0 ? { kind: 'cards', cardIds } : null;
+  }
   if (target.kind !== 'card') return target;
   const c = cards.get(refKey(target.card.seat, target.card.name));
   return c ? { kind: 'card', cardId: c.id, card: target.card } : null;
@@ -486,6 +492,11 @@ function resolveAction(action: OpponentAction, cards: CardIndex): DriverAction |
       const cardId = id(action.card);
       return cardId ? { type: 'discard', cardId, seat: action.card.seat } : null;
     }
+    case 'arrange': {
+      const c = cards.get(refKey(action.card.seat, action.card.name));
+      // Only a card that is in a territory: this must never pull one out of a hand or a pile.
+      return c && c.zone === 'territory' ? { type: 'arrange', cardId: c.id, seat: c.ownerSeat, at: action.at } : null;
+    }
     case 'chooseSoul': {
       const cardId = id(action.soul);
       return cardId ? { type: 'chooseSoul', cardId } : null;
@@ -512,6 +523,13 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
       return zoneOf(action.card) === 'battle';
     case 'discard':
       return zoneOf(action.card) === 'discard';
+    case 'arrange': {
+      const c = cards.get(refKey(action.card.seat, action.card.name));
+      return (
+        !!c && c.zone === 'territory' && c.posX !== null && c.posY !== null &&
+        Math.abs(c.posX - action.at.x) < 0.005 && Math.abs(c.posY - action.at.y) < 0.005
+      );
+    }
     case 'chooseSoul':
       return zoneOf(action.soul) === 'land-of-redemption';
     case 'claimBattle':

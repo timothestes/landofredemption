@@ -101,11 +101,24 @@ export interface ZoneRef {
 
 export type LessonTarget =
   | { kind: 'card'; card: CardRef }
+  /** Several cards lying together (the three cards just drawn): one ring around them all. */
+  | { kind: 'cards'; cards: CardRef[] }
   | { kind: 'zone'; zone: LessonZone; seat: Seat }
   | { kind: 'control'; control: LessonControl }
   /** The two numbers at the foot of an open battle: each side's strength and
    *  toughness added up, the opponent's left of the middle and the learner's right. */
   | { kind: 'battleTotals' };
+
+/**
+ * Small pictures a line can carry in its text: the icon printed in the corner
+ * box of a Hero (a cross) or an Evil Character (a dragon). Each is one
+ * character of the text, so it types out with the words around it; the speech
+ * balloon draws the picture in its place (see TutorBubble).
+ */
+export const LINE_ICONS = {
+  hero: { char: '', src: '/filter-icons/Hero.png', alt: 'cross icon' },
+  evilCharacter: { char: '', src: '/filter-icons/Evil Character.png', alt: 'dragon icon' },
+} as const;
 
 /** One speech bubble: one or two short sentences. */
 export interface Bubble {
@@ -164,6 +177,12 @@ export type OpponentAction =
   /** Without `at`, the enhancement lands beside the character it is played on. */
   | { type: 'playEnhancement'; card: CardRef; on: CardRef; at?: TablePos }
   | { type: 'discard'; card: CardRef }
+  /**
+   * Slides a card that is already in a territory to another spot in it, to
+   * keep the table tidy (a blocker back from battle goes to its own row).
+   * Either seat's card. It never changes the card's zone or owner.
+   */
+  | { type: 'arrange'; card: CardRef; at: TablePos }
   /** The opponent attacked and won: the learner now chooses a soul to give up. */
   | { type: 'claimBattle' }
   /**
@@ -219,7 +238,7 @@ export interface OpponentStep extends StepBase {
 export interface CompleteStep extends StepBase {
   kind: 'complete';
   bubble: Bubble;
-  /** What the learner did, four or five short bullets. */
+  /** What the lesson covered, in a few words each: three or four, shown on one line. */
   learned: string[];
   /** One line on how a real game differs. */
   note: string;

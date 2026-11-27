@@ -72,6 +72,12 @@ describe('opponent driver: one action, the reducer calls it becomes', () => {
     expect(await callsFor({ type: 'discard', cardId: '7', seat: 1 })).toEqual([['moveCard', '7', 'discard', '', '', 1]]);
   });
 
+  it('slides a card to another spot in its territory', async () => {
+    expect(await callsFor({ type: 'arrange', cardId: '4', seat: 0, at: { x: 0.03, y: 0.38 } })).toEqual([
+      ['moveCard', '4', 'territory', '0.03', '0.38', 0],
+    ]);
+  });
+
   it('claims a won battle, and concedes a lost one as attacker or as defender', async () => {
     expect(await callsFor({ type: 'claimBattle' })).toEqual([['resolveBattle']]);
     expect(await callsFor({ type: 'concedeBattle', as: 'attacker' })).toEqual([['endBattle']]);

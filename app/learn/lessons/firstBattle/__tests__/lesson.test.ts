@@ -22,7 +22,10 @@ function linesOf(step: Step): string[] {
 
 function refsOf(step: Step): CardRef[] {
   const refs: CardRef[] = [];
-  const target = (t: LessonTarget | undefined) => { if (t && t.kind === 'card') refs.push(t.card); };
+  const target = (t: LessonTarget | undefined) => {
+    if (t && t.kind === 'card') refs.push(t.card);
+    if (t && t.kind === 'cards') refs.push(...t.cards);
+  };
   bubblesOf(step).forEach((b) => {
     target(b.pointAt);
     if (b.preview) refs.push(b.preview);
@@ -33,7 +36,7 @@ function refsOf(step: Step): CardRef[] {
   }
   if (step.kind === 'opponent') {
     for (const a of step.actions) {
-      if (a.type === 'playToTerritory' || a.type === 'discard') refs.push(a.card);
+      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'arrange') refs.push(a.card);
       if (a.type === 'attack') refs.push(a.hero);
       if (a.type === 'block') refs.push(a.character);
       if (a.type === 'playEnhancement') refs.push(a.card, a.on);
@@ -54,8 +57,8 @@ describe('first-battle lesson: the teaching cards', () => {
     expect(new Set(FIRST_BATTLE_CARDS.map((c) => c.name)).size).toBe(FIRST_BATTLE_CARDS.length);
   });
 
-  it('are the 44 cards of the generated file, with types the table understands', () => {
-    expect(FIRST_BATTLE_CARDS).toHaveLength(44);
+  it('are the 47 cards of the generated file, with types the table understands', () => {
+    expect(FIRST_BATTLE_CARDS).toHaveLength(47);
     for (const c of FIRST_BATTLE_CARDS) {
       expect(['Hero', 'Evil Character', 'GE', 'EE', 'Dominant', 'Lost Soul'], c.name).toContain(c.type);
       expect(['Good', 'Evil', 'Neutral'], c.name).toContain(c.alignment);
@@ -82,6 +85,9 @@ describe('first-battle lesson: the teaching cards', () => {
     expect(numbers('Philistine Governors')).toBe('2/4');
     expect(numbers('No Blacksmiths in Israel')).toBe('4/2');
     expect(numbers('The Twelve-Fingered Giant')).toBe('6/12');
+    expect(numbers('Ruthless')).toBe('3/3');
+    expect(numbers('Royal Parade')).toBe('3/3');
+    expect(numbers("Ishbibenob's Spear")).toBe('5/0');
     const brigade = (name: string) => FIRST_BATTLE_CARDS.find((x) => x.name === name)!.brigade;
     expect(brigade('Strength')).toBe(brigade('Samson'));
     expect(brigade('Honey from a Lion')).toBe(brigade('Samson'));
@@ -90,6 +96,11 @@ describe('first-battle lesson: the teaching cards', () => {
     expect(brigade('Come and Fight')).toBe(brigade('Goliath'));
     expect(brigade('No Blacksmiths in Israel')).toBe(brigade('Philistine Governors'));
     expect(brigade('Goliath')).toMatch(/black/i);
+    expect(brigade("Ishbibenob's Spear")).toBe(brigade('Philistine Governors'));
+    expect(brigade('Ruthless')).toBe(brigade("Pharaoh's Horsemen"));
+    expect(brigade('Ruthless')).toMatch(/pale green/i);
+    expect(brigade('Royal Parade')).toBe(brigade('Abishai'));
+    expect(brigade('Royal Parade')).toMatch(/purple/i);
     expect(FIRST_BATTLE_CARDS.find((x) => x.name === 'Son of God')!.type).toBe('Dominant');
   });
 
@@ -101,7 +112,8 @@ describe('first-battle lesson: the teaching cards', () => {
     expect(ability('Egyptian Charioteers')).not.toBe('');
     // The cards whose battles he explains by numbers alone.
     for (const name of ['Samson', 'Goliath', 'Asahel', 'Abishai', 'Tall Egyptian', 'Philistine Governors',
-      'Strength', 'Honey from a Lion', 'Come and Fight', 'No Blacksmiths in Israel', "Pharaoh's Butler"]) {
+      'Strength', 'Honey from a Lion', 'Come and Fight', 'No Blacksmiths in Israel', "Pharaoh's Butler",
+      'Ruthless', 'Royal Parade', "Ishbibenob's Spear"]) {
       expect(ability(name), name).toBe('');
     }
   });
@@ -253,7 +265,8 @@ describe('first-battle lesson: Tim\'s lines', () => {
   it('name the outcome, not the gesture', () => {
     for (const step of steps) {
       for (const line of linesOf(step)) {
-        expect(line, step.id).not.toMatch(/\b(drag|drop|click|tap|press|swipe|hover)/i);
+        // "dragon" (the Evil Character icon) is not a gesture.
+        expect(line, step.id).not.toMatch(/\b(drag(?!on)|drop|click|tap|press|swipe|hover)/i);
       }
     }
   });

@@ -56,6 +56,7 @@ export const EGYPTIAN_CHARIOTEERS = card(N.EGYPTIAN_CHARIOTEERS);
 export const PHARAOHS_HORSEMEN = card(N.PHARAOHS_HORSEMEN);
 export const TALL_EGYPTIAN = card(N.TALL_EGYPTIAN);
 export const PHARAOHS_BUTLER = card(N.PHARAOHS_BUTLER);
+export const PALE_GREEN_ENHANCEMENT = card(N.PALE_GREEN_ENHANCEMENT);
 export const SON_OF_GOD = card(N.SON_OF_GOD);
 
 // The rest of a real hand: cards the learner holds and the script never plays.
@@ -93,6 +94,8 @@ export const PHILISTINE_GOVERNORS = card(N.PHILISTINE_GOVERNORS);
 export const TWELVE_FINGERED_GIANT = card(N.TWELVE_FINGERED_GIANT);
 export const COME_AND_FIGHT = card(N.COME_AND_FIGHT);
 export const NO_BLACKSMITHS = card(N.NO_BLACKSMITHS);
+export const ISHBIBENOBS_SPEAR = card(N.ISHBIBENOBS_SPEAR);
+export const ROYAL_PARADE = card(N.ROYAL_PARADE);
 
 // The rest of its hand. The learner never sees these.
 export const BENAIAH = card(N.BENAIAH);
