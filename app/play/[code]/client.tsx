@@ -777,6 +777,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
       endTurn: () => done(conn.reducers.endTurn({ gameId })),
       moveCardToTopOfDeck: (cardId) =>
         done(conn.reducers.moveCardToTopOfDeck({ gameId, cardInstanceId: BigInt(cardId) })),
+      setNote: (cardId, text) => done(conn.reducers.setNote({ gameId, cardInstanceId: BigInt(cardId), text })),
     };
   }, [conn, gameId]);
 

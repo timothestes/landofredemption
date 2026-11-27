@@ -28,6 +28,7 @@ function recorder(reject?: keyof LessonReducers) {
     setPhase: make('setPhase'),
     endTurn: make('endTurn'),
     moveCardToTopOfDeck: make('moveCardToTopOfDeck'),
+    setNote: make('setNote'),
   };
   return { calls, reducers };
 }
@@ -70,6 +71,30 @@ describe('opponent driver: one action, the reducer calls it becomes', () => {
 
   it('discards to the pile with no position', async () => {
     expect(await callsFor({ type: 'discard', cardId: '7', seat: 1 })).toEqual([['moveCard', '7', 'discard', '', '', 1]]);
+  });
+
+  it('moves a card for an ability: a position in territory and in battle, none in a pile or a hand', async () => {
+    expect(await callsFor({ type: 'moveCard', cardId: '7', toZone: 'territory', toSeat: 0, at: { x: 0.2, y: 0.6 } })).toEqual([
+      ['moveCard', '7', 'territory', '0.2', '0.6', 0],
+    ]);
+    expect(await callsFor({ type: 'moveCard', cardId: '7', toZone: 'territory', toSeat: 0 })).toEqual([
+      ['moveCard', '7', 'territory', String(TERRITORY_SPOT.x), String(TERRITORY_SPOT.y), 0],
+    ]);
+    expect(await callsFor({ type: 'moveCard', cardId: '7', toZone: 'hand', toSeat: 1, at: { x: 0.2, y: 0.6 } })).toEqual([
+      ['moveCard', '7', 'hand', '', '', 1],
+    ]);
+    expect(await callsFor({ type: 'moveCard', cardId: '7', toZone: 'discard', toSeat: 1 })).toEqual([
+      ['moveCard', '7', 'discard', '', '', 1],
+    ]);
+    // Into battle the card stays its owner's (no seat is named), on its owner's half.
+    expect(await callsFor({ type: 'moveCard', cardId: '7', toZone: 'battle', toSeat: null, at: { x: 0.2, y: 0.05 } })).toEqual([
+      ['moveCard', '7', 'battle', '0.5', '0.05', null],
+    ]);
+  });
+
+  it('writes a note on a card, and clears it', async () => {
+    expect(await callsFor({ type: 'setNote', cardId: '7', text: 'Negated' })).toEqual([['setNote', '7', 'Negated']]);
+    expect(await callsFor({ type: 'setNote', cardId: '7', text: '' })).toEqual([['setNote', '7', '']]);
   });
 
   it('claims a won battle, and concedes a lost one as attacker or as defender', async () => {

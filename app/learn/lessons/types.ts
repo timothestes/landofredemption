@@ -29,6 +29,8 @@ export type LessonControl =
   | 'phase-bar'
   | 'win-battle'
   | 'battle-lost'
+  /** "End Battle": the battle closes with no winner and nobody is rescued (a stalemate). */
+  | 'end-battle'
   | 'soul-chooser'
   /** Taking the top card of the learner's own deck: the deck itself, or the Draw button. */
   | 'draw';
@@ -156,14 +158,39 @@ export interface Allowance {
   controls?: LessonControl[];
 }
 
-/** The scripted opponent's vocabulary. */
+/**
+ * The scripted opponent's vocabulary.
+ *
+ * A card put into battle without `at` takes the first free place on its
+ * owner's half, counting out from the middle, so cards never land on top of
+ * each other (see battleSlots.ts). `at` overrides that.
+ */
 export type OpponentAction =
   | { type: 'playToTerritory'; card: CardRef; at?: TablePos }
   | { type: 'attack'; hero: CardRef; at?: TablePos }
   | { type: 'block'; character: CardRef; at?: TablePos }
-  /** Without `at`, the enhancement lands beside the character it is played on. */
+  /** `on` says which character the enhancement is played on. It is for the reader: the card takes the next free place. */
   | { type: 'playEnhancement'; card: CardRef; on: CardRef; at?: TablePos }
   | { type: 'discard'; card: CardRef }
+  /**
+   * Moves a card to a zone on one seat's side, to act out what an ability
+   * does (a hero sent home, a card returned to a hand). Either seat's card.
+   * A card already in that zone is left where it is. Not for decks.
+   *
+   * Without `at`: into battle the card takes the first free place on its
+   * owner's half (`to.seat` is ignored there); into a territory it goes back
+   * to the spot it entered the battle from, if it came from that territory.
+   * A discard pile is always the card's own, whatever `to.seat` says.
+   */
+  | { type: 'moveCard'; card: CardRef; to: { zone: Exclude<LessonZone, 'deck'>; seat: Seat }; at?: TablePos }
+  /**
+   * Writes a short note on a card in play, or clears it with `text: ''`. In a
+   * lesson a card with a note also gets the note stamped across it in large
+   * letters ("Negated"). At most 40 characters. The table drops a note by
+   * itself only when the card leaves play (hand, deck, discard): a card that
+   * goes home to a territory keeps it until the script clears it.
+   */
+  | { type: 'setNote'; card: CardRef; text: string }
   /** The opponent attacked and won: the learner now chooses a soul to give up. */
   | { type: 'claimBattle' }
   /**
@@ -183,6 +210,24 @@ interface StepBase {
    * (on either seat's turn); the learner is never asked to.
    */
   phase?: Phase;
+  /**
+   * What the banner along the top of the battle zone says during this step,
+   * in place of the table's own line. The table works its line out from the
+   * numbers alone ("Initiative: Opponent (losing)"), which is wrong when a
+   * rule other than the numbers decides who may play. Set it on every step
+   * the table's line would be wrong for; a step without it shows the table's.
+   * Keep it as short as the table's own lines: on a phone about 30
+   * characters show between the two sides' cards, and more runs under them.
+   */
+  banner?: string;
+  /**
+   * Characters that leave the battle during this step because a card's
+   * ability says so, not because the numbers have them losing. The lesson
+   * does nothing with this; the whole-script test's battle check reads it
+   * (battleChecks.ts), and fails for any character that leaves an open battle
+   * without either losing by the numbers or being named here.
+   */
+  leavesBattleByAbility?: CardRef[];
 }
 
 /** Tim speaks. Moves on when the learner taps Next on the last bubble. */
@@ -213,6 +258,13 @@ export interface OpponentStep extends StepBase {
   kind: 'opponent';
   bubble?: Bubble;
   actions: OpponentAction[];
+  /**
+   * The actions act out what a card's ability does (the script moves the
+   * cards, whoever's they are) instead of being the opponent's own choice.
+   * The "Opponent is thinking" sign stays off, and the first action follows
+   * the short pause between moves, not the long one before a decision.
+   */
+  abilityEffect?: boolean;
 }
 
 /** The completion screen. */
@@ -269,6 +321,15 @@ export interface TableCard {
   /** Owner-local position, 0 to 1. Null when the row's position is blank. */
   posX: number | null;
   posY: number | null;
+  /** The note written on the card ("Negated"), or '' for none. */
+  note: string;
+  /**
+   * While the card is in battle: the zone it entered from, and its position
+   * there if it had one. '' and nulls anywhere else.
+   */
+  originZone: string;
+  originPosX: number | null;
+  originPosY: number | null;
 }
 
 /**
