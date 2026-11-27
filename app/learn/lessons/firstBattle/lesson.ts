@@ -1,4 +1,4 @@
-// The first-battle lesson: a whole game to five Lost Souls, with both decks in
+// The first-battle lesson: a short game to four Lost Souls, with both decks in
 // dealt order, eight-card opening hands, the steps, and everything BaboonyTim
 // says. This is a draft for the site owner to edit. All wording is here; the
 // runner holds none.
@@ -17,9 +17,11 @@
 //   3  learner   Samson against Goliath: Strength, Come and Fight, Honey. 2 / 0
 //   4  opponent  Abishai attacks; Pharaoh's Horsemen block for their
 //                ability (draw 2) and lose.                              2 / 1
-//   5  learner   Samson beats the Governors; Son of God; hand limit.     4 / 1
-//   6  opponent  Abishai attacks again; Tall Egyptian blocks and wins.
-//   7  learner   A stalemate with the Giant, broken by Ehud's Dagger.    5 / 1
+//   5  learner   Samson beats the Governors; Son of God wins the game.   4 / 1
+//
+// A full game goes to five. The site owner cut this one to four (2026-11-27) to
+// keep the first lesson short; the hand limit, stalemates and an enhancement's
+// ability are left for the next lesson.
 
 import type { Bubble, CardRef, Lesson, LessonCard, LessonControl, LessonTarget, LessonZone, Mood, Seat } from '../types';
 import {
@@ -87,13 +89,12 @@ const OPPONENT: Seat = 1;
 // places where it matters. The rules the order keeps:
 //   - The learner never holds an evil enhancement (turn 4 is lost for want of one).
 //   - The learner's only gold enhancements on turn 3 are Strength and Honey
-//     from a Lion; Ehud's Dagger arrives on turn 7.
+//     from a Lion.
 //   - No Evil Character the learner holds on turn 4 can survive Abishai's 8.
 //   - The opponent opens with no Evil Character (turn 1 is not blocked), never
 //     holds a good enhancement (its Heroes get no help), and holds exactly one
 //     black enhancement on turn 3 and one on turn 5.
-//   - The learner's hand is eight or fewer at the end of every turn but turn
-//     5, where the hand limit is taught.
+//   - The learner's hand is eight or fewer at the end of every turn.
 
 const LEARNER_DECK: LessonCard[] = [
   // The deal: two souls to the Land of Bondage, eight cards to hand.
@@ -102,14 +103,12 @@ const LEARNER_DECK: LessonCard[] = [
   // Turn 3: a soul, then the second enhancement Samson needs against Goliath.
   LOST_SOUL_CAPTIVE,
   HONEY_FROM_A_LION, EGYPTIAN_ARCHER, BARAK,
-  // Turn 4: the two cards Pharaoh's Horsemen draw. Tall Egyptian wins turn 6.
+  // Turn 4: the two cards Pharaoh's Horsemen draw.
   TALL_EGYPTIAN, SAMUEL,
-  // Turn 5.
+  // Turn 5: Son of God ends the game.
   SON_OF_GOD, EGYPTIAN_HARVESTERS, SHAMGAR,
-  // Turn 7.
-  EHUDS_DAGGER, DEBORAH, EGYPTIAN_SOOTHSAYERS,
-  // Never drawn. Keeps the deck from running out.
-  PHARAOH,
+  // Never drawn. They keep the deck from running out.
+  EHUDS_DAGGER, DEBORAH, EGYPTIAN_SOOTHSAYERS, PHARAOH,
 ];
 
 const OPPONENT_DECK: LessonCard[] = [
@@ -122,11 +121,9 @@ const OPPONENT_DECK: LessonCard[] = [
   // Turn 4.
   LOST_SOUL_CAPTIVE,
   NO_BLACKSMITHS, ELHANAN, SERVANTS_OF_ACHISH,
-  // Turn 6.
-  LOST_SOUL_SHEPHERDS,
-  TWELVE_FINGERED_GIANT, PHILISTINE_ARCHER, LAHMI,
   // Never drawn.
-  ISHBIBENOB,
+  LOST_SOUL_SHEPHERDS,
+  TWELVE_FINGERED_GIANT, PHILISTINE_ARCHER, LAHMI, ISHBIBENOB,
 ];
 
 // ---------------------------------------------------------------------------
@@ -152,11 +149,9 @@ const theirBondage = { zone: 'land-of-bondage', seat: OPPONENT } as const;
 const samson = mine(SAMSON);
 const strength = mine(STRENGTH);
 const honey = mine(HONEY_FROM_A_LION);
-const dagger = mine(EHUDS_DAGGER);
 const charioteers = mine(EGYPTIAN_CHARIOTEERS);
 const horsemen = mine(PHARAOHS_HORSEMEN);
 const tallEgyptian = mine(TALL_EGYPTIAN);
-const butler = mine(PHARAOHS_BUTLER);
 const sonOfGod = mine(SON_OF_GOD);
 // The second card the Horsemen draw. The script never plays it.
 const secondDrawn = mine(SAMUEL);
@@ -167,7 +162,6 @@ const hushai = theirs(HUSHAI);
 const abishai = theirs(ABISHAI);
 const goliath = theirs(GOLIATH);
 const governors = theirs(PHILISTINE_GOVERNORS);
-const giant = theirs(TWELVE_FINGERED_GIANT);
 const comeAndFight = theirs(COME_AND_FIGHT);
 const noBlacksmiths = theirs(NO_BLACKSMITHS);
 // The order the opponent's souls leave in. The fourth is taken with Son of God.
@@ -175,14 +169,12 @@ const theirFirstSoul = theirs(LOST_SOUL_WIDOW);
 const theirSecondSoul = theirs(LOST_SOUL_LOST_BOY);
 const theirThirdSoul = theirs(LOST_SOUL_PRISONER);
 const theirFourthSoul = theirs(LOST_SOUL_CAPTIVE);
-const theirLastSoul = theirs(LOST_SOUL_SHEPHERDS);
 
 // Where the opponent sets its characters down, in its own coordinates, so
 // they sit side by side instead of in a pile.
 const LEFT = { x: 0.2, y: 0.3 };
 const MIDDLE = { x: 0.42, y: 0.3 };
 const RIGHT = { x: 0.64, y: 0.3 };
-const FAR_RIGHT = { x: 0.84, y: 0.3 };
 
 // ---------------------------------------------------------------------------
 // The lesson
@@ -206,7 +198,8 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', "Hi, I'm BaboonyTim! Let's play a game of Redemption together."),
-        tim('happy', 'You win by rescuing five Lost Souls before your opponent does.'),
+        tim('happy', 'A full game is won by rescuing five Lost Souls before your opponent does.'),
+        tim('happy', 'Today we play a shorter game. The first to rescue four wins.'),
         tim('happy', 'These are your opponent\'s Lost Souls, in their Land of Bondage. They are the ones you rescue.', atZone('land-of-bondage', OPPONENT)),
         tim('happy', 'And these are yours. Your opponent is after them.', atZone('land-of-bondage', LEARNER)),
         tim('happy', 'This is your hand. You start with eight cards, and only you can see them.', atZone('hand', LEARNER)),
@@ -282,7 +275,7 @@ export const firstBattleLesson: Lesson = {
       id: 'redeemed-1',
       kind: 'say',
       bubbles: [
-        tim('happy', 'That soul is in your Land of Redemption now. One rescued, four to go!', atZone('land-of-redemption', LEARNER)),
+        tim('happy', 'That soul is in your Land of Redemption now. One rescued, three to go!', atZone('land-of-redemption', LEARNER)),
         tim('happy', 'Samson went back to your territory, ready for next time.', atCard(samson)),
       ],
     },
@@ -478,7 +471,7 @@ export const firstBattleLesson: Lesson = {
       id: 'redeemed-2',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Two souls rescued! Three to go.', atZone('land-of-redemption', LEARNER)),
+        tim('happy', 'Two souls rescued! Two to go.', atZone('land-of-redemption', LEARNER)),
         tim('happy', 'Enhancements are used up by the battle. Yours went to your discard pile.', atZone('discard', LEARNER)),
       ],
     },
@@ -549,7 +542,7 @@ export const firstBattleLesson: Lesson = {
       id: 'numbers-4',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Two new cards, thanks to the Horsemen. One is Tall Egyptian, a 9 / 9 blocker for later.', atCard(tallEgyptian)),
+        tim('happy', 'Two new cards, thanks to the Horsemen. One is Tall Egyptian, a 9 / 9 blocker.', atCard(tallEgyptian)),
         tim('sad', 'Back to the battle. Abishai\'s strength is 8 and the Horsemen\'s toughness is 6, so they are defeated.', atCard(abishai)),
         tim('sad', 'You are losing, so you may play next. But you hold no evil enhancement, so this battle is lost.'),
       ],
@@ -589,33 +582,20 @@ export const firstBattleLesson: Lesson = {
       actions: [{ type: 'endTurn' }],
     },
 
-    // --- Turn 5, learner: an easy battle, a Dominant, the hand limit --------
+    // --- Turn 5, learner: an easy battle, then a Dominant wins the game -----
     {
       id: 'turn-5',
       kind: 'say',
       bubbles: [
         tim('happy', 'Your turn, and look what you drew: Son of God! It is a Dominant.', atCard(sonOfGod)),
-        tim('happy', 'A Dominant can be played at any time. Keep it for a moment and get a blocker ready first.', atCard(sonOfGod)),
-      ],
-    },
-    {
-      id: 'place-blocker',
-      kind: 'do',
-      phase: 'preparation',
-      bubble: tim('question', 'Put Tall Egyptian in your territory, so he is ready to block.', atCard(tallEgyptian)),
-      allow: { moves: [{ card: tallEgyptian, from: myHand, to: myTerritory }] },
-      expect: [{ type: 'cardInZone', card: tallEgyptian, zone: 'territory', seat: LEARNER }],
-      notThatOne: [
-        'Not quite. Take Tall Egyptian from your hand and put him in your territory.',
-        'Tall Egyptian goes in your territory, next to Samson.',
-        'Try again. Tall Egyptian, from your hand into your territory.',
+        tim('happy', 'A Dominant can be played at any time. Keep it for a moment, and win a battle first.', atCard(sonOfGod)),
       ],
     },
     {
       id: 'attack-3',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'Now attack. Put Samson into battle.', atCard(samson)),
+      bubble: tim('question', 'Attack again. Put Samson into battle.', atCard(samson)),
       allow: { moves: [{ card: samson, from: myTerritory, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: samson, side: LEARNER }],
       notThatOne: [
@@ -694,160 +674,11 @@ export const firstBattleLesson: Lesson = {
         'Try again. Son of God, from your territory to your discard pile.',
       ],
     },
-    {
-      id: 'hand-limit',
-      kind: 'say',
-      bubbles: [
-        tim('happy', 'Four souls! One more wins the game.', atZone('land-of-redemption', LEARNER)),
-        tim('happy', 'You may keep eight cards at the end of your turn. You hold nine, which is one too many.', atZone('hand', LEARNER)),
-        tim('happy', 'You can put a character in your territory, or discard a card. Pharaoh\'s Butler is your weakest, so let him go.', atCard(butler)),
-      ],
-    },
-    {
-      id: 'discard-down',
-      kind: 'do',
-      phase: 'discard',
-      bubble: tim('question', 'Put Pharaoh\'s Butler in your discard pile.', atCard(butler)),
-      allow: { moves: [{ card: butler, from: myHand, to: myDiscard }] },
-      expect: [{ type: 'cardInZone', card: butler, zone: 'discard', seat: LEARNER }],
-      notThatOne: [
-        'Not quite. Let go of Pharaoh\'s Butler by putting him in your discard pile.',
-        'Take Pharaoh\'s Butler from your hand and put him in your discard pile.',
-        'Try again. Pharaoh\'s Butler, from your hand to your discard pile.',
-      ],
-    },
-    {
-      id: 'end-turn-3',
-      kind: 'do',
-      bubble: tim('question', 'Eight cards. Choose End Turn.', atControl('end-turn')),
-      allow: { controls: ['end-turn'] },
-      expect: [{ type: 'turn', seat: OPPONENT }],
-      notThatOne: ['Nothing else to do this turn. Choose End Turn.', 'End Turn hands the game over to your opponent. Choose it now.'],
-    },
-
-    // --- Turn 6, opponent: the learner blocks and wins ----------------------
-    {
-      id: 'opp-plays-3',
-      kind: 'opponent',
-      phase: 'preparation',
-      bubble: tim('happy', 'Your opponent draws again, and plays two more characters.'),
-      actions: [
-        { type: 'playToTerritory', card: giant, at: RIGHT },
-        { type: 'playToTerritory', card: hushai, at: FAR_RIGHT },
-      ],
-    },
-    {
-      id: 'opp-attacks-3',
-      kind: 'opponent',
-      phase: 'battle',
-      bubble: tim('surprised', 'Abishai attacks again!'),
-      actions: [{ type: 'attack', hero: abishai }],
-    },
-    {
-      id: 'block-3',
-      kind: 'do',
-      bubble: tim('question', 'You are ready for him this time. Block with Tall Egyptian.', atCard(tallEgyptian)),
-      allow: { moves: [{ card: tallEgyptian, from: myTerritory, to: myBattleSide }] },
-      expect: [{ type: 'cardInBattle', card: tallEgyptian, side: LEARNER }],
-      notThatOne: [
-        'Not quite. The blocker this time is Tall Egyptian, so put him into battle.',
-        'Tall Egyptian is in your territory. Take him from there and put him into battle.',
-        'Try again. Tall Egyptian, from your territory into battle.',
-      ],
-    },
-    {
-      id: 'numbers-6',
-      kind: 'say',
-      bubbles: [
-        tim('happy', 'Tall Egyptian\'s strength is 9 and Abishai\'s toughness is 8, so Abishai is defeated.', atCard(abishai)),
-        tim('happy', 'Abishai\'s 8 cannot reach a toughness of 9, and your opponent has no good enhancement to help him.'),
-      ],
-    },
-    {
-      id: 'opp-loses-2',
-      kind: 'opponent',
-      bubble: tim('happy', 'Abishai goes to the discard pile, and your Lost Souls are safe.'),
-      actions: [
-        { type: 'discard', card: abishai },
-        { type: 'concedeBattle', as: 'attacker' },
-        { type: 'endTurn' },
-      ],
-    },
-
-    // --- Turn 7, learner: a stalemate, broken by an enhancement's ability ---
-    {
-      id: 'turn-7',
-      kind: 'say',
-      bubbles: [tim('happy', 'Your turn. One more soul wins the game!')],
-    },
-    {
-      id: 'attack-4',
-      kind: 'do',
-      phase: 'battle',
-      bubble: tim('question', 'Put Samson into battle.', atCard(samson)),
-      allow: { moves: [{ card: samson, from: myTerritory, to: myBattleSide }] },
-      expect: [{ type: 'cardInBattle', card: samson, side: LEARNER }],
-      notThatOne: [
-        'Not quite. Samson makes the rescue attempt, so put him into battle.',
-        'Samson is in your territory. Take him from there and put him into battle.',
-        'Try again. Samson, from your territory into battle.',
-      ],
-    },
-    {
-      id: 'opp-blocks-3',
-      kind: 'opponent',
-      bubble: tim('surprised', 'They block with The Twelve-Fingered Giant!'),
-      actions: [{ type: 'block', character: giant }],
-    },
-    {
-      id: 'stalemate',
-      kind: 'say',
-      bubbles: [
-        tim('sad', 'The Giant is 6 / 12. Samson\'s 10 cannot reach 12, and the Giant\'s 6 cannot reach Samson\'s 10.', atCard(giant)),
-        tim('sad', 'Neither can defeat the other. That is a stalemate, and a stalemate rescues nothing.'),
-        tim('question', 'In a stalemate, the player who did not play the last card may play next. They played the Giant, so that is you.'),
-        tim('happy', 'And you just drew Ehud\'s Dagger. It is a gold enhancement, and enhancements can have special abilities too.', atCard(dagger)),
-        tim('happy', 'Under its picture it says: Discard an evil character.', atCard(dagger)),
-      ],
-    },
-    {
-      id: 'play-ability',
-      kind: 'do',
-      bubble: tim('question', 'Play Ehud\'s Dagger on Samson. Put it into battle with him.', atCard(dagger)),
-      allow: { moves: [{ card: dagger, from: myHand, to: myBattleSide }] },
-      expect: [{ type: 'cardInBattle', card: dagger, side: LEARNER }],
-      notThatOne: [
-        'Not quite. Play Ehud\'s Dagger, into battle with Samson.',
-        'Take Ehud\'s Dagger from your hand and put it into battle, next to Samson.',
-        'Try again. Ehud\'s Dagger, from your hand into battle.',
-      ],
-    },
-    {
-      id: 'ability-works',
-      kind: 'opponent',
-      bubble: tim('happy', 'You played the card, so you choose which Evil Character: the Giant. He goes to their discard pile!'),
-      actions: [{ type: 'discard', card: giant }],
-    },
-    {
-      id: 'win-4',
-      kind: 'do',
-      bubble: tim('question', 'Nobody blocks Samson now. Choose Win Battle.', atControl('win-battle')),
-      allow: { controls: ['win-battle'] },
-      expect: [{ type: 'battle', state: 'awaiting-soul' }],
-      notThatOne: ['Not that. Choose Win Battle, beside the battle zone.', 'The Giant is gone, so the battle is yours. Choose Win Battle.'],
-    },
-    {
-      id: 'soul-5',
-      kind: 'opponent',
-      bubble: tim('happy', 'Your opponent gives up their last Lost Soul.'),
-      actions: [{ type: 'chooseSoul', soul: theirLastSoul }],
-    },
-
     // --- End ----------------------------------------------------------------
     {
       id: 'done',
       kind: 'complete',
-      bubble: tim('happy', 'Five Lost Souls rescued. You won your first game of Redemption!'),
+      bubble: tim('happy', 'Four Lost Souls rescued. You won your first game of Redemption!'),
       learned: [
         'Heroes make rescue attempts, and Evil Characters block them.',
         'A character is defeated when the strength against it is equal to or more than its toughness.',
@@ -856,7 +687,7 @@ export const firstBattleLesson: Lesson = {
         'You carry out a special ability yourself, when its card enters battle.',
         'A Dominant can be played at any time.',
       ],
-      note: 'You played with small decks. A full deck has 50 cards or more, and many more special abilities.',
+      note: 'You played a short game with small decks. A full game goes to five Lost Souls, with decks of 50 cards or more.',
     },
   ],
 };

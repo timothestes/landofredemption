@@ -39,7 +39,7 @@ const EYES = ['open', 'closed'];
 const MOUTH = ['open', 'closed'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
-/** [source file (or a function that makes the image), output name, 'body' | 'head-crop'][] */
+/** [source file, output name, 'body' | 'head-crop'][] */
 const jobs = [];
 
 const expression = (mood, file) => {
@@ -58,30 +58,8 @@ expression('sad', (e, m) => `exp_sad/Sad-Eyes${e}-Mouth${m}.png`);
 
 // Happy, his everyday face. In these file names the word is the eyes, 1 is
 // mouth open and 2 is mouth closed.
-//
-// Open1.png has gray pupils and eye outlines (103,103,103) where the other three
-// have black, so used as it is his eyes would change colour each time his mouth
-// opened. Apart from the glasses area it differs from Open2.png only in the
-// mouth, so the eyes-open talking frame is Open2 with Open1's mouth set in.
-// If Open1 is exported again with black eyes, use it directly instead.
-const MOUTH_BOX = { left: 830, top: 1040, width: 340, height: 150 }; // in 2000 px
-async function happyTalking() {
-  const base = sharp(path.join(SRC, 'exp_happy/Open2.png'));
-  const s = (await base.metadata()).width / 2000;
-  const box = Object.fromEntries(Object.entries(MOUTH_BOX).map(([k, v]) => [k, Math.round(v * s)]));
-  const from = sharp(path.join(SRC, 'exp_happy/Open1.png'));
-  const fs = (await from.metadata()).width / 2000;
-  const mouth = await from
-    .extract(Object.fromEntries(Object.entries(MOUTH_BOX).map(([k, v]) => [k, Math.round(v * fs)])))
-    .resize(box.width, box.height, { fit: 'fill' })
-    .png()
-    .toBuffer();
-  // The patch is solid (face all the way across), so laying it over replaces the old mouth.
-  return base.composite([{ input: mouth, left: box.left, top: box.top }]).png().toBuffer();
-}
-
 for (const [file, name] of [
-  [happyTalking, 'happy-eyes-open-mouth-open'],
+  ['exp_happy/Open1.png', 'happy-eyes-open-mouth-open'],
   ['exp_happy/Open2.png', 'happy-eyes-open-mouth-closed'],
   ['exp_happy/Closed2.png', 'happy-eyes-closed-mouth-closed'],
   ['exp_happy/Closed1.png', 'happy-eyes-closed-mouth-open'],
@@ -122,7 +100,7 @@ await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 
 for (const [file, name, kind, mood] of jobs) {
-  const src = typeof file === 'function' ? await file() : path.join(SRC, file);
+  const src = path.join(SRC, file);
   const out = path.join(OUT, `${name}.webp`);
   if (kind === 'body') await body(src, out);
   else await headCrop(src, out, mood);

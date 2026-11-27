@@ -9,13 +9,17 @@ Tim played the first build and asked for these. Where they disagree with the
 rest of this document, they win; `app/learn/lessons/firstBattle/lesson.ts` is
 the script as it stands.
 
-- **A whole game, not a short battle.** Five Lost Souls to win, eight cards in
-  each opening hand, a real draw every turn, the hand limit of eight, and
-  special abilities. Sections 1 and 8 describe the earlier three-soul,
-  two-card version.
+- **A real game, not a short battle.** Eight cards in each opening hand, a real
+  draw every turn, and special abilities. Sections 1 and 8 describe the earlier
+  three-soul, two-card version. It first ran to five Lost Souls; on 2026-11-27
+  Tim cut it to four to keep the first lesson short ("feel free to trim length
+  of first lesson by going down to 3 or 4 lost souls"), and more lessons will
+  follow. The hand limit, stalemates and an enhancement's ability (Ehud's
+  Dagger) moved to lesson 2; the plan for it is in
+  `2026-11-27-learn-lesson-2-handoff.md`.
 - **Abilities are taught.** Pharaoh's Horsemen ("Draw 2 cards.") introduces a
   character's special ability; the learner carries it out by taking two cards
-  from their own deck. Ehud's Dagger introduces an enhancement's.
+  from their own deck.
 - **The cast.** Samson meets Goliath in the first blocked battle, with Strength,
   Come and Fight and Honey from a Lion. The learner plays gold Judges and pale
   green Egyptians; the opponent purple mighty men and black Philistines.
