@@ -18,6 +18,11 @@ const LINES: Record<TimMood, string> = {
   happy: 'Nice. That soul is yours now.',
 };
 
+/** The shortest and the longest line in the first lesson, in place of the mood's own. */
+const SHORT_LINE = 'End your turn.';
+const LONG_LINE =
+  'Strength is an enhancement. It adds its numbers to a character of the same brigade, which means the same colour.';
+
 const LEARNED = [
   'A Hero makes a rescue attempt.',
   'An Evil Character can block it.',
@@ -109,6 +114,7 @@ export default function DevPreview({ initialView }: { initialView: DevView }) {
 
   const [view, setView] = useState<DevView>(initialView);
   const [mood, setMood] = useState<TimMood>('happy');
+  const [length, setLength] = useState<'mood' | 'short' | 'long'>('mood');
   const [hasNext, setHasNext] = useState(true);
   const [hasTarget, setHasTarget] = useState(true);
   const [battleOpen, setBattleOpen] = useState(false);
@@ -171,6 +177,14 @@ export default function DevPreview({ initialView }: { initialView: DevView }) {
               </select>
             </label>
             <label style={CONTROL}>
+              Line
+              <select data-dev="line" value={length} onChange={(e) => setLength(e.target.value as typeof length)} style={FIELD}>
+                <option value="mood">the mood&apos;s own</option>
+                <option value="short">three words</option>
+                <option value="long">longest</option>
+              </select>
+            </label>
+            <label style={CONTROL}>
               Reaction
               <select data-dev="reaction" value={reaction} onChange={(e) => setReaction(e.target.value as typeof reaction)} style={FIELD}>
                 <option value="">new line</option>
@@ -226,7 +240,7 @@ export default function DevPreview({ initialView }: { initialView: DevView }) {
           )}
           <TutorBubble
             key={`${mood}-${replay}`}
-            text={LINES[mood]}
+            text={length === 'short' ? SHORT_LINE : length === 'long' ? LONG_LINE : LINES[mood]}
             mood={mood}
             reaction={reaction || undefined}
             targetRect={hasTarget ? targetRect : null}

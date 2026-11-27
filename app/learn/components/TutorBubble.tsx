@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import BaboonyTim, { type TimMood } from './BaboonyTim';
 import { charsShownAt, planSpeech } from './baboonyTimMotion';
@@ -16,6 +16,190 @@ const TURN_BAR_PX = 48;
 
 /** The text on screen is brought up to date this often. How fast it appears is in planSpeech. */
 const TYPE_MS = 60;
+
+// ---------------------------------------------------------------------------
+// Tim and his balloon. LessonComplete uses these too, so he talks the same
+// way at the end of the lesson as he does during it.
+// ---------------------------------------------------------------------------
+
+/**
+ * The balloon is drawn the way Tim is: a flat light fill inside a dark line.
+ * The fill is the table's parchment (its bright text colour); the line and the
+ * words are its two darkest browns, so the words are dark on light whatever
+ * card is underneath.
+ */
+const PAPER = 'var(--gf-text-bright)';
+const INK = 'var(--gf-bg-dark)';
+const WORDS = 'var(--gf-bg)';
+const LINE_PX = 2;
+
+/** Which side of the balloon Tim is on. The tail is on that side. */
+export type SpeechSide = 'left' | 'right';
+
+/** His width beside a balloon: the sitting figure, or on a phone the head alone. */
+export const TIM_PX = { body: 132, head: 64 };
+
+/**
+ * The tail, drawn for a balloon on Tim's right. x `width - 3` is the middle of
+ * the balloon's line and x 2 is the tip, which droops towards his mouth.
+ * `fill` covers the balloon's line where the tail joins it; `line` is the
+ * tail's two edges. The balloon is centred on him, and his mouth is just
+ * under his middle, so the tail leaves the middle of the balloon's side
+ * however tall the balloon is.
+ */
+const TAILS = {
+  body: { width: 40, height: 28, fill: 'M40 3H37Q20 5 2 22Q22 20 37 23H40Z', line: 'M37 3Q20 5 2 22Q22 20 37 23' },
+  head: { width: 16, height: 16, fill: 'M16 3H13Q7 4 2 13Q8 12 13 14H16Z', line: 'M13 3Q7 4 2 13Q8 12 13 14' },
+};
+
+/** A balloon is at least this tall, so its side has a straight run for the tail to leave from. */
+const MIN_BALLOON_PX = { body: 64, head: 44 };
+
+/** The round frame his head sits in on a phone, and its ring. */
+const DISC_PX = 68;
+const RING_PX = 2;
+/** The frame's width, open above its middle (room for a hop), and the inside of its lower half. */
+const DISC_CLIP = `path("M0 -24H${DISC_PX}V${DISC_PX / 2}H${DISC_PX - RING_PX}A${DISC_PX / 2 - RING_PX} ${DISC_PX / 2 - RING_PX} 0 0 1 ${RING_PX} ${DISC_PX / 2}H0Z")`;
+
+/** A dark edge around him, so he stands clear of the cards he sits in front of. */
+const HALO = 'drop-shadow(0 0 4px rgb(var(--gf-bg-dark-rgb))) drop-shadow(0 0 12px rgba(var(--gf-bg-dark-rgb), 0.9))';
+
+/** The row Tim and his balloon sit in. Put a TimSeat and a SpeechBalloon inside. */
+export function speechRow(compact: boolean, side: SpeechSide = 'left'): CSSProperties {
+  return {
+    display: 'flex',
+    flexDirection: side === 'left' ? 'row' : 'row-reverse',
+    alignItems: 'center',
+    gap: compact ? 8 : 6,
+  };
+}
+
+/** The words in a balloon. */
+export function speechText(compact: boolean): CSSProperties {
+  return { margin: 0, fontFamily: 'Georgia, serif', fontSize: compact ? 16 : 19, fontWeight: 400, lineHeight: 1.4, color: WORDS };
+}
+
+/**
+ * Where Tim sits beside his balloon. Give it a BaboonyTim of TIM_PX: the
+ * sitting figure, which sits straight on the table, or on a phone the head,
+ * which goes in a round frame.
+ */
+export function TimSeat({ compact, children }: { compact: boolean; children: ReactNode }) {
+  if (!compact) {
+    return <span style={{ display: 'block', flexShrink: 0, pointerEvents: 'auto', filter: HALO }}>{children}</span>;
+  }
+  // The head is drawn down to the shoulders and stops, so the lower half of
+  // the frame trims it. The upper half is open: his hair and ears stand out
+  // over the ring.
+  return (
+    <span style={{ position: 'relative', display: 'block', flexShrink: 0, width: DISC_PX, height: DISC_PX, pointerEvents: 'auto' }}>
+      <span
+        aria-hidden
+        style={{
+          position: 'absolute',
+          inset: 0,
+          boxSizing: 'border-box',
+          borderRadius: '50%',
+          background: INK,
+          border: `${RING_PX}px solid var(--gf-accent)`,
+          boxShadow: '0 6px 12px rgba(0, 0, 0, 0.5)',
+        }}
+      />
+      <span
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'center',
+          clipPath: DISC_CLIP,
+        }}
+      >
+        {children}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * A speech balloon with its tail towards Tim, who is on `side` of it. Each
+ * time `popKey` changes (a new line) the balloon pops out from its tail.
+ */
+export function SpeechBalloon({
+  side = 'left',
+  compact,
+  popKey,
+  children,
+}: {
+  side?: SpeechSide;
+  compact: boolean;
+  popKey?: string;
+  children: ReactNode;
+}) {
+  const variant = compact ? 'head' : 'body';
+  const tail = TAILS[variant];
+  const ref = useRef<HTMLDivElement | null>(null);
+  const moving = !usePrefersReducedMotion();
+
+  useEffect(() => {
+    if (!moving || popKey === undefined) return;
+    const pop = ref.current?.animate?.(
+      [
+        { transform: 'scale(0.92)', opacity: 0.5 },
+        { transform: 'scale(1)', opacity: 1 },
+      ],
+      { duration: 160, easing: 'ease-out' },
+    );
+    return () => pop?.cancel();
+  }, [moving, popKey]);
+
+  return (
+    <div
+      ref={ref}
+      style={{
+        position: 'relative',
+        transformOrigin: side === 'left' ? '0 50%' : '100% 50%',
+        boxSizing: 'border-box',
+        minWidth: 0,
+        minHeight: MIN_BALLOON_PX[variant],
+        display: 'flex',
+        flexDirection: compact ? 'row' : 'column',
+        alignItems: compact ? 'center' : 'stretch',
+        justifyContent: 'center',
+        gap: compact ? 8 : 10,
+        padding: compact ? '4px 10px' : '12px 16px',
+        background: PAPER,
+        border: `${LINE_PX}px solid ${INK}`,
+        borderRadius: compact ? 14 : 18,
+        // One shadow for the balloon and its tail together.
+        filter: 'drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5))',
+        pointerEvents: 'auto',
+      }}
+    >
+      <svg
+        aria-hidden
+        width={tail.width}
+        height={tail.height}
+        viewBox={`0 0 ${tail.width} ${tail.height}`}
+        style={{
+          position: 'absolute',
+          top: `calc(50% - ${tail.height / 2}px)`,
+          [side]: -(tail.width - LINE_PX),
+          transform: side === 'right' ? 'scaleX(-1)' : undefined,
+          overflow: 'visible',
+        }}
+      >
+        <path d={tail.fill} fill={PAPER} />
+        <path d={tail.line} fill="none" stroke={INK} strokeWidth={LINE_PX} strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {children}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The bubble on the play table
+// ---------------------------------------------------------------------------
 
 export interface TutorBubbleProps {
   /** What Tim says. One or two short sentences. */
@@ -75,10 +259,12 @@ function useTypedText(text: string, instant: boolean) {
 }
 
 /**
- * Baboony Tim's speech bubble: a DOM overlay for the play table. It measures
- * itself and picks a spot clear of what it is pointing at (see
- * tutorBubblePlacement). To say the same line twice in a row, give it a new
- * `key` so the text types out again.
+ * Baboony Tim talking: a DOM overlay for the play table. He sits on the table
+ * beside a speech balloon whose tail comes from him. He and the balloon are
+ * one box, with the table showing between them: the box measures itself and
+ * picks a spot clear of what it is pointing at (see tutorBubblePlacement). To
+ * say the same line twice in a row, give it a new `key` so the text types out
+ * again.
  */
 export default function TutorBubble({
   text,
@@ -133,6 +319,15 @@ export default function TutorBubble({
       ? targetRect.left + targetRect.width / 2 < placement.left + size.width / 2
       : false;
 
+  // The sitting figure points with a whole arm, so he sits at the end of the
+  // box nearer the target and points away from his own words; the balloon is
+  // behind him. He stays at that end through lines that point at nothing.
+  // The box is the same size either way, so this never moves the box. The
+  // head has no arm: it keeps to the left.
+  const sideRef = useRef<SpeechSide>('left');
+  if (targetRect && placement) sideRef.current = targetIsLeft ? 'left' : 'right';
+  const side: SpeechSide = compact ? 'left' : sideRef.current;
+
   const handleNext = () => {
     if (!done) finish();
     else onNext?.();
@@ -145,65 +340,42 @@ export default function TutorBubble({
       data-lesson-bubble={placement?.spot ?? ''}
       onClick={done ? undefined : finish}
       style={{
+        ...speechRow(compact, side),
         position: 'fixed',
         left: placement?.left,
         top: placement?.top,
         visibility: placement ? 'visible' : 'hidden',
         zIndex,
         boxSizing: 'border-box',
-        // On a phone the table has little room: a short line gets a short bubble.
+        // On a desktop the box is always full width, so Tim keeps his place
+        // from line to line and only the balloon changes size. On a phone the
+        // table has little room: a short line gets a short box.
         width: compact ? 'max-content' : 'min(500px, calc(100vw - 24px))',
         maxWidth: 'min(500px, calc(100vw - 24px))',
-        display: 'flex',
-        alignItems: 'center',
-        gap: compact ? 10 : 14,
-        padding: compact ? '6px 10px 6px 6px' : '12px 16px 12px 10px',
-        background: 'rgba(var(--gf-bg-dark-rgb), 0.97)',
-        border: '1px solid rgba(var(--gf-accent-rgb), 0.4)',
-        borderRadius: 10,
-        boxShadow: '0 8px 32px rgba(0,0,0,0.55), 0 0 0 1px rgba(var(--gf-accent-rgb), 0.08)',
+        // The table shows around him and the balloon, and can be used there.
+        pointerEvents: 'none',
         transition: placement && !reducedMotion ? 'left 0.2s ease-out, top 0.2s ease-out' : undefined,
       }}
     >
-      <BaboonyTim
-        variant={compact ? 'head' : 'body'}
-        mood={mood}
-        talking={!done}
-        saying={text}
-        gesture={reaction ?? 'pop'}
-        gestureKey={text}
-        pointing={pointing}
-        flip={pointing && targetIsLeft}
-        size={compact ? 64 : 132}
-      />
+      <TimSeat compact={compact}>
+        <BaboonyTim
+          variant={compact ? 'head' : 'body'}
+          mood={mood}
+          talking={!done}
+          saying={text}
+          gesture={reaction ?? 'pop'}
+          gestureKey={text}
+          pointing={pointing}
+          flip={pointing && targetIsLeft}
+          size={compact ? TIM_PX.head : TIM_PX.body}
+        />
+      </TimSeat>
 
-      <div
-        style={{
-          flex: 1,
-          minWidth: 0,
-          display: 'flex',
-          flexDirection: compact ? 'row' : 'column',
-          alignItems: compact ? 'center' : 'stretch',
-          gap: compact ? 8 : 10,
-        }}
-      >
-        {/* The whole line is laid out unseen so the bubble keeps one size while it types. */}
-        <p
-          style={{
-            position: 'relative',
-            flex: 1,
-            margin: 0,
-            fontFamily: 'Georgia, serif',
-            fontSize: compact ? 16 : 19,
-            lineHeight: 1.4,
-            color: 'transparent',
-          }}
-        >
+      <SpeechBalloon side={side} compact={compact} popKey={text}>
+        {/* The whole line is laid out unseen so the balloon keeps one size while it types. */}
+        <p style={{ ...speechText(compact), position: 'relative', flex: compact ? 1 : undefined, color: 'transparent' }}>
           {text}
-          <span
-            aria-hidden
-            style={{ position: 'absolute', inset: 0, color: 'var(--gf-text-bright)' }}
-          >
+          <span aria-hidden style={{ position: 'absolute', inset: 0, color: WORDS }}>
             {shown}
           </span>
         </p>
@@ -221,12 +393,14 @@ export default function TutorBubble({
             style={{
               alignSelf: compact ? 'center' : 'flex-end',
               flexShrink: 0,
+              // On a phone it fills the end of the balloon.
+              marginRight: compact ? -4 : undefined,
               padding: '6px 16px',
               minHeight: isTouch || compact ? 44 : 32,
-              borderRadius: 4,
-              border: `1px solid rgba(var(--gf-accent-rgb), ${nextHover ? 0.75 : 0.45})`,
-              background: `rgba(var(--gf-accent-rgb), ${nextHover ? 0.3 : 0.15})`,
-              color: 'var(--gf-text-bright)',
+              borderRadius: compact ? 8 : 6,
+              border: 'none',
+              background: nextHover ? 'var(--gf-border-dim)' : WORDS,
+              color: PAPER,
               fontFamily: 'var(--font-cinzel), Georgia, serif',
               fontSize: compact ? 13 : 14,
               fontWeight: 700,
@@ -234,13 +408,13 @@ export default function TutorBubble({
               textTransform: 'uppercase',
               whiteSpace: 'nowrap',
               cursor: 'pointer',
-              transition: 'background 0.14s, border-color 0.14s',
+              transition: 'background 0.14s',
             }}
           >
             {nextLabel}
           </button>
         )}
-      </div>
+      </SpeechBalloon>
     </div>
   );
 }

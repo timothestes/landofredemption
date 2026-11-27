@@ -6,6 +6,7 @@ import { DOCS } from '@/lib/resources';
 import { markLessonDone } from '../lessonProgress';
 import BaboonyTim from './BaboonyTim';
 import { planSpeech } from './baboonyTimMotion';
+import { SpeechBalloon, TIM_PX, TimSeat, speechRow, speechText } from './TutorBubble';
 import { isCompactViewport } from './tutorBubblePlacement';
 import { useViewportSize } from './useViewportSize';
 
@@ -157,22 +158,24 @@ export default function LessonComplete({
           boxShadow: '0 8px 48px rgba(0,0,0,0.6), 0 0 0 1px rgba(var(--gf-accent-rgb), 0.08)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 12 : 20 }}>
-          <BaboonyTim talking={talking} saying={line} gesture="dance" size={compact ? 64 : 120} />
-          <div style={{ minWidth: 0 }}>
-            <p style={LABEL}>Lesson complete</p>
-            <h2
-              style={{
-                margin: '6px 0 0',
-                fontFamily: 'var(--font-cinzel), Georgia, serif',
-                fontSize: compact ? 17 : 22,
-                fontWeight: 700,
-                lineHeight: 1.25,
-                color: 'var(--gf-text-bright)',
-              }}
-            >
-              {line}
-            </h2>
+        {/* He says his last line the way he said the rest: in a balloon. On a
+            phone the heading goes beside him, over the balloon, to save a row. */}
+        {!compact && <p style={LABEL}>Lesson complete</p>}
+        <div style={{ ...speechRow(compact), marginTop: compact ? 0 : 4 }}>
+          <TimSeat compact={compact}>
+            <BaboonyTim
+              variant={compact ? 'head' : 'body'}
+              talking={talking}
+              saying={line}
+              gesture="dance"
+              size={compact ? TIM_PX.head : TIM_PX.body}
+            />
+          </TimSeat>
+          <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+            {compact && <p style={LABEL}>Lesson complete</p>}
+            <SpeechBalloon compact={compact}>
+              <h2 style={speechText(compact)}>{line}</h2>
+            </SpeechBalloon>
           </div>
         </div>
 
