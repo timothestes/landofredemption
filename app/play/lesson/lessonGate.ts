@@ -237,6 +237,10 @@ export function judgeGatedCall(
   }
 }
 
+/** How long after an End Turn another one is ignored. Two real ones are never
+ *  this close: the far seat's whole turn sits between them. */
+const END_TURN_REPEAT_MS = 5000;
+
 /**
  * A stand-in for `actions` whose functions ask the gate first. A refused call
  * does nothing but tell `onDenied`. `current` is read on every call, so one
@@ -250,6 +254,7 @@ export function gateActions<T extends object>(
   current: () => { actions: T; gate: LessonGate; view: GateTableView },
 ): Partial<Record<keyof T & string, (...args: unknown[]) => unknown>> {
   const wrapped: Partial<Record<keyof T & string, (...args: unknown[]) => unknown>> = {};
+  let endTurnSentAt = -Infinity;
   for (const name of names) {
     wrapped[name] = (...args: unknown[]) => {
       const { actions, gate, view } = current();
@@ -257,6 +262,14 @@ export function gateActions<T extends object>(
       if (verdict.allowed === false) {
         if (verdict.denied) gate.onDenied?.(verdict.denied);
         return undefined;
+      }
+      if (name === 'endTurn') {
+        // End Turn acts for whichever seat's turn it is. A double click sends
+        // the second call before the table has heard about the first, and it
+        // would end the far seat's turn as well. The second one is dropped.
+        const now = Date.now();
+        if (now - endTurnSentAt < END_TURN_REPEAT_MS) return undefined;
+        endTurnSentAt = now;
       }
       return (actions[name] as unknown as (...a: unknown[]) => unknown)(...args);
     };

@@ -168,6 +168,29 @@ describe('gateActions', () => {
     expect(endTurn).toHaveBeenCalledTimes(1);
     expect(seen).toHaveLength(2);
   });
+
+  it('sends a double-clicked End Turn once, and says nothing about the second', () => {
+    vi.useFakeTimers();
+    try {
+      const endTurn = vi.fn();
+      const seen: LessonDenied[] = [];
+      const gate: LessonGate = { moves: [], controls: ['end-turn'], onDenied: (d) => seen.push(d) };
+      const actions = { endTurn };
+      const gated = gateActions<typeof actions>(['endTurn'], () => ({ actions, gate, view: view() }));
+
+      gated.endTurn!();
+      gated.endTurn!();
+      expect(endTurn).toHaveBeenCalledTimes(1);
+      expect(seen).toEqual([]);
+
+      // The learner's next turn is long after.
+      vi.advanceTimersByTime(5000);
+      gated.endTurn!();
+      expect(endTurn).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('reading the table', () => {
