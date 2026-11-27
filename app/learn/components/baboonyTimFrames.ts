@@ -26,24 +26,15 @@ const four = (name: string): FrameSet => ({
   talkBlink: `${BASE}/${name}-eyes-closed-mouth-open.webp`,
 });
 
-// Happy is his everyday face. Its eyes-open, mouth-open drawing (Open1.png) is
-// missing, so until it turns up he talks with his eyes shut. When it does, add
-// it to the converter and make this `four`.
-const happy = (name: string): FrameSet => ({
-  rest: `${BASE}/${name}-eyes-open-mouth-closed.webp`,
-  blink: `${BASE}/${name}-eyes-closed-mouth-closed.webp`,
-  talkBlink: `${BASE}/${name}-eyes-closed-mouth-open.webp`,
-});
-
 const BODY: Record<TimMood, FrameSet> = {
-  happy: happy('happy'),
+  happy: four('happy'),
   question: four('question'),
   surprised: four('surprised'),
   sad: four('sad'),
 };
 
 const HEAD: Record<TimMood, FrameSet> = {
-  happy: happy('head-happy'),
+  happy: four('head-happy'),
   question: four('head-question'),
   surprised: four('head-surprised'),
   sad: four('head-sad'),

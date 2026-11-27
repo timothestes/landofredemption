@@ -8,7 +8,7 @@ import LearnStart from './LearnStart';
 export const metadata: Metadata = {
   title: 'Learn to Play',
   description:
-    'Never played Redemption? Play a short guided first battle in your browser. About five minutes, no account needed.',
+    'Never played Redemption? Play a guided first game in your browser. About 10 to 15 minutes, no account needed.',
   alternates: { canonical: '/learn' },
 };
 
@@ -27,10 +27,10 @@ export default function LearnPage() {
           <div className="sm:self-end">
             <p className="text-xl font-semibold sm:text-2xl">Never played Redemption?</p>
             <p className="mt-2 max-w-md text-muted-foreground sm:text-lg">
-              Play a short first battle on the real table. BaboonyTim walks you through each step.
+              Play a whole first game on the real table. BaboonyTim walks you through each step.
             </p>
             <p className="mt-3 text-sm text-muted-foreground">
-              About 5 minutes. No account needed. On a phone, hold it sideways.
+              About 10 to 15 minutes. No account needed. On a phone, hold it sideways.
             </p>
           </div>
           {/* On a phone the button runs the full width under both columns. */}

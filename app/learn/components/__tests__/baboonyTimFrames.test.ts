@@ -18,17 +18,17 @@ const idle = { talking: false, mouthOpen: false, eyesClosed: false };
 
 describe('Baboony Tim frames', () => {
   it('every frame the mascot can show is a file under public/', () => {
-    expect(BABOONY_TIM_FRAMES.length).toBe(31);
-    expect(new Set(BABOONY_TIM_FRAMES).size).toBe(31);
+    expect(BABOONY_TIM_FRAMES.length).toBe(33);
+    expect(new Set(BABOONY_TIM_FRAMES).size).toBe(33);
     for (const url of BABOONY_TIM_FRAMES) {
       expect(existsSync(path.join(PUBLIC_DIR, url)), url).toBe(true);
     }
   });
 
   it('lists what each variant needs loaded', () => {
-    expect(baboonyTimFrames('body')).toHaveLength(16);
+    expect(baboonyTimFrames('body')).toHaveLength(17);
     expect(baboonyTimFrames('body')).toContain(POINTING_FRAME);
-    expect(baboonyTimFrames('head')).toHaveLength(15);
+    expect(baboonyTimFrames('head')).toHaveLength(16);
   });
 
   it('rests with eyes open and mouth closed in every mood', () => {
@@ -57,14 +57,21 @@ describe('Baboony Tim frames', () => {
     }
   });
 
-  it('happy talks with its eyes shut, so the eyes do not flicker with the mouth', () => {
+  it('every mood talks with its eyes open', () => {
     for (const variant of ['body', 'head'] as const) {
-      const set = frameSetFor(variant, 'happy');
-      expect(canTalk(set)).toBe(true);
-      expect(set.talk).toBeUndefined();
-      expect(pickFrame(set, { talking: true, mouthOpen: true, eyesClosed: false })).toBe(set.talkBlink);
-      expect(pickFrame(set, { talking: true, mouthOpen: false, eyesClosed: false })).toBe(set.blink);
-      expect(pickFrame(set, idle)).toBe(set.rest);
+      for (const mood of MOODS) {
+        const set = frameSetFor(variant, mood);
+        expect(canTalk(set)).toBe(true);
+        expect(pickFrame(set, { talking: true, mouthOpen: true, eyesClosed: false })).toMatch(/eyes-open-mouth-open\.webp$/);
+        expect(pickFrame(set, { talking: true, mouthOpen: false, eyesClosed: false })).toBe(set.rest);
+      }
     }
+  });
+
+  it('a pose with no eyes-open talking frame talks with its eyes shut', () => {
+    const set = { rest: 'rest', blink: 'blink', talkBlink: 'talkBlink' };
+    expect(pickFrame(set, { talking: true, mouthOpen: true, eyesClosed: false })).toBe('talkBlink');
+    expect(pickFrame(set, { talking: true, mouthOpen: false, eyesClosed: false })).toBe('blink');
+    expect(pickFrame(set, idle)).toBe('rest');
   });
 });
