@@ -4,9 +4,9 @@
 // does not match the steps.
 
 import { describe, expect, it } from 'vitest';
-import { computeInitiative, type BattleCardLike, type BattleSeat } from '@/app/play/lib/battleMath';
 import { expectedDeck, soulsRedeemed, type RunnerOutput } from '../../../runner/lessonRunner';
-import { createTableModel, type ModelCard, type TableModel } from '../../../runner/tableModel';
+import { createTableModel, type TableModel } from '../../../runner/tableModel';
+import { initiative, losing, withBattleChecks } from '../../../runner/__tests__/battleChecks';
 import { playLesson } from '../../../runner/__tests__/playLesson';
 import type { Seat } from '../../types';
 import { firstBattleLesson as lesson } from '../lesson';
@@ -21,66 +21,18 @@ const namesIn = (model: TableModel, zone: string, seat: Seat) =>
 const hand = (model: TableModel, seat: Seat) => model.cards().filter((c) => c.zone === 'hand' && c.ownerSeat === seat);
 const held = (model: TableModel, seat: Seat, type: string) => hand(model, seat).filter((c) => c.def.type === type).map((c) => c.def.name);
 
-/** The battle as the table's own battle maths sees it. `lastPlay` only matters when nobody is losing. */
-function initiative(model: TableModel, lastPlay: Seat | null = null) {
-  const likes: BattleCardLike[] = model.cards().filter((c) => c.zone === 'battle').map((c) => ({
-    ownerSeat: String(c.ownerSeat) as BattleSeat,
-    dbX: parseFloat(c.posX || '0'),
-    cardRelW: model.snapshot().battleCardRelW,
-    strength: c.def.strength,
-    toughness: c.def.toughness,
-    brigade: c.def.brigade,
-    cardType: c.def.type,
-    specialAbility: c.def.ability,
-    isFlipped: false,
-    cardName: c.def.name,
-  }));
-  return computeInitiative(likes, String(model.battleAttackerSeat()) as BattleSeat, lastPlay === null ? '' : (String(lastPlay) as BattleSeat));
-}
-
-const losing = (seat: Seat) => ({ kind: 'initiative', seat: String(seat), reason: 'losing' });
-const isCharacter = (c: ModelCard) => c.def.type === 'Hero' || c.def.type === 'Evil Character';
-
-/**
- * A model that checks, whenever a character is discarded out of a battle,
- * that the numbers had it defeated: its side losing outright, or both sides
- * defeated at once (a mutual destruction, where the second character leaves
- * after the first has gone). Returns the names it saw defeated.
- */
-function withBattleChecks(model: TableModel): { model: TableModel; defeated: string[] } {
-  const defeated: string[] = [];
-  /** Characters that were in a mutual destruction when its first one left. */
-  const doomed = new Set<string>();
-  const checked: TableModel = {
-    ...model,
-    async moveCard(cardId, toZone, posX, posY, toSeat) {
-      const card = model.cards().find((c) => c.id === cardId)!;
-      if (card.zone === 'battle' && toZone === 'discard' && isCharacter(card)) {
-        if (!doomed.delete(card.id)) {
-          const state = initiative(model, card.ownerSeat);
-          if (state.kind === 'initiative' && state.reason === 'mutual-destruction') {
-            for (const c of model.cards()) if (c.zone === 'battle' && isCharacter(c) && c !== card) doomed.add(c.id);
-          } else {
-            // No tie, no stalemate: the side losing by the numbers is this card's.
-            expect(state, card.def.name).toEqual(losing(card.ownerSeat));
-          }
-        }
-        defeated.push(card.def.name);
-      }
-      return model.moveCard(cardId, toZone, posX, posY, toSeat);
-    },
-  };
-  return { model: checked, defeated };
-}
-
 describe('first-battle lesson: the whole script', () => {
   it('reaches the completion screen with four souls rescued', async () => {
-    const { model, defeated } = withBattleChecks(createTableModel(lesson));
+    // Every character that leaves a battle in this lesson is beaten by the
+    // numbers: no step says an ability took one out, so the check allows none.
+    expect(lesson.steps.filter((s) => s.leavesBattleByAbility).map((s) => s.id)).toEqual([]);
+    const { model, see, defeated, byAbility, problems } = withBattleChecks(lesson, createTableModel(lesson));
     const seenAt = new Map<string, RunnerOutput>();
     const handAtTurnEnd: number[] = [];
 
     const { out, trace } = await playLesson(lesson, model, {
       onOutput: (o) => {
+        see(o);
         // The card preview never shows a card the learner cannot see.
         const preview = o.tutor?.preview;
         if (preview && preview.seat === OPPONENT) {
@@ -226,6 +178,7 @@ describe('first-battle lesson: the whole script', () => {
       },
     });
 
+    expect(problems).toEqual([]);
     expect(out.status).toBe('complete');
     expect(out.stepId).toBe('done');
     expect(soulsRedeemed(model.snapshot(), LEARNER)).toBe(4);
@@ -240,6 +193,7 @@ describe('first-battle lesson: the whole script', () => {
 
     // Four battles were blocked; the first rescue was not. The last one took both characters.
     expect(defeated).toEqual(['Asahel', 'Goliath', "Pharaoh's Horsemen", 'Samson', 'Philistine Governors']);
+    expect(byAbility).toEqual([]);
 
     // Where everything ended up.
     expect(namesIn(model, 'land-of-redemption', LEARNER)).toEqual([

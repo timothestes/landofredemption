@@ -1,0 +1,152 @@
+// The teaching cards, for every lesson. They exist only for lessons: not in
+// the card catalog, the deck builder or search. The cast is the site owner's:
+// no red and no evil gold. The learner plays gold Judges and blocks with pale
+// green Egyptians; the opponent plays purple mighty men and blocks with black
+// Philistines, so that Samson can meet Goliath.
+//
+// The card data (names, brigades, numbers, references, abilities, image files)
+// is read from `./beginnings.generated.json`, which is generated from the
+// cards as they are edited in the Forge. Nothing about a card is typed in
+// here: this file only picks cards out of that file by the names in
+// `./cardNames`, so an edit there reaches the lessons by itself. A name that
+// is not in the file fails loudly on import.
+//
+// A lesson's own cards are the ones in its two decks; its tests are about
+// those. What is true of every card here (lessons/__tests__/cards.test.ts):
+// no teaching card name has right-click abilities registered, though a name
+// may match a printed card's, and `cardSet` is 'Lesson'. Both matter because
+// the play table keys on a card's name.
+
+import generated from './beginnings.generated.json';
+import type { LessonCard, LessonCardType, LessonDeckCard } from './types';
+import { CARD_NAMES as N } from './cardNames';
+
+const BY_NAME = new Map<string, LessonCard>(
+  generated.map((row) => [
+    row.name,
+    {
+      key: row.key,
+      name: row.name,
+      type: row.type as LessonCardType,
+      brigade: row.brigade,
+      strength: row.strength,
+      toughness: row.toughness,
+      alignment: row.alignment as LessonCard['alignment'],
+      reference: row.reference,
+      ability: row.specialAbility,
+      identifier: row.identifier,
+      cardSet: row.set,
+      cardImgFile: row.imgFile,
+    },
+  ]),
+);
+
+function card(name: string): LessonCard {
+  const found = BY_NAME.get(name);
+  if (!found) throw new Error(`Lesson card "${name}" is not in beginnings.generated.json`);
+  return found;
+}
+
+// --- The learner's side: Judges, with Egyptians to block ---------------------
+
+// The cards the first lesson's script plays.
+export const SAMSON = card(N.SAMSON);
+export const STRENGTH = card(N.STRENGTH);
+export const HONEY_FROM_A_LION = card(N.HONEY_FROM_A_LION);
+export const EHUDS_DAGGER = card(N.EHUDS_DAGGER);
+export const EGYPTIAN_CHARIOTEERS = card(N.EGYPTIAN_CHARIOTEERS);
+export const PHARAOHS_HORSEMEN = card(N.PHARAOHS_HORSEMEN);
+export const TALL_EGYPTIAN = card(N.TALL_EGYPTIAN);
+export const PHARAOHS_BUTLER = card(N.PHARAOHS_BUTLER);
+export const PALE_GREEN_ENHANCEMENT = card(N.PALE_GREEN_ENHANCEMENT);
+export const SON_OF_GOD = card(N.SON_OF_GOD);
+
+// The rest of a real hand: cards the learner holds and the first lesson never plays.
+export const GIDEON = card(N.GIDEON);
+export const JEPHTHAH = card(N.JEPHTHAH);
+export const TOLA = card(N.TOLA);
+export const BARAK = card(N.BARAK);
+export const SHAMGAR = card(N.SHAMGAR);
+export const DEBORAH = card(N.DEBORAH);
+export const SAMUEL = card(N.SAMUEL);
+export const EGYPTIAN_ARCHER = card(N.EGYPTIAN_ARCHER);
+export const EGYPTIAN_HARVESTERS = card(N.EGYPTIAN_HARVESTERS);
+export const EGYPTIAN_SOOTHSAYERS = card(N.EGYPTIAN_SOOTHSAYERS);
+export const PHARAOH = card(N.PHARAOH);
+
+// Added for the second lesson.
+export const ELI = card(N.ELI);
+export const HANNAH = card(N.HANNAH);
+export const GIDEONS_300 = card(N.GIDEONS_300);
+export const THE_SWORD_OF_GIDEON = card(N.THE_SWORD_OF_GIDEON);
+export const DEBORAHS_PALM_TREE = card(N.DEBORAHS_PALM_TREE);
+export const SAMSONS_STRENGTH = card(N.SAMSONS_STRENGTH);
+
+// The game server recognises a Lost Soul by "lost soul" in its name, so every
+// Lost Soul's name must contain it. Names only need to be unique within one
+// seat's deck, so both decks use some of the same souls.
+export const LOST_SOUL_PRISONER = card(N.LOST_SOUL_PRISONER);
+export const LOST_SOUL_SHUT_DOOR = card(N.LOST_SOUL_SHUT_DOOR);
+export const LOST_SOUL_CAPTIVE = card(N.LOST_SOUL_CAPTIVE);
+export const LOST_SOUL_WIDOW = card(N.LOST_SOUL_WIDOW);
+export const LOST_SOUL_LOST_BOY = card(N.LOST_SOUL_LOST_BOY);
+export const LOST_SOUL_SHEPHERDS = card(N.LOST_SOUL_SHEPHERDS);
+
+// --- The opponent's side: mighty men, with Philistines to block --------------
+
+// The cards the first lesson's script plays.
+export const ASAHEL = card(N.ASAHEL);
+export const ABISHAI = card(N.ABISHAI);
+export const JOAB = card(N.JOAB);
+export const HUSHAI = card(N.HUSHAI);
+export const GOLIATH = card(N.GOLIATH);
+export const PHILISTINE_GOVERNORS = card(N.PHILISTINE_GOVERNORS);
+export const TWELVE_FINGERED_GIANT = card(N.TWELVE_FINGERED_GIANT);
+export const COME_AND_FIGHT = card(N.COME_AND_FIGHT);
+export const NO_BLACKSMITHS = card(N.NO_BLACKSMITHS);
+export const ISHBIBENOBS_SPEAR = card(N.ISHBIBENOBS_SPEAR);
+export const ROYAL_PARADE = card(N.ROYAL_PARADE);
+
+// The rest of its hand. In the first lesson the learner never sees these.
+export const BENAIAH = card(N.BENAIAH);
+export const ELEAZAR = card(N.ELEAZAR);
+export const DAVID = card(N.DAVID);
+export const JONATHAN = card(N.JONATHAN);
+export const ELHANAN = card(N.ELHANAN);
+export const SERVANTS_OF_ACHISH = card(N.SERVANTS_OF_ACHISH);
+export const PHILISTINE_ARCHER = card(N.PHILISTINE_ARCHER);
+export const LAHMI = card(N.LAHMI);
+export const ISHBIBENOB = card(N.ISHBIBENOB);
+
+// Added for the second lesson.
+export const PHILISTINE_CHARIOTEERS = card(N.PHILISTINE_CHARIOTEERS);
+export const SWORD = card(N.SWORD);
+
+/** Every teaching card in the generated file, whichever lessons use it, once each. One image per entry. */
+export const ALL_LESSON_CARDS: LessonCard[] = [...BY_NAME.values()];
+
+/** One teaching card as an entry of the deck JSON the game server deals from. */
+export function toDeckCard(c: LessonCard): LessonDeckCard {
+  return {
+    cardName: c.name,
+    cardSet: c.cardSet,
+    cardImgFile: c.cardImgFile,
+    cardType: c.type,
+    brigade: c.brigade,
+    strength: c.strength,
+    toughness: c.toughness,
+    alignment: c.alignment,
+    identifier: c.identifier,
+    reference: c.reference,
+    specialAbility: c.ability,
+    isReserve: false,
+  };
+}
+
+/**
+ * A seat's deck as the JSON string `create_lesson_game` takes. The array
+ * order is the dealt order: the first element is the top of the deck.
+ */
+export function toDeckData(deck: LessonCard[]): string {
+  return JSON.stringify(deck.map(toDeckCard));
+}

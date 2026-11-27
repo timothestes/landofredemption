@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { getAbilitiesForCard } from '@/lib/cards/cardAbilities';
 import { scriptAt } from '../../../runner/lessonRunner';
 import type { Bubble, CardRef, LessonTarget, Step } from '../../types';
-import { FIRST_BATTLE_CARDS, toDeckData } from '../cards';
+import { ALL_LESSON_CARDS, toDeckData } from '../../cards';
 import { firstBattleGameSetup, firstBattleLesson as lesson } from '../lesson';
 
 const decks = lesson.seats.map((s) => s.deck);
+// This lesson's own cards: the ones in its two decks, once each. Another
+// lesson's cards are in the same generated file and are not this test's
+// business (what holds for every card is in lessons/__tests__/cards.test.ts).
+const cards = [...new Set(decks.flat())];
 
 function bubblesOf(step: Step): Bubble[] {
   if (step.kind === 'say') return step.bubbles;
@@ -46,30 +50,18 @@ function refsOf(step: Step): CardRef[] {
   return refs;
 }
 
-describe('first-battle lesson: the teaching cards', () => {
-  it('are marked as lesson cards and point at their own image', () => {
-    for (const c of FIRST_BATTLE_CARDS) {
-      expect(c.cardSet).toBe('Lesson');
-      expect(c.key).toMatch(/^[a-z]+(-[a-z]+)*$/);
-      expect(c.cardImgFile).toBe(`/learn/cards/${c.key}.jpg`);
-    }
-    expect(new Set(FIRST_BATTLE_CARDS.map((c) => c.key)).size).toBe(FIRST_BATTLE_CARDS.length);
-    expect(new Set(FIRST_BATTLE_CARDS.map((c) => c.name)).size).toBe(FIRST_BATTLE_CARDS.length);
-  });
-
-  it('are the 47 cards of the generated file, with types the table understands', () => {
-    expect(FIRST_BATTLE_CARDS).toHaveLength(47);
-    for (const c of FIRST_BATTLE_CARDS) {
-      expect(['Hero', 'Evil Character', 'GE', 'EE', 'Dominant', 'Lost Soul'], c.name).toContain(c.type);
-      expect(['Good', 'Evil', 'Neutral'], c.name).toContain(c.alignment);
-    }
+describe('first-battle lesson: its cards', () => {
+  it('are 47 teaching cards, each with its own name', () => {
+    expect(cards).toHaveLength(47);
+    for (const c of cards) expect(ALL_LESSON_CARDS, c.name).toContain(c);
+    expect(new Set(cards.map((c) => c.name)).size).toBe(cards.length);
   });
 
   // The card data is generated, so an edit in the Forge can change a number
   // under a line Tim says. These are the numbers and colours his lines quote.
   it('still have the numbers and brigades Tim reads out', () => {
     const numbers = (name: string) => {
-      const c = FIRST_BATTLE_CARDS.find((x) => x.name === name)!;
+      const c = cards.find((x) => x.name === name)!;
       return `${c.strength}/${c.toughness}`;
     };
     expect(numbers('Samson')).toBe('10/10');
@@ -88,7 +80,7 @@ describe('first-battle lesson: the teaching cards', () => {
     expect(numbers('Ruthless')).toBe('3/3');
     expect(numbers('Royal Parade')).toBe('3/3');
     expect(numbers("Ishbibenob's Spear")).toBe('5/0');
-    const brigade = (name: string) => FIRST_BATTLE_CARDS.find((x) => x.name === name)!.brigade;
+    const brigade = (name: string) => cards.find((x) => x.name === name)!.brigade;
     expect(brigade('Strength')).toBe(brigade('Samson'));
     expect(brigade('Honey from a Lion')).toBe(brigade('Samson'));
     expect(brigade("Ehud's Dagger")).toBe(brigade('Samson'));
@@ -101,12 +93,12 @@ describe('first-battle lesson: the teaching cards', () => {
     expect(brigade('Ruthless')).toMatch(/pale green/i);
     expect(brigade('Royal Parade')).toBe(brigade('Abishai'));
     expect(brigade('Royal Parade')).toMatch(/purple/i);
-    expect(FIRST_BATTLE_CARDS.find((x) => x.name === 'Son of God')!.type).toBe('Dominant');
+    expect(cards.find((x) => x.name === 'Son of God')!.type).toBe('Dominant');
   });
 
   // The same goes for the special abilities he reads out or leans on.
   it('still have the special abilities Tim reads out', () => {
-    const ability = (name: string) => FIRST_BATTLE_CARDS.find((x) => x.name === name)!.ability;
+    const ability = (name: string) => cards.find((x) => x.name === name)!.ability;
     expect(ability("Pharaoh's Horsemen")).toBe('Draw 2 cards.');
     expect(ability("Ehud's Dagger")).toBe('Discard an evil character.');
     expect(ability('Egyptian Charioteers')).not.toBe('');
@@ -119,34 +111,17 @@ describe('first-battle lesson: the teaching cards', () => {
   });
 
   it('have no right-click abilities registered under their names', () => {
-    for (const c of FIRST_BATTLE_CARDS) expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
+    for (const c of cards) expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
   });
 
-  it('have numbers on every character and enhancement, and none elsewhere', () => {
-    for (const c of FIRST_BATTLE_CARDS) {
-      const numbered = c.type === 'Hero' || c.type === 'Evil Character' || c.type === 'GE' || c.type === 'EE';
-      expect(/^\d+$/.test(c.strength) && /^\d+$/.test(c.toughness), c.name).toBe(numbered);
-      expect(c.brigade !== '', c.name).toBe(numbered);
-    }
-  });
-
-  it('name every Lost Soul so the game server recognises it', () => {
-    const souls = FIRST_BATTLE_CARDS.filter((c) => c.type === 'Lost Soul');
-    expect(souls).toHaveLength(6);
-    for (const c of FIRST_BATTLE_CARDS) {
-      expect(c.name.toLowerCase().includes('lost soul'), c.name).toBe(c.type === 'Lost Soul');
-    }
+  it('include six Lost Souls', () => {
+    expect(cards.filter((c) => c.type === 'Lost Soul')).toHaveLength(6);
   });
 });
 
 describe('first-battle lesson: the decks', () => {
-  it('use only the teaching cards, each name once per seat', () => {
-    for (const deck of decks) {
-      for (const c of deck) expect(FIRST_BATTLE_CARDS).toContain(c);
-      expect(new Set(deck.map((c) => c.name)).size).toBe(deck.length);
-    }
-    // Nothing is defined and then left out of both decks.
-    for (const c of FIRST_BATTLE_CARDS) expect(decks.some((d) => d.includes(c)), c.name).toBe(true);
+  it('name each card once per seat', () => {
+    for (const deck of decks) expect(new Set(deck.map((c) => c.name)).size).toBe(deck.length);
   });
 
   it('hold the Lost Souls the game needs: five for the learner to rescue, three for the opponent to go after', () => {

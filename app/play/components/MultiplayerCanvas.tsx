@@ -660,6 +660,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     () => (lessonGate ? new Set(lessonGate.moves.map((m) => m.cardId)) : null),
     [lessonGate],
   );
+  const lessonBattleBanner = lessonGate?.battleBanner ?? '';
   const lessonMySeat: LessonSeat = playerGameState.myPlayer?.seat === 1n ? 1 : 0;
   /** The seat behind a zone hit's owner ('shared' has none). */
   const lessonSeatOfOwner = useCallback(
@@ -1057,6 +1058,17 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     bandBgTweenRef.current = tween;
     tween.play();
   }, [battleActive]);
+
+  // Lesson: a reload can land in the middle of a battle. The effect above then
+  // runs before the header and totals have a node to fade in, and they stay
+  // invisible until the next battle. With no fade in flight they are shown.
+  useEffect(() => {
+    if (!isLesson || !battleActive || bandChromeTweenRef.current) return;
+    const chrome = bandChromeRef.current;
+    if (!chrome || chrome.opacity() !== 0) return;
+    chrome.opacity(1);
+    chrome.getLayer()?.batchDraw();
+  });
 
   useEffect(() => {
     return () => {
@@ -4807,6 +4819,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       // we convert each candidate's position to virtual-canvas pixels first.
       if (
         !isGroupDrag &&
+        // A lesson never attaches: its script puts every card in the zone itself.
+        !lessonGateRef.current &&
         (targetZone === 'territory' || targetZone === 'battle') &&
         hit.owner === 'my' &&
         card.ownerId === 'player1'
@@ -7188,7 +7202,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     const attackerLabel = isLesson && attackerSeat === mySeatStr
       ? 'You are attacking' // the learner's seat is named "You"
       : `${nameForSeat(attackerSeat)} attacking`;
+    // Lesson: a step can say the line itself, for when a rule other than the
+    // numbers decides who may play. No gate (every other game), no override.
     const headerText =
+      lessonBattleBanner ||
       statusText ||
       `${attackerLabel} — ${stakesLostSoulCount >= 1 ? 'Rescue attempt' : 'Battle challenge'}`;
 
@@ -7351,6 +7368,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     scale,
     isSolo,
     isLesson,
+    lessonBattleBanner,
   ]);
 
   // Drag-target guidance cue (PR #197 product direction: "if it's the

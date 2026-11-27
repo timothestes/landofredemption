@@ -5,6 +5,9 @@
 // a first pause the first action lands and the step's line appears with it;
 // each later action follows its own shorter pause; once the last has landed
 // the line stays for the rest of its reading time, and the lesson moves on.
+//
+// A step that acts out a card's ability (`abilityEffect`) shows no indicator
+// and has no first pause: every one of its actions follows the shorter pause.
 
 /** The pause before an opponent step's first action is somewhere in this
  *  range: long enough to read as thinking, short enough not to drag. */

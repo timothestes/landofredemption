@@ -1,12 +1,14 @@
-// Hosting a "Learn to play" lesson on the play page: which lessons there are,
-// and what the table needs to start one.
+// Hosting a "Learn to play" lesson on the play page: finding a lesson by its
+// id, and what the table needs to start it. Which lessons there are is in
+// app/learn/lessons/registry.ts.
 //
 // A lesson is asked for through the play page's session parameters
 // (`role: 'lesson'` plus a `lessonId`), which app/learn/startLesson.ts writes.
 //
 // Spec: docs/superpowers/specs/2026-11-25-learn-to-play-lesson-design.md §3.
 
-import { firstBattleGameSetup, firstBattleLesson } from '@/app/learn/lessons/firstBattle/lesson';
+import { toDeckData } from '@/app/learn/lessons/cards';
+import { LESSONS } from '@/app/learn/lessons/registry';
 import type { Lesson } from '@/app/learn/lessons/types';
 
 /** Where a lesson sends the learner instead of the /play lobby. */
@@ -31,20 +33,26 @@ export interface LessonSetup {
   firstSeat: 0 | 1;
 }
 
-const LESSONS: Record<string, { lesson: Lesson; setup: () => LessonSetup }> = {
-  [firstBattleLesson.id]: { lesson: firstBattleLesson, setup: firstBattleGameSetup },
-};
-
-// The id comes from session storage, so only the table's own keys count.
-const entry = (lessonId: string) =>
-  Object.prototype.hasOwnProperty.call(LESSONS, lessonId) ? LESSONS[lessonId] : null;
-
 /** The lesson (its steps and Baboony Tim's lines), or null when there is no such lesson. */
 export function getLesson(lessonId: string): Lesson | null {
-  return entry(lessonId)?.lesson ?? null;
+  // The id comes from session storage, so only a registered lesson's own id counts.
+  return LESSONS.find((e) => e.lesson.id === lessonId)?.lesson ?? null;
 }
 
 /** The setup for a lesson id, or null when there is no such lesson. */
 export function getLessonSetup(lessonId: string): LessonSetup | null {
-  return entry(lessonId)?.setup() ?? null;
+  const lesson = getLesson(lessonId);
+  if (!lesson) return null;
+  // The game server seats the learner at 0 and the scripted opponent at 1.
+  const [learner, opponent] = lesson.seats;
+  return {
+    lessonId: lesson.id,
+    displayNameLearner: learner.displayName,
+    displayNameOpponent: opponent.displayName,
+    deckDataLearner: toDeckData(learner.deck),
+    deckDataOpponent: toDeckData(opponent.deck),
+    handSizeLearner: learner.handSize,
+    handSizeOpponent: opponent.handSize,
+    firstSeat: lesson.firstSeat,
+  };
 }

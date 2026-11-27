@@ -1,0 +1,117 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import LessonComplete from '../components/LessonComplete';
+import { lessonAfter, lessonRows, toLessonList, type LessonInfo } from '../lessonList';
+import { LESSONS, LESSON_LIST } from '../lessons/registry';
+
+// The registered lessons with a made-up one after them, so the list is tested
+// with two lessons whether or not a second one has been written yet.
+const first = LESSON_LIST[0];
+const madeUp = { lesson: { id: 'made-up-second' }, title: 'A second game', teaches: 'Something new', minutes: 12 };
+const two = toLessonList([LESSONS[0], madeUp]);
+const three = toLessonList([LESSONS[0], madeUp, { ...madeUp, lesson: { id: 'made-up-third' } }]);
+
+const rows = (list: LessonInfo[], done: string[], places: Record<string, string> = {}) =>
+  lessonRows(list, (id) => done.includes(id), (id) => places[id] ?? null);
+const statuses = (list: LessonInfo[], done: string[]) => rows(list, done).map((r) => r.status);
+
+describe('the lesson list', () => {
+  it('starts with first-battle, numbered from 1 in the order registered', () => {
+    expect(first).toMatchObject({ id: 'first-battle', number: 1 });
+    expect(LESSON_LIST.map((l) => l.number)).toEqual(LESSON_LIST.map((_, i) => i + 1));
+    expect(two.map((l) => [l.number, l.id])).toEqual([[1, 'first-battle'], [2, 'made-up-second']]);
+    expect(two[1]).toEqual({ id: 'made-up-second', number: 2, title: 'A second game', teaches: 'Something new', minutes: 12 });
+  });
+
+  it('gives every registered lesson a title, what it teaches and a length', () => {
+    for (const l of LESSON_LIST) {
+      expect(l.title.trim(), l.id).not.toBe('');
+      expect(l.teaches.trim(), l.id).not.toBe('');
+      // The row adds its own full stop.
+      expect(l.teaches, l.id).not.toMatch(/\.$/);
+      expect(l.minutes, l.id).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('which lesson is next', () => {
+  it('is the first lesson for a new visitor, and the rest come later', () => {
+    expect(statuses(two, [])).toEqual(['next', 'later']);
+    expect(statuses(three, [])).toEqual(['next', 'later', 'later']);
+  });
+
+  it('moves on as lessons are finished', () => {
+    expect(statuses(two, ['first-battle'])).toEqual(['done', 'next']);
+    expect(statuses(three, ['first-battle', 'made-up-second'])).toEqual(['done', 'done', 'next']);
+  });
+
+  it('is the first unfinished lesson even when a later one was done first', () => {
+    expect(statuses(two, ['made-up-second'])).toEqual(['next', 'done']);
+    expect(statuses(three, ['made-up-second'])).toEqual(['next', 'done', 'later']);
+  });
+
+  it('is nothing once every lesson is done', () => {
+    expect(statuses(two, ['first-battle', 'made-up-second'])).toEqual(['done', 'done']);
+  });
+
+  it('says which lesson a later one is best taken after: the nearest unfinished one before it', () => {
+    expect(rows(two, []).map((r) => r.bestAfter)).toEqual([null, 1]);
+    expect(rows(three, []).map((r) => r.bestAfter)).toEqual([null, 1, 2]);
+    expect(rows(three, ['made-up-second']).map((r) => r.bestAfter)).toEqual([null, null, 1]);
+    expect(rows(two, ['first-battle']).map((r) => r.bestAfter)).toEqual([null, null]);
+  });
+
+  it('carries a saved place on its own lesson, whatever that lesson\'s state', () => {
+    expect(rows(two, [], { 'first-battle': 'ABC234' }).map((r) => r.continueCode)).toEqual(['ABC234', null]);
+    const replaying = rows(two, ['first-battle'], { 'first-battle': 'ABC234' });
+    expect(replaying.map((r) => [r.status, r.continueCode])).toEqual([['done', 'ABC234'], ['next', null]]);
+  });
+});
+
+describe('the lesson after this one', () => {
+  it('is the next on the list, and nothing after the last', () => {
+    expect(lessonAfter(two, 'first-battle')?.id).toBe('made-up-second');
+    expect(lessonAfter(two, 'made-up-second')).toBeNull();
+    expect(lessonAfter(three, 'made-up-second')?.id).toBe('made-up-third');
+    expect(lessonAfter(two, 'no-such-lesson')).toBeNull();
+    expect(lessonAfter([first], 'first-battle')).toBeNull();
+  });
+
+  // The end screen as the play page draws it: LessonLayer hands it lessonAfter().
+  const endScreen = (list: LessonInfo[], lessonId: string) => {
+    const nextLesson = lessonAfter(list, lessonId);
+    return renderToStaticMarkup(
+      createElement(LessonComplete, {
+        lessonId,
+        learned: ['One thing.'],
+        onPlayAgain: () => {},
+        nextLesson,
+        onNextLesson: nextLesson ? () => {} : undefined,
+      }),
+    );
+  };
+
+  it('is offered on the end screen only when there is one', () => {
+    const withNext = endScreen(two, 'first-battle');
+    expect(withNext).toContain('data-lesson-next-lesson="made-up-second"');
+    expect(withNext).toContain('Next lesson: A second game');
+
+    // After the last lesson the one filled button is practice instead.
+    const last = endScreen(two, 'made-up-second');
+    expect(last).not.toContain('data-lesson-next-lesson');
+    expect(last).not.toContain('Next lesson');
+    expect(last).toContain('Practice with a starter deck');
+  });
+
+  // The end screen is kept short (the site owner, 2026-11-27): one way on,
+  // "Play again", and a quiet row of links.
+  it('leaves the other next steps on the end screen either way', () => {
+    for (const html of [endScreen(two, 'first-battle'), endScreen(two, 'made-up-second')]) {
+      for (const step of ['href="/goldfish"', 'Read the rules', 'Create an account', 'Play again']) {
+        expect(html, step).toContain(step);
+      }
+    }
+    expect(endScreen(two, 'first-battle')).toContain('Practice alone');
+  });
+});

@@ -17,6 +17,13 @@ export interface LessonTableCard {
   /** Owner-local position, 0 to 1. Null when the row's position is blank. */
   posX: number | null;
   posY: number | null;
+  /** The note written on the card ("Negated"), or '' for none. */
+  note: string;
+  /** While the card is in battle: the zone it entered from, and its position
+   *  there if it had one. '' and nulls anywhere else. */
+  originZone: string;
+  originPosX: number | null;
+  originPosY: number | null;
 }
 
 export interface LessonTableSnapshot {
@@ -41,6 +48,11 @@ interface CardRowLike {
   posY: string;
   ownerId: bigint;
   originalOwnerId: bigint;
+  // Every card row has these. Optional so a caller with a cut-down row still fits.
+  notes?: string;
+  originZone?: string;
+  originPosX?: string;
+  originPosY?: string;
 }
 
 interface TableStateLike {
@@ -86,6 +98,10 @@ export function readLessonTable(state: TableStateLike, battleCardRelW = 0): Less
           zoneIndex: Number(row.zoneIndex),
           posX: toPos(row.posX),
           posY: toPos(row.posY),
+          note: row.notes ?? '',
+          originZone: row.originZone ?? '',
+          originPosX: toPos(row.originPosX ?? ''),
+          originPosY: toPos(row.originPosY ?? ''),
         });
       }
     }

@@ -36,6 +36,8 @@ export interface LessonReducers {
   setPhase(phase: string): Promise<unknown>;
   endTurn(): Promise<unknown>;
   moveCardToTopOfDeck(cardId: string): Promise<unknown>;
+  /** Writes the note on a card; '' clears it. */
+  setNote(cardId: string, text: string): Promise<unknown>;
 }
 
 /** One opponent action, with its cards already looked up. */
@@ -47,6 +49,9 @@ export type DriverAction =
   | { type: 'discard'; cardId: string; seat: Seat }
   /** A card already in `seat`'s territory slides to another spot in it. */
   | { type: 'arrange'; cardId: string; seat: Seat; at: TablePos }
+  /** Acting out an ability: the card goes to `toZone` on `toSeat`'s side (null: it stays its owner's). */
+  | { type: 'moveCard'; cardId: string; toZone: string; toSeat: Seat | null; at?: TablePos }
+  | { type: 'setNote'; cardId: string; text: string }
   /** The opponent attacked and won. */
   | { type: 'claimBattle' }
   /** The opponent lost: as the attacker it ends the battle, as the defender it owes a soul. */
@@ -117,6 +122,20 @@ export function planAction(action: DriverAction): ReducerCall[] {
       return [call('moveCard', action.cardId, 'discard', '', '', action.seat)];
     case 'arrange':
       return [call('moveCard', action.cardId, 'territory', String(action.at.x), String(action.at.y), action.seat)];
+    case 'moveCard': {
+      // Free-form zones always get a position; piles and hands have none.
+      const at =
+        action.toZone === 'battle'
+          ? onOwnHalf(action.at ?? BATTLE_CHARACTER_SPOT)
+          : action.toZone === 'territory'
+            ? (action.at ?? TERRITORY_SPOT)
+            : null;
+      return [
+        call('moveCard', action.cardId, action.toZone, at ? String(at.x) : '', at ? String(at.y) : '', action.toSeat),
+      ];
+    }
+    case 'setNote':
+      return [call('setNote', action.cardId, action.text)];
     case 'claimBattle':
       return [call('resolveBattle')];
     case 'concedeBattle':

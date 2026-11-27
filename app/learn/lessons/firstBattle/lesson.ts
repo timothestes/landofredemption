@@ -223,10 +223,6 @@ const LEFT = { x: 0.34, y: 0.3 };
 const MIDDLE = { x: 0.42, y: 0.3 };
 const RIGHT = { x: 0.5, y: 0.3 };
 
-// In battle the opponent's character stands at x 0.6 and its first enhancement
-// at 0.72 (opponentDriver). A second one goes one more step along.
-const SECOND_ENHANCEMENT_SPOT = { x: 0.84, y: 0.05 };
-
 // The learner's Evil Characters wait in a row of their own, under the Heroes
 // (a card back from battle lands in the Heroes' row, at y 0.05).
 const EVIL_ROW = { x: 0.03, y: 0.45 };
@@ -730,8 +726,7 @@ export const firstBattleLesson: Lesson = {
       id: 'opp-enhances-4',
       kind: 'opponent',
       bubble: tim('surprised', 'Still losing, so they play again! No Blacksmiths in Israel adds 4 / 2.', undefined, noBlacksmiths),
-      // A second enhancement on the same character: one place further along, not on top of the first.
-      actions: [{ type: 'playEnhancement', card: noBlacksmiths, on: governors, at: SECOND_ENHANCEMENT_SPOT }],
+      actions: [{ type: 'playEnhancement', card: noBlacksmiths, on: governors }],
     },
     {
       id: 'mutual',

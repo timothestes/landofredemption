@@ -3,6 +3,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { DOCS } from '@/lib/resources';
+import type { LessonInfo } from '../lessonList';
 import { markLessonDone } from '../lessonProgress';
 import BaboonyTim from './BaboonyTim';
 import { planSpeech } from './baboonyTimMotion';
@@ -26,8 +27,8 @@ export interface LessonCompleteProps {
   note?: string;
   /** The learner followed one of the links off the table. */
   onLeave?: () => void;
-  /** The lesson after this one. Left out (or null) after the last lesson. */
-  nextLesson?: { id: string; title: string } | null;
+  /** The lesson after this one (lessonAfter in ../lessonList). Left out (or null) after the last lesson. */
+  nextLesson?: LessonInfo | null;
   /** "Next lesson": start `nextLesson`. */
   onNextLesson?: () => void;
 }

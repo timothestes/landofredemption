@@ -1,7 +1,11 @@
-// The Beginnings cards the first-battle lesson uses, by their names in the
-// Forge. This list is what `make pull-beginnings` pulls: a card that is not
-// named here is left in the Forge. Rename a card in the Forge and its name
-// here has to follow, or the pull stops and says which name it could not find.
+// The Beginnings cards the lessons use, by their names in the Forge. One list
+// for every lesson: a card two lessons share is named once. This list is what
+// `make pull-beginnings` pulls: a card that is not named here is left in the
+// Forge. Rename a card in the Forge and its name here has to follow, or the
+// pull stops and says which name it could not find.
+//
+// For a lesson to use a new card: name it here, run the pull, then give it a
+// constant in `./cards`.
 
 export const CARD_NAMES = {
   // The learner: gold Judges, with pale green Egyptians to block.
@@ -27,6 +31,13 @@ export const CARD_NAMES = {
   // An evil enhancement that is numbers only (3 / 3, no ability).
   PALE_GREEN_ENHANCEMENT: 'Ruthless',
   SON_OF_GOD: 'Son of God',
+  // Added for the second lesson.
+  ELI: 'Eli',
+  HANNAH: 'Hannah, Mother of Samuel',
+  GIDEONS_300: "Gideon's 300",
+  THE_SWORD_OF_GIDEON: 'The Sword of Gideon',
+  DEBORAHS_PALM_TREE: "Deborah's Palm Tree",
+  SAMSONS_STRENGTH: "Samson's Strength",
 
   // The opponent: purple mighty men, with black Philistines to block.
   ASAHEL: 'Asahel',
@@ -49,6 +60,9 @@ export const CARD_NAMES = {
   NO_BLACKSMITHS: 'No Blacksmiths in Israel',
   ISHBIBENOBS_SPEAR: "Ishbibenob's Spear",
   ROYAL_PARADE: 'Royal Parade',
+  // Added for the second lesson.
+  PHILISTINE_CHARIOTEERS: 'Philistine Charioteers',
+  SWORD: 'Sword',
 
   LOST_SOUL_PRISONER: 'Lost Soul "Prisoner" [Isaiah 42:7]',
   LOST_SOUL_SHUT_DOOR: 'Lost Soul "Shut Door" [Luke 13:25]',

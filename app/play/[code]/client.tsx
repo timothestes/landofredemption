@@ -61,6 +61,7 @@ import { BracketRecoveryScreen, type BracketRecoveryReason } from '@/app/play/co
 import { LessonLayer, type LessonTableActions } from '@/app/play/lesson/LessonLayer';
 import { LESSON_HOME_PATH, getLesson, getLessonSetup } from '@/app/play/lesson/lessonHost';
 import { clearSavedPosition, forgetLessonGame, readSavedPosition, resumeProgress } from '@/app/learn/runner/lessonResume';
+import { clearOtherSavedPlaces } from '@/app/learn/lessonProgress';
 import { startLesson } from '@/app/learn/startLesson';
 import { LESSON_GATE_CLOSED, gateAllowsControl, type LessonGate } from '@/app/play/lesson/lessonGate';
 import { useGatedGameState } from '@/app/play/lesson/useGatedGameState';
@@ -777,6 +778,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
       endTurn: () => done(conn.reducers.endTurn({ gameId })),
       moveCardToTopOfDeck: (cardId) =>
         done(conn.reducers.moveCardToTopOfDeck({ gameId, cardInstanceId: BigInt(cardId) })),
+      setNote: (cardId, text) => done(conn.reducers.setNote({ gameId, cardInstanceId: BigInt(cardId), text })),
     };
   }, [conn, gameId]);
 
@@ -1000,6 +1002,9 @@ function GameInner({ code, isConnected }: GameInnerProps) {
       }
       didCallReducer.current = true;
       clearSavedPosition(lessonSetup.lessonId);
+      // Creating this game deletes the browser's other lesson games on the
+      // server, so a place saved in one of them (from another tab) is gone too.
+      clearOtherSavedPlaces(lessonSetup.lessonId);
       setLifecycle('creating');
       conn.reducers.createLessonGame({
         code,

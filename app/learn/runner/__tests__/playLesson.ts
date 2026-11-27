@@ -31,9 +31,14 @@ export async function learnerActs(model: TableModel, gate: LessonGate): Promise<
   if (move) {
     const to = move.to[0];
     if (to.zone === 'battle') {
+      // A learner puts each card beside the ones already there, not on top:
+      // roughly a card and a half further out each time, by hand and uneven.
+      const card = model.cards().find((c) => c.id === move.cardId)!;
+      const alreadyThere = model.cards().filter((c) => c.zone === 'battle' && c.ownerSeat === card.ownerSeat).length;
+      const x = String(Math.min(0.92, 0.62 + 0.1 * alreadyThere));
       // The client opens a closed battle zone with enter_battle, and otherwise moves the card in.
-      if (model.snapshot().battleState === '') await model.enterBattle(move.cardId, '0.62', '0.05');
-      else await model.moveCard(move.cardId, 'battle', '0.62', '0.05', null);
+      if (model.snapshot().battleState === '') await model.enterBattle(move.cardId, x, '0.05');
+      else await model.moveCard(move.cardId, 'battle', x, '0.05', null);
     } else if (to.zone === 'territory') {
       await model.moveCard(move.cardId, 'territory', '0.3', '0.4', to.seat);
     } else {
@@ -47,6 +52,8 @@ export async function learnerActs(model: TableModel, gate: LessonGate): Promise<
   if (control === 'draw') return model.draw(0, 1);
   // Win Battle and Battle Lost are the same reducer.
   if (control === 'win-battle' || control === 'battle-lost') return void (await model.resolveBattle());
+  // End Battle: nobody won.
+  if (control === 'end-battle') return void (await model.endBattle());
   if (control === 'soul-chooser') {
     const learner = 0;
     const soul = model.cards().find((c) => c.zone === 'land-of-bondage' && c.ownerSeat === learner);
