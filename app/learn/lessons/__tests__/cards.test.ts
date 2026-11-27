@@ -16,7 +16,8 @@ describe('the teaching cards', () => {
   it('are marked as lesson cards and point at their own image', () => {
     for (const c of cards) {
       expect(c.cardSet).toBe('Lesson');
-      expect(c.key).toMatch(/^[a-z]+(-[a-z]+)*$/);
+      // What the pull's cardKey writes: lower-case words and numbers ("gideons-300").
+      expect(c.key).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
       expect(c.cardImgFile).toBe(`/learn/cards/${c.key}.jpg`);
     }
     expect(new Set(cards.map((c) => c.key)).size).toBe(cards.length);

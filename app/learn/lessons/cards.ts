@@ -73,6 +73,14 @@ export const EGYPTIAN_HARVESTERS = card(N.EGYPTIAN_HARVESTERS);
 export const EGYPTIAN_SOOTHSAYERS = card(N.EGYPTIAN_SOOTHSAYERS);
 export const PHARAOH = card(N.PHARAOH);
 
+// Added for the second lesson.
+export const ELI = card(N.ELI);
+export const HANNAH = card(N.HANNAH);
+export const GIDEONS_300 = card(N.GIDEONS_300);
+export const THE_SWORD_OF_GIDEON = card(N.THE_SWORD_OF_GIDEON);
+export const DEBORAHS_PALM_TREE = card(N.DEBORAHS_PALM_TREE);
+export const SAMSONS_STRENGTH = card(N.SAMSONS_STRENGTH);
+
 // The game server recognises a Lost Soul by "lost soul" in its name, so every
 // Lost Soul's name must contain it. Names only need to be unique within one
 // seat's deck, so both decks use some of the same souls.
@@ -106,6 +114,10 @@ export const SERVANTS_OF_ACHISH = card(N.SERVANTS_OF_ACHISH);
 export const PHILISTINE_ARCHER = card(N.PHILISTINE_ARCHER);
 export const LAHMI = card(N.LAHMI);
 export const ISHBIBENOB = card(N.ISHBIBENOB);
+
+// Added for the second lesson.
+export const PHILISTINE_CHARIOTEERS = card(N.PHILISTINE_CHARIOTEERS);
+export const SWORD = card(N.SWORD);
 
 /** Every teaching card in the generated file, whichever lessons use it, once each. One image per entry. */
 export const ALL_LESSON_CARDS: LessonCard[] = [...BY_NAME.values()];

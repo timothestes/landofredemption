@@ -29,6 +29,13 @@ export const CARD_NAMES = {
   EGYPTIAN_SOOTHSAYERS: 'Egyptian Soothsayers',
   PHARAOH: 'Pharaoh, Hard Hearted',
   SON_OF_GOD: 'Son of God',
+  // Added for the second lesson.
+  ELI: 'Eli',
+  HANNAH: 'Hannah, Mother of Samuel',
+  GIDEONS_300: "Gideon's 300",
+  THE_SWORD_OF_GIDEON: 'The Sword of Gideon',
+  DEBORAHS_PALM_TREE: "Deborah's Palm Tree",
+  SAMSONS_STRENGTH: "Samson's Strength",
 
   // The opponent: purple mighty men, with black Philistines to block.
   ASAHEL: 'Asahel',
@@ -49,6 +56,9 @@ export const CARD_NAMES = {
   ISHBIBENOB: 'Ishbibenob',
   COME_AND_FIGHT: 'Come and Fight',
   NO_BLACKSMITHS: 'No Blacksmiths in Israel',
+  // Added for the second lesson.
+  PHILISTINE_CHARIOTEERS: 'Philistine Charioteers',
+  SWORD: 'Sword',
 
   LOST_SOUL_PRISONER: 'Lost Soul "Prisoner" [Isaiah 42:7]',
   LOST_SOUL_SHUT_DOOR: 'Lost Soul "Shut Door" [Luke 13:25]',
