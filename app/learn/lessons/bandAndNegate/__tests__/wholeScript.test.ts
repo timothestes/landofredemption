@@ -200,6 +200,11 @@ describe('band-and-negate lesson: the whole script', () => {
           }
           // By the numbers the opponent would be the one to play: the step says otherwise.
           expect(initiative(model, LEARNER)).toEqual(stalemateFor(OPPONENT));
+          // The card the learner has to pick up is the one nearest the middle,
+          // clear of the buttons over the outer part of the opponent's half.
+          const [target, partner] = [at(model, theirs('Philistine Charioteers')), at(model, theirs('Philistine Archer'))];
+          expect(target.posX as number).toBeLessThan(partner.posX as number);
+          expect((partner.posX as number) - (target.posX as number)).toBeGreaterThanOrEqual(model.snapshot().battleCardRelW);
         }
         if (o.stepId === 'numbers-weapon') {
           expect(totals(model)).toBe('12/10 v 3/5');
@@ -240,6 +245,10 @@ describe('band-and-negate lesson: the whole script', () => {
         if (o.stepId === 'negate-stays') {
           // Negated, still on the table, still counted; Samson never left.
           expect(at(model, theirs('Sword'))).toMatchObject({ zone: 'battle', note: 'Negated' });
+          // The stamped card is the one nearest the middle, clear of the buttons.
+          const [stamped, bearer] = [at(model, theirs('Sword')), at(model, theirs('Philistine Governors'))];
+          expect(stamped.posX as number).toBeLessThan(bearer.posX as number);
+          expect((bearer.posX as number) - (stamped.posX as number)).toBeGreaterThanOrEqual(model.snapshot().battleCardRelW);
           expect(at(model, mine('Samson')).zone).toBe('battle');
           expect(totals(model)).toBe('12/12 v 5/8');
           expect(initiative(model)).toEqual(losing(OPPONENT));

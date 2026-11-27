@@ -204,6 +204,15 @@ const LEFT = { x: 0.2, y: 0.3 };
 const MIDDLE = { x: 0.42, y: 0.3 };
 const RIGHT = { x: 0.64, y: 0.3 };
 
+// The opponent's second place in battle, one card out from the first (which
+// is at 0.6). The Win / End Battle buttons sit over the outer part of its
+// half, and on a desktop the second place is partly under them. So when the
+// opponent has two cards in a battle, the one the lesson is not about goes
+// there first, and the one the learner has to pick up, or that gets a stamp,
+// takes the clear place nearest the middle. 0.69 is where a phone's own
+// second place is, just clear of its smaller buttons.
+const THEIR_OUTER_PLACE = { x: 0.69, y: 0.05 };
+
 // The banner lines for the three places the numbers alone would say the
 // wrong thing. About 30 characters fit between the cards on a phone.
 const THEY_PASSED = 'Initiative: You (they passed)';
@@ -609,7 +618,7 @@ export const bandAndNegateLesson: Lesson = {
       kind: 'opponent',
       bubble: tim('surprised', 'They block with Philistine Archer, and it bands to Philistine Charioteers! Both came from their hand.', undefined, philistineArcher),
       actions: [
-        { type: 'block', character: philistineArcher },
+        { type: 'block', character: philistineArcher, at: THEIR_OUTER_PLACE },
         { type: 'block', character: philistineCharioteers },
       ],
     },
@@ -732,7 +741,8 @@ export const bandAndNegateLesson: Lesson = {
       id: 'opp-waits',
       kind: 'opponent',
       phase: 'preparation',
-      bubble: tim('happy', 'Your opponent puts Philistine Governors in their territory and makes no rescue attempt. Nobody has to attack.', undefined, governors),
+      // Pointed at, not only previewed: on a phone the bubble would otherwise sit over the card.
+      bubble: tim('happy', 'Your opponent puts Philistine Governors in their territory and makes no rescue attempt. Nobody has to attack.', atCard(governors)),
       actions: [
         { type: 'playToTerritory', card: governors, at: RIGHT },
         { type: 'endTurn' },
@@ -760,7 +770,7 @@ export const bandAndNegateLesson: Lesson = {
       id: 'opp-blocks-last',
       kind: 'opponent',
       bubble: tim('happy', 'They block with Philistine Governors, from their territory. At 2 / 4 they are losing, so they may play.', undefined, governors),
-      actions: [{ type: 'block', character: governors }],
+      actions: [{ type: 'block', character: governors, at: THEIR_OUTER_PLACE }],
     },
     {
       // Its own step, so the banner changes when Sword lands and not when the
