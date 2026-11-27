@@ -5,6 +5,7 @@
 // Played on the in-memory table model, like the runner's other tests.
 
 import { describe, expect, it } from 'vitest';
+import { cardsToStamp } from '../../components/lessonStampPlacement';
 import type { Lesson, LessonCard, LessonCardType, Step } from '../../lessons/types';
 import { freeBattleSlot } from '../battleSlots';
 import {
@@ -347,6 +348,49 @@ describe('a note on a card', () => {
     expect(at(model, deborah).note).toBe('');
   });
 
+  it('is cleared by a note of no text: sent once, and the card then has none', async () => {
+    const { model, out } = await playTo(band, 'end');
+    await learnerActs(model, out.gate);
+    expect(at(model, deborah).note).toBe('Negated');
+    expect(cardsToStamp(model.snapshot().cards)).toEqual([{ id: at(model, deborah).id, note: 'Negated' }]);
+
+    // The runner asks for exactly this, on the card that stayed in play.
+    const asked = runLesson(band, out.progress, model.snapshot());
+    expect(asked.stepId).toBe('clear');
+    expect(asked.next).toEqual({
+      kind: 'opponent',
+      action: { type: 'setNote', cardId: at(model, deborah).id, text: '' },
+      first: false,
+    });
+
+    const sent: string[] = [];
+    const counting: LessonReducers = {
+      ...model,
+      setNote: (cardId, text) => { sent.push(text); return model.setNote(cardId, text); },
+    };
+    const done = await settle(band, model, out.progress, counting);
+    expect(done.status).toBe('complete');
+    expect(sent).toEqual(['']);
+    expect(at(model, deborah)).toMatchObject({ zone: 'territory', note: '' });
+    // No card on the table has a note left, so the lesson stamps nothing.
+    expect(cardsToStamp(model.snapshot().cards)).toEqual([]);
+  });
+
+  it('is not cleared twice: a card with no note already counts as cleared', async () => {
+    // The same lesson, but nothing ever writes the note.
+    const neverNoted = withStep(band, 'negated', (s) => ({
+      ...s,
+      actions: [{ type: 'moveCard', card: samson, to: myTerritory }],
+    } as Step));
+    const { model, out } = await playTo(neverNoted, 'end');
+    await learnerActs(model, out.gate);
+    const done = await settle(neverNoted, model, out.progress, {
+      ...model,
+      setNote: () => Promise.reject(new Error('there was nothing to clear')),
+    });
+    expect(done.status).toBe('complete');
+  });
+
   it('is dropped by the table when the card leaves play', async () => {
     const { model } = await playTo(band, 'strength');
     const id = at(model, deborah).id;
@@ -565,6 +609,74 @@ describe('a character that leaves battle by an ability', () => {
     expect(checks.problems).toEqual([]);
     expect(checks.byAbility).toEqual(['Samson', 'Giant']);
     expect(checks.defeated).toEqual([]);
+  });
+});
+
+describe('the learner acting out an ability on the opponent\'s character', () => {
+  // The learner's card says "Discard an evil character": the learner puts the
+  // opponent's Giant, in battle, into a discard pile. Either pile is allowed,
+  // because on a phone the learner's own side is the one offered first; the
+  // table sends a discarded card to its owner's pile whichever was meant.
+  const theirBattle = { zone: 'battle', seat: 1 } as const;
+  const dagger = withStep(band, 'strength', (s) => ({
+    ...s,
+    leavesBattleByAbility: [giant],
+    bubble: { text: 'Discard the Giant.', mood: 'question', pointAt: { kind: 'card', card: giant } },
+    allow: {
+      moves: [
+        { card: giant, from: theirBattle, to: { zone: 'discard', seat: 1 } },
+        { card: giant, from: theirBattle, to: { zone: 'discard', seat: 0 } },
+      ],
+    },
+    expect: [{ type: 'cardInZone', card: giant, zone: 'discard', seat: 1 }],
+  } as Step));
+
+  it('opens the gate for the opponent\'s card, to either discard pile', async () => {
+    const { model, out } = await playTo(dagger, 'strength');
+    const id = at(model, giant).id;
+    expect(out.gate).toEqual({
+      moves: [{ cardId: id, cardName: 'Giant', to: [{ zone: 'discard', seat: 1 }, { zone: 'discard', seat: 0 }] }],
+      controls: [],
+    });
+    expect(out.highlight).toEqual({ kind: 'card', cardId: id, card: giant });
+  });
+
+  it.each([['the opponent\'s pile', 1], ['the learner\'s own pile', 0]] as const)(
+    'moves on when the card is dropped on %s, and it lands in its owner\'s pile',
+    async (_, seat) => {
+      const { model, out } = await playTo(dagger, 'strength');
+      await model.moveCard(at(model, giant).id, 'discard', '', '', seat);
+      expect(at(model, giant)).toMatchObject({ zone: 'discard', ownerSeat: 1 });
+      const next = runLesson(dagger, out.progress, model.snapshot());
+      expect(next.stepId).toBe('end');
+      expect(next.next.kind).not.toBe('repair');
+    },
+  );
+
+  it('plays through the battle check, which counts it as an ability and not a defeat', async () => {
+    const checks = withBattleChecks(dagger, createTableModel(dagger));
+    const { out } = await playLesson(dagger, checks.model, { onOutput: checks.see });
+    expect(checks.problems).toEqual([]);
+    expect(out.status).toBe('complete');
+    expect(checks.byAbility).toEqual(['Samson', 'Giant']);
+    expect(checks.defeated).toEqual([]);
+  });
+
+  it('is refused by the battle check when the step does not say an ability did it', async () => {
+    // The Giant (6/12) is beating Deborah (4/4): the numbers do not discard him.
+    const unsaid = withStep(dagger, 'strength', (s) => ({ ...s, leavesBattleByAbility: undefined }));
+    const checks = withBattleChecks(unsaid, createTableModel(unsaid));
+    await expect(playLesson(unsaid, checks.model, { onOutput: checks.see })).rejects.toThrow(/Giant was discarded from battle/);
+    expect(checks.problems).toHaveLength(1);
+  });
+
+  it('puts the card back if the learner takes it anywhere else', async () => {
+    const { model, out } = await playTo(dagger, 'strength');
+    await model.moveCard(at(model, giant).id, 'territory', '0.2', '0.2', 1);
+    const repair = runLesson(dagger, out.progress, model.snapshot());
+    expect(repair.next).toMatchObject({ kind: 'repair', silent: false });
+    await settle(dagger, model, out.progress);
+    expect(at(model, giant)).toMatchObject({ zone: 'battle', ownerSeat: 1 });
   });
 });
 

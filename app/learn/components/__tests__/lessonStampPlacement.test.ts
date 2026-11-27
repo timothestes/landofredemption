@@ -1,10 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { stampLayout } from '../lessonStampPlacement';
+import { cardsToStamp, stampLayout } from '../lessonStampPlacement';
 
 // A card in battle on a phone held sideways, and on a desktop.
 const PHONE_CARD = { left: 500, top: 150, width: 59, height: 83 };
 const DESKTOP_CARD = { left: 500, top: 340, width: 54, height: 76 };
 const BIG_CARD = { left: 100, top: 100, width: 160, height: 224 };
+
+describe('which cards are stamped', () => {
+  const table = [
+    { id: '1', name: 'Deborah', note: 'Negated' },
+    { id: '2', name: 'Samson', note: '' },
+    { id: '3', name: 'Giant', note: 'Prevented' },
+  ];
+
+  it('is every card with a note, with the note as the word', () => {
+    expect(cardsToStamp(table)).toEqual([{ id: '1', note: 'Negated' }, { id: '3', note: 'Prevented' }]);
+  });
+
+  it('drops a card whose note has been cleared', () => {
+    const cleared = table.map((c) => (c.id === '1' ? { ...c, note: '' } : c));
+    expect(cardsToStamp(cleared)).toEqual([{ id: '3', note: 'Prevented' }]);
+    expect(cardsToStamp(table.map((c) => ({ ...c, note: '' })))).toEqual([]);
+  });
+});
 
 describe('the stamp over a card with a note', () => {
   it('sits across the card, a little wider than it, centred on it', () => {

@@ -15,6 +15,17 @@ const MIN_FONT_PX = 8;
 /** A short word on a big card stops growing here. */
 const MAX_FONT_OF_CARD_WIDTH = 0.3;
 
+/** A card to stamp: its row id and the note on it, which is the stamp's word. */
+export interface StampedCard {
+  id: string;
+  note: string;
+}
+
+/** The cards of a table that get a stamp: every one with a note. A cleared note ('') is no note. */
+export function cardsToStamp(cards: ReadonlyArray<{ id: string; note: string }>): StampedCard[] {
+  return cards.filter((c) => c.note !== '').map((c) => ({ id: c.id, note: c.note }));
+}
+
 export interface StampLayout {
   /** The plate's box before it is tilted, in the same coordinates as the card's rect. */
   left: number;

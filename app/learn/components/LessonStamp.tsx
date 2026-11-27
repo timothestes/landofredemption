@@ -2,7 +2,7 @@
 
 import type { LessonCanvasHandle } from '@/app/play/lesson/lessonCanvasHandle';
 import { useFollowed } from './LessonHighlight';
-import { stampLayout } from './lessonStampPlacement';
+import { stampLayout, type StampedCard } from './lessonStampPlacement';
 import type { Rect } from './tutorBubblePlacement';
 
 /**
@@ -11,13 +11,6 @@ import type { Rect } from './tutorBubblePlacement';
  * Tim points somewhere else.
  */
 const STAMP_Z = 400;
-
-export interface StampedCard {
-  /** The card row's id. */
-  id: string;
-  /** The note on the card: the stamp's word. */
-  note: string;
-}
 
 const sameRects = (a: Array<Rect | null>, b: Array<Rect | null>) =>
   a.length === b.length &&
@@ -31,7 +24,7 @@ const sameRects = (a: Array<Rect | null>, b: Array<Rect | null>) =>
   });
 
 export interface LessonStampsProps {
-  /** Every card on the table that has a note. */
+  /** Every card on the table that has a note (see cardsToStamp). */
   cards: StampedCard[];
   canvas: LessonCanvasHandle | null;
 }

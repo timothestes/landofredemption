@@ -20,6 +20,7 @@ import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import LessonComplete from '@/app/learn/components/LessonComplete';
 import LessonHighlight, { useFollowed, useLessonTargetRect } from '@/app/learn/components/LessonHighlight';
 import LessonStamps from '@/app/learn/components/LessonStamp';
+import { cardsToStamp } from '@/app/learn/components/lessonStampPlacement';
 import OpponentThinking from '@/app/learn/components/OpponentThinking';
 import TutorBubble, { TUTOR_BUBBLE_Z } from '@/app/learn/components/TutorBubble';
 import { preloadBaboonyTim } from '@/app/learn/components/baboonyTimFrames';
@@ -421,7 +422,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   return (
     <>
       {/* A card with a note ("Negated") has it stamped across it in large letters. */}
-      {!complete && <LessonStamps cards={(table?.cards ?? []).filter((c) => c.note !== '')} canvas={canvas} />}
+      {!complete && <LessonStamps cards={cardsToStamp(table?.cards ?? [])} canvas={canvas} />}
       {/* The chooser's sheet already dims the table and stands alone on it. */}
       {showTutor && !chooserSheet && <LessonHighlight rect={targetRect} bounds={dimArea ?? null} />}
       {/* While Tim's bubble is still taking its place, the note waits for it. */}
