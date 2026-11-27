@@ -97,7 +97,13 @@ async function actAsLearner(out: RunnerOutput, table: TableSnapshot, lesson: Les
   if (control === 'end-turn') await reducers.endTurn();
   else if (control === 'win-battle' || control === 'battle-lost') await reducers.resolveBattle();
   else if (control === 'end-battle') await reducers.endBattle();
-  else if (control === 'soul-chooser') {
+  else if (control === 'draw') {
+    // One card, as a press on the deck takes: the top of the learner's own
+    // deck goes to their hand. A step that draws two is asked again.
+    const deck = table.cards.filter((c) => c.zone === 'deck' && c.ownerSeat === lesson.learnerSeat);
+    const top = deck.sort((a, b) => a.zoneIndex - b.zoneIndex)[0];
+    if (top) await reducers.moveCard(top.id, 'hand', '', '', lesson.learnerSeat);
+  } else if (control === 'soul-chooser') {
     const soul = table.cards.find((c) => c.zone === 'land-of-bondage' && c.ownerSeat === lesson.learnerSeat);
     if (soul) await reducers.surrenderSoul(soul.id);
   }

@@ -4816,6 +4816,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       // we convert each candidate's position to virtual-canvas pixels first.
       if (
         !isGroupDrag &&
+        // A lesson never attaches: its script puts every card in the zone itself.
+        !lessonGateRef.current &&
         (targetZone === 'territory' || targetZone === 'battle') &&
         hit.owner === 'my' &&
         card.ownerId === 'player1'
