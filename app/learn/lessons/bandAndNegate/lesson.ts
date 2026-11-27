@@ -1,0 +1,857 @@
+// The second lesson: banding and negate. A short game to three Lost Souls,
+// with both decks in dealt order, eight-card opening hands, the steps, and
+// everything BaboonyTim says. A draft for the site owner to edit. All wording
+// is here; the runner holds none.
+//
+// His lines follow the first lesson's rules: one or two short sentences, the
+// outcome and never the gesture, the whole instruction again in every "not
+// that one" line, and a card shown in the preview whenever a line names one.
+// He reads a card's ability aloud before it is used.
+//
+// The game, turn by turn (the learner's souls / the opponent's):
+//   1  learner   Samson goes to the territory. Deborah attacks from the hand
+//                and bands to him. Goliath blocks from their hand.         1 / 0
+//   2  opponent  Abishai attacks. Egyptian Archer blocks and bands to
+//                Egyptian Charioteers, both from the hand.
+//   3  learner   Deborah and Samson again. The Twelve-Fingered Giant
+//                negates the band: Samson goes home. Strength makes a
+//                stalemate, the opponent passes, the learner ends it.
+//   4  opponent  Asahel attacks. Pharaoh's Horsemen block, draw two, win.
+//   5  learner   Samson alone. Philistine Archer bands to Philistine
+//                Charioteers: a stalemate the learner may break. Ehud's
+//                Dagger discards the Charioteers.                          2 / 0
+//                Nine cards in hand: Gideon goes to the territory.
+//   6  opponent  Philistine Governors to their territory. No attack.
+//   7  learner   Samson attacks. The Governors block with Sword, aimed at
+//                Samson. The Sword of Gideon negates it.                   3 / 0
+//
+// Every new idea comes round more than once. A band: the learner attacking,
+// the learner blocking, undone, and done by the opponent. Negate: done to the
+// learner, then by the learner. A stalemate: one the opponent may play in and
+// passes, then one the learner may play in and breaks. A negated card that
+// keeps its numbers: Deborah, then Sword.
+//
+// Abilities are not carried out by the table. The learner or the script acts
+// each one out with ordinary moves: a step marked `abilityEffect` is the
+// script doing what a card says (Samson sent home, a "Negated" stamp).
+//
+// The table works the banner over a battle out from the numbers alone. Three
+// times here a rule other than the numbers decides who may play, and those
+// steps carry their own `banner`.
+
+import type { Bubble, CardRef, Lesson, LessonCard, LessonControl, LessonTarget, LessonZone, Mood, Seat } from '../types';
+import {
+  ABISHAI,
+  ASAHEL,
+  BENAIAH,
+  COME_AND_FIGHT,
+  DAVID,
+  DEBORAH,
+  DEBORAHS_PALM_TREE,
+  EGYPTIAN_ARCHER,
+  EGYPTIAN_CHARIOTEERS,
+  EGYPTIAN_HARVESTERS,
+  EGYPTIAN_SOOTHSAYERS,
+  EHUDS_DAGGER,
+  ELEAZAR,
+  ELHANAN,
+  ELI,
+  GIDEON,
+  GIDEONS_300,
+  GOLIATH,
+  HANNAH,
+  HONEY_FROM_A_LION,
+  HUSHAI,
+  ISHBIBENOB,
+  JEPHTHAH,
+  JOAB,
+  JONATHAN,
+  LAHMI,
+  LOST_SOUL_CAPTIVE,
+  LOST_SOUL_LOST_BOY,
+  LOST_SOUL_PRISONER,
+  LOST_SOUL_SHEPHERDS,
+  LOST_SOUL_SHUT_DOOR,
+  LOST_SOUL_WIDOW,
+  NO_BLACKSMITHS,
+  PHARAOH,
+  PHARAOHS_BUTLER,
+  PHARAOHS_HORSEMEN,
+  PHILISTINE_ARCHER,
+  PHILISTINE_CHARIOTEERS,
+  PHILISTINE_GOVERNORS,
+  SAMSON,
+  SAMSONS_STRENGTH,
+  SERVANTS_OF_ACHISH,
+  STRENGTH,
+  SWORD,
+  TALL_EGYPTIAN,
+  THE_SWORD_OF_GIDEON,
+  TWELVE_FINGERED_GIANT,
+} from '../cards';
+
+const LEARNER: Seat = 0;
+const OPPONENT: Seat = 1;
+
+// ---------------------------------------------------------------------------
+// The decks, top card first
+// ---------------------------------------------------------------------------
+// The deal is not shuffled. Lost Souls drawn on the way to a hand go to the
+// Land of Bondage and are replaced. After the deal every line is one draw:
+// three cards at the start of a turn (a soul on top of them is extra), or the
+// two cards Pharaoh's Horsemen draw. There is no draw on the first turn.
+//
+// What each hand holds is what makes BaboonyTim's lines true, and the
+// whole-script test checks each of these:
+//   - The learner never holds an evil enhancement and the opponent never
+//     holds a good one, so a losing blocker or Hero gets no help.
+//   - Turn 1: the opponent holds no black enhancement, and Goliath is its only
+//     Evil Character worth blocking with. The Giant comes on its next draw.
+//   - Turn 2: the learner holds no single Evil Character that beats 8 / 8
+//     alone. Tall Egyptian comes on the turn 3 draw for that reason.
+//   - Turn 3: Strength is the learner's only gold enhancement (no Ehud's
+//     Dagger), and the opponent holds no black enhancement, so it passes.
+//   - Turn 5: Ehud's Dagger is the learner's only gold enhancement. A second
+//     one would win the battle by the numbers and the ability would teach
+//     nothing. The opponent holds no black enhancement.
+//   - Turn 5 ends with nine cards in the learner's hand, which is what the
+//     Horsemen's two cards on turn 4 are for.
+//   - Turn 7: Sword is the opponent's only black enhancement.
+//   - The opponent's hand is eight or fewer at the end of each of its turns.
+
+const LEARNER_DECK: LessonCard[] = [
+  // The deal: two souls to the Land of Bondage, eight cards to hand.
+  LOST_SOUL_PRISONER, LOST_SOUL_SHUT_DOOR,
+  SAMSON, DEBORAH, EGYPTIAN_ARCHER, EGYPTIAN_CHARIOTEERS, GIDEON, JEPHTHAH, PHARAOHS_HORSEMEN, PHARAOHS_BUTLER,
+  // Turn 3.
+  STRENGTH, TALL_EGYPTIAN, ELI,
+  // Turn 4: the two cards Pharaoh's Horsemen draw.
+  HANNAH, EGYPTIAN_HARVESTERS,
+  // Turn 5.
+  EHUDS_DAGGER, GIDEONS_300, PHARAOH,
+  // Turn 7: the learner's negate.
+  THE_SWORD_OF_GIDEON, HONEY_FROM_A_LION, DEBORAHS_PALM_TREE,
+  // Never drawn. They keep the deck from running out.
+  EGYPTIAN_SOOTHSAYERS, SAMSONS_STRENGTH, LOST_SOUL_CAPTIVE,
+];
+
+const OPPONENT_DECK: LessonCard[] = [
+  // The deal: Goliath, six Heroes and a small Philistine. No enhancement.
+  LOST_SOUL_WIDOW, LOST_SOUL_LOST_BOY,
+  GOLIATH, ABISHAI, JOAB, HUSHAI, ASAHEL, ELEAZAR, BENAIAH, SERVANTS_OF_ACHISH,
+  // Turn 2: a soul, and the Giant who negates bands.
+  LOST_SOUL_PRISONER,
+  TWELVE_FINGERED_GIANT, DAVID, LAHMI,
+  // Turn 4: the pair that bands.
+  PHILISTINE_ARCHER, PHILISTINE_CHARIOTEERS, ISHBIBENOB,
+  // Turn 6: a soul, Sword and the Governors.
+  LOST_SOUL_CAPTIVE,
+  SWORD, PHILISTINE_GOVERNORS, JONATHAN,
+  // Never drawn.
+  LOST_SOUL_SHEPHERDS, ELHANAN, COME_AND_FIGHT, NO_BLACKSMITHS,
+];
+
+// ---------------------------------------------------------------------------
+// Shorthand for the steps
+// ---------------------------------------------------------------------------
+
+const mine = (c: LessonCard): CardRef => ({ seat: LEARNER, name: c.name });
+const theirs = (c: LessonCard): CardRef => ({ seat: OPPONENT, name: c.name });
+
+const atCard = (card: CardRef): LessonTarget => ({ kind: 'card', card });
+const atZone = (zone: LessonZone, seat: Seat): LessonTarget => ({ kind: 'zone', zone, seat });
+const atControl = (control: LessonControl): LessonTarget => ({ kind: 'control', control });
+const atTotals: LessonTarget = { kind: 'battleTotals' };
+
+const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef): Bubble => ({ text, mood, pointAt, preview });
+
+const myHand = { zone: 'hand', seat: LEARNER } as const;
+const myTerritory = { zone: 'territory', seat: LEARNER } as const;
+const myBattleSide = { zone: 'battle', seat: LEARNER } as const;
+const theirBattleSide = { zone: 'battle', seat: OPPONENT } as const;
+
+const samson = mine(SAMSON);
+const deborah = mine(DEBORAH);
+const gideon = mine(GIDEON);
+const strength = mine(STRENGTH);
+const dagger = mine(EHUDS_DAGGER);
+const swordOfGideon = mine(THE_SWORD_OF_GIDEON);
+const egyptianArcher = mine(EGYPTIAN_ARCHER);
+const egyptianCharioteers = mine(EGYPTIAN_CHARIOTEERS);
+const horsemen = mine(PHARAOHS_HORSEMEN);
+// The two cards the Horsemen draw. The script never plays them.
+const firstDrawn = mine(HANNAH);
+const secondDrawn = mine(EGYPTIAN_HARVESTERS);
+
+const goliath = theirs(GOLIATH);
+const abishai = theirs(ABISHAI);
+const joab = theirs(JOAB);
+const hushai = theirs(HUSHAI);
+const asahel = theirs(ASAHEL);
+const giant = theirs(TWELVE_FINGERED_GIANT);
+const philistineArcher = theirs(PHILISTINE_ARCHER);
+const philistineCharioteers = theirs(PHILISTINE_CHARIOTEERS);
+const governors = theirs(PHILISTINE_GOVERNORS);
+const sword = theirs(SWORD);
+// The order the opponent's souls leave in.
+const theirFirstSoul = theirs(LOST_SOUL_WIDOW);
+const theirSecondSoul = theirs(LOST_SOUL_LOST_BOY);
+const theirThirdSoul = theirs(LOST_SOUL_PRISONER);
+
+// Where the opponent sets its characters down, in its own coordinates, so
+// they sit side by side instead of in a pile.
+const LEFT = { x: 0.2, y: 0.3 };
+const MIDDLE = { x: 0.42, y: 0.3 };
+const RIGHT = { x: 0.64, y: 0.3 };
+
+// The banner lines for the three places the numbers alone would say the
+// wrong thing. About 30 characters fit between the cards on a phone.
+const THEY_PASSED = 'Initiative: You (they passed)';
+const YOU_CHOOSE = "Ehud's Dagger: you choose";
+const ONE_CHANCE = 'Initiative: You (one chance)';
+
+const END_TURN_NOT = ['Nothing else to do this turn. Choose End Turn.', 'End Turn hands the game over to your opponent. Choose it now.'];
+const winNot = (why: string) => ['Not that. Choose Win Battle, beside the battle zone.', `${why}, so the battle is yours. Choose Win Battle.`];
+const SAMSON_FROM_TERRITORY_NOT = [
+  'Not quite. Samson makes the rescue attempt, so put him into battle.',
+  'Samson is in your territory. Take him from there and put him into battle.',
+  'Try again. Samson, from your territory into battle.',
+];
+const BAND_SAMSON_NOT = [
+  'Not quite. Deborah bands to Samson, so put Samson into battle beside her.',
+  'Samson is in your territory. Take him from there and put him into battle.',
+  'Try again. Samson, from your territory into battle.',
+];
+
+// ---------------------------------------------------------------------------
+// The lesson
+// ---------------------------------------------------------------------------
+
+export const bandAndNegateLesson: Lesson = {
+  id: 'band-and-negate',
+  learnerSeat: LEARNER,
+  firstSeat: LEARNER,
+  seats: [
+    { displayName: 'You', deck: LEARNER_DECK, handSize: 8 },
+    { displayName: 'Opponent', deck: OPPONENT_DECK, handSize: 8 },
+  ],
+
+  stopped: tim('sad', 'Something went wrong. Restart the lesson and we will try again.'),
+
+  steps: [
+    // --- Start --------------------------------------------------------------
+    {
+      id: 'welcome',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "Welcome back! It's me, BaboonyTim."),
+        tim('happy', 'Last time Samson did all the work. Today he gets some help.', atCard(samson)),
+        tim('happy', 'This game is short too: the first to rescue three Lost Souls wins. Two new words are on the cards: band and negate.'),
+      ],
+    },
+
+    // --- Turn 1, learner: a band on the attack ------------------------------
+    {
+      id: 'read-bander',
+      kind: 'say',
+      phase: 'preparation',
+      bubbles: [
+        tim('happy', 'This is Deborah the Judge. Under her picture it says: May band to a Judge.', atCard(deborah)),
+        tim('happy', 'To band is to bring a friend into the battle. The two fight side by side and their numbers add up.', atCard(deborah)),
+        tim('happy', 'Samson is a Judge, so he can be that friend. A friend may come from your hand or your territory.', atCard(samson)),
+      ],
+    },
+    {
+      id: 'place-friend',
+      kind: 'do',
+      phase: 'preparation',
+      bubble: tim('question', 'Before the battle, put Samson in your territory. Deborah can call him from there.', atCard(samson)),
+      allow: { moves: [{ card: samson, from: myHand, to: myTerritory }] },
+      expect: [{ type: 'cardInZone', card: samson, zone: 'territory', seat: LEARNER }],
+      notThatOne: [
+        'Not quite. Take Samson from your hand and put him in your territory.',
+        'Your territory is the open space in front of you. Put Samson there.',
+        'Try again. Samson, from your hand into your territory.',
+      ],
+    },
+    {
+      id: 'attack-band',
+      kind: 'do',
+      phase: 'battle',
+      bubble: tim('question', 'Now make a rescue attempt. Put Deborah the Judge into battle, straight from your hand.', atCard(deborah)),
+      allow: { moves: [{ card: deborah, from: myHand, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: deborah, side: LEARNER }],
+      notThatOne: [
+        'Not quite. Deborah the Judge makes the rescue attempt, so put her into battle.',
+        'Take Deborah the Judge from your hand and put her in the battle zone.',
+        'Try again. Deborah the Judge, from your hand into battle.',
+      ],
+    },
+    {
+      id: 'band-friend',
+      kind: 'do',
+      bubble: tim('question', 'She is in battle, so her ability happens now. Bring Samson in from your territory to join her.', atCard(samson)),
+      allow: { moves: [{ card: samson, from: myTerritory, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: samson, side: LEARNER }],
+      notThatOne: BAND_SAMSON_NOT,
+    },
+    {
+      id: 'band-total',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "That is a band. Deborah's 4 / 4 and Samson's 10 / 10 add up to 14 / 14.", atTotals, deborah),
+        tim('happy', 'You need a card that says band to do this. Without one, a single Hero makes the rescue attempt alone.', atCard(deborah)),
+      ],
+    },
+    {
+      id: 'opp-blocks-1',
+      kind: 'opponent',
+      bubble: tim('surprised', 'They block with Goliath, straight from their hand! He is 12 / 12, as he was last time.', undefined, goliath),
+      actions: [{ type: 'block', character: goliath }],
+    },
+    {
+      id: 'numbers-band',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'Last time Samson needed two enhancements to beat Goliath. With a friend he needs none.', atTotals, goliath),
+        tim('happy', 'Your 14 beats his toughness of 12, and his 12 cannot reach 14. They hold no black enhancement, so the battle is yours.', atTotals),
+      ],
+    },
+    {
+      id: 'win-1',
+      kind: 'do',
+      bubble: tim('question', 'Choose Win Battle.', atControl('win-battle'), goliath),
+      allow: { controls: ['win-battle'] },
+      expect: [{ type: 'battle', state: 'awaiting-soul' }],
+      notThatOne: winNot('Your Heroes beat Goliath'),
+    },
+    {
+      id: 'soul-1',
+      kind: 'opponent',
+      bubble: tim('happy', 'Goliath is defeated, so your opponent discards him and gives up a Lost Soul. One rescued, two to go!', undefined, goliath),
+      actions: [
+        { type: 'discard', card: goliath },
+        { type: 'chooseSoul', soul: theirFirstSoul },
+      ],
+    },
+    {
+      id: 'end-turn-1',
+      kind: 'do',
+      bubble: tim('question', 'That is all for this turn. Choose End Turn.', atControl('end-turn')),
+      allow: { controls: ['end-turn'] },
+      expect: [{ type: 'turn', seat: OPPONENT }],
+      notThatOne: END_TURN_NOT,
+    },
+
+    // --- Turn 2, opponent: a band on defence --------------------------------
+    {
+      id: 'opp-prepares',
+      kind: 'opponent',
+      phase: 'preparation',
+      bubble: tim('happy', "Your opponent's turn. They draw three cards and put two Heroes in their territory."),
+      actions: [
+        { type: 'playToTerritory', card: joab, at: LEFT },
+        { type: 'playToTerritory', card: hushai, at: MIDDLE },
+      ],
+    },
+    {
+      id: 'opp-attacks-1',
+      kind: 'opponent',
+      phase: 'battle',
+      bubble: tim('surprised', 'Abishai attacks from their hand! He is 8 / 8, and last time he beat your Horsemen.', undefined, abishai),
+      actions: [{ type: 'attack', hero: abishai }],
+    },
+    {
+      id: 'read-band-block',
+      kind: 'say',
+      bubbles: [
+        tim('sad', 'Egyptian Charioteers are 6 / 8. Alone they would lose, because his 8 reaches their toughness of 8.', atCard(egyptianCharioteers)),
+        tim('happy', 'But Egyptian Archer says: May band to an Egyptian. It is only 3 / 5, yet it can bring the Charioteers with it.', atCard(egyptianArcher)),
+      ],
+    },
+    {
+      id: 'block-band',
+      kind: 'do',
+      bubble: tim('question', 'Block with Egyptian Archer. Put it into battle, straight from your hand.', atCard(egyptianArcher)),
+      allow: { moves: [{ card: egyptianArcher, from: myHand, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: egyptianArcher, side: LEARNER }],
+      notThatOne: [
+        'Not quite. The blocker this time is Egyptian Archer, so put that card into battle.',
+        'Take Egyptian Archer from your hand and put it in the battle zone.',
+        'Try again. Egyptian Archer, from your hand into battle.',
+      ],
+    },
+    {
+      id: 'band-block-friend',
+      kind: 'do',
+      bubble: tim('question', 'Now its ability. Bring Egyptian Charioteers into battle too, straight from your hand.', atCard(egyptianCharioteers)),
+      allow: { moves: [{ card: egyptianCharioteers, from: myHand, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: egyptianCharioteers, side: LEARNER }],
+      notThatOne: [
+        'Not quite. The Archer bands to Egyptian Charioteers, so put them into battle beside it.',
+        'Egyptian Charioteers are in your hand. Put them into battle, next to the Archer.',
+        'Try again. Egyptian Charioteers, from your hand into battle.',
+      ],
+    },
+    {
+      id: 'numbers-band-block',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "3 / 5 and 6 / 8 add up to 9 / 13. Your 9 beats Abishai's toughness of 8, and his 8 cannot reach 13.", atTotals, abishai),
+        tim('happy', 'The Charioteers have an ability about an Evil Weapon. No weapon is in this battle, so it does nothing.', atCard(egyptianCharioteers)),
+      ],
+    },
+    {
+      id: 'opp-loses-1',
+      kind: 'opponent',
+      bubble: tim('happy', 'Abishai is defeated and the rescue fails. A band works for blockers too!', undefined, abishai),
+      actions: [
+        { type: 'discard', card: abishai },
+        { type: 'concedeBattle', as: 'attacker' },
+        { type: 'endTurn' },
+      ],
+    },
+
+    // --- Turn 3, learner: the band is negated, then a stalemate --------------
+    {
+      id: 'turn-3',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'Your turn, and three new cards. The band beat Goliath, so let us send Deborah and Samson again.', atCard(deborah)),
+      ],
+    },
+    {
+      id: 'attack-again',
+      kind: 'do',
+      phase: 'battle',
+      bubble: tim('question', 'Deborah the Judge attacks from your territory this time. Put her into battle from there.', atCard(deborah)),
+      allow: { moves: [{ card: deborah, from: myTerritory, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: deborah, side: LEARNER }],
+      notThatOne: [
+        'Not quite. Deborah the Judge makes the rescue attempt, so put her into battle.',
+        'Deborah the Judge is in your territory. Take her from there and put her into battle.',
+        'Try again. Deborah the Judge, from your territory into battle.',
+      ],
+    },
+    {
+      id: 'band-again',
+      kind: 'do',
+      bubble: tim('question', 'Her ability happens again. Bring Samson into battle from your territory.', atCard(samson)),
+      allow: { moves: [{ card: samson, from: myTerritory, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: samson, side: LEARNER }],
+      notThatOne: BAND_SAMSON_NOT,
+    },
+    {
+      id: 'opp-blocks-negate',
+      kind: 'opponent',
+      bubble: tim('surprised', 'They block with The Twelve-Fingered Giant, straight from their hand!', undefined, giant),
+      actions: [{ type: 'block', character: giant }],
+    },
+    {
+      id: 'read-negate',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'He is 6 / 12, with six fingers on each hand. I counted twice.', atCard(giant)),
+        tim('sad', 'And he has an ability. Under his picture it says: Negate band abilities.', atCard(giant)),
+        tim('happy', 'To negate an ability is to undo it. Whatever it did is put back, as if it never happened.', atCard(giant)),
+      ],
+    },
+    {
+      // The script acts out the Giant's ability: the band never happened.
+      // Without a position Samson goes back to the spot he entered from.
+      id: 'band-undone',
+      kind: 'opponent',
+      abilityEffect: true,
+      leavesBattleByAbility: [samson],
+      bubble: tim('sad', "Deborah's band is undone, so Samson goes home to your territory. He was never in this battle.", atCard(samson)),
+      actions: [
+        { type: 'setNote', card: deborah, text: 'Negated' },
+        { type: 'moveCard', card: samson, to: myTerritory },
+      ],
+    },
+    {
+      id: 'negated-stays',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'Look at Deborah. Her ability is negated, but she stays in battle and her 4 / 4 still counts.', atCard(deborah)),
+        tim('sad', "So it is Deborah alone, 4 / 4, against 6 / 12. The Giant's 6 beats her toughness of 4.", atTotals, giant),
+        tim('happy', 'You are losing, so you may play next. You drew Strength, and it is gold like Deborah.', atCard(strength)),
+      ],
+    },
+    {
+      id: 'play-strength',
+      kind: 'do',
+      bubble: tim('question', 'Play the Strength card on Deborah. Put it into battle with her.', atCard(strength)),
+      allow: { moves: [{ card: strength, from: myHand, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: strength, side: LEARNER }],
+      notThatOne: [
+        'Not quite. Play the Strength card, into battle with Deborah.',
+        'Take the Strength card from your hand and put it into battle, next to Deborah.',
+        'Try again. The Strength card, from your hand into battle.',
+      ],
+    },
+    {
+      id: 'stalemate',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "Deborah is 8 / 8 now. The Giant's 6 cannot reach her 8, and her 8 cannot reach his 12.", atTotals, deborah),
+        tim('happy', "When neither side's strength can reach the other's toughness, the battle is in a stalemate.", atTotals),
+        tim('happy', 'In a stalemate, the player who did not play the last card may play next. You played Strength, so they may.', atTotals, strength),
+      ],
+    },
+    {
+      // No action: the opponent has nothing to play. The table's own banner
+      // would go on naming the opponent, so from here the step says who may play.
+      id: 'opp-passes',
+      kind: 'opponent',
+      banner: THEY_PASSED,
+      bubble: tim('happy', 'They have nothing to play, so they pass. Now you may play another card, or pass too.', atTotals),
+      actions: [],
+    },
+    {
+      id: 'end-stalemate',
+      kind: 'do',
+      banner: THEY_PASSED,
+      bubble: tim('question', 'You hold no other enhancement, so you pass as well. When nobody plays, the battle ends: choose End Battle.', atControl('end-battle')),
+      allow: { controls: ['end-battle'] },
+      expect: [{ type: 'battle', state: 'none' }],
+      notThatOne: [
+        'Not that. Choose End Battle, beside the battle zone.',
+        'Nobody can win this battle, so it ends with no winner. Choose End Battle.',
+      ],
+    },
+    {
+      // A note stays on a card that goes home to its territory, so the script
+      // takes the stamp off Deborah now the battle is over.
+      id: 'after-stalemate',
+      kind: 'opponent',
+      abilityEffect: true,
+      bubble: tim('happy', 'A stalemate rescues no one and discards no one. Without Strength, Deborah would have been discarded.', atCard(deborah)),
+      actions: [{ type: 'setNote', card: deborah, text: '' }],
+    },
+    {
+      id: 'end-turn-3',
+      kind: 'do',
+      bubble: tim('question', 'Choose End Turn.', atControl('end-turn')),
+      allow: { controls: ['end-turn'] },
+      expect: [{ type: 'turn', seat: OPPONENT }],
+      notThatOne: END_TURN_NOT,
+    },
+
+    // --- Turn 4, opponent: a quick turn with the first lesson's ideas --------
+    // The Horsemen's two cards are what make the learner's hand nine at the
+    // end of turn 5.
+    {
+      id: 'opp-attacks-2',
+      kind: 'opponent',
+      phase: 'battle',
+      bubble: tim('happy', 'Your opponent draws, and Asahel attacks from their hand. He is only 4 / 4.', undefined, asahel),
+      actions: [{ type: 'attack', hero: asahel }],
+    },
+    {
+      id: 'block-fast',
+      kind: 'do',
+      bubble: tim('question', "Block with Pharaoh's Horsemen, straight from your hand. They win, and their ability draws you 2 cards.", atCard(horsemen)),
+      allow: { moves: [{ card: horsemen, from: myHand, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: horsemen, side: LEARNER }],
+      notThatOne: [
+        "Not quite. The blocker this time is Pharaoh's Horsemen, so put that card into battle.",
+        "Take Pharaoh's Horsemen from your hand and put them in the battle zone.",
+        "Try again. Pharaoh's Horsemen, from your hand into battle.",
+      ],
+    },
+    {
+      id: 'use-ability',
+      kind: 'do',
+      bubble: tim('question', 'Do what the Horsemen say. Take two cards from the top of your deck.', atZone('deck', LEARNER), horsemen),
+      allow: { controls: ['draw'] },
+      draws: 2,
+      expect: [
+        { type: 'cardInZone', card: firstDrawn, zone: 'hand', seat: LEARNER },
+        { type: 'cardInZone', card: secondDrawn, zone: 'hand', seat: LEARNER },
+      ],
+      notThatOne: [
+        'Not that. Take two cards from the top of your deck, the pile on your side of the table.',
+        'The Horsemen say draw two cards. Take them from your own deck, one at a time.',
+      ],
+    },
+    {
+      id: 'opp-loses-2',
+      kind: 'opponent',
+      bubble: tim('happy', "Your 7 beats Asahel's toughness of 4, so the rescue fails. And you hold two new cards.", undefined, asahel),
+      actions: [
+        { type: 'discard', card: asahel },
+        { type: 'concedeBattle', as: 'attacker' },
+        { type: 'endTurn' },
+      ],
+    },
+
+    // --- Turn 5, learner: their band, an enhancement's ability, the hand limit
+    {
+      id: 'turn-5',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'Your turn. The Twelve-Fingered Giant is still over there, and he would undo a band again.', atCard(giant)),
+        tim('happy', 'So Samson goes alone this time. A band is not the only way to win.', atCard(samson)),
+      ],
+    },
+    {
+      id: 'attack-alone',
+      kind: 'do',
+      phase: 'battle',
+      bubble: tim('question', 'Put Samson into battle from your territory.', atCard(samson)),
+      allow: { moves: [{ card: samson, from: myTerritory, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: samson, side: LEARNER }],
+      notThatOne: SAMSON_FROM_TERRITORY_NOT,
+    },
+    {
+      id: 'opp-band-blocks',
+      kind: 'opponent',
+      bubble: tim('surprised', 'They block with Philistine Archer, and it bands to Philistine Charioteers! Both came from their hand.', undefined, philistineArcher),
+      actions: [
+        { type: 'block', character: philistineArcher },
+        { type: 'block', character: philistineCharioteers },
+      ],
+    },
+    {
+      id: 'their-band',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'Philistine Archer says: May band to a Philistine. The Giant is not in this battle, so he cannot undo it.', atCard(philistineArcher)),
+        tim('happy', 'Together they are 9 / 13, and Samson is 10 / 10: a stalemate again. This time they played the last card, so you may play.', atTotals, philistineCharioteers),
+      ],
+    },
+    {
+      id: 'read-weapon',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "You drew Ehud's Dagger. It is gold like Samson, and it adds 2 / 0, which makes him 12 / 10.", atCard(dagger)),
+        tim('happy', '12 is still short of 13. But under its picture it says: Discard an evil character.', atCard(dagger)),
+        tim('happy', "An enhancement's ability happens when it is played. Whoever plays the card chooses its target.", atCard(dagger)),
+      ],
+    },
+    {
+      id: 'play-weapon',
+      kind: 'do',
+      bubble: tim('question', "Play Ehud's Dagger on Samson. Put it into battle with him.", atCard(dagger)),
+      allow: { moves: [{ card: dagger, from: myHand, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: dagger, side: LEARNER }],
+      notThatOne: [
+        "Not quite. Play Ehud's Dagger, into battle with Samson.",
+        "Take Ehud's Dagger from your hand and put it into battle, next to Samson.",
+        "Try again. Ehud's Dagger, from your hand into battle.",
+      ],
+    },
+    {
+      // The numbers say a stalemate with the opponent to play, while the
+      // learner is carrying out the Dagger's ability.
+      id: 'choose-target',
+      kind: 'say',
+      banner: YOU_CHOOSE,
+      bubbles: [
+        tim('happy', "Philistine Charioteers are safe only while an Evil Weapon is in battle. Ehud's Dagger is a good one.", atCard(philistineCharioteers)),
+        tim('happy', "Samson's 12 beats either of them alone, so both choices win. Let us discard the bigger one.", atTotals, philistineCharioteers),
+      ],
+    },
+    {
+      // Either discard pile is allowed: on a phone the learner's own side is
+      // offered first, and a discarded card goes to its owner's pile anyway.
+      id: 'discard-target',
+      kind: 'do',
+      banner: YOU_CHOOSE,
+      leavesBattleByAbility: [philistineCharioteers],
+      bubble: tim('question', "Do what the Dagger says. Put Philistine Charioteers in your opponent's discard pile.", atCard(philistineCharioteers)),
+      allow: {
+        moves: [
+          { card: philistineCharioteers, from: theirBattleSide, to: { zone: 'discard', seat: OPPONENT } },
+          { card: philistineCharioteers, from: theirBattleSide, to: { zone: 'discard', seat: LEARNER } },
+        ],
+      },
+      expect: [{ type: 'cardInZone', card: philistineCharioteers, zone: 'discard', seat: OPPONENT }],
+      notThatOne: [
+        "Not quite. Take Philistine Charioteers out of the battle and put them in your opponent's discard pile.",
+        "A discarded card goes to its owner's pile. Put Philistine Charioteers in your opponent's discard pile.",
+        "Try again. Philistine Charioteers, from the battle to your opponent's discard pile.",
+      ],
+    },
+    {
+      id: 'numbers-weapon',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'Now it is Samson, 12 / 10, against the Archer, 3 / 5. The numbers could not win this battle, but the ability did.', atTotals, philistineArcher),
+      ],
+    },
+    {
+      id: 'win-2',
+      kind: 'do',
+      bubble: tim('question', 'Your opponent is losing and has nothing to play. Choose Win Battle.', atControl('win-battle'), samson),
+      allow: { controls: ['win-battle'] },
+      expect: [{ type: 'battle', state: 'awaiting-soul' }],
+      notThatOne: winNot('Samson beat the Archer'),
+    },
+    {
+      id: 'soul-2',
+      kind: 'opponent',
+      bubble: tim('happy', 'The Archer is defeated, and your opponent gives up another Lost Soul. Two rescued, one to go!', undefined, philistineArcher),
+      actions: [
+        { type: 'discard', card: philistineArcher },
+        { type: 'chooseSoul', soul: theirSecondSoul },
+      ],
+    },
+    {
+      id: 'hand-limit',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'One more rule. You hold nine cards, and at the end of your turn you may keep only eight.', atZone('hand', LEARNER)),
+        tim('happy', 'You can discard a card, or put a character in your territory. Putting one in your territory keeps it.', atZone('hand', LEARNER)),
+      ],
+    },
+    {
+      id: 'place-for-limit',
+      kind: 'do',
+      bubble: tim('question', 'Put Gideon in your territory. That leaves eight cards in your hand.', atCard(gideon)),
+      allow: { moves: [{ card: gideon, from: myHand, to: myTerritory }] },
+      expect: [{ type: 'cardInZone', card: gideon, zone: 'territory', seat: LEARNER }],
+      notThatOne: [
+        'Not quite. Take Gideon from your hand and put him in your territory.',
+        'Gideon goes in your territory, the open space in front of you.',
+        'Try again. Gideon, from your hand into your territory.',
+      ],
+    },
+    {
+      id: 'end-turn-5',
+      kind: 'do',
+      bubble: tim('question', 'Eight cards, so you may end your turn. Choose End Turn.', atControl('end-turn')),
+      allow: { controls: ['end-turn'] },
+      expect: [{ type: 'turn', seat: OPPONENT }],
+      notThatOne: END_TURN_NOT,
+    },
+
+    // --- Turn 6, opponent: one step -----------------------------------------
+    {
+      id: 'opp-waits',
+      kind: 'opponent',
+      phase: 'preparation',
+      bubble: tim('happy', 'Your opponent puts Philistine Governors in their territory and makes no rescue attempt. Nobody has to attack.', undefined, governors),
+      actions: [
+        { type: 'playToTerritory', card: governors, at: RIGHT },
+        { type: 'endTurn' },
+      ],
+    },
+
+    // --- Turn 7, learner: the learner's own negate ---------------------------
+    {
+      id: 'turn-7',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'Your turn. One more soul wins the game, so send Samson again.', atCard(samson)),
+      ],
+    },
+    {
+      id: 'attack-last',
+      kind: 'do',
+      phase: 'battle',
+      bubble: tim('question', 'Put Samson into battle from your territory.', atCard(samson)),
+      allow: { moves: [{ card: samson, from: myTerritory, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: samson, side: LEARNER }],
+      notThatOne: SAMSON_FROM_TERRITORY_NOT,
+    },
+    {
+      id: 'opp-blocks-last',
+      kind: 'opponent',
+      bubble: tim('happy', 'They block with Philistine Governors, from their territory. At 2 / 4 they are losing, so they may play.', undefined, governors),
+      actions: [{ type: 'block', character: governors }],
+    },
+    {
+      // Its own step, so the banner changes when Sword lands and not when the
+      // Governors block. By the numbers the opponent is still losing; by the
+      // rules the learner now has one chance to answer.
+      id: 'opp-plays-sword',
+      kind: 'opponent',
+      banner: ONE_CHANCE,
+      bubble: tim('surprised', 'They play a card called Sword. It adds 3 / 4, and under its picture it says: Discard a card.', undefined, sword),
+      actions: [{ type: 'playEnhancement', card: sword, on: governors }],
+    },
+    {
+      id: 'one-chance',
+      kind: 'say',
+      banner: ONE_CHANCE,
+      bubbles: [
+        tim('sad', 'Whoever plays the card chooses its target, and they choose Samson.', atCard(samson)),
+        tim('happy', 'That would leave you with no Hero in battle. When that happens, you get one chance to answer first.', atCard(samson)),
+        tim('happy', 'You drew The Sword of Gideon. Under its picture it says: Negate an Evil Enhancement.', atCard(swordOfGideon)),
+      ],
+    },
+    {
+      id: 'play-negate',
+      kind: 'do',
+      banner: ONE_CHANCE,
+      bubble: tim('question', 'Play The Sword of Gideon on Samson. Put it into battle with him.', atCard(swordOfGideon)),
+      allow: { moves: [{ card: swordOfGideon, from: myHand, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: swordOfGideon, side: LEARNER }],
+      notThatOne: [
+        'Not quite. Play The Sword of Gideon, into battle with Samson.',
+        'Take The Sword of Gideon from your hand and put it into battle, next to Samson.',
+        'Try again. The Sword of Gideon, from your hand into battle.',
+      ],
+    },
+    {
+      // Sword leaves play with the battle, which takes the stamp off by itself.
+      id: 'negated',
+      kind: 'opponent',
+      abilityEffect: true,
+      bubble: tim('happy', 'Their Sword is negated. Its ability never happened, so Samson stays in battle.', atCard(sword)),
+      actions: [{ type: 'setNote', card: sword, text: 'Negated' }],
+    },
+    {
+      id: 'negate-stays',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'A negated card is not removed. It stays on the table, and its numbers still count.', atCard(sword)),
+        tim('happy', 'So the Governors are 5 / 8. Samson with The Sword of Gideon is 12 / 12.', atTotals, governors),
+        tim('happy', 'His 12 beats their toughness of 8, and their 5 cannot reach 12. They have nothing more to play.', atTotals),
+      ],
+    },
+    {
+      id: 'win-3',
+      kind: 'do',
+      bubble: tim('question', 'Choose Win Battle.', atControl('win-battle'), samson),
+      allow: { controls: ['win-battle'] },
+      expect: [{ type: 'battle', state: 'awaiting-soul' }],
+      notThatOne: winNot('Samson beat the Governors'),
+    },
+    {
+      id: 'soul-3',
+      kind: 'opponent',
+      bubble: tim('happy', 'The Governors are defeated, and your opponent gives up a third Lost Soul.', undefined, governors),
+      actions: [
+        { type: 'discard', card: governors },
+        { type: 'chooseSoul', soul: theirThirdSoul },
+      ],
+    },
+    {
+      id: 'outro',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'That is the game! The Giant negated our band, and then you negated their Sword.', atCard(giant)),
+        tim('happy', 'Next time we meet prevent and interrupt, two more ways to answer a card. Good game!'),
+      ],
+    },
+
+    // --- End ----------------------------------------------------------------
+    {
+      id: 'done',
+      kind: 'complete',
+      bubble: tim('happy', 'Three Lost Souls rescued. You won again!'),
+      learned: [
+        'A card that says band brings a friend into battle, and the whole side adds up.',
+        'To negate an ability is to undo it. The negated card stays, and its numbers still count.',
+        'In a stalemate nobody is rescued. The player who did not play the last card may play next.',
+        'Whoever plays a card carries out its ability and chooses its target.',
+        'When an ability would take your last character out of battle, you get one chance to answer.',
+        'At the end of your turn you may keep eight cards at most.',
+      ],
+      note: 'Next lesson: prevent and interrupt, two more ways to answer a card.',
+    },
+  ],
+};

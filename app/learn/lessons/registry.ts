@@ -8,6 +8,7 @@
 // for how a new card is brought in).
 
 import { toLessonList, type LessonInfo } from '../lessonList';
+import { bandAndNegateLesson } from './bandAndNegate/lesson';
 import { firstBattleLesson } from './firstBattle/lesson';
 import type { Lesson } from './types';
 
@@ -28,6 +29,12 @@ export const LESSONS: LessonEntry[] = [
     title: 'Your first game',
     teaches: 'Heroes, battles and rescuing Lost Souls',
     minutes: 10,
+  },
+  {
+    lesson: bandAndNegateLesson,
+    title: 'Banding and negate',
+    teaches: 'Two characters in one battle, and undoing an ability',
+    minutes: 11,
   },
 ];
 
