@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { getAbilitiesForCard } from '@/lib/cards/cardAbilities';
+import { CARD_NAMES } from '../cardNames';
+import { ALL_LESSON_CARDS as cards } from '../cards';
+
+// What holds for every teaching card, whichever lessons use it. A lesson's
+// own test is about the cards in its decks (see firstBattle/__tests__).
+
+describe('the teaching cards', () => {
+  // The pull writes exactly the cards on the name list. If these differ, a
+  // name was added or removed without running `make pull-beginnings`.
+  it('are the cards on the name list, no more and no fewer', () => {
+    expect(cards.map((c) => c.name).sort()).toEqual([...new Set<string>(Object.values(CARD_NAMES))].sort());
+  });
+
+  it('are marked as lesson cards and point at their own image', () => {
+    for (const c of cards) {
+      expect(c.cardSet).toBe('Lesson');
+      expect(c.key).toMatch(/^[a-z]+(-[a-z]+)*$/);
+      expect(c.cardImgFile).toBe(`/learn/cards/${c.key}.jpg`);
+    }
+    expect(new Set(cards.map((c) => c.key)).size).toBe(cards.length);
+    expect(new Set(cards.map((c) => c.name)).size).toBe(cards.length);
+  });
+
+  it('have types the table understands', () => {
+    for (const c of cards) {
+      expect(['Hero', 'Evil Character', 'GE', 'EE', 'Dominant', 'Lost Soul'], c.name).toContain(c.type);
+      expect(['Good', 'Evil', 'Neutral'], c.name).toContain(c.alignment);
+    }
+  });
+
+  // A teaching card may share its name with a printed card. The play table
+  // finds right-click abilities by name, so no such name may have any.
+  it('have no right-click abilities registered under their names', () => {
+    for (const c of cards) expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
+  });
+
+  it('have numbers on every character and enhancement, and none elsewhere', () => {
+    for (const c of cards) {
+      const numbered = c.type === 'Hero' || c.type === 'Evil Character' || c.type === 'GE' || c.type === 'EE';
+      expect(/^\d+$/.test(c.strength) && /^\d+$/.test(c.toughness), c.name).toBe(numbered);
+      expect(c.brigade !== '', c.name).toBe(numbered);
+    }
+  });
+
+  it('name every Lost Soul so the game server recognises it', () => {
+    for (const c of cards) {
+      expect(c.name.toLowerCase().includes('lost soul'), c.name).toBe(c.type === 'Lost Soul');
+    }
+  });
+});

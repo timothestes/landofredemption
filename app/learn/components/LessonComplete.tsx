@@ -3,6 +3,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
 import { DOCS } from '@/lib/resources';
+import type { LessonInfo } from '../lessonList';
 import { markLessonDone } from '../lessonProgress';
 import BaboonyTim from './BaboonyTim';
 import { planSpeech } from './baboonyTimMotion';
@@ -26,6 +27,10 @@ export interface LessonCompleteProps {
   note?: string;
   /** The learner followed one of the links off the table. */
   onLeave?: () => void;
+  /** The lesson after this one (lessonAfter in ../lessonList). Left out after the last lesson. */
+  nextLesson?: LessonInfo | null;
+  /** "Next lesson": start `nextLesson`. */
+  onNextLesson?: () => void;
 }
 
 const LABEL: CSSProperties = {
@@ -99,9 +104,58 @@ function NextStep({
   );
 }
 
+/** The way on to the lesson after this one: the one filled button on the end screen. */
+function NextLesson({ lesson, onStart }: { lesson: LessonInfo; onStart: () => void }) {
+  const [hover, setHover] = useState(false);
+  const [started, setStarted] = useState(false);
+  const ink = 'var(--gf-bg)';
+  return (
+    <button
+      type="button"
+      data-lesson-next-lesson={lesson.id}
+      disabled={started}
+      onClick={() => {
+        setStarted(true);
+        onStart();
+      }}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+        width: '100%',
+        minHeight: 44,
+        padding: '6px 12px',
+        borderRadius: 6,
+        border: 'none',
+        background: hover && !started ? 'var(--gf-gold)' : 'var(--gf-text-bright)',
+        opacity: started ? 0.7 : 1,
+        textAlign: 'left',
+        cursor: started ? 'default' : 'pointer',
+        transition: 'background 0.14s',
+      }}
+    >
+      <span>
+        <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontSize: 14, fontWeight: 700, color: ink }}>
+          {started ? 'Starting…' : `Next lesson: ${lesson.title}`}
+        </span>
+        <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontSize: 12, color: ink }}>
+          {lesson.teaches}. About {lesson.minutes} minutes.
+        </span>
+      </span>
+      <span aria-hidden style={{ color: ink, fontSize: 14 }}>
+        →
+      </span>
+    </button>
+  );
+}
+
 /**
  * The lesson's own ending, shown in place of the table's game-over overlay:
- * a line from Tim, what the learner did, and where to go next.
+ * a line from Tim, what the learner did, and where to go next. When another
+ * lesson follows, that comes first.
  */
 export default function LessonComplete({
   lessonId,
@@ -110,6 +164,8 @@ export default function LessonComplete({
   line = 'Well done. You rescued three Lost Souls.',
   note = 'A real game goes to five Lost Souls. This lesson stopped at three.',
   onLeave,
+  nextLesson = null,
+  onNextLesson,
 }: LessonCompleteProps) {
   const viewport = useViewportSize();
   const compact = viewport ? isCompactViewport(viewport.width, viewport.height) : false;
@@ -204,9 +260,14 @@ export default function LessonComplete({
           <div>
             <p style={LABEL}>What to do next</p>
             <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {nextLesson && onNextLesson && <NextLesson lesson={nextLesson} onStart={onNextLesson} />}
               <NextStep title="Practice alone" detail="Play a starter deck by yourself. No account needed." href="/goldfish" onFollow={onLeave} />
               <NextStep title="Read the rules" detail="The official rulebook (PDF)." href={DOCS.reg} external />
-              <NextStep title="Create an account" detail="Build decks and play other people." href="/sign-up" onFollow={onLeave} />
+              {/* On a phone the next lesson takes this row's place, so "Play the
+                  lesson again" stays on screen; the last lesson shows it again. */}
+              {!(compact && nextLesson && onNextLesson) && (
+                <NextStep title="Create an account" detail="Build decks and play other people." href="/sign-up" onFollow={onLeave} />
+              )}
             </div>
             <button
               type="button"
