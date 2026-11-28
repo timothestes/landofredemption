@@ -213,6 +213,16 @@ export type OpponentAction =
    * goes home to a territory keeps it until the script clears it.
    */
   | { type: 'setNote'; card: CardRef; text: string }
+  /**
+   * Puts a weapon on a warrior of the same seat, the way the table attaches
+   * one: the weapon tucks in behind the warrior and goes where he goes (into
+   * battle with him, and home again when the battle ends, where an
+   * enhancement left loose would be discarded). The script does this to act
+   * out the rule; it is never the opponent's choice. One weapon a warrior.
+   * To keep a weapon that was played in a battle, attach it while both cards
+   * are still in that battle, before the battle is closed.
+   */
+  | { type: 'equip'; weapon: CardRef; on: CardRef }
   /** The opponent attacked and won: the learner now chooses a soul to give up. */
   | { type: 'claimBattle' }
   /**
@@ -363,6 +373,11 @@ export interface TableCard {
   originZone: string;
   originPosX: number | null;
   originPosY: number | null;
+  /**
+   * The id of the card this one is attached to (a weapon on its warrior), or
+   * '' for none. Left out by a table that has no attachments.
+   */
+  attachedTo?: string;
 }
 
 /**

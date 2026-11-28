@@ -38,6 +38,8 @@ export interface LessonReducers {
   moveCardToTopOfDeck(cardId: string): Promise<unknown>;
   /** Writes the note on a card; '' clears it. */
   setNote(cardId: string, text: string): Promise<unknown>;
+  /** Attaches a weapon to a warrior of the same seat, in the zone the warrior is in. */
+  attachCard(weaponId: string, warriorId: string): Promise<unknown>;
 }
 
 /** One opponent action, with its cards already looked up. */
@@ -52,6 +54,8 @@ export type DriverAction =
   /** Acting out an ability: the card goes to `toZone` on `toSeat`'s side (null: it stays its owner's). */
   | { type: 'moveCard'; cardId: string; toZone: string; toSeat: Seat | null; at?: TablePos }
   | { type: 'setNote'; cardId: string; text: string }
+  /** A weapon goes on a warrior of the same seat and stays with him. */
+  | { type: 'equip'; weaponId: string; warriorId: string }
   /** The opponent attacked and won. */
   | { type: 'claimBattle' }
   /** The opponent lost: as the attacker it ends the battle, as the defender it owes a soul. */
@@ -136,6 +140,8 @@ export function planAction(action: DriverAction): ReducerCall[] {
     }
     case 'setNote':
       return [call('setNote', action.cardId, action.text)];
+    case 'equip':
+      return [call('attachCard', action.weaponId, action.warriorId)];
     case 'claimBattle':
       return [call('resolveBattle')];
     case 'concedeBattle':

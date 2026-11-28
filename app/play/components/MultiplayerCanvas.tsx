@@ -4703,8 +4703,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       const hit = findZoneAtPosition(center.x, center.y);
 
       const isMultiSelectDrag = selectedIds.has(card.instanceId) && selectedIds.size > 1;
+      // A lesson moves only the warrior: its gate names him and not the weapon
+      // he carries, and the game server takes an attached weapon along with a
+      // warrior that enters or leaves a battle (move_card, enter_battle).
       const hasEquipFollowers =
-        !isMultiSelectDrag && followerOffsets !== null && followerOffsets.size > 0;
+        !isMultiSelectDrag && !lessonGateRef.current && followerOffsets !== null && followerOffsets.size > 0;
       const isGroupDrag = isMultiSelectDrag || hasEquipFollowers;
       // Same stale-row rule applied per FOLLOWER: a follower the server
       // moved mid-drag (zone differs from its drag-start snapshot, or row

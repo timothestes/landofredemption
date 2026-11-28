@@ -53,7 +53,14 @@ describe('reading a lesson table', () => {
     void notes; void originZone; void originPosX; void originPosY;
     const cards = readLessonTable({ ...state, myCards: { hand: [bare] }, opponentCards: {} })!.cards;
     expect(cards).toEqual([
-      expect.objectContaining({ name: 'Honey', note: '', originZone: '', originPosX: null, originPosY: null }),
+      expect.objectContaining({ name: 'Honey', note: '', originZone: '', originPosX: null, originPosY: null, attachedTo: '' }),
     ]);
+  });
+
+  it('carries what a card is attached to: a weapon names its warrior, and nothing else names anything', () => {
+    const samson = { ...row(2n, 'Samson', 'territory', 10n), equippedToInstanceId: 0n };
+    const dagger = { ...row(6n, 'Dagger', 'territory', 10n), equippedToInstanceId: 2n };
+    const cards = readLessonTable({ ...state, myCards: { territory: [samson, dagger] }, opponentCards: {} })!.cards;
+    expect(Object.fromEntries(cards.map((c) => [c.name, c.attachedTo]))).toEqual({ Samson: '', Dagger: '2' });
   });
 });

@@ -75,6 +75,9 @@ export interface LessonTableActions {
   moveCardToTopOfDeck: (cardId: string | bigint) => Promise<void>;
   /** Writes the note on a card (at most 40 characters); '' clears it. */
   setNote: (cardId: string | bigint, text: string) => Promise<void>;
+  /** Attaches a weapon to a warrior of the same seat (acts as their owner):
+   *  the weapon joins him where he is and goes where he goes. */
+  attachCard: (weaponId: string | bigint, warriorId: string | bigint) => Promise<void>;
 }
 
 export interface LessonLayerProps {

@@ -24,6 +24,8 @@ export interface LessonTableCard {
   originZone: string;
   originPosX: number | null;
   originPosY: number | null;
+  /** The id of the card this one is attached to (a weapon on its warrior), or '' for none. */
+  attachedTo: string;
 }
 
 export interface LessonTableSnapshot {
@@ -53,6 +55,8 @@ interface CardRowLike {
   originZone?: string;
   originPosX?: string;
   originPosY?: string;
+  /** 0n when the card is attached to nothing. */
+  equippedToInstanceId?: bigint;
 }
 
 interface TableStateLike {
@@ -102,6 +106,7 @@ export function readLessonTable(state: TableStateLike, battleCardRelW = 0): Less
           originZone: row.originZone ?? '',
           originPosX: toPos(row.originPosX ?? ''),
           originPosY: toPos(row.originPosY ?? ''),
+          attachedTo: row.equippedToInstanceId ? String(row.equippedToInstanceId) : '',
         });
       }
     }

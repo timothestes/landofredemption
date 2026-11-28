@@ -9,8 +9,10 @@
 // Not used by the app. Keep it in step with the reducers it mirrors:
 // drawCardsForPlayer, move_card, enter_battle, resolve_battle, surrender_soul,
 // end_battle, runBattleAutoReturn, set_phase, end_turn / performTurnFlip,
-// move_card_to_top_of_deck and set_note (with leavePlayFieldOverrides, which
-// drops a note when its card leaves play).
+// move_card_to_top_of_deck, set_note (with leavePlayFieldOverrides, which
+// drops a note when its card leaves play) and attach_card (a weapon on a
+// warrior, with the three places a weapon follows him: into battle, out of
+// it, and home when the battle ends).
 
 import type { Lesson, LessonCard, Seat, TableSnapshot } from '../lessons/types';
 import { TURN_DRAW } from './lessonRunner';
@@ -32,6 +34,8 @@ export interface ModelCard {
   originPosY: string;
   /** The note written on the card, '' for none. */
   notes: string;
+  /** `equippedToInstanceId` on the server: the id of the warrior this weapon is attached to, '' for none. */
+  attachedTo: string;
 }
 
 export interface TableModel extends LessonReducers {
@@ -51,6 +55,8 @@ const HIDDEN_HOME_ZONES = ['deck', 'discard', 'reserve', 'banish', 'hand'];
 /** Where a card is in play (spacetimedb/src/playField.ts). A note lasts only there. */
 const ON_FIELD_ZONES = ['territory', 'land-of-bondage', 'battle'];
 const NOTE_MAX_CHARS = 40;
+/** Where a card may be when something is attached to it. */
+const ATTACH_HOST_ZONES = ['territory', 'land-of-bondage', 'land-of-redemption', 'hand', 'reserve', 'battle'];
 /** A card's width as a fraction of the battle zone's, at the reference layout. */
 const CARD_REL_W = 0.065;
 
@@ -124,6 +130,7 @@ export function createTableModel(lesson: Lesson): TableModel {
         originPosX: '',
         originPosY: '',
         notes: '',
+        attachedTo: '',
       });
     });
     drawCards(seat, s.handSize);
@@ -167,10 +174,37 @@ export function createTableModel(lesson: Lesson): TableModel {
     if (from.zone === 'hand' || from.zone === 'land-of-bondage') compact(from.owner, from.zone);
   }
 
-  // runBattleAutoReturn.
+  const attachedTo = (hostId: string) => all.filter((c) => c.attachedTo === hostId);
+
+  // The accessory cascade of move_card and enter_battle: what happens to the
+  // weapon on a card that has just left `fromZone` for the zone it is in now.
+  function carryAccessories(host: ModelCard, fromZone: string) {
+    for (const accessory of attachedTo(host.id)) {
+      if (fromZone === 'territory' && host.zone === 'land-of-bondage') {
+        // A warrior taken to a Land of Bondage: its weapon is discarded.
+        accessory.attachedTo = '';
+        place(accessory, 'discard', accessory.ownerSeat);
+      } else if (host.zone === 'battle') {
+        // Into battle with its warrior, still attached.
+        stampBattleEntry(accessory);
+        place(accessory, 'battle', accessory.ownerSeat, host.posX, host.posY);
+      } else if (fromZone === 'battle' && host.zone === 'territory') {
+        // Out of the battle with its warrior, still attached.
+        place(accessory, 'territory', accessory.ownerSeat, host.posX, host.posY);
+      } else {
+        // Anywhere else the weapon is left where it lies, loose.
+        accessory.attachedTo = '';
+      }
+    }
+  }
+
+  // runBattleAutoReturn. A weapon attached to a warrior is not discarded with
+  // the other enhancements: it goes home with him, still attached.
   function autoReturn() {
     if (battleState === '') return;
-    for (const c of all.filter((x) => x.zone === 'battle')) {
+    const inBattle = all.filter((x) => x.zone === 'battle');
+    const route = (c: ModelCard) => {
+      c.attachedTo = '';
       if (isLostSoul(c)) {
         place(c, 'land-of-bondage', c.homeSeat);
       } else if (isCharacter(c)) {
@@ -181,6 +215,15 @@ export function createTableModel(lesson: Lesson): TableModel {
       } else {
         place(c, 'territory', c.ownerSeat, String(0.03 + 0.04 * inZone(c.ownerSeat, 'territory').length), '0.05');
       }
+    };
+    const hosts = inBattle.filter((c) => c.attachedTo === '');
+    hosts.forEach(route);
+    for (const c of inBattle) {
+      if (c.attachedTo === '') continue;
+      const host = hosts.find((x) => x.id === c.attachedTo);
+      // No host in the battle: the card is routed as if it were loose.
+      if (!host) route(c);
+      else place(c, host.zone, host.ownerSeat, host.zone === 'territory' ? host.posX : '', host.zone === 'territory' ? host.posY : '');
     }
     battleState = '';
     attackerSeat = null;
@@ -204,6 +247,7 @@ export function createTableModel(lesson: Lesson): TableModel {
         originZone: c.originZone,
         originPosX: c.originPosX === '' ? null : parseFloat(c.originPosX),
         originPosY: c.originPosY === '' ? null : parseFloat(c.originPosY),
+        attachedTo: c.attachedTo,
       })),
       turnSeat,
       phase,
@@ -236,7 +280,12 @@ export function createTableModel(lesson: Lesson): TableModel {
         card.posY = posY;
         return;
       }
+      // A card that leaves its zone is no longer attached to anything, and
+      // what is attached to it follows it or is let go.
+      const fromZone = card.zone;
+      card.attachedTo = '';
       place(card, toZone, owner, posX, posY);
+      carryAccessories(card, fromZone);
     },
 
     // enter_battle: acts as the card's owner; opens the battle zone if closed.
@@ -247,8 +296,15 @@ export function createTableModel(lesson: Lesson): TableModel {
         battleState = 'active';
         attackerSeat = turnSeat;
       }
+      const fromZone = card.zone;
       stampBattleEntry(card);
       place(card, 'battle', card.ownerSeat, posX, posY);
+      // writeBattleEntryMove: a real entry lets go of what the card was
+      // attached to, and takes along what is attached to it.
+      if (fromZone !== 'battle') {
+        card.attachedTo = '';
+        carryAccessories(card, fromZone);
+      }
     },
 
     // resolve_battle: Win Battle and Battle Lost both land here.
@@ -307,6 +363,9 @@ export function createTableModel(lesson: Lesson): TableModel {
       card.posX = '';
       card.posY = '';
       if (ON_FIELD_ZONES.includes(from.zone)) card.notes = '';
+      // Nothing stays attached to a card in a deck, either way round.
+      card.attachedTo = '';
+      for (const accessory of attachedTo(card.id)) accessory.attachedTo = '';
       if (from.zone === 'hand' || from.zone === 'land-of-bondage') compact(from.owner, from.zone);
     },
 
@@ -316,6 +375,24 @@ export function createTableModel(lesson: Lesson): TableModel {
       const trimmed = text.trim();
       if (trimmed.length > NOTE_MAX_CHARS) throw new Error('Note too long (max 40 chars)');
       card.notes = trimmed;
+    },
+
+    // attach_card, for a weapon on a warrior: the weapon joins the warrior in
+    // the zone he is in (the battle, or else the territory), at his position.
+    async attachCard(weaponId, warriorId) {
+      const weapon = find(weaponId);
+      const warrior = find(warriorId);
+      if (weapon.ownerSeat !== warrior.ownerSeat) throw new Error('Cannot attach opponent cards');
+      if (weaponId === warriorId) throw new Error('Cannot attach a card to itself');
+      if (!ATTACH_HOST_ZONES.includes(warrior.zone)) throw new Error('Host not in a valid zone to attach');
+      if (attachedTo(warriorId).some((c) => c.id !== weaponId)) throw new Error('Host already has an accessory attached');
+      const attachZone = warrior.zone === 'battle' ? 'battle' : 'territory';
+      if (warrior.zone !== attachZone) place(warrior, attachZone, warrior.ownerSeat, warrior.posX, warrior.posY);
+      if (attachZone === 'battle') stampBattleEntry(weapon);
+      if (weapon.zone !== attachZone) place(weapon, attachZone, warrior.ownerSeat);
+      weapon.posX = warrior.posX;
+      weapon.posY = warrior.posY;
+      weapon.attachedTo = warriorId;
     },
   };
 }
