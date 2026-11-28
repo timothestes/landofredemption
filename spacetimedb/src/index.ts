@@ -3464,9 +3464,10 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
   // per-owner occupied set with (a) the owner's Territory cards that never
   // entered the battle and (b) the exact origin spots the origin-Territory
   // returns will reclaim (deterministic — just their origin fields), then hand
-  // out grid cells that clear both, and clear each other. Grid geometry is
-  // unchanged from the old fan (still mirrors move_cards_batch ~2982-2992);
-  // only the occupancy skip is new.
+  // out spots that clear both, and clear each other: in line with the top-most
+  // row of those cards, side by side to the right of the last one in it (an
+  // empty Territory starts a row at the top-left). The old fan's grid is only
+  // the fallback for a Territory with no room left in its rows.
   const inBattleIds = new Set(inBattle.map((c: any) => c.id.toString()));
   const occupied = new Map<string, Array<{ x: number; y: number }>>();
   const addOccupied = (ownerId: bigint, posX: string, posY: string): void => {
@@ -3498,7 +3499,7 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
   }
 
   // One occupancy-aware allocator per owner, lazily seeded from that owner's
-  // occupied set (grid geometry + collision live in the pure, unit-tested
+  // occupied set (row geometry + collision live in the pure, unit-tested
   // battlePlacement helper).
   const allocators = new Map<string, () => { x: number; y: number }>();
   const nextFreeSpot = (ownerId: bigint): { posX: string; posY: string } => {
