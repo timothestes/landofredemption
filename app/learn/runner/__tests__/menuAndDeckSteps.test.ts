@@ -135,11 +135,11 @@ async function playTo(l: Lesson, stepId: string): Promise<{ model: TableModel; o
 }
 
 describe('a card menu the learner opens for one item', () => {
-  it('opens Bottom of Deck for the one card, as a menu and as a move to its owner\'s deck', async () => {
+  it('opens Bottom of Deck for the one card as a menu only: the card itself is not to be picked up', async () => {
     const { model, out } = await playTo(lesson, 'underdeck');
     const id = at(model, benaiah).id;
     expect(out.gate.menus).toEqual([{ cardId: id, items: ['bottom-of-deck'] }]);
-    expect(out.gate.moves).toEqual([{ cardId: id, cardName: 'Benaiah', to: [{ zone: 'deck', seat: 1 }] }]);
+    expect(out.gate.moves).toEqual([]);
     expect(out.gate.notes).toEqual([]);
     expect(out.tutor?.hint).toBe('card-menu');
   });
@@ -201,6 +201,15 @@ describe('cards the script takes out of a deck', () => {
       kind: 'opponent',
       action: { type: 'fromDeck', cardIds: [at(model, top2).id], toZone: 'hand', seat: 1 },
     });
+  });
+});
+
+describe('the gesture hint', () => {
+  it('stays on the "not that one" line, which asks for the same thing', async () => {
+    const { model, out } = await playTo(lesson, 'underdeck');
+    const missed = runLesson(lesson, { ...out.progress, missCount: 1 }, model.snapshot());
+    expect(missed.tutor?.text).toBe('Benaiah, under their deck.');
+    expect(missed.tutor?.hint).toBe('card-menu');
   });
 });
 

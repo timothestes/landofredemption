@@ -766,7 +766,8 @@ function setPhaseMove(step: Step, table: TableSnapshot): NextMove | null {
 
 /**
  * The moves a step allows, those its menu items make included: "Bottom of
- * Deck" moves the card to its owner's deck.
+ * Deck" moves the card to its owner's deck. For telling a stray card from an
+ * allowed one; the gate itself opens only the step's own moves.
  */
 function allowedMoves(step: DoStep): AllowedMove[] {
   const fromMenu = (step.allow.menu ?? [])
@@ -779,7 +780,9 @@ function buildGate(step: DoStep, cards: CardIndex): LessonGate {
   const moves: LessonGate['moves'] = [];
   const isAt = (c: TableCard | undefined, from: ZoneRef): c is TableCard =>
     !!c && c.zone === from.zone && c.ownerSeat === from.seat;
-  for (const m of allowedMoves(step)) {
+  // Only the step's own moves: a menu item is chosen from the card's menu,
+  // and the card is not to be picked up (see the play gate's judgement).
+  for (const m of step.allow.moves ?? []) {
     const c = cards.get(refKey(m.card.seat, m.card.name));
     if (!isAt(c, m.from)) continue;
     const existing = moves.find((x) => x.cardId === c.id);
@@ -830,7 +833,7 @@ function doBubble(step: DoStep, progress: LessonProgress, cards: CardIndex): Bub
     : (step.notThisCard ?? []).find((n) => cards.get(refKey(n.card.seat, n.card.name))?.id === missCardId);
   if (!own && step.notThatOne.length === 0) return step.bubble;
   const text = own ? own.line : step.notThatOne[(missCount - 1) % step.notThatOne.length];
-  return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview };
+  return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint };
 }
 
 function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot): Evaluation {

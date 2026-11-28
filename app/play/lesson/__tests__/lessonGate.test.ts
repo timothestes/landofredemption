@@ -159,15 +159,17 @@ describe('card menus and notes', () => {
     expect(judgeGatedCall(gate(), 'setNote', [3n, 'Negated'], view()).allowed).toBe(false);
   });
 
-  it('sends a card to the bottom of its deck only by the move the menu item brings', () => {
-    expect(judgeGatedCall(menuGate, 'moveCardToBottomOfDeck', [2n], view()).allowed).toBe(true);
+  // The card is not in `moves`, so it cannot be dragged to the deck, where
+  // the drop would offer the top as well: "Bottom of Deck" is the only way.
+  it('sends a card to the bottom of its deck by the menu item alone, and never to the top or shuffled in', () => {
+    const menuOnly = gate({ menus: [{ cardId: '2', items: ['bottom-of-deck'] }] });
+    expect(judgeGatedCall(menuOnly, 'moveCardToBottomOfDeck', [2n], view()).allowed).toBe(true);
+    expect(judgeGatedCall(menuOnly, 'moveCardToTopOfDeck', [2n], view()).allowed).toBe(false);
+    expect(judgeGatedCall(menuOnly, 'shuffleCardIntoDeck', [2n], view()).allowed).toBe(false);
+    expect(judgeGatedCall(menuOnly, 'moveCard', ['2', 'deck', '', '', '', ''], view()).allowed).toBe(false);
     // A menu that offers only "Negated" moves nothing.
     expect(denied(judgeGatedCall(menuGate, 'moveCardToBottomOfDeck', [3n], view())))
       .toEqual({ kind: 'card', cardId: '3' });
-    // Nor does a menu entry alone, without the move.
-    const menuOnly = gate({ menus: [{ cardId: '2', items: ['bottom-of-deck'] }] });
-    expect(judgeGatedCall(menuOnly, 'moveCardToBottomOfDeck', [2n], view()).allowed).toBe(false);
-    expect(judgeGatedCall(menuOnly, 'moveCardToTopOfDeck', [2n], view()).allowed).toBe(false);
   });
 });
 

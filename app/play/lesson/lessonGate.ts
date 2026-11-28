@@ -217,6 +217,10 @@ export function judgeGatedCall(
     case 'moveCardToBottomOfDeck':
     case 'shuffleCardIntoDeck': {
       const cardId = String(args[0]);
+      // The card menu's "Bottom of Deck", when the step names it. The card is
+      // not in `moves`, so it cannot be dragged to the deck (where the drop
+      // would offer the top as well): the menu is the only way.
+      if (name === 'moveCardToBottomOfDeck' && gateMenuItems(gate, cardId).includes('bottom-of-deck')) return ALLOW;
       if (!gateAllowsPickup(gate, cardId)) return { allowed: false, denied: { kind: 'card', cardId } };
       const seat = view.findCard(cardId)?.ownerSeat;
       if (gateAllowsMove(gate, cardId, 'deck', seat)) return ALLOW;

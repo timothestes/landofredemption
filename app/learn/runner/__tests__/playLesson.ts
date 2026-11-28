@@ -57,13 +57,14 @@ function battleDrop(model: TableModel, card: ModelCard, byHand: boolean): { x: n
  * as a person does, and not exactly on its place.
  */
 export async function learnerActs(model: TableModel, gate: LessonGate, byHand = false): Promise<void> {
+  // The card menu: the "Negated" note, or "Bottom of Deck".
   const note = gate.notes[0];
   if (note) return void (await model.setNote(note.cardId, note.text));
+  const underdeck = gate.menus.find((m) => m.items.includes('bottom-of-deck'));
+  if (underdeck) return void (await model.moveCardToBottomOfDeck(underdeck.cardId));
   const move = gate.moves[0];
   if (move) {
     const to = move.to[0];
-    // The card menu's "Bottom of Deck" is the only way a lesson puts a card in a deck.
-    if (to.zone === 'deck') return void (await model.moveCardToBottomOfDeck(move.cardId));
     if (to.zone === 'battle') {
       const at = battleDrop(model, model.cards().find((c) => c.id === move.cardId)!, byHand);
       // The client opens a closed battle zone with enter_battle, and otherwise moves the card in.
@@ -127,7 +128,7 @@ export async function playLesson(
       if (options.fumble && !fumbled.has(out.stepId)) {
         fumbled.add(out.stepId);
         await options.fumble(out);
-      } else if (out.gate.moves.length + out.gate.controls.length + out.gate.notes.length === 0) {
+      } else if (out.gate.moves.length + out.gate.controls.length + out.gate.menus.length === 0) {
         // Usually a deck order that does not deliver the card the step needs.
         throw new Error(`Step "${out.stepId}" asks the learner for something the table does not allow`);
       } else {
