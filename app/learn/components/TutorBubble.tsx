@@ -91,6 +91,15 @@ const ICONS = Object.values(LINE_ICONS);
 const ICON_CHARS = new RegExp(`([${ICONS.map((icon) => icon.char).join('')}])`);
 const EVERY_ICON_CHAR = new RegExp(ICON_CHARS.source, 'g');
 
+// How an icon is drawn in a line: its height in ems, how far it hangs below
+// the baseline, and the shape of its file. A card's type icon is a wide box.
+// The class icons (the shield under the corner box) are upright and plainer,
+// so they are drawn a little taller. Both stay inside the row of text they
+// are in, so a row with an icon is no taller than one without.
+const TYPE_ICON = { height: 1.15, drop: 0.22, shape: '172 / 138' };
+const CLASS_ICON = { height: 1.25, drop: 0.25, shape: '81 / 97' };
+const CLASS_ICON_FILES = new Set<string>([LINE_ICONS.weapon.src, LINE_ICONS.warrior.src]);
+
 /**
  * A line of Tim's as it is drawn: its words, with the small card icons a line
  * can carry (LINE_ICONS) drawn where their characters are. `unseen` is for the
@@ -100,6 +109,7 @@ export function speechLine(text: string, unseen = false): ReactNode[] {
   return text.split(ICON_CHARS).map((part, i) => {
     const icon = ICONS.find((x) => x.char === part);
     if (!icon) return part;
+    const draw = CLASS_ICON_FILES.has(icon.src) ? CLASS_ICON : TYPE_ICON;
     return (
       <img
         key={i}
@@ -108,10 +118,13 @@ export function speechLine(text: string, unseen = false): ReactNode[] {
         draggable={false}
         style={{
           display: 'inline-block',
-          height: '1.15em',
+          height: `${draw.height}em`,
           width: 'auto',
+          // Its room is kept before the file has loaded, so the words after
+          // it do not move over when it does.
+          aspectRatio: draw.shape,
           margin: '0 1px',
-          verticalAlign: '-0.22em',
+          verticalAlign: `${-draw.drop}em`,
           visibility: unseen ? 'hidden' : undefined,
         }}
       />
@@ -423,13 +436,15 @@ export default function TutorBubble({
   // nowhere to stay, and every answer is the best spot outright.
   //
   // Once he has a place for a line he holds it. What he is asked to do is one
-  // `occasion`: the line, whether it points at something, and whether a card
-  // may be moved. Within one, only a box that comes well under him moves him
-  // (`held`, see placeTutorBubble), so a card that grows a pixel under the
-  // mouse does not, and nothing at all does while a pointer is down
-  // (`frozen`): he never steps into the way of a card being dragged.
-  const placedRef = useRef<{ left: number; top: number; line: string; occasion: string; under: number; place: BubblePlacement } | null>(null);
-  const occasion = `${sayKey}\n${text}\n${targetRect ? 'target' : ''}\n${laneRects?.length ? 'lanes' : ''}`;
+  // `occasion`: the line, the size it makes the box (a new line is first
+  // drawn at the old line's size, and that is not yet its place), whether it
+  // points at something, and whether a card may be moved. Within one, only a
+  // box that comes well under him moves him (`held`, see placeTutorBubble),
+  // so a card that grows a pixel under the mouse does not, and nothing at all
+  // does while a pointer is down (`frozen`): he never steps into the way of a
+  // card being dragged.
+  const placedRef = useRef<{ left: number; top: number; occasion: string; under: number; place: BubblePlacement } | null>(null);
+  const occasion = [sayKey, text, size?.width, size?.height, targetRect ? 'target' : '', laneRects?.length ? 'lanes' : ''].join('\n');
   const placement = useMemo(
     () => {
       const placed = placedRef.current;
@@ -468,10 +483,10 @@ export default function TutorBubble({
   // as a battle opens): that small step is eased, so he edges aside.
   const placed = placedRef.current;
   const nudged =
-    placement !== null && visible && placed !== null && placed.line === lineKey &&
+    placement !== null && visible && placed !== null && placed.occasion === occasion &&
     Math.hypot(placement.left - placed.left, placement.top - placed.top) <= NUDGE_PX;
   if (placement && visible) {
-    placedRef.current = { left: placement.left, top: placement.top, line: lineKey, occasion, under: placement.under, place: placement };
+    placedRef.current = { left: placement.left, top: placement.top, occasion, under: placement.under, place: placement };
   }
 
   // The sitting figure points with a whole arm, so he sits at the end of the

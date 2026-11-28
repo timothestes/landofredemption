@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import type { LessonCanvasHandle } from '@/app/play/lesson/lessonCanvasHandle';
 import type { ResolvedTarget } from '../runner/lessonRunner';
@@ -58,7 +59,13 @@ export function useFollowed<T>(
     };
     const everyFrame = () => {
       frame = 0;
-      if (read()) chaseUntil = performance.now() + CHASE_MS;
+      // Drawn in this very frame: a reading left for React to get to would be
+      // painted one frame behind the card.
+      let news = false;
+      flushSync(() => {
+        news = read();
+      });
+      if (news) chaseUntil = performance.now() + CHASE_MS;
       if (performance.now() < chaseUntil) frame = requestAnimationFrame(everyFrame);
     };
     /** Something may have moved: read now, and keep reading while it goes on moving. */
