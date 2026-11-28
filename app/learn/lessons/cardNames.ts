@@ -44,6 +44,11 @@ export const CARD_NAMES = {
   EGYPTIAN_CHARIOTS: 'Egyptian Chariots',
   EGYPTIAN_WISE_MEN: 'Egyptian Wise Men',
   JAWBONE_OF_A_DONKEY: 'Jawbone of a Donkey',
+  // Added for the fourth lesson: Dominants. Each seat has its own Pillar of
+  // Fire and Christian Martyr; New Jerusalem is the learner's.
+  PILLAR_OF_FIRE: 'Pillar of Fire',
+  CHRISTIAN_MARTYR: 'Christian Martyr',
+  NEW_JERUSALEM: 'New Jerusalem',
 
   // The opponent: purple mighty men, with black Philistines to block.
   ASAHEL: 'Asahel',

@@ -89,6 +89,12 @@ export const EGYPTIAN_CHARIOTS = card(N.EGYPTIAN_CHARIOTS);
 export const EGYPTIAN_WISE_MEN = card(N.EGYPTIAN_WISE_MEN);
 export const JAWBONE_OF_A_DONKEY = card(N.JAWBONE_OF_A_DONKEY);
 
+// Added for the fourth lesson: Dominants, which either seat may play. Each
+// seat has its own Pillar of Fire and Christian Martyr.
+export const PILLAR_OF_FIRE = card(N.PILLAR_OF_FIRE);
+export const CHRISTIAN_MARTYR = card(N.CHRISTIAN_MARTYR);
+export const NEW_JERUSALEM = card(N.NEW_JERUSALEM);
+
 // The game server recognises a Lost Soul by "lost soul" in its name, so every
 // Lost Soul's name must contain it. Names only need to be unique within one
 // seat's deck, so both decks use some of the same souls.

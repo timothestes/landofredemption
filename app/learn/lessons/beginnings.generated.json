@@ -95,6 +95,25 @@
     "artist": "Pedro Fresse"
   },
   {
+    "key": "christian-martyr",
+    "name": "Christian Martyr",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/christian-martyr.jpg",
+    "officialSet": "Beginnings",
+    "type": "Dominant",
+    "brigade": "",
+    "strength": "",
+    "toughness": "",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "Discard a Hero.",
+    "rarity": "",
+    "reference": "Revelation 11:7",
+    "alignment": "Evil",
+    "legality": "Rotation",
+    "artist": "Joe Boulden"
+  },
+  {
     "key": "come-and-fight",
     "name": "Come and Fight",
     "set": "Lesson",
@@ -798,6 +817,25 @@
     "artist": "Artist Unknown"
   },
   {
+    "key": "new-jerusalem",
+    "name": "New Jerusalem",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/new-jerusalem.jpg",
+    "officialSet": "Beginnings",
+    "type": "Dominant",
+    "brigade": "",
+    "strength": "",
+    "toughness": "",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "Copy the last good Dominant played during this phase.",
+    "rarity": "",
+    "reference": "Revelation 3:12",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Michael Carroll"
+  },
+  {
     "key": "no-blacksmiths-in-israel",
     "name": "No Blacksmiths in Israel",
     "set": "Lesson",
@@ -967,6 +1005,25 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": ""
+  },
+  {
+    "key": "pillar-of-fire",
+    "name": "Pillar of Fire",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/pillar-of-fire.jpg",
+    "officialSet": "Beginnings",
+    "type": "Dominant",
+    "brigade": "",
+    "strength": "",
+    "toughness": "",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "Underdeck an evil card (except a character).",
+    "rarity": "",
+    "reference": "Exodus 14:24",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Doug Gray"
   },
   {
     "key": "prayer-at-mizpeh",
