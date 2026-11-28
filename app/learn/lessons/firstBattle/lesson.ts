@@ -620,7 +620,7 @@ export const firstBattleLesson: Lesson = {
         { type: 'cardInZone', card: secondDrawn, zone: 'hand', seat: LEARNER },
       ],
       notThatOne: [
-        'Not that. Draw a card from your deck: the ring shows you where.',
+        'Not that. Choose Draw to draw a card: the ring shows you where.',
         'The Horsemen say draw two cards. Draw them one at a time, where the ring is.',
       ],
     },
