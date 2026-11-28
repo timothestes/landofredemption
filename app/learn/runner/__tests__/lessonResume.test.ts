@@ -374,7 +374,7 @@ async function playWithReloads(lesson: Lesson, loseCalls: boolean) {
       expect(await runRepairs(next.repairs, model)).toEqual({ status: 'done' });
     } else if (next.kind === 'linger') {
       progress = finishOpponentStep(lesson, progress);
-    } else if (out.status === 'say') {
+    } else if (out.tutor?.showNext) {
       progress = nextBubble(lesson, progress);
     } else if (out.status === 'do') {
       await learnerActs(model, out.gate);

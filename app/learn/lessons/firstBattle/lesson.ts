@@ -4,9 +4,16 @@
 // runner holds none.
 //
 // Writing his lines: friendly, plain, brief. One or two short sentences a
-// bubble. An instruction names the outcome ("Put Samson into battle"), never
-// the gesture, because a phone taps where a desktop drags. Every "not that
-// one" line says the whole instruction again, since it replaces the bubble.
+// bubble (a line the site owner wrote himself stays as he wrote it; the test
+// lists them). An instruction names the outcome ("Put Samson into battle"),
+// never the gesture, because a phone taps where a desktop drags. Every "not
+// that one" line says the whole instruction again, since it replaces the
+// bubble.
+//
+// A card Tim rings can be moved from that bubble on, when moving it is what
+// the next step asks for: the runner takes the move and skips the instruction
+// (and any lines of his still to come before it). So a line that has to be
+// read before the move should not ring the card.
 //
 // Step ids name the part a card plays ("place-hero", "read-blocker"), not the
 // card, so the cast can change without renaming steps.
@@ -27,10 +34,16 @@
 // territory. The site owner asked (2026-11-27) for the lesson to say so again
 // and again, so both are shown, by both players, and Tim says which it is.
 //
-// Tim's lines about who is winning a battle point at the battle's totals (each
-// side's numbers added up). Any line that names a card shows it in the card
-// preview beside the table: through `pointAt`, or `preview` when the line
-// points somewhere else.
+// Tim's lines about the numbers in a battle point at the battle's totals (each
+// side's numbers added up). His lines about who has the initiative point at
+// the banner over the battle, which says so. Any line that names a card shows
+// it in the card preview beside the table: through `pointAt`, or `preview`
+// when the line points somewhere else.
+//
+// The lesson stops for the learner wherever the opponent does something on
+// its own turn that is worth a look: it waits for Next after the opponent has
+// set its characters down, and before the opponent ends its turn (the site
+// owner, 2026-11-27: "Pressing next should have it become our turn").
 //
 // Nobody plays an enhancement "straight away": a block comes first, then the
 // numbers say who is losing, and the losing player has initiative. Tim says
@@ -173,6 +186,7 @@ const atCards = (...cards: CardRef[]): LessonTarget => ({ kind: 'cards', cards }
 const atZone = (zone: LessonZone, seat: Seat): LessonTarget => ({ kind: 'zone', zone, seat });
 const atControl = (control: LessonControl): LessonTarget => ({ kind: 'control', control });
 const atTotals: LessonTarget = { kind: 'battleTotals' };
+const atBanner: LessonTarget = { kind: 'battleBanner' };
 
 const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef): Bubble => ({ text, mood, pointAt, preview });
 
@@ -223,6 +237,15 @@ const LEFT = { x: 0.34, y: 0.3 };
 const MIDDLE = { x: 0.42, y: 0.3 };
 const RIGHT = { x: 0.5, y: 0.3 };
 
+// The opponent's Evil Characters wait in a row of their own, behind its Heroes
+// (nearer its hand: its coordinates run the other way up the screen). While a
+// battle is open its territory is less than two cards tall (166px for cards of
+// 86px, seen at 1440x900) and the table keeps every card inside it, so there
+// the two rows close up to 30px apart. The row therefore starts to the side of
+// the Heroes' row, clear of its three places and of the fourth a Hero home
+// from battle takes (x 0.59): no card ever covers any part of another.
+const THEIR_EVIL_ROW = { x: 0.26, y: 0.63 };
+
 // The learner's Evil Characters wait in a row of their own, under the Heroes
 // (a card back from battle lands in the Heroes' row, at y 0.05).
 const EVIL_ROW = { x: 0.03, y: 0.45 };
@@ -251,7 +274,7 @@ export const firstBattleLesson: Lesson = {
         tim('happy', "Hi, I'm BaboonyTim! Let's play a game of Redemption together."),
         tim('happy', 'A full game is won by rescuing five Lost Souls before your opponent does.'),
         tim('happy', "Today, we'll play a shorter game. Whoever rescues 4 will be the winner."),
-        tim('happy', 'These are your opponent\'s Lost Souls, in their Land of Bondage. They are the ones you rescue.', atCards(theirFirstSoul, theirSecondSoul)),
+        tim('happy', 'These are your opponent\'s Lost Souls, in their Land of Bondage. They are the ones you try to rescue.', atCards(theirFirstSoul, theirSecondSoul)),
         tim('happy', 'And these are yours. Your opponent is after them.', atCards(mine(LOST_SOUL_PRISONER), mine(LOST_SOUL_SHUT_DOOR))),
         tim('happy', 'This is your hand. You start with eight cards, and only you can see them.', atZone('hand', LEARNER)),
         tim('happy', `Every deck has Heroes ${CROSS} to rescue with and Evil Characters ${DRAGON} to block with. You hold both.`, atZone('hand', LEARNER)),
@@ -341,6 +364,7 @@ export const firstBattleLesson: Lesson = {
       id: 'opp-plays-1',
       kind: 'opponent',
       phase: 'preparation',
+      waitForNext: 'after',
       bubble: tim('happy', 'They put three Heroes in their territory. You may put as many characters in yours as you like.'),
       actions: [
         { type: 'playToTerritory', card: asahel, at: LEFT },
@@ -384,7 +408,7 @@ export const firstBattleLesson: Lesson = {
         tim('happy', 'A character is defeated when the strength against it is equal to or more than its toughness.'),
         tim('happy', 'Your Charioteers have a strength of 6. Asahel\'s toughness is only 4, so Asahel is being defeated by the numbers.', atCard(asahel)),
         tim('happy', 'These numbers add up each side of the battle, so you can see who is winning. Yours are on the right.', atTotals),
-        tim('happy', 'The battle is not over yet. The player who is losing has initiative: they may play an enhancement.', atTotals),
+        tim('happy', 'The battle is not over yet. The player who is losing has initiative: they may play an enhancement.', atBanner),
         tim('happy', 'Enhancements raise a character\'s strength and toughness. Your opponent has none that Asahel can use.', atCard(asahel)),
       ],
     },
@@ -403,12 +427,13 @@ export const firstBattleLesson: Lesson = {
       id: 'blocked',
       kind: 'say',
       bubbles: [
-        tim('happy', 'You stopped the rescue! Your Charioteers wait in your territory for the next one.', atCard(charioteers)),
+        tim('happy', 'You stopped the rescue! Your Charioteers wait in your territory for another turn.', atCard(charioteers)),
       ],
     },
     {
       id: 'opp-ends-1',
       kind: 'opponent',
+      waitForNext: 'before',
       bubble: tim('happy', 'Your opponent has nothing more to do, so they end their turn.'),
       actions: [{ type: 'endTurn' }],
     },
@@ -449,7 +474,7 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('sad', 'Goliath is 12 / 12 and Samson is 10 / 10. Right now Samson is losing.', atTotals, goliath),
-        tim('happy', 'You are losing, so this time the initiative is yours: you may play an enhancement.', atTotals),
+        tim('happy', 'You are losing, so this time the initiative is yours: you may play an enhancement.', atBanner),
         tim('happy', 'You hold an enhancement called Strength. It adds its numbers, 4 / 4, to a character of the same brigade.', atCard(strength)),
       ],
     },
@@ -470,7 +495,7 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', '10 and 4 make 14. Samson is 14 / 14 now, and his 14 beats Goliath\'s toughness of 12.', atTotals, samson),
-        tim('happy', 'So now your opponent is losing, and the initiative passes to them.', atTotals),
+        tim('happy', 'So now your opponent is losing, and the initiative passes to them.', atBanner),
       ],
     },
     {
@@ -504,7 +529,7 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'Samson is 16 / 16. His 16 beats Goliath\'s toughness of 15.', atTotals, samson),
-        tim('happy', 'Your opponent has the initiative again, but no black enhancement left to play. The battle is yours.', atTotals),
+        tim('happy', 'Your opponent has the initiative again, but no black enhancement left to play. The battle is yours.', atBanner),
       ],
     },
     {
@@ -548,8 +573,9 @@ export const firstBattleLesson: Lesson = {
       id: 'opp-plays-2',
       kind: 'opponent',
       phase: 'preparation',
+      waitForNext: 'after',
       bubble: tim('happy', 'Your opponent draws three cards, and puts Philistine Governors in their territory.', undefined, governors),
-      actions: [{ type: 'playToTerritory', card: governors, at: LEFT }],
+      actions: [{ type: 'playToTerritory', card: governors, at: THEIR_EVIL_ROW }],
     },
     {
       id: 'opp-attacks-2',
@@ -623,8 +649,8 @@ export const firstBattleLesson: Lesson = {
       id: 'numbers-5',
       kind: 'say',
       bubbles: [
-        tim('happy', 'The Horsemen are 10 / 9 now. Their 10 beats Abishai\'s toughness of 8, and his 8 cannot reach 9.', atTotals, horsemen),
-        tim('happy', 'Now your opponent is losing, so the initiative passes to them.', atTotals),
+        tim('happy', 'The Horsemen are 10 / 9 now. Their 10 beats Abishai\'s toughness of 8, and his 8 cannot beat their 9.', atTotals, horsemen),
+        tim('happy', 'Now your opponent is losing, so the initiative passes to them.', atBanner),
       ],
     },
     {
@@ -637,8 +663,8 @@ export const firstBattleLesson: Lesson = {
       id: 'lost',
       kind: 'say',
       bubbles: [
-        tim('sad', 'Abishai is 11 / 11. His 11 beats the Horsemen\'s toughness of 9, and their 10 cannot reach 11.', atTotals, abishai),
-        tim('sad', 'The initiative is yours again, but you have no evil enhancement left. This battle is lost.', atTotals),
+        tim('sad', 'Abishai is 11 / 11. His 11 beats the Horsemen\'s toughness of 9, and their 10 cannot beat his 11.', atTotals, abishai),
+        tim('sad', 'The initiative is yours again, but you have no evil enhancement left. This battle is lost.', atBanner),
       ],
     },
     {
@@ -672,6 +698,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'opp-ends-2',
       kind: 'opponent',
+      waitForNext: 'before',
       bubble: tim('sad', 'Your opponent has a soul now. They are racing you!', atZone('land-of-redemption', OPPONENT)),
       actions: [{ type: 'endTurn' }],
     },
@@ -713,7 +740,7 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'The Governors are only 2 / 4, so Samson\'s 10 is defeating them.', atTotals, governors),
-        tim('happy', 'Your opponent is losing, so they have the initiative. Only now may they play an enhancement.', atTotals),
+        tim('happy', 'Your opponent is losing, so they have the initiative. Only now may they play an enhancement.', atBanner),
       ],
     },
     {
@@ -734,7 +761,7 @@ export const firstBattleLesson: Lesson = {
       bubbles: [
         tim('surprised', 'The Governors are 11 / 6. Their 11 beats Samson\'s toughness of 10, and his 10 still beats their 6.', atTotals, governors),
         tim('happy', 'Both sides are being defeated. That is called mutual destruction.', atTotals),
-        tim('happy', 'Nobody is losing alone, so the initiative goes to the player who did not play the last card. That is you.', atTotals),
+        tim('happy', 'Then the initiative goes to the player who did not play the last card. Your opponent played it, so the initiative is yours.', atBanner),
         tim('sad', 'You have no gold enhancement left to save Samson, and your opponent has nothing more to play.', atTotals, samson),
         tim('happy', 'In a mutual destruction every character in the battle is discarded, but the rescue still succeeds!', atTotals),
       ],
@@ -742,7 +769,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'discard-hero',
       kind: 'do',
-      bubble: tim('question', 'Samson gave everything for this soul. Put him in your discard pile.', atCard(samson)),
+      bubble: tim('question', 'Samson gave everything and sacrificed himself. How thematic! Put him in your discard pile.', atCard(samson)),
       allow: { moves: [{ card: samson, from: myBattleSide, to: myDiscard }] },
       expect: [{ type: 'cardInZone', card: samson, zone: 'discard', seat: LEARNER }],
       notThatOne: [

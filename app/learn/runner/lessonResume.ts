@@ -3,9 +3,10 @@
 //
 // The game itself lives on the game server and survives a reload. What a
 // reload loses is the runner's progress (which step, which bubble, how many
-// of an opponent step's actions have landed, and where the cards were when
-// the step began). That is what is saved here, in this browser's
-// localStorage, one position per lesson.
+// of an opponent step's actions have landed, whether Next had been tapped on
+// a step that waits for it, and where the cards were when the step began).
+// That is what is saved here, in this browser's localStorage, one position
+// per lesson.
 //
 // A saved position is only ever used for the exact thing it was saved for:
 // the same lesson, the same game on the server, and the same script. The
@@ -39,6 +40,8 @@ export interface SavedPosition {
   bubbleIndex: number;
   /** How many actions of an `opponent` step had been seen on the table. */
   actionIndex: number;
+  /** Next had been tapped on an `opponent` step that waits for it before acting. */
+  nextTapped: boolean;
   /** Where the cards were when the step began (see the runner's Baseline). */
   baseline: Baseline | null;
   /** The lesson is on its completion screen. */
@@ -100,6 +103,7 @@ export function toSavedPosition(
     stepIndex: progress.stepIndex,
     bubbleIndex: progress.bubbleIndex,
     actionIndex: progress.actionIndex,
+    nextTapped: progress.nextTapped,
     baseline: progress.baseline,
     complete: lesson.steps[progress.stepIndex]?.kind === 'complete',
     savedAt: now,
@@ -154,6 +158,8 @@ export function parseSavedPosition(raw: string | null | undefined): SavedPositio
     stepIndex: p.stepIndex,
     bubbleIndex: p.bubbleIndex,
     actionIndex: p.actionIndex,
+    // Anything but a plain yes is a no: the line and its Next are shown again.
+    nextTapped: p.nextTapped === true,
     // A baseline that does not read back whole is left out: the runner takes
     // a new one from the table as it stands.
     baseline: isBaseline(p.baseline) ? p.baseline : null,
@@ -170,9 +176,11 @@ export function parseSavedPosition(raw: string | null | undefined): SavedPositio
  * The runner picks up exactly where it was: it has the step, the bubble, the
  * count of opponent actions already on the table and the step's baseline, so
  * what it finds on the table is judged as it would have been without the
- * reload. What is not carried over is the passing state: a call that was in
- * flight is looked for on the table again, a "not that one" line goes back
- * to the step's own line, and a stopped lesson gets another try.
+ * reload. An opponent step that waits for Next before it acts comes back with
+ * its line and Next if Next had not been tapped, and carries on with its
+ * actions if it had. What is not carried over is the passing state: a call
+ * that was in flight is looked for on the table again, a "not that one" line
+ * goes back to the step's own line, and a stopped lesson gets another try.
  */
 export function resumeProgress(lesson: Lesson, game: LessonGameRef, saved: SavedPosition | null): LessonProgress | null {
   if (!saved) return null;
@@ -187,6 +195,7 @@ export function resumeProgress(lesson: Lesson, game: LessonGameRef, saved: Saved
     bubbleIndex: step.kind === 'say' ? saved.bubbleIndex : 0,
     actionIndex: step.kind === 'opponent' ? saved.actionIndex : 0,
     actionSent: false,
+    nextTapped: step.kind === 'opponent' && saved.nextTapped,
     missCount: 0,
     baseline: step.kind === 'say' || step.kind === 'do' ? saved.baseline : null,
     failure: null,
