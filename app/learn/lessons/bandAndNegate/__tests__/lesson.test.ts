@@ -110,12 +110,12 @@ describe('band-and-negate lesson: its cards', () => {
     expect(identifier('Samson')).toMatch(/Judge/);
     expect(ability('Egyptian Archer')).toBe('May band to an Egyptian.');
     expect(identifier('Egyptian Charioteers')).toMatch(/Egyptian/);
-    expect(ability('Egyptian Charioteers')).toBe('If an Evil Weapon is in battle, protect this character from harm.');
+    expect(ability('Egyptian Charioteers')).toBe('While an Evil Weapon is in battle, protect this character from harm.');
     expect(ability('The Twelve-Fingered Giant')).toBe('Negate band abilities.');
     expect(ability("Pharaoh's Horsemen")).toBe('Draw 2 cards.');
     expect(ability('Philistine Archer')).toBe('May band to a Philistine.');
     expect(identifier('Philistine Charioteers')).toMatch(/Philistine/);
-    expect(ability('Philistine Charioteers')).toBe('If an evil weapon is in battle, protect this character from harm.');
+    expect(ability('Philistine Charioteers')).toBe('While an evil weapon is in battle, protect this character from harm.');
     expect(ability("Ehud's Dagger")).toBe('Discard an evil character.');
     expect(ability('Sword')).toBe('Discard a card.');
     expect(ability('The Sword of Gideon')).toBe('Negate an Evil Enhancement.');
