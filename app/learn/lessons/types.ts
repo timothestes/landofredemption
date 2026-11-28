@@ -184,15 +184,16 @@ export interface Allowance {
 /**
  * The scripted opponent's vocabulary.
  *
- * A card put into battle without `at` takes the first free place on its
- * owner's half, counting out from the middle, so cards never land on top of
- * each other (see battleSlots.ts). `at` overrides that.
+ * A card put into battle without `at` takes its place on its owner's half
+ * (see battleSlots.ts): a character the next place in the row, counting out
+ * from the middle, and an enhancement on its character, a little further
+ * out. `at` overrides that.
  */
 export type OpponentAction =
   | { type: 'playToTerritory'; card: CardRef; at?: TablePos }
   | { type: 'attack'; hero: CardRef; at?: TablePos }
   | { type: 'block'; character: CardRef; at?: TablePos }
-  /** `on` says which character the enhancement is played on. It is for the reader: the card takes the next free place. */
+  /** `on` is the character the enhancement is played on: the card is laid on it, a little further out. */
   | { type: 'playEnhancement'; card: CardRef; on: CardRef; at?: TablePos }
   | { type: 'discard'; card: CardRef }
   /**
@@ -206,8 +207,8 @@ export type OpponentAction =
    * does (a hero sent home, a card returned to a hand). Either seat's card.
    * A card already in that zone is left where it is. Not for decks.
    *
-   * Without `at`: into battle the card takes the first free place on its
-   * owner's half (`to.seat` is ignored there); into a territory it goes back
+   * Without `at`: into battle the card takes its place on its owner's half,
+   * as above (`to.seat` is ignored there); into a territory it goes back
    * to the spot it entered the battle from, if it came from that territory.
    * A discard pile is always the card's own, whatever `to.seat` says.
    */

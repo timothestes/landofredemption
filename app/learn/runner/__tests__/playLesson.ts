@@ -13,10 +13,13 @@ import {
   type LessonGate,
   type RunnerOutput,
 } from '../lessonRunner';
+import { characterUnder, enhancementPlace, freeBattleSlot } from '../battleSlots';
 import { runOpponentAction, runRepairs, type LessonReducers } from '../opponentDriver';
-import type { TableModel } from '../tableModel';
+import type { ModelCard, TableModel } from '../tableModel';
 
 export interface PlayOptions {
+  /** The learner lets go of cards in battle roughly where they belong, not exactly (see `learnerActs`). */
+  byHand?: boolean;
   /** Reducers for the script's own calls. Defaults to the model. */
   reducers?: LessonReducers;
   /** Sees every answer the runner gives, before it is acted on. */
@@ -25,20 +28,43 @@ export interface PlayOptions {
   fumble?: (out: RunnerOutput) => void | Promise<void>;
 }
 
-/** The one thing the gate allows, done the way the play table's client does it. */
-export async function learnerActs(model: TableModel, gate: LessonGate): Promise<void> {
+const isCharacter = (c: ModelCard) => c.def.type === 'Hero' || c.def.type === 'Evil Character';
+
+/**
+ * Where the test learner lets go of a card in battle. Neatly: exactly where
+ * the lesson would put it (battleSlots.ts), so there is nothing to tidy. By
+ * hand: a character somewhere beside the ones already there, an enhancement
+ * across the character it is played on, and neither at the row's height.
+ */
+function battleDrop(model: TableModel, card: ModelCard, byHand: boolean): { x: number; y: number } {
+  const row = model
+    .cards()
+    .filter((c) => c.zone === 'battle' && c.ownerSeat === card.ownerSeat && c.id !== card.id && c.attachedTo === '')
+    .map((c) => ({ id: c.id, x: parseFloat(c.posX), y: parseFloat(c.posY), character: isCharacter(c) }));
+  const width = model.snapshot().battleCardRelW;
+  const host = isCharacter(card) ? null : characterUnder(null, row);
+  if (byHand) {
+    return host
+      ? { x: host.x + width * 0.6, y: 0.27 }
+      : { x: Math.min(0.92, 0.63 + 0.1 * row.length), y: 0.31 };
+  }
+  return host ? enhancementPlace(host, row, width) : freeBattleSlot(row.map((c) => c.x), width);
+}
+
+/**
+ * The one thing the gate allows, done the way the play table's client does
+ * it. `byHand`: a card put into battle is let go of roughly where it belongs,
+ * as a person does, and not exactly on its place.
+ */
+export async function learnerActs(model: TableModel, gate: LessonGate, byHand = false): Promise<void> {
   const move = gate.moves[0];
   if (move) {
     const to = move.to[0];
     if (to.zone === 'battle') {
-      // A learner puts each card beside the ones already there, not on top:
-      // roughly a card and a half further out each time, by hand and uneven.
-      const card = model.cards().find((c) => c.id === move.cardId)!;
-      const alreadyThere = model.cards().filter((c) => c.zone === 'battle' && c.ownerSeat === card.ownerSeat).length;
-      const x = String(Math.min(0.92, 0.62 + 0.1 * alreadyThere));
+      const at = battleDrop(model, model.cards().find((c) => c.id === move.cardId)!, byHand);
       // The client opens a closed battle zone with enter_battle, and otherwise moves the card in.
-      if (model.snapshot().battleState === '') await model.enterBattle(move.cardId, x, '0.05');
-      else await model.moveCard(move.cardId, 'battle', x, '0.05', null);
+      if (model.snapshot().battleState === '') await model.enterBattle(move.cardId, String(at.x), String(at.y));
+      else await model.moveCard(move.cardId, 'battle', String(at.x), String(at.y), null);
     } else if (to.zone === 'territory') {
       await model.moveCard(move.cardId, 'territory', '0.3', '0.4', to.seat);
     } else {
@@ -101,7 +127,7 @@ export async function playLesson(
         // Usually a deck order that does not deliver the card the step needs.
         throw new Error(`Step "${out.stepId}" asks the learner for something the table does not allow`);
       } else {
-        await learnerActs(model, out.gate);
+        await learnerActs(model, out.gate, options.byHand);
       }
     } else {
       throw new Error(`The lesson is waiting on nothing at step "${out.stepId}" (${out.status})`);

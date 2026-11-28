@@ -301,9 +301,12 @@ export function createTableModel(lesson: Lesson): TableModel {
       const owner = destinationOwner(card, toZone, toSeat);
       if (toZone === 'battle') stampBattleEntry(card);
       if (toZone === card.zone && owner === card.ownerSeat) {
-        // A move within a zone is only a new position.
+        // A move within a zone is a new position. On the table (a territory,
+        // the battle) the card moved last is also drawn on top from then on:
+        // the server gives it the highest index of its zone.
         card.posX = posX;
         card.posY = posY;
+        if (toZone === 'territory' || toZone === 'battle') card.zoneIndex = nextIndex(owner, toZone);
         return;
       }
       // A card that leaves its zone is no longer attached to anything, and

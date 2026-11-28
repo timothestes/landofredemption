@@ -16,6 +16,7 @@
 
 import { computeInitiative, type BattleCardLike, type BattleSeat } from '@/app/play/lib/battleMath';
 import type { Lesson, Seat } from '../../lessons/types';
+import { liesOn } from '../battleSlots';
 import type { RunnerOutput } from '../lessonRunner';
 import type { ModelCard, TableModel } from '../tableModel';
 
@@ -40,6 +41,65 @@ export function initiative(model: TableModel, lastPlay: Seat | null = null) {
 export const losing = (seat: Seat) => ({ kind: 'initiative', seat: String(seat), reason: 'losing' });
 
 const isCharacter = (c: ModelCard) => c.def.type === 'Hero' || c.def.type === 'Evil Character';
+
+/**
+ * What is out of place in the battle zone, in words; empty when both sides
+ * are laid out by the rule in battleSlots.ts. On each side the characters
+ * stand at one height and no character covers any part of another, and every
+ * other card lies on a character (a weapon attached to its warrior is tucked
+ * in by the table, and is not looked at).
+ */
+export function battleLayoutProblems(model: TableModel): string[] {
+  const width = model.snapshot().battleCardRelW;
+  const problems: string[] = [];
+  for (const seat of [0, 1] as const) {
+    const side = model
+      .cards()
+      .filter((c) => c.zone === 'battle' && c.ownerSeat === seat && c.attachedTo === '')
+      .map((c) => ({ name: c.def.name, x: parseFloat(c.posX), y: parseFloat(c.posY), character: isCharacter(c) }));
+    const characters = side.filter((c) => c.character);
+    for (const c of characters) {
+      if (c.y !== characters[0].y) problems.push(`${c.name} is not level with ${characters[0].name}`);
+      if (characters.some((o) => o !== c && Math.abs(o.x - c.x) < width)) problems.push(`${c.name} overlaps another character`);
+    }
+    // A beaten character is discarded before the battle closes, and what was played on it stays behind a moment.
+    if (characters.length === 0) continue;
+    for (const c of side.filter((s) => !s.character)) {
+      if (!characters.some((host) => liesOn(c, host, width))) problems.push(`${c.name} does not lie on a character`);
+    }
+  }
+  return problems;
+}
+
+/** Where the test learner sets a card down in a territory (playLesson.ts), as the table stores it. */
+const SET_DOWN_BY_HAND = ['0.3', '0.4'];
+
+/**
+ * What in a seat's territory does not agree with the line "Most players keep
+ * Heroes in a row along the top of their territory, and Evil Characters in a
+ * row below", in words. `rows` is the height of each row in that seat's own
+ * coordinates (the opponent's run the other way up the screen). No card may
+ * be straight above another either: a phone's territory is one card tall, so
+ * there the two rows are one line and the upper card would cover the lower.
+ *
+ * A card the learner has just set down themselves is left out, until the
+ * script slides it into its row; so is a weapon attached to its warrior.
+ */
+export function territoryRowProblems(model: TableModel, seat: Seat, rows: { hero: number; evil: number }): string[] {
+  const cards = model
+    .cards()
+    .filter((c) => c.zone === 'territory' && c.ownerSeat === seat && c.attachedTo === '')
+    .filter((c) => !(c.posX === SET_DOWN_BY_HAND[0] && c.posY === SET_DOWN_BY_HAND[1]));
+  const problems: string[] = [];
+  for (const c of cards) {
+    const y = parseFloat(c.posY);
+    if (c.def.type === 'Hero' && y !== rows.hero) problems.push(`${c.def.name} is not in the Heroes' row`);
+    if (c.def.type === 'Evil Character' && y !== rows.evil) problems.push(`${c.def.name} is not in the Evil Characters' row`);
+    const over = cards.find((o) => o !== c && Math.abs(parseFloat(o.posX) - parseFloat(c.posX)) < 0.08);
+    if (over) problems.push(`${c.def.name} is in line with ${over.def.name}`);
+  }
+  return problems;
+}
 
 export interface BattleChecks {
   /** Play the lesson on this, in place of the model it wraps. */

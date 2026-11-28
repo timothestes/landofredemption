@@ -80,10 +80,12 @@ export interface DriverFailure {
 export type DriverResult = { status: 'done' } | { status: 'rejected'; failure: DriverFailure };
 
 // Default spots, in the card owner's own coordinates. An empty position
-// renders at the zone's left edge, so every free-form move gets one.
+// renders at the zone's left edge, so every free-form move gets one. The
+// lesson runner works out a card's place in battle itself (battleSlots.ts);
+// these are what that rule gives a lone character and its first enhancement.
 export const TERRITORY_SPOT: TablePos = { x: 0.45, y: 0.3 };
-export const BATTLE_CHARACTER_SPOT: TablePos = { x: 0.6, y: 0.05 };
-export const BATTLE_ENHANCEMENT_SPOT: TablePos = { x: 0.72, y: 0.05 };
+export const BATTLE_CHARACTER_SPOT: TablePos = { x: 0.6, y: 0.2 };
+export const BATTLE_ENHANCEMENT_SPOT: TablePos = { x: 0.627, y: 0.2 };
 
 // Each seat plays into its own right half of the battle zone, and a card
 // fights for the side its centre sits on (`battleSideOf`). A left edge at or

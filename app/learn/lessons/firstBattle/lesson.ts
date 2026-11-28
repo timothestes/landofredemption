@@ -249,8 +249,11 @@ const RIGHT = { x: 0.5, y: 0.3 };
 const THEIR_EVIL_ROW = { x: 0.26, y: 0.63 };
 
 // The learner's Evil Characters wait in a row of their own, under the Heroes
-// (a card back from battle lands in the Heroes' row, at y 0.05).
-const EVIL_ROW = { x: 0.03, y: 0.45 };
+// (a card back from battle lands in the Heroes' row, at y 0.05). The row
+// starts to the right of Samson (he stands at x 0.03), not straight under
+// him: a phone's territory is only one card tall, so there the two rows are
+// one line, and a blocker straight under a Hero would cover him.
+const EVIL_ROW = { x: 0.12, y: 0.45 };
 
 // ---------------------------------------------------------------------------
 // The lesson

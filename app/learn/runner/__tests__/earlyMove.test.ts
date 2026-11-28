@@ -207,17 +207,26 @@ describe('a move made early: the card Tim has just ringed', () => {
     expect(at(model, strength).posX).toBeGreaterThanOrEqual(0.5);
   });
 
-  it('slides an early card dropped on top of the Hero to a free place, then moves on', async () => {
+  // Dropping it on the Hero is what Tim asks for ("Play it on him in battle"),
+  // and that is where it stays: on him, level with him, a third of a card
+  // further out, drawn over him (the site owner, 2026-11-28).
+  it('settles an early card dropped on top of the Hero onto him, a little further out, then moves on', async () => {
     const { model, out: first } = await playTo('losing');
     const third = await tapNext(model, await tapNext(model, first));
-    const samsonX = at(model, samson).posX as number;
-    await model.moveCard(at(model, strength).id, 'battle', String(samsonX), '0.05', null);
+    const hero = at(model, samson);
+    await model.moveCard(at(model, strength).id, 'battle', String(hero.posX), '0.12', null);
 
     const repair = runLesson(lesson, third.progress, model.snapshot());
     expect(repair).toMatchObject({ stepId: 'losing', next: { kind: 'repair', silent: true } });
+    expect(repair.tutor).toEqual(third.tutor);
     const after = await settle(model, third.progress);
     expect(after.stepId).toBe('numbers-2');
-    expect(at(model, strength).posX).not.toBe(samsonX);
+    const played = at(model, strength);
+    expect(played.posY).toBe(hero.posY);
+    expect((played.posX as number) - (hero.posX as number)).toBeCloseTo(model.snapshot().battleCardRelW / 3, 3);
+    expect(played.zoneIndex).toBeGreaterThan(hero.zoneIndex);
+    // Samson has not moved.
+    expect(at(model, samson)).toMatchObject({ posX: hero.posX, posY: hero.posY });
   });
 
   it('sets the phase the move needs as soon as the card is ringed', async () => {

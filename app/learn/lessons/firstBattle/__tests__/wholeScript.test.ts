@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { expectedDeck, soulsRedeemed, type RunnerOutput } from '../../../runner/lessonRunner';
 import { createTableModel, type TableModel } from '../../../runner/tableModel';
-import { initiative, losing, withBattleChecks } from '../../../runner/__tests__/battleChecks';
+import { battleLayoutProblems, initiative, losing, territoryRowProblems, withBattleChecks } from '../../../runner/__tests__/battleChecks';
 import { playLesson } from '../../../runner/__tests__/playLesson';
 import type { Seat } from '../../types';
 import { firstBattleLesson as lesson } from '../lesson';
@@ -232,6 +232,70 @@ describe('first-battle lesson: the whole script', () => {
       'Lost Soul "Shepherds" [I Samuel 25:7]', 'Elhanan', 'Servants of Achish', 'The Twelve-Fingered Giant', 'Philistine Archer', 'Lahmi', 'Ishbibenob',
     ]);
     expect(model.snapshot()).toMatchObject({ turnSeat: LEARNER, battleState: '' });
+  });
+
+  // The site owner (2026-11-28): an enhancement stacks on its character, "on
+  // the same axis, but slightly offset", wherever the learner lets go of it.
+  it('lays every battle out in order when the learner lets go of each card by hand', async () => {
+    const model = createTableModel(lesson);
+    const third = model.snapshot().battleCardRelW / 3;
+    const card = (name: string) => model.cards().find((c) => c.def.name === name)!;
+    /** How far out from `host` the card lies, in thirds of a card, and whether it is drawn over it. */
+    const liesOn = (name: string, host: string) => ({
+      thirds: Math.round(((parseFloat(card(name).posX) - parseFloat(card(host).posX)) / third) * 100) / 100,
+      level: card(name).posY === card(host).posY,
+      onTop: card(name).zoneIndex > card(host).zoneIndex,
+    });
+    const untidy: string[] = [];
+    const seen = new Set<string | null>();
+
+    const { out, trace } = await playLesson(lesson, model, {
+      byHand: true,
+      onOutput: (o) => {
+        // A repair is the lesson about to tidy a card. At every other moment the table is in order.
+        if (o.next.kind !== 'repair') untidy.push(...battleLayoutProblems(model).map((p) => `${o.stepId}: ${p}`));
+        // From the step that says how players keep their territory, the
+        // table agrees with it whenever nothing is on its way somewhere.
+        if (seen.has('blocked') && (o.next.kind === 'wait' || o.next.kind === 'linger')) {
+          untidy.push(...territoryRowProblems(model, LEARNER, { hero: 0.05, evil: 0.45 }).map((p) => `${o.stepId}: ${p}`));
+          untidy.push(...territoryRowProblems(model, OPPONENT, { hero: 0.3, evil: 0.63 }).map((p) => `${o.stepId}: ${p}`));
+        }
+        if (seen.has(o.stepId)) return;
+        seen.add(o.stepId);
+        if (o.stepId === 'numbers-2') {
+          // Samson in the first place, and Strength on him.
+          expect([card('Samson').posX, card('Samson').posY]).toEqual(['0.6', '0.2']);
+          expect(liesOn('Strength', 'Samson')).toEqual({ thirds: 1, level: true, onTop: true });
+        }
+        if (o.stepId === 'losing-again') {
+          // The opponent's side is the same rule, in its own coordinates.
+          expect([card('Goliath').posX, card('Goliath').posY]).toEqual(['0.6', '0.2']);
+          expect(liesOn('Come and Fight', 'Goliath')).toEqual({ thirds: 1, level: true, onTop: true });
+        }
+        if (o.stepId === 'numbers-3') {
+          expect(liesOn('Strength', 'Samson')).toEqual({ thirds: 1, level: true, onTop: true });
+          expect(liesOn('Honey from a Lion', 'Samson')).toEqual({ thirds: 2, level: true, onTop: true });
+          expect(liesOn('Honey from a Lion', 'Strength')).toMatchObject({ thirds: 1, onTop: true });
+        }
+        if (o.stepId === 'mutual') {
+          // Two enhancements on the Governors, one beyond the other.
+          expect(liesOn("Ishbibenob's Spear", 'Philistine Governors')).toEqual({ thirds: 1, level: true, onTop: true });
+          expect(liesOn('No Blacksmiths in Israel', 'Philistine Governors')).toEqual({ thirds: 2, level: true, onTop: true });
+        }
+      },
+    });
+
+    expect(out.status).toBe('complete');
+    expect(untidy).toEqual([]);
+    // One slide for each card the learner put into battle, without a word, and nothing else put right.
+    const repairs = trace.filter((t) => t.next.kind === 'repair');
+    expect(repairs.map((t) => t.stepId)).toEqual(
+      lesson.steps.filter((s) => s.kind === 'do' && s.expect.some((e) => e.type === 'cardInBattle')).map((s) => s.id),
+    );
+    for (const t of repairs) {
+      expect(t.next, t.stepId ?? '').toMatchObject({ silent: true, repairs: [{ type: 'returnCard', toZone: 'battle' }] });
+      expect(t.progress.missCount, t.stepId ?? '').toBe(0);
+    }
   });
 
   it('deals the opening the first turn needs', () => {

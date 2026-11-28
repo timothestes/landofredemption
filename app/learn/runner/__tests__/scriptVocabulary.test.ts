@@ -215,25 +215,31 @@ describe('the whole of a lesson that uses the new parts', () => {
 });
 
 describe('places in battle', () => {
-  it('puts the opponent\'s cards side by side: a band of two, then an enhancement', async () => {
+  it('puts the opponent\'s band in a row, and its enhancement on the character the script names', async () => {
     const two = withStep(band, 'block', (s) => ({
       ...s,
       actions: [
         { type: 'block', character: giant },
         { type: 'block', character: archer },
-        { type: 'playEnhancement', card: sword, on: giant },
+        { type: 'playEnhancement', card: sword, on: archer },
       ],
     } as Step));
     const { model } = await playTo(two, 'strength');
-    const xs = [giant, archer, sword].map((ref) => at(model, ref).posX as number);
+    const [theGiant, theArcher, theSword] = [giant, archer, sword].map((ref) => at(model, ref));
+    const xs = [theGiant, theArcher, theSword].map((c) => c.posX as number);
     const width = cardWidth(model);
-    // First free place each time, counting out from the middle.
+    // The characters: the first free place each time, counting out from the
+    // middle, side by side and at one height.
     expect(xs[0]).toBe(freeBattleSlot([], width).x);
     expect(xs[1]).toBe(freeBattleSlot([xs[0]], width).x);
-    expect(xs[2]).toBe(freeBattleSlot([xs[0], xs[1]], width).x);
-    // No card covers any part of another.
     expect(xs[1] - xs[0]).toBeGreaterThanOrEqual(width);
-    expect(xs[2] - xs[1]).toBeGreaterThanOrEqual(width);
+    expect(xs[1] - xs[0]).toBeLessThan(width * 1.2);
+    expect(theArcher.posY).toBe(theGiant.posY);
+    // Sword: on the Archer, at his height, a third of a card further out.
+    expect(theSword.posY).toBe(theArcher.posY);
+    expect(xs[2] - xs[1]).toBeCloseTo(width / 3, 3);
+    // Played after him, so the table draws it on top of him.
+    expect(theSword.zoneIndex).toBeGreaterThan(theArcher.zoneIndex);
     // All three fight for the opponent: the side the totals count them on.
     for (const ref of [giant, archer, sword]) expect(at(model, ref)).toMatchObject({ zone: 'battle', ownerSeat: 1 });
   });
@@ -244,7 +250,7 @@ describe('places in battle', () => {
     expect(at(model, giant).posX).toBe(0.8);
   });
 
-  it('slides a card the learner put on top of another to a free place, without comment, before moving on', async () => {
+  it('slides a character the learner put on top of another to the place beside it, without comment, before moving on', async () => {
     const { model, out } = await playTo(band, 'band');
     const deborahX = at(model, deborah).posX as number;
     // A tap on the same spot twice: Samson lands exactly on Deborah.
@@ -270,10 +276,10 @@ describe('places in battle', () => {
     expect(runLesson(band, repair.progress, model.snapshot()).stepId).toBe('block');
   });
 
-  // The site owner (2026-11-28): a card left across the corner of the one it
-  // was played on "looks really weird". Any overlap is tidied, not only a card
-  // that hides more than half of another.
-  it('slides a card that overlaps its neighbour only a little to a place beside it, too', async () => {
+  // A character left across the corner of another is tidied too, not only one
+  // that hides more than half of it. (An enhancement is another matter: it
+  // belongs on its character, see below.)
+  it('slides a character that overlaps its neighbour only a little to the place beside it, too', async () => {
     const { model, out } = await playTo(band, 'band');
     const deborahX = at(model, deborah).posX as number;
     // Set down across Deborah's corner, and higher up the battle zone.
@@ -284,18 +290,96 @@ describe('places in battle', () => {
     if (repair.next.kind !== 'repair') throw new Error('expected a repair');
     await runRepairs(repair.next.repairs, model);
     expect((at(model, samson).posX as number) - deborahX).toBeGreaterThanOrEqual(cardWidth(model));
-    expect(at(model, samson).posY).toBe(0.05);
+    expect(at(model, samson).posY).toBe(at(model, deborah).posY);
     expect(runLesson(band, repair.progress, model.snapshot()).stepId).toBe('block');
   });
 
-  it('leaves alone a card set down clear of its neighbour', async () => {
+  // The site owner (2026-11-28): banded Heroes "should visually exist on the
+  // same axis". A card let go of clear of its neighbour, but higher or lower
+  // or further off, is brought into the row as well.
+  it('brings a card set down clear of its neighbour into the row, level with it', async () => {
     const { model, out } = await playTo(band, 'band');
     const deborahX = at(model, deborah).posX as number;
-    const x = deborahX + cardWidth(model) * 1.05;
-    await model.moveCard(at(model, samson).id, 'battle', String(x), '0.05', null);
-    const next = runLesson(band, out.progress, model.snapshot());
-    expect(next.stepId).toBe('block');
-    expect(at(model, samson).posX).toBe(x);
+    await model.moveCard(at(model, samson).id, 'battle', String(deborahX + cardWidth(model) * 1.6), '0.33', null);
+    const repair = runLesson(band, out.progress, model.snapshot());
+    expect(repair).toMatchObject({ stepId: 'band', next: { kind: 'repair', silent: true } });
+    expect(repair.progress.missCount).toBe(0);
+    if (repair.next.kind !== 'repair') throw new Error('expected a repair');
+    await runRepairs(repair.next.repairs, model);
+    expect(at(model, samson).posX).toBe(freeBattleSlot([deborahX], cardWidth(model)).x);
+    expect(at(model, samson).posY).toBe(at(model, deborah).posY);
+    // One slide, and the step is done.
+    expect(runLesson(band, repair.progress, model.snapshot()).stepId).toBe('block');
+  });
+
+  it('leaves alone a card that is already in its place', async () => {
+    const { model, out } = await playTo(band, 'band');
+    const place = freeBattleSlot([at(model, deborah).posX as number], cardWidth(model));
+    await model.moveCard(at(model, samson).id, 'battle', String(place.x), String(place.y), null);
+    expect(runLesson(band, out.progress, model.snapshot()).stepId).toBe('block');
+  });
+
+  // The site owner (2026-11-28): "Enhancements are usually played to stack
+  // directly ontop of characters, only ofset by a little."
+  it('puts an enhancement on its character wherever on their half the learner lets go of it', async () => {
+    const width = cardWidth(createTableModel(band));
+    for (const [x, y] of [['0.6', '0.2'], ['0.62', '0.4'], ['0.85', '0.3'], ['0.55', '0.05']]) {
+      const { model, out } = await playTo(band, 'strength');
+      const hero = at(model, deborah);
+      await model.moveCard(at(model, strength).id, 'battle', x, y, null);
+      const repair = runLesson(band, out.progress, model.snapshot());
+      expect(repair, `dropped at ${x}, ${y}`).toMatchObject({ stepId: 'strength', next: { kind: 'repair', silent: true } });
+      expect(repair.tutor!.text).toBe('Play Strength.');
+      expect(repair.progress.missCount).toBe(0);
+
+      const after = await settle(band, model, out.progress);
+      expect(after.stepId).toBe('end');
+      const played = at(model, strength);
+      // On her, at her height, a third of a card further out: most of it
+      // over her, and her inner third (her corner box) left showing.
+      expect(played.posY).toBe(hero.posY);
+      expect((played.posX as number) - (hero.posX as number)).toBeCloseTo(width / 3, 3);
+      // Moved last, so the table draws it on top of her.
+      expect(played.zoneIndex).toBeGreaterThan(hero.zoneIndex);
+      // She was not touched.
+      expect(at(model, deborah)).toMatchObject({ posX: hero.posX, posY: hero.posY });
+    }
+  });
+
+  it('puts a second enhancement a third of a card beyond the first', async () => {
+    const twoEnhancements = withStep(band, 'end', (s) => ({
+      ...s,
+      bubble: { text: 'Play Honey.', mood: 'question' },
+      allow: { moves: [{ card: honey, from: myHand, to: myBattle }] },
+      expect: [{ type: 'cardInBattle', card: honey, side: 0 }],
+    } as Step));
+    const { model, out } = await playTo(twoEnhancements, 'end');
+    // Dropped straight onto the Hero, on top of both cards.
+    await model.moveCard(at(model, honey).id, 'battle', String(at(model, deborah).posX), '0.1', null);
+    await settle(twoEnhancements, model, out.progress);
+    const [hero, first, second] = [deborah, strength, honey].map((ref) => at(model, ref));
+    const width = cardWidth(model);
+    expect([first.posY, second.posY]).toEqual([hero.posY, hero.posY]);
+    expect((first.posX as number) - (hero.posX as number)).toBeCloseTo(width / 3, 3);
+    expect((second.posX as number) - (hero.posX as number)).toBeCloseTo((2 * width) / 3, 3);
+    // Each lies on the one before it.
+    expect(first.zoneIndex).toBeGreaterThan(hero.zoneIndex);
+    expect(second.zoneIndex).toBeGreaterThan(first.zoneIndex);
+  });
+
+  it('puts the next character of a band beyond the cards lying on the first', async () => {
+    const lateBand = withStep(band, 'end', (s) => ({
+      ...s,
+      bubble: { text: 'Samson comes back.', mood: 'question' },
+      allow: { moves: [{ card: samson, from: myTerritory, to: myBattle }] },
+      expect: [{ type: 'cardInBattle', card: samson, side: 0 }],
+    } as Step));
+    const { model, out } = await playTo(lateBand, 'end');
+    await model.moveCard(at(model, samson).id, 'battle', '0.61', '0.3', null);
+    await settle(lateBand, model, out.progress);
+    // Clear of Strength, which lies on Deborah, and level with her.
+    expect((at(model, samson).posX as number) - (at(model, strength).posX as number)).toBeGreaterThanOrEqual(cardWidth(model));
+    expect(at(model, samson).posY).toBe(at(model, deborah).posY);
   });
 
   it('gives a card dropped on the wrong half a free place, not the one a card is on', async () => {
@@ -324,7 +408,7 @@ describe('places in battle', () => {
     expect(next.stepId).toBe('block');
   });
 
-  it('has the test learner put each card beside the last', async () => {
+  it('has the test learner put each card in its place, with nothing to tidy', async () => {
     const twoEnhancements = withStep(band, 'end', (s) => ({
       ...s,
       bubble: { text: 'Play Honey.', mood: 'question' },
@@ -335,8 +419,22 @@ describe('places in battle', () => {
     await learnerActs(model, out.gate);
     const xs = [deborah, strength, honey].map((ref) => at(model, ref).posX as number);
     expect(new Set(xs).size).toBe(3);
-    // And the runner finds nothing stacked.
+    // And the runner finds nothing out of place.
     expect(runLesson(twoEnhancements, out.progress, model.snapshot()).next.kind).not.toBe('repair');
+  });
+
+  it('plays to the end when the learner lets go of every card by hand, tidying each without comment', async () => {
+    const { model, see, problems } = withBattleChecks(band, createTableModel(band));
+    const { out, trace } = await playLesson(band, model, { onOutput: see, byHand: true });
+    expect(problems).toEqual([]);
+    expect(out.status).toBe('complete');
+    const repairs = trace.filter((t) => t.next.kind === 'repair');
+    // One slide for each of the three cards put into battle, and no more.
+    expect(repairs.map((t) => t.stepId)).toEqual(['attack', 'band', 'strength']);
+    for (const t of repairs) {
+      expect(t.next).toMatchObject({ silent: true, repairs: [{ type: 'returnCard', toZone: 'battle', toSeat: 0 }] });
+      expect(t.progress.missCount).toBe(0);
+    }
   });
 });
 

@@ -51,7 +51,16 @@ import type {
   TableSnapshot,
   ZoneRef,
 } from '../lessons/types';
-import { freeBattleSlot, isStackedInBattle, overlapsInBattle } from './battleSlots';
+import {
+  characterUnder,
+  enhancementPlace,
+  freeBattleSlot,
+  isOnACharacter,
+  isSamePlace,
+  isStackedInBattle,
+  liesOn,
+  type BattleRowCard,
+} from './battleSlots';
 import type { DriverAction, DriverFailure, RepairAction, TablePos } from './opponentDriver';
 
 /** Cards drawn at the start of every turn but the first. */
@@ -496,56 +505,80 @@ function strayCardRepairs(baseline: Baseline, table: TableSnapshot, allowed: All
 // Places in battle
 // ---------------------------------------------------------------------------
 
-/**
- * Where the other cards on a card's side of the battle are. A weapon attached
- * to a warrior is tucked behind him and takes no place of its own.
- */
-function battleNeighbours(card: TableCard, table: TableSnapshot): number[] {
-  return table.cards
-    .filter((c) => c.zone === 'battle' && c.ownerSeat === card.ownerSeat && c.id !== card.id && c.posX !== null && !c.attachedTo)
-    .map((c) => c.posX as number);
+/** Whether a card is a Hero or an Evil Character: one that stands in the row, not one played on another. */
+function isCharacter(lesson: Lesson, card: TableCard): boolean {
+  const type = lesson.seats[card.homeSeat].deck.find((d) => d.name === card.name)?.type;
+  return type === 'Hero' || type === 'Evil Character';
 }
 
-/** The first free place on the card's own side of the battle (see battleSlots.ts). */
-function battleSlotFor(card: TableCard, table: TableSnapshot): TablePos {
-  return freeBattleSlot(battleNeighbours(card, table), table.battleCardRelW);
+/**
+ * The other cards on a card's side of the battle. A weapon attached to a
+ * warrior is tucked behind him and takes no place of its own.
+ */
+function battleNeighbours(lesson: Lesson, card: TableCard, table: TableSnapshot): BattleRowCard[] {
+  return table.cards
+    .filter((c) => c.zone === 'battle' && c.ownerSeat === card.ownerSeat && c.id !== card.id && c.posX !== null && !c.attachedTo)
+    .map((c) => ({ id: c.id, x: c.posX as number, y: c.posY ?? 0, character: isCharacter(lesson, c) }));
+}
+
+/**
+ * The card's place on its own side of the battle (see battleSlots.ts). A
+ * character takes the next place in the row. Anything else goes on a
+ * character: `on` when the script names one, or else the one the card was set
+ * down nearest to.
+ */
+function battlePlaceFor(lesson: Lesson, card: TableCard, table: TableSnapshot, on?: TableCard): TablePos {
+  const width = table.battleCardRelW;
+  const others = battleNeighbours(lesson, card, table);
+  // Where the card lies now, if it is in battle already.
+  const here = card.zone === 'battle' && card.posX !== null && card.posY !== null ? { x: card.posX, y: card.posY } : null;
+  if (!isCharacter(lesson, card)) {
+    const host = (on && others.find((o) => o.id === on.id)) ?? characterUnder(here ? here.x : null, others);
+    return host ? enhancementPlace(host, others, width) : freeBattleSlot(others.map((o) => o.x), width);
+  }
+  // The cards lying on this character are its own: they do not take its place from it.
+  const row = here ? others.filter((o) => o.character || !liesOn(o, here, width)) : others;
+  return freeBattleSlot(row.map((o) => o.x), width);
 }
 
 /**
  * A card the step wants in battle that is there but on the wrong half (the
- * learner dropped it across the middle). It is slid to a free place on its
+ * learner dropped it across the middle). It is slid to its place on its
  * owner's half.
  */
-function wrongSideRepairs(step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
+function wrongSideRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
   const repairs: RepairAction[] = [];
   for (const e of step.expect) {
     if (e.type !== 'cardInBattle') continue;
     const c = cards.get(refKey(e.card.seat, e.card.name));
     if (!c || c.zone !== 'battle' || c.ownerSeat !== e.side || battleSide(c, table) === e.side) continue;
-    repairs.push({ type: 'returnCard', cardId: c.id, toZone: 'battle', toSeat: c.ownerSeat, at: battleSlotFor(c, table) });
+    repairs.push({ type: 'returnCard', cardId: c.id, toZone: 'battle', toSeat: c.ownerSeat, at: battlePlaceFor(lesson, c, table) });
   }
   return repairs;
 }
 
 /**
- * A card the step wanted in battle that the learner put over another card of
- * their side: on top of it (a tap on the same spot twice), or across its
- * corner (a drop onto the hero it is played on). It is slid to a free place
- * beside the others, so every card in battle can be read.
+ * A card the step wanted in battle is there, wherever on their half the
+ * learner let go of it. It is slid to its place: a character into the row
+ * beside the others, an enhancement onto the character it was played on. A
+ * card that is already in its place is left alone.
  */
-function stackedRepairs(step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
+function tidyRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
   const repairs: RepairAction[] = [];
   for (const e of step.expect) {
     if (e.type !== 'cardInBattle') continue;
     const c = cards.get(refKey(e.card.seat, e.card.name));
-    // A weapon attached to its warrior lies on him on purpose.
-    if (!c || c.zone !== 'battle' || c.posX === null || c.attachedTo) continue;
-    const others = battleNeighbours(c, table);
-    if (!overlapsInBattle(c.posX, others, table.battleCardRelW)) continue;
-    const slot = freeBattleSlot(others, table.battleCardRelW);
-    // A side with no room left overlaps whatever is done: the card stays put.
-    if (isStackedInBattle(slot.x, others, table.battleCardRelW)) continue;
-    repairs.push({ type: 'returnCard', cardId: c.id, toZone: 'battle', toSeat: c.ownerSeat, at: slot });
+    // A weapon attached to its warrior lies where the table tucks it.
+    if (!c || c.zone !== 'battle' || c.posX === null || c.posY === null || c.attachedTo) continue;
+    const here = { x: c.posX, y: c.posY };
+    const others = battleNeighbours(lesson, c, table);
+    const character = isCharacter(lesson, c);
+    if (!character && isOnACharacter(here, others, table.battleCardRelW)) continue;
+    const place = battlePlaceFor(lesson, c, table);
+    if (isSamePlace(here, place)) continue;
+    // A row with no room left overlaps whatever is done: the card stays put.
+    if (character && isStackedInBattle(place.x, others.map((o) => o.x), table.battleCardRelW)) continue;
+    repairs.push({ type: 'returnCard', cardId: c.id, toZone: 'battle', toSeat: c.ownerSeat, at: place });
   }
   return repairs;
 }
@@ -554,7 +587,7 @@ function stackedRepairs(step: DoStep, table: TableSnapshot, cards: CardIndex): R
 // Opponent actions
 // ---------------------------------------------------------------------------
 
-function resolveAction(action: OpponentAction, table: TableSnapshot, cards: CardIndex): DriverAction | null {
+function resolveAction(lesson: Lesson, action: OpponentAction, table: TableSnapshot, cards: CardIndex): DriverAction | null {
   const card = (ref: CardRef) => cards.get(refKey(ref.seat, ref.name));
   const id = (ref: CardRef) => card(ref)?.id;
   switch (action.type) {
@@ -564,17 +597,17 @@ function resolveAction(action: OpponentAction, table: TableSnapshot, cards: Card
     }
     case 'attack': {
       const c = card(action.hero);
-      return c ? { type: 'attack', cardId: c.id, at: action.at ?? battleSlotFor(c, table) } : null;
+      return c ? { type: 'attack', cardId: c.id, at: action.at ?? battlePlaceFor(lesson, c, table) } : null;
     }
     case 'block': {
       const c = card(action.character);
-      return c ? { type: 'block', cardId: c.id, at: action.at ?? battleSlotFor(c, table) } : null;
+      return c ? { type: 'block', cardId: c.id, at: action.at ?? battlePlaceFor(lesson, c, table) } : null;
     }
     case 'playEnhancement': {
       const c = card(action.card);
-      return c
-        ? { type: 'playEnhancement', cardId: c.id, seat: action.card.seat, at: action.at ?? battleSlotFor(c, table) }
-        : null;
+      if (!c) return null;
+      const at = action.at ?? battlePlaceFor(lesson, c, table, card(action.on));
+      return { type: 'playEnhancement', cardId: c.id, seat: action.card.seat, at };
     }
     case 'discard': {
       const cardId = id(action.card);
@@ -590,7 +623,7 @@ function resolveAction(action: OpponentAction, table: TableSnapshot, cards: Card
       if (!c) return null;
       const { zone, seat } = action.to;
       let at = action.at;
-      if (!at && zone === 'battle') at = battleSlotFor(c, table);
+      if (!at && zone === 'battle') at = battlePlaceFor(lesson, c, table);
       // A character sent home from a battle goes back to the spot it left.
       const wentInFromThere = c.zone === 'battle' && c.originZone === 'territory' && c.ownerSeat === seat;
       if (!at && zone === 'territory' && wentInFromThere && c.originPosX !== null && c.originPosY !== null) {
@@ -795,12 +828,12 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   };
 
   if (doing && doing.expect.every((e) => isMet(e, table, cards))) {
-    const stacked = stackedRepairs(doing, table, cards);
+    const tidy = tidyRepairs(lesson, doing, table, cards);
     // A move made early is the `do` step done as well as this one.
-    if (stacked.length === 0) return advance(atStep(progress.stepIndex + (early ? 2 : 1)));
-    // Done, but for a card that landed on top of another. It is slid to a
-    // free place first, under the line the learner has just followed.
-    return show(progress, { next: { kind: 'repair', repairs: stacked, silent: true } });
+    if (tidy.length === 0) return advance(atStep(progress.stepIndex + (early ? 2 : 1)));
+    // Done, but the card lies wherever the learner let go of it. It is slid
+    // to its place first, under the line the learner has just followed.
+    return show(progress, { next: { kind: 'repair', repairs: tidy, silent: true } });
   }
 
   // From here the lesson is waiting on the learner (Next, or the step's
@@ -822,7 +855,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   }
 
   if (doing) {
-    const wrongSide = wrongSideRepairs(doing, table, cards);
+    const wrongSide = wrongSideRepairs(lesson, doing, table, cards);
     if (wrongSide.length > 0) return show(progress, { next: { kind: 'repair', repairs: wrongSide, silent: true } });
   }
 
@@ -894,7 +927,7 @@ function evaluateOpponent(
 
   if (progress.actionSent) return show(progress, { kind: 'wait' });
 
-  const resolved = resolveAction(action, table, cards);
+  const resolved = resolveAction(lesson, action, table, cards);
   if (!resolved) return show(progress, { kind: 'wait' });
   // Acting out an ability is not a decision, and nor is a move the learner
   // has just asked for with Next: no long "thinking" pause.

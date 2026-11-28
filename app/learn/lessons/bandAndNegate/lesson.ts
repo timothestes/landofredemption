@@ -353,15 +353,6 @@ const EVIL_ROW = [
   { x: 0.42, y: 0.45 },
 ];
 
-// The opponent's second place in battle, one card out from the first (which
-// is at 0.6). The Win / End Battle buttons sit over the outer part of its
-// half, and on a desktop the second place is partly under them. So when the
-// opponent has two cards in a battle, the one the lesson is not about goes
-// there first, and the one the learner has to pick up, or that gets a stamp,
-// takes the clear place nearest the middle. 0.69 is where a phone's own
-// second place is, just clear of its smaller buttons.
-const THEIR_OUTER_PLACE = { x: 0.69, y: 0.05 };
-
 // The banner lines for the places the numbers alone would say the wrong
 // thing, or nothing of use: the opponent passed, the learner is carrying out
 // the Dagger's ability (twice), and the learner's one chance to answer.
@@ -868,7 +859,7 @@ export const bandAndNegateLesson: Lesson = {
       bubble: tim('surprised', 'They block with Philistine Archer, who says: May band to a Philistine. Philistine Charioteers join him, both from their hand!', undefined, philistineArcher),
       actions: [
         { type: 'block', character: philistineArcher },
-        { type: 'block', character: philistineCharioteers, at: THEIR_OUTER_PLACE },
+        { type: 'block', character: philistineCharioteers },
       ],
     },
     {
@@ -1133,7 +1124,7 @@ export const bandAndNegateLesson: Lesson = {
       id: 'opp-blocks-last',
       kind: 'opponent',
       bubble: tim('happy', 'They block with Philistine Governors, from their territory. At 2 / 4 they are losing, so the initiative is theirs.', atBanner, governors),
-      actions: [{ type: 'block', character: governors, at: THEIR_OUTER_PLACE }],
+      actions: [{ type: 'block', character: governors }],
     },
     {
       // Its own step, so the banner changes when Sword lands and not when the

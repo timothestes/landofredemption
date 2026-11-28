@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { expectedDeck, findCard, noteMiss, runLesson, soulsRedeemed, type RunnerOutput } from '../../../runner/lessonRunner';
 import { createTableModel, type TableModel } from '../../../runner/tableModel';
-import { initiative, losing, withBattleChecks } from '../../../runner/__tests__/battleChecks';
+import { battleLayoutProblems, initiative, losing, territoryRowProblems, withBattleChecks } from '../../../runner/__tests__/battleChecks';
 import { playLesson } from '../../../runner/__tests__/playLesson';
 import type { CardRef, Seat } from '../../types';
 import { bandAndNegateLesson as lesson } from '../lesson';
@@ -366,16 +366,26 @@ describe('band-and-negate lesson: the whole script', () => {
         if (o.stepId === 'negate-stays') {
           // Negated, still on the table, still counted; Samson never left.
           expect(at(model, theirs('Sword'))).toMatchObject({ zone: 'battle', note: 'Negated' });
-          // The stamped card is the one nearest the middle, clear of the buttons.
+          // The Governors stand nearest the middle, and the stamped card lies
+          // on them: at their height, a third of a card further out, on top
+          // (the site owner, 2026-11-28).
+          const third = model.snapshot().battleCardRelW / 3;
           const [stamped, bearer] = [at(model, theirs('Sword')), at(model, theirs('Philistine Governors'))];
-          expect(stamped.posX as number).toBeLessThan(bearer.posX as number);
-          expect((bearer.posX as number) - (stamped.posX as number)).toBeGreaterThanOrEqual(model.snapshot().battleCardRelW);
+          expect(spot(model, theirs('Philistine Governors'))).toEqual([0.6, 0.2]);
+          expect(stamped.posY).toBe(bearer.posY);
+          expect((stamped.posX as number) - (bearer.posX as number)).toBeCloseTo(third, 3);
+          expect(stamped.zoneIndex).toBeGreaterThan(bearer.zoneIndex);
           expect(at(model, mine('Samson')).zone).toBe('battle');
           // "Samson, with Ehud's Dagger and The Sword of Gideon, is 14 / 12."
           expect(totals(model)).toBe('14/12 v 5/8');
           expect(initiative(model)).toEqual(losing(OPPONENT));
-          // The Sword of Gideon is beside Samson, not attached: he carries one weapon already.
-          expect(at(model, mine('The Sword of Gideon'))).toMatchObject({ zone: 'battle', attachedTo: '' });
+          // The Sword of Gideon lies on Samson like any enhancement, not
+          // attached: he carries one weapon already, tucked in behind him.
+          const [gideons, hero] = [at(model, mine('The Sword of Gideon')), at(model, mine('Samson'))];
+          expect(gideons).toMatchObject({ zone: 'battle', attachedTo: '', posY: hero.posY });
+          expect((gideons.posX as number) - (hero.posX as number)).toBeCloseTo(third, 3);
+          expect(gideons.zoneIndex).toBeGreaterThan(hero.zoneIndex);
+          expect(spot(model, mine("Ehud's Dagger"))).toEqual(spot(model, mine('Samson')));
         }
         if (o.stepId === 'one-weapon') {
           // "Samson went home with Ehud's Dagger again ... The Sword of Gideon was discarded."
@@ -468,6 +478,61 @@ describe('band-and-negate lesson: the whole script', () => {
     // No stamp is left on anything.
     expect(model.snapshot().cards.filter((c) => c.note !== '')).toEqual([]);
     expect(model.snapshot()).toMatchObject({ turnSeat: LEARNER, battleState: '' });
+  });
+
+  // The site owner (2026-11-28): banded Heroes "should visually exist on the
+  // same axis, just slightly ofsett", wherever the learner lets go of them.
+  it('lays every battle out in order when the learner lets go of each card by hand', async () => {
+    const model = createTableModel(lesson);
+    const width = model.snapshot().battleCardRelW;
+    const untidy: string[] = [];
+    const seen = new Set<string | null>();
+    /** Two characters of one side: level, the second just outside the first, a small gap between. */
+    const sideBySide = (inner: CardRef, outer: CardRef) => {
+      const [a, b] = [at(model, inner), at(model, outer)];
+      expect(spot(model, inner), inner.name).toEqual([0.6, 0.2]);
+      expect(b.posY, outer.name).toBe(a.posY);
+      expect((b.posX as number) - (a.posX as number), outer.name).toBeGreaterThanOrEqual(width);
+      expect((b.posX as number) - (a.posX as number), outer.name).toBeLessThan(width * 1.2);
+    };
+
+    const { out, trace } = await playLesson(lesson, model, {
+      byHand: true,
+      onOutput: (o) => {
+        // A repair is the lesson about to tidy a card. At every other moment the table is in order.
+        if (o.next.kind !== 'repair') untidy.push(...battleLayoutProblems(model).map((p) => `${o.stepId}: ${p}`));
+        // The first lesson says how players keep their territory: Heroes in
+        // a row along the top, Evil Characters in a row below. The table
+        // agrees with it whenever nothing is on its way somewhere.
+        if (o.next.kind === 'wait' || o.next.kind === 'linger') {
+          untidy.push(...territoryRowProblems(model, LEARNER, { hero: 0.05, evil: 0.45 }).map((p) => `${o.stepId}: ${p}`));
+          untidy.push(...territoryRowProblems(model, OPPONENT, { hero: 0.3, evil: 0.63 }).map((p) => `${o.stepId}: ${p}`));
+        }
+        if (seen.has(o.stepId)) return;
+        seen.add(o.stepId);
+        if (o.stepId === 'band-total') sideBySide(mine('Deborah the Judge'), mine('Samson'));
+        if (o.stepId === 'numbers-band-block') sideBySide(mine('Egyptian Archer'), mine('Egyptian Charioteers'));
+        if (o.stepId === 'their-band') sideBySide(theirs('Philistine Archer'), theirs('Philistine Charioteers'));
+        if (o.stepId === 'wield-weapon') {
+          // The Dagger is played onto Samson like any enhancement. The table tucks it in once it is attached.
+          const [dagger, hero] = [at(model, mine("Ehud's Dagger")), at(model, mine('Samson'))];
+          expect(dagger).toMatchObject({ zone: 'battle', attachedTo: '', posY: hero.posY });
+          expect((dagger.posX as number) - (hero.posX as number)).toBeCloseTo(width / 3, 3);
+        }
+      },
+    });
+
+    expect(out.status).toBe('complete');
+    expect(untidy).toEqual([]);
+    // One slide for each card the learner put into battle, without a word, and nothing else put right.
+    const repairs = trace.filter((t) => t.next.kind === 'repair');
+    expect(repairs.map((t) => t.stepId)).toEqual(
+      lesson.steps.filter((s) => s.kind === 'do' && s.expect.some((e) => e.type === 'cardInBattle')).map((s) => s.id),
+    );
+    for (const t of repairs) {
+      expect(t.next, t.stepId ?? '').toMatchObject({ silent: true, repairs: [{ type: 'returnCard', toZone: 'battle' }] });
+      expect(t.progress.missCount, t.stepId ?? '').toBe(0);
+    }
   });
 
   it('deals the opening the first two turns need', () => {
