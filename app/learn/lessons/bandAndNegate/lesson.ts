@@ -31,6 +31,14 @@
 // passes, then one the learner may play in and breaks. A negated card that
 // keeps its numbers: Deborah, then Sword.
 //
+// How it is told follows the site owner's review of the first lesson
+// (2026-11-27). Initiative was named there, so it is used here without being
+// taught again. Nobody plays an enhancement "straight away": a block, then the
+// numbers, then who has the initiative. A turn change is three beats: the
+// opponent ends, "your turn", and the cards just drawn are ringed. A line that
+// leads up to a card the learner plays ends by asking for it, with no Next in
+// between. A draw is asked for at the Draw button.
+//
 // Abilities are not carried out by the table. The learner or the script acts
 // each one out with ordinary moves: a step marked `abilityEffect` is the
 // script doing what a card says (Samson sent home, a "Negated" stamp).
@@ -39,7 +47,18 @@
 // times here a rule other than the numbers decides who may play, and those
 // steps carry their own `banner`.
 
-import type { Bubble, CardRef, Lesson, LessonCard, LessonControl, LessonTarget, LessonZone, Mood, Seat } from '../types';
+import {
+  LINE_ICONS,
+  type Bubble,
+  type CardRef,
+  type Lesson,
+  type LessonCard,
+  type LessonControl,
+  type LessonTarget,
+  type LessonZone,
+  type Mood,
+  type Seat,
+} from '../types';
 import {
   ABISHAI,
   ASAHEL,
@@ -159,11 +178,15 @@ const mine = (c: LessonCard): CardRef => ({ seat: LEARNER, name: c.name });
 const theirs = (c: LessonCard): CardRef => ({ seat: OPPONENT, name: c.name });
 
 const atCard = (card: CardRef): LessonTarget => ({ kind: 'card', card });
+const atCards = (...cards: CardRef[]): LessonTarget => ({ kind: 'cards', cards });
 const atZone = (zone: LessonZone, seat: Seat): LessonTarget => ({ kind: 'zone', zone, seat });
 const atControl = (control: LessonControl): LessonTarget => ({ kind: 'control', control });
 const atTotals: LessonTarget = { kind: 'battleTotals' };
 
 const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef): Bubble => ({ text, mood, pointAt, preview });
+
+// The icon printed in a Hero's corner box, drawn in the line where it is named.
+const CROSS = LINE_ICONS.hero.char;
 
 const myHand = { zone: 'hand', seat: LEARNER } as const;
 const myTerritory = { zone: 'territory', seat: LEARNER } as const;
@@ -182,6 +205,10 @@ const horsemen = mine(PHARAOHS_HORSEMEN);
 // The two cards the Horsemen draw. The script never plays them.
 const firstDrawn = mine(HANNAH);
 const secondDrawn = mine(EGYPTIAN_HARVESTERS);
+// The three cards of each of the learner's turn draws, as they lie in the hand.
+const turn3Draw = [strength, mine(TALL_EGYPTIAN), mine(ELI)];
+const turn5Draw = [dagger, mine(GIDEONS_300), mine(PHARAOH)];
+const turn7Draw = [swordOfGideon, mine(HONEY_FROM_A_LION), mine(DEBORAHS_PALM_TREE)];
 
 const goliath = theirs(GOLIATH);
 const abishai = theirs(ABISHAI);
@@ -198,11 +225,46 @@ const theirFirstSoul = theirs(LOST_SOUL_WIDOW);
 const theirSecondSoul = theirs(LOST_SOUL_LOST_BOY);
 const theirThirdSoul = theirs(LOST_SOUL_PRISONER);
 
-// Where the opponent sets its characters down, in its own coordinates, so
-// they sit side by side instead of in a pile.
-const LEFT = { x: 0.2, y: 0.3 };
-const MIDDLE = { x: 0.42, y: 0.3 };
-const RIGHT = { x: 0.64, y: 0.3 };
+// Where the opponent sets its characters down, in its own coordinates: side by
+// side with a small gap, the way a player lays out a row (the first lesson's
+// row, with a fourth place).
+const THEIR_ROW = [
+  { x: 0.34, y: 0.3 },
+  { x: 0.42, y: 0.3 },
+  { x: 0.5, y: 0.3 },
+  { x: 0.58, y: 0.3 },
+];
+
+// The learner's territory is kept in two rows, the way the first lesson keeps
+// it: Heroes along the top (where a card back from battle lands) and Evil
+// Characters in a row of their own under them. A character that went into
+// battle from the hand comes home to a spot the table picks, close enough to
+// the last one to cover half of it, so the script slides each to its place
+// once its battle is over.
+//
+// The blockers' row starts to the right of the Heroes' row, not under it: a
+// phone's territory is only one card tall, so there the two rows are one line
+// (seen at 844x390), and a blocker straight under a Hero would be hidden by
+// him. Six cards a card's width apart fit across a phone.
+const HERO_ROW = [
+  { x: 0.03, y: 0.05 },
+  { x: 0.12, y: 0.05 },
+  { x: 0.21, y: 0.05 },
+];
+const EVIL_ROW = [
+  { x: 0.33, y: 0.45 },
+  { x: 0.42, y: 0.45 },
+  { x: 0.51, y: 0.45 },
+];
+
+// The opponent's second place in battle, one card out from the first (which
+// is at 0.6). The Win / End Battle buttons sit over the outer part of its
+// half, and on a desktop the second place is partly under them. So when the
+// opponent has two cards in a battle, the one the lesson is not about goes
+// there first, and the one the learner has to pick up, or that gets a stamp,
+// takes the clear place nearest the middle. 0.69 is where a phone's own
+// second place is, just clear of its smaller buttons.
+const THEIR_OUTER_PLACE = { x: 0.69, y: 0.05 };
 
 // The banner lines for the three places the numbers alone would say the
 // wrong thing. About 30 characters fit between the cards on a phone.
@@ -222,6 +284,7 @@ const BAND_SAMSON_NOT = [
   'Samson is in your territory. Take him from there and put him into battle.',
   'Try again. Samson, from your territory into battle.',
 ];
+const THEY_END_TURN = 'Your opponent has nothing more to do, so they end their turn.';
 
 // ---------------------------------------------------------------------------
 // The lesson
@@ -258,14 +321,13 @@ export const bandAndNegateLesson: Lesson = {
       bubbles: [
         tim('happy', 'This is Deborah the Judge. Under her picture it says: May band to a Judge.', atCard(deborah)),
         tim('happy', 'To band is to bring a friend into the battle. The two fight side by side and their numbers add up.', atCard(deborah)),
-        tim('happy', 'Samson is a Judge, so he can be that friend. A friend may come from your hand or your territory.', atCard(samson)),
       ],
     },
     {
       id: 'place-friend',
       kind: 'do',
       phase: 'preparation',
-      bubble: tim('question', 'Before the battle, put Samson in your territory. Deborah can call him from there.', atCard(samson)),
+      bubble: tim('question', 'Samson is a Judge, so he can be that friend. Put him in your territory, where Deborah can call on him.', atCard(samson)),
       allow: { moves: [{ card: samson, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: samson, zone: 'territory', seat: LEARNER }],
       notThatOne: [
@@ -300,7 +362,7 @@ export const bandAndNegateLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', "That is a band. Deborah's 4 / 4 and Samson's 10 / 10 add up to 14 / 14.", atTotals, deborah),
-        tim('happy', 'You need a card that says band to do this. Without one, a single Hero makes the rescue attempt alone.', atCard(deborah)),
+        tim('happy', `You need a card that says band to do this. Without one, a single Hero ${CROSS} makes the rescue attempt alone.`, atCard(deborah)),
       ],
     },
     {
@@ -314,7 +376,7 @@ export const bandAndNegateLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'Last time Samson needed two enhancements to beat Goliath. With a friend he needs none.', atTotals, goliath),
-        tim('happy', 'Your 14 beats his toughness of 12, and his 12 cannot reach 14. They hold no black enhancement, so the battle is yours.', atTotals),
+        tim('happy', 'Your 14 beats his toughness of 12, and his 12 cannot reach 14. Your opponent has the initiative, but nothing to play.', atTotals),
       ],
     },
     {
@@ -332,6 +394,9 @@ export const bandAndNegateLesson: Lesson = {
       actions: [
         { type: 'discard', card: goliath },
         { type: 'chooseSoul', soul: theirFirstSoul },
+        // Home from battle, the two Heroes go side by side in their row.
+        { type: 'arrange', card: deborah, at: HERO_ROW[0] },
+        { type: 'arrange', card: samson, at: HERO_ROW[1] },
       ],
     },
     {
@@ -350,8 +415,8 @@ export const bandAndNegateLesson: Lesson = {
       phase: 'preparation',
       bubble: tim('happy', "Your opponent's turn. They draw three cards and put two Heroes in their territory."),
       actions: [
-        { type: 'playToTerritory', card: joab, at: LEFT },
-        { type: 'playToTerritory', card: hushai, at: MIDDLE },
+        { type: 'playToTerritory', card: joab, at: THEIR_ROW[0] },
+        { type: 'playToTerritory', card: hushai, at: THEIR_ROW[1] },
       ],
     },
     {
@@ -366,13 +431,12 @@ export const bandAndNegateLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('sad', 'Egyptian Charioteers are 6 / 8. Alone they would lose, because his 8 reaches their toughness of 8.', atCard(egyptianCharioteers)),
-        tim('happy', 'But Egyptian Archer says: May band to an Egyptian. It is only 3 / 5, yet it can bring the Charioteers with it.', atCard(egyptianArcher)),
       ],
     },
     {
       id: 'block-band',
       kind: 'do',
-      bubble: tim('question', 'Block with Egyptian Archer. Put it into battle, straight from your hand.', atCard(egyptianArcher)),
+      bubble: tim('question', 'But Egyptian Archer says: May band to an Egyptian. Block with it, straight from your hand.', atCard(egyptianArcher)),
       allow: { moves: [{ card: egyptianArcher, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: egyptianArcher, side: LEARNER }],
       notThatOne: [
@@ -384,7 +448,7 @@ export const bandAndNegateLesson: Lesson = {
     {
       id: 'band-block-friend',
       kind: 'do',
-      bubble: tim('question', 'Now its ability. Bring Egyptian Charioteers into battle too, straight from your hand.', atCard(egyptianCharioteers)),
+      bubble: tim('question', 'Now its ability. A friend can come from your hand too: put Egyptian Charioteers into battle beside it.', atCard(egyptianCharioteers)),
       allow: { moves: [{ card: egyptianCharioteers, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: egyptianCharioteers, side: LEARNER }],
       notThatOne: [
@@ -404,12 +468,20 @@ export const bandAndNegateLesson: Lesson = {
     {
       id: 'opp-loses-1',
       kind: 'opponent',
-      bubble: tim('happy', 'Abishai is defeated and the rescue fails. A band works for blockers too!', undefined, abishai),
+      bubble: tim('happy', 'Your opponent has the initiative but nothing to play, so Abishai is defeated. A band works for blockers too!', undefined, abishai),
       actions: [
         { type: 'discard', card: abishai },
         { type: 'concedeBattle', as: 'attacker' },
-        { type: 'endTurn' },
+        // Back from battle, the two blockers go to their own row, under the Heroes.
+        { type: 'arrange', card: egyptianArcher, at: EVIL_ROW[0] },
+        { type: 'arrange', card: egyptianCharioteers, at: EVIL_ROW[1] },
       ],
+    },
+    {
+      id: 'opp-ends-2',
+      kind: 'opponent',
+      bubble: tim('happy', THEY_END_TURN),
+      actions: [{ type: 'endTurn' }],
     },
 
     // --- Turn 3, learner: the band is negated, then a stalemate --------------
@@ -417,14 +489,14 @@ export const bandAndNegateLesson: Lesson = {
       id: 'turn-3',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Your turn, and three new cards. The band beat Goliath, so let us send Deborah and Samson again.', atCard(deborah)),
+        tim('happy', 'Your turn. These are the three cards you drew.', atCards(...turn3Draw)),
       ],
     },
     {
       id: 'attack-again',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'Deborah the Judge attacks from your territory this time. Put her into battle from there.', atCard(deborah)),
+      bubble: tim('question', 'The band beat Goliath, so let us send it again. Put Deborah the Judge into battle, from your territory this time.', atCard(deborah)),
       allow: { moves: [{ card: deborah, from: myTerritory, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: deborah, side: LEARNER }],
       notThatOne: [
@@ -475,13 +547,12 @@ export const bandAndNegateLesson: Lesson = {
       bubbles: [
         tim('happy', 'Look at Deborah. Her ability is negated, but she stays in battle and her 4 / 4 still counts.', atCard(deborah)),
         tim('sad', "So it is Deborah alone, 4 / 4, against 6 / 12. The Giant's 6 beats her toughness of 4.", atTotals, giant),
-        tim('happy', 'You are losing, so you may play next. You drew Strength, and it is gold like Deborah.', atCard(strength)),
       ],
     },
     {
       id: 'play-strength',
       kind: 'do',
-      bubble: tim('question', 'Play the Strength card on Deborah. Put it into battle with her.', atCard(strength)),
+      bubble: tim('question', 'You are losing, so the initiative is yours. Strength is gold like Deborah: put it into battle with her.', atCard(strength)),
       allow: { moves: [{ card: strength, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: strength, side: LEARNER }],
       notThatOne: [
@@ -496,7 +567,7 @@ export const bandAndNegateLesson: Lesson = {
       bubbles: [
         tim('happy', "Deborah is 8 / 8 now. The Giant's 6 cannot reach her 8, and her 8 cannot reach his 12.", atTotals, deborah),
         tim('happy', "When neither side's strength can reach the other's toughness, the battle is in a stalemate.", atTotals),
-        tim('happy', 'In a stalemate, the player who did not play the last card may play next. You played Strength, so they may.', atTotals, strength),
+        tim('happy', 'The initiative goes to the player who did not play the last card. You played Strength, so it is theirs.', atTotals, strength),
       ],
     },
     {
@@ -505,7 +576,7 @@ export const bandAndNegateLesson: Lesson = {
       id: 'opp-passes',
       kind: 'opponent',
       banner: THEY_PASSED,
-      bubble: tim('happy', 'They have nothing to play, so they pass. Now you may play another card, or pass too.', atTotals),
+      bubble: tim('happy', 'They have nothing to play, so they pass. The initiative comes back to you: play another card, or pass too.', atTotals),
       actions: [],
     },
     {
@@ -522,12 +593,16 @@ export const bandAndNegateLesson: Lesson = {
     },
     {
       // A note stays on a card that goes home to its territory, so the script
-      // takes the stamp off Deborah now the battle is over.
+      // takes the stamp off Deborah now the battle is over. The Giant came
+      // from their hand; he goes to the end of their row.
       id: 'after-stalemate',
       kind: 'opponent',
       abilityEffect: true,
       bubble: tim('happy', 'A stalemate rescues no one and discards no one. Without Strength, Deborah would have been discarded.', atCard(deborah)),
-      actions: [{ type: 'setNote', card: deborah, text: '' }],
+      actions: [
+        { type: 'setNote', card: deborah, text: '' },
+        { type: 'arrange', card: giant, at: THEIR_ROW[2] },
+      ],
     },
     {
       id: 'end-turn-3',
@@ -545,7 +620,7 @@ export const bandAndNegateLesson: Lesson = {
       id: 'opp-attacks-2',
       kind: 'opponent',
       phase: 'battle',
-      bubble: tim('happy', 'Your opponent draws, and Asahel attacks from their hand. He is only 4 / 4.', undefined, asahel),
+      bubble: tim('happy', 'Your opponent draws three cards, and Asahel attacks from their hand. He is only 4 / 4.', undefined, asahel),
       actions: [{ type: 'attack', hero: asahel }],
     },
     {
@@ -561,9 +636,11 @@ export const bandAndNegateLesson: Lesson = {
       ],
     },
     {
+      // The ring is on the Draw button. On a phone that button is folded away,
+      // so the ring falls back to the deck (see LessonLayer); both draw a card.
       id: 'use-ability',
       kind: 'do',
-      bubble: tim('question', 'Do what the Horsemen say. Take two cards from the top of your deck.', atZone('deck', LEARNER), horsemen),
+      bubble: tim('question', 'Do what the Horsemen say and draw two cards. Choose Draw, once for each card.', atControl('draw'), horsemen),
       allow: { controls: ['draw'] },
       draws: 2,
       expect: [
@@ -571,8 +648,8 @@ export const bandAndNegateLesson: Lesson = {
         { type: 'cardInZone', card: secondDrawn, zone: 'hand', seat: LEARNER },
       ],
       notThatOne: [
-        'Not that. Take two cards from the top of your deck, the pile on your side of the table.',
-        'The Horsemen say draw two cards. Take them from your own deck, one at a time.',
+        'Not that. Draw a card from your deck: the ring shows you where.',
+        'The Horsemen say draw two cards. Draw them one at a time, where the ring is.',
       ],
     },
     {
@@ -582,8 +659,15 @@ export const bandAndNegateLesson: Lesson = {
       actions: [
         { type: 'discard', card: asahel },
         { type: 'concedeBattle', as: 'attacker' },
-        { type: 'endTurn' },
+        // The Horsemen join the other blockers in their row.
+        { type: 'arrange', card: horsemen, at: EVIL_ROW[2] },
       ],
+    },
+    {
+      id: 'opp-ends-4',
+      kind: 'opponent',
+      bubble: tim('happy', THEY_END_TURN),
+      actions: [{ type: 'endTurn' }],
     },
 
     // --- Turn 5, learner: their band, an enhancement's ability, the hand limit
@@ -591,15 +675,15 @@ export const bandAndNegateLesson: Lesson = {
       id: 'turn-5',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Your turn. The Twelve-Fingered Giant is still over there, and he would undo a band again.', atCard(giant)),
-        tim('happy', 'So Samson goes alone this time. A band is not the only way to win.', atCard(samson)),
+        tim('happy', 'Your turn again, and three more cards.', atCards(...turn5Draw)),
+        tim('happy', 'The Twelve-Fingered Giant is still over there, and he would undo a band again.', atCard(giant)),
       ],
     },
     {
       id: 'attack-alone',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'Put Samson into battle from your territory.', atCard(samson)),
+      bubble: tim('question', 'So Samson goes alone this time. Put him into battle from your territory.', atCard(samson)),
       allow: { moves: [{ card: samson, from: myTerritory, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: samson, side: LEARNER }],
       notThatOne: SAMSON_FROM_TERRITORY_NOT,
@@ -609,7 +693,7 @@ export const bandAndNegateLesson: Lesson = {
       kind: 'opponent',
       bubble: tim('surprised', 'They block with Philistine Archer, and it bands to Philistine Charioteers! Both came from their hand.', undefined, philistineArcher),
       actions: [
-        { type: 'block', character: philistineArcher },
+        { type: 'block', character: philistineArcher, at: THEIR_OUTER_PLACE },
         { type: 'block', character: philistineCharioteers },
       ],
     },
@@ -618,7 +702,7 @@ export const bandAndNegateLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'Philistine Archer says: May band to a Philistine. The Giant is not in this battle, so he cannot undo it.', atCard(philistineArcher)),
-        tim('happy', 'Together they are 9 / 13, and Samson is 10 / 10: a stalemate again. This time they played the last card, so you may play.', atTotals, philistineCharioteers),
+        tim('happy', 'Together they are 9 / 13, and Samson is 10 / 10: a stalemate. They played the last card, so the initiative is yours.', atTotals, philistineCharioteers),
       ],
     },
     {
@@ -627,13 +711,12 @@ export const bandAndNegateLesson: Lesson = {
       bubbles: [
         tim('happy', "You drew Ehud's Dagger. It is gold like Samson, and it adds 2 / 0, which makes him 12 / 10.", atCard(dagger)),
         tim('happy', '12 is still short of 13. But under its picture it says: Discard an evil character.', atCard(dagger)),
-        tim('happy', "An enhancement's ability happens when it is played. Whoever plays the card chooses its target.", atCard(dagger)),
       ],
     },
     {
       id: 'play-weapon',
       kind: 'do',
-      bubble: tim('question', "Play Ehud's Dagger on Samson. Put it into battle with him.", atCard(dagger)),
+      bubble: tim('question', "An enhancement's ability happens when it is played. Play Ehud's Dagger on Samson: put it into battle with him.", atCard(dagger)),
       allow: { moves: [{ card: dagger, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: dagger, side: LEARNER }],
       notThatOne: [
@@ -649,8 +732,8 @@ export const bandAndNegateLesson: Lesson = {
       kind: 'say',
       banner: YOU_CHOOSE,
       bubbles: [
+        tim('happy', "Whoever plays a card chooses its target, so the choice is yours.", atCard(dagger)),
         tim('happy', "Philistine Charioteers are safe only while an Evil Weapon is in battle. Ehud's Dagger is a good one.", atCard(philistineCharioteers)),
-        tim('happy', "Samson's 12 beats either of them alone, so both choices win. Let us discard the bigger one.", atTotals, philistineCharioteers),
       ],
     },
     {
@@ -660,7 +743,7 @@ export const bandAndNegateLesson: Lesson = {
       kind: 'do',
       banner: YOU_CHOOSE,
       leavesBattleByAbility: [philistineCharioteers],
-      bubble: tim('question', "Do what the Dagger says. Put Philistine Charioteers in your opponent's discard pile.", atCard(philistineCharioteers)),
+      bubble: tim('question', "Samson's 12 beats either of them alone. Put the bigger one, Philistine Charioteers, in your opponent's discard pile.", atCard(philistineCharioteers)),
       allow: {
         moves: [
           { card: philistineCharioteers, from: theirBattleSide, to: { zone: 'discard', seat: OPPONENT } },
@@ -684,7 +767,7 @@ export const bandAndNegateLesson: Lesson = {
     {
       id: 'win-2',
       kind: 'do',
-      bubble: tim('question', 'Your opponent is losing and has nothing to play. Choose Win Battle.', atControl('win-battle'), samson),
+      bubble: tim('question', 'Your opponent has the initiative, but nothing to play. Choose Win Battle.', atControl('win-battle'), samson),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: winNot('Samson beat the Archer'),
@@ -703,13 +786,12 @@ export const bandAndNegateLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'One more rule. You hold nine cards, and at the end of your turn you may keep only eight.', atZone('hand', LEARNER)),
-        tim('happy', 'You can discard a card, or put a character in your territory. Putting one in your territory keeps it.', atZone('hand', LEARNER)),
       ],
     },
     {
       id: 'place-for-limit',
       kind: 'do',
-      bubble: tim('question', 'Put Gideon in your territory. That leaves eight cards in your hand.', atCard(gideon)),
+      bubble: tim('question', 'You may discard a card, or put a character in your territory. Put Gideon there, and you keep him.', atCard(gideon)),
       allow: { moves: [{ card: gideon, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: gideon, zone: 'territory', seat: LEARNER }],
       notThatOne: [
@@ -727,16 +809,23 @@ export const bandAndNegateLesson: Lesson = {
       notThatOne: END_TURN_NOT,
     },
 
-    // --- Turn 6, opponent: one step -----------------------------------------
+    // --- Turn 6, opponent: no attack ----------------------------------------
     {
       id: 'opp-waits',
       kind: 'opponent',
       phase: 'preparation',
-      bubble: tim('happy', 'Your opponent puts Philistine Governors in their territory and makes no rescue attempt. Nobody has to attack.', undefined, governors),
+      bubble: tim('happy', 'Your opponent puts Philistine Governors in their territory and makes no rescue attempt. Nobody has to attack.', atCard(governors)),
       actions: [
-        { type: 'playToTerritory', card: governors, at: RIGHT },
-        { type: 'endTurn' },
+        { type: 'playToTerritory', card: governors, at: THEIR_ROW[3] },
+        // Gideon takes his place in the Heroes' row.
+        { type: 'arrange', card: gideon, at: HERO_ROW[2] },
       ],
+    },
+    {
+      id: 'opp-ends-6',
+      kind: 'opponent',
+      bubble: tim('happy', 'So they end their turn.'),
+      actions: [{ type: 'endTurn' }],
     },
 
     // --- Turn 7, learner: the learner's own negate ---------------------------
@@ -744,23 +833,24 @@ export const bandAndNegateLesson: Lesson = {
       id: 'turn-7',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Your turn. One more soul wins the game, so send Samson again.', atCard(samson)),
+        tim('happy', 'Your turn. Three new cards, and one more soul wins the game.', atCards(...turn7Draw)),
       ],
     },
     {
       id: 'attack-last',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'Put Samson into battle from your territory.', atCard(samson)),
+      bubble: tim('question', 'Send Samson again. Put him into battle from your territory.', atCard(samson)),
       allow: { moves: [{ card: samson, from: myTerritory, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: samson, side: LEARNER }],
       notThatOne: SAMSON_FROM_TERRITORY_NOT,
     },
     {
+      // A block, then the numbers, then the initiative: only then a card.
       id: 'opp-blocks-last',
       kind: 'opponent',
-      bubble: tim('happy', 'They block with Philistine Governors, from their territory. At 2 / 4 they are losing, so they may play.', undefined, governors),
-      actions: [{ type: 'block', character: governors }],
+      bubble: tim('happy', 'They block with Philistine Governors, from their territory. At 2 / 4 they are losing, so the initiative is theirs.', undefined, governors),
+      actions: [{ type: 'block', character: governors, at: THEIR_OUTER_PLACE }],
     },
     {
       // Its own step, so the banner changes when Sword lands and not when the
@@ -777,16 +867,15 @@ export const bandAndNegateLesson: Lesson = {
       kind: 'say',
       banner: ONE_CHANCE,
       bubbles: [
-        tim('sad', 'Whoever plays the card chooses its target, and they choose Samson.', atCard(samson)),
-        tim('happy', 'That would leave you with no Hero in battle. When that happens, you get one chance to answer first.', atCard(samson)),
-        tim('happy', 'You drew The Sword of Gideon. Under its picture it says: Negate an Evil Enhancement.', atCard(swordOfGideon)),
+        tim('sad', 'Whoever plays a card chooses its target, and they choose Samson.', atCard(samson)),
+        tim('happy', `That would leave you with no Hero ${CROSS} in battle. When that happens, you get one chance to answer first.`, atCard(samson)),
       ],
     },
     {
       id: 'play-negate',
       kind: 'do',
       banner: ONE_CHANCE,
-      bubble: tim('question', 'Play The Sword of Gideon on Samson. Put it into battle with him.', atCard(swordOfGideon)),
+      bubble: tim('question', 'The Sword of Gideon says: Negate an Evil Enhancement. Play it on Samson: put it into battle with him.', atCard(swordOfGideon)),
       allow: { moves: [{ card: swordOfGideon, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: swordOfGideon, side: LEARNER }],
       notThatOne: [
@@ -809,7 +898,7 @@ export const bandAndNegateLesson: Lesson = {
       bubbles: [
         tim('happy', 'A negated card is not removed. It stays on the table, and its numbers still count.', atCard(sword)),
         tim('happy', 'So the Governors are 5 / 8. Samson with The Sword of Gideon is 12 / 12.', atTotals, governors),
-        tim('happy', 'His 12 beats their toughness of 8, and their 5 cannot reach 12. They have nothing more to play.', atTotals),
+        tim('happy', 'His 12 beats their toughness of 8, and their 5 cannot reach 12. They have the initiative, and nothing more to play.', atTotals),
       ],
     },
     {
@@ -843,9 +932,11 @@ export const bandAndNegateLesson: Lesson = {
       id: 'done',
       kind: 'complete',
       bubble: tim('happy', 'Three Lost Souls rescued. You won again!'),
-      // A few words each: the end screen shows them on one line.
-      learned: ['Banding', 'Negating an ability', 'Stalemates', 'Choosing a target', 'One chance to answer', 'The hand limit of eight'],
-      note: 'Next lesson: prevent and interrupt, two more ways to answer a card.',
+      // A few words each: the end screen shows them on one line (six ran to two).
+      learned: ['Banding', 'Negate', 'Stalemates', 'Choosing a target', 'The hand limit'],
+      // Not "Next lesson": there is none to start yet, and the end screen has
+      // a button with those words when there is.
+      note: 'Still to come: prevent and interrupt, two more ways to answer a card.',
     },
   ],
 };
