@@ -276,6 +276,12 @@ export interface TutorBubbleProps {
   text: string;
   /** Default `happy`. */
   mood?: TimMood;
+  /**
+   * A small line under the words, for a gesture a mouse and a touch screen
+   * do differently (a line itself never names one). `card-menu`: how to open
+   * a card's menu.
+   */
+  hint?: 'card-menu' | null;
   /** Page rect of the card, zone or control this bubble points at. The bubble never covers it. */
   targetRect?: Rect | null;
   /** Page rects the bubble must also keep off: the learner's hand, the open battle zone. */
@@ -389,6 +395,7 @@ function useTypedText(text: string, sayKey: string, started: boolean, instant: b
 export default function TutorBubble({
   text,
   mood = 'happy',
+  hint = null,
   targetRect = null,
   avoidRects,
   ways,
@@ -734,6 +741,23 @@ export default function TutorBubble({
             {speechLine(text.slice(0, count))}
             {count < text.length && <span style={{ visibility: 'hidden' }}>{speechLine(text.slice(count), true)}</span>}
           </span>
+          {/* Shown once he has said the line; its room is kept from the start,
+              so the balloon does not grow when it comes. */}
+          {hint === 'card-menu' && (
+            <span
+              data-lesson-hint
+              style={{
+                display: 'block',
+                marginTop: compact ? 2 : 4,
+                fontSize: compact ? 13 : 14,
+                lineHeight: 1.3,
+                opacity: 0.7,
+                visibility: done ? 'visible' : 'hidden',
+              }}
+            >
+              {isTouch ? 'Press and hold the card to open its menu.' : 'Right-click the card to open its menu.'}
+            </span>
+          )}
         </p>
         {compact
           ? end

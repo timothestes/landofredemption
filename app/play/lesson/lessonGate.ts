@@ -68,6 +68,16 @@ export interface LessonGate {
   /** LessonControl values. Typed as strings so a lesson's own data can be
    *  passed straight through; an unknown name simply enables nothing. */
   controls: readonly string[];
+  /** Cards whose menu (right-click, or press and hold on touch) may be
+   *  opened, and the items that work in it ('bottom-of-deck', 'negated');
+   *  every other item is shown dimmed and does nothing. A menu on any other
+   *  card is closed again. An item's effect still has to pass the gate: a
+   *  'bottom-of-deck' item comes with a move to the deck in `moves`, and a
+   *  'negated' one with its note in `notes`. Absent: no menus. */
+  menus?: readonly { cardId: string; items: readonly string[] }[];
+  /** Notes the learner may write on a card (compared trimmed, ignoring
+   *  case). Absent: none. */
+  notes?: readonly { cardId: string; text: string }[];
   /** The line for the banner along the top of the battle zone, in place of
    *  the table's own ("Initiative: …"), which goes by the numbers alone.
    *  Absent or empty: the table's line. */
@@ -101,6 +111,13 @@ export function gateAllowsMove(
 export function gateAllowsControl(gate: LessonGate, control: LessonControl): boolean {
   return gate.controls.includes(control);
 }
+
+/** The items that work in this card's menu; empty when its menu may not be opened. */
+export function gateMenuItems(gate: LessonGate, cardId: string): readonly string[] {
+  return (gate.menus ?? []).filter((m) => m.cardId === cardId).flatMap((m) => m.items);
+}
+
+const sameNote = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 // ---------------------------------------------------------------------------
 // The reducer-level judgement
@@ -204,6 +221,14 @@ export function judgeGatedCall(
       const seat = view.findCard(cardId)?.ownerSeat;
       if (gateAllowsMove(gate, cardId, 'deck', seat)) return ALLOW;
       return { allowed: false, denied: { kind: 'drop', cardId, zone: 'deck', seat } };
+    }
+
+    case 'setNote': {
+      // (cardInstanceId, text): only a note the gate lists for that card.
+      const cardId = String(args[0]);
+      const text = String(args[1] ?? '');
+      if ((gate.notes ?? []).some((n) => n.cardId === cardId && sameNote(n.text, text))) return ALLOW;
+      return { allowed: false, denied: { kind: 'menu', cardId, detail: 'note' } };
     }
 
     case 'reorderHand':

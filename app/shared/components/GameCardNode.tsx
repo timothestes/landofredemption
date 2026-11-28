@@ -12,8 +12,8 @@ import {
 import { simplifyLostSoulName } from '@/lib/cards/cardAbilities';
 import { useCardPreview } from '../../goldfish/state/CardPreviewContext';
 import {
-  isNegatedNote, negatedStampLayout,
-  NEGATED_STAMP_TEXT, NEGATED_STAMP_TILT, NEGATED_STAMP_CENTRE_Y, NEGATED_STAMP_TRACKING_EM,
+  noteStampWord, noteStampLayout,
+  NEGATED_STAMP_TILT, NEGATED_STAMP_CENTRE_Y, NEGATED_STAMP_TRACKING_EM,
 } from '../utils/negatedStamp';
 
 const IMITATE_LABEL_HEIGHT = 18;
@@ -28,7 +28,7 @@ function uiFontFamily(): string {
   return uiFont;
 }
 
-// The "Negated" stamp is wider than its card and tilted, and Konva sizes a
+// A note stamp ("Negated" and the like) is wider than its card and tilted, and Konva sizes a
 // card's node from everything drawn in it. The canvases measure that node to
 // know where a card is (a lesson pointing at it, the ghost of a group being
 // dragged), so the stamp reports no size of its own: the card's bounds stay
@@ -167,7 +167,7 @@ export const GameCardNode = memo(function GameCardNode({
   const [isDragging, setIsDragging] = useState(false);
   // Meek (180) and sideways (90) turn the card about its centre; see the inner group.
   const innerRotation = card.isMeek ? 180 : card.isRotated ? 90 : 0;
-  const negated = isNegatedNote(card.notes);
+  const stampWord = noteStampWord(card.notes);
 
   // ---- Long-press -> context menu (touch equivalent of right-click) ----
   const pressRef = useRef<{ x: number; y: number; fired: boolean } | null>(null);
@@ -689,15 +689,16 @@ export const GameCardNode = memo(function GameCardNode({
           );
         })()}
 
-        {/* "Negated" is stamped across the card instead of getting the pill:
-            large tilted letters on a dark plate, readable at a glance on a
-            phone. It is part of the card, so it drags, zooms and stacks with
-            it. The rotation takes the card's own turn back out (an opponent's
-            card is drawn at 180, a meek one is turned again), so the word
-            always reads upright for the viewer. No shadow: canvas shadowBlur
-            is the costly part of a card (see the arrival glow above). */}
-        {negated && (() => {
-          const plate = negatedStampLayout(cardWidth);
+        {/* "Negated", "Prevented" and "Interrupted" are stamped across the
+            card instead of getting the pill: large tilted letters on a dark
+            plate, readable at a glance on a phone. It is part of the card, so
+            it drags, zooms and stacks with it. The rotation takes the card's
+            own turn back out (an opponent's card is drawn at 180, a meek one
+            is turned again), so the word always reads upright for the viewer.
+            No shadow: canvas shadowBlur is the costly part of a card (see the
+            arrival glow above). */}
+        {stampWord && (() => {
+          const plate = noteStampLayout(cardWidth, stampWord);
           const tracking = plate.fontSize * NEGATED_STAMP_TRACKING_EM;
           return (
             <Group
@@ -725,7 +726,7 @@ export const GameCardNode = memo(function GameCardNode({
                 y={-plate.height / 2}
                 width={plate.width}
                 height={plate.height}
-                text={NEGATED_STAMP_TEXT}
+                text={stampWord}
                 fontSize={plate.fontSize}
                 fontFamily={uiFontFamily()}
                 fontStyle="800"
@@ -741,7 +742,7 @@ export const GameCardNode = memo(function GameCardNode({
         })()}
 
         {/* Note text pill — bottom of card, hidden during drag */}
-        {card.notes && !negated && !isDragging && (() => {
+        {card.notes && !stampWord && !isDragging && (() => {
           const pillHeight = Math.max(14, cardHeight * 0.1);
           const pillX = cardWidth * 0.06;
           const pillY = cardHeight - pillHeight - cardHeight * 0.04;
