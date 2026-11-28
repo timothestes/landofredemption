@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { LINE_ICONS } from '../lessons/types';
 import BaboonyTim, { type TimMood } from './BaboonyTim';
@@ -17,6 +17,9 @@ const TURN_BAR_PX = 48;
 
 /** The text on screen is brought up to date this often. How fast it appears is in planSpeech. */
 const TYPE_MS = 60;
+
+/** In the middle of a line, a move of no more than this is eased. Further than that he is simply there. */
+const NUDGE_PX = 80;
 
 // ---------------------------------------------------------------------------
 // Tim and his balloon. LessonComplete uses these too, so he talks the same
@@ -82,11 +85,12 @@ export function speechText(compact: boolean): CSSProperties {
 
 const ICONS = Object.values(LINE_ICONS);
 const ICON_CHARS = new RegExp(`([${ICONS.map((icon) => icon.char).join('')}])`);
+const EVERY_ICON_CHAR = new RegExp(ICON_CHARS.source, 'g');
 
 /**
  * A line of Tim's as it is drawn: its words, with the small card icons a line
  * can carry (LINE_ICONS) drawn where their characters are. `unseen` is for the
- * copy of the line that only holds the balloon's size.
+ * part of a line he has not said yet, which takes its room and shows nothing.
  */
 export function speechLine(text: string, unseen = false): ReactNode[] {
   return text.split(ICON_CHARS).map((part, i) => {
@@ -243,6 +247,11 @@ export interface TutorBubbleProps {
   /** Page rects the bubble must also keep off: the learner's hand, the open battle zone. */
   avoidRects?: Rect[];
   /**
+   * Page rects along the way a card the learner may move will be dragged
+   * (dragLane in tutorBubblePlacement). The bubble keeps out of them when it can.
+   */
+  laneRects?: Rect[];
+  /**
    * The page rect the bubble may use. Default: the whole viewport below the
    * turn bar. Pass the table's own rect when a side panel is open.
    */
@@ -251,6 +260,28 @@ export interface TutorBubbleProps {
   onNext?: () => void;
   /** Default "Next". */
   nextLabel?: string;
+  /**
+   * This line gets its Next button in a moment (an opponent's line, once
+   * their cards have landed). The button's room is kept from the first word,
+   * so the words do not move over when it comes.
+   */
+  nextComing?: boolean;
+  /** Given, the balloon has a quiet Back control: a look at the line before this one. */
+  onBack?: () => void;
+  /**
+   * A new value says the line afresh: the text types out again, even when it
+   * is the same text as before.
+   */
+  sayKey?: string;
+  /** A line he has said before: all of it shows at once, with no typing. */
+  said?: boolean;
+  /**
+   * False while the table under him is still being measured or is still
+   * moving. He stays out of sight until it is true, and then appears in his
+   * place and starts the line. Once he is showing it is not looked at again.
+   * Default true.
+   */
+  settled?: boolean;
   /**
    * How Tim takes the line: `cheer` when the learner has just done what was
    * asked, `oops` when a move was refused. Left out, he gives a small pop, as
@@ -268,44 +299,58 @@ export interface TutorBubbleProps {
   clearance?: number;
 }
 
-/** The text so far, and whether all of it is showing. */
-function useTypedText(text: string, instant: boolean) {
+/**
+ * How many characters of the line he has said so far, and whether that is all
+ * of it. A new `sayKey` or new text starts again from nothing; `started` is
+ * false while he is not on screen yet, and the line waits for him.
+ */
+function useTypedText(text: string, sayKey: string, started: boolean, instant: boolean) {
+  const line = `${sayKey}\n${text}`;
   const [count, setCount] = useState(0);
-  const [typing, setTyping] = useState(text);
-  if (typing !== text) {
-    setTyping(text);
+  const [typing, setTyping] = useState(line);
+  if (typing !== line) {
+    setTyping(line);
     setCount(0);
   }
   const done = instant || count >= text.length;
 
   // The same plan times Tim's mouth and his bob, so the words appear as he says them.
   useEffect(() => {
-    if (done) return;
+    if (done || !started) return;
     const plan = planSpeech(text);
     const start = performance.now();
     const id = setInterval(() => setCount(charsShownAt(plan, performance.now() - start)), TYPE_MS);
     return () => clearInterval(id);
-  }, [done, text]);
+  }, [done, started, line, text]);
 
-  return { shown: done ? text : text.slice(0, count), done, finish: () => setCount(text.length) };
+  return { count: done ? text.length : count, done, finish: () => setCount(text.length) };
 }
 
 /**
  * Baboony Tim talking: a DOM overlay for the play table. He sits on the table
  * beside a speech balloon whose tail comes from him. He and the balloon are
  * one box, with the table showing between them: the box measures itself and
- * picks a spot clear of what it is pointing at (see tutorBubblePlacement). To
- * say the same line twice in a row, give it a new `key` so the text types out
- * again.
+ * picks a spot clear of what it is pointing at (see tutorBubblePlacement).
+ *
+ * He is never seen arriving. The box stays out of sight until it has its own
+ * size and the table under it has settled (`settled`), then it is simply
+ * there, and the line starts. After that each new line finds him already at
+ * its place: he does not slide across the table.
  */
 export default function TutorBubble({
   text,
   mood = 'happy',
   targetRect = null,
   avoidRects,
+  laneRects,
   bounds = null,
   onNext,
   nextLabel = 'Next',
+  nextComing = false,
+  onBack,
+  sayKey = '',
+  said = false,
+  settled = true,
   reaction,
   zIndex = TUTOR_BUBBLE_Z,
   margin,
@@ -313,25 +358,32 @@ export default function TutorBubble({
 }: TutorBubbleProps) {
   const reducedMotion = usePrefersReducedMotion();
   const isTouch = useInputMode() === 'touch';
-  const { shown, done, finish } = useTypedText(text, reducedMotion);
 
   const ref = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const viewport = useViewportSize();
   const [nextHover, setNextHover] = useState(false);
+  const [backHover, setBackHover] = useState(false);
+  /** He has been seen: from here on he is on screen for every line. */
+  const [revealed, setRevealed] = useState(false);
 
-  useLayoutEffect(() => {
+  const measure = useCallback(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => {
-      const next = { width: el.offsetWidth, height: el.offsetHeight };
-      setSize((prev) => (prev && prev.width === next.width && prev.height === next.height ? prev : next));
-    };
-    measure();
+    const next = { width: el.offsetWidth, height: el.offsetHeight };
+    setSize((prev) => (prev && prev.width === next.width && prev.height === next.height ? prev : next));
+  }, []);
+  // A new line can make the box a new size. It is measured before that line
+  // is painted, so the box is never seen at its old place in its new size.
+  useLayoutEffect(measure);
+  // And whenever it changes size by itself (the window, a font arriving).
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [measure]);
 
   const compact = viewport ? isCompactViewport(viewport.width, viewport.height) : false;
   const viewportWidth = viewport?.width;
@@ -349,7 +401,9 @@ export default function TutorBubble({
   // He sits right beside what he points at, and stays where he is for a line
   // that points at nothing (see tutorBubblePlacement). Worked out again only
   // when something it depends on has moved, not on every letter typed.
-  const placedRef = useRef<{ left: number; top: number } | null>(null);
+  // `placedRef` is where he was last seen: until he has been seen there is
+  // nowhere to stay, and every answer is the best spot outright.
+  const placedRef = useRef<{ left: number; top: number; line: string } | null>(null);
   const placement = useMemo(
     () =>
       size && area
@@ -358,6 +412,7 @@ export default function TutorBubble({
             bubble: size,
             target: targetRect,
             avoid: avoidRects ?? [],
+            lanes: laneRects,
             margin,
             clearance,
             timWidth,
@@ -365,9 +420,26 @@ export default function TutorBubble({
             previous: placedRef.current,
           })
         : null,
-    [size, area, targetRect, avoidRects, margin, clearance, timWidth, compact],
+    [size, area, targetRect, avoidRects, laneRects, margin, clearance, timWidth, compact],
   );
-  if (placement) placedRef.current = { left: placement.left, top: placement.top };
+  const visible = placement !== null && (revealed || settled);
+  useEffect(() => {
+    if (visible) setRevealed(true);
+  }, [visible]);
+
+  // The line starts when he is there to say it.
+  const { count, done, finish } = useTypedText(text, sayKey, visible, reducedMotion || said);
+  // A new line, or the same one said again: his pop, and the balloon's.
+  const lineKey = visible ? `${sayKey}\n${text}` : '';
+
+  // A new line finds him at its place at once. In the middle of a line, a
+  // card settling beside him can push him a few pixels (the table makes room
+  // as a battle opens): that small step is eased, so he edges aside.
+  const placed = placedRef.current;
+  const nudged =
+    placement !== null && visible && placed !== null && placed.line === lineKey &&
+    Math.hypot(placement.left - placed.left, placement.top - placed.top) <= NUDGE_PX;
+  if (placement && visible) placedRef.current = { left: placement.left, top: placement.top, line: lineKey };
 
   // The sitting figure points with a whole arm, so he sits at the end of the
   // box nearer the target and points away from his own words; the balloon is
@@ -390,6 +462,88 @@ export default function TutorBubble({
     else onNext?.();
   };
 
+  const controlText: CSSProperties = {
+    fontFamily: 'var(--font-cinzel), Georgia, serif',
+    fontWeight: 700,
+    letterSpacing: '0.08em',
+    textTransform: 'uppercase',
+    whiteSpace: 'nowrap',
+    cursor: 'pointer',
+  };
+
+  // Quiet: no fill, the words' own colour, and on a phone the arrow alone.
+  const back = onBack && (
+    <button
+      type="button"
+      data-lesson-back
+      aria-label="Back to the line before"
+      onClick={(e) => {
+        e.stopPropagation();
+        onBack();
+      }}
+      onMouseEnter={() => setBackHover(true)}
+      onMouseLeave={() => setBackHover(false)}
+      style={{
+        ...controlText,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5,
+        flexShrink: 0,
+        // On a phone it fills the start of the balloon, as Next fills the end.
+        margin: compact ? '0 -4px 0 -6px' : '0 0 0 -6px',
+        padding: compact ? 0 : '0 6px',
+        minWidth: compact ? 32 : undefined,
+        minHeight: isTouch || compact ? 44 : 32,
+        border: 'none',
+        borderRadius: 6,
+        background: 'none',
+        color: WORDS,
+        opacity: backHover ? 1 : 0.6,
+        fontSize: 12,
+        transition: 'opacity 0.14s',
+      }}
+    >
+      <svg aria-hidden width="7" height="12" viewBox="0 0 7 12" fill="none">
+        <path d="M6 1L1 6L6 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {!compact && 'Back'}
+    </button>
+  );
+
+  const next = (onNext || nextComing) && (
+    <button
+      type="button"
+      data-lesson-next
+      disabled={!onNext}
+      onClick={(e) => {
+        e.stopPropagation();
+        handleNext();
+      }}
+      onMouseEnter={() => setNextHover(true)}
+      onMouseLeave={() => setNextHover(false)}
+      style={{
+        ...controlText,
+        alignSelf: 'center',
+        flexShrink: 0,
+        // On a phone it fills the end of the balloon.
+        marginRight: compact ? -4 : undefined,
+        marginLeft: 'auto',
+        padding: '6px 16px',
+        minHeight: isTouch || compact ? 44 : 32,
+        borderRadius: compact ? 8 : 6,
+        border: 'none',
+        background: nextHover ? 'var(--gf-border-dim)' : WORDS,
+        color: PAPER,
+        fontSize: compact ? 13 : 14,
+        transition: 'background 0.14s',
+        visibility: onNext ? undefined : 'hidden',
+      }}
+    >
+      {nextLabel}
+    </button>
+  );
+
   return (
     <div
       ref={ref}
@@ -401,7 +555,7 @@ export default function TutorBubble({
         position: 'fixed',
         left: placement?.left,
         top: placement?.top,
-        visibility: placement ? 'visible' : 'hidden',
+        visibility: visible ? 'visible' : 'hidden',
         zIndex,
         boxSizing: 'border-box',
         // On a desktop the box is always full width, so Tim keeps his place
@@ -411,66 +565,44 @@ export default function TutorBubble({
         maxWidth: 'min(500px, calc(100vw - 24px))',
         // The table shows around him and the balloon, and can be used there.
         pointerEvents: 'none',
-        transition: placement && !reducedMotion ? 'left 0.2s ease-out, top 0.2s ease-out' : undefined,
+        transition: nudged && !reducedMotion ? 'left 0.15s ease-out, top 0.15s ease-out' : undefined,
       }}
     >
       <TimSeat compact={compact}>
         <BaboonyTim
           variant={compact ? 'head' : 'body'}
           mood={mood}
-          talking={!done}
+          talking={visible && !done}
           saying={text}
           gesture={reaction ?? 'pop'}
-          gestureKey={text}
+          gestureKey={lineKey}
           pointing={pointing}
           flip={pointing && targetIsLeft}
           size={compact ? TIM_PX.head : TIM_PX.body}
         />
       </TimSeat>
 
-      <SpeechBalloon side={side} compact={compact} popKey={text}>
-        {/* The whole line is laid out unseen so the balloon keeps one size while it types. */}
-        <p style={{ ...speechText(compact), position: 'relative', flex: compact ? 1 : undefined, color: 'transparent' }}>
-          {speechLine(text, true)}
-          <span aria-hidden style={{ position: 'absolute', inset: 0, color: WORDS }}>
-            {speechLine(shown)}
+      <SpeechBalloon side={side} compact={compact} popKey={lineKey}>
+        {compact && back}
+        <p style={{ ...speechText(compact), position: 'relative', flex: compact ? 1 : undefined }}>
+          {/* For a screen reader the line is all there from the start. */}
+          <span className="sr-only">{text.replace(EVERY_ICON_CHAR, '')}</span>
+          {/* One layout of the whole line, with the part he has not said yet
+              taking its room unseen: a half-typed word is already on the row
+              it will end up on, so no word changes row as he says it. */}
+          <span aria-hidden>
+            {speechLine(text.slice(0, count))}
+            {count < text.length && <span style={{ visibility: 'hidden' }}>{speechLine(text.slice(count), true)}</span>}
           </span>
         </p>
-
-        {onNext && (
-          <button
-            type="button"
-            data-lesson-next
-            onClick={(e) => {
-              e.stopPropagation();
-              handleNext();
-            }}
-            onMouseEnter={() => setNextHover(true)}
-            onMouseLeave={() => setNextHover(false)}
-            style={{
-              alignSelf: compact ? 'center' : 'flex-end',
-              flexShrink: 0,
-              // On a phone it fills the end of the balloon.
-              marginRight: compact ? -4 : undefined,
-              padding: '6px 16px',
-              minHeight: isTouch || compact ? 44 : 32,
-              borderRadius: compact ? 8 : 6,
-              border: 'none',
-              background: nextHover ? 'var(--gf-border-dim)' : WORDS,
-              color: PAPER,
-              fontFamily: 'var(--font-cinzel), Georgia, serif',
-              fontSize: compact ? 13 : 14,
-              fontWeight: 700,
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-              whiteSpace: 'nowrap',
-              cursor: 'pointer',
-              transition: 'background 0.14s',
-            }}
-          >
-            {nextLabel}
-          </button>
-        )}
+        {compact
+          ? next
+          : (back || next) && (
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                {back}
+                {next}
+              </div>
+            )}
       </SpeechBalloon>
     </div>
   );

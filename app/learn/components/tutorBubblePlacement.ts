@@ -6,6 +6,12 @@
 // (not his words) nearest to it. With nothing to point at he stays where he
 // is, and before his first line he sits as near the upper left as the cards
 // there allow.
+//
+// A third thing while the learner may move a card: he keeps out of the way it
+// will be dragged (its lane), so nobody has to drag a card through him. That
+// is a softer rule than the first. He goes to any clear table there is, but
+// with none he stands in the lane, as far out of it as he can, before he
+// covers a card.
 
 /** A box in page coordinates. A DOMRect fits. */
 export interface Rect {
@@ -35,6 +41,12 @@ export interface BubblePlacementInput {
   target: Rect | null;
   /** Things it must not cover: cards on the table, the hands, the piles, the open battle zone. */
   avoid: Rect[];
+  /**
+   * The way a card the learner may move will be dragged (see dragLane). It
+   * keeps out of these while there is anywhere else to be, and stands in
+   * them before it covers anything in `avoid`.
+   */
+  lanes?: Rect[];
   /** Gap kept from the edges of `bounds`. Default 12. */
   margin?: number;
   /** Gap kept around the target and the avoided boxes. Default 8. */
@@ -74,6 +86,15 @@ const GRID_PX = 16;
 const TARGET_WEIGHT = 1000;
 /** One square pixel over an avoided box costs as much as this many pixels of distance. */
 const AVOID_WEIGHT = 40;
+/**
+ * A square pixel over a lane's box costs this much. Enough that he goes to
+ * any clear table there is, however far; little enough that with none (a
+ * phone) he stands in the lane before he covers a card or a button. The
+ * middle of a lane is under several of its boxes, so it costs most there.
+ */
+const LANE_WEIGHT = 1;
+/** A lane is never more boxes than this, however far the card has to go. */
+const LANE_MAX_STEPS = 24;
 /** A spot directly above or below the target is this much "further" than one beside it: his arm points sideways. */
 const VERTICAL_WEIGHT = 1.5;
 /** A new spot has to be better than the current one by more than this many pixels to be worth a move. */
@@ -94,6 +115,27 @@ function gapBetween(a: Rect, b: Rect): number {
   const dx = Math.max(0, b.left - (a.left + a.width), a.left - (b.left + b.width));
   const dy = Math.max(0, b.top - (a.top + a.height), a.top - (b.top + b.height));
   return Math.hypot(dx, dy * VERTICAL_WEIGHT);
+}
+
+/**
+ * The way a card will be dragged to a place it may be dropped: the card where
+ * it lies, the place, and the boxes between as the one grows into the other.
+ * Together they cover every straight line from the card to anywhere in the
+ * place, and no more. Each box overlaps the next, so nothing slips between
+ * them. Empty when either could not be measured.
+ */
+export function dragLane(card: Rect | null, place: Rect | null): Rect[] {
+  if (!card || !place) return [];
+  const edges = (r: Rect) => [r.left, r.top, r.left + r.width, r.top + r.height];
+  const from = edges(card);
+  const to = edges(place);
+  const furthest = Math.max(...from.map((edge, i) => Math.abs(to[i] - edge)));
+  const smallest = Math.max(1, Math.min(card.width, card.height, place.width, place.height));
+  const count = Math.min(LANE_MAX_STEPS, Math.max(1, Math.ceil(furthest / smallest)));
+  return Array.from({ length: count + 1 }, (_, i) => {
+    const [left, top, right, bottom] = from.map((edge, j) => edge + ((to[j] - edge) * i) / count);
+    return { left, top, width: right - left, height: bottom - top };
+  });
 }
 
 function steps(from: number, to: number): number[] {
@@ -120,6 +162,7 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
 
   const keepOffTarget = target ? grow(target, clearance) : null;
   const keepOff = avoid.map((rect) => grow(rect, clearance));
+  const lanes = (input.lanes ?? []).map((rect) => grow(rect, clearance));
   const previous = input.previous ? { left: clampLeft(input.previous.left), top: clampTop(input.previous.top) } : null;
   // With nothing to point at, he wants to be where he is, or else at home.
   const anchor = previous ?? { left: minLeft, top: minTop };
@@ -128,7 +171,8 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
     const box: Rect = { left, top, width: bubble.width, height: bubble.height };
     return (
       (keepOffTarget ? overlapArea(box, keepOffTarget) * TARGET_WEIGHT : 0) +
-      keepOff.reduce((sum, rect) => sum + overlapArea(box, rect) * AVOID_WEIGHT, 0)
+      keepOff.reduce((sum, rect) => sum + overlapArea(box, rect) * AVOID_WEIGHT, 0) +
+      lanes.reduce((sum, rect) => sum + overlapArea(box, rect) * LANE_WEIGHT, 0)
     );
   };
 
@@ -162,7 +206,7 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
   const tops = steps(minTop, maxTop);
   // The spots that just clear something, which the grid would only come near:
   // on a phone the one free strip can be a few pixels taller than the bubble.
-  for (const rect of keepOff) {
+  for (const rect of [...keepOff, ...lanes]) {
     lefts.push(clampLeft(rect.left - bubble.width), clampLeft(rect.left + rect.width));
     tops.push(clampTop(rect.top - bubble.height), clampTop(rect.top + rect.height));
   }
