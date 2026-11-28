@@ -302,13 +302,28 @@ describe('band-and-negate lesson: the steps', () => {
       '0:Deborah the Judge', '0:Samson', '0:Egyptian Archer', '0:Egyptian Charioteers',
       '1:The Twelve-Fingered Giant', "0:Pharaoh's Horsemen", '0:Gideon',
     ]);
-    // No two cards of one seat are sent to the same spot, or within a card's width of it.
-    for (const [card, x, y] of arranged) {
-      for (const [other, ox, oy] of arranged) {
+    // No two cards of one seat are sent within a card's width of each other
+    // across the territory, whichever row they are in: a phone's territory is
+    // one card tall, so there the rows lie in one line.
+    for (const [card, x] of arranged) {
+      for (const [other, ox] of arranged) {
         if (card === other || card[0] !== other[0]) continue;
-        expect(Math.abs(x - ox) >= 0.08 || Math.abs(y - oy) >= 0.3, `${card} and ${other}`).toBe(true);
+        expect(Math.abs(x - ox), `${card} and ${other}`).toBeGreaterThanOrEqual(0.08);
       }
     }
+  });
+
+  // The end screen: one line of what was covered, and one line of what is to come.
+  it('end on a short list of what was covered and a line about the next lesson, which does not exist yet', () => {
+    const done = lesson.steps[lesson.steps.length - 1];
+    if (done.kind !== 'complete') throw new Error('the last step is the end screen');
+    expect(done.learned.length).toBeGreaterThanOrEqual(3);
+    expect(done.learned.length).toBeLessThanOrEqual(5);
+    // "You learned: " and the dots between: one line of the end screen at either size.
+    expect(`You learned: ${done.learned.join(' · ')}`.length).toBeLessThanOrEqual(80);
+    expect(done.note).toContain('prevent and interrupt');
+    // The end screen's own button says "Next lesson" when there is one to start.
+    expect(done.note).not.toMatch(/^Next lesson/);
   });
 
   it('stamp "Negated" twice and take it off the card that stays in play', () => {

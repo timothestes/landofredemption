@@ -241,15 +241,20 @@ const THEIR_ROW = [
 // battle from the hand comes home to a spot the table picks, close enough to
 // the last one to cover half of it, so the script slides each to its place
 // once its battle is over.
+//
+// The blockers' row starts to the right of the Heroes' row, not under it: a
+// phone's territory is only one card tall, so there the two rows are one line
+// (seen at 844x390), and a blocker straight under a Hero would be hidden by
+// him. Six cards a card's width apart fit across a phone.
 const HERO_ROW = [
   { x: 0.03, y: 0.05 },
   { x: 0.12, y: 0.05 },
   { x: 0.21, y: 0.05 },
 ];
 const EVIL_ROW = [
-  { x: 0.03, y: 0.45 },
-  { x: 0.12, y: 0.45 },
-  { x: 0.21, y: 0.45 },
+  { x: 0.33, y: 0.45 },
+  { x: 0.42, y: 0.45 },
+  { x: 0.51, y: 0.45 },
 ];
 
 // The opponent's second place in battle, one card out from the first (which
@@ -927,9 +932,11 @@ export const bandAndNegateLesson: Lesson = {
       id: 'done',
       kind: 'complete',
       bubble: tim('happy', 'Three Lost Souls rescued. You won again!'),
-      // A few words each: the end screen shows them on one line.
-      learned: ['Banding', 'Negating an ability', 'Stalemates', 'Choosing a target', 'One chance to answer', 'The hand limit of eight'],
-      note: 'Next lesson: prevent and interrupt, two more ways to answer a card.',
+      // A few words each: the end screen shows them on one line (six ran to two).
+      learned: ['Banding', 'Negate', 'Stalemates', 'Choosing a target', 'The hand limit'],
+      // Not "Next lesson": there is none to start yet, and the end screen has
+      // a button with those words when there is.
+      note: 'Still to come: prevent and interrupt, two more ways to answer a card.',
     },
   ],
 };

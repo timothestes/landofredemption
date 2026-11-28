@@ -132,8 +132,8 @@ describe('band-and-negate lesson: the whole script', () => {
           // Both territories are in rows: Heroes on top, the blockers under them.
           expect(spot(model, mine('Deborah the Judge'))).toEqual([0.03, 0.05]);
           expect(spot(model, mine('Samson'))).toEqual([0.12, 0.05]);
-          expect(spot(model, mine('Egyptian Archer'))).toEqual([0.03, 0.45]);
-          expect(spot(model, mine('Egyptian Charioteers'))).toEqual([0.12, 0.45]);
+          expect(spot(model, mine('Egyptian Archer'))).toEqual([0.33, 0.45]);
+          expect(spot(model, mine('Egyptian Charioteers'))).toEqual([0.42, 0.45]);
           expect(spot(model, theirs('Joab'))).toEqual([0.34, 0.3]);
           expect(spot(model, theirs('Hushai'))).toEqual([0.42, 0.3]);
         }
@@ -200,7 +200,7 @@ describe('band-and-negate lesson: the whole script', () => {
           expect(spot(model, theirs('The Twelve-Fingered Giant'))).toEqual([0.5, 0.3]);
           expect(namesIn(model, 'territory', LEARNER)).toContain('Samson');
           // The Horsemen joined the blockers' row.
-          expect(spot(model, mine("Pharaoh's Horsemen"))).toEqual([0.21, 0.45]);
+          expect(spot(model, mine("Pharaoh's Horsemen"))).toEqual([0.51, 0.45]);
         }
         if (o.stepId === 'attack-alone') {
           // Their pair then blocks "from their hand".
