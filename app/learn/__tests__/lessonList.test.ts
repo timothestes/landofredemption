@@ -2,13 +2,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import LessonComplete from '../components/LessonComplete';
-import { lessonAfter, lessonRows, toLessonList, type LessonInfo } from '../lessonList';
-import { LESSONS, LESSON_LIST } from '../lessons/registry';
+import { lessonAfter, lessonRows, toLessonList, toPlannedList, type LessonInfo } from '../lessonList';
+import { COURSE, LESSONS, LESSON_LIST, PLANNED_LIST } from '../lessons/registry';
 
 // The registered lessons with a made-up one after them, so the list is tested
 // with two lessons whether or not a second one has been written yet.
 const first = LESSON_LIST[0];
-const madeUp = { lesson: { id: 'made-up-second' }, title: 'A second game', teaches: 'Something new', minutes: 12 };
+const madeUp = { lesson: { id: 'made-up-second' }, title: 'A second game', teaches: 'Something new', minutes: 12, level: 'beginner' as const };
 const two = toLessonList([LESSONS[0], madeUp]);
 const three = toLessonList([LESSONS[0], madeUp, { ...madeUp, lesson: { id: 'made-up-third' } }]);
 
@@ -21,7 +21,32 @@ describe('the lesson list', () => {
     expect(first).toMatchObject({ id: 'first-battle', number: 1 });
     expect(LESSON_LIST.map((l) => l.number)).toEqual(LESSON_LIST.map((_, i) => i + 1));
     expect(two.map((l) => [l.number, l.id])).toEqual([[1, 'first-battle'], [2, 'made-up-second']]);
-    expect(two[1]).toEqual({ id: 'made-up-second', number: 2, title: 'A second game', teaches: 'Something new', minutes: 12 });
+    expect(two[1]).toEqual({ id: 'made-up-second', number: 2, title: 'A second game', teaches: 'Something new', minutes: 12, level: 'beginner' });
+  });
+
+  it('numbers a written lesson by its place in the whole course, lessons not written yet included', () => {
+    const planned = { title: 'Not yet', teaches: 'Later', level: 'intermediate' as const };
+    const course = [LESSONS[0], planned, madeUp];
+    expect(toLessonList(course).map((l) => [l.number, l.id])).toEqual([[1, 'first-battle'], [3, 'made-up-second']]);
+    expect(toPlannedList(course)).toEqual([{ number: 2, title: 'Not yet', teaches: 'Later', level: 'intermediate' }]);
+    // The end screen's "Next lesson" skips a place that cannot be played yet.
+    expect(lessonAfter(toLessonList(course), 'first-battle')?.id).toBe('made-up-second');
+  });
+
+  // The outline the site owner set on 2026-11-28 (roadmap in
+  // docs/superpowers/specs/2026-11-28-learn-roadmap.md).
+  it('lists the whole course: every place written or planned, beginner first, Building a deck last', () => {
+    expect(COURSE).toHaveLength(13);
+    const numbers = [...LESSON_LIST.map((l) => l.number), ...PLANNED_LIST.map((l) => l.number)].sort((a, b) => a - b);
+    expect(numbers).toEqual(COURSE.map((_, i) => i + 1));
+    const order = { beginner: 0, intermediate: 1, advanced: 2 };
+    const levels = COURSE.map((e) => order[e.level]);
+    expect(levels).toEqual([...levels].sort((a, b) => a - b));
+    expect(COURSE[COURSE.length - 1].title).toBe('Building a deck');
+    for (const l of PLANNED_LIST) {
+      expect(l.title.trim(), String(l.number)).not.toBe('');
+      expect(l.teaches, String(l.number)).not.toMatch(/\.$/);
+    }
   });
 
   it('gives every registered lesson a title, what it teaches and a length', () => {

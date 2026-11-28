@@ -4,26 +4,60 @@
 // app/learn/lessons/registry.ts and are not imported here, so /learn can show
 // the list without loading a single script.
 
+/**
+ * Where a lesson sits in the course. Beginner lessons are whole games with
+ * every move given; intermediate ones are whole games where the learner
+ * chooses; advanced ones are short drills.
+ */
+export type LessonLevel = 'beginner' | 'intermediate' | 'advanced';
+
 /** What a list row says about a lesson. */
 export interface LessonInfo {
   id: string;
-  /** Its place in the list, from 1. */
+  /** Its place in the course, from 1, counting lessons not written yet. */
   number: number;
   title: string;
   /** What it teaches, in a few words. */
   teaches: string;
   /** Roughly how long it takes. */
   minutes: number;
+  level: LessonLevel;
 }
 
-/** The list rows for registered lessons, numbered in the order given. */
-export function toLessonList(
-  entries: ReadonlyArray<{ lesson: { id: string }; title: string; teaches: string; minutes: number }>,
-): LessonInfo[] {
-  return entries.map((e, i) => ({ id: e.lesson.id, number: i + 1, title: e.title, teaches: e.teaches, minutes: e.minutes }));
+/** A lesson on the course outline that has not been written yet: listed, not playable. */
+export interface PlannedLessonInfo {
+  number: number;
+  title: string;
+  teaches: string;
+  level: LessonLevel;
 }
 
-/** The lesson that follows `lessonId` in the list, or null after the last one (or for an id not on the list). */
+/** One place in the course outline. A lesson that has been written carries its script. */
+interface CourseListEntry {
+  lesson?: { id: string };
+  title: string;
+  teaches: string;
+  minutes?: number;
+  level: LessonLevel;
+}
+
+/** The playable lessons in the course, each numbered by its place in the whole outline. */
+export function toLessonList(entries: ReadonlyArray<CourseListEntry>): LessonInfo[] {
+  return entries.flatMap((e, i) =>
+    e.lesson
+      ? [{ id: e.lesson.id, number: i + 1, title: e.title, teaches: e.teaches, minutes: e.minutes ?? 0, level: e.level }]
+      : [],
+  );
+}
+
+/** The lessons in the course that are not written yet, numbered the same way. */
+export function toPlannedList(entries: ReadonlyArray<CourseListEntry>): PlannedLessonInfo[] {
+  return entries.flatMap((e, i) =>
+    e.lesson ? [] : [{ number: i + 1, title: e.title, teaches: e.teaches, level: e.level }],
+  );
+}
+
+/** The playable lesson that follows `lessonId` in the list, or null after the last one (or for an id not on the list). */
 export function lessonAfter(list: readonly LessonInfo[], lessonId: string): LessonInfo | null {
   const at = list.findIndex((l) => l.id === lessonId);
   return at < 0 ? null : list[at + 1] ?? null;
