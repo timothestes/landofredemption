@@ -53,6 +53,16 @@ export function freeBattleSlot(occupied: readonly number[], cardRelW: number): T
   return { x: round(maxX), y: SLOT_Y };
 }
 
+/**
+ * Whether a card at `x` covers any part of one of `others`. The battle zone
+ * is less than two cards tall, so two cards that overlap across it overlap,
+ * whatever their heights: a card set down on another's corner counts.
+ */
+export function overlapsInBattle(x: number, others: readonly number[], cardRelW: number): boolean {
+  const width = widthOf(cardRelW);
+  return others.some((o) => Math.abs(o - x) < width - EPSILON);
+}
+
 /** Whether a card at `x` hides more than half of one of `others` (or is hidden by it). */
 export function isStackedInBattle(x: number, others: readonly number[], cardRelW: number): boolean {
   const width = widthOf(cardRelW);

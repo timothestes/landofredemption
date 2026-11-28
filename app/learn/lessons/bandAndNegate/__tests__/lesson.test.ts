@@ -4,7 +4,7 @@ import { getLessonSetup } from '@/app/play/lesson/lessonHost';
 import { planSpeech } from '../../../components/baboonyTimMotion';
 import { scriptAt } from '../../../runner/lessonRunner';
 import { readingTimeMs } from '../../../runner/opponentPacing';
-import type { Bubble, CardRef, LessonTarget, Step } from '../../types';
+import { LINE_ICONS, type Bubble, type CardRef, type LessonTarget, type Step } from '../../types';
 import generated from '../../beginnings.generated.json';
 import { ALL_LESSON_CARDS, toDeckData } from '../../cards';
 import { LESSONS } from '../../registry';
@@ -23,7 +23,7 @@ function bubblesOf(step: Step): Bubble[] {
 /** Every line the learner can be shown. */
 function linesOf(step: Step): string[] {
   const lines = bubblesOf(step).map((b) => b.text);
-  if (step.kind === 'do') lines.push(...step.notThatOne);
+  if (step.kind === 'do') lines.push(...step.notThatOne, ...(step.notThisCard ?? []).map((n) => n.line));
   if (step.kind === 'complete') lines.push(...step.learned, step.note);
   return lines;
 }
@@ -41,7 +41,10 @@ function refsOf(step: Step): CardRef[] {
   refs.push(...(step.leavesBattleByAbility ?? []));
   if (step.kind === 'do') {
     for (const m of step.allow.moves ?? []) refs.push(m.card);
-    for (const e of step.expect) if (e.type === 'cardInZone' || e.type === 'cardInBattle') refs.push(e.card);
+    for (const n of step.notThisCard ?? []) refs.push(n.card);
+    for (const e of step.expect.flatMap((x) => (x.type === 'anyOf' ? x.of : [x]))) {
+      if (e.type === 'cardInZone' || e.type === 'cardInBattle') refs.push(e.card);
+    }
   }
   if (step.kind === 'opponent') {
     for (const a of step.actions) {
@@ -57,8 +60,8 @@ function refsOf(step: Step): CardRef[] {
 }
 
 describe('band-and-negate lesson: its cards', () => {
-  it('are 48 teaching cards, each with its own name', () => {
-    expect(cards).toHaveLength(48);
+  it('are 49 teaching cards, each with its own name', () => {
+    expect(cards).toHaveLength(49);
     for (const c of cards) expect(ALL_LESSON_CARDS, c.name).toContain(c);
     expect(new Set(cards.map((c) => c.name)).size).toBe(cards.length);
   });
@@ -117,6 +120,9 @@ describe('band-and-negate lesson: its cards', () => {
     expect(ability('Sword')).toBe('Discard a card.');
     expect(ability('The Sword of Gideon')).toBe('Negate an Evil Enhancement.');
     expect(ability('Son of God')).toBe('Rescue a Lost Soul.');
+    // The opponent's Dominant, read out on turn 4.
+    expect(ability('Angel of the Lord')).toBe('Discard an Evil Character.');
+    expect(cards.find((x) => x.name === 'Angel of the Lord')!.type).toBe('Dominant');
     expect(cards.find((x) => x.name === 'Son of God')!.type).toBe('Dominant');
     // The cards whose battles he explains by numbers alone.
     for (const name of ['Samson', 'Goliath', 'Abishai', 'Asahel', 'Strength', 'Philistine Governors', 'Gideon']) {
@@ -223,33 +229,78 @@ describe('band-and-negate lesson: the steps', () => {
     }
   });
 
-  // Heavily scripted: one card or one control, never a choice between two.
-  it('allow exactly one thing in every do step, and expect something', () => {
+  // Heavily scripted: one card or one control, but for the one step where the
+  // learner chooses which of two blockers the Dagger discards.
+  it('allow exactly one thing in every do step but the one that is a choice, and expect something', () => {
     for (const step of lesson.steps) {
       if (step.kind !== 'do') continue;
       const movable = new Set((step.allow.moves ?? []).map((m) => `${m.card.seat}:${m.card.name}`));
-      expect(movable.size + (step.allow.controls ?? []).length, step.id).toBe(1);
+      expect(movable.size + (step.allow.controls ?? []).length, step.id).toBe(step.id === 'discard-target' ? 2 : 1);
       expect(step.expect.length, step.id).toBeGreaterThan(0);
     }
+  });
+
+  // The site owner (2026-11-28): "give the player the option of which evil
+  // character to discard. if they try to do the giant in the territory, remind
+  // them that they should try to focus on winning the battle."
+  it('let the learner choose which blocker the Dagger discards, with a line of its own for the Giant', () => {
+    const step = lesson.steps.find((s) => s.id === 'discard-target')!;
+    if (step.kind !== 'do') throw new Error('discard-target is a do step');
+    expect(step.expect).toEqual([
+      {
+        type: 'anyOf',
+        of: ['Philistine Charioteers', 'Philistine Archer'].map((name) => ({ type: 'cardInZone', card: { seat: 1, name }, zone: 'discard', seat: 1 })),
+      },
+    ]);
+    // Either one may leave the battle because the Dagger says so.
+    expect(step.leavesBattleByAbility!.map((r) => r.name)).toEqual(['Philistine Charioteers', 'Philistine Archer']);
+    // The Giant is not offered: he is refused, with a reminder in place of the ordinary lines.
+    expect(step.allow.moves!.map((m) => m.card.name)).not.toContain('The Twelve-Fingered Giant');
+    expect(step.notThisCard).toEqual([
+      { card: { seat: 1, name: 'The Twelve-Fingered Giant' }, line: expect.stringMatching(/^Leave the Giant for later and focus on winning this battle\./) },
+    ]);
+    // Like every "not that one" line, it says the whole instruction again.
+    expect(step.notThisCard![0].line).toMatch(/Discard Philistine Archer or Philistine Charioteers\.$/);
+    // Samson, 12 / 10 with the Dagger, wins whichever is left: his 12 beats
+    // its toughness and its strength cannot beat his 10.
+    for (const name of ['Philistine Archer', 'Philistine Charioteers']) {
+      const left = cards.find((c) => c.name === name)!;
+      expect(12 >= Number(left.toughness) && Number(left.strength) < 10, name).toBe(true);
+    }
+    // No line after it names the one that was chosen, or the one that was left.
+    const ids = lesson.steps.map((s) => s.id);
+    for (const later of lesson.steps.slice(ids.indexOf('discard-target') + 1, ids.indexOf('hand-limit'))) {
+      for (const line of linesOf(later)) expect(line, later.id).not.toMatch(/Archer|Charioteers/);
+    }
+    // Whichever is left is discarded when the battle is won.
+    const soul = lesson.steps.find((s) => s.id === 'soul-2')!;
+    if (soul.kind !== 'opponent') throw new Error('soul-2 is an opponent step');
+    expect(soul.actions).toEqual([
+      { type: 'discard', card: { seat: 1, name: 'Philistine Charioteers' } },
+      { type: 'discard', card: { seat: 1, name: 'Philistine Archer' } },
+      { type: 'chooseSoul', soul: { seat: 1, name: 'Lost Soul "Lost Boy" [Ezekiel 34:12]' } },
+    ]);
   });
 
   // The two steps with two destinations: either discard pile, for one card.
   // The first time the Dagger's target is in the battle; the second time
   // nobody has blocked yet, and it is in the opponent's territory.
   it('let each of the Dagger\'s targets be put on either discard pile, and nowhere else', () => {
-    const targets: Array<[string, string, string]> = [
-      ['discard-target', 'Philistine Charioteers', 'battle'],
-      ['discard-again', 'The Twelve-Fingered Giant', 'territory'],
+    const targets: Array<[string, string[], string]> = [
+      ['discard-target', ['Philistine Charioteers', 'Philistine Archer'], 'battle'],
+      ['discard-again', ['The Twelve-Fingered Giant'], 'territory'],
     ];
-    for (const [id, name, from] of targets) {
+    for (const [id, names, from] of targets) {
       const step = lesson.steps.find((s) => s.id === id)!;
       if (step.kind !== 'do') throw new Error(`${id} is a do step`);
-      expect(step.allow.moves!.map((m) => [m.card.name, m.from, m.to]), id).toEqual([
+      expect(step.allow.moves!.map((m) => [m.card.name, m.from, m.to]), id).toEqual(names.flatMap((name) => [
         [name, { zone: from, seat: 1 }, { zone: 'discard', seat: 1 }],
         [name, { zone: from, seat: 1 }, { zone: 'discard', seat: 0 }],
-      ]);
-      expect(step.expect, id).toEqual([{ type: 'cardInZone', card: { seat: 1, name }, zone: 'discard', seat: 1 }]);
+      ]));
     }
+    const again = lesson.steps.find((s) => s.id === 'discard-again')!;
+    if (again.kind !== 'do') throw new Error('discard-again is a do step');
+    expect(again.expect).toEqual([{ type: 'cardInZone', card: { seat: 1, name: 'The Twelve-Fingered Giant' }, zone: 'discard', seat: 1 }]);
     for (const other of lesson.steps) {
       if (other.kind !== 'do' || targets.some(([id]) => id === other.id)) continue;
       expect((other.allow.moves ?? []).length, other.id).toBeLessThanOrEqual(1);
@@ -284,7 +335,7 @@ describe('band-and-negate lesson: the steps', () => {
   // has nothing to say.
   it('mark as an ability\'s effect exactly the steps that only stamp, move or attach cards', () => {
     const effects = lesson.steps.filter((s) => s.kind === 'opponent' && s.abilityEffect).map((s) => s.id);
-    expect(effects).toEqual(['band-undone', 'after-stalemate', 'keep-weapon', 'negated']);
+    expect(effects).toEqual(['band-undone', 'after-stalemate', 'wield-weapon', 'negated']);
     for (const step of lesson.steps) {
       if (step.kind !== 'opponent') continue;
       const onlyEffects =
@@ -294,16 +345,18 @@ describe('band-and-negate lesson: the steps', () => {
     }
   });
 
-  // The Dagger is put on Samson after Win Battle and before the soul is given
-  // up, which is what closes the battle: a weapon attached then goes home with
+  // The Dagger is put on Samson as soon as it is played (the site owner,
+  // 2026-11-28: left where it was dropped it "looks really weird"), which is
+  // also well before the battle closes: a weapon attached then goes home with
   // its warrior, and one attached later would already be in the discard pile.
-  it('put the weapon on its warrior once, while their battle is still open', () => {
+  it('put the weapon on its warrior once, as soon as it is played', () => {
     const equips = lesson.steps.flatMap((s) =>
       s.kind === 'opponent' ? s.actions.flatMap((a) => (a.type === 'equip' ? [[s.id, a.weapon.name, a.on.name]] : [])) : [],
     );
-    expect(equips).toEqual([['keep-weapon', "Ehud's Dagger", 'Samson']]);
+    expect(equips).toEqual([['wield-weapon', "Ehud's Dagger", 'Samson']]);
     const ids = lesson.steps.map((s) => s.id);
-    expect(ids.slice(ids.indexOf('win-2'), ids.indexOf('soul-2') + 1)).toEqual(['win-2', 'keep-weapon', 'soul-2']);
+    expect(ids.slice(ids.indexOf('play-weapon'), ids.indexOf('choose-target') + 1)).toEqual(['play-weapon', 'wield-weapon', 'choose-target']);
+    expect(ids.indexOf('wield-weapon')).toBeLessThan(ids.indexOf('win-2'));
   });
 
   // The site owner's review of the first lesson (2026-11-27): a turn change
@@ -346,10 +399,11 @@ describe('band-and-negate lesson: the steps', () => {
 
   // The site owner's review (2026-11-27): the lesson stops when the opponent
   // has put characters in its territory, as it does before they end a turn.
-  it('wait for Next after the opponent puts characters in its territory, and nowhere else but a turn\'s end', () => {
+  it('wait for Next after the opponent puts a card in its territory, and nowhere else but a turn\'s end', () => {
     const waits = lesson.steps.flatMap((s) => (s.kind === 'opponent' && s.waitForNext ? [[s.id, s.waitForNext]] : []));
     expect(waits).toEqual([
-      ['opp-prepares', 'after'], ['opp-ends-2', 'before'], ['opp-ends-4', 'before'], ['opp-waits', 'after'], ['opp-ends-6', 'before'],
+      ['opp-prepares', 'after'], ['opp-ends-2', 'before'], ['opp-plays-dominant', 'after'], ['opp-ends-4', 'before'],
+      ['opp-waits', 'after'], ['opp-ends-6', 'before'],
     ]);
     for (const step of lesson.steps) {
       if (step.kind !== 'opponent') continue;
@@ -370,6 +424,10 @@ describe('band-and-negate lesson: the steps', () => {
         : [],
     );
     const typeOf = (name: string) => decks[1].find((c) => c.name === name)!.type;
+    // Its Dominant is in play only for a moment, beside the Heroes and clear of every character.
+    const dominant = placed.splice(placed.findIndex((p) => typeOf(p.name) === 'Dominant'), 1)[0];
+    expect(dominant.name).toBe('Angel of the Lord');
+    for (const p of placed) expect(Math.abs(p.x - dominant.x), p.name).toBeGreaterThan(0.0799);
     expect(placed.map((p) => [p.name, typeOf(p.name)])).toEqual([
       ['Joab', 'Hero'], ['Hushai', 'Hero'], ['The Twelve-Fingered Giant', 'Evil Character'], ['Philistine Governors', 'Evil Character'],
     ]);
@@ -395,7 +453,7 @@ describe('band-and-negate lesson: the steps', () => {
     );
     expect(arranged.map(([card]) => card)).toEqual([
       '0:Deborah the Judge', '0:Samson', '0:Egyptian Archer', '0:Egyptian Charioteers',
-      '1:The Twelve-Fingered Giant', "0:Pharaoh's Horsemen", '0:Gideon',
+      '1:The Twelve-Fingered Giant', '0:Gideon',
     ]);
     // No two cards of one seat are sent within a card's width of each other
     // across the territory, whichever row they are in: a phone's territory is
@@ -435,11 +493,12 @@ describe('band-and-negate lesson: the steps', () => {
 
   // The banner over the battle: the table's own line everywhere but the four
   // places something other than the numbers decides who may play.
-  it('give their own banner line to the nine steps that need one, short enough for a phone', () => {
+  it('give their own banner line to the ten steps that need one, short enough for a phone', () => {
     const banners = lesson.steps.filter((s) => s.banner !== undefined).map((s) => [s.id, s.banner]);
     expect(banners).toEqual([
       ['opp-passes', 'Initiative: You (they passed)'],
       ['end-stalemate', 'Initiative: You (they passed)'],
+      ['wield-weapon', "Ehud's Dagger: you choose"],
       ['choose-target', "Ehud's Dagger: you choose"],
       ['discard-target', "Ehud's Dagger: you choose"],
       ['weapon-again', "Ehud's Dagger: you choose"],
@@ -451,10 +510,12 @@ describe('band-and-negate lesson: the steps', () => {
     for (const [id, banner] of banners) expect(banner!.length, id).toBeLessThanOrEqual(30);
   });
 
-  it('name the two characters an ability takes out of a battle', () => {
+  it('name the characters an ability takes out of a battle', () => {
     expect(lesson.steps.filter((s) => s.leavesBattleByAbility).map((s) => [s.id, s.leavesBattleByAbility!.map((r) => r.name)])).toEqual([
       ['band-undone', ['Samson']],
-      ['discard-target', ['Philistine Charioteers']],
+      ['dominant-discards', ["Pharaoh's Horsemen"]],
+      // One of the two, as the learner chooses.
+      ['discard-target', ['Philistine Charioteers', 'Philistine Archer']],
     ]);
   });
 });
@@ -462,12 +523,20 @@ describe('band-and-negate lesson: the steps', () => {
 describe('band-and-negate lesson: Tim\'s lines', () => {
   const steps = [...lesson.steps, { id: 'stopped', kind: 'say', bubbles: [lesson.stopped] } as Step];
 
+  // Lines the site owner wrote himself (2026-11-28), kept word for word. As
+  // in the first lesson, such a line may run a little over the cap.
+  const OWNERS_LINES = [
+    "Let's run the banding chain out again since it worked so well last time. Put Deborah the Judge into battle, from your territory this time.",
+  ];
+
   it('are one or two short sentences', () => {
+    const all = steps.flatMap(linesOf);
+    for (const line of OWNERS_LINES) expect(all).toContain(line);
     for (const step of steps) {
       for (const line of linesOf(step)) {
         const sentences = line.split(/[.!?]+(?:\s|$)/).filter((s) => s.trim() !== '');
-        expect(sentences.length, `${step.id}: ${line}`).toBeLessThanOrEqual(2);
-        expect(line.length, `${step.id}: ${line}`).toBeLessThanOrEqual(125);
+        if (!OWNERS_LINES.includes(line)) expect(sentences.length, `${step.id}: ${line}`).toBeLessThanOrEqual(2);
+        expect(line.length, `${step.id}: ${line}`).toBeLessThanOrEqual(OWNERS_LINES.includes(line) ? 140 : 125);
       }
     }
   });
@@ -500,7 +569,7 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
     for (const step of steps) {
       if (step.kind === 'complete') continue;
       const lines = step.kind === 'do'
-        ? [step.bubble, ...step.notThatOne.map((text) => ({ ...step.bubble, text }))]
+        ? [step.bubble, ...[...step.notThatOne, ...(step.notThisCard ?? []).map((n) => n.line)].map((text) => ({ ...step.bubble, text }))]
         : bubblesOf(step);
       for (const b of lines) {
         if (![...names, ...shortNames].some((n) => b.text.includes(n))) continue;
@@ -564,6 +633,46 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
     expect(text('block-fast')).not.toMatch(/They win/);
     // Samson is sent, and any Hero could be.
     expect(text('turn-7')).toContain('So send Samson again, even though you could attack with any of your Heroes.');
+    // Round two (2026-11-28).
+    expect(text('play-strength')).toContain('Strength matches the brigade of Deborah: put it into battle with her.');
+    expect(text('their-band')).toContain("He probably doesn't want to band to The Twelve-Fingered Giant, since that would undo his own band.");
+    expect(text('their-band')).not.toMatch(/not in this battle/);
+    for (const step of lesson.steps) {
+      for (const line of linesOf(step)) expect(line, step.id).not.toMatch(/safe only while an Evil Weapon/);
+    }
+  });
+
+  // The site owner (2026-11-28): "when asahel attacks, can they play angel of
+  // the lord dominant to discard our blocker? Seems like a good time to teach
+  // them that trick."
+  it('have the opponent play Angel of the Lord on turn 4, and the learner give up a soul', () => {
+    const ids = lesson.steps.map((s) => s.id);
+    expect(ids.slice(ids.indexOf('opp-attacks-2'), ids.indexOf('turn-5'))).toEqual([
+      'opp-attacks-2', 'read-fast', 'block-fast', 'use-ability', 'numbers-fast',
+      'opp-plays-dominant', 'dominant-discards', 'dominant-lesson', 'concede', 'give-soul', 'opp-ends-4',
+    ]);
+    const text = (id: string) => bubblesOf(lesson.steps.find((s) => s.id === id)!).map((b) => b.text).join(' ');
+    // The card is read out, word for word, before it is used.
+    expect(text('opp-plays-dominant')).toContain('under its picture it says: Discard an Evil Character.');
+    // What the first lesson taught, now seen from the other side.
+    expect(text('dominant-lesson')).toMatch(/a Dominant can be played at any time/);
+    expect(text('dominant-lesson')).toMatch(/your opponent has Dominants too/);
+    expect(text('dominant-lesson')).toMatch(/a Hero who is not blocked rescues a Lost Soul/);
+    const actions = (id: string) => {
+      const step = lesson.steps.find((s) => s.id === id)!;
+      if (step.kind !== 'opponent') throw new Error(`${id} is an opponent step`);
+      return step.actions;
+    };
+    expect(actions('opp-plays-dominant')).toEqual([{ type: 'playToTerritory', card: { seat: 1, name: 'Angel of the Lord' }, at: { x: 0.6, y: 0.3 } }]);
+    // The Horsemen first, then the Dominant itself.
+    expect(actions('dominant-discards')).toEqual([
+      { type: 'discard', card: { seat: 0, name: "Pharaoh's Horsemen" } },
+      { type: 'discard', card: { seat: 1, name: 'Angel of the Lord' } },
+    ]);
+    const give = lesson.steps.find((s) => s.id === 'give-soul')!;
+    if (give.kind !== 'do') throw new Error('give-soul is a do step');
+    expect(give.allow).toEqual({ controls: ['soul-chooser'] });
+    expect(give.expect).toEqual([{ type: 'souls', seat: 1, count: 1 }]);
   });
 
   // The learner may play a card as soon as it is ringed, if the next step asks
@@ -585,16 +694,26 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
   // keeping one, the ability happening again, and where it may find a target.
   it('teach that a warrior keeps a weapon, and that its ability happens again when he next enters battle', () => {
     const text = (id: string) => bubblesOf(lesson.steps.find((s) => s.id === id)!).map((b) => b.text).join(' ');
-    expect(text('weapon-class')).toMatch(/small shield.*marks a weapon/);
-    expect(text('weapon-class')).toMatch(/Samson has a shield icon too, which makes him a warrior/);
-    expect(text('keep-weapon')).toMatch(/stays with Samson, not in the discard pile/);
-    expect(text('keep-weapon')).toMatch(/When he next enters battle with it, its ability happens again/);
+    // The icons are drawn in the lines that teach them.
+    const { weapon, warrior, goodEnhancement, evilEnhancement } = LINE_ICONS;
+    expect(text('wield-weapon')).toContain(`Ehud's Dagger is a weapon ${weapon.char}, so Samson carries it`);
+    expect(text('weapon-class')).toContain(`this icon ${weapon.char} marks a weapon`);
+    expect(text('weapon-class')).toContain(`Samson has this icon ${warrior.char}, which makes him a warrior`);
+    expect(text('weapon-class')).toMatch(/A warrior may keep one weapon when the battle ends/);
+    expect(text('keep-weapon')).toMatch(/Samson took Ehud's Dagger home with him/);
+    expect(text('keep-weapon')).toMatch(/When he next enters battle carrying it, its ability happens again/);
+    // So are the enhancement icons, the first time each kind is named.
+    const all = lesson.steps.flatMap(linesOf);
+    expect(all.find((line) => line.includes(goodEnhancement.char))).toMatch(/two good enhancements/);
+    expect(all.find((line) => line.includes(evilEnhancement.char))).toMatch(/Sword, an evil enhancement/);
     // Turn 7 shows it, reading the ability out again.
     expect(text('weapon-again')).toContain('its ability happens again: Discard an evil character.');
     expect(text('weapon-again')).toMatch(/any Evil Character in play: in battle or in a territory/);
     // The other two weapons are called weapons too.
-    expect(text('opp-plays-sword')).toMatch(/Sword, an evil weapon/);
-    expect(text('one-weapon')).toMatch(/A warrior keeps only one weapon, so The Sword of Gideon was discarded/);
+    expect(text('opp-plays-sword')).toContain(`and a weapon ${weapon.char}`);
+    // A warrior keeps one, and which one is the player's choice.
+    expect(text('one-weapon')).toContain(`A warrior keeps one weapon ${weapon.char}, and you choose which.`);
+    expect(text('one-weapon')).toContain("Here we keep Ehud's Dagger, so The Sword of Gideon is discarded.");
     // The second use comes before any block: nothing between Samson entering and the Giant's discard.
     const ids = lesson.steps.map((s) => s.id);
     expect(ids.slice(ids.indexOf('attack-last'), ids.indexOf('opp-blocks-last') + 1)).toEqual([

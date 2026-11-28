@@ -51,7 +51,7 @@ import type {
   TableSnapshot,
   ZoneRef,
 } from '../lessons/types';
-import { freeBattleSlot, isStackedInBattle } from './battleSlots';
+import { freeBattleSlot, isStackedInBattle, overlapsInBattle } from './battleSlots';
 import type { DriverAction, DriverFailure, RepairAction, TablePos } from './opponentDriver';
 
 /** Cards drawn at the start of every turn but the first. */
@@ -85,6 +85,8 @@ export interface LessonProgress {
   nextTapped: boolean;
   /** Off-script attempts on this step. Picks the "not that one" line. */
   missCount: number;
+  /** The card the last off-script attempt was on, when it was on a card. Picks a step's `notThisCard` line. */
+  missCardId?: string;
   baseline: Baseline | null;
   /** Set when a scripted call was rejected. The lesson is stopped. */
   failure: DriverFailure | null;
@@ -141,9 +143,13 @@ export function nextBubble(lesson: Lesson, progress: LessonProgress): LessonProg
   return atStep(progress.stepIndex + 1);
 }
 
-/** The learner tried something the gate refused. Tim says the next "not that one" line. */
-export function noteMiss(progress: LessonProgress): LessonProgress {
-  return { ...progress, missCount: progress.missCount + 1 };
+/**
+ * The learner tried something the gate refused. Tim says the next "not that
+ * one" line, or the step's own line for `cardId` (the card that was tried)
+ * when it has one.
+ */
+export function noteMiss(progress: LessonProgress, cardId?: string): LessonProgress {
+  return { ...progress, missCount: progress.missCount + 1, missCardId: cardId };
 }
 
 /**
@@ -298,6 +304,8 @@ function isMet(expectation: Expectation, table: TableSnapshot, cards: CardIndex)
       return table.battleState === (expectation.state === 'none' ? '' : expectation.state);
     case 'souls':
       return soulsRedeemed(table, expectation.seat) === expectation.count;
+    case 'anyOf':
+      return expectation.of.some((e) => isMet(e, table, cards));
   }
 }
 
@@ -520,10 +528,10 @@ function wrongSideRepairs(step: DoStep, table: TableSnapshot, cards: CardIndex):
 }
 
 /**
- * A card the step wanted in battle that the learner put on top of another
- * card of their side (a tap on the same spot twice, or a drop onto the hero
- * it is played on). It is slid to a free place beside the others, so every
- * card in battle can be read.
+ * A card the step wanted in battle that the learner put over another card of
+ * their side: on top of it (a tap on the same spot twice), or across its
+ * corner (a drop onto the hero it is played on). It is slid to a free place
+ * beside the others, so every card in battle can be read.
  */
 function stackedRepairs(step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
   const repairs: RepairAction[] = [];
@@ -533,7 +541,7 @@ function stackedRepairs(step: DoStep, table: TableSnapshot, cards: CardIndex): R
     // A weapon attached to its warrior lies on him on purpose.
     if (!c || c.zone !== 'battle' || c.posX === null || c.attachedTo) continue;
     const others = battleNeighbours(c, table);
-    if (!isStackedInBattle(c.posX, others, table.battleCardRelW)) continue;
+    if (!overlapsInBattle(c.posX, others, table.battleCardRelW)) continue;
     const slot = freeBattleSlot(others, table.battleCardRelW);
     // A side with no room left overlaps whatever is done: the card stays put.
     if (isStackedInBattle(slot.x, others, table.battleCardRelW)) continue;
@@ -709,9 +717,15 @@ function earlyDoStep(lesson: Lesson, step: SayStep, progress: LessonProgress): D
   return ringed ? next : null;
 }
 
-function doBubble(step: DoStep, missCount: number): Bubble {
-  if (missCount === 0 || step.notThatOne.length === 0) return step.bubble;
-  const text = step.notThatOne[(missCount - 1) % step.notThatOne.length];
+function doBubble(step: DoStep, progress: LessonProgress, cards: CardIndex): Bubble {
+  const { missCount, missCardId } = progress;
+  if (missCount === 0) return step.bubble;
+  // The card that was tried may have a line of its own.
+  const own = missCardId === undefined
+    ? undefined
+    : (step.notThisCard ?? []).find((n) => cards.get(refKey(n.card.seat, n.card.name))?.id === missCardId);
+  if (!own && step.notThatOne.length === 0) return step.bubble;
+  const text = own ? own.line : step.notThatOne[(missCount - 1) % step.notThatOne.length];
   return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview };
 }
 
@@ -766,7 +780,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   const bubbleFor = (p: LessonProgress): Bubble =>
     step.kind === 'say'
       ? step.bubbles[Math.min(p.bubbleIndex, step.bubbles.length - 1)]
-      : doBubble(step, p.missCount);
+      : doBubble(step, p, cards);
   const show = (p: LessonProgress, more: Partial<RunnerOutput> = {}): Evaluation => {
     const bubble = bubbleFor(p);
     return settled(

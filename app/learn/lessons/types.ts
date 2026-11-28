@@ -164,7 +164,9 @@ export type Expectation =
   | { type: 'turn'; seat: Seat }
   | { type: 'battle'; state: 'none' | 'active' | 'awaiting-soul' }
   /** `seat` has exactly `count` souls in its Land of Redemption. */
-  | { type: 'souls'; seat: Seat; count: number };
+  | { type: 'souls'; seat: Seat; count: number }
+  /** Any one of these is enough: a step where the learner chooses between cards. */
+  | { type: 'anyOf'; of: Expectation[] };
 
 /** One card the learner may pick up, where it must be, and where it may go. */
 export interface AllowedMove {
@@ -282,6 +284,12 @@ export interface DoStep extends StepBase {
   expect: Expectation[];
   /** Two or three short lines for when the learner tries something else. */
   notThatOne: string[];
+  /**
+   * A line of its own for one wrong card: said, in place of the next "not
+   * that one" line, when the card the learner tried to pick up is this one.
+   * For a card that is a fair thing to try, and wants its own answer.
+   */
+  notThisCard?: Array<{ card: CardRef; line: string }>;
   /**
    * Cards the learner draws from their own deck during this step, because a
    * card's ability says so. The step allows the `draw` control and expects the

@@ -18,25 +18,29 @@
 //   3  learner   Deborah and Samson again. The Twelve-Fingered Giant
 //                negates the band: Samson goes home. Strength makes a
 //                stalemate, the opponent passes, the learner ends it.
-//   4  opponent  Asahel attacks. Pharaoh's Horsemen block, draw two, win.
+//   4  opponent  Asahel attacks. Pharaoh's Horsemen block and draw two. The
+//                opponent plays Angel of the Lord and discards them, so
+//                Asahel is not blocked: the learner gives up a soul.       1 / 1
 //   5  learner   Samson alone. Philistine Archer bands to Philistine
 //                Charioteers: a stalemate the learner may break. Ehud's
-//                Dagger discards the Charioteers. It is a weapon and Samson
-//                is a warrior, so he keeps it when the battle ends.        2 / 0
+//                Dagger goes on Samson as it is played, and discards the
+//                Archer or the Charioteers, as the learner chooses. It is
+//                a weapon and Samson is a warrior, so he keeps it.         2 / 1
 //                Nine cards in hand: Gideon goes to the territory.
 //   6  opponent  Philistine Governors to their territory. No attack.
 //   7  learner   Son of God is drawn and held. Samson attacks carrying the
 //                Dagger, and its ability happens again: the Giant, in their
 //                territory, is discarded. The Governors block with Sword,
-//                aimed at Samson. The Sword of Gideon negates it.          3 / 0
-//                Son of God rescues the fourth soul.                       4 / 0
+//                aimed at Samson. The Sword of Gideon negates it.          3 / 1
+//                Son of God rescues the fourth soul.                       4 / 1
 //
 // Every new idea comes round more than once. A band: the learner attacking,
 // the learner blocking, undone, and done by the opponent. Negate: done to the
 // learner, then by the learner. A stalemate: one the opponent may play in and
 // passes, then one the learner may play in and breaks. A negated card that
 // keeps its numbers: Deborah, then Sword. A weapon's ability: when it is
-// played, and again when its warrior next enters battle.
+// played, and again when its warrior next enters battle. A Dominant: the
+// opponent's on turn 4, the learner's on turn 7.
 //
 // Weapons, checked against the official rules (REG 11.1; page numbers are the
 // ones printed on the pages):
@@ -48,9 +52,11 @@
 //     weapon class Enhancement may be equipped with an unequipped weapon
 //     class Enhancement in battle - current controller's choice. Discard all
 //     Enhancements in battle that are not placed or equipped." (Battle
-//     Resolution, step 7, p. 95.) So the Dagger is put on Samson while the
-//     battle is still open (`keep-weapon`), and on turn 7 The Sword of Gideon
-//     is discarded: Samson is carrying a weapon already.
+//     Resolution, step 7, p. 95.) The table shows a weapon its warrior
+//     carries tucked in behind him, so the script puts the Dagger on Samson
+//     as soon as it is played (`wield-weapon`) and it goes home with him.
+//     On turn 7 The Sword of Gideon is discarded: Samson is carrying a weapon
+//     already, and which of the two he keeps is his player's choice.
 //   - "An Enhancement is used by a character when ... the Enhancement is
 //     equipped to a character that enters battle ... When an Enhancement is
 //     used by a character, the special ability on it activates" (Used By,
@@ -85,7 +91,8 @@
 // Abilities are not carried out by the table. The learner or the script acts
 // each one out with ordinary moves: a step marked `abilityEffect` is the
 // script doing what a card or a rule says (Samson sent home, a "Negated"
-// stamp, the Dagger put on Samson).
+// stamp, the Dagger put on Samson). One step is the learner's own choice:
+// which of two blockers the Dagger discards.
 //
 // The table works the banner over a battle out from the numbers alone. Four
 // times here something other than the numbers decides who may play, and those
@@ -105,6 +112,7 @@ import {
 } from '../types';
 import {
   ABISHAI,
+  ANGEL_OF_THE_LORD,
   ASAHEL,
   BENAIAH,
   COME_AND_FIGHT,
@@ -175,6 +183,9 @@ const OPPONENT: Seat = 1;
 //     alone. Tall Egyptian comes on the turn 3 draw for that reason.
 //   - Turn 3: Strength is the learner's only gold enhancement (no Ehud's
 //     Dagger), and the opponent holds no black enhancement, so it passes.
+//   - Turn 4: the opponent draws Angel of the Lord, its only Dominant, and
+//     plays it that turn. It holds none on turn 1, when BaboonyTim says it has
+//     nothing to help Goliath. The learner has a Lost Soul to give up.
 //   - Turn 5: Ehud's Dagger is the learner's only gold enhancement. A second
 //     one would win the battle by the numbers and the ability would teach
 //     nothing. The opponent holds no black enhancement.
@@ -212,13 +223,13 @@ const OPPONENT_DECK: LessonCard[] = [
   // Turn 2: a soul, and the Giant who negates bands.
   LOST_SOUL_PRISONER,
   TWELVE_FINGERED_GIANT, DAVID, LAHMI,
-  // Turn 4: the pair that bands.
-  PHILISTINE_ARCHER, PHILISTINE_CHARIOTEERS, ISHBIBENOB,
+  // Turn 4: the Dominant it plays that turn, and the pair that bands on turn 5.
+  PHILISTINE_ARCHER, PHILISTINE_CHARIOTEERS, ANGEL_OF_THE_LORD,
   // Turn 6: the fourth soul, Sword and the Governors.
   LOST_SOUL_CAPTIVE,
   SWORD, PHILISTINE_GOVERNORS, JONATHAN,
   // Never drawn.
-  LOST_SOUL_SHEPHERDS, ELHANAN, COME_AND_FIGHT, NO_BLACKSMITHS,
+  LOST_SOUL_SHEPHERDS, ELHANAN, ISHBIBENOB, COME_AND_FIGHT, NO_BLACKSMITHS,
 ];
 
 // ---------------------------------------------------------------------------
@@ -237,8 +248,14 @@ const atBanner: LessonTarget = { kind: 'battleBanner' };
 
 const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef): Bubble => ({ text, mood, pointAt, preview });
 
-// The icon printed in a Hero's corner box, drawn in the line where it is named.
+// The icons printed on the cards, drawn in the line where each is named: the
+// cross in a Hero's corner box, the icon in a good or an evil enhancement's,
+// and the shield under the corner box of a weapon and of a warrior.
 const CROSS = LINE_ICONS.hero.char;
+const GOOD_ENH = LINE_ICONS.goodEnhancement.char;
+const EVIL_ENH = LINE_ICONS.evilEnhancement.char;
+const WEAPON = LINE_ICONS.weapon.char;
+const WARRIOR = LINE_ICONS.warrior.char;
 
 const myHand = { zone: 'hand', seat: LEARNER } as const;
 const myTerritory = { zone: 'territory', seat: LEARNER } as const;
@@ -278,6 +295,7 @@ const philistineArcher = theirs(PHILISTINE_ARCHER);
 const philistineCharioteers = theirs(PHILISTINE_CHARIOTEERS);
 const governors = theirs(PHILISTINE_GOVERNORS);
 const sword = theirs(SWORD);
+const angel = theirs(ANGEL_OF_THE_LORD);
 // The order the opponent's souls leave in. The fourth is taken with Son of God.
 const theirFirstSoul = theirs(LOST_SOUL_WIDOW);
 const theirSecondSoul = theirs(LOST_SOUL_LOST_BOY);
@@ -310,6 +328,9 @@ const THEIR_EVIL_ROW = [
   { x: 0.33, y: 0.63 },
   { x: 0.24, y: 0.63 },
 ];
+// Where the opponent sets its Dominant down for the moment it is in play: in
+// line with its Heroes, on the far side of them from its Evil Characters.
+const THEIR_DOMINANT_SPOT = { x: 0.6, y: 0.3 };
 
 // The learner's territory is kept in two rows, the way the first lesson keeps
 // it: Heroes along the top (where a card back from battle lands) and Evil
@@ -331,7 +352,6 @@ const HERO_ROW = [
 const EVIL_ROW = [
   { x: 0.33, y: 0.45 },
   { x: 0.42, y: 0.45 },
-  { x: 0.51, y: 0.45 },
 ];
 
 // The opponent's second place in battle, one card out from the first (which
@@ -454,7 +474,7 @@ export const bandAndNegateLesson: Lesson = {
       id: 'numbers-band',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Last time Samson needed two enhancements to beat Goliath. With a friend he needs none.', atTotals, goliath),
+        tim('happy', `Last time Samson needed two good enhancements ${GOOD_ENH} to beat Goliath. With a friend he needs none.`, atTotals, goliath),
         tim('happy', 'Your 14 beats his toughness of 12, and his 12 cannot beat your 14.', atTotals),
         // The site owner's review (2026-11-27): Goliath blocks only to be
         // defeated, so BaboonyTim says as much.
@@ -580,7 +600,8 @@ export const bandAndNegateLesson: Lesson = {
       id: 'attack-again',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'The band beat Goliath, so let us send it again. Put Deborah the Judge into battle, from your territory this time.', atCard(deborah)),
+      // The site owner's line, word for word (2026-11-28).
+      bubble: tim('question', "Let's run the banding chain out again since it worked so well last time. Put Deborah the Judge into battle, from your territory this time.", atCard(deborah)),
       allow: { moves: [{ card: deborah, from: myTerritory, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: deborah, side: LEARNER }],
       notThatOne: [
@@ -636,7 +657,7 @@ export const bandAndNegateLesson: Lesson = {
     {
       id: 'play-strength',
       kind: 'do',
-      bubble: tim('question', 'You are losing, so the initiative is yours. Strength is gold like Deborah: put it into battle with her.', atCard(strength)),
+      bubble: tim('question', 'You are losing, so the initiative is yours. Strength matches the brigade of Deborah: put it into battle with her.', atCard(strength)),
       allow: { moves: [{ card: strength, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: strength, side: LEARNER }],
       notThatOne: [
@@ -697,9 +718,9 @@ export const bandAndNegateLesson: Lesson = {
       notThatOne: END_TURN_NOT,
     },
 
-    // --- Turn 4, opponent: a quick turn with the first lesson's ideas --------
+    // --- Turn 4, opponent: a Dominant takes the learner's blocker --------------
     // The Horsemen's two cards are what make the learner's hand nine at the
-    // end of turn 5.
+    // end of turn 5, and they are drawn before the Horsemen are discarded.
     {
       id: 'opp-attacks-2',
       kind: 'opponent',
@@ -747,20 +768,63 @@ export const bandAndNegateLesson: Lesson = {
       ],
     },
     {
-      id: 'opp-loses-2',
-      kind: 'opponent',
-      bubble: tim('happy', "Your 7 beats Asahel's toughness of 4, so the rescue fails. And you hold two new cards.", undefined, asahel),
-      actions: [
-        { type: 'discard', card: asahel },
-        { type: 'concedeBattle', as: 'attacker' },
-        // The Horsemen join the other blockers in their row.
-        { type: 'arrange', card: horsemen, at: EVIL_ROW[2] },
+      id: 'numbers-fast',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "Two new cards. And your Horsemen's 7 beats Asahel's toughness of 4, while his 4 cannot beat their 6.", atTotals, horsemen),
       ],
+    },
+    {
+      // The site owner (2026-11-28): "can they play angel of the lord dominant
+      // to discard our blocker? Seems like a good time to teach them that
+      // trick." The line reads the card out and waits for Next, so it is read
+      // before the Horsemen go.
+      id: 'opp-plays-dominant',
+      kind: 'opponent',
+      bubble: tim('surprised', 'They play Angel of the Lord! It is a Dominant, and under its picture it says: Discard an Evil Character.', undefined, angel),
+      actions: [{ type: 'playToTerritory', card: angel, at: THEIR_DOMINANT_SPOT }],
+      waitForNext: 'after',
+    },
+    {
+      // The opponent carries out its own card: it chooses the target, and the
+      // Dominant is discarded once it has been played, as Son of God is.
+      id: 'dominant-discards',
+      kind: 'opponent',
+      leavesBattleByAbility: [horsemen],
+      bubble: tim('sad', 'They choose your Horsemen, who go to your discard pile. Then Angel of the Lord is discarded too.', undefined, horsemen),
+      actions: [
+        { type: 'discard', card: horsemen },
+        { type: 'discard', card: angel },
+      ],
+    },
+    {
+      id: 'dominant-lesson',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'Remember, a Dominant can be played at any time. And your opponent has Dominants too!', undefined, angel),
+        tim('sad', 'Now nobody blocks Asahel, and a Hero who is not blocked rescues a Lost Soul.', atCard(asahel)),
+      ],
+    },
+    {
+      id: 'concede',
+      kind: 'do',
+      bubble: tim('question', 'Asahel won, so say so. Choose Battle Lost.', atControl('battle-lost'), asahel),
+      allow: { controls: ['battle-lost'] },
+      expect: [{ type: 'battle', state: 'awaiting-soul' }],
+      notThatOne: ['Not that. Choose Battle Lost, beside the battle zone.', 'Asahel won this battle. Choose Battle Lost to say so.'],
+    },
+    {
+      id: 'give-soul',
+      kind: 'do',
+      bubble: tim('question', 'This time you are losing a soul, so you choose. Pick a Lost Soul to give up.', atControl('soul-chooser')),
+      allow: { controls: ['soul-chooser'] },
+      expect: [{ type: 'souls', seat: OPPONENT, count: 1 }],
+      notThatOne: ['Pick one of your Lost Souls to give up.', 'Any one of your Lost Souls will do. They are all worth the same.'],
     },
     {
       id: 'opp-ends-4',
       kind: 'opponent',
-      bubble: tim('happy', THEY_END_TURN),
+      bubble: tim('sad', 'Your opponent has a soul now, and they end their turn.', atZone('land-of-redemption', OPPONENT)),
       actions: [{ type: 'endTurn' }],
       waitForNext: 'before',
     },
@@ -784,19 +848,22 @@ export const bandAndNegateLesson: Lesson = {
       notThatOne: SAMSON_FROM_TERRITORY_NOT,
     },
     {
+      // The Archer, who does the banding, takes the place nearest the middle,
+      // and the Charioteers the place outside him (the site owner, 2026-11-28).
       id: 'opp-band-blocks',
       kind: 'opponent',
-      bubble: tim('surprised', 'They block with Philistine Archer, and it bands to Philistine Charioteers! Both came from their hand.', undefined, philistineArcher),
+      bubble: tim('surprised', 'They block with Philistine Archer, who says: May band to a Philistine. Philistine Charioteers join him, both from their hand!', undefined, philistineArcher),
       actions: [
-        { type: 'block', character: philistineArcher, at: THEIR_OUTER_PLACE },
-        { type: 'block', character: philistineCharioteers },
+        { type: 'block', character: philistineArcher },
+        { type: 'block', character: philistineCharioteers, at: THEIR_OUTER_PLACE },
       ],
     },
     {
       id: 'their-band',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Philistine Archer says: May band to a Philistine. The Giant is not in this battle, so he cannot undo it.', atCard(philistineArcher)),
+        // The site owner's sentence (2026-11-28), with the card's name as printed.
+        tim('happy', "He probably doesn't want to band to The Twelve-Fingered Giant, since that would undo his own band.", atCard(giant)),
         tim('happy', 'Together they are 9 / 13, and Samson is 10 / 10. Neither side can beat the other, so it is a stalemate.', atTotals, philistineCharioteers),
         tim('happy', 'They played the last card, so the initiative is yours.', atBanner),
       ],
@@ -824,42 +891,74 @@ export const bandAndNegateLesson: Lesson = {
       ],
     },
     {
+      // The script puts the Dagger on Samson the moment it is played, the way
+      // the table shows a weapon its warrior carries: tucked in behind him,
+      // wherever the learner set it down (the site owner, 2026-11-28: left
+      // where it was dropped, on Samson's corner, it "looks really weird").
+      // By the rules it becomes his to keep when the battle ends (see the top
+      // of this file); attached now, it goes home with him then.
+      id: 'wield-weapon',
+      kind: 'opponent',
+      abilityEffect: true,
+      banner: YOU_CHOOSE,
+      bubble: tim('happy', `Ehud's Dagger is a weapon ${WEAPON}, so Samson carries it: it tucks in behind him.`, atCards(samson, dagger), dagger),
+      actions: [{ type: 'equip', weapon: dagger, on: samson }],
+    },
+    {
       // The numbers say a stalemate with the opponent to play, while the
       // learner is carrying out the Dagger's ability.
       id: 'choose-target',
       kind: 'say',
       banner: YOU_CHOOSE,
       bubbles: [
-        tim('happy', "Whoever plays a card chooses its target, so the choice is yours.", atCard(dagger)),
-        tim('happy', "Philistine Charioteers are safe only while an Evil Weapon is in battle. Ehud's Dagger is a good one.", atCard(philistineCharioteers)),
+        tim('happy', "Whoever plays a card chooses its target, so the choice is yours. Samson's 12 beats either of them alone.", atCards(philistineArcher, philistineCharioteers), dagger),
       ],
     },
     {
+      // The learner's own choice (the site owner, 2026-11-28): either of the
+      // two in battle. Samson's 12 beats the Archer's toughness of 5 and the
+      // Charioteers' 8, and neither one's strength (3, 6) beats his 10, so the
+      // battle is won whichever is left. The Giant in their territory is a
+      // fair thing to try (the Dagger's words would allow it), and it has a
+      // line of its own; turn 7 is when he goes.
       // Either discard pile is allowed: on a phone the learner's own side is
       // offered first, and a discarded card goes to its owner's pile anyway.
       id: 'discard-target',
       kind: 'do',
       banner: YOU_CHOOSE,
-      leavesBattleByAbility: [philistineCharioteers],
-      bubble: tim('question', "Samson's 12 beats either of them alone. Put the bigger one, Philistine Charioteers, in your opponent's discard pile.", atCard(philistineCharioteers)),
+      leavesBattleByAbility: [philistineCharioteers, philistineArcher],
+      bubble: tim('question', "Choose Philistine Archer or Philistine Charioteers, and put that card in your opponent's discard pile.", atCards(philistineArcher, philistineCharioteers), dagger),
       allow: {
         moves: [
-          { card: philistineCharioteers, from: theirBattleSide, to: { zone: 'discard', seat: OPPONENT } },
-          { card: philistineCharioteers, from: theirBattleSide, to: { zone: 'discard', seat: LEARNER } },
+          { card: philistineCharioteers, from: theirBattleSide, to: theirDiscard },
+          { card: philistineCharioteers, from: theirBattleSide, to: myDiscard },
+          { card: philistineArcher, from: theirBattleSide, to: theirDiscard },
+          { card: philistineArcher, from: theirBattleSide, to: myDiscard },
         ],
       },
-      expect: [{ type: 'cardInZone', card: philistineCharioteers, zone: 'discard', seat: OPPONENT }],
+      expect: [
+        {
+          type: 'anyOf',
+          of: [
+            { type: 'cardInZone', card: philistineCharioteers, zone: 'discard', seat: OPPONENT },
+            { type: 'cardInZone', card: philistineArcher, zone: 'discard', seat: OPPONENT },
+          ],
+        },
+      ],
       notThatOne: [
-        "Not quite. Take Philistine Charioteers out of the battle and put them in your opponent's discard pile.",
-        "A discarded card goes to its owner's pile. Put Philistine Charioteers in your opponent's discard pile.",
-        "Try again. Philistine Charioteers, from the battle to your opponent's discard pile.",
+        "Not quite. Put Philistine Archer or Philistine Charioteers in your opponent's discard pile.",
+        "A discarded card goes to its owner's pile. Put Philistine Archer or Philistine Charioteers in your opponent's.",
+        "Try again. Philistine Archer or Philistine Charioteers, from the battle to your opponent's discard pile.",
+      ],
+      notThisCard: [
+        { card: giant, line: 'Leave the Giant for later and focus on winning this battle. Discard Philistine Archer or Philistine Charioteers.' },
       ],
     },
     {
       id: 'numbers-weapon',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Now it is Samson, 12 / 10, against the Archer, 3 / 5. The numbers could not win this battle, but the ability did.', atTotals, philistineArcher),
+        tim('happy', "Samson's 12 beats the one that is left, which cannot beat his 10. The numbers could not win this battle, but the ability did.", atTotals, samson),
       ],
     },
     {
@@ -869,8 +968,8 @@ export const bandAndNegateLesson: Lesson = {
       id: 'weapon-class',
       kind: 'say',
       bubbles: [
-        tim('happy', "Look under the corner box of Ehud's Dagger: a small shield. That icon marks a weapon.", atCard(dagger)),
-        tim('happy', 'Samson has a shield icon too, which makes him a warrior. A warrior may keep one weapon when the battle ends.', atCard(samson)),
+        tim('happy', `Look under the corner box of Ehud's Dagger: this icon ${WEAPON} marks a weapon.`, atCard(dagger)),
+        tim('happy', `Samson has this icon ${WARRIOR}, which makes him a warrior. A warrior may keep one weapon when the battle ends.`, atCard(samson)),
       ],
     },
     {
@@ -879,25 +978,26 @@ export const bandAndNegateLesson: Lesson = {
       bubble: tim('question', 'Your opponent has the initiative, but nothing to play. Choose Win Battle.', atControl('win-battle'), samson),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
-      notThatOne: winNot('Samson beat the Archer'),
+      notThatOne: winNot('Samson is beating their last blocker'),
     },
     {
-      // The script acts out the rule: the Dagger is put on Samson while both
-      // are still in the battle, so it goes home with him when the battle
-      // closes instead of to the discard pile with the other enhancements.
-      id: 'keep-weapon',
-      kind: 'opponent',
-      abilityEffect: true,
-      bubble: tim('happy', "Ehud's Dagger stays with Samson, not in the discard pile. When he next enters battle with it, its ability happens again.", atCards(samson, dagger), dagger),
-      actions: [{ type: 'equip', weapon: dagger, on: samson }],
-    },
-    {
+      // Whichever of the two the learner left in battle is the one defeated.
+      // The other is in the discard pile already, and that action is passed
+      // over as done.
       id: 'soul-2',
       kind: 'opponent',
-      bubble: tim('happy', 'The Archer is defeated, and your opponent gives up another Lost Soul. Two rescued, two to go!', undefined, philistineArcher),
+      bubble: tim('happy', 'Their last blocker is defeated, and your opponent gives up another Lost Soul. Two rescued, two to go!'),
       actions: [
+        { type: 'discard', card: philistineCharioteers },
         { type: 'discard', card: philistineArcher },
         { type: 'chooseSoul', soul: theirSecondSoul },
+      ],
+    },
+    {
+      id: 'keep-weapon',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "Samson took Ehud's Dagger home with him. When he next enters battle carrying it, its ability happens again.", atCards(samson, dagger), dagger),
       ],
     },
     {
@@ -1021,7 +1121,7 @@ export const bandAndNegateLesson: Lesson = {
       id: 'opp-plays-sword',
       kind: 'opponent',
       banner: ONE_CHANCE,
-      bubble: tim('surprised', 'They play Sword, an evil weapon. It adds 3 / 4, and under its picture it says: Discard a card.', undefined, sword),
+      bubble: tim('surprised', `They play Sword, an evil enhancement ${EVIL_ENH} and a weapon ${WEAPON}. It adds 3 / 4, and under its picture it says: Discard a card.`, undefined, sword),
       actions: [{ type: 'playEnhancement', card: sword, on: governors }],
     },
     {
@@ -1081,12 +1181,13 @@ export const bandAndNegateLesson: Lesson = {
       ],
     },
     {
-      // The Sword of Gideon is a weapon too, and it was not put on Samson: he
-      // was carrying the Dagger, so the table discarded it with the battle.
+      // The Sword of Gideon is a weapon too. A warrior keeps one, and which
+      // one is his player's choice (the site owner, 2026-11-28); the lesson
+      // keeps the Dagger, so the table discarded the other with the battle.
       id: 'one-weapon',
       kind: 'say',
       bubbles: [
-        tim('happy', "Samson went home with Ehud's Dagger again. A warrior keeps only one weapon, so The Sword of Gideon was discarded.", atCards(samson, dagger), swordOfGideon),
+        tim('happy', `A warrior keeps one weapon ${WEAPON}, and you choose which. Here we keep Ehud's Dagger, so The Sword of Gideon is discarded.`, atCards(samson, dagger), swordOfGideon),
       ],
     },
 

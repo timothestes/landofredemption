@@ -121,6 +121,7 @@ export const ISHBIBENOB = card(N.ISHBIBENOB);
 // Added for the second lesson.
 export const PHILISTINE_CHARIOTEERS = card(N.PHILISTINE_CHARIOTEERS);
 export const SWORD = card(N.SWORD);
+export const ANGEL_OF_THE_LORD = card(N.ANGEL_OF_THE_LORD);
 
 /** Every teaching card in the generated file, whichever lessons use it, once each. One image per entry. */
 export const ALL_LESSON_CARDS: LessonCard[] = [...BY_NAME.values()];

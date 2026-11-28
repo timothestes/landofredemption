@@ -270,10 +270,28 @@ describe('places in battle', () => {
     expect(runLesson(band, repair.progress, model.snapshot()).stepId).toBe('block');
   });
 
-  it('leaves alone a card that only overlaps its neighbour a little', async () => {
+  // The site owner (2026-11-28): a card left across the corner of the one it
+  // was played on "looks really weird". Any overlap is tidied, not only a card
+  // that hides more than half of another.
+  it('slides a card that overlaps its neighbour only a little to a place beside it, too', async () => {
     const { model, out } = await playTo(band, 'band');
     const deborahX = at(model, deborah).posX as number;
-    const x = deborahX + cardWidth(model) * 0.7;
+    // Set down across Deborah's corner, and higher up the battle zone.
+    await model.moveCard(at(model, samson).id, 'battle', String(deborahX + cardWidth(model) * 0.7), '0.3', null);
+    const repair = runLesson(band, out.progress, model.snapshot());
+    expect(repair.stepId).toBe('band');
+    expect(repair.next).toMatchObject({ kind: 'repair', silent: true });
+    if (repair.next.kind !== 'repair') throw new Error('expected a repair');
+    await runRepairs(repair.next.repairs, model);
+    expect((at(model, samson).posX as number) - deborahX).toBeGreaterThanOrEqual(cardWidth(model));
+    expect(at(model, samson).posY).toBe(0.05);
+    expect(runLesson(band, repair.progress, model.snapshot()).stepId).toBe('block');
+  });
+
+  it('leaves alone a card set down clear of its neighbour', async () => {
+    const { model, out } = await playTo(band, 'band');
+    const deborahX = at(model, deborah).posX as number;
+    const x = deborahX + cardWidth(model) * 1.05;
     await model.moveCard(at(model, samson).id, 'battle', String(x), '0.05', null);
     const next = runLesson(band, out.progress, model.snapshot());
     expect(next.stepId).toBe('block');

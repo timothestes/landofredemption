@@ -63,6 +63,8 @@ export const CARD_NAMES = {
   // Added for the second lesson.
   PHILISTINE_CHARIOTEERS: 'Philistine Charioteers',
   SWORD: 'Sword',
+  // The opponent's Dominant in the second lesson.
+  ANGEL_OF_THE_LORD: 'Angel of the Lord',
 
   LOST_SOUL_PRISONER: 'Lost Soul "Prisoner" [Isaiah 42:7]',
   LOST_SOUL_SHUT_DOOR: 'Lost Soul "Shut Door" [Luke 13:25]',
