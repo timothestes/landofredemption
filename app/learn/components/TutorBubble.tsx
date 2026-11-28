@@ -260,6 +260,12 @@ export interface TutorBubbleProps {
   onNext?: () => void;
   /** Default "Next". */
   nextLabel?: string;
+  /**
+   * This line gets its Next button in a moment (an opponent's line, once
+   * their cards have landed). The button's room is kept from the first word,
+   * so the words do not move over when it comes.
+   */
+  nextComing?: boolean;
   /** Given, the balloon has a quiet Back control: a look at the line before this one. */
   onBack?: () => void;
   /**
@@ -340,6 +346,7 @@ export default function TutorBubble({
   bounds = null,
   onNext,
   nextLabel = 'Next',
+  nextComing = false,
   onBack,
   sayKey = '',
   said = false,
@@ -504,10 +511,11 @@ export default function TutorBubble({
     </button>
   );
 
-  const next = onNext && (
+  const next = (onNext || nextComing) && (
     <button
       type="button"
       data-lesson-next
+      disabled={!onNext}
       onClick={(e) => {
         e.stopPropagation();
         handleNext();
@@ -529,6 +537,7 @@ export default function TutorBubble({
         color: PAPER,
         fontSize: compact ? 13 : 14,
         transition: 'background 0.14s',
+        visibility: onNext ? undefined : 'hidden',
       }}
     >
       {nextLabel}

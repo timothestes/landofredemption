@@ -579,6 +579,10 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     !runner.resumed &&
     lesson.steps[(out?.progress.stepIndex ?? 0) - 1]?.kind === 'do' && out?.progress.bubbleIndex === 0;
   const reaction = runner.lineKey !== 'line' ? 'oops' : justDid && status !== 'stopped' ? 'cheer' : undefined;
+  // An opponent's line that stops for the learner shows Next once their cards
+  // have landed. Until then the balloon keeps the button's room.
+  const liveStep = lesson.steps[stepIndex];
+  const nextComing = status === 'opponent' && liveStep?.kind === 'opponent' && liveStep.waitForNext === 'after';
 
   return (
     <>
@@ -618,6 +622,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
               : undefined
           }
           nextLabel={status === 'stopped' ? 'Restart' : undefined}
+          nextComing={nextComing}
           onBack={canLookBack ? () => lookAt(lineIndex - 1) : undefined}
         />
       )}
