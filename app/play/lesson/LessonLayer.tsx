@@ -530,7 +530,14 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   useEffect(() => {
     if (manual) return;
     const gate = gateRef.current;
-    setGate({ moves: gate?.moves ?? [], controls: gate?.controls ?? [], battleBanner, onDenied });
+    setGate({
+      moves: gate?.moves ?? [],
+      controls: gate?.controls ?? [],
+      menus: gate?.menus ?? [],
+      notes: gate?.notes ?? [],
+      battleBanner,
+      onDenied,
+    });
   }, [gateKey, battleBanner, manual, setGate, onDenied]);
   useEffect(() => () => setGate(null), [setGate]);
   const setManualGate = useCallback(
@@ -798,6 +805,9 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
         <TutorBubble
           text={pastLine ? pastLine.text : tutor.text}
           mood={pastLine ? pastLine.mood : tutor.mood}
+          // How to open a card's menu, under the line that asks for it. Not
+          // on a look back: that step's menu is no longer open.
+          hint={pastLine ? null : tutor.hint}
           // A refused attempt says its line afresh, even the same line as last time.
           sayKey={pastLine ? `back-${lineIndex}` : drawn?.lineKey}
           // An earlier line, or the lesson's own after a look back: not typed out again.

@@ -4,6 +4,7 @@ import {
   gateActions,
   gateAllowsMove,
   gateAllowsPickup,
+  gateMenuItems,
   judgeGatedCall,
   type GateTableView,
   type LessonDenied,
@@ -120,6 +121,53 @@ describe('moves', () => {
     const g = gate({ moves: [{ cardId: '1', to: [{ zone: 'deck', seat: 0 }] }] });
     expect(judgeGatedCall(g, 'moveCardToTopOfDeck', [1n], view()).allowed).toBe(true);
     expect(judgeGatedCall(g, 'shuffleCardIntoDeck', [2n], view()).allowed).toBe(false);
+  });
+});
+
+describe('card menus and notes', () => {
+  // The runner's gate for a "Bottom of Deck" step on card 2 and a "Negated" step on card 3.
+  const menuGate = gate({
+    moves: [{ cardId: '2', to: [{ zone: 'deck', seat: 0 }] }],
+    menus: [
+      { cardId: '2', items: ['bottom-of-deck'] },
+      { cardId: '3', items: ['negated'] },
+    ],
+    notes: [{ cardId: '3', text: 'Negated' }],
+  });
+
+  it('names the items that work in each card menu, and none for any other card', () => {
+    expect(gateMenuItems(menuGate, '2')).toEqual(['bottom-of-deck']);
+    expect(gateMenuItems(menuGate, '3')).toEqual(['negated']);
+    expect(gateMenuItems(menuGate, '1')).toEqual([]);
+    // A gate with no menus at all (an older one, or the debug panel's).
+    expect(gateMenuItems(gate(), '2')).toEqual([]);
+  });
+
+  it('lets the listed note be written on its card, however it is typed', () => {
+    for (const text of ['Negated', 'negated', '  NEGATED ']) {
+      expect(judgeGatedCall(menuGate, 'setNote', [3n, text], view()).allowed, text).toBe(true);
+    }
+  });
+
+  it('refuses any other note, a note on another card, and clearing one, as a menu', () => {
+    expect(denied(judgeGatedCall(menuGate, 'setNote', [3n, 'Prevented'], view())))
+      .toEqual({ kind: 'menu', cardId: '3', detail: 'note' });
+    expect(denied(judgeGatedCall(menuGate, 'setNote', [2n, 'Negated'], view())))
+      .toEqual({ kind: 'menu', cardId: '2', detail: 'note' });
+    expect(denied(judgeGatedCall(menuGate, 'setNote', [3n, ''], view())))
+      .toEqual({ kind: 'menu', cardId: '3', detail: 'note' });
+    expect(judgeGatedCall(gate(), 'setNote', [3n, 'Negated'], view()).allowed).toBe(false);
+  });
+
+  it('sends a card to the bottom of its deck only by the move the menu item brings', () => {
+    expect(judgeGatedCall(menuGate, 'moveCardToBottomOfDeck', [2n], view()).allowed).toBe(true);
+    // A menu that offers only "Negated" moves nothing.
+    expect(denied(judgeGatedCall(menuGate, 'moveCardToBottomOfDeck', [3n], view())))
+      .toEqual({ kind: 'card', cardId: '3' });
+    // Nor does a menu entry alone, without the move.
+    const menuOnly = gate({ menus: [{ cardId: '2', items: ['bottom-of-deck'] }] });
+    expect(judgeGatedCall(menuOnly, 'moveCardToBottomOfDeck', [2n], view()).allowed).toBe(false);
+    expect(judgeGatedCall(menuOnly, 'moveCardToTopOfDeck', [2n], view()).allowed).toBe(false);
   });
 });
 
