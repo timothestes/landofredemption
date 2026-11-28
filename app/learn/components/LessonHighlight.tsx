@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import type { LessonCanvasHandle } from '@/app/play/lesson/lessonCanvasHandle';
 import type { ResolvedTarget } from '../runner/lessonRunner';
 import { TUTOR_BUBBLE_Z } from './TutorBubble';
 import type { Rect } from './tutorBubblePlacement';
-import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 
 /** Just under the speech bubble, over the table and its toasts. */
 const HIGHLIGHT_Z = TUTOR_BUBBLE_Z - 10;
@@ -15,6 +15,8 @@ const RING_GAP = 4;
 /** A control can appear or move with no signal from the canvas (a battle
  *  button mounting, a panel sliding), so rects are also re-read this often. */
 const RECHECK_MS = 250;
+/** A chased value is read every frame until it has been the same for this long (a glide is 200 ms). */
+const CHASE_MS = 320;
 
 const sameRect = (a: Rect | null, b: Rect | null) =>
   a === b ||
@@ -26,11 +28,17 @@ const sameRect = (a: Rect | null, b: Rect | null) =>
  * A value measured off the table, kept up to date: `measure` runs again
  * whenever the canvas says rects may have moved, on a window resize, and a
  * few times a second besides. `same` decides whether a new reading is news.
+ *
+ * With `chase`, a reading that is news is followed by one every frame until
+ * the value has stopped changing: the table moves its cards with short
+ * glides it sends no signal for (the battle zone opening), and something
+ * drawn around a card has to keep up with it.
  */
 export function useFollowed<T>(
   canvas: LessonCanvasHandle | null,
   measure: () => T,
   same: (a: T, b: T) => boolean,
+  chase = false,
 ): T {
   const measureRef = useRef(measure);
   measureRef.current = measure;
@@ -39,20 +47,48 @@ export function useFollowed<T>(
   const [value, setValue] = useState<T>(() => measure());
 
   useEffect(() => {
+    let last = measureRef.current();
+    let frame = 0;
+    let chaseUntil = 0;
     const read = () => {
       const next = measureRef.current();
+      const news = !sameRef.current(last, next);
+      last = next;
       setValue((prev) => (sameRef.current(prev, next) ? prev : next));
+      return news;
+    };
+    const everyFrame = () => {
+      frame = 0;
+      // Drawn in this very frame: a reading left for React to get to would be
+      // painted one frame behind the card.
+      let news = false;
+      flushSync(() => {
+        news = read();
+      });
+      if (news) chaseUntil = performance.now() + CHASE_MS;
+      if (performance.now() < chaseUntil) frame = requestAnimationFrame(everyFrame);
+    };
+    /** Something may have moved: read now, and keep reading while it goes on moving. */
+    const signal = () => {
+      read();
+      if (!chase) return;
+      chaseUntil = performance.now() + CHASE_MS;
+      if (!frame) frame = requestAnimationFrame(everyFrame);
+    };
+    const recheck = () => {
+      if (read() && chase) signal();
     };
     read();
-    const unsubscribe = canvas?.subscribe(read);
-    window.addEventListener('resize', read);
-    const timer = setInterval(read, RECHECK_MS);
+    const unsubscribe = canvas?.subscribe(signal);
+    window.addEventListener('resize', signal);
+    const timer = setInterval(recheck, RECHECK_MS);
     return () => {
       unsubscribe?.();
-      window.removeEventListener('resize', read);
+      window.removeEventListener('resize', signal);
       clearInterval(timer);
+      cancelAnimationFrame(frame);
     };
-  }, [canvas]);
+  }, [canvas, chase]);
 
   // The effect above only re-reads on a signal. A new `measure` (a new
   // target) is read at once, so the ring never sits on the last target.
@@ -119,7 +155,9 @@ export function useLessonTargetRect(
   occasion: string,
 ): Rect | null {
   const isTouch = useInputMode() === 'touch';
-  const rect = useFollowed(canvas, () => measureLessonTarget(target, canvas), sameRect);
+  // Chased: the ring is drawn round the thing, and must not trail behind it
+  // while the table makes room for a battle.
+  const rect = useFollowed(canvas, () => measureLessonTarget(target, canvas), sameRect, true);
 
   // The occasion still waiting for its first sight of the target.
   const pending = useRef<string | null>(null);
@@ -150,7 +188,6 @@ export interface LessonHighlightProps {
  * between the learner and the thing a step allows.
  */
 export default function LessonHighlight({ rect, bounds = null }: LessonHighlightProps) {
-  const reducedMotion = usePrefersReducedMotion();
   if (!rect) return null;
 
   const area = bounds ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
@@ -182,9 +219,8 @@ export default function LessonHighlight({ rect, bounds = null }: LessonHighlight
           border: '2px solid var(--gf-accent)',
           // The far spread is the dim; the near glow lifts the ring off the art.
           boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.45), 0 0 14px 2px rgba(var(--gf-accent-rgb), 0.55)',
-          transition: reducedMotion
-            ? undefined
-            : 'left 0.16s ease-out, top 0.16s ease-out, width 0.16s ease-out, height 0.16s ease-out',
+          // No easing of its own: it is read off the thing every frame the
+          // thing moves (useLessonTargetRect), and eased it would trail behind.
         }}
       />
     </div>

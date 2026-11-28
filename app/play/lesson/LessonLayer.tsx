@@ -239,6 +239,26 @@ function measureLanes(canvas: LessonCanvasHandle | null, moves: OpenMove[], lear
   });
 }
 
+/** True while a mouse button or a finger is down anywhere on the page: a card may be being dragged. */
+function usePointerDown(): boolean {
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    const press = () => setDown(true);
+    const release = () => setDown(false);
+    window.addEventListener('pointerdown', press, true);
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('pointerdown', press, true);
+      window.removeEventListener('pointerup', release, true);
+      window.removeEventListener('pointercancel', release, true);
+      window.removeEventListener('blur', release);
+    };
+  }, []);
+  return down;
+}
+
 /** Nothing the bubble's place depends on has moved for this long: the table is still. */
 const STILL_MS = 160;
 /** Something on the table never stops moving: the bubble comes up after this long anyway. */
@@ -521,7 +541,14 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // While the learner may move a card, Tim keeps out of the way it will go.
   const moves = openMoves(lesson, tutor ? out : null, table);
   const measureClear = () => measureKeepClear(canvas, table, battleOpen, isTouch, moves.length > 0 ? opponentSeat : null);
-  const measureWay = () => measureLanes(canvas, moves, learnerSeat);
+  // The way is worked out from where the card rests: once it has been picked
+  // up (a pointer is down) the last answer stands, and Tim does not move.
+  const pointerDown = usePointerDown();
+  const restingLanes = useRef<Rect[]>([]);
+  const measureWay = () => {
+    if (!pointerDown) restingLanes.current = measureLanes(canvas, moves, learnerSeat);
+    return restingLanes.current;
+  };
   const keepClear = useFollowed(canvas, measureClear, sameRects);
   const lanes = useFollowed(canvas, measureWay, sameRects);
   // On touch the soul chooser comes with a shield over the whole table (a
@@ -586,7 +613,10 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // An opponent's line that stops for the learner shows Next once their cards
   // have landed. Until then the balloon keeps the button's room.
   const liveStep = lesson.steps[stepIndex];
-  const nextComing = status === 'opponent' && liveStep?.kind === 'opponent' && liveStep.waitForNext === 'after';
+  const nextComing = status === 'opponent' && liveStep?.kind === 'opponent' && !!liveStep.waitForNext && !!liveStep.bubble;
+  // No Next on an opponent's line: the lesson moves on by itself (their cards
+  // are still landing, or the line is being left up to be read).
+  const waiting = status === 'opponent' && !pastLine && !!tutor && !tutor.showNext;
 
   return (
     <>
@@ -627,6 +657,8 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           }
           nextLabel={status === 'stopped' ? 'Restart' : undefined}
           nextComing={nextComing}
+          waiting={waiting}
+          frozen={pointerDown}
           onBack={canLookBack ? () => lookAt(lineIndex - 1) : undefined}
         />
       )}
