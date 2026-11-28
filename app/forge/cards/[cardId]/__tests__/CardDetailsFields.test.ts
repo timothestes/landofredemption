@@ -81,19 +81,28 @@ describe("CardDetailsFields brigade picker", () => {
   });
 });
 
-// `open` is seeded once at mount, so nothing here can close it under someone mid-edit; that
-// half needs a DOM and was checked in a mounted harness.
 describe("CardDetailsFields starting state", () => {
   const details = (html: string) => html.match(/<details[^>]*>/)![0];
 
-  it("starts open on a card with no type yet", () => {
+  it("starts open, with or without a type", () => {
     expect(details(render({}))).toMatch(/\bopen\b/);
-    expect(details(render({ name: "Named only", rawText: "Some text." }))).toMatch(/\bopen\b/);
-    expect(details(render({ cardType: [] }))).toMatch(/\bopen\b/);
+    expect(details(render({ cardType: ["Hero"] }))).toMatch(/\bopen\b/);
+  });
+});
+
+describe("CardDetailsFields artist", () => {
+  const input = (html: string) => {
+    const id = html.match(/<label for="([^"]+)"[^>]*>Artist<\/label>/)?.[1];
+    if (!id) throw new Error("no Artist label");
+    return html.match(new RegExp(`<input[^>]*\\bid="${id}"[^>]*>`))![0];
+  };
+
+  it("shows the saved credit in a labelled box", () => {
+    expect(input(render({ artistCredit: "Doug Gray" }))).toContain('value="Doug Gray"');
   });
 
-  it("starts collapsed once the card has a type", () => {
-    expect(details(render({ cardType: ["Hero"] }))).not.toMatch(/\bopen\b/);
+  it("offers the box on a card with no credit yet", () => {
+    expect(input(render({}))).toContain('value=""');
   });
 });
 
@@ -171,7 +180,7 @@ describe("CardDetailsFields icon tiles", () => {
     expect(render({ ...dual, alignment: "Neutral" })).not.toContain("class icon side");
   });
 
-  it("never leaves selection to color alone, and defers the art until opened", () => {
+  it("never leaves selection to color alone, and lazy-loads the art", () => {
     const html = render({ brigades: ["Blue"] });
     // 12 types + 16 brigades + 2 Multi + 2 classes + 3 icons.
     expect(html.match(/aria-pressed=/g)!.length).toBe(35);
