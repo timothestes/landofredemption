@@ -24,7 +24,7 @@ function bubblesOf(step: Step): Bubble[] {
 function linesOf(step: Step): string[] {
   const lines = bubblesOf(step).map((b) => b.text);
   if (step.kind === 'do') lines.push(...step.notThatOne, ...(step.notThisCard ?? []).map((n) => n.line));
-  if (step.kind === 'complete') lines.push(...step.learned, step.note);
+  if (step.kind === 'complete') lines.push(...step.learned, ...(step.note ? [step.note] : []));
   return lines;
 }
 
@@ -466,17 +466,16 @@ describe('band-and-negate lesson: the steps', () => {
     }
   });
 
-  // The end screen: one line of what was covered, and one line of what is to come.
-  it('end on a short list of what was covered and a line about the next lesson, which does not exist yet', () => {
+  // The end screen: one line of what was covered. What comes next is the end
+  // screen's own: "Coming soon" while lesson 3 is not written, then "Next lesson".
+  it('end on a short list of what was covered, with no note of its own about the next lesson', () => {
     const done = lesson.steps[lesson.steps.length - 1];
     if (done.kind !== 'complete') throw new Error('the last step is the end screen');
     expect(done.learned.length).toBeGreaterThanOrEqual(3);
     expect(done.learned.length).toBeLessThanOrEqual(5);
     // "You learned: " and the dots between: one line of the end screen at either size.
     expect(`You learned: ${done.learned.join(' · ')}`.length).toBeLessThanOrEqual(80);
-    expect(done.note).toContain('prevent and interrupt');
-    // The end screen's own button says "Next lesson" when there is one to start.
-    expect(done.note).not.toMatch(/^Next lesson/);
+    expect(done.note).toBeUndefined();
   });
 
   it('stamp "Negated" twice and take it off the card that stays in play', () => {

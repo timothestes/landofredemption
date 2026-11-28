@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { DOCS } from '@/lib/resources';
-import type { LessonInfo } from '../lessonList';
+import type { LessonInfo, PlannedLessonInfo } from '../lessonList';
 import { markLessonDone } from '../lessonProgress';
 import BaboonyTim from './BaboonyTim';
 import { planSpeech } from './baboonyTimMotion';
@@ -31,6 +31,8 @@ export interface LessonCompleteProps {
   onLeave?: () => void;
   /** The lesson after this one (lessonAfter in ../lessonList). Left out (or null) after the last lesson. */
   nextLesson?: LessonInfo | null;
+  /** The lesson after this one when it is not written yet (plannedAfter in ../lessonList): said to be coming soon. */
+  comingSoon?: PlannedLessonInfo | null;
   /** "Next lesson": start `nextLesson`. */
   onNextLesson?: () => void;
 }
@@ -95,6 +97,7 @@ export default function LessonComplete({
   note,
   onLeave,
   nextLesson = null,
+  comingSoon = null,
   onNextLesson,
 }: LessonCompleteProps) {
   const viewport = useViewportSize();
@@ -198,6 +201,12 @@ export default function LessonComplete({
           </p>
         )}
         {note && <p style={{ ...BODY, marginTop: 6 }}>{note}</p>}
+        {comingSoon && (
+          <p data-lesson-coming-soon={comingSoon.number} style={{ ...BODY, marginTop: 6 }}>
+            <span style={{ color: 'var(--gf-text-bright)' }}>Coming soon: </span>
+            Lesson {comingSoon.number}, {comingSoon.title}. It isn&apos;t out yet.
+          </p>
+        )}
 
         <div style={{ marginTop: compact ? 12 : 20, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {nextLesson && onNextLesson ? (

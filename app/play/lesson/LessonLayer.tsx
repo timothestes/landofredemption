@@ -38,8 +38,8 @@ import {
   type SavedPosition,
 } from '@/app/learn/runner/lessonResume';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
-import { lessonAfter } from '@/app/learn/lessonList';
-import { LESSON_LIST } from '@/app/learn/lessons/registry';
+import { lessonAfter, plannedAfter } from '@/app/learn/lessonList';
+import { LESSON_LIST, PLANNED_LIST } from '@/app/learn/lessons/registry';
 import { startLesson } from '@/app/learn/startLesson';
 import type { LessonCanvasHandle } from './lessonCanvasHandle';
 import type { LessonDenied, LessonGate, LessonSeat } from './lessonGate';
@@ -548,6 +548,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   }, [endLesson, router]);
   const startOver = useCallback(() => openLesson(lessonId), [openLesson, lessonId]);
   const nextLesson = lessonAfter(LESSON_LIST, lessonId);
+  const comingSoon = nextLesson ? null : plannedAfter(LESSON_LIST, PLANNED_LIST, lessonId);
   const endOnLeave = useCallback(() => {
     void endLesson();
   }, [endLesson]);
@@ -835,6 +836,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           onPlayAgain={startOver}
           onLeave={endOnLeave}
           nextLesson={nextLesson}
+          comingSoon={comingSoon}
           onNextLesson={nextLesson ? () => openLesson(nextLesson.id) : undefined}
         />
       )}

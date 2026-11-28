@@ -1266,9 +1266,8 @@ export const bandAndNegateLesson: Lesson = {
       bubble: tim('happy', 'Four Lost Souls rescued. You won again!'),
       // A few words each: the end screen shows them on one line (six ran to two).
       learned: ['Banding', 'Negate', 'Stalemates', 'Weapons', 'The hand limit'],
-      // Not "Next lesson": there is none to start yet, and the end screen has
-      // a button with those words when there is.
-      note: 'Still to come: prevent and interrupt, two more crucial terms in Redemption.',
+      // No note: the end screen says lesson 3 is coming soon while it is not
+      // written, and offers "Next lesson" once it is.
     },
   ],
 };
