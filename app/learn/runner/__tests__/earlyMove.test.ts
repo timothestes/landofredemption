@@ -18,6 +18,7 @@ import {
   failLesson,
   findCard,
   finishOpponentStep,
+  movesInSight,
   nextBubble,
   runLesson,
   soulsRedeemed,
@@ -232,6 +233,24 @@ describe('a move made early: the card Tim has just ringed', () => {
     await learnerActs(model, out.gate);
     const after = runLesson(lesson, out.progress, model.snapshot());
     expect(after).toMatchObject({ stepId: 'unblocked', status: 'say' });
+  });
+
+  it('says which moves a line will open before its gate is open', async () => {
+    // The line comes up first, then the turn bar is moved, then the gate
+    // opens. Tim takes his place at the first word, clear of the way the
+    // card will go, so that way has to be known from the first word too.
+    const { model, out: before } = await playTo('phase-bar');
+    const first = runLesson(lesson, nextBubble(lesson, before.progress), model.snapshot());
+    expect(first).toMatchObject({ stepId: 'read-hero', next: { kind: 'setPhase' } });
+    expect(first.gate).toEqual(NOTHING);
+    expect(movesInSight(lesson, first, model.snapshot())).toEqual(intoBattle(model, samson).moves);
+
+    // Once the gate is open, they are the gate's own.
+    const { model: open, out } = await playTo('read-hero');
+    expect(movesInSight(lesson, out, open.snapshot())).toEqual(out.gate.moves);
+
+    // A line that rings nothing opens nothing.
+    expect(movesInSight(lesson, before, model.snapshot())).toEqual([]);
   });
 
   it('leaves a control for its own step: Win Battle is not live while Tim explains it', async () => {

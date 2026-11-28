@@ -485,9 +485,15 @@ export default function TutorBubble({
   const nudged =
     placement !== null && visible && placed !== null && placed.occasion === occasion &&
     Math.hypot(placement.left - placed.left, placement.top - placed.top) <= NUDGE_PX;
-  if (placement && visible) {
-    placedRef.current = { left: placement.left, top: placement.top, occasion, under: placement.under, place: placement };
-  }
+  // Kept once it is on screen, not while rendering: React can render a line
+  // twice before showing it, and the second time round its own new place
+  // must not pass for where he already was (a hop across the table would
+  // then be eased like a nudge, and he would be seen sliding).
+  useLayoutEffect(() => {
+    if (placement && visible) {
+      placedRef.current = { left: placement.left, top: placement.top, occasion, under: placement.under, place: placement };
+    }
+  });
 
   // The sitting figure points with a whole arm, so he sits at the end of the
   // box nearer the target and points away from his own words; the balloon is

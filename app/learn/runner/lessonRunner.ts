@@ -920,3 +920,21 @@ export function runLesson(lesson: Lesson, progress: LessonProgress, table: Table
   }
   throw new Error(`Lesson "${lesson.id}" did not settle at step ${current.stepIndex}`);
 }
+
+/**
+ * The moves this line opens to the learner, known from its first word. The
+ * gate itself opens a moment later (the turn bar is moved first, and the
+ * table is looked over), and until then `out.gate` is empty: these are the
+ * moves of the step it will open for, this `do` step or the one after this
+ * `say` step (see earlyDoStep). For whoever lays the table out around the
+ * way a card will go; what the learner may do is still the gate's to say.
+ */
+export function movesInSight(lesson: Lesson, out: RunnerOutput, table: TableSnapshot): LessonGate['moves'] {
+  if (out.gate.moves.length > 0) return out.gate.moves;
+  const step = lesson.steps[out.progress.stepIndex];
+  const doing =
+    out.status === 'do' && step?.kind === 'do' ? step
+      : out.status === 'say' && step?.kind === 'say' ? earlyDoStep(lesson, step, out.progress)
+      : null;
+  return doing ? buildGate(doing, indexCards(table)).moves : [];
+}

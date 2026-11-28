@@ -28,7 +28,7 @@ import { dragLane, type Rect } from '@/app/learn/components/tutorBubblePlacement
 import { measureLessonTarget } from '@/app/learn/components/LessonHighlight';
 import type { Lesson } from '@/app/learn/lessons/types';
 import { linesBefore, resolveLineTarget } from '@/app/learn/runner/lessonLines';
-import { findCard, type LessonProgress, type ResolvedTarget, type RunnerOutput } from '@/app/learn/runner/lessonRunner';
+import { movesInSight, type LessonProgress, type ResolvedTarget, type RunnerOutput } from '@/app/learn/runner/lessonRunner';
 import {
   readSavedPosition,
   resumeProgress,
@@ -200,22 +200,13 @@ interface OpenMove {
 }
 
 /**
- * The moves open to the learner: what the gate allows right now. A `do` step
- * says its line a moment before its gate opens (the turn bar is moved first),
- * so there the step's own moves count from the first word, and the bubble
- * does not take one place for the line and another when the gate opens.
+ * The moves open to the learner. A line is said a moment before its gate
+ * opens (the turn bar is moved first), so they count from the line's first
+ * word (see movesInSight), and the bubble does not take one place for the
+ * line and another when the gate opens.
  */
 function openMoves(lesson: Lesson | null, out: RunnerOutput | null, table: LessonTableSnapshot | null): OpenMove[] {
-  if (!lesson || !out || !table) return [];
-  if (out.gate.moves.length > 0) return out.gate.moves;
-  const step = lesson.steps[out.progress.stepIndex];
-  if (out.status !== 'do' || step?.kind !== 'do') return [];
-  return (step.allow.moves ?? []).flatMap((move) => {
-    const card = findCard(table, move.card);
-    return card && card.zone === move.from.zone && card.ownerSeat === move.from.seat
-      ? [{ cardId: card.id, to: [move.to] }]
-      : [];
-  });
+  return lesson && out && table ? movesInSight(lesson, out, table) : [];
 }
 
 /**
@@ -537,9 +528,13 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       : pointedAt;
   const targetRect = useLessonTargetRect(tutor ? highlight : null, canvas, occasion);
   const [dimArea, bubbleArea] = useFollowed(canvas, measureTableArea, sameRects);
-  const battleOpen = !!table && (table.battleState !== '' || table.phase === 'battle');
   // While the learner may move a card, Tim keeps out of the way it will go.
   const moves = openMoves(lesson, tutor ? out : null, table);
+  // A card that may go into battle means the battle zone is open, or is
+  // about to be: the turn bar is moved a moment after the line comes up.
+  const battleOpen =
+    (!!table && (table.battleState !== '' || table.phase === 'battle')) ||
+    moves.some((move) => move.to.some((to) => to.zone === 'battle'));
   const measureClear = () => measureKeepClear(canvas, table, battleOpen, isTouch, moves.length > 0 ? opponentSeat : null);
   // The way is worked out from where the card rests: once it has been picked
   // up (a pointer is down) the last answer stands, and Tim does not move.
