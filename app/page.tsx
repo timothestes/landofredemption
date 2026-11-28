@@ -100,14 +100,25 @@ export default async function Index(props: {
             Strategy, deck building, and tournaments for Redemption — the collectible card
             game based on the Bible.
           </p>
+          {/* Learning is the one green action: a newcomer's first step. Returning
+              players still have Build a deck here and in the nav. */}
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Link
-              href="/decklist/card-search?new=true"
-              prefetch={false}
-              className="inline-flex min-h-11 items-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              Build a deck
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/learn"
+                prefetch={false}
+                className="inline-flex min-h-11 items-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                Learn to play
+              </Link>
+              <Link
+                href="/decklist/card-search?new=true"
+                prefetch={false}
+                className="inline-flex min-h-11 items-center rounded-md border border-border px-5 text-sm font-semibold text-foreground transition-colors hover:bg-muted/40"
+              >
+                Build a deck
+              </Link>
+            </div>
             <Link
               href="/tournaments"
               className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
