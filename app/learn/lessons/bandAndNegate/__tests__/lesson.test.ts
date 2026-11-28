@@ -60,8 +60,8 @@ function refsOf(step: Step): CardRef[] {
 }
 
 describe('band-and-negate lesson: its cards', () => {
-  it('are 49 teaching cards, each with its own name', () => {
-    expect(cards).toHaveLength(49);
+  it('are 48 teaching cards, each with its own name', () => {
+    expect(cards).toHaveLength(48);
     for (const c of cards) expect(ALL_LESSON_CARDS, c.name).toContain(c);
     expect(new Set(cards.map((c) => c.name)).size).toBe(cards.length);
   });
@@ -503,9 +503,9 @@ describe('band-and-negate lesson: the steps', () => {
       ['discard-target', "Ehud's Dagger: you choose"],
       ['weapon-again', "Ehud's Dagger: you choose"],
       ['discard-again', "Ehud's Dagger: you choose"],
-      ['opp-plays-sword', 'Initiative: You (one chance)'],
-      ['one-chance', 'Initiative: You (one chance)'],
-      ['play-negate', 'Initiative: You (one chance)'],
+      ['opp-plays-sword', 'Special Initiative: You'],
+      ['one-chance', 'Special Initiative: You'],
+      ['play-negate', 'Special Initiative: You'],
     ]);
     for (const [id, banner] of banners) expect(banner!.length, id).toBeLessThanOrEqual(30);
   });
@@ -527,6 +527,10 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
   // in the first lesson, such a line may run a little over the cap.
   const OWNERS_LINES = [
     "Let's run the banding chain out again since it worked so well last time. Put Deborah the Judge into battle, from your territory this time.",
+    // 2026-11-28, after he played the merged build.
+    `Last time Samson needed two good enhancements ${LINE_ICONS.goodEnhancement.char} to beat Goliath. With a friend he needs none. That's the power of banding.`,
+    'Your opponent puts Philistine Governors in their territory and makes no rescue attempt for the turn. Their hand must be really weak!',
+    "The Twelve-Fingered Giant gave us problems. Let's get rid of him once and for all. Use the discard ability of Ehud's Dagger to discard him.",
   ];
 
   it('are one or two short sentences', () => {
@@ -588,10 +592,14 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
     const said = lesson.steps.filter((s) => linesOf(s).some((line) => /initiative/i.test(line))).map((s) => s.id);
     expect(said).toEqual([
       'win-1', 'opp-loses-1', 'play-strength', 'stalemate', 'opp-passes',
-      'their-band', 'win-2', 'opp-blocks-last', 'win-3',
+      'their-band', 'win-2', 'opp-blocks-last', 'one-chance', 'win-3',
     ]);
+    // The one new name is the site owner's (2026-11-28): Special Initiative.
     for (const step of lesson.steps) {
-      for (const line of linesOf(step)) expect(line, step.id).not.toMatch(/may play next|called initiative|is called/);
+      for (const line of linesOf(step)) {
+        expect(line, step.id).not.toMatch(/may play next|called initiative/);
+        if (step.id !== 'one-chance') expect(line, step.id).not.toMatch(/is called/);
+      }
     }
   });
 
@@ -603,8 +611,8 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
     const atBanner = lesson.steps.flatMap((s) =>
       bubblesOf(s).flatMap((b) => (b.pointAt?.kind === 'battleBanner' ? [[s.id, b.text] as const] : [])),
     );
-    expect(atBanner.map(([id]) => id)).toEqual(['stalemate', 'opp-passes', 'their-band', 'opp-blocks-last', 'one-chance']);
-    for (const [id, text] of atBanner) expect(text, id).toMatch(/initiative|one chance/);
+    expect(atBanner.map(([id]) => id)).toEqual(['stalemate', 'opp-passes', 'their-band', 'opp-blocks-last', 'one-chance', 'one-chance']);
+    for (const [id, text] of atBanner) expect(text, id).toMatch(/initiative|one chance/i);
     // No line about the initiative is left pointing at the totals.
     for (const step of lesson.steps) {
       for (const b of bubblesOf(step)) {
@@ -627,7 +635,9 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
   it('say the three lines the site owner worded', () => {
     const text = (id: string) => bubblesOf(lesson.steps.find((s) => s.id === id)!).map((b) => b.text).join(' ');
     // Goliath blocks only to be defeated.
-    expect(text('numbers-band')).toContain('this block does not make a lot of sense');
+    // And why (2026-11-28): the opponent holds no evil enhancement for him.
+    expect(text('numbers-band')).toContain('This block does not make much sense');
+    expect(text('numbers-band')).toMatch(/holds no evil enhancements/);
     // The Horsemen have not won yet when they block.
     expect(text('read-fast')).toContain('They have the potential to beat Asahel in battle and their ability draws you 2 cards.');
     expect(text('block-fast')).not.toMatch(/They win/);
@@ -640,6 +650,19 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
     for (const step of lesson.steps) {
       for (const line of linesOf(step)) expect(line, step.id).not.toMatch(/safe only while an Evil Weapon/);
     }
+    // Round three (2026-11-28).
+    expect(text('welcome')).toContain('Today, we are going to learn what band and negate do.');
+    expect(text('opp-blocks-1')).not.toMatch(/as he was last time/);
+    expect(text('attack-alone')).toBe('So instead of sending Deborah and Samson, just send Samson into battle.');
+    expect(text('dominant-lesson')).toContain('Dominants like Angel of the Lord can be used to easily win battles without enhancements. They are very powerful cards.');
+    expect(text('no-attack')).toBe('Sometimes it can be smart not to make a rescue attempt.');
+    expect(text('one-chance')).toContain('When that happens, you get one chance to stop it. It is called "Special Initiative." It only happens when your last character is being removed from battle.');
+    expect(text('outro')).toContain('Next lesson, we will learn about prevent and interrupt, two more crucial terms in Redemption. Good game!');
+    // A band reaches a friend in the hand too: no line says only the territory.
+    expect(text('read-bander')).toMatch(/from your hand or from your territory/);
+    expect(text('place-friend')).not.toMatch(/where Deborah can call on him/);
+    // A negate played in battle is over when the battle is.
+    expect(text('negate-ends')).toMatch(/usually lasts only until that battle ends/);
   });
 
   // The site owner (2026-11-28): "when asahel attacks, can they play angel of
@@ -678,10 +701,13 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
   // The learner may play a card as soon as it is ringed, if the next step asks
   // for it. So only the last bubble before that step rings it, and whatever
   // has to be read first is in the bubbles before.
+  //
+  // `read-weapon` is the exception (the site owner, 2026-11-28): both its
+  // lines are about Ehud's Dagger, so both ring it and not Samson.
   it('ring the card the next step asks for only in the last bubble before it', () => {
     lesson.steps.forEach((step, i) => {
       const next = lesson.steps[i + 1];
-      if (step.kind !== 'say' || next?.kind !== 'do') return;
+      if (step.kind !== 'say' || next?.kind !== 'do' || step.id === 'read-weapon') return;
       const wanted = (next.allow.moves ?? []).map((m) => `${m.card.seat}:${m.card.name}`);
       step.bubbles.slice(0, -1).forEach((b) => {
         const ringed = b.pointAt?.kind === 'card' ? [b.pointAt.card] : b.pointAt?.kind === 'cards' ? b.pointAt.cards : [];
@@ -705,7 +731,8 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
     // So are the enhancement icons, the first time each kind is named.
     const all = lesson.steps.flatMap(linesOf);
     expect(all.find((line) => line.includes(goodEnhancement.char))).toMatch(/two good enhancements/);
-    expect(all.find((line) => line.includes(evilEnhancement.char))).toMatch(/Sword, an evil enhancement/);
+    expect(all.find((line) => line.includes(evilEnhancement.char))).toMatch(/holds no evil enhancements/);
+    expect(text('opp-plays-sword')).toMatch(/Sword, an evil enhancement/);
     // Turn 7 shows it, reading the ability out again.
     expect(text('weapon-again')).toContain('its ability happens again: Discard an evil character.');
     expect(text('weapon-again')).toMatch(/any Evil Character in play: in battle or in a territory/);

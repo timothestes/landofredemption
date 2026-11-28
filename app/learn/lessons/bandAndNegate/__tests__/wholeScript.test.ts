@@ -40,7 +40,7 @@ function totals(model: TableModel): string {
 /** What the table's banner works out when nobody is losing and `lastPlay` put the last card in. */
 const stalemateFor = (seat: Seat) => ({ kind: 'initiative', seat: String(seat), reason: 'stalemate' });
 
-const LEARNER_DECK_LEFT = ['Egyptian Soothsayers', "Samson's Strength", 'Honey from a Lion', 'Lost Soul "Captive" [II Timothy 2:26]'];
+const LEARNER_DECK_LEFT = ['Egyptian Soothsayers', "Samson's Strength", 'Lost Soul "Captive" [II Timothy 2:26]'];
 const OPPONENT_DECK_LEFT = ['Lost Soul "Shepherds" [I Samuel 25:7]', 'Elhanan', 'Ishbibenob', 'Come and Fight', 'No Blacksmiths in Israel'];
 
 /** Samson's place in the Heroes' row, where he and the weapon he carries come home to. */
@@ -318,7 +318,7 @@ describe('band-and-negate lesson: the whole script', () => {
           expect(spot(model, mine('Gideon'))).toEqual([0.21, 0.05]);
           expect(o.highlight).toEqual({
             kind: 'cards',
-            cardIds: ['The Sword of Gideon', 'Son of God', "Deborah's Palm Tree"].map((name) => at(model, mine(name)).id),
+            cardIds: ['The Sword of Gideon', 'Son of God', 'Honey from a Lion'].map((name) => at(model, mine(name)).id),
           });
           // "One more rescue and Son of God can win the game": two rescued,
           // and a soul will be left over there for it after the battle.

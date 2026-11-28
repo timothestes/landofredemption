@@ -79,7 +79,6 @@ export const ELI = card(N.ELI);
 export const HANNAH = card(N.HANNAH);
 export const GIDEONS_300 = card(N.GIDEONS_300);
 export const THE_SWORD_OF_GIDEON = card(N.THE_SWORD_OF_GIDEON);
-export const DEBORAHS_PALM_TREE = card(N.DEBORAHS_PALM_TREE);
 export const SAMSONS_STRENGTH = card(N.SAMSONS_STRENGTH);
 
 // The game server recognises a Lost Soul by "lost soul" in its name, so every

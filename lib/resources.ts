@@ -49,6 +49,9 @@ export const DOCS = {
   t1Reserve: `${LOR_UPLOADS}/2025/03/Reserve-List-T1.pdf`,
   t2DeckCheck: `${LOR_UPLOADS}/2026/07/t2_deck_check_v2.pdf`,
   t2Reserve: `${LOR_UPLOADS}/2026/07/T2-Reserve-list.pdf`,
+  // Cactus Game Design's own short guide for new players, on their site (it
+  // is not mirrored). The lessons' end screen links here, not to the REG.
+  quickStartGuide: "https://www.cactusgamedesign.com/wp-content/uploads/2023/08/Quick-Start-Guide.pdf",
 } as const;
 
 export const RESOURCE_SECTIONS: ResourceSection[] = [

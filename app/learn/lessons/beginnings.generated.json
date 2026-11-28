@@ -152,25 +152,6 @@
     "artist": "Greg Loudin"
   },
   {
-    "key": "deborahs-palm-tree",
-    "name": "Deborah's Palm Tree",
-    "set": "Lesson",
-    "imgFile": "/learn/cards/deborahs-palm-tree.jpg",
-    "officialSet": "Beginnings",
-    "type": "GE",
-    "brigade": "Good Gold",
-    "strength": "1",
-    "toughness": "3",
-    "class": "",
-    "identifier": "",
-    "specialAbility": "",
-    "rarity": "",
-    "reference": "Judges 4:5",
-    "alignment": "Good",
-    "legality": "Rotation",
-    "artist": "Charles Landelle"
-  },
-  {
     "key": "egyptian-archer",
     "name": "Egyptian Archer",
     "set": "Lesson",

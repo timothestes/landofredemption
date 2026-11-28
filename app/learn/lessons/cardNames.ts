@@ -36,7 +36,6 @@ export const CARD_NAMES = {
   HANNAH: 'Hannah, Mother of Samuel',
   GIDEONS_300: "Gideon's 300",
   THE_SWORD_OF_GIDEON: 'The Sword of Gideon',
-  DEBORAHS_PALM_TREE: "Deborah's Palm Tree",
   SAMSONS_STRENGTH: "Samson's Strength",
 
   // The opponent: purple mighty men, with black Philistines to block.

@@ -105,13 +105,17 @@ describe('the lesson after this one', () => {
   });
 
   // The end screen is kept short (the site owner, 2026-11-27): one way on,
-  // "Play again", and a quiet row of links.
-  it('leaves the other next steps on the end screen either way', () => {
+  // "Play again", and one quiet link. He cut "Practice alone" and "Create an
+  // account" (2026-11-28), and the rules link goes to the short guide, not
+  // the full rulebook.
+  it('leaves Play again and the short rules guide on the end screen either way', () => {
     for (const html of [endScreen(two, 'first-battle'), endScreen(two, 'made-up-second')]) {
-      for (const step of ['href="/goldfish"', 'Read the rules', 'Create an account', 'Play again']) {
+      for (const step of ['Read the rules', 'Quick-Start-Guide.pdf', 'Play again']) {
         expect(html, step).toContain(step);
       }
+      for (const cut of ['Practice alone', 'Create an account', 'REG_PDF']) {
+        expect(html, cut).not.toContain(cut);
+      }
     }
-    expect(endScreen(two, 'first-battle')).toContain('Practice alone');
   });
 });

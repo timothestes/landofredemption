@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { DOCS } from '@/lib/resources';
 import type { LessonInfo } from '../lessonList';
@@ -13,6 +13,8 @@ import { useViewportSize } from './useViewportSize';
 
 /** Over everything on the table, like its own result modal. */
 const COMPLETE_Z = 900;
+/** The card is never wider than this. */
+const CARD_MAX_PX = 560;
 
 export interface LessonCompleteProps {
   /** Which lesson was finished. Remembered in this browser so /learn can show it as done. */
@@ -106,6 +108,18 @@ export default function LessonComplete({
     markLessonDone(lessonId);
   }, [lessonId]);
 
+  // The card sits over the table, not over the panel beside it (the card
+  // preview): with that panel open, the middle of the screen is well to the
+  // right of the middle of the table. On a screen too narrow to hold the card
+  // beside the panel, it keeps the middle of the screen.
+  const [panelWidth, setPanelWidth] = useState(0);
+  const viewportWidth = viewport?.width;
+  useLayoutEffect(() => {
+    const panel = document.querySelector('[data-right-panel]')?.getBoundingClientRect();
+    setPanelWidth(panel ? Math.max(0, window.innerWidth - panel.left) : 0);
+  }, [viewportWidth]);
+  const besidePanel = viewportWidth !== undefined && viewportWidth - panelWidth >= CARD_MAX_PX + 24 ? panelWidth : 0;
+
   // He says his line, then sits and blinks.
   useEffect(() => {
     const id = setTimeout(() => setTalking(false), planSpeech(line).durationMs);
@@ -134,6 +148,7 @@ export default function LessonComplete({
         alignItems: 'center',
         justifyContent: 'center',
         padding: 12,
+        paddingRight: 12 + besidePanel,
         background: 'rgba(var(--gf-deep-rgb), 0.8)',
         backdropFilter: 'blur(3px)',
       }}
@@ -145,7 +160,7 @@ export default function LessonComplete({
         style={{
           boxSizing: 'border-box',
           width: '100%',
-          maxWidth: 560,
+          maxWidth: CARD_MAX_PX,
           maxHeight: '100%',
           overflowY: 'auto',
           padding: compact ? '14px 16px' : '24px 28px',
@@ -223,18 +238,11 @@ export default function LessonComplete({
           </button>
         </div>
 
+        {/* The short guide, not the full rulebook: this is a learner's next read. */}
         <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', columnGap: 20 }}>
-          {nextLesson && onNextLesson && (
-            <Link href="/goldfish" prefetch={false} onClick={onLeave} style={QUIET_LINK}>
-              Practice alone
-            </Link>
-          )}
-          <a href={DOCS.reg} target="_blank" rel="noopener noreferrer" style={QUIET_LINK}>
+          <a href={DOCS.quickStartGuide} target="_blank" rel="noopener noreferrer" style={QUIET_LINK}>
             Read the rules
           </a>
-          <Link href="/sign-up" prefetch={false} onClick={onLeave} style={QUIET_LINK}>
-            Create an account
-          </Link>
         </div>
       </div>
     </div>

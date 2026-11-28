@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import TopNav from '@/components/top-nav';
 import SiteFooter from '@/components/site-footer';
-import { DOCS } from '@/lib/resources';
 import LearnMascot from './LearnMascot';
 import LearnStart from './LearnStart';
 import { LESSON_LIST } from './lessons/registry';
@@ -12,9 +11,6 @@ export const metadata: Metadata = {
     'Never played Redemption? Play a short guided first game in your browser. About 10 minutes, no account needed.',
   alternates: { canonical: '/learn' },
 };
-
-const DOC_LINK =
-  'inline-flex min-h-11 items-center underline underline-offset-2 transition-colors hover:text-foreground sm:min-h-0';
 
 export default function LearnPage() {
   return (
@@ -40,18 +36,6 @@ export default function LearnPage() {
           <div className="col-span-2 sm:col-span-1 sm:col-start-2 sm:max-w-xl sm:self-start">
             <LearnStart lessons={LESSON_LIST} />
           </div>
-        </div>
-
-        <div className="mt-10 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border/60 pt-5 text-sm text-muted-foreground sm:mt-16">
-          <span className="basis-full text-[11px] font-medium uppercase tracking-[0.1em] sm:basis-auto">
-            Already know the game?
-          </span>
-          <a href={DOCS.reg} target="_blank" rel="noopener noreferrer" className={DOC_LINK}>
-            Rules (REG)
-          </a>
-          <a href={DOCS.deckBuildingRules} target="_blank" rel="noopener noreferrer" className={DOC_LINK}>
-            Deck building rules
-          </a>
         </div>
       </div>
       <SiteFooter />

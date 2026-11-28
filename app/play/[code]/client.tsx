@@ -1574,7 +1574,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
           className="absolute inset-0 pointer-events-none"
           style={{ background: 'radial-gradient(ellipse 90% 85% at 50% 50%, transparent 60%, rgba(0,0,0,0.85) 100%)' }}
         />
-        <p className="relative z-10 font-cinzel text-sm tracking-wide text-amber-200/70">
+        <p className="relative z-10 font-cinzel text-xl tracking-wide text-amber-200/80 sm:text-2xl">
           {isLesson ? 'Leaving the lesson...' : 'Returning to lobby...'}
         </p>
       </div>

@@ -340,7 +340,8 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'That soul is in your Land of Redemption now. One rescued, three to go!', atZone('land-of-redemption', LEARNER)),
-        tim('happy', 'Samson stays on the table, in your territory: the open space in front of you.', atCard(samson)),
+        tim('happy', 'Samson was not defeated, so he stays in play. After a battle he goes to your territory.', atCard(samson)),
+        tim('happy', 'Your territory is where your characters wait between battles.', atZone('territory', LEARNER)),
         tim('happy', 'A character in your territory can go into battle from there on a later turn.', atZone('territory', LEARNER)),
       ],
     },
@@ -385,8 +386,9 @@ export const firstBattleLesson: Lesson = {
       id: 'read-blocker',
       kind: 'say',
       bubbles: [
-        tim('happy', `Egyptian Charioteers is an Evil Character ${DRAGON}, and Evil Characters block.`, atCard(charioteers)),
-        tim('happy', 'A blocker can come straight from your hand, just as Samson did.', atCard(charioteers)),
+        // The site owner's line (2026-11-28).
+        tim('happy', "We'll want to block him. Try blocking with Egyptian Charioteers by placing them into battle.", atCard(charioteers)),
+        tim('happy', `They are an Evil Character ${DRAGON}, and a blocker can come straight from your hand, just as Samson did.`, atCard(charioteers)),
         tim('happy', 'The first number on a character is its strength and the second is its toughness. This one is 6 / 8.', atCard(charioteers)),
         tim('happy', 'It has a special ability written under its picture too. We will come to those soon.', atCard(charioteers)),
       ],
@@ -411,7 +413,10 @@ export const firstBattleLesson: Lesson = {
         tim('happy', 'Your Charioteers have a strength of 6. Asahel\'s toughness is only 4, so Asahel is being defeated by the numbers.', atCard(asahel)),
         tim('happy', 'These numbers add up each side of the battle, so you can see who is winning. Yours are on the right.', atTotals),
         tim('happy', 'The battle is not over yet. The player who is losing has initiative: they may play an enhancement.', atBanner),
-        tim('happy', 'Enhancements raise a character\'s strength and toughness. Your opponent has none that Asahel can use.', atCard(asahel)),
+        // Where enhancements are first met: both kinds, each with its icon
+        // (the site owner, 2026-11-28).
+        tim('happy', `Enhancements raise strength and toughness. Good enhancements ${GOOD_ENH} are for Heroes ${CROSS}, evil enhancements ${EVIL_ENH} for Evil Characters ${DRAGON}.`),
+        tim('happy', `Your opponent has no good enhancement ${GOOD_ENH} that Asahel can use.`, atCard(asahel)),
       ],
     },
     {
@@ -430,6 +435,8 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'You stopped the rescue! Your Charioteers wait in your territory for another turn.', atCard(charioteers)),
+        // The way players lay a territory out (the site owner, 2026-11-28).
+        tim('happy', `Most players keep Heroes ${CROSS} in a row along the top of their territory, and Evil Characters ${DRAGON} in a row below.`, atZone('territory', LEARNER)),
       ],
     },
     {
@@ -456,7 +463,7 @@ export const firstBattleLesson: Lesson = {
       id: 'attack-2',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'Go for another soul. This time Samson attacks from your territory, so put him into battle from there.', atCard(samson)),
+      bubble: tim('question', "Let's attack with Samson again. Place him into battle from your territory.", atCard(samson)),
       allow: { moves: [{ card: samson, from: myTerritory, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: samson, side: LEARNER }],
       notThatOne: [
@@ -666,7 +673,7 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('sad', 'Abishai is 11 / 11. His 11 beats the Horsemen\'s toughness of 9, and their 10 cannot beat his 11.', atTotals, abishai),
-        tim('sad', 'The initiative is yours again, but you have no evil enhancement left. This battle is lost.', atBanner),
+        tim('sad', `The initiative is yours again, but you have no evil enhancement ${EVIL_ENH} left. This battle is lost.`, atBanner),
       ],
     },
     {
@@ -748,13 +755,13 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'opp-enhances-3',
       kind: 'opponent',
-      bubble: tim('surprised', 'They play Ishbibenob\'s Spear, which adds 5 / 0. The Governors are 7 / 4, and still losing.', undefined, spear),
+      bubble: tim('surprised', `They play Ishbibenob's Spear, an evil enhancement ${EVIL_ENH} that adds 5 / 0. The Governors are 7 / 4, and still losing.`, undefined, spear),
       actions: [{ type: 'playEnhancement', card: spear, on: governors }],
     },
     {
       id: 'opp-enhances-4',
       kind: 'opponent',
-      bubble: tim('surprised', 'Still losing, so they play again! No Blacksmiths in Israel adds 4 / 2.', undefined, noBlacksmiths),
+      bubble: tim('surprised', `Still losing, so they play again! No Blacksmiths in Israel ${EVIL_ENH} adds 4 / 2.`, undefined, noBlacksmiths),
       actions: [{ type: 'playEnhancement', card: noBlacksmiths, on: governors }],
     },
     {
@@ -783,7 +790,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'win-3',
       kind: 'do',
-      bubble: tim('question', 'The rescue succeeded, so the battle is yours. Choose Win Battle.', atControl('win-battle')),
+      bubble: tim('question', 'The rescue succeeded even though Samson died, so the battle is yours. Choose Win Battle.', atControl('win-battle'), samson),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that. Choose Win Battle, beside the battle zone.', 'A mutual destruction still rescues a soul. Choose Win Battle.'],
@@ -803,6 +810,8 @@ export const firstBattleLesson: Lesson = {
       bubbles: [
         tim('happy', 'Three souls rescued, and one to go.', atZone('land-of-redemption', LEARNER)),
         tim('happy', 'This is the moment for Son of God. It rescues a Lost Soul with no battle at all.', atCard(sonOfGod)),
+        // The site owner's note (2026-11-28).
+        tim('happy', "It cannot rescue a Lost Soul from your own Land of Bondage, only from your opponent's.", atZone('land-of-bondage', OPPONENT)),
         tim('happy', 'That would be your fourth soul, so you can win the game on the spot!', atCard(sonOfGod)),
       ],
     },
