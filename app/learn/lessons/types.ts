@@ -134,6 +134,12 @@ export const LINE_ICONS = {
 export interface Bubble {
   text: string;
   mood: Mood;
+  /**
+   * A small line under the text that says how to do something whose gesture
+   * differs between a mouse and a touch screen, which a line itself never
+   * names. `card-menu`: how to open a card's menu.
+   */
+  hint?: 'card-menu';
   /** The thing Tim points at. It is ringed and the rest of the table dims. */
   pointAt?: LessonTarget;
   /**
@@ -165,6 +171,8 @@ export type Expectation =
   | { type: 'battle'; state: 'none' | 'active' | 'awaiting-soul' }
   /** `seat` has exactly `count` souls in its Land of Redemption. */
   | { type: 'souls'; seat: Seat; count: number }
+  /** The card carries this note (compared trimmed, ignoring case). */
+  | { type: 'note'; card: CardRef; text: string }
   /** Any one of these is enough: a step where the learner chooses between cards. */
   | { type: 'anyOf'; of: Expectation[] };
 
@@ -175,10 +183,26 @@ export interface AllowedMove {
   to: ZoneRef;
 }
 
+/**
+ * An item of a card's menu (right-click, or press and hold on touch) that a
+ * step lets the learner choose. `bottom-of-deck`: "Bottom of Deck", the card
+ * goes under its owner's deck. `negated`: the "Negated" note.
+ */
+export type LessonMenuItem = 'bottom-of-deck' | 'negated';
+
+/** One card whose menu the learner may open, where it is, and the item they may choose there. */
+export interface AllowedMenuItem {
+  card: CardRef;
+  from: ZoneRef;
+  item: LessonMenuItem;
+}
+
 /** Everything a `do` step switches on. Anything not listed stays off. */
 export interface Allowance {
   moves?: AllowedMove[];
   controls?: LessonControl[];
+  /** Card menus the learner may open, each for its one item. */
+  menu?: AllowedMenuItem[];
 }
 
 /**
@@ -232,6 +256,13 @@ export type OpponentAction =
    * are still in that battle, before the battle is closed.
    */
   | { type: 'equip'; weapon: CardRef; on: CardRef }
+  /**
+   * Cards leave a deck for a hand or a discard pile, to act out "Draw 2
+   * cards" or "Discard the top 2 cards of opponent's deck". The cards must be
+   * the top of their deck at this step, in order, and none a Lost Soul (a
+   * lesson test checks): the script's idea of each deck drops them.
+   */
+  | { type: 'fromDeck'; cards: CardRef[]; to: 'hand' | 'discard' }
   /** The opponent attacked and won: the learner now chooses a soul to give up. */
   | { type: 'claimBattle' }
   /**

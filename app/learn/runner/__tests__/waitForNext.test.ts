@@ -60,7 +60,7 @@ function course(waitForNext: OpponentStep['waitForNext'], withLine = true): Less
   };
 }
 
-const theirLine = (showNext: boolean) => ({ text: 'Their turn.', mood: 'surprised', pointing: false, showNext, preview: null });
+const theirLine = (showNext: boolean) => ({ text: 'Their turn.', mood: 'surprised', pointing: false, showNext, preview: null, hint: null });
 const cardId = (model: TableModel, ref: { seat: 0 | 1; name: string }) => findCard(model.snapshot(), ref)!.id;
 const zoneOf = (model: TableModel, ref: { seat: 0 | 1; name: string }) => findCard(model.snapshot(), ref)!.zone;
 
@@ -111,7 +111,7 @@ describe('an opponent step that waits for Next after its actions', () => {
     out = await carryOut(lesson, model, out);
     expect(out).toMatchObject({ stepId: 'opponent', status: 'opponent', thinking: false, next: { kind: 'wait' } });
     expect(out.tutor).toEqual(theirLine(true));
-    expect(out.gate).toEqual({ moves: [], controls: [] });
+    expect(out.gate).toEqual({ moves: [], controls: [], menus: [], notes: [] });
     // It stays there however often it is asked.
     expect(runLesson(lesson, out.progress, model.snapshot())).toEqual(out);
 

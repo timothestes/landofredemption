@@ -56,6 +56,8 @@ export type DriverAction =
   | { type: 'setNote'; cardId: string; text: string }
   /** A weapon goes on a warrior of the same seat and stays with him. */
   | { type: 'equip'; weaponId: string; warriorId: string }
+  /** Cards leave `seat`'s deck for its hand or its discard pile (a draw, or a discard from the deck). */
+  | { type: 'fromDeck'; cardIds: string[]; toZone: 'hand' | 'discard'; seat: Seat }
   /** The opponent attacked and won. */
   | { type: 'claimBattle' }
   /** The opponent lost: as the attacker it ends the battle, as the defender it owes a soul. */
@@ -144,6 +146,9 @@ export function planAction(action: DriverAction): ReducerCall[] {
       return [call('setNote', action.cardId, action.text)];
     case 'equip':
       return [call('attachCard', action.weaponId, action.warriorId)];
+    case 'fromDeck':
+      // One card at a time, top first. A hand and a pile have no positions.
+      return action.cardIds.map((id) => call('moveCard', id, action.toZone, '', '', action.seat));
     case 'claimBattle':
       return [call('resolveBattle')];
     case 'concedeBattle':

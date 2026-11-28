@@ -39,6 +39,7 @@ import type {
   Lesson,
   LessonCard,
   LessonControl,
+  LessonMenuItem,
   LessonTarget,
   LessonZone,
   Mood,
@@ -191,6 +192,8 @@ export interface TutorLine {
   showNext: boolean;
   /** The card to show in the card preview: the line's `preview`, or else the card it points at. */
   preview: CardRef | null;
+  /** The line's gesture hint (Bubble.hint), or null. */
+  hint: 'card-menu' | null;
 }
 
 export type ResolvedTarget =
@@ -208,9 +211,13 @@ export interface LessonGate {
   moves: Array<{ cardId: string; cardName: string; to: ZoneRef[] }>;
   /** Controls that are live. */
   controls: LessonControl[];
+  /** Cards whose menu may be opened, and the items that work there. */
+  menus: Array<{ cardId: string; items: LessonMenuItem[] }>;
+  /** Notes the learner may write on a card (the menu's "Negated"). */
+  notes: Array<{ cardId: string; text: string }>;
 }
 
-export const EMPTY_GATE: LessonGate = { moves: [], controls: [] };
+export const EMPTY_GATE: LessonGate = { moves: [], controls: [], menus: [], notes: [] };
 
 export function canPickUp(gate: LessonGate, cardId: string): boolean {
   return gate.moves.some((m) => m.cardId === cardId);
@@ -313,6 +320,10 @@ function isMet(expectation: Expectation, table: TableSnapshot, cards: CardIndex)
       return table.battleState === (expectation.state === 'none' ? '' : expectation.state);
     case 'souls':
       return soulsRedeemed(table, expectation.seat) === expectation.count;
+    case 'note': {
+      const c = cards.get(refKey(expectation.card.seat, expectation.card.name));
+      return !!c && c.note.trim().toLowerCase() === expectation.text.trim().toLowerCase();
+    }
     case 'anyOf':
       return expectation.of.some((e) => isMet(e, table, cards));
   }
@@ -331,7 +342,14 @@ function resolveTarget(target: LessonTarget | undefined, cards: CardIndex): Reso
 
 function tutorLine(bubble: Bubble, showNext: boolean): TutorLine {
   const preview = bubble.preview ?? (bubble.pointAt?.kind === 'card' ? bubble.pointAt.card : null);
-  return { text: bubble.text, mood: bubble.mood, pointing: bubble.pointAt !== undefined, showNext, preview };
+  return {
+    text: bubble.text,
+    mood: bubble.mood,
+    pointing: bubble.pointAt !== undefined,
+    showNext,
+    preview,
+    hint: bubble.hint ?? null,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -373,6 +391,21 @@ function abilityDraws(step: Step | undefined): number {
   return step && step.kind === 'do' ? (step.draws ?? 0) : 0;
 }
 
+/** Cards the script takes out of a deck during this step (`fromDeck`), by seat. */
+function takenFromDecks(step: Step | undefined): Array<{ seat: Seat; names: Set<string> }> {
+  if (!step || step.kind !== 'opponent') return [];
+  const taken: Array<{ seat: Seat; names: Set<string> }> = [];
+  for (const a of step.actions) {
+    if (a.type !== 'fromDeck') continue;
+    for (const c of a.cards) {
+      const entry = taken.find((t) => t.seat === c.seat);
+      if (entry) entry.names.add(c.name);
+      else taken.push({ seat: c.seat, names: new Set([c.name]) });
+    }
+  }
+  return taken;
+}
+
 /**
  * Where the script has the turn and the decks when a step begins. The deal
  * and the draws are fixed by the lesson, so this needs no table.
@@ -387,12 +420,16 @@ export function scriptAt(lesson: Lesson, stepIndex: number): ScriptState {
   for (let i = 0; i < stepIndex && i < lesson.steps.length; i++) {
     const past = lesson.steps[i];
     decks[learner] = afterDraw(decks[learner], abilityDraws(past));
+    for (const { seat, names } of takenFromDecks(past)) decks[seat] = decks[seat].filter((c) => !names.has(c.name));
     if (!endsTurn(past)) continue;
     turnSeat = other(turnSeat);
     decks[turnSeat] = afterDraw(decks[turnSeat], TURN_DRAW);
   }
   const step = lesson.steps[stepIndex];
-  const drawsDuring = step && endsTurn(step) ? other(turnSeat) : abilityDraws(step) > 0 ? learner : null;
+  const drawsDuring =
+    step && endsTurn(step) ? other(turnSeat)
+      : abilityDraws(step) > 0 ? learner
+      : (takenFromDecks(step)[0]?.seat ?? null);
   return { turnSeat, decks, drawsDuring };
 }
 
@@ -645,6 +682,15 @@ function resolveAction(lesson: Lesson, action: OpponentAction, table: TableSnaps
       const cardId = id(action.soul);
       return cardId ? { type: 'chooseSoul', cardId } : null;
     }
+    case 'fromDeck': {
+      // Only the cards still in a deck: a reload can find some already moved.
+      const left = action.cards.flatMap((ref) => {
+        const c = card(ref);
+        return c && c.zone === 'deck' ? [c.id] : [];
+      });
+      const seat = action.cards[0]?.seat;
+      return left.length > 0 && seat !== undefined ? { type: 'fromDeck', cardIds: left, toZone: action.to, seat } : null;
+    }
     case 'claimBattle':
     case 'concedeBattle':
     case 'setPhase':
@@ -690,6 +736,8 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
     }
     case 'chooseSoul':
       return zoneOf(action.soul) === 'land-of-redemption';
+    case 'fromDeck':
+      return action.cards.every((ref) => zoneOf(ref) === action.to);
     case 'claimBattle':
       return table.battleState !== 'active';
     case 'concedeBattle':
@@ -716,16 +764,39 @@ function setPhaseMove(step: Step, table: TableSnapshot): NextMove | null {
   return { kind: 'setPhase', action: { type: 'setPhase', phase: step.phase } };
 }
 
+/**
+ * The moves a step allows, those its menu items make included: "Bottom of
+ * Deck" moves the card to its owner's deck.
+ */
+function allowedMoves(step: DoStep): AllowedMove[] {
+  const fromMenu = (step.allow.menu ?? [])
+    .filter((m) => m.item === 'bottom-of-deck')
+    .map((m): AllowedMove => ({ card: m.card, from: m.from, to: { zone: 'deck', seat: m.card.seat } }));
+  return [...(step.allow.moves ?? []), ...fromMenu];
+}
+
 function buildGate(step: DoStep, cards: CardIndex): LessonGate {
   const moves: LessonGate['moves'] = [];
-  for (const m of step.allow.moves ?? []) {
+  const isAt = (c: TableCard | undefined, from: ZoneRef): c is TableCard =>
+    !!c && c.zone === from.zone && c.ownerSeat === from.seat;
+  for (const m of allowedMoves(step)) {
     const c = cards.get(refKey(m.card.seat, m.card.name));
-    if (!c || c.zone !== m.from.zone || c.ownerSeat !== m.from.seat) continue;
+    if (!isAt(c, m.from)) continue;
     const existing = moves.find((x) => x.cardId === c.id);
     if (existing) existing.to.push(m.to);
     else moves.push({ cardId: c.id, cardName: c.name, to: [m.to] });
   }
-  return { moves, controls: [...(step.allow.controls ?? [])] };
+  const menus: LessonGate['menus'] = [];
+  const notes: LessonGate['notes'] = [];
+  for (const m of step.allow.menu ?? []) {
+    const c = cards.get(refKey(m.card.seat, m.card.name));
+    if (!isAt(c, m.from)) continue;
+    const existing = menus.find((x) => x.cardId === c.id);
+    if (existing) existing.items.push(m.item);
+    else menus.push({ cardId: c.id, items: [m.item] });
+    if (m.item === 'negated') notes.push({ cardId: c.id, text: 'Negated' });
+  }
+  return { moves, controls: [...(step.allow.controls ?? [])], menus, notes };
 }
 
 /**
@@ -859,13 +930,13 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
     if (wrongSide.length > 0) return show(progress, { next: { kind: 'repair', repairs: wrongSide, silent: true } });
   }
 
-  const stray = strayCardRepairs(progress.baseline, table, doing?.allow.moves ?? []);
+  const stray = strayCardRepairs(progress.baseline, table, doing ? allowedMoves(doing) : []);
   if (stray.length > 0) return show(missed(), { next: { kind: 'repair', repairs: stray, silent } });
 
   if (!doing) return show(progress);
   const gate = buildGate(doing, cards);
   // Early, only the moves are live: a control waits for its own step.
-  return show(progress, { gate: early ? { ...gate, controls: [] } : gate });
+  return show(progress, { gate: early ? { ...gate, controls: [], menus: [], notes: [] } : gate });
 }
 
 function evaluateOpponent(

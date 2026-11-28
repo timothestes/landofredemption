@@ -36,11 +36,13 @@ const strength: CardRef = { seat: 0, name: STRENGTH.name };
 const honey: CardRef = { seat: 0, name: HONEY_FROM_A_LION.name };
 const charioteers: CardRef = { seat: 0, name: EGYPTIAN_CHARIOTEERS.name };
 
-const NOTHING = { moves: [], controls: [] };
+const NOTHING = { moves: [], controls: [], menus: [], notes: [] };
 const at = (model: TableModel, ref: CardRef) => findCard(model.snapshot(), ref)!;
 const intoBattle = (model: TableModel, ref: CardRef) => ({
   moves: [{ cardId: at(model, ref).id, cardName: ref.name, to: [{ zone: 'battle', seat: 0 }] }],
   controls: [],
+  menus: [],
+  notes: [],
 });
 const stepIndex = (id: string) => lesson.steps.findIndex((s) => s.id === id);
 
