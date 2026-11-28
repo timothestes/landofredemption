@@ -9,6 +9,8 @@ import {
   BAND_RIGHT_EDGE,
   BAND_PITCH,
   BATTLE_PLACE_COLLISION_R,
+  HOME_CARD_W,
+  HOME_CARD_H,
   type Pos,
 } from '../src/battlePlacement';
 
@@ -72,6 +74,78 @@ describe('makeFreeSpotAllocator (battle auto-return placement)', () => {
   it('returns positions inside the normalized 0-1 range for a modest count', () => {
     const alloc = makeFreeSpotAllocator([]);
     for (let n = 0; n < 10; n++) {
+      const spot = alloc();
+      expect(spot.x).toBeGreaterThanOrEqual(0);
+      expect(spot.x).toBeLessThanOrEqual(1);
+      expect(spot.y).toBeGreaterThanOrEqual(0);
+      expect(spot.y).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('makeFreeSpotAllocator: a card with no spot of its own joins the row', () => {
+  // The footprint of a card, as the allocator measures it.
+  const onTop = (a: Pos, b: Pos): boolean =>
+    Math.abs(a.x - b.x) < HOME_CARD_W && Math.abs(a.y - b.y) < HOME_CARD_H;
+
+  it('starts a row at the top-left of an empty Territory, a card apart', () => {
+    const alloc = makeFreeSpotAllocator([]);
+    expect([alloc(), alloc(), alloc()]).toEqual([
+      { x: 0.03, y: 0.05 },
+      { x: 0.12, y: 0.05 },
+      { x: 0.21, y: 0.05 },
+    ]);
+  });
+
+  it('lands beside the last card of the row that is there, in line with it', () => {
+    // Three characters set down in the middle of the Territory (a lesson's opponent).
+    const row: Pos[] = [{ x: 0.34, y: 0.3 }, { x: 0.42, y: 0.3 }, { x: 0.5, y: 0.3 }];
+    const alloc = makeFreeSpotAllocator(row);
+    expect(alloc()).toEqual({ x: 0.59, y: 0.3 });
+    // The next one home in the same battle goes beside that one, not on it.
+    expect(alloc()).toEqual({ x: 0.68, y: 0.3 });
+  });
+
+  it('joins the top row when the Territory is kept in two', () => {
+    // Heroes along the top, Evil Characters in a row under them.
+    const alloc = makeFreeSpotAllocator([{ x: 0.03, y: 0.05 }, { x: 0.12, y: 0.05 }, { x: 0.03, y: 0.45 }]);
+    expect(alloc()).toEqual({ x: 0.21, y: 0.05 });
+  });
+
+  it('treats cards set down a little out of line as one row', () => {
+    const alloc = makeFreeSpotAllocator([{ x: 0.2, y: 0.1 }, { x: 0.4, y: 0.16 }]);
+    expect(alloc()).toEqual({ x: 0.49, y: 0.16 });
+  });
+
+  it('steps past a card of another row that is in the way', () => {
+    // A card a little lower sits where the row would go on to.
+    const lower: Pos = { x: 0.2, y: 0.3 };
+    const alloc = makeFreeSpotAllocator([{ x: 0.03, y: 0.05 }, { x: 0.12, y: 0.05 }, lower]);
+    const spot = alloc();
+    expect(spot).toEqual({ x: 0.3, y: 0.05 });
+    expect(onTop(spot, lower)).toBe(false);
+  });
+
+  it('takes a gap on the left when the row runs out on the right', () => {
+    const alloc = makeFreeSpotAllocator([{ x: 0.5, y: 0.05 }, { x: 0.88, y: 0.05 }]);
+    expect(alloc()).toEqual({ x: 0.03, y: 0.05 });
+  });
+
+  it('starts a second row under a full one, and never puts a card on a card', () => {
+    const alloc = makeFreeSpotAllocator([]);
+    const spots = Array.from({ length: 20 }, () => alloc());
+    // Ten across, then the row under it.
+    expect(spots.slice(0, 10).every((s) => s.y === 0.05)).toBe(true);
+    expect(spots[10]).toEqual({ x: 0.03, y: 0.45 });
+    for (let i = 0; i < spots.length; i++) {
+      for (let j = i + 1; j < spots.length; j++) expect(onTop(spots[i], spots[j])).toBe(false);
+      expect(spots[i].x).toBeLessThanOrEqual(0.9);
+    }
+  });
+
+  it('still hands out a spot inside the Territory when the rows are full', () => {
+    const alloc = makeFreeSpotAllocator([]);
+    for (let n = 0; n < 40; n++) {
       const spot = alloc();
       expect(spot.x).toBeGreaterThanOrEqual(0);
       expect(spot.x).toBeLessThanOrEqual(1);

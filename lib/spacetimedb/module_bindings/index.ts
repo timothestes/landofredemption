@@ -44,6 +44,7 @@ import ClearRevealedCardsReducer from "./clear_revealed_cards_reducer";
 import CompleteZoneSearchReducer from "./complete_zone_search_reducer";
 import CreateForgeGameReducer from "./create_forge_game_reducer";
 import CreateGameReducer from "./create_game_reducer";
+import CreateLessonGameReducer from "./create_lesson_game_reducer";
 import CreateSoloGameReducer from "./create_solo_game_reducer";
 import DenyZoneSearchReducer from "./deny_zone_search_reducer";
 import DetachCardReducer from "./detach_card_reducer";
@@ -51,6 +52,7 @@ import DiscardReserveCharactersExecuteReducer from "./discard_reserve_characters
 import DrawCardReducer from "./draw_card_reducer";
 import DrawMultipleReducer from "./draw_multiple_reducer";
 import EndBattleReducer from "./end_battle_reducer";
+import EndLessonGameReducer from "./end_lesson_game_reducer";
 import EndTurnReducer from "./end_turn_reducer";
 import EnterBattleReducer from "./enter_battle_reducer";
 import ExchangeCardsReducer from "./exchange_cards_reducer";
@@ -156,6 +158,7 @@ import EmoteRow from "./emote_table";
 import ForgeGameRow from "./forge_game_table";
 import GameRow from "./game_table";
 import GameActionRow from "./game_action_table";
+import LessonGameRow from "./lesson_game_table";
 import PlayerRow from "./player_table";
 import PregameIdleTimeoutRow from "./pregame_idle_timeout_table";
 import PregameStarRow from "./pregame_star_table";
@@ -314,6 +317,17 @@ const tablesSchema = __schema({
       { name: 'game_action_id_key', constraint: 'unique', columns: ['id'] },
     ],
   }, GameActionRow),
+  lessonGame: __table({
+    name: 'lesson_game',
+    indexes: [
+      { accessor: 'gameId', name: 'lesson_game_game_id_idx_btree', algorithm: 'btree', columns: [
+        'gameId',
+      ] },
+    ],
+    constraints: [
+      { name: 'lesson_game_game_id_key', constraint: 'unique', columns: ['gameId'] },
+    ],
+  }, LessonGameRow),
   player: __table({
     name: 'player',
     indexes: [
@@ -504,6 +518,7 @@ const reducersSchema = __reducers(
   __reducerSchema("complete_zone_search", CompleteZoneSearchReducer),
   __reducerSchema("create_forge_game", CreateForgeGameReducer),
   __reducerSchema("create_game", CreateGameReducer),
+  __reducerSchema("create_lesson_game", CreateLessonGameReducer),
   __reducerSchema("create_solo_game", CreateSoloGameReducer),
   __reducerSchema("deny_zone_search", DenyZoneSearchReducer),
   __reducerSchema("detach_card", DetachCardReducer),
@@ -511,6 +526,7 @@ const reducersSchema = __reducers(
   __reducerSchema("draw_card", DrawCardReducer),
   __reducerSchema("draw_multiple", DrawMultipleReducer),
   __reducerSchema("end_battle", EndBattleReducer),
+  __reducerSchema("end_lesson_game", EndLessonGameReducer),
   __reducerSchema("end_turn", EndTurnReducer),
   __reducerSchema("enter_battle", EnterBattleReducer),
   __reducerSchema("exchange_cards", ExchangeCardsReducer),
@@ -630,6 +646,8 @@ type __SchemaWithTableAccessorAliases = Omit<typeof tablesSchema.schemaType, "ta
     readonly "Game": Omit<typeof tablesSchema.schemaType.tables["game"], "accessorName"> & { readonly accessorName: "Game" };
     /** @deprecated Use `gameAction` instead. This alias will be removed in the next major version. */
     readonly "GameAction": Omit<typeof tablesSchema.schemaType.tables["gameAction"], "accessorName"> & { readonly accessorName: "GameAction" };
+    /** @deprecated Use `lessonGame` instead. This alias will be removed in the next major version. */
+    readonly "LessonGame": Omit<typeof tablesSchema.schemaType.tables["lessonGame"], "accessorName"> & { readonly accessorName: "LessonGame" };
     /** @deprecated Use `player` instead. This alias will be removed in the next major version. */
     readonly "Player": Omit<typeof tablesSchema.schemaType.tables["player"], "accessorName"> & { readonly accessorName: "Player" };
     /** @deprecated Use `pregameIdleTimeout` instead. This alias will be removed in the next major version. */
@@ -684,6 +702,7 @@ const tableAccessorAliases = {
   "ForgeGame": "forgeGame",
   "Game": "game",
   "GameAction": "gameAction",
+  "LessonGame": "lessonGame",
   "Player": "player",
   "PregameIdleTimeout": "pregameIdleTimeout",
   "PregameStar": "pregameStar",
@@ -737,6 +756,8 @@ export type DbView = __DbViewBase & {
   readonly "Game": __DbViewBase["game"];
   /** @deprecated Use `gameAction` instead. This alias will be removed in the next major version. */
   readonly "GameAction": __DbViewBase["gameAction"];
+  /** @deprecated Use `lessonGame` instead. This alias will be removed in the next major version. */
+  readonly "LessonGame": __DbViewBase["lessonGame"];
   /** @deprecated Use `player` instead. This alias will be removed in the next major version. */
   readonly "Player": __DbViewBase["player"];
   /** @deprecated Use `pregameIdleTimeout` instead. This alias will be removed in the next major version. */
@@ -787,6 +808,8 @@ export type Tables = __TablesBase & {
   readonly "Game": __TablesBase["game"];
   /** @deprecated Use `gameAction` instead. This alias will be removed in the next major version. */
   readonly "GameAction": __TablesBase["gameAction"];
+  /** @deprecated Use `lessonGame` instead. This alias will be removed in the next major version. */
+  readonly "LessonGame": __TablesBase["lessonGame"];
   /** @deprecated Use `player` instead. This alias will be removed in the next major version. */
   readonly "Player": __TablesBase["player"];
   /** @deprecated Use `pregameIdleTimeout` instead. This alias will be removed in the next major version. */

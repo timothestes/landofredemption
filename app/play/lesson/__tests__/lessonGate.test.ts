@@ -1,0 +1,285 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  LESSON_GATE_CLOSED,
+  gateActions,
+  gateAllowsMove,
+  gateAllowsPickup,
+  judgeGatedCall,
+  type GateTableView,
+  type LessonDenied,
+  type LessonGate,
+} from '../lessonGate';
+import { gateViewOf } from '../useGatedGameState';
+import { readLessonTable } from '../lessonTable';
+import { getLesson, getLessonSetup } from '../lessonHost';
+import { firstBattleGameSetup } from '@/app/learn/lessons/firstBattle/lesson';
+import { LESSONS } from '@/app/learn/lessons/registry';
+
+// Seat 0 is the learner (player id 10), seat 1 the scripted seat (id 20).
+const cards: Record<string, { zone: string; ownerSeat: 0 | 1 }> = {
+  '1': { zone: 'hand', ownerSeat: 0 },        // Othniel
+  '2': { zone: 'territory', ownerSeat: 0 },   // a Hero already down
+  '3': { zone: 'land-of-bondage', ownerSeat: 1 }, // the far seat's Lost Soul
+  '4': { zone: 'battle', ownerSeat: 0 },
+};
+const view = (over: Partial<GateTableView> = {}): GateTableView => ({
+  findCard: (id) => cards[id],
+  seatOfPlayer: (id) => (id === '10' ? 0 : id === '20' ? 1 : undefined),
+  mySeat: 0,
+  battleAttackerSeat: '',
+  ...over,
+});
+const gate = (over: Partial<LessonGate> = {}): LessonGate => ({ moves: [], controls: [], ...over });
+const denied = (v: ReturnType<typeof judgeGatedCall>) => (v.allowed === false ? v.denied : 'ALLOWED');
+
+describe('the closed gate', () => {
+  it('refuses every action the table has', () => {
+    const names = [
+      'moveCard', 'moveCardsBatch', 'enterBattle', 'updateCardPosition', 'attachCard', 'detachCard',
+      'drawCard', 'drawMultiple', 'shuffleDeck', 'rollDice', 'setPhase', 'endTurn', 'resolveBattle',
+      'endBattle', 'surrenderSoul', 'rescueLostSoul', 'meekCard', 'flipCard', 'addCounter', 'setNote',
+      'spawnLostSoul', 'executeCardAbility', 'reloadDeck', 'resignGame', 'sendChat', 'swapSeat',
+      'reorderHand', 'moveCardToTopOfDeck', 'someReducerAddedNextYear',
+    ];
+    for (const name of names) {
+      const verdict = judgeGatedCall(LESSON_GATE_CLOSED, name, ['1', 'territory', '', '', '', '10'], view());
+      expect(verdict.allowed, name).toBe(false);
+    }
+  });
+});
+
+describe('moves', () => {
+  const othnielToTerritory = gate({ moves: [{ cardId: '1', to: [{ zone: 'territory', seat: 0 }] }] });
+
+  it('lets the named card go to the named zone of the named seat', () => {
+    expect(judgeGatedCall(othnielToTerritory, 'moveCard', [1n, 'territory', '', '0.2', '0.5', '10'], view()).allowed).toBe(true);
+    // An empty targetOwnerId leaves the card with its owner (seat 0).
+    expect(judgeGatedCall(othnielToTerritory, 'moveCard', [1n, 'territory', '', '', '', ''], view()).allowed).toBe(true);
+  });
+
+  it('refuses the same card to any other zone or seat, as a drop', () => {
+    expect(denied(judgeGatedCall(othnielToTerritory, 'moveCard', [1n, 'discard', '', '', '', '10'], view())))
+      .toEqual({ kind: 'drop', cardId: '1', zone: 'discard', seat: 0 });
+    expect(denied(judgeGatedCall(othnielToTerritory, 'moveCard', [1n, 'territory', '', '', '', '20'], view())))
+      .toEqual({ kind: 'drop', cardId: '1', zone: 'territory', seat: 1 });
+    // The Paragon shared owner is nobody's seat.
+    expect(judgeGatedCall(othnielToTerritory, 'moveCard', [1n, 'territory', '', '', '', '0'], view()).allowed).toBe(false);
+  });
+
+  it('refuses any other card, as a card', () => {
+    expect(denied(judgeGatedCall(othnielToTerritory, 'moveCard', [2n, 'territory', '', '', '', '10'], view())))
+      .toEqual({ kind: 'card', cardId: '2' });
+  });
+
+  it('is per card: each card has its own destinations', () => {
+    const two = gate({
+      moves: [
+        { cardId: '1', to: [{ zone: 'territory', seat: 0 }] },
+        { cardId: '4', to: [{ zone: 'discard', seat: 0 }] },
+      ],
+    });
+    expect(gateAllowsMove(two, '1', 'territory', 0)).toBe(true);
+    expect(gateAllowsMove(two, '1', 'discard', 0)).toBe(false);
+    expect(gateAllowsMove(two, '4', 'discard', 0)).toBe(true);
+    expect(gateAllowsMove(two, '4', 'territory', 0)).toBe(false);
+  });
+
+  it("lets the learner take the far seat's card to the learner's own zone", () => {
+    const takeSoul = gate({ moves: [{ cardId: '3', to: [{ zone: 'land-of-redemption', seat: 0 }] }] });
+    expect(gateAllowsPickup(takeSoul, '3')).toBe(true);
+    expect(judgeGatedCall(takeSoul, 'moveCard', [3n, 'land-of-redemption', '', '', '', '10'], view()).allowed).toBe(true);
+    // Left with its owner it would land in the far seat's Land of Redemption.
+    expect(judgeGatedCall(takeSoul, 'moveCard', [3n, 'land-of-redemption', '', '', '', ''], view()).allowed).toBe(false);
+  });
+
+  it('treats the battle zone as one shared band, whichever seat is named', () => {
+    const attack = gate({ moves: [{ cardId: '2', to: [{ zone: 'battle', seat: 1 }] }] });
+    expect(judgeGatedCall(attack, 'moveCard', [2n, 'battle', '', '0.6', '0.5', ''], view()).allowed).toBe(true);
+    expect(judgeGatedCall(attack, 'enterBattle', [2n, '0.6', '0.5'], view()).allowed).toBe(true);
+    expect(judgeGatedCall(attack, 'enterBattle', [1n, '0.6', '0.5'], view()).allowed).toBe(false);
+  });
+
+  it('judges a batch by its strictest card', () => {
+    const g = gate({ moves: [{ cardId: '1', to: [{ zone: 'territory', seat: 0 }] }] });
+    expect(judgeGatedCall(g, 'moveCardsBatch', ['["1"]', 'territory', '{}', '10', ''], view()).allowed).toBe(true);
+    expect(judgeGatedCall(g, 'moveCardsBatch', ['["1","2"]', 'territory', '{}', '10', ''], view()).allowed).toBe(false);
+    expect(judgeGatedCall(g, 'moveCardsBatch', ['not json', 'territory', '{}', '10', ''], view()).allowed).toBe(false);
+    expect(judgeGatedCall(g, 'moveCardsBatch', ['[]', 'territory', '{}', '10', ''], view()).allowed).toBe(false);
+  });
+
+  it('refuses a nudge or a reorder in a zone the gate does not name, without a word', () => {
+    const g = gate({ moves: [{ cardId: '1', to: [{ zone: 'territory', seat: 0 }] }] });
+    expect(denied(judgeGatedCall(g, 'updateCardPosition', [1n, '0.1', '0.1'], view()))).toBeNull();
+    expect(denied(judgeGatedCall(g, 'reorderHand', ['["1"]'], view()))).toBeNull();
+    // Card 2 is in territory; a gate that sends it to territory lets it be nudged there.
+    const nudge = gate({ moves: [{ cardId: '2', to: [{ zone: 'territory', seat: 0 }] }] });
+    expect(judgeGatedCall(nudge, 'updateCardPosition', [2n, '0.1', '0.1'], view()).allowed).toBe(true);
+  });
+
+  it('sends a card to the deck only when the deck is a destination', () => {
+    const g = gate({ moves: [{ cardId: '1', to: [{ zone: 'deck', seat: 0 }] }] });
+    expect(judgeGatedCall(g, 'moveCardToTopOfDeck', [1n], view()).allowed).toBe(true);
+    expect(judgeGatedCall(g, 'shuffleCardIntoDeck', [2n], view()).allowed).toBe(false);
+  });
+});
+
+describe('controls', () => {
+  it('maps each control to its reducers', () => {
+    const all = gate({
+      controls: ['end-turn', 'phase-bar', 'end-battle', 'soul-chooser', 'draw', 'shuffle', 'roll'],
+    });
+    for (const name of ['endTurn', 'setPhase', 'endBattle', 'surrenderSoul', 'surrenderLostSoul', 'rescueLostSoul', 'drawCard', 'drawMultiple', 'shuffleDeck', 'rollDice']) {
+      expect(judgeGatedCall(all, name, [], view()).allowed, name).toBe(true);
+    }
+    expect(denied(judgeGatedCall(gate(), 'endTurn', [], view()))).toEqual({ kind: 'control', control: 'end-turn' });
+  });
+
+  it('tells Win Battle from Battle Lost by who is attacking', () => {
+    const win = gate({ controls: ['win-battle'] });
+    const lost = gate({ controls: ['battle-lost'] });
+    const attacking = view({ battleAttackerSeat: '0' });
+    const defending = view({ battleAttackerSeat: '1' });
+    expect(judgeGatedCall(win, 'resolveBattle', [], attacking).allowed).toBe(true);
+    expect(judgeGatedCall(win, 'resolveBattle', [], defending).allowed).toBe(false);
+    expect(judgeGatedCall(lost, 'resolveBattle', [], defending).allowed).toBe(true);
+    expect(judgeGatedCall(lost, 'resolveBattle', [], attacking).allowed).toBe(false);
+  });
+});
+
+describe('gateActions', () => {
+  it('calls through when allowed, and tells onDenied when not', () => {
+    const endTurn = vi.fn();
+    const drawCard = vi.fn();
+    const seen: LessonDenied[] = [];
+    let current: LessonGate = { moves: [], controls: [], onDenied: (d) => seen.push(d) };
+    const actions = { endTurn, drawCard };
+    const gated = gateActions<typeof actions>(['endTurn', 'drawCard'], () => ({ actions, gate: current, view: view() }));
+
+    gated.endTurn!();
+    gated.drawCard!();
+    expect(endTurn).not.toHaveBeenCalled();
+    expect(drawCard).not.toHaveBeenCalled();
+    expect(seen).toEqual([
+      { kind: 'control', control: 'end-turn' },
+      { kind: 'control', control: 'draw' },
+    ]);
+
+    // The same wrappers follow the gate as it changes.
+    current = { ...current, controls: ['end-turn'] };
+    gated.endTurn!();
+    expect(endTurn).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveLength(2);
+  });
+
+  it('sends a double-clicked End Turn once, and says nothing about the second', () => {
+    vi.useFakeTimers();
+    try {
+      const endTurn = vi.fn();
+      const seen: LessonDenied[] = [];
+      const gate: LessonGate = { moves: [], controls: ['end-turn'], onDenied: (d) => seen.push(d) };
+      const actions = { endTurn };
+      const gated = gateActions<typeof actions>(['endTurn'], () => ({ actions, gate, view: view() }));
+
+      gated.endTurn!();
+      gated.endTurn!();
+      expect(endTurn).toHaveBeenCalledTimes(1);
+      expect(seen).toEqual([]);
+
+      // The learner's next turn is long after.
+      vi.advanceTimersByTime(5000);
+      gated.endTurn!();
+      expect(endTurn).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('reading the table', () => {
+  const row = (id: bigint, cardName: string, zone: string, ownerId: bigint, originalOwnerId = ownerId) => ({
+    id, cardName, zone, zoneIndex: 0n, posX: '', posY: '', ownerId, originalOwnerId,
+  });
+  const state = {
+    game: { currentTurn: 1n, turnNumber: 2n, currentPhase: 'battle', battleState: 'active', battleAttackerSeat: '1' },
+    myPlayer: { id: 10n, seat: 0n },
+    opponentPlayer: { id: 20n, seat: 1n },
+    myCards: {
+      hand: [row(1n, 'Othniel', 'hand', 10n)],
+      'land-of-redemption': [row(3n, 'Lost Soul "Lost Boy"', 'land-of-redemption', 10n, 20n)],
+    },
+    opponentCards: { battle: [{ ...row(5n, 'Asahel', 'battle', 20n), posX: '0.6', posY: '0.5' }] },
+    battleAttackerSeat: '1',
+  };
+
+  it('gives the gate its view of seats and cards', () => {
+    const v = gateViewOf(state);
+    expect(v.mySeat).toBe(0);
+    expect(v.seatOfPlayer('20')).toBe(1);
+    expect(v.seatOfPlayer('0')).toBeUndefined();
+    expect(v.findCard('5')).toEqual({ zone: 'battle', ownerSeat: 1 });
+    expect(v.findCard('99')).toBeUndefined();
+  });
+
+  it('gives a lesson its snapshot, with home and owner seats', () => {
+    const table = readLessonTable(state, 0.08)!;
+    expect(table.turnSeat).toBe(1);
+    expect(table.phase).toBe('battle');
+    expect(table.battleState).toBe('active');
+    expect(table.battleCardRelW).toBe(0.08);
+    expect(table.cards.find((c) => c.id === '3')).toMatchObject({ homeSeat: 1, ownerSeat: 0, zone: 'land-of-redemption' });
+    expect(table.cards.find((c) => c.id === '5')).toMatchObject({ posX: 0.6, posY: 0.5, ownerSeat: 1 });
+    expect(table.cards.find((c) => c.id === '1')).toMatchObject({ posX: null, posY: null });
+  });
+
+  it('is null until the game and both seats are there', () => {
+    expect(readLessonTable({ ...state, game: undefined })).toBeNull();
+    expect(readLessonTable({ ...state, opponentPlayer: undefined })).toBeNull();
+  });
+});
+
+describe('hosting a lesson', () => {
+  const ids = LESSONS.map((e) => e.lesson.id);
+
+  it('knows every registered lesson by its id, first-battle first', () => {
+    expect(ids[0]).toBe('first-battle');
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const { lesson } of LESSONS) {
+      expect(getLesson(lesson.id)).toBe(lesson);
+      expect(getLessonSetup(lesson.id)?.lessonId).toBe(lesson.id);
+    }
+  });
+
+  it('knows no other id', () => {
+    for (const id of ['nope', '', 'constructor', 'toString', '__proto__', 'length', '0', 'first-battle ', 'First-Battle']) {
+      expect(ids, id).not.toContain(id);
+      expect(getLesson(id), id).toBeNull();
+      expect(getLessonSetup(id), id).toBeNull();
+    }
+  });
+
+  it('builds for first-battle the setup its own script gives', () => {
+    expect(getLessonSetup('first-battle')).toEqual(firstBattleGameSetup());
+  });
+
+  it.each(ids)('has a setup the server will accept for %s', (id) => {
+    const setup = getLessonSetup(id)!;
+    for (const deckData of [setup.deckDataLearner, setup.deckDataOpponent]) {
+      const deck = JSON.parse(deckData) as Array<{ cardName: string; cardSet: string; cardImgFile: string }>;
+      // The caps in spacetimedb/src/lessonGame.ts.
+      expect(deck.length).toBeGreaterThan(0);
+      expect(deck.length).toBeLessThanOrEqual(40);
+      expect(new TextEncoder().encode(deckData).length).toBeLessThanOrEqual(40 * 1024);
+      // Steps name a card by (seat, name), so names are unique per seat.
+      expect(new Set(deck.map((c) => c.cardName)).size).toBe(deck.length);
+      for (const card of deck) {
+        expect(card.cardSet).toBe('Lesson');
+        expect(card.cardImgFile.startsWith('/learn/cards/')).toBe(true);
+      }
+    }
+    expect(setup.handSizeLearner).toBeLessThanOrEqual(16);
+    expect(setup.handSizeOpponent).toBeLessThanOrEqual(16);
+    expect(setup.lessonId.length).toBeLessThanOrEqual(40);
+    // The game server seats the learner at 0.
+    expect(getLesson(id)!.learnerSeat).toBe(0);
+  });
+});

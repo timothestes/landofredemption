@@ -1,0 +1,101 @@
+# Learn to Play: the course roadmap
+
+The plan for every lesson after the first two, agreed with Tim (site owner) on 2026-11-28. Use it to pick and scope the next lesson. The outline is live on `/learn`: `COURSE` in `app/learn/lessons/registry.ts` lists all 13 places, and only the written ones can be played. A lesson's own handoff or design spec overrides this page once it exists.
+
+## The shape
+
+| Level | Lessons | Format |
+|---|---|---|
+| Beginner | 1 to 5 | Whole games, heavily scripted: every learner step allows exactly one move. Four Lost Souls, finished with Son of God (Tim, 2026-11-27: "for consistency sake ... should be to 4 again and we should use son of god to finish"). |
+| Intermediate | 6 to 8 | Whole games with the guardrails loosening (Tim, 2026-11-27: "As more lessons are done, we'll turn off the guardrails more and more"). The learner chooses between moves; BaboonyTim reacts. |
+| Advanced | 9 to 13 | Short drills, not whole games (Tim, 2026-11-28). One battle or one situation, a few minutes each. |
+
+**Removal that isn't discard** (bounce, topdeck, underdeck, capture, convert) has no lesson of its own. Tim, 2026-11-28: "I think I'll introduce Removal that isn't discard throughout other lessons." The "Removal" line under each lesson below says where each kind first appears.
+
+## Status
+
+| # | Lesson | Level | Status |
+|---|---|---|---|
+| 1 | Your first game | Beginner | Built (`firstBattle/`) |
+| 2 | Banding and negate | Beginner | Built (`bandAndNegate/`) |
+| 3 | Interrupt and prevent | Beginner | Next to build |
+| 4 | Dominants | Beginner | Planned |
+| 5 | Lost Souls | Beginner | Planned |
+| 6 | Protect | Intermediate | Planned |
+| 7 | Fortresses, Artifacts and the Reserve | Intermediate | Planned |
+| 8 | Picking your fight | Intermediate | Planned |
+| 9 | Mass banding | Advanced drill | Planned |
+| 10 | Star abilities | Advanced drill | Planned |
+| 11 | Toss | Advanced drill | Planned |
+| 12 | Sites | Advanced drill | Planned |
+| 13 | Building a deck | Advanced | Planned; not a table lesson |
+
+Every lesson from 3 to 12 now has its cards in the set. The last gaps (ability Lost Souls, star, mass banding, toss, Sites, immune, ignore) were filled by a fifth batch of 13 cards on 2026-11-28 (`scripts/learn/beginnings/cards.json`, commit 721cc19e, seeded into the Forge). None of the batch-five cards is in `cardNames.ts` yet, so `make pull-beginnings` does not fetch them until a lesson names them.
+
+## The lessons
+
+Card names are from the Beginnings Forge set as of 2026-11-28. Tim renames and archives cards freely: check the Forge (`forge_cards`, set `14ccbbd3-5544-4dc1-9dde-51ae77f1f7de`) and `make pull-beginnings` before scripting.
+
+### 3. Interrupt and prevent (Beginner)
+Teaches: interrupting a battle when losing, preventing a card before it lands, and what "cannot be negated / prevented / interrupted" means.
+Cards: Trumpets and Torches, Counsel of Abigail (interrupt, may play a good Enhancement); Philistine Chariots, Egyptian Chariots (interrupt, draw 2, may play an Evil Enhancement); Prayer at Mizpeh, Jashobeam's Spear (prevent); Make Bricks, Mimicking Miracles (cannot be prevented); Dedication of Samuel (cannot be negated).
+Removal: **bounce** (Displeased Philistines: interrupt the battle, bounce 2 heroes).
+Note: lesson 2's handoff has a "Lesson 3" section with constraints already agreed.
+
+### 4. Dominants (Beginner)
+Teaches: Dominants can be played by either player at almost any time (check REG 11.1 for the exceptions before scripting), and when to hold Son of God.
+Cards: Son of God, Angel of the Lord (met in lesson 2), Christian Martyr (discard a Hero), New Jerusalem (copy the last good Dominant), Harvest Time.
+Removal: **underdeck** (Pillar of Fire on an evil non-character; Burial on Lost Souls).
+
+### 5. Lost Souls (Beginner)
+Teaches: bringing Lost Souls out of a deck, guarding them from rescue, and souls with their own abilities.
+Cards: Samuel (play a Lost Soul from the opponent's deck), Wool Fleece (play a Lost Soul from a deck), Harvest Time (Lost Soul tokens); ability souls Lost Soul "Not by Might" (protected from Heroes with strength 7 or more; Enhancements count, so a Hero pushed to 7 mid-battle fails the rescue), Lost Soul "Hungry" (if put in play, may draw 1), Lost Soul "Alone" (protected from a lone Hero, so the learner must band).
+Removal: **capture** (Sold into Egypt: capture your own Hero to protect Lost Souls) and **convert** (Priests of Dagon).
+
+### 6. Protect (Intermediate)
+Teaches: protect from harm, protect from a kind of card or a lone Hero, and the ways around it: banding, "regardless of protect abilities", negating the protect.
+Cards: Philistine Charioteers, Egyptian Charioteers (protected while an evil weapon is in battle); Pharaoh, Hard Hearted (protected from lone heroes, so band); Wisdom, Bravery of David (protect your Heroes until end of turn); Wall of Protection; Goliath's Armor; Five Smooth Stones (regardless of protect abilities); Sibbechai (immune to giants: REG 11.1 p.52, the opposing strength is treated as zero).
+Removal: **capture** again (Captain Potiphar).
+
+### 7. Fortresses, Artifacts and the Reserve (Intermediate)
+Teaches: the preparation phase, one active Artifact, Fortresses that hold or help characters, and taking cards from the Reserve.
+Cards: Storehouse, Tent of Meeting, Judge's Seat, Potter's Field, Wall of Protection, Pharaoh's Throne Room, Philistine Outpost; Altar of Dagon, David's Harp, Ark of the Covenant, Tables of the Law, Wool Fleece; Philistine Armor Bearer (take an Evil Weapon from Reserve).
+Removal: **bounce** from the Reserve side (David's Staff: reserve this card to bounce a card).
+
+### 8. Picking your fight (Intermediate)
+Teaches: choosing which character blocks, withdrawing from battle, first strike, paralyze, banding to an opponent's Hero.
+Cards: Ehud, the Benjamite (choose an Evil Character to block); King Achish, Egyptian Spears (withdraw); Egyptian Guards (ignores gold Heroes: REG 11.1 p.89 reads "ignore" as a withdraw triggered when the character enters battle, which is why it sits on a blocker); Shamgar's Oxgoad (first strike); Elhanan (paralyze); Barak (may band to opponent's Hero).
+Removal: **topdeck** (No Straw!, Lance).
+
+### 9. Mass banding (Advanced drill)
+One battle: a band of three or more against a single blocker, then the answers.
+Cards: As One Man (gold GE: Hero may band to up to 3 Judges), Muster at Aphek (black EE: Philistine may band to up to 3 Philistines); Gideon, Gideon's 300. Answers already in the set: The Twelve-Fingered Giant (negate band abilities), King Achish (withdraw all but one Hero).
+
+### 10. Star abilities (Advanced drill)
+What a STAR ability is and when it can be used. REG 11.1 p.122-123: a star card drawn by game rule (the opening hand, or the draw 3 at the start of a turn) may be revealed to use its star ability, after Lost Souls are replaced and before Lost Soul abilities from that draw. Read the full entry before scripting.
+Cards: Jair (gold Hero, STAR: Draw 1), The Spoilers (black EE, STAR: discard the top card of opponent's deck). Both carry `icons: ["Star"]`; the Forge renderer draws no star symbol, so the "STAR:" prefix is the visible cue.
+
+### 11. Toss (Advanced drill)
+What tossing an enhancement does to a battle (REG 11.1 p.85; "next Enhancement" toss effects are ongoing). Read the entry before scripting.
+Cards: Turned Against Themselves (gold GE: toss the next evil Enhancement played this battle).
+
+### 12. Sites (Advanced drill)
+Lost Souls kept in a Site, and how a Hero gets access to rescue them (REG 11.1 glossary p.121-122, Site Access p.81, Preparation Phase p.117).
+Cards: Gaza (gold Site), Ziklag (purple Site), Jonathan's Armorbearer (purple Hero with access to all Sites).
+
+### 13. Building a deck (Advanced)
+Putting together a first deck to play other people. Not a table game: it hands off to the deck builder (`/decklist/card-search`) and the Deck Building Rules (`DOCS.deckBuildingRules` in `lib/resources.ts`). Beginnings cards are not in the card catalog, so this lesson has to use real cards or starter decks. Shape still open.
+
+## Cards the set still lacks after batch five
+
+From the survey on 2026-11-28, not yet asked for: Curses and Covenants, heal, a card that looks at or discards from the opponent's hand. None is needed by lessons 3 to 13 as planned. Territory-class Enhancements were already there (Dedication of Samuel, Make Bricks, Bringing Fear).
+
+To check with Tim:
+- Sling, David's Staff and Five Smooth Stones carry the Warrior class where a Weapon might be meant.
+- Batch five's scripture was written as KJV from memory; check the verses.
+- Lost Soul "Hungry" has no artist credit (the original card says Artist Unknown).
+
+## What the table needs before the later levels
+
+- **Intermediate (6 to 8):** a step that accepts any of several moves and branches on the choice. Lesson 2 has a start (`anyOf` expectations, `DoStep.notThisCard`), but no branching script.
+- **Advanced drills (9 to 12):** starting a lesson from a board already set up mid-game, instead of a shuffle and a deal.

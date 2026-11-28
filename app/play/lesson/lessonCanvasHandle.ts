@@ -1,0 +1,66 @@
+// How something outside the play canvas asks where things are on it.
+//
+// The canvas owns the layout, the camera (touch pan and zoom) and the card
+// nodes, so an overlay that rings a card or a zone cannot work them out
+// itself. MultiplayerCanvas hands one of these to its `onLessonHandle` prop
+// once it has mounted, and null when it unmounts.
+
+import type { LessonSeat } from './lessonGate';
+
+/** A rectangle in page coordinates (CSS px from the top-left of the
+ *  document), the same space as `getBoundingClientRect()` plus the page's
+ *  scroll offset. The play page does not scroll, so these are also viewport
+ *  coordinates there. */
+export interface LessonRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface LessonCanvasHandle {
+  /**
+   * Where a card is drawn right now, or null when it has no node on the
+   * canvas (a card inside a face-down pile, or a card that has left the
+   * table). For a card in a pile, ask for the pile's zone instead.
+   */
+  getCardRect: (cardInstanceId: string | bigint) => LessonRect | null;
+  /**
+   * Where a zone is. Zones: 'hand', 'territory', 'land-of-bondage',
+   * 'land-of-redemption', 'deck', 'discard', 'reserve', 'banish', 'battle'.
+   * `seat` is the seat whose zone it is, and is ignored for 'battle' (one
+   * shared band). The battle rect is where the band is, or will be once it
+   * opens. Null for a zone the table does not have.
+   */
+  getZoneRect: (zone: string, seat: LessonSeat) => LessonRect | null;
+  /**
+   * Where the two totals at the foot of the battle zone are (each side's
+   * strength / toughness added up), as one rect around both. Null while no
+   * battle is open or no card is in it yet, when the totals are not drawn.
+   */
+  getBattleTotalsRect: () => LessonRect | null;
+  /**
+   * Where the words of the line along the top of the battle zone are (the
+   * one that says who has the initiative): a rect around the words, not the
+   * whole width of the bar they sit on. Null while no battle is open.
+   */
+  getBattleBannerRect: () => LessonRect | null;
+  /** A card's width as a fraction of the battle zone's width: the `cardRelW`
+   *  the table gives `battleSideOf`. 0 until the canvas has been laid out. */
+  getBattleCardRelWidth: () => number;
+  /**
+   * Touch only (no effect with a mouse, where the board cannot be panned):
+   * put the camera back on its default framing, the one a double-tap on bare
+   * board gives. On a phone held sideways that is the whole board, so a rect
+   * that was off screen comes back on. Rects change; listeners are told.
+   */
+  showWholeBoard: () => void;
+  /**
+   * Call `listener` whenever rects may have changed: a resize, a touch pan
+   * or zoom, the battle zone opening or closing, cards moving, a card being
+   * dragged. Calls are batched to one per animation frame, and one more
+   * follows after the table's short glide animations settle. Returns the
+   * unsubscribe function.
+   */
+  subscribe: (listener: () => void) => () => void;
+}

@@ -73,7 +73,18 @@ export interface GameToolbarProps {
    *  (shortcut W, handled by the page) and drops the "My init" and Priority
    *  requests, which ask the other human ("Your init" is an instant pass and stays). Goldfish and two-human games omit it. */
   soloSeat?: { deckName: string; onSwap: () => void };
+  /** "Learn to play" lesson games only (which are solo games, so `soloSeat`
+   *  is still passed): no seat-swap pill, no Undo, and no "Your init" or "OK"
+   *  (there is nobody on the far seat to pass to or signal). */
+  lesson?: boolean;
 }
+
+/** Stable names a lesson finds toolbar buttons by (`data-lesson-target`). */
+const LESSON_TARGETS: Record<string, string> = {
+  draw: 'draw',
+  roll: 'roll',
+  endturn: 'toolbar-end-turn',
+};
 
 // ---------------------------------------------------------------------------
 // Component
@@ -102,7 +113,9 @@ export function GameToolbar({
   isFinished,
   isTurnHeld,
   soloSeat,
+  lesson = false,
 }: GameToolbarProps) {
+  const seatSwap = lesson ? undefined : soloSeat;
   const isMultiplayer = mode === 'multiplayer';
   const disabled = isMultiplayer && !isMyTurn && !isFinished;
 
@@ -165,6 +178,7 @@ export function GameToolbar({
       onClick: onUndo ?? (() => {}),
       shortcut: '\u2318Z',
       disabled: isMultiplayer ? !undoCount || undoCount === 0 : false,
+      hidden: lesson,
     },
     {
       icon: PanelBottomOpen,
@@ -185,7 +199,7 @@ export function GameToolbar({
     // Your initiative (give to opponent) — instant, no handshake. Icon
     // shows the opponent's current role: skull on my turn (they're defending),
     // book on their turn (they're attacking).
-    ...(isMultiplayer && !isFinished ? [{
+    ...(isMultiplayer && !isFinished && !lesson ? [{
       icon: isMyTurn ? Skull : BookOpen,
       key: 'your-initiative',
       label: 'Your init',
@@ -204,7 +218,7 @@ export function GameToolbar({
       disabled: !!hasPendingInitiative,
     }] : []),
     // OK / thumbs-up emote — multiplayer only, 2s client-side cooldown
-    ...(isMultiplayer && !isFinished && onSendEmote ? [{
+    ...(isMultiplayer && !isFinished && onSendEmote && !lesson ? [{
       icon: ThumbsUp,
       key: 'emote-thumbs-up',
       label: 'OK',
@@ -280,7 +294,7 @@ export function GameToolbar({
           // this docks beside it.
           left: 'calc(60px + env(safe-area-inset-left))',
           zIndex: 200,
-          ...(soloSeat ? { display: 'flex', alignItems: 'center', gap: 8 } : {}),
+          ...(seatSwap ? { display: 'flex', alignItems: 'center', gap: 8 } : {}),
         }}
       >
         <button
@@ -306,7 +320,7 @@ export function GameToolbar({
             at normal hand sizes, and well below the battle band. The right
             side is taken by the 36px panel rail, the pile rail above the
             hand and (Paragon) the drawer handle. */}
-        {soloSeat && <SeatSwapPill deckName={soloSeat.deckName} onSwap={soloSeat.onSwap} />}
+        {seatSwap && <SeatSwapPill deckName={seatSwap.deckName} onSwap={seatSwap.onSwap} />}
       </div>
     );
   }
@@ -351,6 +365,7 @@ export function GameToolbar({
       {visibleButtons.map(({ icon: Icon, key, label, onClick, shortcut, disabled: btnDisabled, pushRight }) => (
         <button
           key={key}
+          data-lesson-target={LESSON_TARGETS[key]}
           onClick={onClick}
           disabled={btnDisabled}
           title={`${label}${shortcut ? ` (${shortcut})` : ''}`}
@@ -402,9 +417,9 @@ export function GameToolbar({
       {/* Solo seat swap, pointer (and expanded touch): the last item of the
           toolbar row, at the bottom of the hand band and below the battle
           band. */}
-      {soloSeat && (
+      {seatSwap && (
         <div style={{ display: 'flex', alignItems: 'center', marginLeft: 6, paddingLeft: 6, borderLeft: '1px solid var(--gf-border)' }}>
-          <SeatSwapPill deckName={soloSeat.deckName} onSwap={soloSeat.onSwap} />
+          <SeatSwapPill deckName={seatSwap.deckName} onSwap={seatSwap.onSwap} />
         </div>
       )}
     </div>

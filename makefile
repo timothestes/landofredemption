@@ -42,6 +42,8 @@ help:
 	@echo "  make forge-font-metrics - Regenerate the body + title advance widths for the preview's text fit (needs tmp/SYMPHOBL.TTF)"
 	@echo "  make pull-card-overrides - Sync catalog admin edits into the overlay"
 	@echo "  make pull-card-artists - Snapshot artist credits from the community card-list sheet"
+	@echo "  make pull-beginnings - Pull the Beginnings teaching cards from the Forge into the lesson"
+	@echo "  make learn-mascot    - Convert the Baboony Tim frames (tmp/baboony_tim) for the Learn to play lesson"
 	@echo ""
 
 # Install dependencies
@@ -150,4 +152,17 @@ forge-fonts:
 forge-font-metrics:
 	@python3.11 scripts/forge-font-metrics.py --title "$(FORGE_FONTS_DIR)/SYMPHOBL.TTF"
 
-.PHONY: all install run dev dev-windows build start stop setup clean fresh update-paragons paragons update-cards cards update-scan-cues pull-forge-releases pull-card-overrides pull-card-artists forge-frames forge-fonts forge-font-metrics
+# Bring the Beginnings teaching cards out of the Forge into the Learn to Play lesson:
+# public/learn/cards/*.jpg + app/learn/lessons/beginnings.generated.json. Run after editing the
+# set in the Forge, and commit what it writes. Needs .env.local and the card faces in tmp/.
+pull-beginnings:
+	@echo "📥 Pulling the Beginnings set from the Forge..."
+	@npx tsx --env-file=.env.local --tsconfig scripts/learn/tsconfig.json scripts/learn/beginnings/pull.ts --fonts "$(FORGE_FONTS_DIR)"
+
+# Convert the Baboony Tim frames the Learn to play lesson uses into public/learn/baboony-tim.
+# The originals are gitignored (tmp/); only the converted WebP files are committed.
+BABOONY_TIM_DIR ?= tmp/baboony_tim
+learn-mascot:
+	@node scripts/learn/convert-baboony-tim.mjs "$(BABOONY_TIM_DIR)"
+
+.PHONY: all install run dev dev-windows build start stop setup clean fresh update-paragons paragons update-cards cards update-scan-cues pull-forge-releases pull-card-overrides pull-card-artists forge-frames forge-fonts forge-font-metrics pull-beginnings learn-mascot

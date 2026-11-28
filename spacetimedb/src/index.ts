@@ -34,6 +34,8 @@ import {
 import { TURN_PHASES, STOP_PHASES, gateBoundaryIndex, parseStops, toggleStop, firstStopInRange } from './stopFlow';
 import { pickSoloRow, type SeatHint } from './soloSeat';
 import { rematchRequestOutcome, pregameSinceMicros } from './rematchFlow';
+import { lessonInputError, writtenOrderZoneIndices, seatInHandAfterFlip, ownsLessonGame, lessonGamesOwnedBy } from './lessonGame';
+import { deleteGameRows } from './gameRows';
 
 // Auto-reveal duration for cards that land in a hand via a move whose log
 // payload reveals the card identity (cross-player moves, face-up moves, etc.).
@@ -195,6 +197,14 @@ function findPlayerBySender(ctx: any, gameId: bigint, hint?: SeatHint) {
 // ---------------------------------------------------------------------------
 function soloGameRow(ctx: any, gameId: bigint): { gameId: bigint; activeSeat: bigint } | undefined {
   return ctx.db.SoloGame.gameId.find(gameId) ?? undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Helper: lessonGameRow — the LessonGame marker for a game, if it is a
+// "Learn to play" lesson (a lesson game also has a SoloGame row).
+// ---------------------------------------------------------------------------
+function lessonGameRow(ctx: any, gameId: bigint): { gameId: bigint; learnerSeat: bigint; lessonId: string } | undefined {
+  return ctx.db.LessonGame.gameId.find(gameId) ?? undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -465,17 +475,17 @@ function drawCardsForPlayer(ctx: any, game: any, player: any, count: number): Dr
 }
 
 // ---------------------------------------------------------------------------
-// Helper: insertCardsShuffleDraw (shared between create_game and join_game)
+// Helper: insertDeckCards — one card_instance row per card of a deck, face
+// down in the deck (or the reserve). zoneIndices, when given, sets each
+// card's zoneIndex; otherwise it is the card's place in the array.
 // ---------------------------------------------------------------------------
-function insertCardsShuffleDraw(
+function insertDeckCards(
   ctx: any,
   game: any,
   player: any,
-  deckData: string
+  cards: any[],
+  zoneIndices?: bigint[]
 ) {
-  const cards: any[] = JSON.parse(deckData);
-
-  // Insert card_instance rows
   for (let i = 0; i < cards.length; i++) {
     const card = cards[i];
     ctx.db.CardInstance.insert({
@@ -484,7 +494,7 @@ function insertCardsShuffleDraw(
       ownerId: player.id,
       originalOwnerId: player.id,
       zone: card.isReserve ? 'reserve' : 'deck',
-      zoneIndex: BigInt(i),
+      zoneIndex: zoneIndices ? zoneIndices[i] : BigInt(i),
       posX: '',
       posY: '',
       isMeek: false,
@@ -514,6 +524,21 @@ function insertCardsShuffleDraw(
       imitatingName: '',
     });
   }
+}
+
+// ---------------------------------------------------------------------------
+// Helper: insertCardsShuffleDraw (shared between create_game and join_game)
+// ---------------------------------------------------------------------------
+function insertCardsShuffleDraw(
+  ctx: any,
+  game: any,
+  player: any,
+  deckData: string
+) {
+  const cards: any[] = JSON.parse(deckData);
+
+  // Insert card_instance rows
+  insertDeckCards(ctx, game, player, cards);
 
   // Shuffle deck using seeded PRNG
   const shuffleSeed = makeSeed(
@@ -547,6 +572,24 @@ function insertCardsShuffleDraw(
   // Draw opening hand (8 cards)
   const latestGame = ctx.db.Game.id.find(game.id);
   drawCardsForPlayer(ctx, latestGame, player, 8);
+}
+
+// ---------------------------------------------------------------------------
+// Helper: insertCardsInOrderDraw (lesson games)
+// No shuffle: the deck is the array as written, first card on top. The
+// opening hand goes through the ordinary draw, so Lost Souls still route to
+// the Land of Bondage and are replaced.
+// ---------------------------------------------------------------------------
+function insertCardsInOrderDraw(
+  ctx: any,
+  game: any,
+  player: any,
+  deckData: string,
+  handSize: number
+) {
+  const cards: any[] = JSON.parse(deckData);
+  insertDeckCards(ctx, game, player, cards, writtenOrderZoneIndices(cards));
+  drawCardsForPlayer(ctx, game, player, handSize);
 }
 
 // ---------------------------------------------------------------------------
@@ -978,106 +1021,199 @@ export const create_solo_game = spacetimedb.reducer(
     displayNameA: t.string(), deckIdA: t.string(), deckDataA: t.string(), paragonA: t.string(),
     displayNameB: t.string(), deckIdB: t.string(), deckDataB: t.string(), paragonB: t.string(),
     firstSeat: t.u64() },
-  (ctx, args) => {
-    const { code, format, supabaseUserId, displayNameA, deckIdA, deckDataA, paragonA,
-            displayNameB, deckIdB, deckDataB, paragonB, firstSeat } = args;
-    for (const g of ctx.db.Game.game_code.filter(code)) {
-      if (g.status !== 'finished') throw new SenderError('Game code already in use');
-    }
-    if (firstSeat !== 0n && firstSeat !== 1n) throw new SenderError('firstSeat must be 0 or 1');
-    if (!deckDataA || !deckDataB) throw new SenderError('Both seats need deck data');
+  (ctx, args) => { createSoloGameCore(ctx, args); }
+);
 
-    const game = ctx.db.Game.insert({
-      id: 0n,
-      code,
-      status: 'playing',
-      currentTurn: firstSeat,
-      currentPhase: 'draw',
-      turnNumber: 1n,
-      format,
-      rngCounter: 1n,
-      lastDiceRoll: '',
-      createdAt: ctx.timestamp,
-      createdBy: ctx.sender,
-      isPublic: false,
-      lobbyMessage: '',
-      createdByName: displayNameA,
-      pregamePhase: '',
-      pregameReady0: true,
-      pregameReady1: true,
-      rollWinner: '',
-      rollResult0: 0n,
-      rollResult1: 0n,
-      rematchRequestedBy: '',
-      rematchDeckId0: '',
-      rematchDeckData0: '',
-      rematchDeckId1: '',
-      rematchDeckData1: '',
-      rematchParagon0: '',
-      rematchParagon1: '',
-      rematchResponse: '',
-      rematchCode: '',
-      disconnectTimeoutFired: false,
-      choosingDeadlineMicros: 0n,
-      playingStartedAtMicros: 0n,
-      pauseRequestedBy: '',
-      pauseRequestType: '',
-      pauseStartedAtMicros: 0n,
-      totalPausedMicros: 0n,
-      battleState: '',
-      battleAttackerSeat: '',
-      lastBattlePlayBySeat: '',
-    });
+// ---------------------------------------------------------------------------
+// Helper: createSoloGameCore
+// (shared body for create_solo_game and create_lesson_game). With `lesson`,
+// the decks are dealt in written order with the given opening hand sizes
+// ([seat 0, seat 1]) and the game is marked as a lesson with seat 0 the
+// learner; everything else is the same.
+// ---------------------------------------------------------------------------
+function createSoloGameCore(
+  ctx: any,
+  args: { code: string; format: string; supabaseUserId: string;
+          displayNameA: string; deckIdA: string; deckDataA: string; paragonA: string;
+          displayNameB: string; deckIdB: string; deckDataB: string; paragonB: string;
+          firstSeat: bigint },
+  lesson?: { lessonId: string; handSizes: [number, number] },
+) {
+  const { code, format, supabaseUserId, displayNameA, deckIdA, deckDataA, paragonA,
+          displayNameB, deckIdB, deckDataB, paragonB, firstSeat } = args;
+  for (const g of ctx.db.Game.game_code.filter(code)) {
+    if (g.status !== 'finished') throw new SenderError('Game code already in use');
+  }
+  if (firstSeat !== 0n && firstSeat !== 1n) throw new SenderError('firstSeat must be 0 or 1');
+  if (!deckDataA || !deckDataB) throw new SenderError('Both seats need deck data');
 
-    const seats = [
-      { seat: 0n, deckId: deckIdA, displayName: displayNameA, paragon: paragonA, deckData: deckDataA },
-      { seat: 1n, deckId: deckIdB, displayName: displayNameB, paragon: paragonB, deckData: deckDataB },
-    ];
-    const players: any[] = seats.map((s) => ctx.db.Player.insert({
-      id: 0n,
-      gameId: game.id,
-      identity: ctx.sender,
-      seat: s.seat,
-      deckId: s.deckId,
-      displayName: s.displayName,
-      paragon: s.paragon,
-      supabaseUserId,
-      isConnected: true,
-      autoRouteLostSouls: true,
-      handRevealed: false,
-      handRevealSnapshot: '',
-      reserveRevealed: false,
-      pendingDeckData: s.deckData,
-      revealedCards: '',
-      shareHandWithSpectators: false,
-      topDeckRevealed: false,
-      keepOneUndo: '',
-    }));
+  const game = ctx.db.Game.insert({
+    id: 0n,
+    code,
+    status: 'playing',
+    currentTurn: firstSeat,
+    currentPhase: 'draw',
+    turnNumber: 1n,
+    format,
+    rngCounter: 1n,
+    lastDiceRoll: '',
+    createdAt: ctx.timestamp,
+    createdBy: ctx.sender,
+    isPublic: false,
+    lobbyMessage: '',
+    createdByName: displayNameA,
+    pregamePhase: '',
+    pregameReady0: true,
+    pregameReady1: true,
+    rollWinner: '',
+    rollResult0: 0n,
+    rollResult1: 0n,
+    rematchRequestedBy: '',
+    rematchDeckId0: '',
+    rematchDeckData0: '',
+    rematchDeckId1: '',
+    rematchDeckData1: '',
+    rematchParagon0: '',
+    rematchParagon1: '',
+    rematchResponse: '',
+    rematchCode: '',
+    disconnectTimeoutFired: false,
+    choosingDeadlineMicros: 0n,
+    playingStartedAtMicros: 0n,
+    pauseRequestedBy: '',
+    pauseRequestType: '',
+    pauseStartedAtMicros: 0n,
+    totalPausedMicros: 0n,
+    battleState: '',
+    battleAttackerSeat: '',
+    lastBattlePlayBySeat: '',
+  });
 
-    logAction(ctx, game.id, players[0].id, 'GAME_CREATED', JSON.stringify({ code }), 0n, 'draw');
-    logAction(ctx, game.id, players[1].id, 'PLAYER_JOINED', '', 0n, 'pregame');
+  const seats = [
+    { seat: 0n, deckId: deckIdA, displayName: displayNameA, paragon: paragonA, deckData: deckDataA },
+    { seat: 1n, deckId: deckIdB, displayName: displayNameB, paragon: paragonB, deckData: deckDataB },
+  ];
+  const players: any[] = seats.map((s) => ctx.db.Player.insert({
+    id: 0n,
+    gameId: game.id,
+    identity: ctx.sender,
+    seat: s.seat,
+    deckId: s.deckId,
+    displayName: s.displayName,
+    paragon: s.paragon,
+    supabaseUserId,
+    isConnected: true,
+    autoRouteLostSouls: true,
+    handRevealed: false,
+    handRevealSnapshot: '',
+    reserveRevealed: false,
+    pendingDeckData: s.deckData,
+    revealedCards: '',
+    shareHandWithSpectators: false,
+    topDeckRevealed: false,
+    keepOneUndo: '',
+  }));
 
-    // Insert cards, shuffle, and draw opening hands (as joinGameCore does).
-    for (const p of players) {
-      const currentGame = ctx.db.Game.id.find(game.id);
-      if (!currentGame) throw new SenderError('Game not found');
+  logAction(ctx, game.id, players[0].id, 'GAME_CREATED', JSON.stringify({ code }), 0n, 'draw');
+  logAction(ctx, game.id, players[1].id, 'PLAYER_JOINED', '', 0n, 'pregame');
+
+  // Insert cards, shuffle, and draw opening hands (as joinGameCore does).
+  for (const p of players) {
+    const currentGame = ctx.db.Game.id.find(game.id);
+    if (!currentGame) throw new SenderError('Game not found');
+    if (lesson) {
+      insertCardsInOrderDraw(ctx, currentGame, p, p.pendingDeckData, lesson.handSizes[Number(p.seat)]);
+    } else {
       insertCardsShuffleDraw(ctx, currentGame, p, p.pendingDeckData);
-      const latestPlayer = ctx.db.Player.id.find(p.id);
-      if (latestPlayer) {
-        ctx.db.Player.id.update({ ...latestPlayer, pendingDeckData: '' });
-      }
+    }
+    const latestPlayer = ctx.db.Player.id.find(p.id);
+    if (latestPlayer) {
+      ctx.db.Player.id.update({ ...latestPlayer, pendingDeckData: '' });
+    }
+  }
+
+  const gameForSoulInit = ctx.db.Game.id.find(game.id);
+  if (gameForSoulInit && normalizeFormat(gameForSoulInit.format) === 'Paragon') {
+    initializeSoulDeck(ctx, gameForSoulInit);
+  }
+
+  // The learner is seat 0 and holds the controls from the start, whoever
+  // takes the first turn.
+  ctx.db.SoloGame.insert({ gameId: game.id, activeSeat: lesson ? 0n : firstSeat });
+  if (lesson) {
+    ctx.db.LessonGame.insert({ gameId: game.id, learnerSeat: 0n, lessonId: lesson.lessonId });
+  }
+
+  // Tolerates the absent PregameState / PregameStar / idle-timeout rows
+  // (delete of a missing key is a no-op, as in clearPregameRows).
+  finishPregame(ctx, game.id);
+}
+
+// ---------------------------------------------------------------------------
+// Reducer: create_lesson_game
+// A "Learn to play" lesson: a solo game dealt in written order, with the
+// learner in seat 0 for the whole game (see lessonGame.ts and
+// docs/superpowers/specs/2026-11-25-learn-to-play-lesson-design.md §2).
+// Callable with no account, so the inputs are capped, and an identity has at
+// most one lesson game: starting a lesson deletes the sender's earlier ones.
+// ---------------------------------------------------------------------------
+export const create_lesson_game = spacetimedb.reducer(
+  { code: t.string(), lessonId: t.string(),
+    displayNameLearner: t.string(), displayNameOpponent: t.string(),
+    deckDataLearner: t.string(), deckDataOpponent: t.string(),
+    handSizeLearner: t.u64(), handSizeOpponent: t.u64(),
+    firstSeat: t.u64() },
+  (ctx, args) => {
+    const inputError = lessonInputError(args);
+    if (inputError) throw new SenderError(inputError);
+
+    const senderHex = ctx.sender.toHexString();
+    const held: { gameId: bigint; isLesson: boolean; createdByHex: string }[] = [];
+    for (const p of ctx.db.Player.player_identity.filter(ctx.sender)) {
+      const g = ctx.db.Game.id.find(p.gameId);
+      if (!g) continue;
+      held.push({
+        gameId: g.id,
+        isLesson: lessonGameRow(ctx, g.id) !== undefined,
+        createdByHex: g.createdBy.toHexString(),
+      });
+    }
+    for (const oldGameId of lessonGamesOwnedBy(held, senderHex)) {
+      deleteGameRows(ctx.db, oldGameId);
     }
 
-    const gameForSoulInit = ctx.db.Game.id.find(game.id);
-    if (gameForSoulInit && normalizeFormat(gameForSoulInit.format) === 'Paragon') {
-      initializeSoulDeck(ctx, gameForSoulInit);
-    }
+    createSoloGameCore(ctx, {
+      code: args.code,
+      format: 'Type 1',
+      supabaseUserId: '',
+      displayNameA: args.displayNameLearner, deckIdA: '', deckDataA: args.deckDataLearner, paragonA: '',
+      displayNameB: args.displayNameOpponent, deckIdB: '', deckDataB: args.deckDataOpponent, paragonB: '',
+      firstSeat: args.firstSeat,
+    }, {
+      lessonId: args.lessonId,
+      handSizes: [Number(args.handSizeLearner), Number(args.handSizeOpponent)],
+    });
+  }
+);
 
-    ctx.db.SoloGame.insert({ gameId: game.id, activeSeat: firstSeat });
-
-    // Tolerates the absent PregameState / PregameStar / idle-timeout rows
-    // (delete of a missing key is a no-op, as in clearPregameRows).
-    finishPregame(ctx, game.id);
+// ---------------------------------------------------------------------------
+// Reducer: end_lesson_game — delete a lesson game and all of its rows. Only
+// the identity that started the lesson may end it, and only a lesson game
+// can be ended this way. A game that is already gone is a no-op, so the
+// client's "leave", "finish" and "play again" paths may overlap safely.
+// ---------------------------------------------------------------------------
+export const end_lesson_game = spacetimedb.reducer(
+  { gameId: t.u64() },
+  (ctx, { gameId }) => {
+    const game = ctx.db.Game.id.find(gameId);
+    if (!game) return;
+    const owned = ownsLessonGame({
+      gameId,
+      isLesson: lessonGameRow(ctx, gameId) !== undefined,
+      createdByHex: game.createdBy.toHexString(),
+    }, ctx.sender.toHexString());
+    if (!owned) throw new SenderError('Not your lesson game');
+    deleteGameRows(ctx.db, gameId);
   }
 );
 
@@ -2889,6 +3025,12 @@ export const cleanup_stale_games = spacetimedb.reducer(
         if (latestActionTime === 0n) latestActionTime = game.createdAt.microsSinceUnixEpoch;
 
         if ((now - latestActionTime) > THIRTY_MIN_MICROS) {
+          // A lesson is one sitting: nothing comes back to it, so it is
+          // deleted outright instead of being kept as 'finished' for 24 hours.
+          if (lessonGameRow(ctx, game.id)) {
+            deleteGameRows(ctx.db, game.id);
+            continue;
+          }
           ctx.db.Game.id.update({ ...game, status: 'finished' });
           // A game abandoned during the star/soul steps is still 'playing'.
           clearPregameRows(ctx, game.id);
@@ -2901,32 +3043,7 @@ export const cleanup_stale_games = spacetimedb.reducer(
       if (game.status !== 'finished') continue;
       if (age <= TWENTY_FOUR_HOURS_MICROS) continue;
 
-      const gameId = game.id;
-
-      for (const card of [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)]) {
-        for (const counter of [...ctx.db.CardCounter.card_counter_card_instance_id.filter(card.id)]) {
-          ctx.db.CardCounter.id.delete(counter.id);
-        }
-        ctx.db.CardInstance.id.delete(card.id);
-      }
-      for (const action of [...ctx.db.GameAction.game_action_game_id.filter(gameId)]) {
-        ctx.db.GameAction.id.delete(action.id);
-      }
-      for (const msg of [...ctx.db.ChatMessage.chat_message_game_id.filter(gameId)]) {
-        ctx.db.ChatMessage.id.delete(msg.id);
-      }
-      for (const spec of [...ctx.db.Spectator.spectator_game_id.filter(gameId)]) {
-        ctx.db.Spectator.id.delete(spec.id);
-      }
-      for (const req of [...ctx.db.ZoneSearchRequest.zone_search_request_game_id.filter(gameId)]) {
-        ctx.db.ZoneSearchRequest.id.delete(req.id);
-      }
-      for (const player of [...ctx.db.Player.player_game_id.filter(gameId)]) {
-        ctx.db.Player.id.delete(player.id);
-      }
-      clearPregameRows(ctx, gameId);
-      clearStopHoldRows(ctx, gameId);
-      ctx.db.Game.id.delete(gameId);
+      deleteGameRows(ctx.db, game.id);
     }
   }
 );
@@ -3144,9 +3261,13 @@ function performTurnFlip(ctx: any, gameId: bigint, actingPlayer: any): void {
     turnNumber: newTurnNumber,
   });
 
-  // Solo: the seat in hand follows the turn.
+  // Solo: the seat in hand follows the turn. In a lesson it stays on the
+  // learner's seat, so the board never turns round.
   const solo = soloGameRow(ctx, gameId);
-  if (solo) ctx.db.SoloGame.gameId.update({ ...solo, activeSeat: nextSeat });
+  if (solo) {
+    const learnerSeat = lessonGameRow(ctx, gameId)?.learnerSeat;
+    ctx.db.SoloGame.gameId.update({ ...solo, activeSeat: seatInHandAfterFlip(nextSeat, learnerSeat) });
+  }
 
   // Philip's Daughters undo is a same-turn affair, like the client undo stack.
   clearKeepOneUndo(ctx, gameId);
@@ -3343,9 +3464,10 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
   // per-owner occupied set with (a) the owner's Territory cards that never
   // entered the battle and (b) the exact origin spots the origin-Territory
   // returns will reclaim (deterministic — just their origin fields), then hand
-  // out grid cells that clear both, and clear each other. Grid geometry is
-  // unchanged from the old fan (still mirrors move_cards_batch ~2982-2992);
-  // only the occupancy skip is new.
+  // out spots that clear both, and clear each other: in line with the top-most
+  // row of those cards, side by side to the right of the last one in it (an
+  // empty Territory starts a row at the top-left). The old fan's grid is only
+  // the fallback for a Territory with no room left in its rows.
   const inBattleIds = new Set(inBattle.map((c: any) => c.id.toString()));
   const occupied = new Map<string, Array<{ x: number; y: number }>>();
   const addOccupied = (ownerId: bigint, posX: string, posY: string): void => {
@@ -3377,7 +3499,7 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
   }
 
   // One occupancy-aware allocator per owner, lazily seeded from that owner's
-  // occupied set (grid geometry + collision live in the pure, unit-tested
+  // occupied set (row geometry + collision live in the pure, unit-tested
   // battlePlacement helper).
   const allocators = new Map<string, () => { x: number; y: number }>();
   const nextFreeSpot = (ownerId: bigint): { posX: string; posY: string } => {

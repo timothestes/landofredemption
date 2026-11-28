@@ -1,0 +1,413 @@
+// Types for a "Learn to play" lesson (design spec sections 5 and 8). A lesson
+// is plain data: the teaching cards, each seat's deck in dealt order, each
+// seat's opening hand size, and an ordered list of steps. Nothing here imports
+// React, the play table or SpacetimeDB.
+
+export type Seat = 0 | 1;
+
+/** Zone names as the game server stores them on a card row. */
+export type LessonZone =
+  | 'deck'
+  | 'hand'
+  | 'territory'
+  | 'battle'
+  | 'discard'
+  | 'land-of-bondage'
+  | 'land-of-redemption';
+
+export type Phase = 'draw' | 'upkeep' | 'preparation' | 'battle' | 'discard';
+
+/** Baboony Tim's frame sets. `happy` is the idle face. */
+export type Mood = 'happy' | 'question' | 'surprised' | 'sad';
+
+/**
+ * Controls outside the canvas that a step can point at or switch on. Each is
+ * the value of the control's `data-lesson-target` attribute.
+ */
+export type LessonControl =
+  | 'end-turn'
+  | 'phase-bar'
+  | 'win-battle'
+  | 'battle-lost'
+  /** "End Battle": the battle closes with no winner and nobody is rescued (a stalemate). */
+  | 'end-battle'
+  | 'soul-chooser'
+  /** Taking the top card of the learner's own deck: the deck itself, or the Draw button. */
+  | 'draw';
+
+// ---------------------------------------------------------------------------
+// Cards
+// ---------------------------------------------------------------------------
+
+export type LessonCardType = 'Hero' | 'Evil Character' | 'GE' | 'EE' | 'Dominant' | 'Lost Soul';
+
+export interface LessonCard {
+  /** File key: the image is `/learn/cards/<key>.jpg`. */
+  key: string;
+  /** Shown on the table and used by steps to name the card. Unique within a seat's deck. */
+  name: string;
+  /** Same strings the card catalog uses ('GE' / 'EE' for enhancements). */
+  type: LessonCardType;
+  brigade: string;
+  strength: string;
+  toughness: string;
+  alignment: 'Good' | 'Evil' | 'Neutral';
+  reference: string;
+  /** No ability text, or one short line. */
+  ability: string;
+  /** The catalog's identifier, for example a Lost Soul's nickname. Usually blank. */
+  identifier: string;
+  /** Always 'Lesson', so nothing mistakes the card for a real printing. */
+  cardSet: string;
+  cardImgFile: string;
+}
+
+/**
+ * One entry of the deck JSON the game server deals from. Field names match
+ * what `insertCardsShuffleDraw` reads (the same shape as `GameCardData` in
+ * app/play/actions.ts).
+ */
+export interface LessonDeckCard {
+  cardName: string;
+  cardSet: string;
+  cardImgFile: string;
+  cardType: string;
+  brigade: string;
+  strength: string;
+  toughness: string;
+  alignment: string;
+  identifier: string;
+  reference: string;
+  specialAbility: string;
+  isReserve: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// What a step can refer to
+// ---------------------------------------------------------------------------
+
+/** A card, named by the seat it was dealt to and its name. */
+export interface CardRef {
+  seat: Seat;
+  name: string;
+}
+
+/**
+ * A zone on one seat's side of the table. For `battle`, `seat` is the half of
+ * the battle zone (each seat plays into its own half).
+ */
+export interface ZoneRef {
+  zone: LessonZone;
+  seat: Seat;
+}
+
+export type LessonTarget =
+  | { kind: 'card'; card: CardRef }
+  /** Several cards lying together (the three cards just drawn): one ring around them all. */
+  | { kind: 'cards'; cards: CardRef[] }
+  | { kind: 'zone'; zone: LessonZone; seat: Seat }
+  | { kind: 'control'; control: LessonControl }
+  /** The two numbers at the foot of an open battle: each side's strength and
+   *  toughness added up, the opponent's left of the middle and the learner's right. */
+  | { kind: 'battleTotals' }
+  /** The line along the top of an open battle that says who has the
+   *  initiative ("Initiative: You (losing)"). */
+  | { kind: 'battleBanner' };
+
+/**
+ * Small pictures a line can carry in its text: the icon printed in the corner
+ * box of a Hero (a cross) or an Evil Character (a dragon). Each is one
+ * character of the text, so it types out with the words around it; the speech
+ * balloon draws the picture in its place (see TutorBubble).
+ */
+export const LINE_ICONS = {
+  hero: { char: '', src: '/filter-icons/Hero.png', alt: 'cross icon' },
+  evilCharacter: { char: '', src: '/filter-icons/Evil Character.png', alt: 'dragon icon' },
+  goodEnhancement: { char: '\uE002', src: '/filter-icons/GE.png', alt: 'good enhancement icon' },
+  evilEnhancement: { char: '\uE003', src: '/filter-icons/EE.png', alt: 'evil enhancement icon' },
+  /** The shield under the corner box of a weapon, and of a warrior. */
+  weapon: { char: '\uE004', src: '/filter-icons/Weapon-Class.png', alt: 'weapon icon' },
+  warrior: { char: '\uE005', src: '/filter-icons/Warrior-Class.png', alt: 'warrior icon' },
+} as const;
+
+/** One speech bubble: one or two short sentences. */
+export interface Bubble {
+  text: string;
+  mood: Mood;
+  /** The thing Tim points at. It is ringed and the rest of the table dims. */
+  pointAt?: LessonTarget;
+  /**
+   * The card shown in the card preview beside the table while this line is
+   * up. Defaults to the card `pointAt` names. Give it whenever a line names a
+   * card it does not point at, so the learner can read the card Tim means.
+   */
+  preview?: CardRef;
+}
+
+/** Owner-local table coordinates, 0 to 1, as the server stores them. */
+export interface TablePos {
+  x: number;
+  y: number;
+}
+
+// ---------------------------------------------------------------------------
+// Steps
+// ---------------------------------------------------------------------------
+
+/** What a `do` step waits for. Read from the table's state, never from a log. */
+export type Expectation =
+  /** The card is in `zone`, owned by `seat`. */
+  | { type: 'cardInZone'; card: CardRef; zone: LessonZone; seat: Seat }
+  /** The card is in battle, fighting on `side`'s half. */
+  | { type: 'cardInBattle'; card: CardRef; side: Seat }
+  | { type: 'phase'; phase: Phase }
+  | { type: 'turn'; seat: Seat }
+  | { type: 'battle'; state: 'none' | 'active' | 'awaiting-soul' }
+  /** `seat` has exactly `count` souls in its Land of Redemption. */
+  | { type: 'souls'; seat: Seat; count: number }
+  /** Any one of these is enough: a step where the learner chooses between cards. */
+  | { type: 'anyOf'; of: Expectation[] };
+
+/** One card the learner may pick up, where it must be, and where it may go. */
+export interface AllowedMove {
+  card: CardRef;
+  from: ZoneRef;
+  to: ZoneRef;
+}
+
+/** Everything a `do` step switches on. Anything not listed stays off. */
+export interface Allowance {
+  moves?: AllowedMove[];
+  controls?: LessonControl[];
+}
+
+/**
+ * The scripted opponent's vocabulary.
+ *
+ * A card put into battle without `at` takes its place on its owner's half
+ * (see battleSlots.ts): a character the next place in the row, counting out
+ * from the middle, and an enhancement on its character, a little further
+ * out. `at` overrides that.
+ */
+export type OpponentAction =
+  | { type: 'playToTerritory'; card: CardRef; at?: TablePos }
+  | { type: 'attack'; hero: CardRef; at?: TablePos }
+  | { type: 'block'; character: CardRef; at?: TablePos }
+  /** `on` is the character the enhancement is played on: the card is laid on it, a little further out. */
+  | { type: 'playEnhancement'; card: CardRef; on: CardRef; at?: TablePos }
+  | { type: 'discard'; card: CardRef }
+  /**
+   * Slides a card that is already in a territory to another spot in it, to
+   * keep the table tidy (a blocker back from battle goes to its own row).
+   * Either seat's card. It never changes the card's zone or owner.
+   */
+  | { type: 'arrange'; card: CardRef; at: TablePos }
+  /**
+   * Moves a card to a zone on one seat's side, to act out what an ability
+   * does (a hero sent home, a card returned to a hand). Either seat's card.
+   * A card already in that zone is left where it is. Not for decks.
+   *
+   * Without `at`: into battle the card takes its place on its owner's half,
+   * as above (`to.seat` is ignored there); into a territory it goes back
+   * to the spot it entered the battle from, if it came from that territory.
+   * A discard pile is always the card's own, whatever `to.seat` says.
+   */
+  | { type: 'moveCard'; card: CardRef; to: { zone: Exclude<LessonZone, 'deck'>; seat: Seat }; at?: TablePos }
+  /**
+   * Writes a short note on a card in play, or clears it with `text: ''`. The
+   * note "Negated", and only that one, is also stamped across the card in
+   * large letters: the card draws the stamp itself, on every table and not
+   * only in a lesson. At most 40 characters. The table drops a note by
+   * itself only when the card leaves play (hand, deck, discard): a card that
+   * goes home to a territory keeps it until the script clears it.
+   */
+  | { type: 'setNote'; card: CardRef; text: string }
+  /**
+   * Puts a weapon on a warrior of the same seat, the way the table attaches
+   * one: the weapon tucks in behind the warrior and goes where he goes (into
+   * battle with him, and home again when the battle ends, where an
+   * enhancement left loose would be discarded). The script does this to act
+   * out the rule; it is never the opponent's choice. One weapon a warrior.
+   * To keep a weapon that was played in a battle, attach it while both cards
+   * are still in that battle, before the battle is closed.
+   */
+  | { type: 'equip'; weapon: CardRef; on: CardRef }
+  /** The opponent attacked and won: the learner now chooses a soul to give up. */
+  | { type: 'claimBattle' }
+  /**
+   * The opponent lost. As the attacker it walks away and the battle ends with
+   * no soul. As the defender it accepts the loss and a soul is owed.
+   */
+  | { type: 'concedeBattle'; as: 'attacker' | 'defender' }
+  | { type: 'chooseSoul'; soul: CardRef }
+  | { type: 'setPhase'; phase: Phase }
+  | { type: 'endTurn' };
+
+interface StepBase {
+  /** Stable name for the step, for tests and for a dev "skip to step". */
+  id: string;
+  /**
+   * The phase the turn bar should show during this step. The lesson sets it
+   * (on either seat's turn); the learner is never asked to.
+   */
+  phase?: Phase;
+  /**
+   * What the banner along the top of the battle zone says during this step,
+   * in place of the table's own line. The table works its line out from the
+   * numbers alone ("Initiative: Opponent (losing)"), which is wrong when a
+   * rule other than the numbers decides who may play. Set it on every step
+   * the table's line would be wrong for; a step without it shows the table's.
+   * Keep it as short as the table's own lines: on a phone about 30
+   * characters show between the two sides' cards, and more runs under them.
+   */
+  banner?: string;
+  /**
+   * Characters that leave the battle during this step because a card's
+   * ability says so, not because the numbers have them losing. The lesson
+   * does nothing with this; the whole-script test's battle check reads it
+   * (battleChecks.ts), and fails for any character that leaves an open battle
+   * without either losing by the numbers or being named here.
+   */
+  leavesBattleByAbility?: CardRef[];
+}
+
+/** Tim speaks. Moves on when the learner taps Next on the last bubble. */
+export interface SayStep extends StepBase {
+  kind: 'say';
+  bubbles: Bubble[];
+}
+
+/** Tim gives an instruction. Moves on when the table matches `expect`. */
+export interface DoStep extends StepBase {
+  kind: 'do';
+  bubble: Bubble;
+  allow: Allowance;
+  expect: Expectation[];
+  /** Two or three short lines for when the learner tries something else. */
+  notThatOne: string[];
+  /**
+   * A line of its own for one wrong card: said, in place of the next "not
+   * that one" line, when the card the learner tried to pick up is this one.
+   * For a card that is a fair thing to try, and wants its own answer.
+   */
+  notThisCard?: Array<{ card: CardRef; line: string }>;
+  /**
+   * Cards the learner draws from their own deck during this step, because a
+   * card's ability says so. The step allows the `draw` control and expects the
+   * drawn cards in hand; this number is how the script knows what the deck
+   * holds afterwards.
+   */
+  draws?: number;
+}
+
+/** The script plays the opponent. Moves on when the last action has been applied. */
+export interface OpponentStep extends StepBase {
+  kind: 'opponent';
+  bubble?: Bubble;
+  actions: OpponentAction[];
+  /**
+   * The actions act out what a card's ability does (the script moves the
+   * cards, whoever's they are) instead of being the opponent's own choice.
+   * The "Opponent is thinking" sign stays off, and the first action follows
+   * the short pause between moves, not the long one before a decision.
+   */
+  abilityEffect?: boolean;
+  /**
+   * The step stops for the learner, with a Next button on its line, instead
+   * of moving on by itself after a reading pause.
+   * `after`: the actions run as usual, and once the last has landed the line
+   * shows Next and the lesson waits for it.
+   * `before`: the line and Next come first, with nothing on the table yet;
+   * the actions run when Next is tapped, and the lesson moves on as soon as
+   * they have landed (the opponent ends its turn, and Next makes it yours).
+   * A `before` step needs a `bubble`.
+   */
+  waitForNext?: 'before' | 'after';
+}
+
+/** The completion screen. */
+export interface CompleteStep extends StepBase {
+  kind: 'complete';
+  bubble: Bubble;
+  /** What the lesson covered, in a few words each: three or four, shown on one line. */
+  learned: string[];
+  /** One line on how a real game differs. */
+  note: string;
+}
+
+export type Step = SayStep | DoStep | OpponentStep | CompleteStep;
+
+// ---------------------------------------------------------------------------
+// The lesson
+// ---------------------------------------------------------------------------
+
+export interface LessonSeat {
+  displayName: string;
+  /** Dealt order: the first card is the top of the deck. */
+  deck: LessonCard[];
+  /** Cards drawn into the opening hand. Lost Souls on the way do not count. */
+  handSize: number;
+}
+
+export interface Lesson {
+  /** At most 40 characters (a server cap). */
+  id: string;
+  learnerSeat: Seat;
+  firstSeat: Seat;
+  /** Indexed by seat. */
+  seats: [LessonSeat, LessonSeat];
+  steps: Step[];
+  /** What Tim says when a scripted move is rejected and the lesson has to stop. */
+  stopped: Bubble;
+}
+
+// ---------------------------------------------------------------------------
+// The table, as the runner sees it
+// ---------------------------------------------------------------------------
+
+export interface TableCard {
+  /** The card row's id, as a string. */
+  id: string;
+  name: string;
+  /** The seat the card was dealt to (the row's `originalOwnerId`). Never changes. */
+  homeSeat: Seat;
+  /** The seat that owns the card now. A rescued soul belongs to its rescuer. */
+  ownerSeat: Seat;
+  zone: string;
+  /** Order within a pile. In a deck, the lowest index is the top card. */
+  zoneIndex: number;
+  /** Owner-local position, 0 to 1. Null when the row's position is blank. */
+  posX: number | null;
+  posY: number | null;
+  /** The note written on the card ("Negated"), or '' for none. */
+  note: string;
+  /**
+   * While the card is in battle: the zone it entered from, and its position
+   * there if it had one. '' and nulls anywhere else.
+   */
+  originZone: string;
+  originPosX: number | null;
+  originPosY: number | null;
+  /**
+   * The id of the card this one is attached to (a weapon on its warrior), or
+   * '' for none. Left out by a table that has no attachments.
+   */
+  attachedTo?: string;
+}
+
+/**
+ * A plain snapshot of one game. Build it from a single consistent read of the
+ * client cache: a snapshot that mixes rows from before and after one server
+ * transaction can make the runner undo a legitimate move.
+ */
+export interface TableSnapshot {
+  cards: TableCard[];
+  turnSeat: Seat;
+  phase: string;
+  battleState: '' | 'active' | 'awaiting-soul';
+  /**
+   * A card's width as a fraction of the battle zone's width, the same value
+   * the table gives `battleSideOf`. 0 is fine when the layout is not known.
+   */
+  battleCardRelW: number;
+}

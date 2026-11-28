@@ -41,6 +41,7 @@ export const COLUMNS: { heading: string; links: FooterLink[] }[] = [
   {
     heading: "Learn",
     links: [
+      { label: "Learn to play", href: "/learn", prefetch: false },
       { label: "Articles", href: "/articles" },
       { label: "Rulings", href: "/rulings" },
       { label: "Resources", href: "/resources" },

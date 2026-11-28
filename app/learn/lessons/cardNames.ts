@@ -1,0 +1,74 @@
+// The Beginnings cards the lessons use, by their names in the Forge. One list
+// for every lesson: a card two lessons share is named once. This list is what
+// `make pull-beginnings` pulls: a card that is not named here is left in the
+// Forge. Rename a card in the Forge and its name here has to follow, or the
+// pull stops and says which name it could not find.
+//
+// For a lesson to use a new card: name it here, run the pull, then give it a
+// constant in `./cards`.
+
+export const CARD_NAMES = {
+  // The learner: gold Judges, with pale green Egyptians to block.
+  SAMSON: 'Samson',
+  GIDEON: 'Gideon',
+  JEPHTHAH: 'Jephthah, the Rash',
+  TOLA: 'Tola',
+  BARAK: 'Barak',
+  SHAMGAR: 'Shamgar',
+  DEBORAH: 'Deborah the Judge',
+  SAMUEL: 'Samuel',
+  STRENGTH: 'Strength',
+  HONEY_FROM_A_LION: 'Honey from a Lion',
+  EHUDS_DAGGER: "Ehud's Dagger",
+  EGYPTIAN_CHARIOTEERS: 'Egyptian Charioteers',
+  PHARAOHS_HORSEMEN: "Pharaoh's Horsemen",
+  PHARAOHS_BUTLER: "Pharaoh's Butler",
+  TALL_EGYPTIAN: 'Tall Egyptian',
+  EGYPTIAN_ARCHER: 'Egyptian Archer',
+  EGYPTIAN_HARVESTERS: 'Egyptian Harvesters',
+  EGYPTIAN_SOOTHSAYERS: 'Egyptian Soothsayers',
+  PHARAOH: 'Pharaoh, Hard Hearted',
+  // An evil enhancement that is numbers only (3 / 3, no ability).
+  PALE_GREEN_ENHANCEMENT: 'Ruthless',
+  SON_OF_GOD: 'Son of God',
+  // Added for the second lesson.
+  ELI: 'Eli',
+  HANNAH: 'Hannah, Mother of Samuel',
+  GIDEONS_300: "Gideon's 300",
+  THE_SWORD_OF_GIDEON: 'The Sword of Gideon',
+  SAMSONS_STRENGTH: "Samson's Strength",
+
+  // The opponent: purple mighty men, with black Philistines to block.
+  ASAHEL: 'Asahel',
+  ABISHAI: 'Abishai',
+  JOAB: 'Joab',
+  HUSHAI: 'Hushai',
+  BENAIAH: 'Benaiah',
+  ELEAZAR: 'Eleazar',
+  DAVID: 'David',
+  JONATHAN: 'Jonathan',
+  ELHANAN: 'Elhanan',
+  GOLIATH: 'Goliath',
+  PHILISTINE_GOVERNORS: 'Philistine Governors',
+  SERVANTS_OF_ACHISH: 'Servants of Achish',
+  TWELVE_FINGERED_GIANT: 'The Twelve-Fingered Giant',
+  PHILISTINE_ARCHER: 'Philistine Archer',
+  LAHMI: 'Lahmi',
+  ISHBIBENOB: 'Ishbibenob',
+  COME_AND_FIGHT: 'Come and Fight',
+  NO_BLACKSMITHS: 'No Blacksmiths in Israel',
+  ISHBIBENOBS_SPEAR: "Ishbibenob's Spear",
+  ROYAL_PARADE: 'Royal Parade',
+  // Added for the second lesson.
+  PHILISTINE_CHARIOTEERS: 'Philistine Charioteers',
+  SWORD: 'Sword',
+  // The opponent's Dominant in the second lesson.
+  ANGEL_OF_THE_LORD: 'Angel of the Lord',
+
+  LOST_SOUL_PRISONER: 'Lost Soul "Prisoner" [Isaiah 42:7]',
+  LOST_SOUL_SHUT_DOOR: 'Lost Soul "Shut Door" [Luke 13:25]',
+  LOST_SOUL_CAPTIVE: 'Lost Soul "Captive" [II Timothy 2:26]',
+  LOST_SOUL_WIDOW: 'Lost Soul "Widow" [I Kings 17:12]',
+  LOST_SOUL_LOST_BOY: 'Lost Soul "Lost Boy" [Ezekiel 34:12]',
+  LOST_SOUL_SHEPHERDS: 'Lost Soul "Shepherds" [I Samuel 25:7]',
+} as const;

@@ -99,6 +99,11 @@ export interface GameState {
   /** Solo only: the seat currently in hand (null otherwise). */
   activeSeat: 0 | 1 | null;
   swapSeat: () => void;
+  /** True when a LessonGame row exists: a solo game where the human keeps
+   *  one seat (the learner's) and a script plays the other. */
+  isLesson: boolean;
+  /** Lesson only: the learner's seat (null otherwise). */
+  learnerSeat: 0 | 1 | null;
 
   // Loading state
   isLoading: boolean;
@@ -297,6 +302,9 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
   const [soloRows] = useTable(
     tables.SoloGame.where(r => r.gameId.eq(gameId)),
   ) as [any[], boolean];
+  const [lessonRows] = useTable(
+    tables.LessonGame.where(r => r.gameId.eq(gameId)),
+  ) as [any[], boolean];
   const [pregameStateRows] = useTable(
     tables.PregameState.where(r => r.gameId.eq(gameId)),
   ) as [PregameStateRow[], boolean];
@@ -319,6 +327,12 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
   const soloRow = soloRows[0] ?? null;
   const isSolo = soloRow !== null;
   const activeSeat = soloRow ? (Number(soloRow.activeSeat) as 0 | 1) : null;
+
+  // A lesson is a solo game with a LessonGame row: the learner keeps one seat
+  // all game and a script plays the other.
+  const lessonRow = lessonRows[0] ?? null;
+  const isLesson = lessonRow !== null;
+  const learnerSeat = lessonRow ? (Number(lessonRow.learnerSeat) as 0 | 1) : null;
 
   // One PregameState row per game (gameId is unique), so the first row is it.
   const pregameState = pregameStateRows[0] ?? null;
@@ -374,9 +388,14 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     return disconnectTimeoutFired ? 'disconnected' : 'connected';
   }, [isSolo, opponentPlayer, allDisconnectTimeouts, disconnectTimeoutFired]);
 
+  // Solo: the one human plays every turn. A lesson is the exception: the
+  // learner's turn is only the learner's seat's turn.
   const isMyTurn = useMemo(
-    () => (isSolo ? true : game && myPlayer ? game.currentTurn === myPlayer.seat : false),
-    [isSolo, game, myPlayer],
+    () => {
+      if (learnerSeat !== null) return !!game && game.currentTurn === BigInt(learnerSeat);
+      return isSolo ? true : game && myPlayer ? game.currentTurn === myPlayer.seat : false;
+    },
+    [isSolo, learnerSeat, game, myPlayer],
   );
 
   // ---- Phase Stops (opponent-turn priority stops) ----
@@ -1266,6 +1285,8 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     isSolo,
     activeSeat,
     swapSeat,
+    isLesson,
+    learnerSeat,
 
     // Phase Stops
     myStops,
