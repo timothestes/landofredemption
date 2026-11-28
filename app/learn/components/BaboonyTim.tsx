@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import BaboonyTimEyes from './BaboonyTimEyes';
+import { LOOK_FROM, eyesFor, gazeOffset } from './baboonyTimGaze';
 import {
   FRAME_SIZE,
   POINTING_FRAME,
@@ -49,6 +51,11 @@ export interface BaboonyTimProps {
    * to the viewer's right, or left with `flip`.
    */
   pointing?: boolean;
+  /**
+   * His pupils turn towards the mouse. Full body, not flipped, and only on the
+   * faces whose eyes are measured (see eyesFor).
+   */
+  followPointer?: boolean;
   /** A one-off move. It plays when he appears, and again whenever this or `gestureKey` changes. */
   gesture?: TimGesture;
   gestureKey?: string | number;
@@ -79,6 +86,7 @@ export default function BaboonyTim({
   saying,
   mouthOpen: holdMouthOpen = false,
   pointing = false,
+  followPointer = false,
   gesture,
   gestureKey,
   variant = 'body',
@@ -160,6 +168,27 @@ export default function BaboonyTim({
     return () => move?.cancel();
   }, [moving, gesture, gestureKey]);
 
+  const follows = followPointer && moving && variant === 'body' && !flip;
+  // Until a mouse has moved he looks as he is drawn: a phone never changes him.
+  const [watching, setWatching] = useState(false);
+
+  useEffect(() => {
+    if (!follows) return;
+    const look = (e: PointerEvent) => {
+      const el = gestureRef.current;
+      if (!el || e.pointerType !== 'mouse') return;
+      const box = el.getBoundingClientRect();
+      const { x, y } = gazeOffset(
+        e.clientX - (box.left + box.width * LOOK_FROM.x),
+        e.clientY - (box.top + box.height * LOOK_FROM.y),
+      );
+      el.style.setProperty('--tim-gaze', `translate(${x}px, ${y}px)`);
+      setWatching(true);
+    };
+    window.addEventListener('pointermove', look);
+    return () => window.removeEventListener('pointermove', look);
+  }, [follows]);
+
   const src = holdPointing
     ? POINTING_FRAME
     : pickFrame(frameSetFor(variant, mood), {
@@ -167,6 +196,8 @@ export default function BaboonyTim({
         mouthOpen: (speaking && mouthOpen) || (holdMouthOpen && animate),
         eyesClosed: animate && eyesClosed,
       });
+
+  const eyes = follows && watching ? eyesFor(src) : null;
 
   const frame = FRAME_SIZE[variant];
   const box: CSSProperties = { display: 'block', transformOrigin: MOTION_ORIGIN[variant] };
@@ -187,7 +218,7 @@ export default function BaboonyTim({
       }}
     >
       <span ref={poseRef} style={box}>
-        <span ref={breathRef} style={box}>
+        <span ref={breathRef} style={{ ...box, position: 'relative' }}>
           {/* A plain img: the frames are already sized, and an optimizer URL would
               not match what preloadBaboonyTim loaded. */}
           <img
@@ -207,6 +238,7 @@ export default function BaboonyTim({
               transform: flip ? 'scaleX(-1)' : undefined,
             }}
           />
+          {eyes && <BaboonyTimEyes eyes={eyes} />}
         </span>
       </span>
     </span>

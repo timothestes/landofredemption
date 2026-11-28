@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import BaboonyTim from './components/BaboonyTim';
 
 /**
- * BaboonyTim on the /learn page, taking notice of the visitor. With the
- * pointer on him he opens his mouth and wiggles; with it on one of the lesson
+ * BaboonyTim on the /learn page, taking notice of the visitor. His eyes follow
+ * the mouse. With the pointer on him he opens his mouth and wiggles; with it on one of the lesson
  * buttons beside him he points at it; and when a button is chosen he hops,
  * mouth open, while the lesson's table loads. A tap on him wiggles him, as
  * everywhere else.
@@ -55,6 +55,7 @@ export default function LearnMascot({ className }: { className?: string }) {
     >
       <BaboonyTim
         className="w-full"
+        followPointer
         mouthOpen={onHim || starting}
         pointing={onButton && !onHim && !starting}
         gesture={starting ? 'cheer' : onHim ? 'wiggle' : undefined}
