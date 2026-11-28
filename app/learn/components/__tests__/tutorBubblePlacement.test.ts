@@ -22,7 +22,7 @@ const timGap = (p: { left: number; top: number; side: 'left' | 'right' | null },
 describe('placeTutorBubble', () => {
   it('sits in the upper left, under the turn bar, when nothing is in the way', () => {
     const p = placeTutorBubble({ bounds, bubble, target: null, avoid: [hand] });
-    expect(p).toEqual({ spot: 'home', left: 12, top: 60, side: null, cramped: false });
+    expect(p).toEqual({ spot: 'home', left: 12, top: 60, side: null, cramped: false, under: 0 });
   });
 
   it('moves off the cards in the upper left before his first line (the opponent\'s Lost Souls)', () => {
@@ -161,6 +161,58 @@ describe('placeTutorBubble', () => {
     const p = placeTutorBubble({ bounds: phone, bubble: small, target, avoid: [phoneHand, battle], timWidth: 68, timSide: 'left' });
     expect(p.cramped).toBe(false);
     for (const rect of [target, phoneHand, battle]) expect(apart(boxOf(p, small), rect)).toBe(true);
+  });
+});
+
+describe('placeTutorBubble holding his place for a line', () => {
+  // He sits beside Samson in the learner's territory, as close as he is allowed.
+  const samson: Rect = { left: 33, top: 447, width: 62, height: 86 };
+  const grownBy = (rect: Rect, by: number): Rect => ({ left: rect.left - by, top: rect.top - by, width: rect.width + by * 2, height: rect.height + by * 2 });
+  const input = { bounds, bubble, avoid: [hand, samson], timWidth: TIM };
+  const first = placeTutorBubble({ ...input, target: samson });
+
+  it('starts right beside the card, with nothing under him', () => {
+    expect(first).toMatchObject({ spot: 'beside-target', cramped: false, under: 0 });
+    expect(timGap(first, samson).dx).toBe(8);
+  });
+
+  it('without the hold, a card that grows a pixel under the mouse moves him', () => {
+    const hovered = grownBy(samson, 1);
+    const p = placeTutorBubble({ ...input, avoid: [hand, hovered], target: hovered, previous: first });
+    expect(p.spot).toBe('beside-target');
+    expect([p.left, p.top]).not.toEqual([first.left, first.top]);
+  });
+
+  it('holding, the same card does not: nor one that grows or slides a few pixels', () => {
+    for (const hovered of [grownBy(samson, 1), grownBy(samson, 3), { ...samson, left: samson.left + 10 }]) {
+      const p = placeTutorBubble({ ...input, avoid: [hand, hovered], target: hovered, previous: first, held: first.under });
+      expect(p).toMatchObject({ spot: 'stay', left: first.left, top: first.top, under: 0 });
+    }
+  });
+
+  it('holding, he stays when the thing he points at moves away from him', () => {
+    const away: Rect = { ...samson, top: samson.top + 200 };
+    const p = placeTutorBubble({ ...input, avoid: [hand, away], target: away, previous: first, held: first.under });
+    expect(p).toMatchObject({ spot: 'stay', left: first.left, top: first.top });
+  });
+
+  it('holding, he still gives way to a card that really comes under him', () => {
+    const landed: Rect = { left: first.left + 200, top: first.top + 30, width: 62, height: 86 };
+    const p = placeTutorBubble({ ...input, avoid: [hand, samson, landed], target: samson, previous: first, held: first.under });
+    expect([p.left, p.top]).not.toEqual([first.left, first.top]);
+    expect(apart(boxOf(p), landed)).toBe(true);
+    expect(p.under).toBe(0);
+  });
+
+  it('holding a place that was cramped from the start, a growing card under him does not move him either', () => {
+    const everywhere: Rect = { left: 0, top: 48, width: 1280, height: 620 };
+    const wideHand: Rect = { left: 0, top: 676, width: 1280, height: 112 };
+    const cramped = placeTutorBubble({ bounds, bubble, target: everywhere, avoid: [wideHand], timWidth: TIM });
+    expect(cramped.under).toBeGreaterThan(0);
+    const p = placeTutorBubble({
+      bounds, bubble, target: grownBy(everywhere, 1), avoid: [grownBy(wideHand, 1)], timWidth: TIM, previous: cramped, held: cramped.under,
+    });
+    expect(p).toMatchObject({ spot: 'stay', left: cramped.left, top: cramped.top, under: cramped.under });
   });
 });
 

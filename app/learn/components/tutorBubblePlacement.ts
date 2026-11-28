@@ -68,6 +68,15 @@ export interface BubblePlacementInput {
    * something he must not cover has moved under him.
    */
   previous?: { left: number; top: number } | null;
+  /**
+   * Given when `previous` is the place he took for the line he is still
+   * saying: the `under` that placement came back with. He then holds that
+   * place whatever else has changed, until his target or something he must
+   * not cover comes further under him than it was then, by more than a few
+   * pixels. A card that grows a pixel under the mouse, or a rect read half
+   * way through a glide, does not move him.
+   */
+  held?: number | null;
 }
 
 export interface BubblePlacement {
@@ -78,6 +87,12 @@ export interface BubblePlacement {
   side: BubbleSide | null;
   /** True when no spot was clear and this is the one that covers least. */
   cramped: boolean;
+  /**
+   * How much of his target and the avoided boxes is under the box here, in
+   * square pixels, with no gap counted: 0 at a clear place. Hand it back as
+   * `held` for as long as he is saying the same line.
+   */
+  under: number;
 }
 
 /** Spots are tried this far apart, as well as the ones that touch the target. */
@@ -99,6 +114,8 @@ const LANE_MAX_STEPS = 24;
 const VERTICAL_WEIGHT = 1.5;
 /** A new spot has to be better than the current one by more than this many pixels to be worth a move. */
 const STAY_PX = 32;
+/** Holding his place for a line, a box has to come this far under him before he gives way. */
+const HOLD_PX = 4;
 
 function overlapArea(a: Rect, b: Rect): number {
   const w = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
@@ -202,6 +219,18 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
     return { cost: over + Math.hypot(left - anchor.left, top - anchor.top), over, side: null };
   };
 
+  /** How much of the target and the avoided boxes, each drawn in by `inset`, is under a box at (left, top). */
+  const under = (left: number, top: number, inset = 0): number => {
+    const box: Rect = { left, top, width: bubble.width, height: bubble.height };
+    return [...(target ? [target] : []), ...avoid].reduce((sum, rect) => sum + overlapArea(box, grow(rect, -inset)), 0);
+  };
+
+  // Holding his place for the line: nothing has come further under him.
+  if (previous && input.held != null && under(previous.left, previous.top, HOLD_PX) <= input.held) {
+    const stay = score(previous.left, previous.top);
+    return { spot: 'stay', left: previous.left, top: previous.top, side: stay.side, cramped: stay.over > 0, under: input.held };
+  }
+
   const lefts = steps(minLeft, maxLeft);
   const tops = steps(minTop, maxTop);
   // The spots that just clear something, which the grid would only come near:
@@ -239,7 +268,10 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
   if (previous) {
     const stay = score(previous.left, previous.top);
     if (stay.cost <= best.cost + STAY_PX) {
-      return { spot: 'stay', left: previous.left, top: previous.top, side: stay.side, cramped: stay.over > 0 };
+      return {
+        spot: 'stay', left: previous.left, top: previous.top, side: stay.side, cramped: stay.over > 0,
+        under: under(previous.left, previous.top),
+      };
     }
   }
   return {
@@ -248,6 +280,7 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
     top: best.top,
     side: best.side,
     cramped: best.over > 0,
+    under: under(best.left, best.top),
   };
 }
 
