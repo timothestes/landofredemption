@@ -109,7 +109,10 @@ export type LessonTarget =
   | { kind: 'control'; control: LessonControl }
   /** The two numbers at the foot of an open battle: each side's strength and
    *  toughness added up, the opponent's left of the middle and the learner's right. */
-  | { kind: 'battleTotals' };
+  | { kind: 'battleTotals' }
+  /** The line along the top of an open battle that says who has the
+   *  initiative ("Initiative: You (losing)"). */
+  | { kind: 'battleBanner' };
 
 /**
  * Small pictures a line can carry in its text: the icon printed in the corner
@@ -284,6 +287,17 @@ export interface OpponentStep extends StepBase {
    * the short pause between moves, not the long one before a decision.
    */
   abilityEffect?: boolean;
+  /**
+   * The step stops for the learner, with a Next button on its line, instead
+   * of moving on by itself after a reading pause.
+   * `after`: the actions run as usual, and once the last has landed the line
+   * shows Next and the lesson waits for it.
+   * `before`: the line and Next come first, with nothing on the table yet;
+   * the actions run when Next is tapped, and the lesson moves on as soon as
+   * they have landed (the opponent ends its turn, and Next makes it yours).
+   * A `before` step needs a `bubble`.
+   */
+  waitForNext?: 'before' | 'after';
 }
 
 /** The completion screen. */

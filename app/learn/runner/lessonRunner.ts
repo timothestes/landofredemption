@@ -152,7 +152,8 @@ export type ResolvedTarget =
   | { kind: 'cards'; cardIds: string[] }
   | { kind: 'zone'; zone: LessonZone; seat: Seat }
   | { kind: 'control'; control: LessonControl }
-  | { kind: 'battleTotals' };
+  | { kind: 'battleTotals' }
+  | { kind: 'battleBanner' };
 
 /** What the learner may do right now. Everything not listed is off. */
 export interface LessonGate {

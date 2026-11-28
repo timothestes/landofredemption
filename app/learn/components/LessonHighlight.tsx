@@ -84,6 +84,8 @@ export function measureLessonTarget(target: ResolvedTarget | null, canvas: Lesso
     const bottom = Math.max(...rects.map((r) => r.y + r.height));
     return { left: left - window.scrollX, top: top - window.scrollY, width: right - left, height: bottom - top };
   }
+  // Not measured yet: the canvas handle has no rect for the banner so far.
+  if (target.kind === 'battleBanner') return null;
   const rect =
     target.kind === 'card' ? canvas.getCardRect(target.cardId)
       : target.kind === 'battleTotals' ? canvas.getBattleTotalsRect()
