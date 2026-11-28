@@ -1227,5 +1227,145 @@
       "scripture": "And David said unto him, Fear not: for I will surely shew thee kindness for Jonathan thy father's sake, and will restore thee all the land of Saul thy father; and thou shalt eat bread at my table continually.",
       "artistCredit": "O.A. Stemler"
     }
+  },
+  {
+    "key": "lost-soul-not-by-might",
+    "source": { "imgFile": "140-Lost_Soul_Psalm_78-22", "crop": { "x": 34, "y": 50, "w": 280, "h": 256 }, "whole": { "x": 28, "y": 47, "w": 290, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Lost Soul \"Not by Might\" [Zechariah 4:6]", "cardType": ["LostSoul"], "alignment": "Neutral",
+      "identifiers": ["\"Not by Might\""],
+      "rawText": "Protect this Lost Soul from rescue by Heroes with strength 7 or more.", "reference": "Zechariah 4:6",
+      "scripture": "Then he answered and spake unto me, saying, This is the word of the Lord unto Zerubbabel, saying, Not by might, nor by power, but by my spirit, saith the Lord of hosts.",
+      "artistCredit": "Nikolay Lomtev"
+    }
+  },
+  {
+    "key": "lost-soul-hungry",
+    "source": { "imgFile": "Lost_Soul_Luke_15_15-16_(J)", "crop": { "x": 41, "y": 62, "w": 263, "h": 240 }, "whole": { "x": 39, "y": 59, "w": 268, "h": 256 }, "keyline": false },
+    "data": {
+      "name": "Lost Soul \"Hungry\" [Luke 15:16]", "cardType": ["LostSoul"], "alignment": "Neutral",
+      "identifiers": ["\"Hungry\""],
+      "rawText": "If put in play, you may draw 1.", "reference": "Luke 15:16",
+      "scripture": "And he would fain have filled his belly with the husks that the swine did eat: and no man gave unto him."
+    }
+  },
+  {
+    "key": "lost-soul-alone",
+    "source": { "imgFile": "L11-Lost-Soul-ISamuel-30_13", "crop": { "x": 34, "y": 48, "w": 280, "h": 256 }, "whole": { "x": 32, "y": 47, "w": 284, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Lost Soul \"Alone\" [Ecclesiastes 4:10]", "cardType": ["LostSoul"], "alignment": "Neutral",
+      "identifiers": ["\"Alone\""],
+      "rawText": "Protect this Lost Soul from rescue by a lone Hero.", "reference": "Ecclesiastes 4:10",
+      "scripture": "For if they fall, the one will lift up his fellow: but woe to him that is alone when he falleth; for he hath not another to help him up.",
+      "artistCredit": "Carl Haag"
+    }
+  },
+  {
+    "key": "jair",
+    "source": { "imgFile": "Jephthah_(CoW)", "crop": { "x": 70, "y": 50, "w": 244, "h": 223 }, "whole": { "x": 28, "y": 46, "w": 288, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Jair", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 5, "toughness": 4, "icons": ["Star"], "identifiers": ["Judge"],
+      "rawText": "STAR: Draw 1.\nHERO: May band to a Judge.", "reference": "Judges 10:3",
+      "scripture": "And after him arose Jair, a Gileadite, and judged Israel twenty and two years.",
+      "artistCredit": "Saverio Altamura"
+    }
+  },
+  {
+    "key": "the-spoilers",
+    "source": { "imgFile": "L36-Soldiers-at-Aphek", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "The Spoilers", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 2, "toughness": 2, "icons": ["Star"],
+      "rawText": "STAR: Discard the top card of opponent's deck.\nEE: Negate a good Enhancement.", "reference": "I Samuel 13:17",
+      "scripture": "And the spoilers came out of the camp of the Philistines in three companies...",
+      "artistCredit": "Charles Le Brun"
+    }
+  },
+  {
+    "key": "as-one-man",
+    "source": { "imgFile": "080-The-Lord-Fights-for-You", "crop": { "x": 34, "y": 48, "w": 280, "h": 256 }, "whole": { "x": 27, "y": 47, "w": 291, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "As One Man", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 2, "toughness": 2,
+      "rawText": "Hero may band to up to 3 Judges.", "reference": "Judges 20:1",
+      "scripture": "Then all the children of Israel went out, and the congregation was gathered together as one man, from Dan even to Beersheba, with the land of Gilead, unto the Lord in Mizpeh.",
+      "artistCredit": "Standard Publishing / GoodSalt.com"
+    }
+  },
+  {
+    "key": "muster-at-aphek",
+    "source": { "imgFile": "LoC_179-Philistine-Commanders-R", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 32, "y": 48, "w": 284, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Muster at Aphek", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
+      "strength": 2, "toughness": 2,
+      "rawText": "Philistine may band to up to 3 Philistines.", "reference": "I Samuel 29:1",
+      "scripture": "Now the Philistines gathered together all their armies to Aphek: and the Israelites pitched by a fountain which is in Jezreel.",
+      "artistCredit": "Jozef Brandt"
+    }
+  },
+  {
+    "key": "turned-against-themselves",
+    "source": { "imgFile": "Siseras_Army_(CoW)", "crop": { "x": 66, "y": 50, "w": 248, "h": 227 }, "whole": { "x": 28, "y": 46, "w": 288, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Turned Against Themselves", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 2, "toughness": 2,
+      "rawText": "Toss the next evil Enhancement played this battle.", "reference": "Judges 7:22",
+      "scripture": "And the three hundred blew the trumpets, and the Lord set every man's sword against his fellow, even throughout all the host...",
+      "artistCredit": "Circle of Juan de la Corte"
+    }
+  },
+  {
+    "key": "gaza",
+    "source": { "imgFile": "094-Ashkelon", "crop": { "x": 34, "y": 70, "w": 256, "h": 234 }, "whole": { "x": 28, "y": 70, "w": 290, "h": 236 }, "keyline": false },
+    "data": {
+      "name": "Gaza", "cardType": ["Site"], "alignment": "Neutral", "brigades": ["GoodGold"],
+      "reference": "Judges 16:21",
+      "scripture": "...and brought him down to Gaza, and bound him with fetters of brass; and he did grind in the prison house.",
+      "artistCredit": "James Webb"
+    }
+  },
+  {
+    "key": "ziklag",
+    "source": { "imgFile": "107-Zion", "crop": { "x": 34, "y": 70, "w": 256, "h": 234 }, "whole": { "x": 28, "y": 70, "w": 290, "h": 236 }, "keyline": false },
+    "data": {
+      "name": "Ziklag", "cardType": ["Site"], "alignment": "Neutral", "brigades": ["Purple"],
+      "reference": "I Samuel 30:2",
+      "scripture": "And had taken the women captives, that were therein: they slew not any, either great or small, but carried them away, and went on their way.",
+      "artistCredit": "Samuel Colman"
+    }
+  },
+  {
+    "key": "sibbechai",
+    "source": { "imgFile": "Sibbechai_(Wa)", "crop": { "x": 33, "y": 56, "w": 280, "h": 256 }, "whole": { "x": 33, "y": 47, "w": 280, "h": 266 } },
+    "data": {
+      "name": "Sibbechai", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 6, "toughness": 6, "class": ["Warrior"],
+      "rawText": "This Hero is immune to giants.", "reference": "II Samuel 21:18",
+      "scripture": "And it came to pass after this, that there was again a battle with the Philistines at Gob: then Sibbechai the Hushathite slew Saph, which was of the sons of the giant.",
+      "artistCredit": "Dave Eadie"
+    }
+  },
+  {
+    "key": "egyptian-guards",
+    "source": { "imgFile": "117-Egyptian-Warden", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 30, "y": 48, "w": 286, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Egyptian Guards", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["PaleGreen"],
+      "strength": 5, "toughness": 5, "class": ["Warrior"], "identifiers": ["Egyptian"],
+      "rawText": "This character ignores gold Heroes.", "reference": "Genesis 40:3",
+      "scripture": "And he put them in ward in the house of the captain of the guard, into the prison, the place where Joseph was bound.",
+      "artistCredit": "Pacific Press / GoodSalt.com"
+    }
+  },
+  {
+    "key": "jonathans-armorbearer",
+    "source": { "imgFile": "098-Armor-Bearer", "crop": { "x": 52, "y": 50, "w": 263, "h": 240 }, "whole": { "x": 27, "y": 47, "w": 291, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Jonathan's Armorbearer", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 5, "toughness": 5, "class": ["Warrior"],
+      "rawText": "This Hero has access to all Sites.", "reference": "I Samuel 14:7",
+      "scripture": "And his armourbearer said unto him, Do all that is in thine heart: turn thee; behold, I am with thee according to thy heart.",
+      "artistCredit": "Giorgione"
+    }
   }
 ]
