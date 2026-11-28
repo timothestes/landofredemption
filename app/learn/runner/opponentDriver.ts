@@ -36,7 +36,11 @@ export interface LessonReducers {
   setPhase(phase: string): Promise<unknown>;
   endTurn(): Promise<unknown>;
   moveCardToTopOfDeck(cardId: string): Promise<unknown>;
-  /** The card menu's "Bottom of Deck". Only the development fast-forward calls it, as the learner. */
+  /**
+   * The card menu's "Bottom of Deck": the card goes under the deck of the
+   * seat it was dealt to. The script's `underdeck` calls it, and so does the
+   * development fast-forward, as the learner.
+   */
   moveCardToBottomOfDeck(cardId: string): Promise<unknown>;
   /** Writes the note on a card; '' clears it. */
   setNote(cardId: string, text: string): Promise<unknown>;
@@ -60,6 +64,8 @@ export type DriverAction =
   | { type: 'equip'; weaponId: string; warriorId: string }
   /** Cards leave `seat`'s deck for its hand or its discard pile (a draw, or a discard from the deck). */
   | { type: 'fromDeck'; cardIds: string[]; toZone: 'hand' | 'discard'; seat: Seat }
+  /** A card in play goes to the bottom of its owner's deck. */
+  | { type: 'underdeck'; cardId: string }
   /** The opponent attacked and won. */
   | { type: 'claimBattle' }
   /** The opponent lost: as the attacker it ends the battle, as the defender it owes a soul. */
@@ -151,6 +157,8 @@ export function planAction(action: DriverAction): ReducerCall[] {
     case 'fromDeck':
       // One card at a time, top first. A hand and a pile have no positions.
       return action.cardIds.map((id) => call('moveCard', id, action.toZone, '', '', action.seat));
+    case 'underdeck':
+      return [call('moveCardToBottomOfDeck', action.cardId)];
     case 'claimBattle':
       return [call('resolveBattle')];
     case 'concedeBattle':
