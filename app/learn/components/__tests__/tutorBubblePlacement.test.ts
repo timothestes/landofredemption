@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dragLane, isCompactViewport, placeTutorBubble, type Rect } from '../tutorBubblePlacement';
+import { dragLane, dragWays, isCompactViewport, placeTutorBubble, type Rect } from '../tutorBubblePlacement';
 
 // A 1280 x 800 desktop table under a 48 px turn bar.
 const bounds: Rect = { left: 0, top: 48, width: 1280, height: 752 };
@@ -252,6 +252,43 @@ describe('dragLane', () => {
   });
 });
 
+describe('dragWays', () => {
+  const card: Rect = { left: 300, top: 680, width: 70, height: 98 };
+  const place: Rect = { left: 470, top: 330, width: 470, height: 110 };
+
+  it('gives a lane from the card to each of a few spots across the place, the nearest first', () => {
+    const ways = dragWays(card, place);
+    expect(ways.length).toBeGreaterThan(2);
+    for (const way of ways) expect(way[0]).toEqual(card);
+    const ends = ways.map((way) => way[way.length - 1]);
+    // Each ends on a spot the size of the card, inside the place.
+    for (const end of ends) {
+      expect(end.width).toBe(card.width);
+      expect(end.left).toBeGreaterThanOrEqual(place.left);
+      expect(end.left + end.width).toBeLessThanOrEqual(place.left + place.width);
+      expect(end.top).toBeGreaterThanOrEqual(place.top);
+      expect(end.top + end.height).toBeLessThanOrEqual(place.top + place.height);
+    }
+    // The card is left of the place: the nearest spot is the place's left end, the last its right end.
+    expect(ends[0].left).toBe(place.left);
+    expect(Math.max(...ends.map((end) => end.left + end.width))).toBe(place.left + place.width);
+  });
+
+  it('goes straight up from a card that is under the place', () => {
+    const under: Rect = { ...card, left: 600 };
+    expect(dragWays(under, place)[0].every((rect) => rect.left === 600)).toBe(true);
+  });
+
+  it('is one way into a place no wider than the card (a pile)', () => {
+    expect(dragWays(card, { left: 950, top: 600, width: 70, height: 98 }).length).toBe(1);
+  });
+
+  it('is nothing when the card or the place cannot be measured', () => {
+    expect(dragWays(null, place)).toEqual([]);
+    expect(dragWays(card, null)).toEqual([]);
+  });
+});
+
 describe('placeTutorBubble while the learner may move a card', () => {
   // The same desktop table, with a battle zone across the middle of the
   // playing field and the column of piles to its right. A card goes into the
@@ -261,116 +298,117 @@ describe('placeTutorBubble while the learner may move a card', () => {
   const samsonInHand: Rect = { left: 300, top: 680, width: 70, height: 98 };
   const samsonInTerritory: Rect = { left: 300, top: 460, width: 70, height: 98 };
   const clearOf = (p: { left: number; top: number }, rects: Rect[], size = bubble) => rects.every((rect) => apart(boxOf(p, size), rect));
+  /** Every card has a straight way to each place it may go that does not pass through him. */
+  const leavesAWay = (p: { left: number; top: number }, ways: Rect[][][], size = bubble) =>
+    ways.every((group) => group.some((way) => clearOf(p, way, size)));
 
   it('sits between the hand and the battle zone, on the card\'s way, when it knows of no move', () => {
     const p = placeTutorBubble({ bounds, bubble, target: samsonInHand, avoid: [hand, battle], timWidth: TIM });
     expect(p.top).toBeGreaterThan(battle.top + battle.height);
-    expect(clearOf(p, dragLane(samsonInHand, myHalf))).toBe(false);
+    expect(leavesAWay(p, [dragWays(samsonInHand, myHalf)])).toBe(false);
   });
 
-  it('sits above the battle zone for a card that goes from the hand into battle', () => {
-    const lane = dragLane(samsonInHand, myHalf);
-    const p = placeTutorBubble({ bounds, bubble, target: samsonInHand, avoid: [hand, battle], lanes: lane, timWidth: TIM });
+  it('stays near a card in the hand that goes into battle, to one side of a way in', () => {
+    const ways = [dragWays(samsonInHand, myHalf)];
+    const p = placeTutorBubble({ bounds, bubble, target: samsonInHand, avoid: [hand, battle], ways, timWidth: TIM });
     expect(p.cramped).toBe(false);
-    expect(p.top + bubble.height).toBeLessThanOrEqual(battle.top - 8);
-    expect(clearOf(p, [...lane, battle, hand, samsonInHand])).toBe(true);
-    // He still points at the card: his end of the box is the end over it.
     expect(p.spot).toBe('beside-target');
-    expect(timGap(p, samsonInHand).dx).toBe(0);
+    // In the learner's own territory: under the battle zone, over the hand.
+    expect(p.top).toBeGreaterThanOrEqual(battle.top + battle.height + 8);
+    expect(clearOf(p, [battle, hand, samsonInHand])).toBe(true);
+    expect(leavesAWay(p, ways)).toBe(true);
   });
 
-  it('keeps out of the way of a card that goes from the territory into battle', () => {
-    const lane = dragLane(samsonInTerritory, myHalf);
-    const p = placeTutorBubble({ bounds, bubble, target: samsonInTerritory, avoid: [hand, battle], lanes: lane, timWidth: TIM });
+  it('leaves a way for a card that goes from the territory into battle', () => {
+    const ways = [dragWays(samsonInTerritory, myHalf)];
+    const p = placeTutorBubble({ bounds, bubble, target: samsonInTerritory, avoid: [hand, battle], ways, timWidth: TIM });
     expect(p.cramped).toBe(false);
-    expect(clearOf(p, [...lane, battle, hand])).toBe(true);
+    expect(clearOf(p, [battle, hand])).toBe(true);
+    expect(leavesAWay(p, ways)).toBe(true);
   });
 
   it('gets out of the way when the move opens under him', () => {
     const before = placeTutorBubble({ bounds, bubble, target: samsonInHand, avoid: [hand, battle], timWidth: TIM });
-    const lane = dragLane(samsonInHand, myHalf);
+    const ways = [dragWays(samsonInHand, myHalf)];
     const p = placeTutorBubble({
-      bounds, bubble, target: samsonInHand, avoid: [hand, battle], lanes: lane, timWidth: TIM, previous: before,
+      bounds, bubble, target: samsonInHand, avoid: [hand, battle], ways, timWidth: TIM, previous: before,
     });
     expect(p.spot).toBe('beside-target');
-    expect(clearOf(p, lane)).toBe(true);
+    expect(leavesAWay(p, ways)).toBe(true);
   });
 
-  it('keeps clear of the way to every place the card may go', () => {
+  it('leaves a way to every place the card may go', () => {
     const inBattle: Rect = { left: 520, top: 340, width: 70, height: 98 };
     const discard: Rect = { left: 950, top: 600, width: 96, height: 100 };
     const territory: Rect = { left: 0, top: 448, width: 940, height: 220 };
-    const lanes = [...dragLane(inBattle, discard), ...dragLane(inBattle, territory)];
-    const p = placeTutorBubble({ bounds, bubble, target: inBattle, avoid: [hand, battle, discard], lanes, timWidth: TIM });
+    const ways = [dragWays(inBattle, discard), dragWays(inBattle, territory)];
+    const p = placeTutorBubble({ bounds, bubble, target: inBattle, avoid: [hand, battle, discard], ways, timWidth: TIM });
     expect(p.cramped).toBe(false);
-    expect(clearOf(p, [...lanes, battle, discard, hand])).toBe(true);
+    expect(clearOf(p, [battle, discard, hand])).toBe(true);
+    expect(leavesAWay(p, ways)).toBe(true);
   });
 
-  it('on a full table, goes over the backs of the opponent\'s hand, which the table stops keeping clear for the move', () => {
-    // Mid-battle at 1440 x 900: the opponent's Lost Souls and two Heroes are
-    // above the battle zone, and the only bare table wide enough is the lane.
+  it('on a full table, stays in the learner\'s territory for a card in the middle of the hand', () => {
+    // Lesson 1's "play Strength" at 1440 x 900, as measured. No spot in the
+    // territory is clear of every way from the card into battle: the box is
+    // 500 wide, the territory 935, and the card is in the middle. He used to
+    // go to the top of the table for this. Now one clear way is enough.
     const table: Rect = { left: 0, top: 48, width: 1152, height: 852 };
-    const tall = { width: 500, height: 150 };
     const midBattle: Rect = { left: 5, top: 363, width: 935, height: 142 };
     const midHalf: Rect = { left: 472, top: 363, width: 468, height: 142 };
     const myHand: Rect = { left: 0, top: 773, width: 1152, height: 127 };
     const theirHand: Rect = { left: 0, top: 48, width: 1152, height: 60 };
     const cards: Rect[] = [
-      { left: 11, top: 114, width: 109, height: 72 }, // their Lost Souls
-      { left: 412, top: 226, width: 134, height: 84 }, // their Heroes
-      { left: 947, top: 110, width: 100, height: 212 }, // their piles
-      { left: 33, top: 588, width: 60, height: 84 }, // my blocker, back in my territory
-      { left: 11, top: 695, width: 166, height: 72 }, // my Lost Souls
+      { left: 11, top: 114, width: 109, height: 73 }, // their Lost Souls
+      { left: 411, top: 225, width: 137, height: 86 }, // their Heroes
+      { left: 948, top: 111, width: 201, height: 316 }, // their piles
+      { left: 948, top: 439, width: 201, height: 316 }, // my piles
+      { left: 33, top: 587, width: 62, height: 86 }, // my blocker, back in my territory
+      { left: 11, top: 694, width: 166, height: 73 }, // my Lost Souls
     ];
-    const strength: Rect = { left: 507, top: 768, width: 73, height: 97 };
-    const lane = dragLane(strength, midHalf);
-    // With their hand kept clear there is nowhere out of the lane: he stands
-    // in it, beside the card.
-    const kept = placeTutorBubble({
-      bounds: table, bubble: tall, target: strength, avoid: [myHand, midBattle, theirHand, ...cards], lanes: lane, timWidth: TIM,
-    });
-    expect(kept.cramped).toBe(true);
-    expect(kept.top).toBeGreaterThan(midBattle.top + midBattle.height);
-    // Without it, he is above the battle zone and out of the way.
-    const p = placeTutorBubble({
-      bounds: table, bubble: tall, target: strength, avoid: [myHand, midBattle, ...cards], lanes: lane, timWidth: TIM,
-    });
+    const strength: Rect = { left: 511, top: 772, width: 65, height: 89 };
+    const ways = [dragWays(strength, midHalf)];
+    const avoid = [myHand, midBattle, theirHand, ...cards];
+    const p = placeTutorBubble({ bounds: table, bubble, target: strength, avoid, ways, timWidth: TIM });
     expect(p.cramped).toBe(false);
-    expect(clearOf(p, [...lane, myHand, midBattle, ...cards], tall)).toBe(true);
-    expect(p.top + tall.height).toBeLessThanOrEqual(midBattle.top - 8);
-    expect(apart(boxOf(p, tall), theirHand)).toBe(false);
+    expect(p.top).toBeGreaterThanOrEqual(midBattle.top + midBattle.height + 8);
+    expect(clearOf(p, avoid)).toBe(true);
+    expect(leavesAWay(p, ways)).toBe(true);
   });
 
-  it('with nowhere else at all, stands in the lane before it covers a card, and out of the card\'s own way', () => {
-    // The opponent's cards fill the table above the battle zone.
-    const theirCards: Rect = { left: 0, top: 48, width: 1280, height: 274 };
-    const lane = dragLane(samsonInHand, myHalf);
+  it('with no way past him anywhere, stands in the way before he covers a card', () => {
+    // A table hardly wider than the box, with the opponent's cards filling
+    // it above the battle zone.
+    const narrow: Rect = { left: 0, top: 48, width: 540, height: 752 };
+    const theirCards: Rect = { left: 0, top: 48, width: 540, height: 274 };
+    const narrowBattle: Rect = { left: 0, top: 330, width: 540, height: 110 };
+    const narrowHand: Rect = { left: 0, top: 676, width: 540, height: 112 };
+    const card: Rect = { left: 235, top: 680, width: 70, height: 98 };
+    const ways = [dragWays(card, { ...narrowBattle, left: 270, width: 270 })];
     const p = placeTutorBubble({
-      bounds, bubble, target: samsonInHand, avoid: [hand, battle, theirCards], lanes: lane, timWidth: TIM,
+      bounds: narrow, bubble, target: card, avoid: [narrowHand, narrowBattle, theirCards], ways, timWidth: TIM,
     });
     expect(p.cramped).toBe(true);
-    expect(clearOf(p, [theirCards, battle, hand, samsonInHand])).toBe(true);
-    // Not straight above the card, where it would be picked up through him.
-    const above: Rect = { left: samsonInHand.left, top: battle.top, width: samsonInHand.width, height: samsonInHand.top - battle.top };
-    expect(apart(boxOf(p), above)).toBe(true);
+    expect(leavesAWay(p, ways)).toBe(false);
+    expect(clearOf(p, [theirCards, narrowBattle, narrowHand, card])).toBe(true);
   });
 
-  it('on a phone, goes to the strip above the battle zone', () => {
+  it('on a phone, leaves a way and covers nothing', () => {
     const phone: Rect = { left: 0, top: 48, width: 844, height: 342 };
     const small = { width: 400, height: 58 };
     const phoneHand: Rect = { left: 169, top: 316, width: 506, height: 66 };
     const phoneBattle: Rect = { left: 169, top: 156, width: 506, height: 78 };
     const card: Rect = { left: 300, top: 318, width: 46, height: 64 };
-    const lane = dragLane(card, { ...phoneBattle, left: 422, width: 253 });
+    const ways = [dragWays(card, { ...phoneBattle, left: 422, width: 253 })];
     const p = placeTutorBubble({
-      bounds: phone, bubble: small, target: card, avoid: [phoneHand, phoneBattle], lanes: lane, timWidth: 68, timSide: 'left',
+      bounds: phone, bubble: small, target: card, avoid: [phoneHand, phoneBattle], ways, timWidth: 68, timSide: 'left',
     });
     expect(p.cramped).toBe(false);
-    expect(p.top + small.height).toBeLessThanOrEqual(phoneBattle.top);
-    expect(clearOf(p, [...lane, phoneBattle, phoneHand], small)).toBe(true);
+    expect(clearOf(p, [phoneBattle, phoneHand], small)).toBe(true);
+    expect(leavesAWay(p, ways, small)).toBe(true);
   });
 
-  it('on a phone with that strip taken, stands in the lane before it covers the buttons there', () => {
+  it('on a phone with a long line, never covers the buttons, the battle zone or the hand', () => {
     // Measured on an 844 x 390 phone at lesson 1's first move: a long line,
     // and the camera buttons along the top of the table.
     const phone: Rect = { left: 0, top: 48, width: 758, height: 342 };
@@ -379,12 +417,10 @@ describe('placeTutorBubble while the learner may move a card', () => {
     const phoneBattle: Rect = { left: 2, top: 148, width: 755, height: 92 };
     const phoneHand: Rect = { left: 0, top: 332, width: 844, height: 59 };
     const card: Rect = { left: 270, top: 327, width: 51, height: 65 };
-    const lane = dragLane(card, { ...phoneBattle, left: 380, width: 377 });
+    const ways = [dragWays(card, { ...phoneBattle, left: 380, width: 377 })];
     const p = placeTutorBubble({
-      bounds: phone, bubble: wide, target: card, avoid: [buttons, phoneBattle, phoneHand],
-      lanes: lane, timWidth: 68, timSide: 'left',
+      bounds: phone, bubble: wide, target: card, avoid: [buttons, phoneBattle, phoneHand], ways, timWidth: 68, timSide: 'left',
     });
-    expect(p.cramped).toBe(true);
     expect(clearOf(p, [buttons, phoneBattle, phoneHand], wide)).toBe(true);
   });
 });

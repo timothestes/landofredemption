@@ -35,6 +35,8 @@ const SETTLE_MS = 40;
 const AFTER_CALL_MS = 120;
 /** The most a slow trip to the game server may take off a "thinking" pause. */
 const MAX_TRIP_ALLOWANCE_MS = 250;
+/** An opponent's line that never comes on screen is waited for this long, then timed from when it was decided. */
+const LINE_SEEN_WAIT_MS = 2000;
 
 export interface LessonRunnerOptions {
   /**
@@ -60,6 +62,18 @@ export interface LessonRunnerState {
    * reload: Tim is saying it again, not reacting to something just done.
    */
   resumed: boolean;
+  /**
+   * True when `out` is the runner's answer to the table as it is now. False
+   * for the moment between a change on the table and the runner's look at it.
+   */
+  caughtUp: boolean;
+  /**
+   * The line with this text is on screen now. The bubble shows a line a
+   * moment after the runner decides on it (it waits for the table to come to
+   * rest), and an opponent's line gets its reading time from when it was
+   * shown.
+   */
+  lineSeen: (text: string) => void;
   /** The learner tapped Next. */
   next: () => void;
   /** The learner tried something the table refused. Pass true when it was
@@ -123,6 +137,11 @@ export function useLessonRunner(
 ): LessonRunnerState {
   const [out, setOut] = useState<RunnerOutput | null>(null);
   const [tick, setTick] = useState(0);
+  /** The table `out` was worked out from. */
+  const [seenKey, setSeenKey] = useState('');
+  const tableKey = table ? JSON.stringify(table) : '';
+  const tableKeyRef = useRef(tableKey);
+  tableKeyRef.current = tableKey;
 
   // Only the first render's `resumeFrom` counts.
   const [resumedAt] = useState(() => options.resumeFrom ?? null);
@@ -142,8 +161,8 @@ export function useLessonRunner(
   const busyRef = useRef(false);
   const aliveRef = useRef(true);
   const outKeyRef = useRef('');
-  /** The line now showing, and when it appeared. */
-  const lineRef = useRef<{ text: string; since: number }>({ text: '', since: 0 });
+  /** The runner's line, and since when: it was decided on, or (`seen`) it came on screen. */
+  const lineRef = useRef<{ text: string; since: number; seen: boolean }>({ text: '', since: 0, seen: false });
   /** Whether the opponent is thinking, and since when: the step began, or its last action landed. */
   const thinkingRef = useRef<{ on: boolean; since: number; stepId: string | null }>({ on: false, since: 0, stepId: null });
   /** How long the last scripted call took to come back from the game server. */
@@ -168,8 +187,9 @@ export function useLessonRunner(
       outKeyRef.current = key;
       setOut(result);
     }
+    setSeenKey(tableKeyRef.current);
     const text = result.tutor?.text ?? '';
-    if (text !== lineRef.current.text) lineRef.current = { text, since: Date.now() };
+    if (text !== lineRef.current.text) lineRef.current = { text, since: Date.now(), seen: false };
     // A step that acts out an ability never says `thinking`, so the wait
     // before its first move is counted from when the step began.
     if (result.thinking !== thinkingRef.current.on || result.stepId !== thinkingRef.current.stepId) {
@@ -202,7 +222,12 @@ export function useLessonRunner(
         } else if (move.kind === 'linger') {
           // The opponent's last move is on the table. Its line stays up for
           // the rest of its reading time, then the lesson moves on.
-          if (!fast) await sleep(lingerMs(lineRef.current.text, Date.now() - lineRef.current.since));
+          if (!fast) {
+            // The reading time counts from when the line came on screen.
+            const giveUp = Date.now() + LINE_SEEN_WAIT_MS;
+            while (aliveRef.current && lineRef.current.text && !lineRef.current.seen && Date.now() < giveUp) await sleep(50);
+            await sleep(lingerMs(lineRef.current.text, Date.now() - lineRef.current.since));
+          }
           if (!aliveRef.current) return;
           progressRef.current = finishOpponentStep(currentLesson, progressRef.current);
           afterMs = 0;
@@ -252,7 +277,6 @@ export function useLessonRunner(
 
   // Ask the runner whenever the table changes, a call finishes, or the
   // runner is unpaused.
-  const tableKey = table ? JSON.stringify(table) : '';
   useEffect(() => {
     if (!lesson || paused || tableKey === '') return;
     const timer = setTimeout(evaluate, SETTLE_MS);
@@ -289,10 +313,15 @@ export function useLessonRunner(
     setTick((t) => t + 1);
   }, []);
 
+  const lineSeen = useCallback((text: string) => {
+    const line = lineRef.current;
+    if (line.text === text && !line.seen) lineRef.current = { text, since: Date.now(), seen: true };
+  }, []);
+
   const progress = out?.progress;
   const lineKey = progress && progress.missCount > 0 ? `miss-${progress.stepIndex}-${progress.missCount}` : 'line';
   const resumed =
     !!resumedAt && !!progress &&
     progress.stepIndex === resumedAt.stepIndex && progress.bubbleIndex === resumedAt.bubbleIndex;
-  return { out, lineKey, resumed, next, miss, fastForwardTo };
+  return { out, lineKey, resumed, caughtUp: seenKey === tableKey, lineSeen, next, miss, fastForwardTo };
 }
