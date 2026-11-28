@@ -193,6 +193,8 @@ const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef
 // The icon printed in a card's corner box, drawn in the line where it is named.
 const CROSS = LINE_ICONS.hero.char;
 const DRAGON = LINE_ICONS.evilCharacter.char;
+const GOOD_ENH = LINE_ICONS.goodEnhancement.char;
+const EVIL_ENH = LINE_ICONS.evilEnhancement.char;
 
 const myHand = { zone: 'hand', seat: LEARNER } as const;
 const myTerritory = { zone: 'territory', seat: LEARNER } as const;
@@ -475,13 +477,13 @@ export const firstBattleLesson: Lesson = {
       bubbles: [
         tim('sad', 'Goliath is 12 / 12 and Samson is 10 / 10. Right now Samson is losing.', atTotals, goliath),
         tim('happy', 'You are losing, so this time the initiative is yours: you may play an enhancement.', atBanner),
-        tim('happy', 'You hold an enhancement called Strength. It adds its numbers, 4 / 4, to a character of the same brigade.', atCard(strength)),
+        tim('happy', `You hold a good enhancement ${GOOD_ENH} called Strength. It adds 4 / 4 to a character of the same brigade, or colour.`, atCard(strength)),
       ],
     },
     {
       id: 'play-strength',
       kind: 'do',
-      bubble: tim('question', 'Brigade means colour. Strength is gold and so is Samson, so it fits: put it into battle with him.', atCard(strength)),
+      bubble: tim('question', 'Strength matches the same brigade on Samson, so he can use it. Play it on him in battle.', atCard(strength)),
       allow: { moves: [{ card: strength, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: strength, side: LEARNER }],
       notThatOne: [
@@ -501,7 +503,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'opp-enhances',
       kind: 'opponent',
-      bubble: tim('surprised', 'They play Come and Fight! It is an evil enhancement, black like Goliath, and it adds 3 / 3.', undefined, comeAndFight),
+      bubble: tim('surprised', `They play Come and Fight! It is an evil enhancement ${EVIL_ENH}, black like Goliath, and it adds 3 / 3.`, undefined, comeAndFight),
       actions: [{ type: 'playEnhancement', card: comeAndFight, on: goliath }],
     },
     {
@@ -509,7 +511,7 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('sad', 'Goliath is 15 / 15 now. His 15 beats Samson\'s toughness of 14.', atTotals, goliath),
-        tim('happy', 'You are losing again, so the initiative is yours. Honey from a Lion is gold too, and adds 2 / 2.', atCard(honey)),
+        tim('happy', 'You are losing again, so the initiative is yours. Honey from a Lion is gold too, and adds 2 / 2. You could win the battle yet!', atCard(honey)),
       ],
     },
     {
@@ -628,7 +630,7 @@ export const firstBattleLesson: Lesson = {
       id: 'numbers-4',
       kind: 'say',
       bubbles: [
-        tim('happy', `Two new cards, thanks to the Horsemen. One is ${PALE_GREEN_ENHANCEMENT.name}, an evil enhancement that adds 3 / 3.`, atCard(greenBoost)),
+        tim('happy', `Two new cards, thanks to the Horsemen. One is ${PALE_GREEN_ENHANCEMENT.name}, an evil enhancement ${EVIL_ENH} that adds 3 / 3.`, atCard(greenBoost)),
         tim('sad', 'Back to the battle. Abishai\'s strength is 8 and the Horsemen\'s toughness is 6, so they are losing.', atTotals, abishai),
         tim('happy', 'Losing means the initiative is yours. Your new card is pale green like the Horsemen, so they can use it.', atCard(greenBoost)),
       ],
@@ -656,7 +658,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'opp-enhances-2',
       kind: 'opponent',
-      bubble: tim('surprised', 'They play Royal Parade! It is a good enhancement, purple like Abishai, and it adds 3 / 3.', undefined, royalParade),
+      bubble: tim('surprised', `They play Royal Parade! It is a good enhancement ${GOOD_ENH}, purple like Abishai, and it adds 3 / 3.`, undefined, royalParade),
       actions: [{ type: 'playEnhancement', card: royalParade, on: abishai }],
     },
     {

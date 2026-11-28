@@ -123,6 +123,11 @@ export type LessonTarget =
 export const LINE_ICONS = {
   hero: { char: '', src: '/filter-icons/Hero.png', alt: 'cross icon' },
   evilCharacter: { char: '', src: '/filter-icons/Evil Character.png', alt: 'dragon icon' },
+  goodEnhancement: { char: '\uE002', src: '/filter-icons/GE.png', alt: 'good enhancement icon' },
+  evilEnhancement: { char: '\uE003', src: '/filter-icons/EE.png', alt: 'evil enhancement icon' },
+  /** The shield under the corner box of a weapon, and of a warrior. */
+  weapon: { char: '\uE004', src: '/filter-icons/Weapon-Class.png', alt: 'weapon icon' },
+  warrior: { char: '\uE005', src: '/filter-icons/Warrior-Class.png', alt: 'warrior icon' },
 } as const;
 
 /** One speech bubble: one or two short sentences. */

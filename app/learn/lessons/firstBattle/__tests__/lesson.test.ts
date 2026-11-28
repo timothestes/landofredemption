@@ -246,9 +246,12 @@ describe('first-battle lesson: the steps', () => {
 describe('first-battle lesson: Tim\'s lines', () => {
   const steps = [...lesson.steps, { id: 'stopped', kind: 'say', bubbles: [lesson.stopped] } as Step];
 
-  // Lines the site owner wrote himself (2026-11-27), kept word for word. This
-  // one has a two-word aside as a third sentence.
-  const OWNERS_LINES = ['Samson gave everything and sacrificed himself. How thematic! Put him in your discard pile.'];
+  // Lines the site owner wrote himself (2026-11-27), kept word for word. Each
+  // has a short aside as a third sentence, and may run a little over the cap.
+  const OWNERS_LINES = [
+    'Samson gave everything and sacrificed himself. How thematic! Put him in your discard pile.',
+    'You are losing again, so the initiative is yours. Honey from a Lion is gold too, and adds 2 / 2. You could win the battle yet!',
+  ];
 
   it('are one or two short sentences', () => {
     const all = steps.flatMap(linesOf);
@@ -257,7 +260,7 @@ describe('first-battle lesson: Tim\'s lines', () => {
       for (const line of linesOf(step)) {
         const sentences = line.split(/[.!?]+(?:\s|$)/).filter((s) => s.trim() !== '');
         if (!OWNERS_LINES.includes(line)) expect(sentences.length, `${step.id}: ${line}`).toBeLessThanOrEqual(2);
-        expect(line.length, `${step.id}: ${line}`).toBeLessThanOrEqual(125);
+        expect(line.length, `${step.id}: ${line}`).toBeLessThanOrEqual(OWNERS_LINES.includes(line) ? 140 : 125);
       }
     }
   });
