@@ -264,10 +264,11 @@ export interface TutorBubbleProps {
   /** Page rects the bubble must also keep off: the learner's hand, the open battle zone. */
   avoidRects?: Rect[];
   /**
-   * Page rects along the way a card the learner may move will be dragged
-   * (dragLane in tutorBubblePlacement). The bubble keeps out of them when it can.
+   * The straight ways each card the learner may move can be dragged to each
+   * place it may go (dragWays in tutorBubblePlacement). The bubble leaves a
+   * way of each clear when it can.
    */
-  laneRects?: Rect[];
+  ways?: Rect[][][];
   /**
    * The page rect the bubble may use. Default: the whole viewport below the
    * turn bar. Pass the table's own rect when a side panel is open.
@@ -291,8 +292,10 @@ export interface TutorBubbleProps {
    */
   waiting?: boolean;
   /**
-   * A pointer is down on the table (a card is being dragged). He keeps the
-   * place he has until it is let go.
+   * A card is being dragged, or the table is still moving (a card just let
+   * go, cards going home after a battle). He keeps the place he has for the
+   * line he is saying, whatever moves under him, and steps clear once it is
+   * over.
    */
   frozen?: boolean;
   /** Given, the balloon has a quiet Back control: a look at the line before this one. */
@@ -304,13 +307,6 @@ export interface TutorBubbleProps {
   sayKey?: string;
   /** A line he has said before: all of it shows at once, with no typing. */
   said?: boolean;
-  /**
-   * False while the table under him is still being measured or is still
-   * moving. He stays out of sight until it is true, and then appears in his
-   * place and starts the line. Once he is showing it is not looked at again.
-   * Default true.
-   */
-  settled?: boolean;
   /**
    * How Tim takes the line: `cheer` when the learner has just done what was
    * asked, `oops` when a move was refused. Left out, he gives a small pop, as
@@ -362,16 +358,17 @@ function useTypedText(text: string, sayKey: string, started: boolean, instant: b
  * picks a spot clear of what it is pointing at (see tutorBubblePlacement).
  *
  * He is never seen arriving. The box stays out of sight until it has its own
- * size and the table under it has settled (`settled`), then it is simply
- * there, and the line starts. After that each new line finds him already at
- * its place: he does not slide across the table.
+ * size, then it is simply there, and the line starts. After that each new
+ * line finds him already at its place: he does not slide across the table.
+ * The caller gives him a line only once the table under him is at rest (see
+ * lineHold).
  */
 export default function TutorBubble({
   text,
   mood = 'happy',
   targetRect = null,
   avoidRects,
-  laneRects,
+  ways,
   bounds = null,
   onNext,
   nextLabel = 'Next',
@@ -381,7 +378,6 @@ export default function TutorBubble({
   onBack,
   sayKey = '',
   said = false,
-  settled = true,
   reaction,
   zIndex = TUTOR_BUBBLE_Z,
   margin,
@@ -395,8 +391,6 @@ export default function TutorBubble({
   const viewport = useViewportSize();
   const [nextHover, setNextHover] = useState(false);
   const [backHover, setBackHover] = useState(false);
-  /** He has been seen: from here on he is on screen for every line. */
-  const [revealed, setRevealed] = useState(false);
 
   const measure = useCallback(() => {
     const el = ref.current;
@@ -440,23 +434,28 @@ export default function TutorBubble({
   // drawn at the old line's size, and that is not yet its place), whether it
   // points at something, and whether a card may be moved. Within one, only a
   // box that comes well under him moves him (`held`, see placeTutorBubble),
-  // so a card that grows a pixel under the mouse does not, and nothing at all
-  // does while a pointer is down (`frozen`): he never steps into the way of a
-  // card being dragged.
-  const placedRef = useRef<{ left: number; top: number; occasion: string; under: number; place: BubblePlacement } | null>(null);
-  const occasion = [sayKey, text, size?.width, size?.height, targetRect ? 'target' : '', laneRects?.length ? 'lanes' : ''].join('\n');
+  // so a card that grows a pixel under the mouse does not. And while `frozen`
+  // nothing at all moves him off the place he has for the line: he never
+  // steps into the way of a card being dragged, and a card that has just been
+  // let go (its ring gone, its way closed) does not send him across the table
+  // a moment before the next line does.
+  const placedRef = useRef<{
+    left: number; top: number; line: string; occasion: string; under: number; place: BubblePlacement;
+  } | null>(null);
+  const line = `${sayKey}\n${text}`;
+  const occasion = [line, size?.width, size?.height, targetRect ? 'target' : '', ways?.length ? 'lanes' : ''].join('\n');
   const placement = useMemo(
     () => {
       const placed = placedRef.current;
+      if (placed !== null && placed.line === line && frozen) return placed.place;
       const same = placed !== null && placed.occasion === occasion;
-      if (same && frozen) return placed.place;
       return size && area
         ? placeTutorBubble({
             bounds: area,
             bubble: size,
             target: targetRect,
             avoid: avoidRects ?? [],
-            lanes: laneRects,
+            ways,
             margin,
             clearance,
             timWidth,
@@ -466,17 +465,14 @@ export default function TutorBubble({
           })
         : null;
     },
-    [size, area, targetRect, avoidRects, laneRects, margin, clearance, timWidth, compact, occasion, frozen],
+    [size, area, targetRect, avoidRects, ways, margin, clearance, timWidth, compact, line, occasion, frozen],
   );
-  const visible = placement !== null && (revealed || settled);
-  useEffect(() => {
-    if (visible) setRevealed(true);
-  }, [visible]);
+  const visible = placement !== null;
 
   // The line starts when he is there to say it.
   const { count, done, finish } = useTypedText(text, sayKey, visible, reducedMotion || said);
   // A new line, or the same one said again: his pop, and the balloon's.
-  const lineKey = visible ? `${sayKey}\n${text}` : '';
+  const lineKey = visible ? line : '';
 
   // A new line finds him at its place at once. In the middle of a line, a
   // card settling beside him can push him a few pixels (the table makes room
@@ -491,7 +487,7 @@ export default function TutorBubble({
   // then be eased like a nudge, and he would be seen sliding).
   useLayoutEffect(() => {
     if (placement && visible) {
-      placedRef.current = { left: placement.left, top: placement.top, occasion, under: placement.under, place: placement };
+      placedRef.current = { left: placement.left, top: placement.top, line, occasion, under: placement.under, place: placement };
     }
   });
 
