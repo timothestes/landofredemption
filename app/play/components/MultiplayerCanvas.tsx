@@ -4703,8 +4703,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       const hit = findZoneAtPosition(center.x, center.y);
 
       const isMultiSelectDrag = selectedIds.has(card.instanceId) && selectedIds.size > 1;
+      // A lesson moves only the warrior: its gate names him and not the weapon
+      // he carries, and the game server takes an attached weapon along with a
+      // warrior that enters or leaves a battle (move_card, enter_battle).
       const hasEquipFollowers =
-        !isMultiSelectDrag && followerOffsets !== null && followerOffsets.size > 0;
+        !isMultiSelectDrag && !lessonGateRef.current && followerOffsets !== null && followerOffsets.size > 0;
       const isGroupDrag = isMultiSelectDrag || hasEquipFollowers;
       // Same stale-row rule applied per FOLLOWER: a follower the server
       // moved mid-drag (zone differs from its drag-start snapshot, or row
@@ -10711,9 +10714,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           HTML overlay — only local-player weapons get the icon, since
           you can't unequip the opponent's cards.
           Hidden during drag because the overlay reads from state which
-          doesn't update live while dragging.
+          doesn't update live while dragging. Never in a lesson: the learner
+          does not take a weapon off its warrior there.
           ================================================================ */}
-      {!isCardDraggingUi && myDerivedWeaponPositions.size > 0 && (
+      {!isCardDraggingUi && !lessonGate && myDerivedWeaponPositions.size > 0 && (
         <div className="pointer-events-none absolute inset-0 z-30">
           {[
             ...(myCards['territory'] ?? []),

@@ -33,8 +33,8 @@ export const LESSONS: LessonEntry[] = [
   {
     lesson: bandAndNegateLesson,
     title: 'Banding and negate',
-    teaches: 'Two characters in one battle, and undoing an ability',
-    minutes: 11,
+    teaches: 'Two characters in one battle, undoing an ability, and keeping a weapon',
+    minutes: 12,
   },
 ];
 

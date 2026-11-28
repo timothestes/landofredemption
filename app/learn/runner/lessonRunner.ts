@@ -451,6 +451,18 @@ function isAllowedMove(moves: AllowedMove[], card: TableCard, from: BaselineEntr
   );
 }
 
+/**
+ * A weapon attached to a warrior goes where he goes: the table moves the two
+ * together and keeps them attached. So a weapon lying with its warrior is
+ * never out of place by itself. If the warrior is, putting him back takes the
+ * weapon along.
+ */
+function isWithItsWarrior(card: TableCard, table: TableSnapshot): boolean {
+  if (!card.attachedTo) return false;
+  const warrior = table.cards.find((c) => c.id === card.attachedTo);
+  return !!warrior && warrior.zone === card.zone && warrior.ownerSeat === card.ownerSeat;
+}
+
 function strayCardRepairs(baseline: Baseline, table: TableSnapshot, allowed: AllowedMove[]): RepairAction[] {
   const repairs: RepairAction[] = [];
   for (const c of table.cards) {
@@ -458,6 +470,7 @@ function strayCardRepairs(baseline: Baseline, table: TableSnapshot, allowed: All
     if (!from) continue;
     if (c.zone === from.zone && c.ownerSeat === from.ownerSeat) continue;
     if (isAllowedMove(allowed, c, from)) continue;
+    if (isWithItsWarrior(c, table)) continue;
     // A closed battle zone takes no cards; the server would redirect the move.
     if (from.zone === 'battle' && table.battleState !== 'active') continue;
     repairs.push({
@@ -475,10 +488,13 @@ function strayCardRepairs(baseline: Baseline, table: TableSnapshot, allowed: All
 // Places in battle
 // ---------------------------------------------------------------------------
 
-/** Where the other cards on a card's side of the battle are. */
+/**
+ * Where the other cards on a card's side of the battle are. A weapon attached
+ * to a warrior is tucked behind him and takes no place of its own.
+ */
 function battleNeighbours(card: TableCard, table: TableSnapshot): number[] {
   return table.cards
-    .filter((c) => c.zone === 'battle' && c.ownerSeat === card.ownerSeat && c.id !== card.id && c.posX !== null)
+    .filter((c) => c.zone === 'battle' && c.ownerSeat === card.ownerSeat && c.id !== card.id && c.posX !== null && !c.attachedTo)
     .map((c) => c.posX as number);
 }
 
@@ -514,7 +530,8 @@ function stackedRepairs(step: DoStep, table: TableSnapshot, cards: CardIndex): R
   for (const e of step.expect) {
     if (e.type !== 'cardInBattle') continue;
     const c = cards.get(refKey(e.card.seat, e.card.name));
-    if (!c || c.zone !== 'battle' || c.posX === null) continue;
+    // A weapon attached to its warrior lies on him on purpose.
+    if (!c || c.zone !== 'battle' || c.posX === null || c.attachedTo) continue;
     const others = battleNeighbours(c, table);
     if (!isStackedInBattle(c.posX, others, table.battleCardRelW)) continue;
     const slot = freeBattleSlot(others, table.battleCardRelW);
@@ -578,6 +595,11 @@ function resolveAction(action: OpponentAction, table: TableSnapshot, cards: Card
       const cardId = id(action.card);
       return cardId ? { type: 'setNote', cardId, text: action.text } : null;
     }
+    case 'equip': {
+      const weaponId = id(action.weapon);
+      const warriorId = id(action.on);
+      return weaponId && warriorId ? { type: 'equip', weaponId, warriorId } : null;
+    }
     case 'chooseSoul': {
       const cardId = id(action.soul);
       return cardId ? { type: 'chooseSoul', cardId } : null;
@@ -620,6 +642,11 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
     case 'setNote':
       // The table trims a note before it stores it.
       return cards.get(refKey(action.card.seat, action.card.name))?.note === action.text.trim();
+    case 'equip': {
+      const weapon = cards.get(refKey(action.weapon.seat, action.weapon.name));
+      const warrior = cards.get(refKey(action.on.seat, action.on.name));
+      return !!weapon && !!warrior && weapon.attachedTo === warrior.id;
+    }
     case 'chooseSoul':
       return zoneOf(action.soul) === 'land-of-redemption';
     case 'claimBattle':

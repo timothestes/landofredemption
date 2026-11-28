@@ -29,6 +29,7 @@ function recorder(reject?: keyof LessonReducers) {
     endTurn: make('endTurn'),
     moveCardToTopOfDeck: make('moveCardToTopOfDeck'),
     setNote: make('setNote'),
+    attachCard: make('attachCard'),
   };
   return { calls, reducers };
 }
@@ -101,6 +102,10 @@ describe('opponent driver: one action, the reducer calls it becomes', () => {
   it('writes a note on a card, and clears it', async () => {
     expect(await callsFor({ type: 'setNote', cardId: '7', text: 'Negated' })).toEqual([['setNote', '7', 'Negated']]);
     expect(await callsFor({ type: 'setNote', cardId: '7', text: '' })).toEqual([['setNote', '7', '']]);
+  });
+
+  it('puts a weapon on a warrior: the weapon first, then the warrior', async () => {
+    expect(await callsFor({ type: 'equip', weaponId: '9', warriorId: '7' })).toEqual([['attachCard', '9', '7']]);
   });
 
   it('claims a won battle, and concedes a lost one as attacker or as defender', async () => {
