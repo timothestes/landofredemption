@@ -57,7 +57,7 @@ export const COURSE: ReadonlyArray<LessonEntry | PlannedEntry> = [
   { title: 'Picking your fight', teaches: 'Choosing who blocks, withdrawing, first strike and paralyze', level: 'intermediate' },
   { title: 'Mass banding', teaches: 'Three or more characters in one battle, and the answers to it', level: 'advanced' },
   { title: 'Star abilities', teaches: 'Abilities marked STAR, and when you can use them', level: 'advanced' },
-  { title: 'Toss', teaches: 'Tossing a card, and how it differs from discarding', level: 'advanced' },
+  { title: 'Toss', teaches: 'What tossing an enhancement does to a battle', level: 'advanced' },
   { title: 'Sites', teaches: 'Lost Souls kept in a Site, and getting in to rescue them', level: 'advanced' },
   { title: 'Building a deck', teaches: 'Putting together your own deck to play other people', level: 'advanced' },
 ];
