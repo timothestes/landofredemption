@@ -19,6 +19,25 @@
     "artist": "Michael Ulrich"
   },
   {
+    "key": "angel-of-the-lord",
+    "name": "Angel of the Lord",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/angel-of-the-lord.jpg",
+    "officialSet": "Beginnings",
+    "type": "Dominant",
+    "brigade": "",
+    "strength": "",
+    "toughness": "",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "Discard an Evil Character.",
+    "rarity": "",
+    "reference": "Acts 12:23",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Michael Carroll"
+  },
+  {
     "key": "asahel",
     "name": "Asahel",
     "set": "Lesson",

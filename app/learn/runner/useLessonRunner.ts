@@ -64,7 +64,7 @@ export interface LessonRunnerState {
   next: () => void;
   /** The learner tried something the table refused. Pass true when it was
    *  an allowed card put somewhere it may not go. */
-  miss: (rightCardWrongPlace?: boolean) => void;
+  miss: (rightCardWrongPlace?: boolean, cardId?: string) => void;
   /**
    * Development only: play the lesson by itself, with no pauses, until the
    * named step is showing (null stops). The learner's moves are made through
@@ -268,18 +268,18 @@ export function useLessonRunner(
     if (busyRef.current) setTick((t) => t + 1);
   }, [evaluate]);
 
-  const miss = useCallback((rightCardWrongPlace = false) => {
+  const miss = useCallback((rightCardWrongPlace = false, cardId?: string) => {
     // A refusal on a step with no "not that one" line has nothing new to say.
     const currentLesson = lessonRef.current;
     const step = currentLesson?.steps[progressRef.current.stepIndex];
     if (!step || step.kind !== 'do') return;
-    progressRef.current = noteMiss(progressRef.current);
+    progressRef.current = noteMiss(progressRef.current, cardId);
     // A step's first line is about picking the wrong thing ("Not that one.
     // Pick up Othniel."). When the learner had the right card and put it in
     // the wrong place, that is not true: go on to the line about where it goes.
     const lines = step.notThatOne.length;
     if (rightCardWrongPlace && lines > 1 && (progressRef.current.missCount - 1) % lines === 0) {
-      progressRef.current = noteMiss(progressRef.current);
+      progressRef.current = noteMiss(progressRef.current, cardId);
     }
     evaluate();
   }, [evaluate]);

@@ -424,7 +424,8 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // ---- The gate follows the runner ----
   const onDenied = useCallback((what: LessonDenied) => {
     if (debug) setDenied((d) => [...d.slice(-49), what]);
-    miss(what.kind === 'drop');
+    // The card that was tried goes along: a step may have a line just for it.
+    miss(what.kind === 'drop', what.cardId);
   }, [debug, miss]);
   const logDenied = useCallback((what: LessonDenied) => setDenied((d) => [...d.slice(-49), what]), []);
   const gateRef = useRef(out?.gate ?? null);
