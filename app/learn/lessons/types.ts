@@ -206,9 +206,10 @@ export type OpponentAction =
    */
   | { type: 'moveCard'; card: CardRef; to: { zone: Exclude<LessonZone, 'deck'>; seat: Seat }; at?: TablePos }
   /**
-   * Writes a short note on a card in play, or clears it with `text: ''`. In a
-   * lesson a card with a note also gets the note stamped across it in large
-   * letters ("Negated"). At most 40 characters. The table drops a note by
+   * Writes a short note on a card in play, or clears it with `text: ''`. The
+   * note "Negated", and only that one, is also stamped across the card in
+   * large letters: the card draws the stamp itself, on every table and not
+   * only in a lesson. At most 40 characters. The table drops a note by
    * itself only when the card leaves play (hand, deck, discard): a card that
    * goes home to a territory keeps it until the script clears it.
    */

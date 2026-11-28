@@ -10700,9 +10700,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           HTML overlay — only local-player weapons get the icon, since
           you can't unequip the opponent's cards.
           Hidden during drag because the overlay reads from state which
-          doesn't update live while dragging.
+          doesn't update live while dragging. Never in a lesson: the learner
+          does not take a weapon off its warrior there.
           ================================================================ */}
-      {!isCardDraggingUi && myDerivedWeaponPositions.size > 0 && (
+      {!isCardDraggingUi && !lessonGate && myDerivedWeaponPositions.size > 0 && (
         <div className="pointer-events-none absolute inset-0 z-30">
           {[
             ...(myCards['territory'] ?? []),

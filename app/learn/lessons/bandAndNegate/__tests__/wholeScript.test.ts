@@ -144,9 +144,9 @@ describe('band-and-negate lesson: the whole script', () => {
           expect(spot(model, mine('Samson'))).toEqual([0.12, 0.05]);
           expect(spot(model, mine('Egyptian Archer'))).toEqual([0.33, 0.45]);
           expect(spot(model, mine('Egyptian Charioteers'))).toEqual([0.42, 0.45]);
-          // Their Heroes are in the row by the battle zone, as the learner's are.
-          expect(spot(model, theirs('Joab'))).toEqual([0.34, 0.05]);
-          expect(spot(model, theirs('Hushai'))).toEqual([0.42, 0.05]);
+          // Their Heroes are side by side in a row, as in the first lesson.
+          expect(spot(model, theirs('Joab'))).toEqual([0.42, 0.3]);
+          expect(spot(model, theirs('Hushai'))).toEqual([0.5, 0.3]);
         }
         if (o.stepId === 'attack-again') {
           // Both from the territory this time, and the Giant from their hand.
@@ -210,7 +210,7 @@ describe('band-and-negate lesson: the whole script', () => {
           // "The Twelve-Fingered Giant is still over there": in their Evil
           // Characters' row, behind their Heroes' row and to one side of it.
           expect(at(model, theirs('The Twelve-Fingered Giant')).zone).toBe('territory');
-          expect(spot(model, theirs('The Twelve-Fingered Giant'))).toEqual([0.52, 0.45]);
+          expect(spot(model, theirs('The Twelve-Fingered Giant'))).toEqual([0.33, 0.63]);
           expect(namesIn(model, 'territory', LEARNER)).toContain('Samson');
           // The Horsemen joined the blockers' row.
           expect(spot(model, mine("Pharaoh's Horsemen"))).toEqual([0.51, 0.45]);
@@ -280,7 +280,7 @@ describe('band-and-negate lesson: the whole script', () => {
           // The Governors are beside the Giant in their Evil Characters' row;
           // the learner drew the negate and Son of God.
           expect(at(model, theirs('Philistine Governors')).zone).toBe('territory');
-          expect(spot(model, theirs('Philistine Governors'))).toEqual([0.61, 0.45]);
+          expect(spot(model, theirs('Philistine Governors'))).toEqual([0.24, 0.63]);
           expect(spot(model, mine('Gideon'))).toEqual([0.21, 0.05]);
           expect(o.highlight).toEqual({
             kind: 'cards',

@@ -284,32 +284,40 @@ const theirSecondSoul = theirs(LOST_SOUL_LOST_BOY);
 const theirThirdSoul = theirs(LOST_SOUL_PRISONER);
 const theirFourthSoul = theirs(LOST_SOUL_CAPTIVE);
 
-// Where the opponent sets its characters down, in its own coordinates. Its
-// territory is kept the way the learner's is (see below): Heroes in the row
-// by the battle zone, and Evil Characters in a row of their own behind them,
-// nearer its Land of Bondage (the site owner's review, 2026-11-27).
+// Where the opponent sets its characters down, in its own coordinates, the
+// same way the first lesson does. Its Heroes go side by side with a small
+// gap, the way a player lays out a row. Its Evil Characters wait in a row of
+// their own behind the Heroes, nearer its hand (the site owner's review,
+// 2026-11-27).
 //
-// The Evil Characters' row starts beside the Heroes' row, not behind it. With
-// a battle open a desktop's territory is less than two cards tall, and a
-// phone's is one card tall at any time, so there the two rows are one line
-// and a card straight behind another would be hidden by it. Both rows are
-// clear of the opponent's Lost Souls (at the far end of its Land of Bondage)
-// and of its piles (seen at 1440x900 and 844x390).
+// The Evil Characters' row starts to the side of the Heroes' row, not behind
+// it. With a battle open a desktop's territory is less than two cards tall,
+// and a phone's is one card tall at any time, so there the two rows close up
+// and a card straight behind another would be covered by it. The Heroes' row
+// grows the other way: a character home from a battle it entered from the
+// hand lands 0.09 beyond the last Hero (x 0.59), where the Giant stands for a
+// moment before the script slides him to his own row.
+//
+// The two Heroes take the first lesson's second and third places, which
+// leaves room for two Evil Characters beside them without the second coming
+// under the "Opponent's territory" label in the zone's corner (a card at
+// x 0.18 did, seen at 1440x900).
 const THEIR_HERO_ROW = [
-  { x: 0.34, y: 0.05 },
-  { x: 0.42, y: 0.05 },
+  { x: 0.42, y: 0.3 },
+  { x: 0.5, y: 0.3 },
 ];
 const THEIR_EVIL_ROW = [
-  { x: 0.52, y: 0.45 },
-  { x: 0.61, y: 0.45 },
+  { x: 0.33, y: 0.63 },
+  { x: 0.24, y: 0.63 },
 ];
 
 // The learner's territory is kept in two rows, the way the first lesson keeps
 // it: Heroes along the top (where a card back from battle lands) and Evil
 // Characters in a row of their own under them. A character that went into
-// battle from the hand comes home to a spot the table picks, close enough to
-// the last one to cover half of it, so the script slides each to its place
-// once its battle is over.
+// battle from the hand comes home to a spot the table picks (beside the last
+// card of the top-most row), so the script slides each to its place once its
+// battle is over; where the table's spot is already the right one, that does
+// nothing.
 //
 // The blockers' row starts to the right of the Heroes' row, not under it: a
 // phone's territory is only one card tall, so there the two rows are one line

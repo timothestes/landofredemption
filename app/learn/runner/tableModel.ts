@@ -14,6 +14,8 @@
 // warrior, with the three places a weapon follows him: into battle, out of
 // it, and home when the battle ends).
 
+// A pure helper of the game server's, with no server imports of its own.
+import { makeFreeSpotAllocator } from '../../../spacetimedb/src/battlePlacement';
 import type { Lesson, LessonCard, Seat, TableSnapshot } from '../lessons/types';
 import { TURN_DRAW } from './lessonRunner';
 import type { LessonReducers } from './opponentDriver';
@@ -203,17 +205,41 @@ export function createTableModel(lesson: Lesson): TableModel {
   function autoReturn() {
     if (battleState === '') return;
     const inBattle = all.filter((x) => x.zone === 'battle');
+    // A card with no spot of its own to go back to (it entered from a hand)
+    // joins the top-most row already in its owner's territory, to the right
+    // of the last card in it. The server's own helper picks the spot, seeded
+    // as the server seeds it: the cards that stayed in the territory, and the
+    // spots the cards that entered from it are about to take back.
+    const allocators = new Map<Seat, () => { x: number; y: number }>();
+    const freeSpot = (seat: Seat): [string, string] => {
+      let next = allocators.get(seat);
+      if (!next) {
+        const taken = [
+          ...all.filter((c) => c.zone === 'territory' && c.ownerSeat === seat).map((c) => [c.posX, c.posY]),
+          ...inBattle
+            .filter((c) => c.ownerSeat === seat && c.attachedTo === '' && !isLostSoul(c) && c.originZone === 'territory')
+            .filter((c) => isCharacter(c) || !isEnhancementOrDominant(c))
+            .map((c) => [c.originPosX, c.originPosY]),
+        ]
+          .map(([x, y]) => ({ x: parseFloat(x), y: parseFloat(y) }))
+          .filter((p) => !Number.isNaN(p.x) && !Number.isNaN(p.y));
+        next = makeFreeSpotAllocator(taken);
+        allocators.set(seat, next);
+      }
+      const spot = next();
+      return [String(spot.x), String(spot.y)];
+    };
     const route = (c: ModelCard) => {
       c.attachedTo = '';
       if (isLostSoul(c)) {
         place(c, 'land-of-bondage', c.homeSeat);
       } else if (isCharacter(c)) {
         if (c.originZone === 'territory') place(c, 'territory', c.ownerSeat, c.originPosX, c.originPosY);
-        else place(c, 'territory', c.ownerSeat, String(0.03 + 0.04 * inZone(c.ownerSeat, 'territory').length), '0.05');
+        else place(c, 'territory', c.ownerSeat, ...freeSpot(c.ownerSeat));
       } else if (isEnhancementOrDominant(c) && !staysInPlay(c.def.ability)) {
         place(c, 'discard', c.ownerSeat);
       } else {
-        place(c, 'territory', c.ownerSeat, String(0.03 + 0.04 * inZone(c.ownerSeat, 'territory').length), '0.05');
+        place(c, 'territory', c.ownerSeat, ...freeSpot(c.ownerSeat));
       }
     };
     const hosts = inBattle.filter((c) => c.attachedTo === '');
