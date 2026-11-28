@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import type { Lesson, TableCard, TableSnapshot } from '../../lessons/types';
+import { linesBefore, resolveLineTarget } from '../lessonLines';
+import { failLesson, nextBubble, noteMiss, startProgress, type LessonProgress } from '../lessonRunner';
+
+const samson = { seat: 0, name: 'Samson' } as const;
+const goliath = { seat: 1, name: 'Goliath' } as const;
+
+// One of every kind of step. Only the steps matter here: nothing is dealt.
+const lesson: Lesson = {
+  id: 'lines',
+  learnerSeat: 0,
+  firstSeat: 0,
+  seats: [
+    { displayName: 'You', deck: [], handSize: 0 },
+    { displayName: 'Opponent', deck: [], handSize: 0 },
+  ],
+  stopped: { text: 'Stopped.', mood: 'sad' },
+  steps: [
+    {
+      id: 'hello',
+      kind: 'say',
+      bubbles: [
+        { text: 'Hello.', mood: 'happy' },
+        { text: 'This is Samson.', mood: 'happy', pointAt: { kind: 'card', card: samson } },
+        { text: 'This is your hand.', mood: 'happy', pointAt: { kind: 'zone', zone: 'hand', seat: 0 }, preview: samson },
+      ],
+    },
+    {
+      id: 'attack',
+      kind: 'do',
+      bubble: { text: 'Put Samson into battle.', mood: 'question', pointAt: { kind: 'card', card: samson } },
+      allow: { moves: [{ card: samson, from: { zone: 'hand', seat: 0 }, to: { zone: 'battle', seat: 0 } }] },
+      expect: [{ type: 'cardInBattle', card: samson, side: 0 }],
+      notThatOne: ['Not that one.'],
+    },
+    { id: 'silent', kind: 'opponent', actions: [{ type: 'setPhase', phase: 'battle' }] },
+    {
+      id: 'block',
+      kind: 'opponent',
+      bubble: { text: 'They block with Goliath.', mood: 'surprised', preview: goliath },
+      actions: [{ type: 'block', character: goliath }],
+    },
+    { id: 'after', kind: 'say', bubbles: [{ text: 'Now you are losing.', mood: 'sad', pointAt: { kind: 'battleTotals' } }] },
+    { id: 'done', kind: 'complete', bubble: { text: 'Done.', mood: 'happy' }, learned: [], note: '' },
+  ],
+};
+
+const at = (stepIndex: number, bubbleIndex = 0): LessonProgress => ({ ...startProgress(), stepIndex, bubbleIndex });
+const texts = (progress: LessonProgress) => linesBefore(lesson, progress).map((l) => l.text);
+
+describe('linesBefore', () => {
+  it('has nothing before the first line', () => {
+    expect(linesBefore(lesson, startProgress())).toEqual([]);
+  });
+
+  it('lists the bubbles of the current say step that have been said, and not the one showing', () => {
+    expect(texts(at(0, 1))).toEqual(['Hello.']);
+    expect(texts(at(0, 2))).toEqual(['Hello.', 'This is Samson.']);
+    // Next, as the runner moves on.
+    expect(texts(nextBubble(lesson, startProgress()))).toEqual(['Hello.']);
+  });
+
+  it('lists every bubble of a finished say step; a do step\'s own line is the one showing', () => {
+    expect(texts(at(1))).toEqual(['Hello.', 'This is Samson.', 'This is your hand.']);
+    // A refused move changes what he says now, not what he said before.
+    expect(texts(noteMiss(at(1)))).toEqual(['Hello.', 'This is Samson.', 'This is your hand.']);
+  });
+
+  it('adds a do step\'s instruction once the step is done, and skips an opponent step with no line', () => {
+    const before = ['Hello.', 'This is Samson.', 'This is your hand.', 'Put Samson into battle.'];
+    expect(texts(at(2))).toEqual(before);
+    // On the opponent step with a line: that line is the one showing, or still to come.
+    expect(texts(at(3))).toEqual(before);
+    expect(texts(at(4))).toEqual([...before, 'They block with Goliath.']);
+  });
+
+  it('says which step each line belongs to, and what it pointed at and previewed', () => {
+    const lines = linesBefore(lesson, at(4));
+    expect(lines.map((l) => [l.stepIndex, l.stepId])).toEqual([
+      [0, 'hello'], [0, 'hello'], [0, 'hello'], [1, 'attack'], [3, 'block'],
+    ]);
+    expect(lines[0]).toMatchObject({ mood: 'happy', pointAt: null, preview: null });
+    // The card a line points at is the card it previews.
+    expect(lines[1]).toMatchObject({ pointAt: { kind: 'card', card: samson }, preview: samson });
+    // A line's own preview wins.
+    expect(lines[2]).toMatchObject({ pointAt: { kind: 'zone', zone: 'hand', seat: 0 }, preview: samson });
+    expect(lines[4]).toMatchObject({ mood: 'surprised', pointAt: null, preview: goliath });
+  });
+
+  it('is every line of the lesson at the completion screen, and past the end', () => {
+    const all = ['Hello.', 'This is Samson.', 'This is your hand.', 'Put Samson into battle.', 'They block with Goliath.', 'Now you are losing.'];
+    expect(texts(at(5))).toEqual(all);
+    expect(texts(at(9))).toEqual(all);
+  });
+
+  it('is the same from a place alone: a stopped lesson, or a bubble index past the end', () => {
+    expect(texts(failLesson(at(4), { action: 'endTurn', error: 'no' } as never))).toEqual(texts(at(4)));
+    // The runner shows the last bubble for an index past the end, so that one is not "before".
+    expect(texts(at(0, 7))).toEqual(['Hello.', 'This is Samson.']);
+  });
+});
+
+describe('resolveLineTarget', () => {
+  const card = (id: string, name: string, homeSeat: 0 | 1): TableCard => ({
+    id, name, homeSeat, ownerSeat: homeSeat, zone: 'hand', zoneIndex: 0, posX: null, posY: null,
+    note: '', originZone: '', originPosX: null, originPosY: null,
+  });
+  const table: TableSnapshot = {
+    cards: [card('7', 'Samson', 0), card('9', 'Goliath', 1)],
+    turnSeat: 0,
+    phase: 'draw',
+    battleState: '',
+    battleCardRelW: 0,
+  };
+
+  it('finds a card by the seat it was dealt to and its name', () => {
+    expect(resolveLineTarget({ kind: 'card', card: samson }, table)).toEqual({ kind: 'card', cardId: '7', card: samson });
+    expect(resolveLineTarget({ kind: 'card', card: { seat: 1, name: 'Samson' } }, table)).toBeNull();
+  });
+
+  it('keeps the ones of several cards that are on the table', () => {
+    const missing = { seat: 0, name: 'Gideon' } as const;
+    expect(resolveLineTarget({ kind: 'cards', cards: [samson, missing, goliath] }, table)).toEqual({ kind: 'cards', cardIds: ['7', '9'] });
+    expect(resolveLineTarget({ kind: 'cards', cards: [missing] }, table)).toBeNull();
+  });
+
+  it('passes a zone, a control and the battle\'s own marks straight through', () => {
+    expect(resolveLineTarget({ kind: 'zone', zone: 'hand', seat: 0 }, table)).toEqual({ kind: 'zone', zone: 'hand', seat: 0 });
+    expect(resolveLineTarget({ kind: 'control', control: 'end-turn' }, table)).toEqual({ kind: 'control', control: 'end-turn' });
+    expect(resolveLineTarget({ kind: 'battleTotals' }, table)).toEqual({ kind: 'battleTotals' });
+    expect(resolveLineTarget({ kind: 'battleBanner' }, table)).toEqual({ kind: 'battleBanner' });
+    expect(resolveLineTarget(null, table)).toBeNull();
+  });
+});

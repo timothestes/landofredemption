@@ -5838,6 +5838,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   notifyLessonLayoutRef.current = notifyLessonLayout;
   // The battle totals chips' group; only the lesson handle reads it.
   const battleTotalsRef = useRef<Konva.Group | null>(null);
+  // The battle header's line of text; only the lesson handle reads it.
+  const battleBannerTextRef = useRef<Konva.Text | null>(null);
   const lessonHandle = useMemo<LessonCanvasHandle>(() => {
     /** The stage's top-left corner in page coordinates. */
     const stageOrigin = () => {
@@ -5882,6 +5884,17 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         const r = node.getClientRect({ skipShadow: true, skipStroke: true });
         if (r.width <= 0 || r.height <= 0) return null;
         return { x: origin.x + r.x, y: origin.y + r.y, width: r.width, height: r.height };
+      },
+      getBattleBannerRect: (): LessonRect | null => {
+        const node = battleBannerTextRef.current;
+        const origin = stageOrigin();
+        if (!node || !origin || !node.getStage() || !node.text()) return null;
+        // The node is as wide as the bar, with its words centred in it: the
+        // rect is narrowed to the words (all of the node when they are cut short).
+        const r = node.getClientRect({ skipShadow: true, skipStroke: true });
+        if (r.width <= 0 || r.height <= 0) return null;
+        const width = r.width * Math.min(1, node.getTextWidth() / node.width());
+        return { x: origin.x + r.x + (r.width - width) / 2, y: origin.y + r.y, width, height: r.height };
       },
       getBattleCardRelWidth: () => lessonGeometryRef.current.battleCardRelW,
       showWholeBoard: () => lessonGeometryRef.current.showWholeBoard(),
@@ -7235,6 +7248,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         {/* Header — attacker + stakes type, top edge of the band */}
         <Rect x={band.x} y={band.y} width={band.width} height={18} fill="rgba(10,5,5,0.72)" perfectDrawEnabled={false} />
         <Text
+          ref={battleBannerTextRef}
           x={band.x + countBadgeW + 8}
           y={band.y + 2}
           width={band.width - 2 * (countBadgeW + 8)}

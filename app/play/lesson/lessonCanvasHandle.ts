@@ -39,6 +39,12 @@ export interface LessonCanvasHandle {
    * battle is open or no card is in it yet, when the totals are not drawn.
    */
   getBattleTotalsRect: () => LessonRect | null;
+  /**
+   * Where the words of the line along the top of the battle zone are (the
+   * one that says who has the initiative): a rect around the words, not the
+   * whole width of the bar they sit on. Null while no battle is open.
+   */
+  getBattleBannerRect: () => LessonRect | null;
   /** A card's width as a fraction of the battle zone's width: the `cardRelW`
    *  the table gives `battleSideOf`. 0 until the canvas has been laid out. */
   getBattleCardRelWidth: () => number;

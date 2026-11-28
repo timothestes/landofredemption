@@ -10,7 +10,9 @@
 // in app/learn/lessons, and what happens next is decided by the pure runner in
 // app/learn/runner. This file measures the screen and wires those to the
 // table. It also saves the runner's place as it goes, so a reload of the page
-// picks the lesson up where it was (app/learn/runner/lessonResume.ts).
+// picks the lesson up where it was (app/learn/runner/lessonResume.ts), and it
+// lets the learner look back over the lines Tim has already said
+// (app/learn/runner/lessonLines.ts), which changes nothing on the table.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -24,8 +26,11 @@ import { cardsToStamp } from '@/app/learn/components/lessonStampPlacement';
 import OpponentThinking from '@/app/learn/components/OpponentThinking';
 import TutorBubble, { TUTOR_BUBBLE_Z } from '@/app/learn/components/TutorBubble';
 import { preloadBaboonyTim } from '@/app/learn/components/baboonyTimFrames';
-import type { Rect } from '@/app/learn/components/tutorBubblePlacement';
-import type { LessonProgress } from '@/app/learn/runner/lessonRunner';
+import { dragLane, type Rect } from '@/app/learn/components/tutorBubblePlacement';
+import { measureLessonTarget } from '@/app/learn/components/LessonHighlight';
+import type { Lesson } from '@/app/learn/lessons/types';
+import { linesBefore, resolveLineTarget } from '@/app/learn/runner/lessonLines';
+import { findCard, type LessonProgress, type ResolvedTarget, type RunnerOutput } from '@/app/learn/runner/lessonRunner';
 import {
   readSavedPosition,
   resumeProgress,
@@ -158,17 +163,23 @@ const KEPT_ZONES = ['hand', 'deck', 'discard'];
  * need to see. That is both hands and both seats' piles, the open battle
  * zone, and every card lying on the table (the Lost Souls in both Lands of
  * Bondage, the characters in both territories, the rescued souls). What is
- * left for Tim is bare table.
+ * left for Tim is bare table. `spareHandOf` names a seat whose hand is left
+ * out: the opponent's, while the learner may move a card. Card backs tell
+ * the learner nothing, and on a full table they are the only room left that
+ * is out of the card's way (see measureLanes).
  */
 function measureKeepClear(
   canvas: LessonCanvasHandle | null,
   table: LessonTableSnapshot | null,
   battleOpen: boolean,
   isTouch: boolean,
+  spareHandOf: LessonSeat | null,
 ): Rect[] {
   if (typeof document === 'undefined') return [];
   const rects: Array<Rect | null> = [
-    ...([0, 1] as const).flatMap((seat) => KEPT_ZONES.map((zone) => toRect(canvas?.getZoneRect(zone, seat) ?? null))),
+    ...([0, 1] as const).flatMap((seat) =>
+      KEPT_ZONES.filter((zone) => !(zone === 'hand' && seat === spareHandOf))
+        .map((zone) => toRect(canvas?.getZoneRect(zone, seat) ?? null))),
     battleOpen ? toRect(canvas?.getZoneRect('battle', 0) ?? null) : null,
     ...(table?.cards ?? [])
       .filter((c) => OPEN_ZONES.includes(c.zone))
@@ -179,6 +190,94 @@ function measureKeepClear(
     rects.push(domRect('[data-testid="touch-controls"]'), domRect('[data-testid="destination-rail"]'));
   }
   return rects.filter((r): r is Rect => r !== null);
+}
+
+/** A card the learner may move, and the zones it may be dropped on. */
+interface OpenMove {
+  cardId: string;
+  to: Array<{ zone: string; seat: LessonSeat }>;
+}
+
+/**
+ * The moves open to the learner: what the gate allows right now. A `do` step
+ * says its line a moment before its gate opens (the turn bar is moved first),
+ * so there the step's own moves count from the first word, and the bubble
+ * does not take one place for the line and another when the gate opens.
+ */
+function openMoves(lesson: Lesson | null, out: RunnerOutput | null, table: LessonTableSnapshot | null): OpenMove[] {
+  if (!lesson || !out || !table) return [];
+  if (out.gate.moves.length > 0) return out.gate.moves;
+  const step = lesson.steps[out.progress.stepIndex];
+  if (out.status !== 'do' || step?.kind !== 'do') return [];
+  return (step.allow.moves ?? []).flatMap((move) => {
+    const card = findCard(table, move.card);
+    return card && card.zone === move.from.zone && card.ownerSeat === move.from.seat
+      ? [{ cardId: card.id, to: [move.to] }]
+      : [];
+  });
+}
+
+/**
+ * What the bubble keeps out of while a card may be moved, when there is
+ * anywhere else for it to be: the way each of those cards will be dragged
+ * (see dragLane), so the learner never has to drag a card through Tim.
+ */
+function measureLanes(canvas: LessonCanvasHandle | null, moves: OpenMove[], learnerSeat: LessonSeat): Rect[] {
+  if (!canvas || typeof document === 'undefined') return [];
+  return moves.flatMap((move) => {
+    const card = toRect(canvas.getCardRect(move.cardId));
+    return move.to.flatMap((to) => {
+      const zone = toRect(canvas.getZoneRect(to.zone, to.seat));
+      // A card goes into its own side's half of the battle zone, and the
+      // table shows every player their own half on the right.
+      const place = zone && to.zone === 'battle'
+        ? { ...zone, left: to.seat === learnerSeat ? zone.left + zone.width / 2 : zone.left, width: zone.width / 2 }
+        : zone;
+      return dragLane(card, place);
+    });
+  });
+}
+
+/** Nothing the bubble's place depends on has moved for this long: the table is still. */
+const STILL_MS = 160;
+/** Something on the table never stops moving: the bubble comes up after this long anyway. */
+const STILL_GIVE_UP_MS = 1500;
+
+/**
+ * True once the table has stopped moving under the bubble. While `active`
+ * and not yet still, `measure` is read every frame: it gives every rect the
+ * bubble's place depends on, or null while the canvas cannot say yet (it has
+ * not been laid out). The few-times-a-second reading the rest of this layer
+ * uses would miss a card that is still gliding to its place. Once still it
+ * stays still until `active` goes false, and nothing more is read.
+ */
+function useTableStill(active: boolean, measure: () => Rect[] | null): boolean {
+  const measureRef = useRef(measure);
+  measureRef.current = measure;
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    if (!active) {
+      setStill(false);
+      return;
+    }
+    let frame = 0;
+    let seen: { rects: Rect[]; since: number; first: number } | null = null;
+    const tick = () => {
+      const now = performance.now();
+      const rects = measureRef.current();
+      if (!rects) seen = null;
+      else if (!seen) seen = { rects, since: now, first: now };
+      else if (!sameRects(seen.rects, rects)) seen = { rects, since: now, first: seen.first };
+      if (seen && (now - seen.since >= STILL_MS || now - seen.first >= STILL_GIVE_UP_MS)) {
+        setStill(true);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [active]);
+  return active && still;
 }
 
 /** Room left under the opponent's hand count for the count itself. */
@@ -229,8 +328,8 @@ function measureThinkingKeepOff(canvas: LessonCanvasHandle | null, learnerSeat: 
 
 /**
  * Where Tim's bubble is, read every frame while `active`, and null until it
- * has taken its place. The bubble arrives in the middle of the opponent's
- * thinking (with their first move) and glides when it changes place, and the
+ * is on screen. The bubble arrives in the middle of the opponent's thinking
+ * (just after their first move) and changes place from line to line, and the
  * note has to be out from under it the whole time, so the few-times-a-second
  * reading the rest of this layer uses is too slow here.
  */
@@ -367,36 +466,62 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // line that names none leaves the preview as it was, as the table does when
   // the pointer leaves a card.
   const { setPreviewCard } = useCardPreview();
-  const previewRef = tutor?.preview ?? null;
+
+  // ---- Looking back over what Tim has said ----
+  // Back on the balloon shows the line before, and Next comes forward again
+  // to the line the lesson is on. It is only a look: the runner, the gate and
+  // the table are left as they are. `looking.index` counts along the lines
+  // already said, and one past the last of them is the lesson's own line
+  // again. The look belongs to the line it started from: when the lesson
+  // says something new (a move was made, the opponent acted, a move was
+  // refused), it is over.
+  const stepIndex = out?.progress.stepIndex ?? 0;
+  const bubbleIndex = out?.progress.bubbleIndex ?? 0;
+  const pastLines = lesson && out ? linesBefore(lesson, out.progress) : [];
+  const liveLine = `${runner.lineKey}|${stepIndex}|${bubbleIndex}|${tutor?.text ?? ''}`;
+  const [looking, setLooking] = useState<{ from: string; index: number } | null>(null);
+  const look = looking && looking.from === liveLine && tutor && status !== 'stopped' ? looking : null;
+  const lineIndex = Math.min(look?.index ?? pastLines.length, pastLines.length);
+  /** The earlier line on show, or null when it is the lesson's own. */
+  const pastLine = lineIndex < pastLines.length ? pastLines[lineIndex] : null;
+  const lookAt = (index: number) => setLooking({ from: liveLine, index });
+  const canLookBack = tutor !== null && status !== 'stopped' && lineIndex > 0;
+  /** A new one each time a different line comes up, the lesson's or an earlier one. */
+  const occasion = `${liveLine}|${pastLine ? lineIndex : ''}`;
+
+  const previewRef = pastLine ? pastLine.preview : tutor?.preview ?? null;
   const previewCard = lesson && previewRef
     ? lesson.seats[previewRef.seat].deck.find((c) => c.name === previewRef.name)
     : undefined;
-  const previewLine = previewCard ? `${out?.stepId ?? ''}|${tutor?.text ?? ''}` : '';
+  const previewLine = previewCard ? occasion : '';
   useEffect(() => {
     if (previewCard) setPreviewCard({ cardName: previewCard.name, cardImgFile: previewCard.cardImgFile });
   }, [previewLine, previewCard, setPreviewCard]);
 
+  // An earlier line's target is ringed again only when the line belongs to
+  // the step the lesson is on: the table has moved on since older steps, and
+  // what they pointed at may be somewhere else or gone.
+  const pointedAt: ResolvedTarget | null = !pastLine
+    ? out?.highlight ?? null
+    : pastLine.stepIndex === stepIndex && table
+      ? resolveLineTarget(pastLine.pointAt, table)
+      : null;
   // On touch the toolbar is folded down to one button, so its Draw button is
   // not on screen to be ringed. The learner's own deck draws a card too, and
   // is always there: Tim points at that instead.
-  const pointedAt = out?.highlight ?? null;
   const highlight: typeof pointedAt =
     isTouch && pointedAt?.kind === 'control' && pointedAt.control === 'draw'
       ? { kind: 'zone', zone: 'deck', seat: learnerSeat }
       : pointedAt;
-  const targetRect = useLessonTargetRect(
-    tutor ? highlight : null,
-    canvas,
-    // A new occasion each time Tim says something new.
-    `${out?.stepId ?? ''}|${tutor?.text ?? ''}`,
-  );
+  const targetRect = useLessonTargetRect(tutor ? highlight : null, canvas, occasion);
   const [dimArea, bubbleArea] = useFollowed(canvas, measureTableArea, sameRects);
   const battleOpen = !!table && (table.battleState !== '' || table.phase === 'battle');
-  const keepClear = useFollowed(
-    canvas,
-    () => measureKeepClear(canvas, table, battleOpen, isTouch),
-    sameRects,
-  );
+  // While the learner may move a card, Tim keeps out of the way it will go.
+  const moves = openMoves(lesson, tutor ? out : null, table);
+  const measureClear = () => measureKeepClear(canvas, table, battleOpen, isTouch, moves.length > 0 ? opponentSeat : null);
+  const measureWay = () => measureLanes(canvas, moves, learnerSeat);
+  const keepClear = useFollowed(canvas, measureClear, sameRects);
+  const lanes = useFollowed(canvas, measureWay, sameRects);
   // On touch the soul chooser comes with a shield over the whole table (a
   // missed tap must not reach the board), and on a phone it fills most of the
   // screen. The bubble goes above the shield and into the strip the chooser
@@ -420,6 +545,19 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // Shown for as long as the runner is waiting on the scripted opponent, so
   // the table never looks frozen. Nothing is measured while it is not showing.
   const showTutor = tutor !== null && !leaveAsked;
+  // Tim is never seen arriving: his bubble stays out of sight until the canvas
+  // has been laid out and nothing its place depends on is still moving (the
+  // deal, a card the opponent has just played), and then it is simply there.
+  const tableStill = useTableStill(showTutor, () => {
+    if (!canvas?.getZoneRect('hand', learnerSeat)) return null;
+    const sheet = isTouch ? domRect('[data-soul-chooser]') : null;
+    return [
+      ...measureTableArea(),
+      // A target that cannot be measured yet still has its place in the list.
+      measureLessonTarget(highlight, canvas) ?? { left: 0, top: 0, width: 0, height: 0 },
+      ...(sheet ? [sheet] : [...measureClear(), ...measureWay()]),
+    ];
+  });
   const thinking = !manual && !leaveAsked && (out?.thinking ?? false);
   const [opponentHalf, opponentHand, handCountGap, ...opponentCards] = useFollowed(
     canvas,
@@ -450,8 +588,8 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       {!complete && <LessonStamps cards={cardsToStamp(table?.cards ?? [])} canvas={canvas} />}
       {/* The chooser's sheet already dims the table and stands alone on it. */}
       {showTutor && !chooserSheet && <LessonHighlight rect={targetRect} bounds={dimArea ?? null} />}
-      {/* While Tim's bubble is still taking its place, the note waits for it. */}
-      {thinking && (!showTutor || bubbleRect) && (
+      {/* The note is up before Tim's bubble, and steps out from under it as it appears. */}
+      {thinking && (
         <OpponentThinking
           bounds={opponentHalf ?? null}
           slots={handCountGap ? [handCountGap] : []}
@@ -462,18 +600,29 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       )}
       {showTutor && tutor && (
         <TutorBubble
-          key={runner.lineKey}
-          text={tutor.text}
-          mood={tutor.mood}
-          reaction={reaction}
+          text={pastLine ? pastLine.text : tutor.text}
+          mood={pastLine ? pastLine.mood : tutor.mood}
+          // A refused attempt says its line afresh, even the same line as last time.
+          sayKey={pastLine ? `back-${lineIndex}` : runner.lineKey}
+          // An earlier line, or the lesson's own after a look back: not typed out again.
+          said={look !== null}
+          settled={tableStill}
+          reaction={pastLine ? undefined : reaction}
           targetRect={targetRect}
           avoidRects={chooserSheet ? [chooserSheet] : keepClear}
+          laneRects={chooserSheet ? undefined : lanes}
           bounds={bubbleArea ?? null}
           zIndex={chooserSheet ? TUTOR_BUBBLE_Z + 100 : undefined}
           margin={chooserSheet ? 2 : undefined}
           clearance={chooserSheet ? 0 : undefined}
-          onNext={status === 'stopped' ? startOver : tutor.showNext ? runner.next : undefined}
+          onNext={
+            pastLine ? () => lookAt(lineIndex + 1)
+              : status === 'stopped' ? startOver
+              : tutor.showNext ? runner.next
+              : undefined
+          }
           nextLabel={status === 'stopped' ? 'Restart' : undefined}
+          onBack={canLookBack ? () => lookAt(lineIndex - 1) : undefined}
         />
       )}
       {complete && completeStep?.kind === 'complete' && (

@@ -5,17 +5,16 @@ import BaboonyTim from './components/BaboonyTim';
 
 /**
  * BaboonyTim on the /learn page, taking notice of the visitor. His eyes follow
- * the mouse. With the pointer on him he opens his mouth and wiggles; with it on one of the lesson
- * buttons beside him he points at it; and when a button is chosen he hops,
- * mouth open, while the lesson's table loads. A tap on him wiggles him, as
- * everywhere else.
+ * the mouse, and that is all a pointer on him does. With the pointer on one of
+ * the lesson buttons beside him he points at it, and when a button is chosen
+ * he hops, mouth open, while the lesson's table loads. A tap on him wiggles
+ * him, as everywhere else.
  *
  * He finds the buttons himself: any button in the block of the page he sits
  * in (his parent element). The buttons need to know nothing about him.
  */
 export default function LearnMascot({ className }: { className?: string }) {
   const ref = useRef<HTMLSpanElement | null>(null);
-  const [onHim, setOnHim] = useState(false);
   const [onButton, setOnButton] = useState(false);
   /** How many times a lesson button has been chosen. */
   const [chosen, setChosen] = useState(0);
@@ -48,18 +47,16 @@ export default function LearnMascot({ className }: { className?: string }) {
   return (
     <span
       ref={ref}
-      data-learn-mascot={starting ? 'starting' : onButton ? 'pointing' : onHim ? 'greeting' : 'idle'}
+      data-learn-mascot={starting ? 'starting' : onButton ? 'pointing' : 'idle'}
       className={`block ${className ?? ''}`}
-      onPointerEnter={(e) => setOnHim(e.pointerType === 'mouse')}
-      onPointerLeave={() => setOnHim(false)}
     >
       <BaboonyTim
         className="w-full"
         followPointer
-        mouthOpen={onHim || starting}
-        pointing={onButton && !onHim && !starting}
-        gesture={starting ? 'cheer' : onHim ? 'wiggle' : undefined}
-        gestureKey={starting ? `chosen-${chosen}` : 'greeting'}
+        mouthOpen={starting}
+        pointing={onButton && !starting}
+        gesture={starting ? 'cheer' : undefined}
+        gestureKey={`chosen-${chosen}`}
       />
     </span>
   );
