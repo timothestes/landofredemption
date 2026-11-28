@@ -8,6 +8,13 @@
 //
 // A step that acts out a card's ability (`abilityEffect`) shows no indicator
 // and has no first pause: every one of its actions follows the shorter pause.
+//
+// A step that stops for the learner (`waitForNext`) has no reading time at
+// its end. `after`: once the last action has landed its line shows Next and
+// waits. `before`: its line and Next come first; the actions then run like an
+// ability's (no indicator, the shorter pause, counted from when the line
+// appeared, so a Next after a read is acted on at once) and the lesson moves
+// on as the last one lands.
 
 /** The pause before an opponent step's first action is somewhere in this
  *  range: long enough to read as thinking, short enough not to drag. */

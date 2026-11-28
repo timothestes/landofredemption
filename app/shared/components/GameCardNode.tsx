@@ -11,8 +11,32 @@ import {
 } from '@/app/play/lib/longPressCore';
 import { simplifyLostSoulName } from '@/lib/cards/cardAbilities';
 import { useCardPreview } from '../../goldfish/state/CardPreviewContext';
+import {
+  isNegatedNote, negatedStampLayout,
+  NEGATED_STAMP_TEXT, NEGATED_STAMP_TILT, NEGATED_STAMP_CENTRE_Y, NEGATED_STAMP_TRACKING_EM,
+} from '../utils/negatedStamp';
 
 const IMITATE_LABEL_HEIGHT = 18;
+
+// The page's UI font, for canvas text that should match the DOM around it.
+// next/font gives the family a generated name, so it is read off the page once.
+let uiFont: string | null = null;
+function uiFontFamily(): string {
+  if (uiFont === null) {
+    uiFont = (typeof document !== 'undefined' && getComputedStyle(document.documentElement).fontFamily) || 'system-ui, sans-serif';
+  }
+  return uiFont;
+}
+
+// The "Negated" stamp is wider than its card and tilted, and Konva sizes a
+// card's node from everything drawn in it. The canvases measure that node to
+// know where a card is (a lesson pointing at it, the ghost of a group being
+// dragged), so the stamp reports no size of its own: the card's bounds stay
+// the card's. Konva leaves a child with an empty rect out of its parent's.
+const NO_BOUNDS = () => ({ x: 0, y: 0, width: 0, height: 0 });
+function stampOutsideBounds(node: Konva.Group | null) {
+  if (node) node.getClientRect = NO_BOUNDS;
+}
 
 // Card back image — loaded once and shared across all instances
 let cardBackImage: HTMLImageElement | null = null;
@@ -141,6 +165,9 @@ export const GameCardNode = memo(function GameCardNode({
   // otherwise render face-down (opponent hand view).
   const showFace = (!card.isFlipped || isActivelyRevealed) && image;
   const [isDragging, setIsDragging] = useState(false);
+  // Meek (180) and sideways (90) turn the card about its centre; see the inner group.
+  const innerRotation = card.isMeek ? 180 : card.isRotated ? 90 : 0;
+  const negated = isNegatedNote(card.notes);
 
   // ---- Long-press -> context menu (touch equivalent of right-click) ----
   const pressRef = useRef<{ x: number; y: number; fired: boolean } | null>(null);
@@ -519,7 +546,7 @@ export const GameCardNode = memo(function GameCardNode({
           first-rescue marker) rotation around card center without affecting
           drag. Meek wins if both are somehow set. */}
       <Group
-        rotation={card.isMeek ? 180 : card.isRotated ? 90 : 0}
+        rotation={innerRotation}
         offsetX={card.isMeek || card.isRotated ? cardWidth / 2 : 0}
         offsetY={card.isMeek || card.isRotated ? cardHeight / 2 : 0}
         x={card.isMeek || card.isRotated ? cardWidth / 2 : 0}
@@ -662,8 +689,59 @@ export const GameCardNode = memo(function GameCardNode({
           );
         })()}
 
+        {/* "Negated" is stamped across the card instead of getting the pill:
+            large tilted letters on a dark plate, readable at a glance on a
+            phone. It is part of the card, so it drags, zooms and stacks with
+            it. The rotation takes the card's own turn back out (an opponent's
+            card is drawn at 180, a meek one is turned again), so the word
+            always reads upright for the viewer. No shadow: canvas shadowBlur
+            is the costly part of a card (see the arrival glow above). */}
+        {negated && (() => {
+          const plate = negatedStampLayout(cardWidth);
+          const tracking = plate.fontSize * NEGATED_STAMP_TRACKING_EM;
+          return (
+            <Group
+              ref={stampOutsideBounds}
+              x={cardWidth / 2}
+              y={cardHeight * NEGATED_STAMP_CENTRE_Y}
+              rotation={NEGATED_STAMP_TILT - rotation - innerRotation}
+              listening={false}
+            >
+              <Rect
+                x={-plate.width / 2}
+                y={-plate.height / 2}
+                width={plate.width}
+                height={plate.height}
+                cornerRadius={3}
+                fill="rgba(24, 8, 6, 0.9)"
+                stroke="#e8a090"
+                strokeWidth={1.5}
+                perfectDrawEnabled={false}
+              />
+              <Text
+                // Konva puts the letter-spacing after every letter, the last
+                // one included; half of it back keeps the word centred.
+                x={-plate.width / 2 + tracking / 2}
+                y={-plate.height / 2}
+                width={plate.width}
+                height={plate.height}
+                text={NEGATED_STAMP_TEXT}
+                fontSize={plate.fontSize}
+                fontFamily={uiFontFamily()}
+                fontStyle="800"
+                letterSpacing={tracking}
+                fill="#ffd9cf"
+                align="center"
+                verticalAlign="middle"
+                wrap="none"
+                perfectDrawEnabled={false}
+              />
+            </Group>
+          );
+        })()}
+
         {/* Note text pill — bottom of card, hidden during drag */}
-        {card.notes && !isDragging && (() => {
+        {card.notes && !negated && !isDragging && (() => {
           const pillHeight = Math.max(14, cardHeight * 0.1);
           const pillX = cardWidth * 0.06;
           const pillY = cardHeight - pillHeight - cardHeight * 0.04;

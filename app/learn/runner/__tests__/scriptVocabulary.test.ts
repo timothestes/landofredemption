@@ -5,7 +5,7 @@
 // Played on the in-memory table model, like the runner's other tests.
 
 import { describe, expect, it } from 'vitest';
-import { cardsToStamp } from '../../components/lessonStampPlacement';
+import { isNegatedNote } from '../../../shared/utils/negatedStamp';
 import type { Lesson, LessonCard, LessonCardType, Step } from '../../lessons/types';
 import { freeBattleSlot } from '../battleSlots';
 import {
@@ -352,7 +352,7 @@ describe('a note on a card', () => {
     const { model, out } = await playTo(band, 'end');
     await learnerActs(model, out.gate);
     expect(at(model, deborah).note).toBe('Negated');
-    expect(cardsToStamp(model.snapshot().cards)).toEqual([{ id: at(model, deborah).id, note: 'Negated' }]);
+    expect(model.snapshot().cards.filter((c) => isNegatedNote(c.note)).map((c) => c.id)).toEqual([at(model, deborah).id]);
 
     // The runner asks for exactly this, on the card that stayed in play.
     const asked = runLesson(band, out.progress, model.snapshot());
@@ -372,8 +372,8 @@ describe('a note on a card', () => {
     expect(done.status).toBe('complete');
     expect(sent).toEqual(['']);
     expect(at(model, deborah)).toMatchObject({ zone: 'territory', note: '' });
-    // No card on the table has a note left, so the lesson stamps nothing.
-    expect(cardsToStamp(model.snapshot().cards)).toEqual([]);
+    // No card on the table has a note left, so the table stamps nothing.
+    expect(model.snapshot().cards.filter((c) => isNegatedNote(c.note))).toEqual([]);
   });
 
   it('is not cleared twice: a card with no note already counts as cleared', async () => {
@@ -738,7 +738,7 @@ describe('a reload in the middle of the new steps', () => {
     expect(at(model, deborah).note).toBe('Negated');
     // The saved place needs nothing new: the banner and the sign come from the step.
     expect(Object.keys(toSavedPosition(band, game, out.progress, 1000)).sort()).toEqual(
-      ['actionIndex', 'baseline', 'bubbleIndex', 'code', 'complete', 'gameId', 'lessonId', 'savedAt', 'script', 'stepIndex', 'v'],
+      ['actionIndex', 'baseline', 'bubbleIndex', 'code', 'complete', 'gameId', 'lessonId', 'nextTapped', 'savedAt', 'script', 'stepIndex', 'v'],
     );
   });
 

@@ -10,7 +10,9 @@
 //   render out.tutor, out.highlight, out.gate, out.thinking
 //   switch (out.next.kind) {
 //     case 'wait':     nothing to do. Call runLesson again when the table
-//                      changes, or after nextBubble() / noteMiss().
+//                      changes, or after nextBubble() / noteMiss(). When
+//                      out.tutor.showNext is set, the line has a Next button
+//                      and the lesson is waiting for nextBubble().
 //     case 'opponent': wait thinkingPauseMs(out.next.first, …), then
 //                      runOpponentAction(out.next.action)
 //     case 'setPhase': runOpponentAction(out.next.action), no pause
@@ -42,6 +44,7 @@ import type {
   Mood,
   OpponentAction,
   OpponentStep,
+  SayStep,
   Seat,
   Step,
   TableCard,
@@ -77,6 +80,9 @@ export interface LessonProgress {
   actionIndex: number;
   /** That action has been handed to the caller; the runner is waiting to see it on the table. */
   actionSent: boolean;
+  /** Next has been tapped on an `opponent` step that waits for it before its
+   *  actions (`waitForNext: 'before'`): the actions may run. */
+  nextTapped: boolean;
   /** Off-script attempts on this step. Picks the "not that one" line. */
   missCount: number;
   baseline: Baseline | null;
@@ -90,6 +96,7 @@ function atStep(stepIndex: number): LessonProgress {
     bubbleIndex: 0,
     actionIndex: 0,
     actionSent: false,
+    nextTapped: false,
     missCount: 0,
     baseline: null,
     failure: null,
@@ -100,10 +107,34 @@ export function startProgress(): LessonProgress {
   return atStep(0);
 }
 
-/** The learner tapped Next. */
+/**
+ * How an `opponent` step stops for the learner, or null when it moves on by
+ * itself. A stop needs a line to hang its Next button on: a step with no
+ * `bubble` never stops.
+ */
+function stopOf(step: OpponentStep): 'before' | 'after' | null {
+  return step.bubble ? (step.waitForNext ?? null) : null;
+}
+
+/** A `before` step that has not had its Next yet: nothing of it has been done. */
+function awaitsNextFirst(step: OpponentStep, progress: LessonProgress): boolean {
+  return stopOf(step) === 'before' && !progress.nextTapped && progress.actionIndex === 0;
+}
+
+/**
+ * The learner tapped Next: on a `say` step's bubble, or on the line of an
+ * `opponent` step that stops for it (`waitForNext`). Anywhere else, and while
+ * such a step's actions are still landing, it changes nothing.
+ */
 export function nextBubble(lesson: Lesson, progress: LessonProgress): LessonProgress {
   const step = lesson.steps[progress.stepIndex];
-  if (!step || step.kind !== 'say' || progress.failure) return progress;
+  if (!step || progress.failure) return progress;
+  if (step.kind === 'opponent') {
+    if (awaitsNextFirst(step, progress)) return { ...progress, nextTapped: true };
+    const landed = progress.actionIndex >= step.actions.length;
+    return stopOf(step) === 'after' && landed ? atStep(progress.stepIndex + 1) : progress;
+  }
+  if (step.kind !== 'say') return progress;
   if (progress.bubbleIndex < step.bubbles.length - 1) {
     return { ...progress, bubbleIndex: progress.bubbleIndex + 1 };
   }
@@ -140,7 +171,8 @@ export interface TutorLine {
   mood: Mood;
   /** The bubble points at something: use the pointing pose. */
   pointing: boolean;
-  /** Show a Next button (`say` steps only). */
+  /** Show a Next button, which calls nextBubble(): every bubble of a `say`
+   *  step, and an `opponent` step's line while it is stopped (`waitForNext`). */
   showNext: boolean;
   /** The card to show in the card preview: the line's `preview`, or else the card it points at. */
   preview: CardRef | null;
@@ -202,7 +234,8 @@ export interface RunnerOutput {
   gate: LessonGate;
   /** The lesson is waiting for the scripted opponent to act: an opponent
    *  step with an action still to land. Never set while a step acts out an
-   *  ability (`abilityEffect`): nobody is deciding anything then. */
+   *  ability (`abilityEffect`), or in a step the learner starts with Next
+   *  (`waitForNext: 'before'`): nobody is deciding anything then. */
   thinking: boolean;
   /** The step's own line for the banner over the battle zone, or null to
    *  leave the table's there. */
@@ -627,6 +660,28 @@ function buildGate(step: DoStep, cards: CardIndex): LessonGate {
   return { moves, controls: [...(step.allow.controls ?? [])] };
 }
 
+/**
+ * The `do` step after a `say` step, once its moves are live, or null.
+ *
+ * Tim often rings a card a line or two before he asks for it to be moved
+ * ("You hold an enhancement called Strength…"), and a ringed card looks ready
+ * to move. So from the first bubble that points at one card, and that card is
+ * the card of one of the next step's moves, the learner may make those moves
+ * without waiting for the instruction. The moves stay live for the rest of
+ * the `say` step. Before that bubble, and when the next step is anything
+ * else, a `say` step allows nothing.
+ */
+function earlyDoStep(lesson: Lesson, step: SayStep, progress: LessonProgress): DoStep | null {
+  const next = lesson.steps[progress.stepIndex + 1];
+  if (!next || next.kind !== 'do') return null;
+  const moves = next.allow.moves ?? [];
+  const ringed = step.bubbles.slice(0, progress.bubbleIndex + 1).some((b) => {
+    const card = b.pointAt?.kind === 'card' ? b.pointAt.card : null;
+    return !!card && moves.some((m) => m.card.seat === card.seat && m.card.name === card.name);
+  });
+  return ringed ? next : null;
+}
+
 function doBubble(step: DoStep, missCount: number): Bubble {
   if (missCount === 0 || step.notThatOne.length === 0) return step.bubble;
   const text = step.notThatOne[(missCount - 1) % step.notThatOne.length];
@@ -676,22 +731,11 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
 
   if (step.kind === 'opponent') return evaluateOpponent(lesson, step, progress, table, cards, settled);
 
-  if (step.kind === 'do' && step.expect.every((e) => isMet(e, table, cards))) {
-    const stacked = stackedRepairs(step, table, cards);
-    if (stacked.length === 0) return advance(atStep(progress.stepIndex + 1));
-    // Done, but for a card that landed on top of another. It is slid to a
-    // free place first, under the line the learner has just followed.
-    const bubble = doBubble(step, progress.missCount);
-    return settled({
-      status: 'do',
-      tutor: tutorLine(bubble, false),
-      highlight: resolveTarget(bubble.pointAt, cards),
-      next: { kind: 'repair', repairs: stacked, silent: true },
-    });
-  }
+  // The step whose moves the learner may make now: this `do` step, or the
+  // one after this `say` step once Tim has ringed its card (see earlyDoStep).
+  const early = step.kind === 'say' ? earlyDoStep(lesson, step, progress) : null;
+  const doing = step.kind === 'do' ? step : early;
 
-  // From here the lesson is waiting on the learner (Next, or the step's
-  // action). First make sure the table is where the script left it.
   const bubbleFor = (p: LessonProgress): Bubble =>
     step.kind === 'say'
       ? step.bubbles[Math.min(p.bubbleIndex, step.bubbles.length - 1)]
@@ -708,11 +752,24 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
       p,
     );
   };
+
+  if (doing && doing.expect.every((e) => isMet(e, table, cards))) {
+    const stacked = stackedRepairs(doing, table, cards);
+    // A move made early is the `do` step done as well as this one.
+    if (stacked.length === 0) return advance(atStep(progress.stepIndex + (early ? 2 : 1)));
+    // Done, but for a card that landed on top of another. It is slid to a
+    // free place first, under the line the learner has just followed.
+    return show(progress, { next: { kind: 'repair', repairs: stacked, silent: true } });
+  }
+
+  // From here the lesson is waiting on the learner (Next, or the step's
+  // action). First make sure the table is where the script left it.
   // A `say` step has no "not that one" line, so there the card just goes back.
   const missed = (): LessonProgress => (step.kind === 'do' ? noteMiss(progress) : progress);
   const silent = step.kind !== 'do';
 
-  const phaseMove = setPhaseMove(step, table);
+  // An early move needs the phase its own step would have set.
+  const phaseMove = setPhaseMove(early?.phase ? early : step, table);
   if (phaseMove) return show(progress, { next: phaseMove });
 
   const deck = deckRepairs(lesson, progress.stepIndex, table, cards);
@@ -723,16 +780,18 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
     return advance({ ...progress, baseline: captureBaseline(table) });
   }
 
-  if (step.kind === 'do') {
-    const wrongSide = wrongSideRepairs(step, table, cards);
+  if (doing) {
+    const wrongSide = wrongSideRepairs(doing, table, cards);
     if (wrongSide.length > 0) return show(progress, { next: { kind: 'repair', repairs: wrongSide, silent: true } });
   }
 
-  const allowed = step.kind === 'do' ? (step.allow.moves ?? []) : [];
-  const stray = strayCardRepairs(progress.baseline, table, allowed);
+  const stray = strayCardRepairs(progress.baseline, table, doing?.allow.moves ?? []);
   if (stray.length > 0) return show(missed(), { next: { kind: 'repair', repairs: stray, silent } });
 
-  return show(progress, { gate: step.kind === 'do' ? buildGate(step, cards) : EMPTY_GATE });
+  if (!doing) return show(progress);
+  const gate = buildGate(doing, cards);
+  // Early, only the moves are live: a control waits for its own step.
+  return show(progress, { gate: early ? { ...gate, controls: [] } : gate });
 }
 
 function evaluateOpponent(
@@ -743,26 +802,39 @@ function evaluateOpponent(
   cards: CardIndex,
   settled: (output: Partial<RunnerOutput> & Pick<RunnerOutput, 'status'>, p?: LessonProgress) => Evaluation,
 ): Evaluation {
+  const stop = stopOf(step);
   const show = (p: LessonProgress, next: NextMove): Evaluation => {
     // Tim does not announce a move before it is on the table: the step's
     // line appears when its first action lands. Until then the learner sees
-    // only that the opponent is thinking.
-    const bubble = p.actionIndex > 0 || step.actions.length === 0 ? step.bubble : undefined;
+    // only that the opponent is thinking. A step that stops before its
+    // actions is the exception: its line is what the learner taps Next on.
+    const bubble = stop === 'before' || p.actionIndex > 0 || step.actions.length === 0 ? step.bubble : undefined;
+    const landed = p.actionIndex >= step.actions.length;
     return settled(
       {
         status: 'opponent',
-        tutor: bubble ? tutorLine(bubble, false) : null,
+        tutor: bubble ? tutorLine(bubble, awaitsNextFirst(step, p) || (stop === 'after' && landed)) : null,
         highlight: resolveTarget(bubble?.pointAt, cards),
-        thinking: !step.abilityEffect && p.actionIndex < step.actions.length,
+        // After a Next the move follows at once: there is no wait to explain.
+        thinking: !step.abilityEffect && stop !== 'before' && !landed,
         next,
       },
       p,
     );
   };
 
-  // Every action has landed. The caller gives the line its reading time and
-  // then moves on with finishOpponentStep.
-  if (progress.actionIndex >= step.actions.length) return show(progress, { kind: 'linger' });
+  // The line and Next come first, with nothing done: not even the step's phase.
+  if (awaitsNextFirst(step, progress)) return show(progress, { kind: 'wait' });
+
+  if (progress.actionIndex >= step.actions.length) {
+    // Next started this step, so there is not a second wait at its end.
+    if (stop === 'before') return advance(atStep(progress.stepIndex + 1));
+    // The line shows Next, and the lesson waits for nextBubble().
+    if (stop === 'after') return show(progress, { kind: 'wait' });
+    // The caller gives the line its reading time and then moves on with
+    // finishOpponentStep.
+    return show(progress, { kind: 'linger' });
+  }
 
   // Checked before the step's phase: a lesson picked up after a reload can
   // find the action already on the table, and must not then go back and set
@@ -783,10 +855,11 @@ function evaluateOpponent(
 
   const resolved = resolveAction(action, table, cards);
   if (!resolved) return show(progress, { kind: 'wait' });
-  // Acting out an ability is not a decision: no long "thinking" pause.
+  // Acting out an ability is not a decision, and nor is a move the learner
+  // has just asked for with Next: no long "thinking" pause.
   return show(
     { ...progress, actionSent: true },
-    { kind: 'opponent', action: resolved, first: progress.actionIndex === 0 && !step.abilityEffect },
+    { kind: 'opponent', action: resolved, first: progress.actionIndex === 0 && !step.abilityEffect && stop !== 'before' },
   );
 }
 
