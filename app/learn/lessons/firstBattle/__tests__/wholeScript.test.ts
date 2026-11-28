@@ -39,8 +39,9 @@ describe('first-battle lesson: the whole script', () => {
           const shown = model.cards().find((c) => c.homeSeat === OPPONENT && c.def.name === preview.name)!;
           expect(['hand', 'deck'], `${o.stepId}: ${preview.name}`).not.toContain(shown.zone);
         }
-        // Tim points at the battle totals only while they are drawn.
-        if (o.highlight?.kind === 'battleTotals') {
+        // Tim points at the battle totals, and at the banner that says who has
+        // the initiative, only while they are drawn.
+        if (o.highlight?.kind === 'battleTotals' || o.highlight?.kind === 'battleBanner') {
           expect(model.snapshot().battleState, o.stepId ?? '').toBe('active');
           expect(model.cards().some((c) => c.zone === 'battle'), o.stepId ?? '').toBe(true);
         }
@@ -90,6 +91,19 @@ describe('first-battle lesson: the whole script', () => {
         if (o.stepId === 'opp-plays-2') {
           // Abishai attacks "straight from their hand".
           expect(namesIn(model, 'hand', OPPONENT)).toContain('Abishai');
+        }
+        if (o.stepId === 'opp-attacks-2') {
+          // The opponent's Evil Character is in a row of its own: behind its
+          // Heroes, and to the side of every one of them, so none is covered.
+          const theirs = model.cards().filter((c) => c.ownerSeat === OPPONENT && c.zone === 'territory');
+          const governors = theirs.find((c) => c.def.name === 'Philistine Governors')!;
+          const heroes = theirs.filter((c) => c.def.type === 'Hero');
+          expect(heroes.map((c) => c.def.name).sort()).toEqual(['Hushai', 'Joab']);
+          for (const hero of heroes) {
+            expect(Number(governors.posY) - Number(hero.posY), hero.def.name).toBeGreaterThan(0.25);
+            // A card is about 0.066 of the territory's width on a desktop.
+            expect(Math.abs(Number(governors.posX) - Number(hero.posX)), hero.def.name).toBeGreaterThan(0.07);
+          }
         }
         if (o.stepId === 'turn-3') {
           // "You drew a Lost Soul ... and three new cards."

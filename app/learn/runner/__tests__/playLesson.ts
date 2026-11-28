@@ -90,7 +90,8 @@ export async function playLesson(
     } else if (next.kind === 'linger') {
       // The glue waits out the line's reading time here. A test does not.
       progress = finishOpponentStep(lesson, progress);
-    } else if (out.status === 'say') {
+    } else if (out.tutor?.showNext) {
+      // A `say` step's bubble, or an opponent step that stops for the learner.
       progress = nextBubble(lesson, progress);
     } else if (out.status === 'do') {
       if (options.fumble && !fumbled.has(out.stepId)) {

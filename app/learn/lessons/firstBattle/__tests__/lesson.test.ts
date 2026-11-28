@@ -206,6 +206,25 @@ describe('first-battle lesson: the steps', () => {
     }
   });
 
+  // The site owner (2026-11-27): the lesson stops when the opponent has set
+  // its characters down, and "pressing next should have it become our turn".
+  it('stop for the learner when the opponent plays its characters and before it ends its turn', () => {
+    const stops = lesson.steps.flatMap((s) => (s.kind === 'opponent' && s.waitForNext ? [[s.id, s.waitForNext]] : []));
+    expect(stops).toEqual([
+      ['opp-plays-1', 'after'], ['opp-ends-1', 'before'], ['opp-plays-2', 'after'], ['opp-ends-2', 'before'],
+    ]);
+    for (const step of lesson.steps) {
+      if (step.kind !== 'opponent') continue;
+      // A stop needs a line to put its Next button on.
+      if (step.waitForNext) expect(step.bubble, step.id).toBeDefined();
+      // Every step that ends the opponent's turn waits for Next first, and does nothing else.
+      if (step.actions.some((a) => a.type === 'endTurn')) {
+        expect(step.waitForNext, step.id).toBe('before');
+        expect(step.actions, step.id).toHaveLength(1);
+      }
+    }
+  });
+
   it('end a turn at most once per step, and only on the right seat\'s turn', () => {
     lesson.steps.forEach((step, i) => {
       const script = scriptAt(lesson, i);
@@ -227,13 +246,27 @@ describe('first-battle lesson: the steps', () => {
 describe('first-battle lesson: Tim\'s lines', () => {
   const steps = [...lesson.steps, { id: 'stopped', kind: 'say', bubbles: [lesson.stopped] } as Step];
 
+  // Lines the site owner wrote himself (2026-11-27), kept word for word. This
+  // one has a two-word aside as a third sentence.
+  const OWNERS_LINES = ['Samson gave everything and sacrificed himself. How thematic! Put him in your discard pile.'];
+
   it('are one or two short sentences', () => {
+    const all = steps.flatMap(linesOf);
+    for (const line of OWNERS_LINES) expect(all).toContain(line);
     for (const step of steps) {
       for (const line of linesOf(step)) {
         const sentences = line.split(/[.!?]+(?:\s|$)/).filter((s) => s.trim() !== '');
-        expect(sentences.length, `${step.id}: ${line}`).toBeLessThanOrEqual(2);
+        if (!OWNERS_LINES.includes(line)) expect(sentences.length, `${step.id}: ${line}`).toBeLessThanOrEqual(2);
         expect(line.length, `${step.id}: ${line}`).toBeLessThanOrEqual(125);
       }
+    }
+  });
+
+  // The site owner (2026-11-27): one number "beats" another, or cannot; it
+  // does not "reach" it.
+  it('say a number beats another, never that it reaches it', () => {
+    for (const step of steps) {
+      for (const line of linesOf(step)) expect(line, step.id).not.toMatch(/\breach/i);
     }
   });
 

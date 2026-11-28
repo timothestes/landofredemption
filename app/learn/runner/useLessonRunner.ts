@@ -183,7 +183,10 @@ export function useLessonRunner(
     }
 
     const move = result.next;
-    const learnerTurn = fast && move.kind === 'wait' && (result.status === 'say' || result.status === 'do');
+    // A line with a Next button (a `say` step, or an opponent step that stops
+    // for the learner) and a `do` step are the learner's to move on from.
+    const tapNext = !!result.tutor?.showNext;
+    const learnerTurn = fast && move.kind === 'wait' && (tapNext || result.status === 'do');
     if (move.kind === 'wait' && !learnerTurn) return;
 
     busyRef.current = true;
@@ -194,7 +197,7 @@ export function useLessonRunner(
       try {
         if (move.kind === 'wait') {
           // Fast-forward: stand in for the learner.
-          if (result.status === 'say') progressRef.current = nextBubble(currentLesson, progressRef.current);
+          if (tapNext) progressRef.current = nextBubble(currentLesson, progressRef.current);
           else await actAsLearner(result, currentTable, currentLesson, reducersRef.current);
         } else if (move.kind === 'linger') {
           // The opponent's last move is on the table. Its line stays up for
