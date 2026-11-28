@@ -80,9 +80,10 @@
 // Abilities are not carried out by the table. The learner or the script acts
 // each one out with ordinary moves: a step marked `abilityEffect` is the
 // script doing what a card says (a stamp, two cards drawn, the bounce, a
-// weapon put on its warrior). A weapon that is about to be stamped or lost
-// lies loose on its character, as any enhancement does, so its stamp shows; a
-// weapon a warrior keeps is put on him.
+// weapon put on its warrior). A weapon that gets a stamp lies loose on its
+// character, as any enhancement does, so the stamp shows. Any other weapon
+// played on a warrior is put on him, as the second lesson does: it tucks in
+// behind him, and his card stays clear for the learner to pick out.
 //
 // The table works the banner over a battle out from the numbers alone. Where
 // a rule other than the numbers decides who may play, the step carries its
@@ -520,7 +521,12 @@ export const interruptAndPreventLesson: Lesson = {
       id: 'opp-plays-spear',
       kind: 'opponent',
       bubble: tim('surprised', `They play Jashobeam's Spear, a good enhancement ${GOOD_ENH}. Under its picture it says: Prevent the next evil card played in battle.`, undefined, spear),
-      actions: [{ type: 'playEnhancement', card: spear, on: benaiah }],
+      // A weapon on a warrior: put on him as it is played, so it tucks in
+      // behind him and leaves his card clear for the learner's menu.
+      actions: [
+        { type: 'playEnhancement', card: spear, on: benaiah },
+        { type: 'equip', weapon: spear, on: benaiah },
+      ],
     },
     {
       id: 'spear-waits',
@@ -678,7 +684,12 @@ export const interruptAndPreventLesson: Lesson = {
       kind: 'opponent',
       banner: THEIR_ONE_CHANCE,
       bubble: tim('surprised', `They play Philistine Chariots, an evil enhancement ${EVIL_ENH}, on the Giant!`, undefined, philistineChariots),
-      actions: [{ type: 'playEnhancement', card: philistineChariots, on: giant }],
+      // Put on the Giant as it is played, so it tucks in behind him and
+      // leaves his card clear for the learner to pick up.
+      actions: [
+        { type: 'playEnhancement', card: philistineChariots, on: giant },
+        { type: 'equip', weapon: philistineChariots, on: giant },
+      ],
     },
     {
       id: 'read-interrupt',
@@ -1338,7 +1349,7 @@ export const interruptAndPreventLesson: Lesson = {
       id: 'done',
       kind: 'complete',
       bubble: tim('happy', 'Four Lost Souls rescued. You won again!'),
-      learned: ['Prevent', 'Interrupt', 'Cannot be...', 'Bounce', 'The card menu'],
+      learned: ['Prevent', 'Interrupt', '"Cannot be" cards', 'Bounce', 'The card menu'],
     },
   ],
 };

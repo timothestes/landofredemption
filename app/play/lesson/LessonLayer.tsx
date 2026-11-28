@@ -76,6 +76,8 @@ export interface LessonTableActions {
   /** Acts as whoever's turn it is. */
   endTurn: () => Promise<void>;
   moveCardToTopOfDeck: (cardId: string | bigint) => Promise<void>;
+  /** The card menu's "Bottom of Deck"; only the development fast-forward calls it. */
+  moveCardToBottomOfDeck: (cardId: string | bigint) => Promise<void>;
   /** Writes the note on a card (at most 40 characters); '' clears it. */
   setNote: (cardId: string | bigint, text: string) => Promise<void>;
   /** Attaches a weapon to a warrior of the same seat (acts as their owner):

@@ -344,13 +344,16 @@ describe('interrupt-and-prevent lesson: the steps', () => {
     ]);
   });
 
-  // A weapon that is about to be stamped or lost lies loose; one a warrior
-  // keeps is put on him (see the top of the script).
-  it('put on its warrior only the weapons that are kept', () => {
+  // A weapon that gets a stamp lies loose, so the stamp shows; any other
+  // weapon played on a warrior is put on him (see the top of the script).
+  it('put each weapon on its warrior, except the ones that are stamped', () => {
     const equips = lesson.steps.flatMap((s) =>
       s.kind === 'opponent' ? s.actions.flatMap((a) => (a.type === 'equip' ? [[s.id, a.weapon.name, a.on.name]] : [])) : [],
     );
     expect(equips).toEqual([
+      // Tucked behind Benaiah and the Giant, so the learner can reach them.
+      ['opp-plays-spear', "Jashobeam's Spear", 'Benaiah'],
+      ['opp-interrupts', 'Philistine Chariots', 'The Twelve-Fingered Giant'],
       ['keep-dagger', "Ehud's Dagger", 'Gideon'],
       ['opp-prepares-6', 'Shields of Gold', 'David'],
       ['equip-jawbone', 'Jawbone of a Donkey', 'Samson'],

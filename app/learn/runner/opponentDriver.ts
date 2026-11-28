@@ -36,6 +36,8 @@ export interface LessonReducers {
   setPhase(phase: string): Promise<unknown>;
   endTurn(): Promise<unknown>;
   moveCardToTopOfDeck(cardId: string): Promise<unknown>;
+  /** The card menu's "Bottom of Deck". Only the development fast-forward calls it, as the learner. */
+  moveCardToBottomOfDeck(cardId: string): Promise<unknown>;
   /** Writes the note on a card; '' clears it. */
   setNote(cardId: string, text: string): Promise<unknown>;
   /** Attaches a weapon to a warrior of the same seat, in the zone the warrior is in. */
