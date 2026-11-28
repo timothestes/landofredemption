@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import LessonComplete from '../components/LessonComplete';
-import { lessonAfter, lessonRows, toLessonList, toPlannedList, type LessonInfo } from '../lessonList';
+import { lessonAfter, lessonRows, plannedAfter, toLessonList, toPlannedList, type LessonInfo } from '../lessonList';
 import { COURSE, LESSONS, LESSON_LIST, PLANNED_LIST } from '../lessons/registry';
 
 // The registered lessons with a made-up one after them, so the list is tested
@@ -142,5 +142,44 @@ describe('the lesson after this one', () => {
         expect(html, cut).not.toContain(cut);
       }
     }
+  });
+});
+
+// When the next place in the course is not written yet, the end screen says it
+// is coming soon (the site owner, 2026-11-28: people should know new lessons
+// are not out yet but are coming).
+describe('a lesson not written yet', () => {
+  const planned = { title: 'Not yet', teaches: 'Later', level: 'beginner' as const };
+  const course = [LESSONS[0], planned, madeUp];
+  const list = toLessonList(course);
+  const plannedList = toPlannedList(course);
+
+  it('is the one straight after this lesson, and nothing otherwise', () => {
+    expect(plannedAfter(list, plannedList, 'first-battle')).toEqual({ number: 2, title: 'Not yet', teaches: 'Later', level: 'beginner' });
+    expect(plannedAfter(list, plannedList, 'made-up-second')).toBeNull();
+    expect(plannedAfter(two, [], 'first-battle')).toBeNull();
+    expect(plannedAfter(list, plannedList, 'no-such-lesson')).toBeNull();
+  });
+
+  it('is said on the end screen to be coming soon and not out yet', () => {
+    const html = renderToStaticMarkup(
+      createElement(LessonComplete, {
+        lessonId: 'first-battle',
+        learned: ['One thing.'],
+        onPlayAgain: () => {},
+        comingSoon: plannedAfter(list, plannedList, 'first-battle'),
+      }),
+    );
+    expect(html).toContain('data-lesson-coming-soon="2"');
+    expect(html).toContain('Coming soon: </span>Lesson 2, Not yet.');
+    expect(html).toContain('out yet');
+    expect(html).toContain('Practice with a starter deck');
+  });
+
+  it('is not mentioned when there is nothing coming', () => {
+    const html = renderToStaticMarkup(
+      createElement(LessonComplete, { lessonId: 'first-battle', learned: ['One thing.'], onPlayAgain: () => {} }),
+    );
+    expect(html).not.toContain('Coming soon');
   });
 });

@@ -332,10 +332,10 @@ export interface CompleteStep extends StepBase {
   /** What the lesson covered, in a few words each: three or four, shown on one line. */
   learned: string[];
   /** One line on how a real game differs. */
-  note: string;
+  note?: string;
 }
 
-export type Step = SayStep | DoStep | OpponentStep | CompleteStep;
+export type Step =SayStep | DoStep | OpponentStep | CompleteStep;
 
 // ---------------------------------------------------------------------------
 // The lesson

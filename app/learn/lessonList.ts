@@ -63,6 +63,16 @@ export function lessonAfter(list: readonly LessonInfo[], lessonId: string): Less
   return at < 0 ? null : list[at + 1] ?? null;
 }
 
+/** The course's next place after `lessonId` when that lesson is not written yet, or null. */
+export function plannedAfter(
+  list: readonly LessonInfo[],
+  planned: readonly PlannedLessonInfo[],
+  lessonId: string,
+): PlannedLessonInfo | null {
+  const lesson = list.find((l) => l.id === lessonId);
+  return lesson ? planned.find((p) => p.number === lesson.number + 1) ?? null : null;
+}
+
 /**
  * `next` is the first lesson not yet finished: the one the page's primary
  * button starts. `later` is any other unfinished lesson. Nothing is locked: a
