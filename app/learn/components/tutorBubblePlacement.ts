@@ -11,9 +11,10 @@
 // a card through him. A card can be dragged into a place along many straight
 // ways (see dragWays), and he leaves at least one of them clear, so he can
 // sit near a card in the hand, to one side of the way it will go. That is a
-// softer rule than the first. He goes to any table there is that leaves a
-// way, but with none he stands in the ways, as far out of them as he can,
-// before he covers a card.
+// softer rule than the first, and softer than being near: he takes a clear
+// spot when one is close by, but sits in a way beside a card in the hand
+// before he goes to the far end of the table, and never covers a card for it.
+// While a card is being dragged he keeps his place and fades (TutorBubble).
 
 /** A box in page coordinates. A DOMRect fits. */
 export interface Rect {
@@ -105,13 +106,21 @@ const TARGET_WEIGHT = 1000;
 /** One square pixel over an avoided box costs as much as this many pixels of distance. */
 const AVOID_WEIGHT = 40;
 /**
- * A square pixel over a box of the clearest way costs this much. Enough that
- * he goes to any table there is that leaves a way, however far; little enough
- * that with none (a phone) he stands in the ways before he covers a card or a
- * button. The middle of a way is under several of its boxes, so it costs most
- * there.
+ * Standing in the clearest way at all costs this many pixels of distance. So
+ * a clear spot up to about this much further off is taken before one in the
+ * way, but beyond that being near the card counts for more than a clear way:
+ * he sits by a card in the hand before he goes to the far end of the table
+ * (the site owner, 2026-11-28: "closer to the hand"; he fades while a card is
+ * dragged, see TutorBubble). It is always far less than covering a card or a
+ * button.
  */
-const LANE_WEIGHT = 1;
+const WAY_PX = 260;
+/**
+ * And on top of that, the square root of the square pixels of the way under
+ * the box times this: of two spots in the way, the one further out of it.
+ * The middle of a way is under several of its boxes, so it costs most there.
+ */
+const WAY_WEIGHT = 0.3;
 /** A lane is never more boxes than this, however far the card has to go. */
 const LANE_MAX_STEPS = 24;
 /** Where across a place a card may be put down, as a share of the room it has there. */
@@ -223,10 +232,11 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
 
   const covered = (left: number, top: number): number => {
     const box: Rect = { left, top, width: bubble.width, height: bubble.height };
+    const way = inTheWay(box);
     return (
       (keepOffTarget ? overlapArea(box, keepOffTarget) * TARGET_WEIGHT : 0) +
       keepOff.reduce((sum, rect) => sum + overlapArea(box, rect) * AVOID_WEIGHT, 0) +
-      inTheWay(box) * LANE_WEIGHT
+      (way > 0 ? WAY_PX + Math.sqrt(way) * WAY_WEIGHT : 0)
     );
   };
 

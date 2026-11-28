@@ -376,6 +376,34 @@ describe('placeTutorBubble while the learner may move a card', () => {
     expect(leavesAWay(p, ways)).toBe(true);
   });
 
+  it('sits by the hand, in the way, before he goes to the far end of the table', () => {
+    // The same table with the blocker one place along its row (x 118, where
+    // it stands now). Nowhere in the territory leaves a way from Strength any
+    // more. He used to go to the top of the table, over the opponent's hand;
+    // the site owner (2026-11-28) would sooner have him "closer to the hand".
+    // He covers no card for it, and he fades while a card is dragged.
+    const table: Rect = { left: 0, top: 48, width: 1152, height: 852 };
+    const midBattle: Rect = { left: 5, top: 363, width: 935, height: 142 };
+    const midHalf: Rect = { left: 472, top: 363, width: 468, height: 142 };
+    const myHand: Rect = { left: 0, top: 773, width: 1152, height: 127 };
+    const theirHand: Rect = { left: 0, top: 48, width: 1152, height: 60 };
+    const cards: Rect[] = [
+      { left: 11, top: 114, width: 109, height: 73 }, // their Lost Souls
+      { left: 411, top: 225, width: 137, height: 86 }, // their Heroes
+      { left: 948, top: 111, width: 201, height: 316 }, // their piles
+      { left: 948, top: 439, width: 201, height: 316 }, // my piles
+      { left: 117, top: 587, width: 62, height: 86 }, // my blocker, back in my territory
+      { left: 11, top: 694, width: 166, height: 73 }, // my Lost Souls
+    ];
+    const strength: Rect = { left: 511, top: 772, width: 65, height: 89 };
+    const ways = [dragWays(strength, midHalf)];
+    const avoid = [myHand, midBattle, theirHand, ...cards];
+    const p = placeTutorBubble({ bounds: table, bubble, target: strength, avoid, ways, timWidth: TIM });
+    expect(p.top).toBeGreaterThanOrEqual(midBattle.top + midBattle.height + 8);
+    expect(clearOf(p, avoid)).toBe(true);
+    expect(p.cramped).toBe(true);
+  });
+
   it('with no way past him anywhere, stands in the way before he covers a card', () => {
     // A table hardly wider than the box, with the opponent's cards filling
     // it above the battle zone.

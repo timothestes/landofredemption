@@ -236,11 +236,17 @@ const sameWays = (a: Rect[][][], b: Rect[][][]) =>
   a.length === b.length &&
   a.every((ways, i) => ways.length === b[i].length && ways.every((way, j) => sameRects(way, b[i][j])));
 
-/** True while a mouse button or a finger is down anywhere on the page: a card may be being dragged. */
-function usePointerDown(): boolean {
+/**
+ * True while a mouse button or a finger is down anywhere on the page: a card
+ * may be being dragged. With `onTable`, only a press on the table's own
+ * canvas counts, not one on Tim's buttons or the bars around the table.
+ */
+function usePointerDown(onTable = false): boolean {
   const [down, setDown] = useState(false);
   useEffect(() => {
-    const press = () => setDown(true);
+    const press = (e: PointerEvent) => {
+      if (!onTable || e.target instanceof HTMLCanvasElement) setDown(true);
+    };
     const release = () => setDown(false);
     window.addEventListener('pointerdown', press, true);
     window.addEventListener('pointerup', release, true);
@@ -252,7 +258,7 @@ function usePointerDown(): boolean {
       window.removeEventListener('pointercancel', release, true);
       window.removeEventListener('blur', release);
     };
-  }, []);
+  }, [onTable]);
   return down;
 }
 
@@ -643,6 +649,9 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // the card about: Tim keeps his place, and a ring around several cards
   // keeps the box it had (a ring around one card goes with it).
   const pointerDown = usePointerDown();
+  // He sits near the hand, sometimes in a card's way to the battle: while a
+  // card is held he keeps his place and fades, so the card shows through him.
+  const cardHeld = usePointerDown(true);
   const [settling, setSettling] = useState(false);
   useEffect(() => {
     if (pointerDown) setSettling(true);
@@ -813,6 +822,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           // Nor does he chase a table that is still moving: when it has
           // come to rest he steps clear of whatever landed under him, once.
           frozen={handling || passing || moving}
+          faded={cardHeld}
           onBack={canLookBack && !passing ? () => lookAt(lineIndex - 1) : undefined}
         />
       )}

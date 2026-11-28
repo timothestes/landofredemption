@@ -22,6 +22,23 @@ const TYPE_MS = 60;
 // as the "Opponent is thinking" note's do.
 const WAIT_CSS = '@keyframes lesson-wait-dot { 0%, 70%, 100% { opacity: 0.2; } 35% { opacity: 0.8; } }';
 
+/** How much of him shows while a card is held on the table. */
+const FADED_OPACITY = 0.3;
+
+/** The box on a desktop: Tim and his balloon. */
+const WIDE_PX = 500;
+/** The narrower box tried when the wide one has no room near what it points at. */
+const NARROW_PX = 400;
+/** Further than this from what he points at, the wide box has "no room near". */
+const FAR_PX = 260;
+
+/** How far apart two boxes are. 0 when they touch or overlap. */
+function gapTo(a: Rect, b: Rect): number {
+  const dx = Math.max(0, b.left - (a.left + a.width), a.left - (b.left + b.width));
+  const dy = Math.max(0, b.top - (a.top + a.height), a.top - (b.top + b.height));
+  return Math.hypot(dx, dy);
+}
+
 /** In the middle of a line, a move of no more than this is eased. Further than that he is simply there. */
 const NUDGE_PX = 80;
 
@@ -298,6 +315,12 @@ export interface TutorBubbleProps {
    * over.
    */
   frozen?: boolean;
+  /**
+   * A card is held on the table. He is seen through, so a card dragged under
+   * him is not lost from sight. A quick press and release does not show: the
+   * fade starts a moment after the press.
+   */
+  faded?: boolean;
   /** Given, the balloon has a quiet Back control: a look at the line before this one. */
   onBack?: () => void;
   /**
@@ -375,6 +398,7 @@ export default function TutorBubble({
   nextComing = false,
   waiting = false,
   frozen = false,
+  faded = false,
   onBack,
   sayKey = '',
   said = false,
@@ -443,7 +467,11 @@ export default function TutorBubble({
     left: number; top: number; line: string; occasion: string; under: number; place: BubblePlacement;
   } | null>(null);
   const line = `${sayKey}\n${text}`;
-  const occasion = [line, size?.width, size?.height, targetRect ? 'target' : '', ways?.length ? 'lanes' : ''].join('\n');
+  /** Which width this line's box has settled on, if it has (see below, where `far` is worked out). */
+  const [shaped, setShaped] = useState<{ line: string; shape: 'narrow' | 'wide' } | null>(null);
+  const shape = shaped?.line === line ? shaped.shape : 'untried';
+  const narrow = !compact && shape === 'narrow';
+  const occasion =[line, size?.width, size?.height, targetRect ? 'target' : '', ways?.length ? 'lanes' : ''].join('\n');
   const placement = useMemo(
     () => {
       const placed = placedRef.current;
@@ -468,6 +496,25 @@ export default function TutorBubble({
     [size, area, targetRect, avoidRects, ways, margin, clearance, timWidth, compact, line, occasion, frozen],
   );
   const visible = placement !== null;
+
+  // A line about a card should be said beside it, and for a card in the hand
+  // that is where the site owner wants him (2026-11-28). With cards lying in
+  // the learner's territory the full-width box may fit nowhere near, and he
+  // would go to the far end of the table. A narrower, taller box often does
+  // fit: so when the full-width place is far from its target the narrow box
+  // is tried, once per line, and kept only if it brings him near. All of it
+  // happens before the line is painted.
+  const boxWidth = viewportWidth === undefined ? null : Math.min(narrow ? NARROW_PX : WIDE_PX, viewportWidth - 24);
+  const far =
+    placement !== null && size !== null && targetRect !== null &&
+    gapTo({ left: placement.left, top: placement.top, ...size }, targetRect) > FAR_PX;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    // Only once the box has been measured at the width it is drawn at.
+    if (compact || frozen || !el || !size || size.width !== boxWidth || size.height !== el.offsetHeight) return;
+    if (shape === 'untried' && far) setShaped({ line, shape: 'narrow' });
+    else if (shape === 'narrow' && far) setShaped({ line, shape: 'wide' });
+  });
 
   // The line starts when he is there to say it.
   const { count, done, finish } = useTypedText(text, sayKey, visible, reducedMotion || said);
@@ -648,11 +695,16 @@ export default function TutorBubble({
         // On a desktop the box is always full width, so Tim keeps his place
         // from line to line and only the balloon changes size. On a phone the
         // table has little room: a short line gets a short box.
-        width: compact ? 'max-content' : 'min(500px, calc(100vw - 24px))',
-        maxWidth: 'min(500px, calc(100vw - 24px))',
+        width: compact ? 'max-content' : `min(${narrow ? NARROW_PX : WIDE_PX}px, calc(100vw - 24px))`,
+        maxWidth: `min(${narrow ? NARROW_PX : WIDE_PX}px, calc(100vw - 24px))`,
         // The table shows around him and the balloon, and can be used there.
         pointerEvents: 'none',
-        transition: nudged && !reducedMotion ? 'left 0.15s ease-out, top 0.15s ease-out' : undefined,
+        opacity: faded ? FADED_OPACITY : 1,
+        transition: [
+          // Out a moment after the press, back at once when the card is let go.
+          faded ? 'opacity 0.15s ease-out 0.12s' : 'opacity 0.12s ease-out',
+          ...(nudged && !reducedMotion ? ['left 0.15s ease-out', 'top 0.15s ease-out'] : []),
+        ].join(', '),
       }}
     >
       {dots && !reducedMotion && <style>{WAIT_CSS}</style>}
