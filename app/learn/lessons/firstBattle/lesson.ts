@@ -699,7 +699,7 @@ export const firstBattleLesson: Lesson = {
       id: 'opp-ends-2',
       kind: 'opponent',
       waitForNext: 'before',
-      bubble: tim('sad', 'Your opponent has a soul now. They are racing you!', atZone('land-of-redemption', OPPONENT)),
+      bubble: tim('sad', 'Your opponent has a soul now, so they are racing you! With that, they end their turn.', atZone('land-of-redemption', OPPONENT)),
       actions: [{ type: 'endTurn' }],
     },
 
