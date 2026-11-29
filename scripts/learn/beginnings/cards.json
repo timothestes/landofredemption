@@ -1369,10 +1369,10 @@
     }
   },
   {
-    "key": "son-of-god-first-and-last",
+    "key": "son-of-god-negate",
     "source": { "imgFile": "Son_of_God_(I)", "crop": { "x": 43, "y": 82, "w": 258, "h": 236 }, "whole": { "x": 35, "y": 49, "w": 273, "h": 271 }, "keyline": false },
     "data": {
-      "name": "Son of God \"First and Last\"", "cardType": ["Dominant"], "alignment": "Good",
+      "name": "Son of God", "cardType": ["Dominant"], "alignment": "Good",
       "rawText": "Negate and rescue a Lost Soul.", "reference": "Revelation 1:17-18",
       "scripture": "...Fear not; I am the first and the last: I am he that liveth, and was dead; and, behold, I am alive for evermore, Amen; and have the keys of hell and of death.",
       "artistCredit": "Gustave Dore"

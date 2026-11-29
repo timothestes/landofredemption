@@ -26,6 +26,12 @@ const DATA_FILE = path.join(process.cwd(), "app", "learn", "lessons", "beginning
 // The table shows a card at about 345 px wide and its zoom at about twice that.
 const IMAGE = { w: 500, h: 700, quality: 84 };
 const FONT_FILES = { title: "SYMPHOBL.TTF", stat: "grail.ttf" } as const;
+// The set can hold two printings under one name, as the real game does. For such a name, the
+// Forge card id of the one the lessons use.
+const LESSON_CARD_IDS: Record<string, string> = {
+  // "Rescue a Lost Soul.", not the later "Negate and rescue a Lost Soul."
+  "Son of God": "3f04a135-1625-4d17-b9fb-ef4ba97035f1",
+};
 
 function arg(name: string, def?: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -69,14 +75,23 @@ async function main() {
   if (!set) throw new Error(`no Forge set with slug ${SET_SLUG}`);
   const { data: rows, error } = await supabase
     .from("forge_cards")
-    .select("title, status, working_snapshot, working_art_key, working_finished_key")
+    .select("id, title, status, working_snapshot, working_art_key, working_finished_key")
     .eq("set_id", set.id)
     .neq("status", "archived");
   if (error) throw error;
 
   // Only the cards a lesson uses come out of the Forge; the rest of the set stays there.
   const wanted = new Set<string>(Object.values(CARD_NAMES));
-  const lessonRows = (rows ?? []).filter((r) => wanted.has((r.title ?? "").trim()));
+  for (const name of wanted) {
+    const n = (rows ?? []).filter((r) => (r.title ?? "").trim() === name).length;
+    if (n > 1 && !LESSON_CARD_IDS[name]) {
+      throw new Error(`${n} cards in the Beginnings set are called ${name}: add the lessons' one to LESSON_CARD_IDS`);
+    }
+  }
+  const lessonRows = (rows ?? []).filter((r) => {
+    const title = (r.title ?? "").trim();
+    return wanted.has(title) && (!LESSON_CARD_IDS[title] || r.id === LESSON_CARD_IDS[title]);
+  });
   const found = new Set(lessonRows.map((r) => (r.title ?? "").trim()));
   const missing = [...wanted].filter((name) => !found.has(name));
   if (missing.length) {
