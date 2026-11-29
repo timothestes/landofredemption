@@ -1498,5 +1498,315 @@
       "scripture": "And he said, This will I do: I will pull down my barns, and build greater; and there will I bestow all my fruits and my goods.",
       "artistCredit": "Eduard von Grützner"
     }
+  },
+  {
+    "key": "noah",
+    "source": { "imgFile": "Noah_(CoW)", "crop": { "x": 88, "y": 62, "w": 222, "h": 203 }, "whole": { "x": 26, "y": 46, "w": 290, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Noah", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 8, "toughness": 7, "identifiers": ["Prophet"], "reference": "Genesis 6:8",
+      "scripture": "But Noah found grace in the eyes of the Lord.",
+      "artistCredit": "Guy Rowe"
+    }
+  },
+  {
+    "key": "joseph",
+    "source": { "imgFile": "Joseph_(CoW)", "crop": { "x": 88, "y": 66, "w": 226, "h": 207 }, "whole": { "x": 26, "y": 46, "w": 290, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Joseph", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 5, "toughness": 5, "identifiers": ["Son of Jacob"], "reference": "Genesis 37:3",
+      "scripture": "Now Israel loved Joseph more than all his children, because he was the son of his old age: and he made him a coat of many colours.",
+      "artistCredit": "Artist Unknown"
+    }
+  },
+  {
+    "key": "sarah",
+    "source": { "imgFile": "Sarah_(Wo)", "crop": { "x": 30, "y": 90, "w": 275, "h": 251 }, "whole": { "x": 27, "y": 50, "w": 278, "h": 316 } },
+    "data": {
+      "name": "Sarah", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 4, "toughness": 5, "reference": "Genesis 21:1",
+      "scripture": "And the Lord visited Sarah as he had said, and the Lord did unto Sarah as he had spoken.",
+      "artistCredit": "Steve Guluk"
+    }
+  },
+  {
+    "key": "rebekah",
+    "source": { "imgFile": "Rebekah_(UL)", "crop": { "x": 30, "y": 76, "w": 275, "h": 251 }, "whole": { "x": 27, "y": 50, "w": 278, "h": 316 } },
+    "data": {
+      "name": "Rebekah", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 4, "toughness": 4, "reference": "Genesis 24:58",
+      "scripture": "And they called Rebekah, and said unto her, Wilt thou go with this man? And she said, I will go.",
+      "artistCredit": "Michelle Spalding"
+    }
+  },
+  {
+    "key": "judah",
+    "source": { "imgFile": "037-Judah", "crop": { "x": 34, "y": 70, "w": 250, "h": 229 }, "whole": { "x": 26, "y": 48, "w": 293, "h": 259 }, "keyline": false },
+    "data": {
+      "name": "Judah", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 9, "toughness": 7, "identifiers": ["Son of Jacob"], "reference": "Genesis 44:33",
+      "scripture": "Now therefore, I pray thee, let thy servant abide instead of the lad a bondman to my lord; and let the lad go up with his brethren.",
+      "artistCredit": "Standard Publishing / GoodSalt.com"
+    }
+  },
+  {
+    "key": "melchizedek",
+    "source": { "imgFile": "Melchizedek_(CoW)", "crop": { "x": 80, "y": 72, "w": 234, "h": 214 }, "whole": { "x": 26, "y": 45, "w": 292, "h": 260 }, "keyline": false },
+    "data": {
+      "name": "Melchizedek", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 4, "toughness": 6, "identifiers": ["Priest"], "reference": "Genesis 14:18",
+      "scripture": "And Melchizedek king of Salem brought forth bread and wine: and he was the priest of the most high God.",
+      "artistCredit": "Thomas Christian Wink"
+    }
+  },
+  {
+    "key": "obedience-of-noah",
+    "source": { "imgFile": "Obedience_of_Noah_(Promo)", "crop": { "x": 33, "y": 72, "w": 280, "h": 256 }, "whole": { "x": 31, "y": 48, "w": 283, "h": 301 } },
+    "data": {
+      "name": "Obedience of Noah", "cardType": ["GE"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 3, "toughness": 2, "reference": "Genesis 6:22",
+      "scripture": "Thus did Noah; according to all that God commanded him, so did he.",
+      "artistCredit": "Michael Carroll"
+    }
+  },
+  {
+    "key": "count-the-stars",
+    "source": { "imgFile": "010-Numerous-as-the-Stars", "crop": { "x": 60, "y": 74, "w": 255, "h": 233 }, "whole": { "x": 28, "y": 48, "w": 293, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Count the Stars", "cardType": ["GE"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 2, "toughness": 3, "reference": "Genesis 15:5",
+      "scripture": "And he brought him forth abroad, and said, Look now toward heaven, and tell the stars, if thou be able to number them: and he said unto him, So shall thy seed be.",
+      "artistCredit": "Heroes of the Bible"
+    }
+  },
+  {
+    "key": "the-lord-provides",
+    "source": { "imgFile": "LoC_147-The-Lord-Provides", "crop": { "x": 44, "y": 74, "w": 254, "h": 232 }, "whole": { "x": 28, "y": 48, "w": 290, "h": 259 }, "keyline": false },
+    "data": {
+      "name": "The Lord Provides", "cardType": ["GE"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 4, "toughness": 2, "reference": "Genesis 22:8",
+      "scripture": "And Abraham said, My son, God will provide himself a lamb for a burnt offering: so they went both of them together.",
+      "artistCredit": "David Teniers"
+    }
+  },
+  {
+    "key": "answer-to-prayer",
+    "source": { "imgFile": "LR38-Answer-to-Prayer", "crop": { "x": 88, "y": 48, "w": 242, "h": 221 }, "whole": { "x": 10, "y": 46, "w": 325, "h": 280 }, "keyline": false },
+    "data": {
+      "name": "Answer to Prayer", "cardType": ["GE"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 1, "toughness": 3, "reference": "Genesis 24:15",
+      "scripture": "And it came to pass, before he had done speaking, that, behold, Rebekah came out, who was born to Bethuel, son of Milcah, the wife of Nahor, Abraham's brother, with her pitcher upon her shoulder.",
+      "artistCredit": "Pacific Press / GoodSalt.com"
+    }
+  },
+  {
+    "key": "forgiveness-of-joseph",
+    "source": { "imgFile": "051-Forgiveness-of-Joseph", "crop": { "x": 40, "y": 75, "w": 252, "h": 230 }, "whole": { "x": 28, "y": 48, "w": 293, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Forgiveness of Joseph", "cardType": ["GE"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 2, "toughness": 4, "reference": "Genesis 45:15",
+      "scripture": "Moreover he kissed all his brethren, and wept upon them: and after that his brethren talked with him.",
+      "artistCredit": "Peter von Cornelius"
+    }
+  },
+  {
+    "key": "jacobs-bow",
+    "source": { "imgFile": "LoC_144-Israels-Bow", "crop": { "x": 88, "y": 52, "w": 228, "h": 208 }, "whole": { "x": 28, "y": 48, "w": 290, "h": 259 }, "keyline": false },
+    "data": {
+      "name": "Jacob's Bow", "cardType": ["GE"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 5, "toughness": 0, "class": ["Weapon"], "reference": "Genesis 48:22",
+      "scripture": "Moreover I have given to thee one portion above thy brethren, which I took out of the hand of the Amorite with my sword and with my bow.",
+      "artistCredit": "Pier Francesco Mola"
+    }
+  },
+  {
+    "key": "cain",
+    "source": { "imgFile": "Cain_(CoW)", "crop": { "x": 80, "y": 68, "w": 238, "h": 218 }, "whole": { "x": 20, "y": 43, "w": 298, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Cain", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 7, "toughness": 6, "identifiers": ["Antediluvian"], "reference": "Genesis 4:16",
+      "scripture": "And Cain went out from the presence of the Lord, and dwelt in the land of Nod, on the east of Eden.",
+      "artistCredit": "Andrey Mironov"
+    }
+  },
+  {
+    "key": "nimrod",
+    "source": { "imgFile": "Nimrod_(CoW)", "crop": { "x": 78, "y": 66, "w": 236, "h": 216 }, "whole": { "x": 28, "y": 43, "w": 290, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Nimrod", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 10, "toughness": 9, "identifiers": ["King"], "reference": "Genesis 10:8",
+      "scripture": "And Cush begat Nimrod: he began to be a mighty one in the earth.",
+      "artistCredit": "Pieter Bruegel the Elder"
+    }
+  },
+  {
+    "key": "hamor",
+    "source": { "imgFile": "042-Hamor", "crop": { "x": 88, "y": 50, "w": 228, "h": 208 }, "whole": { "x": 28, "y": 43, "w": 293, "h": 264 }, "keyline": false },
+    "data": {
+      "name": "Hamor", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 8, "toughness": 7, "identifiers": ["Canaanite"], "reference": "Genesis 34:23",
+      "scripture": "Shall not their cattle and their substance and every beast of theirs be ours? only let us consent unto them, and they will dwell with us.",
+      "artistCredit": "Eduard Charlemont"
+    }
+  },
+  {
+    "key": "tubal-cain",
+    "source": { "imgFile": "017-Tubal-cain", "crop": { "x": 50, "y": 70, "w": 258, "h": 236 }, "whole": { "x": 28, "y": 43, "w": 293, "h": 264 }, "keyline": false },
+    "data": {
+      "name": "Tubal-cain", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 6, "toughness": 4, "identifiers": ["Antediluvian"], "reference": "Genesis 4:22",
+      "scripture": "And Zillah, she also bare Tubal-cain, an instructer of every artificer in brass and iron: and the sister of Tubal-cain was Naamah.",
+      "artistCredit": "Diego Velazquez"
+    }
+  },
+  {
+    "key": "bashemath",
+    "source": { "imgFile": "LoC_169-Basemath", "crop": { "x": 88, "y": 56, "w": 228, "h": 208 }, "whole": { "x": 28, "y": 48, "w": 290, "h": 259 }, "keyline": false },
+    "data": {
+      "name": "Bashemath", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 2, "toughness": 5, "identifiers": ["Hittite"], "reference": "Genesis 26:35",
+      "scripture": "Which were a grief of mind unto Isaac and to Rebekah.",
+      "artistCredit": "William Henry Margetson"
+    }
+  },
+  {
+    "key": "judith",
+    "source": { "imgFile": "LoC_172-Judith", "crop": { "x": 88, "y": 52, "w": 228, "h": 208 }, "whole": { "x": 28, "y": 48, "w": 290, "h": 259 }, "keyline": false },
+    "data": {
+      "name": "Judith", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 3, "toughness": 4, "identifiers": ["Hittite"], "reference": "Genesis 26:34",
+      "scripture": "And Esau was forty years old when he took to wife Judith the daughter of Beeri the Hittite, and Bashemath the daughter of Elon the Hittite...",
+      "artistCredit": "Frederick Sandys"
+    }
+  },
+  {
+    "key": "esaus-bow",
+    "source": { "imgFile": "Bow_and_Arrow_(Gray)_(UL)", "crop": { "x": 35, "y": 77, "w": 275, "h": 251 }, "whole": { "x": 31, "y": 46, "w": 283, "h": 318 } },
+    "data": {
+      "name": "Esau's Bow", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 4, "toughness": 1, "class": ["Weapon"], "reference": "Genesis 27:3",
+      "scripture": "Now therefore take, I pray thee, thy weapons, thy quiver and thy bow, and go out to the field, and take me some venison...",
+      "artistCredit": "Scott Sava"
+    }
+  },
+  {
+    "key": "tower-of-babel",
+    "source": { "imgFile": "031-Babel-UR", "crop": { "x": 50, "y": 70, "w": 257, "h": 235 }, "whole": { "x": 5, "y": 70, "w": 335, "h": 235 }, "keyline": false },
+    "data": {
+      "name": "Tower of Babel", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 1, "toughness": 4, "reference": "Genesis 11:4",
+      "scripture": "And they said, Go to, let us build us a city and a tower, whose top may reach unto heaven; and let us make us a name, lest we be scattered abroad upon the face of the whole earth.",
+      "artistCredit": "Pieter Bruegel the Elder"
+    }
+  },
+  {
+    "key": "a-grief-of-mind",
+    "source": { "imgFile": "LoC_216-Bringing-Grief-R", "crop": { "x": 88, "y": 56, "w": 228, "h": 208 }, "whole": { "x": 28, "y": 48, "w": 290, "h": 259 }, "keyline": false },
+    "data": {
+      "name": "A Grief of Mind", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 2, "toughness": 2, "reference": "Genesis 27:46",
+      "scripture": "And Rebekah said to Isaac, I am weary of my life because of the daughters of Heth: if Jacob take a wife of the daughters of Heth, such as these which are of the daughters of the land, what good shall my life do me?",
+      "artistCredit": "Jacques-Louis David"
+    }
+  },
+  {
+    "key": "cains-jealousy",
+    "source": { "imgFile": "020-Violent-Tendencies", "crop": { "x": 62, "y": 71, "w": 255, "h": 233 }, "whole": { "x": 28, "y": 43, "w": 293, "h": 264 }, "keyline": false },
+    "data": {
+      "name": "Cain's Jealousy", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 4, "toughness": 2, "reference": "Genesis 4:5",
+      "scripture": "But unto Cain and to his offering he had not respect. And Cain was very wroth, and his countenance fell.",
+      "artistCredit": "Guy Rowe"
+    }
+  },
+  {
+    "key": "stolen-coat",
+    "source": { "imgFile": "048-Coat-of-Many-Colors-R", "crop": { "x": 44, "y": 70, "w": 258, "h": 236 }, "whole": { "x": 28, "y": 43, "w": 290, "h": 264 }, "keyline": false },
+    "data": {
+      "name": "Stolen Coat", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 1, "toughness": 3, "reference": "Genesis 37:23",
+      "scripture": "And it came to pass, when Joseph was come unto his brethren, that they stript Joseph out of his coat, his coat of many colours that was on him...",
+      "artistCredit": "Ford Madox Brown"
+    }
+  },
+  {
+    "key": "labans-deceit",
+    "source": { "imgFile": "Laban-FoM-Promo", "crop": { "x": 50, "y": 72, "w": 258, "h": 236 }, "whole": { "x": 5, "y": 40, "w": 335, "h": 270 }, "keyline": false },
+    "data": {
+      "name": "Laban's Deceit", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 2, "toughness": 3, "reference": "Genesis 31:7",
+      "scripture": "And your father hath deceived me, and changed my wages ten times; but God suffered him not to hurt me.",
+      "artistCredit": "Pietro da Cortona"
+    }
+  },
+  {
+    "key": "gideons-trumpet",
+    "source": { "imgFile": "Ram's_Horn_(Wa)", "crop": { "x": 54, "y": 74, "w": 223, "h": 204 }, "whole": { "x": 31, "y": 48, "w": 283, "h": 231 } },
+    "data": {
+      "name": "Gideon's Trumpet", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Take a gold card from Reserve.", "reference": "Judges 7:18",
+      "scripture": "When I blow with a trumpet, I and all that are with me, then blow ye the trumpets also on every side of all the camp, and say, The sword of the Lord, and of Gideon.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "pharaohs-ring",
+    "source": { "imgFile": "007-Pharaohs-Gifts", "crop": { "x": 90, "y": 50, "w": 228, "h": 208 }, "whole": { "x": 28, "y": 45, "w": 293, "h": 265 }, "keyline": false },
+    "data": {
+      "name": "Pharaoh's Ring", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Take a pale green card from Reserve.", "reference": "Genesis 41:42",
+      "scripture": "And Pharaoh took off his ring from his hand, and put it upon Joseph's hand, and arrayed him in vestures of fine linen, and put a gold chain about his neck...",
+      "artistCredit": "Giovanni Battista Tiepolo"
+    }
+  },
+  {
+    "key": "josephs-silver-cup",
+    "source": { "imgFile": "019-Josephs-Silver-Cup-R", "crop": { "x": 32, "y": 74, "w": 252, "h": 230 }, "whole": { "x": 28, "y": 48, "w": 290, "h": 259 }, "keyline": false },
+    "data": {
+      "name": "Joseph's Silver Cup", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Take a blue card from Reserve.", "reference": "Genesis 44:2",
+      "scripture": "And put my cup, the silver cup, in the sack's mouth of the youngest, and his corn money. And he did according to the word that Joseph had spoken.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "household-idols",
+    "source": { "imgFile": "LoC_007-Household-Idols-R", "crop": { "x": 88, "y": 46, "w": 230, "h": 210 }, "whole": { "x": 28, "y": 45, "w": 290, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Household Idols", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Take a brown card from Reserve.", "reference": "Genesis 31:19",
+      "scripture": "And Laban went to shear his sheep: and Rachel had stolen the images that were her father's.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "urim-and-thummim",
+    "source": { "imgFile": "LR21-Urim-and-Thummim", "crop": { "x": 12, "y": 73, "w": 262, "h": 240 }, "whole": { "x": 5, "y": 46, "w": 335, "h": 268 }, "keyline": false },
+    "data": {
+      "name": "Urim and Thummim", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Look at the top 3 cards of your deck. Put them back in any order.", "reference": "Exodus 28:30",
+      "scripture": "And thou shalt put in the breastplate of judgment the Urim and the Thummim; and they shall be upon Aaron's heart, when he goeth in before the Lord: and Aaron shall bear the judgment of the children of Israel upon his heart before the Lord continually.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "brass-serpent",
+    "source": { "imgFile": "039-Brass-Serpent", "crop": { "x": 36, "y": 74, "w": 250, "h": 229 }, "whole": { "x": 31, "y": 48, "w": 287, "h": 259 }, "keyline": false },
+    "data": {
+      "name": "Brass Serpent", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Take a Hero from your discard pile to hand.", "reference": "Numbers 21:9",
+      "scripture": "And Moses made a serpent of brass, and put it upon a pole, and it came to pass, that if a serpent had bitten any man, when he beheld the serpent of brass, he lived.",
+      "artistCredit": "Todd DeMelle"
+    }
+  },
+  {
+    "key": "golden-calf",
+    "source": { "imgFile": "066-Golden-Calf-R", "crop": { "x": 50, "y": 72, "w": 252, "h": 230 }, "whole": { "x": 28, "y": 45, "w": 293, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Golden Calf", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Take an Evil Character from your discard pile to hand.", "reference": "Exodus 32:4",
+      "scripture": "And he received them at their hand, and fashioned it with a graving tool, after he had made it a molten calf: and they said, These be thy gods, O Israel, which brought thee up out of the land of Egypt.",
+      "artistCredit": "Michael Ulrich"
+    }
   }
 ]
