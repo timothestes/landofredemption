@@ -12,8 +12,10 @@ import type { BeginningsCard } from "./render";
 const cards: BeginningsCard[] = JSON.parse(readFileSync(path.join(__dirname, "cards.json"), "utf8"));
 const catalog = new Set(CARDS.map((c) => c.name));
 let bad = 0;
-// Extra names on the command line are checked too, for trying a name before adding the card.
-for (const name of [...cards.map((c) => c.data.name ?? ""), ...process.argv.slice(2)]) {
+// Names on the command line are checked instead of the list, for trying a name before adding
+// the card. `catalog-name` alone is fine; only ABILITIES fails.
+const asked = process.argv.slice(2);
+for (const name of asked.length ? asked : cards.map((c) => c.data.name ?? "")) {
   const abilities = getAbilitiesForCard(name).length;
   const inCatalog = catalog.has(name);
   if (abilities) bad++;
