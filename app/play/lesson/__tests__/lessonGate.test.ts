@@ -171,6 +171,36 @@ describe('card menus and notes', () => {
     expect(denied(judgeGatedCall(menuGate, 'moveCardToBottomOfDeck', [3n], view())))
       .toEqual({ kind: 'card', cardId: '3' });
   });
+
+  // Cruel Taskmaster's "Discard top 2 cards of opponent's deck": card 4 is
+  // he, in battle; 5 and 6 the top of the far seat's deck.
+  it("lets a card's own ability ask the far seat, and sends only the cards it names", () => {
+    const deckCards: Record<string, { zone: string; ownerSeat: 0 | 1 }> = {
+      ...cards,
+      '5': { zone: 'deck', ownerSeat: 1 },
+      '6': { zone: 'deck', ownerSeat: 1 },
+      '7': { zone: 'deck', ownerSeat: 1 },
+    };
+    const v = view({ findCard: (id) => deckCards[id] });
+    const abilityGate = gate({
+      moves: [
+        { cardId: '5', to: [{ zone: 'discard', seat: 1 }] },
+        { cardId: '6', to: [{ zone: 'discard', seat: 1 }] },
+      ],
+      menus: [{ cardId: '4', items: ['ability'] }],
+    });
+    expect(gateMenuItems(abilityGate, '4')).toEqual(['ability']);
+    expect(judgeGatedCall(abilityGate, 'requestOpponentAction', ['discard_deck_top', '{"count":2}'], v).allowed).toBe(true);
+    expect(judgeGatedCall(abilityGate, 'completeZoneSearch', [9n], v).allowed).toBe(true);
+    // The moves the approved request sends: to the far seat's own pile.
+    expect(judgeGatedCall(abilityGate, 'moveCardsBatch', ['["5","6"]', 'discard', undefined, '20', 'top-of-deck'], v).allowed).toBe(true);
+    expect(judgeGatedCall(abilityGate, 'moveCardsBatch', ['["5","6","7"]', 'discard', undefined, '20', 'top-of-deck'], v).allowed).toBe(false);
+    expect(judgeGatedCall(abilityGate, 'moveCardsBatch', ['["5","6"]', 'discard', undefined, '10', 'top-of-deck'], v).allowed).toBe(false);
+    // No ability in any menu: no request, as before.
+    expect(denied(judgeGatedCall(menuGate, 'requestOpponentAction', ['discard_deck_top', '{"count":2}'], v)))
+      .toEqual({ kind: 'action', detail: 'requestOpponentAction' });
+    expect(judgeGatedCall(gate(), 'completeZoneSearch', [9n], v).allowed).toBe(false);
+  });
 });
 
 describe('controls', () => {

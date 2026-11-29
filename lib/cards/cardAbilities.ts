@@ -602,6 +602,16 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   // appears in the deck context menu while the toggle is active.
   // ---------------------------------------------------------------------------
   'The Foretelling Angel (PC)':                          [{ type: 'toggle_top_deck_reveal' }],
+
+  // ---------------------------------------------------------------------------
+  // Beginnings, the Forge set the Learn to Play lessons are dealt from. Not in
+  // CARDS: the registry test checks these names against the lessons' card data
+  // (app/learn/lessons/beginnings.generated.json) instead.
+  //
+  // Cruel Taskmaster: "Discard the top 2 cards of opponent's deck. Cannot be
+  // interrupted." The third lesson has the learner choose it from his menu.
+  // ---------------------------------------------------------------------------
+  'Cruel Taskmaster':                                    [{ type: 'discard_opponent_deck', position: 'top', count: 2 }],
 };
 
 /**

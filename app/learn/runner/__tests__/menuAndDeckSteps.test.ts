@@ -304,3 +304,38 @@ describe('a card the script puts under a deck', () => {
     expect(calls).toEqual([id]);
   });
 });
+
+describe("a card's own ability, chosen from its menu", () => {
+  // The script's "discard the next two" done instead by the learner, from
+  // Tall's menu, as Cruel Taskmaster's ability is in the third lesson.
+  const fromMenu: Lesson = {
+    ...lesson,
+    steps: lesson.steps.map((s): Step => (s.id !== 'discard-two' ? s : {
+      id: 'discard-two',
+      kind: 'do',
+      bubble: { text: "Use Tall's ability.", mood: 'question', pointAt: { kind: 'card', card: tall }, hint: 'card-menu' },
+      allow: { menu: [{ card: tall, from: { zone: 'battle', seat: 0 }, item: 'ability', discards: [next1, next2] }] },
+      expect: [next1, next2].map((c) => ({ type: 'cardInZone', card: c, zone: 'discard', seat: 1 }) as const),
+      notThatOne: ["Tall's ability."],
+    })),
+  };
+
+  it("opens the card's menu for its ability, with the moves the ability makes", async () => {
+    const { model, out } = await playTo(fromMenu, 'discard-two');
+    expect(out.gate.menus).toEqual([{ cardId: at(model, tall).id, items: ['ability'] }]);
+    expect(out.gate.moves).toEqual([
+      { cardId: at(model, next1).id, cardName: 'Next One', to: [{ zone: 'discard', seat: 1 }] },
+      { cardId: at(model, next2).id, cardName: 'Next Two', to: [{ zone: 'discard', seat: 1 }] },
+    ]);
+  });
+
+  it("drops the cards from the script's deck, and plays through with nothing to put right", async () => {
+    const markIndex = fromMenu.steps.findIndex((s) => s.id === 'mark');
+    expect(expectedDeck(fromMenu, markIndex, 1)).toEqual(['Deep', 'Benaiah']);
+    const model = createTableModel(fromMenu);
+    const { out, trace } = await playLesson(fromMenu, model);
+    expect(out.status).toBe('complete');
+    expect(trace.filter((t) => t.next.kind === 'repair')).toEqual([]);
+    expect([next1, next2].map((r) => at(model, r).zone)).toEqual(['discard', 'discard']);
+  });
+});

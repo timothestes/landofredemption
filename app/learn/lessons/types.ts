@@ -189,15 +189,23 @@ export interface AllowedMove {
 /**
  * An item of a card's menu (right-click, or press and hold on touch) that a
  * step lets the learner choose. `bottom-of-deck`: "Bottom of Deck", the card
- * goes under its owner's deck. `negated`: the "Negated" note.
+ * goes under its owner's deck. `negated`: the "Negated" note. `ability`: the
+ * card's own ability, the item its entry in lib/cards/cardAbilities.ts puts in
+ * the menu; so far only one that discards from the top of a deck (`discards`).
  */
-export type LessonMenuItem = 'bottom-of-deck' | 'negated';
+export type LessonMenuItem = 'bottom-of-deck' | 'negated' | 'ability';
 
 /** One card whose menu the learner may open, where it is, and the item they may choose there. */
 export interface AllowedMenuItem {
   card: CardRef;
   from: ZoneRef;
   item: LessonMenuItem;
+  /**
+   * `ability`: the cards it sends from the top of their deck to their owner's
+   * discard pile, top card first. They must be the top of that deck at this
+   * step (a lesson test checks), and the script's idea of the deck drops them.
+   */
+  discards?: CardRef[];
 }
 
 /** Everything a `do` step switches on. Anything not listed stays off. */

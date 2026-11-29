@@ -16,17 +16,20 @@
 //                its ability never starts. Strength wins it.             1 / 0
 //   2  opponent  Benaiah attacks; Tall Egyptian blocks. Jashobeam's Spear
 //                prevents the next evil card, but Make Bricks cannot be
-//                prevented: the learner opens Benaiah's card menu and puts
-//                him on the bottom of their deck.
+//                prevented. They have Special Initiative and no answer, so
+//                the learner opens Benaiah's card menu and puts him on the
+//                bottom of their deck.
 //   3  learner   Gideon attacks; The Twelve-Fingered Giant blocks. Ehud's
 //                Dagger would discard him, so the opponent has Special
 //                Initiative: Philistine Chariots pauses the Dagger, they
 //                draw two and find nothing, and the Dagger finishes.     2 / 0
 //   4  opponent  Asahel attacks; Cruel Taskmaster (cannot be interrupted)
-//                blocks and takes the top two of their deck. Five Smooth
-//                Stones go after him. Special Initiative: Egyptian Chariots
-//                pauses the Stones, the learner draws Sword and discards
-//                the Stones in the pause.
+//                blocks, and the learner takes the top two of their deck
+//                with his card menu. Five Smooth Stones go after him.
+//                Special Initiative: Egyptian Chariots pauses the Stones,
+//                the learner draws Sword and, after the opponent's Special
+//                Initiative, discards Asahel in the pause: with no
+//                character to use them, the Stones never come back.
 //   5  learner   Deborah attacks and bands Samson; Servants of Achish block
 //                so that Displeased Philistines can bounce both Heroes.
 //                The learner holds no answer.
@@ -44,7 +47,9 @@
 // back), then by the learner (the paused card is got rid of in the pause), and
 // once more by the opponent's bounce. Cannot be prevented (turn 2), cannot be
 // interrupted (turns 4 and 6), cannot be negated (Son of God). The card menu:
-// Bottom of Deck on turn 2, "Negated" on turn 7.
+// Bottom of Deck on turn 2, Cruel Taskmaster's ability on turn 4, "Negated"
+// on turn 7. Special Initiative always comes before the card it would save
+// goes, and only an enhancement can be played in it.
 //
 // The rules, checked against the official rules (REG 11.1, page numbers as
 // printed on the pages):
@@ -562,6 +567,25 @@ export const interruptAndPreventLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'The prevent cannot touch it, so its ability happens. To underdeck a card is to put it on the bottom of its deck.', atCard(makeBricks)),
+      ],
+    },
+    {
+      // Before Benaiah goes (the site owner, 2026-11-28: "we shouldn't
+      // underdeck them without their ability to respond in special
+      // initiative"). The removal waits while they have it (p. 121).
+      id: 'their-chance',
+      kind: 'say',
+      banner: THEIR_ONE_CHANCE,
+      bubbles: [
+        tim('happy', 'You aim it at Benaiah. That would leave them nobody in battle, so first they get Special Initiative.', atBanner, benaiah),
+        tim('happy', 'Special Initiative is one chance to play an enhancement that interrupts or negates. A Dominant cannot be played then.', atBanner),
+        tim('happy', 'They have no answer. Remember that one chance: it is where interrupts come in.'),
+      ],
+    },
+    {
+      id: 'use-card-menu',
+      kind: 'say',
+      bubbles: [
         tim('happy', 'Whoever plays a card carries out its ability. The table has no button for this one, so use the card menu.', atCard(benaiah)),
       ],
     },
@@ -582,15 +606,6 @@ export const interruptAndPreventLesson: Lesson = {
         "Not quite. Open Benaiah's card menu and choose Bottom of Deck.",
         "Benaiah goes on the bottom of their deck. Open his card menu and choose Bottom of Deck.",
         "Try again. Benaiah's card menu, then Bottom of Deck.",
-      ],
-    },
-    {
-      id: 'their-chance',
-      kind: 'say',
-      banner: THEIR_ONE_CHANCE,
-      bubbles: [
-        tim('happy', 'That leaves them nobody in battle, so they get Special Initiative: one chance to answer.', atBanner),
-        tim('happy', 'They have no answer. Remember that one chance: it is where interrupts come in.', atBanner),
       ],
     },
     {
@@ -823,11 +838,21 @@ export const interruptAndPreventLesson: Lesson = {
       ],
     },
     {
-      id: 'taskmaster-takes',
-      kind: 'opponent',
-      abilityEffect: true,
-      bubble: tim('happy', 'His ability happens as he enters battle: the top two cards of their deck go to their discard pile.', atZone('discard', OPPONENT), taskmaster),
-      actions: [{ type: 'fromDeck', cards: taskmasterTakes, to: 'discard' }],
+      // The learner carries it out from his menu (the site owner,
+      // 2026-11-28), the item his entry in lib/cards/cardAbilities.ts gives.
+      id: 'taskmaster-ability',
+      kind: 'do',
+      bubble: {
+        ...tim('question', "His ability happens as he enters battle. Open his card menu and choose Discard top 2 cards of opponent's deck.", atCard(taskmaster)),
+        hint: 'card-menu',
+      },
+      allow: { menu: [{ card: taskmaster, from: myBattleSide, item: 'ability', discards: taskmasterTakes }] },
+      expect: taskmasterTakes.map((card) => ({ type: 'cardInZone', card, zone: 'discard', seat: OPPONENT }) as const),
+      notThatOne: [
+        "Not quite. Open Cruel Taskmaster's card menu and choose Discard top 2 cards of opponent's deck.",
+        "His ability is in his card menu. Choose Discard top 2 cards of opponent's deck.",
+        "Try again. Cruel Taskmaster's card menu, then Discard top 2 cards of opponent's deck.",
+      ],
     },
     {
       id: 'numbers-4',
@@ -850,7 +875,7 @@ export const interruptAndPreventLesson: Lesson = {
       banner: ONE_CHANCE,
       bubbles: [
         tim('sad', 'They aim it at Cruel Taskmaster, your only character in battle.', atCard(taskmaster)),
-        tim('happy', 'So you get Special Initiative: one chance to answer with an interrupt or a negate.', atBanner),
+        tim('happy', 'So you get Special Initiative: one chance to play an enhancement that interrupts or negates.', atBanner),
         tim('happy', 'Egyptian Chariots says: Interrupt the battle. Draw 2 cards. You may play an Evil Enhancement.', atCard(egyptianChariots)),
       ],
     },
@@ -915,40 +940,60 @@ export const interruptAndPreventLesson: Lesson = {
       ],
     },
     {
-      id: 'discard-stones',
-      kind: 'do',
+      // Their hero, not the Stones (the site owner, 2026-11-28): with Asahel
+      // gone the paused Stones have no character in battle to use them, so
+      // they cannot come back (Interrupt, p. 55, condition 3).
+      id: 'read-target',
+      kind: 'say',
       banner: PAUSED,
-      bubble: tim('question', "Use the Sword on the Stones themselves: put Five Smooth Stones in your opponent's discard pile.", atCard(stones)),
-      allow: {
-        moves: [
-          { card: stones, from: theirBattleSide, to: theirDiscard },
-          { card: stones, from: theirBattleSide, to: myDiscard },
-        ],
-      },
-      expect: [{ type: 'cardInZone', card: stones, zone: 'discard', seat: OPPONENT }],
-      notThatOne: [
-        "Not quite. Put Five Smooth Stones in your opponent's discard pile.",
-        "A discarded card goes to its owner's pile. Put the Stones in your opponent's.",
-        "Try again. Five Smooth Stones, from the battle to your opponent's discard pile.",
-      ],
-      notThisCard: [
-        { card: asahel, line: "That would work too, but here go for the card that was paused. Put Five Smooth Stones in their discard pile." },
+      bubbles: [
+        tim('happy', 'Aim the Sword at Asahel. A paused enhancement cannot come back once its character has left the battle.', atCard(asahel)),
       ],
     },
     {
-      id: 'stones-gone',
+      // Said before Asahel goes: the discard waits while they have it.
+      id: 'sword-aims',
+      kind: 'say',
+      banner: THEIR_ONE_CHANCE,
+      bubbles: [
+        tim('happy', 'That would leave them nobody in battle, so first they get Special Initiative.', atBanner, asahel),
+        tim('happy', 'They hold no good enhancement that interrupts or negates, so they have no answer.'),
+      ],
+    },
+    {
+      id: 'discard-asahel',
+      kind: 'do',
+      banner: PAUSED,
+      leavesBattleByAbility: [asahel],
+      bubble: tim('question', "Use the Sword on Asahel: put him in your opponent's discard pile.", atCard(asahel)),
+      allow: {
+        moves: [
+          { card: asahel, from: theirBattleSide, to: theirDiscard },
+          { card: asahel, from: theirBattleSide, to: myDiscard },
+        ],
+      },
+      expect: [{ type: 'cardInZone', card: asahel, zone: 'discard', seat: OPPONENT }],
+      notThatOne: [
+        "Not quite. Put Asahel in your opponent's discard pile.",
+        "A discarded card goes to its owner's pile. Put Asahel in your opponent's.",
+        "Try again. Asahel, from the battle to your opponent's discard pile.",
+      ],
+      notThisCard: [
+        { card: stones, line: 'Discarding the Stones works too, but take their hero. Put Asahel, under the Stones, in their discard pile.' },
+      ],
+    },
+    {
+      id: 'asahel-gone',
       kind: 'say',
       bubbles: [
-        tim('happy', 'The Stones left play in the pause, so their ability can never come back. Cruel Taskmaster stays.', atCard(taskmaster)),
-        tim('happy', 'Taskmaster is 11 / 14 now, and Asahel 4 / 4. Asahel is losing, with nothing to play.', atTotals, asahel),
+        tim('happy', 'Asahel left battle in the pause, so the Stones played on him can never come back. Cruel Taskmaster stays.', atCard(taskmaster)),
       ],
     },
     {
       id: 'opp-loses-4',
       kind: 'opponent',
-      bubble: tim('happy', 'Asahel is defeated. Taskmaster is not a warrior, so both weapons go with the battle.', undefined, asahel),
+      bubble: tim('happy', 'Asahel is gone, so the battle is over. Taskmaster is not a warrior, so both weapons are discarded after battle.', undefined, taskmaster),
       actions: [
-        { type: 'discard', card: asahel },
         { type: 'concedeBattle', as: 'attacker' },
         { type: 'arrange', card: taskmaster, at: EVIL_ROW[1] },
       ],
@@ -985,11 +1030,11 @@ export const interruptAndPreventLesson: Lesson = {
     {
       id: 'band-5',
       kind: 'do',
-      bubble: tim('question', 'She bands to Samson. Bring him into battle from your territory.', atCard(samson)),
+      bubble: tim('question', 'She can band to Samson, who is a Judge. Bring him into battle from your territory.', atCard(samson)),
       allow: { moves: [{ card: samson, from: myTerritory, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: samson, side: LEARNER }],
       notThatOne: [
-        'Not quite. Deborah bands to Samson, so put Samson into battle beside her.',
+        'Not quite. Deborah can band to Samson, a Judge, so put Samson into battle beside her.',
         'Samson is in your territory. Take him from there and put him into battle.',
         'Try again. Samson, from your territory into battle.',
       ],
@@ -1004,7 +1049,7 @@ export const interruptAndPreventLesson: Lesson = {
       id: 'numbers-5',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Your 14 / 14 beats them easily. A block that cannot win usually means a card is coming.', atTotals, servants),
+        tim('happy', 'Your 14 / 14 beats them easily. A block that cannot win alone usually means they hold an evil enhancement to win it.', atTotals, servants),
         tim('happy', 'They are losing, so the initiative is theirs.', atBanner),
       ],
     },
@@ -1125,7 +1170,7 @@ export const interruptAndPreventLesson: Lesson = {
     {
       id: 'concede-6',
       kind: 'do',
-      bubble: tim('question', 'Their band wins, so say so. Choose Battle Lost.', atControl('battle-lost'), jonathan),
+      bubble: tim('question', 'Their band wins. Choose Battle Lost.', atControl('battle-lost'), jonathan),
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that. Choose Battle Lost, beside the battle zone.', 'Their band won this battle. Choose Battle Lost to say so.'],

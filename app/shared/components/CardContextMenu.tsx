@@ -71,7 +71,8 @@ interface CardContextMenuProps {
   /** Resolved (forge-aware) art for the header thumbnail. */
   cardImageUrl?: string;
   /** A "Learn to play" lesson: only these items work ('bottom-of-deck' is
-   *  "Bottom of Deck", 'negated' is "Negated"), each outlined. Every other
+   *  "Bottom of Deck", 'negated' is "Negated", 'ability' is the card's own
+   *  ability from the CARD_ABILITIES registry), each outlined. Every other
    *  item is dimmed and does nothing; the touch sheet's header (read the
    *  card, close) still works. Left out in every real game. */
   lessonItems?: readonly string[];
@@ -475,6 +476,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
               <button
                 key={index}
                 disabled={disabled}
+                data-lesson-item={lessonItem('ability')}
                 title={disabled ? disabledReason : undefined}
                 style={{
                   ...itemStyle,

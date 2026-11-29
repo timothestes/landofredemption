@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
+import beginnings from '@/app/learn/lessons/beginnings.generated.json';
 import { findCard } from '../lookup';
 import {
   CARD_ABILITIES,
@@ -38,12 +39,26 @@ import {
 } from '@/spacetimedb/src/cardAbilities';
 
 describe('CARD_ABILITIES registry', () => {
+  // Beginnings, the Forge set the Learn to Play lessons are dealt from, is not
+  // in CARDS: its cards are checked against the lessons' own card data.
+  const BEGINNINGS_ENTRIES = ['Cruel Taskmaster'];
+
   it('every key resolves to a real card via findCard()', () => {
     const bad: string[] = [];
     for (const identifier of Object.keys(CARD_ABILITIES)) {
+      if (BEGINNINGS_ENTRIES.includes(identifier)) continue;
       if (!findCard(identifier)) bad.push(identifier);
     }
     expect(bad).toEqual([]);
+  });
+
+  it('keeps each Beginnings entry to a card of that set, with the ability its text gives', () => {
+    for (const name of BEGINNINGS_ENTRIES) {
+      expect(findCard(name), name).toBeUndefined();
+      expect(beginnings.map((c) => c.name), name).toContain(name);
+    }
+    expect(beginnings.find((c) => c.name === 'Cruel Taskmaster')!.specialAbility).toMatch(/^Discard the top 2 cards of opponent’s deck\./);
+    expect(CARD_ABILITIES['Cruel Taskmaster']).toEqual([{ type: 'discard_opponent_deck', position: 'top', count: 2 }]);
   });
 
   it('every spawn_token.tokenName resolves via resolveTokenCard()', () => {
