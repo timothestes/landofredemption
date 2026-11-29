@@ -951,7 +951,7 @@ export const interruptAndPreventLesson: Lesson = {
       kind: 'say',
       banner: PAUSED,
       bubbles: [
-        tim('happy', 'Aim the Sword at Asahel. A paused enhancement cannot come back once its character has left the battle.', atCard(asahel)),
+        tim('happy', 'Aim the Sword at Asahel. A paused enhancement cannot come back once no character in battle can use it.', atCard(asahel)),
       ],
     },
     {

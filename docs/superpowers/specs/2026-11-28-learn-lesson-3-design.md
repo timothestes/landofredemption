@@ -9,7 +9,7 @@ Interrupt and prevent are the next two words a new player meets on real cards, a
 - A **prevent** is played *before* the card it stops. That card's ability never starts; its numbers still count.
 - An **interrupt** is a *pause*. In the pause other things happen; then the paused ability comes back, unless its card left play, it was negated or prevented, or no character is left to use it (REG 11.1 p.55).
 - A **negate** made before an ability starts works as a prevent for the rest of the phase (REG p.57). Tim asked for this link to be taught.
-- **Cannot be prevented** guards against prevents and negates made *before* the card is played; **cannot be interrupted**, against interrupts and negates made *after*; **cannot be negated**, against all of them, and every Dominant has it (REG p.16-18).
+- **Cannot be prevented** guards against prevents and negates made *before* the card is played; **cannot be interrupted**, against interrupts and negates made *after*; **cannot be negated**, against all of them, and every Dominant has it (REG p.17-19).
 
 Tim's words: "Let's make sure we sprinkle in cbp, cbn, cbi where appropriate. And point out that if we try to negate something that is cbi, it won't work, and the relationship between negating something ahead of time and prevention."
 

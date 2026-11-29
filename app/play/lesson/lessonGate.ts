@@ -237,13 +237,18 @@ export function judgeGatedCall(
     }
 
     case 'requestOpponentAction':
-    case 'completeZoneSearch':
+    case 'completeZoneSearch': {
       // A card's ability that acts on the far seat's deck asks that seat
       // first, and the request is tidied away once its moves are sent. A
       // lesson is a solo game, so the server approves at once. The moves
-      // themselves are judged as moves.
-      if ((gate.menus ?? []).some((m) => m.items.includes('ability'))) return ALLOW;
+      // themselves are judged as moves. A lesson's 'ability' item only ever
+      // discards from the top of their deck: no other request, and the
+      // request is closed without shuffling their deck.
+      const abilityOpen = (gate.menus ?? []).some((m) => m.items.includes('ability'));
+      const fits = name === 'requestOpponentAction' ? args[0] === 'discard_deck_top' : args[1] !== true;
+      if (abilityOpen && fits) return ALLOW;
       return { allowed: false, denied: { kind: 'action', detail: name } };
+    }
 
     case 'reorderHand':
     case 'reorderLob': {
