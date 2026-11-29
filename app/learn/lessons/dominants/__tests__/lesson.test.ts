@@ -548,8 +548,10 @@ describe('dominants lesson: BaboonyTim\'s lines', () => {
     // Special Initiative, both ways.
     for (const id of ['their-chance-2', 'their-chance-3', 'your-chance-3']) expect(text(id), id).toMatch(/Special Initiative/);
     expect(text('your-chance-3')).toMatch(/Special Initiative allows only an enhancement, so not your Dominants/);
-    // What an enhancement cannot do to a Dominant, said exactly: an
-    // enhancement that discards an evil card can still take one (p. 18).
+    // What an enhancement cannot do to a Dominant, said exactly: "cannot be
+    // negated" bars interrupts, prevents and negates (p. 18), but an
+    // enhancement that says "Discard an evil card" can still take an evil
+    // Dominant, which is an evil card.
     for (const id of ['their-chance-2', 'your-chance-3']) {
       expect(text(id), id).toMatch(/no enhancement can interrupt or negate/);
       expect(text(id), id).not.toMatch(/touch/);
