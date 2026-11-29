@@ -117,11 +117,21 @@ describe('dominants lesson: the whole script', () => {
         if (id === 'their-chance-2') {
           // No interrupt or negate in their hand (nor anything else to play).
           expect([...held(model, OPPONENT, 'EE'), ...held(model, OPPONENT, 'GE')]).toEqual([]);
-          expect(namesIn(model, 'battle', OPPONENT)).toEqual([]);
+          // Said while the discard waits: Abishai is their only character in battle, and not gone yet.
+          expect(namesIn(model, 'battle', OPPONENT)).toEqual(['Abishai']);
+          expect(namesIn(model, 'territory', LEARNER)).toContain('Christian Martyr');
+        }
+        if (id === 'their-chance-3') {
+          expect(namesIn(model, 'battle', OPPONENT)).toEqual(['The Twelve-Fingered Giant']);
+          expect(namesIn(model, 'territory', LEARNER)).toContain('Angel of the Lord');
         }
         if (id === 'stalemate-3') {
           expect(totals(model)).toBe('10/10 v 6/12');
           // A stalemate in which they played last: the initiative is the learner's.
+          // The model does not record who played last, so the test says so
+          // (the Giant's block); the real table stamps it when the blocker
+          // enters battle, and the banner was seen to read "Initiative: You
+          // (stalemate)" in a browser.
           expect(initiative(model, OPPONENT)).toEqual({ kind: 'initiative', seat: String(LEARNER), reason: 'stalemate' });
           // No good enhancement to break it: Angel of the Lord is the answer.
           expect(held(model, LEARNER, 'GE')).toEqual([]);

@@ -184,6 +184,16 @@ describe('dominants lesson: the decks', () => {
     const end = scriptAt(lesson, lesson.steps.length);
     expect(end.decks[0].at(-1)?.name).toBe('Ruthless');
     expect(end.decks[1].at(-1)?.name).toBe('Come and Fight');
+    // Each is in play, not in its deck, when its step begins: the table counts
+    // an underdeck as done once the card is in its deck, so one never drawn
+    // would pass for done. And a Bottom of Deck step's goal is that very card
+    // in that deck, which is what the script's idea of the deck assumes.
+    for (const [id, , seat, name] of underdecked as Array<[string, string, 0 | 1, string]>) {
+      const i = ids.indexOf(id);
+      expect(scriptAt(lesson, i).decks[seat].map((c) => c.name), id).not.toContain(name);
+      const s = step(id);
+      if (s.kind === 'do') expect(s.expect, id).toEqual([{ type: 'cardInZone', card: { seat, name }, zone: 'deck', seat }]);
+    }
   });
 });
 
@@ -468,7 +478,7 @@ describe('dominants lesson: BaboonyTim\'s lines', () => {
   it('teach when to hold Son of God, and why it waits until after the battle', () => {
     expect(text('hold-son-of-god')).toMatch(/Under its picture it says: Rescue a Lost Soul/);
     expect(text('hold-son-of-god')).toMatch(/keep it for the winning soul/);
-    expect(text('plan-5')).toMatch(/This is why you held Son of God/);
+    expect(text('plan-5')).toMatch(/Holding Son of God pays off/);
     expect(text('plan-5')).toMatch(/Son of God would be that battle's rescue/);
     expect(text('copy')).toMatch(/New Jerusalem copies Son of God, on top of your discard pile: Rescue a Lost Soul/);
   });

@@ -490,12 +490,23 @@ export const dominantsLesson: Lesson = {
       ],
     },
     {
+      // Said before Abishai goes: Special Initiative comes while the discard
+      // waits (REG 11.1 p. 122), as it does for the learner on turn 3.
+      id: 'their-chance-2',
+      kind: 'say',
+      banner: THEIR_ONE_CHANCE,
+      bubbles: [
+        tim('happy', 'You aim it at Abishai. That would leave them nobody in battle, so they have Special Initiative.', atBanner, abishai),
+        tim('happy', 'But Special Initiative cannot help them: no interrupt or negate can touch a Dominant.', atBanner),
+      ],
+    },
+    {
       // Either discard pile is allowed: on a phone the learner's own side is
       // offered first, and a discarded card goes to its owner's pile anyway.
       id: 'discard-abishai',
       kind: 'do',
       leavesBattleByAbility: [abishai],
-      bubble: tim('question', "You choose its target. Discard Abishai: put him in your opponent's discard pile.", atCard(abishai)),
+      bubble: tim('question', "Discard Abishai: put him in your opponent's discard pile.", atCard(abishai)),
       allow: {
         moves: [
           { card: abishai, from: theirBattleSide, to: theirDiscard },
@@ -507,15 +518,6 @@ export const dominantsLesson: Lesson = {
         "Not quite. Put Abishai in your opponent's discard pile.",
         "A discarded card goes to its owner's pile. Put Abishai in your opponent's.",
         "Try again. Abishai, from the battle to your opponent's discard pile.",
-      ],
-    },
-    {
-      id: 'their-chance-2',
-      kind: 'say',
-      banner: THEIR_ONE_CHANCE,
-      bubbles: [
-        tim('happy', 'That leaves them nobody in battle, so they have Special Initiative.', atBanner),
-        tim('happy', 'But Special Initiative cannot help them: no interrupt or negate can touch a Dominant.', atBanner),
       ],
     },
     {
@@ -607,6 +609,14 @@ export const dominantsLesson: Lesson = {
       ],
     },
     {
+      id: 'their-chance-3',
+      kind: 'say',
+      banner: THEIR_ONE_CHANCE,
+      bubbles: [
+        tim('happy', 'You aim it at the Giant. They have Special Initiative again, and again it cannot answer a Dominant.', atBanner, giant),
+      ],
+    },
+    {
       id: 'discard-giant',
       kind: 'do',
       leavesBattleByAbility: [giant],
@@ -622,14 +632,6 @@ export const dominantsLesson: Lesson = {
         "Not quite. Put The Twelve-Fingered Giant in your opponent's discard pile.",
         "A discarded card goes to its owner's pile. Put the Giant in your opponent's.",
         "Try again. The Twelve-Fingered Giant, from the battle to your opponent's discard pile.",
-      ],
-    },
-    {
-      id: 'their-chance-3',
-      kind: 'say',
-      banner: THEIR_ONE_CHANCE,
-      bubbles: [
-        tim('happy', 'They have Special Initiative again, and again it cannot answer a Dominant.', atBanner),
       ],
     },
     {
@@ -842,7 +844,7 @@ export const dominantsLesson: Lesson = {
       id: 'plan-5',
       kind: 'say',
       bubbles: [
-        tim('happy', 'This is why you held Son of God. With New Jerusalem after it, it rescues two souls.', undefined, sonOfGod),
+        tim('happy', 'Holding Son of God pays off: with New Jerusalem after it, it rescues two souls.', undefined, sonOfGod),
         tim('happy', 'You need three: a battle for one, then Son of God and New Jerusalem for two.', undefined, sonOfGod),
         tim('happy', "Played in your battle, Son of God would be that battle's rescue. After it, it rescues a soul of its own.", undefined, sonOfGod),
       ],
