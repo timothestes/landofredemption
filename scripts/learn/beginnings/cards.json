@@ -1380,6 +1380,76 @@
     }
   },
   {
+    "key": "jacob",
+    "source": { "imgFile": "040-Jacob", "crop": { "x": 34, "y": 48, "w": 280, "h": 256 }, "whole": { "x": 28, "y": 46, "w": 290, "h": 265 }, "keyline": false },
+    "data": {
+      "name": "Jacob", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 10, "toughness": 10, "identifiers": ["Patriarch"], "reference": "Genesis 32:28",
+      "scripture": "And he said, Thy name shall be called no more Jacob, but Israel: for as a prince hast thou power with God and with men, and hast prevailed.",
+      "artistCredit": "Jamison Services, Inc."
+    }
+  },
+  {
+    "key": "abraham",
+    "source": { "imgFile": "Faith_of_Abraham_(UL)", "crop": { "x": 33, "y": 50, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Abraham", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 8, "toughness": 8, "identifiers": ["Patriarch"], "reference": "Genesis 15:6",
+      "scripture": "And he believed in the Lord; and he counted it to him for righteousness.",
+      "artistCredit": "Jeff Anderson"
+    }
+  },
+  {
+    "key": "isaac",
+    "source": { "imgFile": "Faith_of_Isaac_(CoW)", "crop": { "x": 80, "y": 43, "w": 238, "h": 218 }, "whole": { "x": 28, "y": 43, "w": 291, "h": 261 }, "keyline": false },
+    "data": {
+      "name": "Isaac", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 6, "toughness": 6, "identifiers": ["Patriarch"], "reference": "Genesis 26:24",
+      "scripture": "And the Lord appeared unto him the same night, and said, I am the God of Abraham thy father: fear not, for I am with thee, and will bless thee, and multiply thy seed for my servant Abraham's sake.",
+      "artistCredit": "Artist Unknown"
+    }
+  },
+  {
+    "key": "jacobs-ladder",
+    "source": { "imgFile": "014-Jacobs-Ladder", "crop": { "x": 42, "y": 62, "w": 268, "h": 245 }, "whole": { "x": 31, "y": 50, "w": 288, "h": 260 }, "keyline": false },
+    "data": {
+      "name": "Jacob's Ladder", "cardType": ["GE"], "alignment": "Good", "brigades": ["Blue"],
+      "strength": 4, "toughness": 4, "reference": "Genesis 28:12",
+      "scripture": "And he dreamed, and behold a ladder set up on the earth, and the top of it reached to heaven: and behold the angels of God ascending and descending on it.",
+      "artistCredit": "Artist Unknown"
+    }
+  },
+  {
+    "key": "esau",
+    "source": { "imgFile": "Esau_(Pa)", "crop": { "x": 44, "y": 50, "w": 243, "h": 222 } },
+    "data": {
+      "name": "Esau", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 12, "toughness": 12, "identifiers": ["Edomite"], "reference": "Genesis 27:41",
+      "scripture": "And Esau hated Jacob because of the blessing wherewith his father blessed him: and Esau said in his heart, The days of mourning for my father are at hand; then will I slay my brother Jacob.",
+      "artistCredit": "Youth Life Creations, Inc."
+    }
+  },
+  {
+    "key": "laban",
+    "source": { "imgFile": "Laban_(F)", "crop": { "x": 33, "y": 62, "w": 280, "h": 256 } },
+    "data": {
+      "name": "Laban", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 6, "toughness": 12, "identifiers": ["Syrian"], "reference": "Genesis 31:23",
+      "scripture": "And he took his brethren with him, and pursued after him seven days' journey; and they overtook him in the mount Gilead.",
+      "artistCredit": "Artist Unknown"
+    }
+  },
+  {
+    "key": "esaus-anger",
+    "source": { "imgFile": "043-Deceit-and-Vengeance-R", "crop": { "x": 30, "y": 70, "w": 257, "h": 235 }, "whole": { "x": 28, "y": 43, "w": 291, "h": 264 }, "keyline": false },
+    "data": {
+      "name": "Esau's Anger", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Brown"],
+      "strength": 3, "toughness": 3, "reference": "Genesis 27:42",
+      "scripture": "And these words of Esau her elder son were told to Rebekah: and she sent and called Jacob her younger son, and said unto him, Behold, thy brother Esau, as touching thee, doth comfort himself, purposing to kill thee.",
+      "artistCredit": "Jim Padgett"
+    }
+  },
+  {
     "key": "son-of-god-negate",
     "source": { "imgFile": "Son_of_God_(I)", "crop": { "x": 43, "y": 82, "w": 258, "h": 236 }, "whole": { "x": 35, "y": 49, "w": 273, "h": 271 }, "keyline": false },
     "data": {

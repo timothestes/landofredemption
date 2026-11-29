@@ -128,6 +128,9 @@ export const LINE_ICONS = {
   /** The shield under the corner box of a weapon, and of a warrior. */
   weapon: { char: '\uE004', src: '/filter-icons/Weapon-Class.png', alt: 'weapon icon' },
   warrior: { char: '\uE005', src: '/filter-icons/Warrior-Class.png', alt: 'warrior icon' },
+  /** The corner box of a good Dominant (a lamb) and of an evil one (a grim reaper). */
+  goodDominant: { char: '\uE006', src: '/filter-icons/Good Dominant.png', alt: 'lamb icon' },
+  evilDominant: { char: '\uE007', src: '/filter-icons/Evil Dominant.png', alt: 'grim reaper icon' },
 } as const;
 
 /** One speech bubble: one or two short sentences. */
@@ -271,6 +274,14 @@ export type OpponentAction =
    * lesson test checks): the script's idea of each deck drops them.
    */
   | { type: 'fromDeck'; cards: CardRef[]; to: 'hand' | 'discard' }
+  /**
+   * Puts a card in play on the bottom of its owner's deck, to act out an
+   * underdeck the opponent carries out (Pillar of Fire on the learner's
+   * enhancement). Either seat's card. The script's idea of that deck takes
+   * the card at its bottom from the next step on, as it does for a card the
+   * learner sends there with the card menu.
+   */
+  | { type: 'underdeck'; card: CardRef }
   /** The opponent attacked and won: the learner now chooses a soul to give up. */
   | { type: 'claimBattle' }
   /**
@@ -368,7 +379,7 @@ export interface OpponentStep extends StepBase {
 export interface CompleteStep extends StepBase {
   kind: 'complete';
   bubble: Bubble;
-  /** What the lesson covered, in a few words each: three or four, shown on one line. */
+  /** What the lesson covered, in a few words each: three to five, shown on one line. */
   learned: string[];
   /** One line on how a real game differs. */
   note?: string;

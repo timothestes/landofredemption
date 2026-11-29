@@ -11,6 +11,7 @@
 
 import { toLessonList, toPlannedList, type LessonInfo, type LessonLevel, type PlannedLessonInfo } from '../lessonList';
 import { bandAndNegateLesson } from './bandAndNegate/lesson';
+import { dominantsLesson } from './dominants/lesson';
 import { firstBattleLesson } from './firstBattle/lesson';
 import { interruptAndPreventLesson } from './interruptAndPrevent/lesson';
 import type { Lesson } from './types';
@@ -57,7 +58,13 @@ export const COURSE: ReadonlyArray<LessonEntry | PlannedEntry> = [
     minutes: 14,
     level: 'beginner',
   },
-  { title: 'Dominants', teaches: 'Cards either player can play at any time, and when to hold Son of God', level: 'beginner' },
+  {
+    lesson: dominantsLesson,
+    title: 'Dominants',
+    teaches: 'Cards either player can play at any time, and when to hold Son of God',
+    minutes: 12,
+    level: 'beginner',
+  },
   { title: 'Lost Souls', teaches: 'Bringing Lost Souls out, guarding them, and souls with abilities', level: 'beginner' },
   { title: 'Protect', teaches: 'Characters that cannot be touched, and the ways around them', level: 'intermediate' },
   { title: 'Fortresses, Artifacts and the Reserve', teaches: 'Cards that stay in play, and the cards set aside before the game', level: 'intermediate' },

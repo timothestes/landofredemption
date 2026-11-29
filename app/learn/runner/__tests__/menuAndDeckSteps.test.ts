@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Lesson, LessonCard, LessonCardType, Step } from '../../lessons/types';
 import { expectedDeck, findCard, runLesson, startProgress, type RunnerOutput } from '../lessonRunner';
+import { runOpponentAction } from '../opponentDriver';
 import { createTableModel, type TableModel } from '../tableModel';
 import { playLesson } from './playLesson';
 
@@ -179,7 +180,8 @@ describe('cards the script takes out of a deck', () => {
     expect([top1, top2].map((r) => at(model, r).zone)).toEqual(['hand', 'hand']);
     expect([next1, next2].map((r) => at(model, r).zone)).toEqual(['discard', 'discard']);
     const markIndex = lesson.steps.findIndex((s) => s.id === 'mark');
-    expect(expectedDeck(lesson, markIndex, 1)).toEqual(['Deep']);
+    // Benaiah, sent under the deck from the card menu, is at its bottom.
+    expect(expectedDeck(lesson, markIndex, 1)).toEqual(['Deep', 'Benaiah']);
   });
 
   it('plays the whole lesson with nothing to put right', async () => {
@@ -221,6 +223,88 @@ describe('a step with no hint', () => {
   });
 });
 
+// The fourth lesson's Pillar of Fire: the opponent's script puts one of the
+// learner's cards in battle on the bottom of the learner's deck.
+describe('a card the script puts under a deck', () => {
+  const LONE = card('Lone', 'Hero', '8', '8');
+  const lone = { seat: 1, name: LONE.name } as const;
+  const scripted: Lesson = {
+    id: 'underdeck',
+    learnerSeat: 0,
+    firstSeat: 1,
+    seats: [
+      { displayName: 'You', deck: [TALL, BRICKS, FILLER_1, FILLER_2, DEEP], handSize: 2 },
+      { displayName: 'Opponent', deck: [LONE, TOP_1, TOP_2, NEXT_1, NEXT_2], handSize: 1 },
+    ],
+    stopped: { text: 'Stopped.', mood: 'sad' },
+    steps: [
+      { id: 'attack', kind: 'opponent', phase: 'battle', actions: [{ type: 'attack', hero: lone }] },
+      {
+        id: 'block',
+        kind: 'do',
+        bubble: { text: 'Block with Tall.', mood: 'question' },
+        allow: { moves: [{ card: tall, from: { zone: 'hand', seat: 0 }, to: { zone: 'battle', seat: 0 } }] },
+        expect: [{ type: 'cardInBattle', card: tall, side: 0 }],
+        notThatOne: ['Tall.'],
+      },
+      {
+        id: 'bricks',
+        kind: 'do',
+        bubble: { text: 'Play Bricks.', mood: 'question' },
+        allow: { moves: [{ card: bricks, from: { zone: 'hand', seat: 0 }, to: { zone: 'battle', seat: 0 } }] },
+        expect: [{ type: 'cardInBattle', card: bricks, side: 0 }],
+        notThatOne: ['Bricks.'],
+      },
+      { id: 'under', kind: 'opponent', actions: [{ type: 'underdeck', card: bricks }] },
+      {
+        id: 'after',
+        kind: 'do',
+        bubble: { text: 'Choose End Battle.', mood: 'question' },
+        allow: { controls: ['end-battle'] },
+        expect: [{ type: 'battle', state: 'none' }],
+        notThatOne: ['End Battle.'],
+      },
+      { id: 'done', kind: 'complete', bubble: { text: 'Done.', mood: 'happy' }, learned: [] },
+    ],
+  };
+
+  it('is sent once, as Bottom of Deck, and lands under the deck of the seat it was dealt to', async () => {
+    const { model, out } = await playTo(scripted, 'after');
+    const deck = model.cards().filter((c) => c.zone === 'deck' && c.ownerSeat === 0).sort((a, b) => a.zoneIndex - b.zoneIndex);
+    expect(deck.map((c) => c.def.name)).toEqual(['Filler One', 'Filler Two', 'Deep', 'Bricks']);
+    // Applied already: asking again sends nothing.
+    const step = scripted.steps.findIndex((s) => s.id === 'under');
+    const again = runLesson(scripted, { ...out.progress, stepIndex: step }, model.snapshot());
+    expect(again.next.kind).not.toBe('opponent');
+  });
+
+  it('is in the script\'s idea of that deck from the next step on, so nothing is put right', async () => {
+    const under = scripted.steps.findIndex((s) => s.id === 'under');
+    expect(expectedDeck(scripted, under, 0)).toEqual(['Filler One', 'Filler Two', 'Deep']);
+    expect(expectedDeck(scripted, under + 1, 0)).toEqual(['Filler One', 'Filler Two', 'Deep', 'Bricks']);
+    const model = createTableModel(scripted);
+    const { out, trace } = await playLesson(scripted, model, {
+      // A stray draw before every learner step is put back on top, under-decked card and all.
+      fumble: (o) => {
+        const names = model.cards().filter((c) => c.zone === 'deck' && c.ownerSeat === 0).sort((a, b) => a.zoneIndex - b.zoneIndex).map((c) => c.def.name);
+        expect(names, o.stepId ?? '').toEqual(expectedDeck(scripted, o.progress.stepIndex, 0));
+        model.draw(0, 1);
+      },
+    });
+    expect(out.status).toBe('complete');
+    expect(trace.filter((t) => t.next.kind === 'repair' && t.next.repairs.some((r) => r.type !== 'toTopOfDeck'))).toEqual([]);
+  });
+
+  it('turns into one call of the card menu\'s Bottom of Deck', async () => {
+    const model = createTableModel(scripted);
+    const id = at(model, bricks).id;
+    const calls: string[] = [];
+    const result = await runOpponentAction({ type: 'underdeck', cardId: id }, { ...model, moveCardToBottomOfDeck: async (cardId: string) => { calls.push(cardId); } });
+    expect(result).toEqual({ status: 'done' });
+    expect(calls).toEqual([id]);
+  });
+});
+
 describe("a card's own ability, chosen from its menu", () => {
   // The script's "discard the next two" done instead by the learner, from
   // Tall's menu, as Cruel Taskmaster's ability is in the third lesson.
@@ -247,7 +331,7 @@ describe("a card's own ability, chosen from its menu", () => {
 
   it("drops the cards from the script's deck, and plays through with nothing to put right", async () => {
     const markIndex = fromMenu.steps.findIndex((s) => s.id === 'mark');
-    expect(expectedDeck(fromMenu, markIndex, 1)).toEqual(['Deep']);
+    expect(expectedDeck(fromMenu, markIndex, 1)).toEqual(['Deep', 'Benaiah']);
     const model = createTableModel(fromMenu);
     const { out, trace } = await playLesson(fromMenu, model);
     expect(out.status).toBe('complete');

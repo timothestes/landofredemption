@@ -413,6 +413,18 @@ function takenFromDecks(step: Step | undefined): Array<{ seat: Seat; names: Set<
 }
 
 /**
+ * Cards sent to the bottom of their owner's deck during this step: by the
+ * script (`underdeck`), or by the learner choosing Bottom of Deck from a card
+ * menu. Each goes under its home seat's deck, in the order the step names them.
+ */
+function underdeckedIn(step: Step | undefined): CardRef[] {
+  if (!step) return [];
+  if (step.kind === 'opponent') return step.actions.flatMap((a) => (a.type === 'underdeck' ? [a.card] : []));
+  if (step.kind === 'do') return (step.allow.menu ?? []).filter((m) => m.item === 'bottom-of-deck').map((m) => m.card);
+  return [];
+}
+
+/**
  * Where the script has the turn and the decks when a step begins. The deal
  * and the draws are fixed by the lesson, so this needs no table.
  */
@@ -427,6 +439,11 @@ export function scriptAt(lesson: Lesson, stepIndex: number): ScriptState {
     const past = lesson.steps[i];
     decks[learner] = afterDraw(decks[learner], abilityDraws(past));
     for (const { seat, names } of takenFromDecks(past)) decks[seat] = decks[seat].filter((c) => !names.has(c.name));
+    // Before the next turn's draw: a step can underdeck a card and end the turn.
+    for (const ref of underdeckedIn(past)) {
+      const card = lesson.seats[ref.seat].deck.find((c) => c.name === ref.name);
+      if (card) decks[ref.seat] = [...decks[ref.seat], card];
+    }
     if (!endsTurn(past)) continue;
     turnSeat = other(turnSeat);
     decks[turnSeat] = afterDraw(decks[turnSeat], TURN_DRAW);
@@ -697,6 +714,10 @@ function resolveAction(lesson: Lesson, action: OpponentAction, table: TableSnaps
       const seat = action.cards[0]?.seat;
       return left.length > 0 && seat !== undefined ? { type: 'fromDeck', cardIds: left, toZone: action.to, seat } : null;
     }
+    case 'underdeck': {
+      const cardId = id(action.card);
+      return cardId ? { type: 'underdeck', cardId } : null;
+    }
     case 'claimBattle':
     case 'concedeBattle':
     case 'setPhase':
@@ -744,6 +765,11 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
       return zoneOf(action.soul) === 'land-of-redemption';
     case 'fromDeck':
       return action.cards.every((ref) => zoneOf(ref) === action.to);
+    case 'underdeck': {
+      // The table always puts it under the deck of the seat it was dealt to.
+      const c = cards.get(refKey(action.card.seat, action.card.name));
+      return !!c && c.zone === 'deck' && c.ownerSeat === c.homeSeat;
+    }
     case 'claimBattle':
       return table.battleState !== 'active';
     case 'concedeBattle':
