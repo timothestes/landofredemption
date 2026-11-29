@@ -56,28 +56,32 @@
 //   - Prevent: "A prevent effect stops an ability, or effects of the ability,
 //     from activating or reactivating"; it is ongoing, and one with a limited
 //     number of targets lasts until it reaches its limit or the phase ends
-//     (Prevent, p. 66).
+//     (Prevent, p. 64).
 //   - Interrupt: it "temporarily undoes and suspends" the abilities it
 //     interrupts while its paired effects activate; then they "attempt to
 //     reactivate", unless negated, prevented or redirected meanwhile, or the
 //     card left play, or an enhancement's character is no longer in battle
-//     (Interrupt, p. 55). "Interrupt the battle" takes in the abilities on the
+//     (Interrupt, p. 56). "Interrupt the battle" takes in the abilities on the
 //     last card the opponent played in the battle.
 //   - Negate made ahead of time: "A negate effect also prevents targeted
 //     abilities from ever being able to activate ... A negate effect that
 //     prevents uncompleted abilities from activating is ongoing, as a
-//     prevent" (Negate, p. 57).
+//     prevent" (Negate, p. 58).
 //   - Cannot be prevented: unaffected by a prevent or negate "activated before
 //     the card ... is played". Cannot be interrupted: unaffected by an
 //     interrupt or negate "activated after the card ... is played". Cannot be
 //     negated: unaffected by any; "All abilities on Dominants are cannot be
-//     negated" (Modifier Listing, p. 16-18).
+//     negated" (Modifier Listing, p. 17-19). Both are timed from when the
+//     card is played, and a character is played when it is put in battle
+//     or a territory (Play, p. 116; Activate, p. 91): Raiders, negated by
+//     the Jawbone before it blocked, would have been saved by "cannot be
+//     prevented", not "cannot be interrupted" (the site owner, 2026-11-28).
 //   - Special Initiative: when an opponent's ability would leave a player with
 //     no character in battle, that player may play an enhancement that
 //     interrupts or negates it; if the interrupt's paired effects do not stop
-//     it, it completes (Special Initiative, p. 121).
+//     it, it completes (Special Initiative, p. 122).
 //   - Bounce: "A bounce effect moves a card from the playing surface to its
-//     owner's hand" (Bounce, p. 27).
+//     owner's hand" (Bounce, p. 30).
 //   - A weapon may be equipped to a warrior in the Preparation Phase, which
 //     does not use it; its ability activates when the warrior enters battle
 //     carrying it (Preparation Phase, p. 117; Weapon, p. 128; Used By, p. 127).
@@ -572,7 +576,7 @@ export const interruptAndPreventLesson: Lesson = {
     {
       // Before Benaiah goes (the site owner, 2026-11-28: "we shouldn't
       // underdeck them without their ability to respond in special
-      // initiative"). The removal waits while they have it (p. 121).
+      // initiative"). The removal waits while they have it (p. 122).
       id: 'their-chance',
       kind: 'say',
       banner: THEIR_ONE_CHANCE,
@@ -942,7 +946,7 @@ export const interruptAndPreventLesson: Lesson = {
     {
       // Their hero, not the Stones (the site owner, 2026-11-28): with Asahel
       // gone the paused Stones have no character in battle to use them, so
-      // they cannot come back (Interrupt, p. 55, condition 3).
+      // they cannot come back (Interrupt, p. 56, condition 3).
       id: 'read-target',
       kind: 'say',
       banner: PAUSED,
@@ -1306,7 +1310,11 @@ export const interruptAndPreventLesson: Lesson = {
       bubbles: [
         tim('happy', 'The ability of Philistine Raiders would happen now. But the Jawbone negated it first, so it never starts.', atCard(raiders)),
         tim('happy', 'A negate made before an ability starts works just like a prevent. Remember Prayer at Mizpeh?', atCard(raiders), jawbone),
-        tim('happy', 'Had Raiders said cannot be interrupted, the Jawbone could not have touched it.', atCard(raiders)),
+        // Corrected on the site owner's review, 2026-11-28: the negate came
+        // before Raiders was played into battle, so only "cannot be
+        // prevented" would have saved it.
+        tim('happy', 'So had Raiders said cannot be prevented, the Jawbone could not have stopped it.', atCard(raiders)),
+        tim('happy', 'Cannot be interrupted would not help. The Jawbone came before Raiders went into battle, not after.', atCard(raiders)),
       ],
     },
     {
