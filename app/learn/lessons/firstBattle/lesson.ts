@@ -487,6 +487,9 @@ export const firstBattleLesson: Lesson = {
       bubbles: [
         tim('sad', 'Goliath is 12 / 12 and Samson is 10 / 10. Right now Samson is losing.', atTotals, goliath),
         tim('happy', 'You are losing, so this time the initiative is yours: you may play an enhancement.', atBanner),
+        // Before the line that rings Strength: from that line on the learner
+        // may play it at once, and the rest of this step is skipped.
+        tim('happy', "A card's brigade is the colour of the box in its top-left corner, not its border. Samson's box is gold.", atCard(samson)),
         tim('happy', `You hold a good enhancement ${GOOD_ENH} called Strength. It adds 4 / 4 to a character of the same brigade, or colour.`, atCard(strength)),
       ],
     },

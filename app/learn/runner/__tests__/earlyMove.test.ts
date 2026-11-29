@@ -88,6 +88,10 @@ async function settle(model: TableModel, progress: LessonProgress, script: Lesso
 /** The learner taps Next. */
 const tapNext = (model: TableModel, out: RunnerOutput) => settle(model, nextBubble(lesson, out.progress));
 
+/** From the first line of `losing`, Next to the line that rings Strength (its fourth). */
+const strengthLine = async (model: TableModel, first: RunnerOutput) =>
+  tapNext(model, await tapNext(model, await tapNext(model, first)));
+
 describe('a move made early: the card Tim has just ringed', () => {
   it('Strength: live from the bubble that rings it, and playing it skips the instruction', async () => {
     const { model, out: first } = await playTo('losing');
@@ -96,9 +100,14 @@ describe('a move made early: the card Tim has just ringed', () => {
     const second = await tapNext(model, first);
     expect(second.highlight).toEqual({ kind: 'battleBanner' });
     expect(second.gate).toEqual(NOTHING);
+    // "A card's brigade is the colour of the box …": Samson is ringed, but he
+    // is not the card to move, so this must-read line still opens nothing.
+    const brigade = await tapNext(model, second);
+    expect(brigade.highlight).toMatchObject({ kind: 'card', card: samson });
+    expect(brigade.gate).toEqual(NOTHING);
 
     // "You hold an enhancement called Strength."
-    const third = await tapNext(model, second);
+    const third = await tapNext(model, brigade);
     expect(third).toMatchObject({ stepId: 'losing', status: 'say', next: { kind: 'wait' } });
     expect(third.highlight).toMatchObject({ kind: 'card', card: strength });
     expect(third.tutor).toMatchObject({ showNext: true });
@@ -163,7 +172,7 @@ describe('a move made early: the card Tim has just ringed', () => {
 
   it('a different card moved early still goes back, and the ringed one stays live', async () => {
     const { model, out: first } = await playTo('losing');
-    const third = await tapNext(model, await tapNext(model, first));
+    const third = await strengthLine(model, first);
     expect(third.gate).toEqual(intoBattle(model, strength));
 
     // Honey from a Lion is in the same hand, and is not the card Tim means.
@@ -179,14 +188,14 @@ describe('a move made early: the card Tim has just ringed', () => {
     expect(repair.gate).toEqual(NOTHING);
 
     const after = await settle(model, third.progress);
-    expect(after).toMatchObject({ stepId: 'losing', progress: { bubbleIndex: 2, missCount: 0 } });
+    expect(after).toMatchObject({ stepId: 'losing', progress: { bubbleIndex: 3, missCount: 0 } });
     expect(at(model, honey).zone).toBe('hand');
     expect(after.gate).toEqual(intoBattle(model, strength));
   });
 
   it('the ringed card put somewhere else goes back too', async () => {
     const { model, out: first } = await playTo('losing');
-    const third = await tapNext(model, await tapNext(model, first));
+    const third = await strengthLine(model, first);
     await model.moveCard(at(model, strength).id, 'discard', '', '', 0);
     const after = await settle(model, third.progress);
     expect(after.stepId).toBe('losing');
@@ -196,7 +205,7 @@ describe('a move made early: the card Tim has just ringed', () => {
 
   it('slides an early card dropped on the wrong half of the battle over, then moves on', async () => {
     const { model, out: first } = await playTo('losing');
-    const third = await tapNext(model, await tapNext(model, first));
+    const third = await strengthLine(model, first);
     await model.moveCard(at(model, strength).id, 'battle', '0.1', '0.05', null);
 
     const repair = runLesson(lesson, third.progress, model.snapshot());
@@ -214,7 +223,7 @@ describe('a move made early: the card Tim has just ringed', () => {
   // further out, drawn over him (the site owner, 2026-11-28).
   it('settles an early card dropped on top of the Hero onto him, a little further out, then moves on', async () => {
     const { model, out: first } = await playTo('losing');
-    const third = await tapNext(model, await tapNext(model, first));
+    const third = await strengthLine(model, first);
     const hero = at(model, samson);
     await model.moveCard(at(model, strength).id, 'battle', String(hero.posX), '0.12', null);
 
@@ -290,9 +299,9 @@ describe('a move made early: the card Tim has just ringed', () => {
       resumeProgress(lesson, game, parseSavedPosition(JSON.stringify(toSavedPosition(lesson, game, progress, 1000))))!;
 
     const { model, out: first } = await playTo('losing');
-    const third = await tapNext(model, await tapNext(model, first));
+    const third = await strengthLine(model, first);
     const again = runLesson(lesson, reload(third.progress), model.snapshot());
-    expect(again).toMatchObject({ stepId: 'losing', progress: { bubbleIndex: 2 }, next: { kind: 'wait' } });
+    expect(again).toMatchObject({ stepId: 'losing', progress: { bubbleIndex: 3 }, next: { kind: 'wait' } });
     expect(again.gate).toEqual(intoBattle(model, strength));
 
     await learnerActs(model, again.gate);
