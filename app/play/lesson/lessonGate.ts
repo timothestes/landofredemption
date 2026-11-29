@@ -69,11 +69,12 @@ export interface LessonGate {
    *  passed straight through; an unknown name simply enables nothing. */
   controls: readonly string[];
   /** Cards whose menu (right-click, or press and hold on touch) may be
-   *  opened, and the items that work in it ('bottom-of-deck', 'negated');
-   *  every other item is shown dimmed and does nothing. A menu on any other
-   *  card is closed again. An item's effect still has to pass the gate: a
-   *  'bottom-of-deck' item comes with a move to the deck in `moves`, and a
-   *  'negated' one with its note in `notes`. Absent: no menus. */
+   *  opened, and the items that work in it ('bottom-of-deck', 'negated',
+   *  'ability'); every other item is shown dimmed and does nothing. A menu on
+   *  any other card is closed again. An item's effect still has to pass the
+   *  gate: a 'bottom-of-deck' item comes with a move to the deck in `moves`, a
+   *  'negated' one with its note in `notes`, and an 'ability' one with the
+   *  moves the ability makes. Absent: no menus. */
   menus?: readonly { cardId: string; items: readonly string[] }[];
   /** Notes the learner may write on a card (compared trimmed, ignoring
    *  case). Absent: none. */
@@ -234,6 +235,15 @@ export function judgeGatedCall(
       if ((gate.notes ?? []).some((n) => n.cardId === cardId && sameNote(n.text, text))) return ALLOW;
       return { allowed: false, denied: { kind: 'menu', cardId, detail: 'note' } };
     }
+
+    case 'requestOpponentAction':
+    case 'completeZoneSearch':
+      // A card's ability that acts on the far seat's deck asks that seat
+      // first, and the request is tidied away once its moves are sent. A
+      // lesson is a solo game, so the server approves at once. The moves
+      // themselves are judged as moves.
+      if ((gate.menus ?? []).some((m) => m.items.includes('ability'))) return ALLOW;
+      return { allowed: false, denied: { kind: 'action', detail: name } };
 
     case 'reorderHand':
     case 'reorderLob': {

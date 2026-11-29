@@ -391,13 +391,19 @@ function abilityDraws(step: Step | undefined): number {
   return step && step.kind === 'do' ? (step.draws ?? 0) : 0;
 }
 
-/** Cards the script takes out of a deck during this step (`fromDeck`), by seat. */
+/**
+ * Cards taken out of a deck during this step, by seat: by the script
+ * (`fromDeck`), or by a card's ability the learner chooses from its menu.
+ */
 function takenFromDecks(step: Step | undefined): Array<{ seat: Seat; names: Set<string> }> {
-  if (!step || step.kind !== 'opponent') return [];
+  if (!step) return [];
+  const lots =
+    step.kind === 'opponent' ? step.actions.flatMap((a) => (a.type === 'fromDeck' ? [a.cards] : []))
+      : step.kind === 'do' ? (step.allow.menu ?? []).flatMap((m) => (m.item === 'ability' && m.discards ? [m.discards] : []))
+      : [];
   const taken: Array<{ seat: Seat; names: Set<string> }> = [];
-  for (const a of step.actions) {
-    if (a.type !== 'fromDeck') continue;
-    for (const c of a.cards) {
+  for (const lot of lots) {
+    for (const c of lot) {
       const entry = taken.find((t) => t.seat === c.seat);
       if (entry) entry.names.add(c.name);
       else taken.push({ seat: c.seat, names: new Set([c.name]) });
@@ -798,6 +804,12 @@ function buildGate(step: DoStep, cards: CardIndex): LessonGate {
     if (existing) existing.items.push(m.item);
     else menus.push({ cardId: c.id, items: [m.item] });
     if (m.item === 'negated') notes.push({ cardId: c.id, text: 'Negated' });
+    // The moves the ability makes: the table sends them once its request to
+    // the far seat comes back approved (at once, in a lesson).
+    for (const ref of m.item === 'ability' ? (m.discards ?? []) : []) {
+      const d = cards.get(refKey(ref.seat, ref.name));
+      if (isAt(d, { zone: 'deck', seat: ref.seat })) moves.push({ cardId: d.id, cardName: d.name, to: [{ zone: 'discard', seat: ref.seat }] });
+    }
   }
   return { moves, controls: [...(step.allow.controls ?? [])], menus, notes };
 }

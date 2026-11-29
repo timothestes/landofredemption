@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getAbilitiesForCard } from '@/lib/cards/cardAbilities';
+import { abilityLabel, getAbilitiesForCard } from '@/lib/cards/cardAbilities';
 import { getLessonSetup } from '@/app/play/lesson/lessonHost';
 import { planSpeech } from '../../../components/baboonyTimMotion';
 import { scriptAt } from '../../../runner/lessonRunner';
@@ -129,12 +129,19 @@ describe('interrupt-and-prevent lesson: its cards', () => {
     const classOf = (name: string) => generated.find((row) => row.name === name)!.class;
     for (const name of ['Gideon', 'Samson', 'David']) expect(classOf(name), name).toBe('Warrior');
     for (const name of ["Ehud's Dagger", 'Shields of Gold', 'Jawbone of a Donkey', 'Egyptian Chariots', 'Sword']) expect(classOf(name), name).toBe('Weapon');
-    // "Taskmaster is not a warrior, so both weapons go with the battle."
+    // "Taskmaster is not a warrior, so both weapons are discarded after battle."
     expect(classOf('Cruel Taskmaster')).toBe('');
   });
 
-  it('have no right-click abilities registered under their names', () => {
-    for (const c of cards) expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
+  // Cruel Taskmaster alone: the learner chooses his ability from his menu.
+  it("have no right-click abilities registered under their names, but Cruel Taskmaster's", () => {
+    for (const c of cards) {
+      if (c.name === 'Cruel Taskmaster') continue;
+      expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
+    }
+    const [own] = getAbilitiesForCard('Cruel Taskmaster');
+    expect(getAbilitiesForCard('Cruel Taskmaster')).toHaveLength(1);
+    expect(abilityLabel(own)).toBe("Discard top 2 cards of opponent's deck");
   });
 });
 
@@ -182,9 +189,11 @@ describe('interrupt-and-prevent lesson: the decks', () => {
   it('take cards out of a deck only from its top, and never a Lost Soul', () => {
     const taken: string[][] = [];
     lesson.steps.forEach((step, i) => {
-      if (step.kind !== 'opponent') return;
-      for (const a of step.actions) {
-        if (a.type !== 'fromDeck') continue;
+      const lots =
+        step.kind === 'opponent' ? step.actions.flatMap((a) => (a.type === 'fromDeck' ? [{ to: a.to, cards: a.cards }] : []))
+          : step.kind === 'do' ? (step.allow.menu ?? []).flatMap((m) => (m.discards ? [{ to: 'discard', cards: m.discards }] : []))
+          : [];
+      for (const a of lots) {
         const seat = a.cards[0].seat;
         expect(a.cards.every((c) => c.seat === seat), step.id).toBe(true);
         const top = scriptAt(lesson, i).decks[seat].slice(0, a.cards.length);
@@ -195,7 +204,7 @@ describe('interrupt-and-prevent lesson: the decks', () => {
     });
     expect(taken).toEqual([
       ['opp-draws', 'hand', 'Eleazar', 'Sibbechai'],
-      ['taskmaster-takes', 'discard', 'Come and Fight', 'No Blacksmiths in Israel'],
+      ['taskmaster-ability', 'discard', 'Come and Fight', 'No Blacksmiths in Israel'],
     ]);
   });
 });
@@ -230,23 +239,26 @@ describe('interrupt-and-prevent lesson: the steps', () => {
   });
 
   // The card menu, introduced here (the site owner, 2026-11-28).
-  it('open the card menu twice: Bottom of Deck on turn 2, the "Negated" note on turn 7, each with the gesture hint', () => {
+  it('open the card menu three times: Bottom of Deck, Cruel Taskmaster\'s ability, the "Negated" note, each with the gesture hint', () => {
     const menus = lesson.steps.flatMap((s) =>
       s.kind === 'do' ? (s.allow.menu ?? []).map((m) => [s.id, m.card.name, m.from.zone, m.item, s.bubble.hint]) : [],
     );
     expect(menus).toEqual([
       ['underdeck', 'Benaiah', 'battle', 'bottom-of-deck', 'card-menu'],
+      ['taskmaster-ability', 'Cruel Taskmaster', 'battle', 'ability', 'card-menu'],
       ['negate-raiders', 'Philistine Raiders', 'territory', 'negated', 'card-menu'],
     ]);
     const hinted = lesson.steps.filter((s) => bubblesOf(s).some((b) => b.hint)).map((s) => s.id);
-    expect(hinted).toEqual(['underdeck', 'negate-raiders']);
+    expect(hinted).toEqual(['underdeck', 'taskmaster-ability', 'negate-raiders']);
     // Each line names the menu and the item, and the hint says how to open it.
-    for (const id of ['underdeck', 'negate-raiders']) {
+    for (const id of ['underdeck', 'taskmaster-ability', 'negate-raiders']) {
       const step = lesson.steps.find((s) => s.id === id)!;
       if (step.kind !== 'do') throw new Error('a do step');
       for (const line of [step.bubble.text, ...step.notThatOne]) expect(line, id).toMatch(/card menu/);
     }
     expect(text('underdeck')).toMatch(/choose Bottom of Deck/);
+    // The item as the menu words it (abilityLabel).
+    expect(text('taskmaster-ability')).toContain("choose Discard top 2 cards of opponent's deck");
     expect(text('negate-raiders')).toMatch(/choose Negated/);
   });
 
@@ -278,7 +290,7 @@ describe('interrupt-and-prevent lesson: the steps', () => {
   it('mark as an ability\'s effect exactly the steps where the opponent decides nothing', () => {
     const effects = lesson.steps.filter((s) => s.kind === 'opponent' && s.abilityEffect).map((s) => s.id);
     expect(effects).toEqual([
-      'sword-prevented', 'dagger-paused', 'opp-draws', 'pause-over', 'keep-dagger', 'taskmaster-takes',
+      'sword-prevented', 'dagger-paused', 'opp-draws', 'pause-over', 'keep-dagger',
       'stones-paused', 'bounced', 'after-bounce', 'opp-has-soul', 'equip-jawbone',
     ]);
     const effectTypes = ['setNote', 'moveCard', 'equip', 'arrange', 'fromDeck'];
@@ -383,7 +395,9 @@ describe('interrupt-and-prevent lesson: the steps', () => {
       ['draw-in-pause', 'Battle interrupted'],
       ['read-sword', 'Battle interrupted'],
       ['play-sword', 'Battle interrupted'],
-      ['discard-stones', 'Battle interrupted'],
+      ['read-target', 'Battle interrupted'],
+      ['sword-aims', 'Special Initiative: Opponent'],
+      ['discard-asahel', 'Battle interrupted'],
       ['opp-plays-bounce', 'Special Initiative: You'],
       ['read-bounce', 'Special Initiative: You'],
       ['bounced', 'Special Initiative: You'],
@@ -397,6 +411,7 @@ describe('interrupt-and-prevent lesson: the steps', () => {
     expect(lesson.steps.filter((s) => s.leavesBattleByAbility).map((s) => [s.id, s.leavesBattleByAbility!.map((r) => r.name)])).toEqual([
       ['underdeck', ['Benaiah']],
       ['discard-giant', ['The Twelve-Fingered Giant']],
+      ['discard-asahel', ['Asahel']],
       ['bounced', ['Deborah the Judge', 'Samson']],
     ]);
   });
@@ -511,7 +526,10 @@ describe('interrupt-and-prevent lesson: BaboonyTim\'s lines', () => {
     expect(text('prevented-stays')).toMatch(/its numbers still count/);
     expect(text('dagger-paused')).toMatch(/To interrupt is to pause/);
     expect(text('interrupt-lesson')).toMatch(/An interrupt is only a pause/);
-    expect(text('stones-gone')).toMatch(/left play in the pause, so their ability can never come back/);
+    // A paused enhancement whose character leaves battle never comes back (the
+    // site owner, 2026-11-28: discard their hero, not the Stones).
+    expect(text('read-target')).toMatch(/A paused enhancement cannot come back once its character has left the battle/);
+    expect(text('asahel-gone')).toMatch(/left battle in the pause, so the Stones played on him can never come back/);
     // Cannot be prevented: nothing played before it.
     expect(text('read-cbp')).toMatch(/no prevent played before it can stop it/);
     // Cannot be interrupted: nothing played after it, and a negate on it fails.
@@ -526,7 +544,12 @@ describe('interrupt-and-prevent lesson: BaboonyTim\'s lines', () => {
     expect(text('read-bounce')).toMatch(/To bounce a card is to send it back to its owner's hand/);
     expect(text('bounce-not-discard')).toMatch(/Bounced is not discarded/);
     // Special Initiative, named in the second lesson, used here.
-    for (const id of ['their-chance', 'dagger-aims', 'your-chance', 'read-bounce']) expect(text(id), id).toMatch(/Special Initiative/);
+    for (const id of ['their-chance', 'dagger-aims', 'your-chance', 'sword-aims', 'read-bounce']) expect(text(id), id).toMatch(/Special Initiative/);
+    // It comes before the card it would save goes, and takes an enhancement.
+    expect(ids.indexOf('their-chance')).toBeLessThan(ids.indexOf('underdeck'));
+    expect(ids.indexOf('sword-aims')).toBeLessThan(ids.indexOf('discard-asahel'));
+    expect(text('their-chance')).toMatch(/one chance to play an enhancement that interrupts or negates. A Dominant cannot be played then/);
+    expect(text('your-chance')).toMatch(/one chance to play an enhancement that interrupts or negates/);
   });
 
   // The site owner's turn 6 (2026-11-28): a band the learner cannot

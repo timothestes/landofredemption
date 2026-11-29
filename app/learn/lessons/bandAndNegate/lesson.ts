@@ -812,7 +812,7 @@ export const bandAndNegateLesson: Lesson = {
     {
       id: 'concede',
       kind: 'do',
-      bubble: tim('question', 'Asahel won, so say so. Choose Battle Lost.', atControl('battle-lost'), asahel),
+      bubble: tim('question', 'Asahel won. Choose Battle Lost.', atControl('battle-lost'), asahel),
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that. Choose Battle Lost, beside the battle zone.', 'Asahel won this battle. Choose Battle Lost to say so.'],

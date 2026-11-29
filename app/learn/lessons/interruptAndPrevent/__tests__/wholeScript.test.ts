@@ -113,11 +113,15 @@ describe('interrupt-and-prevent lesson: the whole script', () => {
           expect(held(model, LEARNER, 'EE')).toEqual(['Make Bricks']);
         }
         if (id === 'their-chance') {
-          // "They have no answer": no good enhancement or Dominant in their hand.
+          // "They have no answer": no good enhancement in their hand. Said
+          // while Benaiah is still in battle.
           expect(held(model, OPPONENT, 'GE')).toEqual([]);
           expect(held(model, OPPONENT, 'Dominant')).toEqual([]);
-          expect(namesIn(model, 'battle', OPPONENT)).toEqual(["Jashobeam's Spear"]);
+          expect(namesIn(model, 'battle', OPPONENT).sort()).toEqual(['Benaiah', "Jashobeam's Spear"]);
+        }
+        if (id === 'opp-loses-2') {
           // Benaiah went under the deck.
+          expect(namesIn(model, 'battle', OPPONENT)).toEqual(["Jashobeam's Spear"]);
           const deck = namesIn(model, 'deck', OPPONENT);
           expect(deck[deck.length - 1]).toBe('Benaiah');
         }
@@ -153,11 +157,18 @@ describe('interrupt-and-prevent lesson: the whole script', () => {
           // Egyptian Chariots is the learner's only evil enhancement here.
           expect(held(model, LEARNER, 'EE')).toEqual(['Egyptian Chariots']);
         }
-        if (id === 'stones-gone') {
-          expect(totals(model)).toBe('11/14 v 4/4');
-          expect(initiative(model)).toEqual(losing(OPPONENT));
-          // After the Stones they hold no good enhancement.
+        if (id === 'sword-aims') {
+          // "They hold no good enhancement that interrupts or negates": none at
+          // all after the Stones. Said while Asahel is still in battle.
           expect(held(model, OPPONENT, 'GE')).toEqual([]);
+          expect(namesIn(model, 'battle', OPPONENT).sort()).toEqual(['Asahel', 'Five Smooth Stones']);
+          expect(at(model, theirs('Five Smooth Stones')).note).toBe('Interrupted');
+        }
+        if (id === 'asahel-gone') {
+          // The Stones are left in battle with no character to use them.
+          expect(totals(model)).toBe('11/14 v 2/0');
+          expect(namesIn(model, 'battle', OPPONENT)).toEqual(['Five Smooth Stones']);
+          expect(namesIn(model, 'discard', OPPONENT)).toContain('Asahel');
         }
         if (id === 'numbers-5') {
           expect(totals(model)).toBe('14/14 v 2/3');
@@ -218,8 +229,8 @@ describe('interrupt-and-prevent lesson: the whole script', () => {
       expect([...bannerAt.get(step.id)!], step.id).toEqual([step.banner ?? null]);
     }
 
-    expect(defeated).toEqual(['Goliath', 'Asahel', 'Philistine Raiders']);
-    expect(byAbility).toEqual(['The Twelve-Fingered Giant', 'Deborah the Judge', 'Samson']);
+    expect(defeated).toEqual(['Goliath', 'Philistine Raiders']);
+    expect(byAbility).toEqual(['The Twelve-Fingered Giant', 'Asahel', 'Deborah the Judge', 'Samson']);
 
     expect(namesIn(model, 'land-of-redemption', LEARNER)).toEqual([
       'Lost Soul "Widow" [I Kings 17:12]',
