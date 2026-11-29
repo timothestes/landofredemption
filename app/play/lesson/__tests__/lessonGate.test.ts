@@ -192,6 +192,15 @@ describe('card menus and notes', () => {
     expect(gateMenuItems(abilityGate, '4')).toEqual(['ability']);
     expect(judgeGatedCall(abilityGate, 'requestOpponentAction', ['discard_deck_top', '{"count":2}'], v).allowed).toBe(true);
     expect(judgeGatedCall(abilityGate, 'completeZoneSearch', [9n], v).allowed).toBe(true);
+    expect(judgeGatedCall(abilityGate, 'completeZoneSearch', [9n, false], v).allowed).toBe(true);
+    // Only the discard the item sends: no other request, and no shuffle of
+    // their deck when the request is closed.
+    for (const other of ['shuffle_deck', 'draw_deck_top', 'discard_deck_bottom', 'look_deck_top', 'reveal_deck_top']) {
+      expect(denied(judgeGatedCall(abilityGate, 'requestOpponentAction', [other, '{"count":2}'], v)), other)
+        .toEqual({ kind: 'action', detail: 'requestOpponentAction' });
+    }
+    expect(denied(judgeGatedCall(abilityGate, 'completeZoneSearch', [9n, true], v)))
+      .toEqual({ kind: 'action', detail: 'completeZoneSearch' });
     // The moves the approved request sends: to the far seat's own pile.
     expect(judgeGatedCall(abilityGate, 'moveCardsBatch', ['["5","6"]', 'discard', undefined, '20', 'top-of-deck'], v).allowed).toBe(true);
     expect(judgeGatedCall(abilityGate, 'moveCardsBatch', ['["5","6","7"]', 'discard', undefined, '20', 'top-of-deck'], v).allowed).toBe(false);

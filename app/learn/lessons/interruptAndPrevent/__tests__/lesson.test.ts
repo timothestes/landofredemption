@@ -528,7 +528,7 @@ describe('interrupt-and-prevent lesson: BaboonyTim\'s lines', () => {
     expect(text('interrupt-lesson')).toMatch(/An interrupt is only a pause/);
     // A paused enhancement whose character leaves battle never comes back (the
     // site owner, 2026-11-28: discard their hero, not the Stones).
-    expect(text('read-target')).toMatch(/A paused enhancement cannot come back once its character has left the battle/);
+    expect(text('read-target')).toMatch(/A paused enhancement cannot come back once no character in battle can use it/);
     expect(text('asahel-gone')).toMatch(/left battle in the pause, so the Stones played on him can never come back/);
     // Cannot be prevented: nothing played before it.
     expect(text('read-cbp')).toMatch(/no prevent played before it can stop it/);
