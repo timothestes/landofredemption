@@ -68,13 +68,14 @@ export default async function Index(props: {
           file comes from the --hero-art variable in globals.css, so only the
           active theme's file downloads. The source plate is a crushed near-black
           render (grey 17-41/255): never filter it at runtime, rebuild the files.
-          From `md`: the figure fills the right of the band, faded in from the left.
+          From `md`: the figure fills the right of the band, faded in from the left
+          and from the top, so the cropped cape doesn't run into the nav's line.
           Below `md`: a head-and-shoulders crop of the same file sits beside a
           narrower wordmark and fades out before the subtitle. */}
       <section className="relative overflow-hidden border-b border-border bg-background">
         <div
           aria-hidden
-          className="pointer-events-none absolute right-0 top-0 h-[150px] w-[188px] bg-[image:var(--hero-art)] bg-[length:484px_auto] bg-[position:-121px_-16px] bg-no-repeat [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_38%),linear-gradient(to_bottom,black_50%,transparent)] md:bottom-0 md:h-full md:w-[42%] md:bg-cover md:bg-[position:50%_30%] md:[mask-image:linear-gradient(to_right,transparent_12%,black_45%)] lg:w-[min(60%,52rem)]"
+          className="pointer-events-none absolute right-0 top-0 h-[150px] w-[188px] bg-[image:var(--hero-art)] bg-[length:484px_auto] bg-[position:-121px_-16px] bg-no-repeat [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_38%),linear-gradient(to_bottom,black_50%,transparent)] md:bottom-0 md:h-full md:w-[42%] md:bg-cover md:bg-[position:50%_30%] md:[mask-image:linear-gradient(to_right,transparent_12%,black_45%),linear-gradient(to_bottom,transparent,black_6rem)] lg:w-[min(60%,52rem)]"
         />
         <div className="relative mx-auto w-full max-w-5xl px-4 py-10 sm:py-14 lg:py-20">
           <h1 className="sr-only">
