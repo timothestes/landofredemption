@@ -89,20 +89,25 @@ describe('dominants lesson: its cards', () => {
   // number or a word under a line BaboonyTim says.
   it('still have the numbers he adds up', () => {
     const numbers = (name: string) => `${card(name).strength}/${card(name).toughness}`;
-    expect(numbers('Samson')).toBe('10/10');
-    expect(numbers('Goliath')).toBe('12/12');
-    expect(numbers('Strength')).toBe('4/4');
-    expect(numbers('Come and Fight')).toBe('3/3');
+    expect(numbers('Jacob')).toBe('10/10');
+    expect(numbers('Esau')).toBe('12/12');
+    expect(numbers("Jacob's Ladder")).toBe('4/4');
+    expect(numbers("Esau's Anger")).toBe('3/3');
     expect(numbers('Abishai')).toBe('8/8');
     expect(numbers("Pharaoh's Butler")).toBe('1/2');
-    expect(numbers('The Twelve-Fingered Giant')).toBe('6/12');
+    expect(numbers('Laban')).toBe('6/12');
     expect(numbers('Benaiah')).toBe('8/8');
     expect(numbers('Tall Egyptian')).toBe('9/9');
     expect(numbers('Royal Parade')).toBe('3/3');
     expect(numbers('Ruthless')).toBe('3/3');
-    expect(numbers('Eli')).toBe('8/8');
-    expect(card('Strength').brigade).toBe(card('Samson').brigade);
+    expect(numbers('Abraham')).toBe('8/8');
+    expect(card("Jacob's Ladder").brigade).toBe(card('Jacob').brigade);
+    expect(card("Esau's Anger").brigade).toBe(card('Esau').brigade);
     expect(card('Ruthless').brigade).toBe(card('Tall Egyptian').brigade);
+    // The site owner, 2026-11-28: blue Genesis heroes, and an evil brigade
+    // the earlier lessons did not use.
+    for (const name of ['Jacob', 'Abraham', 'Isaac', "Jacob's Ladder"]) expect(card(name).brigade, name).toBe('Blue');
+    for (const name of ['Esau', 'Laban', "Esau's Anger"]) expect(card(name).brigade, name).toBe('Brown');
   });
 
   it('still say the words he reads out', () => {
@@ -111,6 +116,9 @@ describe('dominants lesson: its cards', () => {
     expect(ability('Angel of the Lord')).toBe('Discard an Evil Character.');
     expect(ability('Son of God')).toBe('Rescue a Lost Soul.');
     expect(ability('New Jerusalem')).toBe('Copy the last good Dominant played during this phase.');
+    expect(ability('Burial')).toBe('Underdeck any number of Lost Souls.');
+    expect(card('Burial').type).toBe('Dominant');
+    expect(card('Burial').alignment).toBe('Evil');
     for (const name of ['Pillar of Fire', 'Angel of the Lord', 'Son of God', 'New Jerusalem']) {
       expect(card(name).type, name).toBe('Dominant');
       expect(card(name).alignment, name).toBe('Good');
@@ -118,11 +126,9 @@ describe('dominants lesson: its cards', () => {
     expect(card('Christian Martyr').type).toBe('Dominant');
     expect(card('Christian Martyr').alignment).toBe('Evil');
     // The battles he explains by the numbers alone, and "it has no ability".
-    for (const name of ['Samson', 'Goliath', 'Strength', 'Come and Fight', 'Abishai', "Pharaoh's Butler", 'Benaiah', 'Tall Egyptian', 'Royal Parade', 'Ruthless', 'Eli']) {
+    for (const name of ['Jacob', 'Esau', "Jacob's Ladder", "Esau's Anger", 'Abishai', "Pharaoh's Butler", 'Laban', 'Benaiah', 'Tall Egyptian', 'Royal Parade', 'Ruthless', 'Abraham', 'Isaac']) {
       expect(ability(name), name).toBe('');
     }
-    // No other card in battle has an ability he would have to read.
-    expect(ability('The Twelve-Fingered Giant')).toBe('Negate band abilities.');
   });
 
   it('have no right-click abilities registered under their names', () => {
@@ -165,25 +171,29 @@ describe('dominants lesson: the decks', () => {
 
   it('never run out: every draw the script makes is a full one, with cards to spare', () => {
     const end = scriptAt(lesson, lesson.steps.length);
-    expect(end.decks[0].filter((c) => c.name !== 'Ruthless').length).toBeGreaterThan(0);
-    expect(end.decks[1].filter((c) => c.name !== 'Come and Fight').length).toBeGreaterThan(0);
+    expect(end.decks[0].filter((c) => c.name !== 'Ruthless' && c.type !== 'Lost Soul').length).toBeGreaterThan(0);
+    expect(end.decks[1].filter((c) => c.name !== "Esau's Anger").length).toBeGreaterThan(0);
   });
 
-  // The two cards that go under a deck, and the script's idea of each deck
-  // takes them at its bottom.
-  it('put Come and Fight under their deck and Ruthless under yours, and the script\'s decks follow', () => {
+  // The cards that go under a deck, and the script's idea of each deck takes
+  // them at its bottom: Esau's Anger, Ruthless, and the learner's two souls.
+  it('put Esau\'s Anger under their deck, and Ruthless and your souls under yours, and the script\'s decks follow', () => {
     const underdecked = lesson.steps.flatMap((s) => {
       if (s.kind === 'opponent') return s.actions.flatMap((a) => (a.type === 'underdeck' ? [[s.id, 'script', a.card.seat, a.card.name]] : []));
       if (s.kind === 'do') return (s.allow.menu ?? []).filter((m) => m.item === 'bottom-of-deck').map((m) => [s.id, 'menu', m.card.seat, m.card.name]);
       return [];
     });
+    const prisoner = decks[0].find((c) => c.name.includes('"Prisoner"'))!.name;
+    const shutDoor = decks[0].find((c) => c.name.includes('"Shut Door"'))!.name;
     expect(underdecked).toEqual([
-      ['underdeck-cf', 'menu', 1, 'Come and Fight'],
+      ['underdeck-anger', 'menu', 1, "Esau's Anger"],
       ['pillar-underdecks', 'script', 0, 'Ruthless'],
+      ['bury-first', 'menu', 0, prisoner],
+      ['bury-second', 'menu', 0, shutDoor],
     ]);
     const end = scriptAt(lesson, lesson.steps.length);
-    expect(end.decks[0].at(-1)?.name).toBe('Ruthless');
-    expect(end.decks[1].at(-1)?.name).toBe('Come and Fight');
+    expect(end.decks[0].slice(-3).map((c) => c.name)).toEqual(['Ruthless', prisoner, shutDoor]);
+    expect(end.decks[1].at(-1)?.name).toBe("Esau's Anger");
     // Each is in play, not in its deck, when its step begins: the table counts
     // an underdeck as done once the card is in its deck, so one never drawn
     // would pass for done. And a Bottom of Deck step's goal is that very card
@@ -226,17 +236,23 @@ describe('dominants lesson: the steps', () => {
     }
   });
 
-  it('open the card menu once, for Bottom of Deck on Come and Fight, with the gesture hint', () => {
+  it('open the card menu for Bottom of Deck: on Esau\'s Anger, then on each of your Lost Souls, with the gesture hint', () => {
     const menus = lesson.steps.flatMap((s) =>
-      s.kind === 'do' ? (s.allow.menu ?? []).map((m) => [s.id, m.card.name, m.from.zone, m.item, s.bubble.hint]) : [],
+      s.kind === 'do' ? (s.allow.menu ?? []).map((m) => [s.id, m.card.seat, m.from.zone, m.item, s.bubble.hint]) : [],
     );
-    expect(menus).toEqual([['underdeck-cf', 'Come and Fight', 'battle', 'bottom-of-deck', 'card-menu']]);
+    expect(menus).toEqual([
+      ['underdeck-anger', 1, 'battle', 'bottom-of-deck', 'card-menu'],
+      ['bury-first', 0, 'land-of-bondage', 'bottom-of-deck', 'card-menu'],
+      ['bury-second', 0, 'land-of-bondage', 'bottom-of-deck', 'card-menu'],
+    ]);
     const hinted = lesson.steps.filter((s) => bubblesOf(s).some((b) => b.hint)).map((s) => s.id);
-    expect(hinted).toEqual(['underdeck-cf']);
-    const s = step('underdeck-cf');
-    if (s.kind !== 'do') throw new Error('a do step');
-    for (const line of [s.bubble.text, ...s.notThatOne, ...(s.notThisCard ?? []).map((n) => n.line)]) expect(line).toMatch(/card menu/);
-    expect(text('underdeck-cf')).toMatch(/choose Bottom of Deck/);
+    expect(hinted).toEqual(['underdeck-anger', 'bury-first', 'bury-second']);
+    for (const id of hinted) {
+      const s = step(id);
+      if (s.kind !== 'do') throw new Error('a do step');
+      for (const line of [s.bubble.text, ...s.notThatOne, ...(s.notThisCard ?? []).map((n) => n.line)]) expect(line, id).toMatch(/card menu/);
+      expect(text(id), id).toMatch(/choose Bottom of Deck/);
+    }
   });
 
   it('give every do step two or three "not that one" lines', () => {
@@ -266,7 +282,7 @@ describe('dominants lesson: the steps', () => {
   // tidies a territory decides nothing: the "thinking" sign has nothing to say.
   it('mark as an ability\'s effect exactly the steps where the opponent decides nothing', () => {
     const effects = lesson.steps.filter((s) => s.kind === 'opponent' && s.abilityEffect).map((s) => s.id);
-    expect(effects).toEqual(['angel-discarded', 'opp-has-soul', 'son-of-god-discarded', 'new-jerusalem-discarded']);
+    expect(effects).toEqual(['angel-discarded', 'burial-discarded', 'no-rescue-4', 'son-of-god-discarded', 'new-jerusalem-discarded']);
     for (const s of lesson.steps) {
       if (s.kind !== 'opponent' || !s.abilityEffect) continue;
       for (const a of s.actions) expect(['moveCard', 'arrange'], s.id).toContain(a.type);
@@ -315,8 +331,8 @@ describe('dominants lesson: the steps', () => {
   it('name the characters an ability takes out of a battle', () => {
     expect(lesson.steps.filter((s) => s.leavesBattleByAbility).map((s) => [s.id, s.leavesBattleByAbility!.map((r) => r.name)])).toEqual([
       ['discard-abishai', ['Abishai']],
-      ['discard-giant', ['The Twelve-Fingered Giant']],
-      ['martyr-discards', ['Samson']],
+      ['discard-laban', ['Laban']],
+      ['martyr-discards', ['Jacob']],
     ]);
   });
 
@@ -339,12 +355,53 @@ describe('dominants lesson: the steps', () => {
       ['play-angel', 0, 'Angel of the Lord', 0],
       ['opp-plays-martyr', 1, 'Christian Martyr', 0],
       ['opp-plays-pillar', 1, 'Pillar of Fire', 1],
+      ['play-burial', 0, 'Burial', 1],
       ['play-son-of-god', 0, 'Son of God', 0],
       ['play-new-jerusalem', 0, 'New Jerusalem', 0],
     ]);
     // Every one is discarded after it is played, Son of God before New Jerusalem goes down.
     expect(ids.indexOf('son-of-god-discarded')).toBeGreaterThan(ids.indexOf('take-soul-3'));
     expect(ids.indexOf('son-of-god-discarded')).toBeLessThan(ids.indexOf('play-new-jerusalem'));
+  });
+
+  // Action Priority (the site owner, 2026-11-28: "If playing a dominant on
+  // opponent's turn, we need to give them an opportunity to play a dominant
+  // first"): before each Dominant played on the other seat's turn, that seat
+  // has the first chance, and passes.
+  it('give the player whose turn it is the first chance to play a Dominant', () => {
+    const before = (a: string, b: string) => expect(ids.indexOf(a), `${a} before ${b}`).toBeLessThan(ids.indexOf(b));
+    for (const [say, pass, play] of [['priority-2', 'opp-passes-2', 'play-martyr'], ['priority-4', 'opp-passes-4', 'play-burial']]) {
+      expect(ids.indexOf(pass)).toBe(ids.indexOf(say) + 1);
+      expect(ids.indexOf(play)).toBe(ids.indexOf(pass) + 1);
+      const p = step(pass);
+      if (p.kind !== 'opponent') throw new Error('an opponent step');
+      expect(p.actions, pass).toEqual([]);
+      expect(text(pass), pass).toMatch(/pass/);
+      expect(text(say), say).toMatch(/It is their turn, so they get the first chance to play a Dominant/);
+    }
+    expect(text('priority-2')).toMatch(/This is called Action Priority/);
+    // Turn 4 is where the two part: the learner holds the initiative, yet
+    // Action Priority is theirs (Action Priority, p. 90: "regardless of initiative").
+    expect(text('priority-4')).toMatch(/even though the initiative is yours/);
+    // On the learner's own turn the learner has it first, before theirs.
+    expect(ids.indexOf('opp-plays-martyr')).toBe(ids.indexOf('your-priority-3') + 1);
+    expect(text('your-priority-3')).toMatch(/It is your turn, so you get the first chance to play another Dominant/);
+    before('angel-discarded', 'your-priority-3');
+  });
+
+  // Burial (the site owner, 2026-11-28): played before the losing battle
+  // ends, so the winning Hero has no soul to rescue.
+  it('bury your own Lost Souls before the battle you lose ends, so Benaiah rescues nobody', () => {
+    expect(ids.slice(ids.indexOf('pillar-underdecks'), ids.indexOf('opp-ends-4'))).toEqual([
+      'pillar-underdecks', 'numbers-4b', 'read-burial', 'priority-4', 'opp-passes-4', 'play-burial', 'bury-first', 'bury-second',
+      'burial-discarded', 'discard-blocker', 'concede-4', 'no-rescue-4',
+    ]);
+    expect(text('read-burial')).toContain('Under its picture it says: Underdeck any number of Lost Souls.');
+    const concede = step('concede-4');
+    if (concede.kind !== 'do') throw new Error('a do step');
+    expect(concede.expect).toEqual([{ type: 'battle', state: 'none' }]);
+    expect(text('no-rescue-4')).toMatch(/he rescues nobody/);
+    expect(ids).not.toContain('give-soul');
   });
 });
 
@@ -353,14 +410,32 @@ describe('dominants lesson: BaboonyTim\'s lines', () => {
   // A card's own words, read out, count as one sentence.
   const abilities = cards.map((c) => c.ability).filter((a) => a.includes('. '));
 
+  // Lines the site owner dictated go in word for word, up to 140 characters,
+  // as in the second lesson.
+  const OWNERS_LINES = [
+    "But you have an evil Dominant that could stop him cold. Dominants can be played on your opponent's turn too.",
+    'Just not before the first turn, or while another card is still doing what it says. Dominants cannot be played in Special Initiative.',
+  ];
+
   it('are one or two short sentences', () => {
+    const all = steps.flatMap(linesOf);
+    for (const line of OWNERS_LINES) expect(all).toContain(line);
     for (const s of steps) {
       for (const line of linesOf(s)) {
         const spoken = abilities.reduce((l, a) => l.replace(a, 'X.'), line);
         const sentences = spoken.split(/[.!?]+(?:\s|$)/).filter((x) => x.trim() !== '');
         expect(sentences.length, `${s.id}: ${line}`).toBeLessThanOrEqual(2);
-        expect(line.length, `${s.id}: ${line}`).toBeLessThanOrEqual(125);
+        expect(line.length, `${s.id}: ${line}`).toBeLessThanOrEqual(OWNERS_LINES.includes(line) ? 140 : 125);
       }
+    }
+  });
+
+  // Phrases the site owner asked to be taken out of the lessons (2026-11-28).
+  it('never say "so say so", "it will keep", or that Son of God would be the battle\'s rescue', () => {
+    for (const line of steps.flatMap(linesOf)) {
+      expect(line).not.toMatch(/so say so/i);
+      expect(line).not.toMatch(/it will keep/i);
+      expect(line).not.toMatch(/that battle's rescue/i);
     }
   });
 
@@ -381,8 +456,7 @@ describe('dominants lesson: BaboonyTim\'s lines', () => {
 
   it('show a card in the preview whenever they name one', () => {
     const names = [...new Set(decks.flat().filter((c) => c.type !== 'Lost Soul').map((c) => c.name))];
-    // Honey from a Lion is named (the first lesson's battle) but is not in this game.
-    const shortNames = ['Giant', 'Butler', 'Honey from a Lion'];
+    const shortNames = ['Butler'];
     let naming = 0;
     for (const s of steps) {
       if (s.kind === 'complete') continue;
@@ -463,23 +537,32 @@ describe('dominants lesson: BaboonyTim\'s lines', () => {
     expect(text('read-dominant')).toMatch(/is not played on a character. You play it from your hand, it does what it says, and it is discarded/);
     expect(text('why-pillar')).toMatch(/its numbers would still count/);
     expect(text('why-pillar')).toMatch(/Underdeck takes it away, numbers and all/);
-    expect(text('no-block-2')).toMatch(/a Dominant can be played on their turn too/);
+    expect(text('no-block-2')).toMatch(/Dominants can be played on your opponent's turn too/);
     expect(text('read-martyr')).toMatch(/Good or evil, either player can play any Dominant/);
     expect(text('any-time')).toMatch(/on any turn, in battle or out, with or without the initiative/);
     // The exceptions, REG 11.1 p. 103 and p. 117.
     expect(text('any-time')).toMatch(/not before the first turn, or while another card is still doing what it says/);
+    // Special Initiative allows only an enhancement (the site owner, 2026-11-28).
+    expect(text('any-time')).toMatch(/Dominants cannot be played in Special Initiative/);
+    expect(text('their-chance-2')).toMatch(/Special Initiative lets them play only an enhancement, not a Dominant/);
     // Special Initiative, both ways.
     for (const id of ['their-chance-2', 'their-chance-3', 'your-chance-3']) expect(text(id), id).toMatch(/Special Initiative/);
-    expect(text('your-chance-3')).toMatch(/no interrupt or negate can touch a Dominant/);
+    expect(text('your-chance-3')).toMatch(/Special Initiative allows only an enhancement, so not your Dominants/);
+    // What an enhancement cannot do to a Dominant, said exactly: an
+    // enhancement that discards an evil card can still take one (p. 18).
+    for (const id of ['their-chance-2', 'your-chance-3']) {
+      expect(text(id), id).toMatch(/no enhancement can interrupt or negate/);
+      expect(text(id), id).not.toMatch(/touch/);
+    }
     expect(text('they-held')).toMatch(/only one is allowed a turn/);
     expect(text('any-phase')).toMatch(/A Dominant works in any phase/);
   });
 
-  it('teach when to hold Son of God, and why it waits until after the battle', () => {
+  it('teach when to hold Son of God', () => {
     expect(text('hold-son-of-god')).toMatch(/Under its picture it says: Rescue a Lost Soul/);
-    expect(text('hold-son-of-god')).toMatch(/keep it for the winning soul/);
+    // The site owner's words, 2026-11-28, over two bubbles.
+    expect(text('hold-son-of-god')).toContain('so many keep it for the winning soul, or if they need to get down to the 8 card hand size limit.');
     expect(text('plan-5')).toMatch(/Holding Son of God pays off/);
-    expect(text('plan-5')).toMatch(/Son of God would be that battle's rescue/);
     expect(text('copy')).toMatch(/New Jerusalem copies Son of God, on top of your discard pile: Rescue a Lost Soul/);
   });
 

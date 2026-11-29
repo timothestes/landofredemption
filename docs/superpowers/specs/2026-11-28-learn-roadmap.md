@@ -46,13 +46,13 @@ Note: lesson 2's handoff has a "Lesson 3" section with constraints already agree
 Teaches: Dominants can be played by either player at almost any time (check REG 11.1 for the exceptions before scripting), and when to hold Son of God.
 Cards: Son of God, Angel of the Lord (met in lesson 2), Christian Martyr (discard a Hero), New Jerusalem (copy the last good Dominant), Harvest Time.
 Removal: **underdeck** (Pillar of Fire on an evil non-character; Burial on Lost Souls).
-Built 2026-11-28 to its own design (`2026-11-28-learn-lesson-4-design.md`): Pillar of Fire, Christian Martyr, Angel of the Lord, Son of God and New Jerusalem. Harvest Time and Burial were left for lesson 5.
+Built 2026-11-28 to its own design (`2026-11-28-learn-lesson-4-design.md`): Pillar of Fire, Christian Martyr, Angel of the Lord, Son of God and New Jerusalem. Revised the same day after Tim played it: blue Genesis heroes against brown Genesis foes, Action Priority before a Dominant on the other player's turn, and Burial, which buries the learner's own souls so a lost battle rescues nothing. Harvest Time was left for lesson 5.
 
 ### 5. Lost Souls (Beginner)
 Teaches: bringing Lost Souls out of a deck, guarding them from rescue, and souls with their own abilities.
 Cards: Samuel (play a Lost Soul from the opponent's deck), Wool Fleece (play a Lost Soul from a deck), Harvest Time (Lost Soul tokens); ability souls Lost Soul "Not by Might" (protected from Heroes with strength 7 or more; Enhancements count, so a Hero pushed to 7 mid-battle fails the rescue), Lost Soul "Hungry" (if put in play, may draw 1), Lost Soul "Alone" (protected from a lone Hero, so the learner must band).
 Removal: **capture** (Sold into Egypt: capture your own Hero to protect Lost Souls) and **convert** (Priests of Dagon).
-From lesson 4: Burial (underdeck any number of Lost Souls), a way of guarding souls from rescue, and Harvest Time, which the lesson table cannot act out until a script can create a Lost Soul token. Son of God rescues without a Hero or a battle, so a soul protected only from Heroes may be no guard against it; check the REG and say so in a line if it holds.
+From lesson 4: Harvest Time, which the lesson table cannot act out until a script can create a Lost Soul token. Burial was taught in lesson 4 (turn 4, a lost battle with nothing to rescue); lesson 5 can bring it back as one way of guarding souls. Son of God rescues without a Hero or a battle, so a soul protected only from Heroes may be no guard against it; check the REG and say so in a line if it holds.
 
 ### 6. Protect (Intermediate)
 Teaches: protect from harm, protect from a kind of card or a lone Hero, and the ways around it: banding, "regardless of protect abilities", negating the protect.

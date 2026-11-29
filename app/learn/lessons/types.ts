@@ -379,7 +379,7 @@ export interface OpponentStep extends StepBase {
 export interface CompleteStep extends StepBase {
   kind: 'complete';
   bubble: Bubble;
-  /** What the lesson covered, in a few words each: three or four, shown on one line. */
+  /** What the lesson covered, in a few words each: three to five, shown on one line. */
   learned: string[];
   /** One line on how a real game differs. */
   note?: string;

@@ -34,10 +34,12 @@ function totals(model: TableModel): string {
   return `${side(LEARNER)} v ${side(OPPONENT)}`;
 }
 
-// Ruthless lies under the learner's deck from turn 4, Come and Fight under
-// theirs from turn 1.
-const LEARNER_DECK_LEFT = ['Egyptian Soothsayers', "Samson's Strength", 'Egyptian Harvesters', 'Ruthless'];
-const OPPONENT_DECK_LEFT = ['David', 'Elhanan', 'Lahmi', 'No Blacksmiths in Israel', 'Ishbibenob', 'Come and Fight'];
+// Ruthless and then the learner's two Lost Souls lie under its deck from
+// turn 4, Esau's Anger under theirs from turn 1.
+const PRISONER = 'Lost Soul "Prisoner" [Isaiah 42:7]';
+const SHUT_DOOR = 'Lost Soul "Shut Door" [Luke 13:25]';
+const LEARNER_DECK_LEFT = ['Egyptian Soothsayers', "Samson's Strength", 'Egyptian Harvesters', 'Ruthless', PRISONER, SHUT_DOOR];
+const OPPONENT_DECK_LEFT = ['David', 'Elhanan', 'Lahmi', 'No Blacksmiths in Israel', 'Ishbibenob', "Esau's Anger"];
 
 describe('dominants lesson: the whole script', () => {
   it('reaches the completion screen with four souls rescued', async () => {
@@ -77,33 +79,33 @@ describe('dominants lesson: the whole script', () => {
         if (id === 'welcome') {
           expect(hand(model, LEARNER)).toHaveLength(8);
           expect(hand(model, OPPONENT)).toHaveLength(8);
-          // Turn 1: Strength is the learner's only good enhancement, and no Angel of the Lord.
-          expect(held(model, LEARNER, 'GE')).toEqual(['Strength']);
-          expect(held(model, LEARNER, 'Dominant').sort()).toEqual(['Christian Martyr', 'Pillar of Fire', 'Son of God']);
-          // Come and Fight is the opponent's only enhancement, and it holds no Dominant.
-          expect([...held(model, OPPONENT, 'EE'), ...held(model, OPPONENT, 'GE')]).toEqual(['Come and Fight']);
+          // Turn 1: Jacob's Ladder is the learner's only good enhancement, and no Angel of the Lord.
+          expect(held(model, LEARNER, 'GE')).toEqual(["Jacob's Ladder"]);
+          expect(held(model, LEARNER, 'Dominant').sort()).toEqual(['Burial', 'Christian Martyr', 'Pillar of Fire', 'Son of God']);
+          // Esau's Anger is the opponent's only enhancement, and it holds no Dominant.
+          expect([...held(model, OPPONENT, 'EE'), ...held(model, OPPONENT, 'GE')]).toEqual(["Esau's Anger"]);
           expect(held(model, OPPONENT, 'Dominant')).toEqual([]);
         }
         if (id === 'numbers-1') {
           expect(totals(model)).toBe('10/10 v 12/12');
           expect(initiative(model)).toEqual(losing(LEARNER));
         }
-        if (id === 'numbers-strength') {
+        if (id === 'numbers-ladder') {
           expect(totals(model)).toBe('14/14 v 12/12');
           expect(initiative(model)).toEqual(losing(OPPONENT));
         }
-        if (id === 'remember-1') {
+        if (id === 'numbers-anger') {
           expect(totals(model)).toBe('14/14 v 15/15');
           expect(initiative(model)).toEqual(losing(LEARNER));
-          // "You hold Dominants instead": no good enhancement left.
+          // No good enhancement left: the Dominant is the answer.
           expect(held(model, LEARNER, 'GE')).toEqual([]);
         }
         if (id === 'numbers-pillar') {
           expect(totals(model)).toBe('14/14 v 12/12');
           expect(initiative(model)).toEqual(losing(OPPONENT));
-          // Come and Fight went under their deck; Pillar of Fire is discarded.
+          // Esau's Anger went under their deck; Pillar of Fire is discarded.
           const deck = namesIn(model, 'deck', OPPONENT);
-          expect(deck[deck.length - 1]).toBe('Come and Fight');
+          expect(deck[deck.length - 1]).toBe("Esau's Anger");
           expect(namesIn(model, 'discard', LEARNER)).toEqual(['Pillar of Fire']);
           // "They have nothing to play."
           expect([...held(model, OPPONENT, 'EE'), ...held(model, OPPONENT, 'GE'), ...held(model, OPPONENT, 'Dominant')]).toEqual([]);
@@ -112,7 +114,12 @@ describe('dominants lesson: the whole script', () => {
           expect(totals(model)).toBe('0/0 v 8/8');
           // Pharaoh's Butler is the learner's only Evil Character in hand, and he cannot stop Abishai.
           expect(held(model, LEARNER, 'Evil Character')).toEqual(["Pharaoh's Butler"]);
-          expect(namesIn(model, 'territory', OPPONENT)).toEqual(['The Twelve-Fingered Giant']);
+          expect(namesIn(model, 'territory', OPPONENT)).toEqual(['Laban']);
+        }
+        if (id === 'opp-passes-2') {
+          // They pass Action Priority holding a Dominant of their own, kept for turn 3.
+          expect(held(model, OPPONENT, 'Dominant')).toEqual(['Christian Martyr']);
+          expect(namesIn(model, 'territory', LEARNER)).not.toContain('Christian Martyr');
         }
         if (id === 'their-chance-2') {
           // No interrupt or negate in their hand (nor anything else to play).
@@ -122,26 +129,31 @@ describe('dominants lesson: the whole script', () => {
           expect(namesIn(model, 'territory', LEARNER)).toContain('Christian Martyr');
         }
         if (id === 'their-chance-3') {
-          expect(namesIn(model, 'battle', OPPONENT)).toEqual(['The Twelve-Fingered Giant']);
+          expect(namesIn(model, 'battle', OPPONENT)).toEqual(['Laban']);
           expect(namesIn(model, 'territory', LEARNER)).toContain('Angel of the Lord');
         }
         if (id === 'stalemate-3') {
           expect(totals(model)).toBe('10/10 v 6/12');
           // A stalemate in which they played last: the initiative is the learner's.
           // The model does not record who played last, so the test says so
-          // (the Giant's block); the real table stamps it when the blocker
+          // (Laban's block); the real table stamps it when the blocker
           // enters battle, and the banner was seen to read "Initiative: You
           // (stalemate)" in a browser.
           expect(initiative(model, OPPONENT)).toEqual({ kind: 'initiative', seat: String(LEARNER), reason: 'stalemate' });
           // No good enhancement to break it: Angel of the Lord is the answer.
           expect(held(model, LEARNER, 'GE')).toEqual([]);
-          expect(held(model, LEARNER, 'Dominant').sort()).toEqual(['Angel of the Lord', 'Son of God']);
+          expect(held(model, LEARNER, 'Dominant').sort()).toEqual(['Angel of the Lord', 'Burial', 'Son of God']);
           // They hold Christian Martyr, and nothing else to play.
           expect(held(model, OPPONENT, 'Dominant')).toEqual(['Christian Martyr']);
           expect([...held(model, OPPONENT, 'EE'), ...held(model, OPPONENT, 'GE')]).toEqual([]);
         }
+        if (id === 'your-priority-3') {
+          // "You keep yours for later": Son of God and Burial.
+          expect(held(model, LEARNER, 'Dominant').sort()).toEqual(['Burial', 'Son of God']);
+          expect(namesIn(model, 'battle', LEARNER)).toEqual(['Jacob']);
+        }
         if (id === 'your-chance-3') {
-          expect(namesIn(model, 'battle', LEARNER)).toEqual(['Samson']);
+          expect(namesIn(model, 'battle', LEARNER)).toEqual(['Jacob']);
           expect(namesIn(model, 'battle', OPPONENT)).toEqual([]);
           expect(namesIn(model, 'territory', OPPONENT)).toEqual(['Christian Martyr']);
           // No interrupt or negate in the learner's hand either.
@@ -150,9 +162,9 @@ describe('dominants lesson: the whole script', () => {
         if (id === 'numbers-4') {
           expect(totals(model)).toBe('9/9 v 11/11');
           expect(initiative(model)).toEqual(losing(LEARNER));
-          // Ruthless is the learner's only evil enhancement; Son of God its only Dominant.
+          // Ruthless is the learner's only evil enhancement.
           expect(held(model, LEARNER, 'EE')).toEqual(['Ruthless']);
-          expect(held(model, LEARNER, 'Dominant')).toEqual(['Son of God']);
+          expect(held(model, LEARNER, 'Dominant').sort()).toEqual(['Burial', 'Son of God']);
           // Royal Parade was the opponent's only good enhancement.
           expect(held(model, OPPONENT, 'GE')).toEqual([]);
         }
@@ -165,9 +177,26 @@ describe('dominants lesson: the whole script', () => {
           expect(initiative(model)).toEqual(losing(LEARNER));
           const deck = namesIn(model, 'deck', LEARNER);
           expect(deck[deck.length - 1]).toBe('Ruthless');
-          // "You hold nothing that helps."
+          // "You hold no enhancement that helps."
           expect([...held(model, LEARNER, 'EE'), ...held(model, LEARNER, 'GE')]).toEqual([]);
-          expect(held(model, LEARNER, 'Dominant')).toEqual(['Son of God']);
+        }
+        if (id === 'read-burial') {
+          // Burial's two souls: exactly these are in the learner's Land of Bondage.
+          expect(namesIn(model, 'land-of-bondage', LEARNER).sort()).toEqual([PRISONER, SHUT_DOOR].sort());
+          expect(held(model, LEARNER, 'Dominant').sort()).toEqual(['Burial', 'Son of God']);
+        }
+        if (id === 'opp-passes-4') {
+          // "They have no Dominant left."
+          expect(held(model, OPPONENT, 'Dominant')).toEqual([]);
+        }
+        if (id === 'burial-discarded') {
+          expect(namesIn(model, 'land-of-bondage', LEARNER)).toEqual([]);
+          expect(namesIn(model, 'deck', LEARNER).slice(-3)).toEqual(['Ruthless', PRISONER, SHUT_DOOR]);
+        }
+        if (id === 'no-rescue-4') {
+          // Battle Lost with no soul at stake ends the battle: nobody rescued.
+          expect(model.snapshot().battleState).toBe('');
+          expect(soulsRedeemed(model.snapshot(), OPPONENT)).toBe(0);
         }
         if (id === 'plan-5') {
           // Three souls wait in their Land of Bondage for the three rescues.
@@ -175,7 +204,7 @@ describe('dominants lesson: the whole script', () => {
           expect(held(model, LEARNER, 'Dominant').sort()).toEqual(['New Jerusalem', 'Son of God']);
         }
         if (id === 'opp-no-block-5') {
-          // Nothing in their hand can beat Eli, and nothing else to play.
+          // Nothing in their hand can beat Abraham, and nothing else to play.
           for (const c of hand(model, OPPONENT).filter((x) => x.def.type === 'Evil Character')) {
             expect(Number(c.def.strength) >= 8 || Number(c.def.toughness) > 8, c.def.name).toBe(false);
           }
@@ -197,7 +226,7 @@ describe('dominants lesson: the whole script', () => {
     expect(problems).toEqual([]);
     expect(out.status).toBe('complete');
     expect(soulsRedeemed(model.snapshot(), LEARNER)).toBe(4);
-    expect(soulsRedeemed(model.snapshot(), OPPONENT)).toBe(1);
+    expect(soulsRedeemed(model.snapshot(), OPPONENT)).toBe(0);
     expect(handAtTurnEnd).toEqual([5, 6]);
     expect(opponentHandAtTurnEnd).toEqual([7, 6]);
     for (const n of [...handAtTurnEnd, ...opponentHandAtTurnEnd]) expect(n).toBeLessThanOrEqual(8);
@@ -211,8 +240,8 @@ describe('dominants lesson: the whole script', () => {
       expect([...bannerAt.get(step.id)!], step.id).toEqual([step.banner ?? null]);
     }
 
-    expect(defeated).toEqual(['Goliath', 'Tall Egyptian']);
-    expect(byAbility).toEqual(['Abishai', 'The Twelve-Fingered Giant', 'Samson']);
+    expect(defeated).toEqual(['Esau', 'Tall Egyptian']);
+    expect(byAbility).toEqual(['Abishai', 'Laban', 'Jacob']);
 
     expect(namesIn(model, 'land-of-redemption', LEARNER)).toEqual([
       'Lost Soul "Widow" [I Kings 17:12]',
@@ -221,9 +250,9 @@ describe('dominants lesson: the whole script', () => {
       'Lost Soul "Shepherds" [I Samuel 25:7]',
     ]);
     expect(namesIn(model, 'land-of-bondage', OPPONENT)).toEqual([]);
-    expect(namesIn(model, 'land-of-bondage', LEARNER)).toHaveLength(1);
+    expect(namesIn(model, 'land-of-bondage', LEARNER)).toEqual([]);
     // Every Dominant ends in its owner's discard pile.
-    expect(namesIn(model, 'discard', LEARNER)).toEqual(expect.arrayContaining(['Pillar of Fire', 'Christian Martyr', 'Angel of the Lord', 'Son of God', 'New Jerusalem']));
+    expect(namesIn(model, 'discard', LEARNER)).toEqual(expect.arrayContaining(['Pillar of Fire', 'Christian Martyr', 'Angel of the Lord', 'Burial', 'Son of God', 'New Jerusalem']));
     expect(namesIn(model, 'discard', OPPONENT)).toEqual(expect.arrayContaining(['Christian Martyr', 'Pillar of Fire']));
     expect(model.cards().filter((c) => c.def.type === 'Dominant' && c.zone !== 'discard').map((c) => c.def.name)).toEqual([]);
     expect(namesIn(model, 'deck', LEARNER)).toEqual(LEARNER_DECK_LEFT);
@@ -257,22 +286,23 @@ describe('dominants lesson: the whole script', () => {
       },
     });
     expect(phaseAt.get('welcome')).toBe('draw');
-    expect(phaseAt.get('underdeck-cf')).toBe('battle');
+    expect(phaseAt.get('underdeck-anger')).toBe('battle');
     expect(phaseAt.get('play-martyr')).toBe('battle');
     expect(phaseAt.get('play-angel')).toBe('battle');
     expect(phaseAt.get('end-battle-3')).toBe('battle');
     expect(phaseAt.get('play-ruthless')).toBe('battle');
+    expect(phaseAt.get('bury-first')).toBe('battle');
     expect(phaseAt.get('play-son-of-god')).toBe('discard');
     expect(phaseAt.get('take-soul-4')).toBe('discard');
   });
 
-  it('answers a menu opened on Goliath on turn 1 with a line of its own', async () => {
+  it('answers a menu opened on Esau on turn 1 with a line of its own', async () => {
     const model = createTableModel(lesson);
     let reached: RunnerOutput | null = null;
     class Stop extends Error {}
     await playLesson(lesson, model, {
       onOutput: (o) => {
-        if (o.stepId === 'underdeck-cf' && o.next.kind === 'wait') {
+        if (o.stepId === 'underdeck-anger' && o.next.kind === 'wait') {
           reached = o;
           throw new Stop();
         }
@@ -281,11 +311,11 @@ describe('dominants lesson: the whole script', () => {
       if (!(e instanceof Stop)) throw e;
     });
     const out = reached as RunnerOutput | null;
-    if (!out) throw new Error('never reached underdeck-cf');
-    const comeAndFight = at(model, theirs('Come and Fight'));
-    expect(out.gate.menus).toEqual([{ cardId: comeAndFight.id, items: ['bottom-of-deck'] }]);
+    if (!out) throw new Error('never reached underdeck-anger');
+    const anger = at(model, theirs("Esau's Anger"));
+    expect(out.gate.menus).toEqual([{ cardId: anger.id, items: ['bottom-of-deck'] }]);
     expect(out.tutor!.hint).toBe('card-menu');
-    const tried = runLesson(lesson, noteMiss(out.progress, at(model, theirs('Goliath')).id), model.snapshot());
+    const tried = runLesson(lesson, noteMiss(out.progress, at(model, theirs('Esau')).id), model.snapshot());
     expect(tried.tutor!.text).toMatch(/^Pillar of Fire cannot take a character/);
   });
 
@@ -301,6 +331,7 @@ describe('dominants lesson: the whole script', () => {
     expect(soulsRedeemed(model.snapshot(), LEARNER)).toBe(4);
     expect(namesIn(model, 'deck', LEARNER)).toEqual(LEARNER_DECK_LEFT);
     expect(at(model, mine('Ruthless')).zone).toBe('deck');
+    expect(at(model, mine(PRISONER)).zone).toBe('deck');
   });
 
   it('stops, rather than hangs, when the game server refuses a scripted move', async () => {
