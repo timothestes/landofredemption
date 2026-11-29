@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getAbilitiesForCard } from '@/lib/cards/cardAbilities';
+import { findCard } from '@/lib/cards/lookup';
 import { CARD_NAMES } from '../cardNames';
 import { ALL_LESSON_CARDS as cards } from '../cards';
 
@@ -32,9 +33,19 @@ describe('the teaching cards', () => {
   });
 
   // A teaching card may share its name with a printed card. The play table
-  // finds right-click abilities by name, so no such name may have any.
-  it('have no right-click abilities registered under their names', () => {
-    for (const c of cards) expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
+  // finds right-click abilities by name, so no such name may have any. The
+  // exception is a card of the Beginnings set's own that a lesson has the
+  // learner use from its menu: no printed card has its name.
+  it('have no right-click abilities registered under their names, but the ones a lesson uses', () => {
+    const OWN_ABILITY = ['Cruel Taskmaster'];
+    for (const c of cards) {
+      if (OWN_ABILITY.includes(c.name)) {
+        expect(findCard(c.name), c.name).toBeUndefined();
+        expect(getAbilitiesForCard(c.name), c.name).toHaveLength(1);
+      } else {
+        expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
+      }
+    }
   });
 
   it('have numbers on every character and enhancement, and none elsewhere', () => {

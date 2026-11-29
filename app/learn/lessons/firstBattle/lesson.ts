@@ -694,7 +694,7 @@ export const firstBattleLesson: Lesson = {
     {
       id: 'concede',
       kind: 'do',
-      bubble: tim('question', 'Abishai won, so say so. Choose Battle Lost.', atControl('battle-lost'), abishai),
+      bubble: tim('question', 'Abishai won. Choose Battle Lost.', atControl('battle-lost'), abishai),
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that. Choose Battle Lost, beside the battle zone.', 'Abishai won this battle. Choose Battle Lost to say so.'],

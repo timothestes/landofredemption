@@ -192,7 +192,7 @@ describe('band-and-negate lesson: the decks', () => {
   });
 
   it('is registered second, and fits the caps create_lesson_game puts on a visitor\'s game', () => {
-    expect(LESSONS.map((e) => e.lesson.id)).toEqual(['first-battle', 'band-and-negate']);
+    expect(LESSONS.map((e) => e.lesson.id).slice(0, 2)).toEqual(['first-battle', 'band-and-negate']);
     expect(lesson.learnerSeat).toBe(0);
     const setup = getLessonSetup(lesson.id)!;
     expect(setup.lessonId).toBe('band-and-negate');

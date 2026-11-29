@@ -28,6 +28,7 @@ function recorder(reject?: keyof LessonReducers) {
     setPhase: make('setPhase'),
     endTurn: make('endTurn'),
     moveCardToTopOfDeck: make('moveCardToTopOfDeck'),
+    moveCardToBottomOfDeck: make('moveCardToBottomOfDeck'),
     setNote: make('setNote'),
     attachCard: make('attachCard'),
   };

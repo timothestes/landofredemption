@@ -784,6 +784,8 @@ function GameInner({ code, isConnected }: GameInnerProps) {
       endTurn: () => done(conn.reducers.endTurn({ gameId })),
       moveCardToTopOfDeck: (cardId) =>
         done(conn.reducers.moveCardToTopOfDeck({ gameId, cardInstanceId: BigInt(cardId) })),
+      moveCardToBottomOfDeck: (cardId) =>
+        done(conn.reducers.moveCardToBottomOfDeck({ gameId, cardInstanceId: BigInt(cardId) })),
       setNote: (cardId, text) => done(conn.reducers.setNote({ gameId, cardInstanceId: BigInt(cardId), text })),
       attachCard: (weaponId, warriorId) =>
         done(conn.reducers.attachCard({ gameId, weaponInstanceId: BigInt(weaponId), warriorInstanceId: BigInt(warriorId) })),

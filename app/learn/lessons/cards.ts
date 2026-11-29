@@ -81,6 +81,14 @@ export const GIDEONS_300 = card(N.GIDEONS_300);
 export const THE_SWORD_OF_GIDEON = card(N.THE_SWORD_OF_GIDEON);
 export const SAMSONS_STRENGTH = card(N.SAMSONS_STRENGTH);
 
+// Added for the third lesson.
+export const PRAYER_AT_MIZPEH = card(N.PRAYER_AT_MIZPEH);
+export const MAKE_BRICKS = card(N.MAKE_BRICKS);
+export const CRUEL_TASKMASTER = card(N.CRUEL_TASKMASTER);
+export const EGYPTIAN_CHARIOTS = card(N.EGYPTIAN_CHARIOTS);
+export const EGYPTIAN_WISE_MEN = card(N.EGYPTIAN_WISE_MEN);
+export const JAWBONE_OF_A_DONKEY = card(N.JAWBONE_OF_A_DONKEY);
+
 // The game server recognises a Lost Soul by "lost soul" in its name, so every
 // Lost Soul's name must contain it. Names only need to be unique within one
 // seat's deck, so both decks use some of the same souls.
@@ -121,6 +129,15 @@ export const ISHBIBENOB = card(N.ISHBIBENOB);
 export const PHILISTINE_CHARIOTEERS = card(N.PHILISTINE_CHARIOTEERS);
 export const SWORD = card(N.SWORD);
 export const ANGEL_OF_THE_LORD = card(N.ANGEL_OF_THE_LORD);
+
+// Added for the third lesson.
+export const JASHOBEAMS_SPEAR = card(N.JASHOBEAMS_SPEAR);
+export const PHILISTINE_CHARIOTS = card(N.PHILISTINE_CHARIOTS);
+export const FIVE_SMOOTH_STONES = card(N.FIVE_SMOOTH_STONES);
+export const DISPLEASED_PHILISTINES = card(N.DISPLEASED_PHILISTINES);
+export const SHIELDS_OF_GOLD = card(N.SHIELDS_OF_GOLD);
+export const PHILISTINE_RAIDERS = card(N.PHILISTINE_RAIDERS);
+export const SIBBECHAI = card(N.SIBBECHAI);
 
 /** Every teaching card in the generated file, whichever lessons use it, once each. One image per entry. */
 export const ALL_LESSON_CARDS: LessonCard[] = [...BY_NAME.values()];

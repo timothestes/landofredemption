@@ -37,6 +37,13 @@ export const CARD_NAMES = {
   GIDEONS_300: "Gideon's 300",
   THE_SWORD_OF_GIDEON: 'The Sword of Gideon',
   SAMSONS_STRENGTH: "Samson's Strength",
+  // Added for the third lesson.
+  PRAYER_AT_MIZPEH: 'Prayer at Mizpeh',
+  MAKE_BRICKS: 'Make Bricks',
+  CRUEL_TASKMASTER: 'Cruel Taskmaster',
+  EGYPTIAN_CHARIOTS: 'Egyptian Chariots',
+  EGYPTIAN_WISE_MEN: 'Egyptian Wise Men',
+  JAWBONE_OF_A_DONKEY: 'Jawbone of a Donkey',
 
   // The opponent: purple mighty men, with black Philistines to block.
   ASAHEL: 'Asahel',
@@ -64,6 +71,14 @@ export const CARD_NAMES = {
   SWORD: 'Sword',
   // The opponent's Dominant in the second lesson.
   ANGEL_OF_THE_LORD: 'Angel of the Lord',
+  // Added for the third lesson.
+  JASHOBEAMS_SPEAR: "Jashobeam's Spear",
+  PHILISTINE_CHARIOTS: 'Philistine Chariots',
+  FIVE_SMOOTH_STONES: 'Five Smooth Stones',
+  DISPLEASED_PHILISTINES: 'Displeased Philistines',
+  SHIELDS_OF_GOLD: 'Shields of Gold',
+  PHILISTINE_RAIDERS: 'Philistine Raiders',
+  SIBBECHAI: 'Sibbechai',
 
   LOST_SOUL_PRISONER: 'Lost Soul "Prisoner" [Isaiah 42:7]',
   LOST_SOUL_SHUT_DOOR: 'Lost Soul "Shut Door" [Luke 13:25]',

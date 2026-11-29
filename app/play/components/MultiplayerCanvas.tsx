@@ -33,6 +33,7 @@ import {
   gateAllowsControl,
   gateAllowsMove,
   gateAllowsPickup,
+  gateMenuItems,
   type LessonDenied,
   type LessonGate,
   type LessonSeat,
@@ -2996,9 +2997,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // tap, the toolbar): whatever asked for one of these surfaces, it is closed
   // again before the browser paints, and the tutor is told. The card reader
   // is not on this list (reading a card is always allowed), nor is the
-  // deck-drop popup, which only follows a drop the gate allowed.
+  // deck-drop popup, which only follows a drop the gate allowed, nor the menu
+  // of a card the gate names in `menus` (only its named items work there).
   const lessonBlockedSurface: LessonDenied | null = !lessonGate ? null
-    : contextMenu ? { kind: 'menu', cardId: contextMenu.card.instanceId, detail: 'card-menu' }
+    : contextMenu && gateMenuItems(lessonGate, contextMenu.card.instanceId).length === 0
+      ? { kind: 'menu', cardId: contextMenu.card.instanceId, detail: 'card-menu' }
     : multiCardContextMenu ? { kind: 'menu', detail: 'multi-card-menu' }
     : deckMenu ? { kind: 'menu', zone: 'deck', seat: lessonSeatOfOwner('my'), detail: 'deck-menu' }
     : opponentDeckMenu ? { kind: 'menu', zone: 'deck', seat: lessonSeatOfOwner('opponent'), detail: 'deck-menu' }
@@ -6466,8 +6469,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     // GameCardNode calls this immediately before stopDrag(). Marking the drag
     // cancelled here makes the resulting dragend a no-op instead of a move.
     if (isDraggingRef.current) dragCancelledRef.current = true;
-    // Lesson gate: there is no card menu, so a long-press reads the card.
-    if (lessonGateRef.current) {
+    // Lesson gate: a long-press opens the menu only of a card the gate names
+    // in `menus`. On any other card it reads the card.
+    const pressGate = lessonGateRef.current;
+    if (pressGate && gateMenuItems(pressGate, card.instanceId).length === 0) {
       if (!isCardFaceHiddenFromViewer(card)) setReaderCard(card);
       return;
     }
@@ -10973,6 +10978,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           onViewCard={isTouch ? (c) => { setContextMenu(null); setReaderCard(c); } : undefined}
           cardImageUrl={isTouch ? resolveCardImageUrl(contextMenu.card.cardImgFile, forgeResolver) : undefined}
           onClose={() => setContextMenu(null)}
+          // Lesson gate: only the items the gate names for this card work.
+          lessonItems={lessonGate ? gateMenuItems(lessonGate, contextMenu.card.instanceId) : undefined}
           onExchange={(cardIds) => {
             setContextMenu(null);
             setExchangeState({ cardIds, targetZone: isSharedSoul ? 'soul-deck' : 'deck' });

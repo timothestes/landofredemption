@@ -57,6 +57,11 @@ function battleDrop(model: TableModel, card: ModelCard, byHand: boolean): { x: n
  * as a person does, and not exactly on its place.
  */
 export async function learnerActs(model: TableModel, gate: LessonGate, byHand = false): Promise<void> {
+  // The card menu: the "Negated" note, or "Bottom of Deck".
+  const note = gate.notes[0];
+  if (note) return void (await model.setNote(note.cardId, note.text));
+  const underdeck = gate.menus.find((m) => m.items.includes('bottom-of-deck'));
+  if (underdeck) return void (await model.moveCardToBottomOfDeck(underdeck.cardId));
   const move = gate.moves[0];
   if (move) {
     const to = move.to[0];
@@ -123,7 +128,7 @@ export async function playLesson(
       if (options.fumble && !fumbled.has(out.stepId)) {
         fumbled.add(out.stepId);
         await options.fumble(out);
-      } else if (out.gate.moves.length + out.gate.controls.length === 0) {
+      } else if (out.gate.moves.length + out.gate.controls.length + out.gate.menus.length === 0) {
         // Usually a deck order that does not deliver the card the step needs.
         throw new Error(`Step "${out.stepId}" asks the learner for something the table does not allow`);
       } else {

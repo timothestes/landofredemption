@@ -12,6 +12,7 @@
 import { toLessonList, toPlannedList, type LessonInfo, type LessonLevel, type PlannedLessonInfo } from '../lessonList';
 import { bandAndNegateLesson } from './bandAndNegate/lesson';
 import { firstBattleLesson } from './firstBattle/lesson';
+import { interruptAndPreventLesson } from './interruptAndPrevent/lesson';
 import type { Lesson } from './types';
 
 export interface LessonEntry {
@@ -49,7 +50,13 @@ export const COURSE: ReadonlyArray<LessonEntry | PlannedEntry> = [
     minutes: 12,
     level: 'beginner',
   },
-  { title: 'Interrupt and prevent', teaches: 'Stopping a battle part-way, and stopping a card before it works', level: 'beginner' },
+  {
+    lesson: interruptAndPreventLesson,
+    title: 'Interrupt and prevent',
+    teaches: 'Stopping a card before it works, pausing it part-way, and the card menu',
+    minutes: 14,
+    level: 'beginner',
+  },
   { title: 'Dominants', teaches: 'Cards either player can play at any time, and when to hold Son of God', level: 'beginner' },
   { title: 'Lost Souls', teaches: 'Bringing Lost Souls out, guarding them, and souls with abilities', level: 'beginner' },
   { title: 'Protect', teaches: 'Characters that cannot be touched, and the ways around them', level: 'intermediate' },

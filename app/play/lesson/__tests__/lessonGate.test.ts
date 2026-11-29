@@ -4,6 +4,7 @@ import {
   gateActions,
   gateAllowsMove,
   gateAllowsPickup,
+  gateMenuItems,
   judgeGatedCall,
   type GateTableView,
   type LessonDenied,
@@ -120,6 +121,94 @@ describe('moves', () => {
     const g = gate({ moves: [{ cardId: '1', to: [{ zone: 'deck', seat: 0 }] }] });
     expect(judgeGatedCall(g, 'moveCardToTopOfDeck', [1n], view()).allowed).toBe(true);
     expect(judgeGatedCall(g, 'shuffleCardIntoDeck', [2n], view()).allowed).toBe(false);
+  });
+});
+
+describe('card menus and notes', () => {
+  // The runner's gate for a "Bottom of Deck" step on card 2 and a "Negated" step on card 3.
+  const menuGate = gate({
+    moves: [{ cardId: '2', to: [{ zone: 'deck', seat: 0 }] }],
+    menus: [
+      { cardId: '2', items: ['bottom-of-deck'] },
+      { cardId: '3', items: ['negated'] },
+    ],
+    notes: [{ cardId: '3', text: 'Negated' }],
+  });
+
+  it('names the items that work in each card menu, and none for any other card', () => {
+    expect(gateMenuItems(menuGate, '2')).toEqual(['bottom-of-deck']);
+    expect(gateMenuItems(menuGate, '3')).toEqual(['negated']);
+    expect(gateMenuItems(menuGate, '1')).toEqual([]);
+    // A gate with no menus at all (an older one, or the debug panel's).
+    expect(gateMenuItems(gate(), '2')).toEqual([]);
+  });
+
+  it('lets the listed note be written on its card, however it is typed', () => {
+    for (const text of ['Negated', 'negated', '  NEGATED ']) {
+      expect(judgeGatedCall(menuGate, 'setNote', [3n, text], view()).allowed, text).toBe(true);
+    }
+  });
+
+  it('refuses any other note, a note on another card, and clearing one, as a menu', () => {
+    expect(denied(judgeGatedCall(menuGate, 'setNote', [3n, 'Prevented'], view())))
+      .toEqual({ kind: 'menu', cardId: '3', detail: 'note' });
+    expect(denied(judgeGatedCall(menuGate, 'setNote', [2n, 'Negated'], view())))
+      .toEqual({ kind: 'menu', cardId: '2', detail: 'note' });
+    expect(denied(judgeGatedCall(menuGate, 'setNote', [3n, ''], view())))
+      .toEqual({ kind: 'menu', cardId: '3', detail: 'note' });
+    expect(judgeGatedCall(gate(), 'setNote', [3n, 'Negated'], view()).allowed).toBe(false);
+  });
+
+  // The card is not in `moves`, so it cannot be dragged to the deck, where
+  // the drop would offer the top as well: "Bottom of Deck" is the only way.
+  it('sends a card to the bottom of its deck by the menu item alone, and never to the top or shuffled in', () => {
+    const menuOnly = gate({ menus: [{ cardId: '2', items: ['bottom-of-deck'] }] });
+    expect(judgeGatedCall(menuOnly, 'moveCardToBottomOfDeck', [2n], view()).allowed).toBe(true);
+    expect(judgeGatedCall(menuOnly, 'moveCardToTopOfDeck', [2n], view()).allowed).toBe(false);
+    expect(judgeGatedCall(menuOnly, 'shuffleCardIntoDeck', [2n], view()).allowed).toBe(false);
+    expect(judgeGatedCall(menuOnly, 'moveCard', ['2', 'deck', '', '', '', ''], view()).allowed).toBe(false);
+    // A menu that offers only "Negated" moves nothing.
+    expect(denied(judgeGatedCall(menuGate, 'moveCardToBottomOfDeck', [3n], view())))
+      .toEqual({ kind: 'card', cardId: '3' });
+  });
+
+  // Cruel Taskmaster's "Discard top 2 cards of opponent's deck": card 4 is
+  // he, in battle; 5 and 6 the top of the far seat's deck.
+  it("lets a card's own ability ask the far seat, and sends only the cards it names", () => {
+    const deckCards: Record<string, { zone: string; ownerSeat: 0 | 1 }> = {
+      ...cards,
+      '5': { zone: 'deck', ownerSeat: 1 },
+      '6': { zone: 'deck', ownerSeat: 1 },
+      '7': { zone: 'deck', ownerSeat: 1 },
+    };
+    const v = view({ findCard: (id) => deckCards[id] });
+    const abilityGate = gate({
+      moves: [
+        { cardId: '5', to: [{ zone: 'discard', seat: 1 }] },
+        { cardId: '6', to: [{ zone: 'discard', seat: 1 }] },
+      ],
+      menus: [{ cardId: '4', items: ['ability'] }],
+    });
+    expect(gateMenuItems(abilityGate, '4')).toEqual(['ability']);
+    expect(judgeGatedCall(abilityGate, 'requestOpponentAction', ['discard_deck_top', '{"count":2}'], v).allowed).toBe(true);
+    expect(judgeGatedCall(abilityGate, 'completeZoneSearch', [9n], v).allowed).toBe(true);
+    expect(judgeGatedCall(abilityGate, 'completeZoneSearch', [9n, false], v).allowed).toBe(true);
+    // Only the discard the item sends: no other request, and no shuffle of
+    // their deck when the request is closed.
+    for (const other of ['shuffle_deck', 'draw_deck_top', 'discard_deck_bottom', 'look_deck_top', 'reveal_deck_top']) {
+      expect(denied(judgeGatedCall(abilityGate, 'requestOpponentAction', [other, '{"count":2}'], v)), other)
+        .toEqual({ kind: 'action', detail: 'requestOpponentAction' });
+    }
+    expect(denied(judgeGatedCall(abilityGate, 'completeZoneSearch', [9n, true], v)))
+      .toEqual({ kind: 'action', detail: 'completeZoneSearch' });
+    // The moves the approved request sends: to the far seat's own pile.
+    expect(judgeGatedCall(abilityGate, 'moveCardsBatch', ['["5","6"]', 'discard', undefined, '20', 'top-of-deck'], v).allowed).toBe(true);
+    expect(judgeGatedCall(abilityGate, 'moveCardsBatch', ['["5","6","7"]', 'discard', undefined, '20', 'top-of-deck'], v).allowed).toBe(false);
+    expect(judgeGatedCall(abilityGate, 'moveCardsBatch', ['["5","6"]', 'discard', undefined, '10', 'top-of-deck'], v).allowed).toBe(false);
+    // No ability in any menu: no request, as before.
+    expect(denied(judgeGatedCall(menuGate, 'requestOpponentAction', ['discard_deck_top', '{"count":2}'], v)))
+      .toEqual({ kind: 'action', detail: 'requestOpponentAction' });
+    expect(judgeGatedCall(gate(), 'completeZoneSearch', [9n], v).allowed).toBe(false);
   });
 });
 

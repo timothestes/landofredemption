@@ -1369,6 +1369,17 @@
     }
   },
   {
+    "key": "jawbone-of-a-donkey",
+    "source": { "imgFile": "Tissot_Samson_Slays_a_Thousand_Men", "crop": { "x": 0, "y": 20, "w": 431, "h": 394 }, "whole": { "x": 0, "y": 0, "w": 431, "h": 600 }, "keyline": false },
+    "data": {
+      "name": "Jawbone of a Donkey", "cardType": ["GE"], "alignment": "Good", "brigades": ["GoodGold"],
+      "strength": 3, "toughness": 2, "class": ["Weapon"],
+      "rawText": "Negate an evil card.", "reference": "Judges 15:15",
+      "scripture": "And he found a new jawbone of an ass, and put forth his hand, and took it, and slew a thousand men therewith.",
+      "artistCredit": "James Tissot"
+    }
+  },
+  {
     "key": "son-of-god-negate",
     "source": { "imgFile": "Son_of_God_(I)", "crop": { "x": 43, "y": 82, "w": 258, "h": 236 }, "whole": { "x": 35, "y": 49, "w": 273, "h": 271 }, "keyline": false },
     "data": {

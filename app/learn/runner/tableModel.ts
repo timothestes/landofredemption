@@ -48,6 +48,8 @@ export interface TableModel extends LessonReducers {
   battleAttackerSeat(): Seat | null;
   /** An off-script draw from a seat's deck, as a stray `draw_card` would do. */
   draw(seat: Seat, count: number): void;
+  /** move_card_to_bottom_of_deck, which the card menu's "Bottom of Deck" calls. */
+  moveCardToBottomOfDeck(cardId: string): Promise<void>;
 }
 
 const PHASES = ['draw', 'upkeep', 'preparation', 'battle', 'discard'];
@@ -388,6 +390,23 @@ export function createTableModel(lesson: Lesson): TableModel {
       for (const c of inZone(card.homeSeat, 'deck')) c.zoneIndex += 1;
       card.zone = 'deck';
       card.zoneIndex = 0;
+      card.ownerSeat = card.homeSeat;
+      card.posX = '';
+      card.posY = '';
+      if (ON_FIELD_ZONES.includes(from.zone)) card.notes = '';
+      // Nothing stays attached to a card in a deck, either way round.
+      card.attachedTo = '';
+      for (const accessory of attachedTo(card.id)) accessory.attachedTo = '';
+      if (from.zone === 'hand' || from.zone === 'land-of-bondage') compact(from.owner, from.zone);
+    },
+
+    // move_card_to_bottom_of_deck: always the card's home deck, under the last card.
+    async moveCardToBottomOfDeck(cardId) {
+      const card = find(cardId);
+      const from = { zone: card.zone, owner: card.ownerSeat };
+      card.zone = '';
+      card.zoneIndex = nextIndex(card.homeSeat, 'deck');
+      card.zone = 'deck';
       card.ownerSeat = card.homeSeat;
       card.posX = '';
       card.posY = '';

@@ -567,6 +567,12 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   // appears in the deck context menu while the toggle is active.
   // ---------------------------------------------------------------------------
   'The Foretelling Angel (PC)':                          [{ type: 'toggle_top_deck_reveal' }],
+
+  // ---------------------------------------------------------------------------
+  // Beginnings, the Forge set the Learn to Play lessons are dealt from (see
+  // lib/cards/cardAbilities.ts).
+  // ---------------------------------------------------------------------------
+  'Cruel Taskmaster':                                    [{ type: 'discard_opponent_deck', position: 'top', count: 2 }],
 };
 
 // Hand-written entries first, then the generated search/exchange entries —

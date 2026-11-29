@@ -261,7 +261,7 @@ describe('places in battle', () => {
     expect(repair.next).toMatchObject({ kind: 'repair', silent: true });
     expect(repair.tutor!.text).toBe('She brings Samson.');
     expect(repair.progress.missCount).toBe(0);
-    expect(repair.gate).toEqual({ moves: [], controls: [] });
+    expect(repair.gate).toEqual({ moves: [], controls: [], menus: [], notes: [] });
     if (repair.next.kind !== 'repair') throw new Error('expected a repair');
 
     await runRepairs(repair.next.repairs, model);
@@ -633,7 +633,7 @@ describe('End Battle as the learner\'s control', () => {
   it('is switched on by the step, pointed at, and ends the battle with no winner', async () => {
     const { model, out } = await playTo(band, 'end');
     expect(model.snapshot().battleState).toBe('active');
-    expect(out.gate).toEqual({ moves: [], controls: ['end-battle'] });
+    expect(out.gate).toEqual({ moves: [], controls: ['end-battle'], menus: [], notes: [] });
     expect(isControlLive(out.gate, 'end-battle')).toBe(true);
     expect(isControlLive(out.gate, 'win-battle')).toBe(false);
     expect(out.highlight).toEqual({ kind: 'control', control: 'end-battle' });
@@ -753,6 +753,8 @@ describe('the learner acting out an ability on the opponent\'s character', () =>
     expect(out.gate).toEqual({
       moves: [{ cardId: id, cardName: 'Giant', to: [{ zone: 'discard', seat: 1 }, { zone: 'discard', seat: 0 }] }],
       controls: [],
+      menus: [],
+      notes: [],
     });
     expect(out.highlight).toEqual({ kind: 'card', cardId: id, card: giant });
   });
@@ -850,7 +852,7 @@ describe('a reload in the middle of the new steps', () => {
     const resumed = reload(band, out.progress)!;
     const again = runLesson(band, resumed, model.snapshot());
     expect(again.stepId).toBe('end');
-    expect(again.gate).toEqual({ moves: [], controls: ['end-battle'] });
+    expect(again.gate).toEqual({ moves: [], controls: ['end-battle'], menus: [], notes: [] });
     expect(at(model, deborah).note).toBe('Negated');
     // The saved place needs nothing new: the banner and the sign come from the step.
     expect(Object.keys(toSavedPosition(band, game, out.progress, 1000)).sort()).toEqual(

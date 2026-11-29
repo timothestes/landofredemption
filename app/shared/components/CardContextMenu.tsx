@@ -70,9 +70,26 @@ interface CardContextMenuProps {
   onViewCard?: (card: GameCard) => void;
   /** Resolved (forge-aware) art for the header thumbnail. */
   cardImageUrl?: string;
+  /** A "Learn to play" lesson: only these items work ('bottom-of-deck' is
+   *  "Bottom of Deck", 'negated' is "Negated", 'ability' is the card's own
+   *  ability from the CARD_ABILITIES registry), each outlined. Every other
+   *  item is dimmed and does nothing; the touch sheet's header (read the
+   *  card, close) still works. Left out in every real game. */
+  lessonItems?: readonly string[];
 }
 
-export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl }: CardContextMenuProps) {
+/** The lesson menu's look: see `lessonItems`. Only rendered in a lesson. */
+const LESSON_MENU_CSS = `
+[data-lesson-menu] > :not([data-lesson-item]):not([data-lesson-keep]) {
+  opacity: 0.35 !important;
+  pointer-events: none !important;
+}
+[data-lesson-menu] > [data-lesson-item] {
+  border-radius: 4px !important;
+  box-shadow: inset 0 0 0 2px var(--gf-accent), 0 0 10px rgba(var(--gf-accent-rgb), 0.45) !important;
+}`;
+
+export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems }: CardContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; ready: boolean }>({ left: x, top: y, ready: false });
   // Touch renders this menu as a bottom sheet (globals.css [data-context-menu]).
@@ -138,6 +155,15 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
 
     setPos({ left, top, ready: true });
   }, [x, y]);
+
+  // A lesson: `lessonItem(name)` marks the item that works. The one that
+  // works is brought into view (a phone's sheet may start above it).
+  const inLesson = lessonItems !== undefined;
+  const lessonItem = (item: string) => (lessonItems?.includes(item) ? item : undefined);
+  useEffect(() => {
+    if (!inLesson || !pos.ready) return;
+    menuRef.current?.querySelector('[data-lesson-item]')?.scrollIntoView({ block: 'nearest' });
+  }, [inLesson, pos.ready]);
 
   const menuStyle: React.CSSProperties = {
     position: 'fixed',
@@ -289,6 +315,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
     <div
       ref={menuRef}
       data-context-menu
+      data-lesson-menu={inLesson ? '' : undefined}
       style={menuStyle}
       onContextMenu={(e) => e.preventDefault()}
       onPointerDownCapture={() => { sawRealPressRef.current = true; }}
@@ -298,14 +325,22 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
           e.preventDefault();
           e.stopPropagation();
         }
+        // A lesson: the dimmed items take no pointer (LESSON_MENU_CSS), and a
+        // key press on one is stopped here.
+        if (inLesson && !(e.target as Element).closest?.('[data-lesson-item], [data-lesson-keep]')) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
       }}
     >
+      {inLesson && <style>{LESSON_MENU_CSS}</style>}
 
       {/* Touch sheet header — the card's name plus an explicit close target.
           Pointer menus stay cursor-anchored and dismiss on outside click, so
           they skip this. */}
       {isTouchMenu && (
         <div
+          data-lesson-keep={inLesson ? '' : undefined}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -441,6 +476,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
               <button
                 key={index}
                 disabled={disabled}
+                data-lesson-item={lessonItem('ability')}
                 title={disabled ? disabledReason : undefined}
                 style={{
                   ...itemStyle,
@@ -832,6 +868,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
           </button>
           <button
             style={itemStyle}
+            data-lesson-item={lessonItem('negated')}
             onClick={() => doAction(() => actions.setNote(card.instanceId, 'Negated'))}
             onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
             onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
@@ -887,6 +924,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
       {actions.moveCardToBottomOfDeck && (
         <button
           style={itemStyle}
+          data-lesson-item={lessonItem('bottom-of-deck')}
           onClick={() => doAction(() => actions.moveCardToBottomOfDeck!(card.instanceId))}
           onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
           onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
