@@ -535,7 +535,8 @@ describe('interrupt-and-prevent lesson: BaboonyTim\'s lines', () => {
     // Cannot be interrupted: nothing played after it, and a negate on it fails.
     expect(text('read-cbi')).toMatch(/no interrupt or negate played after him/);
     expect(text('no-negate')).toMatch(/a negate played after Jonathan could not touch him/);
-    expect(text('negate-ahead')).toMatch(/Had Raiders said cannot be interrupted, the Jawbone could not have touched it/);
+    expect(text('negate-ahead')).toMatch(/had Raiders said cannot be prevented, the Jawbone could not have stopped it/);
+    expect(text('negate-ahead')).toMatch(/Cannot be interrupted would not help\. The Jawbone came before Raiders went into battle, not after/);
     // Cannot be negated: every Dominant.
     expect(text('why-dominant')).toMatch(/Every Dominant cannot be negated/);
     // A negate made before an ability starts works as a prevent.
