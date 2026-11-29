@@ -1738,5 +1738,75 @@
       "scripture": "And your father hath deceived me, and changed my wages ten times; but God suffered him not to hurt me.",
       "artistCredit": "Pietro da Cortona"
     }
+  },
+  {
+    "key": "gideons-trumpet",
+    "source": { "imgFile": "Ram's_Horn_(Wa)", "crop": { "x": 54, "y": 74, "w": 223, "h": 204 }, "whole": { "x": 31, "y": 48, "w": 283, "h": 231 } },
+    "data": {
+      "name": "Gideon's Trumpet", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Take a gold card from Reserve.", "reference": "Judges 7:18",
+      "scripture": "When I blow with a trumpet, I and all that are with me, then blow ye the trumpets also on every side of all the camp, and say, The sword of the Lord, and of Gideon.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "pharaohs-ring",
+    "source": { "imgFile": "007-Pharaohs-Gifts", "crop": { "x": 90, "y": 50, "w": 228, "h": 208 }, "whole": { "x": 28, "y": 45, "w": 293, "h": 265 }, "keyline": false },
+    "data": {
+      "name": "Pharaoh's Ring", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Take a pale green card from Reserve.", "reference": "Genesis 41:42",
+      "scripture": "And Pharaoh took off his ring from his hand, and put it upon Joseph's hand, and arrayed him in vestures of fine linen, and put a gold chain about his neck...",
+      "artistCredit": "Giovanni Battista Tiepolo"
+    }
+  },
+  {
+    "key": "josephs-silver-cup",
+    "source": { "imgFile": "019-Josephs-Silver-Cup-R", "crop": { "x": 32, "y": 74, "w": 252, "h": 230 }, "whole": { "x": 28, "y": 48, "w": 290, "h": 259 }, "keyline": false },
+    "data": {
+      "name": "Joseph's Silver Cup", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Take a blue card from Reserve.", "reference": "Genesis 44:2",
+      "scripture": "And put my cup, the silver cup, in the sack's mouth of the youngest, and his corn money. And he did according to the word that Joseph had spoken.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "household-idols",
+    "source": { "imgFile": "LoC_007-Household-Idols-R", "crop": { "x": 88, "y": 46, "w": 230, "h": 210 }, "whole": { "x": 28, "y": 45, "w": 290, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Household Idols", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Take a brown card from Reserve.", "reference": "Genesis 31:19",
+      "scripture": "And Laban went to shear his sheep: and Rachel had stolen the images that were her father's.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "urim-and-thummim",
+    "source": { "imgFile": "LR21-Urim-and-Thummim", "crop": { "x": 12, "y": 73, "w": 262, "h": 240 }, "whole": { "x": 5, "y": 46, "w": 335, "h": 268 }, "keyline": false },
+    "data": {
+      "name": "Urim and Thummim", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Look at the top 3 cards of your deck. Put them back in any order.", "reference": "Exodus 28:30",
+      "scripture": "And thou shalt put in the breastplate of judgment the Urim and the Thummim; and they shall be upon Aaron's heart, when he goeth in before the Lord: and Aaron shall bear the judgment of the children of Israel upon his heart before the Lord continually.",
+      "artistCredit": "Doug Gray"
+    }
+  },
+  {
+    "key": "brass-serpent",
+    "source": { "imgFile": "039-Brass-Serpent", "crop": { "x": 36, "y": 74, "w": 250, "h": 229 }, "whole": { "x": 31, "y": 48, "w": 287, "h": 259 }, "keyline": false },
+    "data": {
+      "name": "Brass Serpent", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Take a Hero from your discard pile to hand.", "reference": "Numbers 21:9",
+      "scripture": "And Moses made a serpent of brass, and put it upon a pole, and it came to pass, that if a serpent had bitten any man, when he beheld the serpent of brass, he lived.",
+      "artistCredit": "Todd DeMelle"
+    }
+  },
+  {
+    "key": "golden-calf",
+    "source": { "imgFile": "066-Golden-Calf-R", "crop": { "x": 50, "y": 72, "w": 252, "h": 230 }, "whole": { "x": 28, "y": 45, "w": 293, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Golden Calf", "cardType": ["Artifact"], "alignment": "Neutral",
+      "rawText": "Take an Evil Character from your discard pile to hand.", "reference": "Exodus 32:4",
+      "scripture": "And he received them at their hand, and fashioned it with a graving tool, after he had made it a molten calf: and they said, These be thy gods, O Israel, which brought thee up out of the land of Egypt.",
+      "artistCredit": "Michael Ulrich"
+    }
   }
 ]
