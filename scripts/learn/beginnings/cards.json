@@ -1448,5 +1448,55 @@
       "scripture": "And these words of Esau her elder son were told to Rebekah: and she sent and called Jacob her younger son, and said unto him, Behold, thy brother Esau, as touching thee, doth comfort himself, purposing to kill thee.",
       "artistCredit": "Jim Padgett"
     }
+  },
+  {
+    "key": "son-of-god-negate",
+    "source": { "imgFile": "Son_of_God_(I)", "crop": { "x": 43, "y": 82, "w": 258, "h": 236 }, "whole": { "x": 35, "y": 49, "w": 273, "h": 271 }, "keyline": false },
+    "data": {
+      "name": "Son of God", "cardType": ["Dominant"], "alignment": "Good",
+      "rawText": "Negate and rescue a Lost Soul.", "reference": "Revelation 1:17-18",
+      "scripture": "...Fear not; I am the first and the last: I am he that liveth, and was dead; and, behold, I am alive for evermore, Amen; and have the keys of hell and of death.",
+      "artistCredit": "Gustave Dore"
+    }
+  },
+  {
+    "key": "lost-soul-hardened",
+    "source": { "imgFile": "LoC_031-Lost-Soul-IIChr-24-19", "crop": { "x": 32, "y": 44, "w": 284, "h": 260 }, "whole": { "x": 30, "y": 42, "w": 288, "h": 266 }, "keyline": false },
+    "data": {
+      "name": "Lost Soul \"Hardened\" [Hebrews 3:15]", "cardType": ["LostSoul"], "alignment": "Neutral", "identifiers": ["\"Hardened\""],
+      "rawText": "Protect this Lost Soul from rescue by Dominants. Cannot be negated.", "reference": "Hebrews 3:15",
+      "scripture": "While it is said, To day if ye will hear his voice, harden not your hearts, as in the provocation.",
+      "artistCredit": "Gustave Dore"
+    }
+  },
+  {
+    "key": "lost-soul-exposed",
+    "source": { "imgFile": "Lost_Soul_Heb_4_13_(CoW)", "crop": { "x": 31, "y": 42, "w": 287, "h": 262 }, "whole": { "x": 30, "y": 41, "w": 289, "h": 263 }, "keyline": false },
+    "data": {
+      "name": "Lost Soul \"Exposed\" [Hebrews 4:13]", "cardType": ["LostSoul"], "alignment": "Neutral", "identifiers": ["\"Exposed\""],
+      "rawText": "If put in play, you may look at an opponent's hand.", "reference": "Hebrews 4:13",
+      "scripture": "Neither is there any creature that is not manifest in his sight: but all things are naked and opened unto the eyes of him with whom we have to do.",
+      "artistCredit": "Jim Padgett"
+    }
+  },
+  {
+    "key": "lost-soul-oppressed",
+    "source": { "imgFile": "LoC_030-Lost-Soul-Oppressed-II-Chronicles-16_10", "crop": { "x": 32, "y": 44, "w": 284, "h": 260 }, "whole": { "x": 30, "y": 42, "w": 288, "h": 266 }, "keyline": false },
+    "data": {
+      "name": "Lost Soul \"Oppressed\" [Exodus 3:9]", "cardType": ["LostSoul"], "alignment": "Neutral", "identifiers": ["\"Oppressed\""],
+      "rawText": "If put in play, you may take an Evil Character from Reserve.", "reference": "Exodus 3:9",
+      "scripture": "Now therefore, behold, the cry of the children of Israel is come unto me: and I have also seen the oppression wherewith the Egyptians oppress them.",
+      "artistCredit": "Gustave Dore"
+    }
+  },
+  {
+    "key": "lost-soul-rich-fool",
+    "source": { "imgFile": "LoC_035-Lost-Soul-Complacent-Zephaniah-1_12-R", "crop": { "x": 32, "y": 44, "w": 284, "h": 260 }, "whole": { "x": 30, "y": 42, "w": 288, "h": 266 }, "keyline": false },
+    "data": {
+      "name": "Lost Soul \"Rich Fool\" [Luke 12:18]", "cardType": ["LostSoul"], "alignment": "Neutral", "identifiers": ["\"Rich Fool\""],
+      "rawText": "If drawn, you may discard a card from hand to draw 2.", "reference": "Luke 12:18",
+      "scripture": "And he said, This will I do: I will pull down my barns, and build greater; and there will I bestow all my fruits and my goods.",
+      "artistCredit": "Eduard von Grützner"
+    }
   }
 ]
