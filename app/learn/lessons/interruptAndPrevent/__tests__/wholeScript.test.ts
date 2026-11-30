@@ -149,7 +149,7 @@ describe('interrupt-and-prevent lesson: the whole script', () => {
         }
         if (id === 'read-cbi') expect(namesIn(model, 'hand', LEARNER)).toContain('Cruel Taskmaster');
         if (id === 'numbers-4') {
-          expect(totals(model)).toBe('6/6 v 4/4');
+          expect(totals(model)).toBe('6/6 v 4/5');
           expect(initiative(model)).toEqual(losing(OPPONENT));
           expect(namesIn(model, 'discard', OPPONENT)).toEqual(expect.arrayContaining(['Come and Fight', 'No Blacksmiths in Israel']));
         }

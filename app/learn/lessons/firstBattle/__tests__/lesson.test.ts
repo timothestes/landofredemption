@@ -68,7 +68,7 @@ describe('first-battle lesson: its cards', () => {
     expect(numbers('Strength')).toBe('4/4');
     expect(numbers('Honey from a Lion')).toBe('2/2');
     expect(numbers('Egyptian Charioteers')).toBe('6/8');
-    expect(numbers('Asahel')).toBe('4/4');
+    expect(numbers('Asahel')).toBe('4/5');
     expect(numbers('Goliath')).toBe('12/12');
     expect(numbers('Come and Fight')).toBe('3/3');
     expect(numbers('Abishai')).toBe('8/8');

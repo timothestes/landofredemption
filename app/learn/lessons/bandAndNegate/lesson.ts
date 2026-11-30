@@ -727,7 +727,7 @@ export const bandAndNegateLesson: Lesson = {
       id: 'opp-attacks-2',
       kind: 'opponent',
       phase: 'battle',
-      bubble: tim('happy', 'Your opponent draws three cards, and Asahel attacks from their hand. He is only 4 / 4.', undefined, asahel),
+      bubble: tim('happy', 'Your opponent draws three cards, and Asahel attacks from their hand. He is only 4 / 5.', undefined, asahel),
       actions: [{ type: 'attack', hero: asahel }],
     },
     {
@@ -773,7 +773,8 @@ export const bandAndNegateLesson: Lesson = {
       id: 'numbers-fast',
       kind: 'say',
       bubbles: [
-        tim('happy', "Two new cards. And your Horsemen's 7 beats Asahel's toughness of 4, while his 4 cannot beat their 6.", atTotals, horsemen),
+        tim('happy', "Two new cards. And your Horsemen's strength of 7 beats Asahel's toughness of 5.", atTotals, horsemen),
+        tim('happy', "His strength of 4 cannot beat their toughness of 6.", atTotals, asahel),
       ],
     },
     {

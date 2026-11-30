@@ -392,7 +392,7 @@ export const firstBattleLesson: Lesson = {
         // The site owner's line (2026-11-28).
         tim('happy', "We'll want to block him. Try blocking with Egyptian Charioteers by placing them into battle.", atCard(charioteers)),
         tim('happy', `They are an Evil Character ${DRAGON}, and a blocker can come straight from your hand, just as Samson did.`, atCard(charioteers)),
-        tim('happy', 'The first number on a character is its strength and the second is its toughness. This one is 6 / 8.', atCard(charioteers)),
+        tim('happy', 'The first number on a character is its strength and the second is its toughness. This one is 6 / 8: strength 6, toughness 8.', atCard(charioteers)),
         tim('happy', 'It has a special ability written under its picture too. We will come to those soon.', atCard(charioteers)),
       ],
     },
@@ -413,7 +413,11 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'A character is defeated when the strength against it is equal to or more than its toughness.'),
-        tim('happy', 'Your Charioteers have a strength of 6. Asahel\'s toughness is only 4, so Asahel is being defeated by the numbers.', atCard(asahel)),
+        // Both comparisons, with every number named: Asahel's 4 / 4 once let a
+        // learner take either number for his toughness (feedback, 2026-11-30).
+        tim('happy', 'Asahel is 4 / 5: strength 4, toughness 5.', atCard(asahel)),
+        tim('happy', "Your Charioteers' strength of 6 beats Asahel's toughness of 5, so Asahel is being defeated.", atCard(asahel)),
+        tim('happy', "Asahel's strength of 4 cannot beat your Charioteers' toughness of 8, so they are not being defeated.", atCard(charioteers)),
         tim('happy', 'These numbers add up each side of the battle, so you can see who is winning. Yours are on the right.', atTotals),
         tim('happy', 'The battle is not over yet. The player who is losing has initiative: they may play an enhancement.', atBanner),
         // Where enhancements are first met: both kinds, each with its icon

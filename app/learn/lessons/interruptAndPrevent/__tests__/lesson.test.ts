@@ -86,7 +86,7 @@ describe('interrupt-and-prevent lesson: its cards', () => {
     expect(numbers('Gideon')).toBe('6/6');
     expect(numbers('The Twelve-Fingered Giant')).toBe('6/12');
     expect(numbers("Ehud's Dagger")).toBe('2/0');
-    expect(numbers('Asahel')).toBe('4/4');
+    expect(numbers('Asahel')).toBe('4/5');
     expect(numbers('Cruel Taskmaster')).toBe('6/6');
     expect(numbers('Egyptian Chariots')).toBe('2/4');
     expect(numbers('Servants of Achish')).toBe('2/3');

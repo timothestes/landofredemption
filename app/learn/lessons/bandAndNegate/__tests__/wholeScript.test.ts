@@ -193,18 +193,18 @@ describe('band-and-negate lesson: the whole script', () => {
         if (o.stepId === 'read-fast' || o.stepId === 'block-fast') {
           // "Pharaoh's Horsemen are in your hand", and they block "straight from your hand".
           expect(namesIn(model, 'hand', LEARNER)).toContain("Pharaoh's Horsemen");
-          expect(totals(model)).toBe('0/0 v 4/4');
+          expect(totals(model)).toBe('0/0 v 4/5');
         }
         if (o.stepId === 'use-ability') {
           // "They have the potential to beat Asahel": by the numbers they are doing so.
-          expect(totals(model)).toBe('7/6 v 4/4');
+          expect(totals(model)).toBe('7/6 v 4/5');
           expect(initiative(model)).toEqual(losing(OPPONENT));
           expect(held(model, OPPONENT, 'GE')).toEqual([]);
         }
         if (o.stepId === 'numbers-fast') {
           // "Two new cards", drawn before the Horsemen are discarded.
           expect(namesIn(model, 'hand', LEARNER).slice(-2)).toEqual(['Hannah, Mother of Samuel', 'Egyptian Harvesters']);
-          expect(totals(model)).toBe('7/6 v 4/4');
+          expect(totals(model)).toBe('7/6 v 4/5');
           // The opponent drew its Dominant this turn, and holds no other.
           expect(held(model, OPPONENT, 'Dominant')).toEqual(['Angel of the Lord']);
         }
@@ -212,7 +212,7 @@ describe('band-and-negate lesson: the whole script', () => {
           // "Now nobody blocks Asahel": the Horsemen and the Dominant are both discarded.
           expect(at(model, mine("Pharaoh's Horsemen"))).toMatchObject({ zone: 'discard', ownerSeat: LEARNER });
           expect(at(model, theirs('Angel of the Lord'))).toMatchObject({ zone: 'discard', ownerSeat: OPPONENT });
-          expect(totals(model)).toBe('0/0 v 4/4');
+          expect(totals(model)).toBe('0/0 v 4/5');
           expect(namesIn(model, 'battle', OPPONENT)).toEqual(['Asahel']);
           expect(model.snapshot().battleState).toBe('active');
         }
