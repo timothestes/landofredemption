@@ -9,7 +9,7 @@
 
 import type { CardData } from '@/lib/cards/generated/cardData';
 import { CARDS } from '@/lib/cards/generated/cardData';
-import { productFromCard, cardSku, slugifyTitle } from './productFromCard';
+import { productFromCard, cardSku, slugifyTitle, baseCardName, nameQualifier, defaultTitle } from './productFromCard';
 import { productSetUpsert } from './admin-write';
 import { getShopifyAccessToken } from '@/lib/pricing/shopify';
 import { getSupabaseAdmin } from '@/lib/pricing/supabase-admin';
@@ -45,6 +45,35 @@ export interface PlanContext {
   ledger: Map<string, LedgerRow>;
   existingHandles: Set<string>;
   existingTitles: Set<string>;
+  /** cardKey → title for cards that would otherwise share a title in their set. */
+  titleOverrides?: Map<string, string>;
+}
+
+/**
+ * Pure: cards in one set whose names differ only in a trailing [..] qualifier
+ * ("Vultures [1 Bird]", "Vultures [3 Birds]") all get the same default title,
+ * so every one after the first fails with "Handle already in use". Give each
+ * its qualifier in parentheses, the way YTG titles variants:
+ * "Vultures (3 Birds) (EoT)". Only colliding cards are returned, so a set
+ * without collisions keeps every title it had.
+ */
+export function disambiguatedTitles(cards: CardData[], aliasMap: Map<string, string>): Map<string, string> {
+  const byTitle = new Map<string, CardData[]>();
+  for (const card of cards) {
+    const title = defaultTitle(card, aliasMap.get(card.set) ?? null);
+    byTitle.set(title, [...(byTitle.get(title) ?? []), card]);
+  }
+  const titles = new Map<string, string>();
+  for (const group of byTitle.values()) {
+    if (group.length < 2) continue;
+    for (const card of group) {
+      const qualifier = nameQualifier(card.name, card.set);
+      if (!qualifier) continue;
+      const alias = aliasMap.get(card.set) ?? card.set;
+      titles.set(`${card.name}|${card.set}|${card.imgFile}`, `${baseCardName(card.name)} (${qualifier}) (${alias})`);
+    }
+  }
+  return titles;
 }
 
 /**
@@ -72,6 +101,7 @@ export function planCard(card: CardData, ctx: PlanContext): CardPlan {
     price: null,
     imageUrl,
     status: 'DRAFT',
+    titleOverride: ctx.titleOverrides?.get(cardKey),
   });
 
   const ledgerRow = ctx.ledger.get(cardKey);
@@ -151,6 +181,7 @@ async function buildPlanContext(setCode: string): Promise<PlanContext> {
     ledger,
     existingHandles: existing.existingHandles,
     existingTitles: existing.existingTitles,
+    titleOverrides: disambiguatedTitles(CARDS.filter((c) => c.set === setCode), aliasMap),
   };
 }
 
@@ -325,7 +356,7 @@ export async function executeImport(
         price,
         imageUrl,
         status: req.status,
-        titleOverride: spec.titleOverride,
+        titleOverride: spec.titleOverride ?? ctx.titleOverrides?.get(spec.cardKey),
         includeMedia,
         includeVariants,
         includeDescription: !identifier,

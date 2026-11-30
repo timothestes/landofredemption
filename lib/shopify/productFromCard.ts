@@ -37,6 +37,20 @@ export function baseCardName(name: string): string {
   return name.replace(/\s*[([][^)\]]*[)\]]\s*$/, '').trim();
 }
 
+/** The trailing [..] qualifier of a card name, minus the card's own set code:
+ *  "Vultures [3 Birds]" → "3 Birds", "The Depraved [Pale Green - EoT]" → "Pale Green",
+ *  "The False Prophet [EoT]" → "". */
+export function nameQualifier(name: string, setCode: string): string {
+  const q = name.match(/\[([^\]]*)\]\s*$/)?.[1].trim() ?? '';
+  if (q === setCode) return '';
+  const suffix = ` - ${setCode}`;
+  return q.endsWith(suffix) ? q.slice(0, -suffix.length).trim() : q;
+}
+
+export function defaultTitle(card: Pick<CardData, 'name' | 'set'>, ytgAbbrev: string | null): string {
+  return `${baseCardName(card.name)} (${ytgAbbrev ?? card.set})`;
+}
+
 export function slugifyTitle(title: string): string {
   return title.toLowerCase().replace(/['‘’"“”]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
@@ -66,7 +80,7 @@ export function productFromCard(card: CardData, ytgAbbrev: string | null, opts: 
   const cardKey = `${card.name}|${card.set}|${card.imgFile}`;
 
   if (!ytgAbbrev) warnings.push('no-set-alias');
-  const title = opts.titleOverride ?? `${baseCardName(card.name)} (${ytgAbbrev ?? card.set})`;
+  const title = opts.titleOverride ?? defaultTitle(card, ytgAbbrev);
   const handle = slugifyTitle(title);
 
   // --- tags (shared rules with the Products-tab tag sync — see tagRules.ts) ---

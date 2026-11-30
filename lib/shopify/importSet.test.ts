@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planCard, listImportableSets, normalizeLedgerRow, type PlanContext, type LedgerRow } from './importSet';
+import { planCard, listImportableSets, normalizeLedgerRow, disambiguatedTitles, type PlanContext, type LedgerRow } from './importSet';
 import { CARDS } from '@/lib/cards/generated/cardData';
 
 const rr2Card = CARDS.find(c => c.set === 'RR2')!; // any Roots 2 card
@@ -45,6 +45,50 @@ describe('planCard', () => {
     // Mirrors what buildPlanContext does: normalize every loaded ledger row.
     const ledger = new Map([[key, normalizeLedgerRow(mockRow)]]);
     const plan = planCard(rr2Card, ctx({ ledger }));
+    expect(plan.plannedAction).toBe('create');
+  });
+});
+
+describe('disambiguatedTitles', () => {
+  const eot = (name: string) => ({ ...rr2Card, name, set: 'EoT', imgFile: `${name.replace(/ /g, '_')}_(EoT)` });
+  const keyOf = (c: { name: string; set: string; imgFile: string }) => `${c.name}|${c.set}|${c.imgFile}`;
+  const aliases = new Map([['EoT', 'EoT']]);
+
+  it('titles cards that share a name inside one set by their [..] qualifier, YTG-style', () => {
+    const cards = [
+      eot('Vultures [1 Bird]'),
+      eot('Vultures [3 Birds]'),
+      eot('The Depraved [Gray - EoT]'),
+      eot('The Depraved [Pale Green - EoT]'),
+    ];
+    const titles = disambiguatedTitles(cards, aliases);
+    expect(cards.map((c) => titles.get(keyOf(c)))).toEqual([
+      'Vultures (1 Bird) (EoT)',
+      'Vultures (3 Birds) (EoT)',
+      'The Depraved (Gray) (EoT)',
+      'The Depraved (Pale Green) (EoT)',
+    ]);
+  });
+
+  it('leaves a card alone when no other card in the set shares its title', () => {
+    const titles = disambiguatedTitles([eot('The False Prophet [EoT]'), eot('Vultures [1 Bird]')], aliases);
+    expect(titles.size).toBe(0);
+  });
+
+  it('changes no Roots 2 title (already imported; a rename would hit live products)', () => {
+    const rr2 = CARDS.filter((c) => c.set === 'RR2');
+    expect(disambiguatedTitles(rr2, new Map([['RR2', 'Roots 2']])).size).toBe(0);
+  });
+
+  it('planCard uses the disambiguated title and handle', () => {
+    const card = eot('Vultures [3 Birds]');
+    const plan = planCard(card, ctx({
+      aliasMap: aliases,
+      existingHandles: new Set(['vultures-eot']),
+      titleOverrides: new Map([[keyOf(card), 'Vultures (3 Birds) (EoT)']]),
+    }));
+    expect(plan.title).toBe('Vultures (3 Birds) (EoT)');
+    expect(plan.handle).toBe('vultures-3-birds-eot');
     expect(plan.plannedAction).toBe('create');
   });
 });
