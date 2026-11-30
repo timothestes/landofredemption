@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import beginnings from '@/app/learn/lessons/beginnings.generated.json';
+import releasedAfterSnapshot from './fixtures/releasedAfterSnapshot.json';
 import { findCard } from '../lookup';
 import {
   CARD_ABILITIES,
@@ -42,14 +43,48 @@ describe('CARD_ABILITIES registry', () => {
   // Beginnings, the Forge set the Learn to Play lessons are dealt from, is not
   // in CARDS: its cards are checked against the lessons' own card data.
   const BEGINNINGS_ENTRIES = ['Cruel Taskmaster'];
+  // Forge releases the build fetches into CARDS (scripts/prebuild-catalog.js)
+  // but the committed snapshot doesn't carry yet: their names are checked
+  // against the release's own rows (copied from the release manifest).
+  const RELEASED_AFTER_SNAPSHOT = releasedAfterSnapshot.map((c) => c.name);
 
   it('every key resolves to a real card via findCard()', () => {
     const bad: string[] = [];
     for (const identifier of Object.keys(CARD_ABILITIES)) {
       if (BEGINNINGS_ENTRIES.includes(identifier)) continue;
+      if (RELEASED_AFTER_SNAPSHOT.includes(identifier)) continue;
       if (!findCard(identifier)) bad.push(identifier);
     }
     expect(bad).toEqual([]);
+  });
+
+  it('keeps each entry for a release the snapshot lacks to a card of that release, with the ability its text gives', () => {
+    const TEXT: Record<string, RegExp> = {
+      'Locust from the Pit [EoT]': /look at the bottom 6 cards of deck/i,
+      'Stumbling Block': /look at the bottom 6 cards of deck/i,
+      'Tartaros [EoT]': /look at the bottom 6 cards of deck/i,
+      'Seven Lamps of Fire [EoT]': /look at the top 7 cards of deck/i,
+      'The Lawless One': /look at the bottom 6 cards of a deck/i,
+      'The Fifth Trumpet [EoT]': /look at the top 5 cards of each deck/i,
+      'Sower [EoT]': /reserve the top or bottom card of a deck/i,
+      'The Prudent Five': /reserve the top or bottom card of a deck/i,
+      'The Man on a Journey': /reserve the top card of a deck/i,
+      'The Patient Peers': /reserve the top 2 cards of a deck/i,
+      'Burning the Weeds': /reserve the top or bottom 5 cards of a deck/i,
+      'Fire from the Sky': /draw 2 from bottom of deck/i,
+      'The Accuser': /draw 1 from bottom of deck/i,
+      'The Warring Beast': /draw 2 from bottom of deck/i,
+      'Resurrection of Martyrs [EoT]': /resurrect any number of martyrs/i,
+      'The Book of Life [EoT]': /resurrect a Revelation Hero/i,
+    };
+    expect([...RELEASED_AFTER_SNAPSHOT].sort()).toEqual(Object.keys(TEXT).sort());
+    for (const c of releasedAfterSnapshot) {
+      // Once `make pull-forge-releases` brings the set into the snapshot, the
+      // key test above covers it: drop the row from the fixture.
+      expect(findCard(c.name), `${c.name} is in the snapshot now: remove it from releasedAfterSnapshot.json`).toBeUndefined();
+      expect(c.specialAbility, c.name).toMatch(TEXT[c.name]);
+      expect(CARD_ABILITIES[c.name], c.name).toBeDefined();
+    }
   });
 
   it('keeps each Beginnings entry to a card of that set, with the ability its text gives', () => {

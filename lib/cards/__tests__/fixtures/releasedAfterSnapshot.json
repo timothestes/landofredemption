@@ -1,0 +1,98 @@
+[
+  {
+    "name": "Locust from the Pit [EoT]",
+    "set": "EoT",
+    "type": "Evil Character",
+    "specialAbility": "You may look at the bottom 6 cards of deck: Take up to 1 evil card. May band to a generic N.T. demon."
+  },
+  {
+    "name": "Stumbling Block",
+    "set": "EoT",
+    "type": "Artifact",
+    "specialAbility": "If you control a demon or magician, you may look at the bottom 6 cards of deck: Take up to 1 evil card. Evil Revelation cards cannot be prevented."
+  },
+  {
+    "name": "Tartaros [EoT]",
+    "set": "EoT",
+    "type": "Fortress",
+    "specialAbility": "If your demon is defeated, you may underdeck it instead. If your demon blocks, you may look at the bottom 6 cards of deck: Take up to 1 evil card."
+  },
+  {
+    "name": "Seven Lamps of Fire [EoT]",
+    "set": "EoT",
+    "type": "Artifact",
+    "specialAbility": "You may play a Lost Soul from a deck. If active in a Temple, look at the top 7 cards of deck: Take up to 1 good card."
+  },
+  {
+    "name": "The Lawless One",
+    "set": "EoT",
+    "type": "Evil Character",
+    "specialAbility": "You may look at the bottom 6 cards of a deck: You may take an evil card you own or discard a good card. May band to a N.T. magician."
+  },
+  {
+    "name": "The Fifth Trumpet [EoT]",
+    "set": "EoT",
+    "type": "GE",
+    "specialAbility": "You may look at the top 5 cards of each deck: Take up to 1 good card you own and discard up to 1 evil card."
+  },
+  {
+    "name": "Sower [EoT]",
+    "set": "EoT",
+    "type": "Hero",
+    "specialAbility": "You may reserve the top or bottom card of a deck. You may take a good Gospel card from deck. Regardless of protect abilities."
+  },
+  {
+    "name": "The Prudent Five",
+    "set": "EoT",
+    "type": "Hero",
+    "specialAbility": "You may reserve the top or bottom card of a deck. May band to a N.T. gold Hero, or you may draw 2. Cannot be interrupted."
+  },
+  {
+    "name": "The Man on a Journey",
+    "set": "EoT",
+    "type": "Hero",
+    "specialAbility": "You may reserve the top card of a deck and exchange this card with a Gospel gold Hero from deck or Reserve. Cannot be prevented."
+  },
+  {
+    "name": "The Patient Peers",
+    "set": "EoT",
+    "type": "Hero",
+    "specialAbility": "Restrict evil Dominants. You may reserve the top 2 cards of a deck or draw 2. Cannot be prevented."
+  },
+  {
+    "name": "Burning the Weeds",
+    "set": "EoT",
+    "type": "GE",
+    "specialAbility": "Negate a card. If used by a N.T. Hero, you may discard an evil card in territory to reserve the top or bottom 5 cards of a deck."
+  },
+  {
+    "name": "Fire from the Sky",
+    "set": "EoT",
+    "type": "EE",
+    "specialAbility": "Negate a good card. You may draw 2 from bottom of deck or take an evil Revelation card from Reserve. Cannot be negated."
+  },
+  {
+    "name": "The Accuser",
+    "set": "EoT",
+    "type": "Evil Character",
+    "specialAbility": "Negate Heroes. You may draw 1 from bottom of deck or underdeck an evil N.T. Enhancement from discard pile. Cannot be negated."
+  },
+  {
+    "name": "The Warring Beast",
+    "set": "EoT",
+    "type": "Evil Character",
+    "specialAbility": "You may draw 2 from bottom of deck. You may discard a Hero in a territory or activate a N.T. Curse from deck or Reserve. Cannot be prevented."
+  },
+  {
+    "name": "Resurrection of Martyrs [EoT]",
+    "set": "EoT",
+    "type": "GE",
+    "specialAbility": "Interrupt the battle. Resurrect any number of martyrs. Hero may band to up to 3 Revelation Heroes."
+  },
+  {
+    "name": "The Book of Life [EoT]",
+    "set": "EoT",
+    "type": "Artifact",
+    "specialAbility": "You may look at a hand. You may resurrect a Revelation Hero or exchange this card with a Heavenly Temple Artifact from deck or Reserve."
+  }
+]
