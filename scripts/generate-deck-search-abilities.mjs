@@ -450,6 +450,7 @@ const OVERRIDES = {
 
 // ---------- hand additions (appended to whatever the text scan produced) ----------
 const NOT_DOMINANT = ['Hero', 'Evil Character', 'Enhancement', 'Fortress', 'Site', 'City', 'Artifact', 'Curse', 'Covenant', 'Lost Soul'];
+const THESSALONIANS = ['I Thessalonians', 'II Thessalonians'];
 const DESCENDANT_STAR = { kind: 'search_deck', label: 'a Hero', match: [{ types: ['Hero'] }], star: true }; // "STAR: Reveal hand: If there is no Hero, take one from deck."
 const EXTRA = {
   'Boaz’ Offspring (LoC)': [DESCENDANT_STAR],
@@ -480,6 +481,32 @@ const EXTRA = {
   // "Topdeck X from Reserve": the Reserve window's Top of Deck.
   'Lost Soul "Covenant Breakers" [Daniel 9:5]': [{ kind: 'search_reserve', label: 'a * card', match: [{ cardClass: 'Star' }] }],
   'Lost Soul "Foreigner" [Jeremiah 22:3]': [{ kind: 'search_reserve', label: 'a good card', match: [{ alignments: ['good'] }] }],
+
+  // End of Times (EoT), released from the Forge 2026-11-30. The scan has no
+  // words for "I or II Thessalonians", martyr, Thessalonica or symbolic.
+  'Awakening Sleepers': ['search_reserve', 'search_discard'].map((kind) => ({ kind, label: 'a I or II Thessalonians clay Enhancement', match: [{ books: THESSALONIANS, brigades: ['Clay'], types: ['Enhancement'] }] })),
+  'Church of Thessalonica': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a good I or II Thessalonians card', match: [{ alignments: ['good'], books: THESSALONIANS }] })),
+  'Work With Your Hands [EoT]': ['exchange_with_deck', 'exchange_with_reserve'].map((kind) => ({ kind, label: 'a I or II Thessalonians clay Enhancement', match: [{ books: THESSALONIANS, brigades: ['Clay'], types: ['Enhancement'] }] })),
+  'The Faithful Followers': [{ kind: 'search_deck', label: 'a Thessalonica Hero', match: [{ traits: ['thessalonica'], types: ['Hero'] }] }],
+  'The Golden Altar [EoT]': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a Revelation martyr', match: [{ books: ['Revelation'], traits: ['martyr'], types: ['character'] }] })),
+  'Four Horsemen [EoT]': [{ kind: 'search_deck', label: 'up to 4 symbolic Evil Characters', match: [{ traits: ['symbolic'], types: ['Evil Character'] }] }],
+  'Killed by Animals': [{ kind: 'search_deck', label: 'an animal or symbolic Evil Character', match: [{ traits: ['animal'], types: ['Evil Character'] }, { names: ['Leviathan', 'The Serpent'], types: ['Evil Character'] }, { traits: ['symbolic'], types: ['Evil Character'] }] }],
+  // "Exchange a card from hand (or a character from hand or territory) with X
+  // from deck or Reserve": the window takes X; the other card goes back by hand.
+  'Letters to Thessalonica': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a good I or II Thessalonians card', match: [{ alignments: ['good'], books: THESSALONIANS }] })),
+  'Silas, Faithful Brother': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a N.T. clay Enhancement', match: [{ testament: 'NT', brigades: ['Clay'], types: ['Enhancement'] }] })),
+  'Taught Thessalonians': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a N.T. clay Hero', match: [{ testament: 'NT', brigades: ['Clay'], types: ['Hero'] }] })),
+  // "…of matching type" / "…with an underdeck ability": the player picks, as with Lost Soul "Galileans".
+  'Word of the Lord': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a I or II Thessalonians card of matching type', match: [{ books: THESSALONIANS }] })),
+  'The False Prophet [EoT]': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'an evil card with an underdeck ability', match: [{ alignments: ['evil'] }] })),
+  // "You may play a Lost Soul from a deck" — your deck, as with Lost Soul "Awake".
+  'Seven Lamps of Fire [EoT]': [{ kind: 'search_deck', label: 'a Lost Soul', match: [{ types: ['Lost Soul'] }] }],
+  'The Blameless Believers': [{ kind: 'search_deck', label: 'a Lost Soul', match: [{ types: ['Lost Soul'] }] }],
+  // The Reserve half the scan drops: "…from deck or a good Revelation card from
+  // Reserve", "…from deck (or Reserve if …)", "…from hand (or deck or Reserve if …)".
+  'Heavenly Temple [EoT]': [{ kind: 'search_reserve', label: 'a good Revelation card', match: [{ alignments: ['good'], books: ['Revelation'] }] }],
+  'Seal of the Martyrs': [{ kind: 'search_reserve', label: 'a Heavenly Temple Artifact', match: [{ types: ['Artifact'], traits: ['heavenly temple'] }] }],
+  'Out of the Mouths': [{ kind: 'search_reserve', label: 'a Revelation Enhancement', match: [{ books: ['Revelation'], types: ['Enhancement'] }] }],
 };
 
 const CARD_NAMES = new Set(cards.map((c) => c.name));

@@ -1,6 +1,14 @@
 {
   "overrides": [
     {
+      "name": "Alpha and Omega",
+      "set": "EoT",
+      "fields": {
+        "artist": "NASA"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Altar of Ahaz [RR2]",
       "set": "RR2",
       "fields": {
@@ -65,6 +73,46 @@
       "note": "REL 1.0.0 identifier errata: Prophet removed"
     },
     {
+      "name": "Antipas, the Witness",
+      "set": "EoT",
+      "fields": {
+        "artist": "Jusepe De Ribera"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Armageddon",
+      "set": "EoT",
+      "fields": {
+        "artist": "Circle of Pietro Da Cortona"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Avenged Servants",
+      "set": "EoT",
+      "fields": {
+        "artist": "Jacopo Bassano"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Awaiting Retribution",
+      "set": "EoT",
+      "fields": {
+        "artist": "Fra Angelico"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Awakening Sleepers",
+      "set": "EoT",
+      "fields": {
+        "artist": "Louis Licherie de Beurie"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Babylon (The Harlot) (RoJ AB)",
       "set": "RoJ (AB)",
       "fields": {
@@ -105,12 +153,60 @@
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
     },
     {
+      "name": "Beast's Mark",
+      "set": "EoT",
+      "fields": {
+        "artist": "Willem Dermoyen"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Beware of Abominations",
+      "set": "EoT",
+      "fields": {
+        "artist": "J.J. Tissot"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Blessed Martyrs",
+      "set": "EoT",
+      "fields": {
+        "artist": "Vincenzo Carducci"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Blood of the Lamb [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Lars Justinen / GoodSalt.com"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Brass Serpent",
       "set": "PoC",
       "fields": {
         "identifier": "Idol"
       },
       "note": "REL 1.0.0 identifier errata: Idol definition now includes this card"
+    },
+    {
+      "name": "Burning the Weeds",
+      "set": "EoT",
+      "fields": {
+        "artist": "Vincent van Gogh"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Butchered for Believing",
+      "set": "EoT",
+      "fields": {
+        "artist": "Stefan Lochner"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "Caiaphas the Conspirator (GoC)",
@@ -129,6 +225,38 @@
       "note": "Not a prophet"
     },
     {
+      "name": "Church of Thessalonica",
+      "set": "EoT",
+      "fields": {
+        "artist": "Gustave Dore"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Conquer, the White Rider",
+      "set": "EoT",
+      "fields": {
+        "artist": "Viktor Vasnetsov"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Covenant of Prayer [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Nelly Watertor"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Crushing Carnivores",
+      "set": "EoT",
+      "fields": {
+        "artist": "Eugene Delacroix"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Damsel with Spirit of Divination (TxP)",
       "set": "TxP",
       "fields": {
@@ -137,12 +265,68 @@
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
     },
     {
+      "name": "Death, the Ashen Rider",
+      "set": "EoT",
+      "fields": {
+        "artist": "Viktor Vasnetsov"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Deceiving the Nations",
+      "set": "EoT",
+      "fields": {
+        "artist": "Egbert van Heemskerck II"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Deceiving Witchcraft",
+      "set": "EoT",
+      "fields": {
+        "artist": "Nathaniel Hone the Elder"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Defrauders",
       "set": "TPC",
       "fields": {
         "identifier": "Generic, Heretic"
       },
       "note": "REL 1.0.0 identifier errata: False Prophet removed"
+    },
+    {
+      "name": "Depraved Minds",
+      "set": "EoT",
+      "fields": {
+        "artist": "Kamal-ol-molk"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Destruction of Creatures",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cornelis de Vos"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Dragon's Power",
+      "set": "EoT",
+      "fields": {
+        "artist": "Artist Unknown"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Dwelling Spirit",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "Elizabeth (GoC)",
@@ -169,6 +353,46 @@
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
     },
     {
+      "name": "Emperor Domitian [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Sir Lawrence Alma-Tadema"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Emperor Titus",
+      "set": "EoT",
+      "fields": {
+        "artist": "Nicolas Poussin"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Evil Authority",
+      "set": "EoT",
+      "fields": {
+        "artist": "Matthias Gerung"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Exiled",
+      "set": "EoT",
+      "fields": {
+        "artist": "Hieronymus Bosch"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Faithful Witness [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Vincenzo Carducci"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "False Leaders (PoC)",
       "set": "PoC",
       "fields": {
@@ -185,6 +409,46 @@
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
     },
     {
+      "name": "False Signs",
+      "set": "EoT",
+      "fields": {
+        "artist": "Utagawa Kuniyoshi"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Famine, the Black Rider",
+      "set": "EoT",
+      "fields": {
+        "artist": "Viktor Vasnetsov"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Field of Corpses",
+      "set": "EoT",
+      "fields": {
+        "artist": "Viktor Vasnetsov"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Filled with Flesh",
+      "set": "EoT",
+      "fields": {
+        "artist": "Frans Snyders"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Fire from the Sky",
+      "set": "EoT",
+      "fields": {
+        "artist": "Jean Colombe"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Fire, Smoke, and Sulfur",
       "set": "FoOF",
       "fields": {
@@ -193,12 +457,100 @@
       "note": "REL 1.0.0 identifier errata: Plague removed"
     },
     {
+      "name": "Fixated Fiends",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Flesh Feeders",
+      "set": "EoT",
+      "fields": {
+        "artist": "Bruno Liljefors"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Four Horsemen [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Viktor Vasnetsov"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "From the Abyss",
+      "set": "EoT",
+      "fields": {
+        "artist": "Matthias Gerung"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Gate Guardians",
+      "set": "EoT",
+      "fields": {
+        "artist": "Backyard Entertainment"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Given Authority",
+      "set": "EoT",
+      "fields": {
+        "artist": "Jean-Leon Gerome"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Golden Cherubim",
       "set": "RoA 3",
       "fields": {
         "identifier": "Temple Artifact, Herod's Temple Artifact"
       },
       "note": "Herod's Temple Artifact identifier tag"
+    },
+    {
+      "name": "Great Feast",
+      "set": "EoT",
+      "fields": {
+        "artist": "David Teniers the Younger"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Hades",
+      "set": "EoT",
+      "fields": {
+        "artist": "Herri met de Bles"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Hateful Birds",
+      "set": "EoT",
+      "fields": {
+        "artist": "Bruno Liljefors"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Heavenly Temple [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "NASA"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Holy Hearts",
+      "set": "EoT",
+      "fields": {
+        "artist": "Matthias Stomer"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "Holy of Holies (D)",
@@ -257,6 +609,14 @@
       "note": "Errata"
     },
     {
+      "name": "John, the Exiled",
+      "set": "EoT",
+      "fields": {
+        "artist": "El Greco"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Joshua, Son of Nun (CoW AB)",
       "set": "CoW (AB)",
       "fields": {
@@ -305,6 +665,22 @@
       "note": "REL 1.0.0 identifier errata: Prophet removed"
     },
     {
+      "name": "Justice Seekers",
+      "set": "EoT",
+      "fields": {
+        "artist": "Giuseppe Cesari"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Killed by Animals",
+      "set": "EoT",
+      "fields": {
+        "artist": "Horace Vernet"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "King Ahaz (Ki)",
       "set": "Ki",
       "fields": {
@@ -329,6 +705,78 @@
       "note": "Herod's Temple Artifact identifier tag"
     },
     {
+      "name": "Last Curse",
+      "set": "EoT",
+      "fields": {
+        "artist": "Matthias Gerung"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Letters to Thessalonica",
+      "set": "EoT",
+      "fields": {
+        "artist": "Valentin de Boulogne"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Locust from the Pit [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Heinrich Vogtherr the Younger"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Lost Soul \"Again\" [Revelation 10:11]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Tobias Verhaecht"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Lost Soul \"Grieve\" [I Thessalonians 4:13]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Salvador Sanchez Barbudo"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Lost Soul \"Meek\" [Revelation 3:17]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Vasily Vereshchagin"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Lost Soul \"Mockers\" [II Peter 3:3]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Evelyn de Morgan"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Lost Soul \"Tormented\" [Revelation 9:5]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Giovanni Girolamo Savoldo"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Maintained Testimony",
+      "set": "EoT",
+      "fields": {
+        "artist": "Fra Angelico"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Mark of the Beast (RoJ AB)",
       "set": "RoJ (AB)",
       "fields": {
@@ -343,6 +791,22 @@
         "identifier": "Idol"
       },
       "note": "REL 1.0.0 identifier errata: Idol definition now includes this card"
+    },
+    {
+      "name": "Martyred for His Glory",
+      "set": "EoT",
+      "fields": {
+        "artist": "Artist Unknown"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Martyred Prophets",
+      "set": "EoT",
+      "fields": {
+        "artist": "Antonio Zanchi"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "Mary, Holy Virgin / Mary, Willing Servant (GoC)",
@@ -361,12 +825,36 @@
       "note": "REL 1.0.0 identifier errata: Prophet removed"
     },
     {
+      "name": "Meddling Mage",
+      "set": "EoT",
+      "fields": {
+        "artist": "Robert Wilhelm Ekman"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Melchizedek (RoA)",
       "set": "RoA",
       "fields": {
         "identifier": "King of Salem, Priest"
       },
       "note": "REL 1.0.0 identifier errata: Prophet removed"
+    },
+    {
+      "name": "Michael's Warriors",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Myriads of Worshipers",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "Naaman (PoC)",
@@ -385,6 +873,14 @@
       "note": "REL 1.0.0 identifier errata: Pharisee removed"
     },
     {
+      "name": "No More Pain",
+      "set": "EoT",
+      "fields": {
+        "artist": "Jozef Mehoffer"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "One of Seven (RoJ AB)",
       "set": "RoJ (AB)",
       "fields": {
@@ -401,6 +897,22 @@
       "note": "REL 1.0.0 identifier errata: Prophet removed"
     },
     {
+      "name": "Out of the Mouths",
+      "set": "EoT",
+      "fields": {
+        "artist": "Otto Marseus van Schrieck"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Overflowing Love",
+      "set": "EoT",
+      "fields": {
+        "artist": "Elisabeth Vigee Le Brun"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Paul (Promo)",
       "set": "Pmo-P2",
       "fields": {
@@ -409,12 +921,36 @@
       "note": "REL 1.0.0 identifier errata: Pharisee removed"
     },
     {
+      "name": "Paul, Church Planter",
+      "set": "EoT",
+      "fields": {
+        "artist": "Nikolai Bodarevsky"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Peter, Son of Jonah",
+      "set": "EoT",
+      "fields": {
+        "artist": "El Greco"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Profane Daughters",
       "set": "PoC",
       "fields": {
         "identifier": "Generic, Magician, False Prophet"
       },
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
+    },
+    {
+      "name": "Prohibit Progress",
+      "set": "EoT",
+      "fields": {
+        "artist": "David Teniers the Younger"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "Prophets of Baal (PoC)",
@@ -441,6 +977,118 @@
       "note": "REL 1.0.0 identifier errata: Syrian removed"
     },
     {
+      "name": "Reaping Ravagers",
+      "set": "EoT",
+      "fields": {
+        "artist": "Bruno Liljefors"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Refuse to Repent",
+      "set": "EoT",
+      "fields": {
+        "artist": "Pietro della Vecchia"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Relieved Sufferers",
+      "set": "EoT",
+      "fields": {
+        "artist": "Ludwig Deutsch"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Resting Laborers",
+      "set": "EoT",
+      "fields": {
+        "artist": "Gustave Dore"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Resurrection of Martyrs [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Gustave Dore"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Retribution for Rebellion",
+      "set": "EoT",
+      "fields": {
+        "artist": "Herri met de Bles"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Returning to Vomit",
+      "set": "EoT",
+      "fields": {
+        "artist": "C.M. Coolidge"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Risen by Christ",
+      "set": "EoT",
+      "fields": {
+        "artist": "John Martin"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Saved by Faith",
+      "set": "EoT",
+      "fields": {
+        "artist": "Matthias Gerung"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Seal of the Martyrs",
+      "set": "EoT",
+      "fields": {
+        "artist": "William Blake"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Servant Angel [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Seven Lamps of Fire [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "NASA"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Seven Trumpet Sounders [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Matthias Gerung"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Sheep & Goats",
+      "set": "EoT",
+      "fields": {
+        "artist": "Alfred Morris"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Shemaiah, the Deceitful [RR2]",
       "set": "RR2",
       "fields": {
@@ -449,12 +1097,100 @@
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
     },
     {
+      "name": "Silas, Faithful Brother",
+      "set": "EoT",
+      "fields": {
+        "artist": "Martin Bernat"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Sinful Semiosis",
+      "set": "EoT",
+      "fields": {
+        "artist": "Bror Anders Wikstrom"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Sower [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Vincent van Gogh"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Spirit of False Wisdom",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Stand Firm [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Peter Paul Rubens"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Sting from a Scorpion",
+      "set": "EoT",
+      "fields": {
+        "artist": "Emil Schmidt"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Stumbling Block",
+      "set": "EoT",
+      "fields": {
+        "artist": "Philip De Vere"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Summer is Near",
+      "set": "EoT",
+      "fields": {
+        "artist": "Vincent van Gogh"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Sword, Famine & Plague",
+      "set": "EoT",
+      "fields": {
+        "artist": "Benjamin West"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Table of Showbread",
       "set": "Pri",
       "fields": {
         "identifier": "Tabernacle Artifact, Temple Artifact, Herod's Temple Artifact"
       },
       "note": "Herod's Temple Artifact identifier tag"
+    },
+    {
+      "name": "Tartaros [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Doug Gray"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Taught Thessalonians",
+      "set": "EoT",
+      "fields": {
+        "artist": "Sir Edward John Poynter"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "Temple Veil (GoC)",
@@ -471,6 +1207,14 @@
         "identifier": "Herod's Temple Artifact"
       },
       "note": "Herod's Temple Artifact identifier tag"
+    },
+    {
+      "name": "The Accuser",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "The Angel of Might (RoJ AB)",
@@ -505,6 +1249,22 @@
       "note": "REL 1.0.0 identifier errata: Genderless is now Male"
     },
     {
+      "name": "The Blameless Believers",
+      "set": "EoT",
+      "fields": {
+        "artist": "Ludwig Deutsch"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Book of Life [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "NASA"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "The Bronze Laver (LoC)",
       "set": "LoC",
       "fields": {
@@ -519,6 +1279,46 @@
         "identifier": "Tabernacle Artifact, Temple Artifact, Herod's Temple Artifact"
       },
       "note": "Herod's Temple Artifact identifier tag"
+    },
+    {
+      "name": "The Days of Noah",
+      "set": "EoT",
+      "fields": {
+        "artist": "Francis Danby"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Depraved [Gray - EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Sir Lawrence Alma-Tadema"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Depraved [Pale Green - EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Edward Burne-Jones"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Depraved Spirit",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Devoted Brothers",
+      "set": "EoT",
+      "fields": {
+        "artist": "Otto Pilny"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "The Divining Damsel (Promo)",
@@ -543,6 +1343,22 @@
         "identifier": "Egyptian"
       },
       "note": "REL 1.0.0 identifier errata: Prophet removed"
+    },
+    {
+      "name": "The Faithful Followers",
+      "set": "EoT",
+      "fields": {
+        "artist": "Eugene Girardet"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Fallen Keyholder",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "The False Prophet (EC)",
@@ -577,12 +1393,100 @@
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
     },
     {
+      "name": "The False Prophet [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Luca Signorelli"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Fifth Trumpet [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Jean Bondol"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Fire Speaker",
+      "set": "EoT",
+      "fields": {
+        "artist": "Juan de Valdes Leal"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The First Creature",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The First Trumpet [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Jean Bondol"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Fourth Trumpet [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Jean Bondol"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Golden Altar [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "NASA"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "The Golden Lampstand [RR2]",
       "set": "RR2",
       "fields": {
         "identifier": "Tabernacle, Temple, Herod's Temple Artifact"
       },
       "note": "Herod's Temple Artifact identifier tag"
+    },
+    {
+      "name": "The Gospel Preached",
+      "set": "EoT",
+      "fields": {
+        "artist": "J.J. Tissot"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Harlot",
+      "set": "EoT",
+      "fields": {
+        "artist": "John William Waterhouse"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Lawless One",
+      "set": "EoT",
+      "fields": {
+        "artist": "George Frederick Bensell"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Loosed Leaders",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "The Lying Prophet",
@@ -593,12 +1497,60 @@
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
     },
     {
+      "name": "The Man on a Journey",
+      "set": "EoT",
+      "fields": {
+        "artist": "Vincent van Gogh"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Marveling Members",
+      "set": "EoT",
+      "fields": {
+        "artist": "Fyodor Bronnikov"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "The Messianic Messenger (GoC)",
       "set": "GoC",
       "fields": {
         "identifier": "Angel, Gospel, Nativity"
       },
       "note": "REL 1.0.0 identifier errata: Prophet removed"
+    },
+    {
+      "name": "The Patient Peers",
+      "set": "EoT",
+      "fields": {
+        "artist": "Vincent van Gogh"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Preaching Presence",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Prudent Five",
+      "set": "EoT",
+      "fields": {
+        "artist": "Emile Bernard"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Returning Dog",
+      "set": "EoT",
+      "fields": {
+        "artist": "Edwin Landseer"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "The Roman Jailer",
@@ -609,12 +1561,100 @@
       "note": "Adding good brigades to match POC nebbie"
     },
     {
+      "name": "The Scarlet Beast",
+      "set": "EoT",
+      "fields": {
+        "artist": "Circle of Antoon Claeissens"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Second Creature",
+      "set": "EoT",
+      "fields": {
+        "artist": "Artist Unknown"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Second Trumpet [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Jean Bondol"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Seventh Trumpet [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Jean Bondol"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "The Silver Trumpets",
       "set": "Pri",
       "fields": {
         "identifier": "Priestly Artifact"
       },
       "note": "REL 1.0.0 identifier errata: Tabernacle Artifact is now Priestly Artifact"
+    },
+    {
+      "name": "The Sky Shutter",
+      "set": "EoT",
+      "fields": {
+        "artist": "Jan Ladislaw Sykora"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Steady Sisters",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cesare Caroselli"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Third Creature",
+      "set": "EoT",
+      "fields": {
+        "artist": "Backyard Entertainment"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Third Trumpet [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Jean Bondol"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Virtuous Votary",
+      "set": "EoT",
+      "fields": {
+        "artist": "Evelyn de Morgan"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Warner of Wrath",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Warring Beast",
+      "set": "EoT",
+      "fields": {
+        "artist": "Cahaba Productions"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "The Woman with Child (RoJ AB)",
@@ -631,6 +1671,22 @@
         "identifier": ""
       },
       "note": "REL 1.0.0 identifier errata: Prophet removed"
+    },
+    {
+      "name": "Tree of Life",
+      "set": "EoT",
+      "fields": {
+        "artist": "NASA"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "True Judgment",
+      "set": "EoT",
+      "fields": {
+        "artist": "Juan De Roelas"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "Unknown Nation (PoC)",
@@ -657,6 +1713,102 @@
       "note": "REL 1.0.0 identifier errata: Idol definition now includes this card"
     },
     {
+      "name": "Unmerciful Mage",
+      "set": "EoT",
+      "fields": {
+        "artist": "Evelyn de Morgan"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Unreasoning Animals",
+      "set": "EoT",
+      "fields": {
+        "artist": "Bruno Liljefors"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Unrighteous Reward",
+      "set": "EoT",
+      "fields": {
+        "artist": "Gerard Hoet"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Voodooist of Death",
+      "set": "EoT",
+      "fields": {
+        "artist": "Artist Unknown"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Vultures [1 Bird]",
+      "set": "EoT",
+      "fields": {
+        "artist": "James Northcote"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Vultures [3 Birds]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Johann Friedrich Naumann"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Vultures [4 Birds]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Philipp Ferdinand de Hamilton"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Vultures Will Gather",
+      "set": "EoT",
+      "fields": {
+        "artist": "Antoine-Louis Barye"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "War in Heaven [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Backyard Entertainment"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "War, the Red Rider",
+      "set": "EoT",
+      "fields": {
+        "artist": "Viktor Vasnetsov"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Warring with Saints",
+      "set": "EoT",
+      "fields": {
+        "artist": "Lucas Cranach the Elder"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Wild Dogs [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Eugene Girardet"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
       "name": "Windows of Narrow Light (LoC)",
       "set": "LoC",
       "fields": {
@@ -671,6 +1823,30 @@
         "identifier": "Temple item, Herod's Temple Artifact"
       },
       "note": "Herod's Temple Artifact identifier tag"
+    },
+    {
+      "name": "Word of the Lord",
+      "set": "EoT",
+      "fields": {
+        "artist": "Bartholomeus Breenbergh"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Work With Your Hands [EoT]",
+      "set": "EoT",
+      "fields": {
+        "artist": "Juan Antonio Ribera"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Worthy Walkers",
+      "set": "EoT",
+      "fields": {
+        "artist": "Nicolas Poussin"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
       "name": "Zechariah, the Silent (GoC)",
