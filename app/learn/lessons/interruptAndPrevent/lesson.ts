@@ -818,7 +818,7 @@ export const interruptAndPreventLesson: Lesson = {
       id: 'opp-attacks-4',
       kind: 'opponent',
       phase: 'battle',
-      bubble: tim('happy', 'Your opponent draws three cards, and Asahel attacks from their hand. He is only 4 / 4.', undefined, asahel),
+      bubble: tim('happy', 'Your opponent draws three cards, and Asahel attacks from their hand. He is only 4 / 5.', undefined, asahel),
       actions: [{ type: 'attack', hero: asahel }],
     },
     {
@@ -862,7 +862,7 @@ export const interruptAndPreventLesson: Lesson = {
       id: 'numbers-4',
       kind: 'say',
       bubbles: [
-        tim('happy', "Taskmaster's 6 beats Asahel's toughness of 4, and Asahel's 4 cannot beat 6.", atTotals, asahel),
+        tim('happy', "Taskmaster's strength of 6 beats Asahel's toughness of 5. Asahel's strength of 4 cannot beat Taskmaster's toughness of 6.", atTotals, asahel),
         tim('happy', 'Asahel is losing, so the initiative is theirs.', atBanner, asahel),
       ],
     },

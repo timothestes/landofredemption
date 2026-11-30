@@ -82,7 +82,7 @@ describe('band-and-negate lesson: its cards', () => {
     expect(numbers('Egyptian Charioteers')).toBe('6/8');
     expect(numbers('The Twelve-Fingered Giant')).toBe('6/12');
     expect(numbers('Strength')).toBe('4/4');
-    expect(numbers('Asahel')).toBe('4/4');
+    expect(numbers('Asahel')).toBe('4/5');
     expect(numbers("Pharaoh's Horsemen")).toBe('7/6');
     expect(numbers('Philistine Archer')).toBe('3/5');
     expect(numbers('Philistine Charioteers')).toBe('6/8');
