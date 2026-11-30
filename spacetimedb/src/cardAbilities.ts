@@ -569,6 +569,27 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'The Foretelling Angel (PC)':                          [{ type: 'toggle_top_deck_reveal' }],
 
   // ---------------------------------------------------------------------------
+  // End of Times (EoT), released from the Forge 2026-11-30 (see
+  // lib/cards/cardAbilities.ts).
+  // ---------------------------------------------------------------------------
+  'Locust from the Pit [EoT]':                           [{ type: 'look_at_own_deck', position: 'bottom', count: 6 }],
+  'Stumbling Block':                                     [{ type: 'look_at_own_deck', position: 'bottom', count: 6 }],
+  'Tartaros [EoT]':                                      [{ type: 'look_at_own_deck', position: 'bottom', count: 6 }],
+  'Seven Lamps of Fire [EoT]':                           [{ type: 'look_at_own_deck', position: 'top', count: 7 }],
+  'The Lawless One':                                     [{ type: 'look_at_own_deck', position: 'bottom', count: 6 }, { type: 'look_at_opponent_deck', position: 'bottom', count: 6 }],
+  'The Fifth Trumpet [EoT]':                             [{ type: 'look_at_own_deck', position: 'top', count: 5 }, { type: 'look_at_opponent_deck', position: 'top', count: 5 }],
+  'Sower [EoT]':                                         [{ type: 'reserve_opponent_deck', position: 'top', count: 1 }, { type: 'reserve_opponent_deck', position: 'bottom', count: 1 }],
+  'The Prudent Five':                                    [{ type: 'reserve_opponent_deck', position: 'top', count: 1 }, { type: 'reserve_opponent_deck', position: 'bottom', count: 1 }],
+  'The Man on a Journey':                                [{ type: 'reserve_opponent_deck', position: 'top', count: 1 }],
+  'The Patient Peers':                                   [{ type: 'reserve_opponent_deck', position: 'top', count: 2 }],
+  'Burning the Weeds':                                   [{ type: 'reserve_opponent_deck', position: 'top', count: 5 }, { type: 'reserve_opponent_deck', position: 'bottom', count: 5 }],
+  'Fire from the Sky':                                   [{ type: 'draw_bottom_of_deck', count: 2 }],
+  'The Accuser':                                         [{ type: 'draw_bottom_of_deck', count: 1 }],
+  'The Warring Beast':                                   [{ type: 'draw_bottom_of_deck', count: 2 }],
+  'Resurrection of Martyrs [EoT]':                       [{ type: 'resurrect_heroes' }],
+  'The Book of Life [EoT]':                              [{ type: 'resurrect_heroes' }],
+
+  // ---------------------------------------------------------------------------
   // Beginnings, the Forge set the Learn to Play lessons are dealt from (see
   // lib/cards/cardAbilities.ts).
   // ---------------------------------------------------------------------------
