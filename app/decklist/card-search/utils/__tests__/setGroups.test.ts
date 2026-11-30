@@ -52,6 +52,20 @@ describe("groupDeckCardsBySet", () => {
     expect(group.cards.map((dc) => dc.card.name)).toEqual(["Zeal", "Manna", "Aaron"]);
   });
 
+  it("lists End of Times by card number: Alpha and Omega, Word of the Lord, then dual-icon Armageddon", () => {
+    const dom = (name: string, alignment: string) => {
+      const dc = entry(name, "End of Times", { set: "EoT", type: "Dominant" });
+      dc.card.alignment = alignment;
+      return dc;
+    };
+    const [group] = groupDeckCardsBySet([
+      dom("Armageddon", "Good/Evil"),
+      dom("Word of the Lord", "Good"),
+      dom("Alpha and Omega", "Good"),
+    ]);
+    expect(group.cards.map((dc) => dc.card.name)).toEqual(["Alpha and Omega", "Word of the Lord", "Armageddon"]);
+  });
+
   it("counts copies, not rows", () => {
     const [group] = groupDeckCardsBySet([
       entry("Lamp", "Priests", { quantity: 3 }),

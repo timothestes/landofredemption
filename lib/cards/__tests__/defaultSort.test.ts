@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   compareCardsDefault,
   compareCardsEndOfTimes,
+  sortCardsDefault,
   compareCardsByType,
   compareTypeGroups,
   defaultTypeGroupRank,
@@ -642,5 +643,68 @@ describe("compareCardsEndOfTimes — End of Times' one-off rules", () => {
       card({ name: "Meddling Mage", type: "Evil Character", brigade: "PaleGreen", alignment: "Evil", strength: "4", toughness: "4" }),
     ];
     expect(sortNamesEot(evilCharacters)).toEqual(["Meddling Mage", "The Lawless One"]);
+  });
+
+  it("hand-orders the five Dominants: Alpha and Omega is card 1, Armageddon card 3", () => {
+    // Real EoT numbering 1-5. Dual-icon Armageddon does not lead the way a
+    // dual Dominant does in every other set, and Beast's Mark prints last
+    // even though it alphabetizes before Deceiving the Nations.
+    const cards = [
+      card({ name: "Beast's Mark", type: "Dominant/Artifact/Curse", alignment: "Evil" }),
+      card({ name: "Deceiving the Nations", type: "Dominant", alignment: "Evil" }),
+      card({ name: "Armageddon", type: "Dominant", alignment: "Good/Evil" }),
+      card({ name: "Word of the Lord", type: "Dominant", alignment: "Good" }),
+      card({ name: "Alpha and Omega", type: "Dominant", alignment: "Good" }),
+    ];
+    expect(sortNamesEot(cards)).toEqual([
+      "Alpha and Omega", "Word of the Lord", "Armageddon", "Deceiving the Nations", "Beast's Mark",
+    ]);
+  });
+});
+
+describe("sortCardsDefault — End of Times cards keep their printed order", () => {
+  const eot = (partial: Partial<SortableCard> & { name: string; type: string }) => ({ ...card(partial), set: "EoT" });
+  const other = (partial: Partial<SortableCard> & { name: string; type: string }) => ({ ...card(partial), set: "TxP" });
+  const names = (cards: { name: string }[]) => cards.map((c) => c.name);
+
+  it("lists End of Times by card number, so Alpha and Omega leads instead of Armageddon", () => {
+    const cards = [
+      eot({ name: "Armageddon", type: "Dominant", alignment: "Good/Evil" }),
+      eot({ name: "The Book of Life", type: "Artifact" }),
+      eot({ name: "Word of the Lord", type: "Dominant", alignment: "Good" }),
+      eot({ name: "Letters to Thessalonica", type: "Artifact" }),
+      eot({ name: "Alpha and Omega", type: "Dominant", alignment: "Good" }),
+    ];
+    expect(names(sortCardsDefault(cards))).toEqual([
+      "Alpha and Omega", "Word of the Lord", "Armageddon", "Letters to Thessalonica", "The Book of Life",
+    ]);
+  });
+
+  it("leaves every other set's cards where the default sort puts them", () => {
+    const cards = [
+      eot({ name: "Alpha and Omega", type: "Dominant", alignment: "Good" }),
+      other({ name: "Christian Martyr", type: "Dominant", alignment: "Good" }),
+      eot({ name: "Armageddon", type: "Dominant", alignment: "Good/Evil" }),
+      other({ name: "Angel of the Lord", type: "Dominant", alignment: "Good" }),
+      other({ name: "The Book of Knowledge", type: "Artifact" }),
+      other({ name: "Darius' Decree", type: "Artifact" }),
+    ];
+    const byDefault = [...cards].sort(compareCardsDefault);
+    const sorted = sortCardsDefault(cards);
+    // Non-EoT cards hold exactly the positions the default sort gives them …
+    sorted.forEach((c, i) => {
+      if (c.set !== "EoT") expect(c).toBe(byDefault[i]);
+    });
+    // … and the EoT cards fill the rest in print order.
+    expect(names(sorted.filter((c) => c.set === "EoT"))).toEqual(["Alpha and Omega", "Armageddon"]);
+  });
+
+  it("does not reorder the input array", () => {
+    const cards = [
+      eot({ name: "Word of the Lord", type: "Dominant", alignment: "Good" }),
+      eot({ name: "Alpha and Omega", type: "Dominant", alignment: "Good" }),
+    ];
+    sortCardsDefault(cards);
+    expect(names(cards)).toEqual(["Word of the Lord", "Alpha and Omega"]);
   });
 });

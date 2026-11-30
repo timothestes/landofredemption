@@ -22,26 +22,13 @@ function toSortable(c: OrderableCard): SortableCard {
 }
 
 // End of Times is a confirmed one-off, not a pattern to generalize: its
-// final numbering (a) counts a leading "The" as a real word and breaks
-// same-strength Good Enhancement ties by toughness ascending — everything
-// else (Evil Enhancements included) keeps descending, same as every other
-// validated set (see compareCardsEndOfTimes) — and (b) hand-orders its five
-// Dominants in a sequence that doesn't reduce to any rule — Beast's Mark
-// deliberately prints last despite alphabetizing before "Deceiving the
-// Nations".
+// final numbering counts a leading "The" as a real word, breaks
+// same-strength Good Enhancement ties by toughness ascending, and
+// hand-orders its five Dominants (see compareCardsEndOfTimes, which the
+// deck builder shares for the released catalog cards).
 export const END_OF_TIMES_SET_ID = "908b4ce7-9bf8-474c-b3bf-ff957462f983";
-const END_OF_TIMES_DOMINANT_ORDER = [
-  "Alpha and Omega", "Word of the Lord", "Armageddon", "Deceiving the Nations", "Beast's Mark",
-];
-
-function dominantOverrideRank(title: string): number {
-  const idx = END_OF_TIMES_DOMINANT_ORDER.indexOf(title);
-  return idx === -1 ? END_OF_TIMES_DOMINANT_ORDER.length : idx;
-}
 
 function compareEndOfTimesSetCards(a: OrderableCard, b: OrderableCard): number {
-  const diff = dominantOverrideRank(a.title ?? "") - dominantOverrideRank(b.title ?? "");
-  if (diff !== 0) return diff;
   return compareCardsEndOfTimes(toSortable(a), toSortable(b));
 }
 

@@ -20,7 +20,7 @@ import { DeckBuilderConfig, PUBLIC_BUILDER_CONFIG, BuilderConfigProvider } from 
 import { readStickyFilters, writeStickyFilters, type AltArtMode } from "./stickyFilters";
 import { hasAbReprint } from "@/lib/cards/lookup";
 import { isForgeCard } from "@/app/forge/lib/deckAdapter";
-import { compareCardsDefault } from "@/lib/cards/defaultSort";
+import { compareCardsDefault, sortCardsDefault } from "@/lib/cards/defaultSort";
 import { isBannedInFormat, normalizeFormat, PARAGON_EXCLUDED_SETS } from "@/lib/formats";
 import { useDeckState } from "./hooks/useDeckState";
 import { useDeckCheck } from "./hooks/useDeckCheck";
@@ -1373,6 +1373,7 @@ export default function CardSearchClient({
   }, [filtered.length, activeOwnedMode, queries, legalityMode, selectedIconFilters, selectedAlignmentFilters, selectedRarityFilters, selectedTestaments, isGospel, strengthFilter, toughnessFilter, altArtMode, noFirstPrint, nativityOnly, hasStarOnly, cloudOnly, angelOnly, demonOnly, danielOnly, postexilicOnly, testamentNots, gospelNot]);
 
   const sortedFiltered = useMemo(() => {
+    if (sortBy === 'default') return sortCardsDefault(filtered);
     return [...filtered].sort((a, b) => {
       switch (sortBy) {
         case 'set':
@@ -1409,7 +1410,6 @@ export default function CardSearchClient({
           if (bP == null) return -1;
           return bP - aP || a.name.localeCompare(b.name);
         }
-        case 'default':
         default:
           return compareCardsDefault(a, b);
       }
