@@ -55,6 +55,7 @@ export const DECK_SEARCH_ABILITIES: Record<string, CardAbility[]> = {
   'Ahitub, the High Priest': [{ type: 'search_deck', target: 'a Tabernacle priest', match: [{ traits: ['tabernacle', 'priest'], types: ['Hero'] }] }],
   'Alabaster Jar': [{ type: 'search_deck', target: "Potter's Field", match: [{ names: ["Potter's Field"] }] }],
   'Alpha and Omega': [{ type: 'search_deck', target: 'a good Genesis or Revelation card', match: [{ alignments: ['good'], books: ['Genesis'] }, { books: ['Revelation'], alignments: ['good'] }] }, { type: 'search_reserve', target: 'a good Genesis or Revelation card', match: [{ alignments: ['good'], books: ['Genesis'] }, { books: ['Revelation'], alignments: ['good'] }] }],
+  'Alpha and Omega [148]': [{ type: 'search_deck', target: 'a good Genesis or Revelation card', match: [{ alignments: ['good'], books: ['Genesis'] }, { books: ['Revelation'], alignments: ['good'] }] }, { type: 'search_reserve', target: 'a good Genesis or Revelation card', match: [{ alignments: ['good'], books: ['Genesis'] }, { books: ['Revelation'], alignments: ['good'] }] }],
   'Amazing Faith (GoC)': [{ type: 'search_deck', target: 'a good Dominant', match: [{ alignments: ['good'], types: ['Dominant'] }] }],
   'Ambush! (GoC)': [{ type: 'search_reserve', target: 'a thief', match: [{ traits: ['thief'], types: ['character'] }] }],
   'Amon, the Forsaken (LoC)': [{ type: 'search_deck', target: 'an idol', match: [{ traits: ['idol'], types: ['Artifact', 'Curse'] }] }],

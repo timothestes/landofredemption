@@ -660,6 +660,28 @@ describe("compareCardsEndOfTimes — End of Times' one-off rules", () => {
       "Alpha and Omega", "Word of the Lord", "Armageddon", "Deceiving the Nations", "Beast's Mark",
     ]);
   });
+
+  it("puts card 148, the alternate-art Alpha and Omega, after card 147", () => {
+    const cards = [
+      card({ name: "Alpha and Omega [148]", type: "Dominant", alignment: "Good" }),
+      card({ name: "Refuse to Repent", type: "Evil Enhancement", brigade: "PaleGreen", alignment: "Evil" }),
+      card({ name: "Word of the Lord", type: "Dominant", alignment: "Good" }),
+      card({ name: "Alpha and Omega", type: "Dominant", alignment: "Good" }),
+    ];
+    expect(sortNamesEot(cards)).toEqual([
+      "Alpha and Omega", "Word of the Lord", "Refuse to Repent", "Alpha and Omega [148]",
+    ]);
+  });
+
+  it("sorts Alpha and Omega [148] as a plain Dominant outside End of Times order", () => {
+    const cards = [
+      card({ name: "Refuse to Repent", type: "Evil Enhancement", brigade: "PaleGreen", alignment: "Evil" }),
+      card({ name: "Alpha and Omega [148]", type: "Dominant", alignment: "Good" }),
+    ];
+    expect([...cards].sort(compareCardsDefault).map((c) => c.name)).toEqual([
+      "Alpha and Omega [148]", "Refuse to Repent",
+    ]);
+  });
 });
 
 describe("sortCardsDefault — End of Times cards keep their printed order", () => {

@@ -1,6 +1,14 @@
 {
   "overrides": [
     {
+      "name": "Alpha and Omega [148]",
+      "set": "EoT",
+      "fields": {
+        "artist": "NASA"
+      },
+      "note": "End of Times artist, read off the printed card (Illus. line); card 148 released with no credit on 2026-11-30"
+    },
+    {
       "name": "Alpha and Omega",
       "set": "EoT",
       "fields": {
