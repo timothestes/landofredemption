@@ -35,7 +35,8 @@
  * Trumpet Sounders 7/7 prints before The Third Creature 7/5), or any other
  * section — everything else keeps descending, same as compareCardsDefault.
  * It also hand-orders the set's five Dominants (Alpha and Omega is card 1,
- * dual-icon Armageddon card 3). `sortCardsDefault` applies it to End of
+ * dual-icon Armageddon card 3) and puts card 148, the alternate-art Alpha
+ * and Omega [148], last. `sortCardsDefault` applies it to End of
  * Times catalog cards (set code "EoT") in the deck builder.
  *
  * The comparator degrades gracefully: given only `name` + `type` it still
@@ -101,6 +102,9 @@ const SECTION_DUAL = 8;
 const SECTION_GOOD = 9;
 const SECTION_EVIL = 10;
 const SECTION_MISC = 11;
+// End of Times only: card 148, the alternate-art Alpha and Omega, prints
+// after every other numbered card.
+const SECTION_EOT_LAST = 12;
 
 // Normalize a type/brigade token for matching: lowercase, drop spaces/hyphens.
 // Handles both raw carddata forms ("Evil Character", "Lost Soul", "Pale Green")
@@ -282,6 +286,10 @@ const END_OF_TIMES_DOMINANT_ORDER = [
   "Alpha and Omega", "Word of the Lord", "Armageddon", "Deceiving the Nations", "Beast's Mark",
 ];
 
+// Card 148 reprints card 1 with alternate art ("148 (1)" on the card), so it
+// closes the set instead of joining the Dominants up front.
+const END_OF_TIMES_LAST_CARD = "Alpha and Omega [148]";
+
 function endOfTimesDominantRank(name: string | undefined): number {
   const idx = END_OF_TIMES_DOMINANT_ORDER.indexOf(name ?? "");
   return idx === -1 ? END_OF_TIMES_DOMINANT_ORDER.length : idx;
@@ -328,6 +336,7 @@ function buildKey(card: SortableCard, eot: boolean): SortKey {
   const first = parts.length > 0 ? parts[0] : "";
   const firstNorm = norm(first);
 
+  if (eot === true && card.name === END_OF_TIMES_LAST_CARD) return [SECTION_EOT_LAST, name];
   if (firstNorm === "dominant" || firstNorm === "dom") {
     const rank = eot === true ? endOfTimesDominantRank(card.name) : dominantAlignmentRank(card.alignment);
     return [SECTION_DOMINANT, rank, name];

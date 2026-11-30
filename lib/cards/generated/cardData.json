@@ -105190,5 +105190,23 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "Nicolas Poussin"
+  },
+  {
+    "name": "Alpha and Omega [148]",
+    "set": "EoT",
+    "imgFile": "Alpha_and_Omega_[148]_(EoT)",
+    "officialSet": "End of Times",
+    "type": "Dominant",
+    "brigade": "",
+    "strength": "",
+    "toughness": "",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "You may take a good Genesis or Revelation card from deck or Reserve. Protect Genesis and Revelation Heroes from harm this turn.",
+    "rarity": "Ultra-Rare",
+    "reference": "Revelation 22:13",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "NASA"
   }
 ]
