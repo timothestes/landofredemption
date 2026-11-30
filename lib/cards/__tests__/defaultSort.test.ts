@@ -608,21 +608,19 @@ describe("compareCardsEndOfTimes — End of Times' one-off rules", () => {
     expect(sortNames(cards)).toEqual(["The Book of Life", "Letters to Thessalonica", "Stumbling Block"]);
   });
 
-  it("breaks same-strength Good Enhancement ties by toughness ascending, opposite of the default comparator", () => {
-    // Real EoT print order (49-50): Risen by Christ (2/3) prints before
-    // Stand Firm (2/5) — lower toughness first, unlike every other set.
+  it("breaks same-strength Good Enhancement ties by toughness descending, like the default comparator", () => {
+    // Real EoT print order (49-50): Stand Firm (2/5) prints before Risen by
+    // Christ (2/3) — higher toughness first, the same as every other set.
     const cards = [
-      card({ name: "Stand Firm", type: "GE", brigade: "Clay", alignment: "Good", strength: "2", toughness: "5" }),
       card({ name: "Risen by Christ", type: "GE", brigade: "Clay", alignment: "Good", strength: "2", toughness: "3" }),
+      card({ name: "Stand Firm", type: "GE", brigade: "Clay", alignment: "Good", strength: "2", toughness: "5" }),
     ];
-    expect(sortNamesEot(cards)).toEqual(["Risen by Christ", "Stand Firm"]);
-    // The default comparator breaks the same tie the other way.
+    expect(sortNamesEot(cards)).toEqual(["Stand Firm", "Risen by Christ"]);
     expect(sortNames(cards)).toEqual(["Stand Firm", "Risen by Christ"]);
   });
 
-  it("does NOT extend the ascending rule to Evil Enhancements, Heroes, or Evil Characters — only GE", () => {
-    // Real EoT: Great Feast (0/6) prints before Filled with Flesh (0/0) —
-    // Evil Enhancements still descend, unlike Good Enhancements.
+  it("breaks Evil Enhancement, Hero and Evil Character ties by toughness descending too", () => {
+    // Real EoT: Great Feast (0/6) prints before Filled with Flesh (0/0).
     const eeCards = [
       card({ name: "Filled with Flesh", type: "EE", brigade: "Crimson", alignment: "Evil", strength: "0", toughness: "0" }),
       card({ name: "Great Feast", type: "EE", brigade: "Crimson", alignment: "Evil", strength: "0", toughness: "6" }),

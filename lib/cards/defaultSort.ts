@@ -27,13 +27,9 @@
  * `compareCardsEndOfTimes` is a validated one-off for that single set (real
  * print numbers, not a generalizable rule — see app/forge/lib/cardOrder.ts
  * for where it's applied): it counts a leading "The" as a real word ("The
- * Book of Life" prints after "Letters to Thessalonica", not before), and
- * Good Enhancements specifically break same-strength ties by toughness
- * ascending instead of descending (Risen by Christ 2/3 prints before Stand
- * Firm 2/5) — this does NOT extend to Evil Enhancements (Great Feast 0/6
- * still prints before Filled with Flesh 0/0), Heroes/Evil Characters (Seven
- * Trumpet Sounders 7/7 prints before The Third Creature 7/5), or any other
- * section — everything else keeps descending, same as compareCardsDefault.
+ * Book of Life" prints after "Letters to Thessalonica", not before).
+ * Same-strength ties break by toughness descending, as in every other set
+ * (Stand Firm 2/5 prints 49, Risen by Christ 2/3 prints 50).
  * It also hand-orders the set's five Dominants (Alpha and Omega is card 1,
  * dual-icon Armageddon card 3) and puts card 148, the alternate-art Alpha
  * and Omega [148], last. `sortCardsDefault` applies it to End of
@@ -258,18 +254,11 @@ function brigadeRank(brigade: string | undefined, side: "good" | "evil" | "any")
 }
 
 // Numbered strength first (descending), then X / * / empty; same-strength
-// ties by toughness — descending, the way every other validated set breaks
-// them, except End of Times, which breaks them ascending (Risen by Christ
-// 2/3 prints before Stand Firm 2/5).
-function strengthKey(
-  strength: string | undefined,
-  toughness: string | undefined,
-  toughnessAscending: boolean = false,
-): [number, number, number, number] {
+// ties by toughness descending.
+function strengthKey(strength: string | undefined, toughness: string | undefined): [number, number, number, number] {
   const str = strengthValue(strength);
   const tough = strengthValue(toughness);
-  const toughSign = toughnessAscending === true ? 1 : -1;
-  return [str !== null ? 0 : 1, str !== null ? -str : 0, tough !== null ? 0 : 1, tough !== null ? toughSign * tough : 0];
+  return [str !== null ? 0 : 1, str !== null ? -str : 0, tough !== null ? 0 : 1, tough !== null ? -tough : 0];
 }
 
 function dominantAlignmentRank(alignment: string | undefined): number {
@@ -302,10 +291,7 @@ function endOfTimesDominantRank(name: string | undefined): number {
 type SortKey = (string | number)[];
 
 // Covenants, Curses, Cities, Sites: brigade group (multi first), optionally
-// strength descending (Covenants/Curses carry power), then name. Covenants
-// and Curses aren't characters or enhancements, so End of Times' ascending
-// toughness rule (see strengthKey) doesn't apply here — no evidence it does,
-// and reversing it broke nothing validated, so it stays descending.
+// strength descending (Covenants/Curses carry power), then name.
 function brigadeGroupKey(section: number, card: SortableCard, byStrength: boolean, eot: boolean): SortKey {
   const { rank, tie } = brigadeRank(card.brigade, "any");
   return byStrength === true
@@ -315,9 +301,7 @@ function brigadeGroupKey(section: number, card: SortableCard, byStrength: boolea
 
 // Dual section: characters, then character+enhancement dual-types
 // (GE/Evil Character, Hero/EE), then enhancements — each strength
-// descending. End of Times' ascending exception is confirmed for plain GE
-// only (see strengthKey); no evidence it extends to a dual GE/EE pairing,
-// so this stays descending under eot too.
+// descending.
 function dualKey(card: SortableCard, parts: string[], eot: boolean): SortKey {
   const hasChar = parts.some((p) => GOOD_CHAR_TYPES.has(norm(p)) === true || EVIL_CHAR_TYPES.has(norm(p)) === true);
   const hasEnh = parts.some((p) => GOOD_ENH_TYPES.has(norm(p)) === true || EVIL_ENH_TYPES.has(norm(p)) === true);
@@ -326,8 +310,7 @@ function dualKey(card: SortableCard, parts: string[], eot: boolean): SortKey {
 }
 
 // `eot` bundles End of Times' validated deviations from every other set: a
-// literal (not ignored) leading "The", and — for enhancements only, not
-// characters — toughness ties broken ascending instead of descending. See
+// literal (not ignored) leading "The" and the hand-ordered Dominants. See
 // compareCardsEndOfTimes and cardOrder.ts.
 function buildKey(card: SortableCard, eot: boolean): SortKey {
   const name = alphaKey(card.name, eot);
@@ -367,18 +350,12 @@ function buildKey(card: SortableCard, eot: boolean): SortKey {
     const { rank, tie } = brigadeRank(card.brigade, side);
     const isCharacter =
       side === "good" ? GOOD_CHAR_TYPES.has(firstNorm) : EVIL_CHAR_TYPES.has(firstNorm);
-    // Under End of Times only Good Enhancements ascend (Risen by Christ 2/3
-    // before Stand Firm 2/5). Heroes and Evil Characters keep descending
-    // (Seven Trumpet Sounders 7/7 before The Third Creature 7/5), and so do
-    // Evil Enhancements (Great Feast 0/6 before Filled with Flesh 0/0) —
-    // this is a GE-only exception, not "enhancements" generally.
-    const toughnessAscending = eot === true && side === "good" && isCharacter === false;
     return [
       side === "good" ? SECTION_GOOD : SECTION_EVIL,
       rank,
       tie,
       isCharacter === true ? 0 : 1,
-      ...strengthKey(card.strength, card.toughness, toughnessAscending),
+      ...strengthKey(card.strength, card.toughness),
       name,
     ];
   }
@@ -422,9 +399,7 @@ export function compareCardsDefault(a: SortableCard, b: SortableCard): number {
 }
 
 // One-off for End of Times (see module docstring) — counts a leading "The"
-// as a real word, breaks same-strength Good Enhancement ties by toughness
-// ascending instead of descending (everything else, including Evil
-// Enhancements, keeps descending), and hand-orders the five Dominants.
+// as a real word and hand-orders the five Dominants.
 export function compareCardsEndOfTimes(a: SortableCard, b: SortableCard): number {
   return compare(a, b, true);
 }
