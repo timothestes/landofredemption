@@ -34,6 +34,9 @@
  * still prints before Filled with Flesh 0/0), Heroes/Evil Characters (Seven
  * Trumpet Sounders 7/7 prints before The Third Creature 7/5), or any other
  * section — everything else keeps descending, same as compareCardsDefault.
+ * It also hand-orders the set's five Dominants (Alpha and Omega is card 1,
+ * dual-icon Armageddon card 3). `sortCardsDefault` applies it to End of
+ * Times catalog cards (set code "EoT") in the deck builder.
  *
  * The comparator degrades gracefully: given only `name` + `type` it still
  * yields section order then alphabetical.
@@ -271,6 +274,19 @@ function dominantAlignmentRank(alignment: string | undefined): number {
   return 0; // Neutral / dual / missing first
 }
 
+// End of Times hand-orders its five Dominants in a sequence that doesn't
+// reduce to any rule: dual-icon Armageddon prints third, not first, and
+// Beast's Mark prints last despite alphabetizing before "Deceiving the
+// Nations". A Dominant missing from the list sorts after them.
+const END_OF_TIMES_DOMINANT_ORDER = [
+  "Alpha and Omega", "Word of the Lord", "Armageddon", "Deceiving the Nations", "Beast's Mark",
+];
+
+function endOfTimesDominantRank(name: string | undefined): number {
+  const idx = END_OF_TIMES_DOMINANT_ORDER.indexOf(name ?? "");
+  return idx === -1 ? END_OF_TIMES_DOMINANT_ORDER.length : idx;
+}
+
 // ---------------------------------------------------------------------------
 // Sort key
 // ---------------------------------------------------------------------------
@@ -313,7 +329,8 @@ function buildKey(card: SortableCard, eot: boolean): SortKey {
   const firstNorm = norm(first);
 
   if (firstNorm === "dominant" || firstNorm === "dom") {
-    return [SECTION_DOMINANT, dominantAlignmentRank(card.alignment), name];
+    const rank = eot === true ? endOfTimesDominantRank(card.name) : dominantAlignmentRank(card.alignment);
+    return [SECTION_DOMINANT, rank, name];
   }
   if (firstNorm === "artifact" || firstNorm === "art") return [SECTION_ARTIFACT, name];
   if (firstNorm === "covenant" || firstNorm === "cov") return brigadeGroupKey(SECTION_COVENANT, card, true, eot);
@@ -396,11 +413,45 @@ export function compareCardsDefault(a: SortableCard, b: SortableCard): number {
 }
 
 // One-off for End of Times (see module docstring) — counts a leading "The"
-// as a real word, and breaks same-strength Good Enhancement ties by
-// toughness ascending instead of descending (everything else, including
-// Evil Enhancements, keeps descending).
+// as a real word, breaks same-strength Good Enhancement ties by toughness
+// ascending instead of descending (everything else, including Evil
+// Enhancements, keeps descending), and hand-orders the five Dominants.
 export function compareCardsEndOfTimes(a: SortableCard, b: SortableCard): number {
   return compare(a, b, true);
+}
+
+// Catalog set code End of Times was released under.
+const END_OF_TIMES_SET_CODE = "EoT";
+
+type CatalogSortableCard = SortableCard & { set?: string };
+
+function isEndOfTimes(card: CatalogSortableCard): boolean {
+  return card.set === END_OF_TIMES_SET_CODE;
+}
+
+/**
+ * Default-sorts a list of catalog cards, except that End of Times cards follow
+ * their printed card numbers among themselves. Every other card keeps the
+ * position compareCardsDefault gives it; the End of Times cards are dealt, in
+ * print order, into the positions End of Times cards hold. A pairwise "both
+ * EoT? use the EoT rules" comparator can't do this in a mixed list: it isn't
+ * consistent (Word of the Lord < Armageddon by print order, Armageddon <
+ * Christian Martyr by dual-first, Christian Martyr < Word of the Lord by
+ * name), and Array.sort's result is then undefined.
+ */
+export function sortCardsDefault<C extends CatalogSortableCard>(cards: readonly C[]): C[] {
+  const sorted = [...cards].sort(compareCardsDefault);
+  const inPrintOrder = sorted.filter(isEndOfTimes).sort(compareCardsEndOfTimes);
+  let next = 0;
+  return sorted.map((c) => (isEndOfTimes(c) === true ? inPrintOrder[next++] : c));
+}
+
+// For two cards already known to share a set (e.g. inside a "group by set"
+// bucket): End of Times by card number, every other set by the default.
+export function compareCardsWithinSet(a: CatalogSortableCard, b: CatalogSortableCard): number {
+  return isEndOfTimes(a) === true && isEndOfTimes(b) === true
+    ? compareCardsEndOfTimes(a, b)
+    : compareCardsDefault(a, b);
 }
 
 // ---------------------------------------------------------------------------

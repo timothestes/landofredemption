@@ -1,4 +1,4 @@
-import { compareCardsDefault } from "@/lib/cards/defaultSort";
+import { compareCardsWithinSet } from "@/lib/cards/defaultSort";
 import type { DeckCard } from "../types/deck";
 
 /**
@@ -13,7 +13,7 @@ function setNameOf(dc: DeckCard): string {
 
 export function sortDeckCardsBySet(cards: DeckCard[]): DeckCard[] {
   return [...cards].sort(
-    (a, b) => setNameOf(a).localeCompare(setNameOf(b)) || compareCardsDefault(a.card, b.card),
+    (a, b) => setNameOf(a).localeCompare(setNameOf(b)) || compareCardsWithinSet(a.card, b.card),
   );
 }
 
