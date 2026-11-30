@@ -45,6 +45,13 @@ export function cardSku(card: Pick<CardData, 'set' | 'imgFile'>): string {
   return `${card.set}-${sanitizeImgFile(card.imgFile)}`.replace(/\s+/g, '');
 }
 
+/** Percent-encode every character a URL can't carry raw (square brackets,
+ *  spaces, non-ASCII), leaving existing %-escapes alone. Shopify answers
+ *  "File URL is invalid" to a raw `[`, e.g. Covenant_of_Prayer_[EoT]_(EoT).jpg. */
+function encodeUrlForShopify(url: string): string {
+  return url.replace(/[^A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]/gu, (ch) => encodeURIComponent(ch));
+}
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -75,7 +82,7 @@ export function productFromCard(card: CardData, ytgAbbrev: string | null, opts: 
   // --- files / image ---
   if (opts.imageUrl === null) warnings.push('no-image');
   const files = opts.imageUrl !== null && opts.includeMedia !== false
-    ? [{ originalSource: opts.imageUrl, contentType: 'IMAGE' as const, alt: baseCardName(card.name) }]
+    ? [{ originalSource: encodeUrlForShopify(opts.imageUrl), contentType: 'IMAGE' as const, alt: baseCardName(card.name) }]
     : undefined;
 
   // --- description ---

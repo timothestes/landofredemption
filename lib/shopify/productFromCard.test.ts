@@ -138,6 +138,20 @@ describe('productFromCard', () => {
     expect(built.warnings).toEqual(expect.arrayContaining(['no-price', 'no-image', 'no-set-alias']));
   });
 
+  it('percent-encodes square brackets in the image URL (Shopify rejects them raw)', () => {
+    const imageUrl = "https://blob.example/card-images/Covenant_of_Prayer_[EoT]_(EoT).jpg?v=2";
+    const built = productFromCard(I_AM_HAS_SENT_ME, 'PoC', { ...opts, imageUrl });
+    expect(built.input.files?.[0].originalSource).toBe(
+      "https://blob.example/card-images/Covenant_of_Prayer_%5BEoT%5D_(EoT).jpg?v=2",
+    );
+  });
+
+  it("leaves apostrophes, parentheses and existing %-escapes in the image URL alone", () => {
+    const imageUrl = "https://blob.example/card-images/Dragon's_Power_(EoT)_100%25.jpg";
+    const built = productFromCard(I_AM_HAS_SENT_ME, 'PoC', { ...opts, imageUrl });
+    expect(built.input.files?.[0].originalSource).toBe(imageUrl);
+  });
+
   it('omits files when includeMedia is false (update re-run)', () => {
     const built = productFromCard(I_AM_HAS_SENT_ME, 'PoC', { ...opts, includeMedia: false });
     expect(built.input.files).toBeUndefined();
