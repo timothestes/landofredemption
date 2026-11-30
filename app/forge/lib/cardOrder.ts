@@ -22,9 +22,8 @@ function toSortable(c: OrderableCard): SortableCard {
 }
 
 // End of Times is a confirmed one-off, not a pattern to generalize: its
-// final numbering counts a leading "The" as a real word, breaks
-// same-strength Good Enhancement ties by toughness ascending, and
-// hand-orders its five Dominants (see compareCardsEndOfTimes, which the
+// final numbering counts a leading "The" as a real word and hand-orders
+// its five Dominants (see compareCardsEndOfTimes, which the
 // deck builder shares for the released catalog cards).
 export const END_OF_TIMES_SET_ID = "908b4ce7-9bf8-474c-b3bf-ff957462f983";
 

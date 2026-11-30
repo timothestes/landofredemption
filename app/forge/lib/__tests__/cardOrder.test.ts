@@ -56,18 +56,18 @@ describe("sortSetCards — End of Times print order", () => {
     expect(titles(cards)).toEqual(["Meddling Mage", "The Lawless One"]);
   });
 
-  it("breaks same-strength Good Enhancement ties by toughness ascending, opposite of every other set", () => {
+  it("breaks same-strength Good Enhancement ties by toughness descending, like every other set", () => {
     const cards = [
-      forgeCard("Stand Firm [EoT]", { cardType: ["GE"], brigades: ["Clay"], alignment: "Good", strength: "2", toughness: "5" }),
       forgeCard("Risen by Christ", { cardType: ["GE"], brigades: ["Clay"], alignment: "Good", strength: "2", toughness: "3" }),
+      forgeCard("Stand Firm [EoT]", { cardType: ["GE"], brigades: ["Clay"], alignment: "Good", strength: "2", toughness: "5" }),
     ];
-    // Real EoT print order (49-50): Risen by Christ (2/3) before Stand Firm (2/5).
-    expect(titles(cards)).toEqual(["Risen by Christ", "Stand Firm [EoT]"]);
+    // Real EoT print order (49-50): Stand Firm (2/5) before Risen by Christ (2/3).
+    expect(titles(cards)).toEqual(["Stand Firm [EoT]", "Risen by Christ"]);
   });
 
-  it("does NOT extend the ascending rule to Evil Enhancements, Heroes, or Evil Characters", () => {
+  it("breaks Evil Enhancement, Hero and Evil Character ties by toughness descending too", () => {
     // Real EoT (111-112): Great Feast (0/6) prints before Filled with Flesh
-    // (0/0) — Evil Enhancements still descend.
+    // (0/0).
     const eeCards = [
       forgeCard("Filled with Flesh", { cardType: ["EE"], brigades: ["Crimson"], alignment: "Evil", strength: "0", toughness: "0" }),
       forgeCard("Great Feast", { cardType: ["EE"], brigades: ["Crimson"], alignment: "Evil", strength: "0", toughness: "6" }),
