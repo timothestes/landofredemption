@@ -7,6 +7,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import ConfirmationDialog from "@/components/ui/confirmation-dialog";
 import {
   getPromoteReport, promoteSet, applyRenameFix, getReleaseState,
   auditReleaseImages, setReleaseImageTransform, abortRelease,
@@ -144,6 +145,7 @@ function PreflightSection({ setId, setName, setStatus, identityLocked, defaultSe
   const [confirmText, setConfirmText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [showRows, setShowRows] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<{ cardId: string; suggestion: string } | null>(null);
 
   const runPreflight = async () => {
     setBusy(true);
@@ -162,9 +164,6 @@ function PreflightSection({ setId, setName, setStatus, identityLocked, defaultSe
   };
 
   const rename = async (cardId: string, suggestion: string) => {
-    if (!window.confirm(
-      `Rename to “${suggestion}”?\n\nThis overwrites the card's working draft with its approved snapshot plus the new name, then re-releases and re-approves it.`,
-    )) return;
     setBusy(true);
     try {
       const res = await applyRenameFix(cardId, suggestion);
@@ -281,7 +280,11 @@ function PreflightSection({ setId, setName, setStatus, identityLocked, defaultSe
             )}
           </div>
           <div className="mt-3 space-y-3">
-            <IssueList issues={report.blockers} tone="blocker" onRename={rename} />
+            <IssueList
+              issues={report.blockers}
+              tone="blocker"
+              onRename={(cardId, suggestion) => setRenameTarget({ cardId, suggestion })}
+            />
             <IssueList issues={report.warnings} tone="warning" />
             {report.blockers.length === 0 && (
               <p className="text-sm text-emerald-600 dark:text-emerald-400">No blockers.</p>
@@ -371,6 +374,16 @@ function PreflightSection({ setId, setName, setStatus, identityLocked, defaultSe
           </div>
         </div>
       )}
+
+      <ConfirmationDialog
+        open={renameTarget !== null}
+        onOpenChange={(o) => { if (!o) setRenameTarget(null); }}
+        onConfirm={() => { if (renameTarget) void rename(renameTarget.cardId, renameTarget.suggestion); }}
+        variant="warning"
+        title={`Rename to “${renameTarget?.suggestion ?? ""}”?`}
+        description="The card's working draft is replaced by its approved version with the new name, then released and approved again."
+        confirmLabel="Rename"
+      />
     </div>
   );
 }
@@ -402,29 +415,62 @@ function ReleaseSection({ release, onChanged }: { release: ReleaseState; onChang
 function AbortButton({ release, onChanged }: { release: ReleaseState; onChanged: (warning?: string) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Cards with catalog-editor overrides or aliases; non-null while the confirm is open.
+  const [affected, setAffected] = useState<string[] | null>(null);
+
+  const askAbort = async () => {
+    setBusy(true);
+    try {
+      setAffected(await listReleaseOverrides(release.id));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const abort = async () => {
     setBusy(true);
-    const affected = await listReleaseOverrides(release.id);
-    let message =
-      "Abort this release?\n\nUploaded public images are deleted, the manifest is removed, and every card returns to approved. Use this to fix a mistake before anything merges.";
-    if (affected.length > 0) {
-      message += `\n\n⚠️ ${affected.length} card(s) in this release have catalog-editor overrides or aliases (${affected.slice(0, 5).join(", ")}${affected.length > 5 ? ", …" : ""}). If the overlay was already pulled, aborting strands them as codegen-blocking orphans — delete those edits in /admin/catalog and land a \`make pull-card-overrides\` refresh first (or be ready to deploy with CATALOG_PREBUILD=0).`;
-    }
-    if (!window.confirm(message)) {
-      setBusy(false);
-      return;
-    }
     const res = await abortRelease(release.id);
     setBusy(false);
     if (!res.ok) setError(res.error ?? "Abort failed");
     else await onChanged(res.warning);
   };
+
   return (
     <div className="flex items-center gap-2">
-      <button type="button" className={`${btn} text-red-600 dark:text-red-400`} onClick={abort} disabled={busy}>
+      <button type="button" className={`${btn} text-red-600 dark:text-red-400`} onClick={askAbort} disabled={busy}>
         {busy ? "Aborting…" : "Abort release"}
       </button>
       {error && <span className="text-sm text-red-600 dark:text-red-400">{error}</span>}
+      <ConfirmationDialog
+        open={affected !== null}
+        onOpenChange={(o) => { if (!o) setAffected(null); }}
+        onConfirm={() => void abort()}
+        variant="destructive"
+        title="Abort this release?"
+        description="Use this to fix a mistake before anything merges."
+        confirmLabel="Abort release"
+        cancelLabel="Keep release"
+      >
+        <ul className="list-disc space-y-1 pl-5 text-sm">
+          <li>Uploaded public images are deleted.</li>
+          <li>The release manifest is removed.</li>
+          <li>Every card goes back to approved.</li>
+        </ul>
+        {affected && affected.length > 0 && (
+          <div className="mt-3 rounded-md border border-amber-600/40 bg-amber-600/5 p-3">
+            <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
+              {affected.length} card{affected.length === 1 ? " has" : "s have"} catalog-editor overrides or aliases
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">{affected.join(", ")}</p>
+            <p className="mt-2 text-xs">
+              If the overlay was already pulled, aborting leaves them as orphans that block codegen.
+              Delete those edits in /admin/catalog and land a{" "}
+              <code className="rounded bg-muted px-1">make pull-card-overrides</code> refresh first, or
+              be ready to deploy with <code className="rounded bg-muted px-1">CATALOG_PREBUILD=0</code>.
+            </p>
+          </div>
+        )}
+      </ConfirmationDialog>
     </div>
   );
 }
@@ -707,11 +753,10 @@ function MergeStep({ release, onChanged }: { release: ReleaseState; onChanged: (
 function MigrateStep({ release, onChanged }: { release: ReleaseState; onChanged: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const n = release.affectedDecks;
 
   const migrate = async () => {
-    if (!window.confirm(
-      `Migrate ${release.affectedDecks ?? "all affected"} deck(s)?\n\nForge refs to released cards become public card entries. Each deck's prior contents are backed up first.`,
-    )) return;
     setBusy(true);
     setError(null);
     const res = await migrateReleaseDecks(release.id);
@@ -733,11 +778,25 @@ function MigrateStep({ release, onChanged }: { release: ReleaseState; onChanged:
           The set is verified live, so every ref rewrites to its public card. Duplicates from the
           double-listing window merge by summing quantities per zone. Idempotent — safe to re-run.
         </p>
-        <button type="button" className={`${btn} mt-3`} onClick={migrate} disabled={busy}>
+        <button type="button" className={`${btn} mt-3`} onClick={() => setConfirming(true)} disabled={busy}>
           {busy ? "Migrating…" : "Migrate decks"}
         </button>
         {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
       </div>
+      <ConfirmationDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        onConfirm={() => void migrate()}
+        variant="warning"
+        title={n === null ? "Migrate the affected decks?" : `Migrate ${n} deck${n === 1 ? "" : "s"}?`}
+        description={`Forge copies of ${release.officialSet} cards in these decks become the public catalog cards.`}
+        confirmLabel="Migrate decks"
+      >
+        <ul className="list-disc space-y-1 pl-5 text-sm">
+          <li>Each deck’s current contents are backed up first.</li>
+          <li>Safe to run again.</li>
+        </ul>
+      </ConfirmationDialog>
     </div>
   );
 }
