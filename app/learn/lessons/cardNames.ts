@@ -58,6 +58,10 @@ export const CARD_NAMES = {
   ESAU: 'Esau',
   LABAN: 'Laban',
   ESAUS_ANGER: "Esau's Anger",
+  // Added for the fifth lesson: Lost Souls. Harvest Time is the learner's
+  // Dominant; Sold into Egypt has no numbers, only its ability.
+  HARVEST_TIME: 'Harvest Time',
+  SOLD_INTO_EGYPT: 'Sold into Egypt',
 
   // The opponent: purple mighty men, with black Philistines to block.
   ASAHEL: 'Asahel',
@@ -100,4 +104,9 @@ export const CARD_NAMES = {
   LOST_SOUL_WIDOW: 'Lost Soul "Widow" [I Kings 17:12]',
   LOST_SOUL_LOST_BOY: 'Lost Soul "Lost Boy" [Ezekiel 34:12]',
   LOST_SOUL_SHEPHERDS: 'Lost Soul "Shepherds" [I Samuel 25:7]',
+  // Souls with abilities, added for the fifth lesson.
+  LOST_SOUL_NOT_BY_MIGHT: 'Lost Soul "Not by Might" [Zechariah 4:6]',
+  LOST_SOUL_HUNGRY: 'Lost Soul "Hungry" [Luke 15:16]',
+  LOST_SOUL_ALONE: 'Lost Soul "Alone" [Ecclesiastes 4:10]',
+  LOST_SOUL_HARDENED: 'Lost Soul "Hardened" [Hebrews 3:15]',
 } as const;
