@@ -129,6 +129,31 @@ describe("sortSetCards — End of Times print order", () => {
     ]);
   });
 
+  it("follows the printed card numbers once every card in the set has one", () => {
+    const cards = [
+      forgeCard("Legacy Ark", { cardType: ["Artifact"], number: "L1" }, "some-other-set"),
+      forgeCard("A Dominant", { cardType: ["Dominant"], alignment: "Good", number: "10" }, "some-other-set"),
+      forgeCard("A Hero", { cardType: ["Hero"], brigades: ["Blue"], alignment: "Good", number: "2" }, "some-other-set"),
+    ];
+    expect(titles(cards)).toEqual(["A Hero", "A Dominant", "Legacy Ark"]);
+  });
+
+  it("lets End of Times' numbers win over its hand-written rules", () => {
+    const cards = [
+      forgeCard("Alpha and Omega", { cardType: ["Dominant"], alignment: "Good", number: "2" }),
+      forgeCard("Armageddon", { cardType: ["Dominant"], alignment: "Good_Evil", number: "1" }),
+    ];
+    expect(titles(cards)).toEqual(["Armageddon", "Alpha and Omega"]);
+  });
+
+  it("keeps the rules while any card still lacks a number", () => {
+    const cards = [
+      forgeCard("A Hero", { cardType: ["Hero"], brigades: ["Blue"], alignment: "Good", number: "1" }, "some-other-set"),
+      forgeCard("A Dominant", { cardType: ["Dominant"], alignment: "Good" }, "some-other-set"),
+    ];
+    expect(titles(cards)).toEqual(["A Dominant", "A Hero"]);
+  });
+
   it("leaves other sets alone: 'The' still strips and the Dominant list doesn't apply", () => {
     const cards = [
       forgeCard("The Book of Knowledge", { cardType: ["Artifact"], alignment: "Neutral" }, "some-other-set"),

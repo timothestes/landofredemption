@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest";
 import {
   compareCardsDefault,
   compareCardsEndOfTimes,
+  compareCardNumbers,
   sortCardsDefault,
+  sortByCardDefault,
   compareCardsByType,
   compareTypeGroups,
   defaultTypeGroupRank,
@@ -726,5 +728,84 @@ describe("sortCardsDefault — End of Times cards keep their printed order", () 
     ];
     sortCardsDefault(cards);
     expect(names(cards)).toEqual(["Word of the Lord", "Alpha and Omega"]);
+  });
+});
+
+describe("compareCardNumbers", () => {
+  const sorted = (numbers: string[]) => [...numbers].sort(compareCardNumbers);
+
+  it("orders plain numbers numerically, not as text", () => {
+    expect(sorted(["10", "148", "2", "1"])).toEqual(["1", "2", "10", "148"]);
+  });
+
+  it("puts the L-series (Legacy reprints) after every numbered card, numerically", () => {
+    expect(sorted(["L2", "148", "L10", "1", "L1"])).toEqual(["1", "148", "L1", "L2", "L10"]);
+  });
+
+  it("ignores case, surrounding space and leading zeros", () => {
+    expect(compareCardNumbers(" 001 ", "1")).toBe(0);
+    expect(compareCardNumbers("l3", "L3")).toBe(0);
+  });
+});
+
+describe("sortCardsDefault — printed card numbers", () => {
+  type NumberedCard = SortableCard & { set: string; number: string };
+  const inSet = (set: string, number: string, partial: Partial<SortableCard> & { name: string; type: string }): NumberedCard =>
+    ({ ...card(partial), set, number });
+  const names = (cards: { name: string }[]) => cards.map((c) => c.name);
+
+  it("lists a set's numbered cards by number, whatever the section rules say", () => {
+    // The default puts the Dominant first and the Artifacts by name.
+    const cards = [
+      inSet("NEW", "1", { name: "Zealous Hero", type: "Hero", brigade: "Blue", alignment: "Good", strength: "5" }),
+      inSet("NEW", "3", { name: "Angel's Dominant", type: "Dominant", alignment: "Good" }),
+      inSet("NEW", "2", { name: "Zither", type: "Artifact" }),
+      inSet("NEW", "L1", { name: "Ark", type: "Artifact" }),
+    ];
+    expect(names(sortCardsDefault(cards))).toEqual(["Zealous Hero", "Zither", "Angel's Dominant", "Ark"]);
+  });
+
+  it("keeps cards of other sets, and a set's unnumbered cards, where the default puts them", () => {
+    const cards = [
+      inSet("NEW", "2", { name: "Alpha Dominant", type: "Dominant", alignment: "Good" }),
+      inSet("OLD", "", { name: "Christian Martyr", type: "Dominant", alignment: "Good" }),
+      inSet("NEW", "1", { name: "Book", type: "Artifact" }),
+      inSet("NEW", "", { name: "Unnumbered Hero", type: "Hero", brigade: "Blue", alignment: "Good" }),
+    ];
+    const byDefault = [...cards].sort(compareCardsDefault);
+    const sorted = sortCardsDefault(cards);
+    sorted.forEach((c, i) => {
+      if (c.number === "") expect(c).toBe(byDefault[i]);
+    });
+    expect(names(sorted.filter((c) => c.number !== ""))).toEqual(["Book", "Alpha Dominant"]);
+  });
+
+  it("never interleaves two sets' numbers", () => {
+    const cards = [
+      inSet("B", "1", { name: "B one", type: "Hero", brigade: "Blue", alignment: "Good" }),
+      inSet("A", "2", { name: "A two", type: "Dominant", alignment: "Good" }),
+      inSet("A", "1", { name: "A one", type: "Hero", brigade: "Blue", alignment: "Good" }),
+      inSet("B", "2", { name: "B two", type: "Dominant", alignment: "Good" }),
+    ];
+    const sorted = sortCardsDefault(cards);
+    expect(names(sorted.filter((c) => c.set === "A"))).toEqual(["A one", "A two"]);
+    expect(names(sorted.filter((c) => c.set === "B"))).toEqual(["B one", "B two"]);
+  });
+
+  it("lets End of Times' numbers win over its hand-written rules", () => {
+    // Numbers deliberately against the EoT rules (Alpha and Omega leads there).
+    const cards = [
+      inSet("EoT", "1", { name: "Armageddon", type: "Dominant", alignment: "Good/Evil" }),
+      inSet("EoT", "2", { name: "Alpha and Omega", type: "Dominant", alignment: "Good" }),
+    ];
+    expect(names(sortCardsDefault(cards))).toEqual(["Armageddon", "Alpha and Omega"]);
+  });
+
+  it("sorts any item by its card through sortByCardDefault", () => {
+    const entries = [
+      { qty: 1, card: inSet("NEW", "2", { name: "Second", type: "Dominant", alignment: "Good" }) },
+      { qty: 3, card: inSet("NEW", "1", { name: "First", type: "Hero", brigade: "Blue", alignment: "Good" }) },
+    ];
+    expect(sortByCardDefault(entries, (e) => e.card).map((e) => e.qty)).toEqual([3, 1]);
   });
 });

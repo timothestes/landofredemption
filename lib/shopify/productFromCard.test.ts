@@ -30,6 +30,7 @@ const I_AM_HAS_SENT_ME: CardData = {
   alignment: 'Good',
   legality: 'Rotation',
   artist: '',
+  number: '',
 };
 
 const ABUSIVE_SOLDIERS: CardData = {
@@ -50,6 +51,7 @@ const ABUSIVE_SOLDIERS: CardData = {
   alignment: 'Evil',
   legality: 'Rotation',
   artist: '',
+  number: '',
 };
 
 const ROMAN_SOLDIERS_FAITH: CardData = {
@@ -69,6 +71,7 @@ const ROMAN_SOLDIERS_FAITH: CardData = {
   alignment: 'Good',
   legality: '',
   artist: '',
+  number: '',
 };
 
 describe('baseCardName', () => {

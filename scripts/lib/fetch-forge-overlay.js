@@ -56,6 +56,8 @@ async function fetchOverlayRows(supabase) {
         legality: c.legality,
         // The designer's credit (migration 129); '' lets the sheet/scan match fill it.
         artist: c.artist ?? '',
+        // The printed card number (migration 132); '' before it is applied.
+        number: c.number ?? '',
         // … plus tags for absorption tracking (stripped at codegen):
         releaseId: c.release_id,
         setCode: c.set_code,

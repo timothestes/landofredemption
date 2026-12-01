@@ -116,7 +116,7 @@ export const RARITIES = ["Common", "Uncommon", "Rare", "Ultra Rare", "Promo"] as
 
 // NOTE: the property keys below are mirrored by the SQL allowlist
 // `_forge_is_card_field` (used to validate field-anchored suggestions); its
-// current definition is in supabase/migrations/067_forge_scripture_field.sql.
+// current definition is in supabase/migrations/132_card_number.sql.
 // Keep the two lists in sync.
 // A stat is a number, "X" (variable, e.g. The Faithful Followers), "-X" or "*" as printed,
 // or a paired dual-side value like "6 (0)" — the official card pool's convention for
@@ -149,6 +149,9 @@ export type DesignCard = {
   scripture?: string;
   artistCredit?: string;
   cardFrame?: string;
+  /** The printed card number, as text: "1", "148", or "L1" for a Legacy reprint. Orders the
+   *  set's cards (compareCardNumbers) and is carried into a release. */
+  number?: string;
 };
 
 export type ClassIconKind = "Warrior" | "Weapon" | "Territory";

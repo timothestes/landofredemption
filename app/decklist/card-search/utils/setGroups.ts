@@ -1,4 +1,4 @@
-import { compareCardsWithinSet } from "@/lib/cards/defaultSort";
+import { sortByCardDefault } from "@/lib/cards/defaultSort";
 import type { DeckCard } from "../types/deck";
 
 /**
@@ -11,10 +11,10 @@ function setNameOf(dc: DeckCard): string {
   return dc.card.officialSet || dc.card.set || "Unknown set";
 }
 
+// Print order first (card numbers where a set has them); the sort by set name
+// is stable, so it keeps that order inside each set.
 export function sortDeckCardsBySet(cards: DeckCard[]): DeckCard[] {
-  return [...cards].sort(
-    (a, b) => setNameOf(a).localeCompare(setNameOf(b)) || compareCardsWithinSet(a.card, b.card),
-  );
+  return sortByCardDefault(cards, (dc) => dc.card).sort((a, b) => setNameOf(a).localeCompare(setNameOf(b)));
 }
 
 export function groupDeckCardsBySet(cards: DeckCard[]) {

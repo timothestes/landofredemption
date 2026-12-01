@@ -15,6 +15,7 @@ export interface PreviewColumn {
 const stat = (v: StatValue | undefined) => (v === null || v === undefined ? "" : String(v));
 
 const COLUMNS: PreviewColumn[] = [
+  { key: "number", label: "#", value: (c) => c.number ?? "" },
   { key: "type", label: "Type", value: (c) => (c.cardType ?? []).map(typeLabel).join(" / ") },
   { key: "alignment", label: "Alignment", value: (c) => (c.alignment === "Good_Evil" ? "Good/Evil" : c.alignment ?? "") },
   // brigadeLabels may return "Good Multi", which brigadeLabel passes through.

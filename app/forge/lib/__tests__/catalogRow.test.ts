@@ -46,6 +46,7 @@ describe("designCardToCatalogRow", () => {
       reference: "Judges 6:12",
       legality: "Rotation",
       artistCredit: "  Doug Gray ",
+      number: " L2 ",
     };
     const row = designCardToCatalogRow(card, ctx);
     expect(row).toEqual({
@@ -65,6 +66,7 @@ describe("designCardToCatalogRow", () => {
       alignment: "Good",
       legality: "Rotation",
       artist: "Doug Gray", // the designer's credit, trimmed
+      number: "L2", // the printed card number, trimmed
     });
   });
 
@@ -74,6 +76,7 @@ describe("designCardToCatalogRow", () => {
     expect(row.toughness).toBe("");
     expect(row.brigade).toBe("");
     expect(row.artist).toBe("");
+    expect(row.number).toBe("");
     // The "—" placeholder is designCardToCard's display convention; a catalog
     // row carrying it would corrupt lookups and validation.
     expect(Object.values(row)).not.toContain("—");

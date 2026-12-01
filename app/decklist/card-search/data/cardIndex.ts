@@ -52,6 +52,7 @@ export const ALL_CARDS: Card[] = CARDS.map((c) => {
     alignment: c.alignment,
     legality: c.legality,
     artist: c.artist,
+    number: c.number,
     testament,
     isGospel,
   };

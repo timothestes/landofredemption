@@ -58,6 +58,8 @@ for (const line of dataLines) {
     // Column 13 intentionally skipped — matches legacy deckcheck parser
     alignment: (cols[14] || '').trim(),
     legality: (cols[15] || '').trim(),
+    // Printed card number: carddata.txt has none. Forge releases bring theirs.
+    number: '',
   });
 }
 
@@ -103,7 +105,7 @@ if (fs.existsSync(forgeReleasedPath)) {
   const CARD_FIELDS = [
     'name', 'set', 'imgFile', 'officialSet', 'type', 'brigade', 'strength',
     'toughness', 'class', 'identifier', 'specialAbility', 'rarity', 'reference',
-    'alignment', 'legality', 'artist',
+    'alignment', 'legality', 'number', 'artist',
   ];
   for (const [releaseId, rows] of byRelease) {
     if (rows.some((r) => /\(AB\)/.test(r.set || ''))) {
@@ -449,6 +451,9 @@ export interface CardData {
   reference: string;
   alignment: string;
   legality: string;
+  /** Printed card number ("1", "148", "L1" for a Legacy reprint), '' when unknown.
+   *  Only Forge releases carry one; it orders a set's cards (lib/cards/defaultSort.ts). */
+  number: string;
   /** Illustrator credit, '' when unknown (scripts/lib/applyCardArtists.js). */
   artist: string;
 }

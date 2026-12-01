@@ -20,6 +20,8 @@ export interface Card {
   legality: string;
   /** Illustrator credit ('' when unknown); absent on placeholder rows. */
   artist?: string;
+  /** Printed card number ('' when unknown); absent on placeholder and Forge rows. */
+  number?: string;
   testament: string;
   isGospel: boolean;
 }
