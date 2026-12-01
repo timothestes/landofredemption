@@ -100,6 +100,7 @@ import RemoveCounterReducer from "./remove_counter_reducer";
 import RemoveTokenReducer from "./remove_token_reducer";
 import ReorderHandReducer from "./reorder_hand_reducer";
 import ReorderLobReducer from "./reorder_lob_reducer";
+import RequestLessonPriorityReducer from "./request_lesson_priority_reducer";
 import RequestOpponentActionReducer from "./request_opponent_action_reducer";
 import RequestPauseReducer from "./request_pause_reducer";
 import RequestRematchReducer from "./request_rematch_reducer";
@@ -574,6 +575,7 @@ const reducersSchema = __reducers(
   __reducerSchema("remove_token", RemoveTokenReducer),
   __reducerSchema("reorder_hand", ReorderHandReducer),
   __reducerSchema("reorder_lob", ReorderLobReducer),
+  __reducerSchema("request_lesson_priority", RequestLessonPriorityReducer),
   __reducerSchema("request_opponent_action", RequestOpponentActionReducer),
   __reducerSchema("request_pause", RequestPauseReducer),
   __reducerSchema("request_rematch", RequestRematchReducer),
