@@ -26,6 +26,8 @@ export interface PlayOptions {
   onOutput?: (out: RunnerOutput) => void;
   /** Called once per `do` step, before the learner's move, to do something off-script first. */
   fumble?: (out: RunnerOutput) => void | Promise<void>;
+  /** Make the first move an optional `do` step allows, instead of choosing Next. */
+  takeOptional?: boolean;
 }
 
 const isCharacter = (c: ModelCard) => c.def.type === 'Hero' || c.def.type === 'Evil Character';
@@ -124,8 +126,9 @@ export async function playLesson(
     } else if (next.kind === 'linger') {
       // The glue waits out the line's reading time here. A test does not.
       progress = finishOpponentStep(lesson, progress);
-    } else if (out.tutor?.showNext) {
-      // A `say` step's bubble, or an opponent step that stops for the learner.
+    } else if (out.tutor?.showNext && !(out.status === 'do' && options.takeOptional)) {
+      // A `say` step's bubble, an opponent step that stops for the learner,
+      // or an optional `do` step the learner passes up.
       progress = nextBubble(lesson, progress);
     } else if (out.status === 'do') {
       if (options.fumble && !fumbled.has(out.stepId)) {

@@ -135,13 +135,15 @@ function awaitsNextFirst(step: OpponentStep, progress: LessonProgress): boolean 
 }
 
 /**
- * The learner tapped Next: on a `say` step's bubble, or on the line of an
- * `opponent` step that stops for it (`waitForNext`). Anywhere else, and while
- * such a step's actions are still landing, it changes nothing.
+ * The learner tapped Next: on a `say` step's bubble, on the line of an
+ * `opponent` step that stops for it (`waitForNext`), or on an optional `do`
+ * step (moving on with nothing done). Anywhere else, and while such an
+ * opponent step's actions are still landing, it changes nothing.
  */
 export function nextBubble(lesson: Lesson, progress: LessonProgress): LessonProgress {
   const step = lesson.steps[progress.stepIndex];
   if (!step || progress.failure) return progress;
+  if (step.kind === 'do') return step.optional ? atStep(progress.stepIndex + 1) : progress;
   if (step.kind === 'opponent') {
     if (awaitsNextFirst(step, progress)) return { ...progress, nextTapped: true };
     const landed = progress.actionIndex >= step.actions.length;
@@ -962,7 +964,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
     return settled(
       {
         status: step.kind,
-        tutor: tutorLine(bubble, step.kind === 'say'),
+        tutor: tutorLine(bubble, step.kind === 'say' || (step.kind === 'do' && !!step.optional)),
         highlight: resolveTarget(bubble.pointAt, cards),
         ...more,
       },

@@ -351,6 +351,12 @@ export interface SayStep extends StepBase {
 /** Tim gives an instruction. Moves on when the table matches `expect`. */
 export interface DoStep extends StepBase {
   kind: 'do';
+  /**
+   * The learner may do this, or not: the line has a Next button, and Next
+   * moves on with nothing done. Its `expect` (usually an `anyOf`) moves on
+   * as well, when the learner does make one of its moves.
+   */
+  optional?: true;
   bubble: Bubble;
   allow: Allowance;
   expect: Expectation[];
