@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import beginnings from '@/app/learn/lessons/beginnings.generated.json';
+import { LESSON_ABILITY_CARDS } from '@/app/learn/lessons/lessonAbilityCards';
 import { findCard } from '../lookup';
 import {
   CARD_ABILITIES,
@@ -41,7 +42,7 @@ import {
 describe('CARD_ABILITIES registry', () => {
   // Beginnings, the Forge set the Learn to Play lessons are dealt from, is not
   // in CARDS: its cards are checked against the lessons' own card data.
-  const BEGINNINGS_ENTRIES = ['Cruel Taskmaster'];
+  const BEGINNINGS_ENTRIES = LESSON_ABILITY_CARDS;
 
   it('every key resolves to a real card via findCard()', () => {
     const bad: string[] = [];
@@ -59,6 +60,14 @@ describe('CARD_ABILITIES registry', () => {
     }
     expect(beginnings.find((c) => c.name === 'Cruel Taskmaster')!.specialAbility).toMatch(/^Discard the top 2 cards of opponent’s deck\./);
     expect(CARD_ABILITIES['Cruel Taskmaster']).toEqual([{ type: 'discard_opponent_deck', position: 'top', count: 2 }]);
+    expect(beginnings.find((c) => c.name === 'Samuel')!.specialAbility).toBe('Play a lost soul from opponent’s deck.');
+    expect(CARD_ABILITIES['Samuel']).toEqual([
+      { type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage' },
+    ]);
+  });
+
+  it("labels Samuel's search of the opponent's deck by what it plays", () => {
+    expect(abilityLabel(CARD_ABILITIES['Samuel'][0])).toBe("Play a Lost Soul from opponent's deck…");
   });
 
   it('every spawn_token.tokenName resolves via resolveTokenCard()', () => {

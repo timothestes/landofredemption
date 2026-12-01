@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getAbilitiesForCard } from '@/lib/cards/cardAbilities';
+import { LESSON_ABILITY_CARDS } from '@/app/learn/lessons/lessonAbilityCards';
 import { scriptAt } from '../../../runner/lessonRunner';
 import type { Bubble, CardRef, LessonTarget, Step } from '../../types';
 import { ALL_LESSON_CARDS, toDeckData } from '../../cards';
@@ -110,8 +111,13 @@ describe('first-battle lesson: its cards', () => {
     }
   });
 
-  it('have no right-click abilities registered under their names', () => {
-    for (const c of cards) expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
+  // Samuel's menu has his search of the opponent's deck (lesson 5); this
+  // lesson's gate never opens his menu.
+  it('have no right-click abilities registered under their names, but the ones a later lesson uses', () => {
+    for (const c of cards) {
+      if (LESSON_ABILITY_CARDS.includes(c.name)) continue;
+      expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
+    }
   });
 
   it('include six Lost Souls', () => {

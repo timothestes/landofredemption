@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { getAbilitiesForCard } from "@/lib/cards/cardAbilities";
 import { CARDS } from "@/lib/cards/lookup";
+import { LESSON_ABILITY_CARDS } from "@/app/learn/lessons/lessonAbilityCards";
 import type { BeginningsCard } from "./render";
 
 const cards: BeginningsCard[] = JSON.parse(readFileSync(path.join(__dirname, "cards.json"), "utf8"));
@@ -16,7 +17,8 @@ let bad = 0;
 // the card. `catalog-name` alone is fine; only ABILITIES fails.
 const asked = process.argv.slice(2);
 for (const name of asked.length ? asked : cards.map((c) => c.data.name ?? "")) {
-  const abilities = getAbilitiesForCard(name).length;
+  // A card a lesson has the learner use from its menu has its own entry.
+  const abilities = LESSON_ABILITY_CARDS.includes(name) ? 0 : getAbilitiesForCard(name).length;
   const inCatalog = catalog.has(name);
   if (abilities) bad++;
   console.log(`${abilities ? "ABILITIES" : "ok       "} ${inCatalog ? "catalog-name" : "            "} ${name}`);

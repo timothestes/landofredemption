@@ -6400,6 +6400,8 @@ export const execute_card_ability = spacetimedb.reducer(
         throw new SenderError('take_enhancement_from_reserve is dispatched by the client, not this reducer');
       case 'search_deck':
         throw new SenderError('search_deck is dispatched by the client, not this reducer');
+      case 'search_opponent_deck':
+        throw new SenderError('search_opponent_deck is dispatched by the client, not this reducer');
       case 'exchange_with_deck':
         throw new SenderError('exchange_with_deck is dispatched by the client, not this reducer');
       case 'search_reserve':

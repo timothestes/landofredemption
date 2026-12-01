@@ -140,6 +140,13 @@ export type CardAbility = AbilityBase & (
   // And the discard pile ("search deck or discard pile for a good Dominant"):
   // the Discard browse window, narrowed the same way.
   | { type: 'search_discard'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
+  // "Play a lost soul from opponent's deck." (Samuel, Beginnings). Client-side:
+  // asks to look through the far seat's deck, opens that window narrowed to
+  // `match`, and offers one button that puts the picked card into the far
+  // seat's `to` zone, keeping its owner. Closing shuffles their deck, as every
+  // search does. Not `search_deck` with a flag: that type means your own deck
+  // to its generator, its tests and both canvases.
+  | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage' }
   | { type: 'custom'; reducerName: string; label: string }
 );
 
@@ -641,8 +648,12 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   //
   // Cruel Taskmaster: "Discard the top 2 cards of opponent's deck. Cannot be
   // interrupted." The third lesson has the learner choose it from his menu.
+  //
+  // Samuel: "Play a lost soul from opponent's deck." The fifth lesson has the
+  // learner choose it from his menu as he enters battle.
   // ---------------------------------------------------------------------------
   'Cruel Taskmaster':                                    [{ type: 'discard_opponent_deck', position: 'top', count: 2 }],
+  'Samuel':                                              [{ type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage' }],
 };
 
 /**
@@ -1300,6 +1311,8 @@ export function abilityLabel(a: CardAbility): string {
       return a.equip ? `${equipVerb(a.equip)} ${a.target} from deck…` : `Search deck for ${a.target}…`;
     case 'exchange_with_deck':
       return `Exchange this card with ${a.target} from deck…`;
+    case 'search_opponent_deck':
+      return `Play ${a.target} from opponent's deck…`;
     case 'search_reserve':
       return a.equip ? `${equipVerb(a.equip)} ${a.target} from Reserve…` : `Search Reserve for ${a.target}…`;
     case 'exchange_with_reserve':

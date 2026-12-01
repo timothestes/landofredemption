@@ -10973,6 +10973,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           card={contextMenu.card}
           x={contextMenu.x}
           y={contextMenu.y}
+          // Not carried out by this table yet: the lessons' search of the
+          // opponent's deck is wired by the next change.
+          hiddenAbilityTypes={['search_opponent_deck']}
           actions={{ ...multiplayerActions, ...(sharedSoulActions ?? {}) }}
           isHandRevealed={gameState.myPlayer?.handRevealed ?? false}
           opponentHandRevealed={opponentHandRevealed}

@@ -131,6 +131,8 @@ export type CardAbility = AbilityBase & (
   | { type: 'search_reserve'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
   | { type: 'exchange_with_reserve'; target: string; match: DeckCardMatch[] }
   | { type: 'search_discard'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
+  // Client-side (see lib/cards/cardAbilities.ts): never run by execute_card_ability.
+  | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage' }
   | { type: 'custom'; reducerName: string; label: string }
 );
 
@@ -594,6 +596,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   // lib/cards/cardAbilities.ts).
   // ---------------------------------------------------------------------------
   'Cruel Taskmaster':                                    [{ type: 'discard_opponent_deck', position: 'top', count: 2 }],
+  'Samuel':                                              [{ type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage' }],
 };
 
 // Hand-written entries first, then the generated search/exchange entries —
