@@ -1,5 +1,25 @@
 [
   {
+    "key": "aaron",
+    "name": "Aaron",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/aaron.jpg",
+    "officialSet": "Beginnings",
+    "type": "Hero",
+    "brigade": "White",
+    "strength": "6",
+    "toughness": "5",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "",
+    "rarity": "",
+    "reference": "Exodus 4:30",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Artist Unknown",
+    "number": ""
+  },
+  {
     "key": "abishai",
     "name": "Abishai",
     "set": "Lesson",
@@ -16,7 +36,8 @@
     "reference": "I Chronicles 11:20",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Michael Ulrich"
+    "artist": "Michael Ulrich",
+    "number": ""
   },
   {
     "key": "abraham",
@@ -35,7 +56,28 @@
     "reference": "Genesis 15:6",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Jeff Anderson"
+    "artist": "Jeff Anderson",
+    "number": ""
+  },
+  {
+    "key": "aholiab",
+    "name": "Aholiab",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/aholiab.jpg",
+    "officialSet": "Beginnings",
+    "type": "Hero",
+    "brigade": "White",
+    "strength": "5",
+    "toughness": "3",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "",
+    "rarity": "",
+    "reference": "Exodus 38:23",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Jean-Leon Gerome",
+    "number": ""
   },
   {
     "key": "angel-of-the-lord",
@@ -54,7 +96,8 @@
     "reference": "Acts 12:23",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Michael Carroll"
+    "artist": "Michael Carroll",
+    "number": ""
   },
   {
     "key": "asahel",
@@ -73,7 +116,8 @@
     "reference": "II Samuel 2:18",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Greg Loudin"
+    "artist": "Greg Loudin",
+    "number": ""
   },
   {
     "key": "barak",
@@ -92,7 +136,8 @@
     "reference": "Judges 4:10",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Youth Life Creations, Inc."
+    "artist": "Youth Life Creations, Inc.",
+    "number": ""
   },
   {
     "key": "benaiah",
@@ -111,7 +156,28 @@
     "reference": "I Chronicles 11:22",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Pedro Fresse"
+    "artist": "Pedro Fresse",
+    "number": ""
+  },
+  {
+    "key": "bezalel",
+    "name": "Bezalel",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/bezalel.jpg",
+    "officialSet": "Beginnings",
+    "type": "Hero",
+    "brigade": "White",
+    "strength": "5",
+    "toughness": "7",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "",
+    "rarity": "",
+    "reference": "Exodus 38:22",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Peter Paul Rubens",
+    "number": ""
   },
   {
     "key": "burial",
@@ -130,7 +196,28 @@
     "reference": "Matthew 27:7",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Ben Go"
+    "artist": "Ben Go",
+    "number": ""
+  },
+  {
+    "key": "caleb",
+    "name": "Caleb",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/caleb.jpg",
+    "officialSet": "Beginnings",
+    "type": "Hero",
+    "brigade": "White",
+    "strength": "8",
+    "toughness": "8",
+    "class": "Warrior",
+    "identifier": "",
+    "specialAbility": "",
+    "rarity": "",
+    "reference": "Numbers 13:30",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Greg Loudin",
+    "number": ""
   },
   {
     "key": "christian-martyr",
@@ -149,7 +236,8 @@
     "reference": "Revelation 11:7",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Joe Boulden"
+    "artist": "Joe Boulden",
+    "number": ""
   },
   {
     "key": "come-and-fight",
@@ -168,7 +256,8 @@
     "reference": "I Samuel 17:1",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "J.J. Trube"
+    "artist": "J.J. Trube",
+    "number": ""
   },
   {
     "key": "cruel-taskmaster",
@@ -187,7 +276,8 @@
     "reference": "Exodus 1:11",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Steve Firchow"
+    "artist": "Steve Firchow",
+    "number": ""
   },
   {
     "key": "david",
@@ -206,7 +296,8 @@
     "reference": "I Samuel 17:37",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Jamison Services, Inc."
+    "artist": "Jamison Services, Inc.",
+    "number": ""
   },
   {
     "key": "deborah-the-judge",
@@ -225,7 +316,8 @@
     "reference": "Judges 4:4",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Greg Loudin"
+    "artist": "Greg Loudin",
+    "number": ""
   },
   {
     "key": "displeased-philistines",
@@ -244,7 +336,8 @@
     "reference": "I Samuel 29:7",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": ""
+    "artist": "",
+    "number": ""
   },
   {
     "key": "egyptian-archer",
@@ -263,7 +356,8 @@
     "reference": "Exodus 14:4",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Artist Unknown"
+    "artist": "Artist Unknown",
+    "number": ""
   },
   {
     "key": "egyptian-charioteers",
@@ -282,7 +376,8 @@
     "reference": "Exodus 14:7",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Heroes of the Bible"
+    "artist": "Heroes of the Bible",
+    "number": ""
   },
   {
     "key": "egyptian-chariots",
@@ -301,7 +396,8 @@
     "reference": "Exodus 14:9",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "lookandlearn.com"
+    "artist": "lookandlearn.com",
+    "number": ""
   },
   {
     "key": "egyptian-harvesters",
@@ -320,7 +416,8 @@
     "reference": "Genesis 42:25",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": ""
+    "artist": "",
+    "number": ""
   },
   {
     "key": "egyptian-soothsayers",
@@ -339,7 +436,8 @@
     "reference": "Exodus 7:11",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": ""
+    "artist": "",
+    "number": ""
   },
   {
     "key": "egyptian-wise-men",
@@ -358,7 +456,8 @@
     "reference": "Genesis 41:8",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Artist Unknown"
+    "artist": "Artist Unknown",
+    "number": ""
   },
   {
     "key": "ehuds-dagger",
@@ -377,7 +476,8 @@
     "reference": "Judges 3:16",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Scott Sava"
+    "artist": "Scott Sava",
+    "number": ""
   },
   {
     "key": "eleazar",
@@ -396,7 +496,8 @@
     "reference": "II Samuel 23:10",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Michael Ulrich"
+    "artist": "Michael Ulrich",
+    "number": ""
   },
   {
     "key": "elhanan",
@@ -415,7 +516,8 @@
     "reference": "II Samuel 21:19",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Michael Ulrich"
+    "artist": "Michael Ulrich",
+    "number": ""
   },
   {
     "key": "eli",
@@ -434,7 +536,8 @@
     "reference": "I Samuel 3:9",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "John Singleton Copley"
+    "artist": "John Singleton Copley",
+    "number": ""
   },
   {
     "key": "esau",
@@ -453,7 +556,8 @@
     "reference": "Genesis 27:41",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Youth Life Creations, Inc."
+    "artist": "Youth Life Creations, Inc.",
+    "number": ""
   },
   {
     "key": "esaus-anger",
@@ -472,7 +576,8 @@
     "reference": "Genesis 27:42",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Jim Padgett"
+    "artist": "Jim Padgett",
+    "number": ""
   },
   {
     "key": "five-smooth-stones",
@@ -491,7 +596,8 @@
     "reference": "I Samuel 17:40",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Tom Simonton"
+    "artist": "Tom Simonton",
+    "number": ""
   },
   {
     "key": "gideon",
@@ -510,7 +616,8 @@
     "reference": "Judges 7:5",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Steve Guluk"
+    "artist": "Steve Guluk",
+    "number": ""
   },
   {
     "key": "gideons-300",
@@ -529,7 +636,8 @@
     "reference": "Judges 7:7",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "H.A. Dixon"
+    "artist": "H.A. Dixon",
+    "number": ""
   },
   {
     "key": "goliath",
@@ -548,7 +656,28 @@
     "reference": "I Samuel 17:44",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Michael Carroll"
+    "artist": "Michael Carroll",
+    "number": ""
+  },
+  {
+    "key": "hands-held-up",
+    "name": "Hands Held Up",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/hands-held-up.jpg",
+    "officialSet": "Beginnings",
+    "type": "GE",
+    "brigade": "White",
+    "strength": "3",
+    "toughness": "3",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "",
+    "rarity": "",
+    "reference": "Exodus 17:11",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Artist Unknown",
+    "number": ""
   },
   {
     "key": "hannah-mother-of-samuel",
@@ -567,7 +696,8 @@
     "reference": "I Samuel 1:27-28",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Solomon Alexander Hart"
+    "artist": "Solomon Alexander Hart",
+    "number": ""
   },
   {
     "key": "harvest-time",
@@ -586,7 +716,8 @@
     "reference": "John 4:35",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Jamison Services, Inc."
+    "artist": "Jamison Services, Inc.",
+    "number": ""
   },
   {
     "key": "honey-from-a-lion",
@@ -605,7 +736,8 @@
     "reference": "Judges 14:8",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": ""
+    "artist": "",
+    "number": ""
   },
   {
     "key": "hushai",
@@ -624,7 +756,8 @@
     "reference": "II Samuel 15:37",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Michelle Spalding"
+    "artist": "Michelle Spalding",
+    "number": ""
   },
   {
     "key": "isaac",
@@ -643,7 +776,8 @@
     "reference": "Genesis 26:24",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Artist Unknown"
+    "artist": "Artist Unknown",
+    "number": ""
   },
   {
     "key": "ishbibenob",
@@ -662,7 +796,8 @@
     "reference": "II Samuel 21:16",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Jamison Services, Inc."
+    "artist": "Jamison Services, Inc.",
+    "number": ""
   },
   {
     "key": "ishbibenobs-spear",
@@ -681,7 +816,8 @@
     "reference": "II Samuel 21:16",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Doug Gray"
+    "artist": "Doug Gray",
+    "number": ""
   },
   {
     "key": "jacob",
@@ -700,7 +836,8 @@
     "reference": "Genesis 32:28",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Jamison Services, Inc."
+    "artist": "Jamison Services, Inc.",
+    "number": ""
   },
   {
     "key": "jacobs-ladder",
@@ -719,7 +856,8 @@
     "reference": "Genesis 28:12",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Artist Unknown"
+    "artist": "Artist Unknown",
+    "number": ""
   },
   {
     "key": "jashobeams-spear",
@@ -738,7 +876,8 @@
     "reference": "I Chronicles 11:11",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Doug Gray"
+    "artist": "Doug Gray",
+    "number": ""
   },
   {
     "key": "jawbone-of-a-donkey",
@@ -757,7 +896,8 @@
     "reference": "Judges 15:15",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "James Tissot"
+    "artist": "James Tissot",
+    "number": ""
   },
   {
     "key": "jephthah-the-rash",
@@ -776,7 +916,28 @@
     "reference": "Judges 11:11",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Guy Rowe"
+    "artist": "Guy Rowe",
+    "number": ""
+  },
+  {
+    "key": "jethro",
+    "name": "Jethro",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/jethro.jpg",
+    "officialSet": "Beginnings",
+    "type": "Hero",
+    "brigade": "White",
+    "strength": "4",
+    "toughness": "6",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "",
+    "rarity": "",
+    "reference": "Exodus 18:9",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Otto Pilny",
+    "number": ""
   },
   {
     "key": "joab",
@@ -795,7 +956,28 @@
     "reference": "I Chronicles 11:6",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Elizabeth Whelan"
+    "artist": "Elizabeth Whelan",
+    "number": ""
+  },
+  {
+    "key": "jochebed",
+    "name": "Jochebed",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/jochebed.jpg",
+    "officialSet": "Beginnings",
+    "type": "Hero",
+    "brigade": "White",
+    "strength": "3",
+    "toughness": "6",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "",
+    "rarity": "",
+    "reference": "Exodus 2:3",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Joe Boulden",
+    "number": ""
   },
   {
     "key": "jonathan",
@@ -814,7 +996,28 @@
     "reference": "II Samuel 21:20-21",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Steve Chappel"
+    "artist": "Steve Chappel",
+    "number": ""
+  },
+  {
+    "key": "joshua",
+    "name": "Joshua",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/joshua.jpg",
+    "officialSet": "Beginnings",
+    "type": "Hero",
+    "brigade": "White",
+    "strength": "8",
+    "toughness": "8",
+    "class": "Warrior",
+    "identifier": "",
+    "specialAbility": "",
+    "rarity": "",
+    "reference": "Exodus 17:10",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Artist Unknown",
+    "number": ""
   },
   {
     "key": "laban",
@@ -833,7 +1036,8 @@
     "reference": "Genesis 31:23",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Artist Unknown"
+    "artist": "Artist Unknown",
+    "number": ""
   },
   {
     "key": "lahmi",
@@ -852,7 +1056,8 @@
     "reference": "I Chronicles 20:5",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Jamison Services, Inc."
+    "artist": "Jamison Services, Inc.",
+    "number": ""
   },
   {
     "key": "lost-soul-alone",
@@ -871,7 +1076,8 @@
     "reference": "Ecclesiastes 4:10",
     "alignment": "Neutral",
     "legality": "Rotation",
-    "artist": "Carl Haag"
+    "artist": "Carl Haag",
+    "number": ""
   },
   {
     "key": "lost-soul-captive",
@@ -890,7 +1096,8 @@
     "reference": "II Timothy 2:26",
     "alignment": "Neutral",
     "legality": "Rotation",
-    "artist": "Michael Ulrich"
+    "artist": "Michael Ulrich",
+    "number": ""
   },
   {
     "key": "lost-soul-hardened",
@@ -909,7 +1116,8 @@
     "reference": "Hebrews 3:15",
     "alignment": "Neutral",
     "legality": "Rotation",
-    "artist": "Gustave Dore"
+    "artist": "Gustave Dore",
+    "number": ""
   },
   {
     "key": "lost-soul-hungry",
@@ -928,7 +1136,8 @@
     "reference": "Luke 15:16",
     "alignment": "Neutral",
     "legality": "Rotation",
-    "artist": ""
+    "artist": "",
+    "number": ""
   },
   {
     "key": "lost-soul-lost-boy",
@@ -947,7 +1156,8 @@
     "reference": "Ezekiel 34:12",
     "alignment": "Neutral",
     "legality": "Rotation",
-    "artist": "Steve Firchow"
+    "artist": "Steve Firchow",
+    "number": ""
   },
   {
     "key": "lost-soul-not-by-might",
@@ -966,7 +1176,8 @@
     "reference": "Zechariah 4:6",
     "alignment": "Neutral",
     "legality": "Rotation",
-    "artist": "Nikolay Lomtev"
+    "artist": "Nikolay Lomtev",
+    "number": ""
   },
   {
     "key": "lost-soul-prisoner",
@@ -985,7 +1196,8 @@
     "reference": "Isaiah 42:7",
     "alignment": "Neutral",
     "legality": "Rotation",
-    "artist": "Elizabeth Whelan"
+    "artist": "Elizabeth Whelan",
+    "number": ""
   },
   {
     "key": "lost-soul-shepherds",
@@ -1004,7 +1216,8 @@
     "reference": "I Samuel 25:7",
     "alignment": "Neutral",
     "legality": "Rotation",
-    "artist": ""
+    "artist": "",
+    "number": ""
   },
   {
     "key": "lost-soul-shut-door",
@@ -1023,7 +1236,8 @@
     "reference": "Luke 13:25",
     "alignment": "Neutral",
     "legality": "Rotation",
-    "artist": "Elizabeth Whelan"
+    "artist": "Elizabeth Whelan",
+    "number": ""
   },
   {
     "key": "lost-soul-widow",
@@ -1042,7 +1256,8 @@
     "reference": "I Kings 17:12",
     "alignment": "Neutral",
     "legality": "Rotation",
-    "artist": "Valerie Leeds"
+    "artist": "Valerie Leeds",
+    "number": ""
   },
   {
     "key": "make-bricks",
@@ -1061,7 +1276,48 @@
     "reference": "Exodus 5:7",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Artist Unknown"
+    "artist": "Artist Unknown",
+    "number": ""
+  },
+  {
+    "key": "miriam",
+    "name": "Miriam",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/miriam.jpg",
+    "officialSet": "Beginnings",
+    "type": "Hero",
+    "brigade": "White",
+    "strength": "3",
+    "toughness": "5",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "",
+    "rarity": "",
+    "reference": "Exodus 15:20",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Artist Unknown",
+    "number": ""
+  },
+  {
+    "key": "moses",
+    "name": "Moses",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/moses.jpg",
+    "officialSet": "Beginnings",
+    "type": "Hero",
+    "brigade": "White",
+    "strength": "10",
+    "toughness": "10",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "",
+    "rarity": "",
+    "reference": "Exodus 14:13",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Artist Unknown",
+    "number": ""
   },
   {
     "key": "new-jerusalem",
@@ -1080,7 +1336,8 @@
     "reference": "Revelation 3:12",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Michael Carroll"
+    "artist": "Michael Carroll",
+    "number": ""
   },
   {
     "key": "no-blacksmiths-in-israel",
@@ -1099,7 +1356,8 @@
     "reference": "I Samuel 13:19",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Francois Perrier"
+    "artist": "Francois Perrier",
+    "number": ""
   },
   {
     "key": "pharaoh-hard-hearted",
@@ -1118,7 +1376,8 @@
     "reference": "Exodus 5:23",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Steve Firchow"
+    "artist": "Steve Firchow",
+    "number": ""
   },
   {
     "key": "pharaohs-butler",
@@ -1137,7 +1396,8 @@
     "reference": "Genesis 40:2",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Providence Lithograph Co."
+    "artist": "Providence Lithograph Co.",
+    "number": ""
   },
   {
     "key": "pharaohs-horsemen",
@@ -1156,7 +1416,8 @@
     "reference": "Exodus 14:23",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Jeff Preston / GoodSalt.com"
+    "artist": "Jeff Preston / GoodSalt.com",
+    "number": ""
   },
   {
     "key": "philistine-archer",
@@ -1175,7 +1436,8 @@
     "reference": "I Samuel 31:3",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Jozef Brandt"
+    "artist": "Jozef Brandt",
+    "number": ""
   },
   {
     "key": "philistine-charioteers",
@@ -1194,7 +1456,8 @@
     "reference": "I Samuel 13:5",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Briton Riviere"
+    "artist": "Briton Riviere",
+    "number": ""
   },
   {
     "key": "philistine-chariots",
@@ -1213,7 +1476,8 @@
     "reference": "I Samuel 13:5",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Pacific Press / GoodSalt.com"
+    "artist": "Pacific Press / GoodSalt.com",
+    "number": ""
   },
   {
     "key": "philistine-governors",
@@ -1232,7 +1496,8 @@
     "reference": "I Samuel 29:2",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Arpad Feszty"
+    "artist": "Arpad Feszty",
+    "number": ""
   },
   {
     "key": "philistine-raiders",
@@ -1251,7 +1516,8 @@
     "reference": "I Samuel 13:17",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": ""
+    "artist": "",
+    "number": ""
   },
   {
     "key": "pillar-of-fire",
@@ -1270,7 +1536,8 @@
     "reference": "Exodus 14:24",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Doug Gray"
+    "artist": "Doug Gray",
+    "number": ""
   },
   {
     "key": "prayer-at-mizpeh",
@@ -1289,7 +1556,8 @@
     "reference": "I Samuel 7:5",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "O.A. Stemler"
+    "artist": "O.A. Stemler",
+    "number": ""
   },
   {
     "key": "royal-parade",
@@ -1308,7 +1576,8 @@
     "reference": "II Samuel 6:14-15",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Florence Church"
+    "artist": "Florence Church",
+    "number": ""
   },
   {
     "key": "ruthless",
@@ -1327,7 +1596,8 @@
     "reference": "Exodus 1:14",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Lars Justinen / GoodSalt.com"
+    "artist": "Lars Justinen / GoodSalt.com",
+    "number": ""
   },
   {
     "key": "samson",
@@ -1346,7 +1616,8 @@
     "reference": "Judges 14:5-6",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Mark Poole"
+    "artist": "Mark Poole",
+    "number": ""
   },
   {
     "key": "samsons-strength",
@@ -1365,7 +1636,8 @@
     "reference": "Judges 14:6",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "C.E. Brock"
+    "artist": "C.E. Brock",
+    "number": ""
   },
   {
     "key": "samuel",
@@ -1384,7 +1656,8 @@
     "reference": "I Samuel 7:15-16",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Greg Loudin"
+    "artist": "Greg Loudin",
+    "number": ""
   },
   {
     "key": "servants-of-achish",
@@ -1403,7 +1676,28 @@
     "reference": "I Samuel 21:11",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Gerard Seghers"
+    "artist": "Gerard Seghers",
+    "number": ""
+  },
+  {
+    "key": "seventy-elders",
+    "name": "Seventy Elders",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/seventy-elders.jpg",
+    "officialSet": "Beginnings",
+    "type": "Hero",
+    "brigade": "White",
+    "strength": "3",
+    "toughness": "6",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "",
+    "rarity": "",
+    "reference": "Numbers 11:16",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Jacob van Loo",
+    "number": ""
   },
   {
     "key": "shamgar",
@@ -1422,7 +1716,8 @@
     "reference": "Judges 3:31",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Joe Boulden"
+    "artist": "Joe Boulden",
+    "number": ""
   },
   {
     "key": "shields-of-gold",
@@ -1441,7 +1736,8 @@
     "reference": "II Samuel 8:7",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Doug Gray"
+    "artist": "Doug Gray",
+    "number": ""
   },
   {
     "key": "sibbechai",
@@ -1460,7 +1756,8 @@
     "reference": "II Samuel 21:18",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Dave Eadie"
+    "artist": "Dave Eadie",
+    "number": ""
   },
   {
     "key": "sold-into-egypt",
@@ -1479,7 +1776,8 @@
     "reference": "Genesis 39:1",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Balthasar Beschey"
+    "artist": "Balthasar Beschey",
+    "number": ""
   },
   {
     "key": "son-of-god",
@@ -1498,7 +1796,28 @@
     "reference": "Revelation 1:12-13",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Michael Carroll"
+    "artist": "Michael Carroll",
+    "number": ""
+  },
+  {
+    "key": "son-of-god-negate",
+    "name": "Son of God",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/son-of-god-negate.jpg",
+    "officialSet": "Beginnings",
+    "type": "Dominant",
+    "brigade": "",
+    "strength": "",
+    "toughness": "",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "Negate and rescue a Lost Soul.",
+    "rarity": "",
+    "reference": "Revelation 1:17-18",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Gustave Dore",
+    "number": ""
   },
   {
     "key": "strength",
@@ -1517,7 +1836,8 @@
     "reference": "Isaiah 40:31",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "Todd DeMelle"
+    "artist": "Todd DeMelle",
+    "number": ""
   },
   {
     "key": "sword",
@@ -1536,7 +1856,8 @@
     "reference": "Exodus 15:9",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "Doug Gray"
+    "artist": "Doug Gray",
+    "number": ""
   },
   {
     "key": "tall-egyptian",
@@ -1555,7 +1876,8 @@
     "reference": "II Samuel 23:21",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "William Hartman K."
+    "artist": "William Hartman K.",
+    "number": ""
   },
   {
     "key": "the-sword-of-gideon",
@@ -1574,7 +1896,8 @@
     "reference": "Judges 7:14",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": ""
+    "artist": "",
+    "number": ""
   },
   {
     "key": "the-twelve-fingered-giant",
@@ -1593,7 +1916,8 @@
     "reference": "I Chronicles 20:6",
     "alignment": "Evil",
     "legality": "Rotation",
-    "artist": "William Hartman K."
+    "artist": "William Hartman K.",
+    "number": ""
   },
   {
     "key": "tola",
@@ -1612,6 +1936,27 @@
     "reference": "Judges 10:1",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": ""
+    "artist": "",
+    "number": ""
+  },
+  {
+    "key": "zipporah",
+    "name": "Zipporah",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/zipporah.jpg",
+    "officialSet": "Beginnings",
+    "type": "Hero",
+    "brigade": "White",
+    "strength": "4",
+    "toughness": "4",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "",
+    "rarity": "",
+    "reference": "Exodus 2:21",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Johann Friedrich Overbeck",
+    "number": ""
   }
 ]

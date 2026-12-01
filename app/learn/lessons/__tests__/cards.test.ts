@@ -4,15 +4,41 @@ import { findCard } from '@/lib/cards/lookup';
 import { CARD_NAMES } from '../cardNames';
 import { ALL_LESSON_CARDS as cards } from '../cards';
 import { LESSON_ABILITY_CARDS } from '../lessonAbilityCards';
+import { PINNED_PRINTINGS } from '../pinnedPrintings';
+import { SON_OF_GOD, SON_OF_GOD_NEGATE } from '../cards';
 
 // What holds for every teaching card, whichever lessons use it. A lesson's
 // own test is about the cards in its decks (see firstBattle/__tests__).
+
+describe('the two printings of Son of God', () => {
+  it('are told apart by key, and keep one table name', () => {
+    expect(SON_OF_GOD.key).toBe('son-of-god');
+    expect(SON_OF_GOD.ability).toBe('Rescue a Lost Soul.');
+    expect(SON_OF_GOD_NEGATE.key).toBe('son-of-god-negate');
+    expect(SON_OF_GOD_NEGATE.ability).toBe('Negate and rescue a Lost Soul.');
+    expect(SON_OF_GOD_NEGATE.name).toBe(SON_OF_GOD.name);
+  });
+});
 
 describe('the teaching cards', () => {
   // The pull writes exactly the cards on the name list. If these differ, a
   // name was added or removed without running `make pull-beginnings`.
   it('are the cards on the name list, no more and no fewer', () => {
-    expect(cards.map((c) => c.name).sort()).toEqual([...new Set<string>(Object.values(CARD_NAMES))].sort());
+    expect([...new Set(cards.map((c) => c.name))].sort()).toEqual([...new Set<string>(Object.values(CARD_NAMES))].sort());
+  });
+
+  // Son of God is printed twice: each lesson deals one of them.
+  it('have one card to a name, but for the printings pinned by key', () => {
+    for (const name of new Set(cards.map((c) => c.name))) {
+      const pinned = PINNED_PRINTINGS.filter((p) => p.title === name).map((p) => p.key).sort();
+      const got = cards.filter((c) => c.name === name).map((c) => c.key).sort();
+      if (pinned.length > 0) expect(got, name).toEqual(pinned);
+      else expect(got, name).toHaveLength(1);
+    }
+  });
+
+  it("carry each pinned printing's own words", () => {
+    for (const p of PINNED_PRINTINGS) expect(cards.find((c) => c.key === p.key)?.ability, p.key).toBe(p.words);
   });
 
   it('are marked as lesson cards and point at their own image', () => {
@@ -23,7 +49,6 @@ describe('the teaching cards', () => {
       expect(c.cardImgFile).toBe(`/learn/cards/${c.key}.jpg`);
     }
     expect(new Set(cards.map((c) => c.key)).size).toBe(cards.length);
-    expect(new Set(cards.map((c) => c.name)).size).toBe(cards.length);
   });
 
   it('have types the table understands', () => {
