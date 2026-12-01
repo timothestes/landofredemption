@@ -14,6 +14,13 @@ const nextConfig = {
   // Verification builds should run in a separate dir:
   //   NEXT_DIST_DIR=.next-build npm run build
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  // The GitHub "Typecheck and unit tests" job runs `tsc --noEmit` on every PR
+  // and every push to main, so the type check inside `next build` (~45 s of a
+  // ~2m20s Vercel build) was the same work done twice and billed as build
+  // minutes. Pages that fail to prerender still fail the Vercel build.
+  typescript: {
+    ignoreBuildErrors: true,
+  },
   // @vercel/blob 2.4.x pulls in Node-only deps (@vercel/oidc, undici) that read
   // fs/path and have no react-server export condition, so webpack bundling them
   // into the RSC server bundle throws at load. Externalize so Next require()s the
