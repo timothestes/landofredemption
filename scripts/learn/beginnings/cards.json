@@ -1808,5 +1808,125 @@
       "scripture": "And he received them at their hand, and fashioned it with a graving tool, after he had made it a molten calf: and they said, These be thy gods, O Israel, which brought thee up out of the land of Egypt.",
       "artistCredit": "Michael Ulrich"
     }
+  },
+  {
+    "key": "caleb",
+    "source": { "imgFile": "Fearlessness_of_Joshua_(UL)", "crop": { "x": 35, "y": 74, "w": 270, "h": 247 }, "whole": { "x": 31, "y": 48, "w": 283, "h": 316 } },
+    "data": {
+      "name": "Caleb", "cardType": ["Hero"], "alignment": "Good", "brigades": ["White"],
+      "strength": 8, "toughness": 8, "class": ["Warrior"], "reference": "Numbers 13:30",
+      "scripture": "And Caleb stilled the people before Moses, and said, Let us go up at once, and possess it; for we are well able to overcome it.",
+      "artistCredit": "Greg Loudin"
+    }
+  },
+  {
+    "key": "joshua",
+    "source": { "imgFile": "LoC_069-Joshua-R", "crop": { "x": 88, "y": 52, "w": 226, "h": 207 }, "whole": { "x": 10, "y": 46, "w": 325, "h": 280 }, "keyline": false },
+    "data": {
+      "name": "Joshua", "cardType": ["Hero"], "alignment": "Good", "brigades": ["White"],
+      "strength": 8, "toughness": 8, "class": ["Warrior"], "reference": "Exodus 17:10",
+      "scripture": "So Joshua did as Moses had said to him, and fought with Amalek: and Moses, Aaron, and Hur went up to the top of the hill.",
+      "artistCredit": "Artist Unknown"
+    }
+  },
+  {
+    "key": "moses",
+    "source": { "imgFile": "022-Moses-Friend-of-God-R", "crop": { "x": 48, "y": 70, "w": 256, "h": 234 }, "whole": { "x": 27, "y": 50, "w": 283, "h": 256 }, "keyline": false },
+    "data": {
+      "name": "Moses", "cardType": ["Hero"], "alignment": "Good", "brigades": ["White"],
+      "strength": 10, "toughness": 10, "reference": "Exodus 14:13",
+      "scripture": "And Moses said unto the people, Fear ye not, stand still, and see the salvation of the Lord, which he will shew to you to day...",
+      "artistCredit": "Artist Unknown"
+    }
+  },
+  {
+    "key": "aaron",
+    "source": { "imgFile": "037-Aaron-Gods-Mediator-R", "crop": { "x": 84, "y": 54, "w": 226, "h": 207 }, "whole": { "x": 27, "y": 50, "w": 283, "h": 256 }, "keyline": false },
+    "data": {
+      "name": "Aaron", "cardType": ["Hero"], "alignment": "Good", "brigades": ["White"],
+      "strength": 6, "toughness": 5, "reference": "Exodus 4:30",
+      "scripture": "And Aaron spake all the words which the Lord had spoken unto Moses, and did the signs in the sight of the people.",
+      "artistCredit": "Artist Unknown"
+    }
+  },
+  {
+    "key": "miriam",
+    "source": { "imgFile": "031-Miriam", "crop": { "x": 45, "y": 72, "w": 256, "h": 234 }, "whole": { "x": 27, "y": 50, "w": 283, "h": 256 }, "keyline": false },
+    "data": {
+      "name": "Miriam", "cardType": ["Hero"], "alignment": "Good", "brigades": ["White"],
+      "strength": 3, "toughness": 5, "reference": "Exodus 15:20",
+      "scripture": "And Miriam the prophetess, the sister of Aaron, took a timbrel in her hand; and all the women went out after her with timbrels and with dances.",
+      "artistCredit": "Artist Unknown"
+    }
+  },
+  {
+    "key": "seventy-elders",
+    "source": { "imgFile": "070-The-Seventy-Elders", "crop": { "x": 45, "y": 70, "w": 256, "h": 234 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Seventy Elders", "cardType": ["Hero"], "alignment": "Good", "brigades": ["White"],
+      "strength": 3, "toughness": 6, "reference": "Numbers 11:16",
+      "scripture": "And the Lord said unto Moses, Gather unto me seventy men of the elders of Israel, whom thou knowest to be the elders of the people...",
+      "artistCredit": "Jacob van Loo"
+    }
+  },
+  {
+    "key": "bezalel",
+    "source": { "imgFile": "065-Bezalel-the-Builder", "crop": { "x": 30, "y": 70, "w": 256, "h": 234 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Bezalel", "cardType": ["Hero"], "alignment": "Good", "brigades": ["White"],
+      "strength": 5, "toughness": 7, "reference": "Exodus 38:22",
+      "scripture": "And Bezaleel the son of Uri, the son of Hur, of the tribe of Judah, made all that the Lord commanded Moses.",
+      "artistCredit": "Peter Paul Rubens"
+    }
+  },
+  {
+    "key": "jethro",
+    "source": { "imgFile": "071-Medad", "crop": { "x": 45, "y": 70, "w": 256, "h": 234 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Jethro", "cardType": ["Hero"], "alignment": "Good", "brigades": ["White"],
+      "strength": 4, "toughness": 6, "reference": "Exodus 18:9",
+      "scripture": "And Jethro rejoiced for all the goodness which the Lord had done to Israel, whom he had delivered out of the hand of the Egyptians.",
+      "artistCredit": "Otto Pilny"
+    }
+  },
+  {
+    "key": "aholiab",
+    "source": { "imgFile": "068-Oholiab-the-Engraver", "crop": { "x": 45, "y": 70, "w": 256, "h": 234 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Aholiab", "cardType": ["Hero"], "alignment": "Good", "brigades": ["White"],
+      "strength": 5, "toughness": 3, "reference": "Exodus 38:23",
+      "scripture": "And with him was Aholiab, son of Ahisamach, of the tribe of Dan, an engraver, and a cunning workman, and an embroiderer in blue, and in purple, and in scarlet, and fine linen.",
+      "artistCredit": "Jean-Leon Gerome"
+    }
+  },
+  {
+    "key": "jochebed",
+    "source": { "imgFile": "131-Jochebed", "crop": { "x": 55, "y": 70, "w": 256, "h": 234 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Jochebed", "cardType": ["Hero"], "alignment": "Good", "brigades": ["White"],
+      "strength": 3, "toughness": 6, "reference": "Exodus 2:3",
+      "scripture": "And when she could not longer hide him, she took for him an ark of bulrushes, and daubed it with slime and with pitch, and put the child therein; and she laid it in the flags by the river's brink.",
+      "artistCredit": "Joe Boulden"
+    }
+  },
+  {
+    "key": "zipporah",
+    "source": { "imgFile": "069-Zipporah", "crop": { "x": 30, "y": 70, "w": 256, "h": 234 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Zipporah", "cardType": ["Hero"], "alignment": "Good", "brigades": ["White"],
+      "strength": 4, "toughness": 4, "reference": "Exodus 2:21",
+      "scripture": "And Moses was content to dwell with the man: and he gave Moses Zipporah his daughter.",
+      "artistCredit": "Johann Friedrich Overbeck"
+    }
+  },
+  {
+    "key": "hands-held-up",
+    "source": { "imgFile": "077-Steady-till-Sunset", "crop": { "x": 84, "y": 56, "w": 226, "h": 207 }, "whole": { "x": 29, "y": 48, "w": 287, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Hands Held Up", "cardType": ["GE"], "alignment": "Good", "brigades": ["White"],
+      "strength": 3, "toughness": 3, "reference": "Exodus 17:11",
+      "scripture": "And it came to pass, when Moses held up his hand, that Israel prevailed: and when he let down his hand, Amalek prevailed.",
+      "artistCredit": "Artist Unknown"
+    }
   }
 ]
