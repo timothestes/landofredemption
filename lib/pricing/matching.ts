@@ -183,9 +183,14 @@ export function cardSkuFromRow(card: CardRow): string {
  * could never correct a confident-but-wrong fuzzy match. writeResults' re-fetched
  * manual/no_price_exists filter remains the write-layer guard.
  *
- * Duplicate SKUs (2+ products): a data bug (see backfill hygiene) — surface as
- * needs_review/sku_duplicate, never auto-pick. The carried product id is the
- * lowest-id duplicate, purely as a review-queue suggestion.
+ * Duplicate SKUs (2+ products): YTG makes a foil listing by duplicating the
+ * card's product, SKU and all. Drop the "(Foil)" titles; if exactly one
+ * product is left, it is the card's. Otherwise surface
+ * needs_review/sku_duplicate, never auto-pick. (Drafts are NOT dropped: a
+ * duplicated listing can become a different card, e.g. RR-032-Philosophy is on
+ * both the Roots card and a $125 promo, and YTG drafts real singles.) The
+ * carried product id is the lowest-id duplicate, purely as a review-queue
+ * suggestion.
  */
 export function pass0Sku(
   cards: CardRow[],
@@ -193,8 +198,10 @@ export function pass0Sku(
 ): MatchResult[] {
   const out: MatchResult[] = [];
   for (const card of cards) {
-    const candidates = bySku.get(cardSkuFromRow(card));
-    if (!candidates || candidates.length === 0) continue;
+    const all = bySku.get(cardSkuFromRow(card));
+    if (!all || all.length === 0) continue;
+    const nonFoil = all.filter(p => !/\(Foil\)/i.test(p.title));
+    const candidates = all.length > 1 && nonFoil.length === 1 ? nonFoil : all;
     if (candidates.length > 1) {
       const sorted = [...candidates].sort((a, b) => a.id.localeCompare(b.id));
       out.push({

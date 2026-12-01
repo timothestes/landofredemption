@@ -110,6 +110,50 @@ describe('pass0Sku (unit)', () => {
     expect(r.shopify_product_id).toBe('222'); // deterministic: lowest id, a review suggestion only
   });
 
+  // End of Times, 2026-12-01: YTG made foil listings by duplicating the card's product, SKU and all.
+  const eotCard = makeCard({ name: "Beast's Mark", set_code: 'EoT', img_file: "Beast's_Mark_(EoT)", card_key: "Beast's Mark|EoT|Beast's_Mark_(EoT)" });
+  const eotSku = "EoT-Beast's_Mark_(EoT)";
+
+  it('duplicate SKU with a foil twin → the non-foil product, auto_matched', () => {
+    const products = [
+      makeProduct({ id: '1', title: "Beast's Mark (Foil) (EoT)", sku: eotSku }), // lowest id: must not win
+      makeProduct({ id: '2', title: "Beast's Mark (EoT)", sku: eotSku }),
+    ];
+    const [r] = pass0Sku([eotCard], bySkuMap(products));
+    expect(r).toMatchObject({ shopify_product_id: '2', match_method: 'sku', status: 'auto_matched', confidence: 1.0 });
+  });
+
+  it('only foils share the SKU → needs_review', () => {
+    const products = [
+      makeProduct({ id: '1', title: "Beast's Mark (Foil) (EoT)", sku: eotSku }),
+      makeProduct({ id: '2', title: "Beast's Mark (Foil) (EoT)", sku: eotSku }),
+    ];
+    const [r] = pass0Sku([eotCard], bySkuMap(products));
+    expect(r).toMatchObject({ match_method: 'sku_duplicate', status: 'needs_review' });
+  });
+
+  it('a draft is not dropped: a draft + a live product on one SKU → needs_review', () => {
+    // RR-032-Philosophy is on both "Philosophy (Roots 1)" and a $125 promo. If YTG drafted the
+    // Roots listing, dropping drafts would link the Roots card to the promo.
+    const products = [
+      makeProduct({ id: '1', title: 'Vultures (EoT)', sku: eotSku, raw_json: { status: 'draft' } as any }),
+      makeProduct({ id: '2', title: 'Vultures (1 Bird) (EoT)', sku: eotSku, raw_json: { status: 'active' } as any }),
+    ];
+    const [r] = pass0Sku([eotCard], bySkuMap(products));
+    expect(r).toMatchObject({ match_method: 'sku_duplicate', status: 'needs_review' });
+  });
+
+  it('two non-foil arts of one card plus their foils → needs_review', () => {
+    const products = [
+      makeProduct({ id: '1', title: 'Alpha and Omega (Hand of God) (EoT)', sku: eotSku }),
+      makeProduct({ id: '2', title: 'Alpha and Omega (Hand of God) (Foil) (EoT)', sku: eotSku }),
+      makeProduct({ id: '3', title: 'Alpha and Omega (Pillars of Creation) (EoT)', sku: eotSku }),
+      makeProduct({ id: '4', title: 'Alpha and Omega (Pillars of Creation) (Foil) (EoT)', sku: eotSku }),
+    ];
+    const [r] = pass0Sku([eotCard], bySkuMap(products));
+    expect(r).toMatchObject({ shopify_product_id: '1', match_method: 'sku_duplicate', status: 'needs_review' });
+  });
+
   it('no sku hit → no result (card falls through to later passes)', () => {
     const card = makeCard({});
     expect(pass0Sku([card], bySkuMap([makeProduct({ id: '1', sku: 'Other-Sku' })]))).toEqual([]);
