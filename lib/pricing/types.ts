@@ -18,7 +18,6 @@ export interface ShopifyProduct {
   handle: string;
   tags: string;
   product_type: string;
-  status?: 'active' | 'draft' | 'archived';
   variants: {
     id?: string;
     price: string;

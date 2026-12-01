@@ -98,8 +98,12 @@ Work in a worktree off `origin/main` (repo CLAUDE.md: copy `node_modules` and `.
    *Group by Set* with the printed numbers).
 3. **Same-card groups** for alternate arts and reprinted Dominants: `/admin/cards`.
 4. **YTG store:** `/admin/ytg/import` → choose the set → preview. Look for titles that
-   still contain brackets, or one bare title shared by variants. Add a `set_aliases` row
-   (SQL) only if YTG abbreviates the set differently from its code. Updates send the
+   still contain brackets, or one bare title shared by variants. **Before importing,** add a
+   `set_aliases` row (SQL), even when YTG uses the set's own code (EoT → EoT). Without one,
+   the import's matching run marks every card it can't match yet `no_price_exists`, and
+   later runs never overwrite that. 40 End of Times cards had no YTG link until 12/01
+   because of this. Then check every card links: `card_price_mappings` for the set is all
+   `auto_matched`/`manual`, and `card_prices` has a row for each card. Updates send the
    product status you pick, so pick the status the products have now (DRAFT until YTG
    publishes them); a changed title renames the live product and changes its URL.
 5. **The Release complete panel's follow-ups:** the Paragon decision
