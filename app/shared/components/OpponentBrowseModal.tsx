@@ -552,8 +552,9 @@ export function OpponentBrowseModal({
           )}
         </DraggableTitleBar>
 
-        {/* Search input + field selector */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        {/* Search input + field selector. A lesson's search shows only the
+            few cards it may take, so on a phone the cards get the room. */}
+        <div style={{ display: lessonSearch ? 'none' : 'flex', gap: 8, marginBottom: 12 }}>
           <div style={{ position: 'relative', flexShrink: 0 }}>
             <select
               value={searchField}
@@ -606,7 +607,7 @@ export function OpponentBrowseModal({
               placeholder={searchField === 'all' ? 'Search all fields...' : `Search by ${SEARCH_FIELDS.find(f => f.id === searchField)?.label.toLowerCase()}...`}
               // No autofocus on touch — the keyboard ate half the card grid
               // the moment the modal opened. 16px stops iOS focus-zoom.
-              autoFocus={!isTouchModal}
+              autoFocus={!isTouchModal && !lessonSearch}
               style={{
                 width: '100%',
                 padding: '8px 30px 8px 30px',
@@ -641,8 +642,8 @@ export function OpponentBrowseModal({
           </div>
         </div>
 
-        {/* Hint + options */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+        {/* Hint + options ("Leave open" and the shuffle do nothing in a lesson's search). */}
+        <div style={{ display: lessonSearch ? 'none' : 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <span style={{ color: 'var(--gf-border)', fontSize: 10 }}>
             {hintText}
           </span>

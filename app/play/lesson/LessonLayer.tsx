@@ -143,6 +143,12 @@ const domRect = (selector: string): Rect | null => {
     : null;
 };
 
+const domRects = (selector: string): Rect[] =>
+  [...document.querySelectorAll(selector)].flatMap((el) => {
+    const box = el.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 ? [{ left: box.left, top: box.top, width: box.width, height: box.height }] : [];
+  });
+
 const sameRects = (a: Rect[], b: Rect[]) =>
   a.length === b.length &&
   a.every((r, i) =>
@@ -778,6 +784,17 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     sameRects,
   );
   const windowRing = highlight?.kind === 'windowCard';
+  // On a phone a search window fills the screen, so there is no room beside
+  // it: Tim keeps off the cards in it and its Play button instead, and may
+  // stand over its title.
+  const windowParts = useFollowed(
+    canvas,
+    () => (isTouch && typeof document !== 'undefined'
+      ? domRects('[data-lesson-window] [data-lesson-card], [data-lesson-window] [data-lesson-target="search-place"]')
+      : []),
+    sameRects,
+  );
+  const windowAvoid = windowParts.length > 0 ? windowParts : windowRect ? [windowRect] : [];
 
   // "Leave the lesson?" is the table's own dialog. On a phone the turn bar it
   // lives in sits under everything else on the table, so Tim steps aside
@@ -858,12 +875,12 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           said={look !== null}
           reaction={pastLine ? undefined : reaction}
           targetRect={ringRect}
-          avoidRects={chooserSheet ? [chooserSheet] : windowRect ? [...keepClear, windowRect] : keepClear}
+          avoidRects={chooserSheet ? [chooserSheet] : [...keepClear, ...windowAvoid]}
           ways={chooserSheet ? undefined : ways}
           bounds={bubbleArea ?? null}
           zIndex={chooserSheet || windowRect ? TUTOR_BUBBLE_Z + 100 : undefined}
-          margin={chooserSheet ? 2 : undefined}
-          clearance={chooserSheet ? 0 : undefined}
+          margin={chooserSheet || windowParts.length > 0 ? 2 : undefined}
+          clearance={chooserSheet || windowParts.length > 0 ? 0 : undefined}
           onNext={
             passing ? undefined
               : pastLine ? () => lookAt(lineIndex + 1)

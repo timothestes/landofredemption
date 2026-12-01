@@ -1072,7 +1072,9 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
   // other seat to answer (request_lesson_priority, lesson games only).
   const requestLessonPriority = useCallback(
     (requesterId: bigint) => {
-      conn?.reducers.requestLessonPriority({ gameId, requesterId });
+      // A double tap can send it twice before the button disables; the server
+      // refuses the second ("already have a pending request"), which is fine.
+      void Promise.resolve(conn?.reducers.requestLessonPriority({ gameId, requesterId })).catch(() => {});
     },
     [conn, gameId],
   );
