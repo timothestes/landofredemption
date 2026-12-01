@@ -128,6 +128,12 @@ async function actAsLearner(out: RunnerOutput, table: TableSnapshot, lesson: Les
       ? table.cards.find((c) => c.id === out.gate.souls?.[0])
       : table.cards.find((c) => c.zone === 'land-of-bondage' && c.ownerSeat === lesson.learnerSeat);
     if (soul) await reducers.surrenderSoul(soul.id);
+  } else if (control === 'priority') {
+    await reducers.requestPriority(lesson.learnerSeat);
+  } else if (control === 'grant-priority') {
+    // The other seat's pending ask, as Grant on the centre prompt answers it.
+    const ask = table.requests?.find((r) => r.zone === 'action-priority' && r.fromSeat !== lesson.learnerSeat && r.status === 'pending');
+    if (ask) await reducers.approveRequest(ask.id);
   }
 }
 

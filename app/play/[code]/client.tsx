@@ -796,6 +796,16 @@ function GameInner({ code, isConnected }: GameInnerProps) {
         if (!owner) return Promise.reject(new Error(`No player in seat ${seat}`));
         return done(conn.reducers.spawnLostSoul({ gameId, testament: 'NT', posX: '', posY: '', targetPlayerId: String(owner.id) }));
       },
+      // The asking seat by its own player id, for the same reason.
+      requestPriority: (seat) => {
+        const asker = lessonPlayersRef.current.find((p) => Number(p.seat) === seat);
+        if (!asker) return Promise.reject(new Error(`No player in seat ${seat}`));
+        return done(conn.reducers.requestLessonPriority({ gameId, requesterId: asker.id }));
+      },
+      // The server answers as the seat the request names.
+      approveRequest: (requestId) => done(conn.reducers.approveZoneSearch({ gameId, requestId: BigInt(requestId) })),
+      completeRequest: (requestId) =>
+        done(conn.reducers.completeZoneSearch({ gameId, requestId: BigInt(requestId), shuffled: false })),
     };
   }, [conn, gameId]);
 

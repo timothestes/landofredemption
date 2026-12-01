@@ -33,7 +33,15 @@ export type LessonControl =
   | 'end-battle'
   | 'soul-chooser'
   /** Taking the top card of the learner's own deck: the deck itself, or the Draw button. */
-  | 'draw';
+  | 'draw'
+  /** The toolbar's Priority button: asks the active player for Action Priority. */
+  | 'priority'
+  /** Grant, on the centre prompt where the other seat asks for priority. */
+  | 'grant-priority'
+  /** For pointing only: the whole centre prompt ("… requests action priority"). */
+  | 'priority-request'
+  /** For pointing only: the folded toolbar's open button on a phone. */
+  | 'toolbar-expand';
 
 // ---------------------------------------------------------------------------
 // Cards
@@ -177,7 +185,14 @@ export type Expectation =
   /** The card carries this note (compared trimmed, ignoring case). */
   | { type: 'note'; card: CardRef; text: string }
   /** Any one of these is enough: a step where the learner chooses between cards. */
-  | { type: 'anyOf'; of: Expectation[] };
+  | { type: 'anyOf'; of: Expectation[] }
+  /**
+   * A request `from` a seat: an ask for Action Priority, or a look through
+   * the other seat's deck. 'none' is no such request at all (never made, or
+   * already closed). Requests that carry out an action (lesson 3's discard)
+   * are not counted.
+   */
+  | { type: 'request'; zone: 'action-priority' | 'deck'; from: Seat; state: 'none' | 'pending' | 'approved' };
 
 /** One card the learner may pick up, where it must be, and where it may go. */
 export interface AllowedMove {
@@ -303,6 +318,12 @@ export type OpponentAction =
    * already has count towards `count`, so it is never done twice.
    */
   | { type: 'soulTokens'; seat: Seat; count: number }
+  /** The opponent asks the learner for Action Priority (the centre prompt). Not done twice. */
+  | { type: 'requestPriority' }
+  /** The opponent grants the learner's pending ask for priority. Skipped when there is none. */
+  | { type: 'grantPriority' }
+  /** The opponent, granted, closes its ask before it plays. Skipped when it is gone. */
+  | { type: 'closePriority' }
   /** The opponent attacked and won: the learner now chooses a soul to give up. */
   | { type: 'claimBattle' }
   /**
@@ -436,6 +457,11 @@ export interface Lesson {
   steps: Step[];
   /** What Tim says when a scripted move is rejected and the lesson has to stop. */
   stopped: Bubble;
+  /**
+   * Table buttons this lesson teaches, shown throughout it. A lesson leaves
+   * out the ones it never teaches ('priority' is the toolbar's Priority).
+   */
+  tableButtons?: Array<'priority'>;
 }
 
 // ---------------------------------------------------------------------------
@@ -477,8 +503,22 @@ export interface TableCard {
  * client cache: a snapshot that mixes rows from before and after one server
  * transaction can make the runner undo a legitimate move.
  */
+/** A request row: an ask for Action Priority, or to look through a deck. */
+export interface TableRequest {
+  id: string;
+  /** 'action-priority', or 'deck' for a look through the other seat's deck. */
+  zone: string;
+  /** '' for a look or an ask; the action's name for one that acts (lesson 3's discard). */
+  action: string;
+  status: 'pending' | 'approved';
+  /** The seat that asked. */
+  fromSeat: Seat;
+}
+
 export interface TableSnapshot {
   cards: TableCard[];
+  /** The game's request rows. Left out by a table that has none. */
+  requests?: TableRequest[];
   turnSeat: Seat;
   phase: string;
   battleState: '' | 'active' | 'awaiting-soul';

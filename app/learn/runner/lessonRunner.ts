@@ -49,6 +49,7 @@ import type {
   Seat,
   Step,
   TableCard,
+  TableRequest,
   TableSnapshot,
   ZoneRef,
 } from '../lessons/types';
@@ -336,7 +337,20 @@ function isMet(expectation: Expectation, table: TableSnapshot, cards: CardIndex)
     }
     case 'anyOf':
       return expectation.of.some((e) => isMet(e, table, cards));
+    case 'request': {
+      const r = requestFrom(table, expectation.zone, expectation.from);
+      return expectation.state === 'none' ? !r : r?.status === expectation.state;
+    }
   }
+}
+
+/**
+ * The seat's request in that zone, if it has one: an ask for priority, or a
+ * look through a deck. A request that carries out an action (lesson 3's
+ * discard from the top of the deck) is not one of these.
+ */
+export function requestFrom(table: TableSnapshot, zone: string, seat: Seat): TableRequest | undefined {
+  return table.requests?.find((r) => r.zone === zone && r.fromSeat === seat && r.action === '');
 }
 
 function resolveTarget(target: LessonTarget | undefined, cards: CardIndex): ResolvedTarget | null {
@@ -740,6 +754,19 @@ function resolveAction(lesson: Lesson, action: OpponentAction, table: TableSnaps
       const missing = action.count - soulTokensOf(table, action.seat);
       return missing > 0 ? { type: 'soulTokens', seat: action.seat, count: missing } : null;
     }
+    case 'requestPriority': {
+      const seat: Seat = lesson.learnerSeat === 0 ? 1 : 0;
+      return requestFrom(table, 'action-priority', seat) ? null : { type: 'requestPriority', seat };
+    }
+    case 'grantPriority': {
+      // The learner's own ask. The learner's client closes it once granted.
+      const r = requestFrom(table, 'action-priority', lesson.learnerSeat);
+      return r?.status === 'pending' ? { type: 'grantPriority', requestId: r.id } : null;
+    }
+    case 'closePriority': {
+      const r = requestFrom(table, 'action-priority', lesson.learnerSeat === 0 ? 1 : 0);
+      return r?.status === 'approved' ? { type: 'closePriority', requestId: r.id } : null;
+    }
     case 'claimBattle':
     case 'concedeBattle':
     case 'setPhase':
@@ -796,6 +823,13 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
       return zoneOf(action.card) === 'land-of-bondage';
     case 'soulTokens':
       return soulTokensOf(table, action.seat) >= action.count;
+    case 'requestPriority':
+      return !!requestFrom(table, 'action-priority', opponentSeat);
+    case 'grantPriority':
+      // Granted (approved), or granted and already closed by the learner's client.
+      return requestFrom(table, 'action-priority', opponentSeat === 0 ? 1 : 0)?.status !== 'pending';
+    case 'closePriority':
+      return !requestFrom(table, 'action-priority', opponentSeat);
     case 'claimBattle':
       return table.battleState !== 'active';
     case 'concedeBattle':

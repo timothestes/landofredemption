@@ -87,6 +87,13 @@ export interface LessonTableActions {
   /** Makes one Lost Soul token in that seat's Land of Bondage (spawn_lost_soul,
    *  testament NT, sent with that seat's player id). */
   spawnLostSoul: (seat: LessonSeat) => Promise<void>;
+  /** That seat asks the other for Action Priority (request_lesson_priority,
+   *  sent with that seat's player id). */
+  requestPriority: (seat: LessonSeat) => Promise<void>;
+  /** Grants a pending request (approve_zone_search). */
+  approveRequest: (requestId: string) => Promise<void>;
+  /** Closes an approved request (complete_zone_search, no shuffle). */
+  completeRequest: (requestId: string) => Promise<void>;
 }
 
 export interface LessonLayerProps {

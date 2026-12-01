@@ -87,6 +87,14 @@ export async function learnerActs(model: TableModel, gate: LessonGate, byHand = 
   if (control === 'win-battle' || control === 'battle-lost') return void (await model.resolveBattle());
   // End Battle: nobody won.
   if (control === 'end-battle') return void (await model.endBattle());
+  // The toolbar's Priority button, as the learner.
+  if (control === 'priority') return void (await model.requestPriority(0));
+  // Grant, on the centre prompt: the other seat's pending ask.
+  if (control === 'grant-priority') {
+    const ask = model.snapshot().requests?.find((r) => r.zone === 'action-priority' && r.fromSeat === 1 && r.status === 'pending');
+    if (!ask) throw new Error('No ask for priority to grant');
+    return void (await model.approveRequest(ask.id));
+  }
   if (control === 'soul-chooser') {
     const learner = 0;
     // The first soul the gate offers, or else the first in the Land of Bondage.
@@ -110,6 +118,13 @@ export async function playLesson(
   let progress = startProgress();
 
   for (let i = 0; i < 2000; i++) {
+    // The learner's client closes the learner's own granted ask for priority
+    // as soon as it sees it (MultiplayerCanvas), as a toast says so.
+    const granted = model.snapshot().requests?.find(
+      (r) => r.zone === 'action-priority' && r.fromSeat === lesson.learnerSeat && r.status === 'approved' && r.action === '',
+    );
+    if (granted) await model.completeRequest(granted.id, false);
+
     const out = runLesson(lesson, progress, model.snapshot());
     progress = out.progress;
     trace.push(out);

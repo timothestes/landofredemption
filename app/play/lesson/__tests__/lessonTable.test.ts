@@ -33,6 +33,31 @@ const state = {
   },
 };
 
+describe('reading a lesson table: requests', () => {
+  const request = (id: bigint, requesterId: bigint, targetPlayerId: bigint, zone: string, status: string, action = '') =>
+    ({ id, requesterId, targetPlayerId, zone, status, action });
+
+  it('reads each request with the seat that made it', () => {
+    const snap = readLessonTable({
+      ...state,
+      zoneSearchRequests: [
+        request(7n, 10n, 11n, 'action-priority', 'pending'),
+        request(8n, 11n, 10n, 'action-priority', 'approved'),
+        request(9n, 10n, 11n, 'deck', 'approved', 'discard_deck_top'),
+      ],
+    })!;
+    expect(snap.requests).toEqual([
+      { id: '7', zone: 'action-priority', action: '', status: 'pending', fromSeat: 0 },
+      { id: '8', zone: 'action-priority', action: '', status: 'approved', fromSeat: 1 },
+      { id: '9', zone: 'deck', action: 'discard_deck_top', status: 'approved', fromSeat: 0 },
+    ]);
+  });
+
+  it('reads no requests as an empty list', () => {
+    expect(readLessonTable(state)!.requests).toEqual([]);
+  });
+});
+
 describe('reading a lesson table', () => {
   it('carries each card\'s note', () => {
     const cards = readLessonTable(state)!.cards;
