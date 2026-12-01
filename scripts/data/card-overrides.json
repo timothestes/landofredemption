@@ -513,6 +513,14 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Golden Censer [EoT]",
+      "set": "EoT",
+      "fields": {
+        "rarity": "Legacy Rare"
+      },
+      "note": "End of Times Legacy reprint L1: released as Common on 2026-11-30; older sets record Legacy reprints as Legacy Rare (Tim, 2026-11-30)"
+    },
+    {
       "name": "Golden Cherubim",
       "set": "RoA 3",
       "fields": {
@@ -583,6 +591,14 @@
         "identifier": "Herod's Temple, Solomon's Temple, Tabernacle, Zerubbabel's Temple, Herod's Temple Artifact"
       },
       "note": "Herod's Temple Artifact identifier tag"
+    },
+    {
+      "name": "Image of the Beast [EoT]",
+      "set": "EoT",
+      "fields": {
+        "rarity": "Legacy Rare"
+      },
+      "note": "End of Times Legacy reprint L2: released as Common on 2026-11-30; older sets record Legacy reprints as Legacy Rare (Tim, 2026-11-30)"
     },
     {
       "name": "Ithamar, Son of Aaron (1st Print - L)",
@@ -745,12 +761,28 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Lost Soul \"Forsaken\" [Hebrews 10:25 - EoT]",
+      "set": "EoT",
+      "fields": {
+        "rarity": "Legacy Rare"
+      },
+      "note": "End of Times Legacy reprint L3: released as Common on 2026-11-30; older sets record Legacy reprints as Legacy Rare (Tim, 2026-11-30)"
+    },
+    {
       "name": "Lost Soul \"Grieve\" [I Thessalonians 4:13]",
       "set": "EoT",
       "fields": {
         "artist": "Salvador Sanchez Barbudo"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Lost Soul \"Humble\" [James 4:6 (Proverbs 3:34) - EoT]",
+      "set": "EoT",
+      "fields": {
+        "rarity": "Legacy Rare"
+      },
+      "note": "End of Times Legacy reprint L4: released as Common on 2026-11-30; older sets record Legacy reprints as Legacy Rare (Tim, 2026-11-30)"
     },
     {
       "name": "Lost Soul \"Meek\" [Revelation 3:17]",
