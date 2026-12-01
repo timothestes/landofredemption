@@ -119,7 +119,7 @@ describe('Lost Souls lesson: the whole script', () => {
           expect(held(model, LEARNER, 'Evil Character')).toEqual(["Pharaoh's Butler"]);
           expect(held(model, LEARNER, 'EE')).toEqual([]);
           expect(namesIn(model, 'land-of-bondage', OPPONENT)).toEqual([ALONE]);
-          expect(namesIn(model, 'territory', OPPONENT)).toEqual(['Abishai']);
+          expect(namesIn(model, 'territory', OPPONENT)).toEqual(['Joshua']);
         }
         if (id === 'read-not-by-might') {
           expect(model.snapshot().battleState).toBe('awaiting-soul');
@@ -145,7 +145,9 @@ describe('Lost Souls lesson: the whole script', () => {
           // Turn 4: Butler is the only Evil Character, Sold into Egypt the only evil enhancement.
           expect(held(model, LEARNER, 'Evil Character')).toEqual(["Pharaoh's Butler"]);
           expect(held(model, LEARNER, 'EE')).toEqual(['Sold into Egypt']);
+          // The opponent holds no enhancement at all (Zipporah came in for Shields of Gold).
           expect(held(model, OPPONENT, 'EE')).toEqual([]);
+          expect(held(model, OPPONENT, 'GE')).toEqual([]);
           expect(namesIn(model, 'land-of-bondage', LEARNER)).toEqual([NOT_BY_MIGHT, HUNGRY]);
           expect(namesIn(model, 'land-of-bondage', OPPONENT)).toEqual([HARDENED]);
           expect(totals(model)).toBe('0/0 v 8/8');
@@ -163,7 +165,7 @@ describe('Lost Souls lesson: the whole script', () => {
           expect(initiative(model)).toEqual(losing(LEARNER));
         }
         if (id === 'opp-ends-4') {
-          // Protected, so Benaiah rescued nobody.
+          // Protected, so Caleb rescued nobody.
           expect(model.snapshot().battleState).toBe('');
           expect(soulsRedeemed(model.snapshot(), OPPONENT)).toBe(1);
           expect(namesIn(model, 'land-of-bondage', LEARNER)).toHaveLength(3);
@@ -205,8 +207,10 @@ describe('Lost Souls lesson: the whole script', () => {
     expect(opponentHandAtTurnEnd).toEqual([8, 8]);
     expect(mostOnOneSide).toBe(2);
 
-    // Every step was shown, in order, and nothing needed putting right.
-    expect([...seenAt.keys()]).toEqual(lesson.steps.map((s) => s.id));
+    // Every step was shown, in order, and nothing needed putting right. The
+    // test learner, like the dev fast-forward, places Lost Boy straight from
+    // their deck, which passes Samuel's menu step and the window step at once.
+    expect([...seenAt.keys()]).toEqual(lesson.steps.map((s) => s.id).filter((id) => id !== 'find-soul'));
     expect(trace.filter((t) => t.next.kind === 'repair')).toEqual([]);
 
     expect(defeated).toEqual(['Philistine Archer', "Pharaoh's Butler"]);
@@ -278,7 +282,7 @@ describe('Lost Souls lesson: the whole script', () => {
     const give = await reachedAt('give-soul');
     expect(give.out.gate.souls).toEqual([at(give.model, mine(PRISONER)).id]);
     const triedMight = runLesson(lesson, noteMiss(give.out.progress, at(give.model, mine(NOT_BY_MIGHT)).id), give.model.snapshot());
-    expect(triedMight.tutor!.text).toBe("Benaiah's strength 8 is 7 or more, so he cannot take Not by Might. Give up Prisoner.");
+    expect(triedMight.tutor!.text).toBe("Caleb's strength 8 is 7 or more, so he cannot take Not by Might. Give up Prisoner.");
 
     const take = await reachedAt('take-soul-4');
     // Either token left will do, and Hardened is not offered.
@@ -287,7 +291,7 @@ describe('Lost Souls lesson: the whole script', () => {
     const hardened = at(take.model, theirs(HARDENED)).id;
     expect(offered).not.toContain(hardened);
     const triedHardened = runLesson(lesson, noteMiss(take.out.progress, hardened), take.model.snapshot());
-    expect(triedHardened.tutor!.text).toBe('Son of God cannot take Hardened. Take one of their tokens.');
+    expect(triedHardened.tutor!.text).toBe('Hardened cannot be negated, so Son of God cannot take it. Take one of their tokens.');
   });
 
   it('still finishes when the learner draws a stray card before every step', async () => {
@@ -301,6 +305,26 @@ describe('Lost Souls lesson: the whole script', () => {
     expect(out.status).toBe('complete');
     expect(soulsRedeemed(model.snapshot(), LEARNER)).toBe(4);
     expect(namesIn(model, 'deck', LEARNER)).toEqual(LEARNER_DECK_LEFT);
+  });
+
+  // The Discard Phase step on turn 3 is optional: played the other way, a
+  // Hero goes down, and every line after it is still true.
+  it('plays through as well when the learner puts a Hero in territory in the Discard Phase', async () => {
+    const model = createTableModel(lesson);
+    let smallestAtCapture = '';
+    const { out } = await playLesson(lesson, model, {
+      takeOptional: true,
+      onOutput: (o) => {
+        if (o.stepId !== 'read-capture' || smallestAtCapture) return;
+        const heroes = model.cards().filter((c) => c.zone === 'territory' && c.ownerSeat === LEARNER && c.def.type === 'Hero');
+        smallestAtCapture = [...heroes].sort((a, b) => Number(a.def.strength) - Number(b.def.strength))[0].def.name;
+      },
+    });
+    expect(out.status).toBe('complete');
+    expect(soulsRedeemed(model.snapshot(), LEARNER)).toBe(4);
+    expect(namesIn(model, 'territory', LEARNER)).toContain('Jephthah, the Rash');
+    // "Choose your smallest Hero in play: Gideon's 300, 3 / 3."
+    expect(smallestAtCapture).toBe("Gideon's 300");
   });
 
   it('stops, rather than hangs, when the game server refuses to make a token', async () => {

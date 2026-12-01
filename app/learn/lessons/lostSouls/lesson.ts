@@ -10,19 +10,27 @@
 // every "not that one" line, and a card shown in the preview whenever a line
 // names one. He reads a card's ability aloud before it is used.
 //
+// Revision 2 (Tim's review of 2026-11-30,
+// docs/superpowers/specs/2026-11-30-learn-lessons-4-5-review.md): Samuel's
+// search from his card menu, the chooser's souls ringed in the chooser, an
+// optional Discard Phase step, the Son of God that negates, and White Exodus
+// Heroes for the opponent.
+//
 // The game, turn by turn (the learner's souls / the opponent's):
-//   1  learner   Their Land of Bondage is empty. Samuel attacks, and his
-//                ability puts Lost Boy from their deck into it. Philistine
-//                Archer blocks for a stalemate; Honey from a Lion breaks it. 1 / 0
-//   2  opponent  Benaiah (strength 8) gets through. Not by Might is
+//   1  learner   Their Land of Bondage is empty. Samuel attacks, and the
+//                learner uses his ability from his card menu: their deck's
+//                Lost Souls, and Lost Boy goes into their Land of Bondage.
+//                Philistine Archer blocks for a stalemate; Honey from a Lion
+//                breaks it.                                               1 / 0
+//   2  opponent  Caleb (strength 8) gets through. Not by Might is
 //                protected from Heroes with strength 7 or more, so the
 //                learner gives up Prisoner.                               1 / 1
 //   3  learner   Hungry is drawn, and draws one more. Their only soul is
 //                Alone, protected from a lone Hero: Gideon's 300 band to
 //                Gideon and rescue it.                                    2 / 1
-//   4  opponent  Benaiah attacks again. Butler blocks so that Sold into
+//   4  opponent  Caleb attacks again. Butler blocks so that Sold into
 //                Egypt can be played: the learner captures Gideon's 300 and
-//                every Lost Soul is protected; Benaiah rescues nobody.    2 / 1
+//                every Lost Soul is protected; Caleb rescues nobody.    2 / 1
 //   5  learner   Their only soul is Hardened, which no Dominant can take.
 //                Harvest Time makes three tokens in each Land of Bondage.
 //                Gideon rescues a token in battle, Son of God another.   4 / 1
@@ -50,14 +58,16 @@
 //   - Create a Token (p. 38). Dominants (p. 103).
 //
 // Abilities are not carried out by the table. The learner or the script acts
-// each one out with ordinary moves: the script carries out Samuel's search,
-// Hungry is the learner's draw, Sold into Egypt the learner's capture, and the
+// each one out with ordinary moves: Samuel's search is his card menu's own
+// (search_opponent_deck), Hungry is the learner's draw, Sold into Egypt the
+// learner's capture, and the
 // script makes Harvest Time's tokens through the table's own "spawn a Lost
 // Soul" (soulTokens). Tokens share one name; steps tell them apart by number
 // (runner/repeatedNames.ts).
 
 import {
   LINE_ICONS,
+  type AllowedMenuItem,
   type Bubble,
   type CardRef,
   type Lesson,
@@ -70,14 +80,14 @@ import {
 } from '../types';
 import { SOUL_TOKEN_NAME } from '../../runner/repeatedNames';
 import {
-  ABISHAI,
-  ASAHEL,
-  BENAIAH,
-  DAVID,
+  JOSHUA,
+  MIRIAM,
+  CALEB,
+  MOSES,
   EGYPTIAN_HARVESTERS,
   EGYPTIAN_SOOTHSAYERS,
-  ELEAZAR,
-  ELHANAN,
+  BEZALEL,
+  JETHRO,
   ELI,
   GIDEON,
   GIDEONS_300,
@@ -85,11 +95,11 @@ import {
   HANNAH,
   HARVEST_TIME,
   HONEY_FROM_A_LION,
-  HUSHAI,
+  SEVENTY_ELDERS,
   ISHBIBENOB,
   JEPHTHAH,
-  JOAB,
-  JONATHAN,
+  AARON,
+  JOCHEBED,
   LAHMI,
   LOST_SOUL_ALONE,
   LOST_SOUL_HARDENED,
@@ -105,10 +115,10 @@ import {
   SAMSONS_STRENGTH,
   SAMUEL,
   SERVANTS_OF_ACHISH,
-  SHIELDS_OF_GOLD,
-  SIBBECHAI,
+  ZIPPORAH,
+  AHOLIAB,
   SOLD_INTO_EGYPT,
-  SON_OF_GOD,
+  SON_OF_GOD_NEGATE,
   STRENGTH,
   TALL_EGYPTIAN,
 } from '../cards';
@@ -137,7 +147,7 @@ const OPPONENT: Seat = 1;
 //     strength 9 or more or toughness 10 or more, and none can band. Its
 //     Land of Bondage holds exactly Alone.
 //   - Turn 4: Butler is the learner's only Evil Character and Sold into Egypt
-//     its only evil enhancement. The opponent holds no evil enhancement. The
+//     its only evil enhancement. The opponent holds no enhancement. The
 //     learner's Land of Bondage holds exactly Not by Might and Hungry.
 //   - Turn 5: no Evil Character in the opponent's hand or territory has
 //     strength 6 or more or toughness 7 or more, and none can band. Its Land
@@ -147,7 +157,7 @@ const OPPONENT: Seat = 1;
 const LEARNER_DECK: LessonCard[] = [
   // The deal: two souls to the Land of Bondage, eight cards to hand.
   LOST_SOUL_NOT_BY_MIGHT, LOST_SOUL_PRISONER,
-  SAMUEL, HONEY_FROM_A_LION, GIDEON, GIDEONS_300, SON_OF_GOD, PHARAOHS_BUTLER, HANNAH, ELI,
+  SAMUEL, HONEY_FROM_A_LION, GIDEON, GIDEONS_300, SON_OF_GOD_NEGATE, PHARAOHS_BUTLER, HANNAH, ELI,
   // Turn 3: Hungry comes up among the three and is replaced; Samson's
   // Strength is the card its ability draws.
   JEPHTHAH, SOLD_INTO_EGYPT, LOST_SOUL_HUNGRY, STRENGTH,
@@ -160,11 +170,11 @@ const LEARNER_DECK: LessonCard[] = [
 
 const OPPONENT_DECK: LessonCard[] = [
   // The deal: no Lost Soul, so their Land of Bondage starts empty.
-  BENAIAH, PHILISTINE_ARCHER, ABISHAI, JOAB, ASAHEL, ELEAZAR, DAVID, SIBBECHAI,
+  CALEB, PHILISTINE_ARCHER, JOSHUA, AARON, MIRIAM, BEZALEL, MOSES, AHOLIAB,
   // Turn 2: Alone, and the cards to replace it.
-  LOST_SOUL_ALONE, SERVANTS_OF_ACHISH, PHILISTINE_GOVERNORS, JONATHAN,
+  LOST_SOUL_ALONE, SERVANTS_OF_ACHISH, PHILISTINE_GOVERNORS, JOCHEBED,
   // Turn 4: Hardened.
-  LOST_SOUL_HARDENED, HUSHAI, ELHANAN, SHIELDS_OF_GOLD,
+  LOST_SOUL_HARDENED, SEVENTY_ELDERS, JETHRO, ZIPPORAH,
   // Never drawn. Lost Boy lies among them until Samuel's search takes it.
   LAHMI, LOST_SOUL_LOST_BOY, GOLIATH, ISHBIBENOB,
 ];
@@ -184,6 +194,8 @@ const atZone = (zone: LessonZone, seat: Seat): LessonTarget => ({ kind: 'zone', 
 const atControl = (control: LessonControl): LessonTarget => ({ kind: 'control', control });
 const atTotals: LessonTarget = { kind: 'battleTotals' };
 const atBanner: LessonTarget = { kind: 'battleBanner' };
+/** A card where a window over the table shows it: the soul chooser, a search of a deck. */
+const atWindow = (card: CardRef): LessonTarget => ({ kind: 'windowCard', card });
 
 const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef): Bubble => ({ text, mood, pointAt, preview });
 
@@ -204,7 +216,7 @@ const samuel = mine(SAMUEL);
 const honey = mine(HONEY_FROM_A_LION);
 const gideon = mine(GIDEON);
 const gideons300 = mine(GIDEONS_300);
-const sonOfGod = mine(SON_OF_GOD);
+const sonOfGod = mine(SON_OF_GOD_NEGATE);
 const butler = mine(PHARAOHS_BUTLER);
 const soldIntoEgypt = mine(SOLD_INTO_EGYPT);
 const harvestTime = mine(HARVEST_TIME);
@@ -216,15 +228,20 @@ const turn3Draw = [mine(JEPHTHAH), soldIntoEgypt, mine(STRENGTH)];
 const hungryDraw = mine(SAMSONS_STRENGTH);
 const turn5Draw = [harvestTime, mine(TALL_EGYPTIAN), mine(PALE_GREEN_ENHANCEMENT)];
 
-const benaiah = theirs(BENAIAH);
+const caleb = theirs(CALEB);
 const archer = theirs(PHILISTINE_ARCHER);
-const abishai = theirs(ABISHAI);
-const hushai = theirs(HUSHAI);
+const joshua = theirs(JOSHUA);
+const seventyElders = theirs(SEVENTY_ELDERS);
 const servants = theirs(SERVANTS_OF_ACHISH);
 const governors = theirs(PHILISTINE_GOVERNORS);
 const lostBoy = theirs(LOST_SOUL_LOST_BOY);
 const alone = theirs(LOST_SOUL_ALONE);
 const hardened = theirs(LOST_SOUL_HARDENED);
+const jephthah = mine(JEPHTHAH);
+const eli = mine(ELI);
+// Samuel's ability from his card menu: it takes Lost Boy from their deck to
+// their Land of Bondage (lib/cards/cardAbilities.ts: search_opponent_deck).
+const samuelsSearch: AllowedMenuItem = { card: samuel, from: myBattleSide, item: 'ability', search: { card: lostBoy, to: theirBondage } };
 
 // Where each side keeps its characters, as in the earlier lessons: Heroes in
 // a row along the top of a territory, Evil Characters in a row below and to
@@ -299,18 +316,60 @@ export const lostSoulsLesson: Lesson = {
       ],
     },
     {
-      // The script carries out the search and picks the soul for the learner.
-      id: 'samuel-search',
-      kind: 'opponent',
-      abilityEffect: true,
-      bubble: tim('happy', "Samuel's ability happens as he enters battle. A Lost Soul from their deck goes to their Land of Bondage.", atCard(lostBoy), samuel),
-      actions: [{ type: 'soulFromDeck', card: lostBoy }],
+      // Samuel's ability from his card menu (Tim, 2026-11-30: "introduce
+      // searching decks with right click abilities to get a lost soul out").
+      // It opens their deck, narrowed to its Lost Souls. With the dev
+      // fast-forward the soul is simply placed, which passes this step too.
+      id: 'samuel-ability',
+      kind: 'do',
+      bubble: {
+        ...tim('question', "His ability happens as he enters battle. Open his card menu and choose Play a Lost Soul from opponent's deck.", atCard(samuel)),
+        hint: 'card-menu',
+      },
+      allow: { menu: [samuelsSearch] },
+      expect: [{
+        type: 'anyOf',
+        of: [
+          { type: 'request', zone: 'deck', from: LEARNER, state: 'approved' },
+          { type: 'cardInZone', card: lostBoy, zone: 'land-of-bondage', seat: OPPONENT },
+        ],
+      }],
+      notThatOne: [
+        "Not quite. Open Samuel's card menu and choose Play a Lost Soul from opponent's deck.",
+        "His ability is in his card menu. Choose Play a Lost Soul from opponent's deck.",
+        "Try again. Samuel's card menu, then Play a Lost Soul from opponent's deck.",
+      ],
     },
     {
+      // The window shows three souls: Lost Boy, Alone and Hardened. Each other
+      // one has its true answer. The window stays open until Lost Boy is
+      // placed; then the table closes it, shuffling their deck.
+      id: 'find-soul',
+      kind: 'do',
+      bubble: tim('question', 'Alone is protected from a lone Hero, and Samuel is alone. Pick Lost Boy, then choose Play to their Land of Bondage.', atWindow(lostBoy)),
+      allow: { menu: [samuelsSearch] },
+      expect: [
+        { type: 'cardInZone', card: lostBoy, zone: 'land-of-bondage', seat: OPPONENT },
+        { type: 'request', zone: 'deck', from: LEARNER, state: 'none' },
+      ],
+      notThatOne: [
+        'Not quite. Pick Lost Boy in their deck, then choose Play to their Land of Bondage.',
+        'Lost Boy goes in their Land of Bondage. Pick him, then choose Play to their Land of Bondage.',
+        'Try again. Lost Boy, from their deck to their Land of Bondage.',
+      ],
+      notThisCard: [
+        { card: alone, line: 'Alone is protected from a lone Hero, and Samuel attacks alone. Pick Lost Boy, then choose Play to their Land of Bondage.' },
+        // As a pick now it is as good as Lost Boy; the script needs it for turn 5.
+        { card: hardened, line: 'Hardened would do too, but this lesson saves it for later. Pick Lost Boy, then choose Play to their Land of Bondage.' },
+      ],
+    },
+    {
+      // A say step: here the runner puts their shuffled deck back in written
+      // order, without a word (on a do step a repair would count as a miss).
       id: 'search-rule',
       kind: 'say',
       bubbles: [
-        tim('happy', 'In a real game you look through their deck, then shuffle it.', atZone('deck', OPPONENT)),
+        tim('happy', 'Looking through a deck is a search, so their deck was shuffled when the window closed.', atZone('deck', OPPONENT)),
         tim('happy', 'Now there is a soul, so Samuel can rescue it.', atCard(lostBoy), samuel),
       ],
     },
@@ -325,7 +384,11 @@ export const lostSoulsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('sad', "Samuel's strength 4 cannot beat the Archer's toughness 5, and its strength 3 cannot beat his toughness 4.", atTotals, archer),
-        tim('happy', 'A stalemate would keep their soul. They played last, so the initiative is yours.', atBanner),
+        // Tim, 2026-11-30.
+        tim('happy', 'In a stalemate, no soul is rescued. They played last, so the initiative is yours.', atBanner),
+        // Lesson 1 says a brigade is the colour of the top-left box (#773):
+        // said once more here, at this lesson's first brigade match.
+        tim('happy', "Look at the box in each card's top-left corner. Honey from a Lion and Samuel are both gold.", atCard(samuel), honey),
       ],
     },
     {
@@ -379,58 +442,60 @@ export const lostSoulsLesson: Lesson = {
       id: 'opp-prepares-2',
       kind: 'opponent',
       phase: 'preparation',
-      bubble: tim('happy', 'Your opponent draws three cards, and a Lost Soul goes to their Land of Bondage. Abishai goes in their territory.', atZone('land-of-bondage', OPPONENT), abishai),
-      actions: [{ type: 'playToTerritory', card: abishai, at: THEIR_HERO_ROW[0] }],
+      bubble: tim('happy', 'Your opponent draws three cards, and a Lost Soul goes to their Land of Bondage. Joshua goes in their territory.', atZone('land-of-bondage', OPPONENT), joshua),
+      actions: [{ type: 'playToTerritory', card: joshua, at: THEIR_HERO_ROW[0] }],
       waitForNext: 'after',
     },
     {
       id: 'opp-attacks-2',
       kind: 'opponent',
       phase: 'battle',
-      bubble: tim('surprised', 'Benaiah attacks from their hand. He is 8 / 8.', undefined, benaiah),
-      actions: [{ type: 'attack', hero: benaiah }],
+      bubble: tim('surprised', 'Caleb attacks from their hand. He is 8 / 8.', undefined, caleb),
+      actions: [{ type: 'attack', hero: caleb }],
     },
     {
       id: 'no-block-2',
       kind: 'say',
       bubbles: [
-        tim('sad', "Your only Evil Character in hand is Pharaoh's Butler. His toughness 2 cannot hold Benaiah's strength 8.", atCard(butler)),
-        tim('happy', 'So do not block. Let Benaiah through.', undefined, benaiah),
+        tim('sad', "Your only Evil Character in hand is Pharaoh's Butler. His toughness 2 cannot hold Caleb's strength 8.", atCard(butler)),
+        tim('happy', 'So do not block. Let Caleb through.', undefined, caleb),
       ],
     },
     {
       id: 'concede-2',
       kind: 'do',
-      bubble: tim('question', 'Benaiah wins. Choose Battle Lost.', atControl('battle-lost'), benaiah),
+      bubble: tim('question', 'Caleb wins. Choose Battle Lost.', atControl('battle-lost'), caleb),
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
-      notThatOne: ['Not that. Choose Battle Lost, beside the battle zone.', 'Benaiah won this battle. Choose Battle Lost.'],
+      notThatOne: ['Not that. Choose Battle Lost, beside the battle zone.', 'Caleb won this battle. Choose Battle Lost.'],
     },
     {
       id: 'read-not-by-might',
       kind: 'say',
       bubbles: [
-        tim('happy', 'You lost, so you choose which Lost Soul to give up. One of yours has an ability.', atZone('land-of-bondage', LEARNER)),
-        tim('happy', "Under Not by Might's picture it says: Protect this Lost Soul from rescue by Heroes with strength 7 or more.", atCard(notByMight)),
-        tim('happy', "Benaiah's strength is 8, so he cannot take Not by Might. He can take Prisoner.", atCard(prisoner), notByMight),
+        // Pointed at in the chooser, which stands over the table here.
+        tim('happy', 'You lost, so you choose which Lost Soul to give up. One of yours has an ability.', atControl('soul-chooser')),
+        tim('happy', "Under Not by Might's picture it says: Protect this Lost Soul from rescue by Heroes with strength 7 or more.", atWindow(notByMight)),
+        tim('happy', "Caleb's strength is 8, so he cannot take Not by Might. He can take Prisoner.", atWindow(prisoner), notByMight),
       ],
     },
     {
+      // Tim, 2026-11-30: "we need to highlight prisoner".
       id: 'give-soul',
       kind: 'do',
-      bubble: tim('question', 'Pick Prisoner to give up.', atControl('soul-chooser'), prisoner),
+      bubble: tim('question', 'Pick Prisoner to give up.', atWindow(prisoner)),
       allow: { controls: ['soul-chooser'], souls: [prisoner] },
       expect: [{ type: 'cardInZone', card: prisoner, zone: 'land-of-redemption', seat: OPPONENT }],
-      notThatOne: ['Pick Prisoner, the Lost Soul Benaiah can take.', 'Not by Might stays with you. Pick Prisoner.'],
-      notThisCard: [{ card: notByMight, line: "Benaiah's strength 8 is 7 or more, so he cannot take Not by Might. Give up Prisoner." }],
+      notThatOne: ['Pick Prisoner, the Lost Soul Caleb can take.', 'Not by Might stays with you. Pick Prisoner.'],
+      notThisCard: [{ card: notByMight, line: "Caleb's strength 8 is 7 or more, so he cannot take Not by Might. Give up Prisoner." }],
     },
     {
-      // Benaiah came from their hand, so he goes to his place in their Heroes' row.
+      // Caleb came from their hand, so he goes to his place in their Heroes' row.
       id: 'opp-has-soul',
       kind: 'opponent',
       abilityEffect: true,
-      bubble: tim('sad', 'Your opponent has a soul now, and Benaiah goes home.', atZone('land-of-redemption', OPPONENT), benaiah),
-      actions: [{ type: 'arrange', card: benaiah, at: THEIR_HERO_ROW[1] }],
+      bubble: tim('sad', 'Your opponent has a soul now, and Caleb goes home.', atZone('land-of-redemption', OPPONENT), caleb),
+      actions: [{ type: 'arrange', card: caleb, at: THEIR_HERO_ROW[1] }],
     },
     {
       id: 'opp-ends-2',
@@ -470,7 +535,9 @@ export const lostSoulsLesson: Lesson = {
       bubbles: [
         tim('happy', 'Their only Lost Soul is Alone. Under its picture it says: Protect this Lost Soul from rescue by a lone Hero.', atCard(alone)),
         tim('happy', 'A lone Hero is one by himself in battle. Two Heroes together can rescue it.', atCard(alone)),
-        tim('happy', 'Son of God could take Alone too. Keep it for your winning soul.', undefined, sonOfGod),
+        // This lesson's Son of God is the printing that negates: its words are
+        // read here, where it is first named (Tim, 2026-11-30).
+        tim('happy', 'Your Son of God says: Negate and rescue a Lost Soul. It could take Alone too, so keep it for your winning soul.', undefined, sonOfGod),
       ],
     },
     {
@@ -537,9 +604,53 @@ export const lostSoulsLesson: Lesson = {
       ],
     },
     {
+      // Tim, 2026-11-30: "remind them that we can play heroes and evil
+      // characters in discard? Let this step be optional and tell them why
+      // they might want to do it" (Hand, REG 11.1 p. 108; Discard Phase, p. 102).
+      id: 'discard-phase-3',
+      kind: 'say',
+      phase: 'discard',
+      bubbles: [
+        tim('happy', 'This is your Discard Phase. You may put Heroes and Evil Characters from your hand into your territory.', atZone('territory', LEARNER)),
+        tim('happy', "Your hand may hold only eight cards at the end of your turn. Cards in territory don't count, but your opponent sees them.", atZone('hand', LEARNER)),
+      ],
+    },
+    {
+      // Only Jephthah (7 / 4) and Eli (8 / 8): turn 4 says "Block with
+      // Pharaoh's Butler, from your hand" and "your smallest Hero in play:
+      // Gideon's 300, 3 / 3" (Hannah is 2 / 2). A Hero put down stays where
+      // the learner leaves it, as in every lesson.
+      id: 'characters-down-3',
+      kind: 'do',
+      optional: true,
+      bubble: tim('question', 'Your hand is at eight, so you need not. Put Jephthah or Eli in your territory, or choose Next.', atCards(jephthah, eli), eli),
+      allow: {
+        moves: [
+          { card: jephthah, from: myHand, to: myTerritory },
+          { card: eli, from: myHand, to: myTerritory },
+        ],
+      },
+      expect: [{
+        type: 'anyOf',
+        of: [
+          { type: 'cardInZone', card: jephthah, zone: 'territory', seat: LEARNER },
+          { type: 'cardInZone', card: eli, zone: 'territory', seat: LEARNER },
+        ],
+      }],
+      notThatOne: [
+        'Not quite. Put Jephthah or Eli in your territory, or choose Next to keep them in your hand.',
+        'Try again. Jephthah or Eli, from your hand into your territory, or choose Next.',
+      ],
+      notThisCard: [
+        { card: butler, line: "Keep Pharaoh's Butler in your hand, where they can't see him coming. Choose Jephthah or Eli, or Next." },
+        // No reason in the game: the script's guardrail, and the line says only "this time".
+        { card: mine(HANNAH), line: 'Keep Hannah in your hand this time. Choose Jephthah or Eli, or Next.' },
+      ],
+    },
+    {
       id: 'end-turn-3',
       kind: 'do',
-      bubble: tim('question', 'You still hold Son of God. Choose End Turn.', atControl('end-turn'), sonOfGod),
+      bubble: tim('question', 'Choose End Turn.', atControl('end-turn')),
       allow: { controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
       notThatOne: END_TURN_NOT,
@@ -551,9 +662,9 @@ export const lostSoulsLesson: Lesson = {
       id: 'opp-prepares-4',
       kind: 'opponent',
       phase: 'preparation',
-      bubble: tim('happy', 'Your opponent draws, and another Lost Soul goes to their Land of Bondage. They put three cards in their territory.', atZone('land-of-bondage', OPPONENT), hushai),
+      bubble: tim('happy', 'Your opponent draws, and another Lost Soul goes to their Land of Bondage. They put three cards in their territory.', atZone('land-of-bondage', OPPONENT), seventyElders),
       actions: [
-        { type: 'playToTerritory', card: hushai, at: THEIR_HERO_ROW[2] },
+        { type: 'playToTerritory', card: seventyElders, at: THEIR_HERO_ROW[2] },
         { type: 'playToTerritory', card: servants, at: THEIR_EVIL_ROW[0] },
         { type: 'playToTerritory', card: governors, at: THEIR_EVIL_ROW[1] },
       ],
@@ -563,8 +674,8 @@ export const lostSoulsLesson: Lesson = {
       id: 'opp-attacks-4',
       kind: 'opponent',
       phase: 'battle',
-      bubble: tim('surprised', 'Benaiah attacks again, from their territory. He is 8 / 8.', undefined, benaiah),
-      actions: [{ type: 'attack', hero: benaiah }],
+      bubble: tim('surprised', 'Caleb attacks again, from their territory. He is 8 / 8.', undefined, caleb),
+      actions: [{ type: 'attack', hero: caleb }],
     },
     {
       id: 'your-souls-4',
@@ -579,7 +690,16 @@ export const lostSoulsLesson: Lesson = {
       bubbles: [
         tim('happy', `Sold into Egypt is an evil enhancement ${EVIL_ENH}. To play it you need a pale green character in battle.`, undefined, soldIntoEgypt),
         tim('happy', 'Under its picture it says: Capture your hero to protect Lost Souls from rescue until end of turn.', undefined, soldIntoEgypt),
-        tim('happy', "Pharaoh's Butler matches its brigade.", atCard(butler)),
+        // The top-left box, as said on turn 1.
+        tim('happy', "Pharaoh's Butler's box is pale green too.", atCard(butler)),
+      ],
+    },
+    {
+      // Tim's words, 2026-11-30, for the turn the Butler blocks.
+      id: 'not-beat-4',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "Sometimes, we don't have to beat the opposing Heroes in battle when we can protect Lost Souls from rescue.", atZone('land-of-bondage', LEARNER)),
       ],
     },
     {
@@ -637,7 +757,7 @@ export const lostSoulsLesson: Lesson = {
     {
       id: 'discard-butler',
       kind: 'do',
-      bubble: tim('question', "Benaiah's strength 8 beats Butler's toughness 2. Put Butler in your discard pile.", atCard(butler)),
+      bubble: tim('question', "Caleb's strength 8 beats Butler's toughness 2. Put Butler in your discard pile.", atCard(butler)),
       allow: { moves: [{ card: butler, from: myBattleSide, to: myDiscard }] },
       expect: [{ type: 'cardInZone', card: butler, zone: 'discard', seat: LEARNER }],
       notThatOne: [
@@ -648,11 +768,11 @@ export const lostSoulsLesson: Lesson = {
     },
     {
       // The attacker wins, but no soul can be rescued: the script closes the
-      // battle with no soul (end_battle), and Benaiah goes back to his spot.
+      // battle with no soul (end_battle), and Caleb goes back to his spot.
       id: 'no-rescue-4',
       kind: 'opponent',
       abilityEffect: true,
-      bubble: tim('happy', 'Benaiah wins, but your souls are protected until end of turn. He rescues nobody.', atZone('land-of-bondage', LEARNER), benaiah),
+      bubble: tim('happy', 'Caleb wins, but your souls are protected until end of turn. He rescues nobody.', atZone('land-of-bondage', LEARNER), caleb),
       actions: [{ type: 'concedeBattle', as: 'attacker' }],
     },
     {
@@ -677,7 +797,9 @@ export const lostSoulsLesson: Lesson = {
       id: 'plan-5',
       kind: 'say',
       bubbles: [
-        tim('sad', 'Hardened is protected from Dominants, so Son of God cannot take it.', atCard(hardened), sonOfGod),
+        // A multi-effect ability goes in order (REG 11.1 p. 12): the negate
+        // would come first, but "Cannot be negated" stops it.
+        tim('sad', "Son of God would negate Hardened's protection first, but Hardened cannot be negated.", atCard(hardened), sonOfGod),
         tim('happy', 'A battle could rescue it, but then Son of God would have nothing left to take.', undefined, sonOfGod),
       ],
     },
@@ -787,7 +909,7 @@ export const lostSoulsLesson: Lesson = {
         'The token goes in your Land of Redemption, with your other three souls.',
         'Try again. One of their tokens, into your Land of Redemption.',
       ],
-      notThisCard: [{ card: hardened, line: 'Son of God cannot take Hardened. Take one of their tokens.' }],
+      notThisCard: [{ card: hardened, line: 'Hardened cannot be negated, so Son of God cannot take it. Take one of their tokens.' }],
     },
     {
       id: 'son-of-god-discarded',
