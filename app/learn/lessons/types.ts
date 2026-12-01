@@ -150,7 +150,7 @@ export interface Bubble {
    * differs between a mouse and a touch screen, which a line itself never
    * names. `card-menu`: how to open a card's menu.
    */
-  hint?: 'card-menu';
+  hint?: 'card-menu' | 'game-actions';
   /** The thing Tim points at. It is ringed and the rest of the table dims. */
   pointAt?: LessonTarget;
   /**

@@ -42,7 +42,9 @@ export type LessonControl =
   | 'soul-chooser'  // picking a soul in the chooser
   | 'draw'          // Draw button and the D hotkey
   | 'shuffle'       // the S hotkey
-  | 'roll';         // Roll button and the R hotkey
+  | 'roll'          // Roll button and the R hotkey
+  | 'priority'      // the toolbar's Priority button (asks for Action Priority)
+  | 'grant-priority'; // Grant, on the centre prompt where the far seat asks
 
 /** What the learner tried that the gate refused. */
 export interface LessonDenied {
@@ -144,6 +146,11 @@ export interface GateTableView {
   mySeat: LessonSeat;
   /** '' | '0' | '1' */
   battleAttackerSeat: string;
+  /** A request row by id (an ask for priority, a look through a deck), with
+   *  the seats that made it and that it was made to. */
+  findRequest?: (requestId: string) =>
+    | { zone: string; action: string; status: string; requesterSeat?: LessonSeat; targetSeat?: LessonSeat }
+    | undefined;
 }
 
 export type GateVerdict =
@@ -173,6 +180,21 @@ function judgeMove(
 function judgeControl(gate: LessonGate, control: LessonControl): GateVerdict {
   if (gateAllowsControl(gate, control)) return ALLOW;
   return { allowed: false, denied: { kind: 'control', control } };
+}
+
+/**
+ * A card's ability that acts on the far seat's deck asks that seat first, and
+ * the request is tidied away once its moves are sent. A lesson is a solo
+ * game, so the server approves at once. The moves themselves are judged as
+ * moves. A lesson's 'ability' item only ever discards from the top of their
+ * deck: no other request, and the request is closed without shuffling their
+ * deck.
+ */
+function judgeAbilityRequest(gate: LessonGate, name: string, args: readonly unknown[]): GateVerdict {
+  const abilityOpen = (gate.menus ?? []).some((m) => m.items.includes('ability'));
+  const fits = name === 'requestOpponentAction' ? args[0] === 'discard_deck_top' : args[1] !== true;
+  if (abilityOpen && fits) return ALLOW;
+  return { allowed: false, denied: { kind: 'action', detail: name } };
 }
 
 function parseIds(json: unknown): string[] | null {
@@ -245,19 +267,36 @@ export function judgeGatedCall(
       return { allowed: false, denied: { kind: 'menu', cardId, detail: 'note' } };
     }
 
-    case 'requestOpponentAction':
-    case 'completeZoneSearch': {
-      // A card's ability that acts on the far seat's deck asks that seat
-      // first, and the request is tidied away once its moves are sent. A
-      // lesson is a solo game, so the server approves at once. The moves
-      // themselves are judged as moves. A lesson's 'ability' item only ever
-      // discards from the top of their deck: no other request, and the
-      // request is closed without shuffling their deck.
-      const abilityOpen = (gate.menus ?? []).some((m) => m.items.includes('ability'));
-      const fits = name === 'requestOpponentAction' ? args[0] === 'discard_deck_top' : args[1] !== true;
-      if (abilityOpen && fits) return ALLOW;
-      return { allowed: false, denied: { kind: 'action', detail: name } };
+    case 'requestLessonPriority': {
+      // (requesterId): the toolbar's Priority button, as the learner's own seat.
+      if (view.seatOfPlayer(String(args[0])) !== view.mySeat) return { allowed: false, denied: { kind: 'action', detail: name } };
+      return judgeControl(gate, 'priority');
     }
+
+    case 'approveZoneSearch': {
+      // (requestId): Grant on the centre prompt, for the far seat's pending ask.
+      const r = view.findRequest?.(String(args[0]));
+      const theirAsk = r?.zone === 'action-priority' && r.status === 'pending' && r.targetSeat === view.mySeat;
+      return theirAsk ? judgeControl(gate, 'grant-priority') : { allowed: false, denied: { kind: 'action', detail: name } };
+    }
+
+    case 'denyZoneSearch':
+      // Deny (or Escape on the prompt) is never the lesson's move: the step's
+      // "not that one" line answers it, and the ask stays up.
+      return { allowed: false, denied: { kind: 'action', detail: 'deny-priority' } };
+
+    case 'completeZoneSearch': {
+      // The learner's own ask for priority, granted: the table closes it as
+      // housekeeping. The far seat's is the script's to close, not the learner's.
+      const r = view.findRequest?.(String(args[0]));
+      if (r?.zone === 'action-priority' && r.status === 'approved') {
+        return r.requesterSeat === view.mySeat ? ALLOW : { allowed: false, denied: null };
+      }
+      return judgeAbilityRequest(gate, name, args);
+    }
+
+    case 'requestOpponentAction':
+      return judgeAbilityRequest(gate, name, args);
 
     case 'reorderHand':
     case 'reorderLob': {

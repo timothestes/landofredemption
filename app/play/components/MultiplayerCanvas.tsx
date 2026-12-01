@@ -11470,8 +11470,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         );
       })()}
 
-      {/* Priority request — floating in center of board between territories */}
-      {!isSolo && incomingSearchRequest && incomingSearchRequest.zone === 'action-priority' && (
+      {/* Priority request — floating in center of board between territories.
+          In a lesson the scripted seat asks, and the learner answers here. */}
+      {(!isSolo || isLesson) && incomingSearchRequest && incomingSearchRequest.zone === 'action-priority' && (
         <BoardRequestBanner
           message={
             <>
@@ -11484,9 +11485,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           affirmLabel="Grant"
           onAffirm={() => {
             approveZoneSearch(BigInt(incomingSearchRequest.id));
-            showGameToast('Action priority granted');
+            // A lesson step that does not open Grant refuses it: no toast then.
+            if (!lessonGate || gateAllowsControl(lessonGate, 'grant-priority')) showGameToast('Action priority granted');
           }}
           onDeny={() => denyZoneSearch(BigInt(incomingSearchRequest.id))}
+          lessonTarget={isLesson ? 'priority-request' : undefined}
+          affirmLessonTarget={isLesson ? 'grant-priority' : undefined}
         />
       )}
 

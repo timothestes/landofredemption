@@ -203,6 +203,7 @@ export interface GameState {
   logLookAtTop: (count: number, sourceCardName?: string, position?: 'top' | 'bottom' | 'random') => void;
   logDeckSearchNoShuffle: (topCount: number, bottomCount: number) => void;
   requestZoneSearch: (zone: string) => void;
+  requestLessonPriority: (requesterId: bigint) => void;
   passInitiative: () => void;
   sendEmote: (kind: string) => void;
   requestOpponentAction: (action: string, actionParams?: string) => void;
@@ -518,23 +519,26 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     [allZoneSearchRequests, gameId],
   );
 
+  // In a lesson the two seats are the learner and the script, as in a game
+  // between two people: "incoming" is aimed at the learner and "approved" is
+  // the learner's own (the script answers and closes its own requests).
   const incomingSearchRequest = useMemo(() => {
     if (!myPlayer) return null;
-    if (isSolo) {
+    if (isSolo && !isLesson) {
       const mine = new Set(gamePlayers.map((p) => p.id));
       return zoneSearchRequests.find((r: any) => mine.has(r.targetPlayerId) && r.status === 'pending') ?? null;
     }
     return zoneSearchRequests.find((r: any) => r.targetPlayerId === myPlayer.id && r.status === 'pending') ?? null;
-  }, [zoneSearchRequests, myPlayer, isSolo, gamePlayers]);
+  }, [zoneSearchRequests, myPlayer, isSolo, isLesson, gamePlayers]);
 
   const approvedSearchRequest = useMemo(() => {
     if (!myPlayer) return null;
-    if (isSolo) {
+    if (isSolo && !isLesson) {
       const mine = new Set(gamePlayers.map((p) => p.id));
       return zoneSearchRequests.find((r: any) => mine.has(r.requesterId) && r.status === 'approved') ?? null;
     }
     return zoneSearchRequests.find((r: any) => r.requesterId === myPlayer.id && r.status === 'approved') ?? null;
-  }, [zoneSearchRequests, myPlayer, isSolo, gamePlayers]);
+  }, [zoneSearchRequests, myPlayer, isSolo, isLesson, gamePlayers]);
 
   // ---------------------------------------------------------------------------
   // Action methods — each wraps a SpacetimeDB reducer call using object syntax
@@ -1064,6 +1068,15 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     [conn, gameId],
   );
 
+  // A lesson seat asks the other for Action Priority; it stays pending for the
+  // other seat to answer (request_lesson_priority, lesson games only).
+  const requestLessonPriority = useCallback(
+    (requesterId: bigint) => {
+      conn?.reducers.requestLessonPriority({ gameId, requesterId });
+    },
+    [conn, gameId],
+  );
+
   const passInitiative = useCallback(() => {
     conn?.reducers.passInitiative({ gameId });
   }, [conn, gameId]);
@@ -1263,6 +1276,7 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     logLookAtTop,
     logDeckSearchNoShuffle,
     requestZoneSearch,
+    requestLessonPriority,
     passInitiative,
     sendEmote,
     emotes: allEmotes,

@@ -197,7 +197,7 @@ export interface TutorLine {
   /** The card to show in the card preview: the line's `preview`, or else the card it points at. */
   preview: CardRef | null;
   /** The line's gesture hint (Bubble.hint), or null. */
-  hint: 'card-menu' | null;
+  hint: 'card-menu' | 'game-actions' | null;
 }
 
 export type ResolvedTarget =

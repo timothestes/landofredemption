@@ -16,6 +16,7 @@ interface GateStateLike {
   myCards: Record<string, Array<{ id: bigint; zone: string }>>;
   opponentCards: Record<string, Array<{ id: bigint; zone: string }>>;
   battleAttackerSeat?: string;
+  zoneSearchRequests?: Array<{ id: bigint; requesterId: bigint; targetPlayerId: bigint; zone: string; status: string; action: string }>;
 }
 
 const toSeat = (seat: bigint | undefined): LessonSeat => (seat === 1n ? 1 : 0);
@@ -25,13 +26,24 @@ const toSeat = (seat: bigint | undefined): LessonSeat => (seat === 1n ? 1 : 0);
 export function gateViewOf(state: GateStateLike): GateTableView {
   const mySeat = toSeat(state.myPlayer?.seat);
   const otherSeat: LessonSeat = mySeat === 0 ? 1 : 0;
+  const seatOfPlayer = (playerId: string): LessonSeat | undefined =>
+    state.myPlayer && String(state.myPlayer.id) === playerId ? mySeat
+      : state.opponentPlayer && String(state.opponentPlayer.id) === playerId ? otherSeat
+      : undefined;
   return {
     mySeat,
     battleAttackerSeat: state.battleAttackerSeat ?? '',
-    seatOfPlayer: (playerId) =>
-      state.myPlayer && String(state.myPlayer.id) === playerId ? mySeat
-        : state.opponentPlayer && String(state.opponentPlayer.id) === playerId ? otherSeat
-        : undefined,
+    seatOfPlayer,
+    findRequest: (requestId) => {
+      const r = state.zoneSearchRequests?.find((x) => String(x.id) === requestId);
+      return r && {
+        zone: r.zone,
+        action: r.action,
+        status: r.status,
+        requesterSeat: seatOfPlayer(String(r.requesterId)),
+        targetSeat: seatOfPlayer(String(r.targetPlayerId)),
+      };
+    },
     findCard: (cardId) => {
       for (const [cards, ownerSeat] of [[state.myCards, mySeat], [state.opponentCards, otherSeat]] as const) {
         for (const zoneCards of Object.values(cards)) {

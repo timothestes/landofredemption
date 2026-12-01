@@ -281,7 +281,7 @@ export interface TutorBubbleProps {
    * do differently (a line itself never names one). `card-menu`: how to open
    * a card's menu.
    */
-  hint?: 'card-menu' | null;
+  hint?: 'card-menu' | 'game-actions' | null;
   /** Page rect of the card, zone or control this bubble points at. The bubble never covers it. */
   targetRect?: Rect | null;
   /** Page rects the bubble must also keep off: the learner's hand, the open battle zone. */
@@ -743,7 +743,9 @@ export default function TutorBubble({
           </span>
           {/* Shown once he has said the line; its room is kept from the start,
               so the balloon does not grow when it comes. */}
-          {hint === 'card-menu' && (
+          {/* `game-actions`: on a phone the game buttons are folded away; with
+              a mouse they are on screen, so there is nothing to say. */}
+          {(hint === 'card-menu' || (hint === 'game-actions' && isTouch)) && (
             <span
               data-lesson-hint
               style={{
@@ -755,7 +757,9 @@ export default function TutorBubble({
                 visibility: done ? 'visible' : 'hidden',
               }}
             >
-              {isTouch ? 'Press and hold the card to open its menu.' : 'Right-click the card to open its menu.'}
+              {hint === 'game-actions'
+                ? 'Tap ˄ at the bottom left to open the game buttons.'
+                : isTouch ? 'Press and hold the card to open its menu.' : 'Right-click the card to open its menu.'}
             </span>
           )}
         </p>

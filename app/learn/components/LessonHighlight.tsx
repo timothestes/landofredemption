@@ -104,7 +104,11 @@ export function useFollowed<T>(
 export function measureLessonTarget(target: ResolvedTarget | null, canvas: LessonCanvasHandle | null): Rect | null {
   if (!target || typeof document === 'undefined') return null;
   if (target.kind === 'control') {
-    const el = document.querySelector(`[data-lesson-target="${target.control}"]`);
+    // On a phone the toolbar is folded to one button until opened: Priority
+    // is not on screen, so the ring goes round the button that opens it.
+    const el =
+      document.querySelector(`[data-lesson-target="${target.control}"]`) ??
+      (target.control === 'priority' ? document.querySelector('[data-lesson-target="toolbar-expand"]') : null);
     if (!el) return null;
     const box = el.getBoundingClientRect();
     return box.width > 0 && box.height > 0 ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;
