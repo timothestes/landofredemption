@@ -504,7 +504,10 @@ export function OpponentBrowseModal({
           padding: 20,
           width: '80vw',
           maxWidth: 700,
-          height: '80vh',
+          // Narrowed by a search ability it holds a few cards: it shrinks to
+          // them, so a lesson's tutor has room beside it.
+          height: filter ? 'auto' : '80vh',
+          maxHeight: filter ? '80vh' : undefined,
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
