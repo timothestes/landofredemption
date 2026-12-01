@@ -83,6 +83,9 @@ export interface LessonTableActions {
   /** Attaches a weapon to a warrior of the same seat (acts as their owner):
    *  the weapon joins him where he is and goes where he goes. */
   attachCard: (weaponId: string | bigint, warriorId: string | bigint) => Promise<void>;
+  /** Makes one Lost Soul token in that seat's Land of Bondage (spawn_lost_soul,
+   *  testament NT, sent with that seat's player id). */
+  spawnLostSoul: (seat: LessonSeat) => Promise<void>;
 }
 
 export interface LessonLayerProps {

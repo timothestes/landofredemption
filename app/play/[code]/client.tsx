@@ -789,6 +789,13 @@ function GameInner({ code, isConnected }: GameInnerProps) {
       setNote: (cardId, text) => done(conn.reducers.setNote({ gameId, cardInstanceId: BigInt(cardId), text })),
       attachCard: (weaponId, warriorId) =>
         done(conn.reducers.attachCard({ gameId, weaponInstanceId: BigInt(weaponId), warriorInstanceId: BigInt(warriorId) })),
+      // The seat's own player id, always: with no card to go by, the server
+      // cannot tell a lesson's two seats apart (both are this connection).
+      spawnLostSoul: (seat) => {
+        const owner = lessonPlayersRef.current.find((p) => Number(p.seat) === seat);
+        if (!owner) return Promise.reject(new Error(`No player in seat ${seat}`));
+        return done(conn.reducers.spawnLostSoul({ gameId, testament: 'NT', posX: '', posY: '', targetPlayerId: String(owner.id) }));
+      },
     };
   }, [conn, gameId]);
 

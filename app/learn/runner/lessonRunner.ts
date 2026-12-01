@@ -63,6 +63,7 @@ import {
   type BattleRowCard,
 } from './battleSlots';
 import type { DriverAction, DriverFailure, RepairAction, TablePos } from './opponentDriver';
+import { SOUL_TOKEN_NAME, baseName } from './repeatedNames';
 
 /** Cards drawn at the start of every turn but the first. */
 export const TURN_DRAW = 3;
@@ -286,6 +287,11 @@ export function findCard(table: TableSnapshot, ref: CardRef): TableCard | undefi
   return table.cards.find((c) => c.homeSeat === ref.seat && c.name === ref.name);
 }
 
+/** The Lost Soul tokens made in a seat's Land of Bondage, wherever they are now. */
+function soulTokensOf(table: TableSnapshot, seat: Seat): number {
+  return table.cards.filter((c) => c.homeSeat === seat && baseName(c.name) === SOUL_TOKEN_NAME).length;
+}
+
 /** How many souls a seat has rescued. */
 export function soulsRedeemed(table: TableSnapshot, seat: Seat): number {
   return table.cards.filter((c) => c.zone === 'land-of-redemption' && c.ownerSeat === seat).length;
@@ -398,7 +404,8 @@ function abilityDraws(step: Step | undefined): number {
 function takenFromDecks(step: Step | undefined): Array<{ seat: Seat; names: Set<string> }> {
   if (!step) return [];
   const lots =
-    step.kind === 'opponent' ? step.actions.flatMap((a) => (a.type === 'fromDeck' ? [a.cards] : []))
+    step.kind === 'opponent'
+      ? step.actions.flatMap((a) => (a.type === 'fromDeck' ? [a.cards] : a.type === 'soulFromDeck' ? [[a.card]] : []))
       : step.kind === 'do' ? (step.allow.menu ?? []).flatMap((m) => (m.item === 'ability' && m.discards ? [m.discards] : []))
       : [];
   const taken: Array<{ seat: Seat; names: Set<string> }> = [];
@@ -718,6 +725,17 @@ function resolveAction(lesson: Lesson, action: OpponentAction, table: TableSnaps
       const cardId = id(action.card);
       return cardId ? { type: 'underdeck', cardId } : null;
     }
+    case 'soulFromDeck': {
+      const c = card(action.card);
+      return c && c.zone === 'deck'
+        ? { type: 'moveCard', cardId: c.id, toZone: 'land-of-bondage', toSeat: action.card.seat }
+        : null;
+    }
+    case 'soulTokens': {
+      // Only the ones still to make: a reload can find some already there.
+      const missing = action.count - soulTokensOf(table, action.seat);
+      return missing > 0 ? { type: 'soulTokens', seat: action.seat, count: missing } : null;
+    }
     case 'claimBattle':
     case 'concedeBattle':
     case 'setPhase':
@@ -770,6 +788,10 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
       const c = cards.get(refKey(action.card.seat, action.card.name));
       return !!c && c.zone === 'deck' && c.ownerSeat === c.homeSeat;
     }
+    case 'soulFromDeck':
+      return zoneOf(action.card) === 'land-of-bondage';
+    case 'soulTokens':
+      return soulTokensOf(table, action.seat) >= action.count;
     case 'claimBattle':
       return table.battleState !== 'active';
     case 'concedeBattle':

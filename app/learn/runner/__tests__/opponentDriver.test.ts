@@ -31,6 +31,7 @@ function recorder(reject?: keyof LessonReducers) {
     moveCardToBottomOfDeck: make('moveCardToBottomOfDeck'),
     setNote: make('setNote'),
     attachCard: make('attachCard'),
+    spawnLostSoul: make('spawnLostSoul'),
   };
   return { calls, reducers };
 }
@@ -119,6 +120,11 @@ describe('opponent driver: one action, the reducer calls it becomes', () => {
     expect(await callsFor({ type: 'chooseSoul', cardId: '3' })).toEqual([['surrenderSoul', '3']]);
     expect(await callsFor({ type: 'setPhase', phase: 'battle' })).toEqual([['setPhase', 'battle']]);
     expect(await callsFor({ type: 'endTurn' })).toEqual([['endTurn']]);
+  });
+
+  it('makes Lost Soul tokens one at a time, each in the seat named', async () => {
+    expect(await callsFor({ type: 'soulTokens', seat: 1, count: 3 })).toEqual([['spawnLostSoul', 1], ['spawnLostSoul', 1], ['spawnLostSoul', 1]]);
+    expect(await callsFor({ type: 'soulTokens', seat: 0, count: 1 })).toEqual([['spawnLostSoul', 0]]);
   });
 });
 

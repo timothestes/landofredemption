@@ -282,6 +282,21 @@ export type OpponentAction =
    * learner sends there with the card menu.
    */
   | { type: 'underdeck'; card: CardRef }
+  /**
+   * A Lost Soul goes from wherever it lies in its seat's deck to that seat's
+   * Land of Bondage, to act out a search ("Play a lost soul from opponent's
+   * deck"). The script's idea of that deck drops it. A lesson test checks it
+   * is a Lost Soul in that deck at that step.
+   */
+  | { type: 'soulFromDeck'; card: CardRef }
+  /**
+   * Makes `count` Lost Soul tokens in `seat`'s Land of Bondage, to act out a
+   * card that creates them (Harvest Time). The tokens all share one name (see
+   * runner/repeatedNames.ts): a step names them `SOUL_TOKEN_NAME`, then
+   * `<name> #2`, `<name> #3`, in the order they were made. Tokens the seat
+   * already has count towards `count`, so it is never done twice.
+   */
+  | { type: 'soulTokens'; seat: Seat; count: number }
   /** The opponent attacked and won: the learner now chooses a soul to give up. */
   | { type: 'claimBattle' }
   /**
