@@ -45,6 +45,7 @@ import { Deck } from "../card-search/types/deck";
 import { Card } from "../card-search/utils";
 import { cn } from "@/lib/utils";
 import { getFormatDef, FORMAT_IDS, FormatId } from "@/lib/formats";
+import { FormatBadge } from "@/components/ui/FormatBadge";
 
 // Derive three-state visibility from a deck row (falls back to the is_public mirror).
 function deckVisibility(deck: DeckData): DeckVisibility {
@@ -66,8 +67,6 @@ function visibilityBadge(vis: DeckVisibility): { label: string; classes: string 
 function formatDeckType(format?: string): FormatId {
   return getFormatDef(format).id;
 }
-
-const FORMAT_CHIP = "inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tracking-wide text-muted-foreground";
 
 function getContrastColor(hex: string): string {
   const r = parseInt(hex.slice(1, 3), 16);
@@ -1846,9 +1845,7 @@ function DeckCard({
 
         <div className="flex items-center justify-between text-sm">
           <div className="flex items-center gap-3">
-            <span className={FORMAT_CHIP}>
-              {formatDeckType(deck.format)}
-            </span>
+            <FormatBadge format={deck.format} full />
             <span className="text-muted-foreground">
               {deck.card_count || 0} cards
             </span>
@@ -1971,9 +1968,7 @@ function DeckListItem({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 md:gap-3">
             {deck.is_pinned && <PinnedMark />}
-            <span className={FORMAT_CHIP}>
-              {formatDeckType(deck.format)}
-            </span>
+            <FormatBadge format={deck.format} full className="flex-shrink-0" />
             <h3 className="font-semibold truncate text-sm md:text-base">{deck.name}</h3>
             <span className={`px-2 py-0.5 rounded-full text-xs font-medium flex-shrink-0 ${visibilityBadge(deckVisibility(deck)).classes}`}>
               {visibilityBadge(deckVisibility(deck)).label}
