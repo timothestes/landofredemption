@@ -10953,6 +10953,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           // Lesson: the chooser shows only when the choice is the learner's
           // (a script picks for the far seat), so the two-seat rule applies.
           isSolo={isSolo && !isLesson}
+          lesson={isLesson}
           format={normalizedFormat}
           myPlayerName={gameState.myPlayer?.displayName || 'Player 1'}
           opponentPlayerName={gameState.opponentPlayer?.displayName || 'Player 2'}

@@ -51,6 +51,9 @@ interface BattleResolutionUIProps {
   isSpectator: boolean;
   /** Solo game (one human holds both seats): the human is always the chooser. */
   isSolo?: boolean;
+  /** A "Learn to play" lesson: the soul chooser uses the lesson's words, and on
+   *  a phone sits under the turn bar to leave the tutor a strip below it. */
+  lesson?: boolean;
   /** Deck format (normalizeDeckFormat mirror) — drives the awaiting-soul chooser rule
    *  (spec §7 / server surrender_soul: T1 defender picks, T2 & Paragon attacker picks). */
   format: DeckFormat;
@@ -191,6 +194,9 @@ function ResolutionButton({
  * px, i.e. the middle of the play mat. Viewport centering sat visibly right
  * of the board (the sidebar piles + chat column all live on the right).
  */
+/** A lesson's soul chooser on a phone: just under the turn bar (about 52 px tall at 844×390). */
+const LESSON_PHONE_CHOOSER_TOP = 56;
+
 function AwaitingSoulUI({
   topLeft,
   right,
@@ -200,6 +206,7 @@ function AwaitingSoulUI({
   attackerSeat,
   isSpectator,
   isSolo,
+  lesson,
   format,
   myPlayerName,
   opponentPlayerName,
@@ -222,6 +229,7 @@ function AwaitingSoulUI({
   attackerSeat: string;
   isSpectator: boolean;
   isSolo?: boolean;
+  lesson?: boolean;
   format: DeckFormat;
   myPlayerName: string;
   opponentPlayerName: string;
@@ -263,7 +271,12 @@ function AwaitingSoulUI({
   // attacker: they just progress the phase, the normal "move on" gesture.
   if (!isChooser) return null;
 
-  const title = chooserSeat === attackerSeat ? 'Choose a Lost Soul to rescue' : 'Choose a Lost Soul to surrender';
+  // A lesson says "give up", as the battle band and the tutor do.
+  const title = chooserSeat === attackerSeat ? 'Choose a Lost Soul to rescue'
+    : lesson ? 'Choose a Lost Soul to give up' : 'Choose a Lost Soul to surrender';
+  // On a phone a lesson's chooser sits under the turn bar with no subtitle
+  // (the tutor says it), leaving him a strip below it.
+  const lessonPhone = lesson === true && compact === true;
   // One line of context so the picker stands on its own for a chooser who
   // wasn't watching the band (UX review F8): who won, where the soul goes.
   const attackerName = attackerSeat === mySeat ? myPlayerName : opponentPlayerName;
@@ -304,10 +317,12 @@ function AwaitingSoulUI({
           // desktop nicety that pans off-viewport on a phone (the right rail
           // is only 36px, so container centre ≈ board centre).
           left: compact === true ? '50%' : centerX,
-          top: '50%',
-          transform: 'translate(-50%, -50%)',
+          top: lessonPhone ? LESSON_PHONE_CHOOSER_TOP : '50%',
+          transform: lessonPhone ? 'translateX(-50%)' : 'translate(-50%, -50%)',
           pointerEvents: 'auto',
-          background: 'rgba(var(--gf-bg-dark-rgb), 0.97)',
+          // Opaque: at 97% the battle band behind it (its header, a card, a
+          // totals chip) showed through as a faint second window.
+          background: 'rgb(var(--gf-bg-dark-rgb))',
           border: '1px solid rgba(var(--gf-border-rgb), 0.3)',
           borderRadius: 10,
           padding: '20px 24px',
@@ -332,17 +347,19 @@ function AwaitingSoulUI({
         >
           {title}
         </h2>
-        <p
-          style={{
-            margin: '6px 0 0',
-            fontFamily: 'Georgia, serif',
-            fontSize: 12.5,
-            color: 'rgba(var(--gf-accent-rgb), 0.75)',
-            flexShrink: 0,
-          }}
-        >
-          {subtitle}
-        </p>
+        {!lessonPhone && (
+          <p
+            style={{
+              margin: '6px 0 0',
+              fontFamily: 'Georgia, serif',
+              fontSize: 12.5,
+              color: 'rgba(var(--gf-accent-rgb), 0.75)',
+              flexShrink: 0,
+            }}
+          >
+            {subtitle}
+          </p>
+        )}
 
         {eligibleSouls.length === 0 ? (
           <>
@@ -402,6 +419,8 @@ function AwaitingSoulUI({
                 return (
                   <button
                     key={String(soul.id)}
+                    // A lesson's tutor rings a soul here (`windowCard`).
+                    data-lesson-card={String(soul.id)}
                     onClick={() => handlePick(soul.id)}
                     disabled={disabled}
                     style={{
@@ -514,6 +533,7 @@ export default function BattleResolutionUI({
   attackerSeat,
   isSpectator,
   isSolo,
+  lesson,
   format,
   myPlayerName,
   opponentPlayerName,
@@ -565,6 +585,7 @@ export default function BattleResolutionUI({
         attackerSeat={attackerSeat}
         isSpectator={isSpectator}
         isSolo={isSolo}
+        lesson={lesson}
         format={format}
         myPlayerName={myPlayerName}
         opponentPlayerName={opponentPlayerName}

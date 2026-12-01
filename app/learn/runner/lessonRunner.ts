@@ -207,7 +207,9 @@ export type ResolvedTarget =
   | { kind: 'zone'; zone: LessonZone; seat: Seat }
   | { kind: 'control'; control: LessonControl }
   | { kind: 'battleTotals' }
-  | { kind: 'battleBanner' };
+  | { kind: 'battleBanner' }
+  /** A card where a window over the table shows it, found by `data-lesson-card`. */
+  | { kind: 'windowCard'; cardId: string; card: CardRef };
 
 /** What the learner may do right now. Everything not listed is off. */
 export interface LessonGate {
@@ -362,13 +364,14 @@ function resolveTarget(target: LessonTarget | undefined, cards: CardIndex): Reso
     const cardIds = target.cards.flatMap((ref) => cards.get(refKey(ref.seat, ref.name))?.id ?? []);
     return cardIds.length > 0 ? { kind: 'cards', cardIds } : null;
   }
-  if (target.kind !== 'card') return target;
+  if (target.kind !== 'card' && target.kind !== 'windowCard') return target;
   const c = cards.get(refKey(target.card.seat, target.card.name));
-  return c ? { kind: 'card', cardId: c.id, card: target.card } : null;
+  return c ? { kind: target.kind, cardId: c.id, card: target.card } : null;
 }
 
 function tutorLine(bubble: Bubble, showNext: boolean): TutorLine {
-  const preview = bubble.preview ?? (bubble.pointAt?.kind === 'card' ? bubble.pointAt.card : null);
+  const pointAt = bubble.pointAt;
+  const preview = bubble.preview ?? (pointAt?.kind === 'card' || pointAt?.kind === 'windowCard' ? pointAt.card : null);
   return {
     text: bubble.text,
     mood: bubble.mood,

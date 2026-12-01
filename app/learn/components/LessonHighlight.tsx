@@ -113,6 +113,13 @@ export function measureLessonTarget(target: ResolvedTarget | null, canvas: Lesso
     const box = el.getBoundingClientRect();
     return box.width > 0 && box.height > 0 ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;
   }
+  if (target.kind === 'windowCard') {
+    // Ringed where the window shows it (the soul chooser, a deck search).
+    const el = document.querySelector(`[data-lesson-card="${target.cardId}"]`);
+    if (!el) return null;
+    const box = el.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;
+  }
   if (!canvas) return null;
   if (target.kind === 'cards') {
     // One box around every one of the cards that is drawn on the table.
@@ -173,7 +180,8 @@ export function useLessonTargetRect(
   useEffect(() => {
     if (pending.current !== occasion || !rect) return;
     pending.current = null;
-    if (isTouch && canvas && target?.kind !== 'control' && !isOnScreen(rect)) canvas.showWholeBoard();
+    // A control or a card in a window is not on the board, so no pan brings it back.
+    if (isTouch && canvas && target?.kind !== 'control' && target?.kind !== 'windowCard' && !isOnScreen(rect)) canvas.showWholeBoard();
   }, [isTouch, canvas, rect, target?.kind, occasion]);
 
   return rect;
@@ -184,6 +192,8 @@ export interface LessonHighlightProps {
   rect: Rect | null;
   /** The part of the screen to dim: the table, not the panel beside it. Default: all of it. */
   bounds?: Rect | null;
+  /** Above a window over the table, for a card ringed inside it. Default: under the windows. */
+  zIndex?: number;
 }
 
 /**
@@ -191,7 +201,7 @@ export interface LessonHighlightProps {
  * table. It is only paint: it takes no clicks or taps, so it never stands
  * between the learner and the thing a step allows.
  */
-export default function LessonHighlight({ rect, bounds = null }: LessonHighlightProps) {
+export default function LessonHighlight({ rect, bounds = null, zIndex = HIGHLIGHT_Z }: LessonHighlightProps) {
   if (!rect) return null;
 
   const area = bounds ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
@@ -207,7 +217,7 @@ export default function LessonHighlight({ rect, bounds = null }: LessonHighlight
         height: area.height,
         overflow: 'hidden',
         pointerEvents: 'none',
-        zIndex: HIGHLIGHT_Z,
+        zIndex,
       }}
     >
       <div

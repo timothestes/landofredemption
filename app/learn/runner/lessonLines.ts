@@ -57,9 +57,9 @@ export function linesBefore(lesson: Lesson, progress: LessonProgress): PastLine[
  */
 export function resolveLineTarget(target: LessonTarget | null, table: TableSnapshot): ResolvedTarget | null {
   if (!target) return null;
-  if (target.kind === 'card') {
+  if (target.kind === 'card' || target.kind === 'windowCard') {
     const card = findCard(table, target.card);
-    return card ? { kind: 'card', cardId: card.id, card: target.card } : null;
+    return card ? { kind: target.kind, cardId: card.id, card: target.card } : null;
   }
   if (target.kind === 'cards') {
     const cardIds = target.cards.flatMap((ref) => findCard(table, ref)?.id ?? []);

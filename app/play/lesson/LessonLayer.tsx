@@ -764,6 +764,20 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     () => (isTouch && typeof document !== 'undefined' ? [domRect('[data-soul-chooser]')].filter((r): r is Rect => r !== null) : []),
     sameRects,
   );
+  // A window over the table the learner works in (the soul chooser, a
+  // priority prompt, a search of a deck), on every input: Tim keeps out of it
+  // and sits above it, and a card he rings inside it is ringed above it.
+  const [windowRect] = useFollowed(
+    canvas,
+    () => (typeof document !== 'undefined'
+      ? ['[data-soul-chooser]', '[data-lesson-window]', '[data-blocking-prompt]']
+          .map((selector) => domRect(selector))
+          .filter((r): r is Rect => r !== null)
+          .slice(0, 1)
+      : []),
+    sameRects,
+  );
+  const windowRing = highlight?.kind === 'windowCard';
 
   // "Leave the lesson?" is the table's own dialog. On a phone the turn bar it
   // lives in sits under everything else on the table, so Tim steps aside
@@ -812,8 +826,15 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
 
   return (
     <>
-      {/* The chooser's sheet already dims the table and stands alone on it. */}
-      {showTutor && !chooserSheet && <LessonHighlight rect={ringRect} bounds={dimArea ?? null} />}
+      {/* The chooser's sheet already dims the table and stands alone on it. A
+          card ringed inside a window is ringed above it, dimming only the window. */}
+      {showTutor && (!chooserSheet || windowRing) && (
+        <LessonHighlight
+          rect={ringRect}
+          bounds={windowRing && windowRect ? windowRect : dimArea ?? null}
+          zIndex={windowRing ? TUTOR_BUBBLE_Z + 90 : undefined}
+        />
+      )}
       {/* The note is up before Tim's bubble, and steps out from under it as it appears. */}
       {thinking && (
         <OpponentThinking
@@ -837,10 +858,10 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           said={look !== null}
           reaction={pastLine ? undefined : reaction}
           targetRect={ringRect}
-          avoidRects={chooserSheet ? [chooserSheet] : keepClear}
+          avoidRects={chooserSheet ? [chooserSheet] : windowRect ? [...keepClear, windowRect] : keepClear}
           ways={chooserSheet ? undefined : ways}
           bounds={bubbleArea ?? null}
-          zIndex={chooserSheet ? TUTOR_BUBBLE_Z + 100 : undefined}
+          zIndex={chooserSheet || windowRect ? TUTOR_BUBBLE_Z + 100 : undefined}
           margin={chooserSheet ? 2 : undefined}
           clearance={chooserSheet ? 0 : undefined}
           onNext={

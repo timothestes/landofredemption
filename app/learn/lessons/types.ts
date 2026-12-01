@@ -120,7 +120,10 @@ export type LessonTarget =
   | { kind: 'battleTotals' }
   /** The line along the top of an open battle that says who has the
    *  initiative ("Initiative: You (losing)"). */
-  | { kind: 'battleBanner' };
+  | { kind: 'battleBanner' }
+  /** A card where a window over the table shows it (the soul chooser, a
+   *  search of a deck), ringed there rather than on the table. */
+  | { kind: 'windowCard'; card: CardRef };
 
 /**
  * Small pictures a line can carry in its text: the icon printed in the corner
