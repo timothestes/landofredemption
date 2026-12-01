@@ -344,7 +344,7 @@ export const lostSoulsLesson: Lesson = {
       id: 'numbers-honey',
       kind: 'say',
       bubbles: [
-        tim('happy', "Samuel is 6 / 6. His strength 6 beats the Archer's toughness 5, and its strength 3 cannot beat his toughness 6.", atTotals, samuel),
+        tim('happy', "Samuel and Honey from a Lion add up to 6 / 6. That beats the Archer's toughness 5, and its strength 3 cannot beat 6.", atTotals, samuel),
       ],
     },
     {
