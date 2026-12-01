@@ -81,6 +81,9 @@ describe('baseCardName', () => {
   it('keeps internal quotes/parentheticals', () => {
     expect(baseCardName('"I AM" Has Sent Me (PoC)')).toBe('"I AM" Has Sent Me');
   });
+  it('strips a bracket qualifier that holds parentheses', () => {
+    expect(baseCardName('Lost Soul "Humble" [James 4:6 (Proverbs 3:34) - EoT]')).toBe('Lost Soul "Humble"');
+  });
   it('returns names with no qualifier unchanged', () => {
     expect(baseCardName('Son of God')).toBe('Son of God');
   });
