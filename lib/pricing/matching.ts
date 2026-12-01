@@ -183,9 +183,12 @@ export function cardSkuFromRow(card: CardRow): string {
  * could never correct a confident-but-wrong fuzzy match. writeResults' re-fetched
  * manual/no_price_exists filter remains the write-layer guard.
  *
- * Duplicate SKUs (2+ products): a data bug (see backfill hygiene) — surface as
- * needs_review/sku_duplicate, never auto-pick. The carried product id is the
- * lowest-id duplicate, purely as a review-queue suggestion.
+ * Duplicate SKUs (2+ products): YTG makes a foil listing by duplicating the
+ * card's product, SKU and all, and a leftover draft can share a SKU with the
+ * live product. skuSurvivor drops those; if exactly one product is left, it is
+ * the card's. Otherwise surface needs_review/sku_duplicate, never auto-pick.
+ * The carried product id is the lowest-id duplicate, purely as a review-queue
+ * suggestion.
  */
 export function pass0Sku(
   cards: CardRow[],
@@ -193,8 +196,10 @@ export function pass0Sku(
 ): MatchResult[] {
   const out: MatchResult[] = [];
   for (const card of cards) {
-    const candidates = bySku.get(cardSkuFromRow(card));
-    if (!candidates || candidates.length === 0) continue;
+    const all = bySku.get(cardSkuFromRow(card));
+    if (!all || all.length === 0) continue;
+    const survivor = all.length > 1 ? skuSurvivor(all) : null;
+    const candidates = survivor ? [survivor] : all;
     if (candidates.length > 1) {
       const sorted = [...candidates].sort((a, b) => a.id.localeCompare(b.id));
       out.push({
@@ -211,6 +216,16 @@ export function pass0Sku(
     });
   }
   return out;
+}
+
+/** Among products sharing one SKU, the single non-foil product, or failing
+ *  that the single active non-foil one. Null when that still leaves 0 or 2+. */
+function skuSurvivor(products: ShopifyProductRow[]): ShopifyProductRow | null {
+  const nonFoil = products.filter(p => !/\(Foil\)/i.test(p.title));
+  if (nonFoil.length === 1) return nonFoil[0];
+  // A row with no raw status (no raw_json) counts as active.
+  const active = nonFoil.filter(p => (p.raw_json?.status ?? 'active') === 'active');
+  return active.length === 1 ? active[0] : null;
 }
 
 /**
