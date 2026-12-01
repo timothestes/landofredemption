@@ -39,6 +39,13 @@ describe("previewColumns (U-55)", () => {
     expect(previewColumns([{ strength: null }]).map((c) => c.key)).toEqual([]);
   });
 
+  it("leads with the card number when the file has one", () => {
+    const cols = previewColumns([{ name: "A", cardType: ["Hero"], number: "L1" }]);
+    expect(cols.map((c) => c.key)).toEqual(["number", "type"]);
+    expect(cols[0].label).toBe("#");
+    expect(cols[0].value({ number: "L1" })).toBe("L1");
+  });
+
   it("puts class and icons in one column, as the sheet's Class cell does", () => {
     expect(value({ class: ["Warrior"], icons: ["Territory"] }, "class")).toBe("Warrior, Territory");
   });

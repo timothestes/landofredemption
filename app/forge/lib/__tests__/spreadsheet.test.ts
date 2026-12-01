@@ -171,9 +171,16 @@ describe("detectColumns", () => {
     expect(mapping.reference).toBe(13);
     expect(mapping.alignment).toBe(15);
     expect(mapping.legality).toBe(16);
+    expect(mapping.number).toBe(0); // "#:" is the printed card number
     expect(mapping.book).toBeUndefined();
-    // "#:", "Set:", "Official Set:", "Sound:" are recognized-but-unused → not ignored noise
+    // "Set:", "Official Set:", "Sound:" are recognized-but-unused → not ignored noise
     expect(ignored).toEqual([]);
+  });
+
+  it("maps a card-number column under its common spellings", () => {
+    for (const header of ["#", "Number", "Card Number", "Card #"]) {
+      expect(detectColumns(["Name", header]).mapping.number).toBe(1);
+    }
   });
 
   it("maps split Book/Chapter/Verse + Artist headers (Roots 2 sheet)", () => {
@@ -285,6 +292,7 @@ describe("tableToCards", () => {
     expect(c.snapshot.legality).toBe("Rotation");
     expect(c.snapshot.reference).toBe("Revelation 19:15");
     expect(c.snapshot.artistCredit).toBe("Doug Gray");
+    expect(c.snapshot.number).toBe("225"); // the sheet's "#" column
     expect(c.snapshot.rawText).toMatch(/^If an Evil Character/);
     expect(c.snapshot.brigades).toBeUndefined();
   });
@@ -299,6 +307,13 @@ describe("tableToCards", () => {
     expect(mk("", "1", "2")).toBeUndefined();
     // xlsx numeric cells arrive as "19.0" — cleaned to integers
     expect(mk("Revelation", "19.0", "15.0")).toBe("Revelation 19:15");
+  });
+
+  it("reads the card number as text: an xlsx \"12.0\" is 12, a Legacy \"L1\" stays, a blank sets nothing", () => {
+    const header = ["Name", "#"];
+    const { mapping } = detectColumns(header);
+    const { cards } = tableToCards([header, ["A", "12.0"], ["B", "L1"], ["C", ""]], mapping);
+    expect(cards.map((c) => c.snapshot.number)).toEqual(["12", "L1", undefined]);
   });
 
   it("carries a Scripture column onto the card, without touching the reference", () => {

@@ -66,6 +66,20 @@ describe("groupDeckCardsBySet", () => {
     expect(group.cards.map((dc) => dc.card.name)).toEqual(["Alpha and Omega", "Word of the Lord", "Armageddon"]);
   });
 
+  it("lists a set whose cards carry printed numbers by those numbers", () => {
+    const numbered = (name: string, number: string, type: string) => {
+      const dc = entry(name, "New Set", { set: "NEW", type });
+      dc.card.number = number;
+      return dc;
+    };
+    const [group] = groupDeckCardsBySet([
+      numbered("Artifact", "7", "Artifact"),
+      numbered("Dominant", "12", "Dominant"),
+      numbered("Hero", "3", "Hero"),
+    ]);
+    expect(group.cards.map((dc) => dc.card.name)).toEqual(["Hero", "Artifact", "Dominant"]);
+  });
+
   it("counts copies, not rows", () => {
     const [group] = groupDeckCardsBySet([
       entry("Lamp", "Priests", { quantity: 3 }),

@@ -39,6 +39,10 @@ export function validateOverrideFields(
     if (key === "alignment" && value !== "" && !getEnumSets().alignment.has(value)) {
       return { ok: false, error: `"${value}" is not an alignment value used anywhere in the catalog` };
     }
+    // As printed: "12", or a lettered series like Legacy reprints' "L1".
+    if (key === "number" && value !== "" && !/^[A-Za-z]*\d+$/.test(value)) {
+      return { ok: false, error: `"${value}" is not a card number (like 12 or L1)` };
+    }
     fields[key as EditableField] = value;
   }
   if (JSON.stringify(fields).length > MAX_FIELDS_BYTES) {

@@ -20,6 +20,7 @@ function makeCard(overrides: Partial<CardData> = {}): CardData {
     alignment: 'Good',
     legality: '',
     artist: '',
+    number: '',
     ...overrides,
   };
 }

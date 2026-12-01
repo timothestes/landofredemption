@@ -35,6 +35,11 @@
  * and Omega [148], last. `sortCardsDefault` applies it to End of
  * Times catalog cards (set code "EoT") in the deck builder.
  *
+ * Cards with a printed card number (`number`, carried by Forge releases)
+ * list by it within their set (`comparePrintedNumbers`): plain numbers decide,
+ * and a non-numeric one (End of Times' Legacy reprints L1-L4) falls back to
+ * the set's rules, which is why the End of Times rules stay.
+ *
  * The comparator degrades gracefully: given only `name` + `type` it still
  * yields section order then alphabetical.
  */
@@ -404,38 +409,102 @@ export function compareCardsEndOfTimes(a: SortableCard, b: SortableCard): number
   return compare(a, b, true);
 }
 
+// ---------------------------------------------------------------------------
+// Printed card numbers
+// ---------------------------------------------------------------------------
+
+// A plain printed number ("1" … "148") as an integer; null for anything else,
+// including Legacy reprints' "L1"-"L4".
+function plainCardNumber(n: string | undefined): number | null {
+  const t = (n ?? "").trim();
+  return /^\d+$/.test(t) === true ? parseInt(t, 10) : null;
+}
+
+/**
+ * Orders two cards of one set by their printed numbers when both are plain
+ * numbers ("2" < "10" < "148"). Null when either isn't (a Legacy reprint's
+ * "L1", or no number), and the set's rule comparator decides instead: End of
+ * Times keeps L1-L4 mixed in by type rather than at the end (Tim, 11/30).
+ */
+export function comparePrintedNumbers(a: string | undefined, b: string | undefined): number | null {
+  const x = plainCardNumber(a);
+  const y = plainCardNumber(b);
+  return x === null || y === null ? null : x - y;
+}
+
 // Catalog set code End of Times was released under.
 const END_OF_TIMES_SET_CODE = "EoT";
 
-type CatalogSortableCard = SortableCard & { set?: string };
+type CatalogSortableCard = SortableCard & {
+  set?: string;
+  /** Printed card number ("1", "148", "L1"); '' or absent when unknown. */
+  number?: string;
+};
 
 function isEndOfTimes(card: CatalogSortableCard): boolean {
   return card.set === END_OF_TIMES_SET_CODE;
 }
 
-/**
- * Default-sorts a list of catalog cards, except that End of Times cards follow
- * their printed card numbers among themselves. Every other card keeps the
- * position compareCardsDefault gives it; the End of Times cards are dealt, in
- * print order, into the positions End of Times cards hold. A pairwise "both
- * EoT? use the EoT rules" comparator can't do this in a mixed list: it isn't
- * consistent (Word of the Lord < Armageddon by print order, Armageddon <
- * Christian Martyr by dual-first, Christian Martyr < Word of the Lord by
- * name), and Array.sort's result is then undefined.
- */
-export function sortCardsDefault<C extends CatalogSortableCard>(cards: readonly C[]): C[] {
-  const sorted = [...cards].sort(compareCardsDefault);
-  const inPrintOrder = sorted.filter(isEndOfTimes).sort(compareCardsEndOfTimes);
-  let next = 0;
-  return sorted.map((c) => (isEndOfTimes(c) === true ? inPrintOrder[next++] : c));
+function hasCardNumber(card: CatalogSortableCard): boolean {
+  return (card.number ?? "").trim() !== "";
 }
 
-// For two cards already known to share a set (e.g. inside a "group by set"
-// bucket): End of Times by card number, every other set by the default.
-export function compareCardsWithinSet(a: CatalogSortableCard, b: CatalogSortableCard): number {
-  return isEndOfTimes(a) === true && isEndOfTimes(b) === true
-    ? compareCardsEndOfTimes(a, b)
-    : compareCardsDefault(a, b);
+// The set a card's print order is settled within: its set when it has a
+// number, and every End of Times card, numbered or not. Null: the card keeps
+// its default position. Every unreleased Forge card in the deck builder has
+// set "Forge" (designCardToCard), so a Forge card's number must never be
+// copied onto those rows, or different Forge sets' numbers would mix here.
+function printOrderGroup(card: CatalogSortableCard): string | null {
+  if (hasCardNumber(card) === true || isEndOfTimes(card) === true) return card.set ?? "";
+  return null;
+}
+
+// Two cards of one set: their plain numbers when both have one, otherwise the
+// set's rules (End of Times' own, or the default). CAVEAT: mixing the two is
+// a consistent order only while the set's rule order agrees with its numbers.
+// It does for End of Times (1-148 match compareCardsEndOfTimes; a test over
+// the catalog pins it), so its L1-L4 land by type, where they print.
+function comparePrintOrder(a: CatalogSortableCard, b: CatalogSortableCard): number {
+  const byNumber = comparePrintedNumbers(a.number, b.number);
+  if (byNumber !== null && byNumber !== 0) return byNumber;
+  return isEndOfTimes(a) === true ? compareCardsEndOfTimes(a, b) : compareCardsDefault(a, b);
+}
+
+/**
+ * Default-sorts a list of items by their catalog cards, except that a set's
+ * numbered cards (and all of End of Times) follow print order among
+ * themselves (comparePrintOrder). Every other card keeps the position
+ * compareCardsDefault gives it; each such set's cards are dealt, in print
+ * order, into the positions that set's cards hold. A pairwise "same set?
+ * compare numbers" comparator can't do this in a mixed list: it isn't
+ * consistent (Word of the Lord < Armageddon by number, Armageddon < Christian
+ * Martyr by dual-first, Christian Martyr < Word of the Lord by name), and
+ * Array.sort's result is then undefined.
+ */
+export function sortByCardDefault<T>(items: readonly T[], cardOf: (item: T) => CatalogSortableCard): T[] {
+  const sorted = [...items].sort((a, b) => compareCardsDefault(cardOf(a), cardOf(b)));
+  const groups = new Map<string, T[]>();
+  for (const item of sorted) {
+    const group = printOrderGroup(cardOf(item));
+    if (group === null) continue;
+    const members = groups.get(group);
+    if (members === undefined) groups.set(group, [item]);
+    else members.push(item);
+  }
+  for (const members of groups.values()) members.sort((a, b) => comparePrintOrder(cardOf(a), cardOf(b)));
+  const next = new Map<string, number>();
+  return sorted.map((item) => {
+    const group = printOrderGroup(cardOf(item));
+    if (group === null) return item;
+    const i = next.get(group) ?? 0;
+    next.set(group, i + 1);
+    return groups.get(group)![i];
+  });
+}
+
+/** sortByCardDefault for a list of the cards themselves. */
+export function sortCardsDefault<C extends CatalogSortableCard>(cards: readonly C[]): C[] {
+  return sortByCardDefault(cards, (c) => c);
 }
 
 // ---------------------------------------------------------------------------

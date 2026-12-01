@@ -21,6 +21,7 @@ export const FIELD_LABELS: Record<string, string> = {
   territorySide: "Territory class icon", identifiers: "Identifiers",
   specialAbility: "Special ability", reference: "Reference", legality: "Legality",
   rarity: "Rarity", scripture: "Scripture", artistCredit: "Artist", cardFrame: "Card frame",
+  number: "Card number",
 };
 
 // The real editing surface (StudioEditor name + rawText, CardDetailsFields for the
@@ -30,16 +31,16 @@ export const FIELD_LABELS: Record<string, string> = {
 export const DIFF_FIELDS: (keyof DesignCard)[] = [
   "name", "rawText", "cardType", "alignment", "brigades", "strength", "toughness",
   "class", "icons", "warriorSide", "weaponSide", "territorySide", "identifiers", "reference",
-  "scripture", "rarity", "artistCredit",
+  "scripture", "rarity", "artistCredit", "number",
 ];
 
 // Fields a comment may anchor a suggestion to. Must mirror the SQL allowlist
-// `_forge_is_card_field` (migration 067) or the RPC rejects the suggestion — so it
+// `_forge_is_card_field` (migration 132) or the RPC rejects the suggestion — so it
 // excludes `rawText` (not yet in the allowlist) and keeps the legacy keys.
 export const SUGGESTABLE_FIELDS: (keyof DesignCard)[] = [
   "name", "cardType", "alignment", "brigades", "strength", "toughness", "class",
   "icons", "identifiers", "specialAbility", "reference", "legality", "rarity",
-  "scripture", "artistCredit", "cardFrame",
+  "scripture", "artistCredit", "cardFrame", "number",
 ];
 
 // Canonical (key-order-independent) deep equality, mirroring SQL jsonb '='.

@@ -58,6 +58,9 @@ export function designCardToCatalogRow(card: DesignCard, ctx: LackeyRowContext):
     // Preview only: forge_promote_set stores the credit from the approved
     // version itself (migration 129), the same text CardSvg prints.
     artist: (card.artistCredit ?? "").trim(),
+    // Likewise preview only: forge_promote_set stores the approved version's
+    // number (migration 132).
+    number: (card.number ?? "").trim(),
   };
 }
 

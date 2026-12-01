@@ -101,6 +101,7 @@ export default function CardDetailsFields({
   const goodEvil = snapshot.alignment === "Good_Evil";
   const identifiersId = useId();
   const artistId = useId();
+  const numberId = useId();
 
   // The summary previews what's set, so a card stays readable at a glance with the block
   // closed.
@@ -168,6 +169,18 @@ export default function CardDetailsFields({
           {RARITIES.map((r) => <option key={r} value={r}>{r}</option>)}
         </select>
       </label>
+
+      {/* Card number. Text, not a number input: Legacy reprints print L1-L4. */}
+      <div>
+        <label htmlFor={numberId} className="mb-1 block text-sm font-medium">Card number</label>
+        <input id={numberId} value={snapshot.number ?? ""}
+          onChange={(e) => update({ number: e.target.value.trim() || undefined })}
+          placeholder="e.g. 12 or L1"
+          className="min-h-11 w-32 rounded-md border bg-background px-3 py-2 text-base placeholder:text-sm sm:min-h-0 sm:text-sm" />
+        <p className="mt-1 text-xs text-muted-foreground">
+          As printed on the card. L1, L2… for Legacy reprints. Once every card in the set has one, the set is listed in this order.
+        </p>
+      </div>
 
       {/* Brigade, split by alignment so the two sets don't read as one 16-wide wrap.
           Each row's Multi tile selects (or clears) that whole set, which is how a

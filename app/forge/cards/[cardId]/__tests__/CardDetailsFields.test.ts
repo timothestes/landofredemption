@@ -106,6 +106,22 @@ describe("CardDetailsFields artist", () => {
   });
 });
 
+describe("CardDetailsFields card number", () => {
+  const input = (html: string) => {
+    const id = html.match(/<label for="([^"]+)"[^>]*>Card number<\/label>/)?.[1];
+    if (!id) throw new Error("no Card number label");
+    return html.match(new RegExp(`<input[^>]*\\bid="${id}"[^>]*>`))![0];
+  };
+
+  it("shows the saved number in a labelled box", () => {
+    expect(input(render({ number: "L1" }))).toContain('value="L1"');
+  });
+
+  it("offers the box on a card with no number yet", () => {
+    expect(input(render({}))).toContain('value=""');
+  });
+});
+
 describe("CardDetailsFields icon tiles", () => {
   it("shows each card type's own art, spacing the run-together names", () => {
     const html = render({ cardType: ["EvilCharacter"], alignment: "Evil" });

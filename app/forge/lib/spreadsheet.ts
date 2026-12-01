@@ -171,7 +171,7 @@ export function parseXlsx(bytes: Uint8Array): SheetTable[] {
 export const MAPPABLE_FIELDS = [
   "name", "image", "type", "brigade", "strength", "toughness", "class",
   "identifier", "specialAbility", "rarity", "reference", "book", "chapter",
-  "verse", "scripture", "alignment", "legality", "artist",
+  "verse", "scripture", "alignment", "legality", "artist", "number",
 ] as const;
 export type MappableField = (typeof MAPPABLE_FIELDS)[number];
 export type ColumnMapping = Partial<Record<MappableField, number>>;
@@ -191,13 +191,14 @@ const HEADER_ALIASES: Record<string, MappableField> = {
   scripture: "scripture", scripturetext: "scripture", versetext: "scripture",
   alignment: "alignment", legality: "legality",
   artist: "artist", artistcredit: "artist",
+  "#": "number", number: "number", cardnumber: "number", "card#": "number",
   brigadecolor: "brigade", brigadecolour: "brigade",
   color: "brigade", colors: "brigade", colour: "brigade", colours: "brigade",
   align: "alignment", side: "alignment", goodevil: "alignment", alignmentgoodevil: "alignment",
 };
 
 // Columns we recognize but deliberately don't import — not surprises worth flagging.
-const KNOWN_UNUSED = new Set(["#", "number", "set", "officialset", "sound"]);
+const KNOWN_UNUSED = new Set(["set", "officialset", "sound"]);
 
 function normalizeHeader(h: string): string {
   return h.trim().toLowerCase().replace(/[^a-z0-9#]/g, "");
@@ -314,6 +315,8 @@ export function tableToCards(rows: string[][], mapping: ColumnMapping): {
     if (artist) snapshot.artistCredit = artist;
     const scripture = get("scripture");
     if (scripture) snapshot.scripture = scripture;
+    const number = numClean(get("number"));
+    if (number) snapshot.number = number;
 
     cards.push({
       name, imageFile: get("image"), snapshot, derived: lackeyDerivedFields(lackeyRow),

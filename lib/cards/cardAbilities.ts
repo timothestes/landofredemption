@@ -686,6 +686,7 @@ export const SPECIAL_TOKEN_CARDS: Record<string, CardData> = {
     alignment: 'Neutral',
     legality: '',
     artist: '',
+    number: '',
   },
   'Lost Souls Token': {
     name: 'Lost Soul Token "Lost Souls"',
@@ -704,6 +705,7 @@ export const SPECIAL_TOKEN_CARDS: Record<string, CardData> = {
     alignment: 'Neutral',
     legality: '',
     artist: '',
+    number: '',
   },
   'Daniel Soul Token': {
     name: 'Daniel Soul Token',
@@ -722,6 +724,7 @@ export const SPECIAL_TOKEN_CARDS: Record<string, CardData> = {
     alignment: 'Neutral',
     legality: '',
     artist: '',
+    number: '',
   },
   // Special cycling Heavenly Host tokens — an easter egg for the gated users on
   // 'The Heavenly Host (GoC)'. Metadata mirrors the standard Heavenly Host
@@ -743,6 +746,7 @@ export const SPECIAL_TOKEN_CARDS: Record<string, CardData> = {
     alignment: 'Good',
     legality: '',
     artist: '',
+    number: '',
   },
   'Heavenly Host Token (Purple)': {
     name: 'Heavenly Host Token (Purple)',
@@ -761,6 +765,7 @@ export const SPECIAL_TOKEN_CARDS: Record<string, CardData> = {
     alignment: 'Good',
     legality: '',
     artist: '',
+    number: '',
   },
   'Heavenly Host Token (Silver)': {
     name: 'Heavenly Host Token (Silver)',
@@ -779,6 +784,7 @@ export const SPECIAL_TOKEN_CARDS: Record<string, CardData> = {
     alignment: 'Good',
     legality: '',
     artist: '',
+    number: '',
   },
 };
 

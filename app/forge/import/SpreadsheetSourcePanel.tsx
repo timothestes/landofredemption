@@ -22,6 +22,7 @@ const FIELD_LABELS: Record<MappableField, string> = {
   identifier: "Identifiers", specialAbility: "Special ability", rarity: "Rarity",
   reference: "Reference", book: "Book", chapter: "Chapter", verse: "Verse",
   scripture: "Scripture text", alignment: "Alignment", legality: "Legality", artist: "Artist",
+  number: "Card number",
 };
 
 interface ImagesZip {
