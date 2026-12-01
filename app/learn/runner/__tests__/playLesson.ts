@@ -87,7 +87,10 @@ export async function learnerActs(model: TableModel, gate: LessonGate, byHand = 
   if (control === 'end-battle') return void (await model.endBattle());
   if (control === 'soul-chooser') {
     const learner = 0;
-    const soul = model.cards().find((c) => c.zone === 'land-of-bondage' && c.ownerSeat === learner);
+    // The first soul the gate offers, or else the first in the Land of Bondage.
+    const soul = gate.souls
+      ? model.cards().find((c) => c.id === gate.souls?.[0])
+      : model.cards().find((c) => c.zone === 'land-of-bondage' && c.ownerSeat === learner);
     if (!soul) throw new Error('The learner has no soul to give up');
     return void (await model.surrenderSoul(soul.id));
   }

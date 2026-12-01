@@ -79,6 +79,10 @@ export interface LessonGate {
   /** Notes the learner may write on a card (compared trimmed, ignoring
    *  case). Absent: none. */
   notes?: readonly { cardId: string; text: string }[];
+  /** With the 'soul-chooser' control: the souls (card ids) that may be
+   *  given up. A pick of any other is refused as a 'card' with that card's
+   *  id. Absent: any soul. */
+  souls?: readonly string[];
   /** The line for the banner along the top of the battle zone, in place of
    *  the table's own ("Initiative: …"), which goes by the numbers alone.
    *  Absent or empty: the table's line. */
@@ -111,6 +115,11 @@ export function gateAllowsMove(
 
 export function gateAllowsControl(gate: LessonGate, control: LessonControl): boolean {
   return gate.controls.includes(control);
+}
+
+/** Whether the soul chooser may give up this soul now. */
+export function gateAllowsSoul(gate: LessonGate, cardId: string): boolean {
+  return gateAllowsControl(gate, 'soul-chooser') && (!gate.souls || gate.souls.includes(cardId));
 }
 
 /** The items that work in this card's menu; empty when its menu may not be opened. */
@@ -270,8 +279,13 @@ export function judgeGatedCall(
       return judgeControl(gate, 'end-battle');
     case 'surrenderSoul':
     case 'surrenderLostSoul':
-    case 'rescueLostSoul':
-      return judgeControl(gate, 'soul-chooser');
+    case 'rescueLostSoul': {
+      const control = judgeControl(gate, 'soul-chooser');
+      if (!control.allowed || !gate.souls) return control;
+      // (cardInstanceId): only a soul the gate names.
+      const cardId = String(args[0]);
+      return gateAllowsSoul(gate, cardId) ? ALLOW : { allowed: false, denied: { kind: 'card', cardId, detail: 'soul' } };
+    }
     case 'drawCard':
     case 'drawMultiple':
       return judgeControl(gate, 'draw');

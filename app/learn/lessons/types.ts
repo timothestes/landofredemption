@@ -214,6 +214,12 @@ export interface Allowance {
   controls?: LessonControl[];
   /** Card menus the learner may open, each for its one item. */
   menu?: AllowedMenuItem[];
+  /**
+   * With the `soul-chooser` control: the souls the learner may give up. Any
+   * other soul in the chooser is refused, and `notThisCard` can answer it (a
+   * soul protected from the rescuer). Absent: any soul.
+   */
+  souls?: CardRef[];
 }
 
 /**

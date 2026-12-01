@@ -540,6 +540,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       controls: gate?.controls ?? [],
       menus: gate?.menus ?? [],
       notes: gate?.notes ?? [],
+      souls: gate?.souls,
       battleBanner,
       onDenied,
     });

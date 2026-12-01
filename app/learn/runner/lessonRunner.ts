@@ -216,6 +216,8 @@ export interface LessonGate {
   menus: Array<{ cardId: string; items: LessonMenuItem[] }>;
   /** Notes the learner may write on a card (the menu's "Negated"). */
   notes: Array<{ cardId: string; text: string }>;
+  /** The souls the soul chooser may give up. Absent: any. */
+  souls?: string[];
 }
 
 export const EMPTY_GATE: LessonGate = { moves: [], controls: [], menus: [], notes: [] };
@@ -859,7 +861,14 @@ function buildGate(step: DoStep, cards: CardIndex): LessonGate {
       if (isAt(d, { zone: 'deck', seat: ref.seat })) moves.push({ cardId: d.id, cardName: d.name, to: [{ zone: 'discard', seat: ref.seat }] });
     }
   }
-  return { moves, controls: [...(step.allow.controls ?? [])], menus, notes };
+  const gate: LessonGate = { moves, controls: [...(step.allow.controls ?? [])], menus, notes };
+  if (step.allow.souls) {
+    gate.souls = step.allow.souls.flatMap((ref) => {
+      const c = cards.get(refKey(ref.seat, ref.name));
+      return c && c.zone === 'land-of-bondage' ? [c.id] : [];
+    });
+  }
+  return gate;
 }
 
 /**

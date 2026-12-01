@@ -10,6 +10,7 @@ import {
   findCard,
   finishOpponentStep,
   failLesson,
+  noteMiss,
   runLesson,
   startProgress,
   type LessonProgress,
@@ -181,5 +182,67 @@ describe('a soul taken from a deck', () => {
     expect(expectedDeck(souls, harvest, 1)).toContain(FILLER.name);
     const { out } = await playTo(souls, 'take');
     expect(out.next.kind).toBe('wait');
+  });
+});
+
+// Benaiah attacks and wins; the learner gives up a soul, and only Prisoner may
+// go (Not by Might, dealt first, is protected from him).
+const NOT_BY_MIGHT = card('Lost Soul "Not by Might"', 'Lost Soul');
+const PRISONER = card('Lost Soul "Prisoner"', 'Lost Soul');
+const notByMight = { seat: 0, name: NOT_BY_MIGHT.name } as const;
+const prisoner = { seat: 0, name: PRISONER.name } as const;
+const OWN_LINE = 'Benaiah cannot take that one.';
+
+const give: Lesson = {
+  id: 'give',
+  learnerSeat: 0,
+  firstSeat: 1,
+  seats: [
+    { displayName: 'You', deck: [NOT_BY_MIGHT, PRISONER, SAMUEL, GIDEON, FILLER], handSize: 2 },
+    { displayName: 'Opponent', deck: [BENAIAH, ARCHER, FILLER], handSize: 2 },
+  ],
+  stopped: { text: 'Stopped.', mood: 'sad' },
+  steps: [
+    { id: 'attack', kind: 'opponent', phase: 'battle', actions: [{ type: 'attack', hero: theirs(BENAIAH.name) }] },
+    {
+      id: 'lost',
+      kind: 'do',
+      bubble: { text: 'Choose Battle Lost.', mood: 'question' },
+      allow: { controls: ['battle-lost'] },
+      expect: [{ type: 'battle', state: 'awaiting-soul' }],
+      notThatOne: ['Battle Lost.'],
+    },
+    {
+      id: 'give',
+      kind: 'do',
+      bubble: { text: 'Give up Prisoner.', mood: 'question' },
+      allow: { controls: ['soul-chooser'], souls: [prisoner] },
+      expect: [{ type: 'cardInZone', card: prisoner, zone: 'land-of-redemption', seat: 1 }],
+      notThatOne: ['Prisoner.'],
+      notThisCard: [{ card: notByMight, line: OWN_LINE }],
+    },
+    { id: 'done', kind: 'complete', bubble: { text: 'Done.', mood: 'happy' }, learned: [] },
+  ],
+};
+
+describe('a soul chooser that offers only some souls', () => {
+  it('names the souls the learner may give up', async () => {
+    const { model, out } = await playTo(give, 'give');
+    expect(out.gate.controls).toEqual(['soul-chooser']);
+    expect(out.gate.souls).toEqual([findCard(model.snapshot(), prisoner)!.id]);
+  });
+
+  it('answers a try at a soul it does not offer with that soul\'s own line', async () => {
+    const { model, out } = await playTo(give, 'give');
+    const tried = noteMiss(out.progress, findCard(model.snapshot(), notByMight)!.id);
+    expect(runLesson(give, tried, model.snapshot()).tutor?.text).toBe(OWN_LINE);
+  });
+
+  it('is followed by the test learner, who gives up Prisoner and not the soul dealt first', async () => {
+    const model = createTableModel(give);
+    const { out } = await playLesson(give, model);
+    expect(out.status).toBe('complete');
+    expect(findCard(model.snapshot(), prisoner)?.zone).toBe('land-of-redemption');
+    expect(findCard(model.snapshot(), notByMight)?.zone).toBe('land-of-bondage');
   });
 });
