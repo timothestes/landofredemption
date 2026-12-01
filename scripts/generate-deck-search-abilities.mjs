@@ -130,8 +130,16 @@ function matchOne(c, m) {
   if (m.names && !m.names.some((n) => nameIs(c, n))) return false;
   if (m.nameIncludes && !m.nameIncludes.some((n) => c.name.toLowerCase().includes(n.toLowerCase()))) return false;
   if (m.human && (!isCharacter(c) || NON_HUMAN.has(c.name))) return false;
+  if (m.underdeck && !hasUnderdeckAbility(c.specialAbility)) return false;
   return true;
 }
+// REG (Topdeck and Underdeck): "underdeck", and the older "place/put under
+// deck" and "return to bottom of deck". Not drawing from the bottom of deck,
+// not being underdecked, not naming "an underdeck ability", and not protection
+// from it ("Protect Joab from underdeck"), which is dropped before the test.
+const UNDERDECK_EFFECT = /\bunderdeck(?!ed|\w*\s+abilit)|\b(?:place|put|return)\b[^.:]*?(?:\bunder|\b(?:to|on|at) (?:the )?(?:top (?:and\/or |or ))?bottom of) (?:[\w']+ ){0,2}?(?:deck|draw pile)\b/i;
+const PROTECT_FROM = /\bprotect[^.;:]*?\bfrom\b[^.;:]*/gi;
+const hasUnderdeckAbility = (text) => UNDERDECK_EFFECT.test(text.replace(/[’‘]/g, "'").replace(PROTECT_FROM, ''));
 
 // ---------- humans (ORDIR 7.1) ----------
 // "Humans are characters that are not angels, animals, demons, and symbolic
@@ -496,9 +504,9 @@ const EXTRA = {
   'Letters to Thessalonica': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a good I or II Thessalonians card', match: [{ alignments: ['good'], books: THESSALONIANS }] })),
   'Silas, Faithful Brother': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a N.T. clay Enhancement', match: [{ testament: 'NT', brigades: ['Clay'], types: ['Enhancement'] }] })),
   'Taught Thessalonians': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a N.T. clay Hero', match: [{ testament: 'NT', brigades: ['Clay'], types: ['Hero'] }] })),
-  // "…of matching type" / "…with an underdeck ability": the player picks, as with Lost Soul "Galileans".
+  // "…of matching type": the player picks, as with Lost Soul "Galileans".
   'Word of the Lord': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a I or II Thessalonians card of matching type', match: [{ books: THESSALONIANS }] })),
-  'The False Prophet [EoT]': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'an evil card with an underdeck ability', match: [{ alignments: ['evil'] }] })),
+  'The False Prophet [EoT]': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'an evil card with an underdeck ability', match: [{ alignments: ['evil'], underdeck: true }] })),
   // "You may play a Lost Soul from a deck" — your deck, as with Lost Soul "Awake".
   'Seven Lamps of Fire [EoT]': [{ kind: 'search_deck', label: 'a Lost Soul', match: [{ types: ['Lost Soul'] }] }],
   'The Blameless Believers': [{ kind: 'search_deck', label: 'a Lost Soul', match: [{ types: ['Lost Soul'] }] }],

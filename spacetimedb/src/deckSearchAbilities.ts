@@ -736,7 +736,7 @@ export const DECK_SEARCH_ABILITIES: Record<string, CardAbility[]> = {
   'The Faithful Followers': [{ type: 'search_deck', target: 'a Thessalonica Hero', match: [{ traits: ['thessalonica'], types: ['Hero'] }] }],
   'The Fallen Keyholder': [{ type: 'search_reserve', target: 'an evil Revelation card', match: [{ alignments: ['evil'], books: ['Revelation'] }] }],
   'The False Prophet (EC)': [{ type: 'search_deck', target: 'a N.T. Site', match: [{ testament: 'NT', types: ['Site'] }] }],
-  'The False Prophet [EoT]': [{ type: 'search_deck', target: 'an evil card with an underdeck ability', match: [{ alignments: ['evil'] }] }, { type: 'search_reserve', target: 'an evil card with an underdeck ability', match: [{ alignments: ['evil'] }] }],
+  'The False Prophet [EoT]': [{ type: 'search_deck', target: 'an evil card with an underdeck ability', match: [{ alignments: ['evil'], underdeck: true }] }, { type: 'search_reserve', target: 'an evil card with an underdeck ability', match: [{ alignments: ['evil'], underdeck: true }] }],
   'The Fifth Seal': [{ type: 'search_discard', target: 'a Hero', match: [{ types: ['Hero'] }] }],
   'The Fire Speaker': [{ type: 'search_deck', target: 'a N.T. white card', match: [{ testament: 'NT', brigades: ['White'] }] }, { type: 'search_reserve', target: 'a N.T. white card', match: [{ testament: 'NT', brigades: ['White'] }] }],
   'The First Creature': [{ type: 'search_deck', target: 'Heavenly Temple', match: [{ names: ['Heavenly Temple'] }] }],

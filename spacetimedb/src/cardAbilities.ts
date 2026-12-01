@@ -151,6 +151,7 @@ export type DeckCardMatch = {
   names?: string[];
   nameIncludes?: string[];
   human?: boolean;
+  underdeck?: boolean;
 };
 
 export type DeckCardType =

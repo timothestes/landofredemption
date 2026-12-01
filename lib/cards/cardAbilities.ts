@@ -174,6 +174,8 @@ export type DeckCardMatch = {
   nameIncludes?: string[];
   /** A human character (ORDIR): not an angel, animal, demon or symbolic character. */
   human?: boolean;
+  /** "with an underdeck ability": its special ability underdecks (see hasUnderdeckAbility). */
+  underdeck?: boolean;
 };
 
 export type DeckCardType =
@@ -951,6 +953,7 @@ type DeckCardFields = {
   type?: string; cardType?: string;
   alignment?: string; reference?: string; brigade?: string; identifier?: string;
   cardClass?: string; class?: string;
+  specialAbility?: string;
 };
 
 const BIBLE_BOOKS = [
@@ -1074,6 +1077,18 @@ function isNamed(cardName: string, name: string, isCharacter: boolean): boolean 
     || (isCharacter && (h.startsWith(`${want} `) || h === `king ${want}` || h.startsWith(`king ${want} `) || h.startsWith(`king ${want},`))));
 }
 
+// REG (Topdeck and Underdeck): "underdeck", and the older "place/put under
+// deck" and "return to bottom of deck". Not drawing from the bottom of deck,
+// not being underdecked, not naming "an underdeck ability", and not protection
+// from it ("Protect Joab from underdeck"), which is dropped before the test.
+const UNDERDECK_EFFECT = /\bunderdeck(?!ed|\w*\s+abilit)|\b(?:place|put|return)\b[^.:]*?(?:\bunder|\b(?:to|on|at) (?:the )?(?:top (?:and\/or |or ))?bottom of) (?:[\w']+ ){0,2}?(?:deck|draw pile)\b/i;
+const PROTECT_FROM = /\bprotect[^.;:]*?\bfrom\b[^.;:]*/gi;
+
+/** True when special-ability text has an underdeck ability. */
+function hasUnderdeckAbility(text: string): boolean {
+  return UNDERDECK_EFFECT.test(text.replace(/[’‘]/g, "'").replace(PROTECT_FROM, ''));
+}
+
 function fitsDeckCardMatch(c: DeckCardFields, m: DeckCardMatch): boolean {
   const name = c.cardName ?? c.name ?? '';
   const parts = typeParts(c);
@@ -1118,6 +1133,7 @@ function fitsDeckCardMatch(c: DeckCardFields, m: DeckCardMatch): boolean {
     const character = parts.includes('Hero') || parts.includes('Evil Character');
     if (!character || NON_HUMAN_CHARACTERS.has(name)) return false;
   }
+  if (m.underdeck && !hasUnderdeckAbility(c.specialAbility || findCard(name)?.specialAbility || '')) return false;
   return true;
 }
 

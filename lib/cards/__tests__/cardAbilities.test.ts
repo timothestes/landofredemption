@@ -689,6 +689,32 @@ describe('generated search / exchange registry', () => {
     expect(sons.some(c => c.name.startsWith('Judah'))).toBe(true);
   });
 
+  it('The False Prophet [EoT] takes only an evil card with an underdeck ability', () => {
+    const list = CARD_ABILITIES['The False Prophet [EoT]'] as Array<{ type: string; target: string; match: DeckCardMatch[] }>;
+    expect(list.map(a => a.type)).toEqual(['search_deck', 'search_reserve']);
+    const picks = new Set(CARDS.filter(c => matchesDeckCard(c, list[0].match)).map(c => c.name));
+    // Printed "underdeck", and REG's older wording: "place/put under deck",
+    // "return to bottom of deck".
+    expect(picks.has('Forty Years')).toBe(true); // "Underdeck all characters…"
+    expect(picks.has('Angry Travelers')).toBe(true); // "…return the Lost Soul to the bottom of owner's draw pile"
+    expect(picks.has("Pharaoh's Magicians")).toBe(true); // "…place at the bottom of draw pile"
+    expect(picks.has("Judas' Plot")).toBe(true); // "…place that Dominant under deck"
+    // Drawing from the bottom of deck is not an underdeck.
+    expect(picks.has('Fire from the Sky')).toBe(false);
+    expect(picks.has('Destructive Sin (GoC)')).toBe(false);
+    // Protection from underdeck is not an underdeck ability; nor is naming one.
+    expect(picks.has('Joab (CoW)')).toBe(false);
+    expect(picks.has('The False Prophet [EoT]')).toBe(false);
+    // Evil cards with no underdeck at all stay out; good underdeckers too.
+    expect(picks.has('Goliath (Promo)')).toBe(false);
+    expect(picks.has('Elon')).toBe(false);
+    // A game card carries its own text; one without it is read from the index.
+    const fp = list[0].match;
+    expect(matchesDeckCard({ cardName: 'X', type: 'Evil Character', alignment: 'Evil', specialAbility: 'Underdeck a Hero.' }, fp)).toBe(true);
+    expect(matchesDeckCard({ cardName: 'Forty Years', type: 'Dominant', alignment: 'Neutral', specialAbility: '' }, fp)).toBe(true);
+    expect(matchesDeckCard({ cardName: 'X', type: 'Evil Character', alignment: 'Evil', specialAbility: 'Negate a Hero.' }, fp)).toBe(false);
+  });
+
   it('human targets and "(or deck if …)" tutors are covered', () => {
     const winds = CARD_ABILITIES['The Angel of the Winds'][0] as { type: string; target: string; match: DeckCardMatch[] };
     expect(winds).toMatchObject({ type: 'exchange_with_deck', target: 'a human Hero' });
