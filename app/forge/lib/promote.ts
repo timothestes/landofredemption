@@ -24,10 +24,11 @@ import { auditReleaseImage } from "@/app/forge/lib/releaseImage";
 import {
   groupRoster, defaultSelection, isCloseEligible, type RosterEntry,
 } from "@/app/forge/lib/releaseSelection";
+import { releaseDrift, type CardFace, type ReleaseDrift } from "@/app/forge/lib/releaseDrift";
 import { CARDS, findCard } from "@/lib/cards/lookup";
 import type { CardData } from "@/lib/cards/generated/cardData";
 
-export type PromoteIssue = { code: string; message: string; cardId?: string; suggestion?: string };
+export type PromoteIssue = { code: string; message: string; cardId?: string; name?: string; suggestion?: string };
 
 export type PromotePreviewRow = CardData & { cardId: string; versionId: string };
 
@@ -47,6 +48,8 @@ export type PromoteReport = {
   excludedPromoted: number;
   blockers: PromoteIssue[];
   warnings: PromoteIssue[];
+  /** Cards whose current draft is not what this release would ship. */
+  drift: ReleaseDrift;
   rows: PromotePreviewRow[];
 };
 
@@ -96,7 +99,7 @@ async function buildReport(
 
   const { data: cards } = await ctx.supabase
     .from("forge_cards")
-    .select("id, title, status, approved_version_id")
+    .select("id, title, status, approved_version_id, published_version_id, working_snapshot, working_finished_key")
     .eq("set_id", setId);
 
   const blockers: PromoteIssue[] = [];
@@ -140,8 +143,13 @@ async function buildReport(
   const approved = all.filter(
     (c: any) => selectedSet.has(c.id) && c.status === "approved" && c.approved_version_id,
   );
-  const versionIds = approved.map((c: any) => c.approved_version_id as string);
-  const versionsById = new Map<string, { data: DesignCard; finishedKey: string | null }>();
+  // Cards not yet final are compared with the version playtesters see, for the drift check.
+  const groupById = new Map(roster.map((r) => [r.cardId, r.group]));
+  const notFinalPublished = all
+    .filter((c: any) => groupById.get(c.id) === "unapproved" && c.published_version_id)
+    .map((c: any) => c.published_version_id as string);
+  const versionIds = [...approved.map((c: any) => c.approved_version_id as string), ...notFinalPublished];
+  const versionsById = new Map<string, CardFace>();
   if (versionIds.length > 0) {
     const { data: versions } = await ctx.supabase
       .from("card_versions")
@@ -239,7 +247,7 @@ async function buildReport(
       continue;
     }
     if (!version.finishedKey) {
-      blockers.push({ code: "no_finished_image", cardId: c.id, message: `"${name}" has no finished card image on its approved version.` });
+      blockers.push({ code: "no_finished_image", cardId: c.id, name, message: `"${name}" has no finished card image on its approved version.` });
     }
 
     const imgFile = catalogImgFileSlug(name, code || "SET");
@@ -280,24 +288,45 @@ async function buildReport(
       blockers.push({ code: "public_img_collision", cardId: c.id, message: `"${name}" — image file "${imgFile}" already exists in the public image store.` });
     }
 
-    if (!row.type) blockers.push({ code: "type_missing", cardId: c.id, message: `"${name}" has no card type.` });
-    if (!row.alignment) blockers.push({ code: "alignment_missing", cardId: c.id, message: `"${name}" has no alignment.` });
+    if (!row.type) blockers.push({ code: "type_missing", cardId: c.id, name, message: `"${name}" has no card type.` });
+    if (!row.alignment) blockers.push({ code: "alignment_missing", cardId: c.id, name, message: `"${name}" has no alignment.` });
 
     if (!row.reference) {
-      warnings.push({ code: "no_reference", cardId: c.id, message: `"${name}" has no scripture reference — it will need a testament override (TESTAMENT_OVERRIDES) in a follow-up code PR.` });
+      warnings.push({ code: "no_reference", cardId: c.id, name, message: `"${name}" has no scripture reference — it will need a testament override (TESTAMENT_OVERRIDES) in a follow-up code PR.` });
     }
-    if (!row.rarity) warnings.push({ code: "no_rarity", cardId: c.id, message: `"${name}" has no rarity.` });
+    if (!row.rarity) warnings.push({ code: "no_rarity", cardId: c.id, name, message: `"${name}" has no rarity.` });
     if (!data.legality) {
-      warnings.push({ code: "legality_defaulted", cardId: c.id, message: `"${name}" has no explicit legality — it freezes as Rotation (tournament-legal).` });
+      warnings.push({ code: "legality_defaulted", cardId: c.id, name, message: `"${name}" has no explicit legality — it freezes as Rotation (tournament-legal).` });
     }
     if (!cardRawText(data) && (data.cardType ?? []).some((t) => t === "GE" || t === "EE" || t === "Artifact" || t === "Dominant")) {
-      warnings.push({ code: "no_ability", cardId: c.id, message: `"${name}" has no special ability text.` });
+      warnings.push({ code: "no_ability", cardId: c.id, name, message: `"${name}" has no special ability text.` });
     }
   }
 
   if (rows.length === 0) {
     blockers.push({ code: "no_cards", message: "No releasable cards in this set." });
   }
+
+  // Promote freezes the final version, never the draft, so a draft that moved on after
+  // Mark final (or a card nobody marked final) is left behind without a word otherwise.
+  const face = (id: string | null) => (id ? versionsById.get(id) ?? null : null);
+  const drift = releaseDrift(
+    roster.map((r) => {
+      const c: any = byId.get(r.cardId);
+      return {
+        cardId: r.cardId,
+        title: r.title,
+        group: r.group,
+        draft: {
+          data: (c.working_snapshot ?? {}) as DesignCard,
+          finishedKey: (c.working_finished_key as string | null) ?? null,
+        },
+        approved: face(c.approved_version_id),
+        published: face(c.published_version_id),
+      };
+    }),
+    selection,
+  );
 
   return {
     setName: set.name,
@@ -311,6 +340,7 @@ async function buildReport(
     excludedPromoted,
     blockers,
     warnings,
+    drift,
     rows,
   };
 }
@@ -416,6 +446,54 @@ export async function applyRenameFix(
   if (app.error) return { ok: false, error: app.error.message };
   revalidatePath("/forge", "layout");
   return { ok: true };
+}
+
+export type ReleaseLatestResult =
+  | { ok: true; failures: { cardId: string; name: string; error: string }[] }
+  | { ok: false; error: string };
+
+// The preflight's fix for cards whose draft won't ship: release each card's current
+// draft and mark it final, by the same reopen → release → mark final path as the
+// rename fix. forge_publish_card mints nothing when the draft already matches the
+// live version (migration 127), so an unchanged card is only marked final. One card
+// at a time; a failure is recorded and the rest carry on.
+export async function releaseLatestAndMarkFinal(
+  setId: string, cardIds: string[],
+): Promise<ReleaseLatestResult> {
+  const ctx = await requireForgeSuperadmin();
+  if (!ctx) return { ok: false, error: "Not authorized" };
+  if (cardIds.length > 500) return { ok: false, error: "Too many cards" };
+
+  const { data: rows, error } = await ctx.supabase
+    .from("forge_cards")
+    .select("id, title, status")
+    .eq("set_id", setId)
+    .in("id", cardIds);
+  if (error) return { ok: false, error: "Could not read the cards" };
+  const byId = new Map((rows ?? []).map((r: any) => [r.id as string, r]));
+
+  const rpc = async (fn: string, args: Record<string, unknown>) =>
+    (await ctx.supabase.rpc(fn, args)).error?.message ?? null;
+
+  const failures: { cardId: string; name: string; error: string }[] = [];
+  for (const cardId of cardIds) {
+    const card: any = byId.get(cardId);
+    if (!card) {
+      failures.push({ cardId, name: cardId, error: "not in this set" });
+      continue;
+    }
+    const wasFinal = card.status === "approved";
+    let err = wasFinal ? await rpc("forge_unapprove_card", { p_card_id: cardId }) : null;
+    if (!err) {
+      err = await rpc("forge_publish_card", { p_card_id: cardId, p_note: "Released from the Promote page" });
+      // Don't leave a final card reopened because its draft couldn't be released.
+      if (err && wasFinal) await rpc("forge_approve_card", { p_card_id: cardId });
+    }
+    if (!err) err = await rpc("forge_approve_card", { p_card_id: cardId });
+    if (err) failures.push({ cardId, name: (card.title as string | null) ?? "Untitled", error: err });
+  }
+  revalidatePath("/forge", "layout");
+  return { ok: true, failures };
 }
 
 // ---------------------------------------------------------------------------
