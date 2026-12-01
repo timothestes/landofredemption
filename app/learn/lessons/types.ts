@@ -221,6 +221,15 @@ export interface AllowedMenuItem {
    * step (a lesson test checks), and the script's idea of the deck drops them.
    */
   discards?: CardRef[];
+  /**
+   * `ability`, for a card whose ability searches the far seat's deck
+   * (Samuel's): the card it takes and where it goes. It must be in that
+   * seat's deck at this step and fit the ability's filter (a lesson test
+   * checks), and the script's idea of that deck drops it. The search shuffles
+   * their deck; the next step, which must be a `say` step, puts it back in
+   * written order without a word.
+   */
+  search?: { card: CardRef; to: ZoneRef };
 }
 
 /** Everything a `do` step switches on. Anything not listed stays off. */

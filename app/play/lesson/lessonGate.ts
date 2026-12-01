@@ -85,6 +85,11 @@ export interface LessonGate {
    *  given up. A pick of any other is refused as a 'card' with that card's
    *  id. Absent: any soul. */
   souls?: readonly string[];
+  /** A card's ability searches the far seat's deck (Samuel's): the card it
+   *  takes (its move is in `moves`), while that card is still in the deck.
+   *  Only then may a look through that deck be asked for, and the look is
+   *  not closed until the card is out. Absent: no search. */
+  search?: string;
   /** The line for the banner along the top of the battle zone, in place of
    *  the table's own ("Initiative: …"), which goes by the numbers alone.
    *  Absent or empty: the table's line. */
@@ -190,6 +195,12 @@ function judgeControl(gate: LessonGate, control: LessonControl): GateVerdict {
  * deck: no other request, and the request is closed without shuffling their
  * deck.
  */
+/** The card the step's search takes is still in the far seat's deck. */
+function searchCardInFarDeck(gate: LessonGate, view: GateTableView): boolean {
+  const c = gate.search ? view.findCard(gate.search) : undefined;
+  return !!c && c.zone === 'deck' && c.ownerSeat !== view.mySeat;
+}
+
 function judgeAbilityRequest(gate: LessonGate, name: string, args: readonly unknown[]): GateVerdict {
   const abilityOpen = (gate.menus ?? []).some((m) => m.items.includes('ability'));
   const fits = name === 'requestOpponentAction' ? args[0] === 'discard_deck_top' : args[1] !== true;
@@ -292,8 +303,26 @@ export function judgeGatedCall(
       if (r?.zone === 'action-priority' && r.status === 'approved') {
         return r.requesterSeat === view.mySeat ? ALLOW : { allowed: false, denied: null };
       }
+      // The learner's own look through the far seat's deck (Samuel's
+      // search): it stays open, without a word, while the card the step
+      // wants is still in that deck; the table closes it once the card is out.
+      if (r?.zone === 'deck' && r.action === '' && r.requesterSeat === view.mySeat) {
+        return searchCardInFarDeck(gate, view) ? { allowed: false, denied: null } : ALLOW;
+      }
       return judgeAbilityRequest(gate, name, args);
     }
+
+    case 'requestZoneSearch': {
+      // (zone): a look through the far seat's deck, only for an ability whose
+      // search the step opens (its move takes a card out of that deck).
+      const search = (gate.menus ?? []).some((m) => m.items.includes('ability')) && searchCardInFarDeck(gate, view);
+      return args[0] === 'deck' && search ? ALLOW : { allowed: false, denied: { kind: 'action', detail: name } };
+    }
+
+    case 'moveOpponentCard':
+      // (requestId, cardInstanceId, toZone, posX, posY, newOwnerId): a card
+      // taken from the far seat's deck in the search window, judged as a move.
+      return judgeMove(gate, view, String(args[1]), String(args[2]), String(args[5] ?? ''));
 
     case 'requestOpponentAction':
       return judgeAbilityRequest(gate, name, args);

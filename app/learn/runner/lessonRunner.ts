@@ -221,6 +221,9 @@ export interface LessonGate {
   notes: Array<{ cardId: string; text: string }>;
   /** The souls the soul chooser may give up. Absent: any. */
   souls?: string[];
+  /** A card's ability searches the far seat's deck (Samuel's): the card it
+   *  takes, while it is still in that deck. Its move is in `moves`. */
+  search?: string;
 }
 
 export const EMPTY_GATE: LessonGate = { moves: [], controls: [], menus: [], notes: [] };
@@ -424,7 +427,9 @@ function takenFromDecks(step: Step | undefined): Array<{ seat: Seat; names: Set<
   const lots =
     step.kind === 'opponent'
       ? step.actions.flatMap((a) => (a.type === 'fromDeck' ? [a.cards] : a.type === 'soulFromDeck' ? [[a.card]] : []))
-      : step.kind === 'do' ? (step.allow.menu ?? []).flatMap((m) => (m.item === 'ability' && m.discards ? [m.discards] : []))
+      : step.kind === 'do'
+        ? (step.allow.menu ?? []).flatMap((m) =>
+            m.item !== 'ability' ? [] : [...(m.discards ? [m.discards] : []), ...(m.search ? [[m.search.card]] : [])])
       : [];
   const taken: Array<{ seat: Seat; names: Set<string> }> = [];
   for (const lot of lots) {
@@ -883,6 +888,7 @@ function buildGate(step: DoStep, cards: CardIndex): LessonGate {
   }
   const menus: LessonGate['menus'] = [];
   const notes: LessonGate['notes'] = [];
+  let search: string | undefined;
   for (const m of step.allow.menu ?? []) {
     const c = cards.get(refKey(m.card.seat, m.card.name));
     if (!isAt(c, m.from)) continue;
@@ -896,8 +902,17 @@ function buildGate(step: DoStep, cards: CardIndex): LessonGate {
       const d = cards.get(refKey(ref.seat, ref.name));
       if (isAt(d, { zone: 'deck', seat: ref.seat })) moves.push({ cardId: d.id, cardName: d.name, to: [{ zone: 'discard', seat: ref.seat }] });
     }
+    // A search of the far seat's deck: the one card it takes, as a move while
+    // it is still there. The card is named for the whole step: once it is out
+    // of the deck, the table closes the search (and shuffles their deck).
+    if (m.item === 'ability' && m.search) {
+      const s = cards.get(refKey(m.search.card.seat, m.search.card.name));
+      if (s) search = s.id;
+      if (isAt(s, { zone: 'deck', seat: m.search.card.seat })) moves.push({ cardId: s.id, cardName: s.name, to: [m.search.to] });
+    }
   }
   const gate: LessonGate = { moves, controls: [...(step.allow.controls ?? [])], menus, notes };
+  if (search) gate.search = search;
   if (step.allow.souls) {
     gate.souls = step.allow.souls.flatMap((ref) => {
       const c = cards.get(refKey(ref.seat, ref.name));

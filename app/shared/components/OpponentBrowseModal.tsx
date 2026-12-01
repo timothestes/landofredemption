@@ -12,6 +12,7 @@ import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import { getCardImageUrl, CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/cardImageUrl';
 import { useDraggableModal } from '@/app/shared/hooks/useDraggableModal';
 import { DraggableTitleBar } from './DraggableTitleBar';
+import { DeckFilterBar, DeckPlaceBar, type DeckCardFilter, type DeckPlace } from './DeckFilterBar';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
 import { isOnScrollbar } from '@/app/shared/utils/scrollbarHit';
 
@@ -124,6 +125,15 @@ interface OpponentBrowseModalProps {
   onStartMultiDrag?: (cards: { card: GameCard; imageUrl: string }[], e: React.PointerEvent) => void;
   didDragRef?: React.MutableRefObject<boolean>;
   isDragActive?: boolean;
+  /** A search ability's filter (Samuel's "a Lost Soul"): the grid opens
+   *  narrowed to the cards it may take, with a bar to show them all. */
+  filter?: DeckCardFilter;
+  /** What the search plays: pick one card that fits, then this button. */
+  place?: DeckPlace;
+  /** A lesson's search: the table closes it once the card is out of the deck
+   *  (the close also shuffles), so the window never closes itself. No X, no
+   *  Escape or outside-press close, no close after a drag, no shuffle box. */
+  lessonSearch?: boolean;
 }
 
 const SEARCH_FIELDS: { id: string; label: string }[] = [
@@ -162,7 +172,13 @@ export function OpponentBrowseModal({
   onStartMultiDrag,
   didDragRef,
   isDragActive,
+  filter,
+  place,
+  lessonSearch = false,
 }: OpponentBrowseModalProps) {
+  const lessonSearchRef = useRef(lessonSearch);
+  lessonSearchRef.current = lessonSearch;
+  const [filterOn, setFilterOn] = useState(true);
   const { dragHandleProps, modalStyle } = useDraggableModal();
   const isTouchModal = useInputMode() === 'touch';
   // Touch has no clicks, hovers or right-clicks — say what actually works.
@@ -230,9 +246,10 @@ export function OpponentBrowseModal({
     return true;
   };
 
+  const pool = filter && filterOn ? sortedCards.filter(filter.matches) : sortedCards;
   const filtered = search
-    ? sortedCards.filter(c => matchesSearch(c, search))
-    : sortedCards;
+    ? pool.filter(c => matchesSearch(c, search))
+    : pool;
 
   // Complete the search, reporting whether the requester chose to shuffle the
   // target's deck — so the backend can log "(and chose not to shuffle it)".
@@ -255,7 +272,7 @@ export function OpponentBrowseModal({
     if (prevDragActive.current && !isDragActive) {
       dragEndTimeRef.current = Date.now();
       setSelectedIds(new Set());
-      if (!leaveOpenRef.current) {
+      if (!leaveOpenRef.current && !lessonSearchRef.current) {
         handleCloseRef.current();
       }
       if (didDragRef) didDragRef.current = false;
@@ -268,7 +285,7 @@ export function OpponentBrowseModal({
       if (e.key === 'Escape') {
         if (selectedIds.size > 0) {
           setSelectedIds(new Set());
-        } else {
+        } else if (!lessonSearchRef.current) {
           handleClose();
         }
       }
@@ -290,7 +307,7 @@ export function OpponentBrowseModal({
     const handleMouseDown = (e: MouseEvent) => {
       if (isInside(e.target)) return;
       setContextCard(null);
-      if (isPrimaryPointer(e) && !didDragRef?.current && Date.now() - dragEndTimeRef.current > 300) {
+      if (isPrimaryPointer(e) && !didDragRef?.current && Date.now() - dragEndTimeRef.current > 300 && !lessonSearchRef.current) {
         handleClose();
       }
     };
@@ -476,6 +493,8 @@ export function OpponentBrowseModal({
     >
       <div
         ref={modalBoxRef}
+        // The lesson tutor keeps clear of this window and rings cards in it.
+        data-lesson-window
         onClick={() => setContextCard(null)}
         onPointerDown={handleContentPointerDown}
         style={{
@@ -500,7 +519,7 @@ export function OpponentBrowseModal({
           dragHandleProps={dragHandleProps}
           title={`${zoneName} (${cards.length})`}
           bottomGap={12}
-          onClose={handleClose}
+          onClose={lessonSearch ? undefined : handleClose}
         >
           {selectedIds.size > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -663,7 +682,7 @@ export function OpponentBrowseModal({
               />
               Leave open
             </label>
-            {isDeck && (
+            {isDeck && !lessonSearch && (
               <label
                 style={{
                   display: 'flex',
@@ -706,11 +725,30 @@ export function OpponentBrowseModal({
           </div>
         </div>
 
+        {/* A search ability's filter, and what it plays */}
+        {filter && (
+          <DeckFilterBar
+            label={filter.label}
+            shown={pool.length}
+            total={sortedCards.length}
+            filterOn={filterOn}
+            onToggle={() => setFilterOn(v => !v)}
+          />
+        )}
+        {place && filter && (
+          <DeckPlaceBar
+            place={place}
+            selected={sortedCards.filter(c => selectedIds.has(c.instanceId))}
+            fits={filter.matches}
+            onDone={lessonSearch ? () => setSelectedIds(new Set()) : handleClose}
+          />
+        )}
+
         {/* Card grid — scrollable */}
         <div ref={scrollContainerRef} style={{ overflow: 'auto', flex: 1, minHeight: 0 }}>
           {filtered.length === 0 ? (
             <p style={{ color: 'var(--gf-text-dim)', fontStyle: 'italic', textAlign: 'center', padding: 20 }}>
-              {search ? 'No cards match your search' : 'No cards in this zone'}
+              {search ? 'No cards match your search' : filter && filterOn && sortedCards.length > 0 ? `No cards match ${filter.label}` : 'No cards in this zone'}
             </p>
           ) : (
             <div
@@ -731,6 +769,7 @@ export function OpponentBrowseModal({
                     key={card.instanceId}
                     ref={(el) => registerCardEl(card.instanceId, el)}
                     data-card-id={card.instanceId}
+                    data-lesson-card={card.instanceId}
                     style={{ position: 'relative', cursor: 'grab' }}
                     onContextMenu={(e) => handleCardContextMenu(card, e)}
                     onTouchStart={(e) => beginCardPress(cardPressRef, e, (px, py) => openCardMenu(card, px, py))}

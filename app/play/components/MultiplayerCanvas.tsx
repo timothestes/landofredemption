@@ -39,6 +39,7 @@ import {
   type LessonGate,
   type LessonSeat,
 } from '../lesson/lessonGate';
+import { shouldAutoCloseSearch } from '../lesson/searchClose';
 import { useGatedGameState } from '../lesson/useGatedGameState';
 import type { LessonCanvasHandle, LessonRect } from '../lesson/lessonCanvasHandle';
 import { DeckShuffleEffect, DeckStackUnderlay } from '../../shared/components/DeckStack';
@@ -1804,6 +1805,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // Dreamer) — narrows the window to the cards it can take. Null when the
   // player opened the search from the deck menu.
   const [deckSearchAbility, setDeckSearchAbility] = useState<Extract<CardAbility, { type: 'search_deck' }> | null>(null);
+  // A search of the far seat's deck (Samuel's), from the card menu: narrows
+  // their deck window once the look is approved.
+  const [opponentSearch, setOpponentSearch] = useState<Extract<CardAbility, { type: 'search_opponent_deck' }> | null>(null);
   // The card whose equip ability opened Search Deck or your Reserve / Discard
   // ("equip a gold weapon from deck") — see equipOffer.
   const [equipSourceId, setEquipSourceId] = useState<string | null>(null);
@@ -2491,6 +2495,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           : ability.position === 'bottom' ? 'reveal_deck_bottom'
           : 'reveal_deck_random';
         requestOpponentAction(action, JSON.stringify({ count: ability.count }));
+        return;
+      }
+      if (ability?.type === 'search_opponent_deck') {
+        // Samuel: ask to look through the far seat's deck (their consent in a
+        // game between two people; at once in a lesson). Their deck window
+        // then opens narrowed to what the ability may take, with a button
+        // that plays the picked card where the ability says.
+        setOpponentSearch(ability);
+        if (!isSolo) showGameToast("Asking your opponent to look through their deck…");
+        requestZoneSearch('deck');
         return;
       }
       if (ability?.type === 'discard_opponent_deck') {
@@ -3829,6 +3843,53 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       showGameToast(passed ? 'Opponent passed initiative to you' : 'Initiative granted');
     }
   }, [approvedSearchRequest, completeZoneSearch]);
+
+  // A lesson's search of the far seat's deck (Samuel's): the window never
+  // closes itself, because a move call only sends the request and a close in
+  // the same tick would find the card still in their deck. Once the table
+  // shows the card out of the deck, the look is closed here, with the shuffle
+  // every search ends with. Once per request; never outside a lesson.
+  const autoClosedSearchRef = useRef<string | null>(null);
+  const lessonSearchCardZone = useMemo(() => {
+    const id = lessonGate?.search;
+    if (!id) return undefined;
+    for (const byZone of [opponentCards, myCards]) {
+      for (const [zone, zoneCards] of Object.entries(byZone)) {
+        if ((zoneCards as CardInstance[]).some((c) => String(c.id) === id)) return zone;
+      }
+    }
+    return undefined;
+  }, [lessonGate?.search, opponentCards, myCards]);
+  useEffect(() => {
+    const req = approvedSearchRequest;
+    const close = shouldAutoCloseSearch({
+      gate: lessonGate,
+      request: req ? {
+        id: String(req.id),
+        zone: req.zone,
+        action: req.action,
+        status: req.status,
+        requesterIsMe: req.requesterId === gameState.myPlayer?.id,
+      } : null,
+      searchCardZone: lessonSearchCardZone,
+      closedId: autoClosedSearchRef.current,
+    });
+    if (!close || !req) return;
+    autoClosedSearchRef.current = String(req.id);
+    completeZoneSearch(BigInt(req.id), true);
+  }, [approvedSearchRequest, lessonGate, lessonSearchCardZone, completeZoneSearch, gameState.myPlayer?.id]);
+
+  // The remembered search ability is dropped once its look through their deck
+  // has come and gone (closed, or refused), so a later plain look is not narrowed.
+  const opponentSearchSeenRef = useRef(false);
+  const myDeckLookOpen = zoneSearchRequests.some(
+    (r: any) => r.zone === 'deck' && !r.action && r.requesterId === gameState.myPlayer?.id,
+  );
+  useEffect(() => {
+    if (!opponentSearch) { opponentSearchSeenRef.current = false; return; }
+    if (myDeckLookOpen) opponentSearchSeenRef.current = true;
+    else if (opponentSearchSeenRef.current) setOpponentSearch(null);
+  }, [opponentSearch, myDeckLookOpen]);
 
   // Dispatch approved opponent-action requests — fires the appropriate reducer
   // client-side, then completes the request so the row is cleaned up.
@@ -10973,9 +11034,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           card={contextMenu.card}
           x={contextMenu.x}
           y={contextMenu.y}
-          // Not carried out by this table yet: the lessons' search of the
-          // opponent's deck is wired by the next change.
-          hiddenAbilityTypes={['search_opponent_deck']}
           actions={{ ...multiplayerActions, ...(sharedSoulActions ?? {}) }}
           isHandRevealed={gameState.myPlayer?.handRevealed ?? false}
           opponentHandRevealed={opponentHandRevealed}
@@ -11634,10 +11692,31 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       {approvedSearchRequest && !approvedSearchRequest.action && approvedSearchRequest.zone !== 'hand-reveal' && approvedSearchRequest.zone !== 'action-priority' && approvedSearchRequest.zone !== 'initiative' && (() => {
         const zoneCards = (opponentCards[approvedSearchRequest.zone] ?? [])
           .map((c: CardInstance) => adaptCard(c, 'player2'));
+        // A search ability's look through their deck (Samuel's): from the card
+        // menu, or, in a lesson after a reload, from the step's own search.
+        const lessonSource = lessonGate?.search
+          ? findAnyCardById(lessonGate.menus?.find((m) => m.items.includes('ability'))?.cardId ?? '')
+          : undefined;
+        const search = approvedSearchRequest.zone !== 'deck' ? null
+          : opponentSearch ?? (lessonSource
+            ? getEffectiveAbilities({ cardName: resolveForgeCardName(lessonSource, forgeResolver), imitatingName: lessonSource.imitatingName })
+                .find((a): a is Extract<CardAbility, { type: 'search_opponent_deck' }> => a.type === 'search_opponent_deck') ?? null
+            : null);
+        const reqIdForPlace = BigInt(approvedSearchRequest.id);
         return (
           <OpponentBrowseModal
             zoneName={approvedSearchRequest.zone}
             cards={zoneCards}
+            filter={search ? deckCardFilter(search) : undefined}
+            place={search ? {
+              target: search.target,
+              label: 'Play to their Land of Bondage',
+              onPlace: (cardId) => {
+                recordOpponentCardUndo(cardId, search.to);
+                moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
+              },
+            } : undefined}
+            lessonSearch={!!search && !!lessonGate?.search}
             onMoveCard={(cardId, action) => {
               const reqId = BigInt(approvedSearchRequest.id);
               const destZone = action === 'discard' ? 'discard' : action === 'banish' ? 'banish' : 'deck';

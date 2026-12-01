@@ -690,6 +690,9 @@ export default function TutorBubble({
       ref={ref}
       role="status"
       data-lesson-bubble={placement?.spot ?? ''}
+      // A press on the balloon (Back, Next, or skipping his typing) is not a
+      // press outside a window the lesson has open.
+      data-modal-keep-open
       onClick={done ? undefined : finish}
       style={{
         ...speechRow(compact, side),

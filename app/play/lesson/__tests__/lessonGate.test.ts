@@ -301,6 +301,54 @@ describe('action priority', () => {
   });
 });
 
+describe("a card's ability that searches the far seat's deck (Samuel's)", () => {
+  // Card 4 is Samuel, in battle. 5 is Lost Boy in their deck; 6 another card
+  // there. Request 41 is the learner's look through their deck.
+  const deckCards: Record<string, { zone: string; ownerSeat: 0 | 1 }> = {
+    ...cards,
+    '5': { zone: 'deck', ownerSeat: 1 },
+    '6': { zone: 'deck', ownerSeat: 1 },
+  };
+  const look = { zone: 'deck', action: '', status: 'approved', requesterSeat: 0 as const, targetSeat: 1 as const };
+  const v = view({ findCard: (id) => deckCards[id], findRequest: (id) => (id === '41' ? look : undefined) });
+  const searchGate = gate({
+    moves: [{ cardId: '5', to: [{ zone: 'land-of-bondage', seat: 1 }] }],
+    menus: [{ cardId: '4', items: ['ability'] }],
+    search: '5',
+  });
+
+  it('lets the ability ask to look through their deck, and nothing else', () => {
+    expect(judgeGatedCall(searchGate, 'requestZoneSearch', ['deck'], v).allowed).toBe(true);
+    expect(denied(judgeGatedCall(searchGate, 'requestZoneSearch', ['hand'], v)))
+      .toEqual({ kind: 'action', detail: 'requestZoneSearch' });
+    // No search move: the ability menu of another kind (lesson 3's discard).
+    const discardGate = gate({ menus: [{ cardId: '4', items: ['ability'] }] });
+    expect(judgeGatedCall(discardGate, 'requestZoneSearch', ['deck'], v).allowed).toBe(false);
+  });
+
+  it('judges a card taken from their deck as a move', () => {
+    expect(judgeGatedCall(searchGate, 'moveOpponentCard', [41n, 5n, 'land-of-bondage', '', '', ''], v).allowed).toBe(true);
+    expect(denied(judgeGatedCall(searchGate, 'moveOpponentCard', [41n, 6n, 'land-of-bondage', '', '', ''], v)))
+      .toEqual({ kind: 'card', cardId: '6' });
+    expect(denied(judgeGatedCall(searchGate, 'moveOpponentCard', [41n, 5n, 'land-of-bondage', '', '', '10'], v)))
+      .toEqual({ kind: 'drop', cardId: '5', zone: 'land-of-bondage', seat: 0 });
+    expect(denied(judgeGatedCall(searchGate, 'moveOpponentCard', [41n, 5n, 'discard', '', '', ''], v)))
+      .toEqual({ kind: 'drop', cardId: '5', zone: 'discard', seat: 1 });
+  });
+
+  it('keeps the look open, without a word, until the card is taken; then closes it', () => {
+    expect(denied(judgeGatedCall(searchGate, 'completeZoneSearch', [41n, true], v))).toBeNull();
+    const placed: Record<string, { zone: string; ownerSeat: 0 | 1 }> = { ...deckCards, '5': { zone: 'land-of-bondage', ownerSeat: 1 } };
+    const after = view({ findCard: (id) => placed[id], findRequest: (id) => (id === '41' ? look : undefined) });
+    // The step's move is gone once the card has left the deck.
+    expect(judgeGatedCall(gate({ menus: [{ cardId: '4', items: ['ability'] }] }), 'completeZoneSearch', [41n, true], after).allowed).toBe(true);
+  });
+
+  it("refuses the window's Shuffle into Deck", () => {
+    expect(judgeGatedCall(searchGate, 'shuffleOpponentDeck', [41n], v).allowed).toBe(false);
+  });
+});
+
 describe('gateActions', () => {
   it('calls through when allowed, and tells onDenied when not', () => {
     const endTurn = vi.fn();

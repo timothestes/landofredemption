@@ -11,6 +11,7 @@ import {
   runLesson,
   startProgress,
   type LessonGate,
+  type LessonProgress,
   type RunnerOutput,
 } from '../lessonRunner';
 import { characterUnder, enhancementPlace, freeBattleSlot } from '../battleSlots';
@@ -28,6 +29,8 @@ export interface PlayOptions {
   fumble?: (out: RunnerOutput) => void | Promise<void>;
   /** Make the first move an optional `do` step allows, instead of choosing Next. */
   takeOptional?: boolean;
+  /** Carry on from here instead of the start (a test that stopped part-way). */
+  start?: LessonProgress;
 }
 
 const isCharacter = (c: ModelCard) => c.def.type === 'Hero' || c.def.type === 'Evil Character';
@@ -115,7 +118,7 @@ export async function playLesson(
   const reducers = options.reducers ?? model;
   const trace: RunnerOutput[] = [];
   const fumbled = new Set<string | null>();
-  let progress = startProgress();
+  let progress = options.start ?? startProgress();
 
   for (let i = 0; i < 2000; i++) {
     // The learner's client closes the learner's own granted ask for priority

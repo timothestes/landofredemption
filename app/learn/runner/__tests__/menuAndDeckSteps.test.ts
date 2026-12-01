@@ -339,3 +339,58 @@ describe("a card's own ability, chosen from its menu", () => {
     expect([next1, next2].map((r) => at(model, r).zone)).toEqual(['discard', 'discard']);
   });
 });
+
+describe("a card's ability that searches the far seat's deck (Samuel's)", () => {
+  // In place of the script's discards, the learner uses Tall's ability to take
+  // Next Two from the middle of their deck into their Land of Bondage. The
+  // search shuffles their deck as it closes.
+  const theirBondage = { zone: 'land-of-bondage', seat: 1 } as const;
+  // The step after a search is a `say` step: there the runner puts the
+  // shuffled deck back without a word (on a `do` step a repair is a miss).
+  const searching: Lesson = {
+    ...lesson,
+    steps: lesson.steps.flatMap((s): Step[] => (s.id !== 'discard-two' ? [s] : [
+      {
+        id: 'discard-two',
+        kind: 'do',
+        bubble: { text: "Use Tall's ability.", mood: 'question', pointAt: { kind: 'card', card: tall }, hint: 'card-menu' },
+        allow: { menu: [{ card: tall, from: { zone: 'battle', seat: 0 }, item: 'ability', search: { card: next2, to: theirBondage } }] },
+        expect: [
+          { type: 'cardInZone', card: next2, zone: 'land-of-bondage', seat: 1 },
+          { type: 'request', zone: 'deck', from: 0, state: 'none' },
+        ],
+        notThatOne: ["Tall's ability."],
+      },
+      { id: 'search-rule', kind: 'say', bubbles: [{ text: 'Their deck was shuffled.', mood: 'happy' }] },
+    ])),
+  };
+  const markIndex = searching.steps.findIndex((s) => s.id === 'mark');
+
+  it('opens the menu for the ability, with the one move the search makes', async () => {
+    const { model, out } = await playTo(searching, 'discard-two');
+    expect(out.gate.menus).toEqual([{ cardId: at(model, tall).id, items: ['ability'] }]);
+    expect(out.gate.moves).toEqual([{ cardId: at(model, next2).id, cardName: 'Next Two', to: [theirBondage] }]);
+    expect(out.gate.search).toBe(at(model, next2).id);
+  });
+
+  it("drops the card from the script's deck", () => {
+    expect(expectedDeck(searching, markIndex, 1)).toEqual(['Next One', 'Deep', 'Benaiah']);
+  });
+
+  it('puts their shuffled deck back in written order on the next step, without a word', async () => {
+    const { model, out: there } = await playTo(searching, 'discard-two');
+    await model.moveCard(at(model, next2).id, 'land-of-bondage', '', '', 1);
+    // The search closes with a shuffle: Deep comes to the top.
+    await model.moveCardToTopOfDeck(at(model, { seat: 1, name: 'Deep' }).id);
+    const { out, trace } = await playLesson(searching, model, { start: there.progress });
+    expect(out.status).toBe('complete');
+    const repairs = trace.filter((t) => t.next.kind === 'repair');
+    expect(repairs.length).toBeGreaterThan(0);
+    expect(repairs.map((t) => [t.stepId, t.next.kind === 'repair' && t.next.silent])).toEqual([['search-rule', true]]);
+    const deck = model.snapshot().cards
+      .filter((c) => c.zone === 'deck' && c.ownerSeat === 1)
+      .sort((a, b) => a.zoneIndex - b.zoneIndex)
+      .map((c) => c.name);
+    expect(deck).toEqual(expectedDeck(searching, markIndex, 1));
+  });
+});

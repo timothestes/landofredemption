@@ -549,6 +549,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       menus: gate?.menus ?? [],
       notes: gate?.notes ?? [],
       souls: gate?.souls,
+      search: gate?.search,
       battleBanner,
       onDenied,
     });
