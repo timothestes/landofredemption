@@ -48,10 +48,16 @@ describe('the teaching cards', () => {
     }
   });
 
+  // An enhancement may be all ability and no numbers (Sold into Egypt): the
+  // table counts blank numbers as 0. A blank one with no ability would be a
+  // card left half made.
   it('have numbers on every character and enhancement, and none elsewhere', () => {
     for (const c of cards) {
-      const numbered = c.type === 'Hero' || c.type === 'Evil Character' || c.type === 'GE' || c.type === 'EE';
-      expect(/^\d+$/.test(c.strength) && /^\d+$/.test(c.toughness), c.name).toBe(numbered);
+      const enhancement = c.type === 'GE' || c.type === 'EE';
+      const numbered = c.type === 'Hero' || c.type === 'Evil Character' || enhancement;
+      const hasNumbers = /^\d+$/.test(c.strength) && /^\d+$/.test(c.toughness);
+      const abilityOnly = enhancement && c.strength === '' && c.toughness === '' && c.ability.trim() !== '';
+      expect(hasNumbers || abilityOnly, c.name).toBe(numbered);
       expect(c.brigade !== '', c.name).toBe(numbered);
     }
   });

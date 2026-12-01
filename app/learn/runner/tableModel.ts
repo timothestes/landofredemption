@@ -9,6 +9,7 @@
 // Not used by the app. Keep it in step with the reducers it mirrors:
 // drawCardsForPlayer, move_card, enter_battle, resolve_battle, surrender_soul,
 // end_battle, runBattleAutoReturn, set_phase, end_turn / performTurnFlip,
+// spawn_lost_soul (a Lost Soul token in a Land of Bondage),
 // move_card_to_top_of_deck, set_note (with leavePlayFieldOverrides, which
 // drops a note when its card leaves play) and attach_card (a weapon on a
 // warrior, with the three places a weapon follows him: into battle, out of
@@ -19,6 +20,7 @@ import { makeFreeSpotAllocator } from '../../../spacetimedb/src/battlePlacement'
 import type { Lesson, LessonCard, Seat, TableSnapshot } from '../lessons/types';
 import { TURN_DRAW } from './lessonRunner';
 import type { LessonReducers } from './opponentDriver';
+import { SOUL_TOKEN_NAME, numberRepeatedNames } from './repeatedNames';
 
 export interface ModelCard {
   id: string;
@@ -87,6 +89,8 @@ export function createTableModel(lesson: Lesson): TableModel {
   // In a lesson the "seat in hand" never leaves the learner, so reducers with
   // no seat hint (move_card, draws) act as the learner.
   const actor = lesson.learnerSeat;
+  // Tokens are made after the deal, so their ids count up from past every dealt card's.
+  let nextTokenId = 900000;
 
   const inZone = (seat: Seat, zone: string) =>
     all.filter((c) => c.ownerSeat === seat && c.zone === zone).sort((a, b) => a.zoneIndex - b.zoneIndex);
@@ -262,7 +266,8 @@ export function createTableModel(lesson: Lesson): TableModel {
 
   return {
     snapshot: () => ({
-      cards: all.map((c) => ({
+      // Tokens share one name; the lesson tells them apart by number.
+      cards: numberRepeatedNames(all.map((c) => ({
         id: c.id,
         name: c.def.name,
         homeSeat: c.homeSeat,
@@ -276,7 +281,7 @@ export function createTableModel(lesson: Lesson): TableModel {
         originPosX: c.originPosX === '' ? null : parseFloat(c.originPosX),
         originPosY: c.originPosY === '' ? null : parseFloat(c.originPosY),
         attachedTo: c.attachedTo,
-      })),
+      }))),
       turnSeat,
       phase,
       battleState,
@@ -415,6 +420,19 @@ export function createTableModel(lesson: Lesson): TableModel {
       card.attachedTo = '';
       for (const accessory of attachedTo(card.id)) accessory.attachedTo = '';
       if (from.zone === 'hand' || from.zone === 'land-of-bondage') compact(from.owner, from.zone);
+    },
+
+    // spawn_lost_soul: a token Lost Soul at the end of the seat's Land of Bondage.
+    async spawnLostSoul(seat) {
+      const def: LessonCard = {
+        key: 'soul-token', name: SOUL_TOKEN_NAME, type: 'Lost Soul', brigade: '', strength: '', toughness: '',
+        alignment: 'Neutral', reference: '', ability: '', identifier: '', cardSet: '', cardImgFile: '',
+      };
+      all.push({
+        id: String(nextTokenId++), def, homeSeat: seat, ownerSeat: seat,
+        zone: 'land-of-bondage', zoneIndex: inZone(seat, 'land-of-bondage').length,
+        posX: '', posY: '', originZone: '', originPosX: '', originPosY: '', notes: '', attachedTo: '',
+      });
     },
 
     // set_note: any card in the game, by either seat.

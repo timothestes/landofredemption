@@ -31,6 +31,7 @@ import {
 } from '../../shared/components/GameCardNode';
 import {
   gateAllowsControl,
+  gateAllowsSoul,
   gateAllowsMove,
   gateAllowsPickup,
   gateMenuItems,
@@ -10903,9 +10904,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           onSurrenderSoul={gameState.surrenderSoul}
           // Lesson gate: a pick the gate refuses is never sent, so the chooser
           // must not lock itself waiting on it.
-          canPickSoul={lessonGate ? () => {
-            if (gateAllowsControl(lessonGate, 'soul-chooser')) return true;
-            lessonDeny({ kind: 'control', control: 'soul-chooser' });
+          canPickSoul={lessonGate ? (cardId: bigint) => {
+            if (gateAllowsSoul(lessonGate, String(cardId))) return true;
+            // A soul the step does not offer (one protected from the
+            // rescuer): the card goes along, so the tutor can answer it.
+            lessonDeny(gateAllowsControl(lessonGate, 'soul-chooser')
+              ? { kind: 'card', cardId: String(cardId), detail: 'soul' }
+              : { kind: 'control', control: 'soul-chooser' });
             return false;
           } : undefined}
           holdPhase={gameState.holdPhase}

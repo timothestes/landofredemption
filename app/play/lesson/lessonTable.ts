@@ -1,6 +1,7 @@
 // A plain snapshot of a lesson table, read from one render's game state so
 // every row in it comes from the same moment of the client cache.
 
+import { numberRepeatedNames } from '@/app/learn/runner/repeatedNames';
 import type { LessonSeat } from './lessonGate';
 
 export interface LessonTableCard {
@@ -114,7 +115,8 @@ export function readLessonTable(state: TableStateLike, battleCardRelW = 0): Less
 
   const battleState = game.battleState === 'active' || game.battleState === 'awaiting-soul' ? game.battleState : '';
   return {
-    cards,
+    // Tokens share one name; the lesson tells them apart by number.
+    cards: numberRepeatedNames(cards),
     turnSeat: toSeat(game.currentTurn),
     turnNumber: Number(game.turnNumber),
     phase: game.currentPhase,

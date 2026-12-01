@@ -105,6 +105,10 @@ export const ESAU = card(N.ESAU);
 export const LABAN = card(N.LABAN);
 export const ESAUS_ANGER = card(N.ESAUS_ANGER);
 
+// Added for the fifth lesson: Lost Souls.
+export const HARVEST_TIME = card(N.HARVEST_TIME);
+export const SOLD_INTO_EGYPT = card(N.SOLD_INTO_EGYPT);
+
 // The game server recognises a Lost Soul by "lost soul" in its name, so every
 // Lost Soul's name must contain it. Names only need to be unique within one
 // seat's deck, so both decks use some of the same souls.
@@ -114,6 +118,11 @@ export const LOST_SOUL_CAPTIVE = card(N.LOST_SOUL_CAPTIVE);
 export const LOST_SOUL_WIDOW = card(N.LOST_SOUL_WIDOW);
 export const LOST_SOUL_LOST_BOY = card(N.LOST_SOUL_LOST_BOY);
 export const LOST_SOUL_SHEPHERDS = card(N.LOST_SOUL_SHEPHERDS);
+// Souls with abilities, for the fifth lesson.
+export const LOST_SOUL_NOT_BY_MIGHT = card(N.LOST_SOUL_NOT_BY_MIGHT);
+export const LOST_SOUL_HUNGRY = card(N.LOST_SOUL_HUNGRY);
+export const LOST_SOUL_ALONE = card(N.LOST_SOUL_ALONE);
+export const LOST_SOUL_HARDENED = card(N.LOST_SOUL_HARDENED);
 
 // --- The opponent's side: mighty men, with Philistines to block --------------
 

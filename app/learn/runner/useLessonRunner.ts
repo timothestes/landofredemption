@@ -123,7 +123,10 @@ async function actAsLearner(out: RunnerOutput, table: TableSnapshot, lesson: Les
     const top = deck.sort((a, b) => a.zoneIndex - b.zoneIndex)[0];
     if (top) await reducers.moveCard(top.id, 'hand', '', '', lesson.learnerSeat);
   } else if (control === 'soul-chooser') {
-    const soul = table.cards.find((c) => c.zone === 'land-of-bondage' && c.ownerSeat === lesson.learnerSeat);
+    // The first soul the gate offers, or else the first in the Land of Bondage.
+    const soul = out.gate.souls
+      ? table.cards.find((c) => c.id === out.gate.souls?.[0])
+      : table.cards.find((c) => c.zone === 'land-of-bondage' && c.ownerSeat === lesson.learnerSeat);
     if (soul) await reducers.surrenderSoul(soul.id);
   }
 }

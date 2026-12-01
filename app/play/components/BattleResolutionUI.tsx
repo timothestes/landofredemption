@@ -85,9 +85,9 @@ interface BattleResolutionUIProps {
   onEndBattle: () => void;
   onSurrenderSoul: (cardInstanceId: bigint) => void;
   /** Lesson games only: asked before a soul pick is sent. False means the
-   *  pick is not allowed right now, and the chooser stays ready for another
-   *  try instead of locking on a pick that was never sent. */
-  canPickSoul?: () => boolean;
+   *  pick is not allowed right now (or not this soul), and the chooser stays
+   *  ready for another try instead of locking on a pick that was never sent. */
+  canPickSoul?: (cardId: bigint) => boolean;
   /** Phase Stops: phase currently holding the turn ('' = no hold). end_battle/
    *  resolve_battle/surrender_soul are all hold-gated server-side for BOTH
    *  players (spec §5.4) — the conclude buttons below are disabled to match
@@ -231,7 +231,7 @@ function AwaitingSoulUI({
   pendingSoulId: bigint | null;
   setPendingSoulId: (id: bigint | null) => void;
   onSurrenderSoul: (cardInstanceId: bigint) => void;
-  canPickSoul?: () => boolean;
+  canPickSoul?: (cardId: bigint) => boolean;
   /** Bare dispatch (no confirm) — used by both the chooser's own "no souls
    *  left" button above and the non-chooser's escape-hatch button below. */
   onEndBattle: () => void;
@@ -276,7 +276,7 @@ function AwaitingSoulUI({
 
   const handlePick = (cardId: bigint) => {
     if (pendingSoulId !== null) return;
-    if (canPickSoul && !canPickSoul()) return;
+    if (canPickSoul && !canPickSoul(cardId)) return;
     setPendingSoulId(cardId);
     onSurrenderSoul(cardId);
   };

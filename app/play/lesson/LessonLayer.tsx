@@ -38,6 +38,7 @@ import {
   type SavedPosition,
 } from '@/app/learn/runner/lessonResume';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
+import { baseName } from '@/app/learn/runner/repeatedNames';
 import { lessonAfter, plannedAfter } from '@/app/learn/lessonList';
 import { LESSON_LIST, PLANNED_LIST } from '@/app/learn/lessons/registry';
 import { startLesson } from '@/app/learn/startLesson';
@@ -83,6 +84,9 @@ export interface LessonTableActions {
   /** Attaches a weapon to a warrior of the same seat (acts as their owner):
    *  the weapon joins him where he is and goes where he goes. */
   attachCard: (weaponId: string | bigint, warriorId: string | bigint) => Promise<void>;
+  /** Makes one Lost Soul token in that seat's Land of Bondage (spawn_lost_soul,
+   *  testament NT, sent with that seat's player id). */
+  spawnLostSoul: (seat: LessonSeat) => Promise<void>;
 }
 
 export interface LessonLayerProps {
@@ -537,6 +541,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       controls: gate?.controls ?? [],
       menus: gate?.menus ?? [],
       notes: gate?.notes ?? [],
+      souls: gate?.souls,
       battleBanner,
       onDenied,
     });
@@ -620,13 +625,21 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const occasion = `${drawnId}|${pastLine ? lineIndex : ''}`;
 
   const previewRef = pastLine ? pastLine.preview : tutor?.preview ?? null;
-  const previewCard = lesson && previewRef
+  const deckCard = lesson && previewRef
     ? lesson.seats[previewRef.seat].deck.find((c) => c.name === previewRef.name)
     : undefined;
-  const previewLine = previewCard ? occasion : '';
+  // A card in no deck (a Lost Soul token) is shown from its row on the table.
+  const tableRow = !deckCard && previewRef
+    ? [...Object.values(gameState.myCards), ...Object.values(gameState.opponentCards)]
+      .flat()
+      .find((row) => row.cardName === baseName(previewRef.name))
+    : undefined;
+  const previewName = deckCard?.name ?? tableRow?.cardName ?? '';
+  const previewImg = deckCard?.cardImgFile ?? tableRow?.cardImgFile ?? '';
+  const previewLine = previewName ? occasion : '';
   useEffect(() => {
-    if (previewCard) setPreviewCard({ cardName: previewCard.name, cardImgFile: previewCard.cardImgFile });
-  }, [previewLine, previewCard, setPreviewCard]);
+    if (previewName) setPreviewCard({ cardName: previewName, cardImgFile: previewImg });
+  }, [previewLine, previewName, previewImg, setPreviewCard]);
 
   // An earlier line's target is ringed again only when the line belongs to
   // the step the lesson is on: the table has moved on since older steps, and

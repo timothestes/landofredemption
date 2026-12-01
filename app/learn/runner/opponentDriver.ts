@@ -46,6 +46,8 @@ export interface LessonReducers {
   setNote(cardId: string, text: string): Promise<unknown>;
   /** Attaches a weapon to a warrior of the same seat, in the zone the warrior is in. */
   attachCard(weaponId: string, warriorId: string): Promise<unknown>;
+  /** Makes one Lost Soul token in that seat's Land of Bondage (spawn_lost_soul, testament NT). */
+  spawnLostSoul(seat: Seat): Promise<unknown>;
 }
 
 /** One opponent action, with its cards already looked up. */
@@ -66,6 +68,8 @@ export type DriverAction =
   | { type: 'fromDeck'; cardIds: string[]; toZone: 'hand' | 'discard'; seat: Seat }
   /** A card in play goes to the bottom of its owner's deck. */
   | { type: 'underdeck'; cardId: string }
+  /** Lost Soul tokens made in a seat's Land of Bondage, one call each. */
+  | { type: 'soulTokens'; seat: Seat; count: number }
   /** The opponent attacked and won. */
   | { type: 'claimBattle' }
   /** The opponent lost: as the attacker it ends the battle, as the defender it owes a soul. */
@@ -159,6 +163,8 @@ export function planAction(action: DriverAction): ReducerCall[] {
       return action.cardIds.map((id) => call('moveCard', id, action.toZone, '', '', action.seat));
     case 'underdeck':
       return [call('moveCardToBottomOfDeck', action.cardId)];
+    case 'soulTokens':
+      return Array.from({ length: action.count }, () => call('spawnLostSoul', action.seat));
     case 'claimBattle':
       return [call('resolveBattle')];
     case 'concedeBattle':

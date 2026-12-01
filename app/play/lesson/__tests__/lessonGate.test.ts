@@ -5,6 +5,7 @@ import {
   gateAllowsMove,
   gateAllowsPickup,
   gateMenuItems,
+  gateAllowsSoul,
   judgeGatedCall,
   type GateTableView,
   type LessonDenied,
@@ -232,6 +233,26 @@ describe('controls', () => {
     expect(judgeGatedCall(win, 'resolveBattle', [], defending).allowed).toBe(false);
     expect(judgeGatedCall(lost, 'resolveBattle', [], defending).allowed).toBe(true);
     expect(judgeGatedCall(lost, 'resolveBattle', [], attacking).allowed).toBe(false);
+  });
+});
+
+describe('a soul chooser limited to some souls', () => {
+  const souls = gate({ controls: ['soul-chooser'], souls: ['7'] });
+
+  it('lets through a pick of a soul the gate names', () => {
+    expect(judgeGatedCall(souls, 'surrenderSoul', [7n], view()).allowed).toBe(true);
+    expect(gateAllowsSoul(souls, '7')).toBe(true);
+  });
+
+  it('refuses any other soul, naming the card so the tutor can answer it', () => {
+    expect(denied(judgeGatedCall(souls, 'surrenderSoul', [8n], view()))).toEqual({ kind: 'card', cardId: '8', detail: 'soul' });
+    expect(gateAllowsSoul(souls, '8')).toBe(false);
+  });
+
+  it('allows any soul when the gate names none, and none while the chooser is off', () => {
+    expect(gateAllowsSoul(gate({ controls: ['soul-chooser'] }), '8')).toBe(true);
+    expect(gateAllowsSoul(gate({ souls: ['7'] }), '7')).toBe(false);
+    expect(denied(judgeGatedCall(gate({ souls: ['7'] }), 'surrenderSoul', [7n], view()))).toEqual({ kind: 'control', control: 'soul-chooser' });
   });
 });
 

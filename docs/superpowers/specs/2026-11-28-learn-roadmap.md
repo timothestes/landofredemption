@@ -20,7 +20,7 @@ The plan for every lesson after the first two, agreed with Tim (site owner) on 2
 | 2 | Banding and negate | Beginner | Built (`bandAndNegate/`) |
 | 3 | Interrupt and prevent | Beginner | Built (`interruptAndPrevent/`) |
 | 4 | Dominants | Beginner | Built (`dominants/`) |
-| 5 | Lost Souls | Beginner | Planned |
+| 5 | Lost Souls | Beginner | Built (`lostSouls/`) |
 | 6 | Protect | Intermediate | Planned |
 | 7 | Fortresses, Artifacts and the Reserve | Intermediate | Planned |
 | 8 | Picking your fight | Intermediate | Planned |
@@ -50,9 +50,10 @@ Built 2026-11-28 to its own design (`2026-11-28-learn-lesson-4-design.md`): Pill
 
 ### 5. Lost Souls (Beginner)
 Teaches: bringing Lost Souls out of a deck, guarding them from rescue, and souls with their own abilities.
-Cards: Samuel (play a Lost Soul from the opponent's deck), Wool Fleece (play a Lost Soul from a deck), Harvest Time (Lost Soul tokens); ability souls Lost Soul "Not by Might" (protected from Heroes with strength 7 or more; Enhancements count, so a Hero pushed to 7 mid-battle fails the rescue), Lost Soul "Hungry" (if put in play, may draw 1), Lost Soul "Alone" (protected from a lone Hero, so the learner must band).
+Cards: Samuel (play a Lost Soul from the opponent's deck), Wool Fleece (play a Lost Soul from a deck), Harvest Time (Lost Soul tokens); ability souls Lost Soul "Not by Might" (protected from Heroes with strength 7 or more; an enhancement does not raise a Hero's strength, REG 11.1 p. 105 and p. 113, so only an ability that increases strength could take a Hero to 7), Lost Soul "Hungry" (if put in play, may draw 1), Lost Soul "Alone" (protected from a lone Hero, so the learner must band).
 Removal: **capture** (Sold into Egypt: capture your own Hero to protect Lost Souls) and **convert** (Priests of Dagon).
 From lesson 4: Harvest Time, which the lesson table cannot act out until a script can create a Lost Soul token. Burial was taught in lesson 4 (turn 4, a lost battle with nothing to rescue); lesson 5 can bring it back as one way of guarding souls. Son of God rescues without a Hero or a battle, so a soul protected only from Heroes may be no guard against it; check the REG and say so in a line if it holds.
+Built 2026-11-30 to its own design (`2026-11-30-learn-lesson-5-design.md`, signed off by the adversarial reviewer in Tim's place): Samuel, Not by Might, Hungry, Alone (with a band), Sold into Egypt (capture), Harvest Time (tokens, made by the table's own `spawn_lost_soul`) and Hardened against Son of God; ends 4-1. Left out: **convert** (Priests of Dagon) is not placed in any lesson yet; Wool Fleece belongs to lesson 7; Burial was not brought back.
 
 ### 6. Protect (Intermediate)
 Teaches: protect from harm, protect from a kind of card or a lone Hero, and the ways around it: banding, "regardless of protect abilities", negating the protect.
