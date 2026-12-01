@@ -39,7 +39,7 @@ function totals(model: TableModel): string {
 const PRISONER = 'Lost Soul "Prisoner" [Isaiah 42:7]';
 const SHUT_DOOR = 'Lost Soul "Shut Door" [Luke 13:25]';
 const LEARNER_DECK_LEFT = ['Egyptian Soothsayers', "Samson's Strength", 'Egyptian Harvesters', 'Ruthless', PRISONER, SHUT_DOOR];
-const OPPONENT_DECK_LEFT = ['David', 'Elhanan', 'Lahmi', 'No Blacksmiths in Israel', 'Ishbibenob', "Esau's Anger"];
+const OPPONENT_DECK_LEFT = ['Moses', 'Jethro', 'Lahmi', 'No Blacksmiths in Israel', 'Ishbibenob', "Esau's Anger"];
 
 describe('dominants lesson: the whole script', () => {
   it('reaches the completion screen with four souls rescued', async () => {
@@ -112,7 +112,7 @@ describe('dominants lesson: the whole script', () => {
         }
         if (id === 'no-block-2') {
           expect(totals(model)).toBe('0/0 v 8/8');
-          // Pharaoh's Butler is the learner's only Evil Character in hand, and he cannot stop Abishai.
+          // Pharaoh's Butler is the learner's only Evil Character in hand, and he cannot stop Joshua.
           expect(held(model, LEARNER, 'Evil Character')).toEqual(["Pharaoh's Butler"]);
           expect(namesIn(model, 'territory', OPPONENT)).toEqual(['Laban']);
         }
@@ -124,8 +124,8 @@ describe('dominants lesson: the whole script', () => {
         if (id === 'their-chance-2') {
           // No interrupt or negate in their hand (nor anything else to play).
           expect([...held(model, OPPONENT, 'EE'), ...held(model, OPPONENT, 'GE')]).toEqual([]);
-          // Said while the discard waits: Abishai is their only character in battle, and not gone yet.
-          expect(namesIn(model, 'battle', OPPONENT)).toEqual(['Abishai']);
+          // Said while the discard waits: Joshua is their only character in battle, and not gone yet.
+          expect(namesIn(model, 'battle', OPPONENT)).toEqual(['Joshua']);
           expect(namesIn(model, 'territory', LEARNER)).toContain('Christian Martyr');
         }
         if (id === 'their-chance-3') {
@@ -165,7 +165,7 @@ describe('dominants lesson: the whole script', () => {
           // Ruthless is the learner's only evil enhancement.
           expect(held(model, LEARNER, 'EE')).toEqual(['Ruthless']);
           expect(held(model, LEARNER, 'Dominant').sort()).toEqual(['Burial', 'Son of God']);
-          // Royal Parade was the opponent's only good enhancement.
+          // Hands Held Up was the opponent's only good enhancement.
           expect(held(model, OPPONENT, 'GE')).toEqual([]);
         }
         if (id === 'numbers-ruthless') {
@@ -241,7 +241,7 @@ describe('dominants lesson: the whole script', () => {
     }
 
     expect(defeated).toEqual(['Esau', 'Tall Egyptian']);
-    expect(byAbility).toEqual(['Abishai', 'Laban', 'Jacob']);
+    expect(byAbility).toEqual(['Joshua', 'Laban', 'Jacob']);
 
     expect(namesIn(model, 'land-of-redemption', LEARNER)).toEqual([
       'Lost Soul "Widow" [I Kings 17:12]',
