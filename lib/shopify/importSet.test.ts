@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { planCard, listImportableSets, normalizeLedgerRow, disambiguatedTitles, type PlanContext, type LedgerRow } from './importSet';
 import { CARDS } from '@/lib/cards/generated/cardData';
+import { nameQualifier } from './productFromCard';
 
 const rr2Card = CARDS.find(c => c.set === 'RR2')!; // any Roots 2 card
 
@@ -90,6 +91,70 @@ describe('disambiguatedTitles', () => {
     expect(plan.title).toBe('Vultures (3 Birds) (EoT)');
     expect(plan.handle).toBe('vultures-3-birds-eot');
     expect(plan.plannedAction).toBe('create');
+  });
+});
+
+describe('import titles across the committed catalog', () => {
+  // Titled the way buildPlanContext does it. No set aliases: a title ends in
+  // the card's set code, as it does for any set without a set_aliases row
+  // (End of Times has none), and an alias is the same for a whole set.
+  const sets = [...new Set(CARDS.map((c) => c.set))];
+  const cardsOf = (set: string) => CARDS.filter((c) => c.set === set);
+  const titlesOf = (set: string) => {
+    const cards = cardsOf(set);
+    const c = ctx({ aliasMap: new Map(), titleOverrides: disambiguatedTitles(cards, new Map()) });
+    return cards.map((card) => planCard(card, c).title);
+  };
+
+  // The rule before nested brackets were handled, frozen: a trailing (..) or
+  // [..] was stripped only when it held no ")" or "]".
+  const oldBase = (name: string) => name.replace(/\s*[([][^)\]]*[)\]]\s*$/, '').trim();
+  const oldTitlesOf = (set: string) => {
+    const cards = cardsOf(set);
+    const plain = cards.map((c) => `${oldBase(c.name)} (${c.set})`);
+    const count = new Map<string, number>();
+    for (const t of plain) count.set(t, (count.get(t) ?? 0) + 1);
+    return cards.map((c, i) => {
+      const q = nameQualifier(c.name, c.set);
+      return count.get(plain[i])! > 1 && q ? `${oldBase(c.name)} (${q}) (${c.set})` : plain[i];
+    });
+  };
+
+  it('renames only titles that held a bracket (a rename hits a live product on update)', () => {
+    const changed: string[] = [];
+    for (const set of sets) {
+      const before = oldTitlesOf(set);
+      titlesOf(set).forEach((after, i) => {
+        if (after === before[i]) return;
+        expect(before[i]).toMatch(/[[\]]/);
+        changed.push(`${before[i]} → ${after}`);
+      });
+    }
+    expect(changed).toEqual([
+      'Lost Soul "Humble" [James 4:6 (Proverbs 3:34) - EoT] (EoT) → Lost Soul "Humble" (EoT)',
+    ]);
+  });
+
+  // Only RR2 and EoT have gone through this importer (ledger, 11/30/2026).
+  // The sets below were on YTG long before it and still title badly here: two
+  // trailing [..] groups ("Lost Soul [Exodus 10:10] [1st Print - K]"), a set
+  // code with brackets ("CoW [Ban]"), or variants told apart by (..) rather
+  // than [..] ("Panic Demon (Black)"). Pinned so a new set that titles badly
+  // fails here.
+  it('no title holds a [ or ], outside older sets never imported', () => {
+    const withBrackets = sets.filter((s) => titlesOf(s).some((t) => /[[\]]/.test(t))).sort();
+    expect(withBrackets).toEqual([
+      'CoW (AB)', 'CoW [Ban]', 'GoC', 'K1P', 'L1P', 'LoC', 'Main UL [Ban]', 'Main [Ban]',
+      'Pmo-P2', 'Pmo-P3', 'PoC [Ban]', 'RoA [Ban]', 'RoJ (AB)', 'T2C (AB)', 'TPC [Ban]',
+    ]);
+  });
+
+  it('titles are unique within a set, outside older sets never imported', () => {
+    const withDuplicates = sets.filter((s) => {
+      const titles = titlesOf(s);
+      return new Set(titles).size < titles.length;
+    }).sort();
+    expect(withDuplicates).toEqual(['10A', '3E', 'AW', 'GoC', 'Ki', 'LoC', 'Pmo-P2', 'PoC', 'TEC', 'TPC']);
   });
 });
 

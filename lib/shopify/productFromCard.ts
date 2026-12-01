@@ -33,8 +33,11 @@ export interface BuiltProduct {
   warnings: string[];          // 'no-price' | 'no-image' | 'no-set-alias' | `brigade-unmapped:<value>` | `type-unmapped:<value>`
 }
 
+/** A card name minus its trailing (..) or [..] qualifier. A [..] may hold
+ *  parentheses: `Lost Soul "Humble" [James 4:6 (Proverbs 3:34) - EoT]` →
+ *  `Lost Soul "Humble"`. */
 export function baseCardName(name: string): string {
-  return name.replace(/\s*[([][^)\]]*[)\]]\s*$/, '').trim();
+  return name.replace(/\s*(?:\([^)]*\)|\[[^\]]*\])\s*$/, '').trim();
 }
 
 /** The trailing [..] qualifier of a card name, minus the card's own set code:
