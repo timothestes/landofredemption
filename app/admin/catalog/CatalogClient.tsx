@@ -47,6 +47,7 @@ const FIELD_LABELS: Record<EditableField, string> = {
   alignment: "Alignment",
   legality: "Legality",
   artist: "Artist",
+  number: "Card Number",
 };
 
 const MULTILINE_FIELDS: ReadonlySet<EditableField> = new Set(["specialAbility", "identifier"]);

@@ -33,6 +33,14 @@ describe("validateOverrideFields", () => {
     expect(validateOverrideFields({ alignment: "NeitherGoodNorEvil" }).ok).toBe(false);
   });
 
+  it("takes a printed card number, plain or lettered, and nothing else", () => {
+    expect(validateOverrideFields({ number: "148" }).ok).toBe(true);
+    expect(validateOverrideFields({ number: " L1 " }).ok).toBe(true);
+    expect(validateOverrideFields({ number: "" }).ok).toBe(true);
+    expect(validateOverrideFields({ number: "#12" }).ok).toBe(false);
+    expect(validateOverrideFields({ number: "twelve" }).ok).toBe(false);
+  });
+
   it("accepts a value equal to a live value — no no-op rejection (F9)", () => {
     const card = CARDS[0];
     const r = validateOverrideFields({ type: card.type });

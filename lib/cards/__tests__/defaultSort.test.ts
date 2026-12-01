@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   compareCardsDefault,
   compareCardsEndOfTimes,
-  compareCardNumbers,
+  comparePrintedNumbers,
   sortCardsDefault,
   sortByCardDefault,
   compareCardsByType,
@@ -731,20 +731,20 @@ describe("sortCardsDefault — End of Times cards keep their printed order", () 
   });
 });
 
-describe("compareCardNumbers", () => {
-  const sorted = (numbers: string[]) => [...numbers].sort(compareCardNumbers);
-
+describe("comparePrintedNumbers", () => {
   it("orders plain numbers numerically, not as text", () => {
-    expect(sorted(["10", "148", "2", "1"])).toEqual(["1", "2", "10", "148"]);
+    const sorted = ["10", "148", "2", "1"].sort((a, b) => comparePrintedNumbers(a, b)!);
+    expect(sorted).toEqual(["1", "2", "10", "148"]);
   });
 
-  it("puts the L-series (Legacy reprints) after every numbered card, numerically", () => {
-    expect(sorted(["L2", "148", "L10", "1", "L1"])).toEqual(["1", "148", "L1", "L2", "L10"]);
+  it("ignores surrounding space and leading zeros", () => {
+    expect(comparePrintedNumbers(" 001 ", "1")).toBe(0);
   });
 
-  it("ignores case, surrounding space and leading zeros", () => {
-    expect(compareCardNumbers(" 001 ", "1")).toBe(0);
-    expect(compareCardNumbers("l3", "L3")).toBe(0);
+  it("leaves a Legacy number or a missing one to the set's rules", () => {
+    expect(comparePrintedNumbers("L1", "148")).toBeNull();
+    expect(comparePrintedNumbers("2", "")).toBeNull();
+    expect(comparePrintedNumbers(undefined, "2")).toBeNull();
   });
 });
 
@@ -754,15 +754,23 @@ describe("sortCardsDefault — printed card numbers", () => {
     ({ ...card(partial), set, number });
   const names = (cards: { name: string }[]) => cards.map((c) => c.name);
 
-  it("lists a set's numbered cards by number, whatever the section rules say", () => {
-    // The default puts the Dominant first and the Artifacts by name.
+  it("lists a set's plain-numbered cards by number, whatever the section rules say", () => {
+    // The default puts the Dominant first, then the Artifact, then the Hero.
     const cards = [
       inSet("NEW", "1", { name: "Zealous Hero", type: "Hero", brigade: "Blue", alignment: "Good", strength: "5" }),
       inSet("NEW", "3", { name: "Angel's Dominant", type: "Dominant", alignment: "Good" }),
       inSet("NEW", "2", { name: "Zither", type: "Artifact" }),
-      inSet("NEW", "L1", { name: "Ark", type: "Artifact" }),
     ];
-    expect(names(sortCardsDefault(cards))).toEqual(["Zealous Hero", "Zither", "Angel's Dominant", "Ark"]);
+    expect(names(sortCardsDefault(cards))).toEqual(["Zealous Hero", "Zither", "Angel's Dominant"]);
+  });
+
+  it("leaves a Legacy L-number where the set's rules put it, not at the end", () => {
+    const cards = [
+      inSet("NEW", "2", { name: "Zealous Hero", type: "Hero", brigade: "Blue", alignment: "Good" }),
+      inSet("NEW", "L1", { name: "Ark", type: "Artifact" }),
+      inSet("NEW", "1", { name: "Angel's Dominant", type: "Dominant", alignment: "Good" }),
+    ];
+    expect(names(sortCardsDefault(cards))).toEqual(["Angel's Dominant", "Ark", "Zealous Hero"]);
   });
 
   it("keeps cards of other sets, and a set's unnumbered cards, where the default puts them", () => {

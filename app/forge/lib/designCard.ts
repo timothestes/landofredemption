@@ -150,7 +150,7 @@ export type DesignCard = {
   artistCredit?: string;
   cardFrame?: string;
   /** The printed card number, as text: "1", "148", or "L1" for a Legacy reprint. Orders the
-   *  set's cards (compareCardNumbers) and is carried into a release. */
+   *  set's cards (comparePrintedNumbers) and is carried into a release. */
   number?: string;
 };
 

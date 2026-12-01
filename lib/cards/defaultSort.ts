@@ -33,12 +33,12 @@
  * It also hand-orders the set's five Dominants (Alpha and Omega is card 1,
  * dual-icon Armageddon card 3) and puts card 148, the alternate-art Alpha
  * and Omega [148], last. `sortCardsDefault` applies it to End of
- * Times catalog cards (set code "EoT") in the deck builder that have no
- * printed card number.
+ * Times catalog cards (set code "EoT") in the deck builder.
  *
- * A card with a printed card number (`number`, carried by Forge releases)
- * needs none of these rules: `sortCardsDefault` lists a set's numbered cards
- * by number (`compareCardNumbers`), so print order comes from the data.
+ * Cards with a printed card number (`number`, carried by Forge releases)
+ * list by it within their set (`comparePrintedNumbers`): plain numbers decide,
+ * and a non-numeric one (End of Times' Legacy reprints L1-L4) falls back to
+ * the set's rules, which is why the End of Times rules stay.
  *
  * The comparator degrades gracefully: given only `name` + `type` it still
  * yields section order then alphabetical.
@@ -413,25 +413,23 @@ export function compareCardsEndOfTimes(a: SortableCard, b: SortableCard): number
 // Printed card numbers
 // ---------------------------------------------------------------------------
 
-// "12" → ["", 12, ""], "L3" → ["l", 3, ""]. Text with no number keeps its
-// text as the series, so it still sorts somewhere stable.
-function cardNumberKey(n: string): [string, number, string] {
-  const t = n.trim().toLowerCase();
-  const m = /^([a-z]*)\s*(\d+)(.*)$/.exec(t);
-  return m === null ? [t, 0, ""] : [m[1], parseInt(m[2], 10), m[3]];
+// A plain printed number ("1" … "148") as an integer; null for anything else,
+// including Legacy reprints' "L1"-"L4".
+function plainCardNumber(n: string | undefined): number | null {
+  const t = (n ?? "").trim();
+  return /^\d+$/.test(t) === true ? parseInt(t, 10) : null;
 }
 
 /**
- * Orders two printed card numbers: plain numbers numerically, then each
- * lettered series (L1-L4, End of Times' Legacy reprints) numerically after
- * them — 1 < 2 < 10 < 148 < L1 < L4.
+ * Orders two cards of one set by their printed numbers when both are plain
+ * numbers ("2" < "10" < "148"). Null when either isn't (a Legacy reprint's
+ * "L1", or no number), and the set's rule comparator decides instead: End of
+ * Times keeps L1-L4 mixed in by type rather than at the end (Tim, 11/30).
  */
-export function compareCardNumbers(a: string, b: string): number {
-  const [sa, na, ra] = cardNumberKey(a);
-  const [sb, nb, rb] = cardNumberKey(b);
-  if (sa !== sb) return sa < sb ? -1 : 1;
-  if (na !== nb) return na - nb;
-  return ra.localeCompare(rb);
+export function comparePrintedNumbers(a: string | undefined, b: string | undefined): number | null {
+  const x = plainCardNumber(a);
+  const y = plainCardNumber(b);
+  return x === null || y === null ? null : x - y;
 }
 
 // Catalog set code End of Times was released under.
@@ -451,35 +449,37 @@ function hasCardNumber(card: CatalogSortableCard): boolean {
   return (card.number ?? "").trim() !== "";
 }
 
-// The cards whose print order a card is dealt among: its set's other numbered
-// cards, or — until the catalog snapshot carries End of Times' numbers — End
-// of Times cards by that set's hand-written rules. Null: the default order.
+// The set a card's print order is settled within: its set when it has a
+// number, and every End of Times card, numbered or not. Null: the card keeps
+// its default position. Every unreleased Forge card in the deck builder has
+// set "Forge" (designCardToCard), so a Forge card's number must never be
+// copied onto those rows, or different Forge sets' numbers would mix here.
 function printOrderGroup(card: CatalogSortableCard): string | null {
-  if (hasCardNumber(card) === true) return `number:${card.set ?? ""}`;
-  if (isEndOfTimes(card) === true) return "eot-rules";
+  if (hasCardNumber(card) === true || isEndOfTimes(card) === true) return card.set ?? "";
   return null;
 }
 
+// Two cards of one set: their plain numbers when both have one, otherwise the
+// set's rules (End of Times' own, or the default). CAVEAT: mixing the two is
+// a consistent order only while the set's rule order agrees with its numbers.
+// It does for End of Times (1-148 match compareCardsEndOfTimes; a test over
+// the catalog pins it), so its L1-L4 land by type, where they print.
 function comparePrintOrder(a: CatalogSortableCard, b: CatalogSortableCard): number {
-  if (hasCardNumber(a) === true && hasCardNumber(b) === true) {
-    return compareCardNumbers(a.number ?? "", b.number ?? "") || compareCardsDefault(a, b);
-  }
-  return compareCardsEndOfTimes(a, b);
+  const byNumber = comparePrintedNumbers(a.number, b.number);
+  if (byNumber !== null && byNumber !== 0) return byNumber;
+  return isEndOfTimes(a) === true ? compareCardsEndOfTimes(a, b) : compareCardsDefault(a, b);
 }
 
 /**
  * Default-sorts a list of items by their catalog cards, except that a set's
- * numbered cards follow their printed card numbers among themselves. Every
- * other card keeps the position compareCardsDefault gives it; each set's
- * numbered cards are dealt, in number order, into the positions that set's
- * numbered cards hold. A pairwise "same set and both numbered? compare
- * numbers" comparator can't do this in a mixed list: it isn't consistent
- * (Word of the Lord < Armageddon by number, Armageddon < Christian Martyr by
- * dual-first, Christian Martyr < Word of the Lord by name), and Array.sort's
- * result is then undefined.
- *
- * End of Times cards without a number are dealt the same way in
- * compareCardsEndOfTimes order.
+ * numbered cards (and all of End of Times) follow print order among
+ * themselves (comparePrintOrder). Every other card keeps the position
+ * compareCardsDefault gives it; each such set's cards are dealt, in print
+ * order, into the positions that set's cards hold. A pairwise "same set?
+ * compare numbers" comparator can't do this in a mixed list: it isn't
+ * consistent (Word of the Lord < Armageddon by number, Armageddon < Christian
+ * Martyr by dual-first, Christian Martyr < Word of the Lord by name), and
+ * Array.sort's result is then undefined.
  */
 export function sortByCardDefault<T>(items: readonly T[], cardOf: (item: T) => CatalogSortableCard): T[] {
   const sorted = [...items].sort((a, b) => compareCardsDefault(cardOf(a), cardOf(b)));

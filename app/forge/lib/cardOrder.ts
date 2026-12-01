@@ -1,6 +1,6 @@
 import type { ForgeCardFull } from "@/app/forge/lib/cards";
 import {
-  compareCardNumbers, compareCardsDefault, compareCardsEndOfTimes, type SortableCard,
+  comparePrintedNumbers, compareCardsDefault, compareCardsEndOfTimes, type SortableCard,
 } from "@/lib/cards/defaultSort";
 
 type OrderableCard = Pick<ForgeCardFull, "title" | "snapshot" | "setId">;
@@ -37,24 +37,22 @@ function cardNumber(c: OrderableCard): string {
   return (c.snapshot?.number ?? "").trim();
 }
 
-// Printed card number order, the default sort breaking a tie.
-function compareNumberedSetCards(a: OrderableCard, b: OrderableCard): number {
-  return compareCardNumbers(cardNumber(a), cardNumber(b)) || compareCardsDefault(toSortable(a), toSortable(b));
-}
-
-// Set-card display order. Once every card has its printed card number, the
-// numbers (the designers' own print order); until then, the canonical default
-// card sort (sections → brigades → strength → name), so a half-numbered set
-// doesn't jump around while numbers go in. Shared by the set grid
-// (SetCardsBrowser) and the single-card detail view's prev/next arrows so both
-// walk the set in the same order.
+// Set-card display order: the canonical default card sort (sections →
+// brigades → strength → name), or End of Times' own rules. Once every card has
+// its printed card number, plain numbers decide between cards that both have
+// one, and a lettered number (Legacy "L1") keeps its place by the rules — the
+// same as the catalog (comparePrintedNumbers, and its caveat). A half-numbered
+// set keeps the rules, so it doesn't jump around while numbers go in. Shared
+// by the set grid (SetCardsBrowser) and the single-card detail view's
+// prev/next arrows so both walk the set in the same order.
 export function sortSetCards<C extends OrderableCard>(cards: C[]): C[] {
   const allNumbered = cards.length > 0 && cards.every((c) => cardNumber(c) !== "");
   const isEndOfTimes = cards.some((c) => c.setId === END_OF_TIMES_SET_ID);
+  const byRules = isEndOfTimes
+    ? compareEndOfTimesSetCards
+    : (a: OrderableCard, b: OrderableCard) => compareCardsDefault(toSortable(a), toSortable(b));
   const compare = allNumbered
-    ? compareNumberedSetCards
-    : isEndOfTimes
-      ? compareEndOfTimesSetCards
-      : (a: OrderableCard, b: OrderableCard) => compareCardsDefault(toSortable(a), toSortable(b));
+    ? (a: OrderableCard, b: OrderableCard) => comparePrintedNumbers(cardNumber(a), cardNumber(b)) || byRules(a, b)
+    : byRules;
   return [...cards].sort(compare);
 }

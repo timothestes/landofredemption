@@ -87,8 +87,8 @@ describe("applyCardOverrides", () => {
     expect(applyCardOverrides([card()], {}).errors).toEqual([]);
   });
 
-  it("field constants: 13 editable + 3 identity, disjoint", () => {
-    expect(EDITABLE_FIELDS).toHaveLength(13);
+  it("field constants: 14 editable + 3 identity, disjoint", () => {
+    expect(EDITABLE_FIELDS).toHaveLength(14);
     expect(IDENTITY_FIELDS).toEqual(["name", "set", "imgFile"]);
     expect(EDITABLE_FIELDS.some((f: string) => IDENTITY_FIELDS.includes(f))).toBe(false);
   });

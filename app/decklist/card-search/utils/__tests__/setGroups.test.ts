@@ -73,11 +73,11 @@ describe("groupDeckCardsBySet", () => {
       return dc;
     };
     const [group] = groupDeckCardsBySet([
-      numbered("Legacy Ark", "L1", "Artifact"),
+      numbered("Artifact", "7", "Artifact"),
       numbered("Dominant", "12", "Dominant"),
       numbered("Hero", "3", "Hero"),
     ]);
-    expect(group.cards.map((dc) => dc.card.name)).toEqual(["Hero", "Dominant", "Legacy Ark"]);
+    expect(group.cards.map((dc) => dc.card.name)).toEqual(["Hero", "Artifact", "Dominant"]);
   });
 
   it("counts copies, not rows", () => {

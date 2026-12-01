@@ -16,6 +16,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "",
     "releaseId": "89000f66-8b0b-4965-9a79-05fb9a3ce226",
     "setCode": "Pmo-2026"
   },
@@ -36,6 +37,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "1",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -56,6 +58,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "82",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -76,6 +79,7 @@
     "alignment": "Good/Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "3",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -96,6 +100,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "81",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -116,6 +121,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "89",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -136,6 +142,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "47",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -156,6 +163,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "5",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -176,6 +184,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "61",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -196,6 +205,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "84",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -216,6 +226,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "91",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -236,6 +247,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "57",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -256,6 +268,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "145",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -276,6 +289,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "22",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -296,6 +310,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "131",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -316,6 +331,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "13",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -336,6 +352,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "97",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -356,6 +373,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "134",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -376,6 +394,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "4",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -396,6 +415,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "142",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -416,6 +436,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "143",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -436,6 +457,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "107",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -456,6 +478,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "130",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -476,6 +499,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "126",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -496,6 +520,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "114",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -516,6 +541,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "113",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -536,6 +562,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "18",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -556,6 +583,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "116",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -576,6 +604,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "86",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -596,6 +625,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "141",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -616,6 +646,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "133",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -636,6 +667,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "23",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -656,6 +688,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "112",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -676,6 +709,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "128",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -696,6 +730,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "124",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -716,6 +751,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "99",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -736,6 +772,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "144",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -756,6 +793,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "19",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -776,6 +814,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "63",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -796,6 +835,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "110",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -816,6 +856,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "L1",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -836,6 +877,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "111",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -856,6 +898,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "24",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -876,6 +919,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "100",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -896,6 +940,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "25",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -916,6 +961,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "48",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -936,6 +982,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "L2",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -956,6 +1003,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "60",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -976,6 +1024,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "85",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -996,6 +1045,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "17",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1016,6 +1066,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "16",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1036,6 +1087,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "6",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1056,6 +1108,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "123",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1076,6 +1129,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "31",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1096,6 +1150,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "L3",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1116,6 +1171,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "27",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1136,6 +1192,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "L4",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1156,6 +1213,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "29",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1176,6 +1234,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "28",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1196,6 +1255,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "30",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1216,6 +1276,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "92",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1236,6 +1297,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "88",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1256,6 +1318,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "87",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1276,6 +1339,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "138",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1296,6 +1360,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "66",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1316,6 +1381,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "72",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1336,6 +1402,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "15",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1356,6 +1423,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "96",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1376,6 +1444,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "51",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1396,6 +1465,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "35",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1416,6 +1486,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "59",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1436,6 +1507,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "21",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1456,6 +1528,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "101",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1476,6 +1549,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "147",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1496,6 +1570,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "44",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1516,6 +1591,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "83",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1536,6 +1612,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "94",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1556,6 +1633,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "46",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1576,6 +1654,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "109",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1596,6 +1675,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "50",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1616,6 +1696,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "14",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1636,6 +1717,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "90",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1656,6 +1738,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "71",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1676,6 +1759,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "7",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1696,6 +1780,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "67",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1716,6 +1801,7 @@
     "alignment": "Good/Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "32",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1736,6 +1822,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "38",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1756,6 +1843,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "20",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1776,6 +1864,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "56",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1796,6 +1885,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "125",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1816,6 +1906,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "49",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1836,6 +1927,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "127",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1856,6 +1948,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "8",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1876,6 +1969,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "58",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1896,6 +1990,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "146",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1916,6 +2011,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "26",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1936,6 +2032,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "37",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1956,6 +2053,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "117",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1976,6 +2074,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "40",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -1996,6 +2095,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "9",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2016,6 +2116,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "34",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2036,6 +2137,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "115",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2056,6 +2158,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "140",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2076,6 +2179,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "121",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2096,6 +2200,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "39",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2116,6 +2221,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "45",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2136,6 +2242,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "119",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2156,6 +2263,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "95",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2176,6 +2284,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "74",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2196,6 +2305,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "80",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2216,6 +2326,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "70",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2236,6 +2347,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "78",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2256,6 +2368,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "75",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2276,6 +2389,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "10",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2296,6 +2410,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "62",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2316,6 +2431,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "137",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2336,6 +2452,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "139",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2356,6 +2473,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "118",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2376,6 +2494,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "53",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2396,6 +2515,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "36",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2416,6 +2536,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "54",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2436,6 +2557,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "65",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2456,6 +2578,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "55",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2476,6 +2599,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "98",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2496,6 +2620,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "120",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2516,6 +2641,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "69",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2536,6 +2662,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "77",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2556,6 +2683,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "73",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2576,6 +2704,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "79",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2596,6 +2725,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "42",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2616,6 +2746,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "68",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2636,6 +2767,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "76",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2656,6 +2788,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "41",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2676,6 +2809,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "64",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2696,6 +2830,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "122",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2716,6 +2851,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "12",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2736,6 +2872,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "93",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2756,6 +2893,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "135",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2776,6 +2914,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "105",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2796,6 +2935,7 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "artist": "",
+    "number": "11",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2816,6 +2956,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "136",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2836,6 +2977,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "106",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2856,6 +2998,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "102",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2876,6 +3019,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "104",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2896,6 +3040,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "108",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2916,6 +3061,7 @@
     "alignment": "Good/Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "33",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2936,6 +3082,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "129",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2956,6 +3103,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "132",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2976,6 +3124,7 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "",
+    "number": "103",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -2996,6 +3145,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "2",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -3016,6 +3166,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "52",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -3036,6 +3187,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "artist": "",
+    "number": "43",
     "releaseId": "f6931620-29c2-44f9-9ff0-53e07307fd8c",
     "setCode": "EoT"
   },
@@ -3055,7 +3207,8 @@
     "reference": "Revelation 22:13",
     "alignment": "Good",
     "legality": "Rotation",
-    "artist": "",
+    "artist": "NASA",
+    "number": "148",
     "releaseId": "a9f60f7f-2e31-4f7e-a128-504824fdd868",
     "setCode": "EoT"
   }
