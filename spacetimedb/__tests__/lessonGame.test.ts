@@ -5,6 +5,7 @@ import {
   LESSON_ID_MAX_CHARS,
   lessonGamesOwnedBy,
   lessonInputError,
+  lessonPriorityError,
   ownsLessonGame,
   seatInHandAfterFlip,
   utf8ByteLength,
@@ -166,4 +167,17 @@ describe('utf8ByteLength', () => {
       expect(utf8ByteLength(s)).toBe(Buffer.byteLength(s, 'utf8'));
     }
   });
+});
+
+describe('lessonPriorityError (request_lesson_priority checks)', () => {
+  const ok = { isLesson: true, status: 'playing', requesterOwnedBySender: true, hasPending: false };
+  it('lets a lesson seat ask', () => expect(lessonPriorityError(ok)).toBeNull());
+  it('is for lesson games only', () =>
+    expect(lessonPriorityError({ ...ok, isLesson: false })).toBe('Not a lesson game'));
+  it('needs a game in play', () =>
+    expect(lessonPriorityError({ ...ok, status: 'waiting' })).toBe('Game is not in playing state'));
+  it('asks only for one of the sender’s own seats', () =>
+    expect(lessonPriorityError({ ...ok, requesterOwnedBySender: false })).toBe('Not your seat'));
+  it('refuses a second pending request from the same seat', () =>
+    expect(lessonPriorityError({ ...ok, hasPending: true })).toBe('You already have a pending search request'));
 });

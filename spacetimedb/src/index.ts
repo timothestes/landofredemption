@@ -34,7 +34,7 @@ import {
 import { TURN_PHASES, STOP_PHASES, gateBoundaryIndex, parseStops, toggleStop, firstStopInRange } from './stopFlow';
 import { pickSoloRow, type SeatHint } from './soloSeat';
 import { rematchRequestOutcome, pregameSinceMicros } from './rematchFlow';
-import { lessonInputError, writtenOrderZoneIndices, seatInHandAfterFlip, ownsLessonGame, lessonGamesOwnedBy } from './lessonGame';
+import { lessonInputError, lessonPriorityError, writtenOrderZoneIndices, seatInHandAfterFlip, ownsLessonGame, lessonGamesOwnedBy } from './lessonGame';
 import { deleteGameRows } from './gameRows';
 
 // Auto-reveal duration for cards that land in a hand via a move whose log
@@ -6400,6 +6400,8 @@ export const execute_card_ability = spacetimedb.reducer(
         throw new SenderError('take_enhancement_from_reserve is dispatched by the client, not this reducer');
       case 'search_deck':
         throw new SenderError('search_deck is dispatched by the client, not this reducer');
+      case 'search_opponent_deck':
+        throw new SenderError('search_opponent_deck is dispatched by the client, not this reducer');
       case 'exchange_with_deck':
         throw new SenderError('exchange_with_deck is dispatched by the client, not this reducer');
       case 'search_reserve':
@@ -9329,6 +9331,57 @@ export const request_zone_search = spacetimedb.reducer(
     });
 
     logAction(ctx, gameId, player.id, 'REQUEST_ZONE_SEARCH', JSON.stringify({ zone, targetName: opponent.displayName }), game.turnNumber, game.currentPhase);
+  }
+);
+
+// ---------------------------------------------------------------------------
+// Reducer: request_lesson_priority
+// A "Learn to play" lesson's Action Priority request, made by a named seat.
+// One identity holds both seats in a lesson, and request_zone_search acts as
+// the learner and approves at once (solo). Here the learner (toolbar Priority
+// button) or the scripted opponent (lesson script) asks, and the request stays
+// pending until the other seat grants or denies it with approve_zone_search /
+// deny_zone_search, which already work for either seat.
+// ---------------------------------------------------------------------------
+export const request_lesson_priority = spacetimedb.reducer(
+  {
+    gameId: t.u64(),
+    requesterId: t.u64(),
+  },
+  (ctx, { gameId, requesterId }) => {
+    const game = ctx.db.Game.id.find(gameId);
+    if (!game) throw new SenderError('Game not found');
+
+    // pickSoloRow falls back to the active seat when the hint matches no row,
+    // so the id is compared, never trusted.
+    const player = findPlayerBySender(ctx, gameId, { playerId: requesterId });
+    let hasPending = false;
+    for (const req of ctx.db.ZoneSearchRequest.zone_search_request_game_id.filter(gameId)) {
+      if (req.requesterId === player.id && req.status === 'pending') hasPending = true;
+    }
+    const error = lessonPriorityError({
+      isLesson: lessonGameRow(ctx, gameId) !== undefined,
+      status: game.status,
+      requesterOwnedBySender: player.id === requesterId,
+      hasPending,
+    });
+    if (error) throw new SenderError(error);
+
+    const other = [...ctx.db.Player.player_game_id.filter(gameId)].find(p => p.id !== player.id);
+    if (!other) throw new SenderError('Opponent not found');
+
+    ctx.db.ZoneSearchRequest.insert({
+      id: 0n,
+      gameId,
+      requesterId: player.id,
+      targetPlayerId: other.id,
+      zone: 'action-priority',
+      status: 'pending',
+      createdAt: ctx.timestamp,
+      action: '',
+      actionParams: '',
+    });
+    logAction(ctx, gameId, player.id, 'REQUEST_ZONE_SEARCH', JSON.stringify({ zone: 'action-priority', targetName: other.displayName }), game.turnNumber, game.currentPhase);
   }
 );
 

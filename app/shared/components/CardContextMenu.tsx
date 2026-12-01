@@ -4,7 +4,7 @@ import { useEffect, useRef, useMemo, useState } from 'react';
 import { GameCard, ZoneId, ZONE_LABELS, COUNTER_COLORS, CounterColorId } from '../../goldfish/types';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { GameActions } from '@/app/shared/types/gameActions';
-import { getEffectiveAbilities, abilityLabel, DEFAULT_ABILITY_SOURCE_ZONES, isNewTestamentLostSoul } from '@/lib/cards/cardAbilities';
+import { getEffectiveAbilities, abilityLabel, DEFAULT_ABILITY_SOURCE_ZONES, isNewTestamentLostSoul, type CardAbility } from '@/lib/cards/cardAbilities';
 
 const MOVE_TARGETS: ZoneId[] = [
   'territory',
@@ -76,6 +76,10 @@ interface CardContextMenuProps {
    *  item is dimmed and does nothing; the touch sheet's header (read the
    *  card, close) still works. Left out in every real game. */
   lessonItems?: readonly string[];
+  /** Ability types this table cannot carry out, left out of the menu (indexes
+   *  still line up with the dispatch path). Goldfish has no opponent deck, so
+   *  it hides `search_opponent_deck`. */
+  hiddenAbilityTypes?: readonly CardAbility['type'][];
 }
 
 /** The lesson menu's look: see `lessonItems`. Only rendered in a lesson. */
@@ -89,7 +93,7 @@ const LESSON_MENU_CSS = `
   box-shadow: inset 0 0 0 2px var(--gf-accent), 0 0 10px rgba(var(--gf-accent-rgb), 0.45) !important;
 }`;
 
-export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems }: CardContextMenuProps) {
+export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, hiddenAbilityTypes }: CardContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; ready: boolean }>({ left: x, top: y, ready: false });
   // Touch renders this menu as a bottom sheet (globals.css [data-context-menu]).
@@ -237,7 +241,8 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
   // (territory + both lands). (Star) abilities like Virgin Birth's
   // look-at-top-6 override this to also allow 'hand'.
   const hasAbilities =
-    abilities.length > 0 && typeof actions.executeCardAbility === 'function';
+    abilities.some((a) => !hiddenAbilityTypes?.includes(a.type)) &&
+    typeof actions.executeCardAbility === 'function';
 
   // Per-card hand reveal — gated to local player's own hand cards and
   // suppressed when the whole hand is already publicly revealed.
@@ -457,6 +462,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
             if (ability.type === 'set_rotation' && (card.isRotated ?? false) === ability.rotated) {
               return null;
             }
+            if (hiddenAbilityTypes?.includes(ability.type)) return null;
             const allowedZones = ability.sourceZones ?? DEFAULT_ABILITY_SOURCE_ZONES;
             const isInAbilityZone = allowedZones.includes(card.zone);
             // Brigade-draw abilities read the opponent's revealed hand —

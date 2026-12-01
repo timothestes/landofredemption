@@ -1747,6 +1747,7 @@ function reduceGame(state: GameState, action: GameAction): GameState {
           // with a plain MOVE_CARD. No-op here.
           return state;
         case 'search_deck':
+        case 'search_opponent_deck':
         case 'exchange_with_deck':
         case 'search_reserve':
         case 'exchange_with_reserve':

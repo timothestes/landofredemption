@@ -3,6 +3,7 @@ import { getAbilitiesForCard } from '@/lib/cards/cardAbilities';
 import { findCard } from '@/lib/cards/lookup';
 import { CARD_NAMES } from '../cardNames';
 import { ALL_LESSON_CARDS as cards } from '../cards';
+import { LESSON_ABILITY_CARDS } from '../lessonAbilityCards';
 
 // What holds for every teaching card, whichever lessons use it. A lesson's
 // own test is about the cards in its decks (see firstBattle/__tests__).
@@ -37,9 +38,8 @@ describe('the teaching cards', () => {
   // exception is a card of the Beginnings set's own that a lesson has the
   // learner use from its menu: no printed card has its name.
   it('have no right-click abilities registered under their names, but the ones a lesson uses', () => {
-    const OWN_ABILITY = ['Cruel Taskmaster'];
     for (const c of cards) {
-      if (OWN_ABILITY.includes(c.name)) {
+      if (LESSON_ABILITY_CARDS.includes(c.name)) {
         expect(findCard(c.name), c.name).toBeUndefined();
         expect(getAbilitiesForCard(c.name), c.name).toHaveLength(1);
       } else {

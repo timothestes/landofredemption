@@ -57,6 +57,24 @@ export function lessonInputError(input: LessonGameInput): string | null {
   return deckError(input.deckDataLearner, 'Learner') ?? deckError(input.deckDataOpponent, 'Opponent');
 }
 
+// The reason request_lesson_priority must refuse, or null. In a lesson one
+// identity holds both seats, so a seat asks for Action Priority by naming
+// itself: the learner from the toolbar's Priority button, the scripted
+// opponent from the lesson script. The request stays pending for the other
+// seat to grant (a solo game's request_zone_search approves at once).
+export function lessonPriorityError(args: {
+  isLesson: boolean;
+  status: string;
+  requesterOwnedBySender: boolean;
+  hasPending: boolean;
+}): string | null {
+  if (!args.isLesson) return 'Not a lesson game';
+  if (args.status !== 'playing') return 'Game is not in playing state';
+  if (!args.requesterOwnedBySender) return 'Not your seat';
+  if (args.hasPending) return 'You already have a pending search request';
+  return null;
+}
+
 // zoneIndex for each card of a deck dealt with no shuffle. Deck cards count
 // 0, 1, 2… in the order written, and the draw takes the lowest zoneIndex
 // first, so the first card written is the top of the deck. A reserve card
