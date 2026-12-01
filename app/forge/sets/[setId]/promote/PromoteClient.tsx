@@ -17,7 +17,7 @@ import {
 } from "@/app/forge/lib/promote";
 import { PRINTER_PRESETS, type ReleaseImageTransform } from "@/app/forge/lib/catalogRow";
 import { sameSelection } from "@/app/forge/lib/releaseSelection";
-import { driftBuckets, driftLine, groupIssues, type DriftCard } from "@/app/forge/lib/releaseDrift";
+import { defaultFixIds, driftLine, driftTags, groupIssues, type DriftCard } from "@/app/forge/lib/releaseDrift";
 import { withDeadline } from "@/app/forge/lib/withDeadline";
 
 const BATCH_SIZE = 8;
@@ -153,15 +153,37 @@ function ExpandableLine({ label, children }: { label: ReactNode; children: React
   );
 }
 
-function DriftLine({ kind, cards }: { kind: "editedFinal" | "notFinal"; cards: DriftCard[] }) {
+// A drift line that opens to its cards, each with a tick for the fix button.
+function DriftList({ kind, cards, ticked, onTick, disabled }: {
+  kind: "editedFinal" | "notFinal";
+  cards: DriftCard[];
+  ticked: string[];
+  onTick: (ids: string[], on: boolean) => void;
+  disabled: boolean;
+}) {
   if (cards.length === 0) return null;
+  const tickedCount = cards.filter((c) => ticked.includes(c.cardId)).length;
+  const all = tickedCount === cards.length;
   return (
-    <ExpandableLine label={<><span className="text-amber-600 dark:text-amber-400">!</span> {driftLine(kind, cards)}</>}>
-      {driftBuckets(cards).map((b) => (
-        <p key={b.label}>
-          <span className="font-medium text-foreground">{b.label[0].toUpperCase() + b.label.slice(1)}:</span>{" "}
-          {b.titles.join(", ")}
-        </p>
+    <ExpandableLine
+      label={<><span className="text-amber-600 dark:text-amber-400">!</span> {driftLine(kind, cards)} · {tickedCount} ticked</>}
+    >
+      <label className="flex items-center gap-2 font-medium text-foreground">
+        <input
+          type="checkbox" checked={all} disabled={disabled}
+          onChange={() => onTick(cards.map((c) => c.cardId), !all)}
+        />
+        All {cards.length}
+      </label>
+      {cards.map((c) => (
+        <label key={c.cardId} className="flex items-center gap-2">
+          <input
+            type="checkbox" checked={ticked.includes(c.cardId)} disabled={disabled}
+            onChange={(e) => onTick([c.cardId], e.target.checked)}
+          />
+          <span className="text-foreground">{c.title}</span>
+          <span>{driftTags(c)}</span>
+        </label>
       ))}
     </ExpandableLine>
   );
@@ -189,6 +211,7 @@ function PreflightSection({ setId, setName, setStatus, identityLocked, defaultSe
   const [confirmLatest, setConfirmLatest] = useState(false);
   const [releasingLatest, setReleasingLatest] = useState(false);
   const [latestFailures, setLatestFailures] = useState<string[]>([]);
+  const [fixIds, setFixIds] = useState<string[]>([]); // cards ticked for "Release latest and mark final"
 
   const runPreflight = async (selection: string[] | null = selected) => {
     setBusy(true);
@@ -201,6 +224,7 @@ function PreflightSection({ setId, setName, setStatus, identityLocked, defaultSe
       if (!r) setError("Could not read the set.");
       else {
         setSelected(r.selectedCardIds);
+        setFixIds(defaultFixIds(r.drift));
         // Never ticked for you: a closed set refuses new cards and nothing in the UI reopens it.
         setCloseSet((v) => v && r.closeEligible);
       }
@@ -210,6 +234,12 @@ function PreflightSection({ setId, setName, setStatus, identityLocked, defaultSe
   };
 
   const latestTargets = report ? [...report.drift.editedFinal, ...report.drift.notFinal] : [];
+  const ticked = latestTargets.filter((c) => fixIds.includes(c.cardId));
+  const tickedFinal = ticked.filter((c) => report?.drift.editedFinal.includes(c)).length;
+  const tickedNotFinal = ticked.length - tickedFinal;
+  const tickedNeverReleased = ticked.filter((c) => c.neverReleased).length;
+  const tick = (ids: string[], on: boolean) =>
+    setFixIds((cur) => (on ? [...cur, ...ids.filter((id) => !cur.includes(id))] : cur.filter((id) => !ids.includes(id))));
 
   const releaseLatest = async () => {
     if (!report) return;
@@ -219,7 +249,7 @@ function PreflightSection({ setId, setName, setStatus, identityLocked, defaultSe
     setLatestFailures([]);
     try {
       const res = await withDeadline(
-        releaseLatestAndMarkFinal(setId, latestTargets.map((c) => c.cardId)),
+        releaseLatestAndMarkFinal(setId, ticked.map((c) => c.cardId)),
         { ok: false as const, error: "No answer from the server. Run preflight again to see where the cards stand." },
         310_000,
       );
@@ -228,12 +258,12 @@ function PreflightSection({ setId, setName, setStatus, identityLocked, defaultSe
         return;
       }
       setLatestFailures(res.failures.map((f) => `${f.name}: ${f.error}`));
-      // Cards that just became final join this release.
+      // The ticked cards that just became final join this release; nothing else does.
       const failed = new Set(res.failures.map((f) => f.cardId));
       const base = selected ?? report.selectedCardIds;
       const nowFinal = report.drift.notFinal
         .map((c) => c.cardId)
-        .filter((id) => !failed.has(id) && !base.includes(id));
+        .filter((id) => fixIds.includes(id) && !failed.has(id) && !base.includes(id));
       await runPreflight([...base, ...nowFinal]);
     } finally {
       setReleasingLatest(false);
@@ -360,27 +390,32 @@ function PreflightSection({ setId, setName, setStatus, identityLocked, defaultSe
           <div className="mt-3 space-y-3">
             {latestTargets.length > 0 && (
               <div className="space-y-2 rounded-md border border-amber-600/40 bg-amber-600/5 p-3 text-sm">
-                <DriftLine kind="editedFinal" cards={report.drift.editedFinal} />
-                <DriftLine kind="notFinal" cards={report.drift.notFinal} />
+                <DriftList
+                  kind="editedFinal" cards={report.drift.editedFinal}
+                  ticked={fixIds} onTick={tick} disabled={busy}
+                />
+                <DriftList
+                  kind="notFinal" cards={report.drift.notFinal}
+                  ticked={fixIds} onTick={tick} disabled={busy}
+                />
                 {latestTargets.some((c) => c.image) && (
                   <p className="text-xs text-muted-foreground">
                     Image changed means a newer finished image was saved since; it may look the same.
                   </p>
                 )}
-                <button type="button" className={btn} disabled={busy} onClick={() => setConfirmLatest(true)}>
+                {report.drift.notFinal.some((c) => c.neverReleased) && (
+                  <p className="text-xs text-muted-foreground">
+                    Cards never released to playtesters start unticked. Open the list to tick them.
+                  </p>
+                )}
+                <button
+                  type="button" className={btn} disabled={busy || ticked.length === 0}
+                  onClick={() => setConfirmLatest(true)}
+                >
                   {releasingLatest
-                    ? `Releasing ${latestTargets.length} card${latestTargets.length === 1 ? "" : "s"}…`
-                    : `Release latest and mark final (${latestTargets.length})`}
+                    ? `Releasing ${ticked.length} card${ticked.length === 1 ? "" : "s"}…`
+                    : `Release latest and mark final (${ticked.length})`}
                 </button>
-              </div>
-            )}
-            {latestFailures.length > 0 && (
-              <div className="text-sm text-red-600 dark:text-red-400">
-                <p>{latestFailures.length} card{latestFailures.length === 1 ? "" : "s"} could not be released and marked final:</p>
-                <ul className="mt-1 space-y-0.5 text-xs">
-                  {latestFailures.slice(0, 20).map((f, i) => <li key={i}>✕ {f}</li>)}
-                  {latestFailures.length > 20 && <li>… and {latestFailures.length - 20} more</li>}
-                </ul>
               </div>
             )}
             <IssueList
@@ -428,6 +463,17 @@ function PreflightSection({ setId, setName, setStatus, identityLocked, defaultSe
       )}
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+
+      {/* Outside the report so it stays put if the preflight re-run fails. */}
+      {latestFailures.length > 0 && (
+        <div className="text-sm text-red-600 dark:text-red-400">
+          <p>{latestFailures.length} card{latestFailures.length === 1 ? "" : "s"} could not be released and marked final:</p>
+          <ul className="mt-1 space-y-0.5 text-xs">
+            {latestFailures.slice(0, 20).map((f, i) => <li key={i}>✕ {f}</li>)}
+            {latestFailures.length > 20 && <li>… and {latestFailures.length - 20} more</li>}
+          </ul>
+        </div>
+      )}
 
       {ready && (
         <div className="rounded-lg border border-red-600/40 bg-red-600/5 p-4">
@@ -494,21 +540,25 @@ function PreflightSection({ setId, setName, setStatus, identityLocked, defaultSe
           onOpenChange={setConfirmLatest}
           onConfirm={() => void releaseLatest()}
           variant="warning"
-          title={`Release ${latestTargets.length} card${latestTargets.length === 1 ? "" : "s"} and mark ${latestTargets.length === 1 ? "it" : "them"} final?`}
-          description="Each card's current draft is released to playtesters and marked final, so Promote ships what the editor shows now."
+          title={`Release ${ticked.length} card${ticked.length === 1 ? "" : "s"} and mark ${ticked.length === 1 ? "it" : "them"} final?`}
+          description="Each ticked card's current draft is released to playtesters and marked final, so Promote ships what the editor shows now."
           confirmLabel="Release and mark final"
         >
           <ul className="list-disc space-y-1 pl-5 text-sm">
-            {report.drift.editedFinal.length > 0 && (
+            {tickedFinal > 0 && (
               <li>
-                {report.drift.editedFinal.length} final card{report.drift.editedFinal.length === 1 ? " is" : "s are"} reopened,
-                released and marked final again.
+                {tickedFinal} final card{tickedFinal === 1 ? " is" : "s are"} reopened, released and marked final again.
               </li>
             )}
-            {report.drift.notFinal.length > 0 && (
+            {tickedNotFinal > 0 && (
               <li>
-                {report.drift.notFinal.length} card{report.drift.notFinal.length === 1 ? "" : "s"} not yet final{" "}
-                {report.drift.notFinal.length === 1 ? "is" : "are"} released and marked final.
+                {tickedNotFinal} card{tickedNotFinal === 1 ? "" : "s"} not yet final{" "}
+                {tickedNotFinal === 1 ? "is" : "are"} released and marked final.
+              </li>
+            )}
+            {tickedNeverReleased > 0 && (
+              <li>
+                {tickedNeverReleased} of them {tickedNeverReleased === 1 ? "has" : "have"} never been released to playtesters.
               </li>
             )}
             <li>A card whose draft already matches its last release is only marked final.</li>

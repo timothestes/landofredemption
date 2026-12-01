@@ -7,27 +7,38 @@ import { sameCardContent } from "@/app/forge/lib/cardDiff";
 import type { DesignCard } from "@/app/forge/lib/designCard";
 import type { RosterGroup } from "@/app/forge/lib/releaseSelection";
 
-/** A card's text and finished image, as its draft or as a released version. */
-export type CardFace = { data: DesignCard; finishedKey: string | null };
+/** A card's text, finished image and artwork, as its draft or as a released version. */
+export type CardFace = {
+  data: DesignCard;
+  finishedKey: string | null;
+  artKey: string | null;
+  artIsPlaceholder: boolean;
+  artOriginalKey: string | null;
+};
+
+type Changes = { text: boolean; image: boolean; art: boolean };
 
 /**
- * How a draft differs from a version. Text uses the content rule forge_publish_card uses
- * (_forge_snapshot_content, migration 127, mirrored by sameCardContent). The image is the
- * finished card image, which is what a release publishes. Its key is new on every upload,
- * so a re-render that looks the same still counts as changed.
+ * How a draft differs from a version, field for field as forge_publish_card decides
+ * whether a release mints anything (migration 127). Text uses its content rule
+ * (_forge_snapshot_content, mirrored by sameCardContent). The image is the finished card
+ * image, which is what a release publishes; its key is new on every upload, so a
+ * re-render that looks the same still counts. Art is the rest of the artwork fields.
  */
-export function draftChanges(draft: CardFace, version: CardFace): { text: boolean; image: boolean } {
+export function draftChanges(draft: CardFace, version: CardFace): Changes {
   return {
     text: !sameCardContent(draft.data, version.data),
     image: draft.finishedKey !== version.finishedKey,
+    art:
+      draft.artKey !== version.artKey ||
+      draft.artIsPlaceholder !== version.artIsPlaceholder ||
+      draft.artOriginalKey !== version.artOriginalKey,
   };
 }
 
-export type DriftCard = {
+export type DriftCard = Changes & {
   cardId: string;
   title: string;
-  text: boolean;
-  image: boolean;
   neverReleased: boolean;
 };
 
@@ -57,34 +68,50 @@ export function releaseDrift(cards: DriftSource[], selectedIds: string[]): Relea
     if (c.group === "approved") {
       if (!selected.has(c.cardId) || !c.approved) continue;
       const changes = draftChanges(c.draft, c.approved);
+      // Only the text and the finished image ship, so artwork alone isn't flagged here.
       if (changes.text || changes.image) {
         editedFinal.push({ cardId: c.cardId, title: c.title, ...changes, neverReleased: false });
       }
     } else if (c.group === "unapproved") {
-      const changes = c.published ? draftChanges(c.draft, c.published) : { text: false, image: false };
+      const changes = c.published
+        ? draftChanges(c.draft, c.published)
+        : { text: false, image: false, art: false };
       notFinal.push({ cardId: c.cardId, title: c.title, ...changes, neverReleased: !c.published });
     }
   }
   return { editedFinal, notFinal };
 }
 
-const BUCKETS: { label: string; test: (c: DriftCard) => boolean }[] = [
+/**
+ * Which cards the fix button starts with ticked. A draft nobody ever released to
+ * playtesters may be unfinished, so it waits for someone to tick it; everything else
+ * has been seen in playtest and starts ticked.
+ */
+export function defaultFixIds(drift: ReleaseDrift): string[] {
+  return [...drift.editedFinal, ...drift.notFinal].filter((c) => !c.neverReleased).map((c) => c.cardId);
+}
+
+const KINDS: { label: string; test: (c: DriftCard) => boolean }[] = [
   { label: "text changed", test: (c) => c.text },
   { label: "image changed", test: (c) => c.image },
+  { label: "art changed", test: (c) => c.art },
   { label: "never released", test: (c) => c.neverReleased },
-  { label: "unchanged", test: (c) => !c.text && !c.image && !c.neverReleased },
+  // The same test forge_publish_card uses to mint nothing, so this card is only marked final.
+  { label: "unchanged", test: (c) => !c.text && !c.image && !c.art && !c.neverReleased },
 ];
 
-/** Card titles by kind of change, for the expandable list. Empty kinds are left out. */
-export function driftBuckets(cards: DriftCard[]): { label: string; titles: string[] }[] {
-  return BUCKETS
-    .map((b) => ({ label: b.label, titles: cards.filter(b.test).map((c) => c.title) }))
-    .filter((b) => b.titles.length > 0);
+/** One card's kinds of change, e.g. "text changed, image changed". */
+export function driftTags(card: DriftCard): string {
+  return KINDS.filter((k) => k.test(card)).map((k) => k.label).join(", ");
 }
 
 export function driftLine(kind: keyof ReleaseDrift, cards: DriftCard[]): string {
   const n = cards.length;
-  const counts = driftBuckets(cards).map((b) => `${b.titles.length} ${b.label}`).join(", ");
+  const counts = KINDS
+    .map((k) => ({ label: k.label, count: cards.filter(k.test).length }))
+    .filter((k) => k.count > 0)
+    .map((k) => `${k.count} ${k.label}`)
+    .join(", ");
   return kind === "editedFinal"
     ? `${n} final ${n === 1 ? "card has" : "cards have"} edits that won't ship (${counts})`
     : `${n} ${n === 1 ? "card isn't" : "cards aren't"} marked final (${counts})`;

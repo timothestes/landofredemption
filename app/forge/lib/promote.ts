@@ -99,7 +99,7 @@ async function buildReport(
 
   const { data: cards } = await ctx.supabase
     .from("forge_cards")
-    .select("id, title, status, approved_version_id, published_version_id, working_snapshot, working_finished_key")
+    .select("id, title, status, approved_version_id, published_version_id, working_snapshot, working_finished_key, working_art_key, working_art_is_placeholder, working_art_original_key")
     .eq("set_id", setId);
 
   const blockers: PromoteIssue[] = [];
@@ -153,12 +153,15 @@ async function buildReport(
   if (versionIds.length > 0) {
     const { data: versions } = await ctx.supabase
       .from("card_versions")
-      .select("id, data, finished_key")
+      .select("id, data, finished_key, art_key, art_is_placeholder, art_original_key")
       .in("id", versionIds);
     for (const v of versions ?? []) {
       versionsById.set(v.id as string, {
         data: (v.data ?? {}) as DesignCard,
         finishedKey: (v.finished_key as string | null) ?? null,
+        artKey: (v.art_key as string | null) ?? null,
+        artIsPlaceholder: v.art_is_placeholder === true,
+        artOriginalKey: (v.art_original_key as string | null) ?? null,
       });
     }
   }
@@ -320,6 +323,9 @@ async function buildReport(
         draft: {
           data: (c.working_snapshot ?? {}) as DesignCard,
           finishedKey: (c.working_finished_key as string | null) ?? null,
+          artKey: (c.working_art_key as string | null) ?? null,
+          artIsPlaceholder: c.working_art_is_placeholder === true,
+          artOriginalKey: (c.working_art_original_key as string | null) ?? null,
         },
         approved: face(c.approved_version_id),
         published: face(c.published_version_id),
@@ -487,7 +493,10 @@ export async function releaseLatestAndMarkFinal(
     if (!err) {
       err = await rpc("forge_publish_card", { p_card_id: cardId, p_note: "Released from the Promote page" });
       // Don't leave a final card reopened because its draft couldn't be released.
-      if (err && wasFinal) await rpc("forge_approve_card", { p_card_id: cardId });
+      if (err && wasFinal) {
+        const back = await rpc("forge_approve_card", { p_card_id: cardId });
+        if (back) err = `${err}; it is no longer marked final either (${back})`;
+      }
     }
     if (!err) err = await rpc("forge_approve_card", { p_card_id: cardId });
     if (err) failures.push({ cardId, name: (card.title as string | null) ?? "Untitled", error: err });
