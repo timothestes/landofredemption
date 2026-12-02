@@ -40,6 +40,7 @@ describe("sameNameKey (REG: Name)", () => {
     ["A Child is Born", "The Child is Born (GoC)"],
     ["The Seven Trumpets (RoJ)", "Seven Trumpet"],
     ["Lamb's Book", "Lambs Book"],
+    ["Whirlwind / Everlasting Ground", "Whirlwind"],
   ])("%s ~ %s", (a, b) => {
     expect(sameNameKey(a)).toBe(sameNameKey(b));
   });
@@ -189,6 +190,21 @@ describe("buildCardGroups: duplicate_card_groups groups", () => {
         makeCard({ name: "Brass Serpent (Roots)", type: "Artifact", duplicateGroupId: 5, canonicalName: "Brass Serpent" }),
       ])
     ).toEqual([]);
+  });
+
+  it("counts a Hero/Evil Character dual with the good and the evil version, not them with each other", () => {
+    const g = { duplicateGroupId: 40, canonicalName: "Solomon" };
+    const good = makeCard({ name: "Solomon", type: "Hero", ...g });
+    const evil = makeCard({ name: "King Solomon", type: "Evil Character", ...g });
+    const dual = makeCard({ name: "Solomon, the Wise / Solomon, the Idolater (LoC)", type: "Hero/Evil Character", ...g });
+
+    expect(multiGroups([good, evil])).toEqual([]);
+    expect(multiGroups([good, dual])).toEqual([["Solomon", "Solomon, the Wise / Solomon, the Idolater (LoC)"]]);
+    expect(multiGroups([evil, dual])).toEqual([["King Solomon", "Solomon, the Wise / Solomon, the Idolater (LoC)"]]);
+    expect(multiGroups([good, evil, dual]).sort()).toEqual([
+      ["King Solomon", "Solomon, the Wise / Solomon, the Idolater (LoC)"],
+      ["Solomon", "Solomon, the Wise / Solomon, the Idolater (LoC)"],
+    ]);
   });
 
   it("still keeps a purely good and a purely evil version apart", () => {

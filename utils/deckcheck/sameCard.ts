@@ -122,8 +122,8 @@ function applicable(entries: IndexedEntry[]): SameCardEntry[] {
 
 /**
  * Resolve a card name to its duplicate groups (case-insensitive). Tries the
- * exact name, then comma-normalized, then the name without its set suffix.
- * Returns [] if the card is in no group.
+ * exact name, then comma-normalized, then the name without its set suffix,
+ * then a two-name card's first half. Returns [] if the card is in no group.
  */
 export function lookupSameCard(cardName: string, map: SameCardMap): SameCardEntry[] {
   const lower = cardName.toLowerCase();
@@ -137,6 +137,14 @@ export function lookupSameCard(cardName: string, map: SameCardMap): SameCardEntr
   if (stripped !== lower) {
     const foundStripped = find(map, stripped);
     if (foundStripped) return applicable(foundStripped);
+  }
+
+  // A two-name card goes by its first half: "Thomas the Twin / Thomas the
+  // Assured (GoC)" is "Thomas the Twin", which the ORDIR lists on its own.
+  const firstHalf = stripped.split(" / ")[0].trim();
+  if (firstHalf !== stripped) {
+    const foundFirst = find(map, firstHalf);
+    if (foundFirst) return applicable(foundFirst);
   }
 
   return [];

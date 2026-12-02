@@ -48,6 +48,16 @@ describe("lookupSameCard", () => {
     expect(ids("Somebody Else", rows)).toEqual([]);
   });
 
+  it("resolves a two-name card by its first half", () => {
+    const rows = [
+      row("Thomas the Twin", 12, "Thomas", "GC"),
+      row("Thomas the Assured", 12, "Thomas", "GC"),
+      row("Second Name Only", 13, "Other"),
+    ];
+    expect(ids("Thomas the Twin / Thomas the Assured (GoC)", rows)).toEqual([12]);
+    expect(ids("Somebody / Second Name Only (GoC)", rows)).toEqual([]);
+  });
+
   it("prefers an exact name over a comma-normalized one", () => {
     const rows = [
       row("David the Psalmist", 10, "A"),
