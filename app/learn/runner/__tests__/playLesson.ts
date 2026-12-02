@@ -82,6 +82,9 @@ export async function learnerActs(model: TableModel, gate: LessonGate, byHand = 
     }
     return;
   }
+  // The phase bar, to the one phase the step opens.
+  const phase = gate.phases?.[0];
+  if (phase) return void (await model.setPhase(phase));
   const control = gate.controls[0];
   if (control === 'end-turn') return void (await model.endTurn());
   // One card at a time, as a press on the deck does.
@@ -152,7 +155,7 @@ export async function playLesson(
       if (options.fumble && !fumbled.has(out.stepId)) {
         fumbled.add(out.stepId);
         await options.fumble(out);
-      } else if (out.gate.moves.length + out.gate.controls.length + out.gate.menus.length === 0) {
+      } else if (out.gate.moves.length + out.gate.controls.length + out.gate.menus.length + (out.gate.phases?.length ?? 0) === 0) {
         // Usually a deck order that does not deliver the card the step needs.
         throw new Error(`Step "${out.stepId}" asks the learner for something the table does not allow`);
       } else {

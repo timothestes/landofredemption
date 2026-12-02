@@ -46,6 +46,7 @@ import type {
   Mood,
   OpponentAction,
   OpponentStep,
+  Phase,
   SayStep,
   Seat,
   Step,
@@ -85,6 +86,9 @@ export interface BaselineEntry {
 /** By card id. Cards that were in a deck are left out; decks are checked against the script. */
 export type Baseline = Record<string, BaselineEntry>;
 
+/** Why a refused move of the phase bar was refused. */
+export type MissReason = 'phase-back' | 'phase-skip' | 'phase-not-now';
+
 export interface LessonProgress {
   stepIndex: number;
   /** Which bubble of a `say` step is showing. */
@@ -100,6 +104,9 @@ export interface LessonProgress {
   missCount: number;
   /** The card the last off-script attempt was on, when it was on a card. Picks a step's `notThisCard` line. */
   missCardId?: string;
+  /** Why the last off-script attempt was refused, when it was a phase move
+   *  (a lesson with `phaseRefusals` answers with that reason's line). */
+  missReason?: MissReason;
   baseline: Baseline | null;
   /** Set when a scripted call was rejected. The lesson is stopped. */
   failure: DriverFailure | null;
@@ -161,10 +168,11 @@ export function nextBubble(lesson: Lesson, progress: LessonProgress): LessonProg
 /**
  * The learner tried something the gate refused. Tim says the next "not that
  * one" line, or the step's own line for `cardId` (the card that was tried)
- * when it has one.
+ * when it has one. A refused phase move comes with its `reason`, and a lesson
+ * with `phaseRefusals` answers with the reason's line instead.
  */
-export function noteMiss(progress: LessonProgress, cardId?: string): LessonProgress {
-  return { ...progress, missCount: progress.missCount + 1, missCardId: cardId };
+export function noteMiss(progress: LessonProgress, cardId?: string, reason?: MissReason): LessonProgress {
+  return { ...progress, missCount: progress.missCount + 1, missCardId: cardId, missReason: reason };
 }
 
 /**
@@ -227,6 +235,10 @@ export interface LessonGate {
   /** A card's ability searches the far seat's deck (Samuel's): the card it
    *  takes, while it is still in that deck. Its move is in `moves`. */
   search?: string;
+  /** The phases the learner may move the phase bar to (lessons with
+   *  `learnerRunsPhases`, on a step that expects a phase). Absent: the bar
+   *  follows the `phase-bar` control, as in every other lesson. */
+  phases?: Phase[];
 }
 
 export const EMPTY_GATE: LessonGate = { moves: [], controls: [], menus: [], notes: [] };
@@ -898,8 +910,10 @@ type Evaluation = { kind: 'advance'; progress: LessonProgress } | { kind: 'settl
 
 const advance = (progress: LessonProgress): Evaluation => ({ kind: 'advance', progress });
 
-function setPhaseMove(step: Step, table: TableSnapshot): NextMove | null {
+function setPhaseMove(lesson: Lesson, step: Step, table: TableSnapshot): NextMove | null {
   if (!step.phase || table.phase === step.phase) return null;
+  // The learner moves their own phase bar.
+  if (lesson.learnerRunsPhases && table.turnSeat === lesson.learnerSeat) return null;
   // Leaving the battle phase closes an open battle and sends its cards home.
   if (table.phase === 'battle' && table.battleState !== '') return null;
   return { kind: 'setPhase', action: { type: 'setPhase', phase: step.phase } };
@@ -917,7 +931,7 @@ function allowedMoves(step: DoStep): AllowedMove[] {
   return [...(step.allow.moves ?? []), ...fromMenu];
 }
 
-function buildGate(step: DoStep, cards: CardIndex): LessonGate {
+function buildGate(lesson: Lesson, step: DoStep, cards: CardIndex): LessonGate {
   const moves: LessonGate['moves'] = [];
   const isAt = (c: TableCard | undefined, from: ZoneRef): c is TableCard =>
     !!c && c.zone === from.zone && c.ownerSeat === from.seat;
@@ -957,6 +971,9 @@ function buildGate(step: DoStep, cards: CardIndex): LessonGate {
   }
   const gate: LessonGate = { moves, controls: [...(step.allow.controls ?? [])], menus, notes };
   if (search) gate.search = search;
+  // The phase the step expects is the one phase the bar may go to.
+  const phase = step.expect.find((e) => e.type === 'phase');
+  if (lesson.learnerRunsPhases && phase?.type === 'phase') gate.phases = [phase.phase];
   if (step.allow.souls) {
     gate.souls = step.allow.souls.flatMap((ref) => {
       const c = cards.get(refKey(ref.seat, ref.name));
@@ -988,9 +1005,30 @@ function earlyDoStep(lesson: Lesson, step: SayStep, progress: LessonProgress): D
   return ringed ? next : null;
 }
 
-function doBubble(step: DoStep, progress: LessonProgress, cards: CardIndex): Bubble {
-  const { missCount, missCardId } = progress;
+const PHASE_LABELS: Record<Phase, string> = {
+  draw: 'Draw',
+  upkeep: 'Upkeep',
+  preparation: 'Preparation',
+  battle: 'Battle',
+  discard: 'Discard',
+};
+const PHASE_ORDER: Phase[] = ['draw', 'upkeep', 'preparation', 'battle', 'discard'];
+
+/** The label of the phase after the table's, for a refusal's `{next}`. After Discard comes End Turn. */
+function nextPhaseLabel(phase: string): string {
+  const next = PHASE_ORDER[PHASE_ORDER.indexOf(phase as Phase) + 1];
+  return next ? PHASE_LABELS[next] : 'End Turn';
+}
+
+function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table: TableSnapshot, cards: CardIndex): Bubble {
+  const { missCount, missCardId, missReason } = progress;
   if (missCount === 0) return step.bubble;
+  // A refused phase move has a line for its reason.
+  if (missReason && lesson.phaseRefusals) {
+    const line = lesson.phaseRefusals[missReason === 'phase-back' ? 'back' : missReason === 'phase-skip' ? 'skip' : 'notNow'];
+    const text = line.replace('{next}', nextPhaseLabel(table.phase));
+    return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint };
+  }
   // The card that was tried may have a line of its own.
   const own = missCardId === undefined
     ? undefined
@@ -1051,7 +1089,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   const bubbleFor = (p: LessonProgress): Bubble =>
     step.kind === 'say'
       ? step.bubbles[Math.min(p.bubbleIndex, step.bubbles.length - 1)]
-      : doBubble(step, p, cards);
+      : doBubble(lesson, step, p, table, cards);
   const show = (p: LessonProgress, more: Partial<RunnerOutput> = {}): Evaluation => {
     const bubble = bubbleFor(p);
     return settled(
@@ -1081,7 +1119,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   const silent = step.kind !== 'do';
 
   // An early move needs the phase its own step would have set.
-  const phaseMove = setPhaseMove(early?.phase ? early : step, table);
+  const phaseMove = setPhaseMove(lesson, early?.phase ? early : step, table);
   if (phaseMove) return show(progress, { next: phaseMove });
 
   const deck = deckRepairs(lesson, progress.stepIndex, table, cards);
@@ -1101,9 +1139,10 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   if (stray.length > 0) return show(missed(), { next: { kind: 'repair', repairs: stray, silent } });
 
   if (!doing) return show(progress);
-  const gate = buildGate(doing, cards);
-  // Early, only the moves are live: a control waits for its own step.
-  return show(progress, { gate: early ? { ...gate, controls: [], menus: [], notes: [] } : gate });
+  const gate = buildGate(lesson, doing, cards);
+  // Early, only the moves are live: a control, and a phase move, wait for their own step.
+  const { phases: _phases, ...withoutPhases } = gate;
+  return show(progress, { gate: early ? { ...withoutPhases, controls: [], menus: [], notes: [] } : gate });
 }
 
 function evaluateOpponent(
@@ -1159,7 +1198,7 @@ function evaluateOpponent(
   // The step's own phase is set once, before its first action. A setPhase
   // action later in the list is free to change it.
   if (progress.actionIndex === 0 && !progress.actionSent) {
-    const phaseMove = setPhaseMove(step, table);
+    const phaseMove = setPhaseMove(lesson, step, table);
     if (phaseMove) return show(progress, phaseMove);
   }
 
@@ -1207,5 +1246,5 @@ export function movesInSight(lesson: Lesson, out: RunnerOutput, table: TableSnap
     out.status === 'do' && step?.kind === 'do' ? step
       : out.status === 'say' && step?.kind === 'say' ? earlyDoStep(lesson, step, out.progress)
       : null;
-  return doing ? buildGate(doing, indexCards(table)).moves : [];
+  return doing ? buildGate(lesson, doing, indexCards(table)).moves : [];
 }

@@ -16,6 +16,7 @@ interface GateStateLike {
   myCards: Record<string, Array<{ id: bigint; zone: string }>>;
   opponentCards: Record<string, Array<{ id: bigint; zone: string }>>;
   battleAttackerSeat?: string;
+  game?: { currentPhase: string } | undefined;
   zoneSearchRequests?: Array<{ id: bigint; requesterId: bigint; targetPlayerId: bigint; zone: string; status: string; action: string }>;
 }
 
@@ -33,6 +34,7 @@ export function gateViewOf(state: GateStateLike): GateTableView {
   return {
     mySeat,
     battleAttackerSeat: state.battleAttackerSeat ?? '',
+    currentPhase: state.game?.currentPhase,
     seatOfPlayer,
     findRequest: (requestId) => {
       const r = state.zoneSearchRequests?.find((x) => String(x.id) === requestId);

@@ -538,7 +538,9 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const onDenied = useCallback((what: LessonDenied) => {
     if (debug) setDenied((d) => [...d.slice(-49), what]);
     // The card that was tried goes along: a step may have a line just for it.
-    miss(what.kind === 'drop', what.cardId);
+    // A refused phase move says why (behind, ahead, or not now).
+    const reason = what.detail === 'phase-back' || what.detail === 'phase-skip' || what.detail === 'phase-not-now' ? what.detail : undefined;
+    miss(what.kind === 'drop', what.cardId, reason);
   }, [debug, miss]);
   const logDenied = useCallback((what: LessonDenied) => setDenied((d) => [...d.slice(-49), what]), []);
   const gateRef = useRef(out?.gate ?? null);
@@ -556,6 +558,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       notes: gate?.notes ?? [],
       souls: gate?.souls,
       search: gate?.search,
+      phases: gate?.phases,
       battleBanner,
       onDenied,
     });

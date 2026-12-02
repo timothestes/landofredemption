@@ -96,6 +96,13 @@ export interface LessonGate {
    *  the table's own ("Initiative: …"), which goes by the numbers alone.
    *  Absent or empty: the table's line. */
   battleBanner?: string;
+  /** The phase `setPhase` may go to now, when the learner runs their own
+   *  phases (the step expects one). Present: a move to any other phase is
+   *  refused as 'phase-back' (behind the current one), 'phase-skip' (ahead of
+   *  the allowed one) or 'phase-not-now', and the 'phase-bar' control is not
+   *  read. Absent: `setPhase` follows the 'phase-bar' control, and a refusal
+   *  is 'phase-not-now'. */
+  phases?: readonly string[];
   /** Called once per refused attempt, so the tutor can say "not that one". */
   onDenied?: (what: LessonDenied) => void;
 }
@@ -153,6 +160,8 @@ export interface GateTableView {
   mySeat: LessonSeat;
   /** '' | '0' | '1' */
   battleAttackerSeat: string;
+  /** The table's current phase ('draw' to 'discard'), when it is known. */
+  currentPhase?: string;
   /** A request row by id (an ask for priority, a look through a deck), with
    *  the seats that made it and that it was made to. */
   findRequest?: (requestId: string) =>
@@ -187,6 +196,32 @@ function judgeMove(
 function judgeControl(gate: LessonGate, control: LessonControl): GateVerdict {
   if (gateAllowsControl(gate, control)) return ALLOW;
   return { allowed: false, denied: { kind: 'control', control } };
+}
+
+const PHASE_ORDER = ['draw', 'upkeep', 'preparation', 'battle', 'discard'];
+
+function refusePhase(detail: 'phase-back' | 'phase-skip' | 'phase-not-now'): GateVerdict {
+  return { allowed: false, denied: { kind: 'control', control: 'phase-bar', detail } };
+}
+
+/**
+ * The phase bar's reducer. With `gate.phases` (the learner runs their own
+ * phases) only those phases are open, and a wrong one is refused with the
+ * reason: behind the current phase, or ahead of the allowed one. Without it,
+ * the 'phase-bar' control decides, as it always has.
+ */
+function judgePhase(gate: LessonGate, target: string, current: string | undefined): GateVerdict {
+  if (!gate.phases) {
+    const verdict = judgeControl(gate, 'phase-bar');
+    return verdict.allowed ? verdict : refusePhase('phase-not-now');
+  }
+  if (gate.phases.includes(target)) return ALLOW;
+  const to = PHASE_ORDER.indexOf(target);
+  const now = current === undefined ? -1 : PHASE_ORDER.indexOf(current);
+  if (to < 0 || now < 0) return refusePhase('phase-not-now');
+  if (to < now) return refusePhase('phase-back');
+  const allowed = Math.max(...gate.phases.map((p) => PHASE_ORDER.indexOf(p)));
+  return refusePhase(to > allowed ? 'phase-skip' : 'phase-not-now');
 }
 
 /**
@@ -340,7 +375,7 @@ export function judgeGatedCall(
     case 'endTurn':
       return judgeControl(gate, 'end-turn');
     case 'setPhase':
-      return judgeControl(gate, 'phase-bar');
+      return judgePhase(gate, String(args[0]), view.currentPhase);
     case 'resolveBattle':
       // One reducer behind two buttons: the attacker sees "Win Battle", the
       // defender "Battle Lost".

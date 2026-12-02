@@ -20,6 +20,7 @@ import {
   runLesson,
   startProgress,
   type LessonProgress,
+  type MissReason,
   type RunnerOutput,
 } from './lessonRunner';
 import { freeBattleSlot } from './battleSlots';
@@ -78,7 +79,7 @@ export interface LessonRunnerState {
   next: () => void;
   /** The learner tried something the table refused. Pass true when it was
    *  an allowed card put somewhere it may not go. */
-  miss: (rightCardWrongPlace?: boolean, cardId?: string) => void;
+  miss: (rightCardWrongPlace?: boolean, cardId?: string, reason?: MissReason) => void;
   /**
    * Development only: play the lesson by itself, with no pauses, until the
    * named step is showing (null stops). The learner's moves are made through
@@ -112,6 +113,9 @@ async function actAsLearner(out: RunnerOutput, table: TableSnapshot, lesson: Les
     }
     return;
   }
+  // The phase bar, to the one phase the step opens.
+  const phase = out.gate.phases?.[0];
+  if (phase) return void (await reducers.setPhase(phase));
   const control = out.gate.controls[0];
   if (control === 'end-turn') await reducers.endTurn();
   else if (control === 'win-battle' || control === 'battle-lost') await reducers.resolveBattle();
@@ -306,12 +310,12 @@ export function useLessonRunner(
     if (busyRef.current) setTick((t) => t + 1);
   }, [evaluate]);
 
-  const miss = useCallback((rightCardWrongPlace = false, cardId?: string) => {
+  const miss = useCallback((rightCardWrongPlace = false, cardId?: string, reason?: MissReason) => {
     // A refusal on a step with no "not that one" line has nothing new to say.
     const currentLesson = lessonRef.current;
     const step = currentLesson?.steps[progressRef.current.stepIndex];
     if (!step || step.kind !== 'do') return;
-    progressRef.current = noteMiss(progressRef.current, cardId);
+    progressRef.current = noteMiss(progressRef.current, cardId, reason);
     // A step's first line is about picking the wrong thing ("Not that one.
     // Pick up Othniel."). When the learner had the right card and put it in
     // the wrong place, that is not true: go on to the line about where it goes.

@@ -487,6 +487,20 @@ export interface Lesson {
    * out the ones it never teaches ('priority' is the toolbar's Priority).
    */
   tableButtons?: Array<'priority'>;
+  /**
+   * The learner moves the phase bar themselves on their own turns: the runner
+   * no longer sets their phase (the opponent's is still set), and a `do` step
+   * that expects `{ type: 'phase' }` opens that phase on the bar and no other.
+   */
+  learnerRunsPhases?: true;
+  /**
+   * What Tim says when the learner moves the phase bar wrongly, in place of
+   * the step's "not that one" lines. `skip` may hold `{next}`, which becomes
+   * the label of the phase that comes next (Draw, Upkeep, Preparation, Battle
+   * or Discard). `notNow` is for a phase move the step does not allow at all,
+   * such as leaving Battle with a battle open.
+   */
+  phaseRefusals?: { back: string; skip: string; notNow: string };
 }
 
 // ---------------------------------------------------------------------------
