@@ -67,8 +67,16 @@ export function stripSetSuffix(name: string): string {
   return stripped;
 }
 
+/**
+ * The name a card goes by: its catalog name without the set suffix, and for a
+ * two-name card ("Thomas the Twin / Thomas the Assured (GoC)") the first half.
+ */
+export function cardTitle(name: string): string {
+  return stripSetSuffix(name).split(" / ")[0].trim();
+}
+
 export function sameNameKey(name: string): string {
-  return stripSetSuffix(name)
+  return cardTitle(name)
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
@@ -142,6 +150,12 @@ function hasEnhancementPart(type: string): boolean {
     .toLowerCase()
     .split("/")
     .some((part) => ["ge", "ee", "enhancement"].includes(part.trim()));
+}
+
+/** "Hero/Evil Character": one card with a good and an evil identity. */
+function isHeroEvilDual(type: string): boolean {
+  const t = type.toLowerCase();
+  return t.includes("hero") && t.includes("evil character");
 }
 
 /**
@@ -221,6 +235,21 @@ function refineCardGroup(group: CardGroup): CardGroup[] {
       dual[1].cards.push(...enhancement.cards);
       dual[1].totalQuantity += enhancement.totalQuantity;
       subMap.delete("enhancement::");
+    }
+  }
+
+  // A Hero/Evil Character dual shares an alignment with a good-only and with
+  // an evil-only version of itself, so it counts with each, while those two
+  // stay apart (the rule CHARACTER_ALIASES in rules.ts applies to cards with
+  // no group). Character precedence filed it with the Evil Characters; add it
+  // to the Heroes too. buildCardGroups drops whichever group ends up inside
+  // the other.
+  const heroes = subMap.get("hero::");
+  if (heroes) {
+    for (const card of group.cards) {
+      if (!isHeroEvilDual(card.type) || heroes.cards.includes(card)) continue;
+      heroes.cards.push(card);
+      heroes.totalQuantity += card.quantity;
     }
   }
 
