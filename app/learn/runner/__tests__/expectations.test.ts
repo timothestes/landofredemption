@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from 'vitest';
 import type { DoStep, Expectation, Lesson, LessonCard, LessonCardType, LessonZone } from '../../lessons/types';
-import { flattenExpectations } from '../expectations';
-import { findCard, indexCards, isMet, tidyRepairs } from '../lessonRunner';
+import { flattenExpectations, positiveLeaves } from '../expectations';
+import { findCard, indexCards, isMet, tidyRepairs, wrongSideRepairs } from '../lessonRunner';
 import { createTableModel, type TableModel } from '../tableModel';
 
 const card = (name: string, type: LessonCardType, strength = '', toughness = ''): LessonCard => ({
@@ -27,6 +27,7 @@ const SAMSON = card('Samson', 'Hero', '10', '10');
 const GOLIATH = card('Goliath', 'Evil Character', '9', '10');
 const SWORD = card('Plain Sword', 'GE', '', '');
 const PLUS_TWO = card('Plus Two', 'EE', '+2', '+2');
+const BLANK = card('Blank', 'Evil Character');
 
 const lesson: Lesson = {
   id: 'expectations',
@@ -34,7 +35,7 @@ const lesson: Lesson = {
   firstSeat: 0,
   seats: [
     { displayName: 'You', deck: [ELI, SAMSON, SWORD], handSize: 3 },
-    { displayName: 'Opponent', deck: [GOLIATH, PLUS_TWO], handSize: 2 },
+    { displayName: 'Opponent', deck: [GOLIATH, PLUS_TWO, BLANK], handSize: 3 },
   ],
   stopped: { text: 'Stopped.', mood: 'sad' },
   steps: [],
@@ -106,6 +107,16 @@ describe('battleWinning', () => {
     expect(met({ type: 'battleWinning', seat: 1 }, model)).toBe(false);
   });
 
+  it('battleWinning: a character with blank numbers counts as 0/0', async () => {
+    const model = createTableModel(lesson);
+    await model.enterBattle(id(model, 0, 'Eli'), '0.7', '0.5');
+    await model.enterBattle(id(model, 1, 'Blank'), '0.7', '0.5');
+    // 8/8 against 0/0: 8 >= 0 and 0 < 8.
+    expect(met({ type: 'battleWinning', seat: 0 }, model)).toBe(true);
+    // 0/0 against 8/8 is not winning, and a blank is not "unknown".
+    expect(met({ type: 'battleWinning', seat: 1 }, model)).toBe(false);
+  });
+
   it('battleWinning is false with no active battle', async () => {
     const model = createTableModel(lesson);
     expect(met({ type: 'battleWinning', seat: 0 }, model)).toBe(false);
@@ -150,5 +161,38 @@ describe('repairs read inside the compound expectations', () => {
     const repairs = tidyRepairs(lesson, step, model.snapshot(), cardsOf(model));
     expect(repairs).toHaveLength(1);
     expect(repairs[0]).toMatchObject({ type: 'returnCard', cardId: id(model, 0, 'Samson'), toZone: 'battle' });
+  });
+
+  it('repairs leave a card named only under a not alone', async () => {
+    const model = createTableModel(lesson);
+    // Samson lies in battle across the middle (the wrong half) and off the row.
+    await model.enterBattle(id(model, 0, 'Samson'), '0.2', '0.5');
+    const stepWith = (expectation: Expectation): DoStep => ({
+      id: 'protect',
+      kind: 'do',
+      bubble: { text: 'Go.', mood: 'happy' },
+      allow: { moves: [] },
+      expect: [expectation],
+      notThatOne: ['No.'],
+    });
+    const samson: Expectation = { type: 'cardInBattle', card: ref(0, 'Samson'), side: 0 };
+    const args = [model.snapshot(), cardsOf(model)] as const;
+    // Wanted in battle: it is slid back to its own half, and tidied.
+    expect(wrongSideRepairs(lesson, stepWith(samson), ...args)).toHaveLength(1);
+    // Named under a not: nobody wants it there, so nothing touches it.
+    const notSamson: Expectation = { type: 'not', of: samson };
+    expect(wrongSideRepairs(lesson, stepWith(notSamson), ...args)).toEqual([]);
+    expect(tidyRepairs(lesson, stepWith(notSamson), ...args)).toEqual([]);
+    expect(tidyRepairs(lesson, stepWith({ type: 'allOf', of: [notSamson] }), ...args)).toEqual([]);
+  });
+});
+
+describe('positiveLeaves', () => {
+  it('walks anyOf and allOf and skips not', () => {
+    const a = inZone(0, 'Eli', 'territory');
+    const b = inZone(0, 'Samson', 'territory');
+    const c = inZone(0, 'Eli', 'battle');
+    const nested: Expectation = { type: 'anyOf', of: [a, { type: 'allOf', of: [b, { type: 'not', of: c }] }] };
+    expect(positiveLeaves(nested)).toEqual([a, b]);
   });
 });

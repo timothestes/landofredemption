@@ -30,7 +30,7 @@
 // learner.
 
 import { battleSideOf, sideTotals, type BattleCardLike, type BattleSeat } from '@/app/play/lib/battleMath';
-import { flattenExpectations } from './expectations';
+import { positiveLeaves } from './expectations';
 import type {
   AllowedMove,
   Bubble,
@@ -680,9 +680,9 @@ function battlePlaceFor(lesson: Lesson, card: TableCard, table: TableSnapshot, o
  * learner dropped it across the middle). It is slid to its place on its
  * owner's half.
  */
-function wrongSideRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
+export function wrongSideRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
   const repairs: RepairAction[] = [];
-  for (const e of step.expect.flatMap(flattenExpectations)) {
+  for (const e of step.expect.flatMap(positiveLeaves)) {
     if (e.type !== 'cardInBattle') continue;
     const c = cards.get(refKey(e.card.seat, e.card.name));
     if (!c || c.zone !== 'battle' || c.ownerSeat !== e.side || battleSide(c, table) === e.side) continue;
@@ -699,7 +699,7 @@ function wrongSideRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, ca
  */
 export function tidyRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
   const repairs: RepairAction[] = [];
-  for (const e of step.expect.flatMap(flattenExpectations)) {
+  for (const e of step.expect.flatMap(positiveLeaves)) {
     if (e.type !== 'cardInBattle') continue;
     const c = cards.get(refKey(e.card.seat, e.card.name));
     // A weapon attached to its warrior lies where the table tucks it.

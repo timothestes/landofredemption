@@ -17,3 +17,20 @@ export function flattenExpectations(e: Expectation): Expectation[] {
       return [e];
   }
 }
+
+/**
+ * The leaves a step wants to be true: what `anyOf` and `allOf` wrap, and
+ * nothing under a `not`. The repairs use it, so a card named only to say where
+ * it must not be is never slid anywhere.
+ */
+export function positiveLeaves(e: Expectation): Expectation[] {
+  switch (e.type) {
+    case 'anyOf':
+    case 'allOf':
+      return e.of.flatMap(positiveLeaves);
+    case 'not':
+      return [];
+    default:
+      return [e];
+  }
+}
