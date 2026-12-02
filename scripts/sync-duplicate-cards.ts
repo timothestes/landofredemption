@@ -42,8 +42,9 @@ const MANUAL_MAPPINGS: Record<string, string> = {
   "David, Outcast's Refuge": "David, Outcasts\u2019 Refuge",
   // Same but with unicode right single quotation mark from PDF
   "David, Outcast\u2019s Refuge": "David, Outcasts\u2019 Refuge",
-  // "Death" alone is not a card — it's part of "Death & Hades" which is already in the group
-  "Death": "Death & Hades",
+  // ORDIR "Death & Hades (Wa) or Death (RJ)": "Death (RJ)" is the character side
+  // of the RoJ Fourth Seal dual
+  "Death": "Fourth Seal, Death (RoJ)",
   // Lowercase + comma difference
   "James, son of Zebedee": "James Son of Zebedee",
   // Comma vs parens: ORDIR "the Despairing" vs carddata "(The Despairing)"
@@ -79,6 +80,12 @@ const MANUAL_MAPPINGS: Record<string, string> = {
 // each run (a direct DB insert into an ordir group would be wiped).
 const EXTRA_MEMBERS: Record<string, string[]> = {
   Ruth: ["Ruth, the Retainer [2026 - National]"],
+  // End of Times (migration 135)
+  John: ["John, the Exiled"],
+  Peter: ["Peter, Son of Jonah"],
+  Saul: ["Paul, Church Planter"],
+  "Whore of Babylon": ["The Harlot"],
+  "Death & Hades": ["Fourth Seal (Death) (RoJ AB)", "Death, the Ashen Rider"],
 };
 
 // --- Step 1: Extract duplicate section from ORDIR PDF ---

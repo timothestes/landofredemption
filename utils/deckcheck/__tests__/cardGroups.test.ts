@@ -200,6 +200,49 @@ describe("buildCardGroups: duplicate_card_groups groups", () => {
     ).toEqual([]);
   });
 
+  it("counts a card in several groups against each, without joining the others", () => {
+    const hub = { groupId: 0, canonicalName: "" };
+    const fourLiving = makeCard({
+      name: "The Four Living Creatures (RoJ)",
+      type: "Hero",
+      duplicateGroupId: 21,
+      canonicalName: "The First Creature",
+      duplicateGroups: [
+        { ...hub, groupId: 21, canonicalName: "The First Creature" },
+        { ...hub, groupId: 22, canonicalName: "The Second Creature" },
+      ],
+    });
+    const first = makeCard({ name: "The First Creature", type: "Hero", duplicateGroupId: 21, canonicalName: "The First Creature" });
+    const second = makeCard({ name: "The Second Creature", type: "Hero", duplicateGroupId: 22, canonicalName: "The Second Creature" });
+
+    expect(multiGroups([first, second])).toEqual([]);
+    expect(multiGroups([fourLiving, first, second])).toEqual([
+      ["The First Creature", "The Four Living Creatures (RoJ)"],
+      ["The Four Living Creatures (RoJ)", "The Second Creature"],
+    ]);
+    // Alone, it is one group, not one per membership.
+    expect(buildCardGroups([fourLiving])).toHaveLength(1);
+  });
+
+  it("keeps The First Seal and Conquer, the White Rider apart unless the RoJ dual is there", () => {
+    const seal = makeCard({ name: "The First Seal", type: "GE", duplicateGroupId: 31, canonicalName: "The First Seal" });
+    const dual = makeCard({
+      name: "First Seal, Conquer (RoJ)",
+      type: "GE/Evil Character",
+      duplicateGroupId: 31,
+      canonicalName: "The First Seal",
+      duplicateGroups: [
+        { groupId: 31, canonicalName: "The First Seal" },
+        { groupId: 32, canonicalName: "Conquer, the White Rider" },
+      ],
+    });
+    const rider = makeCard({ name: "Conquer, the White Rider", type: "Evil Character", duplicateGroupId: 32, canonicalName: "Conquer, the White Rider" });
+
+    expect(multiGroups([seal, rider])).toEqual([]);
+    expect(multiGroups([dual, rider])).toEqual([["Conquer, the White Rider", "First Seal, Conquer (RoJ)"]]);
+    expect(multiGroups([seal, dual])).toEqual([["First Seal, Conquer (RoJ)", "The First Seal"]]);
+  });
+
   it("still splits same-named characters with no group by brigade", () => {
     expect(
       multiGroups([

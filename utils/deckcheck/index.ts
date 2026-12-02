@@ -95,10 +95,11 @@ async function resolveCard(
   }
 
   // Step 2: Resolve same-card identity
-  const identity = await resolveCardIdentity(resolved.name);
-  if (identity) {
-    resolved.duplicateGroupId = identity.groupId;
-    resolved.canonicalName = identity.canonicalName;
+  const identities = await resolveCardIdentity(resolved.name);
+  if (identities.length > 0) {
+    resolved.duplicateGroupId = identities[0].groupId;
+    resolved.canonicalName = identities[0].canonicalName;
+    resolved.duplicateGroups = identities;
   }
 
   return { resolved, warning };

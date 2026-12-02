@@ -5,7 +5,9 @@ description: >
   has just been promoted: "release End of Times", "promote the Judges set", "the designers
   sent the print files", "the set is out, what's left?", "promote says 0 cards to release",
   a card missing after release, or follow-up PRs for a newly released set (catalog
-  snapshot, abilities, scan cues, artists, YTG import, announcement article).
+  snapshot, abilities, scan cues, artists, same-card groups / duplicate characters, YTG
+  import, announcement article), or a player reporting the deck check counts two cards of a
+  new set as one card, or misses a duplicate.
 ---
 
 # Releasing a Forge set
@@ -53,8 +55,9 @@ You do the checks. Writes happen with Tim's yes (rule 3).
 4. **Release, then mark final.** The import only changes drafts. On the Cards tab, select
    all → **Release** the drafts → **Mark final**. Mark final makes the last *released*
    version final, so Release must come first. Do this in phase 1, not on release day.
-5. **Note alternate arts and reprinted Dominants.** Each needs a same-card group after
-   release (phase 3).
+5. **Ask the rules team for the set's duplicate list:** new cards that are the same
+   character as an older card under another name (Conquer, the White Rider ~ First Seal,
+   Conquer; The First Creature ~ The Four Living Creatures). Phase 3 step 3 needs it.
 
 ## 2. Release day (Tim drives, agents read)
 
@@ -96,7 +99,29 @@ Work in a worktree off `origin/main` (repo CLAUDE.md: copy `node_modules` and `.
 2. **Then, each as its own PR on main:** right-click abilities (`add-card-ability`
    skill); print order (filter the deck builder to the set and compare *Default* sort and
    *Group by Set* with the printed numbers).
-3. **Same-card groups** for alternate arts and reprinted Dominants: `/admin/cards`.
+3. **Same-card groups.** Run `npx tsx scripts/same-card-audit.ts <CODE>` (read-only). For
+   every new card it asks the deck check itself, against live `duplicate_card_groups`,
+   whether the card and each same-name card count as one card, and compares that with Deck
+   Building Rules 2.0 *Same Card*. Non-characters need nothing: the same name (REG *Name*
+   rule: articles, numerals, plurals…) and a shared icon join them automatically. Act on
+   each section of the report:
+
+   | Section | Do |
+   |---|---|
+   | Should be one card, the deck check says two | add the new card to the older card's group |
+   | Should be two cards, the deck check says one | a generic character with new art: give it a group of its own |
+   | Generic with an unknown artist | compare the card images; same art = one card |
+   | New names (with or without a name match) | check each against the rules team's duplicate list |
+
+   Put every change in one migration (patterns: `133_split_generic_characters_by_art.sql`,
+   `135_end_of_times_duplicate_characters.sql`), show Tim the list, apply on his yes, and
+   re-run the audit until only cards the rules team calls new are left.
+   - A group with `source = 'ordir'` is rebuilt by `scripts/sync-duplicate-cards.ts`. Add
+     the card to `EXTRA_MEMBERS` there too, or the next sync drops it.
+   - A card that stands for several others (The Four Living Creatures ~ each Creature, a
+     RoJ Seal dual ~ its GE Seal and its rider) goes in one group per counterpart. One big
+     group makes the counterparts the same card as each other.
+   - Never give a group another card's bare name: the card modal matches groups by name.
 4. **YTG store:** `/admin/ytg/import` → choose the set → preview. Look for titles that
    still contain brackets, or one bare title shared by variants. **Before importing,** add a
    `set_aliases` row (SQL), even when YTG uses the set's own code (EoT → EoT). Without one,
@@ -119,6 +144,7 @@ Work in a worktree off `origin/main` (repo CLAUDE.md: copy `node_modules` and `.
 | A printed card is missing, set open | Add it in the Forge (release, mark final), promote it as a new wave, take it to *Release complete*, then a snapshot PR. |
 | A printed card is missing, set closed | Ask Tim. With his yes to the exact statement, reopen: `update forge_sets set status = 'open' where id = '<setId>' and status = 'released'`. Then as above; the new wave's Close the set box re-closes it if he wants. |
 | Deck builder order differs from the printed numbers | Compare with the printed number on the card image (bottom-left corner). Collect several same-strength pairs before writing any ordering rule. |
+| Deck check counts two cards as one, or misses a duplicate | Run `scripts/same-card-audit.ts` for the set and fix as in phase 3 step 3. |
 
 ## Common mistakes
 
@@ -129,3 +155,4 @@ Work in a worktree off `origin/main` (repo CLAUDE.md: copy `node_modules` and `.
 | Set closed on the first wave | the missed alternate-art card needed a raw-SQL reopen |
 | Abilities PR before the snapshot PR | stand-in test, stacked PR, red CI, admin merge |
 | An ordering rule built from one pair of cards | a September rule, misread, shipped wrong order until a player caught it |
+| Same-card groups left to the lookup's guesswork | players found them: Servant Angel [EoT] counted as the RoJ one, 15 duplicates and 4 reprints (Domitian, False Prophet, both Depraved) not counted at all |

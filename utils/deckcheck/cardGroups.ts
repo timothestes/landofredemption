@@ -200,7 +200,8 @@ function refineCardGroup(group: CardGroup): CardGroup[] {
       existing.totalQuantity += card.quantity;
     } else {
       subMap.set(key, {
-        canonicalName: card.canonicalName ?? group.canonicalName,
+        canonicalName:
+          group.groupId != null ? group.canonicalName : card.canonicalName ?? group.canonicalName,
         groupId: group.groupId,
         cards: [card],
         totalQuantity: card.quantity,
@@ -233,16 +234,30 @@ function refineCardGroup(group: CardGroup): CardGroup[] {
 // Building groups
 // ---------------------------------------------------------------------------
 
+/** Every duplicate_card_groups group a resolved card is in. */
+function groupsOf(card: ResolvedCard): { groupId: number; canonicalName: string }[] {
+  if (card.duplicateGroups?.length) return card.duplicateGroups;
+  if (card.duplicateGroupId != null) {
+    return [{ groupId: card.duplicateGroupId, canonicalName: card.canonicalName ?? card.name }];
+  }
+  return [];
+}
+
 /**
  * Build card groups from resolved cards. Cards join the same group when:
- * - they share a duplicateGroupId (duplicate_card_groups), or
+ * - they share a duplicate_card_groups group, or
  * - they have the same full name, or
  * - they are not characters or Lost Souls and have the same name under the
  *   REG's Name rule (sameNameKey) and share a card icon.
  *
+ * A card in several groups (The Four Living Creatures, in a group with each
+ * Creature) is counted in each of them; the groups stay separate, so two
+ * different Creatures never count as one card.
+ *
  * After grouping, groups are refined to split cards that have fundamentally
  * different type categories (e.g., Enhancement vs Artifact) or, for
- * characters grouped only by name, different brigades.
+ * characters grouped only by name, different brigades. A group whose cards
+ * all sit in another group is dropped, so one problem is reported once.
  */
 export function buildCardGroups(allCards: ResolvedCard[]): CardGroup[] {
   // Union-find over bucket keys: "id:<groupId>", "name:<full name>",
@@ -263,10 +278,16 @@ export function buildCardGroups(allCards: ResolvedCard[]): CardGroup[] {
     if (!parent.has(k)) parent.set(k, k);
   };
 
-  const bucketOf = (card: ResolvedCard) =>
-    card.duplicateGroupId != null
-      ? `id:${card.duplicateGroupId}`
-      : `name:${card.name.toLowerCase()}`;
+  const bucketsOf = (card: ResolvedCard): string[] => {
+    const groups = groupsOf(card);
+    return groups.length > 0
+      ? groups.map((g) => `id:${g.groupId}`)
+      : [`name:${card.name.toLowerCase()}`];
+  };
+  const canonicalById = new Map<string, string>();
+  for (const card of allCards) {
+    for (const g of groupsOf(card)) canonicalById.set(`id:${g.groupId}`, g.canonicalName);
+  }
 
   // A dual printing (GE/EE) shares an icon with a GE-only and an EE-only
   // version of its name, but those two are different cards (War in Heaven vs
@@ -281,8 +302,8 @@ export function buildCardGroups(allCards: ResolvedCard[]): CardGroup[] {
   }
 
   for (const card of allCards) {
-    const bucket = bucketOf(card);
-    add(bucket);
+    const buckets = bucketsOf(card);
+    buckets.forEach(add);
     const nameKey = sameNameKey(card.name);
     const icons = nameMatchIcons(card);
     if (!nameKey || icons.length === 0) continue;
@@ -291,34 +312,54 @@ export function buildCardGroups(allCards: ResolvedCard[]): CardGroup[] {
     for (const icon of exactOnly ? [[...icons].sort().join("/")] : icons) {
       const same = `same:${nameKey}|${icon}`;
       add(same);
-      union(bucket, same);
+      for (const bucket of buckets) union(bucket, same);
     }
   }
 
-  const merged = new Map<string, CardGroup>();
+  const merged = new Map<string, CardGroup & { idKey?: string }>();
   for (const card of allCards) {
-    const root = find(bucketOf(card));
-    const existing = merged.get(root);
-    if (existing) {
-      existing.cards.push(card);
-      existing.totalQuantity += card.quantity;
-    } else {
-      merged.set(root, { canonicalName: card.name, cards: [card], totalQuantity: card.quantity });
+    for (const bucket of bucketsOf(card)) {
+      const root = find(bucket);
+      const existing = merged.get(root);
+      if (existing) {
+        if (existing.cards.includes(card)) continue;
+        existing.cards.push(card);
+        existing.totalQuantity += card.quantity;
+        if (!existing.idKey && bucket.startsWith("id:")) existing.idKey = bucket;
+      } else {
+        merged.set(root, {
+          canonicalName: card.name,
+          cards: [card],
+          totalQuantity: card.quantity,
+          idKey: bucket.startsWith("id:") ? bucket : undefined,
+        });
+      }
     }
   }
 
   const refined: CardGroup[] = [];
-  for (const group of merged.values()) {
+  for (const { idKey, ...group } of merged.values()) {
     // A duplicate_card_groups group names the result; a name match of
     // different printings is named for the card without its set.
-    const grouped = group.cards.find((c) => c.duplicateGroupId != null);
-    if (grouped) {
-      group.groupId = grouped.duplicateGroupId;
-      group.canonicalName = grouped.canonicalName ?? grouped.name;
+    if (idKey) {
+      group.groupId = Number(idKey.slice(3));
+      group.canonicalName = canonicalById.get(idKey) ?? group.canonicalName;
     } else if (group.cards.some((c) => c.name !== group.cards[0].name)) {
       group.canonicalName = stripSetSuffix(group.cards[0].name);
     }
     refined.push(...refineCardGroup(group));
   }
-  return refined;
+  return dropContainedGroups(refined);
+}
+
+/** Drop groups whose cards all sit in another group (keep one of equals). */
+function dropContainedGroups(groups: CardGroup[]): CardGroup[] {
+  return groups.filter((group, i) =>
+    !groups.some((other, j) => {
+      if (j === i || other.cards.length < group.cards.length) return false;
+      if (!group.cards.every((c) => other.cards.includes(c))) return false;
+      // Equal sets: keep the first one.
+      return other.cards.length > group.cards.length || j < i;
+    })
+  );
 }
