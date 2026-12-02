@@ -7,6 +7,7 @@
 
 import type { CardRef, Lesson, LessonTarget, Mood, TableSnapshot } from '../lessons/types';
 import { findCard, type LessonProgress, type ResolvedTarget } from './lessonRunner';
+import { stepApplies } from './stepOrder';
 
 export interface PastLine {
   /** The step the line belongs to: its place in `lesson.steps`, and its id. */
@@ -23,18 +24,20 @@ export interface PastLine {
 /**
  * Every line before the one showing now, oldest first: each bubble of a `say`
  * step, a `do` step's instruction, and an `opponent` step's line when it has
- * one. The lines said when a move was refused ("Not that one") are not kept.
+ * one. The lines said when a move was refused ("Not that one") are not kept,
+ * and nor are the steps of a route not taken.
  */
 export function linesBefore(lesson: Lesson, progress: LessonProgress): PastLine[] {
   const lines: PastLine[] = [];
   const last = Math.min(progress.stepIndex, lesson.steps.length - 1);
   for (let stepIndex = 0; stepIndex <= last; stepIndex++) {
     const step = lesson.steps[stepIndex];
+    if (!stepApplies(step, progress.routes)) continue;
     const current = stepIndex === progress.stepIndex;
     const bubbles =
       step.kind === 'say' ? (current ? step.bubbles.slice(0, Math.min(progress.bubbleIndex, step.bubbles.length - 1)) : step.bubbles)
-        // The current step's own line is the one showing (or is still to come).
-        : current || step.kind === 'complete' || !step.bubble ? []
+        // The current step's own line is the one showing (or is still to come). A branch has none.
+        : current || step.kind === 'complete' || step.kind === 'branch' || !step.bubble ? []
         : [step.bubble];
     for (const bubble of bubbles) {
       lines.push({

@@ -26,6 +26,7 @@ import {
 import { freeBattleSlot } from './battleSlots';
 import { runOpponentAction, runRepairs, type LessonReducers } from './opponentDriver';
 import { lingerMs, thinkingPauseMs } from './opponentPacing';
+import { stepAt } from './stepOrder';
 
 export { readingTimeMs } from './opponentPacing';
 
@@ -313,7 +314,7 @@ export function useLessonRunner(
   const miss = useCallback((rightCardWrongPlace = false, cardId?: string, reason?: MissReason) => {
     // A refusal on a step with no "not that one" line has nothing new to say.
     const currentLesson = lessonRef.current;
-    const step = currentLesson?.steps[progressRef.current.stepIndex];
+    const step = currentLesson ? stepAt(currentLesson, progressRef.current) : undefined;
     if (!step || step.kind !== 'do') return;
     progressRef.current = noteMiss(progressRef.current, cardId, reason);
     // A step's first line is about picking the wrong thing ("Not that one.

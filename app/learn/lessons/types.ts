@@ -386,6 +386,25 @@ interface StepBase {
    * without either losing by the numbers or being named here.
    */
   leavesBattleByAbility?: CardRef[];
+  /**
+   * The route of a branch this step belongs to (see BranchStep). It runs only
+   * when that branch took that route; otherwise it is skipped everywhere: by
+   * the runner, by the script's idea of the decks, and in the lines the
+   * learner can look back over.
+   */
+  route?: { branch: string; id: string };
+}
+
+/**
+ * Picks a route from the table, as soon as it is reached and the table is at
+ * rest: the first route whose `when` holds, or none ('main'). It has no line
+ * and asks the learner nothing. A route's steps follow the branch directly,
+ * each tagged with `route`, and the script carries on after the last of them.
+ * Its `phase` and `banner` are not read.
+ */
+export interface BranchStep extends StepBase {
+  kind: 'branch';
+  routes: Array<{ id: string; when: Expectation }>;
 }
 
 /** Tim speaks. Moves on when the learner taps Next on the last bubble. */
@@ -458,7 +477,7 @@ export interface CompleteStep extends StepBase {
   note?: string;
 }
 
-export type Step =SayStep | DoStep | OpponentStep | CompleteStep;
+export type Step = SayStep | DoStep | OpponentStep | CompleteStep | BranchStep;
 
 // ---------------------------------------------------------------------------
 // The lesson

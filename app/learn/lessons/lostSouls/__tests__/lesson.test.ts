@@ -20,7 +20,7 @@ const soul = (nickname: string) => cards.find((c) => c.type === 'Lost Soul' && c
 
 function bubblesOf(step: Step): Bubble[] {
   if (step.kind === 'say') return step.bubbles;
-  return step.bubble ? [step.bubble] : [];
+  return step.kind !== 'branch' && step.bubble ? [step.bubble] : [];
 }
 
 /** Every line the learner can be shown. */

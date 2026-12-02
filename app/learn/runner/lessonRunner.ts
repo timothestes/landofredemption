@@ -31,6 +31,7 @@
 
 import { battleSideOf, sideTotals, type BattleCardLike, type BattleSeat } from '@/app/play/lib/battleMath';
 import { positiveLeaves } from './expectations';
+import { nextStepIndex, stepApplies } from './stepOrder';
 import type {
   AllowedMove,
   Bubble,
@@ -110,9 +111,11 @@ export interface LessonProgress {
   baseline: Baseline | null;
   /** Set when a scripted call was rejected. The lesson is stopped. */
   failure: DriverFailure | null;
+  /** The route each branch so far took, by branch id: a route id, or 'main' when none matched. */
+  routes: Record<string, string>;
 }
 
-function atStep(stepIndex: number): LessonProgress {
+function atStep(stepIndex: number, routes: Record<string, string>): LessonProgress {
   return {
     stepIndex,
     bubbleIndex: 0,
@@ -122,11 +125,17 @@ function atStep(stepIndex: number): LessonProgress {
     missCount: 0,
     baseline: null,
     failure: null,
+    routes,
   };
 }
 
 export function startProgress(): LessonProgress {
-  return atStep(0);
+  return atStep(0, {});
+}
+
+/** On to the next step that applies (see stepOrder.ts), with the routes taken so far. */
+function moveOn(lesson: Lesson, progress: LessonProgress): LessonProgress {
+  return atStep(nextStepIndex(lesson, progress.stepIndex, progress.routes), progress.routes);
 }
 
 /**
@@ -152,17 +161,17 @@ function awaitsNextFirst(step: OpponentStep, progress: LessonProgress): boolean 
 export function nextBubble(lesson: Lesson, progress: LessonProgress): LessonProgress {
   const step = lesson.steps[progress.stepIndex];
   if (!step || progress.failure) return progress;
-  if (step.kind === 'do') return step.optional ? atStep(progress.stepIndex + 1) : progress;
+  if (step.kind === 'do') return step.optional ? moveOn(lesson, progress) : progress;
   if (step.kind === 'opponent') {
     if (awaitsNextFirst(step, progress)) return { ...progress, nextTapped: true };
     const landed = progress.actionIndex >= step.actions.length;
-    return stopOf(step) === 'after' && landed ? atStep(progress.stepIndex + 1) : progress;
+    return stopOf(step) === 'after' && landed ? moveOn(lesson, progress) : progress;
   }
   if (step.kind !== 'say') return progress;
   if (progress.bubbleIndex < step.bubbles.length - 1) {
     return { ...progress, bubbleIndex: progress.bubbleIndex + 1 };
   }
-  return atStep(progress.stepIndex + 1);
+  return moveOn(lesson, progress);
 }
 
 /**
@@ -183,7 +192,7 @@ export function finishOpponentStep(lesson: Lesson, progress: LessonProgress): Le
   const step = lesson.steps[progress.stepIndex];
   if (!step || step.kind !== 'opponent' || progress.failure) return progress;
   if (progress.actionIndex < step.actions.length) return progress;
-  return atStep(progress.stepIndex + 1);
+  return moveOn(lesson, progress);
 }
 
 /** A scripted call was rejected. The lesson stops until it is restarted. */
@@ -272,7 +281,8 @@ export type NextMove =
 export interface RunnerOutput {
   /** The progress to keep. It differs from the input when the lesson moved on. */
   progress: LessonProgress;
-  /** `loading`: the deal has not reached the table yet. `stopped`: a scripted call was rejected. */
+  /** `loading`: the deal has not reached the table yet, or a branch is waiting for the table to come to rest.
+   *  `stopped`: a scripted call was rejected. */
   status: 'loading' | 'say' | 'do' | 'opponent' | 'complete' | 'stopped';
   stepId: string | null;
   tutor: TutorLine | null;
@@ -512,9 +522,10 @@ function underdeckedIn(step: Step | undefined): CardRef[] {
 
 /**
  * Where the script has the turn and the decks when a step begins. The deal
- * and the draws are fixed by the lesson, so this needs no table.
+ * and the draws are fixed by the lesson, so this needs no table; the steps of
+ * a route not taken under `routes` never happened.
  */
-export function scriptAt(lesson: Lesson, stepIndex: number): ScriptState {
+export function scriptAt(lesson: Lesson, stepIndex: number, routes: Record<string, string> = {}): ScriptState {
   let turnSeat = lesson.firstSeat;
   const decks: [LessonCard[], LessonCard[]] = [
     afterDraw(lesson.seats[0].deck, lesson.seats[0].handSize),
@@ -523,6 +534,7 @@ export function scriptAt(lesson: Lesson, stepIndex: number): ScriptState {
   const learner = lesson.learnerSeat;
   for (let i = 0; i < stepIndex && i < lesson.steps.length; i++) {
     const past = lesson.steps[i];
+    if (!stepApplies(past, routes)) continue;
     decks[learner] = afterDraw(decks[learner], abilityDraws(past));
     for (const { seat, names } of takenFromDecks(past)) decks[seat] = decks[seat].filter((c) => !names.has(c.name));
     // Before the next turn's draw: a step can underdeck a card and end the turn.
@@ -543,8 +555,8 @@ export function scriptAt(lesson: Lesson, stepIndex: number): ScriptState {
 }
 
 /** Card names the script expects in a seat's deck when a step begins, top first. */
-export function expectedDeck(lesson: Lesson, stepIndex: number, seat: Seat): string[] {
-  return scriptAt(lesson, stepIndex).decks[seat].map((c) => c.name);
+export function expectedDeck(lesson: Lesson, stepIndex: number, seat: Seat, routes: Record<string, string> = {}): string[] {
+  return scriptAt(lesson, stepIndex, routes).decks[seat].map((c) => c.name);
 }
 
 /**
@@ -554,8 +566,8 @@ export function expectedDeck(lesson: Lesson, stepIndex: number, seat: Seat): str
  * back, deepest first. Cards the table still shows in a deck after the script
  * drew them are ignored: that is a snapshot that has not caught up.
  */
-function deckRepairs(lesson: Lesson, stepIndex: number, table: TableSnapshot, cards: CardIndex): RepairAction[] {
-  const script = scriptAt(lesson, stepIndex);
+function deckRepairs(lesson: Lesson, progress: LessonProgress, table: TableSnapshot, cards: CardIndex): RepairAction[] {
+  const script = scriptAt(lesson, progress.stepIndex, progress.routes);
   const repairs: RepairAction[] = [];
   for (const seat of [0, 1] as const) {
     // This seat's deck changes when the turn ends inside this step.
@@ -995,7 +1007,7 @@ function buildGate(lesson: Lesson, step: DoStep, cards: CardIndex): LessonGate {
  * else, a `say` step allows nothing.
  */
 function earlyDoStep(lesson: Lesson, step: SayStep, progress: LessonProgress): DoStep | null {
-  const next = lesson.steps[progress.stepIndex + 1];
+  const next = lesson.steps[nextStepIndex(lesson, progress.stepIndex, progress.routes)];
   if (!next || next.kind !== 'do') return null;
   const moves = next.allow.moves ?? [];
   const ringed = step.bubbles.slice(0, progress.bubbleIndex + 1).some((b) => {
@@ -1079,6 +1091,15 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
     });
   }
 
+  if (step.kind === 'branch') {
+    // Read only from a table at rest: a card half moved could pick the wrong
+    // route. The next change of the table asks again.
+    if (!isSettled(table)) return settled({ status: 'loading' });
+    const route = step.routes.find((r) => isMet(r.when, table, cards, lesson))?.id ?? 'main';
+    const routes = { ...progress.routes, [step.id]: route };
+    return advance(atStep(nextStepIndex(lesson, progress.stepIndex, routes), routes));
+  }
+
   if (step.kind === 'opponent') return evaluateOpponent(lesson, step, progress, table, cards, settled);
 
   // The step whose moves the learner may make now: this `do` step, or the
@@ -1106,7 +1127,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   if (doing && doing.expect.every((e) => isMet(e, table, cards, lesson))) {
     const tidy = tidyRepairs(lesson, doing, table, cards);
     // A move made early is the `do` step done as well as this one.
-    if (tidy.length === 0) return advance(atStep(progress.stepIndex + (early ? 2 : 1)));
+    if (tidy.length === 0) return advance(early ? moveOn(lesson, moveOn(lesson, progress)) : moveOn(lesson, progress));
     // Done, but the card lies wherever the learner let go of it. It is slid
     // to its place first, under the line the learner has just followed.
     return show(progress, { next: { kind: 'repair', repairs: tidy, silent: true } });
@@ -1122,7 +1143,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   const phaseMove = setPhaseMove(lesson, early?.phase ? early : step, table);
   if (phaseMove) return show(progress, { next: phaseMove });
 
-  const deck = deckRepairs(lesson, progress.stepIndex, table, cards);
+  const deck = deckRepairs(lesson, progress, table, cards);
   if (deck.length > 0) return show(missed(), { next: { kind: 'repair', repairs: deck, silent } });
 
   if (!progress.baseline) {
@@ -1179,7 +1200,7 @@ function evaluateOpponent(
 
   if (progress.actionIndex >= step.actions.length) {
     // Next started this step, so there is not a second wait at its end.
-    if (stop === 'before') return advance(atStep(progress.stepIndex + 1));
+    if (stop === 'before') return advance(moveOn(lesson, progress));
     // The line shows Next, and the lesson waits for nextBubble().
     if (stop === 'after') return show(progress, { kind: 'wait' });
     // The caller gives the line its reading time and then moves on with

@@ -37,6 +37,7 @@ import {
   writeSavedPosition,
   type SavedPosition,
 } from '@/app/learn/runner/lessonResume';
+import { stepApplies, stepAt, stepBefore } from '@/app/learn/runner/stepOrder';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
 import { baseName } from '@/app/learn/runner/repeatedNames';
 import { lessonAfter, plannedAfter } from '@/app/learn/lessonList';
@@ -831,11 +832,11 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // Tim shakes his head at a refused move, and hops at the first line after
   // the learner has done what a step asked (but not when that line is only
   // being said again after a reload).
-  const justDid = !!drawn && !drawn.resumed && lesson.steps[stepIndex - 1]?.kind === 'do' && bubbleIndex === 0;
+  const justDid = !!drawn && !drawn.resumed && stepBefore(lesson, drawn.out.progress)?.kind === 'do' && bubbleIndex === 0;
   const reaction = drawn && drawn.lineKey !== 'line' ? 'oops' : justDid && status !== 'stopped' ? 'cheer' : undefined;
   // An opponent's line that stops for the learner shows Next once their cards
   // have landed. Until then the balloon keeps the button's room.
-  const liveStep = lesson.steps[stepIndex];
+  const liveStep = drawn ? stepAt(lesson, drawn.out.progress) : undefined;
   const nextComing = status === 'opponent' && liveStep?.kind === 'opponent' && !!liveStep.waitForNext && !!liveStep.bubble;
   // The line on show is about to give way to the next (the table is coming
   // to rest): there is nothing to press on it any more.
@@ -917,7 +918,8 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       {debug && (
         <LessonDebugPanel
           lessonId={lessonId}
-          stepIds={lesson.steps.map((s) => s.id)}
+          // Only steps the lesson can stop on: no branch, and no step of a route not taken.
+          stepIds={lesson.steps.filter((s) => s.kind !== 'branch' && stepApplies(s, out?.progress.routes ?? {})).map((s) => s.id)}
           table={table}
           out={out}
           canvas={canvas}

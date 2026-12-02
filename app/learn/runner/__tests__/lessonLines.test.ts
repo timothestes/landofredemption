@@ -99,6 +99,48 @@ describe('linesBefore', () => {
     // The runner shows the last bubble for an index past the end, so that one is not "before".
     expect(texts(at(0, 7))).toEqual(['Hello.', 'This is Samson.']);
   });
+
+  it('linesBefore follows the routes taken', () => {
+    const routeA = { branch: 'which', id: 'a' };
+    const routeB = { branch: 'which', id: 'b' };
+    const inTerritory = { type: 'cardInZone', card: samson, zone: 'territory', seat: 0 } as const;
+    const routed: Lesson = {
+      ...lesson,
+      steps: [
+        {
+          id: 'choose',
+          kind: 'do',
+          bubble: { text: 'Choose.', mood: 'question' },
+          allow: {},
+          expect: [inTerritory],
+          notThatOne: [],
+        },
+        { id: 'which', kind: 'branch', routes: [{ id: 'a', when: inTerritory }, { id: 'b', when: { type: 'not', of: inTerritory } }] },
+        { id: 'a-say', kind: 'say', route: routeA, bubbles: [{ text: 'A one.', mood: 'happy' }, { text: 'A two.', mood: 'happy' }] },
+        { id: 'a-opp', kind: 'opponent', route: routeA, bubble: { text: 'A three.', mood: 'sad' }, actions: [] },
+        { id: 'b-say', kind: 'say', route: routeB, bubbles: [{ text: 'B one.', mood: 'happy' }, { text: 'B two.', mood: 'happy' }] },
+        { id: 'main', kind: 'say', bubbles: [{ text: 'Main.', mood: 'happy' }] },
+        { id: 'done', kind: 'complete', bubble: { text: 'Done.', mood: 'happy' }, learned: [] },
+      ],
+    };
+    const place = (id: string, routes: Record<string, string>, bubbleIndex = 0): LessonProgress =>
+      ({ ...startProgress(), stepIndex: routed.steps.findIndex((s) => s.id === id), bubbleIndex, routes });
+    const said = (id: string, routes: Record<string, string>, bubbleIndex = 0) =>
+      linesBefore(routed, place(id, routes, bubbleIndex)).map((l) => l.text);
+
+    // Inside a route: its own earlier lines, never another route's, even one that comes first.
+    expect(said('a-opp', { which: 'a' })).toEqual(['Choose.', 'A one.', 'A two.']);
+    expect(said('b-say', { which: 'b' }, 1)).toEqual(['Choose.', 'B one.']);
+    // Back on the main script: the route taken, and nothing of the others.
+    expect(said('main', { which: 'a' })).toEqual(['Choose.', 'A one.', 'A two.', 'A three.']);
+    expect(said('main', { which: 'b' })).toEqual(['Choose.', 'B one.', 'B two.']);
+    expect(said('main', { which: 'main' })).toEqual(['Choose.']);
+    expect(said('done', { which: 'b' })).toEqual(['Choose.', 'B one.', 'B two.', 'Main.']);
+    // Each line still names its own step.
+    expect(linesBefore(routed, place('done', { which: 'b' })).map((l) => [l.stepIndex, l.stepId])).toEqual([
+      [0, 'choose'], [4, 'b-say'], [4, 'b-say'], [5, 'main'],
+    ]);
+  });
 });
 
 describe('resolveLineTarget', () => {

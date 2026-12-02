@@ -19,6 +19,7 @@
 
 import type { Lesson } from '../lessons/types';
 import type { Baseline, BaselineEntry, LessonProgress } from './lessonRunner';
+import { stepApplies } from './stepOrder';
 
 /** The game a lesson is being played on. */
 export interface LessonGameRef {
@@ -29,7 +30,8 @@ export interface LessonGameRef {
 }
 
 export interface SavedPosition {
-  v: 1;
+  /** 2 since routes were added. A version 1 position reads back with no routes taken. */
+  v: 2;
   lessonId: string;
   code: string;
   gameId: string;
@@ -48,6 +50,8 @@ export interface SavedPosition {
   complete: boolean;
   /** Date.now() when the position last changed. */
   savedAt: number;
+  /** The route each branch so far took, by branch id (see the runner's LessonProgress). */
+  routes: Record<string, string>;
 }
 
 /**
@@ -95,7 +99,7 @@ export function toSavedPosition(
   now: number,
 ): SavedPosition {
   return {
-    v: 1,
+    v: 2,
     lessonId: lesson.id,
     code: game.code,
     gameId: game.gameId,
@@ -107,6 +111,7 @@ export function toSavedPosition(
     baseline: progress.baseline,
     complete: lesson.steps[progress.stepIndex]?.kind === 'complete',
     savedAt: now,
+    routes: progress.routes,
   };
 }
 
@@ -128,6 +133,10 @@ function isBaseline(value: unknown): value is Baseline {
   return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every(isBaselineEntry);
 }
 
+function isRoutes(value: unknown): value is Record<string, string> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every((r) => typeof r === 'string');
+}
+
 /** Reads what was stored. Anything that is not a whole, well-formed position is null. */
 export function parseSavedPosition(raw: string | null | undefined): SavedPosition | null {
   if (!raw) return null;
@@ -139,8 +148,10 @@ export function parseSavedPosition(raw: string | null | undefined): SavedPositio
   }
   if (typeof value !== 'object' || value === null) return null;
   const p = value as Record<string, unknown>;
+  // Version 1 was saved before routes, by lessons with no branches: no route taken.
+  const routes: Record<string, string> | null = p.v === 1 ? {} : p.v === 2 && isRoutes(p.routes) ? p.routes : null;
   if (
-    p.v !== 1 ||
+    !routes ||
     typeof p.lessonId !== 'string' || typeof p.gameId !== 'string' || typeof p.script !== 'string' ||
     // The code becomes part of an address (/play/<code>).
     typeof p.code !== 'string' || !/^[A-Za-z0-9]+$/.test(p.code) ||
@@ -150,7 +161,7 @@ export function parseSavedPosition(raw: string | null | undefined): SavedPositio
     return null;
   }
   return {
-    v: 1,
+    v: 2,
     lessonId: p.lessonId,
     code: p.code,
     gameId: p.gameId,
@@ -165,6 +176,7 @@ export function parseSavedPosition(raw: string | null | undefined): SavedPositio
     baseline: isBaseline(p.baseline) ? p.baseline : null,
     complete: p.complete,
     savedAt: p.savedAt,
+    routes,
   };
 }
 
@@ -188,6 +200,8 @@ export function resumeProgress(lesson: Lesson, game: LessonGameRef, saved: Saved
   if (saved.script !== lessonScriptVersion(lesson)) return null;
   const step = lesson.steps[saved.stepIndex];
   if (!step) return null;
+  // A step of a route the saved routes did not take is never one the runner stops on.
+  if (!stepApplies(step, saved.routes)) return null;
   if (step.kind === 'say' && saved.bubbleIndex >= step.bubbles.length) return null;
   if (step.kind === 'opponent' && saved.actionIndex > step.actions.length) return null;
   return {
@@ -199,6 +213,7 @@ export function resumeProgress(lesson: Lesson, game: LessonGameRef, saved: Saved
     missCount: 0,
     baseline: step.kind === 'say' || step.kind === 'do' ? saved.baseline : null,
     failure: null,
+    routes: saved.routes,
   };
 }
 
