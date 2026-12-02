@@ -190,6 +190,19 @@ export const AHOLIAB = card(N.AHOLIAB);
 export const JOCHEBED = card(N.JOCHEBED);
 export const ZIPPORAH = card(N.ZIPPORAH);
 
+// --- Added for the sixth lesson: protect --------------------------------------
+
+// The learner plays the mighty men and blocks with gray Herods and their men.
+export const HEROD_ARCHELAUS = card(N.HEROD_ARCHELAUS);
+export const HEROD_AGRIPPA = card(N.HEROD_AGRIPPA);
+// Named by their part in the lesson: the 6/12 blocker and the 5/5 one.
+export const GRAY_BLOCKER_BIG = card(N.GRAY_BLOCKER_BIG);
+export const GRAY_BLOCKER_SMALL = card(N.GRAY_BLOCKER_SMALL);
+export const LOYALTY_OF_JONATHAN = card(N.LOYALTY_OF_JONATHAN);
+export const BRAVERY_OF_DAVID = card(N.BRAVERY_OF_DAVID);
+// The opponent's: a black weapon.
+export const ISHBIBENOBS_SWORD = card(N.ISHBIBENOBS_SWORD);
+
 /** Every teaching card in the generated file, whichever lessons use it, once each. One image per entry. */
 export const ALL_LESSON_CARDS: LessonCard[] = [...BY_KEY.values()];
 

@@ -1808,5 +1808,47 @@
       "scripture": "And he received them at their hand, and fashioned it with a graving tool, after he had made it a molten calf: and they said, These be thy gods, O Israel, which brought thee up out of the land of Egypt.",
       "artistCredit": "Michael Ulrich"
     }
+  },
+  {
+    "key": "herod-archelaus",
+    "source": { "imgFile": "208-Herod-Archelaus-R", "crop": { "x": 90, "y": 48, "w": 217, "h": 198 }, "whole": { "x": 33, "y": 48, "w": 277, "h": 256 }, "keyline": false },
+    "data": {
+      "name": "Herod Archelaus", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Gray"],
+      "strength": 9, "toughness": 10, "class": ["Warrior"], "identifiers": ["Herod"],
+      "rawText": "Protected from lone heroes.", "reference": "Matthew 2:22",
+      "scripture": "But when he heard that Archelaus did reign in Judaea in the room of his father Herod, he was afraid to go thither: notwithstanding, being warned of God in a dream, he turned aside into the parts of Galilee...",
+      "artistCredit": "J.J. Tissot"
+    }
+  },
+  {
+    "key": "herod-agrippa",
+    "source": { "imgFile": "207-Herod-Agrippa-I", "crop": { "x": 59, "y": 76, "w": 248, "h": 227 }, "whole": { "x": 33, "y": 48, "w": 277, "h": 256 }, "keyline": false },
+    "data": {
+      "name": "Herod Agrippa", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Gray"],
+      "strength": 11, "toughness": 9, "class": ["Warrior"], "identifiers": ["Herod"],
+      "rawText": "While more than one Hero is in battle, protect this card from Heroes.", "reference": "Acts 12:1",
+      "scripture": "Now about that time Herod the king stretched forth his hands to vex certain of the church.",
+      "artistCredit": "Vasily Surikov"
+    }
+  },
+  {
+    "key": "prison-keepers",
+    "source": { "imgFile": "180-Temple-Guard", "crop": { "x": 30, "y": 80, "w": 245, "h": 224 }, "whole": { "x": 28, "y": 46, "w": 284, "h": 261 }, "keyline": false },
+    "data": {
+      "name": "Prison Keepers", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Gray"],
+      "strength": 6, "toughness": 12, "reference": "Acts 12:6",
+      "scripture": "And when Herod would have brought him forth, the same night Peter was sleeping between two soldiers, bound with two chains: and the keepers before the door kept the prison.",
+      "artistCredit": "Salomon de Bray"
+    }
+  },
+  {
+    "key": "roman-spearman",
+    "source": { "imgFile": "Claudius_Lysias_(PC)", "crop": { "x": 86, "y": 44, "w": 228, "h": 208 }, "whole": { "x": 25, "y": 42, "w": 291, "h": 264 }, "keyline": false },
+    "data": {
+      "name": "Roman Spearman", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["Gray"],
+      "strength": 5, "toughness": 5, "reference": "Acts 23:23",
+      "scripture": "And he called unto him two centurions, saying, Make ready two hundred soldiers to go to Cæsarea, and horsemen threescore and ten, and spearmen two hundred, at the third hour of the night...",
+      "artistCredit": "Forrester"
+    }
   }
 ]
