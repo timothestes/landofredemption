@@ -189,6 +189,17 @@ export type Expectation =
   | { type: 'note'; card: CardRef; text: string }
   /** Any one of these is enough: a step where the learner chooses between cards. */
   | { type: 'anyOf'; of: Expectation[] }
+  /** Every one of these holds. */
+  | { type: 'allOf'; of: Expectation[] }
+  /** The part does not hold. */
+  | { type: 'not'; of: Expectation }
+  /**
+   * In an active battle, `seat`'s side has a character in battle and either
+   * the other side has none, or `seat`'s strength reaches the other side's
+   * toughness while the other side's strength falls short of `seat`'s
+   * toughness. Totals add up characters and enhancements on each side.
+   */
+  | { type: 'battleWinning'; seat: Seat }
   /**
    * A request `from` a seat: an ask for Action Priority, or a look through
    * the other seat's deck. 'none' is no such request at all (never made, or
@@ -536,6 +547,8 @@ export interface TableSnapshot {
   turnSeat: Seat;
   phase: string;
   battleState: '' | 'active' | 'awaiting-soul';
+  /** The seat that attacked, while a battle is open. Left out by a table that does not say. */
+  battleAttackerSeat?: Seat;
   /**
    * A card's width as a fraction of the battle zone's width, the same value
    * the table gives `battleSideOf`. 0 is fine when the layout is not known.

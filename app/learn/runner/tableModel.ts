@@ -299,6 +299,7 @@ export function createTableModel(lesson: Lesson): TableModel {
       turnSeat,
       phase,
       battleState,
+      ...(attackerSeat === null ? {} : { battleAttackerSeat: attackerSeat }),
       battleCardRelW: CARD_REL_W,
     }),
     cards: () => all,

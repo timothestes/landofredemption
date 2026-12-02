@@ -29,7 +29,8 @@
 // All wording lives in the lesson data. Nothing in this file is shown to the
 // learner.
 
-import { battleSideOf, type BattleSeat } from '@/app/play/lib/battleMath';
+import { battleSideOf, sideTotals, type BattleCardLike, type BattleSeat } from '@/app/play/lib/battleMath';
+import { flattenExpectations } from './expectations';
 import type {
   AllowedMove,
   Bubble,
@@ -284,9 +285,9 @@ export interface RunnerOutput {
 const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
 const refKey = (seat: Seat, name: string) => `${seat}:${name}`;
 
-type CardIndex = Map<string, TableCard>;
+export type CardIndex = Map<string, TableCard>;
 
-function indexCards(table: TableSnapshot): CardIndex {
+export function indexCards(table: TableSnapshot): CardIndex {
   const index: CardIndex = new Map();
   for (const c of table.cards) index.set(refKey(c.homeSeat, c.name), c);
   return index;
@@ -318,7 +319,41 @@ function battleSide(card: TableCard, table: TableSnapshot): Seat {
   return side === '0' ? 0 : 1;
 }
 
-function isMet(expectation: Expectation, table: TableSnapshot, cards: CardIndex): boolean {
+/**
+ * Whether `seat`'s side is winning the open battle: it has a character there,
+ * and the other side has none, or `seat` reaches the other side's toughness
+ * (a tie defeats) while the other side falls short of `seat`'s. Numbers come
+ * from the lesson decks by name, as `isCharacter` finds a card's type.
+ */
+function isBattleWinning(seat: Seat, table: TableSnapshot, lesson: Lesson): boolean {
+  if (table.battleState !== 'active') return false;
+  const inBattle = table.cards.filter((c) => c.zone === 'battle');
+  const likes: BattleCardLike[] = inBattle.map((c) => {
+    const def = lesson.seats[c.homeSeat].deck.find((d) => d.name === c.name);
+    return {
+      ownerSeat: String(c.ownerSeat) as BattleSeat,
+      dbX: c.posX ?? 0,
+      cardRelW: table.battleCardRelW,
+      strength: def?.strength ?? '',
+      toughness: def?.toughness ?? '',
+      brigade: '',
+      cardType: def?.type ?? '',
+      specialAbility: '',
+      isFlipped: false,
+      cardName: c.name,
+    };
+  });
+  const hasCharacter = (side: Seat) =>
+    inBattle.some((c) => battleSide(c, table) === side && isCharacter(lesson, c));
+  const foe: Seat = seat === 0 ? 1 : 0;
+  if (!hasCharacter(seat)) return false;
+  if (!hasCharacter(foe)) return true;
+  const mine = sideTotals(likes, String(seat) as BattleSeat);
+  const theirs = sideTotals(likes, String(foe) as BattleSeat);
+  return mine.str >= theirs.tgh && theirs.str < mine.tgh;
+}
+
+export function isMet(expectation: Expectation, table: TableSnapshot, cards: CardIndex, lesson: Lesson): boolean {
   switch (expectation.type) {
     case 'cardInZone': {
       const c = cards.get(refKey(expectation.card.seat, expectation.card.name));
@@ -341,7 +376,13 @@ function isMet(expectation: Expectation, table: TableSnapshot, cards: CardIndex)
       return !!c && c.note.trim().toLowerCase() === expectation.text.trim().toLowerCase();
     }
     case 'anyOf':
-      return expectation.of.some((e) => isMet(e, table, cards));
+      return expectation.of.some((e) => isMet(e, table, cards, lesson));
+    case 'allOf':
+      return expectation.of.every((e) => isMet(e, table, cards, lesson));
+    case 'not':
+      return !isMet(expectation.of, table, cards, lesson);
+    case 'battleWinning':
+      return isBattleWinning(expectation.seat, table, lesson);
     case 'request': {
       const r = requestFrom(table, expectation.zone, expectation.from);
       return expectation.state === 'none' ? !r : r?.status === expectation.state;
@@ -641,7 +682,7 @@ function battlePlaceFor(lesson: Lesson, card: TableCard, table: TableSnapshot, o
  */
 function wrongSideRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
   const repairs: RepairAction[] = [];
-  for (const e of step.expect) {
+  for (const e of step.expect.flatMap(flattenExpectations)) {
     if (e.type !== 'cardInBattle') continue;
     const c = cards.get(refKey(e.card.seat, e.card.name));
     if (!c || c.zone !== 'battle' || c.ownerSeat !== e.side || battleSide(c, table) === e.side) continue;
@@ -656,9 +697,9 @@ function wrongSideRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, ca
  * beside the others, an enhancement onto the character it was played on. A
  * card that is already in its place is left alone.
  */
-function tidyRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
+export function tidyRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
   const repairs: RepairAction[] = [];
-  for (const e of step.expect) {
+  for (const e of step.expect.flatMap(flattenExpectations)) {
     if (e.type !== 'cardInBattle') continue;
     const c = cards.get(refKey(e.card.seat, e.card.name));
     // A weapon attached to its warrior lies where the table tucks it.
@@ -1024,7 +1065,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
     );
   };
 
-  if (doing && doing.expect.every((e) => isMet(e, table, cards))) {
+  if (doing && doing.expect.every((e) => isMet(e, table, cards, lesson))) {
     const tidy = tidyRepairs(lesson, doing, table, cards);
     // A move made early is the `do` step done as well as this one.
     if (tidy.length === 0) return advance(atStep(progress.stepIndex + (early ? 2 : 1)));
