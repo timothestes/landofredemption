@@ -408,11 +408,13 @@ describe('dominants lesson: the steps', () => {
     // Turn 4 is where the two part: the learner holds the initiative, yet
     // Action Priority is theirs (Action Priority, p. 90: "regardless of initiative").
     expect(text('priority-4')).toMatch(/even though the initiative is yours/);
-    // On the learner's own turn the learner has it first; then they ask, on
-    // the centre prompt, and the learner grants it (Tim: "introduce the
-    // asking for priority screen").
-    expect(ids.slice(ids.indexOf('your-priority-3'), ids.indexOf('your-priority-3') + 4))
-      .toEqual(['your-priority-3', 'opp-asks-priority-3', 'grant-priority-3', 'opp-plays-martyr']);
+    // On the learner's own turn they ask, on the centre prompt, and the
+    // learner grants it (Tim: "introduce the asking for priority screen").
+    // Tim, 2026-12-02, cut the line before it ("It is your turn, so you get
+    // the first chance..."): "confusing af and pointless".
+    expect(ids).not.toContain('your-priority-3');
+    expect(ids.slice(ids.indexOf('angel-discarded'), ids.indexOf('angel-discarded') + 4))
+      .toEqual(['angel-discarded', 'opp-asks-priority-3', 'grant-priority-3', 'opp-plays-martyr']);
     const asks = step('opp-asks-priority-3');
     if (asks.kind !== 'opponent') throw new Error('an opponent step');
     expect(asks.actions).toEqual([{ type: 'requestPriority' }]);
@@ -423,13 +425,12 @@ describe('dominants lesson: the steps', () => {
     expect(grant.expect).toEqual([{ type: 'request', zone: 'action-priority', from: OPPONENT, state: 'approved' }]);
     expect(text('grant-priority-3')).toBe('You are keeping your Dominants for later, so choose Grant.');
     // A Deny is refused and answered: the learner holds Son of God and Burial.
-    expect(grant.notThatOne[0]).toBe('You are keeping your Dominants, so let them go ahead. Choose Grant.');
+    // Tim's words, 2026-12-02.
+    expect(grant.notThatOne[0]).toBe("You don't have any Dominants you want to play right now, so go ahead and choose Grant.");
     const plays = step('opp-plays-martyr');
     if (plays.kind !== 'opponent') throw new Error('an opponent step');
     // It plays, then closes its granted ask.
     expect(plays.actions.at(-1)).toEqual({ type: 'closePriority' });
-    expect(text('your-priority-3')).toMatch(/It is your turn, so you get the first chance to play another Dominant/);
-    before('angel-discarded', 'your-priority-3');
     // Priority, every way it is asked for, is about a Dominant: enhancements
     // in battle go by the initiative (p. 90), as Ruthless does on turn 4.
     for (const id of ['ask-priority-2', 'ask-priority-4', 'opp-asks-priority-3']) expect(text(id), id).not.toMatch(/a card/);
@@ -447,8 +448,8 @@ describe('dominants lesson: the steps', () => {
       'burial-discarded', 'discard-blocker', 'concede-4', 'no-rescue-4',
     ]);
     expect(text('read-burial')).toContain('Under its picture it says: Underdeck any number of Lost Souls.');
-    // Tim, 2026-11-30: add "if".
-    expect(text('read-burial')).toContain('Put your own Lost Souls under your deck, and Caleb will have no soul to rescue if he wins.');
+    // Tim, 2026-11-30: add "if"; his wording, 2026-12-02.
+    expect(text('read-burial')).toContain('If you are able to put your own Lost Souls under your deck, Caleb will have no soul to rescue if he wins.');
     // Tim, 2026-11-30: "cut this line from lesson 4 You still hold Son of God."
     expect(text('end-turn-3')).toBe('Choose End Turn.');
     const concede = step('concede-4');
@@ -468,6 +469,11 @@ describe('dominants lesson: BaboonyTim\'s lines', () => {
   // as in the second lesson.
   const OWNERS_LINES = [
     "But you have an evil Dominant that could stop him cold. Dominants can be played on your opponent's turn too.",
+    // Tim, 2026-12-02.
+    'A Dominant can be played on any turn, in battle or out, with or without normal initiative.',
+    "Let's attack with Jacob again. Put him into battle from your territory.",
+    "You don't have any Dominants you want to play right now, so go ahead and choose Grant.",
+    'If you are able to put your own Lost Souls under your deck, Caleb will have no soul to rescue if he wins.',
     'Just not before the first turn, or while another card is still doing what it says. Dominants cannot be played in Special Initiative.',
   ];
 
@@ -594,7 +600,8 @@ describe('dominants lesson: BaboonyTim\'s lines', () => {
     expect(text('why-pillar')).toMatch(/Underdeck takes it away, numbers and all/);
     expect(text('no-block-2')).toMatch(/Dominants can be played on your opponent's turn too/);
     expect(text('read-martyr')).toMatch(/Good or evil, either player can play any Dominant/);
-    expect(text('any-time')).toMatch(/on any turn, in battle or out, with or without the initiative/);
+    // Tim's words, 2026-12-02.
+    expect(text('any-time')).toMatch(/A Dominant can be played on any turn, in battle or out, with or without normal initiative/);
     // The exceptions, REG 11.1 p. 103 and p. 117.
     expect(text('any-time')).toMatch(/not before the first turn, or while another card is still doing what it says/);
     // Special Initiative allows only an enhancement (the site owner, 2026-11-28).

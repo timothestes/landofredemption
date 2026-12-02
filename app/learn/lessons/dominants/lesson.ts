@@ -605,7 +605,7 @@ export const dominantsLesson: Lesson = {
       id: 'any-time',
       kind: 'say',
       bubbles: [
-        tim('happy', 'A Dominant can go in on any turn, in battle or out, with or without the initiative.', undefined, myMartyr),
+        tim('happy', 'A Dominant can be played on any turn, in battle or out, with or without normal initiative.', undefined, myMartyr),
         // The site owner's line, 2026-11-28.
         tim('happy', 'Just not before the first turn, or while another card is still doing what it says. Dominants cannot be played in Special Initiative.', undefined, myMartyr),
       ],
@@ -636,7 +636,7 @@ export const dominantsLesson: Lesson = {
       id: 'attack-3',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'Jacob attacks again. Put him into battle from your territory.', atCard(jacob)),
+      bubble: tim('question', "Let's attack with Jacob again. Put him into battle from your territory.", atCard(jacob)),
       allow: { moves: [{ card: jacob, from: myTerritory, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: jacob, side: LEARNER }],
       notThatOne: [
@@ -663,7 +663,7 @@ export const dominantsLesson: Lesson = {
       id: 'read-angel',
       kind: 'say',
       bubbles: [
-        tim('happy', 'You drew Angel of the Lord, the Dominant they used on you in lesson 2. It says: Discard an Evil Character.', atCard(angel)),
+        tim('happy', 'You drew Angel of the Lord. It says: Discard an Evil Character.', atCard(angel)),
       ],
     },
     {
@@ -712,15 +712,6 @@ export const dominantsLesson: Lesson = {
       actions: [{ type: 'moveCard', card: angel, to: myDiscard }],
     },
     {
-      // Action Priority on the learner's turn: the learner has the first
-      // chance, keeps its Dominants, and the opponent's comes next.
-      id: 'your-priority-3',
-      kind: 'say',
-      bubbles: [
-        tim('happy', 'It is your turn, so you get the first chance to play another Dominant. You keep yours for later.', atZone('hand', LEARNER)),
-      ],
-    },
-    {
       // Tim, 2026-11-30: "when opponent wants to play a dominant, introduce
       // the asking for priority screen so we can see that".
       id: 'opp-asks-priority-3',
@@ -737,7 +728,7 @@ export const dominantsLesson: Lesson = {
       // A Deny is refused and lands here. The learner holds Son of God and
       // Burial, so no line says they have nothing to play.
       notThatOne: [
-        'You are keeping your Dominants, so let them go ahead. Choose Grant.',
+        "You don't have any Dominants you want to play right now, so go ahead and choose Grant.",
         'Not quite. Choose Grant, to let them play their Dominant.',
       ],
     },
@@ -896,7 +887,7 @@ export const dominantsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', `But Burial is an evil Dominant ${REAPER}. Under its picture it says: Underdeck any number of Lost Souls.`, undefined, burial),
-        tim('happy', 'Put your own Lost Souls under your deck, and Caleb will have no soul to rescue if he wins.', atZone('land-of-bondage', LEARNER), burial),
+        tim('happy', 'If you are able to put your own Lost Souls under your deck, Caleb will have no soul to rescue if he wins.', atZone('land-of-bondage', LEARNER), burial),
       ],
     },
     {

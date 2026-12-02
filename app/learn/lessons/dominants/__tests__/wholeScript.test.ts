@@ -147,8 +147,8 @@ describe('dominants lesson: the whole script', () => {
           expect(held(model, OPPONENT, 'Dominant')).toEqual(['Christian Martyr']);
           expect([...held(model, OPPONENT, 'EE'), ...held(model, OPPONENT, 'GE')]).toEqual([]);
         }
-        if (id === 'your-priority-3') {
-          // "You keep yours for later": Son of God and Burial.
+        if (id === 'opp-asks-priority-3') {
+          // The learner keeps Son of God and Burial for later.
           expect(held(model, LEARNER, 'Dominant').sort()).toEqual(['Burial', 'Son of God']);
           expect(namesIn(model, 'battle', LEARNER)).toEqual(['Jacob']);
         }
