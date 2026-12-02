@@ -33,8 +33,11 @@ export interface ResolvedCard {
   legality: string; // e.g. "Rotation", "Banned", "" — from CardData
   officialSet: string; // canonical set name — from CardData
   // Same-card identity
-  duplicateGroupId?: number; // from duplicate_card_groups table
+  duplicateGroupId?: number; // from duplicate_card_groups table (the first group)
   canonicalName?: string; // canonical name from the group
+  // Every group the card is in. Usually one; a card that stands for several
+  // duplicates (Job's Three Friends, The Four Living Creatures) is in each.
+  duplicateGroups?: { groupId: number; canonicalName: string }[];
 }
 
 // Individual validation issue

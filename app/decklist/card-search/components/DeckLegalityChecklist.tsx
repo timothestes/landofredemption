@@ -220,7 +220,7 @@ export default function DeckLegalityChecklist({
             rel="noopener noreferrer"
             className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
           >
-            Rules v1.3
+            Rules v2.0
           </a>
         </div>
 
