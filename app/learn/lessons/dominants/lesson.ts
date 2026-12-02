@@ -1014,7 +1014,7 @@ export const dominantsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'Holding Son of God pays off: with New Jerusalem after it, it rescues two souls.', undefined, sonOfGod),
-        tim('happy', 'You need three: a battle for one, then Son of God and New Jerusalem for two.', undefined, sonOfGod),
+        tim('happy', 'You need three more to win this game. Son of God and New Jerusalem make up two. So we will now just need to win another battle.', undefined, sonOfGod),
       ],
     },
     {
@@ -1083,13 +1083,19 @@ export const dominantsLesson: Lesson = {
     {
       id: 'take-soul-3',
       kind: 'do',
-      bubble: tim('question', 'Son of God rescues a Lost Soul with no battle. Put their Lost Soul in your Land of Redemption.', atCard(theirThirdSoul)),
-      allow: { moves: [{ card: theirThirdSoul, from: theirBondage, to: myRedemption }] },
+      bubble: {
+        ...tim('question', "Son of God rescues with no battle. Choose Rescue from their Lost Soul's menu, or move it to your Land of Redemption.", atCard(theirThirdSoul)),
+        hint: 'card-menu',
+      },
+      allow: {
+        moves: [{ card: theirThirdSoul, from: theirBondage, to: myRedemption }],
+        menu: [{ card: theirThirdSoul, from: theirBondage, item: 'rescue' }],
+      },
       expect: [{ type: 'souls', seat: LEARNER, count: 3 }],
       notThatOne: [
-        "Not quite. Take the Lost Soul from your opponent's Land of Bondage.",
-        'The soul goes in your Land of Redemption, with the other two.',
-        'Try again. Their Lost Soul, into your Land of Redemption.',
+        "Not quite. Rescue the ringed Lost Soul from its menu, or move it to your Land of Redemption.",
+        'The soul goes in your Land of Redemption, with the other two. Use its menu or move it.',
+        'Try again. Their Lost Soul: Rescue from its menu, or into your Land of Redemption.',
       ],
     },
     {
@@ -1124,13 +1130,19 @@ export const dominantsLesson: Lesson = {
     {
       id: 'take-soul-4',
       kind: 'do',
-      bubble: tim('question', 'That soul is your fourth, so it wins the game. Put their last Lost Soul in your Land of Redemption.', atCard(theirFourthSoul)),
-      allow: { moves: [{ card: theirFourthSoul, from: theirBondage, to: myRedemption }] },
+      bubble: {
+        ...tim('question', 'Your fourth soul wins the game. Rescue their last Lost Soul, from its menu or by moving it.', atCard(theirFourthSoul)),
+        hint: 'card-menu',
+      },
+      allow: {
+        moves: [{ card: theirFourthSoul, from: theirBondage, to: myRedemption }],
+        menu: [{ card: theirFourthSoul, from: theirBondage, item: 'rescue' }],
+      },
       expect: [{ type: 'souls', seat: LEARNER, count: 4 }],
       notThatOne: [
-        "Not quite. Take the last Lost Soul from your opponent's Land of Bondage.",
-        'The soul goes in your Land of Redemption, with the other three.',
-        'Try again. Their Lost Soul, into your Land of Redemption.',
+        'Not quite. Rescue their last Lost Soul from its menu, or move it to your Land of Redemption.',
+        'The soul goes in your Land of Redemption, with the other three. Use its menu or move it.',
+        'Try again. Their last Lost Soul: Rescue from its menu, or into your Land of Redemption.',
       ],
     },
     {

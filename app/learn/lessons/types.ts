@@ -210,8 +210,10 @@ export interface AllowedMove {
  * goes under its owner's deck. `negated`: the "Negated" note. `ability`: the
  * card's own ability, the item its entry in lib/cards/cardAbilities.ts puts in
  * the menu; so far only one that discards from the top of a deck (`discards`).
+ * `rescue`: the Rescue item of a Lost Soul in the other seat's Land of
+ * Bondage; the soul goes to the learner's Land of Redemption.
  */
-export type LessonMenuItem = 'bottom-of-deck' | 'negated' | 'ability';
+export type LessonMenuItem = 'bottom-of-deck' | 'negated' | 'ability' | 'rescue';
 
 /** One card whose menu the learner may open, where it is, and the item they may choose there. */
 export interface AllowedMenuItem {

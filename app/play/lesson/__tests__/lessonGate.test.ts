@@ -256,6 +256,24 @@ describe('a soul chooser limited to some souls', () => {
   });
 });
 
+describe("a Lost Soul's card menu Rescue", () => {
+  const rescue = gate({ menus: [{ cardId: '7', items: ['rescue'] }] });
+
+  it('is allowed for a card whose menu names the rescue item, with no soul chooser', () => {
+    expect(judgeGatedCall(rescue, 'rescueLostSoul', [7n], view()).allowed).toBe(true);
+  });
+
+  it('is refused for any other card, and for a card whose menu has another item', () => {
+    expect(denied(judgeGatedCall(rescue, 'rescueLostSoul', [8n], view()))).toEqual({ kind: 'control', control: 'soul-chooser' });
+    const other = gate({ menus: [{ cardId: '7', items: ['negated'] }] });
+    expect(denied(judgeGatedCall(other, 'rescueLostSoul', [7n], view()))).toEqual({ kind: 'control', control: 'soul-chooser' });
+  });
+
+  it('does not open the other soul calls', () => {
+    expect(judgeGatedCall(rescue, 'surrenderSoul', [7n], view()).allowed).toBe(false);
+  });
+});
+
 describe('action priority', () => {
   // Request 31: the learner's ask, pending. 32: the far seat's ask, pending.
   // 33: the learner's ask, granted. 34: the far seat's ask, granted.

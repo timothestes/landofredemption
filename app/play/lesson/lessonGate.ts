@@ -72,11 +72,13 @@ export interface LessonGate {
   controls: readonly string[];
   /** Cards whose menu (right-click, or press and hold on touch) may be
    *  opened, and the items that work in it ('bottom-of-deck', 'negated',
-   *  'ability'); every other item is shown dimmed and does nothing. A menu on
+   *  'ability', 'rescue'); every other item is shown dimmed and does nothing. A menu on
    *  any other card is closed again. An item's effect still has to pass the
    *  gate: a 'bottom-of-deck' item comes with a move to the deck in `moves`, a
    *  'negated' one with its note in `notes`, and an 'ability' one with the
-   *  moves the ability makes. Absent: no menus. */
+   *  moves the ability makes. A 'rescue' one needs no move: the step's own
+   *  move to the Land of Redemption is what tells the stray-card repair the
+   *  soul belongs there. Absent: no menus. */
   menus?: readonly { cardId: string; items: readonly string[] }[];
   /** Notes the learner may write on a card (compared trimmed, ignoring
    *  case). Absent: none. */
@@ -348,6 +350,8 @@ export function judgeGatedCall(
     case 'surrenderSoul':
     case 'surrenderLostSoul':
     case 'rescueLostSoul': {
+      // The card menu's Rescue, on a soul whose menu the step opened for it.
+      if (name === 'rescueLostSoul' && gateMenuItems(gate, String(args[0])).includes('rescue')) return ALLOW;
       const control = judgeControl(gate, 'soul-chooser');
       if (!control.allowed || !gate.souls) return control;
       // (cardInstanceId): only a soul the gate names.

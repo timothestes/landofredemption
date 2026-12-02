@@ -537,7 +537,7 @@ export const lostSoulsLesson: Lesson = {
         tim('happy', 'A lone Hero is one by himself in battle. Two Heroes together can rescue it.', atCard(alone)),
         // This lesson's Son of God is the printing that negates: its words are
         // read here, where it is first named (Tim, 2026-11-30).
-        tim('happy', 'Your Son of God says: Negate and rescue a Lost Soul. It could take Alone too, so keep it for your winning soul.', undefined, sonOfGod),
+        tim('happy', 'Your Son of God says: Negate and rescue a Lost Soul. It could take Alone too, but I\'d keep it for your winning soul or a more strategic time.', undefined, sonOfGod),
       ],
     },
     {
@@ -612,7 +612,7 @@ export const lostSoulsLesson: Lesson = {
       phase: 'discard',
       bubbles: [
         tim('happy', 'This is your Discard Phase. You may put Heroes and Evil Characters from your hand into your territory.', atZone('territory', LEARNER)),
-        tim('happy', "Your hand may hold only eight cards at the end of your turn. Cards in territory don't count, but your opponent sees them.", atZone('hand', LEARNER)),
+        tim('happy', 'You can end your turn with at most eight cards in hand. Putting characters in your territory brings that number down.', atZone('hand', LEARNER)),
       ],
     },
     {
@@ -623,7 +623,7 @@ export const lostSoulsLesson: Lesson = {
       id: 'characters-down-3',
       kind: 'do',
       optional: true,
-      bubble: tim('question', 'Your hand is at eight, so you need not. Put Jephthah or Eli in your territory, or choose Next.', atCards(jephthah, eli), eli),
+      bubble: tim('question', "You have eight cards, so you don't have to. Put Jephthah or Eli in your territory, or choose Next to keep them.", atCards(jephthah, eli), eli),
       allow: {
         moves: [
           { card: jephthah, from: myHand, to: myTerritory },
@@ -922,7 +922,7 @@ export const lostSoulsLesson: Lesson = {
       id: 'outro',
       kind: 'say',
       bubbles: [
-        tim('happy', 'That is the game! You brought souls out, kept yours safe, and found a way past theirs.', atZone('land-of-redemption', LEARNER)),
+        tim('happy', 'That is the game! You brought souls out, kept yours safe, and found a way to rescue four of theirs.', atZone('land-of-redemption', LEARNER)),
         tim('happy', 'Next lesson: Protect, and the characters that cannot be touched. Good game!'),
       ],
     },

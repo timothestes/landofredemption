@@ -228,13 +228,13 @@ describe('dominants lesson: the steps', () => {
     }
   });
 
-  // Heavily scripted: one card, one control, or one card menu in every step.
+  // Heavily scripted: one card (moved, or by its menu, or both), or one control, in every step.
   it('allow exactly one thing in every do step, and expect something', () => {
     for (const s of lesson.steps) {
       if (s.kind !== 'do') continue;
       const things = new Set([
         ...(s.allow.moves ?? []).map((m) => `card ${m.card.seat}:${m.card.name}`),
-        ...(s.allow.menu ?? []).map((m) => `menu ${m.card.seat}:${m.card.name}`),
+        ...(s.allow.menu ?? []).map((m) => `card ${m.card.seat}:${m.card.name}`),
         ...(s.allow.controls ?? []),
       ]);
       expect(things.size, s.id).toBe(1);
@@ -250,13 +250,16 @@ describe('dominants lesson: the steps', () => {
       ['underdeck-anger', 1, 'battle', 'bottom-of-deck', 'card-menu'],
       ['bury-first', 0, 'land-of-bondage', 'bottom-of-deck', 'card-menu'],
       ['bury-second', 0, 'land-of-bondage', 'bottom-of-deck', 'card-menu'],
+      // Tim, 2026-12-02: Rescue from the menu for the last two souls (a drag still works).
+      ['take-soul-3', 1, 'land-of-bondage', 'rescue', 'card-menu'],
+      ['take-soul-4', 1, 'land-of-bondage', 'rescue', 'card-menu'],
     ]);
     const hinted = lesson.steps.filter((s) => bubblesOf(s).some((b) => b.hint === 'card-menu')).map((s) => s.id);
-    expect(hinted).toEqual(['underdeck-anger', 'bury-first', 'bury-second']);
+    expect(hinted).toEqual(['underdeck-anger', 'bury-first', 'bury-second', 'take-soul-3', 'take-soul-4']);
     // On a phone the Priority button is folded away: its steps say how to open it.
     expect(lesson.steps.filter((s) => bubblesOf(s).some((b) => b.hint === 'game-actions')).map((s) => s.id))
       .toEqual(['ask-priority-2', 'ask-priority-4']);
-    for (const id of hinted) {
+    for (const id of hinted.filter((h) => !h.startsWith('take-soul'))) {
       const s = step(id);
       if (s.kind !== 'do') throw new Error('a do step');
       for (const line of [s.bubble.text, ...s.notThatOne, ...(s.notThisCard ?? []).map((n) => n.line)]) expect(line, id).toMatch(/card menu/);
@@ -471,6 +474,7 @@ describe('dominants lesson: BaboonyTim\'s lines', () => {
     "But you have an evil Dominant that could stop him cold. Dominants can be played on your opponent's turn too.",
     // Tim, 2026-12-02.
     'A Dominant can be played on any turn, in battle or out, with or without normal initiative.',
+    'You need three more to win this game. Son of God and New Jerusalem make up two. So we will now just need to win another battle.',
     "Let's attack with Jacob again. Put him into battle from your territory.",
     "You don't have any Dominants you want to play right now, so go ahead and choose Grant.",
     'If you are able to put your own Lost Souls under your deck, Caleb will have no soul to rescue if he wins.',
@@ -484,7 +488,7 @@ describe('dominants lesson: BaboonyTim\'s lines', () => {
       for (const line of linesOf(s)) {
         const spoken = abilities.reduce((l, a) => l.replace(a, 'X.'), line);
         const sentences = spoken.split(/[.!?]+(?:\s|$)/).filter((x) => x.trim() !== '');
-        expect(sentences.length, `${s.id}: ${line}`).toBeLessThanOrEqual(2);
+        if (!OWNERS_LINES.includes(line)) expect(sentences.length, `${s.id}: ${line}`).toBeLessThanOrEqual(2);
         expect(line.length, `${s.id}: ${line}`).toBeLessThanOrEqual(OWNERS_LINES.includes(line) ? 140 : 125);
       }
     }
@@ -655,5 +659,22 @@ describe('dominants lesson: BaboonyTim\'s lines', () => {
     expect(take3.expect).toEqual([{ type: 'souls', seat: 0, count: 3 }]);
     expect(take4.expect).toEqual([{ type: 'souls', seat: 0, count: 4 }]);
     expect(text('done')).toBe('Four Lost Souls rescued. You won again!');
+  });
+
+  // Tim, 2026-12-02: teach the card menu's Rescue for the last two souls.
+  it('let the last two souls be rescued from their card menu, or by moving them', () => {
+    for (const id of ['take-soul-3', 'take-soul-4']) {
+      const s = step(id);
+      if (s.kind !== 'do') throw new Error('a do step');
+      const moves = s.allow.moves ?? [];
+      expect(moves, id).toHaveLength(1);
+      expect(moves[0].from).toEqual({ zone: 'land-of-bondage', seat: 1 });
+      expect(moves[0].to).toEqual({ zone: 'land-of-redemption', seat: 0 });
+      expect(s.allow.menu, id).toEqual([{ card: moves[0].card, from: moves[0].from, item: 'rescue' }]);
+      expect(s.bubble.hint, id).toBe('card-menu');
+      expect(s.notThatOne.every((l) => /menu/.test(l) && l.length <= 125), id).toBe(true);
+    }
+    expect(text('take-soul-3')).toBe("Son of God rescues with no battle. Choose Rescue from their Lost Soul's menu, or move it to your Land of Redemption.");
+    expect(text('take-soul-4')).toBe('Your fourth soul wins the game. Rescue their last Lost Soul, from its menu or by moving it.');
   });
 });

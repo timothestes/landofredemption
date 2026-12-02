@@ -412,12 +412,12 @@ describe("Lost Souls lesson: Tim's review", () => {
     expect(say.phase).toBe('discard');
     expect(text('discard-phase-3')).toBe(
       'This is your Discard Phase. You may put Heroes and Evil Characters from your hand into your territory. ' +
-      "Your hand may hold only eight cards at the end of your turn. Cards in territory don't count, but your opponent sees them.",
+      'You can end your turn with at most eight cards in hand. Putting characters in your territory brings that number down.',
     );
     const down = step('characters-down-3');
     if (down.kind !== 'do') throw new Error('a do step');
     expect(down.optional).toBe(true);
-    expect(text('characters-down-3')).toBe('Your hand is at eight, so you need not. Put Jephthah or Eli in your territory, or choose Next.');
+    expect(text('characters-down-3')).toBe("You have eight cards, so you don't have to. Put Jephthah or Eli in your territory, or choose Next to keep them.");
     expect((down.allow.moves ?? []).map((m) => [m.card.name, m.from.zone, m.to.zone])).toEqual([
       ['Jephthah, the Rash', 'hand', 'territory'],
       ['Eli', 'hand', 'territory'],
@@ -457,13 +457,23 @@ describe('Lost Souls lesson: BaboonyTim\'s lines', () => {
   // A card's own words, read out, count as one sentence.
   const abilities = cards.map((c) => c.ability).filter((a) => a.includes('. '));
 
+  // Lines the site owner dictated go in word for word, up to 145 characters
+  // (the first is 141), as in the other lessons.
+  const OWNERS_LINES = [
+    // Tim, 2026-12-02.
+    "Your Son of God says: Negate and rescue a Lost Soul. It could take Alone too, but I'd keep it for your winning soul or a more strategic time.",
+    'That is the game! You brought souls out, kept yours safe, and found a way to rescue four of theirs.',
+  ];
+
   it('are one or two short sentences', () => {
+    const all = steps.flatMap(linesOf);
+    for (const line of OWNERS_LINES) expect(all).toContain(line);
     for (const s of steps) {
       for (const line of linesOf(s)) {
         const spoken = abilities.reduce((l, a) => l.replace(a, 'X.'), line);
         const sentences = spoken.split(/[.!?]+(?:\s|$)/).filter((x) => x.trim() !== '');
         expect(sentences.length, `${s.id}: ${line}`).toBeLessThanOrEqual(2);
-        expect(line.length, `${s.id}: ${line}`).toBeLessThanOrEqual(125);
+        expect(line.length, `${s.id}: ${line}`).toBeLessThanOrEqual(OWNERS_LINES.includes(line) ? 145 : 125);
       }
     }
   });
@@ -594,7 +604,7 @@ describe('Lost Souls lesson: BaboonyTim\'s lines', () => {
     expect(text('read-alone')).toMatch(/Two Heroes together can rescue it/);
     // Son of God could take Alone, and is kept (the reviewer's ask). Its words
     // are read here, where it is first named: this lesson's printing negates.
-    expect(text('read-alone')).toContain('Your Son of God says: Negate and rescue a Lost Soul. It could take Alone too, so keep it for your winning soul.');
+    expect(text('read-alone')).toContain("Your Son of God says: Negate and rescue a Lost Soul. It could take Alone too, but I'd keep it for your winning soul or a more strategic time.");
     expect(text('read-capture')).toMatch(/Capture is usually done to you/);
     expect(text('read-capture')).toMatch(/your smallest Hero in play/);
     expect(text('captured')).toMatch(/A captured person in your Land of Bondage counts as a Lost Soul/);
