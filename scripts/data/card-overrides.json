@@ -89,6 +89,22 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Ark of the Covenant (Ki)",
+      "set": "Ki",
+      "fields": {
+        "identifier": "Tabernacle, Temple, Heavenly Temple"
+      },
+      "note": "ORDIR 7.1.0: Heavenly Temple, Tabernacle and Temple Artifact; printed with no identifier"
+    },
+    {
+      "name": "Ark of the Covenant (Wa)",
+      "set": "War",
+      "fields": {
+        "identifier": "Tabernacle, Temple, Heavenly Temple"
+      },
+      "note": "ORDIR 7.1.0: Heavenly Temple, Tabernacle and Temple Artifact; printed with no identifier"
+    },
+    {
       "name": "Armageddon",
       "set": "EoT",
       "fields": {
