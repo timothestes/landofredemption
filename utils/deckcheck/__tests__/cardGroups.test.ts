@@ -1,0 +1,211 @@
+import { describe, it, expect } from "vitest";
+import type { ResolvedCard } from "../types";
+import { buildCardGroups, sameNameKey } from "../cardGroups";
+import { checkSpecialAbilityLimit } from "../rules";
+
+function makeCard(overrides: Partial<ResolvedCard> = {}): ResolvedCard {
+  return {
+    name: "Test Card",
+    set: "Test Set",
+    quantity: 1,
+    isReserve: false,
+    type: "GE",
+    brigade: "Silver",
+    strength: "",
+    toughness: "",
+    class: "",
+    identifier: "",
+    specialAbility: "Does a thing.",
+    alignment: "Good",
+    reference: "",
+    imgFile: "",
+    legality: "",
+    officialSet: "",
+    ...overrides,
+  };
+}
+
+/** The names that end up in each group with more than one card. */
+function multiGroups(cards: ResolvedCard[]): string[][] {
+  return buildCardGroups(cards)
+    .filter((g) => g.cards.length > 1)
+    .map((g) => g.cards.map((c) => c.name).sort());
+}
+
+describe("sameNameKey (REG: Name)", () => {
+  it.each([
+    ["The Seventh Trumpet", "Seventh Trumpet"],
+    ["The First Trumpet [EoT]", "The First Trumpet"],
+    ["Seven Years of Famine", "7 Years of Famine [RR2]"],
+    ["A Child is Born", "The Child is Born (GoC)"],
+    ["The Seven Trumpets (RoJ)", "Seven Trumpet"],
+    ["Lamb's Book", "Lambs Book"],
+  ])("%s ~ %s", (a, b) => {
+    expect(sameNameKey(a)).toBe(sameNameKey(b));
+  });
+
+  it.each([
+    ["Seven Years of Famine", "Seven Years of Plenty"],
+    ["The First Trumpet", "The Second Trumpet"],
+    ["Trumpet Blast", "Trumpet"],
+  ])("%s ≁ %s", (a, b) => {
+    expect(sameNameKey(a)).not.toBe(sameNameKey(b));
+  });
+});
+
+describe("buildCardGroups: same name + same icon", () => {
+  it("joins Trumpet printings across sets", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "The First Trumpet" }),
+        makeCard({ name: "The First Trumpet [EoT]" }),
+        makeCard({ name: "Seventh Trumpet" }),
+        makeCard({ name: "The Seventh Trumpet [EoT]" }),
+      ])
+    ).toEqual([
+      ["The First Trumpet", "The First Trumpet [EoT]"],
+      ["Seventh Trumpet", "The Seventh Trumpet [EoT]"],
+    ]);
+  });
+
+  it("ignores brigade: Seven Years of Famine and 7 Years of Famine are one card", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "Seven Years of Famine", type: "GE/EE", brigade: "Blue/Gold" }),
+        makeCard({ name: "7 Years of Famine [RR2]", type: "GE/EE", brigade: "Blue/Pale Green" }),
+        makeCard({ name: "Seven Years of Plenty", type: "GE/EE", brigade: "Blue/Gold" }),
+      ])
+    ).toEqual([["7 Years of Famine [RR2]", "Seven Years of Famine"]]);
+  });
+
+  it("joins A Child is Born and The Child is Born", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "A Child is Born", brigade: "White" }),
+        makeCard({ name: "The Child is Born (GoC)", brigade: "Silver/White" }),
+      ])
+    ).toEqual([["A Child is Born", "The Child is Born (GoC)"]]);
+  });
+
+  it("keeps different icons apart (Enhancement vs Artifact)", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "Brass Serpent", type: "GE" }),
+        makeCard({ name: "Brass Serpent (Roots)", type: "Artifact" }),
+      ])
+    ).toEqual([]);
+  });
+
+  it("keeps GE and EE of the same name apart", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "Same Name", type: "GE" }),
+        makeCard({ name: "Same Name [X]", type: "EE" }),
+      ])
+    ).toEqual([]);
+  });
+
+  it("joins a reprint that became a GE/EE dual (shares the GE icon)", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "Coat of Many Colors", type: "GE" }),
+        makeCard({ name: "Coat of Many Colors (FoM)", type: "GE/EE" }),
+      ])
+    ).toEqual([["Coat of Many Colors", "Coat of Many Colors (FoM)"]]);
+  });
+
+  it("does not chain a GE-only and an EE-only version through a GE/EE dual", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "War in Heaven", type: "GE" }),
+        makeCard({ name: "War in the Heavens", type: "EE", brigade: "Brown" }),
+        makeCard({ name: "War in Heaven (RoJ)", type: "GE/EE", brigade: "Silver/Orange" }),
+        makeCard({ name: "War in Heaven [EoT]", type: "GE/EE", brigade: "Silver/Orange" }),
+      ])
+    ).toEqual([["War in Heaven (RoJ)", "War in Heaven [EoT]"]]);
+  });
+
+  it("never name-matches characters (generic ones need the same art)", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "Servant Angel (RoJ)", type: "Hero" }),
+        makeCard({ name: "Servant Angel [EoT]", type: "Hero" }),
+      ])
+    ).toEqual([]);
+  });
+
+  it("joins a name match into a duplicate_card_groups group and keeps its name", () => {
+    const groups = buildCardGroups([
+      makeCard({ name: "Four Horsemen (RoJ)", type: "EE", duplicateGroupId: 1222, canonicalName: "Four Horsemen" }),
+      makeCard({ name: "Four Horsemen [EoT]", type: "EE" }),
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].groupId).toBe(1222);
+    expect(groups[0].canonicalName).toBe("Four Horsemen");
+  });
+
+  it("names a name-matched group for the card without its set", () => {
+    const groups = buildCardGroups([
+      makeCard({ name: "The First Trumpet" }),
+      makeCard({ name: "The First Trumpet [EoT]" }),
+    ]);
+    expect(groups.map((g) => g.canonicalName)).toEqual(["The First Trumpet"]);
+  });
+
+  it("flags two Trumpet printings in one deck as one card", () => {
+    const cards = [
+      makeCard({ name: "The Seventh Trumpet" }),
+      makeCard({ name: "The Seventh Trumpet [EoT]" }),
+    ];
+    const issues = checkSpecialAbilityLimit(cards, [], buildCardGroups(cards));
+    expect(issues).toHaveLength(1);
+    expect(issues[0].message).toContain('"The Seventh Trumpet" + "The Seventh Trumpet [EoT]"');
+  });
+});
+
+describe("buildCardGroups: duplicate_card_groups groups", () => {
+  it("keeps a GE and a GE/Evil Character dual together (The First Seal + First Seal, Conquer)", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "The First Seal", type: "GE", duplicateGroupId: 9, canonicalName: "The First Seal" }),
+        makeCard({ name: "First Seal, Conquer (RoJ)", type: "GE/Evil Character", brigade: "Silver/Crimson/Gray", duplicateGroupId: 9, canonicalName: "The First Seal" }),
+      ])
+    ).toEqual([["First Seal, Conquer (RoJ)", "The First Seal"]]);
+  });
+
+  it("keeps GE and GE/EE printings of one card together", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "War in Heaven", type: "GE", duplicateGroupId: 761, canonicalName: "War in Heaven" }),
+        makeCard({ name: "War in Heaven (RoJ)", type: "GE/EE", brigade: "Silver/Orange", duplicateGroupId: 761, canonicalName: "War in Heaven" }),
+      ])
+    ).toEqual([["War in Heaven", "War in Heaven (RoJ)"]]);
+  });
+
+  it("still splits an Enhancement from an Artifact in one group", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "Brass Serpent", type: "GE", duplicateGroupId: 5, canonicalName: "Brass Serpent" }),
+        makeCard({ name: "Brass Serpent (Roots)", type: "Artifact", duplicateGroupId: 5, canonicalName: "Brass Serpent" }),
+      ])
+    ).toEqual([]);
+  });
+
+  it("still keeps a purely good and a purely evil version apart", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "Joash, Child King", type: "Hero", duplicateGroupId: 7, canonicalName: "Joash" }),
+        makeCard({ name: "Joash, the Murderer", type: "Evil Character", duplicateGroupId: 7, canonicalName: "Joash" }),
+      ])
+    ).toEqual([]);
+  });
+
+  it("still splits same-named characters with no group by brigade", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "Panic Demon", type: "Evil Character", brigade: "Black" }),
+        makeCard({ name: "Panic Demon", type: "Evil Character", brigade: "Brown" }),
+      ])
+    ).toEqual([]);
+  });
+});
