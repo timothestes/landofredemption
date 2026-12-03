@@ -20,7 +20,7 @@ import type { GameState } from '@/app/play/hooks/useGameState';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import LessonComplete from '@/app/learn/components/LessonComplete';
-import LessonHighlight, { useFollowed, useLessonTargetRect } from '@/app/learn/components/LessonHighlight';
+import LessonHighlight, { sameRects, useFollowed, useLessonTargetRect } from '@/app/learn/components/LessonHighlight';
 import OpponentThinking from '@/app/learn/components/OpponentThinking';
 import TutorBubble, { TUTOR_BUBBLE_Z } from '@/app/learn/components/TutorBubble';
 import { preloadBaboonyTim } from '@/app/learn/components/baboonyTimFrames';
@@ -149,12 +149,6 @@ const domRects = (selector: string): Rect[] =>
     const box = el.getBoundingClientRect();
     return box.width > 0 && box.height > 0 ? [{ left: box.left, top: box.top, width: box.width, height: box.height }] : [];
   });
-
-const sameRects = (a: Rect[], b: Rect[]) =>
-  a.length === b.length &&
-  a.every((r, i) =>
-    Math.abs(r.left - b[i].left) < 0.5 && Math.abs(r.top - b[i].top) < 0.5 &&
-    Math.abs(r.width - b[i].width) < 0.5 && Math.abs(r.height - b[i].height) < 0.5);
 
 /**
  * The table's part of the screen, as [whole height, below the turn bar]: the
@@ -851,7 +845,10 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           card ringed inside a window is ringed above it, dimming only the window. */}
       {showTutor && (!chooserSheet || windowRing) && (
         <LessonHighlight
-          rect={ringRect}
+          rects={ringRect ? [ringRect] : []}
+          // The table stays bright while it is the learner's move: what they
+          // choose from must not be dimmed (Tim, lesson 6).
+          dim={status !== 'do'}
           bounds={windowRing && windowRect ? windowRect : dimArea ?? null}
           zIndex={windowRing ? TUTOR_BUBBLE_Z + 90 : undefined}
         />

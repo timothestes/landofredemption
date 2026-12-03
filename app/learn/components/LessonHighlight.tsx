@@ -24,6 +24,9 @@ const sameRect = (a: Rect | null, b: Rect | null) =>
     Math.abs(a.left - b.left) < 0.5 && Math.abs(a.top - b.top) < 0.5 &&
     Math.abs(a.width - b.width) < 0.5 && Math.abs(a.height - b.height) < 0.5);
 
+/** Two lists of rects the same, to within half a pixel each. */
+export const sameRects = (a: Rect[], b: Rect[]) => a.length === b.length && a.every((r, i) => sameRect(r, b[i]));
+
 /**
  * A value measured off the table, kept up to date: `measure` runs again
  * whenever the canvas says rects may have moved, on a window resize, and a
@@ -187,9 +190,29 @@ export function useLessonTargetRect(
   return rect;
 }
 
+/**
+ * Where each of several lesson targets is on screen, followed as they move:
+ * the ones that can be seen, in order. For the hint, which rings everything a
+ * step would take.
+ */
+export function useLessonTargetRects(targets: ResolvedTarget[], canvas: LessonCanvasHandle | null): Rect[] {
+  return useFollowed(
+    canvas,
+    () => targets.flatMap((target) => measureLessonTarget(target, canvas) ?? []),
+    sameRects,
+    true,
+  );
+}
+
 export interface LessonHighlightProps {
-  /** The rect to ring, in viewport coordinates (see useLessonTargetRect). Null draws nothing. */
-  rect: Rect | null;
+  /** The rects to ring, in viewport coordinates (see useLessonTargetRect). None draws nothing. */
+  rects: Rect[];
+  /**
+   * Dim the rest of the table round the ring: for a line the learner only
+   * reads. Never while it is their move, when they need to see what they can
+   * choose from. Only with a single ring.
+   */
+  dim: boolean;
   /** The part of the screen to dim: the table, not the panel beside it. Default: all of it. */
   bounds?: Rect | null;
   /** Above a window over the table, for a card ringed inside it. Default: under the windows. */
@@ -197,14 +220,17 @@ export interface LessonHighlightProps {
 }
 
 /**
- * A ring around what Tim is pointing at, and a dim over the rest of the
- * table. It is only paint: it takes no clicks or taps, so it never stands
- * between the learner and the thing a step allows.
+ * A ring around each thing Tim is pointing at, and on a line to read, a dim
+ * over the rest of the table. It is only paint: it takes no clicks or taps, so
+ * it never stands between the learner and the thing a step allows.
  */
-export default function LessonHighlight({ rect, bounds = null, zIndex = HIGHLIGHT_Z }: LessonHighlightProps) {
-  if (!rect) return null;
+export default function LessonHighlight({ rects, dim, bounds = null, zIndex = HIGHLIGHT_Z }: LessonHighlightProps) {
+  if (rects.length === 0) return null;
 
   const area = bounds ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+  // The near glow lifts a ring off the art; the far spread is the dim.
+  const glow = '0 0 14px 2px rgba(var(--gf-accent-rgb), 0.55)';
+  const shadow = dim && rects.length === 1 ? `0 0 0 9999px rgba(0, 0, 0, 0.45), ${glow}` : glow;
   return (
     <div
       data-lesson-highlight
@@ -220,23 +246,25 @@ export default function LessonHighlight({ rect, bounds = null, zIndex = HIGHLIGH
         zIndex,
       }}
     >
-      <div
-        data-lesson-ring
-        style={{
-          position: 'absolute',
-          left: rect.left - area.left - RING_GAP,
-          top: rect.top - area.top - RING_GAP,
-          width: rect.width + RING_GAP * 2,
-          height: rect.height + RING_GAP * 2,
-          boxSizing: 'border-box',
-          borderRadius: 8,
-          border: '2px solid var(--gf-accent)',
-          // The far spread is the dim; the near glow lifts the ring off the art.
-          boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.45), 0 0 14px 2px rgba(var(--gf-accent-rgb), 0.55)',
-          // No easing of its own: it is read off the thing every frame the
-          // thing moves (useLessonTargetRect), and eased it would trail behind.
-        }}
-      />
+      {rects.map((rect, i) => (
+        <div
+          key={i}
+          data-lesson-ring
+          style={{
+            position: 'absolute',
+            left: rect.left - area.left - RING_GAP,
+            top: rect.top - area.top - RING_GAP,
+            width: rect.width + RING_GAP * 2,
+            height: rect.height + RING_GAP * 2,
+            boxSizing: 'border-box',
+            borderRadius: 8,
+            border: '2px solid var(--gf-accent)',
+            boxShadow: shadow,
+            // No easing of its own: it is read off the thing every frame the
+            // thing moves (useLessonTargetRect), and eased it would trail behind.
+          }}
+        />
+      ))}
     </div>
   );
 }
