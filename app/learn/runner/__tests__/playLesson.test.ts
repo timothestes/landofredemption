@@ -137,6 +137,25 @@ describe('playLesson choose', () => {
     expect(at(again, mine(COURAGE)).zone).toBe('battle');
   });
 
+  // A key that never fires is a typo'd id, or a step on a route that was not
+  // taken: either way the test is not playing the route it says it is.
+  it('choose throws at the end of the lesson when a key was never used', async () => {
+    const lesson = choosing();
+    await expect(
+      playLesson(lesson, createTableModel(lesson), { choose: { enhanse: { card: mine(COURAGE), to: myBattle } } }),
+    ).rejects.toThrow('choose keys never used: enhanse');
+    // Used and unused together: only the unused one is named.
+    await expect(
+      playLesson(lesson, createTableModel(lesson), {
+        choose: { enhance: { card: mine(COURAGE), to: myBattle }, 'not-a-step': 'next' },
+      }),
+    ).rejects.toThrow(/^choose keys never used: not-a-step$/);
+    // A 'next' taken on an optional step counts as used.
+    const optional = choosing(true);
+    const { out } = await playLesson(optional, createTableModel(optional), { choose: { enhance: 'next' } });
+    expect(out.status).toBe('complete');
+  });
+
   it('choose names a control the gate has live, not the first', async () => {
     const lesson: Lesson = {
       ...choosing(),

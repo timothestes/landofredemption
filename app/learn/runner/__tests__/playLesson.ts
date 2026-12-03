@@ -41,6 +41,8 @@ export interface PlayOptions {
    * The learner's pick at a `do` step, by the step's id (inside a route, the
    * route's own step ids). A pick the gate does not allow throws "choice not
    * allowed at <stepId>". A step not listed takes the first move allowed.
+   * A lesson played to its end with a key that was never used (a typo, or
+   * a route not taken) throws "choose keys never used: <ids>".
    */
   choose?: Record<string, LearnerChoice>;
   /** Carry on from here instead of the start (a test that stopped part-way). */
@@ -169,6 +171,8 @@ export async function playLesson(
   const reducers = options.reducers ?? model;
   const trace: RunnerOutput[] = [];
   const fumbled = new Set<string | null>();
+  // The `choose` keys that fired: one that never does is reported at the end.
+  const chosen = new Set<string>();
   let progress = options.start ?? startProgress();
 
   for (let i = 0; i < 2000; i++) {
@@ -183,6 +187,10 @@ export async function playLesson(
     progress = out.progress;
     trace.push(out);
     options.onOutput?.(out);
+    if (out.status === 'complete') {
+      const unused = Object.keys(options.choose ?? {}).filter((id) => !chosen.has(id));
+      if (unused.length > 0) throw new Error(`choose keys never used: ${unused.join(', ')}`);
+    }
     if (out.status === 'complete' || out.status === 'stopped') return { out, trace };
 
     const next = out.next;
@@ -199,6 +207,7 @@ export async function playLesson(
     } else if (out.tutor?.showNext && !(out.status === 'do' && (options.takeOptional || (choice && choice !== 'next')))) {
       // A `say` step's bubble, an opponent step that stops for the learner,
       // or an optional `do` step the learner passes up.
+      if (choice === 'next' && out.stepId !== null) chosen.add(out.stepId);
       progress = nextBubble(lesson, progress);
     } else if (out.status === 'do') {
       if (options.fumble && !fumbled.has(out.stepId)) {
@@ -208,6 +217,7 @@ export async function playLesson(
         // Next is only there on an optional step, and then it was taken above.
         throw new Error(`choice not allowed at ${out.stepId}`);
       } else if (choice) {
+        if (out.stepId !== null) chosen.add(out.stepId);
         await learnerChooses(model, out.gate, choice, out.stepId, options.byHand);
       } else if (out.gate.moves.length + out.gate.controls.length + out.gate.menus.length + (out.gate.phases?.length ?? 0) === 0) {
         // Usually a deck order that does not deliver the card the step needs.
