@@ -307,10 +307,15 @@ export type OpponentAction =
    * Puts a weapon on a warrior of the same seat, the way the table attaches
    * one: the weapon tucks in behind the warrior and goes where he goes (into
    * battle with him, and home again when the battle ends, where an
-   * enhancement left loose would be discarded). The script does this to act
-   * out the rule; it is never the opponent's choice. One weapon a warrior.
-   * To keep a weapon that was played in a battle, attach it while both cards
-   * are still in that battle, before the battle is closed.
+   * enhancement left loose would be discarded). One weapon a warrior.
+   *
+   * After a battle the script does this to act out the rule, and it is not
+   * the opponent's choice: to keep a weapon that was played in a battle,
+   * attach it while both cards are still in that battle, before the battle
+   * is closed. In a Preparation Phase it may also equip a weapon from the
+   * opponent's hand to a warrior in their territory (Weapon, REG p. 128),
+   * and then it is the opponent's own move: the weapon goes into the
+   * territory, tucked in behind him.
    */
   | { type: 'equip'; weapon: CardRef; on: CardRef }
   /**

@@ -17,10 +17,14 @@
 //   - Choice: several moves count, and the script goes the same way after any
 //     of them (the attacker, from hand or territory).
 //   - Route: a `branch` step picks a few steps by what is on the table, and the
-//     script carries on after them (turn 2's block).
+//     script carries on after them (the blocks on turns 2 and 4, the ways
+//     past protection on turn 5). Steps after a branch run on every route, so
+//     every outcome with steps of its own is a route.
 //   - Catch: a route that ends in a `rewind` to the choice. Turn 1's Royal
 //     Parade lands, BaboonyTim says why it adds nothing against Pharaoh, and
 //     only it goes back to the hand, with the battle still open.
+//   - Trap: the same, where the bad move costs something. Turn 3's Royal
+//     Parade first lets Make Bricks take the Hero; the table goes back.
 //
 // The game, turn by turn (the learner's souls / the opponent's):
 //   1  learner   Joab or Sibbechai attacks; Pharaoh, Hard Hearted blocks. He
@@ -28,29 +32,51 @@
 //                the other in, and the two win.                          1 / 0
 //   2  opponent  Caleb (8 / 8) attacks. Prison Keepers (6 / 12) holds him; the
 //                Roman Spearman (5 / 5), or no block, costs a soul.      1 / 0-1
-//   3-5          Written in the next part of the plan.
+//   3  learner   The Egyptian Charioteers block. Bravery of David first
+//                protects the Hero from harm, then Royal Parade wins. Royal
+//                Parade first is the trap: Make Bricks underdecks him.   2 / 0-1
+//   4  opponent  Moses attacks alone. Herod Archelaus, protected from lone
+//                heroes, holds; Herod Agrippa, either blocker, or no block,
+//                costs a soul.                                           2 / 0-2
+//   5  learner   The Philistine Charioteers carry Ishbibenob's Sword, so in
+//                battle they're protected from harm. Five Smooth Stones
+//                discards them regardless, or Abishai with Shields of Gold
+//                beats them by the numbers. Son of God takes the fourth. 4 / 0-2
 //
 // The rules, checked against the official rules (REG 11.1, page numbers as
 // printed on the pages):
 //   - Protect and immune are the same thing. Against a card protected from
 //     it, a character's strength counts as zero, and so does an enhancement
-//     it uses (Immune and Protect, p. 52).
+//     it uses (Immune and Protect, p. 52). Protection from harm stops
+//     abilities, not strength.
 //   - Alone: no other character on the same side of the battle (p. 92). Once
 //     a second Hero bands in, neither is alone. A band can bring a Hero in
 //     from the hand or the territory (Band, p. 27).
-//   - Initiative goes to the side that is losing; in a stalemate, to the side
-//     that did not play last, who passes it back if they play nothing
-//     (p. 111). So Royal Parade then the band would still win, and the catch
-//     line doesn't deny it.
+//   - Harm: an ability on a card of the opposite alignment targeting a card
+//     (p. 109). Make Bricks on a Hero, Five Smooth Stones on the Charioteers,
+//     and Christian Martyr (an evil Dominant) are harm.
+//   - "Cannot be prevented" is a modifier, not a protect (Immune and Protect,
+//     Clarifications, p. 53): it gets past a prevent, not past protection.
+//   - "Regardless of protect abilities" targets a protected card (p. 23).
+//   - Special Initiative: when an ability is removing a player's last
+//     character from battle, that player may play only an enhancement that
+//     interrupts or negates, and no Dominant (p. 122).
+//   - Initiative goes to the side that is losing; in a stalemate or a mutual
+//     destruction, to the side that did not play last, who passes it back if
+//     they play nothing (p. 111). So Royal Parade then the band would still
+//     win, and the catch line doesn't deny it.
+//   - A weapon may be given to a warrior in Preparation, and goes into battle
+//     with him (Weapon, p. 128; Equip, p. 44; Used By, p. 127).
 //   - A turn runs Draw, Upkeep, Preparation, Battle, Discard, and only goes
 //     forward (Turn, p. 125). The table moves Battle to Discard by itself
 //     once a battle ends.
 //   - A tie defeats: strength equal to toughness is enough (p. 112).
 //
 // Abilities are not carried out by the table, and it knows nothing of
-// protection. BaboonyTim's lines carry Pharaoh's, and so does the banner over
-// the battle wherever the table's own line, worked out from the numbers
-// alone, would be wrong (from Pharaoh's block until the band).
+// protection. BaboonyTim's lines carry them, and so does the banner over the
+// battle wherever the table's own line, worked out from the numbers alone,
+// would be wrong (Pharaoh and Herod Archelaus against a lone Hero, Special
+// Initiative, a pass, Five Smooth Stones being carried out).
 
 import {
   LINE_ICONS,
@@ -63,6 +89,7 @@ import {
   type LessonZone,
   type Mood,
   type Seat,
+  type Step,
 } from '../types';
 import {
   AARON,
@@ -172,40 +199,72 @@ const mine = (c: LessonCard): CardRef => ({ seat: LEARNER, name: c.name });
 const theirs = (c: LessonCard): CardRef => ({ seat: OPPONENT, name: c.name });
 
 const atCard = (card: CardRef): LessonTarget => ({ kind: 'card', card });
+const atCards = (...cards: CardRef[]): LessonTarget => ({ kind: 'cards', cards });
 const atZone = (zone: LessonZone, seat: Seat): LessonTarget => ({ kind: 'zone', zone, seat });
 const atControl = (control: LessonControl): LessonTarget => ({ kind: 'control', control });
 const atTotals: LessonTarget = { kind: 'battleTotals' };
+const atBanner: LessonTarget = { kind: 'battleBanner' };
 
 const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef): Bubble => ({ text, mood, pointAt, preview });
 
-// The icon printed on a good enhancement, drawn in the line where they are offered.
+// The icons printed on a good enhancement, an evil one and an evil Dominant,
+// drawn in the line where each card is first named.
 const GOOD_ENH = LINE_ICONS.goodEnhancement.char;
+const EVIL_ENH = LINE_ICONS.evilEnhancement.char;
+const EVIL_DOM = LINE_ICONS.evilDominant.char;
 
 const myHand = { zone: 'hand', seat: LEARNER } as const;
 const myTerritory = { zone: 'territory', seat: LEARNER } as const;
 const myBattleSide = { zone: 'battle', seat: LEARNER } as const;
 const myDiscard = { zone: 'discard', seat: LEARNER } as const;
+const myRedemption = { zone: 'land-of-redemption', seat: LEARNER } as const;
+const theirBattleSide = { zone: 'battle', seat: OPPONENT } as const;
+const theirDiscard = { zone: 'discard', seat: OPPONENT } as const;
+const theirBondage = { zone: 'land-of-bondage', seat: OPPONENT } as const;
 
 const joab = mine(JOAB);
 const sibbechai = mine(SIBBECHAI);
+const abishai = mine(ABISHAI);
 const loyalty = mine(LOYALTY_OF_JONATHAN);
 const royalParade = mine(ROYAL_PARADE);
+const bravery = mine(BRAVERY_OF_DAVID);
+const stones = mine(FIVE_SMOOTH_STONES);
+const shields = mine(SHIELDS_OF_GOLD);
 const bigBlocker = mine(GRAY_BLOCKER_BIG);
 const smallBlocker = mine(GRAY_BLOCKER_SMALL);
+const archelaus = mine(HEROD_ARCHELAUS);
+const agrippa = mine(HEROD_AGRIPPA);
 const sonOfGod = mine(SON_OF_GOD_NEGATE);
+const esausAnger = mine(ESAUS_ANGER);
 
 const pharaoh = theirs(PHARAOH);
 const caleb = theirs(CALEB);
+const moses = theirs(MOSES);
+const handsHeldUp = theirs(HANDS_HELD_UP);
+const egyptianCharioteers = theirs(EGYPTIAN_CHARIOTEERS);
+const makeBricks = theirs(MAKE_BRICKS);
+const philistineCharioteers = theirs(PHILISTINE_CHARIOTEERS);
+const sword = theirs(ISHBIBENOBS_SWORD);
+const christianMartyr = theirs(CHRISTIAN_MARTYR);
 const lostBoy = theirs(LOST_SOUL_LOST_BOY);
+const shepherds = theirs(LOST_SOUL_SHEPHERDS);
+const widow = theirs(LOST_SOUL_WIDOW);
+const shutDoor = theirs(LOST_SOUL_SHUT_DOOR);
 const aaron = theirs(AARON);
 const bezalel = theirs(BEZALEL);
 
 const inBattle = (card: CardRef) => ({ type: 'cardInBattle', card, side: LEARNER }) as const;
-/** Either Hero, from the hand or the territory, into battle. */
-const heroesIntoBattle = [joab, sibbechai].flatMap((card) => [
+const not = <E>(of: E) => ({ type: 'not', of }) as const;
+const winning = { type: 'battleWinning', seat: LEARNER } as const;
+/** Each Hero, from the hand or the territory, into battle. */
+const intoBattle = (...heroes: CardRef[]) => heroes.flatMap((card) => [
   { card, from: myHand, to: myBattleSide },
   { card, from: myTerritory, to: myBattleSide },
 ]);
+/** Either 6 / 6. */
+const heroesIntoBattle = intoBattle(joab, sibbechai);
+/** An enhancement from the hand, played on the Hero in battle. */
+const played = (card: CardRef) => ({ card, from: myHand, to: myBattleSide });
 
 // Where each side keeps its characters, as in the earlier lessons: Heroes in
 // a row along the top of a territory, Evil Characters in a row below and to
@@ -216,28 +275,58 @@ const HERO_ROW = [
   { x: 0.03, y: 0.05 },
   { x: 0.12, y: 0.05 },
 ];
-const EVIL_ROW = [{ x: 0.33, y: 0.45 }];
+const EVIL_ROW = [
+  { x: 0.33, y: 0.45 },
+  { x: 0.42, y: 0.45 },
+];
 const THEIR_HERO_ROW = [
   { x: 0.42, y: 0.3 },
   { x: 0.51, y: 0.3 },
   { x: 0.6, y: 0.3 },
+  { x: 0.69, y: 0.3 },
 ];
+const THEIR_EVIL_ROW = [{ x: 0.33, y: 0.63 }];
 
-// The table works the banner over a battle out from the numbers alone, and
-// they know nothing of protection: against Pharaoh a lone Hero's strength
-// counts as zero. From his block until the band, the banner says why.
+// The table works the banner over a battle out from the numbers alone. It
+// knows nothing of protection (against Pharaoh, or Herod Archelaus, a lone
+// Hero's strength counts as zero), of Special Initiative, of a pass, or of an
+// ability being carried out, so in those places the banner says what holds.
 // About 30 characters fit between the cards on a phone.
 const PROTECTED_BANNER = 'Protected from lone heroes';
+const ONE_CHANCE = 'Special Initiative: You';
+const THEIR_ONE_CHANCE = 'Special Initiative: Opponent';
+const THEY_PASSED = 'Initiative: You (they passed)';
+const STONES_CHOOSE = 'Five Smooth Stones: you choose';
 
 // The refusals the spec asks for, each said where it can come up.
 const KEEP_SON = { card: sonOfGod, line: 'Keep Son of God for your winning soul.' };
 const HEROES_ATTACK = 'Heroes attack. Evil Characters block.';
+// Evil Characters stay in hand on the learner's turns (lesson 5's reason,
+// one card at a time). Prison Keepers are a crowd.
+const KEEP_HIM = "Keep him in your hand, where they can't see him coming.";
+const KEEP_THEM = "Keep them in your hand, where your opponent can't see them coming.";
+const IN_BATTLE = 'Enhancements are played in battle.';
+const ATTACK_FIRST = 'Attack with a Hero first, then play enhancements on him.';
+const SECOND_HERO = 'A second Hero needs a band ability to join. Read your cards.';
 const NO_GOOD_ENHANCEMENT = { card: royalParade, line: "An Evil Character can't use a good enhancement." };
-const SECOND_BLOCKER = { card: bigBlocker, line: 'A second blocker needs a band ability to join.' };
+const secondBlocker = (card: CardRef) => ({ card, line: 'A second blocker needs a band ability to join.' });
+const SECOND_BLOCKER = secondBlocker(bigBlocker);
+// The learner's one brown card, on a step where a gray blocker might want an enhancement.
+const NOT_GRAY = { card: esausAnger, line: "Esau's Anger is brown, so it doesn't match the brigade of your gray blockers." };
 const HELD_BY_THE_BIG_ONE = "Prison Keepers would've held Caleb: his strength 8 can't beat their toughness 12.";
+const HELD_BY_ARCHELAUS = "Herod Archelaus would've held him: Moses came alone.";
+const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
 
 const END_TURN_NOT = ["That's everything for this turn. Choose End Turn.", 'End Turn hands the game to your opponent. Choose it now.'];
 const SOUL_NOT = ['Pick one of your Lost Souls to give up.', "Any of your Lost Souls will do. They're all worth the same."];
+const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', "The battle's yours. Choose Win Battle."];
+
+// The lines that stay up while the learner runs a turn of their own from
+// turn 3 on: one says what the turn is for, and nothing points at the phase
+// bar (the spec, "How choices work"). The attack step keeps the same words
+// and rings the souls at stake, so nothing is said twice.
+const TURN_3_GOAL = "Keep both Herods for blocking on their turn. Now let's rescue another soul.";
+const TURN_5_GOAL = 'This turn can win the game: rescue a soul in battle, then Son of God takes your fourth.';
 
 // ---------------------------------------------------------------------------
 // The lesson
@@ -325,8 +414,8 @@ export const protectLesson: Lesson = {
       notThisCard: [
         { card: joab, line: 'Attacks happen in the Battle Phase, so go on to Battle first.' },
         { card: sibbechai, line: 'Attacks happen in the Battle Phase, so go on to Battle first.' },
-        { card: bigBlocker, line: "Keep Evil Characters in your hand, where they can't see them coming." },
-        { card: smallBlocker, line: "Keep Evil Characters in your hand, where they can't see them coming." },
+        { card: bigBlocker, line: KEEP_THEM },
+        { card: smallBlocker, line: KEEP_HIM },
       ],
     },
     {
@@ -529,6 +618,7 @@ export const protectLesson: Lesson = {
       ],
       notThisCard: [
         NO_GOOD_ENHANCEMENT,
+        NOT_GRAY,
         { card: joab, line: HEROES_ATTACK },
         { card: sibbechai, line: HEROES_ATTACK },
         KEEP_SON,
@@ -570,7 +660,7 @@ export const protectLesson: Lesson = {
         "Roman Spearman's defeated. Take him out of the battle and put him in your discard pile.",
         "A defeated character goes to its owner's discard pile. Put Roman Spearman in yours.",
       ],
-      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
+      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, NOT_GRAY, KEEP_SON],
     },
     {
       id: 't2-small-lost',
@@ -580,7 +670,7 @@ export const protectLesson: Lesson = {
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Caleb won this battle. Choose Battle Lost.'],
-      notThisCard: [SECOND_BLOCKER, KEEP_SON],
+      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, NOT_GRAY, KEEP_SON],
     },
     {
       id: 't2-small-soul',
@@ -620,18 +710,832 @@ export const protectLesson: Lesson = {
     {
       id: 't2-end',
       kind: 'opponent',
-      bubble: tim('happy', "They don't have anything else to do, so they end their turn."),
+      bubble: tim('happy', THEY_END_TURN),
       actions: [{ type: 'endTurn' }],
       waitForNext: 'before',
     },
 
+    // --- Turn 3, learner: protect your Hero before they can harm him ----------
+    {
+      id: 't3-start',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'Your turn. These are the three cards you drew.', atCards(bravery, archelaus, agrippa)),
+      ],
+    },
+    {
+      id: 't3-upkeep',
+      kind: 'do',
+      bubble: tim('question', TURN_3_GOAL),
+      allow: {},
+      expect: [{ type: 'phase', phase: 'upkeep' }],
+      notThatOne: ['Move the phase bar on to Upkeep.', "There's a soul to rescue first. Go on through your phases."],
+    },
+    {
+      id: 't3-preparation',
+      kind: 'do',
+      bubble: tim('question', TURN_3_GOAL),
+      allow: {},
+      expect: [{ type: 'phase', phase: 'preparation' }],
+      notThatOne: ['Move the phase bar on to Preparation.', "There's a soul to rescue first. Go on through your phases."],
+    },
+    {
+      // Joab and Sibbechai are in the territory already, and nothing else
+      // goes down: enhancements wait for the battle, the Herods for their turn.
+      id: 't3-to-battle',
+      kind: 'do',
+      bubble: tim('question', TURN_3_GOAL),
+      allow: {},
+      expect: [{ type: 'phase', phase: 'battle' }],
+      notThatOne: ['Nothing needs to go down this turn. Go on to Battle.', "There's a soul to rescue first. Move the phase bar on to Battle."],
+      notThisCard: [
+        { card: bravery, line: IN_BATTLE },
+        { card: royalParade, line: IN_BATTLE },
+        { card: archelaus, line: KEEP_HIM },
+        { card: agrippa, line: KEEP_HIM },
+      ],
+    },
+    {
+      // A choice: either 6 / 6, from the territory. The numbers below hold for either.
+      id: 't3-attack',
+      kind: 'do',
+      bubble: tim('question', TURN_3_GOAL, atZone('land-of-bondage', OPPONENT), shepherds),
+      allow: { moves: heroesIntoBattle },
+      expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(sibbechai)] }],
+      notThatOne: [
+        'Put one of your Heroes into battle to attack.',
+        "There's a soul to rescue first. Pick a Hero and put him into battle.",
+      ],
+      notThisCard: [
+        { card: archelaus, line: HEROES_ATTACK },
+        { card: agrippa, line: HEROES_ATTACK },
+        { card: bigBlocker, line: HEROES_ATTACK },
+        { card: smallBlocker, line: HEROES_ATTACK },
+        { card: bravery, line: ATTACK_FIRST },
+        { card: royalParade, line: ATTACK_FIRST },
+        KEEP_SON,
+      ],
+    },
+    {
+      // Their only Evil Character that can block, held since turn 2.
+      id: 't3-block',
+      kind: 'opponent',
+      bubble: tim('surprised', "They block with the Egyptian Charioteers. No evil weapon's in battle, so their protection is off.", undefined, egyptianCharioteers),
+      actions: [{ type: 'block', character: egyptianCharioteers }],
+    },
+    {
+      // Harm is defined here, before the choice that turns on it (by
+      // alignment, REG p. 109). The strategy line is the choice's own.
+      id: 't3-numbers',
+      kind: 'say',
+      bubbles: [
+        tim('sad', "Their strength 6 beats your Hero's toughness 6. His strength 6 can't beat their toughness 8.", atTotals, egyptianCharioteers),
+        tim('happy', "Abilities on evil cards harm your Heroes. Abilities on good cards don't."),
+      ],
+    },
+    {
+      // The trap: either enhancement may be played. Bravery of David goes on
+      // with the main script; Royal Parade first takes the trap's route.
+      id: 't3-enhance',
+      kind: 'do',
+      bubble: tim('question', 'Some evil cards can take a Hero out of battle. Think about what they could do next, then pick an enhancement.', undefined, egyptianCharioteers),
+      allow: { moves: [played(bravery), played(royalParade)] },
+      expect: [{ type: 'anyOf', of: [inBattle(bravery), inBattle(royalParade)] }],
+      notThatOne: [
+        'Play an enhancement from your hand, into battle with your Hero.',
+        'Your enhancements are in your hand. Play one on your Hero.',
+      ],
+      notThisCard: [
+        { card: joab, line: SECOND_HERO },
+        { card: sibbechai, line: SECOND_HERO },
+        { card: archelaus, line: HEROES_ATTACK },
+        { card: agrippa, line: HEROES_ATTACK },
+        KEEP_SON,
+      ],
+    },
+    {
+      // Make Bricks takes whichever Hero is in battle, so each has a route.
+      id: 't3-order',
+      kind: 'branch',
+      routes: [
+        { id: 'royal-parade-first-joab', when: { type: 'allOf', of: [inBattle(royalParade), not(inBattle(bravery)), inBattle(joab)] } },
+        { id: 'royal-parade-first-sibbechai', when: { type: 'allOf', of: [inBattle(royalParade), not(inBattle(bravery)), inBattle(sibbechai)] } },
+      ],
+    },
+    ...royalParadeFirst(joab, 'joab'),
+    ...royalParadeFirst(sibbechai, 'sibbechai'),
+    {
+      // Bravery first: 13 / 6 against 6 / 8, and both would fall. They did
+      // not play last, so the initiative is theirs. Make Bricks can't target
+      // a protected Hero, and its numbers (8 / 12) would leave it so: they pass.
+      id: 't3-protected',
+      kind: 'say',
+      bubbles: [
+        tim('happy', `Your Hero's protected from harm now, even from Christian Martyr ${EVIL_DOM}, an evil Dominant.`, undefined, christianMartyr),
+      ],
+    },
+    {
+      // No action: they pass. The table's own banner would go on naming them.
+      id: 't3-pass',
+      kind: 'opponent',
+      banner: THEY_PASSED,
+      bubble: tim('happy', 'They pass, so the initiative comes back to you.', atBanner),
+      actions: [],
+    },
+    {
+      // Guided: Royal Parade is the card that wins it, so it isn't the wrong
+      // card twice (the spec, finding A13). 16 / 9 against 6 / 8.
+      id: 't3-parade',
+      kind: 'do',
+      banner: THEY_PASSED,
+      bubble: tim('question', 'Their strength 6 still beats his toughness 6, so both would fall. Play Royal Parade to make his toughness 9.', atCard(royalParade)),
+      allow: { moves: [played(royalParade)] },
+      expect: [inBattle(royalParade)],
+      notThatOne: [
+        'Play Royal Parade on your Hero: put it into battle with him.',
+        'Royal Parade is in your hand. Put it into battle with your Hero.',
+      ],
+      notThisCard: [KEEP_SON],
+    },
+    {
+      // Make Bricks would make them 8 / 12: 16 still beats 12, and 8 still
+      // can't beat 9. So they pass.
+      id: 't3-win',
+      kind: 'do',
+      bubble: tim('question', "Their strength 6 can't beat his toughness 9, and they pass. Choose Win Battle.", atControl('win-battle'), egyptianCharioteers),
+      allow: { controls: ['win-battle'] },
+      expect: [{ type: 'battle', state: 'awaiting-soul' }],
+      notThatOne: WIN_NOT,
+    },
+    {
+      // A Hero that came back from the deck in a trap has no spot to go home
+      // to, so both go to their places in the row.
+      id: 't3-soul',
+      kind: 'opponent',
+      bubble: tim('happy', 'The Charioteers are defeated, and they give up their Lost Soul. Two rescued, two to go!', atZone('land-of-redemption', LEARNER), egyptianCharioteers),
+      actions: [
+        { type: 'discard', card: egyptianCharioteers },
+        { type: 'chooseSoul', soul: shepherds },
+        { type: 'arrange', card: joab, at: HERO_ROW[0] },
+        { type: 'arrange', card: sibbechai, at: HERO_ROW[1] },
+      ],
+    },
+    {
+      // The one place Make Bricks is named on the right route, so every
+      // learner sees what the protection did. It also explains Make Bricks
+      // still in their hand on turn 5. "Cannot be prevented" is a modifier,
+      // not a protect (Immune and Protect, Clarifications, p. 53), which
+      // fits lesson 3, where it went through Jashobeam's Spear, a prevent.
+      // Make Bricks is hidden in their hand, so the preview shows Bravery.
+      id: 't3-reveal',
+      kind: 'say',
+      bubbles: [
+        tim('happy', `They held Make Bricks ${EVIL_ENH}. Bravery of David kept it off your Hero.`, undefined, bravery),
+        tim('happy', "Make Bricks can't be prevented, but that only gets it past a prevent, not past protection.", undefined, bravery),
+      ],
+    },
+    {
+      id: 't3-end-turn',
+      kind: 'do',
+      bubble: tim('question', 'Nothing else to do this turn. Choose End Turn.', atControl('end-turn')),
+      allow: { controls: ['end-turn'] },
+      expect: [{ type: 'turn', seat: OPPONENT }],
+      notThatOne: END_TURN_NOT,
+    },
+
+    // --- Turn 4, opponent: Moses alone, and two Herods ------------------------
+    {
+      // A warrior may be given a weapon in Preparation (Weapon, p. 128; Equip,
+      // p. 44), from their hand. Their hand is nine for a moment, and six once
+      // Moses attacks.
+      id: 't4-prepares',
+      kind: 'opponent',
+      phase: 'preparation',
+      bubble: tim('happy', "Their turn. They put the Philistine Charioteers in their territory, carrying Ishbibenob's Sword.", atZone('territory', OPPONENT), philistineCharioteers),
+      actions: [
+        { type: 'playToTerritory', card: philistineCharioteers, at: THEIR_EVIL_ROW[0] },
+        { type: 'equip', weapon: sword, on: philistineCharioteers },
+      ],
+      waitForNext: 'after',
+    },
+    {
+      // This sets up turn 5: the Sword goes into battle with them.
+      id: 't4-weapon',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'A warrior can keep a weapon, and it goes into every battle with him.', atCards(philistineCharioteers, sword), sword),
+      ],
+    },
+    {
+      // They hold no band ability, so Moses is alone (the spec, finding A4).
+      id: 't4-attack',
+      kind: 'opponent',
+      phase: 'battle',
+      bubble: tim('surprised', "Moses attacks from their hand. He's 10 / 10.", undefined, moses),
+      actions: [{ type: 'attack', hero: moses }],
+    },
+    {
+      // A route for each block, and for none. The line names the question,
+      // not the card, and shows Archelaus; Tim's ask was to let the one
+      // protected from more than one Hero fall if the learner picks him.
+      id: 't4-blocker',
+      kind: 'do',
+      bubble: tim('question', 'Moses is alone. Which of your Herods is protected from lone heroes?', undefined, archelaus),
+      allow: {
+        moves: [
+          { card: archelaus, from: myHand, to: myBattleSide },
+          { card: agrippa, from: myHand, to: myBattleSide },
+          { card: bigBlocker, from: myHand, to: myBattleSide },
+          { card: bigBlocker, from: myTerritory, to: myBattleSide },
+          { card: smallBlocker, from: myHand, to: myBattleSide },
+        ],
+        controls: ['battle-lost'],
+      },
+      expect: [{
+        type: 'anyOf',
+        of: [inBattle(archelaus), inBattle(agrippa), inBattle(bigBlocker), inBattle(smallBlocker), { type: 'battle', state: 'awaiting-soul' }],
+      }],
+      notThatOne: [
+        'Block Moses with one of your Evil Characters, or choose Battle Lost.',
+        'Put an Evil Character into battle to block him, or choose Battle Lost.',
+      ],
+      notThisCard: [
+        NOT_GRAY,
+        { card: joab, line: HEROES_ATTACK },
+        { card: sibbechai, line: HEROES_ATTACK },
+        KEEP_SON,
+      ],
+    },
+    {
+      // Every outcome has steps of its own, so each is a route.
+      id: 't4-block',
+      kind: 'branch',
+      routes: [
+        { id: 'archelaus', when: inBattle(archelaus) },
+        { id: 'agrippa', when: inBattle(agrippa) },
+        { id: 'big', when: inBattle(bigBlocker) },
+        { id: 'small', when: inBattle(smallBlocker) },
+        { id: 'none', when: { type: 'battle', state: 'awaiting-soul' } },
+      ],
+    },
+    // Herod Archelaus holds. Moses is alone, so his 10 counts as zero, and
+    // Archelaus' 9 can't beat his 10: a stalemate. Archelaus played last, so
+    // the initiative is theirs; Hands Held Up, used by a lone Hero, would
+    // count as zero too, so they pass. The table's own banner, from the
+    // numbers alone, would have the learner losing.
+    {
+      id: 't4-archelaus-held',
+      kind: 'say',
+      route: { branch: 't4-block', id: 'archelaus' },
+      banner: PROTECTED_BANNER,
+      bubbles: [
+        tim('happy', "Moses came alone, so his 10 counts as zero against Archelaus' toughness 10.", atTotals, archelaus),
+        tim('happy', 'Anything a lone Moses uses counts as zero too.', undefined, moses),
+      ],
+    },
+    {
+      id: 't4-archelaus-pass',
+      kind: 'opponent',
+      route: { branch: 't4-block', id: 'archelaus' },
+      banner: PROTECTED_BANNER,
+      bubble: tim('happy', "Archelaus' strength 9 can't beat Moses' toughness 10 either. They pass, and nobody's rescued.", undefined, archelaus),
+      actions: [
+        { type: 'concedeBattle', as: 'attacker' },
+        { type: 'arrange', card: moses, at: THEIR_HERO_ROW[3] },
+        { type: 'arrange', card: archelaus, at: EVIL_ROW[1] },
+      ],
+    },
+    // Herod Agrippa ("yolo"). One Hero, so his protection is off: 11 / 9
+    // against 10 / 10, and both would fall. They didn't play last, so the
+    // initiative is theirs: Hands Held Up makes Moses 13 / 13, who survives
+    // Agrippa's 11 and beats his 9.
+    {
+      id: 't4-agrippa-off',
+      kind: 'say',
+      route: { branch: 't4-block', id: 'agrippa' },
+      bubbles: [
+        tim('sad', "Agrippa's protected only while more than one Hero is in battle, and Moses came alone.", atCard(agrippa)),
+        tim('sad', "Both would fall: his strength 11 beats Moses' toughness 10, and Moses' strength 10 beats his toughness 9.", atTotals, agrippa),
+      ],
+    },
+    {
+      id: 't4-agrippa-hands',
+      kind: 'opponent',
+      route: { branch: 't4-block', id: 'agrippa' },
+      bubble: tim('surprised', `They play Hands Held Up ${GOOD_ENH}, so Moses is 13 / 13. Agrippa's strength 11 can't beat his toughness 13.`, undefined, handsHeldUp),
+      actions: [{ type: 'playEnhancement', card: handsHeldUp, on: moses }],
+    },
+    {
+      id: 't4-agrippa-discard',
+      kind: 'do',
+      route: { branch: 't4-block', id: 'agrippa' },
+      bubble: tim('question', "Moses' strength 13 beats Agrippa's toughness 9, so he's defeated. Put him in your discard pile.", atCard(agrippa)),
+      allow: { moves: [{ card: agrippa, from: myBattleSide, to: myDiscard }] },
+      expect: [{ type: 'cardInZone', card: agrippa, zone: 'discard', seat: LEARNER }],
+      notThatOne: [
+        "Herod Agrippa's defeated. Take him out of the battle and put him in your discard pile.",
+        "A defeated character goes to its owner's discard pile. Put Herod Agrippa in yours.",
+      ],
+      notThisCard: [secondBlocker(archelaus), SECOND_BLOCKER, secondBlocker(smallBlocker), NOT_GRAY, KEEP_SON],
+    },
+    {
+      id: 't4-agrippa-lost',
+      kind: 'do',
+      route: { branch: 't4-block', id: 'agrippa' },
+      bubble: tim('question', 'Moses won this one. Choose Battle Lost.', atControl('battle-lost'), moses),
+      allow: { controls: ['battle-lost'] },
+      expect: [{ type: 'battle', state: 'awaiting-soul' }],
+      notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Moses won this battle. Choose Battle Lost.'],
+      notThisCard: [secondBlocker(archelaus), SECOND_BLOCKER, secondBlocker(smallBlocker), NOT_GRAY, KEEP_SON],
+    },
+    {
+      // Their soul count after this differs by turn 2's route; the battle ending does not.
+      id: 't4-agrippa-soul',
+      kind: 'do',
+      route: { branch: 't4-block', id: 'agrippa' },
+      bubble: tim('question', 'You lost this one, so you pick which Lost Soul to give up.', atControl('soul-chooser')),
+      allow: { controls: ['soul-chooser'] },
+      expect: [{ type: 'battle', state: 'none' }],
+      notThatOne: SOUL_NOT,
+    },
+    {
+      id: 't4-agrippa-held',
+      kind: 'opponent',
+      route: { branch: 't4-block', id: 'agrippa' },
+      abilityEffect: true,
+      bubble: tim('sad', HELD_BY_ARCHELAUS, undefined, archelaus),
+      actions: [{ type: 'arrange', card: moses, at: THEIR_HERO_ROW[3] }],
+    },
+    // The big gray blocker: Moses' 10 can't beat its 12, nor its 6 his 10, a
+    // stalemate. The blocker played last, so the initiative is theirs, and
+    // Hands Held Up makes Moses 13: 13 beats 12, and 6 can't beat 13.
+    {
+      id: 't4-big-hands',
+      kind: 'opponent',
+      route: { branch: 't4-block', id: 'big' },
+      bubble: tim('surprised', `Moses' strength 10 can't beat Prison Keepers' toughness 12, so they play Hands Held Up ${GOOD_ENH}. Now he's 13 / 13.`, undefined, handsHeldUp),
+      actions: [{ type: 'playEnhancement', card: handsHeldUp, on: moses }],
+    },
+    {
+      id: 't4-big-discard',
+      kind: 'do',
+      route: { branch: 't4-block', id: 'big' },
+      bubble: tim('question', "Moses' strength 13 beats Prison Keepers' toughness 12, so they're defeated. Put them in your discard pile.", atCard(bigBlocker)),
+      allow: { moves: [{ card: bigBlocker, from: myBattleSide, to: myDiscard }] },
+      expect: [{ type: 'cardInZone', card: bigBlocker, zone: 'discard', seat: LEARNER }],
+      notThatOne: [
+        'Prison Keepers are defeated. Take them out of the battle and put them in your discard pile.',
+        "A defeated character goes to its owner's discard pile. Put Prison Keepers in yours.",
+      ],
+      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), secondBlocker(smallBlocker), NOT_GRAY, KEEP_SON],
+    },
+    {
+      id: 't4-big-lost',
+      kind: 'do',
+      route: { branch: 't4-block', id: 'big' },
+      bubble: tim('question', 'Moses won this one. Choose Battle Lost.', atControl('battle-lost'), moses),
+      allow: { controls: ['battle-lost'] },
+      expect: [{ type: 'battle', state: 'awaiting-soul' }],
+      notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Moses won this battle. Choose Battle Lost.'],
+      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), secondBlocker(smallBlocker), NOT_GRAY, KEEP_SON],
+    },
+    {
+      id: 't4-big-soul',
+      kind: 'do',
+      route: { branch: 't4-block', id: 'big' },
+      bubble: tim('question', 'You lost this one, so you pick which Lost Soul to give up.', atControl('soul-chooser')),
+      allow: { controls: ['soul-chooser'] },
+      expect: [{ type: 'battle', state: 'none' }],
+      notThatOne: SOUL_NOT,
+    },
+    {
+      id: 't4-big-held',
+      kind: 'opponent',
+      route: { branch: 't4-block', id: 'big' },
+      abilityEffect: true,
+      bubble: tim('sad', 'Against Herod Archelaus, a lone Moses counts as zero, and so does anything he uses.', undefined, archelaus),
+      actions: [{ type: 'arrange', card: moses, at: THEIR_HERO_ROW[3] }],
+    },
+    // The small gray blocker: Moses' 10 beats its 5. They're winning, so they play nothing.
+    {
+      id: 't4-small-discard',
+      kind: 'do',
+      route: { branch: 't4-block', id: 'small' },
+      bubble: tim('question', "Moses' strength 10 beats Roman Spearman's toughness 5, so he's defeated. Put him in your discard pile.", atCard(smallBlocker)),
+      allow: { moves: [{ card: smallBlocker, from: myBattleSide, to: myDiscard }] },
+      expect: [{ type: 'cardInZone', card: smallBlocker, zone: 'discard', seat: LEARNER }],
+      notThatOne: [
+        "Roman Spearman's defeated. Take him out of the battle and put him in your discard pile.",
+        "A defeated character goes to its owner's discard pile. Put Roman Spearman in yours.",
+      ],
+      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), SECOND_BLOCKER, NOT_GRAY, KEEP_SON],
+    },
+    {
+      id: 't4-small-lost',
+      kind: 'do',
+      route: { branch: 't4-block', id: 'small' },
+      bubble: tim('question', 'Moses won this one. Choose Battle Lost.', atControl('battle-lost'), moses),
+      allow: { controls: ['battle-lost'] },
+      expect: [{ type: 'battle', state: 'awaiting-soul' }],
+      notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Moses won this battle. Choose Battle Lost.'],
+      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), SECOND_BLOCKER, NOT_GRAY, KEEP_SON],
+    },
+    {
+      id: 't4-small-soul',
+      kind: 'do',
+      route: { branch: 't4-block', id: 'small' },
+      bubble: tim('question', 'You lost this one, so you pick which Lost Soul to give up.', atControl('soul-chooser')),
+      allow: { controls: ['soul-chooser'] },
+      expect: [{ type: 'battle', state: 'none' }],
+      notThatOne: SOUL_NOT,
+    },
+    {
+      id: 't4-small-held',
+      kind: 'opponent',
+      route: { branch: 't4-block', id: 'small' },
+      abilityEffect: true,
+      bubble: tim('sad', HELD_BY_ARCHELAUS, undefined, archelaus),
+      actions: [{ type: 'arrange', card: moses, at: THEIR_HERO_ROW[3] }],
+    },
+    // No block: Battle Lost, and a soul given up.
+    {
+      id: 't4-none-soul',
+      kind: 'do',
+      route: { branch: 't4-block', id: 'none' },
+      bubble: tim('question', 'You let Moses through, so you pick which Lost Soul to give up.', atControl('soul-chooser'), moses),
+      allow: { controls: ['soul-chooser'] },
+      expect: [{ type: 'battle', state: 'none' }],
+      notThatOne: SOUL_NOT,
+    },
+    {
+      id: 't4-none-held',
+      kind: 'opponent',
+      route: { branch: 't4-block', id: 'none' },
+      abilityEffect: true,
+      bubble: tim('sad', HELD_BY_ARCHELAUS, undefined, archelaus),
+      actions: [{ type: 'arrange', card: moses, at: THEIR_HERO_ROW[3] }],
+    },
+    {
+      id: 't4-end',
+      kind: 'opponent',
+      bubble: tim('happy', THEY_END_TURN),
+      actions: [{ type: 'endTurn' }],
+      waitForNext: 'before',
+    },
+
+    // --- Turn 5, learner: two ways past protection, then Son of God -----------
+    {
+      id: 't5-start',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'Your turn. These are the three cards you drew.', atCards(abishai, stones, shields)),
+        tim('happy', "Their Charioteers carry an evil weapon, so in battle they're protected from harm.", atCards(philistineCharioteers, sword), philistineCharioteers),
+      ],
+    },
+    {
+      id: 't5-upkeep',
+      kind: 'do',
+      bubble: tim('question', TURN_5_GOAL, undefined, sonOfGod),
+      allow: {},
+      expect: [{ type: 'phase', phase: 'upkeep' }],
+      notThatOne: ['Move the phase bar on to Upkeep.', "There's a soul to rescue first. Go on through your phases."],
+    },
+    {
+      id: 't5-preparation',
+      kind: 'do',
+      bubble: tim('question', TURN_5_GOAL, undefined, sonOfGod),
+      allow: {},
+      expect: [{ type: 'phase', phase: 'preparation' }],
+      notThatOne: ['Move the phase bar on to Preparation.', "There's a soul to rescue first. Go on through your phases."],
+    },
+    {
+      // A choice, as on turn 1: Abishai down or kept in hand. Shields of Gold
+      // stays in hand by a guardrail, and the line says only "this time": in
+      // a real game, a 10 / 10 Abishai might not be blocked at all.
+      id: 't5-to-battle',
+      kind: 'do',
+      bubble: tim('question', TURN_5_GOAL, undefined, sonOfGod),
+      allow: { moves: [{ card: abishai, from: myHand, to: myTerritory }] },
+      expect: [{ type: 'phase', phase: 'battle' }],
+      notThatOne: ['Put Abishai in your territory if you like, then go on to Battle.', "When you're ready, move the phase bar on to Battle."],
+      notThisCard: [
+        { card: shields, line: "Keep Shields of Gold in your hand this time. This battle's about getting past their protection." },
+        { card: stones, line: IN_BATTLE },
+        KEEP_SON,
+      ],
+    },
+    {
+      // A choice: any of the three, from the hand or the territory.
+      id: 't5-attack',
+      kind: 'do',
+      bubble: tim('question', TURN_5_GOAL, atZone('land-of-bondage', OPPONENT), sonOfGod),
+      allow: { moves: intoBattle(joab, sibbechai, abishai) },
+      expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(sibbechai), inBattle(abishai)] }],
+      notThatOne: [
+        'Put one of your Heroes into battle to attack.',
+        "There's a soul to rescue first. Pick a Hero and put him into battle.",
+      ],
+      notThisCard: [
+        { card: archelaus, line: HEROES_ATTACK },
+        { card: agrippa, line: HEROES_ATTACK },
+        { card: bigBlocker, line: HEROES_ATTACK },
+        { card: smallBlocker, line: HEROES_ATTACK },
+        { card: stones, line: ATTACK_FIRST },
+        { card: shields, line: ATTACK_FIRST },
+        KEEP_SON,
+      ],
+    },
+    {
+      // From their territory, and their Sword goes in with them (Used By, p. 127).
+      id: 't5-block',
+      kind: 'opponent',
+      bubble: tim('surprised', "They block with the Philistine Charioteers, and Ishbibenob's Sword goes in with them. Together they're 9 / 10.", undefined, philistineCharioteers),
+      actions: [{ type: 'block', character: philistineCharioteers }],
+    },
+    {
+      // Against a 6 / 6 or Abishai's 8 / 8 alike, so the line names their
+      // numbers and the totals show the learner's (the spec's exception).
+      id: 't5-numbers',
+      kind: 'say',
+      bubbles: [
+        tim('sad', "Their strength 9 beats your Hero's toughness, and his strength can't beat their toughness 10.", atTotals, philistineCharioteers),
+      ],
+    },
+    {
+      // The goal, not a card. It ends when the learner is winning (Abishai
+      // with Shields of Gold, 10 / 10 against 9 / 10), when Shields of Gold
+      // leaves a 6 / 6 short (8 / 8: a nudge), or when Five Smooth Stones is
+      // played, whose target is a route of its own.
+      id: 't5-goal',
+      kind: 'do',
+      bubble: tim('question', "You're losing, so it's your move. Find a way past their protection and win this battle.", undefined, philistineCharioteers),
+      allow: { moves: [played(stones), played(shields)] },
+      expect: [{
+        type: 'anyOf',
+        of: [winning, { type: 'allOf', of: [inBattle(shields), not(winning), not(inBattle(stones))] }, inBattle(stones)],
+      }],
+      notThatOne: [
+        'Play an enhancement from your hand, into battle with your Hero.',
+        'Your enhancements are in your hand. Play one on your Hero.',
+      ],
+      notThisCard: [
+        { card: joab, line: SECOND_HERO },
+        { card: sibbechai, line: SECOND_HERO },
+        { card: abishai, line: SECOND_HERO },
+        KEEP_SON,
+      ],
+    },
+    {
+      id: 't5-nudge',
+      kind: 'branch',
+      routes: [{ id: 'short', when: { type: 'allOf', of: [inBattle(shields), not(inBattle(stones)), not(winning)] } }],
+    },
+    {
+      // A 6 / 6 with Shields of Gold is 8 / 8 against 9 / 10. Stones is what's left.
+      id: 't5-short',
+      kind: 'do',
+      route: { branch: 't5-nudge', id: 'short' },
+      bubble: tim('question', 'Still short: your strength 8 against their toughness 10. What else do you hold?', atTotals, philistineCharioteers),
+      allow: { moves: [played(stones)] },
+      expect: [inBattle(stones)],
+      notThatOne: ['Play another enhancement on your Hero.', 'Look at what you hold. Another enhancement goes into battle with your Hero.'],
+      notThisCard: [KEEP_SON],
+    },
+    {
+      id: 't5-target',
+      kind: 'branch',
+      routes: [{ id: 'stones', when: inBattle(stones) }],
+    },
+    // Five Smooth Stones is taking their last character, so they get Special
+    // Initiative (p. 122), with nothing that interrupts or negates. Then its
+    // target, as lesson 2's Dagger: the learner puts the Charioteers in the
+    // discard pile, regardless of their protection, and the Sword follows
+    // the card it was on. The Sword alone is a legal target in a real game;
+    // leaving it out keeps the routes to two.
+    {
+      id: 't5-stones-special',
+      kind: 'opponent',
+      route: { branch: 't5-target', id: 'stones' },
+      banner: THEIR_ONE_CHANCE,
+      bubble: tim('happy', 'Five Smooth Stones would leave them nobody in battle, so they get Special Initiative. They play nothing.', atBanner, stones),
+      actions: [],
+    },
+    {
+      id: 't5-stones-discard',
+      kind: 'do',
+      route: { branch: 't5-target', id: 'stones' },
+      banner: STONES_CHOOSE,
+      leavesBattleByAbility: [philistineCharioteers],
+      bubble: tim('question', 'Five Smooth Stones says: Discard an evil card in battle. Regardless of protect abilities. So discard the Charioteers.', atCard(philistineCharioteers), stones),
+      allow: {
+        moves: [
+          { card: philistineCharioteers, from: theirBattleSide, to: theirDiscard },
+          { card: philistineCharioteers, from: theirBattleSide, to: myDiscard },
+        ],
+      },
+      expect: [{ type: 'cardInZone', card: philistineCharioteers, zone: 'discard', seat: OPPONENT }],
+      notThatOne: [
+        "Put the Philistine Charioteers in your opponent's discard pile.",
+        "A discarded card goes to its owner's pile. Put the Charioteers in your opponent's.",
+      ],
+      notThisCard: [{ card: sword, line: 'Discard the Charioteers, and their Sword goes with them.' }],
+    },
+    {
+      // The table leaves a weapon lying in the battle when its warrior is
+      // moved to a discard pile, so the script takes it after him.
+      id: 't5-sword',
+      kind: 'opponent',
+      route: { branch: 't5-target', id: 'stones' },
+      abilityEffect: true,
+      bubble: tim('happy', "Ishbibenob's Sword goes with them, to their discard pile.", atZone('discard', OPPONENT), sword),
+      actions: [{ type: 'moveCard', card: sword, to: { zone: 'discard', seat: OPPONENT } }],
+    },
+    // Each route says its own way past first, then the other one, true for
+    // that route. The numbers differ by route, so the lines name none.
+    {
+      id: 't5-how',
+      kind: 'branch',
+      routes: [
+        { id: 'stones-abishai', when: { type: 'allOf', of: [inBattle(stones), inBattle(abishai)] } },
+        { id: 'stones-six', when: inBattle(stones) },
+        { id: 'shields-abishai', when: inBattle(shields) },
+      ],
+    },
+    {
+      // Abishai with Shields of Gold, 10 / 10, would have beaten their 9 / 10 too.
+      id: 't5-how-stones-abishai',
+      kind: 'say',
+      route: { branch: 't5-how', id: 'stones-abishai' },
+      bubbles: [
+        tim('happy', 'Five Smooth Stones works regardless of protect abilities.', undefined, stones),
+        tim('happy', "Shields of Gold would've worked too: protection from harm stops abilities, not strength.", atCard(shields)),
+      ],
+    },
+    {
+      // A 6 / 6 with Shields of Gold is 8 / 8: short. Abishai with it is 10 / 10.
+      id: 't5-how-stones-six',
+      kind: 'say',
+      route: { branch: 't5-how', id: 'stones-six' },
+      bubbles: [
+        tim('happy', 'Five Smooth Stones works regardless of protect abilities.', undefined, stones),
+        tim('happy', "Protection from harm doesn't stop strength. With Abishai, Shields of Gold alone would've won.", undefined, shields),
+      ],
+    },
+    {
+      // Abishai with Shields of Gold, 10 / 10 against 9 / 10: winning, so the
+      // initiative is theirs. Make Bricks, held since turn 3, is pale green,
+      // and only here are the Charioteers still in battle when they pass.
+      id: 't5-shields-pass',
+      kind: 'opponent',
+      route: { branch: 't5-how', id: 'shields-abishai' },
+      bubble: tim('happy', "They still hold Make Bricks, but it doesn't match the brigade of their black Charioteers. They pass.", undefined, philistineCharioteers),
+      actions: [],
+    },
+    {
+      id: 't5-how-shields-abishai',
+      kind: 'say',
+      route: { branch: 't5-how', id: 'shields-abishai' },
+      bubbles: [
+        tim('happy', 'Protection from harm stops abilities, not numbers.', atTotals),
+        tim('happy', "Five Smooth Stones would've worked too: it says regardless of protect abilities.", atCard(stones)),
+      ],
+    },
+    {
+      id: 't5-win',
+      kind: 'do',
+      bubble: tim('question', "The battle's yours. Choose Win Battle.", atControl('win-battle')),
+      allow: { controls: ['win-battle'] },
+      expect: [{ type: 'battle', state: 'awaiting-soul' }],
+      notThatOne: ['Not that one. Choose Win Battle, next to the battle zone.', "You're winning this battle. Choose Win Battle."],
+    },
+    {
+      // With Shields of Gold the Charioteers are still in battle, beaten by
+      // the numbers; after Five Smooth Stones they are gone already.
+      id: 't5-soul',
+      kind: 'opponent',
+      bubble: tim('happy', 'They give up a Lost Soul. Three rescued, one to go!', atZone('land-of-redemption', LEARNER), widow),
+      actions: [
+        { type: 'discard', card: philistineCharioteers },
+        { type: 'chooseSoul', soul: widow },
+      ],
+    },
+    {
+      // The soul given up moved the table on to Discard. A Dominant works in any phase.
+      id: 't5-son-of-god',
+      kind: 'do',
+      bubble: tim('question', 'Now for Son of God: Negate and rescue a Lost Soul. Play it: put it in your territory.', atCard(sonOfGod)),
+      allow: { moves: [{ card: sonOfGod, from: myHand, to: myTerritory }] },
+      expect: [{ type: 'cardInZone', card: sonOfGod, zone: 'territory', seat: LEARNER }],
+      notThatOne: [
+        'Play Son of God by putting it in your territory.',
+        'Son of God is in your hand. Put it in your territory.',
+      ],
+    },
+    {
+      id: 't5-rescue',
+      kind: 'do',
+      bubble: {
+        ...tim('question', 'Your fourth soul wins the game. Rescue their last Lost Soul, from its menu or by moving it.', atCard(shutDoor)),
+        hint: 'card-menu',
+      },
+      allow: {
+        moves: [{ card: shutDoor, from: theirBondage, to: myRedemption }],
+        menu: [{ card: shutDoor, from: theirBondage, item: 'rescue' }],
+      },
+      expect: [{ type: 'souls', seat: LEARNER, count: 4 }],
+      notThatOne: [
+        'Rescue their last Lost Soul from its menu, or move it to your Land of Redemption.',
+        'The soul goes in your Land of Redemption, with your other three. Use its menu or move it.',
+      ],
+    },
+    {
+      // A Dominant is discarded once it is played (REG p. 103-104).
+      id: 't5-son-discarded',
+      kind: 'opponent',
+      abilityEffect: true,
+      bubble: tim('happy', "Four rescued! Son of God goes to your discard pile, as a Dominant does once it's played.", undefined, sonOfGod),
+      actions: [{ type: 'moveCard', card: sonOfGod, to: myDiscard }],
+    },
+    {
+      id: 'outro',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "That's the game! You've seen protection from both sides: getting past it, and using it yourself.", atZone('land-of-redemption', LEARNER)),
+        tim('happy', 'Next lesson: Fortresses, Artifacts and the Reserve. Good game!'),
+      ],
+    },
+
     // --- End ----------------------------------------------------------------
-    // Turns 3 to 5 come in the next part of the plan, which replaces this.
     {
       id: 'done',
       kind: 'complete',
-      bubble: tim('happy', 'Good game so far!'),
-      learned: ['Protect', 'Banding past it', 'Your own turn'],
+      bubble: tim('happy', 'Four Lost Souls rescued. You won again!'),
+      learned: ['Protect', 'Banding past it', 'Harm', 'Regardless', 'Your own turn'],
     },
   ],
 };
+
+/**
+ * Turn 3's trap, for the Hero who attacked (Make Bricks takes whichever one
+ * is in battle, so each Hero has a route, with the same lines). Royal Parade
+ * makes him 9 / 9 against 6 / 8, winning, so the initiative is theirs: they
+ * play Make Bricks (8 / 12), whose "Underdeck a hero" would take the
+ * learner's last Hero. Special Initiative comes first (p. 122): only an
+ * enhancement that interrupts or negates, and the learner holds none. Then
+ * the Hero goes under the deck, and the battle stays open. BaboonyTim says
+ * why, and the rewind puts back the Hero, Royal Parade and Make Bricks, to
+ * the enhancement choice. Every line comes before the rewind: the route is
+ * forgotten once it lands.
+ */
+function royalParadeFirst(hero: CardRef, key: string): Step[] {
+  const route = { branch: 't3-order', id: `royal-parade-first-${key}` };
+  return [
+    {
+      id: `t3-bricks-${key}`,
+      kind: 'opponent',
+      route,
+      bubble: tim('surprised', `Your strength 9 beats their toughness 8, so they play Make Bricks ${EVIL_ENH}: Underdeck a hero. Cannot be prevented.`, undefined, makeBricks),
+      actions: [{ type: 'playEnhancement', card: makeBricks, on: egyptianCharioteers }],
+    },
+    {
+      // Nothing is allowed: the learner holds nothing that interrupts or
+      // negates, so Next is the only way on. Bravery and Son of God are what
+      // they'd likely try, and each has its reason.
+      id: `t3-special-${key}`,
+      kind: 'do',
+      route,
+      optional: true,
+      banner: ONE_CHANCE,
+      bubble: tim('question', 'That would leave you nobody in battle: Special Initiative. You may play an enhancement that interrupts or negates.', atBanner, makeBricks),
+      allow: {},
+      expect: [{ type: 'anyOf', of: [] }],
+      notThatOne: [
+        'You hold nothing that interrupts or negates. Choose Next.',
+        'Special Initiative lets you interrupt or negate, and nothing else. Choose Next.',
+      ],
+      notThisCard: [
+        { card: bravery, line: 'Bravery of David protects, and Special Initiative only lets you interrupt or negate.' },
+        { card: sonOfGod, line: "Dominants can't be played in Special Initiative." },
+      ],
+    },
+    {
+      id: `t3-underdeck-${key}`,
+      kind: 'opponent',
+      route,
+      abilityEffect: true,
+      leavesBattleByAbility: [hero],
+      bubble: tim('sad', 'Make Bricks sends your Hero to the bottom of your deck. Nobody of yours is left, so the rescue fails.', atZone('deck', LEARNER), makeBricks),
+      actions: [{ type: 'underdeck', card: hero }],
+    },
+    {
+      id: `t3-harm-${key}`,
+      kind: 'say',
+      route,
+      bubbles: [
+        tim('sad', "That was harm: an evil card's ability targeting your Hero. Bravery of David first would've protected him.", undefined, bravery),
+        tim('happy', "Let's take that back. Your Hero comes back: choose again."),
+      ],
+    },
+    { id: `t3-take-back-${key}`, kind: 'rewind', route, to: 't3-enhance' },
+  ];
+}
