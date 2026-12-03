@@ -570,6 +570,10 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
       if (id === 't5-son-of-god') {
         expect(soulsRedeemed(model.snapshot(), LEARNER)).toBe(3);
         expect(model.snapshot().phase).toBe('discard');
+        // On every route, Shields of Gold's included, the Charioteers and
+        // their Sword end in their discard pile, the Sword on nothing.
+        expect(namesIn(model, 'discard', OPPONENT)).toEqual(expect.arrayContaining(['Philistine Charioteers', SWORD]));
+        expect(at(model, theirs(SWORD))).toMatchObject({ zone: 'discard', ownerSeat: OPPONENT, attachedTo: '' });
       }
       if (id === 'done') hands.set('end', handsNow());
     },
@@ -936,11 +940,19 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     expect(t3.out.gate.moves).toEqual([]);
     expect(t3.said('Bravery of David')).toBe('Enhancements are played in battle.');
     expect(t3.said('Herod Agrippa')).toBe("Keep him in your hand, where they can't see him coming.");
+    // A Hero sent into battle early, and Son of God, as on turn 1.
+    expect(t3.said('Joab')).toBe('Attacks happen in the Battle Phase, so go on to Battle first.');
+    expect(t3.said('Sibbechai')).toBe('Attacks happen in the Battle Phase, so go on to Battle first.');
+    expect(t3.said('Son of God')).toBe('Keep Son of God for your winning soul.');
     // Turn 5: Abishai may go down; Shields of Gold stays in hand this time.
     const t5 = await reachedAt('t5-to-battle');
     expect(t5.out.gate.moves.map((m) => [m.cardName, m.to.map((z) => z.zone)])).toEqual([['Abishai', ['territory']]]);
     expect(t5.said('Shields of Gold')).toBe("Keep Shields of Gold in your hand this time. This battle's about getting past their protection.");
     expect(t5.said('Five Smooth Stones')).toBe('Enhancements are played in battle.');
+    expect(t5.said('Joab')).toBe('Attacks happen in the Battle Phase, so go on to Battle first.');
+    expect(t5.said('Sibbechai')).toBe('Attacks happen in the Battle Phase, so go on to Battle first.');
+    expect(t5.said('Abishai')).toBe('Attacks happen in the Battle Phase, so go on to Battle first.');
+    expect(t5.said('Son of God')).toBe('Keep Son of God for your winning soul.');
   });
 
   it('answers an Evil Character or Son of God tried as an attacker, and a second Hero with no band', async () => {
@@ -987,7 +999,7 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     expect(out.gate.controls).toEqual([]);
     expect(out.tutor?.showNext).toBe(true);
     expect(out.banner).toBe('Special Initiative: You');
-    expect(said('Bravery of David')).toBe('Bravery of David protects, and Special Initiative only lets you interrupt or negate.');
+    expect(said('Bravery of David')).toBe('Bravery of David protects, and Special Initiative only lets you play an enhancement that interrupts or negates.');
     expect(said('Son of God')).toBe("Dominants can't be played in Special Initiative.");
   });
 

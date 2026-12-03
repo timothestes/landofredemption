@@ -671,7 +671,7 @@ describe('Protect lesson: branches and rewinds', () => {
         'Special Initiative only lets you play an enhancement that interrupts or negates. Choose Next.',
       ]);
       expect(special.notThisCard?.map((n) => [n.card.name, n.line])).toEqual([
-        ['Bravery of David', 'Bravery of David protects, and Special Initiative only lets you interrupt or negate.'],
+        ['Bravery of David', 'Bravery of David protects, and Special Initiative only lets you play an enhancement that interrupts or negates.'],
         ['Son of God', "Dominants can't be played in Special Initiative."],
       ]);
       // Then the Hero goes under the deck, and the battle stays open.
@@ -791,7 +791,7 @@ describe('Protect lesson: branches and rewinds', () => {
     expect(text('t5-how-stones-abishai')).toBe("Five Smooth Stones works regardless of protect abilities. Shields of Gold would've worked too: protection from harm stops abilities, not strength.");
     expect(text('t5-how-stones-six')).toBe("Five Smooth Stones works regardless of protect abilities. Protection from harm doesn't stop strength. With Abishai, Shields of Gold alone would've won.");
     expect(text('t5-how-shields-abishai')).toBe("Protection from harm stops abilities, not numbers. Five Smooth Stones would've worked too: it says regardless of protect abilities.");
-    expect(text('t5-stones-special')).toMatch(/they get Special Initiative\. They play nothing\.$/);
+    expect(text('t5-stones-special')).toMatch(/so they get Special Initiative, but they don't play anything\.$/);
     expect(text('t5-shields-pass')).toBe("They still hold Make Bricks, but it doesn't match the brigade of their black Charioteers. They pass.");
   });
 

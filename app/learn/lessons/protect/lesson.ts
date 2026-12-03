@@ -306,6 +306,8 @@ const HEROES_ATTACK = 'Heroes attack. Evil Characters block.';
 const KEEP_HIM = "Keep him in your hand, where they can't see him coming.";
 const KEEP_THEM = "Keep them in your hand, where your opponent can't see them coming.";
 const IN_BATTLE = 'Enhancements are played in battle.';
+// A Hero sent into battle while the learner is still in Preparation.
+const NOT_YET = 'Attacks happen in the Battle Phase, so go on to Battle first.';
 const ATTACK_FIRST = 'Attack with a Hero first, then play enhancements on him.';
 const SECOND_HERO = 'A second Hero needs a band ability to join. Read your cards.';
 const NO_GOOD_ENHANCEMENT = { card: royalParade, line: "An Evil Character can't use a good enhancement." };
@@ -324,7 +326,8 @@ const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', "T
 // The lines that stay up while the learner runs a turn of their own from
 // turn 3 on: one says what the turn is for, and nothing points at the phase
 // bar (the spec, "How choices work"). The attack step keeps the same words
-// and rings the souls at stake, so nothing is said twice.
+// and rings the souls at stake, so nothing is said twice. Turn 3's shows a
+// Herod in the preview, turn 5's Son of God: the card each one names.
 const TURN_3_GOAL = "Keep both Herods for blocking on their turn. Now let's rescue another soul.";
 const TURN_5_GOAL = 'This turn can win the game: rescue a soul in battle, then Son of God takes your fourth.';
 
@@ -412,8 +415,8 @@ export const protectLesson: Lesson = {
         "When you're ready, move the phase bar on to Battle.",
       ],
       notThisCard: [
-        { card: joab, line: 'Attacks happen in the Battle Phase, so go on to Battle first.' },
-        { card: sibbechai, line: 'Attacks happen in the Battle Phase, so go on to Battle first.' },
+        { card: joab, line: NOT_YET },
+        { card: sibbechai, line: NOT_YET },
         { card: bigBlocker, line: KEEP_THEM },
         { card: smallBlocker, line: KEEP_HIM },
       ],
@@ -726,7 +729,7 @@ export const protectLesson: Lesson = {
     {
       id: 't3-upkeep',
       kind: 'do',
-      bubble: tim('question', TURN_3_GOAL),
+      bubble: tim('question', TURN_3_GOAL, undefined, archelaus),
       allow: {},
       expect: [{ type: 'phase', phase: 'upkeep' }],
       notThatOne: ['Move the phase bar on to Upkeep.', "There's a soul to rescue first. Go on through your phases."],
@@ -734,7 +737,7 @@ export const protectLesson: Lesson = {
     {
       id: 't3-preparation',
       kind: 'do',
-      bubble: tim('question', TURN_3_GOAL),
+      bubble: tim('question', TURN_3_GOAL, undefined, archelaus),
       allow: {},
       expect: [{ type: 'phase', phase: 'preparation' }],
       notThatOne: ['Move the phase bar on to Preparation.', "There's a soul to rescue first. Go on through your phases."],
@@ -744,15 +747,18 @@ export const protectLesson: Lesson = {
       // goes down: enhancements wait for the battle, the Herods for their turn.
       id: 't3-to-battle',
       kind: 'do',
-      bubble: tim('question', TURN_3_GOAL),
+      bubble: tim('question', TURN_3_GOAL, undefined, archelaus),
       allow: {},
       expect: [{ type: 'phase', phase: 'battle' }],
       notThatOne: ['Nothing needs to go down this turn. Go on to Battle.', "There's a soul to rescue first. Move the phase bar on to Battle."],
       notThisCard: [
+        { card: joab, line: NOT_YET },
+        { card: sibbechai, line: NOT_YET },
         { card: bravery, line: IN_BATTLE },
         { card: royalParade, line: IN_BATTLE },
         { card: archelaus, line: KEEP_HIM },
         { card: agrippa, line: KEEP_HIM },
+        KEEP_SON,
       ],
     },
     {
@@ -1220,6 +1226,9 @@ export const protectLesson: Lesson = {
       expect: [{ type: 'phase', phase: 'battle' }],
       notThatOne: ['Put Abishai in your territory if you like, then go on to Battle.', "When you're ready, move the phase bar on to Battle."],
       notThisCard: [
+        { card: joab, line: NOT_YET },
+        { card: sibbechai, line: NOT_YET },
+        { card: abishai, line: NOT_YET },
         { card: shields, line: "Keep Shields of Gold in your hand this time. This battle's about getting past their protection." },
         { card: stones, line: IN_BATTLE },
         KEEP_SON,
@@ -1318,7 +1327,7 @@ export const protectLesson: Lesson = {
       kind: 'opponent',
       route: { branch: 't5-target', id: 'stones' },
       banner: THEIR_ONE_CHANCE,
-      bubble: tim('happy', 'Five Smooth Stones would leave them nobody in battle, so they get Special Initiative. They play nothing.', atBanner, stones),
+      bubble: tim('happy', "Five Smooth Stones is about to discard their last character, so they get Special Initiative, but they don't play anything.", atBanner, stones),
       actions: [],
     },
     {
@@ -1507,7 +1516,7 @@ function royalParadeFirst(hero: CardRef, key: string): Step[] {
       route,
       optional: true,
       banner: ONE_CHANCE,
-      bubble: tim('question', 'That would leave you nobody in battle: Special Initiative. You may play an enhancement that interrupts or negates.', atBanner, makeBricks),
+      bubble: tim('question', 'That leaves you nobody in battle, so you get Special Initiative. You can play an enhancement that interrupts or negates.', atBanner, makeBricks),
       allow: {},
       expect: [{ type: 'anyOf', of: [] }],
       notThatOne: [
@@ -1515,7 +1524,7 @@ function royalParadeFirst(hero: CardRef, key: string): Step[] {
         'Special Initiative only lets you play an enhancement that interrupts or negates. Choose Next.',
       ],
       notThisCard: [
-        { card: bravery, line: 'Bravery of David protects, and Special Initiative only lets you interrupt or negate.' },
+        { card: bravery, line: 'Bravery of David protects, and Special Initiative only lets you play an enhancement that interrupts or negates.' },
         { card: sonOfGod, line: "Dominants can't be played in Special Initiative." },
       ],
     },
@@ -1525,7 +1534,7 @@ function royalParadeFirst(hero: CardRef, key: string): Step[] {
       route,
       abilityEffect: true,
       leavesBattleByAbility: [hero],
-      bubble: tim('sad', 'Make Bricks sends your Hero to the bottom of your deck. Nobody of yours is left, so the rescue fails.', atZone('deck', LEARNER), makeBricks),
+      bubble: tim('sad', "Make Bricks sends your Hero to the bottom of your deck. You've nobody left in battle, so the rescue fails.", atZone('deck', LEARNER), makeBricks),
       actions: [{ type: 'underdeck', card: hero }],
     },
     {
