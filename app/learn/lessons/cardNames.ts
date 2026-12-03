@@ -134,4 +134,7 @@ export const CARD_NAMES = {
   LOYALTY_OF_JONATHAN: 'Loyalty of Jonathan',
   BRAVERY_OF_DAVID: 'Bravery of David',
   ISHBIBENOBS_SWORD: "Ishbibenob's Sword",
+  // Turn 5's negate war: theirs negates and discards a good enhancement, ours negates theirs.
+  THE_ARK_IS_TAKEN: 'The Ark Is Taken',
+  JONATHANS_ARROWS: "Jonathan's Arrows",
 } as const;

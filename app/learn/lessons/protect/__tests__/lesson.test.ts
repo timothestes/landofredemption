@@ -6,7 +6,7 @@ import { flattenExpectations } from '../../../runner/expectations';
 import { scriptAt } from '../../../runner/lessonRunner';
 import { readingTimeMs } from '../../../runner/opponentPacing';
 import { LINE_ICONS, type Bubble, type CardRef, type LessonTarget, type Step } from '../../types';
-import { ALL_LESSON_CARDS, toDeckData } from '../../cards';
+import { ALL_LESSON_CARDS, JONATHANS_ARROWS, THE_ARK_IS_TAKEN, toDeckData } from '../../cards';
 import { COURSE } from '../../registry';
 import { protectLesson as lesson } from '../lesson';
 
@@ -158,6 +158,11 @@ describe('Protect lesson: its cards', () => {
     expect(card('Philistine Charioteers').type).toBe('Evil Character');
     // Christian Martyr is an evil Dominant: harm, which Bravery would stop.
     expect(card('Christian Martyr')).toMatchObject({ type: 'Dominant', alignment: 'Evil' });
+    // Turn 5's negate war. Their 0 / 0 keeps their totals 9 / 10 through it.
+    // Jonathan's Arrows at 3 / 1 can't win the battle before it: on Abishai
+    // it is 11 / 9 against 9 / 10, both defeated; on a 6 / 6 it is short.
+    expect(THE_ARK_IS_TAKEN).toMatchObject({ type: 'EE', brigade: 'Black', strength: '0', toughness: '0' });
+    expect(JONATHANS_ARROWS).toMatchObject({ type: 'GE', brigade: 'Purple', strength: '3', toughness: '1' });
   });
 
   it('still say the words he reads out', () => {
@@ -175,6 +180,8 @@ describe('Protect lesson: its cards', () => {
     expect(ability('Philistine Charioteers')).toBe('While an evil weapon is in battle, protect this character from harm.');
     expect(ability('Five Smooth Stones')).toBe('Discard an evil card in battle. Regardless of protect abilities.');
     expect(ability('Christian Martyr')).toBe('Discard a Hero.');
+    expect(THE_ARK_IS_TAKEN.ability).toBe('Negate and discard a Good Enhancement.');
+    expect(JONATHANS_ARROWS.ability).toBe('Negate an Evil Enhancement.');
     // The battles he explains by the numbers alone. No Hero of theirs can band (turn 4).
     for (const name of [
       'Joab', 'Abishai', 'Royal Parade', 'Shields of Gold', 'Prison Keepers', 'Roman Spearman', 'Caleb', 'Moses', 'Hands Held Up',

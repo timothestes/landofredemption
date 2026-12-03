@@ -1080,6 +1080,26 @@
     "number": ""
   },
   {
+    "key": "jonathans-arrows",
+    "name": "Jonathan's Arrows",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/jonathans-arrows.jpg",
+    "officialSet": "Beginnings",
+    "type": "GE",
+    "brigade": "Purple",
+    "strength": "3",
+    "toughness": "1",
+    "class": "Weapon",
+    "identifier": "",
+    "specialAbility": "Negate an Evil Enhancement.",
+    "rarity": "",
+    "reference": "I Samuel 20:36",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "David",
+    "number": ""
+  },
+  {
     "key": "joshua",
     "name": "Joshua",
     "set": "Lesson",
@@ -2017,6 +2037,26 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "artist": "William Hartman K.",
+    "number": ""
+  },
+  {
+    "key": "the-ark-is-taken",
+    "name": "The Ark Is Taken",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/the-ark-is-taken.jpg",
+    "officialSet": "Beginnings",
+    "type": "EE",
+    "brigade": "Black",
+    "strength": "0",
+    "toughness": "0",
+    "class": "",
+    "identifier": "",
+    "specialAbility": "Negate and discard a Good Enhancement.",
+    "rarity": "",
+    "reference": "I Samuel 5:1",
+    "alignment": "Evil",
+    "legality": "Rotation",
+    "artist": "Lars Justinen / GoodSalt.com",
     "number": ""
   },
   {

@@ -202,6 +202,9 @@ export const LOYALTY_OF_JONATHAN = card(N.LOYALTY_OF_JONATHAN);
 export const BRAVERY_OF_DAVID = card(N.BRAVERY_OF_DAVID);
 // The opponent's: a black weapon.
 export const ISHBIBENOBS_SWORD = card(N.ISHBIBENOBS_SWORD);
+// Turn 5's negate war: their black negate-and-discard, and our purple negate.
+export const THE_ARK_IS_TAKEN = card(N.THE_ARK_IS_TAKEN);
+export const JONATHANS_ARROWS = card(N.JONATHANS_ARROWS);
 
 /** Every teaching card in the generated file, whichever lessons use it, once each. One image per entry. */
 export const ALL_LESSON_CARDS: LessonCard[] = [...BY_KEY.values()];
