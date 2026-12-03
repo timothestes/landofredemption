@@ -25,9 +25,14 @@ export function hintLine(step: DoStep): string | null {
  * just the right one, so a hint never chooses for the learner. A step that
  * waits for a phase rings the phase bar alone: the moves beside it are
  * optional. A card in a deck is ringed where a search window shows it, and
- * otherwise not at all.
+ * otherwise not at all. When the step names the souls the soul chooser may
+ * give up, those souls are ringed in it, not the chooser.
+ *
+ * `windowOpen`: a window is over the table (a deck search, the soul
+ * chooser). The learner works in it, so only what it shows is ringed, when
+ * any of the targets is there.
  */
-export function hintTargets(gate: LessonGate, table: TableSnapshot): ResolvedTarget[] {
+export function hintTargets(gate: LessonGate, table: TableSnapshot, windowOpen = false): ResolvedTarget[] {
   if (gate.phases?.length) return [{ kind: 'control', control: 'phase-bar' }];
   const targets: ResolvedTarget[] = [];
   const seen = new Set<string>();
@@ -42,6 +47,14 @@ export function hintTargets(gate: LessonGate, table: TableSnapshot): ResolvedTar
   };
   for (const m of gate.moves) ring(m.cardId, false);
   for (const m of gate.menus) ring(m.cardId, true);
-  for (const control of gate.controls) targets.push({ kind: 'control', control });
-  return targets;
+  for (const control of gate.controls) {
+    if (control === 'soul-chooser' && gate.souls) {
+      for (const id of gate.souls) {
+        const c = table.cards.find((x) => x.id === id);
+        if (c) targets.push({ kind: 'windowCard', cardId: id, card: { seat: c.homeSeat, name: c.name } });
+      }
+    } else targets.push({ kind: 'control', control });
+  }
+  const inWindow = targets.filter((t) => t.kind === 'windowCard');
+  return windowOpen && inWindow.length > 0 ? inWindow : targets;
 }

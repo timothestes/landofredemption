@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import LessonHighlight from '../LessonHighlight';
+import LessonHighlight, { ringTarget } from '../LessonHighlight';
 
 const area = { left: 0, top: 0, width: 1000, height: 600 };
 const joab = { left: 100, top: 400, width: 80, height: 110 };
@@ -29,5 +29,19 @@ describe('LessonHighlight', () => {
 
   it('draws nothing with nothing to ring', () => {
     expect(draw({ rects: [], dim: true, bounds: area })).toBe('');
+  });
+});
+
+describe('ringTarget', () => {
+  it('points at a lone ring', () => {
+    expect(ringTarget([joab])).toEqual({ target: joab, avoid: [] });
+  });
+
+  it('points at none of several rings, so he never picks one, and keeps off them all', () => {
+    expect(ringTarget([joab, sibbechai])).toEqual({ target: null, avoid: [joab, sibbechai] });
+  });
+
+  it('points at nothing with no ring', () => {
+    expect(ringTarget([])).toEqual({ target: null, avoid: [] });
   });
 });

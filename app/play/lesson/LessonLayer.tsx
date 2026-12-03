@@ -22,6 +22,7 @@ import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import LessonComplete from '@/app/learn/components/LessonComplete';
 import LessonHighlight, {
   isOnScreen,
+  ringTarget,
   sameRects,
   useFollowed,
   useLessonTargetRect,
@@ -853,7 +854,8 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const hintFor = useRef<{ visit: string; line: string } | null>(null);
   if (hinted && hintFor.current?.visit !== visitKey) hintFor.current = { visit: visitKey, line: ownLine };
   const hintText = hinted && stuckStep && !pastLine && hintFor.current?.line === ownLine ? hintLine(stuckStep) : null;
-  const hintTargetList = hinted && drawn && table && !pastLine && !spent ? hintTargets(drawn.out.gate, table).map(onScreen) : [];
+  const hintTargetList =
+    hinted && drawn && table && !pastLine && !spent ? hintTargets(drawn.out.gate, table, !!windowRect).map(onScreen) : [];
   const hintRings = useLessonTargetRects(hintTargetList, canvas);
   // On a phone the board may be panned away from what he rings: brought back once.
   const panned = useRef('');
@@ -863,7 +865,8 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     if (hintRings.some((r) => !isOnScreen(r))) canvas.showWholeBoard();
   }, [isTouch, canvas, hintRings, visitKey]);
   const rings = hintRings.length > 0 ? hintRings : ringRect ? [ringRect] : [];
-  const ringsInWindow = hintRings.length > 0 ? hintTargetList.some((t) => t.kind === 'windowCard') : windowRing;
+  const ringsInWindow = hintRings.length > 0 ? hintTargetList.every((t) => t.kind === 'windowCard') : windowRing;
+  const { target: bubbleTarget, avoid: ringsToAvoid } = ringTarget(rings);
 
   if (!lesson) return null;
   const completeStep = lesson.steps.find((s) => s.kind === 'complete');
@@ -922,8 +925,8 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           said={look !== null}
           onSaid={pastLine ? undefined : () => setSaidLine(ownLine)}
           reaction={pastLine || hintText ? undefined : reaction}
-          targetRect={rings[0] ?? null}
-          avoidRects={chooserSheet ? [chooserSheet] : [...keepClear, ...windowAvoid, ...rings.slice(1)]}
+          targetRect={bubbleTarget}
+          avoidRects={chooserSheet ? [chooserSheet] : [...keepClear, ...windowAvoid, ...ringsToAvoid]}
           ways={chooserSheet ? undefined : ways}
           bounds={bubbleArea ?? null}
           zIndex={chooserSheet || windowRect ? TUTOR_BUBBLE_Z + 100 : undefined}

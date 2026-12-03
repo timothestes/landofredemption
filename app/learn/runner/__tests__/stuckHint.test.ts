@@ -101,6 +101,20 @@ describe('hintTargets', () => {
     ]);
   });
 
+  it('rings the souls the chooser may give up, not the chooser, when the step names them', () => {
+    expect(hintTargets(gateOf({ controls: ['soul-chooser'], souls: ['3'] }), table)).toEqual([
+      { kind: 'windowCard', cardId: '3', card: { seat: 1, name: 'Lost Boy' } },
+    ]);
+    expect(hintTargets(gateOf({ controls: ['soul-chooser'] }), table)).toEqual([{ kind: 'control', control: 'soul-chooser' }]);
+  });
+
+  it('rings only what a window shows while it is open over the table', () => {
+    const gate = gateOf({ moves: [{ cardId: '4', cardName: 'Lost Girl', to }], search: '4', menus: [{ cardId: '1', items: ['ability'] }] });
+    const lostGirl: ResolvedTarget = { kind: 'windowCard', cardId: '4', card: { seat: 1, name: 'Lost Girl' } };
+    expect(hintTargets(gate, table, true)).toEqual([lostGirl]);
+    expect(hintTargets(gate, table, false)).toEqual([lostGirl, { kind: 'card', cardId: '1', card: { seat: 0, name: 'Joab' } }]);
+  });
+
   it('rings both Heroes at "Pick a Hero", and the phase bar on the way to Battle', async () => {
     const model = createTableModel(protectLesson);
     const seen: Record<string, ResolvedTarget[]> = {};

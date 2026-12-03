@@ -205,6 +205,15 @@ export function useLessonTargetRects(targets: ResolvedTarget[], canvas: LessonCa
   );
 }
 
+/**
+ * What Tim's balloon points at, and what it keeps off, for these rings. A lone
+ * ring is pointed at. Of several (a hint's choices), none is: pointing at one
+ * would pick it for the learner. He keeps off them all instead.
+ */
+export function ringTarget(rects: Rect[]): { target: Rect | null; avoid: Rect[] } {
+  return rects.length === 1 ? { target: rects[0], avoid: [] } : { target: null, avoid: rects };
+}
+
 export interface LessonHighlightProps {
   /** The rects to ring, in viewport coordinates (see useLessonTargetRect). None draws nothing. */
   rects: Rect[];
