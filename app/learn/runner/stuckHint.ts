@@ -6,6 +6,8 @@ import type { LessonGate, ResolvedTarget } from './lessonRunner';
 
 /** How long a learner may sit on an action step, with nothing done, before the hint. */
 export const STUCK_HINT_MS = 10_000;
+/** The same, on a step where they choose between things: a choice is thought over, and read up on. */
+export const STUCK_CHOICE_MS = 20_000;
 
 /** The words a wrong-move line opens with, which a hint has no wrong move to answer. */
 const REACTION = /^Not (quite|that one|that)\.\s+/;
@@ -57,4 +59,14 @@ export function hintTargets(gate: LessonGate, table: TableSnapshot, windowOpen =
   }
   const inWindow = targets.filter((t) => t.kind === 'windowCard');
   return windowOpen && inWindow.length > 0 ? inWindow : targets;
+}
+
+/**
+ * How long to wait before the hint: longer when the step is a choice, more
+ * than one thing it would take. The phase bar counts as one thing, and the
+ * optional moves a phase step allows beside it as more.
+ */
+export function stuckDelay(gate: LessonGate, table: TableSnapshot): number {
+  const things = hintTargets({ ...gate, phases: undefined }, table).length + (gate.phases?.length ? 1 : 0);
+  return things > 1 ? STUCK_CHOICE_MS : STUCK_HINT_MS;
 }

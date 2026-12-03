@@ -3,7 +3,7 @@ import { LESSONS } from '../../lessons/registry';
 import { protectLesson } from '../../lessons/protect/lesson';
 import type { DoStep, TableCard, TableSnapshot } from '../../lessons/types';
 import { EMPTY_GATE, type LessonGate, type ResolvedTarget } from '../lessonRunner';
-import { hintLine, hintTargets, STUCK_HINT_MS } from '../stuckHint';
+import { hintLine, hintTargets, STUCK_CHOICE_MS, STUCK_HINT_MS, stuckDelay } from '../stuckHint';
 import { createTableModel } from '../tableModel';
 import { playLesson } from './playLesson';
 
@@ -128,5 +128,65 @@ describe('hintTargets', () => {
     const names = (targets: ResolvedTarget[]) => targets.map((t) => (t.kind === 'card' ? t.card.name : t.kind));
     expect(names(seen['t1-attack'])).toEqual(['Joab', 'Sibbechai']);
     expect(seen['t1-to-battle']).toEqual([{ kind: 'control', control: 'phase-bar' }]);
+  });
+});
+
+describe('stuckDelay', () => {
+  const joab = tableCard('1', 'Joab', 'hand');
+  const sibbechai = tableCard('2', 'Sibbechai', 'hand');
+  const soul = tableCard('3', 'Lost Boy', 'land-of-bondage', 1);
+  const inDeck = tableCard('4', 'Lost Girl', 'deck', 1);
+  const table = tableOf([joab, sibbechai, soul, inDeck]);
+  const to = [{ zone: 'battle' as const, seat: 0 as const }];
+
+  it('gives a real choice twice as long', () => {
+    expect(STUCK_CHOICE_MS).toBe(20_000);
+  });
+
+  it('waits ten seconds when the step takes one thing', () => {
+    expect(stuckDelay(gateOf({ moves: [{ cardId: '1', cardName: 'Joab', to }] }), table)).toBe(STUCK_HINT_MS);
+    expect(stuckDelay(gateOf({ controls: ['win-battle'] }), table)).toBe(STUCK_HINT_MS);
+    expect(stuckDelay(gateOf({ phases: ['upkeep'] }), table)).toBe(STUCK_HINT_MS);
+  });
+
+  it('counts a card once when it can be moved and has a menu', () => {
+    const gate = gateOf({ moves: [{ cardId: '3', cardName: 'Lost Boy', to }], menus: [{ cardId: '3', items: ['rescue'] }] });
+    expect(stuckDelay(gate, table)).toBe(STUCK_HINT_MS);
+  });
+
+  it('does not count the cards an ability sends from a deck', () => {
+    const gate = gateOf({ menus: [{ cardId: '1', items: ['ability'] }], moves: [{ cardId: '4', cardName: 'Lost Girl', to }] });
+    expect(stuckDelay(gate, table)).toBe(STUCK_HINT_MS);
+  });
+
+  it('counts the one soul the chooser may give up as one thing', () => {
+    expect(stuckDelay(gateOf({ controls: ['soul-chooser'], souls: ['3'] }), table)).toBe(STUCK_HINT_MS);
+  });
+
+  it('waits twenty seconds when the learner chooses between things', () => {
+    const twoHeroes = [{ cardId: '1', cardName: 'Joab', to }, { cardId: '2', cardName: 'Sibbechai', to }];
+    expect(stuckDelay(gateOf({ moves: twoHeroes }), table)).toBe(STUCK_CHOICE_MS);
+    expect(stuckDelay(gateOf({ moves: twoHeroes.slice(0, 1), controls: ['battle-lost'] }), table)).toBe(STUCK_CHOICE_MS);
+  });
+
+  it('counts the optional moves beside a phase as choices', () => {
+    const twoHeroes = [{ cardId: '1', cardName: 'Joab', to }, { cardId: '2', cardName: 'Sibbechai', to }];
+    expect(stuckDelay(gateOf({ phases: ['battle'], moves: twoHeroes }), table)).toBe(STUCK_CHOICE_MS);
+  });
+
+  it('gives "Pick a Hero" and the trap twenty seconds, and the band ten', async () => {
+    const model = createTableModel(protectLesson);
+    const delays: Record<string, number> = {};
+    await playLesson(protectLesson, model, {
+      onOutput: (out) => {
+        if (!out.stepId || out.status !== 'do' || out.stepId in delays) return;
+        if (out.gate.moves.length === 0 && out.gate.controls.length === 0 && !out.gate.phases) return;
+        delays[out.stepId] = stuckDelay(out.gate, model.snapshot());
+      },
+    });
+    expect(delays['t1-attack']).toBe(STUCK_CHOICE_MS);
+    expect(delays['t3-enhance']).toBe(STUCK_CHOICE_MS);
+    expect(delays['t1-band']).toBe(STUCK_HINT_MS);
+    expect(delays['t1-win']).toBe(STUCK_HINT_MS);
   });
 });

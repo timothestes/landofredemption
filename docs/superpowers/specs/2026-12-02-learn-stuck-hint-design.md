@@ -27,6 +27,7 @@ The dim is the ring's own shadow (`LessonHighlight`): everything but what Baboon
   - A card still in a deck is ringed where a window shows it, or not at all. `draw` on touch is the deck, as the pointer already does.
   - If nothing measures (all off the table), the step's own ring stays.
 - **When:** the clock starts when the line has finished typing (TutorBubble reports it), and starts again at every new line (a refused move says one) and after every press on the table. It never runs while a card is held, the table is moving, or the learner is looking back at an earlier line.
+- **How long** (Tim, 12/03): 10 s when the step takes one thing, 20 s when it is a choice. A choice is more than one thing the hint would ring, with a phase step's optional moves counted alongside the phase bar. Lesson 6's choice steps are meant to be thought over and read up on. Reading another card in the preview pane starts the clock again: someone reading isn't stuck.
 - **Once shown:** the hint line types out with a question face (no hop, no head shake), and its rings stay for the rest of the step, through any refusal line. Leaving the step ends it; coming back to it later (a rewind) starts the clock fresh.
 
 ## Approaches considered

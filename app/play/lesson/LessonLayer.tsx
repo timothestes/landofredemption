@@ -45,7 +45,7 @@ import {
   type SavedPosition,
 } from '@/app/learn/runner/lessonResume';
 import { stepApplies, stepAt } from '@/app/learn/runner/stepOrder';
-import { hintLine, hintTargets } from '@/app/learn/runner/stuckHint';
+import { hintLine, hintTargets, STUCK_HINT_MS, stuckDelay } from '@/app/learn/runner/stuckHint';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
 import { baseName } from '@/app/learn/runner/repeatedNames';
 import { lessonAfter, plannedAfter } from '@/app/learn/lessonList';
@@ -622,7 +622,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // Each new line that names a card shows it there, as hovering it would. A
   // line that names none leaves the preview as it was, as the table does when
   // the pointer leaves a card.
-  const { setPreviewCard } = useCardPreview();
+  const { previewCard, setPreviewCard } = useCardPreview();
 
   // ---- Looking back over what Tim has said ----
   // Back on the balloon shows the line before, and Next comes forward again
@@ -832,7 +832,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
 
   // ---- Stuck: a hint after a while with nothing done ----
   // On the learner's move, once his line is all on show, a clock runs. Ten
-  // seconds with nothing done and Tim says what to do, and rings everything
+  // seconds (twenty on a choice) with nothing done and Tim says what to do, and rings everything
   // the step would take, never only the right one (Tim, lesson 6). A press on
   // the table, a table still moving, a look back or a new line stops the
   // clock, and it starts again from nothing.
@@ -848,7 +848,11 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const armed =
     !!stuckStep && showTutor && !pastLine && !holding && !spent && !handling && !moving && !cardHeld && !manual &&
     saidLine === ownLine;
-  const hinted = useStuckHint(visitKey, armed);
+  // Longer on a choice, which is thought over. Reading another card in the
+  // preview is not being stuck: it starts the clock again.
+  const delay = drawn && table ? stuckDelay(drawn.out.gate, table) : STUCK_HINT_MS;
+  const reading = previewCard ? `${previewCard.cardName}\n${previewCard.cardImgFile}` : '';
+  const hinted = useStuckHint(visitKey, armed, delay, reading);
   // The hint is said in place of the line that was up when it came. Its
   // rings stay for the rest of the step, through any refusal after it.
   const hintFor = useRef<{ visit: string; line: string } | null>(null);
