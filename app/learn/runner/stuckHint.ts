@@ -1,0 +1,47 @@
+// BaboonyTim's hint for a learner who has done nothing on an action step for
+// a while: what he says, and what he rings. Pure; the clock is the play layer's.
+
+import type { DoStep, TableSnapshot } from '../lessons/types';
+import type { LessonGate, ResolvedTarget } from './lessonRunner';
+
+/** How long a learner may sit on an action step, with nothing done, before the hint. */
+export const STUCK_HINT_MS = 10_000;
+
+/** The words a wrong-move line opens with, which a hint has no wrong move to answer. */
+const REACTION = /^Not (quite|that one|that)\.\s+/;
+
+/**
+ * The step's first wrong-move line, as a plain instruction: "Not quite. Take
+ * Samson…" says "Take Samson…". Null for a step with no such line.
+ */
+export function hintLine(step: DoStep): string | null {
+  const first = step.notThatOne[0];
+  return first ? first.replace(REACTION, '') : null;
+}
+
+/**
+ * Everything the step would take, for the hint to ring: every card the gate
+ * lets move, every card whose menu it opens, and every live control. Never
+ * just the right one, so a hint never chooses for the learner. A step that
+ * waits for a phase rings the phase bar alone: the moves beside it are
+ * optional. A card in a deck is ringed where a search window shows it, and
+ * otherwise not at all.
+ */
+export function hintTargets(gate: LessonGate, table: TableSnapshot): ResolvedTarget[] {
+  if (gate.phases?.length) return [{ kind: 'control', control: 'phase-bar' }];
+  const targets: ResolvedTarget[] = [];
+  const seen = new Set<string>();
+  const ring = (cardId: string, menu: boolean) => {
+    const c = table.cards.find((x) => x.id === cardId);
+    if (!c || seen.has(cardId)) return;
+    const card = { seat: c.homeSeat, name: c.name };
+    if (c.zone !== 'deck') targets.push({ kind: 'card', cardId, card });
+    else if (menu || gate.search === cardId) targets.push({ kind: 'windowCard', cardId, card });
+    else return;
+    seen.add(cardId);
+  };
+  for (const m of gate.moves) ring(m.cardId, false);
+  for (const m of gate.menus) ring(m.cardId, true);
+  for (const control of gate.controls) targets.push({ kind: 'control', control });
+  return targets;
+}
