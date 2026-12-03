@@ -80,6 +80,11 @@ export function registerToastNav(entry: ToastNavEntry): () => void {
   };
 }
 
+/** True while a toast entry is registered: the toast has the arrow keys. */
+export function hasActiveToastNav(): boolean {
+  return stack.length > 0;
+}
+
 let listening = false;
 
 function isTextInputTarget(target: EventTarget | null): boolean {

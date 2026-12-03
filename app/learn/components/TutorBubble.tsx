@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
+import { hasActiveToastNav } from '@/app/shared/components/toastKeyboardNav';
 import { LINE_ICONS } from '../lessons/types';
+import { OVERLAY_SELECTOR, isFieldTarget, lessonArrowKey } from './lessonArrowKey';
 import BaboonyTim, { type TimMood } from './BaboonyTim';
 import { charsShownAt, planSpeech } from './baboonyTimMotion';
 import { isCompactViewport, placeTutorBubble, type BubblePlacement, type Rect } from './tutorBubblePlacement';
@@ -566,6 +568,32 @@ export default function TutorBubble({
     else onNext?.();
   };
 
+  // The arrow keys press the same two buttons, through the same handlers.
+  // Right is Next, Left is Back. The latest handlers are kept in a ref, so the
+  // listener is put up once.
+  const keyRef = useRef({ handleNext, onNext, onBack });
+  keyRef.current = { handleNext, onNext, onBack };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const { handleNext: next, onNext: canNext, onBack: back } = keyRef.current;
+      const action = lessonArrowKey(e, {
+        canNext: !!canNext,
+        canBack: !!back,
+        inField: isFieldTarget(e.target as HTMLElement | null),
+        overlayOpen: document.querySelector(OVERLAY_SELECTOR) !== null,
+        // The toast's own listener runs first and swallows its keys; this is
+        // the same answer for a toast that has not handled this one.
+        toastActive: e.defaultPrevented || hasActiveToastNav(),
+      });
+      if (!action) return;
+      e.preventDefault();
+      if (action === 'next') next();
+      else back?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const controlText: CSSProperties = {
     fontFamily: 'var(--font-cinzel), Georgia, serif',
     fontWeight: 700,
@@ -580,6 +608,7 @@ export default function TutorBubble({
     <button
       type="button"
       data-lesson-back
+      aria-keyshortcuts="ArrowLeft"
       aria-label="Back to the line before"
       onClick={(e) => {
         e.stopPropagation();
@@ -654,6 +683,7 @@ export default function TutorBubble({
     <button
       type="button"
       data-lesson-next
+      aria-keyshortcuts="ArrowRight"
       onClick={(e) => {
         e.stopPropagation();
         handleNext();
