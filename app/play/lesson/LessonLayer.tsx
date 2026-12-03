@@ -918,8 +918,8 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       {debug && (
         <LessonDebugPanel
           lessonId={lessonId}
-          // Only steps the lesson can stop on: no branch, and no step of a route not taken.
-          stepIds={lesson.steps.filter((s) => s.kind !== 'branch' && stepApplies(s, out?.progress.routes ?? {})).map((s) => s.id)}
+          // Only steps the lesson can stop on: no branch or rewind, and no step of a route not taken.
+          stepIds={lesson.steps.filter((s) => s.kind !== 'branch' && s.kind !== 'rewind' && stepApplies(s, out?.progress.routes ?? {})).map((s) => s.id)}
           table={table}
           out={out}
           canvas={canvas}

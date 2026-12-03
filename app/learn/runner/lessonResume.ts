@@ -52,6 +52,12 @@ export interface SavedPosition {
   savedAt: number;
   /** The route each branch so far took, by branch id (see the runner's LessonProgress). */
   routes: Record<string, string>;
+  /**
+   * Where the cards were when each step a rewind may go back to began (see
+   * the runner's LessonProgress). A version 2 position saved without it reads
+   * back with none.
+   */
+  rewindBaselines: Record<string, Baseline>;
 }
 
 /**
@@ -112,6 +118,7 @@ export function toSavedPosition(
     complete: lesson.steps[progress.stepIndex]?.kind === 'complete',
     savedAt: now,
     routes: progress.routes,
+    rewindBaselines: progress.rewindBaselines,
   };
 }
 
@@ -137,6 +144,10 @@ function isRoutes(value: unknown): value is Record<string, string> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every((r) => typeof r === 'string');
 }
 
+function isRewindBaselines(value: unknown): value is Record<string, Baseline> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every(isBaseline);
+}
+
 /** Reads what was stored. Anything that is not a whole, well-formed position is null. */
 export function parseSavedPosition(raw: string | null | undefined): SavedPosition | null {
   if (!raw) return null;
@@ -150,8 +161,12 @@ export function parseSavedPosition(raw: string | null | undefined): SavedPositio
   const p = value as Record<string, unknown>;
   // Version 1 was saved before routes, by lessons with no branches: no route taken.
   const routes: Record<string, string> | null = p.v === 1 ? {} : p.v === 2 && isRoutes(p.routes) ? p.routes : null;
+  // Saved before rewinds were (version 1, or an early version 2): none. One
+  // that does not read back whole spoils the position, unlike the step's own
+  // baseline: the runner cannot take it again once the table has moved on.
+  const rewindBaselines: unknown = p.v === 2 && p.rewindBaselines !== undefined ? p.rewindBaselines : {};
   if (
-    !routes ||
+    !routes || !isRewindBaselines(rewindBaselines) ||
     typeof p.lessonId !== 'string' || typeof p.gameId !== 'string' || typeof p.script !== 'string' ||
     // The code becomes part of an address (/play/<code>).
     typeof p.code !== 'string' || !/^[A-Za-z0-9]+$/.test(p.code) ||
@@ -177,6 +192,7 @@ export function parseSavedPosition(raw: string | null | undefined): SavedPositio
     complete: p.complete,
     savedAt: p.savedAt,
     routes,
+    rewindBaselines,
   };
 }
 
@@ -214,6 +230,8 @@ export function resumeProgress(lesson: Lesson, game: LessonGameRef, saved: Saved
     baseline: step.kind === 'say' || step.kind === 'do' ? saved.baseline : null,
     failure: null,
     routes: saved.routes,
+    // On every kind of step: a rewind may come several steps later.
+    rewindBaselines: saved.rewindBaselines,
   };
 }
 

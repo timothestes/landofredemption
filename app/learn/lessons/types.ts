@@ -398,13 +398,34 @@ interface StepBase {
 /**
  * Picks a route from the table, as soon as it is reached and the table is at
  * rest: the first route whose `when` holds, or none ('main'). It has no line
- * and asks the learner nothing. A route's steps follow the branch directly,
- * each tagged with `route`, and the script carries on after the last of them.
- * Its `phase` and `banner` are not read.
+ * and asks the learner nothing; while it waits for the table to come to rest,
+ * the line and the banner of the step before it stay up. A route's steps
+ * follow the branch directly, each tagged with `route`, and the script
+ * carries on after the last of them. Its own `phase` and `banner` are not read.
  */
 export interface BranchStep extends StepBase {
   kind: 'branch';
   routes: Array<{ id: string; when: Expectation }>;
+}
+
+/**
+ * Puts the table back to how it was when step `to` began, and carries on from
+ * there: the end of a trap, so the learner chooses again. Every card that was
+ * out of a deck then goes back where it lay, out of a deck too if the trap put
+ * it in one; a card that stayed in its zone keeps its spot. The routes of the
+ * branches after `to` are forgotten, so they are picked again.
+ *
+ * `to` is a `do` step before this one. The rewind ends no battle and
+ * draws nothing: the steps before it keep the battle open, and a route that
+ * ends in a rewind may not draw. It belongs to a route (one in the main script
+ * would come round every time). It has no line: the line and the banner of
+ * the step before it stay up while the cards go back. Its own `phase` and
+ * `banner` are not read, and the cards it moves are not battle moves.
+ */
+export interface RewindStep extends StepBase {
+  kind: 'rewind';
+  /** The id of the step to go back to. */
+  to: string;
 }
 
 /** Tim speaks. Moves on when the learner taps Next on the last bubble. */
@@ -477,7 +498,7 @@ export interface CompleteStep extends StepBase {
   note?: string;
 }
 
-export type Step = SayStep | DoStep | OpponentStep | CompleteStep | BranchStep;
+export type Step = SayStep | DoStep | OpponentStep | CompleteStep | BranchStep | RewindStep;
 
 // ---------------------------------------------------------------------------
 // The lesson

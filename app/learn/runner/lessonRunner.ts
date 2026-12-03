@@ -31,7 +31,7 @@
 
 import { battleSideOf, sideTotals, type BattleCardLike, type BattleSeat } from '@/app/play/lib/battleMath';
 import { positiveLeaves } from './expectations';
-import { nextStepIndex, stepApplies } from './stepOrder';
+import { nextStepIndex, stepApplies, stepBefore } from './stepOrder';
 import type {
   AllowedMove,
   Bubble,
@@ -113,9 +113,15 @@ export interface LessonProgress {
   failure: DriverFailure | null;
   /** The route each branch so far took, by branch id: a route id, or 'main' when none matched. */
   routes: Record<string, string>;
+  /**
+   * Where the cards were when each step a rewind may go back to began (every
+   * `to` of a `rewind` step), by step id. Kept from step to step, and through
+   * the rewind itself, so the same trap can be put right again.
+   */
+  rewindBaselines: Record<string, Baseline>;
 }
 
-function atStep(stepIndex: number, routes: Record<string, string>): LessonProgress {
+function atStep(stepIndex: number, routes: Record<string, string>, rewindBaselines: Record<string, Baseline>): LessonProgress {
   return {
     stepIndex,
     bubbleIndex: 0,
@@ -126,16 +132,17 @@ function atStep(stepIndex: number, routes: Record<string, string>): LessonProgre
     baseline: null,
     failure: null,
     routes,
+    rewindBaselines,
   };
 }
 
 export function startProgress(): LessonProgress {
-  return atStep(0, {});
+  return atStep(0, {}, {});
 }
 
 /** On to the next step that applies (see stepOrder.ts), with the routes taken so far. */
 function moveOn(lesson: Lesson, progress: LessonProgress): LessonProgress {
-  return atStep(nextStepIndex(lesson, progress.stepIndex, progress.routes), progress.routes);
+  return atStep(nextStepIndex(lesson, progress.stepIndex, progress.routes), progress.routes, progress.rewindBaselines);
 }
 
 /**
@@ -281,7 +288,9 @@ export type NextMove =
 export interface RunnerOutput {
   /** The progress to keep. It differs from the input when the lesson moved on. */
   progress: LessonProgress;
-  /** `loading`: the deal has not reached the table yet, or a branch is waiting for the table to come to rest.
+  /** `loading`: the deal has not reached the table yet, a branch is waiting
+   *  for the table to come to rest, or a rewind is putting the cards back
+   *  (for those two, the line and the banner of the step before stay up).
    *  `stopped`: a scripted call was rejected. */
   status: 'loading' | 'say' | 'do' | 'opponent' | 'complete' | 'stopped';
   stepId: string | null;
@@ -445,6 +454,25 @@ function tutorLine(bubble: Bubble, showNext: boolean): TutorLine {
   };
 }
 
+/**
+ * For a step with nothing of its own to show (a branch waiting for the table
+ * to come to rest, a rewind putting the cards back): the last line of the step
+ * before it, and that step's banner, so Tim's bubble and the battle banner stay
+ * as they were. There is nothing to tap on the line meanwhile.
+ */
+function lineBefore(lesson: Lesson, progress: LessonProgress, cards: CardIndex): Pick<RunnerOutput, 'tutor' | 'highlight' | 'banner'> {
+  const before = stepBefore(lesson, progress);
+  const bubble =
+    before?.kind === 'say' ? before.bubbles[before.bubbles.length - 1]
+      : before?.kind === 'do' || before?.kind === 'opponent' ? before.bubble
+      : undefined;
+  return {
+    tutor: bubble ? tutorLine(bubble, false) : null,
+    highlight: resolveTarget(bubble?.pointAt, cards),
+    banner: before?.banner ?? null,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // What the script says the decks should hold
 // ---------------------------------------------------------------------------
@@ -605,6 +633,20 @@ function captureBaseline(table: TableSnapshot): Baseline {
     baseline[c.id] = { zone: c.zone, ownerSeat: c.ownerSeat, posX: c.posX, posY: c.posY };
   }
   return baseline;
+}
+
+/**
+ * The rewind baselines once a step has taken its baseline. A step a rewind
+ * may go back to keeps it there. So does the `do` step after a `say` step:
+ * the learner may make its move early (see earlyDoStep), and then the `do`
+ * step never begins, though the table is as it would have found it.
+ */
+function keptForRewinds(lesson: Lesson, progress: LessonProgress, step: Step, baseline: Baseline): Record<string, Baseline> {
+  const next = step.kind === 'say' ? lesson.steps[nextStepIndex(lesson, progress.stepIndex, progress.routes)] : undefined;
+  const ids = next?.kind === 'do' ? [step.id, next.id] : [step.id];
+  const targets = ids.filter((id) => lesson.steps.some((s) => s.kind === 'rewind' && s.to === id));
+  if (targets.length === 0) return progress.rewindBaselines;
+  return { ...progress.rewindBaselines, ...Object.fromEntries(targets.map((id) => [id, baseline])) };
 }
 
 // The server never leaves a card in the battle zone once the battle is over.
@@ -1094,10 +1136,28 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   if (step.kind === 'branch') {
     // Read only from a table at rest: a card half moved could pick the wrong
     // route. The next change of the table asks again.
-    if (!isSettled(table)) return settled({ status: 'loading' });
+    if (!isSettled(table)) return settled({ status: 'loading', ...lineBefore(lesson, progress, cards) });
     const route = step.routes.find((r) => isMet(r.when, table, cards, lesson))?.id ?? 'main';
     const routes = { ...progress.routes, [step.id]: route };
-    return advance(atStep(nextStepIndex(lesson, progress.stepIndex, routes), routes));
+    return advance(atStep(nextStepIndex(lesson, progress.stepIndex, routes), routes, progress.rewindBaselines));
+  }
+
+  if (step.kind === 'rewind') {
+    const to = lesson.steps.findIndex((s) => s.id === step.to);
+    if (to < 0 || to >= progress.stepIndex) {
+      throw new Error(`Lesson "${lesson.id}": rewind "${step.id}" goes to "${step.to}", which is not a step before it`);
+    }
+    // The cards go back under the line before, which stays up.
+    const hold = (next: NextMove) => settled({ status: 'loading', ...lineBefore(lesson, progress, cards), next });
+    if (!isSettled(table)) return hold({ kind: 'wait' });
+    // Every card back where it lay when `to` began: out of a deck as well.
+    // (No baseline only for a position saved before rewinds: nothing to put back.)
+    const repairs = strayCardRepairs(progress.rewindBaselines[step.to] ?? {}, table, []);
+    if (repairs.length > 0) return hold({ kind: 'repair', repairs, silent: true });
+    // The branches after `to` pick their routes again.
+    const branchIndex = (id: string) => lesson.steps.findIndex((s) => s.id === id);
+    const routes = Object.fromEntries(Object.entries(progress.routes).filter(([branch]) => branchIndex(branch) < to));
+    return advance(atStep(to, routes, progress.rewindBaselines));
   }
 
   if (step.kind === 'opponent') return evaluateOpponent(lesson, step, progress, table, cards, settled);
@@ -1148,7 +1208,8 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
 
   if (!progress.baseline) {
     if (!isSettled(table)) return show(progress);
-    return advance({ ...progress, baseline: captureBaseline(table) });
+    const baseline = captureBaseline(table);
+    return advance({ ...progress, baseline, rewindBaselines: keptForRewinds(lesson, progress, step, baseline) });
   }
 
   if (doing) {

@@ -39,11 +39,12 @@ export function stepAt(lesson: Lesson, place: Pick<StepPlace, 'stepIndex'>): Ste
 
 /**
  * The step the learner was on before this one: the last earlier step that
- * applies, passing over branches, which show nothing.
+ * applies, passing over branches and rewinds, which show nothing.
  */
 export function stepBefore(lesson: Lesson, place: StepPlace): Step | undefined {
   for (let i = prevStepIndex(lesson, place.stepIndex, place.routes); i !== null; i = prevStepIndex(lesson, i, place.routes)) {
-    if (lesson.steps[i].kind !== 'branch') return lesson.steps[i];
+    const kind = lesson.steps[i].kind;
+    if (kind !== 'branch' && kind !== 'rewind') return lesson.steps[i];
   }
   return undefined;
 }

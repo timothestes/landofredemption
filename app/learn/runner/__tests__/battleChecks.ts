@@ -12,7 +12,9 @@
 // order, and that is what this catches. A test asserts `problems` is empty.
 //
 // The end of a battle (everything going home at once) does not come through
-// here; that is the table's own doing, not a move.
+// here; that is the table's own doing, not a move. Nor do the cards a rewind
+// puts back (a `rewind` step's repairs): the table goes back to how it was,
+// and nothing is defeated.
 
 import { computeInitiative, type BattleCardLike, type BattleSeat } from '@/app/play/lib/battleMath';
 import type { Lesson, Seat } from '../../lessons/types';
@@ -130,8 +132,8 @@ export function withBattleChecks(lesson: Lesson, model: TableModel): BattleCheck
     ...model,
     async moveCard(cardId, toZone, posX, posY, toSeat) {
       const card = model.cards().find((c) => c.id === cardId)!;
-      if (card.zone === 'battle' && toZone !== 'battle' && isCharacter(card)) {
-        const step = lesson.steps.find((s) => s.id === stepId);
+      const step = lesson.steps.find((s) => s.id === stepId);
+      if (step?.kind !== 'rewind' && card.zone === 'battle' && toZone !== 'battle' && isCharacter(card)) {
         const declared = (step?.leavesBattleByAbility ?? []).some(
           (ref) => ref.seat === card.homeSeat && ref.name === card.def.name,
         );

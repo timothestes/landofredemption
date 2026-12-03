@@ -22,7 +22,7 @@ const LINES: string[] = [
   ...firstBattleLesson.steps.flatMap((step) => {
     if (step.kind === 'say') return step.bubbles.map((b) => b.text);
     if (step.kind === 'do') return [step.bubble.text, ...step.notThatOne];
-    if (step.kind === 'branch') return [];
+    if (step.kind === 'branch' || step.kind === 'rewind') return [];
     return [step.bubble.text];
   }),
 ];

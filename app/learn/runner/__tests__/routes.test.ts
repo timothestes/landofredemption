@@ -65,6 +65,7 @@ const routed = (second = JEPHTHAH.name): Lesson => ({
     {
       id: 'pick',
       kind: 'do',
+      banner: 'Pick one',
       bubble: { text: 'Put Eli or Jephthah in your territory.', mood: 'question' },
       allow: {
         moves: [
@@ -199,7 +200,7 @@ describe('a branch step', () => {
       cards: table.cards.map((c) => (c.name === HANNAH.name ? { ...c, zone: 'battle', posX: 0.5, posY: 0.3 } : c)),
     };
     const waiting = runLesson(l, first.progress, midUpdate);
-    expect(waiting).toMatchObject({ stepId: 'which', status: 'loading', tutor: null, next: { kind: 'wait' } });
+    expect(waiting).toMatchObject({ stepId: 'which', status: 'loading', next: { kind: 'wait' } });
     expect(waiting.progress.stepIndex).toBe(indexOf(l, 'which'));
     expect(waiting.progress.routes).toEqual({});
 
@@ -207,5 +208,23 @@ describe('a branch step', () => {
     const settled = runLesson(l, waiting.progress, model.snapshot());
     expect(settled.stepId).toBe('eli-line');
     expect(settled.progress.routes).toEqual({ which: 'eli' });
+  });
+
+  it('a waiting branch keeps the line and the banner of the step before it', async () => {
+    const l = routed();
+    const model = createTableModel(l);
+    const first = runLesson(l, startProgress(), model.snapshot());
+    expect(first).toMatchObject({ stepId: 'pick', banner: 'Pick one' });
+    await model.moveCard(idOf(model, ELI.name), 'territory', '0.3', '0.4', 0);
+    const table = model.snapshot();
+    const midUpdate: TableSnapshot = {
+      ...table,
+      battleState: '',
+      cards: table.cards.map((c) => (c.name === HANNAH.name ? { ...c, zone: 'battle', posX: 0.5, posY: 0.3 } : c)),
+    };
+    const waiting = runLesson(l, first.progress, midUpdate);
+    expect(waiting).toMatchObject({ stepId: 'which', status: 'loading', banner: 'Pick one', gate: { moves: [], controls: [] } });
+    // Tim's line stays up while the table comes to rest, with nothing to tap on it.
+    expect(waiting.tutor).toEqual({ ...first.tutor, showNext: false });
   });
 });

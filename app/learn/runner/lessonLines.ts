@@ -36,8 +36,8 @@ export function linesBefore(lesson: Lesson, progress: LessonProgress): PastLine[
     const current = stepIndex === progress.stepIndex;
     const bubbles =
       step.kind === 'say' ? (current ? step.bubbles.slice(0, Math.min(progress.bubbleIndex, step.bubbles.length - 1)) : step.bubbles)
-        // The current step's own line is the one showing (or is still to come). A branch has none.
-        : current || step.kind === 'complete' || step.kind === 'branch' || !step.bubble ? []
+        // The current step's own line is the one showing (or is still to come). A branch and a rewind have none.
+        : current || step.kind === 'complete' || step.kind === 'branch' || step.kind === 'rewind' || !step.bubble ? []
         : [step.bubble];
     for (const bubble of bubbles) {
       lines.push({
