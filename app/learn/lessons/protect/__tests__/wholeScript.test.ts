@@ -159,7 +159,7 @@ function royalParadeFirst(model: TableModel, p: Plan): PlayOptions['fumble'] {
 }
 
 const T1 = ['welcome', 't1-upkeep', 't1-preparation', 't1-territory', 't1-to-battle', 't1-attack', 't1-block', 't1-pharaoh'];
-const IMMUNE_LINE = "Sibbechai's immune to giants. Immune means the same as protected, but Pharaoh isn't a giant.";
+const GIANTS_LINE = "Sibbechai's protected from giants, but Pharaoh isn't a giant.";
 const CATCH = ['t1-catch-line', 't1-catch-back', 't1-enhance'];
 const T1_END = ['t1-band', 't1-band-numbers', 't1-win', 't1-soul', 't1-end-turn'];
 const T2 = ['t2-prepares', 't2-attack', 't2-blocker'];
@@ -203,7 +203,7 @@ function stepsFor(p: Plan): string[] {
 /** The route each branch took, as the lesson ends. The trap's route is forgotten once its rewind lands. */
 function routesFor(p: Plan): Record<string, string> {
   return {
-    't1-immune': p.t1 === 'Sibbechai' ? 'sibbechai' : 'main',
+    't1-giants': p.t1 === 'Sibbechai' ? 'sibbechai' : 'main',
     't1-catch': 'main',
     't2-block': p.t2,
     't3-order': 'main',
@@ -348,7 +348,7 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(namesIn(model, 'territory', OPPONENT)).toEqual([]);
       }
       if (id === 't1-sibbechai') {
-        // "Sibbechai's immune": said with him in battle, against Pharaoh, alone.
+        // "Sibbechai's protected from giants": said with him in battle, against Pharaoh, alone.
         expect(at(model, mine('Sibbechai')).zone).toBe('battle');
         expect(at(model, mine('Joab')).zone).not.toBe('battle');
       }
@@ -606,9 +606,9 @@ describe('Protect lesson: the whole script', () => {
       expect(out.status).toBe('complete');
       expect(out.progress.routes).toEqual(routesFor(plan));
       expect(shown(trace)).toEqual(stepsFor(plan));
-      // The immune line is heard once with Sibbechai attacking on turn 1, and never with Joab.
-      expect(trace.some((t) => t.tutor?.text === IMMUNE_LINE && t.stepId === 't1-sibbechai')).toBe(plan.t1 === 'Sibbechai');
-      expect(trace.some((t) => /immune|giant/i.test(t.tutor?.text ?? '') && t.stepId !== 't1-sibbechai')).toBe(false);
+      // The giants line is heard once with Sibbechai attacking on turn 1, and never with Joab.
+      expect(trace.some((t) => t.tutor?.text === GIANTS_LINE && t.stepId === 't1-sibbechai')).toBe(plan.t1 === 'Sibbechai');
+      expect(trace.some((t) => /giant/i.test(t.tutor?.text ?? '') && t.stepId !== 't1-sibbechai')).toBe(false);
       // Nothing needed putting right but the cards the catch and the trap take back.
       expect(trace.filter((t) => t.next.kind === 'repair' && !['t1-catch-back', `t3-take-back-${plan.t3.toLowerCase()}`].includes(t.stepId ?? ''))).toEqual([]);
 
@@ -672,7 +672,7 @@ describe('Protect lesson: the whole script', () => {
       for (const [branch, route] of routesTaken(trace)) seenRoutes.set(branch, (seenRoutes.get(branch) ?? new Set()).add(route));
     }
     expect(Object.fromEntries([...seenRoutes].map(([branch, routes]) => [branch, [...routes].sort()]))).toEqual({
-      't1-immune': ['main', 'sibbechai'],
+      't1-giants': ['main', 'sibbechai'],
       't1-catch': ['main', 'royal-parade'],
       't2-block': ['big', 'none', 'small'],
       't3-order': ['main', 'royal-parade-first-joab', 'royal-parade-first-sibbechai'],

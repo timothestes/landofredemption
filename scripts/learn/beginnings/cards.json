@@ -1341,7 +1341,7 @@
     "data": {
       "name": "Sibbechai", "cardType": ["Hero"], "alignment": "Good", "brigades": ["Purple"],
       "strength": 6, "toughness": 6, "class": ["Warrior"],
-      "rawText": "This Hero is immune to giants.", "reference": "II Samuel 21:18",
+      "rawText": "Protected from giants.", "reference": "II Samuel 21:18",
       "scripture": "And it came to pass after this, that there was again a battle with the Philistines at Gob: then Sibbechai the Hushathite slew Saph, which was of the sons of the giant.",
       "artistCredit": "Dave Eadie"
     }
@@ -1352,7 +1352,7 @@
     "data": {
       "name": "Egyptian Guards", "cardType": ["EvilCharacter"], "alignment": "Evil", "brigades": ["PaleGreen"],
       "strength": 5, "toughness": 5, "class": ["Warrior"], "identifiers": ["Egyptian"],
-      "rawText": "This character ignores gold Heroes.", "reference": "Genesis 40:3",
+      "rawText": "Withdraw all gold Heroes in battle.", "reference": "Genesis 40:3",
       "scripture": "And he put them in ward in the house of the captain of the guard, into the prison, the place where Joseph was bound.",
       "artistCredit": "Pacific Press / GoodSalt.com"
     }

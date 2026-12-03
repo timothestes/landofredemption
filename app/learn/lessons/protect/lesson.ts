@@ -45,10 +45,11 @@
 //
 // The rules, checked against the official rules (REG 11.1, page numbers as
 // printed on the pages):
-//   - Protect and immune are the same thing. Against a card protected from
-//     it, a character's strength counts as zero, and so does an enhancement
-//     it uses (Immune and Protect, p. 52). Protection from harm stops
-//     abilities, not strength.
+//   - Against a card protected from it, a character's strength counts as
+//     zero, and so does an enhancement it uses (Immune and Protect, p. 52).
+//     Protection from harm stops abilities, not strength. The REG treats
+//     immune as the same thing, but no Beginnings card or line says immune
+//     or ignore: only protect and withdraw (Tim, 2026-12-02).
 //   - Alone: no other character on the same side of the battle (p. 92). Once
 //     a second Hero bands in, neither is alone. A band can bring a Hero in
 //     from the hand or the territory (Band, p. 27).
@@ -456,22 +457,23 @@ export const protectLesson: Lesson = {
       ],
     },
     {
-      // The one line on immune (the spec, item 1), said only with Sibbechai
-      // in battle, where "Pharaoh isn't a giant" answers what his card makes
-      // the learner wonder. With Joab attacking there are no giants to speak
-      // of, so nothing is said. The catch rewinds to the choice after this,
-      // so the line is never said twice.
-      id: 't1-immune',
+      // The one line on Sibbechai's protection (the spec, item 1), said only
+      // with him in battle, where "Pharaoh isn't a giant" answers what his
+      // card makes the learner wonder. With Joab attacking there are no
+      // giants to speak of, so nothing is said. The catch rewinds to the
+      // choice after this, so the line is never said twice. The lessons say
+      // "protect", never "immune" (Tim, 2026-12-02).
+      id: 't1-giants',
       kind: 'branch',
       routes: [{ id: 'sibbechai', when: inBattle(sibbechai) }],
     },
     {
       id: 't1-sibbechai',
       kind: 'say',
-      route: { branch: 't1-immune', id: 'sibbechai' },
+      route: { branch: 't1-giants', id: 'sibbechai' },
       banner: PROTECTED_BANNER,
       bubbles: [
-        tim('happy', "Sibbechai's immune to giants. Immune means the same as protected, but Pharaoh isn't a giant.", atCard(sibbechai)),
+        tim('happy', "Sibbechai's protected from giants, but Pharaoh isn't a giant.", atCard(sibbechai)),
       ],
     },
     {

@@ -162,7 +162,7 @@ describe('Protect lesson: its cards', () => {
 
   it('still say the words he reads out', () => {
     expect(ability('Pharaoh, Hard Hearted')).toBe('Protected from lone heroes.');
-    expect(ability('Sibbechai')).toBe('This Hero is immune to giants.');
+    expect(ability('Sibbechai')).toBe('Protected from giants.');
     expect(ability('Loyalty of Jonathan')).toBe('Hero may band to a purple hero.');
     expect(ability('Son of God')).toBe('Negate and rescue a Lost Soul.');
     expect(card('Son of God').key).toBe('son-of-god-negate');
@@ -514,7 +514,7 @@ describe('Protect lesson: branches and rewinds', () => {
   const branches = lesson.steps.filter((s) => s.kind === 'branch');
 
   it("put a route's steps straight after its branch, each naming a real branch and route", () => {
-    expect(branches.map((b) => b.id)).toEqual(['t1-immune', 't1-catch', 't2-block', 't3-order', 't4-block', 't5-nudge', 't5-target', 't5-how']);
+    expect(branches.map((b) => b.id)).toEqual(['t1-giants', 't1-catch', 't2-block', 't3-order', 't4-block', 't5-nudge', 't5-target', 't5-how']);
     lesson.steps.forEach((s, i) => {
       if (!s.route) return;
       const branch = lesson.steps.find((b) => b.id === s.route!.branch);
@@ -798,30 +798,30 @@ describe('Protect lesson: branches and rewinds', () => {
     expect(text('t5-shields-pass')).toBe("They still hold Make Bricks, but it doesn't match the brigade of their black Charioteers. They pass.");
   });
 
-  // Immune is read off Sibbechai's card only when he is the one in battle,
-  // where "Pharaoh isn't a giant" answers a question the learner has. Joab's
-  // attacker hears nothing about giants. The catch rewinds to the choice
-  // after it, so the line is never said twice.
-  it('say the immune line only on the route where Sibbechai is in battle', () => {
-    expect(ids.slice(ids.indexOf('t1-pharaoh'), ids.indexOf('t1-enhance'))).toEqual(['t1-pharaoh', 't1-immune', 't1-sibbechai']);
+  // Sibbechai's protection is read off his card only when he is the one in
+  // battle, where "Pharaoh isn't a giant" answers a question the learner
+  // has. Joab's attacker hears nothing about giants. The catch rewinds to the
+  // choice after it, so the line is never said twice.
+  it('say the giants line only on the route where Sibbechai is in battle', () => {
+    expect(ids.slice(ids.indexOf('t1-pharaoh'), ids.indexOf('t1-enhance'))).toEqual(['t1-pharaoh', 't1-giants', 't1-sibbechai']);
     const pharaohLine = step('t1-pharaoh');
     if (pharaohLine.kind !== 'say') throw new Error('a say step');
-    expect(pharaohLine.bubbles.map((b) => b.text).join(' ')).not.toMatch(/immune|giant/i);
-    const branch = step('t1-immune');
+    expect(pharaohLine.bubbles.map((b) => b.text).join(' ')).not.toMatch(/giant/i);
+    const branch = step('t1-giants');
     if (branch.kind !== 'branch') throw new Error('a branch');
     expect(branch.routes).toEqual([{ id: 'sibbechai', when: { type: 'cardInBattle', card: { seat: LEARNER, name: 'Sibbechai' }, side: LEARNER } }]);
     const line = step('t1-sibbechai');
     if (line.kind !== 'say') throw new Error('a say step');
-    expect(line.route).toEqual({ branch: 't1-immune', id: 'sibbechai' });
+    expect(line.route).toEqual({ branch: 't1-giants', id: 'sibbechai' });
     expect(line.bubbles).toEqual([
-      { text: "Sibbechai's immune to giants. Immune means the same as protected, but Pharaoh isn't a giant.", mood: 'happy', pointAt: { kind: 'card', card: { seat: LEARNER, name: 'Sibbechai' } }, preview: undefined },
+      { text: "Sibbechai's protected from giants, but Pharaoh isn't a giant.", mood: 'happy', pointAt: { kind: 'card', card: { seat: LEARNER, name: 'Sibbechai' } }, preview: undefined },
     ]);
-    // No other line mentions giants or immunity.
+    // No other line mentions giants.
     for (const s of lesson.steps) {
       if (s.id === 't1-sibbechai') continue;
-      for (const l of linesOf(s)) expect(l, s.id).not.toMatch(/immune|giant/i);
+      for (const l of linesOf(s)) expect(l, s.id).not.toMatch(/giant/i);
     }
-    // The catch's rewind lands after the immune line.
+    // The catch's rewind lands after the giants line.
     const back = step('t1-catch-back');
     if (back.kind !== 'rewind') throw new Error('a rewind');
     expect(ids.indexOf(back.to)).toBeGreaterThan(ids.indexOf('t1-sibbechai'));
@@ -1077,13 +1077,13 @@ describe("Protect lesson: BaboonyTim's lines", () => {
 
   // What the lesson is for (the course roadmap; the plan the site owner
   // approved on 2026-12-02).
-  it('teach protection from lone heroes, immune, and a band to get past it', () => {
+  it('teach protection from lone heroes and giants, and a band to get past it', () => {
     expect(text('t1-upkeep')).toContain('this time you move the phase bar yourself');
     expect(text('t1-preparation')).toContain('Nothing happens in Upkeep today');
     expect(text('t1-territory')).toContain('Heroes can attack from your hand or your territory');
     expect(text('t1-attack')).toContain("let's rescue a soul");
     expect(text('t1-pharaoh')).toContain("Pharaoh's protected from lone heroes. The numbers say 6, but against him a lone Hero's strength counts as zero.");
-    expect(text('t1-sibbechai')).toContain('Immune means the same as protected');
+    expect(text('t1-sibbechai')).toContain("Sibbechai's protected from giants");
     expect(text('t1-catch-line')).toContain("Royal Parade's strength 3 counts as zero too");
     expect(text('t1-catch-line')).toMatch(/keep Royal Parade for later/);
     expect(text('t1-band')).toContain('Loyalty of Jonathan says: Hero may band to a purple hero.');

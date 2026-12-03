@@ -12,6 +12,8 @@ The plan for every lesson after the first two, agreed with Tim (site owner) on 2
 
 **Removal that isn't discard** (bounce, topdeck, underdeck, capture, convert) has no lesson of its own. Tim, 2026-11-28: "I think I'll introduce Removal that isn't discard throughout other lessons." The "Removal" line under each lesson below says where each kind first appears.
 
+**Protect and withdraw, never immune or ignore.** Tim, 2026-12-02: "DON'T USE IMMUNE OR IGNORE, just protect and withdraw." No Beginnings card and no lesson line says either word; `app/learn/lessons/__tests__/cards.test.ts` fails if one does. The two cards that did were reworded in the Forge that day: Sibbechai is "Protected from giants." and Egyptian Guards "Withdraw all gold Heroes in battle."
+
 ## Status
 
 | # | Lesson | Level | Status |
@@ -30,7 +32,7 @@ The plan for every lesson after the first two, agreed with Tim (site owner) on 2
 | 12 | Sites | Advanced drill | Planned |
 | 13 | Building a deck | Advanced | Planned; not a table lesson |
 
-Every lesson from 3 to 12 now has its cards in the set. The last gaps (ability Lost Souls, star, mass banding, toss, Sites, immune, ignore) were filled by a fifth batch of 13 cards on 2026-11-28 (`scripts/learn/beginnings/cards.json`, commit 721cc19e, seeded into the Forge). None of the batch-five cards is in `cardNames.ts` yet, so `make pull-beginnings` does not fetch them until a lesson names them.
+Every lesson from 3 to 12 now has its cards in the set. The last gaps (ability Lost Souls, star, mass banding, toss, Sites, protect from a kind of card, withdraw on a blocker) were filled by a fifth batch of 13 cards on 2026-11-28 (`scripts/learn/beginnings/cards.json`, commit 721cc19e, seeded into the Forge). None of the batch-five cards is in `cardNames.ts` yet, so `make pull-beginnings` does not fetch them until a lesson names them.
 
 ## The lessons
 
@@ -59,7 +61,7 @@ Built 2026-11-30 to its own design (`2026-11-30-learn-lesson-5-design.md`, signe
 Teaches: protect from harm, protect from a kind of card or a lone Hero, and the ways around it: banding, "regardless of protect abilities", negating the protect.
 Built 2026-12-02 to its own design (`2026-12-02-learn-lesson-6-design.md`, approved by Tim and signed off by a rules reviewer and a common-sense reviewer). The first lesson where the learner runs their own phases and makes the calls: choices, routes that rejoin the script, a catch on turn 1 and a trap on turn 3 that the table takes back. Five turns, ends 4 to 0-2 (the opponent's souls depend on the learner's blocks).
 Cards, as built:
-- Learner: Joab, Sibbechai (immune to giants: one line), Abishai; Loyalty of Jonathan (band past Pharaoh), Royal Parade, Shields of Gold, Bravery of David (protect your Heroes from harm), Five Smooth Stones (regardless of protect abilities); Son of God (the negate printing). Gray blockers, new for this lesson: Herod Archelaus (protected from lone heroes), Herod Agrippa (protected while more than one Hero is in battle), Prison Keepers (6 / 12), Roman Spearman (5 / 5).
+- Learner: Joab, Sibbechai (protected from giants: one line), Abishai; Loyalty of Jonathan (band past Pharaoh), Royal Parade, Shields of Gold, Bravery of David (protect your Heroes from harm), Five Smooth Stones (regardless of protect abilities); Son of God (the negate printing). Gray blockers, new for this lesson: Herod Archelaus (protected from lone heroes), Herod Agrippa (protected while more than one Hero is in battle), Prison Keepers (6 / 12), Roman Spearman (5 / 5).
 - Opponent: Pharaoh, Hard Hearted (protected from lone heroes); Egyptian Charioteers and Make Bricks (underdeck a Hero, harm); Philistine Charioteers with Ishbibenob's Sword (protected from harm while an evil weapon is in battle); Caleb, Moses, Hands Held Up; Christian Martyr, never drawn, shown once as the evil example of harm.
 Removal: **underdeck** again (Make Bricks, on the turn 3 trap).
 Not in this lesson, and where it went:
@@ -78,7 +80,7 @@ Removal: **bounce** from the Reserve side (David's Staff: reserve this card to b
 
 ### 8. Picking your fight (Intermediate)
 Teaches: choosing which character blocks, withdrawing from battle, first strike, paralyze, banding to an opponent's Hero.
-Cards: Ehud, the Benjamite (choose an Evil Character to block); King Achish, Egyptian Spears (withdraw); Egyptian Guards (ignores gold Heroes: REG 11.1 p.89 reads "ignore" as a withdraw triggered when the character enters battle, which is why it sits on a blocker); Shamgar's Oxgoad (first strike); Elhanan (paralyze); Barak (may band to opponent's Hero).
+Cards: Ehud, the Benjamite (choose an Evil Character to block); King Achish, Egyptian Spears (withdraw); Egyptian Guards (withdraw all gold Heroes in battle, on a blocker; it said "ignores gold Heroes" until 2026-12-02); Shamgar's Oxgoad (first strike); Elhanan (paralyze); Barak (may band to opponent's Hero).
 Removal: **topdeck** (No Straw!, Lance).
 
 ### 9. Mass banding (Advanced drill)

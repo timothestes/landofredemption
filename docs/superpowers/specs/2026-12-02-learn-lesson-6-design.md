@@ -91,7 +91,7 @@ Ten items, two of them partly review, which is below lessons 1 to 5 (13 to 33 ea
 - Lesson 5 taught "Alone is protected from a lone Hero. Two Heroes together can rescue it." Item 2 echoes that wording.
 - Lesson 3 read Five Smooth Stones' "Regardless of protect abilities" aloud and had the learner play Make Bricks.
 
-1. **Protect.** Nothing a card is protected from can touch it. That thing's strength counts as zero against the card, and its abilities cannot target it. Immune means the same (Sibbechai's text, one line).
+1. **Protect.** Nothing a card is protected from can touch it. That thing's strength counts as zero against the card, and its abilities cannot target it. Sibbechai is protected from a kind of card (giants), said in one line. The lesson never says immune or ignore (Tim, 2026-12-02: "just protect and withdraw").
 2. **Protected from lone Heroes** (Pharaoh, Hard Hearted). A band gets past it (turn 1). On turn 4 you use the same protection yourself (Herod Archelaus).
 3. **A protection that switches on and off.** Herod Agrippa is protected only while more than one Hero is in battle. The Charioteers are protected only while an evil weapon is in battle (off on turn 3, on in turn 5).
 4. **Read the ability, not just the numbers** (turn 4). Herod Archelaus, with less strength than Agrippa, is the right blocker against a lone Hero.
@@ -189,7 +189,7 @@ From the Beginnings Forge set (id `14ccbbd3-5544-4dc1-9dde-51ae77f1f7de`), check
 | Card | Side | Type | Numbers | Text |
 |---|---|---|---|---|
 | Joab | Learner | Hero, purple, Warrior | 6/6 | none |
-| Sibbechai | Learner | Hero, purple, Warrior | 6/6 | This Hero is immune to giants. |
+| Sibbechai | Learner | Hero, purple, Warrior | 6/6 | Protected from giants. |
 | Abishai | Learner | Hero, purple, Warrior | 8/8 | none |
 | Loyalty of Jonathan | Learner | GE, purple | 2/2 | Hero may band to a purple hero. |
 | Royal Parade | Learner | GE, purple | 3/3 | none |
@@ -238,7 +238,7 @@ From the Beginnings Forge set (id `14ccbbd3-5544-4dc1-9dde-51ae77f1f7de`), check
    - One line reads him, pointed at the battle totals: "Pharaoh is protected from lone heroes. The numbers say 6, but against him a lone Hero's strength counts as zero."
    - Pharaoh's strength 6 beats your toughness 6, so you are being defeated and you have initiative.
    - The step banner overrides the table's line, which does not know about protection.
-   - If Sibbechai is in the battle or previewed: "Sibbechai is immune to giants, which means the same as protected. No giants today." This comes after Pharaoh's protection is explained.
+   - If Sibbechai is in the battle or previewed: "Sibbechai's protected from giants, but Pharaoh isn't a giant." This comes after Pharaoh's protection is explained.
 4. **Catch: choose an enhancement.** In hand: Loyalty of Jonathan and Royal Parade.
    - **Royal Parade.** It lands on your Hero. The chip shows 9/9, but its strength 3 also counts as zero, because a lone Hero used it.
      - BaboonyTim, with Loyalty of Jonathan in the preview: "Your Hero is alone, so Royal Parade's strength 3 counts as zero too. The band wins without it: keep it for later."
@@ -491,7 +491,7 @@ Drafts; the builder may tighten them under the house rules.
 - "Heroes can attack from your hand or territory. In territory, your opponent can see them."
 - "Rescue a soul. Choose your Hero."
 - "Pharaoh is protected from lone heroes. The numbers say 6, but against him a lone Hero's strength counts as zero."
-- "Sibbechai is immune to giants, which means the same as protected. No giants today."
+- "Sibbechai's protected from giants, but Pharaoh isn't a giant."
 - "Your Hero is alone, so Royal Parade's strength 3 counts as zero too. The band wins without it: keep it for later."
 - "Two Heroes, so neither is alone. Now all your strength counts: 14 against his toughness 6."
 - "The battle is over, so the table moved on to Discard."
