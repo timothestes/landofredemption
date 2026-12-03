@@ -886,11 +886,12 @@ export const protectLesson: Lesson = {
       // still in their hand on turn 5. "Cannot be prevented" is a modifier,
       // not a protect (Immune and Protect, Clarifications, p. 53), which
       // fits lesson 3, where it went through Jashobeam's Spear, a prevent.
-      // Make Bricks is hidden in their hand, so the preview shows Bravery.
+      // The first line shows Make Bricks, hidden in their hand: the line names
+      // it, so the preview gives nothing more away.
       id: 't3-reveal',
       kind: 'say',
       bubbles: [
-        tim('happy', `They held Make Bricks ${EVIL_ENH}. Bravery of David kept it off your Hero.`, undefined, bravery),
+        tim('happy', `They held Make Bricks ${EVIL_ENH}. Bravery of David kept it off your Hero.`, undefined, makeBricks),
         tim('happy', "Make Bricks can't be prevented, but that only gets it past a prevent, not past protection.", undefined, bravery),
       ],
     },
@@ -1388,7 +1389,7 @@ export const protectLesson: Lesson = {
       id: 't5-shields-pass',
       kind: 'opponent',
       route: { branch: 't5-how', id: 'shields-abishai' },
-      bubble: tim('happy', "They still hold Make Bricks, but it doesn't match the brigade of their black Charioteers. They pass.", undefined, philistineCharioteers),
+      bubble: tim('happy', "They still hold Make Bricks, but it doesn't match the brigade of their black Charioteers. They pass.", undefined, makeBricks),
       actions: [],
     },
     {
@@ -1510,8 +1511,8 @@ function royalParadeFirst(hero: CardRef, key: string): Step[] {
       allow: {},
       expect: [{ type: 'anyOf', of: [] }],
       notThatOne: [
-        'You hold nothing that interrupts or negates. Choose Next.',
-        'Special Initiative lets you interrupt or negate, and nothing else. Choose Next.',
+        'You hold no enhancement that interrupts or negates. Choose Next.',
+        'Special Initiative only lets you play an enhancement that interrupts or negates. Choose Next.',
       ],
       notThisCard: [
         { card: bravery, line: 'Bravery of David protects, and Special Initiative only lets you interrupt or negate.' },

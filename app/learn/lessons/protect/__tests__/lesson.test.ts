@@ -664,6 +664,12 @@ describe('Protect lesson: branches and rewinds', () => {
       // Special Initiative, with nothing that interrupts or negates: Next goes on.
       const special = doStep(`t3-special-${key}`);
       expect(special).toMatchObject({ optional: true, allow: {}, expect: [{ type: 'anyOf', of: [] }] });
+      // The learner holds Son of God, which negates: the lines are about
+      // enhancements, as Special Initiative is.
+      expect(special.notThatOne).toEqual([
+        'You hold no enhancement that interrupts or negates. Choose Next.',
+        'Special Initiative only lets you play an enhancement that interrupts or negates. Choose Next.',
+      ]);
       expect(special.notThisCard?.map((n) => [n.card.name, n.line])).toEqual([
         ['Bravery of David', 'Bravery of David protects, and Special Initiative only lets you interrupt or negate.'],
         ['Son of God', "Dominants can't be played in Special Initiative."],
@@ -1087,6 +1093,14 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     expect(text('t3-parade')).toBe('Their strength 6 still beats his toughness 6, so both would fall. Play Royal Parade to make his toughness 9.');
     expect(text('t3-reveal')).toContain('Bravery of David kept it off your Hero');
     expect(text('t3-reveal')).toContain('only gets it past a prevent, not past protection');
+    // The reveal shows their hidden card once, and turn 5's brigade line
+    // shows it again, so the learner can see its pale green for themselves.
+    const reveal = step('t3-reveal');
+    if (reveal.kind !== 'say') throw new Error('a say step');
+    expect(reveal.bubbles[0].preview).toEqual(theirs('Make Bricks'));
+    const pass = step('t5-shields-pass');
+    if (pass.kind !== 'opponent') throw new Error('an opponent step');
+    expect(pass.bubble?.preview).toEqual(theirs('Make Bricks'));
     expect(text('t3-soul')).toMatch(/Two rescued, two to go/);
   });
 

@@ -77,6 +77,8 @@ const SHEPHERDS = 'Lost Soul "Shepherds" [I Samuel 25:7]';
 const WIDOW = 'Lost Soul "Widow" [I Kings 17:12]';
 const SHUT_DOOR = 'Lost Soul "Shut Door" [Luke 13:25]';
 const SWORD = "Ishbibenob's Sword";
+/** The hidden cards a line may show in the preview when it names them, and where they lie hidden. */
+const SHOWN_HIDDEN: Record<string, string> = { 'Christian Martyr': 'deck', 'Make Bricks': 'hand' };
 const LEARNER_DECK_LEFT = ['Hushai', 'Eleazar', 'Benaiah'];
 const OPPONENT_DECK_LEFT = ['Christian Martyr', 'Joshua', 'Zipporah'];
 
@@ -252,12 +254,15 @@ interface Played {
   hands: Map<string, [number, number]>;
   afterCatch: { royalParade: string; battle: string; inBattle: string[] } | null;
   afterTrap: { hero: string; royalParade: string; makeBricks: string; battle: string; inBattle: string[]; deck: string[] } | null;
+  /** Each time a line named a hidden card and the preview showed it: "step: card". */
+  shownHidden: string[];
 }
 
 async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played> {
   const checks = withBattleChecks(lesson, createTableModel(lesson), PROTECTED);
   const { model } = checks;
   const seen = new Set<string>();
+  const shownHidden: string[] = [];
   const hands = new Map<string, [number, number]>();
   const handsNow = (): [number, number] => [hand(model, LEARNER).length, hand(model, OPPONENT).length];
   let caught = false;
@@ -273,14 +278,20 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
     ...more,
     onOutput: (o) => {
       checks.see(o);
-      // The card preview never shows a card the learner cannot see. Christian
-      // Martyr is the one exception: it is never drawn, and turn 3 shows it.
+      // The card preview never shows a card the learner cannot see, except
+      // where the line itself names it, so the preview gives nothing more
+      // away: Christian Martyr, never drawn (turn 3), and Make Bricks in
+      // their hand (the reveal on turn 3, and turn 5's brigade line).
       const preview = o.tutor?.preview;
       if (preview) {
         const shownCard = at(model, preview);
         expect(shownCard, `${o.stepId}: ${preview.name}`).toBeDefined();
-        if (preview.name !== 'Christian Martyr') expect(shownCard.zone, `${o.stepId}: ${preview.name}`).not.toBe('deck');
-        if (shownCard.ownerSeat === OPPONENT) expect(shownCard.zone, `${o.stepId}: ${preview.name}`).not.toBe('hand');
+        const named = SHOWN_HIDDEN[preview.name] === shownCard.zone && (o.tutor?.text ?? '').includes(preview.name);
+        if (!named) {
+          expect(shownCard.zone, `${o.stepId}: ${preview.name}`).not.toBe('deck');
+          if (shownCard.ownerSeat === OPPONENT) expect(shownCard.zone, `${o.stepId}: ${preview.name}`).not.toBe('hand');
+        }
+        if (named) shownHidden.push(`${o.stepId}: ${preview.name}`);
       }
       if (o.highlight?.kind === 'battleTotals') {
         expect(model.snapshot().battleState, o.stepId ?? '').toBe('active');
@@ -563,7 +574,7 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
       if (id === 'done') hands.set('end', handsNow());
     },
   });
-  return { ...result, checks, model, hands, afterCatch, afterTrap };
+  return { ...result, checks, model, hands, afterCatch, afterTrap, shownHidden };
 }
 
 /** Every route each branch took, across the whole play, the forgotten ones included. */
@@ -572,9 +583,17 @@ const routesTaken = (trace: RunnerOutput[]) => trace.flatMap((o) => Object.entri
 describe('Protect lesson: the whole script', () => {
   for (const plan of PLANS) {
     it(`plays to the end: ${plan.name}`, async () => {
-      const { out, trace, checks, model, hands, afterCatch, afterTrap } = await play(plan);
+      const { out, trace, checks, model, hands, afterCatch, afterTrap, shownHidden } = await play(plan);
 
       expect(checks.problems).toEqual([]);
+      // A hidden card is shown only by a line that names it: Christian Martyr
+      // once, and Make Bricks at the reveal and, with Shields of Gold alone,
+      // beside the brigade line on turn 5.
+      expect([...new Set(shownHidden)]).toEqual([
+        't3-protected: Christian Martyr',
+        't3-reveal: Make Bricks',
+        ...(plan.how === 'shields-abishai' ? ['t5-shields-pass: Make Bricks'] : []),
+      ]);
       expect(out.status).toBe('complete');
       expect(out.progress.routes).toEqual(routesFor(plan));
       expect(shown(trace)).toEqual(stepsFor(plan));
