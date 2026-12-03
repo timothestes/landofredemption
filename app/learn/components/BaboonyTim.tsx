@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import BaboonyTimEyes from './BaboonyTimEyes';
-import { LOOK_FROM, eyesFor, gazeOffset } from './baboonyTimGaze';
+import BaboonyTimTongue from './BaboonyTimTongue';
+import { eyesFor, pupilOffsets } from './baboonyTimGaze';
+import { FACE_MS, FUNNY_FACE, SULK_MS, UNTEASED, tap } from './baboonyTimTease';
 import {
   FRAME_SIZE,
   POINTING_FRAME,
@@ -56,6 +58,11 @@ export interface BaboonyTimProps {
    * faces whose eyes are measured (see eyesFor).
    */
   followPointer?: boolean;
+  /**
+   * A tap pulls a funny face instead of the wiggle, and a run of taps makes
+   * him sad until he is left alone (see baboonyTimTease). Full body only.
+   */
+  playful?: boolean;
   /** A one-off move. It plays when he appears, and again whenever this or `gestureKey` changes. */
   gesture?: TimGesture;
   gestureKey?: string | number;
@@ -87,6 +94,7 @@ export default function BaboonyTim({
   mouthOpen: holdMouthOpen = false,
   pointing = false,
   followPointer = false,
+  playful = false,
   gesture,
   gestureKey,
   variant = 'body',
@@ -168,6 +176,47 @@ export default function BaboonyTim({
     return () => move?.cancel();
   }, [moving, gesture, gestureKey]);
 
+  const teasing = useRef(UNTEASED);
+  const [pullingFace, setPullingFace] = useState(false);
+  const [sulking, setSulking] = useState(false);
+  const faceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const sulkTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(
+    () => () => {
+      clearTimeout(faceTimer.current);
+      clearTimeout(sulkTimer.current);
+    },
+    [],
+  );
+
+  // A tap on him gets a wiggle, or with `playful` a face. He is not a control: it does nothing else.
+  const onTap = () => {
+    const el = gestureRef.current;
+    if (!playful || variant !== 'body') {
+      play(el, GESTURES.wiggle);
+      return;
+    }
+    const { now, reaction } = tap(teasing.current, performance.now());
+    teasing.current = now;
+    clearTimeout(faceTimer.current);
+    if (reaction === 'face') {
+      setPullingFace(true);
+      play(el, GESTURES.raspberry);
+      faceTimer.current = setTimeout(() => setPullingFace(false), FACE_MS);
+      return;
+    }
+    setPullingFace(false);
+    setSulking(true);
+    play(el, reaction === 'sad' ? GESTURES.sigh : GESTURES.oops);
+    clearTimeout(sulkTimer.current);
+    sulkTimer.current = setTimeout(() => {
+      teasing.current = UNTEASED;
+      setSulking(false);
+      play(gestureRef.current, GESTURES.pop);
+    }, SULK_MS);
+  };
+
   const follows = followPointer && moving && variant === 'body' && !flip;
   // Until a mouse has moved he looks as he is drawn: a phone never changes him.
   const [watching, setWatching] = useState(false);
@@ -177,21 +226,21 @@ export default function BaboonyTim({
     const look = (e: PointerEvent) => {
       const el = gestureRef.current;
       if (!el || e.pointerType !== 'mouse') return;
-      const box = el.getBoundingClientRect();
-      const { x, y } = gazeOffset(
-        e.clientX - (box.left + box.width * LOOK_FROM.x),
-        e.clientY - (box.top + box.height * LOOK_FROM.y),
+      pupilOffsets(e.clientX, e.clientY, el.getBoundingClientRect()).forEach(({ x, y }, i) =>
+        el.style.setProperty(`--tim-gaze-${i}`, `translate(${x}px, ${y}px)`),
       );
-      el.style.setProperty('--tim-gaze', `translate(${x}px, ${y}px)`);
       setWatching(true);
     };
     window.addEventListener('pointermove', look);
     return () => window.removeEventListener('pointermove', look);
   }, [follows]);
 
+  const funny = pullingFace && !holdPointing;
   const src = holdPointing
     ? POINTING_FRAME
-    : pickFrame(frameSetFor(variant, mood), {
+    : funny
+      ? FUNNY_FACE
+      : pickFrame(frameSetFor(variant, sulking ? 'sad' : mood), {
         talking: speaking || (holdMouthOpen && animate),
         mouthOpen: (speaking && mouthOpen) || (holdMouthOpen && animate),
         eyesClosed: animate && eyesClosed,
@@ -206,8 +255,7 @@ export default function BaboonyTim({
     <span
       ref={gestureRef}
       className={className}
-      // A tap on him gets a wiggle. He is not a control: it does nothing else.
-      onClick={moving ? () => play(gestureRef.current, GESTURES.wiggle) : undefined}
+      onClick={moving ? onTap : undefined}
       style={{
         ...box,
         // No size given: the width comes from className, or the file's own size.
@@ -239,6 +287,7 @@ export default function BaboonyTim({
             }}
           />
           {eyes && <BaboonyTimEyes eyes={eyes} />}
+          {funny && <BaboonyTimTongue />}
         </span>
       </span>
     </span>

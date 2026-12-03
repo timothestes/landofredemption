@@ -80,3 +80,34 @@ export function gazeOffset(dx: number, dy: number): { x: number; y: number } {
   const turn = Math.min(1, distance / REACH);
   return { x: (dx / distance) * turn * TRAVEL.x, y: (dy / distance) * turn * TRAVEL.y };
 }
+
+/**
+ * The bridge of his glasses and the top of his nose, an oval around LOOK_FROM
+ * (its radii a share of the frame's width and height). With the pointer on it
+ * each eye turns in to look at it, and he goes cross-eyed.
+ */
+const BRIDGE = { ...LOOK_FROM, rx: 0.05, ry: 0.065 };
+/** How far each pupil turns in when he is cross-eyed, in drawing units: further than a gaze goes. */
+const CROSS = { x: 20, y: 8 };
+
+/**
+ * How far to move each pupil, in the order eyesFor lists the eyes (the
+ * viewer's left first), for a pointer at `x`, `y` on screen, with the frame
+ * drawn in `box`.
+ */
+export function pupilOffsets(
+  x: number,
+  y: number,
+  box: { left: number; top: number; width: number; height: number },
+): Array<{ x: number; y: number }> {
+  const across = (x - box.left) / box.width - BRIDGE.x;
+  const down = (y - box.top) / box.height - BRIDGE.y;
+  if ((across / BRIDGE.rx) ** 2 + (down / BRIDGE.ry) ** 2 <= 1) {
+    return [
+      { x: CROSS.x, y: CROSS.y },
+      { x: -CROSS.x, y: CROSS.y },
+    ];
+  }
+  const gaze = gazeOffset(across * box.width, down * box.height);
+  return [gaze, gaze];
+}

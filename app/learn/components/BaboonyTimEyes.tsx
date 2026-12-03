@@ -4,7 +4,8 @@ import { ART_SIZE, type Eye } from './baboonyTimGaze';
 /**
  * Eyes that move, laid over a drawing of BaboonyTim: each drawn pupil is painted
  * out with white and a new one drawn, both cut to what shows through the glasses.
- * The pupils sit where `--tim-gaze` (a CSS transform) on an ancestor puts them.
+ * Each pupil sits where a CSS transform on an ancestor puts it: `--tim-gaze-0`
+ * for the first eye, `--tim-gaze-1` for the second.
  */
 export default function BaboonyTimEyes({ eyes }: { eyes: Eye[] }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -21,7 +22,7 @@ export default function BaboonyTimEyes({ eyes }: { eyes: Eye[] }) {
             <polygon points={outline} />
           </clipPath>
           <polygon points={outline} fill="#fff" />
-          <g style={{ transform: 'var(--tim-gaze)' }}>
+          <g style={{ transform: `var(--tim-gaze-${i})` }}>
             <ellipse {...pupil} fill="#000" />
             <ellipse {...glint} fill="#fff" />
           </g>
