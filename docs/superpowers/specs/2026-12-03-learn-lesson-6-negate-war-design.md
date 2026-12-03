@@ -15,17 +15,18 @@ Tim, 2026-12-03, approved: "have the black enhancement negate and discard the go
 ## New cards (Beginnings, seeded as Forge drafts by the `beginnings-card` skill)
 | Card | Brigade, type | Numbers | Ability |
 |---|---|---|---|
-| (name: skill's pick) | Black EE | 2 / 2 | Negate and discard a Good Enhancement. |
-| (name: skill's pick) | Purple GE | 2 / 2 | Negate an Evil Enhancement. |
+| (name: skill's pick) | Black EE | 0 / 0 | Negate and discard a Good Enhancement. |
+| (name: skill's pick) | Purple GE | 0 / 0 | Negate an Evil Enhancement. |
 
 - Black, to match the Charioteers. Purple, to match Joab, Sibbechai and Abishai (the set's negating good enhancements, Jawbone of a Donkey and The Sword of Gideon, are gold).
-- My call: 2 / 2 each, the purple one a twin of The Sword of Gideon. The numbers work on every route (below), with no margin on the Shields way (12 beats 12, 11 doesn't beat 12): the tests pin both cards' numbers, and a Forge edit to either breaks that route. Names, art and any rewording are Tim's in the Forge, as always.
+- My call: 0 / 0 each (rules re-review, finding 1). The purple card is in hand at the choice: at 2 / 2 it would win the battle by numbers alone (Abishai 10 / 10, or a 6 / 6 with Shields 10 / 10, against 9 / 10), their card would negate it instead, and the war would never happen. At 0 / 0 it can't, and with no evil enhancement in battle yet it truthfully has nothing to negate. Their card at 0 / 0 keeps the war's numbers the ones the learner already knows (9 / 10). The tests pin both cards' numbers and texts, so a Forge edit to either breaks them loudly. Names, art and any rewording are Tim's in the Forge, as always.
 
 ## The deal (rules review, finding 1)
 A draw is three cards (p. 102), and turn 5's three (Abishai, Five Smooth Stones, Shields of Gold) are all needed. The purple card can't be in hand on turn 3 either: it would answer Make Bricks in Special Initiative and defuse the trap. So (my call):
 - **Shields of Gold moves to the opening hand, in Esau's Anger's place.** The purple card takes Shields' place in the turn 5 draw.
-  - Shields on turn 1 or 3 would make a second Royal Parade (on turn 3 it springs the same trap), so `t1-enhance`, `t3-enhance` and `t3-parade` answer it with "Save Shields of Gold for a later battle." That is the only change before turn 5.
-  - Esau's Anger goes, and with it the brown line on turns 2 and 4 ("Esau's Anger is brown, so it doesn't match the brigade of your gray blockers."). Shields tried on a gray blocker gets the existing good-enhancement answer.
+  - Shields on turn 1 or 3 would make a second Royal Parade (on turn 3 it springs the same trap), and it is a weapon, so it could be equipped in Preparation too (p. 128). Every learner step of turns 1 and 3 that takes a card answers it with "Save Shields of Gold for a later battle." (true wherever it would also work, as at `t3-parade`). That and the line below are the only changes before turn 5.
+  - Esau's Anger goes, and with it the brown line on turns 2 and 4 ("Esau's Anger is brown, so it doesn't match the brigade of your gray blockers."). Shields tried on a gray blocker gets its own copy of the existing answer: "An Evil Character can't use a good enhancement."
+- **The purple card on turn 5 before the war:** `t5-start` rings it among the three cards drawn (in Shields' place). `t5-to-battle` answers it with `IN_BATTLE`, `t5-attack` with `ATTACK_FIRST`, and `t5-goal` and `t5-short` with a true line: it negates an evil enhancement, and they haven't played one.
 - **Their black card takes Seventy Elders' place in their turn 2 draw** (the one draw with a spare card). It sits in their hand from then on, and no line says otherwise: black can't go on the pale green Egyptian Charioteers. The hand rules in the script's header comment and their tests are reworded to "the only evil enhancement that matches".
 
 ## Turn 5, new shape
@@ -36,18 +37,16 @@ A draw is three cards (p. 102), and turn 5's three (Abishai, Five Smooth Stones,
    - **Stones:** Five Smooth Stones is removing their last character: Special Initiative. They play the black enhancement: Stones is negated and discarded.
    - **Shields on Abishai (10 / 10 against 9 / 10, winning):** the initiative is theirs. They play it on Shields of Gold, negated and discarded. Abishai is 8 / 8 against 11 / 12.
 5. **Guided: negate their enhancement.** The learner plays the purple enhancement. It is the only card the step takes:
-   - On the Shields way, Five Smooth Stones gets a line that doesn't pretend it would fail (their card is spent, so it would win): it would work too, but this time answer their card.
-   - On the Stones way, Shields of Gold gets a line that it isn't enough (8 / 8 or 10 / 10 against 11 / 12).
-   - Their Sword gets its own line: it has no ability to negate.
+   - Five Smooth Stones (Shields way) and Shields of Gold (Stones way) get one line that doesn't pretend either would fail (with their card spent, Stones would win, and so would Shields on Abishai): "This time, answer [their card] first: negate it with [ours]."
    - Words: on the Stones way it is negating their negate. On the Shields way their card's negate did nothing (Shields of Gold has no ability, p. 58): it only discarded it, so the lines say ours undoes the discard.
    - Why their protection doesn't stop ours: the protection is on the Charioteers, not on their enhancement (p. 53). No line says "a negate isn't harm" (a negate targets the card too, p. 58).
-6. **The effect (script):** their enhancement is stamped Negated, and the good enhancement comes back from the discard pile into battle. A line says a negated card's numbers still count: theirs stays in the totals (11 / 12).
+6. **The effect (script):** their enhancement is stamped Negated, and the good enhancement comes back from the discard pile into battle.
 7. **Each way finishes.**
    - **Stones:** its discard comes back, so they get Special Initiative again ("Five Smooth Stones is discarding their last character again"), with nothing left to play. The learner discards the Charioteers (the Sword follows), as now.
-   - **Shields:** Abishai is 12 / 12 against 11 / 12, winning. They pass (Make Bricks doesn't match their black brigade), as now.
+   - **Shields:** Abishai is 10 / 10 against 9 / 10 again, winning. They pass (Make Bricks doesn't match their black brigade), as now.
 8. **Win, the soul, Son of God, outro:** unchanged, except that their negated enhancement is discarded with the battle on both ways (p. 94). The end screen adds the negate war to what was learned.
 
-Numbers check: Stones on a 6 / 6 is 8 / 6, after their negate 6 / 6 against 11 / 12, after ours 10 / 8 with the Charioteers gone. Shields on Abishai is 10 / 10 against 9 / 10, then 8 / 8 against 11 / 12, then 12 / 12 against 11 / 12.
+Numbers check (both new cards 0 / 0): Stones on a 6 / 6 is 8 / 6 against 9 / 10, after their negate 6 / 6, after ours 8 / 6 with the Charioteers gone. Shields on Abishai is 10 / 10 against 9 / 10, then 8 / 8, then 10 / 10 again. With their card spent, Stones (any Hero) or Shields on Abishai would also win, which is why the guardrail at our negate says "this time", not "won't work".
 
 ## Non-goals and anti-goals
 - No new engine features: `playEnhancement`, `setNote` (the Negated stamp), `discard` and `moveCard` into battle already exist.
