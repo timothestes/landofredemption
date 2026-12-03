@@ -83,6 +83,7 @@ import {
   LINE_ICONS,
   type Bubble,
   type CardRef,
+  type DoStep,
   type Lesson,
   type LessonCard,
   type LessonControl,
@@ -253,6 +254,7 @@ const egyptianCharioteers = theirs(EGYPTIAN_CHARIOTEERS);
 const makeBricks = theirs(MAKE_BRICKS);
 const philistineCharioteers = theirs(PHILISTINE_CHARIOTEERS);
 const sword = theirs(ISHBIBENOBS_SWORD);
+const ark = theirs(THE_ARK_IS_TAKEN);
 const christianMartyr = theirs(CHRISTIAN_MARTYR);
 const lostBoy = theirs(LOST_SOUL_LOST_BOY);
 const shepherds = theirs(LOST_SOUL_SHEPHERDS);
@@ -329,6 +331,37 @@ const SAVE_SHIELDS = { card: shields, line: 'Save Shields of Gold for a later ba
 // Jonathan's Arrows before the war it is for. On Abishai it would take both
 // sides out (11 / 9 against 9 / 10); kept, it answers their enhancement.
 const ARROWS_WAIT = { card: arrows, line: "Jonathan's Arrows negates an evil enhancement. Keep it for when they play one.", preview: arrows };
+// The other way past their protection, tried while their negate stands.
+const ANSWER_THEIRS = "This time, answer The Ark Is Taken first: negate it with Jonathan's Arrows.";
+
+/**
+ * Turn 5, either way of the negate war: the learner is losing, so the
+ * initiative is theirs again, and Jonathan's Arrows negates The Ark Is Taken.
+ * Their protection is on the Charioteers, not on their enhancement (p. 53).
+ * With their card spent, the other way would win too (Stones; Shields on
+ * Abishai), so the refusal says "this time", not "won't work". One step on
+ * each route, so each route's steps follow its branch.
+ */
+const negateTheirs = (id: string, route: 'stones' | 'shields'): DoStep => ({
+  id,
+  kind: 'do',
+  route: { branch: 't5-target', id: route },
+  bubble: tim('question', `Jonathan's Arrows ${GOOD_ENH} says: Negate an Evil Enhancement. Play it to negate The Ark Is Taken.`, atCard(arrows)),
+  allow: { moves: [played(arrows)] },
+  expect: [inBattle(arrows)],
+  notThatOne: [
+    "Play Jonathan's Arrows on your Hero: put it into battle with him.",
+    "Jonathan's Arrows is in your hand. Put it into battle to negate The Ark Is Taken.",
+  ],
+  notThisCard: [
+    { card: stones, line: ANSWER_THEIRS },
+    { card: shields, line: ANSWER_THEIRS },
+    { card: joab, line: SECOND_HERO },
+    { card: sibbechai, line: SECOND_HERO },
+    { card: abishai, line: SECOND_HERO },
+    KEEP_SON,
+  ],
+});
 const HELD_BY_THE_BIG_ONE = "Prison Keepers would've held Caleb: his strength 8 can't beat their toughness 12.";
 const HELD_BY_ARCHELAUS = "Herod Archelaus would've held him: Moses came alone.";
 const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
@@ -1298,13 +1331,24 @@ export const protectLesson: Lesson = {
       ],
     },
     {
+      // Harm before the choice, not after it (Tim, 12/03: said afterwards,
+      // about a way the learner may not have taken, it didn't land). Harm is
+      // an ability of the other alignment (p. 109); a protected card "may be
+      // targeted by the strength" (p. 52).
+      id: 't5-harm',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "Protected from harm means abilities on your cards can't touch them. Their numbers can still be beaten.", atTotals, philistineCharioteers),
+      ],
+    },
+    {
       // The goal, not a card. It ends when the learner is winning (Abishai
       // with Shields of Gold, 10 / 10 against 9 / 10), when Shields of Gold
       // leaves a 6 / 6 short (8 / 8: a nudge), or when Five Smooth Stones is
-      // played, whose target is a route of its own.
+      // played. Either way, their card answers it: the negate war.
       id: 't5-goal',
       kind: 'do',
-      bubble: tim('question', "You're losing, so it's your move. Find a way past their protection and win this battle.", undefined, philistineCharioteers),
+      bubble: tim('question', "You're losing, so it's your move. Find a way to win this battle.", undefined, philistineCharioteers),
       allow: { moves: [played(stones), played(shields)] },
       expect: [{
         type: 'anyOf',
@@ -1339,24 +1383,63 @@ export const protectLesson: Lesson = {
       notThisCard: [ARROWS_WAIT, KEEP_SON],
     },
     {
+      // Short, the learner has played Stones as well: the Stones way.
       id: 't5-target',
       kind: 'branch',
-      routes: [{ id: 'stones', when: inBattle(stones) }],
+      routes: [
+        { id: 'stones', when: inBattle(stones) },
+        { id: 'shields', when: inBattle(shields) },
+      ],
     },
-    // Five Smooth Stones is taking their last character, so they get Special
-    // Initiative (p. 122), with nothing that interrupts or negates. Then its
-    // target, as lesson 2's Dagger: the learner puts the Charioteers in the
-    // discard pile, regardless of their protection, and the Sword follows
-    // the card it was on. The Sword alone is a legal target in a real game;
-    // leaving it out keeps the routes to two.
+    // The negate war (Tim, 12/03: "have the black enhancement negate and
+    // discard the good enhancement so both battles would need the negate").
+    //
+    // Stones way: Five Smooth Stones is taking their last character, so they
+    // get Special Initiative (p. 122), and The Ark Is Taken negates it (and
+    // so both its effect and its ability) and discards it.
     {
-      id: 't5-stones-special',
+      id: 't5-stones-war',
       kind: 'opponent',
       route: { branch: 't5-target', id: 'stones' },
       banner: THEIR_ONE_CHANCE,
-      bubble: tim('happy', "Five Smooth Stones is about to discard their last character, so they get Special Initiative, but they don't play anything.", atBanner, stones),
+      bubble: tim('surprised', `Five Smooth Stones would discard their last character, so they get Special Initiative. They play The Ark Is Taken ${EVIL_ENH}.`, atCard(ark), ark),
+      actions: [{ type: 'playEnhancement', card: ark, on: philistineCharioteers }],
+    },
+    {
+      id: 't5-stones-negated',
+      kind: 'opponent',
+      route: { branch: 't5-target', id: 'stones' },
+      abilityEffect: true,
+      bubble: tim('sad', 'The Ark Is Taken negates Five Smooth Stones and discards it. Their Charioteers stay in battle.', atCard(philistineCharioteers), ark),
+      actions: [{ type: 'moveCard', card: stones, to: myDiscard }],
+    },
+    negateTheirs('t5-stones-negate', 'stones'),
+    // Negating their negate undoes it: the card it moved comes back to battle
+    // (p. 58), and Five Smooth Stones' discard reactivates (p. 6), which gives
+    // them Special Initiative again (p. 122). The stamp goes with the battle.
+    {
+      id: 't5-stones-back',
+      kind: 'opponent',
+      route: { branch: 't5-target', id: 'stones' },
+      abilityEffect: true,
+      bubble: tim('happy', 'The Ark Is Taken is negated, so its negate never happened. Five Smooth Stones comes back, and its discard goes on.', atCard(ark), stones),
+      actions: [
+        { type: 'setNote', card: ark, text: 'Negated' },
+        { type: 'moveCard', card: stones, to: myBattleSide },
+      ],
+    },
+    {
+      id: 't5-stones-again',
+      kind: 'opponent',
+      route: { branch: 't5-target', id: 'stones' },
+      banner: THEIR_ONE_CHANCE,
+      bubble: tim('happy', 'Five Smooth Stones is discarding their last character again. Special Initiative again, but they have nothing left.', atBanner, stones),
       actions: [],
     },
+    // Then Five Smooth Stones' target, as lesson 2's Dagger: the learner puts
+    // the Charioteers in the discard pile, regardless of their protection, and
+    // the Sword follows the card it was on. The Sword alone is a legal target
+    // in a real game; leaving it out keeps the routes to two.
     {
       id: 't5-stones-discard',
       kind: 'do',
@@ -1386,6 +1469,37 @@ export const protectLesson: Lesson = {
       abilityEffect: true,
       bubble: tim('happy', "Ishbibenob's Sword goes with them, to their discard pile.", atZone('discard', OPPONENT), sword),
       actions: [{ type: 'moveCard', card: sword, to: { zone: 'discard', seat: OPPONENT } }],
+    },
+    // Shields way: Abishai with Shields of Gold is 10 / 10 against 9 / 10,
+    // winning, so the initiative is theirs. Shields has no ability, so the
+    // negate does nothing to it (p. 58): The Ark Is Taken only discards it.
+    {
+      id: 't5-shields-war',
+      kind: 'opponent',
+      route: { branch: 't5-target', id: 'shields' },
+      bubble: tim('surprised', `Abishai's winning, so the initiative is theirs. They play The Ark Is Taken ${EVIL_ENH}.`, atCard(ark), ark),
+      actions: [{ type: 'playEnhancement', card: ark, on: philistineCharioteers }],
+    },
+    {
+      id: 't5-shields-discarded',
+      kind: 'opponent',
+      route: { branch: 't5-target', id: 'shields' },
+      abilityEffect: true,
+      bubble: tim('sad', "The Ark Is Taken discards Shields of Gold. Abishai's 8 / 8 again, and losing.", atTotals, ark),
+      actions: [{ type: 'moveCard', card: shields, to: myDiscard }],
+    },
+    negateTheirs('t5-shields-negate', 'shields'),
+    {
+      // 8 / 8 + Shields of Gold 2 / 2 + Jonathan's Arrows 3 / 1 is 13 / 11.
+      id: 't5-shields-back',
+      kind: 'opponent',
+      route: { branch: 't5-target', id: 'shields' },
+      abilityEffect: true,
+      bubble: tim('happy', 'The Ark Is Taken is negated, so its discard never happened. Shields of Gold is back: 13 / 11 against 9 / 10.', atTotals, shields),
+      actions: [
+        { type: 'setNote', card: ark, text: 'Negated' },
+        { type: 'moveCard', card: shields, to: myBattleSide },
+      ],
     },
     // Each route says its own way past first, then the other one, true for
     // that route. The numbers differ by route, so the lines name none.
@@ -1453,6 +1567,8 @@ export const protectLesson: Lesson = {
       bubble: tim('happy', 'They give up a Lost Soul. Three rescued, one to go!', atZone('land-of-redemption', LEARNER), widow),
       actions: [
         { type: 'discard', card: philistineCharioteers },
+        // Their negated card has nothing left to use it (p. 94).
+        { type: 'discard', card: ark },
         { type: 'chooseSoul', soul: widow },
       ],
     },
@@ -1507,7 +1623,7 @@ export const protectLesson: Lesson = {
       id: 'done',
       kind: 'complete',
       bubble: tim('happy', 'Four Lost Souls rescued. You won again!'),
-      learned: ['Protect', 'Banding past it', 'Harm', 'Regardless', 'Your own turn'],
+      learned: ['Protect', 'Banding', 'Harm', 'Regardless', 'Your own turn', 'Negate wars'],
     },
   ],
 };

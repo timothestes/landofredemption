@@ -78,6 +78,7 @@ const SHEPHERDS = 'Lost Soul "Shepherds" [I Samuel 25:7]';
 const WIDOW = 'Lost Soul "Widow" [I Kings 17:12]';
 const SHUT_DOOR = 'Lost Soul "Shut Door" [Luke 13:25]';
 const SWORD = "Ishbibenob's Sword";
+const ARK = 'The Ark Is Taken';
 /** The hidden cards a line may show in the preview when it names them, and where they lie hidden. */
 const SHOWN_HIDDEN: Record<string, string> = { 'Christian Martyr': 'deck', 'Make Bricks': 'hand', [SWORD]: 'hand' };
 const LEARNER_DECK_LEFT = ['Hushai', 'Eleazar', 'Benaiah'];
@@ -179,8 +180,10 @@ const T4_ROUTES: Record<Block4, string[]> = {
   small: ['t4-small-discard', 't4-small-lost', 't4-small-soul', 't4-small-held'],
   none: ['t4-none-soul', 't4-none-held'],
 };
-const T5 = ['t5-start', 't5-upkeep', 't5-preparation', 't5-to-battle', 't5-attack', 't5-block', 't5-numbers', 't5-goal'];
-const STONES = ['t5-stones-special', 't5-stones-discard', 't5-sword'];
+const T5 = ['t5-start', 't5-upkeep', 't5-preparation', 't5-to-battle', 't5-attack', 't5-block', 't5-numbers', 't5-harm', 't5-goal'];
+// The negate war, each way: their card, ours, and the way finishing.
+const STONES = ['t5-stones-war', 't5-stones-negated', 't5-stones-negate', 't5-stones-back', 't5-stones-again', 't5-stones-discard', 't5-sword'];
+const SHIELDS = ['t5-shields-war', 't5-shields-discarded', 't5-shields-negate', 't5-shields-back'];
 const HOW: Record<How, string[]> = {
   'stones-abishai': ['t5-how-stones-abishai'],
   'stones-six': ['t5-how-stones-six'],
@@ -196,7 +199,7 @@ function stepsFor(p: Plan): string[] {
     ...T2, ...T2_ROUTES[p.t2], 't2-end',
     ...T3, ...(p.trap ? trapSteps(p.t3.toLowerCase()) : []), ...T3_END,
     ...T4, ...T4_ROUTES[p.t4], 't4-end',
-    ...T5, ...(p.short ? ['t5-short'] : []), ...(usesStones(p) ? STONES : []), ...HOW[p.how], ...T5_END,
+    ...T5, ...(p.short ? ['t5-short'] : []), ...(usesStones(p) ? STONES : SHIELDS), ...HOW[p.how], ...T5_END,
   ];
 }
 
@@ -209,7 +212,7 @@ function routesFor(p: Plan): Record<string, string> {
     't3-order': 'main',
     't4-block': p.t4,
     't5-nudge': p.short ? 'short' : 'main',
-    't5-target': usesStones(p) ? 'stones' : 'main',
+    't5-target': usesStones(p) ? 'stones' : 'shields',
     't5-how': p.how,
   };
 }
@@ -229,10 +232,11 @@ function handsFor(p: Plan): Record<string, [number, number]> {
   // Turn 5 draws three. Abishai leaves the hand if he attacks or goes down;
   // one enhancement is played, or two when short; then Son of God.
   const abishaiOut = p.t5 === 'Abishai' || p.abishaiDown ? 1 : 0;
-  const end = t4 + 3 - abishaiOut - (p.short ? 2 : 1) - 1;
+  // Jonathan's Arrows is played in the negate war, on every route.
+  const end = t4 + 3 - abishaiOut - (p.short ? 2 : 1) - 1 - 1;
   // Hands Held Up is played on turn 4 against Agrippa and the big blocker.
   const theirs4 = p.t4 === 'agrippa' || p.t4 === 'big' ? 5 : 6;
-  return { t1: [t1, 7], t2: [t2, 7], t3: [t3, 6], t4: [t4, theirs4], end: [end, theirs4] };
+  return { t1: [t1, 7], t2: [t2, 7], t3: [t3, 6], t4: [t4, theirs4], end: [end, theirs4 - 1] };
 }
 
 /** Characters beaten by the numbers and discarded from a battle, in order. */
@@ -558,18 +562,50 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(totals(model)).toBe('8/8 v 9/10');
         expect(checks.initiative()).toEqual(losing(LEARNER));
       }
-      if (id === 't5-stones-special') {
+      // The negate war. Their card comes in Special Initiative (Stones) or
+      // with the initiative (Shields); ours undoes it, and the card it took comes back.
+      if (id === 't5-stones-war') {
         expect(at(model, mine('Five Smooth Stones')).zone).toBe('battle');
         expect(at(model, theirs('Philistine Charioteers')).zone).toBe('battle');
+        expect(at(model, theirs(ARK)).zone).toBe('hand');
+      }
+      if (id === 't5-shields-war') {
+        // "Abishai's winning, so the initiative is theirs."
+        expect(totals(model)).toBe('10/10 v 9/10');
+        expect(checks.initiative()).toEqual(losing(OPPONENT));
+        expect(at(model, theirs(ARK)).zone).toBe('hand');
+      }
+      if (id === 't5-stones-negate' || id === 't5-shields-negate') {
+        // Their card in battle, the one it took in the learner's discard pile, and the learner losing.
+        expect(at(model, theirs(ARK)).zone).toBe('battle');
+        expect(at(model, mine(usesStones(plan) ? 'Five Smooth Stones' : 'Shields of Gold')).zone).toBe('discard');
+        expect(checks.initiative()).toEqual(losing(LEARNER));
+        // "Abishai's 8 / 8 again, and losing."
+        if (!usesStones(plan)) expect(totals(model)).toBe('8/8 v 9/10');
+      }
+      if (id === 't5-stones-again') {
+        // "Five Smooth Stones comes back": in battle again, their card stamped.
+        expect(at(model, mine('Five Smooth Stones')).zone).toBe('battle');
+        expect(at(model, theirs(ARK)).note).toBe('Negated');
+      }
+      if (id === 't5-shields-pass') {
+        // "Shields of Gold is back: 13 / 11 against 9 / 10", and "They still hold Make Bricks".
+        expect(at(model, mine('Shields of Gold')).zone).toBe('battle');
+        expect(at(model, theirs(ARK)).note).toBe('Negated');
+        expect(totals(model)).toBe('13/11 v 9/10');
+        expect(checks.initiative()).toEqual(losing(OPPONENT));
+        expect(held(model, OPPONENT, 'EE')).toEqual(['Make Bricks']);
       }
       if (id === 't5-win') {
         if (usesStones(plan)) {
           // The Charioteers and their Sword are gone: nothing is left to block.
+          // Their negated card stays until the battle ends (p. 94).
           expect(namesIn(model, 'discard', OPPONENT)).toEqual(expect.arrayContaining(['Philistine Charioteers', SWORD]));
-          expect(model.cards().filter((c) => c.zone === 'battle' && c.ownerSeat === OPPONENT)).toEqual([]);
+          expect(model.cards().filter((c) => c.zone === 'battle' && c.ownerSeat === OPPONENT).map((c) => c.def.name)).toEqual([ARK]);
+          expect(at(model, theirs(ARK)).note).toBe('Negated');
         } else {
-          // Abishai with Shields of Gold, 10 / 10, beats their 9 / 10.
-          expect(totals(model)).toBe('10/10 v 9/10');
+          // Abishai with Shields of Gold and Jonathan's Arrows, 13 / 11, beats their 9 / 10.
+          expect(totals(model)).toBe('13/11 v 9/10');
           expect(checks.initiative()).toEqual(losing(OPPONENT));
         }
       }
@@ -580,6 +616,8 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         // their Sword end in their discard pile, the Sword on nothing.
         expect(namesIn(model, 'discard', OPPONENT)).toEqual(expect.arrayContaining(['Philistine Charioteers', SWORD]));
         expect(at(model, theirs(SWORD))).toMatchObject({ zone: 'discard', ownerSeat: OPPONENT, attachedTo: '' });
+        // Their negated card goes with the battle too, on both ways.
+        expect(at(model, theirs(ARK)).zone).toBe('discard');
       }
       if (id === 'done') hands.set('end', handsNow());
     },
@@ -682,7 +720,7 @@ describe('Protect lesson: the whole script', () => {
       't3-order': ['main', 'royal-parade-first-joab', 'royal-parade-first-sibbechai'],
       't4-block': ['agrippa', 'archelaus', 'big', 'none', 'small'],
       't5-nudge': ['main', 'short'],
-      't5-target': ['main', 'stones'],
+      't5-target': ['shields', 'stones'],
       't5-how': ['shields-abishai', 'stones-abishai', 'stones-six'],
     });
   });
@@ -920,6 +958,24 @@ describe('Protect lesson: a catch or a trap made again', () => {
   });
 });
 
+describe('Protect lesson: a reload in the negate war', () => {
+  // The saved position keeps turn 5's route, so the war finishes the way it began.
+  for (const plan of [MAIN, PLANS[6]]) {
+    it(`finishes after a reload at our negate: ${plan.how}`, async () => {
+      const checks = withBattleChecks(lesson, createTableModel(lesson), PROTECTED);
+      const negateAt = usesStones(plan) ? 't5-stones-negate' : 't5-shields-negate';
+      const negate = await playUntil(checks, plan, undefined, waitingAt(negateAt));
+      const game = { code: 'ABC234', gameId: '77' };
+      const resumed = resumeProgress(lesson, game, parseSavedPosition(JSON.stringify(toSavedPosition(lesson, game, negate.progress, 1000))));
+      expect(resumed?.routes['t5-target']).toBe(usesStones(plan) ? 'stones' : 'shields');
+      const rest = await playLesson(lesson, checks.model, { start: resumed!, choose: chooseFrom(chooseFor(plan), negateAt), onOutput: checks.see });
+      expect(rest.out.status).toBe('complete');
+      expect(rest.out.progress.routes).toEqual(routesFor(plan));
+      expect(checks.problems).toEqual([]);
+    });
+  }
+});
+
 describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
   /** Plays to `stepId`, with its gate open, on `plan`'s choices up to there. */
   async function reachedAt(stepId: string, plan: Plan = MAIN) {
@@ -1058,6 +1114,16 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     expect(t4.said('Sibbechai')).toBe('Heroes attack. Evil Characters block.');
     const agrippa = await reachedAt('t4-agrippa-discard', PLANS[4]);
     expect(agrippa.said('Herod Archelaus')).toBe('A second blocker needs a band ability to join.');
+  });
+
+  it('answers the other way past their protection while their card stands, on both ways', async () => {
+    const NOW = "This time, answer The Ark Is Taken first: negate it with Jonathan's Arrows.";
+    const stones = await reachedAt('t5-stones-negate');
+    expect(stones.out.gate.moves.map((m) => m.cardName)).toEqual(["Jonathan's Arrows"]);
+    expect(stones.said('Shields of Gold')).toBe(NOW);
+    const shields = await reachedAt('t5-shields-negate', PLANS[6]);
+    expect(shields.said('Five Smooth Stones')).toBe(NOW);
+    expect(shields.said('Son of God')).toBe('Keep Son of God for your winning soul.');
   });
 
   it('answers a try at Bravery of David or Son of God in Special Initiative, and lets Next go on', async () => {

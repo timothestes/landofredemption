@@ -404,11 +404,14 @@ describe('Protect lesson: the steps', () => {
       't2-small-held', 't2-none-held',
       't3-underdeck-joab', 't3-underdeck-sibbechai',
       't4-agrippa-held', 't4-big-held', 't4-small-held', 't4-none-held',
-      't5-sword', 't5-son-discarded',
+      // The negate war: their card's negate and discard, and ours undoing it.
+      't5-stones-negated', 't5-stones-back', 't5-sword', 't5-shields-discarded', 't5-shields-back',
+      't5-son-discarded',
     ]);
     for (const s of lesson.steps) {
       if (s.kind !== 'opponent' || !s.abilityEffect) continue;
-      for (const a of s.actions) expect(['moveCard', 'arrange', 'underdeck'], s.id).toContain(a.type);
+      // A Negated stamp is a card's effect too (lesson 2 stamps the same way).
+      for (const a of s.actions) expect(['moveCard', 'arrange', 'underdeck', 'setNote'], s.id).toContain(a.type);
     }
   });
 
@@ -459,8 +462,9 @@ describe('Protect lesson: the steps', () => {
       // A lone Moses counts as zero against Herod Archelaus.
       't4-archelaus-held': 'Protected from lone heroes',
       't4-archelaus-pass': 'Protected from lone heroes',
-      // Five Smooth Stones is taking their last character.
-      't5-stones-special': 'Special Initiative: Opponent',
+      // Five Smooth Stones is taking their last character, and again once their negate is negated.
+      't5-stones-war': 'Special Initiative: Opponent',
+      't5-stones-again': 'Special Initiative: Opponent',
       't5-stones-discard': 'Five Smooth Stones: you choose',
     });
     for (const [id, banner] of banners) expect(banner!.length, id).toBeLessThanOrEqual(30);
@@ -515,7 +519,7 @@ describe('Protect lesson: the steps', () => {
   it('end on a short list of what was covered', () => {
     const done = lesson.steps[lesson.steps.length - 1];
     if (done.kind !== 'complete') throw new Error('the last step is the end screen');
-    expect(done.learned).toEqual(['Protect', 'Banding past it', 'Harm', 'Regardless', 'Your own turn']);
+    expect(done.learned).toEqual(['Protect', 'Banding', 'Harm', 'Regardless', 'Your own turn', 'Negate wars']);
     expect(`You learned: ${done.learned.join(' · ')}`.length).toBeLessThanOrEqual(80);
   });
 });
@@ -620,7 +624,7 @@ describe('Protect lesson: branches and rewinds', () => {
       // Short, the learner then plays Stones too.
       't5-target': {
         choice: 't5-goal',
-        outcomes: { 'card 0:Five Smooth Stones': ['stones'], 'card 0:Shields of Gold': ['main', 'stones'] },
+        outcomes: { 'card 0:Five Smooth Stones': ['stones'], 'card 0:Shields of Gold': ['shields', 'stones'] },
       },
       't5-how': {
         choice: 't5-goal',
@@ -784,8 +788,18 @@ describe('Protect lesson: branches and rewinds', () => {
     expect(routeOf('t5-nudge', 'short')).toEqual(['t5-short']);
     expect(text('t5-short')).toBe('Still short: your strength 8 against their toughness 10. What else do you hold?');
     expect(doStep('t5-short').expect).toEqual([inBattle('Five Smooth Stones')]);
-    expect(branchOf('t5-target')).toEqual([{ id: 'stones', when: inBattle('Five Smooth Stones') }]);
-    expect(routeOf('t5-target', 'stones')).toEqual(['t5-stones-special', 't5-stones-discard', 't5-sword']);
+    expect(branchOf('t5-target')).toEqual([
+      { id: 'stones', when: inBattle('Five Smooth Stones') },
+      { id: 'shields', when: inBattle('Shields of Gold') },
+    ]);
+    // The negate war on both ways, around the one step that plays Jonathan's Arrows.
+    expect(routeOf('t5-target', 'stones')).toEqual(['t5-stones-war', 't5-stones-negated', 't5-stones-negate', 't5-stones-back', 't5-stones-again', 't5-stones-discard', 't5-sword']);
+    expect(routeOf('t5-target', 'shields')).toEqual(['t5-shields-war', 't5-shields-discarded', 't5-shields-negate', 't5-shields-back']);
+    // The same step on each way.
+    const { id: _s, route: _sr, ...stonesNegate } = doStep('t5-stones-negate');
+    const { id: _h, route: _hr, ...shieldsNegate } = doStep('t5-shields-negate');
+    expect(stonesNegate).toEqual(shieldsNegate);
+    expect(stonesNegate.allow.moves?.map((m) => m.card.name)).toEqual(["Jonathan's Arrows"]);
     const discard = doStep('t5-stones-discard');
     expect(discard.allow.moves?.map((m) => [m.card.seat, m.card.name, m.from.zone, m.to.zone, m.to.seat])).toEqual([
       [OPPONENT, 'Philistine Charioteers', 'battle', 'discard', OPPONENT],
@@ -804,7 +818,19 @@ describe('Protect lesson: branches and rewinds', () => {
     expect(text('t5-how-stones-abishai')).toBe("Five Smooth Stones works regardless of protect abilities. Shields of Gold would've worked too: protection from harm stops abilities, not strength.");
     expect(text('t5-how-stones-six')).toBe("Five Smooth Stones works regardless of protect abilities. Protection from harm doesn't stop strength. With Abishai, Shields of Gold alone would've won.");
     expect(text('t5-how-shields-abishai')).toBe("Protection from harm stops abilities, not numbers. Five Smooth Stones would've worked too: it says regardless of protect abilities.");
-    expect(text('t5-stones-special')).toMatch(/so they get Special Initiative, but they don't play anything\.$/);
+    // The war's lines (the totals they name are checked on every route by the whole-script test).
+    const EVIL = LINE_ICONS.evilEnhancement.char;
+    const GOOD = LINE_ICONS.goodEnhancement.char;
+    expect(text('t5-harm')).toBe("Protected from harm means abilities on your cards can't touch them. Their numbers can still be beaten.");
+    expect(text('t5-goal')).toBe("You're losing, so it's your move. Find a way to win this battle.");
+    expect(text('t5-stones-war')).toBe(`Five Smooth Stones would discard their last character, so they get Special Initiative. They play The Ark Is Taken ${EVIL}.`);
+    expect(text('t5-stones-negated')).toBe('The Ark Is Taken negates Five Smooth Stones and discards it. Their Charioteers stay in battle.');
+    expect(text('t5-shields-war')).toBe(`Abishai's winning, so the initiative is theirs. They play The Ark Is Taken ${EVIL}.`);
+    expect(text('t5-shields-discarded')).toBe("The Ark Is Taken discards Shields of Gold. Abishai's 8 / 8 again, and losing.");
+    expect(text('t5-stones-negate')).toBe(`Jonathan's Arrows ${GOOD} says: Negate an Evil Enhancement. Play it to negate The Ark Is Taken.`);
+    expect(text('t5-stones-back')).toBe('The Ark Is Taken is negated, so its negate never happened. Five Smooth Stones comes back, and its discard goes on.');
+    expect(text('t5-stones-again')).toBe('Five Smooth Stones is discarding their last character again. Special Initiative again, but they have nothing left.');
+    expect(text('t5-shields-back')).toBe('The Ark Is Taken is negated, so its discard never happened. Shields of Gold is back: 13 / 11 against 9 / 10.');
     expect(text('t5-shields-pass')).toBe("They still hold Make Bricks, but it doesn't match the brigade of their black Charioteers. They pass.");
   });
 
@@ -1076,6 +1102,13 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     // it would take both sides out (11 / 9 against 9 / 10); kept, it answers
     // their enhancement.
     const ARROWS_WAIT = "Jonathan's Arrows negates an evil enhancement. Keep it for when they play one.";
+    // While their card stands, the other way past their protection would win too: "this time", not "won't work".
+    const NOW = "This time, answer The Ark Is Taken first: negate it with Jonathan's Arrows.";
+    for (const id of ['t5-stones-negate', 't5-shields-negate']) {
+      expect(own(id, 'Five Smooth Stones'), id).toBe(NOW);
+      expect(own(id, 'Shields of Gold'), id).toBe(NOW);
+      expect(own(id, 'Son of God'), id).toBe(KEEP_SON);
+    }
     expect(own('t5-to-battle', "Jonathan's Arrows")).toBe("Keep Jonathan's Arrows in your hand for now. It negates an evil enhancement.");
     expect(own('t5-attack', "Jonathan's Arrows")).toBe('Attack with a Hero first, then play enhancements on him.');
     expect(own('t5-goal', "Jonathan's Arrows")).toBe(ARROWS_WAIT);
@@ -1164,7 +1197,7 @@ describe("Protect lesson: BaboonyTim's lines", () => {
   it('teach the two ways past protection from harm, and finish with Son of God', () => {
     expect(text('t5-start')).toContain("Their Charioteers carry an evil weapon, so in battle they're protected from harm.");
     expect(text('t5-numbers')).toBe("Their strength 9 beats your Hero's toughness, and his strength can't beat their toughness 10.");
-    expect(text('t5-goal')).toContain('Find a way past their protection');
+    expect(text('t5-goal')).toContain('Find a way to win this battle');
     expect(text('t5-soul')).toMatch(/Three rescued, one to go/);
     expect(text('t5-son-of-god')).toContain('Negate and rescue a Lost Soul.');
     expect(text('outro')).toContain('Next lesson: Fortresses, Artifacts and the Reserve. Good game!');
