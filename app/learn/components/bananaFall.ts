@@ -73,6 +73,11 @@ export function dropBanana(fromY: number, random: () => number = Math.random): B
   };
 }
 
+/** A banana let go straight over his head, so it is sure to bonk him. */
+export function dropOnHead(fromY: number, random: () => number = Math.random): Banana {
+  return { ...dropBanana(fromY, random), x: HEAD.x + (random() - 0.5) * 0.1, vx: 0 };
+}
+
 /** Where the banana is `dt` seconds on, and whether it bonked him on the head on the way. */
 export function stepBanana(was: Banana, dt: number): { banana: Banana; bonked: boolean } {
   let { x, y, vx, vy, angle, spin, grounded } = was;

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { FLOOR, HEAD, atRest, dropBanana, reachBelow, stepBanana, type Banana } from '../bananaFall';
+import { FLOOR, HEAD, atRest, dropBanana, dropOnHead, reachBelow, stepBanana, type Banana } from '../bananaFall';
 import { frameSetFor } from '../baboonyTimFrames';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../../../../public', import.meta.url));
@@ -57,6 +57,14 @@ describe('a falling banana', () => {
       let n = seed + 7;
       const random = () => ((n = (n * 16807) % 2147483647) / 2147483647);
       expect(atRest(fall(dropBanana(-1.5, random), 3).end)).toBe(true);
+    }
+  });
+
+  it('always bonks him when let go over his head, however high up', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      let n = seed + 3;
+      const random = () => ((n = (n * 16807) % 2147483647) / 2147483647);
+      for (const fromY of [-0.4, -3]) expect(fall(dropOnHead(fromY, random)).bonks).toBeGreaterThan(0);
     }
   });
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import BaboonyTim, { type TimGesture } from './components/BaboonyTim';
-import { BANANAS_PER_TAP, BANANAS_WHEN_ANGRY, CALM_MS, FACE_MS, UNTEASED, tap } from './components/baboonyTimTease';
+import { BANANAS_PER_TAP, CALM_MS, FACE_MS, FIRST_BANANAS, UNTEASED, tap } from './components/baboonyTimTease';
 import { useBananas } from './components/useBananas';
 
 /**
@@ -10,8 +10,9 @@ import { useBananas } from './components/useBananas';
  * the mouse, and with it between his eyes he goes cross-eyed. With the pointer
  * on one of the lesson buttons beside him he points at it, and when a button
  * is chosen he hops, mouth open, while the lesson's table loads. A tap on him
- * pulls a funny face; tap him again and again and he gets angry and bananas
- * rain down on him, until he is left alone for a few seconds.
+ * pulls a funny face; tap him again and again and bananas rain down on him,
+ * and he is angry from the first one that hits him until he is left alone for
+ * a few seconds.
  *
  * He finds the buttons himself: any button in the block of the page he sits
  * in (his parent element). The buttons need to know nothing about him.
@@ -55,7 +56,13 @@ export default function LearnMascot({ className }: { className?: string }) {
   const calmTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const layer = useRef<HTMLSpanElement | null>(null);
   const play = (gesture: TimGesture) => setMove((m) => ({ gesture, n: m.n + 1 }));
-  const bananas = useBananas(layer, () => play('jiggle'));
+  // The first banana to hit him makes him angry. Each one jiggles him.
+  const bananas = useBananas(layer, () => {
+    clearTimeout(faceTimer.current);
+    setPullingFace(false);
+    setAngry(true);
+    play('jiggle');
+  });
 
   useEffect(
     () => () => {
@@ -68,17 +75,17 @@ export default function LearnMascot({ className }: { className?: string }) {
   const onTap = () => {
     const { now, reaction } = tap(teasing.current, performance.now());
     teasing.current = now;
-    clearTimeout(faceTimer.current);
-    if (reaction === 'face') {
+    // Until a banana has hit him, every tap gets a face, even the one that brings them down.
+    if (!angry) {
+      clearTimeout(faceTimer.current);
       setPullingFace(true);
       play('raspberry');
       faceTimer.current = setTimeout(() => setPullingFace(false), FACE_MS);
-      return;
     }
-    setPullingFace(false);
-    setAngry(true);
-    if (reaction === 'angry') play('jiggle');
-    bananas.drop(reaction === 'angry' ? BANANAS_WHEN_ANGRY : BANANAS_PER_TAP);
+    if (reaction === 'face') return;
+    // The first of them comes down on his head, so they are sure to make him angry.
+    if (reaction === 'bananas') bananas.drop(FIRST_BANANAS, true);
+    else bananas.drop(BANANAS_PER_TAP);
     clearTimeout(calmTimer.current);
     calmTimer.current = setTimeout(() => {
       teasing.current = UNTEASED;
