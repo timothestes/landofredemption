@@ -103,7 +103,6 @@ import {
   CHRISTIAN_MARTYR,
   EGYPTIAN_CHARIOTEERS,
   ELEAZAR,
-  ESAUS_ANGER,
   FIVE_SMOOTH_STONES,
   GRAY_BLOCKER_BIG,
   GRAY_BLOCKER_SMALL,
@@ -114,6 +113,7 @@ import {
   ISHBIBENOBS_SWORD,
   JOAB,
   JOCHEBED,
+  JONATHANS_ARROWS,
   JOSHUA,
   LOST_SOUL_CAPTIVE,
   LOST_SOUL_LOST_BOY,
@@ -128,10 +128,10 @@ import {
   PHARAOH,
   PHILISTINE_CHARIOTEERS,
   ROYAL_PARADE,
-  SEVENTY_ELDERS,
   SHIELDS_OF_GOLD,
   SIBBECHAI,
   SON_OF_GOD_NEGATE,
+  THE_ARK_IS_TAKEN,
   ZIPPORAH,
 } from '../cards';
 
@@ -156,7 +156,11 @@ const OPPONENT: Seat = 1;
 //     with Hands Held Up he is 11, short of Prison Keepers' toughness 12.
 //     Moses (10, and 13 with Hands Held Up) comes in the turn 4 draw.
 //   - Turn 3: the Egyptian Charioteers are its only Evil Character, and Make
-//     Bricks its only evil enhancement; it held both since turn 2.
+//     Bricks its only evil enhancement that matches them; it held both since
+//     turn 2. The Ark Is Taken came with them, held for turn 5: it is black,
+//     so it can't go on the pale green Egyptian Charioteers.
+//   - The learner never holds Jonathan's Arrows before turn 5: on turn 3 it
+//     would answer Make Bricks in Special Initiative and spoil the trap.
 //   - Turn 4: the Philistine Charioteers and Ishbibenob's Sword come in its
 //     draw, with Moses; none of its Heroes can band.
 //   - Its Land of Bondage holds a soul at the start of turns 1 and 3, and two
@@ -167,14 +171,16 @@ const OPPONENT: Seat = 1;
 //   - Hands are eight or fewer at the end of each turn, both seats.
 
 const LEARNER_DECK: LessonCard[] = [
-  // The deal: two souls to the Land of Bondage, eight cards to hand. Esau's
-  // Anger has no use this game: nothing of the learner's is brown.
+  // The deal: two souls to the Land of Bondage, eight cards to hand. Shields
+  // of Gold waits in hand for turn 5 (the lines save it on turns 1 and 3), so
+  // that turn's draw has room for Jonathan's Arrows.
   LOST_SOUL_PRISONER, LOST_SOUL_CAPTIVE,
-  JOAB, SIBBECHAI, LOYALTY_OF_JONATHAN, ROYAL_PARADE, GRAY_BLOCKER_BIG, GRAY_BLOCKER_SMALL, SON_OF_GOD_NEGATE, ESAUS_ANGER,
+  JOAB, SIBBECHAI, LOYALTY_OF_JONATHAN, ROYAL_PARADE, GRAY_BLOCKER_BIG, GRAY_BLOCKER_SMALL, SON_OF_GOD_NEGATE, SHIELDS_OF_GOLD,
   // Turn 3: protection from harm, and two Herods for turn 4's block.
   BRAVERY_OF_DAVID, HEROD_ARCHELAUS, HEROD_AGRIPPA,
-  // Turn 5: two ways past the Charioteers' protection.
-  ABISHAI, FIVE_SMOOTH_STONES, SHIELDS_OF_GOLD,
+  // Turn 5: Abishai and Five Smooth Stones, with Shields of Gold the two ways
+  // past the Charioteers' protection, and Jonathan's Arrows for the negate war.
+  ABISHAI, FIVE_SMOOTH_STONES, JONATHANS_ARROWS,
   // Never drawn. They keep the deck from running out.
   HUSHAI, ELEAZAR, BENAIAH,
 ];
@@ -184,8 +190,9 @@ const OPPONENT_DECK: LessonCard[] = [
   // Heroes to put in their territory.
   LOST_SOUL_LOST_BOY,
   PHARAOH, CALEB, HANDS_HELD_UP, AARON, BEZALEL, MIRIAM, AHOLIAB, JOCHEBED,
-  // Turn 2: the Egyptian Charioteers and Make Bricks, held for turn 3.
-  EGYPTIAN_CHARIOTEERS, LOST_SOUL_SHEPHERDS, MAKE_BRICKS, SEVENTY_ELDERS,
+  // Turn 2: the Egyptian Charioteers and Make Bricks, held for turn 3, and
+  // The Ark Is Taken, held for turn 5's negate war.
+  EGYPTIAN_CHARIOTEERS, LOST_SOUL_SHEPHERDS, MAKE_BRICKS, THE_ARK_IS_TAKEN,
   // Turn 4: two souls for turn 5, Moses, and the black Charioteers with their Sword.
   LOST_SOUL_WIDOW, MOSES, LOST_SOUL_SHUT_DOOR, PHILISTINE_CHARIOTEERS, ISHBIBENOBS_SWORD,
   // Never drawn. Christian Martyr is shown in the preview on turn 3.
@@ -236,7 +243,7 @@ const smallBlocker = mine(GRAY_BLOCKER_SMALL);
 const archelaus = mine(HEROD_ARCHELAUS);
 const agrippa = mine(HEROD_AGRIPPA);
 const sonOfGod = mine(SON_OF_GOD_NEGATE);
-const esausAnger = mine(ESAUS_ANGER);
+const arrows = mine(JONATHANS_ARROWS);
 
 const pharaoh = theirs(PHARAOH);
 const caleb = theirs(CALEB);
@@ -314,8 +321,14 @@ const SECOND_HERO = 'A second Hero needs a band ability to join. Read your cards
 const NO_GOOD_ENHANCEMENT = { card: royalParade, line: "An Evil Character can't use a good enhancement." };
 const secondBlocker = (card: CardRef) => ({ card, line: 'A second blocker needs a band ability to join.' });
 const SECOND_BLOCKER = secondBlocker(bigBlocker);
-// The learner's one brown card, on a step where a gray blocker might want an enhancement.
-const NOT_GRAY = { card: esausAnger, line: "Esau's Anger is brown, so it doesn't match the brigade of your gray blockers." };
+// Shields of Gold is in hand from the deal: on a step where a gray blocker
+// might want an enhancement, and on turns 1 and 3, where it would be a second
+// Royal Parade (a weapon, it could be equipped in Preparation too).
+const SHIELDS_ON_A_BLOCKER = { card: shields, line: "An Evil Character can't use a good enhancement." };
+const SAVE_SHIELDS = { card: shields, line: 'Save Shields of Gold for a later battle.', preview: shields };
+// Jonathan's Arrows before the war it is for. On Abishai it would take both
+// sides out (11 / 9 against 9 / 10); kept, it answers their enhancement.
+const ARROWS_WAIT = { card: arrows, line: "Jonathan's Arrows negates an evil enhancement. Keep it for when they play one.", preview: arrows };
 const HELD_BY_THE_BIG_ONE = "Prison Keepers would've held Caleb: his strength 8 can't beat their toughness 12.";
 const HELD_BY_ARCHELAUS = "Herod Archelaus would've held him: Moses came alone.";
 const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
@@ -420,6 +433,7 @@ export const protectLesson: Lesson = {
         { card: sibbechai, line: NOT_YET },
         { card: bigBlocker, line: KEEP_THEM },
         { card: smallBlocker, line: KEEP_HIM },
+        SAVE_SHIELDS,
       ],
     },
     {
@@ -437,6 +451,7 @@ export const protectLesson: Lesson = {
       notThisCard: [
         { card: bigBlocker, line: HEROES_ATTACK },
         { card: smallBlocker, line: HEROES_ATTACK },
+        SAVE_SHIELDS,
         KEEP_SON,
       ],
     },
@@ -497,6 +512,7 @@ export const protectLesson: Lesson = {
       notThisCard: [
         { card: joab, line: 'A second Hero needs a band ability to join. Read your cards.' },
         { card: sibbechai, line: 'A second Hero needs a band ability to join. Read your cards.' },
+        SAVE_SHIELDS,
         KEEP_SON,
       ],
     },
@@ -539,7 +555,7 @@ export const protectLesson: Lesson = {
         'Bring your other Hero into battle, to band with the first.',
         'Loyalty of Jonathan lets your other purple Hero join. Put him into battle.',
       ],
-      notThisCard: [KEEP_SON],
+      notThisCard: [SAVE_SHIELDS, KEEP_SON],
     },
     {
       // From here the table's own banner is right again: 14 / 14 against 6 / 6.
@@ -623,7 +639,7 @@ export const protectLesson: Lesson = {
       ],
       notThisCard: [
         NO_GOOD_ENHANCEMENT,
-        NOT_GRAY,
+        SHIELDS_ON_A_BLOCKER,
         { card: joab, line: HEROES_ATTACK },
         { card: sibbechai, line: HEROES_ATTACK },
         KEEP_SON,
@@ -665,7 +681,7 @@ export const protectLesson: Lesson = {
         "Roman Spearman's defeated. Take him out of the battle and put him in your discard pile.",
         "A defeated character goes to its owner's discard pile. Put Roman Spearman in yours.",
       ],
-      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, NOT_GRAY, KEEP_SON],
+      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, SHIELDS_ON_A_BLOCKER, KEEP_SON],
     },
     {
       id: 't2-small-lost',
@@ -675,7 +691,7 @@ export const protectLesson: Lesson = {
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Caleb won this battle. Choose Battle Lost.'],
-      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, NOT_GRAY, KEEP_SON],
+      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, SHIELDS_ON_A_BLOCKER, KEEP_SON],
     },
     {
       id: 't2-small-soul',
@@ -760,6 +776,7 @@ export const protectLesson: Lesson = {
         { card: royalParade, line: IN_BATTLE },
         { card: archelaus, line: KEEP_HIM },
         { card: agrippa, line: KEEP_HIM },
+        SAVE_SHIELDS,
         KEEP_SON,
       ],
     },
@@ -781,6 +798,7 @@ export const protectLesson: Lesson = {
         { card: smallBlocker, line: HEROES_ATTACK },
         { card: bravery, line: ATTACK_FIRST },
         { card: royalParade, line: ATTACK_FIRST },
+        SAVE_SHIELDS,
         KEEP_SON,
       ],
     },
@@ -818,6 +836,7 @@ export const protectLesson: Lesson = {
         { card: sibbechai, line: SECOND_HERO },
         { card: archelaus, line: HEROES_ATTACK },
         { card: agrippa, line: HEROES_ATTACK },
+        SAVE_SHIELDS,
         KEEP_SON,
       ],
     },
@@ -863,7 +882,7 @@ export const protectLesson: Lesson = {
         'Play Royal Parade on your Hero: put it into battle with him.',
         'Royal Parade is in your hand. Put it into battle with your Hero.',
       ],
-      notThisCard: [KEEP_SON],
+      notThisCard: [SAVE_SHIELDS, KEEP_SON],
     },
     {
       // Make Bricks would make them 8 / 12: 16 still beats 12, and 8 still
@@ -971,7 +990,7 @@ export const protectLesson: Lesson = {
         'Put an Evil Character into battle to block him, or choose Battle Lost.',
       ],
       notThisCard: [
-        NOT_GRAY,
+        SHIELDS_ON_A_BLOCKER,
         { card: joab, line: HEROES_ATTACK },
         { card: sibbechai, line: HEROES_ATTACK },
         KEEP_SON,
@@ -1047,7 +1066,7 @@ export const protectLesson: Lesson = {
         "Herod Agrippa's defeated. Take him out of the battle and put him in your discard pile.",
         "A defeated character goes to its owner's discard pile. Put Herod Agrippa in yours.",
       ],
-      notThisCard: [secondBlocker(archelaus), SECOND_BLOCKER, secondBlocker(smallBlocker), NOT_GRAY, KEEP_SON],
+      notThisCard: [secondBlocker(archelaus), SECOND_BLOCKER, secondBlocker(smallBlocker), SHIELDS_ON_A_BLOCKER, KEEP_SON],
     },
     {
       id: 't4-agrippa-lost',
@@ -1057,7 +1076,7 @@ export const protectLesson: Lesson = {
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Moses won this battle. Choose Battle Lost.'],
-      notThisCard: [secondBlocker(archelaus), SECOND_BLOCKER, secondBlocker(smallBlocker), NOT_GRAY, KEEP_SON],
+      notThisCard: [secondBlocker(archelaus), SECOND_BLOCKER, secondBlocker(smallBlocker), SHIELDS_ON_A_BLOCKER, KEEP_SON],
     },
     {
       // Their soul count after this differs by turn 2's route; the battle ending does not.
@@ -1098,7 +1117,7 @@ export const protectLesson: Lesson = {
         'Prison Keepers are defeated. Take them out of the battle and put them in your discard pile.',
         "A defeated character goes to its owner's discard pile. Put Prison Keepers in yours.",
       ],
-      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), secondBlocker(smallBlocker), NOT_GRAY, KEEP_SON],
+      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), secondBlocker(smallBlocker), SHIELDS_ON_A_BLOCKER, KEEP_SON],
     },
     {
       id: 't4-big-lost',
@@ -1108,7 +1127,7 @@ export const protectLesson: Lesson = {
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Moses won this battle. Choose Battle Lost.'],
-      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), secondBlocker(smallBlocker), NOT_GRAY, KEEP_SON],
+      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), secondBlocker(smallBlocker), SHIELDS_ON_A_BLOCKER, KEEP_SON],
     },
     {
       id: 't4-big-soul',
@@ -1139,7 +1158,7 @@ export const protectLesson: Lesson = {
         "Roman Spearman's defeated. Take him out of the battle and put him in your discard pile.",
         "A defeated character goes to its owner's discard pile. Put Roman Spearman in yours.",
       ],
-      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), SECOND_BLOCKER, NOT_GRAY, KEEP_SON],
+      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), SECOND_BLOCKER, SHIELDS_ON_A_BLOCKER, KEEP_SON],
     },
     {
       id: 't4-small-lost',
@@ -1149,7 +1168,7 @@ export const protectLesson: Lesson = {
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Moses won this battle. Choose Battle Lost.'],
-      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), SECOND_BLOCKER, NOT_GRAY, KEEP_SON],
+      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), SECOND_BLOCKER, SHIELDS_ON_A_BLOCKER, KEEP_SON],
     },
     {
       id: 't4-small-soul',
@@ -1199,7 +1218,7 @@ export const protectLesson: Lesson = {
       id: 't5-start',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Your turn. These are the three cards you drew.', atCards(abishai, stones, shields)),
+        tim('happy', 'Your turn. These are the three cards you drew.', atCards(abishai, stones, arrows)),
         tim('happy', "Their Charioteers carry an evil weapon, so in battle they're protected from harm.", atCards(philistineCharioteers, sword), philistineCharioteers),
       ],
     },
@@ -1235,6 +1254,7 @@ export const protectLesson: Lesson = {
         { card: abishai, line: NOT_YET },
         { card: shields, line: "Keep Shields of Gold in your hand this time. This battle's about getting past their protection." },
         { card: stones, line: IN_BATTLE },
+        { card: arrows, line: "Keep Jonathan's Arrows in your hand for now. It negates an evil enhancement.", preview: arrows },
         KEEP_SON,
       ],
     },
@@ -1256,6 +1276,7 @@ export const protectLesson: Lesson = {
         { card: smallBlocker, line: HEROES_ATTACK },
         { card: stones, line: ATTACK_FIRST },
         { card: shields, line: ATTACK_FIRST },
+        { card: arrows, line: ATTACK_FIRST },
         KEEP_SON,
       ],
     },
@@ -1297,6 +1318,7 @@ export const protectLesson: Lesson = {
         { card: joab, line: SECOND_HERO },
         { card: sibbechai, line: SECOND_HERO },
         { card: abishai, line: SECOND_HERO },
+        ARROWS_WAIT,
         KEEP_SON,
       ],
     },
@@ -1314,7 +1336,7 @@ export const protectLesson: Lesson = {
       allow: { moves: [played(stones)] },
       expect: [inBattle(stones)],
       notThatOne: ['Play another enhancement on your Hero.', 'Look at what you hold. Another enhancement goes into battle with your Hero.'],
-      notThisCard: [KEEP_SON],
+      notThisCard: [ARROWS_WAIT, KEEP_SON],
     },
     {
       id: 't5-target',

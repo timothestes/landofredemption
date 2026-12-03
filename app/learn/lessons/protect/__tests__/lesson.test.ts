@@ -147,8 +147,6 @@ describe('Protect lesson: its cards', () => {
       expect(card(name).type, name).toBe('Evil Character');
       expect(card(name).brigade, name).toBe('Gray');
     }
-    // "Esau's Anger is brown, so it doesn't match the brigade of your gray blockers."
-    expect(card("Esau's Anger")).toMatchObject({ type: 'EE', brigade: 'Brown' });
     // Make Bricks is pale green like the Egyptian Charioteers it is played on,
     // and doesn't match the black Philistine Charioteers on turn 5.
     expect(card('Make Bricks')).toMatchObject({ type: 'EE', brigade: 'Pale Green' });
@@ -185,7 +183,7 @@ describe('Protect lesson: its cards', () => {
     // The battles he explains by the numbers alone. No Hero of theirs can band (turn 4).
     for (const name of [
       'Joab', 'Abishai', 'Royal Parade', 'Shields of Gold', 'Prison Keepers', 'Roman Spearman', 'Caleb', 'Moses', 'Hands Held Up',
-      "Ishbibenob's Sword", "Esau's Anger", 'Aaron', 'Bezalel', 'Miriam', 'Aholiab', 'Jochebed', 'Seventy Elders',
+      "Ishbibenob's Sword", 'Aaron', 'Bezalel', 'Miriam', 'Aholiab', 'Jochebed',
     ]) {
       expect(ability(name), name).toBe('');
     }
@@ -222,7 +220,10 @@ describe('Protect lesson: the decks', () => {
   it('deal eight cards to each hand, the ones the first two turns need', () => {
     expect(lesson.seats.map((s) => s.handSize)).toEqual([8, 8]);
     const dealt = (seat: 0 | 1) => decks[seat].filter((c) => c.type !== 'Lost Soul').slice(0, 8).map((c) => c.name);
-    expect(dealt(LEARNER)).toEqual(['Joab', 'Sibbechai', 'Loyalty of Jonathan', 'Royal Parade', 'Prison Keepers', 'Roman Spearman', 'Son of God', "Esau's Anger"]);
+    // Shields of Gold waits in hand for turn 5: Jonathan's Arrows takes its
+    // place in that draw, and can't be in hand on turn 3, where it would
+    // answer Make Bricks in Special Initiative.
+    expect(dealt(LEARNER)).toEqual(['Joab', 'Sibbechai', 'Loyalty of Jonathan', 'Royal Parade', 'Prison Keepers', 'Roman Spearman', 'Son of God', 'Shields of Gold']);
     expect(dealt(OPPONENT)).toEqual(['Pharaoh, Hard Hearted', 'Caleb', 'Hands Held Up', 'Aaron', 'Bezalel', 'Miriam', 'Aholiab', 'Jochebed']);
     // The souls come up before the eighth card, so they land in the Land of Bondage.
     expect(decks[LEARNER].slice(0, 2).every((c) => c.type === 'Lost Soul')).toBe(true);
@@ -233,14 +234,15 @@ describe('Protect lesson: the decks', () => {
   it('draw what each turn needs, on every turn of the game', () => {
     const deckAt = (id: string, seat: 0 | 1) => scriptAt(lesson, ids.indexOf(id)).decks[seat].map((c) => c.name);
     // Turn 2: the Egyptian Charioteers and Make Bricks, with a soul among them.
-    expect(deckAt('t1-end-turn', OPPONENT).slice(0, 4)).toEqual(['Egyptian Charioteers', soul('Shepherds'), 'Make Bricks', 'Seventy Elders']);
+    // The Ark Is Taken waits in their hand for turn 5: black, it can't go on the pale green Egyptian Charioteers.
+    expect(deckAt('t1-end-turn', OPPONENT).slice(0, 4)).toEqual(['Egyptian Charioteers', soul('Shepherds'), 'Make Bricks', 'The Ark Is Taken']);
     // Turn 3: Bravery of David and the two Herods.
     expect(deckAt('t2-end', LEARNER).slice(0, 3)).toEqual(['Bravery of David', 'Herod Archelaus', 'Herod Agrippa']);
     // Turn 4: Moses, the Philistine Charioteers and their Sword, with two souls among them.
     expect(deckAt('t2-prepares', OPPONENT).slice(0, 5)).toEqual([soul('Widow'), 'Moses', soul('Shut Door'), 'Philistine Charioteers', "Ishbibenob's Sword"]);
-    // Turn 5: Abishai, Five Smooth Stones and Shields of Gold.
+    // Turn 5: Abishai, Five Smooth Stones and Jonathan's Arrows.
     const learnerAfterTurn3 = deckAt('t2-end', LEARNER).slice(3);
-    expect(learnerAfterTurn3.slice(0, 3)).toEqual(['Abishai', 'Five Smooth Stones', 'Shields of Gold']);
+    expect(learnerAfterTurn3.slice(0, 3)).toEqual(['Abishai', 'Five Smooth Stones', "Jonathan's Arrows"]);
     // Never drawn. Christian Martyr is there for turn 3's preview.
     expect(learnerAfterTurn3.slice(3)).toEqual(['Hushai', 'Eleazar', 'Benaiah']);
     expect(deckAt('t2-prepares', OPPONENT).slice(5)).toEqual(['Christian Martyr', 'Joshua', 'Zipporah']);
@@ -1043,7 +1045,8 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     const own = (id: string, name: string) => doStep(id).notThisCard?.find((n) => n.card.name === name)?.line;
     const KEEP_SON = 'Keep Son of God for your winning soul.';
     const KEEP_HIM = "Keep him in your hand, where they can't see him coming.";
-    const ESAU = "Esau's Anger is brown, so it doesn't match the brigade of your gray blockers.";
+    const NO_GOOD = "An Evil Character can't use a good enhancement.";
+    const SAVE_SHIELDS = 'Save Shields of Gold for a later battle.';
     const SECOND_BLOCKER = 'A second blocker needs a band ability to join.';
     // One card each, as lesson 5 has it. Prison Keepers are a crowd.
     expect(own('t1-to-battle', 'Prison Keepers')).toBe("Keep them in your hand, where your opponent can't see them coming.");
@@ -1060,10 +1063,23 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     expect(own('t2-small-discard', 'Prison Keepers')).toBe(SECOND_BLOCKER);
     expect(own('t2-small-lost', 'Prison Keepers')).toBe(SECOND_BLOCKER);
     expect(own('t2-small-lost', 'Royal Parade')).toBe("An Evil Character can't use a good enhancement.");
-    // Esau's Anger, wherever a gray blocker might want an enhancement.
+    // Shields of Gold, in hand from the deal, wherever a gray blocker might want an enhancement.
     for (const id of ['t2-blocker', 't2-small-discard', 't2-small-lost', 't4-blocker', 't4-agrippa-discard', 't4-agrippa-lost', 't4-big-discard', 't4-big-lost', 't4-small-discard', 't4-small-lost']) {
-      expect(own(id, "Esau's Anger"), id).toBe(ESAU);
+      expect(own(id, 'Shields of Gold'), id).toBe(NO_GOOD);
     }
+    // And on turns 1 and 3, where it would be a second Royal Parade (a weapon,
+    // it could be equipped in Preparation too): saved for turn 5.
+    for (const id of ['t1-to-battle', 't1-attack', 't1-enhance', 't1-band', 't3-to-battle', 't3-attack', 't3-enhance', 't3-parade']) {
+      expect(own(id, 'Shields of Gold'), id).toBe(SAVE_SHIELDS);
+    }
+    // Jonathan's Arrows, drawn on turn 5, before the war it is for. On Abishai
+    // it would take both sides out (11 / 9 against 9 / 10); kept, it answers
+    // their enhancement.
+    const ARROWS_WAIT = "Jonathan's Arrows negates an evil enhancement. Keep it for when they play one.";
+    expect(own('t5-to-battle', "Jonathan's Arrows")).toBe("Keep Jonathan's Arrows in your hand for now. It negates an evil enhancement.");
+    expect(own('t5-attack', "Jonathan's Arrows")).toBe('Attack with a Hero first, then play enhancements on him.');
+    expect(own('t5-goal', "Jonathan's Arrows")).toBe(ARROWS_WAIT);
+    expect(own('t5-short', "Jonathan's Arrows")).toBe(ARROWS_WAIT);
     // Turn 3, in Preparation: enhancements wait for the battle, the Herods for their turn.
     expect(own('t3-to-battle', 'Bravery of David')).toBe('Enhancements are played in battle.');
     expect(own('t3-to-battle', 'Herod Archelaus')).toBe(KEEP_HIM);

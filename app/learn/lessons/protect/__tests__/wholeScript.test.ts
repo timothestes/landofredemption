@@ -340,7 +340,7 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(hand(model, OPPONENT)).toHaveLength(8);
         expect(namesIn(model, 'land-of-bondage', LEARNER)).toEqual([PRISONER, CAPTIVE]);
         expect(namesIn(model, 'land-of-bondage', OPPONENT)).toEqual([LOST_BOY]);
-        expect(held(model, LEARNER, 'GE')).toEqual(['Loyalty of Jonathan', 'Royal Parade']);
+        expect(held(model, LEARNER, 'GE')).toEqual(['Loyalty of Jonathan', 'Royal Parade', 'Shields of Gold']);
         expect(held(model, LEARNER, 'Evil Character')).toEqual(['Prison Keepers', 'Roman Spearman']);
         // Turn 1: Pharaoh is their only Evil Character, and they hold no evil enhancement.
         expect(held(model, OPPONENT, 'Evil Character')).toEqual([PHARAOH]);
@@ -392,7 +392,7 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(namesIn(model, 'territory', OPPONENT)).toEqual(['Aaron', 'Bezalel']);
         expect(namesIn(model, 'land-of-bondage', OPPONENT)).toEqual([SHEPHERDS]);
         expect(held(model, OPPONENT, 'Evil Character')).toEqual(['Egyptian Charioteers']);
-        expect(held(model, OPPONENT, 'EE')).toEqual(['Make Bricks']);
+        expect(held(model, OPPONENT, 'EE')).toEqual(['Make Bricks', 'The Ark Is Taken']);
         expect(held(model, OPPONENT, 'GE')).toEqual(['Hands Held Up']);
         // Caleb is the biggest Hero they have, in hand or territory.
         const heroes = model.cards().filter((c) => c.ownerSeat === OPPONENT && (c.zone === 'hand' || c.zone === 'territory') && c.def.type === 'Hero');
@@ -430,9 +430,12 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
       }
       if (id === 't3-block') {
         // The Egyptian Charioteers are their only Evil Character that can
-        // block, and Make Bricks their only evil enhancement.
+        // block, and Make Bricks their only evil enhancement that matches them.
         expect(held(model, OPPONENT, 'Evil Character')).toEqual(['Egyptian Charioteers']);
-        expect(held(model, OPPONENT, 'EE')).toEqual(['Make Bricks']);
+        expect(held(model, OPPONENT, 'EE')).toEqual(['Make Bricks', 'The Ark Is Taken']);
+        // The Ark Is Taken, held for turn 5, is black: it can't go on the pale green Egyptian Charioteers.
+        const brigadeOf = (name: string) => lesson.seats[OPPONENT].deck.find((d) => d.name === name)!.brigade;
+        expect(brigadeOf('The Ark Is Taken')).not.toBe(brigadeOf('Egyptian Charioteers'));
         expect(model.cards().filter((c) => c.ownerSeat === OPPONENT && c.zone === 'territory' && c.def.type === 'Evil Character')).toEqual([]);
       }
       if (id === 't3-numbers') {
@@ -467,7 +470,7 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
       }
       if (id === 't3-reveal') {
         // "They held Make Bricks": in their hand still, on every route.
-        expect(held(model, OPPONENT, 'EE')).toEqual(['Make Bricks']);
+        expect(held(model, OPPONENT, 'EE')).toEqual(['Make Bricks', 'The Ark Is Taken']);
         expect(at(model, mine('Bravery of David')).zone).toBe('discard');
         expect(namesIn(model, 'land-of-redemption', LEARNER)).toEqual([LOST_BOY, SHEPHERDS]);
       }
@@ -482,7 +485,7 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
       if (id === 't4-prepares') {
         // In their hand for Preparation: the Philistine Charioteers and their Sword. Moses attacks.
         expect(held(model, OPPONENT, 'Evil Character')).toEqual(['Philistine Charioteers']);
-        expect(held(model, OPPONENT, 'EE')).toEqual([SWORD, 'Make Bricks'].sort());
+        expect(held(model, OPPONENT, 'EE')).toEqual([SWORD, 'Make Bricks', 'The Ark Is Taken'].sort());
         expect(held(model, OPPONENT, 'GE')).toEqual(['Hands Held Up']);
         expect(held(model, OPPONENT, 'Hero')).toContain('Moses');
         // None of their Heroes can band: "Moses is alone" holds.
@@ -538,7 +541,8 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         // Character in play or in hand, and Make Bricks doesn't match them.
         expect(held(model, OPPONENT, 'Evil Character')).toEqual([]);
         expect(model.cards().filter((c) => c.ownerSeat === OPPONENT && c.zone === 'territory' && c.def.type === 'Evil Character').map((c) => c.def.name)).toEqual(['Philistine Charioteers']);
-        expect(held(model, OPPONENT, 'EE')).toEqual(['Make Bricks']);
+        // The Ark Is Taken matches them: it is the one they play in the war.
+        expect(held(model, OPPONENT, 'EE')).toEqual(['Make Bricks', 'The Ark Is Taken']);
         const brigade = (name: string) => lesson.seats[OPPONENT].deck.find((d) => d.name === name)!.brigade;
         expect(brigade('Make Bricks')).not.toBe(brigade('Philistine Charioteers'));
         expect(namesIn(model, 'land-of-bondage', OPPONENT)).toEqual([WIDOW, SHUT_DOOR]);
@@ -650,7 +654,7 @@ describe('Protect lesson: the whole script', () => {
         expect(afterTrap).toEqual({
           hero: 'battle', royalParade: 'hand', makeBricks: 'hand', battle: 'active',
           inBattle: ['Egyptian Charioteers', plan.t3].sort(),
-          deck: ['Abishai', 'Five Smooth Stones', 'Shields of Gold', ...LEARNER_DECK_LEFT],
+          deck: ['Abishai', 'Five Smooth Stones', "Jonathan's Arrows", ...LEARNER_DECK_LEFT],
         });
       } else {
         expect(afterTrap).toBeNull();
@@ -1034,14 +1038,14 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     expect(t5.said('Son of God')).toBe('Keep Son of God for your winning soul.');
   });
 
-  it('answers a good enhancement on a blocker, a Hero as a blocker, a second blocker, and a brown enhancement, on their turns', async () => {
+  it('answers a good enhancement on a blocker, a Hero as a blocker, and a second blocker, on their turns', async () => {
     const block = await reachedAt('t2-blocker');
     expect(block.out.gate.moves.map((m) => m.cardName)).toEqual(['Prison Keepers', 'Roman Spearman']);
     expect(block.out.gate.controls).toEqual(['battle-lost']);
     expect(block.said('Royal Parade')).toBe("An Evil Character can't use a good enhancement.");
     expect(block.said('Joab')).toBe('Heroes attack. Evil Characters block.');
     expect(block.said('Son of God')).toBe('Keep Son of God for your winning soul.');
-    expect(block.said("Esau's Anger")).toBe("Esau's Anger is brown, so it doesn't match the brigade of your gray blockers.");
+    expect(block.said('Shields of Gold')).toBe("An Evil Character can't use a good enhancement.");
     const small = await reachedAt('t2-small-discard', PLANS[1]);
     expect(small.said('Prison Keepers')).toBe('A second blocker needs a band ability to join.');
     const lost = await reachedAt('t2-small-lost', PLANS[1]);
@@ -1050,7 +1054,7 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     const t4 = await reachedAt('t4-blocker');
     expect(t4.out.gate.moves.map((m) => m.cardName)).toEqual(['Herod Archelaus', 'Herod Agrippa', 'Prison Keepers', 'Roman Spearman']);
     expect(t4.out.gate.controls).toEqual(['battle-lost']);
-    expect(t4.said("Esau's Anger")).toBe("Esau's Anger is brown, so it doesn't match the brigade of your gray blockers.");
+    expect(t4.said('Shields of Gold')).toBe("An Evil Character can't use a good enhancement.");
     expect(t4.said('Sibbechai')).toBe('Heroes attack. Evil Characters block.');
     const agrippa = await reachedAt('t4-agrippa-discard', PLANS[4]);
     expect(agrippa.said('Herod Archelaus')).toBe('A second blocker needs a band ability to join.');
