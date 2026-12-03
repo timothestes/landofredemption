@@ -663,8 +663,22 @@ export function checkLostSoulAbilityLimit(
 }
 
 /**
+ * Cards the one-copy rules cover. Dominants, Lost Souls and the special
+ * exception cards have their own rules; tokens aren't deck cards.
+ */
+function isSingletonRuleCard(card: ResolvedCard): boolean {
+  return (
+    !isDominant(card) &&
+    !isLostSoul(card) &&
+    !isSpecialExceptionCard(card) &&
+    !card.type.toLowerCase().includes("token")
+  );
+}
+
+/**
  * Rule: t1-quantity-special-ability — Cards with a special ability are limited
- * to 1 per 50 cards in the main deck.
+ * to 1 per 50 cards in the main deck. Every printing of the card counts, with
+ * or without the ability.
  */
 export function checkSpecialAbilityLimit(
   mainDeckCards: ResolvedCard[],
@@ -677,14 +691,12 @@ export function checkSpecialAbilityLimit(
 
   for (const group of cardGroups) {
     // Skip Dominants and Lost Souls — they have their own rules
-    const applicableCards = group.cards.filter(
-      (c) =>
-        hasSpecialAbility(c) &&
-        !isDominant(c) &&
-        !isLostSoul(c) &&
-        !isSpecialExceptionCard(c)
-    );
-    if (applicableCards.length === 0) continue;
+    const counted = group.cards.filter(isSingletonRuleCard);
+    // A card with an ability on any printing is limited per 50; Deck Building
+    // Rules 2.0 says the presence of an ability doesn't make printings
+    // different cards, so a printing without one counts against the same cap.
+    if (!counted.some(hasSpecialAbility)) continue;
+    const applicableCards = counted;
 
     const totalQty = applicableCards.reduce((sum, c) => sum + c.quantity, 0);
     if (totalQty > maxCopies) {
@@ -786,8 +798,8 @@ export function checkCharacterAliasLimit(
 }
 
 /**
- * Rule: t1-quantity-vanilla — Vanilla single-brigade Heroes, Evil Characters,
- * and Enhancements are limited to 1 copy each.
+ * Rule: t1-quantity-vanilla — A card with no special ability on any printing
+ * is limited to 1 copy, whatever its type or brigade.
  *
  * Deck Construction & Format Specific Rules 2.0 (8/13/2026) made Type 1
  * singleton: "All other cards have a maximum of 1 of each in a deck", with only
@@ -795,6 +807,11 @@ export function checkCharacterAliasLimit(
  * under Deck Building Rules 1.3. Paragon shares this check and agrees — Paragon
  * Format Rules 1.2 p.3: "You may not include more than 1 copy of any card in
  * your deck."
+ *
+ * A group with an ability on any printing is counted by
+ * checkSpecialAbilityLimit instead, across all its printings. A group of
+ * multi-brigade cards over the limit is already reported by
+ * checkMultiBrigadeLimit.
  */
 export function checkVanillaLimit(
   _mainDeckCards: ResolvedCard[],
@@ -802,18 +819,16 @@ export function checkVanillaLimit(
   cardGroups: CardGroup[]
 ): DeckCheckIssue[] {
   const issues: DeckCheckIssue[] = [];
-  const vanillaTypes = new Set(["hero", "evil character", "enhancement"]);
 
   for (const group of cardGroups) {
-    const vanillaCards = group.cards.filter((c) => {
-      const typeLower = c.type.toLowerCase();
-      return (
-        vanillaTypes.has(typeLower) &&
-        !hasSpecialAbility(c) &&
-        isSingleBrigade(c)
-      );
-    });
+    const vanillaCards = group.cards.filter(isSingletonRuleCard);
     if (vanillaCards.length === 0) continue;
+    if (vanillaCards.some(hasSpecialAbility)) continue;
+
+    const multiQty = vanillaCards
+      .filter(isMultiBrigade)
+      .reduce((sum, c) => sum + c.quantity, 0);
+    if (multiQty > 1) continue;
 
     const totalQty = vanillaCards.reduce((sum, c) => sum + c.quantity, 0);
     if (totalQty > 1) {

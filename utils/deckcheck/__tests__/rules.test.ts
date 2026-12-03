@@ -1303,6 +1303,17 @@ describe("Rule: checkSpecialAbilityLimit (t1-quantity-special-ability)", () => {
     expect(checkSpecialAbilityLimit(mainDeck, [], [group])).toHaveLength(0);
   });
 
+  it("counts a printing without an ability against the same card's cap (Joab (L) + Joab (Promo))", () => {
+    const plain = makeCard({ name: "Joab (L)", type: "Hero", brigade: "Red", specialAbility: "", quantity: 1 });
+    const able = makeCard({ name: "Joab (Promo)", type: "Hero", brigade: "Red", specialAbility: "May band.", quantity: 1 });
+    const mainDeck = makeValidMainDeck(50, [plain, able]);
+    const issues = checkSpecialAbilityLimit(mainDeck, [], [makeGroup("Joab", [plain, able])]);
+    expect(issues).toHaveLength(1);
+    expect(issues[0].message).toContain('"Joab (L)" + "Joab (Promo)" count as the same card');
+    // A 100-card deck allows 2 of a card with an ability.
+    expect(checkSpecialAbilityLimit(makeValidMainDeck(100, [plain, able]), [], [makeGroup("Joab", [plain, able])])).toHaveLength(0);
+  });
+
   it("does not skip vanilla cards (no special ability)", () => {
     const card = makeCard({
       name: "Vanilla Hero",
@@ -1408,16 +1419,47 @@ describe("Rule: checkVanillaLimit (t1-quantity-vanilla)", () => {
     expect(checkVanillaLimit([], [], groups)).toHaveLength(0);
   });
 
-  it("does not apply to colorless vanilla cards", () => {
+  it("applies to colorless vanilla cards", () => {
     const card = makeCard({
       name: "Colorless Hero",
       type: "Hero",
       brigade: "Colorless",
       specialAbility: "",
-      quantity: 4,
+      quantity: 2,
     });
     const groups = [makeGroup("Colorless Hero", [card])];
-    expect(checkVanillaLimit([], [], groups)).toHaveLength(0);
+    expect(checkVanillaLimit([], [], groups)).toHaveLength(1);
+  });
+
+  it("applies to the catalog's GE and EE types", () => {
+    for (const type of ["GE", "EE"]) {
+      const card = makeCard({ name: `Vanilla ${type}`, type, brigade: "Purple", specialAbility: "", quantity: 2 });
+      expect(checkVanillaLimit([], [], [makeGroup(card.name, [card])])).toHaveLength(1);
+    }
+  });
+
+  it("counts two printings of one vanilla card together", () => {
+    const a = makeCard({ name: "Joab (L)", type: "Hero", brigade: "Red", specialAbility: "", quantity: 1 });
+    const b = makeCard({ name: "Joab (UL)", type: "Hero", brigade: "Red", specialAbility: "", quantity: 1 });
+    const issues = checkVanillaLimit([], [], [makeGroup("Joab", [a, b])]);
+    expect(issues).toHaveLength(1);
+    expect(issues[0].message).toContain("found 2");
+  });
+
+  it("leaves a group with an ability on any printing to the special-ability rule", () => {
+    const plain = makeCard({ name: "Joab (L)", type: "Hero", brigade: "Red", specialAbility: "", quantity: 1 });
+    const able = makeCard({ name: "Joab (Promo)", type: "Hero", brigade: "Red", specialAbility: "May band.", quantity: 1 });
+    expect(checkVanillaLimit([], [], [makeGroup("Joab", [plain, able])])).toHaveLength(0);
+  });
+
+  it("leaves multi-brigade cards over the limit to the multi-brigade rule", () => {
+    const card = makeCard({ name: "Multi Hero", type: "Hero", brigade: "Blue/Red", specialAbility: "", quantity: 2 });
+    expect(checkVanillaLimit([], [], [makeGroup("Multi Hero", [card])])).toHaveLength(0);
+  });
+
+  it("does not apply to tokens", () => {
+    const card = makeCard({ name: "Token", type: "Hero Token", brigade: "Blue", specialAbility: "", quantity: 3 });
+    expect(checkVanillaLimit([], [], [makeGroup("Token", [card])])).toHaveLength(0);
   });
 
   it("does not apply to Dominants", () => {
@@ -1431,16 +1473,16 @@ describe("Rule: checkVanillaLimit (t1-quantity-vanilla)", () => {
     expect(checkVanillaLimit([], [], groups)).toHaveLength(0);
   });
 
-  it("does not apply to Sites or Cities", () => {
+  it("applies to Sites (Fortress of Antonia (Wa) twice)", () => {
     const card = makeCard({
       name: "Test Site",
       type: "Site",
-      brigade: "Blue",
+      brigade: "Silver",
       specialAbility: "",
-      quantity: 4,
+      quantity: 2,
     });
     const groups = [makeGroup("Test Site", [card])];
-    expect(checkVanillaLimit([], [], groups)).toHaveLength(0);
+    expect(checkVanillaLimit([], [], groups)).toHaveLength(1);
   });
 });
 
