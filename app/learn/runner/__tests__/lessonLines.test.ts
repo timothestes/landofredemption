@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Lesson, TableCard, TableSnapshot } from '../../lessons/types';
-import { linesBefore, resolveLineTarget } from '../lessonLines';
+import type { Lesson, Step, TableCard, TableSnapshot } from '../../lessons/types';
+import { cheersAt, linesBefore, resolveLineTarget } from '../lessonLines';
 import { failLesson, nextBubble, noteMiss, startProgress, type LessonProgress } from '../lessonRunner';
 
 const samson = { seat: 0, name: 'Samson' } as const;
@@ -140,6 +140,66 @@ describe('linesBefore', () => {
     expect(linesBefore(routed, place('done', { which: 'b' })).map((l) => [l.stepIndex, l.stepId])).toEqual([
       [0, 'choose'], [4, 'b-say'], [4, 'b-say'], [5, 'main'],
     ]);
+  });
+});
+
+// A turn's goal kept up through its phase steps, word for word (lesson 6's
+// turns 3 and 5), then a choice whose line after it is a sad one.
+const goal = { text: 'Rescue a soul.', mood: 'question' } as const;
+const phaseStep = (id: string, phase: 'upkeep' | 'preparation'): Step =>
+  ({ id, kind: 'do', bubble: goal, allow: {}, expect: [{ type: 'phase', phase }], notThatOne: ['Go on.'] });
+const turns: Lesson = {
+  ...lesson,
+  steps: [
+    { id: 'turn', kind: 'say', bubbles: [{ text: 'Your turn.', mood: 'happy' }] },
+    phaseStep('upkeep', 'upkeep'),
+    phaseStep('preparation', 'preparation'),
+    {
+      id: 'attack',
+      kind: 'do',
+      bubble: { ...goal, pointAt: { kind: 'card', card: samson } },
+      allow: { moves: [{ card: samson, from: { zone: 'hand', seat: 0 }, to: { zone: 'battle', seat: 0 } }] },
+      expect: [{ type: 'cardInBattle', card: samson, side: 0 }],
+      notThatOne: ['Not that one.'],
+    },
+    { id: 'block', kind: 'opponent', bubble: { text: 'They block with Goliath.', mood: 'surprised' }, actions: [] },
+    { id: 'pick', kind: 'do', bubble: { text: 'Pick one.', mood: 'question' }, allow: {}, expect: [], notThatOne: [] },
+    { id: 'lost', kind: 'say', bubbles: [{ text: 'That one lost.', mood: 'sad' }, { text: 'Try the other.', mood: 'happy' }] },
+    { id: 'done', kind: 'complete', bubble: { text: 'Done.', mood: 'happy' }, learned: [] },
+  ],
+};
+
+describe('linesBefore, with a line said again', () => {
+  const lines = (progress: LessonProgress) => linesBefore(turns, progress).map((l) => [l.stepId, l.text]);
+
+  it('keeps a line said again word for word once, the last time it was said', () => {
+    expect(lines(at(4))).toEqual([['turn', 'Your turn.'], ['attack', 'Rescue a soul.']]);
+  });
+
+  it('leaves it out while it is still the line showing, so Back goes to the line before it', () => {
+    expect(lines(at(3))).toEqual([['turn', 'Your turn.']]);
+    expect(lines(at(2))).toEqual([['turn', 'Your turn.']]);
+    // A refusal is showing instead: the instruction is there to look back at.
+    expect(lines(noteMiss(at(3)))).toEqual([['turn', 'Your turn.'], ['preparation', 'Rescue a soul.']]);
+  });
+});
+
+describe('cheersAt', () => {
+  it('hops at the first line after the learner did what a do step asked', () => {
+    expect(cheersAt(turns, at(4))).toBe(true);
+  });
+
+  it('does not hop at the same words as that step\'s own line', () => {
+    expect(cheersAt(turns, at(2))).toBe(false);
+    expect(cheersAt(turns, at(3))).toBe(false);
+  });
+
+  it('does not hop at a sad line, or after anything but a do step, or past the first bubble', () => {
+    expect(cheersAt(turns, at(6))).toBe(false);
+    expect(cheersAt(turns, at(1))).toBe(false);
+    expect(cheersAt(turns, at(5))).toBe(false);
+    // The second bubble is a happy one, but it is not the first line after the move.
+    expect(cheersAt(turns, at(6, 1))).toBe(false);
   });
 });
 

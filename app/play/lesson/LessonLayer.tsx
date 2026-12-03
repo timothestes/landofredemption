@@ -27,7 +27,7 @@ import { preloadBaboonyTim } from '@/app/learn/components/baboonyTimFrames';
 import { HOLD_MAX_MS, STILL_MS, isCalm, mayShowLine, moveMade } from '@/app/learn/components/lineHold';
 import { dragWays, type Rect } from '@/app/learn/components/tutorBubblePlacement';
 import type { Lesson } from '@/app/learn/lessons/types';
-import { linesBefore, resolveLineTarget } from '@/app/learn/runner/lessonLines';
+import { cheersAt, linesBefore, resolveLineTarget } from '@/app/learn/runner/lessonLines';
 import { EMPTY_GATE, movesInSight, type LessonProgress, type ResolvedTarget, type RunnerOutput } from '@/app/learn/runner/lessonRunner';
 import {
   readSavedPosition,
@@ -37,7 +37,7 @@ import {
   writeSavedPosition,
   type SavedPosition,
 } from '@/app/learn/runner/lessonResume';
-import { stepApplies, stepAt, stepBefore } from '@/app/learn/runner/stepOrder';
+import { stepApplies, stepAt } from '@/app/learn/runner/stepOrder';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
 import { baseName } from '@/app/learn/runner/repeatedNames';
 import { lessonAfter, plannedAfter } from '@/app/learn/lessonList';
@@ -630,7 +630,6 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // says something new (a move was made, the opponent acted, a move was
   // refused), it is over.
   const stepIndex = drawn?.out.progress.stepIndex ?? 0;
-  const bubbleIndex = drawn?.out.progress.bubbleIndex ?? 0;
   const pastLines = lesson && drawn ? linesBefore(lesson, drawn.out.progress) : [];
   const [looking, setLooking] = useState<{ from: string; index: number } | null>(null);
   const look = looking && looking.from === drawnId && tutor && status !== 'stopped' ? looking : null;
@@ -831,8 +830,9 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const completeStep = lesson.steps.find((s) => s.kind === 'complete');
   // Tim shakes his head at a refused move, and hops at the first line after
   // the learner has done what a step asked (but not when that line is only
-  // being said again after a reload).
-  const justDid = !!drawn && !drawn.resumed && stepBefore(lesson, drawn.out.progress)?.kind === 'do' && bubbleIndex === 0;
+  // being said again after a reload, is a sad one, or says the same words as
+  // the step just done: see cheersAt).
+  const justDid = !!drawn && !drawn.resumed && cheersAt(lesson, drawn.out.progress);
   const reaction = drawn && drawn.lineKey !== 'line' ? 'oops' : justDid && status !== 'stopped' ? 'cheer' : undefined;
   // An opponent's line that stops for the learner shows Next once their cards
   // have landed. Until then the balloon keeps the button's room.
