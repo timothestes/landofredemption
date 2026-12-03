@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { BANANA_SIZE, BANANA_SRC, atRest, dropBanana, stepBanana, type Banana } from './bananaFall';
+import { BANANA_SIZE, BANANA_SRC, atRest, dropBanana, dropOnHead, stepBanana, type Banana } from './bananaFall';
 
 /** No more than this many at once: the oldest fades as another falls. */
 const MAX_BANANAS = 16;
@@ -16,9 +16,12 @@ interface Live {
 }
 
 export interface BananaShower {
-  /** Lets `count` bananas go from the top of the window, one after another. */
-  drop(count: number): void;
-  /** Fades out every banana. */
+  /**
+   * Lets `count` bananas go from the top of the window, one after another.
+   * With `firstOnHead`, the first is let go straight over his head.
+   */
+  drop(count: number, firstOnHead?: boolean): void;
+  /** Fades out every banana, and lets go of no more. */
   clear(): void;
 }
 
@@ -40,7 +43,7 @@ export function useBananas(layer: RefObject<HTMLElement | null>, onBonk: () => v
 
 function makeShower(getLayer: () => HTMLElement | null, onBonk: () => void) {
   let live: Live[] = [];
-  let due: number[] = [];
+  let due: { at: number; onHead: boolean }[] = [];
   let frame = 0;
   let lastAt = 0;
 
@@ -58,7 +61,7 @@ function makeShower(getLayer: () => HTMLElement | null, onBonk: () => void) {
     el.style.transform = `rotate(${banana.angle}deg)`;
   };
 
-  const spawn = (layer: HTMLElement) => {
+  const spawn = (layer: HTMLElement, onHead: boolean) => {
     // From just above the top of the window, wherever he is on the page.
     const size = layer.clientWidth || 1;
     const fromY = Math.min(-0.4, -layer.getBoundingClientRect().top / size - BANANA_SIZE);
@@ -74,7 +77,7 @@ function makeShower(getLayer: () => HTMLElement | null, onBonk: () => void) {
       userSelect: 'none',
       transition: `opacity ${FADE_MS}ms ease-out`,
     });
-    const b: Live = { banana: dropBanana(fromY), el, fading: false };
+    const b: Live = { banana: onHead ? dropOnHead(fromY) : dropBanana(fromY), el, fading: false };
     place(b);
     layer.appendChild(el);
     live.push(b);
@@ -91,9 +94,8 @@ function makeShower(getLayer: () => HTMLElement | null, onBonk: () => void) {
     // A tab in the background gets no frames: carry on from where it was, not from far away.
     const dt = Math.min(1 / 30, (now - lastAt) / 1000);
     lastAt = now;
-    while (due.length && due[0] <= now) {
-      due.shift();
-      spawn(layer);
+    while (due.length && due[0].at <= now) {
+      spawn(layer, due.shift()!.onHead);
     }
     for (const b of live) {
       if (atRest(b.banana)) continue;
@@ -108,16 +110,17 @@ function makeShower(getLayer: () => HTMLElement | null, onBonk: () => void) {
   };
 
   return {
-    drop(count: number) {
+    drop(count: number, firstOnHead = false) {
       const now = performance.now();
-      for (let i = 0; i < count; i++) due.push(now + i * STAGGER_MS);
-      due.sort((a, b) => a - b);
+      for (let i = 0; i < count; i++) due.push({ at: now + i * STAGGER_MS, onHead: firstOnHead && i === 0 });
+      due.sort((a, b) => a.at - b.at);
       if (!frame) {
         lastAt = now;
         frame = requestAnimationFrame(tick);
       }
     },
     clear() {
+      due = [];
       live.forEach(fade);
     },
     stop() {
