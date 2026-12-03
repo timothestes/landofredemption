@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import BaboonyTimEyes from './BaboonyTimEyes';
 import BaboonyTimTongue from './BaboonyTimTongue';
 import { eyesFor, pupilOffsets } from './baboonyTimGaze';
-import { FACE_MS, FUNNY_FACE, SULK_MS, UNTEASED, tap } from './baboonyTimTease';
+import { FUNNY_FACE } from './baboonyTimTease';
 import {
   FRAME_SIZE,
   POINTING_FRAME,
@@ -58,11 +58,10 @@ export interface BaboonyTimProps {
    * faces whose eyes are measured (see eyesFor).
    */
   followPointer?: boolean;
-  /**
-   * A tap pulls a funny face instead of the wiggle, and a run of taps makes
-   * him sad until he is left alone (see baboonyTimTease). Full body only.
-   */
-  playful?: boolean;
+  /** Holds a funny face, eyes screwed shut and tongue out (see FUNNY_FACE). Full body only. */
+  funnyFace?: boolean;
+  /** Called on a tap in place of the wiggle. Not with reduced motion, where a tap does nothing. */
+  onTap?: () => void;
   /** A one-off move. It plays when he appears, and again whenever this or `gestureKey` changes. */
   gesture?: TimGesture;
   gestureKey?: string | number;
@@ -94,7 +93,8 @@ export default function BaboonyTim({
   mouthOpen: holdMouthOpen = false,
   pointing = false,
   followPointer = false,
-  playful = false,
+  funnyFace = false,
+  onTap,
   gesture,
   gestureKey,
   variant = 'body',
@@ -176,47 +176,6 @@ export default function BaboonyTim({
     return () => move?.cancel();
   }, [moving, gesture, gestureKey]);
 
-  const teasing = useRef(UNTEASED);
-  const [pullingFace, setPullingFace] = useState(false);
-  const [sulking, setSulking] = useState(false);
-  const faceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const sulkTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(
-    () => () => {
-      clearTimeout(faceTimer.current);
-      clearTimeout(sulkTimer.current);
-    },
-    [],
-  );
-
-  // A tap on him gets a wiggle, or with `playful` a face. He is not a control: it does nothing else.
-  const onTap = () => {
-    const el = gestureRef.current;
-    if (!playful || variant !== 'body') {
-      play(el, GESTURES.wiggle);
-      return;
-    }
-    const { now, reaction } = tap(teasing.current, performance.now());
-    teasing.current = now;
-    clearTimeout(faceTimer.current);
-    if (reaction === 'face') {
-      setPullingFace(true);
-      play(el, GESTURES.raspberry);
-      faceTimer.current = setTimeout(() => setPullingFace(false), FACE_MS);
-      return;
-    }
-    setPullingFace(false);
-    setSulking(true);
-    play(el, reaction === 'sad' ? GESTURES.sigh : GESTURES.oops);
-    clearTimeout(sulkTimer.current);
-    sulkTimer.current = setTimeout(() => {
-      teasing.current = UNTEASED;
-      setSulking(false);
-      play(gestureRef.current, GESTURES.pop);
-    }, SULK_MS);
-  };
-
   const follows = followPointer && moving && variant === 'body' && !flip;
   // Until a mouse has moved he looks as he is drawn: a phone never changes him.
   const [watching, setWatching] = useState(false);
@@ -235,12 +194,12 @@ export default function BaboonyTim({
     return () => window.removeEventListener('pointermove', look);
   }, [follows]);
 
-  const funny = pullingFace && !holdPointing;
+  const funny = funnyFace && variant === 'body' && !holdPointing;
   const src = holdPointing
     ? POINTING_FRAME
     : funny
       ? FUNNY_FACE
-      : pickFrame(frameSetFor(variant, sulking ? 'sad' : mood), {
+      : pickFrame(frameSetFor(variant, mood), {
         talking: speaking || (holdMouthOpen && animate),
         mouthOpen: (speaking && mouthOpen) || (holdMouthOpen && animate),
         eyesClosed: animate && eyesClosed,
@@ -255,7 +214,8 @@ export default function BaboonyTim({
     <span
       ref={gestureRef}
       className={className}
-      onClick={moving ? onTap : undefined}
+      // A tap on him gets a wiggle, unless `onTap` says otherwise. He is not a control: it does nothing else.
+      onClick={moving ? (onTap ?? (() => play(gestureRef.current, GESTURES.wiggle))) : undefined}
       style={{
         ...box,
         // No size given: the width comes from className, or the file's own size.

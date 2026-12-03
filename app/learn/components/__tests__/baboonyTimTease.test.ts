@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { ART_SIZE } from '../baboonyTimGaze';
-import { FUNNY_FACE, RUN_GAP_MS, SAD_AT, TONGUE, UNTEASED, tap, type TapReaction, type Teasing } from '../baboonyTimTease';
+import { FUNNY_FACE, RUN_GAP_MS, ANGRY_AT, TONGUE, UNTEASED, tap, type TapReaction, type Teasing } from '../baboonyTimTease';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../../../../public', import.meta.url));
 
@@ -19,26 +19,26 @@ function taps(times: number[]): { reactions: TapReaction[]; last: Teasing } {
 }
 
 describe('tapping BaboonyTim', () => {
-  it('pulls a face at each tap, until enough taps in a run make him sad', () => {
-    const times = Array.from({ length: SAD_AT + 2 }, (_, i) => i * 500);
+  it('pulls a face at each tap, until enough taps in a run make him angry', () => {
+    const times = Array.from({ length: ANGRY_AT + 2 }, (_, i) => i * 500);
     const { reactions, last } = taps(times);
-    expect(reactions.slice(0, SAD_AT - 1)).toEqual(Array(SAD_AT - 1).fill('face'));
-    expect(reactions[SAD_AT - 1]).toBe('sad');
-    expect(reactions.slice(SAD_AT)).toEqual(['sulk', 'sulk']);
-    expect(last.sad).toBe(true);
+    expect(reactions.slice(0, ANGRY_AT - 1)).toEqual(Array(ANGRY_AT - 1).fill('face'));
+    expect(reactions[ANGRY_AT - 1]).toBe('angry');
+    expect(reactions.slice(ANGRY_AT)).toEqual(['again', 'again']);
+    expect(last.angry).toBe(true);
   });
 
-  it('starts a new run after a pause, so slow taps never make him sad', () => {
-    const times = Array.from({ length: SAD_AT * 2 }, (_, i) => i * (RUN_GAP_MS + 1));
+  it('starts a new run after a pause, so slow taps never make him angry', () => {
+    const times = Array.from({ length: ANGRY_AT * 2 }, (_, i) => i * (RUN_GAP_MS + 1));
     const { reactions, last } = taps(times);
     expect(reactions.every((r) => r === 'face')).toBe(true);
     expect(last.taps).toBe(1);
   });
 
-  it('stays sad through a pause in the tapping', () => {
-    const times = Array.from({ length: SAD_AT }, (_, i) => i * 500);
-    const { last } = taps([...times, times[SAD_AT - 1] + RUN_GAP_MS * 2]);
-    expect(last.sad).toBe(true);
+  it('stays angry through a pause in the tapping', () => {
+    const times = Array.from({ length: ANGRY_AT }, (_, i) => i * 500);
+    const { last } = taps([...times, times[ANGRY_AT - 1] + RUN_GAP_MS * 2]);
+    expect(last.angry).toBe(true);
   });
 });
 

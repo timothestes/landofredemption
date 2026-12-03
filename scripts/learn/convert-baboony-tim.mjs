@@ -55,6 +55,7 @@ const expression = (mood, file) => {
 expression('question', (e, m) => `exp_question/Eyes${e}_Mouth${m}.png`);
 expression('surprised', (e, m) => `exp_suprised/Suprised-Eyes${e}-Mouth${m}.png`);
 expression('sad', (e, m) => `exp_sad/Sad-Eyes${e}-Mouth${m}.png`);
+expression('angry', (e, m) => `exp_angry/Angry-Eyes${e}-Mouth${m}.png`);
 
 // Happy, his everyday face. In these file names the word is the eyes, 1 is
 // mouth open and 2 is mouth closed.
