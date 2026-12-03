@@ -55,6 +55,8 @@ type Block = 'big' | 'small' | 'none';
 
 interface Plan {
   name: string;
+  /** The Hero who attacks on turn 1. */
+  attacker: 'Joab' | 'Sibbechai';
   choose: PlayOptions['choose'];
   /** Royal Parade first, at the enhancement choice: the catch. */
   royalParadeFirst?: true;
@@ -64,6 +66,7 @@ interface Plan {
 const PLANS: Plan[] = [
   {
     name: 'Joab from the hand, Loyalty of Jonathan, and the big blocker',
+    attacker: 'Joab',
     choose: {
       // Straight on to Battle: both Heroes stay in hand.
       't1-to-battle': { control: 'phase-bar' },
@@ -76,6 +79,7 @@ const PLANS: Plan[] = [
   {
     // Both Heroes go in the territory first (the test learner's first moves).
     name: 'Sibbechai from the territory, Royal Parade caught and taken back, then Loyalty, and the small blocker',
+    attacker: 'Sibbechai',
     choose: {
       't1-attack': { card: mine('Sibbechai'), to: myBattle },
       't1-enhance': { card: mine('Loyalty of Jonathan'), to: myBattle },
@@ -86,12 +90,17 @@ const PLANS: Plan[] = [
   },
   {
     name: 'Joab from the territory, Loyalty of Jonathan, and no block',
+    attacker: 'Joab',
     choose: { 't2-blocker': { control: 'battle-lost' } },
     block: 'none',
   },
 ];
 
-const T1 = ['welcome', 't1-upkeep', 't1-preparation', 't1-territory', 't1-to-battle', 't1-attack', 't1-block', 't1-pharaoh', 't1-enhance'];
+const T1 = ['welcome', 't1-upkeep', 't1-preparation', 't1-territory', 't1-to-battle', 't1-attack', 't1-block', 't1-pharaoh'];
+/** The immune line: only when Sibbechai is the one in battle. */
+const IMMUNE = ['t1-sibbechai'];
+const IMMUNE_LINE = "Sibbechai's immune to giants. Immune means the same as protected, but Pharaoh isn't a giant.";
+const CHOICE = ['t1-enhance'];
 const CATCH = ['t1-catch-line', 't1-catch-back', 't1-enhance'];
 const T1_END = ['t1-band', 't1-band-numbers', 't1-win', 't1-soul', 't1-end-turn'];
 const T2 = ['t2-prepares', 't2-attack', 't2-blocker'];
@@ -168,6 +177,11 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}) {
         expect(held(model, OPPONENT, 'EE')).toEqual([]);
         expect(namesIn(model, 'territory', OPPONENT)).toEqual([]);
       }
+      if (id === 't1-sibbechai') {
+        // "Sibbechai's immune": said with him in battle, against Pharaoh, alone.
+        expect(at(model, mine('Sibbechai')).zone).toBe('battle');
+        expect(at(model, mine('Joab')).zone).not.toBe('battle');
+      }
       if (id === 't1-pharaoh') {
         expect(totals(model)).toBe('6/6 v 6/6');
         // Against Pharaoh a lone Hero's 6 counts as zero: the learner is losing.
@@ -241,8 +255,16 @@ describe('Protect lesson: the whole script, turns 1 and 2', () => {
 
       expect(checks.problems).toEqual([]);
       expect(out.status).toBe('complete');
-      expect(out.progress.routes).toEqual({ 't1-catch': 'main', 't2-block': plan.block });
-      expect(shown(trace)).toEqual([...T1, ...(plan.royalParadeFirst ? CATCH : []), ...T1_END, ...T2, ...T2_ROUTES[plan.block], 't2-end', 'done']);
+      const sibbechaiAttacks = plan.attacker === 'Sibbechai';
+      expect(out.progress.routes).toEqual({ 't1-immune': sibbechaiAttacks ? 'sibbechai' : 'main', 't1-catch': 'main', 't2-block': plan.block });
+      expect(shown(trace)).toEqual([
+        ...T1, ...(sibbechaiAttacks ? IMMUNE : []), ...CHOICE, ...(plan.royalParadeFirst ? CATCH : []),
+        ...T1_END, ...T2, ...T2_ROUTES[plan.block], 't2-end', 'done',
+      ]);
+      // The immune line is heard once with Sibbechai attacking, and never with Joab.
+      const immuneLines = trace.filter((t) => t.tutor?.text === IMMUNE_LINE && t.stepId === 't1-sibbechai');
+      expect(immuneLines.length > 0).toBe(sibbechaiAttacks);
+      expect(trace.some((t) => /immune|giant/i.test(t.tutor?.text ?? '') && t.stepId !== 't1-sibbechai')).toBe(false);
       // Nothing needed putting right but the cards the catch takes back.
       expect(trace.filter((t) => t.next.kind === 'repair' && t.stepId !== 't1-catch-back')).toEqual([]);
       expect(trace.some((t) => t.next.kind === 'repair')).toBe(!!plan.royalParadeFirst);

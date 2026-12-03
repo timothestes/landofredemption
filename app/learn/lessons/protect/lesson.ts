@@ -361,7 +361,24 @@ export const protectLesson: Lesson = {
       banner: PROTECTED_BANNER,
       bubbles: [
         tim('sad', "Pharaoh's protected from lone heroes. The numbers say 6, but against him a lone Hero's strength counts as zero.", atTotals, pharaoh),
-        // The one line on immune (the spec, item 1), and why it won't help here.
+      ],
+    },
+    {
+      // The one line on immune (the spec, item 1), said only with Sibbechai
+      // in battle, where "Pharaoh isn't a giant" answers what his card makes
+      // the learner wonder. With Joab attacking there are no giants to speak
+      // of, so nothing is said. The catch rewinds to the choice after this,
+      // so the line is never said twice.
+      id: 't1-immune',
+      kind: 'branch',
+      routes: [{ id: 'sibbechai', when: inBattle(sibbechai) }],
+    },
+    {
+      id: 't1-sibbechai',
+      kind: 'say',
+      route: { branch: 't1-immune', id: 'sibbechai' },
+      banner: PROTECTED_BANNER,
+      bubbles: [
         tim('happy', "Sibbechai's immune to giants. Immune means the same as protected, but Pharaoh isn't a giant.", atCard(sibbechai)),
       ],
     },

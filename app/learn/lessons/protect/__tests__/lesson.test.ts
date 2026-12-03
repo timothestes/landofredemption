@@ -340,7 +340,7 @@ describe('Protect lesson: the steps', () => {
   // protection. From Pharaoh's block until the band it would be wrong.
   it("override the battle banner from Pharaoh's block until the band, in a phone's width", () => {
     const banners = lesson.steps.filter((s) => s.banner !== undefined).map((s) => [s.id, s.banner]);
-    expect(banners.map(([id]) => id)).toEqual(['t1-block', 't1-pharaoh', 't1-enhance', 't1-catch-line', 't1-band']);
+    expect(banners.map(([id]) => id)).toEqual(['t1-block', 't1-pharaoh', 't1-sibbechai', 't1-enhance', 't1-catch-line', 't1-band']);
     for (const [id, banner] of banners) {
       expect(banner, id).toBe('Protected from lone heroes');
       expect(banner!.length, id).toBeLessThanOrEqual(30);
@@ -394,7 +394,7 @@ describe('Protect lesson: branches and rewinds', () => {
   const branches = lesson.steps.filter((s) => s.kind === 'branch');
 
   it("put a route's steps straight after its branch, each naming a real branch and route", () => {
-    expect(branches.map((b) => b.id)).toEqual(['t1-catch', 't2-block']);
+    expect(branches.map((b) => b.id)).toEqual(['t1-immune', 't1-catch', 't2-block']);
     lesson.steps.forEach((s, i) => {
       if (!s.route) return;
       const branch = lesson.steps.find((b) => b.id === s.route!.branch);
@@ -447,6 +447,35 @@ describe('Protect lesson: branches and rewinds', () => {
       const atRewind = scriptAt(lesson, i, { [s.route.branch]: s.route.id });
       expect(atRewind.decks, s.id).toEqual(scriptAt(lesson, ids.indexOf(s.to)).decks);
     });
+  });
+
+  // Immune is read off Sibbechai's card only when he is the one in battle,
+  // where "Pharaoh isn't a giant" answers a question the learner has. Joab's
+  // attacker hears nothing about giants. The catch rewinds to the choice
+  // after it, so the line is never said twice.
+  it('say the immune line only on the route where Sibbechai is in battle', () => {
+    expect(ids.slice(ids.indexOf('t1-pharaoh'), ids.indexOf('t1-enhance'))).toEqual(['t1-pharaoh', 't1-immune', 't1-sibbechai']);
+    const pharaohLine = step('t1-pharaoh');
+    if (pharaohLine.kind !== 'say') throw new Error('a say step');
+    expect(pharaohLine.bubbles.map((b) => b.text).join(' ')).not.toMatch(/immune|giant/i);
+    const branch = step('t1-immune');
+    if (branch.kind !== 'branch') throw new Error('a branch');
+    expect(branch.routes).toEqual([{ id: 'sibbechai', when: { type: 'cardInBattle', card: { seat: LEARNER, name: 'Sibbechai' }, side: LEARNER } }]);
+    const line = step('t1-sibbechai');
+    if (line.kind !== 'say') throw new Error('a say step');
+    expect(line.route).toEqual({ branch: 't1-immune', id: 'sibbechai' });
+    expect(line.bubbles).toEqual([
+      { text: "Sibbechai's immune to giants. Immune means the same as protected, but Pharaoh isn't a giant.", mood: 'happy', pointAt: { kind: 'card', card: { seat: LEARNER, name: 'Sibbechai' } }, preview: undefined },
+    ]);
+    // No other line mentions giants or immunity.
+    for (const s of lesson.steps) {
+      if (s.id === 't1-sibbechai') continue;
+      for (const l of linesOf(s)) expect(l, s.id).not.toMatch(/immune|giant/i);
+    }
+    // The catch's rewind lands after the immune line.
+    const back = step('t1-catch-back');
+    if (back.kind !== 'rewind') throw new Error('a rewind');
+    expect(ids.indexOf(back.to)).toBeGreaterThan(ids.indexOf('t1-sibbechai'));
   });
 
   // Turn 1's catch: Royal Parade lands, BaboonyTim says why it adds nothing
@@ -667,7 +696,7 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     expect(text('t1-territory')).toContain('Heroes can attack from your hand or your territory');
     expect(text('t1-attack')).toContain("let's rescue a soul");
     expect(text('t1-pharaoh')).toContain("Pharaoh's protected from lone heroes. The numbers say 6, but against him a lone Hero's strength counts as zero.");
-    expect(text('t1-pharaoh')).toContain('Immune means the same as protected');
+    expect(text('t1-sibbechai')).toContain('Immune means the same as protected');
     expect(text('t1-catch-line')).toContain("Royal Parade's strength 3 counts as zero too");
     expect(text('t1-catch-line')).toMatch(/keep Royal Parade for later/);
     expect(text('t1-band')).toContain('Loyalty of Jonathan says: Hero may band to a purple hero.');
