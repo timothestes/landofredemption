@@ -6,7 +6,7 @@ const press = (key: string, extra: Partial<ArrowKeyEvent> = {}): ArrowKeyEvent =
   key, repeat: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...extra,
 });
 const live = (extra: Partial<ArrowKeyState> = {}): ArrowKeyState => ({
-  canNext: true, canBack: true, inField: false, overlayOpen: false, toastActive: false, ...extra,
+  canNext: true, canBack: true, nextRestarts: false, inField: false, overlayOpen: false, toastActive: false, ...extra,
 });
 
 describe('lessonArrowKey', () => {
@@ -18,6 +18,13 @@ describe('lessonArrowKey', () => {
   it('does nothing when the button is not showing', () => {
     expect(lessonArrowKey(press('ArrowRight'), live({ canNext: false }))).toBeNull();
     expect(lessonArrowKey(press('ArrowLeft'), live({ canBack: false }))).toBeNull();
+  });
+
+  // A stopped lesson's Next reads Restart, and starts a new game where a
+  // reload would pick the old one up: that takes a click, not a key.
+  it('leaves Restart to a click, and Back still works', () => {
+    expect(lessonArrowKey(press('ArrowRight'), live({ nextRestarts: true }))).toBeNull();
+    expect(lessonArrowKey(press('ArrowLeft'), live({ nextRestarts: true }))).toBe('back');
   });
 
   it('one button missing leaves the other working', () => {

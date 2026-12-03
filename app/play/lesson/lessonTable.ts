@@ -47,8 +47,6 @@ export interface LessonTableSnapshot {
   turnNumber: number;
   phase: string;
   battleState: '' | 'active' | 'awaiting-soul';
-  /** The seat that attacked, while a battle is open. */
-  battleAttackerSeat?: LessonSeat;
   /** A card's width as a fraction of the battle zone's width, the value the
    *  table gives `battleSideOf`. 0 when the layout is not known. */
   battleCardRelW: number;
@@ -73,7 +71,7 @@ interface CardRowLike {
 }
 
 interface TableStateLike {
-  game?: { currentTurn: bigint; turnNumber: bigint; currentPhase: string; battleState: string; battleAttackerSeat: string } | undefined;
+  game?: { currentTurn: bigint; turnNumber: bigint; currentPhase: string; battleState: string } | undefined;
   myPlayer?: { id: bigint; seat: bigint } | undefined;
   opponentPlayer?: { id: bigint; seat: bigint } | undefined;
   myCards: Record<string, CardRowLike[]>;
@@ -143,7 +141,6 @@ export function readLessonTable(state: TableStateLike, battleCardRelW = 0): Less
     turnNumber: Number(game.turnNumber),
     phase: game.currentPhase,
     battleState,
-    ...(game.battleAttackerSeat === '0' ? { battleAttackerSeat: 0 as const } : game.battleAttackerSeat === '1' ? { battleAttackerSeat: 1 as const } : {}),
     battleCardRelW,
   };
 }

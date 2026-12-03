@@ -18,6 +18,9 @@ export interface ArrowKeyState {
   canNext: boolean;
   /** The Back button is showing. */
   canBack: boolean;
+  /** The Next button reads Restart (a stopped lesson): it starts a new game,
+   *  where a reload would resume, so the key leaves it to a click. */
+  nextRestarts: boolean;
   /** Focus is in an input, textarea, select or contenteditable element. */
   inField: boolean;
   /** A card menu, a window or modal, or a search window is open over the table. */
@@ -35,7 +38,7 @@ export function lessonArrowKey(event: ArrowKeyEvent, state: ArrowKeyState): 'nex
   if (event.repeat) return null;
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return null;
   if (state.inField || state.overlayOpen || state.toastActive) return null;
-  if (event.key === 'ArrowRight') return state.canNext ? 'next' : null;
+  if (event.key === 'ArrowRight') return state.canNext && !state.nextRestarts ? 'next' : null;
   return state.canBack ? 'back' : null;
 }
 

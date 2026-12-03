@@ -571,14 +571,15 @@ export default function TutorBubble({
   // The arrow keys press the same two buttons, through the same handlers.
   // Right is Next, Left is Back. The latest handlers are kept in a ref, so the
   // listener is put up once.
-  const keyRef = useRef({ handleNext, onNext, onBack });
-  keyRef.current = { handleNext, onNext, onBack };
+  const keyRef = useRef({ handleNext, onNext, onBack, nextLabel });
+  keyRef.current = { handleNext, onNext, onBack, nextLabel };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const { handleNext: next, onNext: canNext, onBack: back } = keyRef.current;
+      const { handleNext: next, onNext: canNext, onBack: back, nextLabel: label } = keyRef.current;
       const action = lessonArrowKey(e, {
         canNext: !!canNext,
         canBack: !!back,
+        nextRestarts: label === 'Restart',
         inField: isFieldTarget(e.target as HTMLElement | null),
         overlayOpen: document.querySelector(OVERLAY_SELECTOR) !== null,
         // The toast's own listener runs first and swallows its keys; this is
@@ -683,7 +684,7 @@ export default function TutorBubble({
     <button
       type="button"
       data-lesson-next
-      aria-keyshortcuts="ArrowRight"
+      aria-keyshortcuts={nextLabel === 'Restart' ? undefined : 'ArrowRight'}
       onClick={(e) => {
         e.stopPropagation();
         handleNext();

@@ -13,7 +13,8 @@
 // and a line of BaboonyTim's that the table does not bear out.
 
 import { describe, expect, it } from 'vitest';
-import { expectedDeck, findCard, noteMiss, runLesson, soulsRedeemed, type LessonProgress, type RunnerOutput } from '../../../runner/lessonRunner';
+import { judgeGatedCall, type GateTableView } from '@/app/play/lesson/lessonGate';
+import { expectedDeck, findCard, noteMiss, runLesson, soulsRedeemed, type LessonProgress, type MissReason, type RunnerOutput } from '../../../runner/lessonRunner';
 import { parseSavedPosition, resumeProgress, toSavedPosition } from '../../../runner/lessonResume';
 import { createTableModel, type TableModel } from '../../../runner/tableModel';
 import { battleLayoutProblems, initiative, losing, territoryRowProblems, withBattleChecks, type BattleChecks } from '../../../runner/__tests__/battleChecks';
@@ -932,6 +933,36 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     }
   });
 
+  // The phase bar tried on a step that expects no phase move, judged by the
+  // gate as the table would: "Finish the battle first" only while there is a
+  // battle to finish, and a move back called one.
+  it('says "Finish the battle first" only with a battle on, and calls a move back a move back', async () => {
+    const tried = ({ model, out, said }: Awaited<ReturnType<typeof reachedAt>>, to: string) => {
+      const view: GateTableView = {
+        findCard: (id) => model.snapshot().cards.find((c) => c.id === id),
+        seatOfPlayer: () => undefined,
+        mySeat: LEARNER,
+        battleAttackerSeat: '',
+        currentPhase: model.snapshot().phase,
+      };
+      const verdict = judgeGatedCall(out.gate, 'setPhase', [to], view);
+      const denied = verdict.allowed === false ? verdict.denied : null;
+      if (!denied) throw new Error(`setPhase ${to} was not refused`);
+      return said(undefined, denied.detail as MissReason);
+    };
+    // Turn 1 before any attack: Battle to Discard gets the step's own line.
+    const attack = await reachedAt('t1-attack');
+    expect(attack.model.snapshot().phase).toBe('battle');
+    expect(attack.model.cards().filter((c) => c.zone === 'battle')).toEqual([]);
+    expect(tried(attack, 'discard')).toBe('Put one of your Heroes into battle to attack.');
+    // With the battle on, the battle is what's left to do.
+    expect(tried(await reachedAt('t1-enhance'), 'discard')).toBe('Finish the battle first.');
+    // In Discard once the battle's over, the arrow back is a move back.
+    const end = await reachedAt('t1-end-turn');
+    expect(end.model.snapshot().phase).toBe('discard');
+    expect(tried(end, 'battle')).toBe('A turn only moves forward.');
+  });
+
   it('lets Heroes go in the territory in Preparation, and answers a try at anything else', async () => {
     const { out, said } = await reachedAt('t1-to-battle');
     expect(out.gate.phases).toEqual(['battle']);
@@ -1008,9 +1039,15 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
   });
 
   it('answers the Sword tried as the target of Five Smooth Stones', async () => {
-    const { out, said } = await reachedAt('t5-stones-discard');
+    const { model, out, said } = await reachedAt('t5-stones-discard');
     expect(out.gate.moves.map((m) => [m.cardName, m.to.map((z) => `${z.zone} ${z.seat}`)])).toEqual([['Philistine Charioteers', [`discard ${OPPONENT}`, `discard ${LEARNER}`]]]);
     expect(out.banner).toBe('Five Smooth Stones: you choose');
     expect(said(theirs(SWORD))).toBe('Discard the Charioteers, and their Sword goes with them.');
+    // The refusal names the Sword, so the preview shows it, not the step's Five Smooth Stones.
+    expect(out.tutor?.preview).toEqual(mine('Five Smooth Stones'));
+    const refused = runLesson(lesson, noteMiss(out.progress, at(model, theirs(SWORD)).id), model.snapshot()).tutor;
+    expect(refused?.preview).toEqual(theirs(SWORD));
+    // Any other refusal there keeps the step's own preview.
+    expect(runLesson(lesson, noteMiss(out.progress), model.snapshot()).tutor?.preview).toEqual(mine('Five Smooth Stones'));
   });
 });

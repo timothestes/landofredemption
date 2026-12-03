@@ -251,6 +251,14 @@ describe('the learner running their own phases', () => {
     expect(verdict(gate({ controls: [] }), 'preparation', 'draw')).toMatchObject({ detail: 'phase-not-now' });
   });
 
+  it('calls a move behind the current phase a move back, even where the step allows no phase move', () => {
+    expect(verdict(gate(), 'battle', 'discard')).toMatchObject({ detail: 'phase-back' });
+    expect(verdict(gate(), 'draw', 'preparation')).toMatchObject({ detail: 'phase-back' });
+    // Forward, or with no current phase known, it is still "not now".
+    expect(verdict(gate(), 'discard', 'battle')).toMatchObject({ detail: 'phase-not-now' });
+    expect(denied(judgeGatedCall(gate(), 'setPhase', ['draw'], view()))).toMatchObject({ detail: 'phase-not-now' });
+  });
+
   it('does not let the phase-bar control stand in for the allowed phase', () => {
     expect(verdict(gate({ phases: ['upkeep'], controls: ['phase-bar'] }), 'preparation', 'draw')).toMatchObject({ detail: 'phase-skip' });
   });

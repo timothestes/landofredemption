@@ -656,7 +656,7 @@ export const protectLesson: Lesson = {
       id: 't2-small-discard',
       kind: 'do',
       route: { branch: 't2-block', id: 'small' },
-      bubble: tim('question', "Caleb's strength 8 beats Roman Spearman's toughness 5, so he's defeated. Put him in your discard pile.", atCard(smallBlocker)),
+      bubble: tim('sad', "Caleb's strength 8 beats Roman Spearman's toughness 5, so he's defeated. Put him in your discard pile.", atCard(smallBlocker)),
       allow: { moves: [{ card: smallBlocker, from: myBattleSide, to: myDiscard }] },
       expect: [{ type: 'cardInZone', card: smallBlocker, zone: 'discard', seat: LEARNER }],
       notThatOne: [
@@ -669,7 +669,7 @@ export const protectLesson: Lesson = {
       id: 't2-small-lost',
       kind: 'do',
       route: { branch: 't2-block', id: 'small' },
-      bubble: tim('question', 'Caleb won this one. Choose Battle Lost.', atControl('battle-lost'), caleb),
+      bubble: tim('sad', 'Caleb won this one. Choose Battle Lost.', atControl('battle-lost'), caleb),
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Caleb won this battle. Choose Battle Lost.'],
@@ -679,7 +679,7 @@ export const protectLesson: Lesson = {
       id: 't2-small-soul',
       kind: 'do',
       route: { branch: 't2-block', id: 'small' },
-      bubble: tim('question', 'You lost this one, so you pick which Lost Soul to give up.', atControl('soul-chooser')),
+      bubble: tim('sad', 'You lost this one, so you pick which Lost Soul to give up.', atControl('soul-chooser')),
       allow: { controls: ['soul-chooser'] },
       expect: [{ type: 'souls', seat: OPPONENT, count: 1 }],
       notThatOne: SOUL_NOT,
@@ -697,7 +697,7 @@ export const protectLesson: Lesson = {
       id: 't2-none-soul',
       kind: 'do',
       route: { branch: 't2-block', id: 'none' },
-      bubble: tim('question', 'You let Caleb through, so you pick which Lost Soul to give up.', atControl('soul-chooser'), caleb),
+      bubble: tim('sad', 'You let Caleb through, so you pick which Lost Soul to give up.', atControl('soul-chooser'), caleb),
       allow: { controls: ['soul-chooser'] },
       expect: [{ type: 'souls', seat: OPPONENT, count: 1 }],
       notThatOne: SOUL_NOT,
@@ -892,13 +892,13 @@ export const protectLesson: Lesson = {
       // still in their hand on turn 5. "Cannot be prevented" is a modifier,
       // not a protect (Immune and Protect, Clarifications, p. 53), which
       // fits lesson 3, where it went through Jashobeam's Spear, a prevent.
-      // The first line shows Make Bricks, hidden in their hand: the line names
-      // it, so the preview gives nothing more away.
+      // Both lines show Make Bricks, hidden in their hand: each names it, so
+      // the preview gives nothing more away.
       id: 't3-reveal',
       kind: 'say',
       bubbles: [
         tim('happy', `They held Make Bricks ${EVIL_ENH}. Bravery of David kept it off your Hero.`, undefined, makeBricks),
-        tim('happy', "Make Bricks can't be prevented, but that only gets it past a prevent, not past protection.", undefined, bravery),
+        tim('happy', "Make Bricks can't be prevented, but that only gets it past a prevent, not past protection.", undefined, makeBricks),
       ],
     },
     {
@@ -1038,7 +1038,7 @@ export const protectLesson: Lesson = {
       id: 't4-agrippa-discard',
       kind: 'do',
       route: { branch: 't4-block', id: 'agrippa' },
-      bubble: tim('question', "Moses' strength 13 beats Agrippa's toughness 9, so he's defeated. Put him in your discard pile.", atCard(agrippa)),
+      bubble: tim('sad', "Moses' strength 13 beats Agrippa's toughness 9, so he's defeated. Put him in your discard pile.", atCard(agrippa)),
       allow: { moves: [{ card: agrippa, from: myBattleSide, to: myDiscard }] },
       expect: [{ type: 'cardInZone', card: agrippa, zone: 'discard', seat: LEARNER }],
       notThatOne: [
@@ -1051,7 +1051,7 @@ export const protectLesson: Lesson = {
       id: 't4-agrippa-lost',
       kind: 'do',
       route: { branch: 't4-block', id: 'agrippa' },
-      bubble: tim('question', 'Moses won this one. Choose Battle Lost.', atControl('battle-lost'), moses),
+      bubble: tim('sad', 'Moses won this one. Choose Battle Lost.', atControl('battle-lost'), moses),
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Moses won this battle. Choose Battle Lost.'],
@@ -1062,7 +1062,7 @@ export const protectLesson: Lesson = {
       id: 't4-agrippa-soul',
       kind: 'do',
       route: { branch: 't4-block', id: 'agrippa' },
-      bubble: tim('question', 'You lost this one, so you pick which Lost Soul to give up.', atControl('soul-chooser')),
+      bubble: tim('sad', 'You lost this one, so you pick which Lost Soul to give up.', atControl('soul-chooser')),
       allow: { controls: ['soul-chooser'] },
       expect: [{ type: 'battle', state: 'none' }],
       notThatOne: SOUL_NOT,
@@ -1089,7 +1089,7 @@ export const protectLesson: Lesson = {
       id: 't4-big-discard',
       kind: 'do',
       route: { branch: 't4-block', id: 'big' },
-      bubble: tim('question', "Moses' strength 13 beats Prison Keepers' toughness 12, so they're defeated. Put them in your discard pile.", atCard(bigBlocker)),
+      bubble: tim('sad', "Moses' strength 13 beats Prison Keepers' toughness 12, so they're defeated. Put them in your discard pile.", atCard(bigBlocker)),
       allow: { moves: [{ card: bigBlocker, from: myBattleSide, to: myDiscard }] },
       expect: [{ type: 'cardInZone', card: bigBlocker, zone: 'discard', seat: LEARNER }],
       notThatOne: [
@@ -1102,7 +1102,7 @@ export const protectLesson: Lesson = {
       id: 't4-big-lost',
       kind: 'do',
       route: { branch: 't4-block', id: 'big' },
-      bubble: tim('question', 'Moses won this one. Choose Battle Lost.', atControl('battle-lost'), moses),
+      bubble: tim('sad', 'Moses won this one. Choose Battle Lost.', atControl('battle-lost'), moses),
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Moses won this battle. Choose Battle Lost.'],
@@ -1112,7 +1112,7 @@ export const protectLesson: Lesson = {
       id: 't4-big-soul',
       kind: 'do',
       route: { branch: 't4-block', id: 'big' },
-      bubble: tim('question', 'You lost this one, so you pick which Lost Soul to give up.', atControl('soul-chooser')),
+      bubble: tim('sad', 'You lost this one, so you pick which Lost Soul to give up.', atControl('soul-chooser')),
       allow: { controls: ['soul-chooser'] },
       expect: [{ type: 'battle', state: 'none' }],
       notThatOne: SOUL_NOT,
@@ -1130,7 +1130,7 @@ export const protectLesson: Lesson = {
       id: 't4-small-discard',
       kind: 'do',
       route: { branch: 't4-block', id: 'small' },
-      bubble: tim('question', "Moses' strength 10 beats Roman Spearman's toughness 5, so he's defeated. Put him in your discard pile.", atCard(smallBlocker)),
+      bubble: tim('sad', "Moses' strength 10 beats Roman Spearman's toughness 5, so he's defeated. Put him in your discard pile.", atCard(smallBlocker)),
       allow: { moves: [{ card: smallBlocker, from: myBattleSide, to: myDiscard }] },
       expect: [{ type: 'cardInZone', card: smallBlocker, zone: 'discard', seat: LEARNER }],
       notThatOne: [
@@ -1143,7 +1143,7 @@ export const protectLesson: Lesson = {
       id: 't4-small-lost',
       kind: 'do',
       route: { branch: 't4-block', id: 'small' },
-      bubble: tim('question', 'Moses won this one. Choose Battle Lost.', atControl('battle-lost'), moses),
+      bubble: tim('sad', 'Moses won this one. Choose Battle Lost.', atControl('battle-lost'), moses),
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Moses won this battle. Choose Battle Lost.'],
@@ -1153,7 +1153,7 @@ export const protectLesson: Lesson = {
       id: 't4-small-soul',
       kind: 'do',
       route: { branch: 't4-block', id: 'small' },
-      bubble: tim('question', 'You lost this one, so you pick which Lost Soul to give up.', atControl('soul-chooser')),
+      bubble: tim('sad', 'You lost this one, so you pick which Lost Soul to give up.', atControl('soul-chooser')),
       allow: { controls: ['soul-chooser'] },
       expect: [{ type: 'battle', state: 'none' }],
       notThatOne: SOUL_NOT,
@@ -1171,7 +1171,7 @@ export const protectLesson: Lesson = {
       id: 't4-none-soul',
       kind: 'do',
       route: { branch: 't4-block', id: 'none' },
-      bubble: tim('question', 'You let Moses through, so you pick which Lost Soul to give up.', atControl('soul-chooser'), moses),
+      bubble: tim('sad', 'You let Moses through, so you pick which Lost Soul to give up.', atControl('soul-chooser'), moses),
       allow: { controls: ['soul-chooser'] },
       expect: [{ type: 'battle', state: 'none' }],
       notThatOne: SOUL_NOT,
@@ -1351,7 +1351,7 @@ export const protectLesson: Lesson = {
         "Put the Philistine Charioteers in your opponent's discard pile.",
         "A discarded card goes to its owner's pile. Put the Charioteers in your opponent's.",
       ],
-      notThisCard: [{ card: sword, line: 'Discard the Charioteers, and their Sword goes with them.' }],
+      notThisCard: [{ card: sword, line: 'Discard the Charioteers, and their Sword goes with them.', preview: sword }],
     },
     {
       // The table leaves a weapon lying in the battle when its warrior is
@@ -1519,7 +1519,7 @@ function royalParadeFirst(hero: CardRef, key: string): Step[] {
       route,
       optional: true,
       banner: ONE_CHANCE,
-      bubble: tim('question', 'That leaves you nobody in battle, so you get Special Initiative. You can play an enhancement that interrupts or negates.', atBanner, makeBricks),
+      bubble: tim('question', "It'd take your last Hero from battle, so you get Special Initiative. You can play an enhancement that interrupts or negates.", atBanner, makeBricks),
       allow: {},
       expect: [{ type: 'anyOf', of: [] }],
       notThatOne: [
@@ -1537,7 +1537,7 @@ function royalParadeFirst(hero: CardRef, key: string): Step[] {
       route,
       abilityEffect: true,
       leavesBattleByAbility: [hero],
-      bubble: tim('sad', "Make Bricks sends your Hero to the bottom of your deck. You've nobody left in battle, so the rescue fails.", atZone('deck', LEARNER), makeBricks),
+      bubble: tim('sad', 'Make Bricks sends your Hero to the bottom of your deck. He was your only Hero in battle, so the rescue fails.', atZone('deck', LEARNER), makeBricks),
       actions: [{ type: 'underdeck', card: hero }],
     },
     {

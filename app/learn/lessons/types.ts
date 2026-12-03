@@ -457,8 +457,10 @@ export interface DoStep extends StepBase {
    * A line of its own for one wrong card: said, in place of the next "not
    * that one" line, when the card the learner tried to pick up is this one.
    * For a card that is a fair thing to try, and wants its own answer.
+   * `preview` is the card the line shows in the preview, in place of the
+   * step's own (for a line that names a card the step's line doesn't).
    */
-  notThisCard?: Array<{ card: CardRef; line: string }>;
+  notThisCard?: Array<{ card: CardRef; line: string; preview?: CardRef }>;
   /**
    * Cards the learner draws from their own deck during this step, because a
    * card's ability says so. The step allows the `draw` control and expects the
@@ -543,7 +545,8 @@ export interface Lesson {
    * the step's "not that one" lines. `skip` may hold `{next}`, which becomes
    * the label of the phase that comes next (Draw, Upkeep, Preparation, Battle
    * or Discard). `notNow` is for a phase move the step does not allow at all,
-   * such as leaving Battle with a battle open.
+   * such as leaving Battle with a battle open: it is said only while a card is
+   * in the battle zone, and otherwise the step's own "not that one" lines are.
    */
   phaseRefusals?: { back: string; skip: string; notNow: string };
 }
@@ -606,8 +609,6 @@ export interface TableSnapshot {
   turnSeat: Seat;
   phase: string;
   battleState: '' | 'active' | 'awaiting-soul';
-  /** The seat that attacked, while a battle is open. Left out by a table that does not say. */
-  battleAttackerSeat?: Seat;
   /**
    * A card's width as a fraction of the battle zone's width, the same value
    * the table gives `battleSideOf`. 0 is fine when the layout is not known.

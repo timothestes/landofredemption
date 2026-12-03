@@ -664,6 +664,8 @@ describe('Protect lesson: branches and rewinds', () => {
       // Special Initiative, with nothing that interrupts or negates: Next goes on.
       const special = doStep(`t3-special-${key}`);
       expect(special).toMatchObject({ optional: true, allow: {}, expect: [{ type: 'anyOf', of: [] }] });
+      // Make Bricks hasn't been carried out yet: the line says what it would do.
+      expect(special.bubble.text).toBe("It'd take your last Hero from battle, so you get Special Initiative. You can play an enhancement that interrupts or negates.");
       // The learner holds Son of God, which negates: the lines are about
       // enhancements, as Special Initiative is.
       expect(special.notThatOne).toEqual([
@@ -679,6 +681,7 @@ describe('Protect lesson: branches and rewinds', () => {
       if (under.kind !== 'opponent') throw new Error('an opponent step');
       expect(under.actions).toEqual([{ type: 'underdeck', card: mine(name) }]);
       expect(under.leavesBattleByAbility).toEqual([mine(name)]);
+      expect(under.bubble?.text).toBe('Make Bricks sends your Hero to the bottom of your deck. He was your only Hero in battle, so the rescue fails.');
       // The harm line, then the take-back, all before the rewind.
       const harm = step(`t3-harm-${key}`);
       if (harm.kind !== 'say') throw new Error('a say step');
@@ -778,7 +781,7 @@ describe('Protect lesson: branches and rewinds', () => {
       [OPPONENT, 'Philistine Charioteers', 'battle', 'discard', OPPONENT],
       [OPPONENT, 'Philistine Charioteers', 'battle', 'discard', LEARNER],
     ]);
-    expect(discard.notThisCard).toEqual([{ card: theirs("Ishbibenob's Sword"), line: 'Discard the Charioteers, and their Sword goes with them.' }]);
+    expect(discard.notThisCard).toEqual([{ card: theirs("Ishbibenob's Sword"), line: 'Discard the Charioteers, and their Sword goes with them.', preview: theirs("Ishbibenob's Sword") }]);
     expect(branchOf('t5-how')).toEqual([
       { id: 'stones-abishai', when: { type: 'allOf', of: [inBattle('Five Smooth Stones'), inBattle('Abishai')] } },
       { id: 'stones-six', when: inBattle('Five Smooth Stones') },
@@ -945,8 +948,13 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     let naming = 0;
     for (const s of steps) {
       if (s.kind === 'complete') continue;
+      // A refusal shows the step's preview, or its own when it has one.
       const lines = s.kind === 'do'
-        ? [s.bubble, ...[...s.notThatOne, ...(s.notThisCard ?? []).map((n) => n.line)].map((t) => ({ ...s.bubble, text: t }))]
+        ? [
+          s.bubble,
+          ...s.notThatOne.map((t) => ({ ...s.bubble, text: t })),
+          ...(s.notThisCard ?? []).map((n) => ({ ...s.bubble, text: n.line, preview: n.preview ?? s.bubble.preview })),
+        ]
         : bubblesOf(s);
       for (const b of lines) {
         if (![...names, ...shortNames].some((n) => b.text.includes(n))) continue;
@@ -1098,6 +1106,9 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     const reveal = step('t3-reveal');
     if (reveal.kind !== 'say') throw new Error('a say step');
     expect(reveal.bubbles[0].preview).toEqual(theirs('Make Bricks'));
+    // The line after names Make Bricks alone, so it shows it too.
+    expect(reveal.bubbles[1].text).toMatch(/^Make Bricks can't be prevented/);
+    expect(reveal.bubbles[1].preview).toEqual(theirs('Make Bricks'));
     const pass = step('t5-shields-pass');
     if (pass.kind !== 'opponent') throw new Error('an opponent step');
     expect(pass.bubble?.preview).toEqual(theirs('Make Bricks'));
@@ -1115,6 +1126,10 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     const weapon = step('t4-weapon');
     if (weapon.kind !== 'say') throw new Error('a say step');
     expect(weapon.bubbles[0].preview).toEqual(sword);
+    // The refusals that name it, too, over the step's own preview.
+    const refusals = lesson.steps.flatMap((s) => (s.kind === 'do' ? (s.notThisCard ?? []).filter((n) => /Sword/.test(n.line)).map((n) => [s.id, n.preview] as const) : []));
+    expect(refusals.map(([id]) => id)).toEqual(['t5-stones-discard']);
+    for (const [id, preview] of refusals) expect(preview, id).toEqual(sword);
   });
 
   it('teach a weapon kept, and the right Herod against a lone Hero', () => {

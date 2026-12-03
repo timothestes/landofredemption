@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LESSONS } from '../../lessons/registry';
 import type { Lesson, Step, TableCard, TableSnapshot } from '../../lessons/types';
 import { cheersAt, linesBefore, resolveLineTarget } from '../lessonLines';
 import { failLesson, nextBubble, noteMiss, startProgress, type LessonProgress } from '../lessonRunner';
@@ -185,8 +186,18 @@ describe('linesBefore, with a line said again', () => {
 });
 
 describe('cheersAt', () => {
+  // The fixture's line after the attack, as a happy one.
+  const block = turns.steps[4];
+  if (block.kind !== 'opponent' || !block.bubble) throw new Error('an opponent line');
+  const happyAfter: Lesson = { ...turns, steps: turns.steps.map((s, i) => (i === 4 ? { ...block, bubble: { ...block.bubble!, mood: 'happy' } } : s)) };
+
   it('hops at the first line after the learner did what a do step asked', () => {
-    expect(cheersAt(turns, at(4))).toBe(true);
+    expect(cheersAt(happyAfter, at(4))).toBe(true);
+  });
+
+  it('does not hop at a surprised line: the opponent acting on the learner', () => {
+    expect(block.bubble.mood).toBe('surprised');
+    expect(cheersAt(turns, at(4))).toBe(false);
   });
 
   it('does not hop at the same words as that step\'s own line', () => {
@@ -200,6 +211,66 @@ describe('cheersAt', () => {
     expect(cheersAt(turns, at(5))).toBe(false);
     // The second bubble is a happy one, but it is not the first line after the move.
     expect(cheersAt(turns, at(6, 1))).toBe(false);
+  });
+});
+
+describe('cheersAt, over every lesson', () => {
+  // Each step as the learner reaches it: on its own route, when it has one.
+  const place = (l: Lesson, stepIndex: number): LessonProgress => {
+    const route = l.steps[stepIndex].route;
+    return { ...startProgress(), stepIndex, routes: route ? { [route.branch]: route.id } : {} };
+  };
+  const hops = (l: Lesson) => l.steps.flatMap((s, i) => (cheersAt(l, place(l, i)) ? [s.id] : []));
+  /** The same lesson with every surprised line a happy one: where he would hop if a surprise were a joy. */
+  const unsurprised = (l: Lesson): Lesson => {
+    const calm = <B extends { mood: string }>(b: B): B => (b.mood === 'surprised' ? { ...b, mood: 'happy' } : b);
+    return {
+      ...l,
+      steps: l.steps.map((s) =>
+        s.kind === 'say' ? { ...s, bubbles: s.bubbles.map(calm) }
+          : (s.kind === 'do' || s.kind === 'opponent' || s.kind === 'complete') && s.bubble ? { ...s, bubble: calm(s.bubble) }
+          : s),
+    };
+  };
+  const notAt = (l: Lesson) => {
+    const now = new Set(hops(l));
+    return hops(unsurprised(l)).filter((id) => !now.has(id));
+  };
+
+  // Lessons 1 to 5: skipping a surprised line stops a hop only where the
+  // opponent does something to the learner, the step straight after the
+  // learner's move.
+  it('in lessons 1 to 5, stops a hop only at the opponent acting on the learner', () => {
+    const changed = LESSONS.filter((e) => e.lesson.id !== 'protect').map((e) => [e.lesson.id, notAt(e.lesson)] as const);
+    for (const [id, steps] of changed) {
+      const l = LESSONS.find((e) => e.lesson.id === id)!.lesson;
+      for (const stepId of steps) expect(l.steps.find((s) => s.id === stepId)?.kind, `${id}: ${stepId}`).toBe('opponent');
+    }
+    // Each is a block of the learner's attack, or a card played against them.
+    expect(Object.fromEntries(changed.filter(([, steps]) => steps.length > 0))).toEqual({
+      'first-battle': ['opp-blocks', 'opp-blocks-2'],
+      'band-and-negate': ['opp-blocks-negate', 'opp-band-blocks'],
+      'interrupt-and-prevent': ['opp-blocks-1', 'opp-plays-spear', 'opp-blocks-3', 'opp-blocks-5', 'opp-blocks-7'],
+      dominants: ['opp-blocks-1', 'opp-blocks-3', 'opp-plays-martyr', 'opp-plays-parade'],
+    });
+  });
+
+  // Lesson 6: no hop on a route where the learner is losing (a block that
+  // fails, no block, the trap), nor when the opponent blocks; the blocks
+  // that hold still get one.
+  it('in lesson 6, never hops on a losing route', () => {
+    const protect = LESSONS.find((e) => e.lesson.id === 'protect')!.lesson;
+    const losing: Record<string, string[]> = {
+      't2-block': ['small', 'none'],
+      't4-block': ['agrippa', 'big', 'small', 'none'],
+      't3-order': ['royal-parade-first-joab', 'royal-parade-first-sibbechai'],
+    };
+    const onLosingRoute = protect.steps.filter((s) => s.route && losing[s.route.branch]?.includes(s.route.id)).map((s) => s.id);
+    expect(onLosingRoute.length).toBeGreaterThan(20);
+    const hopped = hops(protect);
+    expect(hopped.filter((id) => onLosingRoute.includes(id))).toEqual([]);
+    for (const id of ['t1-block', 't3-block', 't5-block']) expect(hopped, id).not.toContain(id);
+    for (const id of ['t2-big-pass', 't4-archelaus-held']) expect(hopped, id).toContain(id);
   });
 });
 

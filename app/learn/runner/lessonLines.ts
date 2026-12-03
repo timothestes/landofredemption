@@ -49,15 +49,16 @@ export function linesBefore(lesson: Lesson, progress: LessonProgress): PastLine[
 /**
  * Whether Tim hops for joy at the line showing now: it is the first line
  * after the learner has done what a `do` step asked. Not at a sad line (a trap
- * sprung, a block that lost), and not at the same words as that step's own
- * line (a turn's goal, kept up through its phase steps): there is nothing new
- * to hop at.
+ * sprung, a block that lost), not at a surprised one (the opponent acting on
+ * the learner: a block, a card played against them), and not at the same
+ * words as that step's own line (a turn's goal, kept up through its phase
+ * steps): there is nothing new to hop at.
  */
 export function cheersAt(lesson: Lesson, progress: LessonProgress): boolean {
   if (progress.bubbleIndex !== 0) return false;
   const before = stepBefore(lesson, progress);
   const line = ownLine(lesson.steps[progress.stepIndex], 0);
-  return before?.kind === 'do' && !!line && line.mood !== 'sad' && line.text !== before.bubble.text;
+  return before?.kind === 'do' && !!line && line.mood !== 'sad' && line.mood !== 'surprised' && line.text !== before.bubble.text;
 }
 
 function everyLineBefore(lesson: Lesson, progress: LessonProgress): PastLine[] {

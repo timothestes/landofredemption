@@ -1077,10 +1077,14 @@ function nextPhaseLabel(phase: string): string {
 function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table: TableSnapshot, cards: CardIndex): Bubble {
   const { missCount, missCardId, missReason } = progress;
   if (missCount === 0) return step.bubble;
-  // A refused phase move has a line for its reason.
-  if (missReason && lesson.phaseRefusals) {
-    const line = lesson.phaseRefusals[missReason === 'phase-back' ? 'back' : missReason === 'phase-skip' ? 'skip' : 'notNow'];
-    const text = line.replace('{next}', nextPhaseLabel(table.phase));
+  // A refused phase move has a line for its reason. "Not now" is the battle
+  // still to finish, so it is said only with a card in the battle zone (the
+  // table's battleState is 'active' for the whole Battle Phase); without one,
+  // the step's own lines below answer.
+  const battleOn = table.cards.some((c) => c.zone === 'battle');
+  const refusal = missReason === 'phase-back' ? 'back' : missReason === 'phase-skip' ? 'skip' : missReason && battleOn ? 'notNow' : null;
+  if (refusal && lesson.phaseRefusals) {
+    const text = lesson.phaseRefusals[refusal].replace('{next}', nextPhaseLabel(table.phase));
     return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint };
   }
   // The card that was tried may have a line of its own.
@@ -1089,7 +1093,7 @@ function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table:
     : (step.notThisCard ?? []).find((n) => cards.get(refKey(n.card.seat, n.card.name))?.id === missCardId);
   if (!own && step.notThatOne.length === 0) return step.bubble;
   const text = own ? own.line : step.notThatOne[(missCount - 1) % step.notThatOne.length];
-  return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint };
+  return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: own?.preview ?? step.bubble.preview, hint: step.bubble.hint };
 }
 
 function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot): Evaluation {

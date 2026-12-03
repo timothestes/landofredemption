@@ -107,7 +107,10 @@ describe('a lesson where the learner runs their phases', () => {
     const missed = runLesson(l, noteMiss(out.progress, undefined, 'phase-skip'), model.snapshot());
     expect(missed.tutor?.text).toBe('One phase at a time. Next is Upkeep.');
     expect(runLesson(l, noteMiss(out.progress, undefined, 'phase-back'), model.snapshot()).tutor?.text).toBe('No going back.');
-    expect(runLesson(l, noteMiss(out.progress, undefined, 'phase-not-now'), model.snapshot()).tutor?.text).toBe('Not now.');
+    // "Not now" is the battle still to finish: with no card in battle, the
+    // step's own line answers (the Protect lesson's whole-script test has it
+    // said with a battle on).
+    expect(runLesson(l, noteMiss(out.progress, undefined, 'phase-not-now'), model.snapshot()).tutor?.text).toBe('Not that one.');
   });
 
   it('a miss with no reason still shows the step\'s own line', () => {
