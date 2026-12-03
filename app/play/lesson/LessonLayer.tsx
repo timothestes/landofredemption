@@ -20,7 +20,13 @@ import type { GameState } from '@/app/play/hooks/useGameState';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import LessonComplete from '@/app/learn/components/LessonComplete';
-import LessonHighlight, { sameRects, useFollowed, useLessonTargetRect } from '@/app/learn/components/LessonHighlight';
+import LessonHighlight, {
+  isOnScreen,
+  sameRects,
+  useFollowed,
+  useLessonTargetRect,
+  useLessonTargetRects,
+} from '@/app/learn/components/LessonHighlight';
 import OpponentThinking from '@/app/learn/components/OpponentThinking';
 import TutorBubble, { TUTOR_BUBBLE_Z } from '@/app/learn/components/TutorBubble';
 import { preloadBaboonyTim } from '@/app/learn/components/baboonyTimFrames';
@@ -38,6 +44,7 @@ import {
   type SavedPosition,
 } from '@/app/learn/runner/lessonResume';
 import { stepApplies, stepAt } from '@/app/learn/runner/stepOrder';
+import { hintLine, hintTargets } from '@/app/learn/runner/stuckHint';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
 import { baseName } from '@/app/learn/runner/repeatedNames';
 import { lessonAfter, plannedAfter } from '@/app/learn/lessonList';
@@ -48,6 +55,7 @@ import type { LessonDenied, LessonGate, LessonSeat } from './lessonGate';
 import { getLesson } from './lessonHost';
 import { readLessonTable, type LessonTableSnapshot } from './lessonTable';
 import { LessonDebugPanel, useLessonDebugFlag } from './LessonDebugPanel';
+import { useStuckHint } from './useStuckHint';
 
 /**
  * Reducer calls for the script to play the far seat (and to put right
@@ -663,10 +671,11 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // On touch the toolbar is folded down to one button, so its Draw button is
   // not on screen to be ringed. The learner's own deck draws a card too, and
   // is always there: Tim points at that instead.
-  const highlight: typeof pointedAt =
-    isTouch && pointedAt?.kind === 'control' && pointedAt.control === 'draw'
+  const onScreen = (target: ResolvedTarget): ResolvedTarget =>
+    isTouch && target.kind === 'control' && target.control === 'draw'
       ? { kind: 'zone', zone: 'deck', seat: learnerSeat }
-      : pointedAt;
+      : target;
+  const highlight = pointedAt && onScreen(pointedAt);
   const targetRect = useLessonTargetRect(tutor ? highlight : null, canvas, occasion);
   const [dimArea, bubbleArea] = useFollowed(canvas, measureTableArea, sameRects);
   // While the learner may move a card, Tim keeps out of the way it will go.
@@ -820,6 +829,42 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const bubbleRect = useBubbleRect(thinking && showTutor);
   const thinkingKeepOff = [...tableKeepOff, ...(bubbleRect ? [bubbleRect] : []), ...(showTutor && ringRect ? [ringRect] : [])];
 
+  // ---- Stuck: a hint after a while with nothing done ----
+  // On the learner's move, once his line is all on show, a clock runs. Ten
+  // seconds with nothing done and Tim says what to do, and rings everything
+  // the step would take, never only the right one (Tim, lesson 6). A press on
+  // the table, a table still moving, a look back or a new line stops the
+  // clock, and it starts again from nothing.
+  const liveDoStep = lesson && drawn ? stepAt(lesson, drawn.out.progress) : undefined;
+  const stuckStep = status === 'do' && liveDoStep?.kind === 'do' ? liveDoStep : null;
+  // Each visit to a step is its own: back at a step after a rewind, the clock starts afresh.
+  const visit = useRef({ stepIndex: -1, count: 0 });
+  if (visit.current.stepIndex !== stepIndex) visit.current = { stepIndex, count: visit.current.count + 1 };
+  const visitKey = String(visit.current.count);
+  /** The balloon's line, as it counts lines: a refusal is a new one even in the same words. */
+  const ownLine = `${drawn?.lineKey ?? ''}\n${tutor?.text ?? ''}`;
+  const [saidLine, setSaidLine] = useState('');
+  const armed =
+    !!stuckStep && showTutor && !pastLine && !holding && !spent && !handling && !moving && !cardHeld && !manual &&
+    saidLine === ownLine;
+  const hinted = useStuckHint(visitKey, armed);
+  // The hint is said in place of the line that was up when it came. Its
+  // rings stay for the rest of the step, through any refusal after it.
+  const hintFor = useRef<{ visit: string; line: string } | null>(null);
+  if (hinted && hintFor.current?.visit !== visitKey) hintFor.current = { visit: visitKey, line: ownLine };
+  const hintText = hinted && stuckStep && !pastLine && hintFor.current?.line === ownLine ? hintLine(stuckStep) : null;
+  const hintTargetList = hinted && drawn && table && !pastLine && !spent ? hintTargets(drawn.out.gate, table).map(onScreen) : [];
+  const hintRings = useLessonTargetRects(hintTargetList, canvas);
+  // On a phone the board may be panned away from what he rings: brought back once.
+  const panned = useRef('');
+  useEffect(() => {
+    if (!isTouch || !canvas || hintRings.length === 0 || panned.current === visitKey) return;
+    panned.current = visitKey;
+    if (hintRings.some((r) => !isOnScreen(r))) canvas.showWholeBoard();
+  }, [isTouch, canvas, hintRings, visitKey]);
+  const rings = hintRings.length > 0 ? hintRings : ringRect ? [ringRect] : [];
+  const ringsInWindow = hintRings.length > 0 ? hintTargetList.some((t) => t.kind === 'windowCard') : windowRing;
+
   if (!lesson) return null;
   const completeStep = lesson.steps.find((s) => s.kind === 'complete');
   // Tim shakes his head at a refused move, and hops at the first line after
@@ -843,14 +888,14 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     <>
       {/* The chooser's sheet already dims the table and stands alone on it. A
           card ringed inside a window is ringed above it, dimming only the window. */}
-      {showTutor && (!chooserSheet || windowRing) && (
+      {showTutor && (!chooserSheet || ringsInWindow) && (
         <LessonHighlight
-          rects={ringRect ? [ringRect] : []}
+          rects={rings}
           // The table stays bright while it is the learner's move: what they
           // choose from must not be dimmed (Tim, lesson 6).
           dim={status !== 'do'}
-          bounds={windowRing && windowRect ? windowRect : dimArea ?? null}
-          zIndex={windowRing ? TUTOR_BUBBLE_Z + 90 : undefined}
+          bounds={ringsInWindow && windowRect ? windowRect : dimArea ?? null}
+          zIndex={ringsInWindow ? TUTOR_BUBBLE_Z + 90 : undefined}
         />
       )}
       {/* The note is up before Tim's bubble, and steps out from under it as it appears. */}
@@ -865,18 +910,20 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       )}
       {showTutor && tutor && (
         <TutorBubble
-          text={pastLine ? pastLine.text : tutor.text}
-          mood={pastLine ? pastLine.mood : tutor.mood}
+          text={pastLine ? pastLine.text : hintText ?? tutor.text}
+          mood={pastLine ? pastLine.mood : hintText ? 'question' : tutor.mood}
           // How to open a card's menu, under the line that asks for it. Not
           // on a look back: that step's menu is no longer open.
           hint={pastLine ? null : tutor.hint}
-          // A refused attempt says its line afresh, even the same line as last time.
-          sayKey={pastLine ? `back-${lineIndex}` : drawn?.lineKey}
+          // A refused attempt says its line afresh, even the same line as last
+          // time. So does the hint, said in place of the line that was up.
+          sayKey={pastLine ? `back-${lineIndex}` : hintText ? `${drawn?.lineKey}|hint` : drawn?.lineKey}
           // An earlier line, or the lesson's own after a look back: not typed out again.
           said={look !== null}
-          reaction={pastLine ? undefined : reaction}
-          targetRect={ringRect}
-          avoidRects={chooserSheet ? [chooserSheet] : [...keepClear, ...windowAvoid]}
+          onSaid={pastLine ? undefined : () => setSaidLine(ownLine)}
+          reaction={pastLine || hintText ? undefined : reaction}
+          targetRect={rings[0] ?? null}
+          avoidRects={chooserSheet ? [chooserSheet] : [...keepClear, ...windowAvoid, ...rings.slice(1)]}
           ways={chooserSheet ? undefined : ways}
           bounds={bubbleArea ?? null}
           zIndex={chooserSheet || windowRect ? TUTOR_BUBBLE_Z + 100 : undefined}

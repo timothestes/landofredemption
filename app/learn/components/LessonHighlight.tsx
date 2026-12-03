@@ -145,7 +145,8 @@ export function measureLessonTarget(target: ResolvedTarget | null, canvas: Lesso
     : null;
 }
 
-function isOnScreen(rect: Rect): boolean {
+/** The middle of the rect is inside the window. */
+export function isOnScreen(rect: Rect): boolean {
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
   return cx >= 0 && cy >= 0 && cx <= window.innerWidth && cy <= window.innerHeight;

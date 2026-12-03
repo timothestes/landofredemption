@@ -339,6 +339,11 @@ export interface TutorBubbleProps {
   /** A line he has said before: all of it shows at once, with no typing. */
   said?: boolean;
   /**
+   * Called once for each line (each `sayKey` and text) when all of it is on
+   * show: typed out, skipped to the end with a press, or shown at once.
+   */
+  onSaid?: () => void;
+  /**
    * How Tim takes the line: `cheer` when the learner has just done what was
    * asked, `oops` when a move was refused. Left out, he gives a small pop, as
    * he does for every new line.
@@ -411,6 +416,7 @@ export default function TutorBubble({
   onBack,
   sayKey = '',
   said = false,
+  onSaid,
   reaction,
   zIndex = TUTOR_BUBBLE_Z,
   margin,
@@ -527,6 +533,14 @@ export default function TutorBubble({
 
   // The line starts when he is there to say it.
   const { count, done, finish } = useTypedText(text, sayKey, visible, reducedMotion || said);
+  const onSaidRef = useRef(onSaid);
+  onSaidRef.current = onSaid;
+  const reportedLine = useRef('');
+  useEffect(() => {
+    if (!done || !visible || reportedLine.current === line) return;
+    reportedLine.current = line;
+    onSaidRef.current?.();
+  }, [done, visible, line]);
   // A new line, or the same one said again: his pop, and the balloon's.
   const lineKey = visible ? line : '';
 
