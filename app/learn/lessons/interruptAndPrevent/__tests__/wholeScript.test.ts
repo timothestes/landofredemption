@@ -230,7 +230,8 @@ describe('interrupt-and-prevent lesson: the whole script', () => {
     }
 
     expect(defeated).toEqual(['Goliath', 'Philistine Raiders']);
-    expect(byAbility).toEqual(['The Twelve-Fingered Giant', 'Asahel', 'Deborah the Judge', 'Samson']);
+    // Benaiah goes under their deck by the menu's Bottom of Deck, which the check now sees as it sees any move out.
+    expect(byAbility).toEqual(['Benaiah', 'The Twelve-Fingered Giant', 'Asahel', 'Deborah the Judge', 'Samson']);
 
     expect(namesIn(model, 'land-of-redemption', LEARNER)).toEqual([
       'Lost Soul "Widow" [I Kings 17:12]',

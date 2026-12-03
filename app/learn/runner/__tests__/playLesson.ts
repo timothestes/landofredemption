@@ -3,9 +3,10 @@
 // out whatever the runner asks for, and otherwise do what a learner following
 // Tim would do.
 
-import type { Lesson } from '../../lessons/types';
+import type { CardRef, Lesson, LessonControl, ZoneRef } from '../../lessons/types';
 import {
   failLesson,
+  findCard,
   finishOpponentStep,
   nextBubble,
   runLesson,
@@ -18,6 +19,13 @@ import { characterUnder, enhancementPlace, freeBattleSlot } from '../battleSlots
 import { runOpponentAction, runRepairs, type LessonReducers } from '../opponentDriver';
 import type { ModelCard, TableModel } from '../tableModel';
 
+/**
+ * What the test learner does at a `do` step instead of the first thing the
+ * gate allows: put a card in a zone, press a control, or choose Next (an
+ * optional step passed up).
+ */
+export type LearnerChoice = { card: CardRef; to: ZoneRef } | { control: LessonControl } | 'next';
+
 export interface PlayOptions {
   /** The learner lets go of cards in battle roughly where they belong, not exactly (see `learnerActs`). */
   byHand?: boolean;
@@ -29,6 +37,12 @@ export interface PlayOptions {
   fumble?: (out: RunnerOutput) => void | Promise<void>;
   /** Make the first move an optional `do` step allows, instead of choosing Next. */
   takeOptional?: boolean;
+  /**
+   * The learner's pick at a `do` step, by the step's id (inside a route, the
+   * route's own step ids). A pick the gate does not allow throws "choice not
+   * allowed at <stepId>". A step not listed takes the first move allowed.
+   */
+  choose?: Record<string, LearnerChoice>;
   /** Carry on from here instead of the start (a test that stopped part-way). */
   start?: LessonProgress;
 }
@@ -56,36 +70,27 @@ function battleDrop(model: TableModel, card: ModelCard, byHand: boolean): { x: n
   return host ? enhancementPlace(host, row, width) : freeBattleSlot(row.map((c) => c.x), width);
 }
 
-/**
- * The one thing the gate allows, done the way the play table's client does
- * it. `byHand`: a card put into battle is let go of roughly where it belongs,
- * as a person does, and not exactly on its place.
- */
-export async function learnerActs(model: TableModel, gate: LessonGate, byHand = false): Promise<void> {
-  // The card menu: the "Negated" note, or "Bottom of Deck".
-  const note = gate.notes[0];
-  if (note) return void (await model.setNote(note.cardId, note.text));
-  const underdeck = gate.menus.find((m) => m.items.includes('bottom-of-deck'));
-  if (underdeck) return void (await model.moveCardToBottomOfDeck(underdeck.cardId));
-  const move = gate.moves[0];
-  if (move) {
-    const to = move.to[0];
-    if (to.zone === 'battle') {
-      const at = battleDrop(model, model.cards().find((c) => c.id === move.cardId)!, byHand);
-      // The client opens a closed battle zone with enter_battle, and otherwise moves the card in.
-      if (model.snapshot().battleState === '') await model.enterBattle(move.cardId, String(at.x), String(at.y));
-      else await model.moveCard(move.cardId, 'battle', String(at.x), String(at.y), null);
-    } else if (to.zone === 'territory') {
-      await model.moveCard(move.cardId, 'territory', '0.3', '0.4', to.seat);
-    } else {
-      await model.moveCard(move.cardId, to.zone, '', '', to.seat);
-    }
-    return;
+/** A card dropped on a zone, as the play table's client does it. */
+async function dropCard(model: TableModel, cardId: string, to: ZoneRef, byHand: boolean): Promise<void> {
+  if (to.zone === 'battle') {
+    const at = battleDrop(model, model.cards().find((c) => c.id === cardId)!, byHand);
+    // The client opens a closed battle zone with enter_battle, and otherwise moves the card in.
+    if (model.snapshot().battleState === '') await model.enterBattle(cardId, String(at.x), String(at.y));
+    else await model.moveCard(cardId, 'battle', String(at.x), String(at.y), null);
+  } else if (to.zone === 'territory') {
+    await model.moveCard(cardId, 'territory', '0.3', '0.4', to.seat);
+  } else {
+    await model.moveCard(cardId, to.zone, '', '', to.seat);
   }
+}
+
+/** A live control pressed, as the learner. */
+async function pressControl(model: TableModel, gate: LessonGate, control: LessonControl): Promise<void> {
   // The phase bar, to the one phase the step opens.
-  const phase = gate.phases?.[0];
-  if (phase) return void (await model.setPhase(phase));
-  const control = gate.controls[0];
+  if (control === 'phase-bar') {
+    const phase = gate.phases?.[0];
+    if (phase) return void (await model.setPhase(phase));
+  }
   if (control === 'end-turn') return void (await model.endTurn());
   // One card at a time, as a press on the deck does.
   if (control === 'draw') return model.draw(0, 1);
@@ -113,6 +118,49 @@ export async function learnerActs(model: TableModel, gate: LessonGate, byHand = 
   throw new Error('The gate allows nothing');
 }
 
+/**
+ * The one thing the gate allows, done the way the play table's client does
+ * it. `byHand`: a card put into battle is let go of roughly where it belongs,
+ * as a person does, and not exactly on its place.
+ */
+export async function learnerActs(model: TableModel, gate: LessonGate, byHand = false): Promise<void> {
+  // The card menu: the "Negated" note, or "Bottom of Deck".
+  const note = gate.notes[0];
+  if (note) return void (await model.setNote(note.cardId, note.text));
+  const underdeck = gate.menus.find((m) => m.items.includes('bottom-of-deck'));
+  if (underdeck) return void (await model.moveCardToBottomOfDeck(underdeck.cardId));
+  const move = gate.moves[0];
+  if (move) return dropCard(model, move.cardId, move.to[0], byHand);
+  // The phase bar, to the one phase the step opens.
+  if (gate.phases?.[0]) return pressControl(model, gate, 'phase-bar');
+  return pressControl(model, gate, gate.controls[0]);
+}
+
+/**
+ * What `choice` names, done if the gate allows it, and otherwise an error
+ * naming the step. A card move must be one of the gate's moves, to a zone it
+ * lists; a control must be live (the phase bar also when the step opens a phase).
+ */
+export async function learnerChooses(
+  model: TableModel,
+  gate: LessonGate,
+  choice: Exclude<LearnerChoice, 'next'>,
+  stepId: string | null,
+  byHand = false,
+): Promise<void> {
+  const refused = () => new Error(`choice not allowed at ${stepId}`);
+  if ('control' in choice) {
+    const live = gate.controls.includes(choice.control) || (choice.control === 'phase-bar' && !!gate.phases?.length);
+    if (!live) throw refused();
+    return pressControl(model, gate, choice.control);
+  }
+  const found = findCard(model.snapshot(), choice.card);
+  const move = found && gate.moves.find((m) => m.cardId === found.id);
+  const to = move?.to.find((z) => z.zone === choice.to.zone && z.seat === choice.to.seat);
+  if (!found || !to) throw refused();
+  return dropCard(model, found.id, to, byHand);
+}
+
 export async function playLesson(
   lesson: Lesson,
   model: TableModel,
@@ -138,6 +186,7 @@ export async function playLesson(
     if (out.status === 'complete' || out.status === 'stopped') return { out, trace };
 
     const next = out.next;
+    const choice = out.status === 'do' && out.stepId !== null ? options.choose?.[out.stepId] : undefined;
     if (next.kind === 'opponent' || next.kind === 'setPhase') {
       const result = await runOpponentAction(next.action, reducers);
       if (result.status === 'rejected') progress = failLesson(progress, result.failure);
@@ -147,7 +196,7 @@ export async function playLesson(
     } else if (next.kind === 'linger') {
       // The glue waits out the line's reading time here. A test does not.
       progress = finishOpponentStep(lesson, progress);
-    } else if (out.tutor?.showNext && !(out.status === 'do' && options.takeOptional)) {
+    } else if (out.tutor?.showNext && !(out.status === 'do' && (options.takeOptional || (choice && choice !== 'next')))) {
       // A `say` step's bubble, an opponent step that stops for the learner,
       // or an optional `do` step the learner passes up.
       progress = nextBubble(lesson, progress);
@@ -155,6 +204,11 @@ export async function playLesson(
       if (options.fumble && !fumbled.has(out.stepId)) {
         fumbled.add(out.stepId);
         await options.fumble(out);
+      } else if (choice === 'next') {
+        // Next is only there on an optional step, and then it was taken above.
+        throw new Error(`choice not allowed at ${out.stepId}`);
+      } else if (choice) {
+        await learnerChooses(model, out.gate, choice, out.stepId, options.byHand);
       } else if (out.gate.moves.length + out.gate.controls.length + out.gate.menus.length + (out.gate.phases?.length ?? 0) === 0) {
         // Usually a deck order that does not deliver the card the step needs.
         throw new Error(`Step "${out.stepId}" asks the learner for something the table does not allow`);

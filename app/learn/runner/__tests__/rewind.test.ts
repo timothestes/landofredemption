@@ -108,6 +108,8 @@ const lesson: Lesson = {
       id: 'answer',
       kind: 'opponent',
       route: trap,
+      // A card's ability takes Joab out of the battle, which the battle check wants said.
+      leavesBattleByAbility: [mine(JOAB)],
       bubble: { text: 'A second guard blocks, and Joab goes under your deck.', mood: 'surprised' },
       actions: [{ type: 'block', character: theirs(SECOND_GUARD) }, { type: 'underdeck', card: mine(JOAB) }],
     },

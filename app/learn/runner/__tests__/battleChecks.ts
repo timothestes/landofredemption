@@ -5,7 +5,9 @@
 // numbers have it defeated and it is discarded (its side losing outright, or
 // both sides defeated at once in a mutual destruction, where each character
 // is discarded in turn); or a card's ability took it out, which the script
-// has to say, by naming the card in the step's `leavesBattleByAbility`.
+// has to say, by naming the card in the step's `leavesBattleByAbility`. A move
+// to another zone and a card put under a deck (top or bottom) are the same
+// thing here; under a deck is never a defeat, so it is always an ability.
 // Anything else is refused, as the game server would
 // refuse a call, and written down in `problems`: a scripted discard of a
 // character that was not losing is a mistake in the numbers or the deck
@@ -16,14 +18,31 @@
 // puts back (a `rewind` step's repairs): the table goes back to how it was,
 // and nothing is defeated.
 
-import { computeInitiative, type BattleCardLike, type BattleSeat } from '@/app/play/lib/battleMath';
+import { battleSideOf, computeInitiative, type BattleCardLike, type BattleSeat } from '@/app/play/lib/battleMath';
 import type { Lesson, Seat } from '../../lessons/types';
 import { liesOn } from '../battleSlots';
 import type { RunnerOutput } from '../lessonRunner';
 import type { ModelCard, TableModel } from '../tableModel';
 
-/** The battle as the table's own battle maths sees it. `lastPlay` only matters when nobody is losing. */
-export function initiative(model: TableModel, lastPlay: Seat | null = null) {
+export interface BattleCheckOptions {
+  /**
+   * Evil Characters who are protected from lone heroes (Pharaoh, Hard
+   * Hearted; the Herod who is protected). Against one of them a side with
+   * exactly one Hero in battle has its total strength counted as zero, the
+   * enhancements it has played included: the protected card cannot be
+   * targeted by the lone Hero's strength or by an enhancement he uses. Once a
+   * second Hero is in the battle, everything counts.
+   */
+  loneHeroProtected?: string[];
+}
+
+const isHeroType = (type: string) => type.toLowerCase().includes('hero');
+
+/**
+ * The battle as the table's own battle maths sees it. `lastPlay` only matters
+ * when nobody is losing.
+ */
+export function initiative(model: TableModel, lastPlay: Seat | null = null, options: BattleCheckOptions = {}) {
   const likes: BattleCardLike[] = model.cards().filter((c) => c.zone === 'battle').map((c) => ({
     ownerSeat: String(c.ownerSeat) as BattleSeat,
     dbX: parseFloat(c.posX || '0'),
@@ -36,6 +55,16 @@ export function initiative(model: TableModel, lastPlay: Seat | null = null) {
     isFlipped: false,
     cardName: c.def.name,
   }));
+  const protectedNames = options.loneHeroProtected ?? [];
+  if (protectedNames.length > 0) {
+    const sideOf = (c: BattleCardLike) => battleSideOf(c);
+    const against = (side: BattleSeat) => (side === '0' ? '1' : '0');
+    for (const side of ['0', '1'] as const) {
+      const heroes = likes.filter((c) => sideOf(c) === side && isHeroType(c.cardType)).length;
+      const blocked = likes.some((c) => sideOf(c) === against(side) && protectedNames.includes(c.cardName));
+      if (heroes === 1 && blocked) for (const c of likes) if (sideOf(c) === side) c.strength = '0';
+    }
+  }
   return computeInitiative(likes, String(model.battleAttackerSeat()) as BattleSeat, lastPlay === null ? '' : (String(lastPlay) as BattleSeat));
 }
 
@@ -108,6 +137,8 @@ export interface BattleChecks {
   model: TableModel;
   /** Pass every answer of the runner's here (playLesson's `onOutput`), so the checks know which step is on. */
   see: (out: RunnerOutput) => void;
+  /** The battle as the table's maths sees it, with this check's lone-hero protection (see `initiative`). */
+  initiative: (lastPlay?: Seat | null) => ReturnType<typeof initiative>;
   /** Characters discarded out of a battle with the numbers against them, in order. */
   defeated: string[];
   /** Characters a declared ability took out of a battle, in order. */
@@ -120,54 +151,72 @@ export interface BattleChecks {
   problems: string[];
 }
 
-export function withBattleChecks(lesson: Lesson, model: TableModel): BattleChecks {
+export function withBattleChecks(lesson: Lesson, model: TableModel, options: BattleCheckOptions = {}): BattleChecks {
   const defeated: string[] = [];
   const byAbility: string[] = [];
   const problems: string[] = [];
   /** Characters that were in a mutual destruction when its first one was discarded. */
   const doomed = new Set<string>();
   let stepId: string | null = null;
+  const state = (lastPlay: Seat | null = null) => initiative(model, lastPlay, options);
+
+  /**
+   * The one rule for every way a character can leave an open battle: a move
+   * to another zone, or under a deck. Throws, and writes the reason in
+   * `problems`, when the character has no right to go.
+   */
+  function checkLeaving(cardId: string, toZone: string) {
+    const card = model.cards().find((c) => c.id === cardId);
+    const step = lesson.steps.find((s) => s.id === stepId);
+    if (!card || step?.kind === 'rewind' || card.zone !== 'battle' || toZone === 'battle' || !isCharacter(card)) return;
+    const declared = (step?.leavesBattleByAbility ?? []).some(
+      (ref) => ref.seat === card.homeSeat && ref.name === card.def.name,
+    );
+    if (declared) {
+      byAbility.push(card.def.name);
+      return;
+    }
+    let beaten = false;
+    if (toZone === 'discard' && doomed.delete(card.id)) {
+      beaten = true;
+    } else if (toZone === 'discard') {
+      const now = state(card.ownerSeat);
+      if (now.kind === 'initiative' && now.reason === 'mutual-destruction') {
+        // Both sides are defeated at once. The others follow this one out.
+        for (const c of model.cards()) if (c.zone === 'battle' && isCharacter(c) && c !== card) doomed.add(c.id);
+        beaten = true;
+      } else {
+        // No tie, no stalemate: the side losing by the numbers is this card's.
+        beaten = JSON.stringify(state()) === JSON.stringify(losing(card.ownerSeat));
+      }
+    }
+    if (!beaten) {
+      const problem =
+        toZone === 'discard'
+          ? `${stepId}: ${card.def.name} was discarded from battle, but the numbers do not have it losing ` +
+            `(${JSON.stringify(state())}) and the step does not name it in leavesBattleByAbility`
+          : `${stepId}: ${card.def.name} left the battle for ${toZone}, and the step does not name it in leavesBattleByAbility`;
+      problems.push(problem);
+      throw new Error(problem);
+    }
+    defeated.push(card.def.name);
+  }
 
   const checked: TableModel = {
     ...model,
     async moveCard(cardId, toZone, posX, posY, toSeat) {
-      const card = model.cards().find((c) => c.id === cardId)!;
-      const step = lesson.steps.find((s) => s.id === stepId);
-      if (step?.kind !== 'rewind' && card.zone === 'battle' && toZone !== 'battle' && isCharacter(card)) {
-        const declared = (step?.leavesBattleByAbility ?? []).some(
-          (ref) => ref.seat === card.homeSeat && ref.name === card.def.name,
-        );
-        if (declared) {
-          byAbility.push(card.def.name);
-        } else {
-          let beaten = false;
-          if (toZone === 'discard' && doomed.delete(card.id)) {
-            beaten = true;
-          } else if (toZone === 'discard') {
-            const state = initiative(model, card.ownerSeat);
-            if (state.kind === 'initiative' && state.reason === 'mutual-destruction') {
-              // Both sides are defeated at once. The others follow this one out.
-              for (const c of model.cards()) if (c.zone === 'battle' && isCharacter(c) && c !== card) doomed.add(c.id);
-              beaten = true;
-            } else {
-              // No tie, no stalemate: the side losing by the numbers is this card's.
-              beaten = JSON.stringify(initiative(model)) === JSON.stringify(losing(card.ownerSeat));
-            }
-          }
-          if (!beaten) {
-            const problem =
-              toZone === 'discard'
-                ? `${stepId}: ${card.def.name} was discarded from battle, but the numbers do not have it losing ` +
-                  `(${JSON.stringify(initiative(model))}) and the step does not name it in leavesBattleByAbility`
-                : `${stepId}: ${card.def.name} left the battle for ${toZone}, and the step does not name it in leavesBattleByAbility`;
-            problems.push(problem);
-            throw new Error(problem);
-          }
-          defeated.push(card.def.name);
-        }
-      }
+      checkLeaving(cardId, toZone);
       return model.moveCard(cardId, toZone, posX, posY, toSeat);
     },
+    // Under a deck is no defeat: a character goes there only by a card's ability.
+    async moveCardToBottomOfDeck(cardId) {
+      checkLeaving(cardId, 'deck');
+      return model.moveCardToBottomOfDeck(cardId);
+    },
+    async moveCardToTopOfDeck(cardId) {
+      checkLeaving(cardId, 'deck');
+      return model.moveCardToTopOfDeck(cardId);
+    },
   };
-  return { model: checked, see: (out) => { stepId = out.stepId; }, defeated, byAbility, problems };
+  return { model: checked, see: (out) => { stepId = out.stepId; }, initiative: state, defeated, byAbility, problems };
 }
