@@ -1338,7 +1338,7 @@ export const protectLesson: Lesson = {
       id: 't5-harm',
       kind: 'say',
       bubbles: [
-        tim('happy', "Protected from harm means abilities on your cards can't touch them. Their numbers can still be beaten.", atTotals, philistineCharioteers),
+        tim('happy', "Protected from harm stops most abilities on your cards. Their numbers can still be beaten.", atTotals, philistineCharioteers),
       ],
     },
     {
@@ -1529,7 +1529,7 @@ export const protectLesson: Lesson = {
       route: { branch: 't5-how', id: 'stones-six' },
       bubbles: [
         tim('happy', 'Five Smooth Stones works regardless of protect abilities.', undefined, stones),
-        tim('happy', "Protection from harm doesn't stop strength. With Abishai, Shields of Gold alone would've won.", undefined, shields),
+        tim('happy', "Protection from harm doesn't stop strength. With Abishai, Shields of Gold would've won too.", undefined, shields),
       ],
     },
     {

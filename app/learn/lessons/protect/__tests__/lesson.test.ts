@@ -816,12 +816,12 @@ describe('Protect lesson: branches and rewinds', () => {
     expect(routeOf('t5-how', 'shields-abishai')).toEqual(['t5-shields-pass', 't5-how-shields-abishai']);
     // Each way first, then the other, true for that route.
     expect(text('t5-how-stones-abishai')).toBe("Five Smooth Stones works regardless of protect abilities. Shields of Gold would've worked too: protection from harm stops abilities, not strength.");
-    expect(text('t5-how-stones-six')).toBe("Five Smooth Stones works regardless of protect abilities. Protection from harm doesn't stop strength. With Abishai, Shields of Gold alone would've won.");
+    expect(text('t5-how-stones-six')).toBe("Five Smooth Stones works regardless of protect abilities. Protection from harm doesn't stop strength. With Abishai, Shields of Gold would've won too.");
     expect(text('t5-how-shields-abishai')).toBe("Protection from harm stops abilities, not numbers. Five Smooth Stones would've worked too: it says regardless of protect abilities.");
     // The war's lines (the totals they name are checked on every route by the whole-script test).
     const EVIL = LINE_ICONS.evilEnhancement.char;
     const GOOD = LINE_ICONS.goodEnhancement.char;
-    expect(text('t5-harm')).toBe("Protected from harm means abilities on your cards can't touch them. Their numbers can still be beaten.");
+    expect(text('t5-harm')).toBe("Protected from harm stops most abilities on your cards. Their numbers can still be beaten.");
     expect(text('t5-goal')).toBe("You're losing, so it's your move. Find a way to win this battle.");
     expect(text('t5-stones-war')).toBe(`Five Smooth Stones would discard their last character, so they get Special Initiative. They play The Ark Is Taken ${EVIL}.`);
     expect(text('t5-stones-negated')).toBe('The Ark Is Taken negates Five Smooth Stones and discards it. Their Charioteers stay in battle.');
