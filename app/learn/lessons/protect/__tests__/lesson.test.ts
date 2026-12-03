@@ -1104,6 +1104,19 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     expect(text('t3-soul')).toMatch(/Two rescued, two to go/);
   });
 
+  // The Sword lies under the Charioteers on the table, where a phone shows
+  // only its edge (it is read there by press and hold). So every line that
+  // names it, or the weapon they carry, shows the Sword in the preview.
+  it('show the Sword in the preview on every line that names it', () => {
+    const sword = theirs("Ishbibenob's Sword");
+    const naming = lesson.steps.flatMap((s) => bubblesOf(s).filter((b) => /Sword/.test(b.text)).map((b) => [s.id, b.preview] as const));
+    expect(naming.map(([id]) => id)).toEqual(['t4-prepares', 't5-block', 't5-sword']);
+    for (const [id, preview] of naming) expect(preview, id).toEqual(sword);
+    const weapon = step('t4-weapon');
+    if (weapon.kind !== 'say') throw new Error('a say step');
+    expect(weapon.bubbles[0].preview).toEqual(sword);
+  });
+
   it('teach a weapon kept, and the right Herod against a lone Hero', () => {
     expect(text('t4-weapon')).toBe('A warrior can keep a weapon, and it goes into every battle with him.');
     expect(text('t4-attack')).toBe("Moses attacks from their hand. He's 10 / 10.");

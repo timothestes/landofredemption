@@ -918,7 +918,9 @@ export const protectLesson: Lesson = {
       id: 't4-prepares',
       kind: 'opponent',
       phase: 'preparation',
-      bubble: tim('happy', "Their turn. They put the Philistine Charioteers in their territory, carrying Ishbibenob's Sword.", atZone('territory', OPPONENT), philistineCharioteers),
+      // The Charioteers lie in their territory, plain to see; the Sword lies
+      // under them, so it is the one in the preview.
+      bubble: tim('happy', "Their turn. They put the Philistine Charioteers in their territory, carrying Ishbibenob's Sword.", atZone('territory', OPPONENT), sword),
       actions: [
         { type: 'playToTerritory', card: philistineCharioteers, at: THEIR_EVIL_ROW[0] },
         { type: 'equip', weapon: sword, on: philistineCharioteers },
@@ -1257,9 +1259,10 @@ export const protectLesson: Lesson = {
     },
     {
       // From their territory, and their Sword goes in with them (Used By, p. 127).
+      // The Sword, under the Charioteers on the table, is the one in the preview.
       id: 't5-block',
       kind: 'opponent',
-      bubble: tim('surprised', "They block with the Philistine Charioteers, and Ishbibenob's Sword goes in with them. Together they're 9 / 10.", undefined, philistineCharioteers),
+      bubble: tim('surprised', "They block with the Philistine Charioteers, and Ishbibenob's Sword goes in with them. Together they're 9 / 10.", undefined, sword),
       actions: [{ type: 'block', character: philistineCharioteers }],
     },
     {

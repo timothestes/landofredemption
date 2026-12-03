@@ -78,7 +78,7 @@ const WIDOW = 'Lost Soul "Widow" [I Kings 17:12]';
 const SHUT_DOOR = 'Lost Soul "Shut Door" [Luke 13:25]';
 const SWORD = "Ishbibenob's Sword";
 /** The hidden cards a line may show in the preview when it names them, and where they lie hidden. */
-const SHOWN_HIDDEN: Record<string, string> = { 'Christian Martyr': 'deck', 'Make Bricks': 'hand' };
+const SHOWN_HIDDEN: Record<string, string> = { 'Christian Martyr': 'deck', 'Make Bricks': 'hand', [SWORD]: 'hand' };
 const LEARNER_DECK_LEFT = ['Hushai', 'Eleazar', 'Benaiah'];
 const OPPONENT_DECK_LEFT = ['Christian Martyr', 'Joshua', 'Zipporah'];
 
@@ -280,8 +280,9 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
       checks.see(o);
       // The card preview never shows a card the learner cannot see, except
       // where the line itself names it, so the preview gives nothing more
-      // away: Christian Martyr, never drawn (turn 3), and Make Bricks in
-      // their hand (the reveal on turn 3, and turn 5's brigade line).
+      // away: Christian Martyr, never drawn (turn 3), Make Bricks in their
+      // hand (the reveal on turn 3, and turn 5's brigade line), and the Sword
+      // in their hand for the moment before it is equipped (turn 4).
       const preview = o.tutor?.preview;
       if (preview) {
         const shownCard = at(model, preview);
@@ -592,10 +593,13 @@ describe('Protect lesson: the whole script', () => {
       expect(checks.problems).toEqual([]);
       // A hidden card is shown only by a line that names it: Christian Martyr
       // once, and Make Bricks at the reveal and, with Shields of Gold alone,
-      // beside the brigade line on turn 5.
+      // beside the brigade line on turn 5. The Sword is named as the
+      // Charioteers land on turn 4, a moment before it is equipped from
+      // their hand.
       expect([...new Set(shownHidden)]).toEqual([
         't3-protected: Christian Martyr',
         't3-reveal: Make Bricks',
+        `t4-prepares: ${SWORD}`,
         ...(plan.how === 'shields-abishai' ? ['t5-shields-pass: Make Bricks'] : []),
       ]);
       expect(out.status).toBe('complete');

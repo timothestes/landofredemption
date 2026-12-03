@@ -575,4 +575,7 @@ Goliath's Armor, Captain Potiphar, Wisdom, Wall of Protection, negating a protec
   - turn 4: Archelaus, Agrippa, and one of the others;
   - turn 5 by each route.
 - **Reloads:** mid-trap (after Make Bricks, before the rewind), mid-route on turn 4, and mid-turn 5.
-- **Phone:** on turn 5 the Sword sits on the Charioteers in their territory. Both must be readable and open their previews on a tap, and the battle band must not hide the Sword when they block.
+- **Phone:** on turns 4 and 5 the Sword sits on the Charioteers, in their territory and then in battle.
+  - The table draws an attached weapon under its warrior, so only its edge shows. On a phone the Sword is read by press and hold, as every attached weapon is on the table; a tap on a card the step doesn't name reads nothing in a lesson.
+  - Each line that names the Sword shows it in the preview (turn 4's equip line and "A warrior can keep a weapon…", turn 5's block, and the Stones route's "Ishbibenob's Sword goes with them"). The preview pane sits beside the table with a mouse; a phone has none, so there the press and hold is the way to read it.
+  - The battle band must not hide the Sword when they block.
