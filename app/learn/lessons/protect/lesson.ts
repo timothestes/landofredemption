@@ -427,7 +427,7 @@ export const protectLesson: Lesson = {
       // gives the goal, not the card.
       id: 't1-attack',
       kind: 'do',
-      bubble: tim('question', "Now let's rescue a soul. Pick a Hero to attack with.", atZone('land-of-bondage', OPPONENT), lostBoy),
+      bubble: tim('question', "Now let's rescue a soul. Pick a Hero to attack with.", atCard(lostBoy), lostBoy),
       allow: { moves: heroesIntoBattle },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(sibbechai)] }],
       notThatOne: [
@@ -767,7 +767,7 @@ export const protectLesson: Lesson = {
       // A choice: either 6 / 6, from the territory. The numbers below hold for either.
       id: 't3-attack',
       kind: 'do',
-      bubble: tim('question', TURN_3_GOAL, atZone('land-of-bondage', OPPONENT), shepherds),
+      bubble: tim('question', TURN_3_GOAL, atCard(shepherds), shepherds),
       allow: { moves: heroesIntoBattle },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(sibbechai)] }],
       notThatOne: [
@@ -1242,7 +1242,7 @@ export const protectLesson: Lesson = {
       // A choice: any of the three, from the hand or the territory.
       id: 't5-attack',
       kind: 'do',
-      bubble: tim('question', TURN_5_GOAL, atZone('land-of-bondage', OPPONENT), sonOfGod),
+      bubble: tim('question', TURN_5_GOAL, atCards(widow, shutDoor), sonOfGod),
       allow: { moves: intoBattle(joab, sibbechai, abishai) },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(sibbechai), inBattle(abishai)] }],
       notThatOne: [

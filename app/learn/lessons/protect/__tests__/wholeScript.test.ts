@@ -704,6 +704,34 @@ describe('Protect lesson: the whole script', () => {
     }
   });
 
+  // What the learner is rescuing is the soul card. Pointed at the whole strip
+  // of their Land of Bondage, BaboonyTim had to sit far below it with his arm
+  // pointing sideways at nothing (Tim, 12/03).
+  it('points at the Lost Souls in their Land of Bondage when asking for an attacker, on every route', async () => {
+    const attacks = ['t1-attack', 't3-attack', 't5-attack'];
+    const seen = new Set<string>();
+    const wrong: string[] = [];
+    for (const plan of PLANS) {
+      const model = createTableModel(lesson);
+      await playLesson(lesson, model, {
+        choose: chooseFor(plan),
+        fumble: royalParadeFirst(model, plan),
+        onOutput: (o) => {
+          if (!o.stepId || !attacks.includes(o.stepId) || o.status !== 'do') return;
+          seen.add(o.stepId);
+          const h = o.highlight;
+          const pointed = h?.kind === 'card' ? [h.cardId] : h?.kind === 'cards' ? h.cardIds : [];
+          const souls = model.cards().filter((c) => c.zone === 'land-of-bondage' && c.ownerSeat === OPPONENT).map((c) => c.id);
+          if (pointed.length === 0 || [...pointed].sort().join() !== [...souls].sort().join()) {
+            wrong.push(`${plan.name} ${o.stepId}: points at ${JSON.stringify(h)}, souls there ${souls.join()}`);
+          }
+        },
+      });
+    }
+    expect([...seen].sort()).toEqual(attacks);
+    expect([...new Set(wrong)]).toEqual([]);
+  });
+
   // The learner moves the bar on their own turns; the script moves theirs.
   it('keeps the turn bar on the phase each part of the turn is in', async () => {
     const model = createTableModel(lesson);

@@ -379,9 +379,10 @@ describe('Protect lesson: the steps', () => {
         expect(s.bubble.text, s.id).toBe(phaseSteps[0].bubble.text);
         expect(s.bubble.pointAt, s.id).toBeUndefined();
       }
-      // The attack step keeps the same words, and rings the souls at stake.
+      // The attack step keeps the same words, and rings the souls at stake:
+      // the soul cards themselves (which ones, the whole-script test checks).
       expect(doStep(`${turn}-attack`).bubble.text).toBe(phaseSteps[0].bubble.text);
-      expect(doStep(`${turn}-attack`).bubble.pointAt).toEqual({ kind: 'zone', zone: 'land-of-bondage', seat: OPPONENT });
+      expect(['card', 'cards']).toContain(doStep(`${turn}-attack`).bubble.pointAt?.kind);
     }
   });
 
