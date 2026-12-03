@@ -13,22 +13,22 @@ import {
 } from '../baboonyTimFrames';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../../../../public', import.meta.url));
-const MOODS: TimMood[] = ['happy', 'question', 'surprised', 'sad'];
+const MOODS: TimMood[] = ['happy', 'question', 'surprised', 'sad', 'angry'];
 const idle = { talking: false, mouthOpen: false, eyesClosed: false };
 
 describe('Baboony Tim frames', () => {
   it('every frame the mascot can show is a file under public/', () => {
-    expect(BABOONY_TIM_FRAMES.length).toBe(33);
-    expect(new Set(BABOONY_TIM_FRAMES).size).toBe(33);
+    expect(BABOONY_TIM_FRAMES.length).toBe(41);
+    expect(new Set(BABOONY_TIM_FRAMES).size).toBe(41);
     for (const url of BABOONY_TIM_FRAMES) {
       expect(existsSync(path.join(PUBLIC_DIR, url)), url).toBe(true);
     }
   });
 
   it('lists what each variant needs loaded', () => {
-    expect(baboonyTimFrames('body')).toHaveLength(17);
+    expect(baboonyTimFrames('body')).toHaveLength(21);
     expect(baboonyTimFrames('body')).toContain(POINTING_FRAME);
-    expect(baboonyTimFrames('head')).toHaveLength(16);
+    expect(baboonyTimFrames('head')).toHaveLength(20);
   });
 
   it('rests with eyes open and mouth closed in every mood', () => {

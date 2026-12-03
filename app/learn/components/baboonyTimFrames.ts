@@ -3,7 +3,8 @@
 // scripts/learn/convert-baboony-tim.mjs.
 
 // The artist also drew an "excited" face. The site owner does not want it used.
-export type TimMood = 'happy' | 'question' | 'surprised' | 'sad';
+// `angry` is only for the /learn page's easter egg, not for lessons.
+export type TimMood = 'happy' | 'question' | 'surprised' | 'sad' | 'angry';
 export type TimVariant = 'body' | 'head';
 
 /** One pose's frames. Only `rest` (eyes open, mouth closed) is always drawn. */
@@ -31,6 +32,7 @@ const BODY: Record<TimMood, FrameSet> = {
   question: four('question'),
   surprised: four('surprised'),
   sad: four('sad'),
+  angry: four('angry'),
 };
 
 const HEAD: Record<TimMood, FrameSet> = {
@@ -38,6 +40,7 @@ const HEAD: Record<TimMood, FrameSet> = {
   question: four('head-question'),
   surprised: four('head-surprised'),
   sad: four('head-sad'),
+  angry: four('head-angry'),
 };
 
 /** The one pointing pose (full body, arm out to his left, the viewer's right). */

@@ -189,7 +189,7 @@ export const BREATH: TimMotion = motion(7200, [
   [7200, REST],
 ]);
 
-export type TimGesture = 'pop' | 'cheer' | 'oops' | 'dance' | 'wiggle' | 'raspberry' | 'sigh';
+export type TimGesture = 'pop' | 'cheer' | 'oops' | 'dance' | 'wiggle' | 'raspberry' | 'jiggle';
 
 const hop = (atMs: number, lift: number, tilt: number): Step[] => [
   [atMs, REST],
@@ -238,11 +238,12 @@ export const GESTURES: Record<TimGesture, TimMotion> = {
     [500, { tilt: -2 }],
     [720, REST],
   ]),
-  /** Turning sad: he sinks, and slowly straightens. */
-  sigh: motion(1400, [
+  /** A banana on the head, or losing his temper: the smallest shiver. */
+  jiggle: motion(320, [
     [0, REST],
-    [450, { stretch: -0.07, tilt: -2 }, 'ease-out'],
-    [950, { stretch: -0.05, tilt: -2 }],
-    [1400, REST],
+    [60, { stretch: -0.025, tilt: -1.2 }],
+    [150, { stretch: 0.012, tilt: 1 }],
+    [240, { tilt: -0.4 }],
+    [320, REST],
   ]),
 };

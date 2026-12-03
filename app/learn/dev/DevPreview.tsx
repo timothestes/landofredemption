@@ -9,12 +9,13 @@ import { useViewportSize } from '../components/useViewportSize';
 
 export type DevView = 'bubble' | 'frames' | 'complete';
 
-const MOODS: TimMood[] = ['happy', 'question', 'surprised', 'sad'];
+const MOODS: TimMood[] = ['happy', 'question', 'surprised', 'sad', 'angry'];
 
 const LINES: Record<TimMood, string> = {
   question: 'Not that one. Pick up Silas.',
   surprised: 'Jezebel blocks! She is 6/6, and Silas is only 4/4.',
   sad: 'Ahab lost that battle. Put him in your discard pile.',
+  angry: 'Stop poking me!',
   happy: 'Nice. That soul is yours now.',
 };
 
