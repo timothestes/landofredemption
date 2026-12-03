@@ -139,6 +139,14 @@ export function isOnACharacter(pos: TablePos, row: readonly BattleRowCard[], car
   return row.some((c) => c.character && liesOn(pos, c, cardRelW));
 }
 
+/**
+ * Whether a card stands at the row's height: a character the lesson already
+ * put in the row, rather than one the learner let go of somewhere.
+ */
+export function isInRow(pos: TablePos): boolean {
+  return Math.abs(pos.y - SLOT_Y) <= SAME_PLACE;
+}
+
 /** Whether two positions are the same place on the table. */
 export function isSamePlace(a: TablePos, b: TablePos): boolean {
   return Math.abs(a.x - b.x) <= SAME_PLACE && Math.abs(a.y - b.y) <= SAME_PLACE;

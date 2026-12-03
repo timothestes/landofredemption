@@ -60,6 +60,7 @@ import {
   characterUnder,
   enhancementPlace,
   freeBattleSlot,
+  isInRow,
   isOnACharacter,
   isSamePlace,
   isStackedInBattle,
@@ -761,24 +762,31 @@ export function wrongSideRepairs(lesson: Lesson, step: DoStep, table: TableSnaps
  * A card the step wanted in battle is there, wherever on their half the
  * learner let go of it. It is slid to its place: a character into the row
  * beside the others, an enhancement onto the character it was played on. A
- * card that is already in its place is left alone.
+ * card that is already in its place is left alone, and so is a character
+ * already standing in the row: a Hero dropped on him moves, he does not (lesson
+ * 6's band wants both Heroes, and moving both chased them round each other).
+ * Each card's place counts the ones slid before it.
  */
 export function tidyRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
   const repairs: RepairAction[] = [];
+  let current = table;
   for (const e of step.expect.flatMap(positiveLeaves)) {
     if (e.type !== 'cardInBattle') continue;
-    const c = cards.get(refKey(e.card.seat, e.card.name));
+    const named = cards.get(refKey(e.card.seat, e.card.name));
+    const c = named && current.cards.find((x) => x.id === named.id);
     // A weapon attached to its warrior lies where the table tucks it.
     if (!c || c.zone !== 'battle' || c.posX === null || c.posY === null || c.attachedTo) continue;
     const here = { x: c.posX, y: c.posY };
-    const others = battleNeighbours(lesson, c, table);
+    const others = battleNeighbours(lesson, c, current);
     const character = isCharacter(lesson, c);
-    if (!character && isOnACharacter(here, others, table.battleCardRelW)) continue;
-    const place = battlePlaceFor(lesson, c, table);
+    if (character && isInRow(here)) continue;
+    if (!character && isOnACharacter(here, others, current.battleCardRelW)) continue;
+    const place = battlePlaceFor(lesson, c, current);
     if (isSamePlace(here, place)) continue;
     // A row with no room left overlaps whatever is done: the card stays put.
-    if (character && isStackedInBattle(place.x, others.map((o) => o.x), table.battleCardRelW)) continue;
+    if (character && isStackedInBattle(place.x, others.map((o) => o.x), current.battleCardRelW)) continue;
     repairs.push({ type: 'returnCard', cardId: c.id, toZone: 'battle', toSeat: c.ownerSeat, at: place });
+    current = { ...current, cards: current.cards.map((x) => (x.id === c.id ? { ...x, posX: place.x, posY: place.y } : x)) };
   }
   return repairs;
 }

@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { DoStep, Expectation, Lesson, LessonCard, LessonCardType, LessonZone } from '../../lessons/types';
+import { enhancementPlace, freeBattleSlot } from '../battleSlots';
 import { flattenExpectations, positiveLeaves } from '../expectations';
 import { findCard, indexCards, isMet, tidyRepairs, wrongSideRepairs } from '../lessonRunner';
 import { createTableModel, type TableModel } from '../tableModel';
@@ -184,6 +185,61 @@ describe('repairs read inside the compound expectations', () => {
     expect(wrongSideRepairs(lesson, stepWith(notSamson), ...args)).toEqual([]);
     expect(tidyRepairs(lesson, stepWith(notSamson), ...args)).toEqual([]);
     expect(tidyRepairs(lesson, stepWith({ type: 'allOf', of: [notSamson] }), ...args)).toEqual([]);
+  });
+});
+
+describe('tidying two Heroes a step wants in battle together', () => {
+  const both: DoStep = {
+    id: 'band',
+    kind: 'do',
+    bubble: { text: 'Go.', mood: 'happy' },
+    allow: { moves: [] },
+    expect: [{
+      type: 'allOf',
+      of: [
+        { type: 'cardInBattle', card: ref(0, 'Eli'), side: 0 },
+        { type: 'cardInBattle', card: ref(0, 'Samson'), side: 0 },
+      ],
+    }],
+    notThatOne: ['No.'],
+  };
+  const tidy = (model: TableModel) => tidyRepairs(lesson, both, model.snapshot(), cardsOf(model));
+  const apply = async (model: TableModel, repairs: ReturnType<typeof tidyRepairs>) => {
+    for (const r of repairs) {
+      if (r.type !== 'returnCard' || !r.at) throw new Error(`unexpected repair ${JSON.stringify(r)}`);
+      await model.moveCard(r.cardId, 'battle', String(r.at.x), String(r.at.y), null);
+    }
+  };
+  const xOf = (model: TableModel, name: string) => parseFloat(model.cards().find((c) => c.id === id(model, 0, name))!.posX);
+
+  it('tidyRepairs leaves a Hero standing in the row alone when the next is dropped on him', async () => {
+    // Lesson 6, the band: Eli attacked and stands in the row's first place,
+    // with an enhancement on him. Samson is let go of right on top of them.
+    const model = createTableModel(lesson);
+    const width = model.snapshot().battleCardRelW;
+    const eli = freeBattleSlot([], width);
+    await model.enterBattle(id(model, 0, 'Eli'), String(eli.x), String(eli.y));
+    const sword = enhancementPlace({ id: id(model, 0, 'Eli'), x: eli.x, y: eli.y, character: true }, [], width);
+    await model.moveCard(id(model, 0, 'Plain Sword'), 'battle', String(sword.x), String(sword.y), null);
+    await model.moveCard(id(model, 0, 'Samson'), 'battle', String(eli.x - 0.007), '0.2543', null);
+
+    const repairs = tidy(model);
+    expect(repairs.map((r) => r.type === 'returnCard' && r.cardId)).toEqual([id(model, 0, 'Samson')]);
+    await apply(model, repairs);
+    // Settled in one pass: nothing more to slide.
+    expect(tidy(model)).toEqual([]);
+    expect(xOf(model, 'Eli')).toBe(eli.x);
+  });
+
+  it('tidyRepairs gives two Heroes let go of together two places', async () => {
+    const model = createTableModel(lesson);
+    const width = model.snapshot().battleCardRelW || 0.08;
+    await model.enterBattle(id(model, 0, 'Eli'), '0.62', '0.3');
+    await model.moveCard(id(model, 0, 'Samson'), 'battle', '0.63', '0.31', null);
+
+    await apply(model, tidy(model));
+    expect(Math.abs(xOf(model, 'Eli') - xOf(model, 'Samson'))).toBeGreaterThanOrEqual(width);
+    expect(tidy(model)).toEqual([]);
   });
 });
 
