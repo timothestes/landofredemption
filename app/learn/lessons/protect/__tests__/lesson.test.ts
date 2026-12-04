@@ -398,8 +398,8 @@ describe('Protect lesson: the steps', () => {
     }
     // Tim's words (12/03) for turn 3's phases.
     expect(doStep('t3-upkeep').bubble.text).toBe("These new evil characters should be useful for blocking on their turn! Now let's rescue another soul! Move the phase to battle!");
-    expect(doStep('t3-attack').bubble.text).toBe("Now let's rescue another soul! Put one of your Heroes into battle to attack.");
-    expect(doStep('t5-attack').bubble.text).toBe('You can potentially win the game this turn. Put one of your Heroes into battle to attack.');
+    expect(doStep('t3-attack').bubble.text).toBe('Put one of your Heroes into battle to attack.');
+    expect(doStep('t5-attack').bubble.text).toBe('Put one of your Heroes into battle to attack.');
   });
 
   // Tim's words (12/03) for the start of their turn 2, pointing at the soul it names.
@@ -479,6 +479,8 @@ describe('Protect lesson: the steps', () => {
       // A lone Moses counts as zero against Herod Archelaus.
       't4-archelaus-held': 'Protected from lone heroes',
       't4-archelaus-pass': 'Protected from lone heroes',
+      // As on turn 2: they passed, so the initiative is the learner's.
+      't4-archelaus-yours': 'Initiative: You (they passed)',
       // Five Smooth Stones is taking their last character, and again once their negate is negated.
       't5-stones-war': 'Special Initiative: Opponent',
       't5-stones-again': 'Special Initiative: Opponent',
@@ -545,7 +547,7 @@ describe('Protect lesson: branches and rewinds', () => {
   const branches = lesson.steps.filter((s) => s.kind === 'branch');
 
   it("put a route's steps straight after its branch, each naming a real branch and route", () => {
-    expect(branches.map((b) => b.id)).toEqual(['t1-giants', 't1-catch', 't2-block', 't3-order', 't3-finish', 't3-seen', 't4-block', 't5-nudge', 't5-target', 't5-how']);
+    expect(branches.map((b) => b.id)).toEqual(['t1-prep', 't1-giants', 't1-catch', 't2-block', 't3-order', 't3-finish', 't3-seen', 't4-block', 't5-nudge', 't5-target', 't5-how']);
     lesson.steps.forEach((s, i) => {
       if (!s.route) return;
       const branch = lesson.steps.find((b) => b.id === s.route!.branch);
@@ -764,16 +766,24 @@ describe('Protect lesson: branches and rewinds', () => {
       { id: 'small', when: inBattle('Roman Spearman') },
       { id: 'none', when: { type: 'battle', state: 'awaiting-soul' } },
     ]);
-    expect(routeOf('t4-block', 'archelaus')).toEqual(['t4-archelaus-held', 't4-archelaus-pass']);
+    expect(routeOf('t4-block', 'archelaus')).toEqual(['t4-archelaus-held', 't4-archelaus-pass', 't4-archelaus-yours', 't4-archelaus-over']);
     expect(routeOf('t4-block', 'agrippa')).toEqual(['t4-agrippa-off', 't4-agrippa-hands', 't4-agrippa-discard', 't4-agrippa-lost', 't4-agrippa-soul', 't4-agrippa-held']);
     expect(routeOf('t4-block', 'big')).toEqual(['t4-big-hands', 't4-big-discard', 't4-big-lost', 't4-big-soul', 't4-big-held']);
     expect(routeOf('t4-block', 'small')).toEqual(['t4-small-discard', 't4-small-lost', 't4-small-soul', 't4-small-held']);
     expect(routeOf('t4-block', 'none')).toEqual(['t4-none-soul', 't4-none-held']);
     // Archelaus holds: a lone Moses counts as zero, and so does what he uses.
     expect(text('t4-archelaus-held')).toBe("Moses came alone, so his 10 counts as zero against Archelaus' toughness 10. Herod Archelaus is protected from any enhancements Moses uses and protected from dying by the numbers.");
+    // As on turn 2, a stalemate doesn't end by itself: they pass, the learner
+    // passes with Your init, and only then does the battle end.
     const pass = step('t4-archelaus-pass');
     if (pass.kind !== 'opponent') throw new Error('an opponent step');
-    expect(pass.actions[0]).toEqual({ type: 'concedeBattle', as: 'attacker' });
+    expect(pass.actions).toEqual([]);
+    const yours = doStep('t4-archelaus-yours');
+    expect(yours.allow).toEqual({ controls: ['pass-initiative'] });
+    expect(yours.expect).toEqual([{ type: 'initiativePassed', by: LEARNER }]);
+    const over = step('t4-archelaus-over');
+    if (over.kind !== 'opponent') throw new Error('an opponent step');
+    expect(over.actions.slice(0, 2)).toEqual([{ type: 'takePassedInitiative' }, { type: 'concedeBattle', as: 'attacker' }]);
     // Agrippa's protection is off against one Hero, and Hands Held Up wins it.
     expect(text('t4-agrippa-off')).toContain("Agrippa's protected only while more than one Hero is in battle");
     for (const id of ['t4-agrippa-hands', 't4-big-hands']) {
@@ -952,7 +962,7 @@ describe('Protect lesson: branches and rewinds', () => {
     const pass = step('t2-big-pass');
     if (pass.kind !== 'opponent') throw new Error('an opponent step');
     expect(pass.actions).toEqual([]);
-    expect(text('t2-big-yours')).toBe("It's a stalemate, so the initiative comes to you. You've no evil enhancement to play, so choose Your init to pass.");
+    expect(text('t2-big-yours')).toBe("They passed, so the initiative comes to you. You've no evil enhancement to play, so choose Your init to pass.");
     const yours = doStep('t2-big-yours');
     expect(yours.allow).toEqual({ controls: ['pass-initiative'] });
     expect(yours.expect).toEqual([{ type: 'initiativePassed', by: LEARNER }]);
@@ -1184,7 +1194,7 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     expect(own('t4-blocker', 'Joab')).toBe('Heroes attack. Evil Characters block.');
     for (const id of ['t4-agrippa-discard', 't4-agrippa-lost']) expect(own(id, 'Herod Archelaus'), id).toBe(SECOND_BLOCKER);
     // Turn 5, in Preparation: an honest guardrail for Shields, and Stones waits for the battle.
-    expect(own('t5-to-battle', 'Shields of Gold')).toBe("Keep Shields of Gold in your hand this time. This battle's about getting past their protection.");
+    expect(own('t5-to-battle', 'Shields of Gold')).toBe('You could equip it now, but keep Shields of Gold for the battle.');
     expect(own('t5-to-battle', 'Five Smooth Stones')).toBe('Enhancements are played in battle.');
     expect(own('t5-to-battle', 'Son of God')).toBe(KEEP_SON);
     expect(own('t5-attack', 'Five Smooth Stones')).toBe('Attack with a Hero first, then play enhancements on him.');

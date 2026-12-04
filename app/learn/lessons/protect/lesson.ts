@@ -334,7 +334,9 @@ const ARROWS_WAIT = { card: arrows, line: "Jonathan's Arrows negates an evil enh
 // Royal Parade is still in hand on turn 5 only after turn 3's mutual
 // destruction. It would win by the numbers like Shields of Gold; the script's
 // turn 5 lines are written for Shields, so it is answered honestly.
-const PARADE_TOO = { card: royalParade, line: 'Royal Parade would work here too. This time, try Shields of Gold or Five Smooth Stones.', preview: royalParade };
+const PARADE_KEEP = { card: royalParade, line: 'Keep Royal Parade this time. Try Five Smooth Stones or Shields of Gold.', preview: royalParade };
+// On t5-short a 6 / 6 already has Shields of Gold: Royal Parade would make 11 / 11 against 9 / 10.
+const PARADE_SHORT = { card: royalParade, line: 'Royal Parade would win too: your strength 11 against their toughness 10. This time, try Five Smooth Stones.', preview: royalParade };
 // The other way past their protection, tried while their negate stands.
 const ANSWER_THEIRS = "This time, answer The Ark Is Taken first: negate it with Jonathan's Arrows.";
 
@@ -450,8 +452,16 @@ export const protectLesson: Lesson = {
       ],
     },
     {
+      // Said only before Battle: a learner who jumped straight there can no
+      // longer put Heroes down this turn.
+      id: 't1-prep',
+      kind: 'branch',
+      routes: [{ id: 'before-battle', when: not({ type: 'phase', phase: 'battle' } as const) }],
+    },
+    {
       id: 't1-territory',
       kind: 'say',
+      route: { branch: 't1-prep', id: 'before-battle' },
       bubbles: [
         tim('happy', 'Heroes can attack from your hand or your territory. Put them in your territory, though, and your opponent can see them.', atZone('territory', LEARNER)),
       ],
@@ -720,14 +730,14 @@ export const protectLesson: Lesson = {
       kind: 'do',
       route: { branch: 't2-block', id: 'big' },
       banner: THEY_PASSED,
-      bubble: tim('question', "It's a stalemate, so the initiative comes to you. You've no evil enhancement to play, so choose Your init to pass.", atControl('pass-initiative'), bigBlocker),
+      bubble: tim('question', "They passed, so the initiative comes to you. You've no evil enhancement to play, so choose Your init to pass.", atControl('pass-initiative'), bigBlocker),
       allow: { controls: ['pass-initiative'] },
       expect: [{ type: 'initiativePassed', by: LEARNER }],
       notThatOne: [
         'Choose Your init on the toolbar to pass the initiative back.',
         "You've nothing to play here, so pass: choose Your init.",
       ],
-      notThisCard: [SHIELDS_ON_A_BLOCKER, KEEP_SON],
+      notThisCard: [SHIELDS_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
     },
     {
       id: 't2-big-over',
@@ -753,7 +763,7 @@ export const protectLesson: Lesson = {
         "Roman Spearman's defeated. Take him out of the battle and put him in your discard pile.",
         "A defeated character goes to its owner's discard pile. Put Roman Spearman in yours.",
       ],
-      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, SHIELDS_ON_A_BLOCKER, KEEP_SON],
+      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, SHIELDS_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
     },
     {
       id: 't2-small-lost',
@@ -763,7 +773,7 @@ export const protectLesson: Lesson = {
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Caleb won this battle. Choose Battle Lost.'],
-      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, SHIELDS_ON_A_BLOCKER, KEEP_SON],
+      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, SHIELDS_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
     },
     {
       id: 't2-small-soul',
@@ -856,7 +866,7 @@ export const protectLesson: Lesson = {
       // A choice: either 6 / 6, from the territory. The numbers below hold for either.
       id: 't3-attack',
       kind: 'do',
-      bubble: tim('question', "Now let's rescue another soul! Put one of your Heroes into battle to attack.", atCard(shepherds), shepherds),
+      bubble: tim('question', 'Put one of your Heroes into battle to attack.', atCard(shepherds), shepherds),
       allow: { moves: heroesIntoBattle },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(sibbechai)] }],
       notThatOne: [
@@ -1084,6 +1094,7 @@ export const protectLesson: Lesson = {
         'Put an Evil Character into battle to block him, or choose Battle Lost.',
       ],
       notThisCard: [
+        NO_GOOD_ENHANCEMENT,
         SHIELDS_ON_A_BLOCKER,
         { card: joab, line: HEROES_ATTACK },
         { card: sibbechai, line: HEROES_ATTACK },
@@ -1122,8 +1133,31 @@ export const protectLesson: Lesson = {
       kind: 'opponent',
       route: { branch: 't4-block', id: 'archelaus' },
       banner: PROTECTED_BANNER,
-      bubble: tim('happy', "Archelaus' strength 9 can't beat Moses' toughness 10 either. They pass, and nobody's rescued.", undefined, archelaus),
+      bubble: tim('happy', "Archelaus' strength 9 can't beat Moses' toughness 10 either. They pass.", undefined, archelaus),
+      actions: [],
+    },
+    {
+      // As on turn 2: a stalemate doesn't end by itself (Tim, 12/03).
+      id: 't4-archelaus-yours',
+      kind: 'do',
+      route: { branch: 't4-block', id: 'archelaus' },
+      banner: THEY_PASSED,
+      bubble: tim('question', "They passed, so the initiative comes to you. You've no evil enhancement to play, so choose Your init to pass.", atControl('pass-initiative'), archelaus),
+      allow: { controls: ['pass-initiative'] },
+      expect: [{ type: 'initiativePassed', by: LEARNER }],
+      notThatOne: [
+        'Choose Your init on the toolbar to pass the initiative back.',
+        "You've nothing to play here, so pass: choose Your init.",
+      ],
+      notThisCard: [SHIELDS_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
+    },
+    {
+      id: 't4-archelaus-over',
+      kind: 'opponent',
+      route: { branch: 't4-block', id: 'archelaus' },
+      bubble: tim('happy', "Neither of you has anything to play, so the battle ends. Nobody's rescued."),
       actions: [
+        { type: 'takePassedInitiative' },
         { type: 'concedeBattle', as: 'attacker' },
         { type: 'arrange', card: moses, at: THEIR_HERO_ROW[3] },
         { type: 'arrange', card: archelaus, at: EVIL_ROW[1] },
@@ -1160,7 +1194,7 @@ export const protectLesson: Lesson = {
         "Herod Agrippa's defeated. Take him out of the battle and put him in your discard pile.",
         "A defeated character goes to its owner's discard pile. Put Herod Agrippa in yours.",
       ],
-      notThisCard: [secondBlocker(archelaus), SECOND_BLOCKER, secondBlocker(smallBlocker), SHIELDS_ON_A_BLOCKER, KEEP_SON],
+      notThisCard: [secondBlocker(archelaus), SECOND_BLOCKER, secondBlocker(smallBlocker), SHIELDS_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
     },
     {
       id: 't4-agrippa-lost',
@@ -1170,7 +1204,7 @@ export const protectLesson: Lesson = {
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Moses won this battle. Choose Battle Lost.'],
-      notThisCard: [secondBlocker(archelaus), SECOND_BLOCKER, secondBlocker(smallBlocker), SHIELDS_ON_A_BLOCKER, KEEP_SON],
+      notThisCard: [secondBlocker(archelaus), SECOND_BLOCKER, secondBlocker(smallBlocker), SHIELDS_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
     },
     {
       // Their soul count after this differs by turn 2's route; the battle ending does not.
@@ -1211,7 +1245,7 @@ export const protectLesson: Lesson = {
         'Prison Keepers are defeated. Take them out of the battle and put them in your discard pile.',
         "A defeated character goes to its owner's discard pile. Put Prison Keepers in yours.",
       ],
-      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), secondBlocker(smallBlocker), SHIELDS_ON_A_BLOCKER, KEEP_SON],
+      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), secondBlocker(smallBlocker), SHIELDS_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
     },
     {
       id: 't4-big-lost',
@@ -1221,7 +1255,7 @@ export const protectLesson: Lesson = {
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Moses won this battle. Choose Battle Lost.'],
-      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), secondBlocker(smallBlocker), SHIELDS_ON_A_BLOCKER, KEEP_SON],
+      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), secondBlocker(smallBlocker), SHIELDS_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
     },
     {
       id: 't4-big-soul',
@@ -1252,7 +1286,7 @@ export const protectLesson: Lesson = {
         "Roman Spearman's defeated. Take him out of the battle and put him in your discard pile.",
         "A defeated character goes to its owner's discard pile. Put Roman Spearman in yours.",
       ],
-      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), SECOND_BLOCKER, SHIELDS_ON_A_BLOCKER, KEEP_SON],
+      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), SECOND_BLOCKER, SHIELDS_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
     },
     {
       id: 't4-small-lost',
@@ -1262,7 +1296,7 @@ export const protectLesson: Lesson = {
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Moses won this battle. Choose Battle Lost.'],
-      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), SECOND_BLOCKER, SHIELDS_ON_A_BLOCKER, KEEP_SON],
+      notThisCard: [secondBlocker(archelaus), secondBlocker(agrippa), SECOND_BLOCKER, SHIELDS_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
     },
     {
       id: 't4-small-soul',
@@ -1333,8 +1367,8 @@ export const protectLesson: Lesson = {
     },
     {
       // A choice, as on turn 1: Abishai down or kept in hand. Shields of Gold
-      // stays in hand by a guardrail, and the line says only "this time": in
-      // a real game, a 10 / 10 Abishai might not be blocked at all.
+      // stays in hand by a guardrail; it's a weapon, so the line grants it
+      // could be equipped now.
       id: 't5-to-battle',
       kind: 'do',
       bubble: tim('question', TURN_5_GOAL, undefined, sonOfGod),
@@ -1345,7 +1379,8 @@ export const protectLesson: Lesson = {
         { card: joab, line: NOT_YET },
         { card: sibbechai, line: NOT_YET },
         { card: abishai, line: NOT_YET },
-        { card: shields, line: "Keep Shields of Gold in your hand this time. This battle's about getting past their protection." },
+        { card: shields, line: 'You could equip it now, but keep Shields of Gold for the battle.' },
+        { card: royalParade, line: IN_BATTLE },
         { card: stones, line: IN_BATTLE },
         { card: arrows, line: "Keep Jonathan's Arrows in your hand for now. It negates an evil enhancement.", preview: arrows },
         KEEP_SON,
@@ -1355,7 +1390,7 @@ export const protectLesson: Lesson = {
       // A choice: any of the three, from the hand or the territory.
       id: 't5-attack',
       kind: 'do',
-      bubble: tim('question', 'You can potentially win the game this turn. Put one of your Heroes into battle to attack.', atCards(widow, shutDoor), sonOfGod),
+      bubble: tim('question', 'Put one of your Heroes into battle to attack.', atCards(widow, shutDoor), sonOfGod),
       allow: { moves: intoBattle(joab, sibbechai, abishai) },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(sibbechai), inBattle(abishai)] }],
       notThatOne: [
@@ -1370,6 +1405,7 @@ export const protectLesson: Lesson = {
         { card: stones, line: ATTACK_FIRST },
         { card: shields, line: ATTACK_FIRST },
         { card: arrows, line: ATTACK_FIRST },
+        { card: royalParade, line: ATTACK_FIRST },
         KEEP_SON,
       ],
     },
@@ -1425,7 +1461,7 @@ export const protectLesson: Lesson = {
         { card: sibbechai, line: SECOND_HERO },
         { card: abishai, line: SECOND_HERO },
         ARROWS_WAIT,
-        PARADE_TOO,
+        PARADE_KEEP,
         KEEP_SON,
       ],
     },
@@ -1443,7 +1479,7 @@ export const protectLesson: Lesson = {
       allow: { moves: [played(stones)] },
       expect: [inBattle(stones)],
       notThatOne: ['Play another enhancement on your Hero.', 'Look at what you hold. Another enhancement goes into battle with your Hero.'],
-      notThisCard: [ARROWS_WAIT, PARADE_TOO, KEEP_SON],
+      notThisCard: [ARROWS_WAIT, PARADE_SHORT, KEEP_SON],
     },
     {
       // Short, the learner has played Stones as well: the Stones way.
@@ -1707,7 +1743,7 @@ function mutualDestruction(hero: CardRef, key: string): Step[] {
       id: `t3-mutual-${key}`,
       kind: 'opponent',
       route,
-      bubble: tim('sad', "Neither side has anything more to play, so both are discarded by mutual destruction. The rescue still succeeds!", atTotals, hero),
+      bubble: tim('sad', "You passed, and so do they, so both are discarded by mutual destruction. The rescue still succeeds!", atTotals, hero),
       actions: [{ type: 'takePassedInitiative' }],
     },
     {

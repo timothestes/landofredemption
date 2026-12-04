@@ -178,7 +178,7 @@ const mutualSteps = (key: string) => [`t3-mutual-${key}`, `t3-mutual-discard-${k
 const t3End = (p: Plan) => [...T3_END, ...(p.trap ? ['t3-reveal'] : []), 't3-end-turn'];
 const T4 = ['t4-prepares', 't4-weapon', 't4-attack', 't4-blocker'];
 const T4_ROUTES: Record<Block4, string[]> = {
-  archelaus: ['t4-archelaus-held', 't4-archelaus-pass'],
+  archelaus: ['t4-archelaus-held', 't4-archelaus-pass', 't4-archelaus-yours', 't4-archelaus-over'],
   agrippa: ['t4-agrippa-off', 't4-agrippa-hands', 't4-agrippa-discard', 't4-agrippa-lost', 't4-agrippa-soul', 't4-agrippa-held'],
   big: ['t4-big-hands', 't4-big-discard', 't4-big-lost', 't4-big-soul', 't4-big-held'],
   small: ['t4-small-discard', 't4-small-lost', 't4-small-soul', 't4-small-held'],
@@ -210,6 +210,7 @@ function stepsFor(p: Plan): string[] {
 /** The route each branch took, as the lesson ends. The trap's route is forgotten once its rewind lands. */
 function routesFor(p: Plan): Record<string, string> {
   return {
+    't1-prep': 'before-battle',
     't1-giants': p.t1 === 'Sibbechai' ? 'sibbechai' : 'main',
     't1-catch': 'main',
     't2-block': p.t2,
@@ -718,6 +719,7 @@ describe('Protect lesson: the whole script', () => {
       for (const [branch, route] of routesTaken(trace)) seenRoutes.set(branch, (seenRoutes.get(branch) ?? new Set()).add(route));
     }
     expect(Object.fromEntries([...seenRoutes].map(([branch, routes]) => [branch, [...routes].sort()]))).toEqual({
+      't1-prep': ['before-battle'],
       't1-giants': ['main', 'sibbechai'],
       't1-catch': ['main', 'royal-parade'],
       't2-block': ['big', 'none', 'small'],
@@ -1068,6 +1070,18 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     expect(after.out.status).toBe('complete');
   });
 
+  // The territory line is said only before Battle: after a jump, Heroes
+  // can no longer go down this turn.
+  it('skips the territory line on turn 1 after a jump straight to Battle', async () => {
+    const turn = await reachedAt('t1-upkeep');
+    await turn.model.setPhase('battle');
+    const after = await playLesson(lesson, turn.model, { start: turn.out.progress, choose: chooseFrom(chooseFor(MAIN), 't1-attack') });
+    expect(after.out.status).toBe('complete');
+    const steps = shown(after.trace);
+    expect(steps).not.toContain('t1-territory');
+    expect(steps[0]).toBe('t1-attack');
+  });
+
   // The phase bar tried on a step that expects no phase move, judged by the
   // gate as the table would: "Finish the battle first" only while there is a
   // battle to finish, and a move back called one.
@@ -1117,7 +1131,7 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     // Turn 5: Abishai may go down; Shields of Gold stays in hand this time.
     const t5 = await reachedAt('t5-to-battle');
     expect(t5.out.gate.moves.map((m) => [m.cardName, m.to.map((z) => z.zone)])).toEqual([['Abishai', ['territory']]]);
-    expect(t5.said('Shields of Gold')).toBe("Keep Shields of Gold in your hand this time. This battle's about getting past their protection.");
+    expect(t5.said('Shields of Gold')).toBe('You could equip it now, but keep Shields of Gold for the battle.');
     expect(t5.said('Five Smooth Stones')).toBe('Enhancements are played in battle.');
     expect(t5.said('Joab')).toBe('Attacks happen in the Battle Phase, so go on to Battle first.');
     expect(t5.said('Sibbechai')).toBe('Attacks happen in the Battle Phase, so go on to Battle first.');
