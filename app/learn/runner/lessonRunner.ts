@@ -120,9 +120,20 @@ export interface LessonProgress {
    * the rewind itself, so the same trap can be put right again.
    */
   rewindBaselines: Record<string, Baseline>;
+  /**
+   * The routes rewinds took back, by branch id: the rewind forgets a route so
+   * the choice can branch again, but the learner saw it (a `tookBack` branch
+   * reads this). Absent until a rewind takes one back.
+   */
+  takenBack?: Record<string, string>;
 }
 
-function atStep(stepIndex: number, routes: Record<string, string>, rewindBaselines: Record<string, Baseline>): LessonProgress {
+function atStep(
+  stepIndex: number,
+  routes: Record<string, string>,
+  rewindBaselines: Record<string, Baseline>,
+  takenBack?: Record<string, string>,
+): LessonProgress {
   return {
     stepIndex,
     bubbleIndex: 0,
@@ -134,6 +145,7 @@ function atStep(stepIndex: number, routes: Record<string, string>, rewindBaselin
     failure: null,
     routes,
     rewindBaselines,
+    ...(takenBack ? { takenBack } : {}),
   };
 }
 
@@ -143,7 +155,7 @@ export function startProgress(): LessonProgress {
 
 /** On to the next step that applies (see stepOrder.ts), with the routes taken so far. */
 function moveOn(lesson: Lesson, progress: LessonProgress): LessonProgress {
-  return atStep(nextStepIndex(lesson, progress.stepIndex, progress.routes), progress.routes, progress.rewindBaselines);
+  return atStep(nextStepIndex(lesson, progress.stepIndex, progress.routes), progress.routes, progress.rewindBaselines, progress.takenBack);
 }
 
 /**
@@ -421,6 +433,9 @@ export function isMet(expectation: Expectation, table: TableSnapshot, cards: Car
       const r = requestFrom(table, expectation.zone, expectation.from);
       return expectation.state === 'none' ? !r : r?.status === expectation.state;
     }
+    case 'tookBack':
+      // Read by a branch from the lesson's progress (see evaluate's branch), never from the table.
+      return false;
     case 'initiativePassed':
       // The server records a pass as the other seat's approved ask, marked 'pass'.
       return !!table.requests?.some((r) => r.zone === 'initiative' && r.action === 'pass' && r.status === 'approved' && r.fromSeat !== expectation.by);
@@ -1155,9 +1170,12 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
     // Read only from a table at rest: a card half moved could pick the wrong
     // route. The next change of the table asks again.
     if (!isSettled(table)) return settled({ status: 'loading', ...lineBefore(lesson, progress, cards) });
-    const route = step.routes.find((r) => isMet(r.when, table, cards, lesson))?.id ?? 'main';
+    // A `tookBack` route reads the lesson's own memory, not the table.
+    const takes = (r: (typeof step.routes)[number]) =>
+      r.when.type === 'tookBack' ? progress.takenBack?.[r.when.branch] !== undefined : isMet(r.when, table, cards, lesson);
+    const route = step.routes.find(takes)?.id ?? 'main';
     const routes = { ...progress.routes, [step.id]: route };
-    return advance(atStep(nextStepIndex(lesson, progress.stepIndex, routes), routes, progress.rewindBaselines));
+    return advance(atStep(nextStepIndex(lesson, progress.stepIndex, routes), routes, progress.rewindBaselines, progress.takenBack));
   }
 
   if (step.kind === 'rewind') {
@@ -1175,7 +1193,10 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
     // The branches after `to` pick their routes again.
     const branchIndex = (id: string) => lesson.steps.findIndex((s) => s.id === id);
     const routes = Object.fromEntries(Object.entries(progress.routes).filter(([branch]) => branchIndex(branch) < to));
-    return advance(atStep(to, routes, progress.rewindBaselines));
+    // ...but the lesson remembers what it took back (see LessonProgress.takenBack).
+    const forgotten = Object.entries(progress.routes).filter(([branch, route]) => branchIndex(branch) >= to && route !== 'main');
+    const takenBack = forgotten.length > 0 ? { ...progress.takenBack, ...Object.fromEntries(forgotten) } : progress.takenBack;
+    return advance(atStep(to, routes, progress.rewindBaselines, takenBack));
   }
 
   if (step.kind === 'opponent') return evaluateOpponent(lesson, step, progress, table, cards, settled);

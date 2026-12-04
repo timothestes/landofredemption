@@ -216,7 +216,12 @@ export type Expectation =
    */
   | { type: 'request'; zone: 'action-priority' | 'deck'; from: Seat; state: 'none' | 'pending' | 'approved' }
   /** The seat has given the initiative to the other with "Your init" (a stalemate where it has nothing to play). */
-  | { type: 'initiativePassed'; by: Seat };
+  | { type: 'initiativePassed'; by: Seat }
+  /**
+   * A rewind took back a route of this branch earlier in the lesson (the
+   * learner sprang the trap and saw what it did). Only a branch reads it.
+   */
+  | { type: 'tookBack'; branch: string };
 
 /** One card the learner may pick up, where it must be, and where it may go. */
 export interface AllowedMove {

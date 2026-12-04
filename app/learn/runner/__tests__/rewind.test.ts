@@ -19,7 +19,7 @@ import {
 import { parseSavedPosition, resumeProgress, toSavedPosition } from '../lessonResume';
 import { createTableModel, type TableModel } from '../tableModel';
 import { withBattleChecks, type BattleChecks } from './battleChecks';
-import { learnerActs, playLesson } from './playLesson';
+import { learnerActs, learnerChooses, playLesson } from './playLesson';
 
 const card = (name: string, type: LessonCardType, strength: string, toughness: string): LessonCard => ({
   key: name.toLowerCase().replace(/[^a-z]+/g, '-'),
@@ -344,5 +344,54 @@ describe('a rewind step', () => {
       const atRewind = { ...startProgress(), stepIndex: broken.steps.findIndex((s) => s.kind === 'rewind'), routes: { which: 'trap' } };
       expect(() => runLesson(broken, atRewind, model.snapshot()), to).toThrow(/rewind/);
     }
+  });
+});
+
+// Lesson 6: Make Bricks is named after the turn 3 trap only to a learner who
+// saw it (Tim, 12/03). The rewind forgets the trap's route so the choice can
+// branch again, but remembers that it took one back, and a branch can read that.
+describe('a rewind remembers the route it took back', () => {
+  const after = lesson.steps.findIndex((s) => s.id === 'after');
+  const remembering: Lesson = {
+    ...lesson,
+    steps: [
+      ...lesson.steps.slice(0, after),
+      { id: 'seen', kind: 'branch', routes: [{ id: 'knows', when: { type: 'tookBack', branch: 'which' } }] },
+      { id: 'you-saw', kind: 'say', route: { branch: 'seen', id: 'knows' }, bubbles: [{ text: 'You saw the trap.', mood: 'happy' }] },
+      ...lesson.steps.slice(after),
+    ],
+  };
+
+  async function play(trap: boolean) {
+    const model = createTableModel(remembering);
+    let sprung = false;
+    return playLesson(remembering, model, {
+      choose: { enhance: { card: mine(ABISHAI), to: myBattle } },
+      fumble: trap
+        ? async (o) => {
+          if (o.stepId !== 'enhance' || sprung) return;
+          sprung = true;
+          await learnerChooses(model, o.gate, { card: mine(COURAGE), to: myBattle }, o.stepId);
+        }
+        : undefined,
+    });
+  }
+
+  it('takes the route of a branch that reads it only after the trap was taken back', async () => {
+    const sprung = await play(true);
+    expect(sprung.out.status).toBe('complete');
+    expect(shown(sprung.trace)).toContain('you-saw');
+    expect(sprung.out.progress.takenBack).toEqual({ which: 'trap' });
+    const straight = await play(false);
+    expect(straight.out.status).toBe('complete');
+    expect(shown(straight.trace)).not.toContain('you-saw');
+    expect(straight.out.progress.takenBack).toBeUndefined();
+  });
+
+  it('keeps what it took back through a reload', () => {
+    const game = { code: 'ABC234', gameId: '77' };
+    const progress = { ...startProgress(), stepIndex: after, takenBack: { which: 'trap' } };
+    const resumed = resumeProgress(remembering, game, parseSavedPosition(JSON.stringify(toSavedPosition(remembering, game, progress, 1000))));
+    expect(resumed?.takenBack).toEqual({ which: 'trap' });
   });
 });

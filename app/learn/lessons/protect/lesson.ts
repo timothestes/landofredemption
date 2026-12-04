@@ -971,17 +971,24 @@ export const protectLesson: Lesson = {
       ],
     },
     {
-      // The one place Make Bricks is named on the right route, so every
-      // learner sees what the protection did. It also explains Make Bricks
-      // still in their hand on turn 5. "Cannot be prevented" is a modifier,
-      // not a protect (Immune and Protect, Clarifications, p. 53), which
-      // fits lesson 3, where it went through Jashobeam's Spear, a prevent.
-      // Both lines show Make Bricks, hidden in their hand: each names it, so
-      // the preview gives nothing more away.
+      // Make Bricks is named after the battle only to a learner who saw it,
+      // in the trap the rewind took back (Tim, 12/03): "only talk about make
+      // bricks if the player knows the opponent had it in their hand".
+      id: 't3-seen',
+      kind: 'branch',
+      routes: [{ id: 'saw-bricks', when: { type: 'tookBack', branch: 't3-order' } }],
+    },
+    {
+      // Tim's words (12/03), then why it held. "Cannot be prevented" is a
+      // modifier, not a protect (Immune and Protect, Clarifications, p. 53),
+      // which fits lesson 3, where it went through Jashobeam's Spear, a
+      // prevent. Both lines show Make Bricks, hidden in their hand: each
+      // names it, so the preview gives nothing more away.
       id: 't3-reveal',
       kind: 'say',
+      route: { branch: 't3-seen', id: 'saw-bricks' },
       bubbles: [
-        tim('happy', `They held Make Bricks ${EVIL_ENH}. Bravery of David kept it off your Hero.`, undefined, makeBricks),
+        tim('happy', "Bravery of David kept your Hero protected so their Make Bricks wouldn't have been able to stop them.", undefined, makeBricks),
         tim('happy', "Make Bricks can't be prevented, but that only gets it past a prevent, not past protection.", undefined, makeBricks),
       ],
     },

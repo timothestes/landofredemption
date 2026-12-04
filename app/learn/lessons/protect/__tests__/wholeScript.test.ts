@@ -171,7 +171,9 @@ const T2_ROUTES: Record<Block2, string[]> = {
 };
 const T3 = ['t3-start', 't3-upkeep', 't3-preparation', 't3-to-battle', 't3-attack', 't3-block', 't3-numbers', 't3-enhance'];
 const trapSteps = (key: string) => [`t3-bricks-${key}`, `t3-special-${key}`, `t3-underdeck-${key}`, `t3-harm-${key}`, `t3-take-back-${key}`, 't3-enhance'];
-const T3_END = ['t3-protected', 't3-pass', 't3-parade', 't3-win', 't3-soul', 't3-reveal', 't3-end-turn'];
+const T3_END = ['t3-protected', 't3-pass', 't3-parade', 't3-win', 't3-soul'];
+// Make Bricks is named after the battle only to a learner who saw it in the trap.
+const t3End = (p: Plan) => [...T3_END, ...(p.trap ? ['t3-reveal'] : []), 't3-end-turn'];
 const T4 = ['t4-prepares', 't4-weapon', 't4-attack', 't4-blocker'];
 const T4_ROUTES: Record<Block4, string[]> = {
   archelaus: ['t4-archelaus-held', 't4-archelaus-pass'],
@@ -197,7 +199,7 @@ function stepsFor(p: Plan): string[] {
   return [
     ...T1, ...(p.t1 === 'Sibbechai' ? ['t1-sibbechai'] : []), 't1-enhance', ...(p.catch ? CATCH : []), ...T1_END,
     ...T2, ...T2_ROUTES[p.t2], 't2-end',
-    ...T3, ...(p.trap ? trapSteps(p.t3.toLowerCase()) : []), ...T3_END,
+    ...T3, ...(p.trap ? trapSteps(p.t3.toLowerCase()) : []), ...t3End(p),
     ...T4, ...T4_ROUTES[p.t4], 't4-end',
     ...T5, ...(p.short ? ['t5-short'] : []), ...(usesStones(p) ? STONES : SHIELDS), ...HOW[p.how], ...T5_END,
   ];
@@ -210,6 +212,7 @@ function routesFor(p: Plan): Record<string, string> {
     't1-catch': 'main',
     't2-block': p.t2,
     't3-order': 'main',
+    't3-seen': p.trap ? 'saw-bricks' : 'main',
     't4-block': p.t4,
     't5-nudge': p.short ? 'short' : 'main',
     't5-target': usesStones(p) ? 'stones' : 'shields',
@@ -640,7 +643,7 @@ describe('Protect lesson: the whole script', () => {
       // their hand.
       expect([...new Set(shownHidden)]).toEqual([
         't3-protected: Christian Martyr',
-        't3-reveal: Make Bricks',
+        ...(plan.trap ? ['t3-reveal: Make Bricks'] : []),
         `t4-prepares: ${SWORD}`,
       ]);
       expect(out.status).toBe('complete');
@@ -716,6 +719,7 @@ describe('Protect lesson: the whole script', () => {
       't1-catch': ['main', 'royal-parade'],
       't2-block': ['big', 'none', 'small'],
       't3-order': ['main', 'royal-parade-first-joab', 'royal-parade-first-sibbechai'],
+      't3-seen': ['main', 'saw-bricks'],
       't4-block': ['agrippa', 'archelaus', 'big', 'none', 'small'],
       't5-nudge': ['main', 'short'],
       't5-target': ['shields', 'stones'],
@@ -912,7 +916,8 @@ describe('Protect lesson: a catch or a trap made again', () => {
       // Then the right card, and the main route to the end.
       const rest = await playLesson(lesson, model, { start: at.progress, choose: chooseFrom(chooseFor(plan), choice), onOutput: checks.see });
       expect(rest.out.status).toBe('complete');
-      expect(rest.out.progress.routes).toEqual(routesFor(plan));
+      // Sprung, the trap is remembered: the reveal after the battle is said.
+      expect(rest.out.progress.routes).toEqual({ ...routesFor(plan), 't3-seen': key === 'trap' ? 'saw-bricks' : 'main' });
       expect(checks.problems).toEqual([]);
     });
   }

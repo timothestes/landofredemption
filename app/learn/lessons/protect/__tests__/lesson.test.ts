@@ -543,7 +543,7 @@ describe('Protect lesson: branches and rewinds', () => {
   const branches = lesson.steps.filter((s) => s.kind === 'branch');
 
   it("put a route's steps straight after its branch, each naming a real branch and route", () => {
-    expect(branches.map((b) => b.id)).toEqual(['t1-giants', 't1-catch', 't2-block', 't3-order', 't4-block', 't5-nudge', 't5-target', 't5-how']);
+    expect(branches.map((b) => b.id)).toEqual(['t1-giants', 't1-catch', 't2-block', 't3-order', 't3-seen', 't4-block', 't5-nudge', 't5-target', 't5-how']);
     lesson.steps.forEach((s, i) => {
       if (!s.route) return;
       const branch = lesson.steps.find((b) => b.id === s.route!.branch);
@@ -620,6 +620,11 @@ describe('Protect lesson: branches and rewinds', () => {
           // The trap, for whichever Hero attacked: Make Bricks takes that one.
           'card 0:Royal Parade': ['royal-parade-first-joab', 'royal-parade-first-sibbechai'],
         },
+      },
+      // After the battle, the trap's learner hears what Bravery stopped (Tim, 12/03).
+      't3-seen': {
+        choice: 't3-enhance',
+        outcomes: { 'card 0:Bravery of David': ['main'], 'card 0:Royal Parade': ['saw-bricks'] },
       },
       't4-block': {
         choice: 't4-blocker',
@@ -1101,9 +1106,10 @@ describe("Protect lesson: BaboonyTim's lines", () => {
 
   it('show each icon where its card is first named: the good and evil enhancements, and the evil Dominant', () => {
     expect(text('t1-enhance')).toContain(`a good enhancement ${LINE_ICONS.goodEnhancement.char}`);
-    // Make Bricks: on the trap, and on the right route when it is revealed.
+    // Make Bricks: on the trap, where it is first named for every learner who
+    // ever hears of it (the reveal after the battle is only theirs).
     expect(text('t3-bricks-joab')).toContain(`Make Bricks ${LINE_ICONS.evilEnhancement.char}`);
-    expect(text('t3-reveal')).toContain(`Make Bricks ${LINE_ICONS.evilEnhancement.char}`);
+    expect(text('t3-bricks-sibbechai')).toContain(`Make Bricks ${LINE_ICONS.evilEnhancement.char}`);
     expect(text('t3-protected')).toContain(`Christian Martyr ${LINE_ICONS.evilDominant.char}`);
     // Their Hands Held Up, on each route that plays it.
     expect(text('t4-agrippa-hands')).toContain(`Hands Held Up ${LINE_ICONS.goodEnhancement.char}`);
@@ -1199,10 +1205,15 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     expect(text('t3-enhance')).toBe('Some evil cards can take a Hero out of battle. Think about what they could do next, then pick an enhancement.');
     expect(text('t3-protected')).toContain("Your Hero's protected from harm now, even from Christian Martyr");
     expect(text('t3-parade')).toBe('Their strength 6 still beats his toughness 6, so both would be discarded by mutual destruction. Play Royal Parade to make his toughness 9.');
-    expect(text('t3-reveal')).toContain('Bravery of David kept it off your Hero');
+    // Make Bricks is named after the battle only to a learner who saw it in
+    // the trap (Tim, 12/03): the reveal is a route of its own, taken when the
+    // trap was taken back.
+    const seen = step('t3-seen');
+    if (seen.kind !== 'branch') throw new Error('a branch');
+    expect(seen.routes).toEqual([{ id: 'saw-bricks', when: { type: 'tookBack', branch: 't3-order' } }]);
+    expect(routeOf('t3-seen', 'saw-bricks')).toEqual(['t3-reveal']);
+    expect(text('t3-reveal')).toContain("Bravery of David kept your Hero protected so their Make Bricks wouldn't have been able to stop them.");
     expect(text('t3-reveal')).toContain('only gets it past a prevent, not past protection');
-    // The reveal shows their hidden card once, and turn 5's brigade line
-    // shows it again, so the learner can see its pale green for themselves.
     const reveal = step('t3-reveal');
     if (reveal.kind !== 'say') throw new Error('a say step');
     expect(reveal.bubbles[0].preview).toEqual(theirs('Make Bricks'));

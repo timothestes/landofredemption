@@ -58,6 +58,8 @@ export interface SavedPosition {
    * back with none.
    */
   rewindBaselines: Record<string, Baseline>;
+  /** The routes rewinds took back (see the runner's LessonProgress). Absent when none was. */
+  takenBack?: Record<string, string>;
 }
 
 /**
@@ -119,6 +121,7 @@ export function toSavedPosition(
     savedAt: now,
     routes: progress.routes,
     rewindBaselines: progress.rewindBaselines,
+    ...(progress.takenBack ? { takenBack: progress.takenBack } : {}),
   };
 }
 
@@ -193,6 +196,9 @@ export function parseSavedPosition(raw: string | null | undefined): SavedPositio
     savedAt: p.savedAt,
     routes,
     rewindBaselines,
+    // One that does not read back whole is left out: a line meant for a
+    // learner who saw the trap is then not said.
+    ...(isRoutes(p.takenBack) ? { takenBack: p.takenBack } : {}),
   };
 }
 
@@ -232,6 +238,7 @@ export function resumeProgress(lesson: Lesson, game: LessonGameRef, saved: Saved
     routes: saved.routes,
     // On every kind of step: a rewind may come several steps later.
     rewindBaselines: saved.rewindBaselines,
+    ...(saved.takenBack ? { takenBack: saved.takenBack } : {}),
   };
 }
 
