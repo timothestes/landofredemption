@@ -164,8 +164,8 @@ describe('a saved position', () => {
     const { out } = await reach(waitingAt('place'));
     const saved = toSavedPosition(course, game, out.progress, 1234);
     expect(saved).toMatchObject({
-      v: 1, lessonId: 'course', code: 'ABC234', gameId: '77', script: lessonScriptVersion(course),
-      stepIndex: 1, bubbleIndex: 0, actionIndex: 0, complete: false, savedAt: 1234,
+      v: 2, lessonId: 'course', code: 'ABC234', gameId: '77', script: lessonScriptVersion(course),
+      stepIndex: 1, bubbleIndex: 0, actionIndex: 0, complete: false, savedAt: 1234, routes: {},
     });
     expect(saved.baseline).toEqual(out.progress.baseline);
     expect(parseSavedPosition(JSON.stringify(saved))).toEqual(saved);
@@ -179,10 +179,18 @@ describe('a saved position', () => {
 
   it('reads back as nothing when it is not a whole position', () => {
     const good = toSavedPosition(course, game, startProgress(), 1);
-    for (const raw of [null, undefined, '', 'not json', '42', 'null', '[]', JSON.stringify({ ...good, v: 2 }),
+    const { routes: _routes, ...noRoutes } = good;
+    for (const raw of [null, undefined, '', 'not json', '42', 'null', '[]', JSON.stringify({ ...good, v: 3 }),
       JSON.stringify({ ...good, stepIndex: -1 }), JSON.stringify({ ...good, stepIndex: 1.5 }),
       JSON.stringify({ ...good, gameId: 77 }), JSON.stringify({ ...good, code: '../admin' }),
-      JSON.stringify({ ...good, complete: 'no' })]) {
+      JSON.stringify({ ...good, complete: 'no' }),
+      // A v2 position must say which routes it took.
+      JSON.stringify(noRoutes), JSON.stringify({ ...good, routes: null }), JSON.stringify({ ...good, routes: ['eli'] }),
+      JSON.stringify({ ...good, routes: { which: 7 } }),
+      // A rewind baseline that does not read back whole leaves a rewind with nothing to put back.
+      JSON.stringify({ ...good, rewindBaselines: null }), JSON.stringify({ ...good, rewindBaselines: [] }),
+      JSON.stringify({ ...good, rewindBaselines: { enhance: { 12: { zone: 'hand', ownerSeat: 3, posX: null, posY: null } } } }),
+      JSON.stringify({ ...good, rewindBaselines: { enhance: 'hand' } })]) {
       expect(parseSavedPosition(raw), String(raw)).toBeNull();
     }
   });
@@ -191,6 +199,54 @@ describe('a saved position', () => {
     const good = toSavedPosition(course, game, startProgress(), 1);
     const parsed = parseSavedPosition(JSON.stringify({ ...good, baseline: { 12: { zone: 'hand', ownerSeat: 3, posX: null, posY: null } } }));
     expect(parsed).toEqual({ ...good, baseline: null });
+  });
+
+  it('a v2 position round-trips routes', () => {
+    // The course with a branch after `place`: route `kept` has a line of its own.
+    const routed: Lesson = {
+      ...course,
+      steps: [
+        ...course.steps.slice(0, 2),
+        { id: 'which', kind: 'branch', routes: [{ id: 'kept', when: { type: 'cardInZone', card: hero, zone: 'territory', seat: 0 } }] },
+        { id: 'kept-line', kind: 'say', route: { branch: 'which', id: 'kept' }, bubbles: [{ text: 'Kept.', mood: 'happy' }] },
+        ...course.steps.slice(2),
+      ],
+    };
+    const inRoute = { ...startProgress(), stepIndex: 3, routes: { which: 'kept' } };
+    const saved = toSavedPosition(routed, game, inRoute, 1);
+    expect(saved).toMatchObject({ v: 2, stepIndex: 3, routes: { which: 'kept' } });
+    const parsed = parseSavedPosition(JSON.stringify(saved));
+    expect(parsed).toEqual(saved);
+    expect(resumeProgress(routed, game, parsed)).toMatchObject({ stepIndex: 3, routes: { which: 'kept' } });
+    // Past the route, the routes taken come back too.
+    const later = toSavedPosition(routed, game, { ...inRoute, stepIndex: 4 }, 1);
+    expect(resumeProgress(routed, game, parseSavedPosition(JSON.stringify(later)))).toMatchObject({ stepIndex: 4, routes: { which: 'kept' } });
+    // A step of a route the saved routes did not take does not fit the script.
+    expect(resumeProgress(routed, game, { ...saved, routes: { which: 'main' } })).toBeNull();
+    expect(resumeProgress(routed, game, { ...saved, routes: {} })).toBeNull();
+  });
+
+  it('a v1 position parses with routes {}', () => {
+    const { routes: _routes, rewindBaselines: _rewindBaselines, ...rest } = toSavedPosition(course, game, { ...startProgress(), stepIndex: 1 }, 1);
+    const v1 = JSON.stringify({ ...rest, v: 1 });
+    expect(parseSavedPosition(v1)).toEqual({ ...rest, v: 2, routes: {}, rewindBaselines: {} });
+    expect(resumeProgress(course, game, parseSavedPosition(v1))).toMatchObject({ stepIndex: 1, routes: {}, rewindBaselines: {} });
+  });
+
+  it('a v2 position round-trips rewind baselines, and one saved without them has none', () => {
+    const baseline = { 12: { zone: 'battle', ownerSeat: 0 as const, posX: 0.6, posY: 0.2 }, 13: { zone: 'hand', ownerSeat: 1 as const, posX: null, posY: null } };
+    const withRewind = toSavedPosition(course, game, { ...startProgress(), stepIndex: 1, rewindBaselines: { place: baseline } }, 1);
+    expect(withRewind.rewindBaselines).toEqual({ place: baseline });
+    const parsed = parseSavedPosition(JSON.stringify(withRewind));
+    expect(parsed).toEqual(withRewind);
+    // Kept on every kind of step: a rewind may come several steps later.
+    expect(resumeProgress(course, game, parsed)).toMatchObject({ stepIndex: 1, rewindBaselines: { place: baseline } });
+    const atOpponent = toSavedPosition(course, game, { ...startProgress(), stepIndex: 3, rewindBaselines: { place: baseline } }, 1);
+    expect(resumeProgress(course, game, parseSavedPosition(JSON.stringify(atOpponent)))).toMatchObject({ stepIndex: 3, baseline: null, rewindBaselines: { place: baseline } });
+
+    // Saved before rewinds were: none.
+    const { rewindBaselines: _rewindBaselines, ...older } = withRewind;
+    expect(parseSavedPosition(JSON.stringify(older))).toEqual({ ...withRewind, rewindBaselines: {} });
   });
 
   it('is only used for the lesson, the game and the script it was saved under', async () => {

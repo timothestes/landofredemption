@@ -29,7 +29,9 @@
 // All wording lives in the lesson data. Nothing in this file is shown to the
 // learner.
 
-import { battleSideOf, type BattleSeat } from '@/app/play/lib/battleMath';
+import { battleSideOf, sideTotals, type BattleCardLike, type BattleSeat } from '@/app/play/lib/battleMath';
+import { positiveLeaves } from './expectations';
+import { nextStepIndex, stepApplies, stepBefore } from './stepOrder';
 import type {
   AllowedMove,
   Bubble,
@@ -45,6 +47,7 @@ import type {
   Mood,
   OpponentAction,
   OpponentStep,
+  Phase,
   SayStep,
   Seat,
   Step,
@@ -57,6 +60,7 @@ import {
   characterUnder,
   enhancementPlace,
   freeBattleSlot,
+  isInRow,
   isOnACharacter,
   isSamePlace,
   isStackedInBattle,
@@ -84,6 +88,9 @@ export interface BaselineEntry {
 /** By card id. Cards that were in a deck are left out; decks are checked against the script. */
 export type Baseline = Record<string, BaselineEntry>;
 
+/** Why a refused move of the phase bar was refused. */
+export type MissReason = 'phase-back' | 'phase-skip' | 'phase-not-now';
+
 export interface LessonProgress {
   stepIndex: number;
   /** Which bubble of a `say` step is showing. */
@@ -99,12 +106,34 @@ export interface LessonProgress {
   missCount: number;
   /** The card the last off-script attempt was on, when it was on a card. Picks a step's `notThisCard` line. */
   missCardId?: string;
+  /** Why the last off-script attempt was refused, when it was a phase move
+   *  (a lesson with `phaseRefusals` answers with that reason's line). */
+  missReason?: MissReason;
   baseline: Baseline | null;
   /** Set when a scripted call was rejected. The lesson is stopped. */
   failure: DriverFailure | null;
+  /** The route each branch so far took, by branch id: a route id, or 'main' when none matched. */
+  routes: Record<string, string>;
+  /**
+   * Where the cards were when each step a rewind may go back to began (every
+   * `to` of a `rewind` step), by step id. Kept from step to step, and through
+   * the rewind itself, so the same trap can be put right again.
+   */
+  rewindBaselines: Record<string, Baseline>;
+  /**
+   * The routes rewinds took back, by branch id: the rewind forgets a route so
+   * the choice can branch again, but the learner saw it (a `tookBack` branch
+   * reads this). Absent until a rewind takes one back.
+   */
+  takenBack?: Record<string, string>;
 }
 
-function atStep(stepIndex: number): LessonProgress {
+function atStep(
+  stepIndex: number,
+  routes: Record<string, string>,
+  rewindBaselines: Record<string, Baseline>,
+  takenBack?: Record<string, string>,
+): LessonProgress {
   return {
     stepIndex,
     bubbleIndex: 0,
@@ -114,11 +143,19 @@ function atStep(stepIndex: number): LessonProgress {
     missCount: 0,
     baseline: null,
     failure: null,
+    routes,
+    rewindBaselines,
+    ...(takenBack ? { takenBack } : {}),
   };
 }
 
 export function startProgress(): LessonProgress {
-  return atStep(0);
+  return atStep(0, {}, {});
+}
+
+/** On to the next step that applies (see stepOrder.ts), with the routes taken so far. */
+function moveOn(lesson: Lesson, progress: LessonProgress): LessonProgress {
+  return atStep(nextStepIndex(lesson, progress.stepIndex, progress.routes), progress.routes, progress.rewindBaselines, progress.takenBack);
 }
 
 /**
@@ -144,26 +181,27 @@ function awaitsNextFirst(step: OpponentStep, progress: LessonProgress): boolean 
 export function nextBubble(lesson: Lesson, progress: LessonProgress): LessonProgress {
   const step = lesson.steps[progress.stepIndex];
   if (!step || progress.failure) return progress;
-  if (step.kind === 'do') return step.optional ? atStep(progress.stepIndex + 1) : progress;
+  if (step.kind === 'do') return step.optional ? moveOn(lesson, progress) : progress;
   if (step.kind === 'opponent') {
     if (awaitsNextFirst(step, progress)) return { ...progress, nextTapped: true };
     const landed = progress.actionIndex >= step.actions.length;
-    return stopOf(step) === 'after' && landed ? atStep(progress.stepIndex + 1) : progress;
+    return stopOf(step) === 'after' && landed ? moveOn(lesson, progress) : progress;
   }
   if (step.kind !== 'say') return progress;
   if (progress.bubbleIndex < step.bubbles.length - 1) {
     return { ...progress, bubbleIndex: progress.bubbleIndex + 1 };
   }
-  return atStep(progress.stepIndex + 1);
+  return moveOn(lesson, progress);
 }
 
 /**
  * The learner tried something the gate refused. Tim says the next "not that
  * one" line, or the step's own line for `cardId` (the card that was tried)
- * when it has one.
+ * when it has one. A refused phase move comes with its `reason`, and a lesson
+ * with `phaseRefusals` answers with the reason's line instead.
  */
-export function noteMiss(progress: LessonProgress, cardId?: string): LessonProgress {
-  return { ...progress, missCount: progress.missCount + 1, missCardId: cardId };
+export function noteMiss(progress: LessonProgress, cardId?: string, reason?: MissReason): LessonProgress {
+  return { ...progress, missCount: progress.missCount + 1, missCardId: cardId, missReason: reason };
 }
 
 /**
@@ -174,7 +212,7 @@ export function finishOpponentStep(lesson: Lesson, progress: LessonProgress): Le
   const step = lesson.steps[progress.stepIndex];
   if (!step || step.kind !== 'opponent' || progress.failure) return progress;
   if (progress.actionIndex < step.actions.length) return progress;
-  return atStep(progress.stepIndex + 1);
+  return moveOn(lesson, progress);
 }
 
 /** A scripted call was rejected. The lesson stops until it is restarted. */
@@ -198,6 +236,8 @@ export interface TutorLine {
   preview: CardRef | null;
   /** The line's gesture hint (Bubble.hint), or null. */
   hint: 'card-menu' | 'game-actions' | null;
+  /** `false` when the table stays bright round the ring while this line is read (Bubble.dim); absent otherwise. */
+  dim?: false;
 }
 
 export type ResolvedTarget =
@@ -226,6 +266,10 @@ export interface LessonGate {
   /** A card's ability searches the far seat's deck (Samuel's): the card it
    *  takes, while it is still in that deck. Its move is in `moves`. */
   search?: string;
+  /** The phases the learner may move the phase bar to (lessons with
+   *  `learnerRunsPhases`, on a step that expects a phase). Absent: the bar
+   *  follows the `phase-bar` control, as in every other lesson. */
+  phases?: Phase[];
 }
 
 export const EMPTY_GATE: LessonGate = { moves: [], controls: [], menus: [], notes: [] };
@@ -259,7 +303,10 @@ export type NextMove =
 export interface RunnerOutput {
   /** The progress to keep. It differs from the input when the lesson moved on. */
   progress: LessonProgress;
-  /** `loading`: the deal has not reached the table yet. `stopped`: a scripted call was rejected. */
+  /** `loading`: the deal has not reached the table yet, a branch is waiting
+   *  for the table to come to rest, or a rewind is putting the cards back
+   *  (for those two, the line and the banner of the step before stay up).
+   *  `stopped`: a scripted call was rejected. */
   status: 'loading' | 'say' | 'do' | 'opponent' | 'complete' | 'stopped';
   stepId: string | null;
   tutor: TutorLine | null;
@@ -284,9 +331,9 @@ export interface RunnerOutput {
 const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
 const refKey = (seat: Seat, name: string) => `${seat}:${name}`;
 
-type CardIndex = Map<string, TableCard>;
+export type CardIndex = Map<string, TableCard>;
 
-function indexCards(table: TableSnapshot): CardIndex {
+export function indexCards(table: TableSnapshot): CardIndex {
   const index: CardIndex = new Map();
   for (const c of table.cards) index.set(refKey(c.homeSeat, c.name), c);
   return index;
@@ -318,7 +365,41 @@ function battleSide(card: TableCard, table: TableSnapshot): Seat {
   return side === '0' ? 0 : 1;
 }
 
-function isMet(expectation: Expectation, table: TableSnapshot, cards: CardIndex): boolean {
+/**
+ * Whether `seat`'s side is winning the open battle: it has a character there,
+ * and the other side has none, or `seat` reaches the other side's toughness
+ * (a tie defeats) while the other side falls short of `seat`'s. Numbers come
+ * from the lesson decks by name, as `isCharacter` finds a card's type.
+ */
+function isBattleWinning(seat: Seat, table: TableSnapshot, lesson: Lesson): boolean {
+  if (table.battleState !== 'active') return false;
+  const inBattle = table.cards.filter((c) => c.zone === 'battle');
+  const likes: BattleCardLike[] = inBattle.map((c) => {
+    const def = lesson.seats[c.homeSeat].deck.find((d) => d.name === c.name);
+    return {
+      ownerSeat: String(c.ownerSeat) as BattleSeat,
+      dbX: c.posX ?? 0,
+      cardRelW: table.battleCardRelW,
+      strength: def?.strength ?? '',
+      toughness: def?.toughness ?? '',
+      brigade: '',
+      cardType: def?.type ?? '',
+      specialAbility: '',
+      isFlipped: false,
+      cardName: c.name,
+    };
+  });
+  const hasCharacter = (side: Seat) =>
+    inBattle.some((c) => battleSide(c, table) === side && isCharacter(lesson, c));
+  const foe: Seat = seat === 0 ? 1 : 0;
+  if (!hasCharacter(seat)) return false;
+  if (!hasCharacter(foe)) return true;
+  const mine = sideTotals(likes, String(seat) as BattleSeat);
+  const theirs = sideTotals(likes, String(foe) as BattleSeat);
+  return mine.str >= theirs.tgh && theirs.str < mine.tgh;
+}
+
+export function isMet(expectation: Expectation, table: TableSnapshot, cards: CardIndex, lesson: Lesson): boolean {
   switch (expectation.type) {
     case 'cardInZone': {
       const c = cards.get(refKey(expectation.card.seat, expectation.card.name));
@@ -329,7 +410,11 @@ function isMet(expectation: Expectation, table: TableSnapshot, cards: CardIndex)
       return !!c && c.zone === 'battle' && battleSide(c, table) === expectation.side;
     }
     case 'phase':
-      return table.phase === expectation.phase;
+      // Where the learner runs their own phases they may jump ahead, which
+      // meets a step for a phase jumped over. The opponent's are set exactly.
+      return lesson.learnerRunsPhases && table.turnSeat === lesson.learnerSeat
+        ? phaseAtOrAfter(table.phase, expectation.phase)
+        : table.phase === expectation.phase;
     case 'turn':
       return table.turnSeat === expectation.seat;
     case 'battle':
@@ -341,11 +426,22 @@ function isMet(expectation: Expectation, table: TableSnapshot, cards: CardIndex)
       return !!c && c.note.trim().toLowerCase() === expectation.text.trim().toLowerCase();
     }
     case 'anyOf':
-      return expectation.of.some((e) => isMet(e, table, cards));
+      return expectation.of.some((e) => isMet(e, table, cards, lesson));
+    case 'allOf':
+      return expectation.of.every((e) => isMet(e, table, cards, lesson));
+    case 'not':
+      return !isMet(expectation.of, table, cards, lesson);
+    case 'battleWinning':
+      return isBattleWinning(expectation.seat, table, lesson);
     case 'request': {
       const r = requestFrom(table, expectation.zone, expectation.from);
       return expectation.state === 'none' ? !r : r?.status === expectation.state;
     }
+    case 'tookBack':
+      // Read by a branch from the lesson's progress (see evaluate's branch), never from the table.
+      return false;
+    case 'initiativePassed':
+      return !!passedInitiative(table, expectation.by);
   }
 }
 
@@ -356,6 +452,14 @@ function isMet(expectation: Expectation, table: TableSnapshot, cards: CardIndex)
  */
 export function requestFrom(table: TableSnapshot, zone: string, seat: Seat): TableRequest | undefined {
   return table.requests?.find((r) => r.zone === zone && r.fromSeat === seat && r.action === '');
+}
+
+/**
+ * The initiative `by` passed with "Your init", still open. The server records
+ * a pass as the other seat's approved ask, marked 'pass'.
+ */
+function passedInitiative(table: TableSnapshot, by: Seat): TableRequest | undefined {
+  return table.requests?.find((r) => r.zone === 'initiative' && r.action === 'pass' && r.status === 'approved' && r.fromSeat !== by);
 }
 
 function resolveTarget(target: LessonTarget | undefined, cards: CardIndex): ResolvedTarget | null {
@@ -379,6 +483,26 @@ function tutorLine(bubble: Bubble, showNext: boolean): TutorLine {
     showNext,
     preview,
     hint: bubble.hint ?? null,
+    ...(bubble.dim === false ? { dim: false as const } : {}),
+  };
+}
+
+/**
+ * For a step with nothing of its own to show (a branch waiting for the table
+ * to come to rest, a rewind putting the cards back): the last line of the step
+ * before it, and that step's banner, so Tim's bubble and the battle banner stay
+ * as they were. There is nothing to tap on the line meanwhile.
+ */
+function lineBefore(lesson: Lesson, progress: LessonProgress, cards: CardIndex): Pick<RunnerOutput, 'tutor' | 'highlight' | 'banner'> {
+  const before = stepBefore(lesson, progress);
+  const bubble =
+    before?.kind === 'say' ? before.bubbles[before.bubbles.length - 1]
+      : before?.kind === 'do' || before?.kind === 'opponent' ? before.bubble
+      : undefined;
+  return {
+    tutor: bubble ? tutorLine(bubble, false) : null,
+    highlight: resolveTarget(bubble?.pointAt, cards),
+    banner: before?.banner ?? null,
   };
 }
 
@@ -459,9 +583,10 @@ function underdeckedIn(step: Step | undefined): CardRef[] {
 
 /**
  * Where the script has the turn and the decks when a step begins. The deal
- * and the draws are fixed by the lesson, so this needs no table.
+ * and the draws are fixed by the lesson, so this needs no table; the steps of
+ * a route not taken under `routes` never happened.
  */
-export function scriptAt(lesson: Lesson, stepIndex: number): ScriptState {
+export function scriptAt(lesson: Lesson, stepIndex: number, routes: Record<string, string> = {}): ScriptState {
   let turnSeat = lesson.firstSeat;
   const decks: [LessonCard[], LessonCard[]] = [
     afterDraw(lesson.seats[0].deck, lesson.seats[0].handSize),
@@ -470,6 +595,7 @@ export function scriptAt(lesson: Lesson, stepIndex: number): ScriptState {
   const learner = lesson.learnerSeat;
   for (let i = 0; i < stepIndex && i < lesson.steps.length; i++) {
     const past = lesson.steps[i];
+    if (!stepApplies(past, routes)) continue;
     decks[learner] = afterDraw(decks[learner], abilityDraws(past));
     for (const { seat, names } of takenFromDecks(past)) decks[seat] = decks[seat].filter((c) => !names.has(c.name));
     // Before the next turn's draw: a step can underdeck a card and end the turn.
@@ -490,8 +616,8 @@ export function scriptAt(lesson: Lesson, stepIndex: number): ScriptState {
 }
 
 /** Card names the script expects in a seat's deck when a step begins, top first. */
-export function expectedDeck(lesson: Lesson, stepIndex: number, seat: Seat): string[] {
-  return scriptAt(lesson, stepIndex).decks[seat].map((c) => c.name);
+export function expectedDeck(lesson: Lesson, stepIndex: number, seat: Seat, routes: Record<string, string> = {}): string[] {
+  return scriptAt(lesson, stepIndex, routes).decks[seat].map((c) => c.name);
 }
 
 /**
@@ -501,8 +627,8 @@ export function expectedDeck(lesson: Lesson, stepIndex: number, seat: Seat): str
  * back, deepest first. Cards the table still shows in a deck after the script
  * drew them are ignored: that is a snapshot that has not caught up.
  */
-function deckRepairs(lesson: Lesson, stepIndex: number, table: TableSnapshot, cards: CardIndex): RepairAction[] {
-  const script = scriptAt(lesson, stepIndex);
+function deckRepairs(lesson: Lesson, progress: LessonProgress, table: TableSnapshot, cards: CardIndex): RepairAction[] {
+  const script = scriptAt(lesson, progress.stepIndex, progress.routes);
   const repairs: RepairAction[] = [];
   for (const seat of [0, 1] as const) {
     // This seat's deck changes when the turn ends inside this step.
@@ -540,6 +666,20 @@ function captureBaseline(table: TableSnapshot): Baseline {
     baseline[c.id] = { zone: c.zone, ownerSeat: c.ownerSeat, posX: c.posX, posY: c.posY };
   }
   return baseline;
+}
+
+/**
+ * The rewind baselines once a step has taken its baseline. A step a rewind
+ * may go back to keeps it there. So does the `do` step after a `say` step:
+ * the learner may make its move early (see earlyDoStep), and then the `do`
+ * step never begins, though the table is as it would have found it.
+ */
+function keptForRewinds(lesson: Lesson, progress: LessonProgress, step: Step, baseline: Baseline): Record<string, Baseline> {
+  const next = step.kind === 'say' ? lesson.steps[nextStepIndex(lesson, progress.stepIndex, progress.routes)] : undefined;
+  const ids = next?.kind === 'do' ? [step.id, next.id] : [step.id];
+  const targets = ids.filter((id) => lesson.steps.some((s) => s.kind === 'rewind' && s.to === id));
+  if (targets.length === 0) return progress.rewindBaselines;
+  return { ...progress.rewindBaselines, ...Object.fromEntries(targets.map((id) => [id, baseline])) };
 }
 
 // The server never leaves a card in the battle zone once the battle is over.
@@ -639,9 +779,9 @@ function battlePlaceFor(lesson: Lesson, card: TableCard, table: TableSnapshot, o
  * learner dropped it across the middle). It is slid to its place on its
  * owner's half.
  */
-function wrongSideRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
+export function wrongSideRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
   const repairs: RepairAction[] = [];
-  for (const e of step.expect) {
+  for (const e of step.expect.flatMap(positiveLeaves)) {
     if (e.type !== 'cardInBattle') continue;
     const c = cards.get(refKey(e.card.seat, e.card.name));
     if (!c || c.zone !== 'battle' || c.ownerSeat !== e.side || battleSide(c, table) === e.side) continue;
@@ -654,24 +794,31 @@ function wrongSideRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, ca
  * A card the step wanted in battle is there, wherever on their half the
  * learner let go of it. It is slid to its place: a character into the row
  * beside the others, an enhancement onto the character it was played on. A
- * card that is already in its place is left alone.
+ * card that is already in its place is left alone, and so is a character
+ * already standing in the row: a Hero dropped on him moves, he does not (lesson
+ * 6's band wants both Heroes, and moving both chased them round each other).
+ * Each card's place counts the ones slid before it.
  */
-function tidyRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
+export function tidyRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
   const repairs: RepairAction[] = [];
-  for (const e of step.expect) {
+  let current = table;
+  for (const e of step.expect.flatMap(positiveLeaves)) {
     if (e.type !== 'cardInBattle') continue;
-    const c = cards.get(refKey(e.card.seat, e.card.name));
+    const named = cards.get(refKey(e.card.seat, e.card.name));
+    const c = named && current.cards.find((x) => x.id === named.id);
     // A weapon attached to its warrior lies where the table tucks it.
     if (!c || c.zone !== 'battle' || c.posX === null || c.posY === null || c.attachedTo) continue;
     const here = { x: c.posX, y: c.posY };
-    const others = battleNeighbours(lesson, c, table);
+    const others = battleNeighbours(lesson, c, current);
     const character = isCharacter(lesson, c);
-    if (!character && isOnACharacter(here, others, table.battleCardRelW)) continue;
-    const place = battlePlaceFor(lesson, c, table);
+    if (character && isInRow(here)) continue;
+    if (!character && isOnACharacter(here, others, current.battleCardRelW)) continue;
+    const place = battlePlaceFor(lesson, c, current);
     if (isSamePlace(here, place)) continue;
     // A row with no room left overlaps whatever is done: the card stays put.
-    if (character && isStackedInBattle(place.x, others.map((o) => o.x), table.battleCardRelW)) continue;
+    if (character && isStackedInBattle(place.x, others.map((o) => o.x), current.battleCardRelW)) continue;
     repairs.push({ type: 'returnCard', cardId: c.id, toZone: 'battle', toSeat: c.ownerSeat, at: place });
+    current = { ...current, cards: current.cards.map((x) => (x.id === c.id ? { ...x, posX: place.x, posY: place.y } : x)) };
   }
   return repairs;
 }
@@ -775,6 +922,11 @@ function resolveAction(lesson: Lesson, action: OpponentAction, table: TableSnaps
       const r = requestFrom(table, 'action-priority', lesson.learnerSeat === 0 ? 1 : 0);
       return r?.status === 'approved' ? { type: 'closePriority', requestId: r.id } : null;
     }
+    case 'takePassedInitiative': {
+      // The pass is the opponent's approved ask, marked 'pass': closed as the seat that holds it.
+      const r = passedInitiative(table, lesson.learnerSeat);
+      return r ? { type: 'closePriority', requestId: r.id } : null;
+    }
     case 'claimBattle':
     case 'concedeBattle':
     case 'setPhase':
@@ -799,8 +951,11 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
       return zoneOf(action.card) === 'discard';
     case 'arrange': {
       const c = cards.get(refKey(action.card.seat, action.card.name));
+      // A card no longer in a territory (discarded in a mutual destruction)
+      // has nothing to arrange: skipped, as resolveAction never moves it.
+      if (!c || c.zone !== 'territory') return true;
       return (
-        !!c && c.zone === 'territory' && c.posX !== null && c.posY !== null &&
+        c.posX !== null && c.posY !== null &&
         Math.abs(c.posX - action.at.x) < 0.005 && Math.abs(c.posY - action.at.y) < 0.005
       );
     }
@@ -838,6 +993,8 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
       return requestFrom(table, 'action-priority', opponentSeat === 0 ? 1 : 0)?.status !== 'pending';
     case 'closePriority':
       return !requestFrom(table, 'action-priority', opponentSeat);
+    case 'takePassedInitiative':
+      return !passedInitiative(table, opponentSeat === 0 ? 1 : 0);
     case 'claimBattle':
       return table.battleState !== 'active';
     case 'concedeBattle':
@@ -857,8 +1014,10 @@ type Evaluation = { kind: 'advance'; progress: LessonProgress } | { kind: 'settl
 
 const advance = (progress: LessonProgress): Evaluation => ({ kind: 'advance', progress });
 
-function setPhaseMove(step: Step, table: TableSnapshot): NextMove | null {
+function setPhaseMove(lesson: Lesson, step: Step, table: TableSnapshot): NextMove | null {
   if (!step.phase || table.phase === step.phase) return null;
+  // The learner moves their own phase bar.
+  if (lesson.learnerRunsPhases && table.turnSeat === lesson.learnerSeat) return null;
   // Leaving the battle phase closes an open battle and sends its cards home.
   if (table.phase === 'battle' && table.battleState !== '') return null;
   return { kind: 'setPhase', action: { type: 'setPhase', phase: step.phase } };
@@ -876,7 +1035,7 @@ function allowedMoves(step: DoStep): AllowedMove[] {
   return [...(step.allow.moves ?? []), ...fromMenu];
 }
 
-function buildGate(step: DoStep, cards: CardIndex): LessonGate {
+function buildGate(lesson: Lesson, step: DoStep, cards: CardIndex): LessonGate {
   const moves: LessonGate['moves'] = [];
   const isAt = (c: TableCard | undefined, from: ZoneRef): c is TableCard =>
     !!c && c.zone === from.zone && c.ownerSeat === from.seat;
@@ -916,6 +1075,10 @@ function buildGate(step: DoStep, cards: CardIndex): LessonGate {
   }
   const gate: LessonGate = { moves, controls: [...(step.allow.controls ?? [])], menus, notes };
   if (search) gate.search = search;
+  // The phase the step expects, and any after it up to Battle: the learner
+  // may jump straight to Battle (Tim, 12/03). Discard waits for the battle.
+  const phase = step.expect.find((e) => e.type === 'phase');
+  if (lesson.learnerRunsPhases && phase?.type === 'phase') gate.phases = phasesFrom(phase.phase);
   if (step.allow.souls) {
     gate.souls = step.allow.souls.flatMap((ref) => {
       const c = cards.get(refKey(ref.seat, ref.name));
@@ -937,7 +1100,7 @@ function buildGate(step: DoStep, cards: CardIndex): LessonGate {
  * else, a `say` step allows nothing.
  */
 function earlyDoStep(lesson: Lesson, step: SayStep, progress: LessonProgress): DoStep | null {
-  const next = lesson.steps[progress.stepIndex + 1];
+  const next = lesson.steps[nextStepIndex(lesson, progress.stepIndex, progress.routes)];
   if (!next || next.kind !== 'do') return null;
   const moves = next.allow.moves ?? [];
   const ringed = step.bubbles.slice(0, progress.bubbleIndex + 1).some((b) => {
@@ -947,16 +1110,53 @@ function earlyDoStep(lesson: Lesson, step: SayStep, progress: LessonProgress): D
   return ringed ? next : null;
 }
 
-function doBubble(step: DoStep, progress: LessonProgress, cards: CardIndex): Bubble {
-  const { missCount, missCardId } = progress;
+const PHASE_LABELS: Record<Phase, string> = {
+  draw: 'Draw',
+  upkeep: 'Upkeep',
+  preparation: 'Preparation',
+  battle: 'Battle',
+  discard: 'Discard',
+};
+const PHASE_ORDER: Phase[] = ['draw', 'upkeep', 'preparation', 'battle', 'discard'];
+
+/** `phase` and every phase after it, up to Battle (or `phase` alone when it comes after Battle). */
+function phasesFrom(phase: Phase): Phase[] {
+  const from = PHASE_ORDER.indexOf(phase);
+  return PHASE_ORDER.slice(from, Math.max(from, PHASE_ORDER.indexOf('battle')) + 1);
+}
+
+/** Whether the table's phase is `phase` or one after it in the turn. */
+function phaseAtOrAfter(current: string, phase: Phase): boolean {
+  const now = PHASE_ORDER.indexOf(current as Phase);
+  return now >= 0 && now >= PHASE_ORDER.indexOf(phase);
+}
+
+/** The label of the phase after the table's, for a refusal's `{next}`. After Discard comes End Turn. */
+function nextPhaseLabel(phase: string): string {
+  const next = PHASE_ORDER[PHASE_ORDER.indexOf(phase as Phase) + 1];
+  return next ? PHASE_LABELS[next] : 'End Turn';
+}
+
+function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table: TableSnapshot, cards: CardIndex): Bubble {
+  const { missCount, missCardId, missReason } = progress;
   if (missCount === 0) return step.bubble;
+  // A refused phase move has a line for its reason. "Not now" is the battle
+  // still to finish, so it is said only with a card in the battle zone (the
+  // table's battleState is 'active' for the whole Battle Phase); without one,
+  // the step's own lines below answer.
+  const battleOn = table.cards.some((c) => c.zone === 'battle');
+  const refusal = missReason === 'phase-back' ? 'back' : missReason === 'phase-skip' ? 'skip' : missReason && battleOn ? 'notNow' : null;
+  if (refusal && lesson.phaseRefusals) {
+    const text = lesson.phaseRefusals[refusal].replace('{next}', nextPhaseLabel(table.phase));
+    return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint };
+  }
   // The card that was tried may have a line of its own.
   const own = missCardId === undefined
     ? undefined
     : (step.notThisCard ?? []).find((n) => cards.get(refKey(n.card.seat, n.card.name))?.id === missCardId);
   if (!own && step.notThatOne.length === 0) return step.bubble;
   const text = own ? own.line : step.notThatOne[(missCount - 1) % step.notThatOne.length];
-  return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint };
+  return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: own?.preview ?? step.bubble.preview, hint: step.bubble.hint };
 }
 
 function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot): Evaluation {
@@ -1000,6 +1200,39 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
     });
   }
 
+  if (step.kind === 'branch') {
+    // Read only from a table at rest: a card half moved could pick the wrong
+    // route. The next change of the table asks again.
+    if (!isSettled(table)) return settled({ status: 'loading', ...lineBefore(lesson, progress, cards) });
+    // A `tookBack` route reads the lesson's own memory, not the table.
+    const takes = (r: (typeof step.routes)[number]) =>
+      r.when.type === 'tookBack' ? progress.takenBack?.[r.when.branch] !== undefined : isMet(r.when, table, cards, lesson);
+    const route = step.routes.find(takes)?.id ?? 'main';
+    const routes = { ...progress.routes, [step.id]: route };
+    return advance(atStep(nextStepIndex(lesson, progress.stepIndex, routes), routes, progress.rewindBaselines, progress.takenBack));
+  }
+
+  if (step.kind === 'rewind') {
+    const to = lesson.steps.findIndex((s) => s.id === step.to);
+    if (to < 0 || to >= progress.stepIndex) {
+      throw new Error(`Lesson "${lesson.id}": rewind "${step.id}" goes to "${step.to}", which is not a step before it`);
+    }
+    // The cards go back under the line before, which stays up.
+    const hold = (next: NextMove) => settled({ status: 'loading', ...lineBefore(lesson, progress, cards), next });
+    if (!isSettled(table)) return hold({ kind: 'wait' });
+    // Every card back where it lay when `to` began: out of a deck as well.
+    // (No baseline only for a position saved before rewinds: nothing to put back.)
+    const repairs = strayCardRepairs(progress.rewindBaselines[step.to] ?? {}, table, []);
+    if (repairs.length > 0) return hold({ kind: 'repair', repairs, silent: true });
+    // The branches after `to` pick their routes again.
+    const branchIndex = (id: string) => lesson.steps.findIndex((s) => s.id === id);
+    const routes = Object.fromEntries(Object.entries(progress.routes).filter(([branch]) => branchIndex(branch) < to));
+    // ...but the lesson remembers what it took back (see LessonProgress.takenBack).
+    const forgotten = Object.entries(progress.routes).filter(([branch, route]) => branchIndex(branch) >= to && route !== 'main');
+    const takenBack = forgotten.length > 0 ? { ...progress.takenBack, ...Object.fromEntries(forgotten) } : progress.takenBack;
+    return advance(atStep(to, routes, progress.rewindBaselines, takenBack));
+  }
+
   if (step.kind === 'opponent') return evaluateOpponent(lesson, step, progress, table, cards, settled);
 
   // The step whose moves the learner may make now: this `do` step, or the
@@ -1010,7 +1243,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   const bubbleFor = (p: LessonProgress): Bubble =>
     step.kind === 'say'
       ? step.bubbles[Math.min(p.bubbleIndex, step.bubbles.length - 1)]
-      : doBubble(step, p, cards);
+      : doBubble(lesson, step, p, table, cards);
   const show = (p: LessonProgress, more: Partial<RunnerOutput> = {}): Evaluation => {
     const bubble = bubbleFor(p);
     return settled(
@@ -1024,10 +1257,10 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
     );
   };
 
-  if (doing && doing.expect.every((e) => isMet(e, table, cards))) {
+  if (doing && doing.expect.every((e) => isMet(e, table, cards, lesson))) {
     const tidy = tidyRepairs(lesson, doing, table, cards);
     // A move made early is the `do` step done as well as this one.
-    if (tidy.length === 0) return advance(atStep(progress.stepIndex + (early ? 2 : 1)));
+    if (tidy.length === 0) return advance(early ? moveOn(lesson, moveOn(lesson, progress)) : moveOn(lesson, progress));
     // Done, but the card lies wherever the learner let go of it. It is slid
     // to its place first, under the line the learner has just followed.
     return show(progress, { next: { kind: 'repair', repairs: tidy, silent: true } });
@@ -1040,15 +1273,16 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   const silent = step.kind !== 'do';
 
   // An early move needs the phase its own step would have set.
-  const phaseMove = setPhaseMove(early?.phase ? early : step, table);
+  const phaseMove = setPhaseMove(lesson, early?.phase ? early : step, table);
   if (phaseMove) return show(progress, { next: phaseMove });
 
-  const deck = deckRepairs(lesson, progress.stepIndex, table, cards);
+  const deck = deckRepairs(lesson, progress, table, cards);
   if (deck.length > 0) return show(missed(), { next: { kind: 'repair', repairs: deck, silent } });
 
   if (!progress.baseline) {
     if (!isSettled(table)) return show(progress);
-    return advance({ ...progress, baseline: captureBaseline(table) });
+    const baseline = captureBaseline(table);
+    return advance({ ...progress, baseline, rewindBaselines: keptForRewinds(lesson, progress, step, baseline) });
   }
 
   if (doing) {
@@ -1060,9 +1294,10 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
   if (stray.length > 0) return show(missed(), { next: { kind: 'repair', repairs: stray, silent } });
 
   if (!doing) return show(progress);
-  const gate = buildGate(doing, cards);
-  // Early, only the moves are live: a control waits for its own step.
-  return show(progress, { gate: early ? { ...gate, controls: [], menus: [], notes: [] } : gate });
+  const gate = buildGate(lesson, doing, cards);
+  // Early, only the moves are live: a control, and a phase move, wait for their own step.
+  const { phases: _phases, ...withoutPhases } = gate;
+  return show(progress, { gate: early ? { ...withoutPhases, controls: [], menus: [], notes: [] } : gate });
 }
 
 function evaluateOpponent(
@@ -1099,7 +1334,7 @@ function evaluateOpponent(
 
   if (progress.actionIndex >= step.actions.length) {
     // Next started this step, so there is not a second wait at its end.
-    if (stop === 'before') return advance(atStep(progress.stepIndex + 1));
+    if (stop === 'before') return advance(moveOn(lesson, progress));
     // The line shows Next, and the lesson waits for nextBubble().
     if (stop === 'after') return show(progress, { kind: 'wait' });
     // The caller gives the line its reading time and then moves on with
@@ -1118,7 +1353,7 @@ function evaluateOpponent(
   // The step's own phase is set once, before its first action. A setPhase
   // action later in the list is free to change it.
   if (progress.actionIndex === 0 && !progress.actionSent) {
-    const phaseMove = setPhaseMove(step, table);
+    const phaseMove = setPhaseMove(lesson, step, table);
     if (phaseMove) return show(progress, phaseMove);
   }
 
@@ -1166,5 +1401,5 @@ export function movesInSight(lesson: Lesson, out: RunnerOutput, table: TableSnap
     out.status === 'do' && step?.kind === 'do' ? step
       : out.status === 'say' && step?.kind === 'say' ? earlyDoStep(lesson, step, out.progress)
       : null;
-  return doing ? buildGate(doing, indexCards(table)).moves : [];
+  return doing ? buildGate(lesson, doing, indexCards(table)).moves : [];
 }

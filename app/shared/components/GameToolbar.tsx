@@ -78,8 +78,9 @@ export interface GameToolbarProps {
    *  (there is nobody on the far seat to pass to or signal). */
   lesson?: boolean;
   /** In a lesson: the table buttons it teaches, shown though it is a solo
-   *  game ('priority': Priority, which the scripted seat answers). */
-  lessonButtons?: readonly 'priority'[];
+   *  game ('priority': Priority, which the scripted seat answers;
+   *  'pass-initiative': "Your init", passing to the scripted seat). */
+  lessonButtons?: readonly ('priority' | 'pass-initiative')[];
 }
 
 /** Stable names a lesson finds toolbar buttons by (`data-lesson-target`). */
@@ -88,6 +89,7 @@ const LESSON_TARGETS: Record<string, string> = {
   roll: 'roll',
   endturn: 'toolbar-end-turn',
   priority: 'priority',
+  'your-initiative': 'pass-initiative',
 };
 
 // ---------------------------------------------------------------------------
@@ -204,7 +206,8 @@ export function GameToolbar({
     // Your initiative (give to opponent) — instant, no handshake. Icon
     // shows the opponent's current role: skull on my turn (they're defending),
     // book on their turn (they're attacking).
-    ...(isMultiplayer && !isFinished && !lesson ? [{
+    // A lesson that teaches it shows it (lesson 6's stalemate: nothing to play, pass).
+    ...(isMultiplayer && !isFinished && (!lesson || lessonButtons?.includes('pass-initiative')) ? [{
       icon: isMyTurn ? Skull : BookOpen,
       key: 'your-initiative',
       label: 'Your init',

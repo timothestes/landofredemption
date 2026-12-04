@@ -15,6 +15,7 @@ import { dominantsLesson } from './dominants/lesson';
 import { firstBattleLesson } from './firstBattle/lesson';
 import { interruptAndPreventLesson } from './interruptAndPrevent/lesson';
 import { lostSoulsLesson } from './lostSouls/lesson';
+import { protectLesson } from './protect/lesson';
 import type { Lesson } from './types';
 
 export interface LessonEntry {
@@ -73,7 +74,13 @@ export const COURSE: ReadonlyArray<LessonEntry | PlannedEntry> = [
     minutes: 12,
     level: 'beginner',
   },
-  { title: 'Protect', teaches: 'Characters that cannot be touched, and the ways around them', level: 'intermediate' },
+  {
+    lesson: protectLesson,
+    title: 'Protect',
+    teaches: 'Characters that cannot be touched, and the ways around them',
+    minutes: 15,
+    level: 'intermediate',
+  },
   { title: 'Fortresses, Artifacts and the Reserve', teaches: 'Cards that stay in play, and the cards set aside before the game', level: 'intermediate' },
   { title: 'Picking your fight', teaches: 'Choosing who blocks, withdrawing, first strike and paralyze', level: 'intermediate' },
   { title: 'Mass banding', teaches: 'Three or more characters in one battle, and the answers to it', level: 'advanced' },

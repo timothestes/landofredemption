@@ -24,6 +24,9 @@ const sameRect = (a: Rect | null, b: Rect | null) =>
     Math.abs(a.left - b.left) < 0.5 && Math.abs(a.top - b.top) < 0.5 &&
     Math.abs(a.width - b.width) < 0.5 && Math.abs(a.height - b.height) < 0.5);
 
+/** Two lists of rects the same, to within half a pixel each. */
+export const sameRects = (a: Rect[], b: Rect[]) => a.length === b.length && a.every((r, i) => sameRect(r, b[i]));
+
 /**
  * A value measured off the table, kept up to date: `measure` runs again
  * whenever the canvas says rects may have moved, on a window resize, and a
@@ -105,10 +108,11 @@ export function measureLessonTarget(target: ResolvedTarget | null, canvas: Lesso
   if (!target || typeof document === 'undefined') return null;
   if (target.kind === 'control') {
     // On a phone the toolbar is folded to one button until opened: Priority
-    // is not on screen, so the ring goes round the button that opens it.
+    // and "Your init" are not on screen, so the ring goes round the button that opens it.
+    const folded = target.control === 'priority' || target.control === 'pass-initiative';
     const el =
       document.querySelector(`[data-lesson-target="${target.control}"]`) ??
-      (target.control === 'priority' ? document.querySelector('[data-lesson-target="toolbar-expand"]') : null);
+      (folded ? document.querySelector('[data-lesson-target="toolbar-expand"]') : null);
     if (!el) return null;
     const box = el.getBoundingClientRect();
     return box.width > 0 && box.height > 0 ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;
@@ -142,7 +146,8 @@ export function measureLessonTarget(target: ResolvedTarget | null, canvas: Lesso
     : null;
 }
 
-function isOnScreen(rect: Rect): boolean {
+/** The middle of the rect is inside the window. */
+export function isOnScreen(rect: Rect): boolean {
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
   return cx >= 0 && cy >= 0 && cx <= window.innerWidth && cy <= window.innerHeight;
@@ -187,9 +192,67 @@ export function useLessonTargetRect(
   return rect;
 }
 
+/**
+ * Where each of several lesson targets is on screen, followed as they move:
+ * the ones that can be seen, in order. For the hint, which rings everything a
+ * step would take.
+ */
+export function useLessonTargetRects(targets: ResolvedTarget[], canvas: LessonCanvasHandle | null): Rect[] {
+  return useFollowed(
+    canvas,
+    () => targets.flatMap((target) => measureLessonTarget(target, canvas) ?? []),
+    sameRects,
+    true,
+  );
+}
+
+/**
+ * What Tim's balloon points at, and what it keeps off, for these rings. A lone
+ * ring is pointed at. Of several (a hint's choices), none is: pointing at one
+ * would pick it for the learner. He keeps off them all instead.
+ */
+export function ringTarget(rects: Rect[]): { target: Rect | null; avoid: Rect[] } {
+  return rects.length === 1 ? { target: rects[0], avoid: [] } : { target: null, avoid: rects };
+}
+
+const overlaps = (a: Rect, b: Rect) =>
+  a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+
+/**
+ * Rings that overlap become one ring round them all: two fanned cards in the
+ * hand would otherwise be ringed by two crossing boxes (Tim, 12/03). Rings
+ * that only sit side by side stay apart. In the order of each group's first.
+ */
+export function mergeOverlapping(rects: Rect[]): Rect[] {
+  const merged: Rect[] = [];
+  for (const rect of rects) {
+    let box = rect;
+    for (let i = merged.length - 1; i >= 0; i--) {
+      if (!overlaps(box, merged[i])) continue;
+      const other = merged.splice(i, 1)[0];
+      const left = Math.min(box.left, other.left);
+      const top = Math.min(box.top, other.top);
+      box = {
+        left,
+        top,
+        width: Math.max(box.left + box.width, other.left + other.width) - left,
+        height: Math.max(box.top + box.height, other.top + other.height) - top,
+      };
+    }
+    merged.push(box);
+  }
+  return merged;
+}
+
 export interface LessonHighlightProps {
-  /** The rect to ring, in viewport coordinates (see useLessonTargetRect). Null draws nothing. */
-  rect: Rect | null;
+  /** The rects to ring, in viewport coordinates (see useLessonTargetRect). None draws nothing. */
+  rects: Rect[];
+  /**
+   * Dim the rest of the table round the ring: for a line the learner only
+   * reads. Never while it is their move, when they need to see what they can
+   * choose from. Only with a single ring.
+   */
+  dim: boolean;
   /** The part of the screen to dim: the table, not the panel beside it. Default: all of it. */
   bounds?: Rect | null;
   /** Above a window over the table, for a card ringed inside it. Default: under the windows. */
@@ -197,14 +260,17 @@ export interface LessonHighlightProps {
 }
 
 /**
- * A ring around what Tim is pointing at, and a dim over the rest of the
- * table. It is only paint: it takes no clicks or taps, so it never stands
- * between the learner and the thing a step allows.
+ * A ring around each thing Tim is pointing at, and on a line to read, a dim
+ * over the rest of the table. It is only paint: it takes no clicks or taps, so
+ * it never stands between the learner and the thing a step allows.
  */
-export default function LessonHighlight({ rect, bounds = null, zIndex = HIGHLIGHT_Z }: LessonHighlightProps) {
-  if (!rect) return null;
+export default function LessonHighlight({ rects, dim, bounds = null, zIndex = HIGHLIGHT_Z }: LessonHighlightProps) {
+  if (rects.length === 0) return null;
 
   const area = bounds ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+  // The near glow lifts a ring off the art; the far spread is the dim.
+  const glow = '0 0 14px 2px rgba(var(--gf-accent-rgb), 0.55)';
+  const shadow = dim && rects.length === 1 ? `0 0 0 9999px rgba(0, 0, 0, 0.45), ${glow}` : glow;
   return (
     <div
       data-lesson-highlight
@@ -220,23 +286,25 @@ export default function LessonHighlight({ rect, bounds = null, zIndex = HIGHLIGH
         zIndex,
       }}
     >
-      <div
-        data-lesson-ring
-        style={{
-          position: 'absolute',
-          left: rect.left - area.left - RING_GAP,
-          top: rect.top - area.top - RING_GAP,
-          width: rect.width + RING_GAP * 2,
-          height: rect.height + RING_GAP * 2,
-          boxSizing: 'border-box',
-          borderRadius: 8,
-          border: '2px solid var(--gf-accent)',
-          // The far spread is the dim; the near glow lifts the ring off the art.
-          boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.45), 0 0 14px 2px rgba(var(--gf-accent-rgb), 0.55)',
-          // No easing of its own: it is read off the thing every frame the
-          // thing moves (useLessonTargetRect), and eased it would trail behind.
-        }}
-      />
+      {rects.map((rect, i) => (
+        <div
+          key={i}
+          data-lesson-ring
+          style={{
+            position: 'absolute',
+            left: rect.left - area.left - RING_GAP,
+            top: rect.top - area.top - RING_GAP,
+            width: rect.width + RING_GAP * 2,
+            height: rect.height + RING_GAP * 2,
+            boxSizing: 'border-box',
+            borderRadius: 8,
+            border: '2px solid var(--gf-accent)',
+            boxShadow: shadow,
+            // No easing of its own: it is read off the thing every frame the
+            // thing moves (useLessonTargetRect), and eased it would trail behind.
+          }}
+        />
+      ))}
     </div>
   );
 }

@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
+import { hasActiveToastNav } from '@/app/shared/components/toastKeyboardNav';
 import { LINE_ICONS } from '../lessons/types';
+import { OVERLAY_SELECTOR, isFieldTarget, lessonArrowKey } from './lessonArrowKey';
 import BaboonyTim, { type TimMood } from './BaboonyTim';
 import { charsShownAt, planSpeech } from './baboonyTimMotion';
 import { isCompactViewport, placeTutorBubble, type BubblePlacement, type Rect } from './tutorBubblePlacement';
@@ -337,6 +339,11 @@ export interface TutorBubbleProps {
   /** A line he has said before: all of it shows at once, with no typing. */
   said?: boolean;
   /**
+   * Called once for each line (each `sayKey` and text) when all of it is on
+   * show: typed out, skipped to the end with a press, or shown at once.
+   */
+  onSaid?: () => void;
+  /**
    * How Tim takes the line: `cheer` when the learner has just done what was
    * asked, `oops` when a move was refused. Left out, he gives a small pop, as
    * he does for every new line.
@@ -409,6 +416,7 @@ export default function TutorBubble({
   onBack,
   sayKey = '',
   said = false,
+  onSaid,
   reaction,
   zIndex = TUTOR_BUBBLE_Z,
   margin,
@@ -525,6 +533,14 @@ export default function TutorBubble({
 
   // The line starts when he is there to say it.
   const { count, done, finish } = useTypedText(text, sayKey, visible, reducedMotion || said);
+  const onSaidRef = useRef(onSaid);
+  onSaidRef.current = onSaid;
+  const reportedLine = useRef('');
+  useEffect(() => {
+    if (!done || !visible || reportedLine.current === line) return;
+    reportedLine.current = line;
+    onSaidRef.current?.();
+  }, [done, visible, line]);
   // A new line, or the same one said again: his pop, and the balloon's.
   const lineKey = visible ? line : '';
 
@@ -566,6 +582,33 @@ export default function TutorBubble({
     else onNext?.();
   };
 
+  // The arrow keys press the same two buttons, through the same handlers.
+  // Right is Next, Left is Back. The latest handlers are kept in a ref, so the
+  // listener is put up once.
+  const keyRef = useRef({ handleNext, onNext, onBack, nextLabel });
+  keyRef.current = { handleNext, onNext, onBack, nextLabel };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const { handleNext: next, onNext: canNext, onBack: back, nextLabel: label } = keyRef.current;
+      const action = lessonArrowKey(e, {
+        canNext: !!canNext,
+        canBack: !!back,
+        nextRestarts: label === 'Restart',
+        inField: isFieldTarget(e.target as HTMLElement | null),
+        overlayOpen: document.querySelector(OVERLAY_SELECTOR) !== null,
+        // The toast's own listener runs first and swallows its keys; this is
+        // the same answer for a toast that has not handled this one.
+        toastActive: e.defaultPrevented || hasActiveToastNav(),
+      });
+      if (!action) return;
+      e.preventDefault();
+      if (action === 'next') next();
+      else back?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const controlText: CSSProperties = {
     fontFamily: 'var(--font-cinzel), Georgia, serif',
     fontWeight: 700,
@@ -580,6 +623,7 @@ export default function TutorBubble({
     <button
       type="button"
       data-lesson-back
+      aria-keyshortcuts="ArrowLeft"
       aria-label="Back to the line before"
       onClick={(e) => {
         e.stopPropagation();
@@ -654,6 +698,7 @@ export default function TutorBubble({
     <button
       type="button"
       data-lesson-next
+      aria-keyshortcuts={nextLabel === 'Restart' ? undefined : 'ArrowRight'}
       onClick={(e) => {
         e.stopPropagation();
         handleNext();

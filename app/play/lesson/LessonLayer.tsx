@@ -20,14 +20,22 @@ import type { GameState } from '@/app/play/hooks/useGameState';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import LessonComplete from '@/app/learn/components/LessonComplete';
-import LessonHighlight, { useFollowed, useLessonTargetRect } from '@/app/learn/components/LessonHighlight';
+import LessonHighlight, {
+  isOnScreen,
+  mergeOverlapping,
+  ringTarget,
+  sameRects,
+  useFollowed,
+  useLessonTargetRect,
+  useLessonTargetRects,
+} from '@/app/learn/components/LessonHighlight';
 import OpponentThinking from '@/app/learn/components/OpponentThinking';
 import TutorBubble, { TUTOR_BUBBLE_Z } from '@/app/learn/components/TutorBubble';
 import { preloadBaboonyTim } from '@/app/learn/components/baboonyTimFrames';
 import { HOLD_MAX_MS, STILL_MS, isCalm, mayShowLine, moveMade } from '@/app/learn/components/lineHold';
 import { dragWays, type Rect } from '@/app/learn/components/tutorBubblePlacement';
 import type { Lesson } from '@/app/learn/lessons/types';
-import { linesBefore, resolveLineTarget } from '@/app/learn/runner/lessonLines';
+import { cheersAt, linesBefore, resolveLineTarget } from '@/app/learn/runner/lessonLines';
 import { EMPTY_GATE, movesInSight, type LessonProgress, type ResolvedTarget, type RunnerOutput } from '@/app/learn/runner/lessonRunner';
 import {
   readSavedPosition,
@@ -37,6 +45,8 @@ import {
   writeSavedPosition,
   type SavedPosition,
 } from '@/app/learn/runner/lessonResume';
+import { stepApplies, stepAt } from '@/app/learn/runner/stepOrder';
+import { hintLine, hintTargets, STUCK_HINT_MS, stuckDelay } from '@/app/learn/runner/stuckHint';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
 import { baseName } from '@/app/learn/runner/repeatedNames';
 import { lessonAfter, plannedAfter } from '@/app/learn/lessonList';
@@ -47,6 +57,7 @@ import type { LessonDenied, LessonGate, LessonSeat } from './lessonGate';
 import { getLesson } from './lessonHost';
 import { readLessonTable, type LessonTableSnapshot } from './lessonTable';
 import { LessonDebugPanel, useLessonDebugFlag } from './LessonDebugPanel';
+import { useStuckHint } from './useStuckHint';
 
 /**
  * Reducer calls for the script to play the far seat (and to put right
@@ -90,6 +101,8 @@ export interface LessonTableActions {
   /** That seat asks the other for Action Priority (request_lesson_priority,
    *  sent with that seat's player id). */
   requestPriority: (seat: LessonSeat) => Promise<void>;
+  /** The learner's seat gives the initiative to the other (pass_initiative, "Your init"). */
+  passInitiative: (seat: LessonSeat) => Promise<void>;
   /** Grants a pending request (approve_zone_search). */
   approveRequest: (requestId: string) => Promise<void>;
   /** Closes an approved request (complete_zone_search, no shuffle). */
@@ -148,12 +161,6 @@ const domRects = (selector: string): Rect[] =>
     const box = el.getBoundingClientRect();
     return box.width > 0 && box.height > 0 ? [{ left: box.left, top: box.top, width: box.width, height: box.height }] : [];
   });
-
-const sameRects = (a: Rect[], b: Rect[]) =>
-  a.length === b.length &&
-  a.every((r, i) =>
-    Math.abs(r.left - b[i].left) < 0.5 && Math.abs(r.top - b[i].top) < 0.5 &&
-    Math.abs(r.width - b[i].width) < 0.5 && Math.abs(r.height - b[i].height) < 0.5);
 
 /**
  * The table's part of the screen, as [whole height, below the turn bar]: the
@@ -538,7 +545,9 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const onDenied = useCallback((what: LessonDenied) => {
     if (debug) setDenied((d) => [...d.slice(-49), what]);
     // The card that was tried goes along: a step may have a line just for it.
-    miss(what.kind === 'drop', what.cardId);
+    // A refused phase move says why (behind, ahead, or not now).
+    const reason = what.detail === 'phase-back' || what.detail === 'phase-skip' || what.detail === 'phase-not-now' ? what.detail : undefined;
+    miss(what.kind === 'drop', what.cardId, reason);
   }, [debug, miss]);
   const logDenied = useCallback((what: LessonDenied) => setDenied((d) => [...d.slice(-49), what]), []);
   const gateRef = useRef(out?.gate ?? null);
@@ -556,6 +565,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       notes: gate?.notes ?? [],
       souls: gate?.souls,
       search: gate?.search,
+      phases: gate?.phases,
       battleBanner,
       onDenied,
     });
@@ -615,7 +625,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // Each new line that names a card shows it there, as hovering it would. A
   // line that names none leaves the preview as it was, as the table does when
   // the pointer leaves a card.
-  const { setPreviewCard } = useCardPreview();
+  const { previewCard, setPreviewCard } = useCardPreview();
 
   // ---- Looking back over what Tim has said ----
   // Back on the balloon shows the line before, and Next comes forward again
@@ -626,7 +636,6 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // says something new (a move was made, the opponent acted, a move was
   // refused), it is over.
   const stepIndex = drawn?.out.progress.stepIndex ?? 0;
-  const bubbleIndex = drawn?.out.progress.bubbleIndex ?? 0;
   const pastLines = lesson && drawn ? linesBefore(lesson, drawn.out.progress) : [];
   const [looking, setLooking] = useState<{ from: string; index: number } | null>(null);
   const look = looking && looking.from === drawnId && tutor && status !== 'stopped' ? looking : null;
@@ -666,10 +675,11 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // On touch the toolbar is folded down to one button, so its Draw button is
   // not on screen to be ringed. The learner's own deck draws a card too, and
   // is always there: Tim points at that instead.
-  const highlight: typeof pointedAt =
-    isTouch && pointedAt?.kind === 'control' && pointedAt.control === 'draw'
+  const onScreen = (target: ResolvedTarget): ResolvedTarget =>
+    isTouch && target.kind === 'control' && target.control === 'draw'
       ? { kind: 'zone', zone: 'deck', seat: learnerSeat }
-      : pointedAt;
+      : target;
+  const highlight = pointedAt && onScreen(pointedAt);
   const targetRect = useLessonTargetRect(tutor ? highlight : null, canvas, occasion);
   const [dimArea, bubbleArea] = useFollowed(canvas, measureTableArea, sameRects);
   // While the learner may move a card, Tim keeps out of the way it will go.
@@ -823,16 +833,61 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const bubbleRect = useBubbleRect(thinking && showTutor);
   const thinkingKeepOff = [...tableKeepOff, ...(bubbleRect ? [bubbleRect] : []), ...(showTutor && ringRect ? [ringRect] : [])];
 
+  // ---- Stuck: a hint after a while with nothing done ----
+  // On the learner's move, once his line is all on show, a clock runs. Ten
+  // seconds (twenty on a choice) with nothing done and Tim says what to do, and rings everything
+  // the step would take, never only the right one (Tim, lesson 6). A press on
+  // the table, a table still moving, a look back or a new line stops the
+  // clock, and it starts again from nothing.
+  const liveDoStep = lesson && drawn ? stepAt(lesson, drawn.out.progress) : undefined;
+  const stuckStep = status === 'do' && liveDoStep?.kind === 'do' ? liveDoStep : null;
+  // Each visit to a step is its own: back at a step after a rewind, the clock starts afresh.
+  const visit = useRef({ stepIndex: -1, count: 0 });
+  if (visit.current.stepIndex !== stepIndex) visit.current = { stepIndex, count: visit.current.count + 1 };
+  const visitKey = String(visit.current.count);
+  /** The balloon's line, as it counts lines: a refusal is a new one even in the same words. */
+  const ownLine = `${drawn?.lineKey ?? ''}\n${tutor?.text ?? ''}`;
+  const [saidLine, setSaidLine] = useState('');
+  const armed =
+    !!stuckStep && showTutor && !pastLine && !holding && !spent && !handling && !moving && !cardHeld && !manual &&
+    saidLine === ownLine;
+  // Longer on a choice, which is thought over. Reading another card in the
+  // preview is not being stuck: it starts the clock again.
+  const delay = drawn && table ? stuckDelay(drawn.out.gate, table) : STUCK_HINT_MS;
+  const reading = previewCard ? `${previewCard.cardName}\n${previewCard.cardImgFile}` : '';
+  const hinted = useStuckHint(visitKey, armed, delay, reading);
+  // The hint is said in place of the line that was up when it came. Its
+  // rings stay for the rest of the step, through any refusal after it.
+  const hintFor = useRef<{ visit: string; line: string } | null>(null);
+  if (hinted && hintFor.current?.visit !== visitKey) hintFor.current = { visit: visitKey, line: ownLine };
+  const hintText = hinted && stuckStep && !pastLine && hintFor.current?.line === ownLine ? hintLine(stuckStep) : null;
+  const hintTargetList =
+    hinted && drawn && table && !pastLine && !spent ? hintTargets(drawn.out.gate, table, !!windowRect).map(onScreen) : [];
+  const hintRings = useLessonTargetRects(hintTargetList, canvas);
+  // On a phone the board may be panned away from what he rings: brought back once.
+  const panned = useRef('');
+  useEffect(() => {
+    if (!isTouch || !canvas || hintRings.length === 0 || panned.current === visitKey) return;
+    panned.current = visitKey;
+    if (hintRings.some((r) => !isOnScreen(r))) canvas.showWholeBoard();
+  }, [isTouch, canvas, hintRings, visitKey]);
+  // Fanned hand cards overlap: one ring round them, not crossing boxes (Tim,
+  // 12/03). One ring round several choices still picks none of them.
+  const rings = hintRings.length > 0 ? mergeOverlapping(hintRings) : ringRect ? [ringRect] : [];
+  const ringsInWindow = hintRings.length > 0 ? hintTargetList.every((t) => t.kind === 'windowCard') : windowRing;
+  const { target: bubbleTarget, avoid: ringsToAvoid } = ringTarget(rings);
+
   if (!lesson) return null;
   const completeStep = lesson.steps.find((s) => s.kind === 'complete');
   // Tim shakes his head at a refused move, and hops at the first line after
   // the learner has done what a step asked (but not when that line is only
-  // being said again after a reload).
-  const justDid = !!drawn && !drawn.resumed && lesson.steps[stepIndex - 1]?.kind === 'do' && bubbleIndex === 0;
+  // being said again after a reload, is a sad one, or says the same words as
+  // the step just done: see cheersAt).
+  const justDid = !!drawn && !drawn.resumed && cheersAt(lesson, drawn.out.progress);
   const reaction = drawn && drawn.lineKey !== 'line' ? 'oops' : justDid && status !== 'stopped' ? 'cheer' : undefined;
   // An opponent's line that stops for the learner shows Next once their cards
   // have landed. Until then the balloon keeps the button's room.
-  const liveStep = lesson.steps[stepIndex];
+  const liveStep = drawn ? stepAt(lesson, drawn.out.progress) : undefined;
   const nextComing = status === 'opponent' && liveStep?.kind === 'opponent' && !!liveStep.waitForNext && !!liveStep.bubble;
   // The line on show is about to give way to the next (the table is coming
   // to rest): there is nothing to press on it any more.
@@ -845,11 +900,15 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     <>
       {/* The chooser's sheet already dims the table and stands alone on it. A
           card ringed inside a window is ringed above it, dimming only the window. */}
-      {showTutor && (!chooserSheet || windowRing) && (
+      {showTutor && (!chooserSheet || ringsInWindow) && (
         <LessonHighlight
-          rect={ringRect}
-          bounds={windowRing && windowRect ? windowRect : dimArea ?? null}
-          zIndex={windowRing ? TUTOR_BUBBLE_Z + 90 : undefined}
+          rects={rings}
+          // The table stays bright while it is the learner's move: what they
+          // choose from must not be dimmed (Tim, lesson 6). So does a line
+          // that only shows them the cards they drew (Bubble.dim).
+          dim={status !== 'do' && tutor?.dim !== false && lesson.dim !== false}
+          bounds={ringsInWindow && windowRect ? windowRect : dimArea ?? null}
+          zIndex={ringsInWindow ? TUTOR_BUBBLE_Z + 90 : undefined}
         />
       )}
       {/* The note is up before Tim's bubble, and steps out from under it as it appears. */}
@@ -864,18 +923,20 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       )}
       {showTutor && tutor && (
         <TutorBubble
-          text={pastLine ? pastLine.text : tutor.text}
-          mood={pastLine ? pastLine.mood : tutor.mood}
+          text={pastLine ? pastLine.text : hintText ?? tutor.text}
+          mood={pastLine ? pastLine.mood : hintText ? 'question' : tutor.mood}
           // How to open a card's menu, under the line that asks for it. Not
           // on a look back: that step's menu is no longer open.
           hint={pastLine ? null : tutor.hint}
-          // A refused attempt says its line afresh, even the same line as last time.
-          sayKey={pastLine ? `back-${lineIndex}` : drawn?.lineKey}
+          // A refused attempt says its line afresh, even the same line as last
+          // time. So does the hint, said in place of the line that was up.
+          sayKey={pastLine ? `back-${lineIndex}` : hintText ? `${drawn?.lineKey}|hint` : drawn?.lineKey}
           // An earlier line, or the lesson's own after a look back: not typed out again.
           said={look !== null}
-          reaction={pastLine ? undefined : reaction}
-          targetRect={ringRect}
-          avoidRects={chooserSheet ? [chooserSheet] : [...keepClear, ...windowAvoid]}
+          onSaid={pastLine ? undefined : () => setSaidLine(ownLine)}
+          reaction={pastLine || hintText ? undefined : reaction}
+          targetRect={bubbleTarget}
+          avoidRects={chooserSheet ? [chooserSheet] : [...keepClear, ...windowAvoid, ...ringsToAvoid]}
           ways={chooserSheet ? undefined : ways}
           bounds={bubbleArea ?? null}
           zIndex={chooserSheet || windowRect ? TUTOR_BUBBLE_Z + 100 : undefined}
@@ -914,7 +975,8 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       {debug && (
         <LessonDebugPanel
           lessonId={lessonId}
-          stepIds={lesson.steps.map((s) => s.id)}
+          // Only steps the lesson can stop on: no branch or rewind, and no step of a route not taken.
+          stepIds={lesson.steps.filter((s) => s.kind !== 'branch' && s.kind !== 'rewind' && stepApplies(s, out?.progress.routes ?? {})).map((s) => s.id)}
           table={table}
           out={out}
           canvas={canvas}

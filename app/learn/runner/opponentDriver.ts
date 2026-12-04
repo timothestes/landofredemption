@@ -50,6 +50,8 @@ export interface LessonReducers {
   spawnLostSoul(seat: Seat): Promise<unknown>;
   /** That seat asks the other for Action Priority (request_lesson_priority): pending until answered. */
   requestPriority(seat: Seat): Promise<unknown>;
+  /** That seat gives the initiative to the other (pass_initiative, the toolbar's "Your init"). */
+  passInitiative(seat: Seat): Promise<unknown>;
   /** Grants a pending request (approve_zone_search), as the seat it was made to. */
   approveRequest(requestId: string): Promise<unknown>;
   /** Closes an approved request (complete_zone_search, no shuffle), as the seat that made it. */

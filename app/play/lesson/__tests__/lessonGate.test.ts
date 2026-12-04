@@ -236,6 +236,43 @@ describe('controls', () => {
   });
 });
 
+describe('the learner running their own phases', () => {
+  const step = gate({ phases: ['upkeep'] });
+  const at = (currentPhase: string) => view({ currentPhase });
+  const verdict = (g: LessonGate, to: string, phase: string) => denied(judgeGatedCall(g, 'setPhase', [to], at(phase)));
+
+  it('gate refuses every out-of-order phase control', () => {
+    expect(judgeGatedCall(step, 'setPhase', ['upkeep'], at('draw')).allowed).toBe(true);
+    expect(verdict(step, 'preparation', 'draw')).toMatchObject({ kind: 'control', control: 'phase-bar', detail: 'phase-skip' });
+    expect(verdict(gate({ phases: ['battle'] }), 'draw', 'preparation')).toMatchObject({ detail: 'phase-back' });
+    expect(verdict(gate({ phases: ['battle'] }), 'discard', 'preparation')).toMatchObject({ detail: 'phase-skip' });
+    // The same turn bar, tried while the step allows no phase move at all.
+    expect(verdict(gate(), 'upkeep', 'draw')).toMatchObject({ detail: 'phase-not-now' });
+    expect(verdict(gate({ controls: [] }), 'preparation', 'draw')).toMatchObject({ detail: 'phase-not-now' });
+  });
+
+  it('calls a move behind the current phase a move back, even where the step allows no phase move', () => {
+    expect(verdict(gate(), 'battle', 'discard')).toMatchObject({ detail: 'phase-back' });
+    expect(verdict(gate(), 'draw', 'preparation')).toMatchObject({ detail: 'phase-back' });
+    // Forward, or with no current phase known, it is still "not now".
+    expect(verdict(gate(), 'discard', 'battle')).toMatchObject({ detail: 'phase-not-now' });
+    expect(denied(judgeGatedCall(gate(), 'setPhase', ['draw'], view()))).toMatchObject({ detail: 'phase-not-now' });
+  });
+
+  it('does not let the phase-bar control stand in for the allowed phase', () => {
+    expect(verdict(gate({ phases: ['upkeep'], controls: ['phase-bar'] }), 'preparation', 'draw')).toMatchObject({ detail: 'phase-skip' });
+  });
+
+  it('keeps the old judgement when the step names no phases', () => {
+    expect(judgeGatedCall(gate({ controls: ['phase-bar'] }), 'setPhase', ['battle'], at('draw')).allowed).toBe(true);
+  });
+
+  it('judges the end-turn control as before', () => {
+    expect(judgeGatedCall(step, 'endTurn', [], at('discard')).allowed).toBe(false);
+    expect(judgeGatedCall(gate({ phases: ['upkeep'], controls: ['end-turn'] }), 'endTurn', [], at('discard')).allowed).toBe(true);
+  });
+});
+
 describe('a soul chooser limited to some souls', () => {
   const souls = gate({ controls: ['soul-chooser'], souls: ['7'] });
 
@@ -291,6 +328,14 @@ describe('action priority', () => {
       .toEqual({ kind: 'control', control: 'priority' });
     expect(denied(judgeGatedCall(gate({ controls: ['priority'] }), 'requestLessonPriority', [20n], v)))
       .toEqual({ kind: 'action', detail: 'requestLessonPriority' });
+  });
+
+  // Lesson 6's stalemate (Tim, 12/03): they pass, and the learner, with
+  // nothing to play, passes the initiative back with "Your init".
+  it('lets the learner pass the initiative only when the step opens Your init', () => {
+    expect(judgeGatedCall(gate({ controls: ['pass-initiative'] }), 'passInitiative', [], v).allowed).toBe(true);
+    expect(denied(judgeGatedCall(gate(), 'passInitiative', [], v)))
+      .toEqual({ kind: 'control', control: 'pass-initiative' });
   });
 
   it("lets the learner grant only the far seat's pending ask, and only when the step opens Grant", () => {

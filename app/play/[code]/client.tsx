@@ -804,6 +804,9 @@ function GameInner({ code, isConnected }: GameInnerProps) {
         if (!asker) return Promise.reject(new Error(`No player in seat ${seat}`));
         return done(conn.reducers.requestLessonPriority({ gameId, requesterId: asker.id }));
       },
+      // The server passes as the solo game's active seat, which in a lesson is
+      // the learner's: the only seat that ever passes in a lesson.
+      passInitiative: () => done(conn.reducers.passInitiative({ gameId })),
       // The server answers as the seat the request names.
       approveRequest: (requestId) => done(conn.reducers.approveZoneSearch({ gameId, requestId: BigInt(requestId) })),
       completeRequest: (requestId) =>

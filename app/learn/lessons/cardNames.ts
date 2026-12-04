@@ -123,4 +123,18 @@ export const CARD_NAMES = {
   AHOLIAB: 'Aholiab',
   JOCHEBED: 'Jochebed',
   ZIPPORAH: 'Zipporah',
+
+  // Added for the sixth lesson: protect. The learner plays the purple mighty
+  // men and blocks with gray Herods and their men; the two blockers are named
+  // by their part (6/12 and 5/5), not by their card names.
+  HEROD_ARCHELAUS: 'Herod Archelaus',
+  HEROD_AGRIPPA: 'Herod Agrippa',
+  GRAY_BLOCKER_BIG: 'Prison Keepers',
+  GRAY_BLOCKER_SMALL: 'Roman Spearman',
+  LOYALTY_OF_JONATHAN: 'Loyalty of Jonathan',
+  BRAVERY_OF_DAVID: 'Bravery of David',
+  ISHBIBENOBS_SWORD: "Ishbibenob's Sword",
+  // Turn 5's negate war: theirs negates and discards a good enhancement, ours negates theirs.
+  THE_ARK_IS_TAKEN: 'The Ark Is Taken',
+  JONATHANS_ARROWS: "Jonathan's Arrows",
 } as const;

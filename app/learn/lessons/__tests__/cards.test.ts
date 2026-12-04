@@ -5,6 +5,7 @@ import { CARD_NAMES } from '../cardNames';
 import { ALL_LESSON_CARDS as cards } from '../cards';
 import { LESSON_ABILITY_CARDS } from '../lessonAbilityCards';
 import { PINNED_PRINTINGS } from '../pinnedPrintings';
+import { COURSE } from '../registry';
 import { SON_OF_GOD, SON_OF_GOD_NEGATE } from '../cards';
 
 // What holds for every teaching card, whichever lessons use it. A lesson's
@@ -91,5 +92,22 @@ describe('the teaching cards', () => {
     for (const c of cards) {
       expect(c.name.toLowerCase().includes('lost soul'), c.name).toBe(c.type === 'Lost Soul');
     }
+  });
+});
+
+// Tim, 2026-12-02: "DON'T USE IMMUNE OR IGNORE, just protect and withdraw."
+// The REG reads both as kinds of protect and withdraw, so the course teaches
+// only those two words, on its cards and in every lesson.
+describe('the course', () => {
+  const banned = /\bimmune\b|\bignor(e|es|ed|ing)\b/i;
+
+  it('has no card that says immune or ignore', () => {
+    for (const c of cards) expect(c.ability, c.name).not.toMatch(banned);
+  });
+
+  it('has no lesson that says immune or ignore', () => {
+    for (const entry of COURSE) expect(JSON.stringify(entry), entry.title).not.toMatch(banned);
+    // The check reads the lines themselves, not just the outline.
+    expect(JSON.stringify(COURSE)).toContain("Sibbechai's protected from giants");
   });
 });

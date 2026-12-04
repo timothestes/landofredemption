@@ -856,7 +856,7 @@ describe('a reload in the middle of the new steps', () => {
     expect(at(model, deborah).note).toBe('Negated');
     // The saved place needs nothing new: the banner and the sign come from the step.
     expect(Object.keys(toSavedPosition(band, game, out.progress, 1000)).sort()).toEqual(
-      ['actionIndex', 'baseline', 'bubbleIndex', 'code', 'complete', 'gameId', 'lessonId', 'nextTapped', 'savedAt', 'script', 'stepIndex', 'v'],
+      ['actionIndex', 'baseline', 'bubbleIndex', 'code', 'complete', 'gameId', 'lessonId', 'nextTapped', 'rewindBaselines', 'routes', 'savedAt', 'script', 'stepIndex', 'v'],
     );
   });
 

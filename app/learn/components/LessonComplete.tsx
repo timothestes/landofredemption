@@ -105,6 +105,7 @@ export default function LessonComplete({
   const [talking, setTalking] = useState(true);
   const [onwardHover, setOnwardHover] = useState(false);
   const [againHover, setAgainHover] = useState(false);
+  const [homeHover, setHomeHover] = useState(false);
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
@@ -209,10 +210,14 @@ export default function LessonComplete({
         )}
 
         <div style={{ marginTop: compact ? 12 : 20, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {/* The biggest button: the next lesson, or else Go home to /learn
+              (Tim, 12/03: "It should be the biggest button, not practice with
+              a starter deck"). */}
           {nextLesson && onNextLesson ? (
             <button
               type="button"
               data-lesson-next-lesson={nextLesson.id}
+              data-lesson-primary="next-lesson"
               disabled={starting}
               onClick={() => {
                 setStarting(true);
@@ -225,9 +230,27 @@ export default function LessonComplete({
               <span aria-hidden>→</span>
             </button>
           ) : (
-            <Link href="/goldfish" prefetch={false} onClick={onLeave} style={onward} {...onwardHoverProps}>
-              Practice with a starter deck
+            <Link href="/learn" data-lesson-go-home data-lesson-primary="go-home" onClick={onLeave} style={onward} {...onwardHoverProps}>
+              Go home
               <span aria-hidden>→</span>
+            </Link>
+          )}
+          {nextLesson && onNextLesson && (
+            <Link
+              href="/learn"
+              data-lesson-go-home
+              onClick={onLeave}
+              onMouseEnter={() => setHomeHover(true)}
+              onMouseLeave={() => setHomeHover(false)}
+              style={{
+                ...BUTTON,
+                flex: '0 1 auto',
+                border: `1px solid rgba(var(--gf-accent-rgb), ${homeHover ? 0.75 : 0.45})`,
+                background: `rgba(var(--gf-accent-rgb), ${homeHover ? 0.3 : 0.15})`,
+                color: 'var(--gf-text-bright)',
+              }}
+            >
+              Go home
             </Link>
           )}
           <button
@@ -249,6 +272,9 @@ export default function LessonComplete({
 
         {/* The short guide, not the full rulebook: this is a learner's next read. */}
         <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', columnGap: 20 }}>
+          <Link href="/goldfish" prefetch={false} onClick={onLeave} style={QUIET_LINK}>
+            Practice with a starter deck
+          </Link>
           <a href={DOCS.quickStartGuide} target="_blank" rel="noopener noreferrer" style={QUIET_LINK}>
             Read the rules
           </a>

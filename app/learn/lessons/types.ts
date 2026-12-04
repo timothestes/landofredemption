@@ -36,6 +36,8 @@ export type LessonControl =
   | 'draw'
   /** The toolbar's Priority button: asks the active player for Action Priority. */
   | 'priority'
+  /** The toolbar's "Your init": gives the initiative to the other seat (a stalemate where nobody has anything to play). */
+  | 'pass-initiative'
   /** Grant, on the centre prompt where the other seat asks for priority. */
   | 'grant-priority'
   /** For pointing only: the whole centre prompt ("… requests action priority"). */
@@ -157,6 +159,12 @@ export interface Bubble {
   /** The thing Tim points at. It is ringed and the rest of the table dims. */
   pointAt?: LessonTarget;
   /**
+   * `false`: the ring goes round `pointAt` but the table stays bright, for a
+   * line that only shows the learner their own cards (the three they drew:
+   * Tim, 12/03, "I don't think we need to grey out the screen").
+   */
+  dim?: false;
+  /**
    * The card shown in the card preview beside the table while this line is
    * up. Defaults to the card `pointAt` names. Give it whenever a line names a
    * card it does not point at, so the learner can read the card Tim means.
@@ -189,13 +197,31 @@ export type Expectation =
   | { type: 'note'; card: CardRef; text: string }
   /** Any one of these is enough: a step where the learner chooses between cards. */
   | { type: 'anyOf'; of: Expectation[] }
+  /** Every one of these holds. */
+  | { type: 'allOf'; of: Expectation[] }
+  /** The part does not hold. */
+  | { type: 'not'; of: Expectation }
+  /**
+   * In an active battle, `seat`'s side has a character in battle and either
+   * the other side has none, or `seat`'s strength reaches the other side's
+   * toughness while the other side's strength falls short of `seat`'s
+   * toughness. Totals add up characters and enhancements on each side.
+   */
+  | { type: 'battleWinning'; seat: Seat }
   /**
    * A request `from` a seat: an ask for Action Priority, or a look through
    * the other seat's deck. 'none' is no such request at all (never made, or
    * already closed). Requests that carry out an action (lesson 3's discard)
    * are not counted.
    */
-  | { type: 'request'; zone: 'action-priority' | 'deck'; from: Seat; state: 'none' | 'pending' | 'approved' };
+  | { type: 'request'; zone: 'action-priority' | 'deck'; from: Seat; state: 'none' | 'pending' | 'approved' }
+  /** The seat has given the initiative to the other with "Your init" (a stalemate where it has nothing to play). */
+  | { type: 'initiativePassed'; by: Seat }
+  /**
+   * A rewind took back a route of this branch earlier in the lesson (the
+   * learner sprang the trap and saw what it did). Only a branch reads it.
+   */
+  | { type: 'tookBack'; branch: string };
 
 /** One card the learner may pick up, where it must be, and where it may go. */
 export interface AllowedMove {
@@ -269,7 +295,8 @@ export type OpponentAction =
   /**
    * Slides a card that is already in a territory to another spot in it, to
    * keep the table tidy (a blocker back from battle goes to its own row).
-   * Either seat's card. It never changes the card's zone or owner.
+   * Either seat's card. It never changes the card's zone or owner, and a card
+   * that is no longer in a territory (discarded) is skipped.
    */
   | { type: 'arrange'; card: CardRef; at: TablePos }
   /**
@@ -296,10 +323,15 @@ export type OpponentAction =
    * Puts a weapon on a warrior of the same seat, the way the table attaches
    * one: the weapon tucks in behind the warrior and goes where he goes (into
    * battle with him, and home again when the battle ends, where an
-   * enhancement left loose would be discarded). The script does this to act
-   * out the rule; it is never the opponent's choice. One weapon a warrior.
-   * To keep a weapon that was played in a battle, attach it while both cards
-   * are still in that battle, before the battle is closed.
+   * enhancement left loose would be discarded). One weapon a warrior.
+   *
+   * After a battle the script does this to act out the rule, and it is not
+   * the opponent's choice: to keep a weapon that was played in a battle,
+   * attach it while both cards are still in that battle, before the battle
+   * is closed. In a Preparation Phase it may also equip a weapon from the
+   * opponent's hand to a warrior in their territory (Weapon, REG p. 128),
+   * and then it is the opponent's own move: the weapon goes into the
+   * territory, tucked in behind him.
    */
   | { type: 'equip'; weapon: CardRef; on: CardRef }
   /**
@@ -338,6 +370,11 @@ export type OpponentAction =
   | { type: 'grantPriority' }
   /** The opponent, granted, closes its ask before it plays. Skipped when it is gone. */
   | { type: 'closePriority' }
+  /**
+   * The opponent takes the initiative the learner passed with "Your init":
+   * the pass is closed, so a later pass counts anew. Skipped when there is none.
+   */
+  | { type: 'takePassedInitiative' }
   /** The opponent attacked and won: the learner now chooses a soul to give up. */
   | { type: 'claimBattle' }
   /**
@@ -375,6 +412,46 @@ interface StepBase {
    * without either losing by the numbers or being named here.
    */
   leavesBattleByAbility?: CardRef[];
+  /**
+   * The route of a branch this step belongs to (see BranchStep). It runs only
+   * when that branch took that route; otherwise it is skipped everywhere: by
+   * the runner, by the script's idea of the decks, and in the lines the
+   * learner can look back over.
+   */
+  route?: { branch: string; id: string };
+}
+
+/**
+ * Picks a route from the table, as soon as it is reached and the table is at
+ * rest: the first route whose `when` holds, or none ('main'). It has no line
+ * and asks the learner nothing; while it waits for the table to come to rest,
+ * the line and the banner of the step before it stay up. A route's steps
+ * follow the branch directly, each tagged with `route`, and the script
+ * carries on after the last of them. Its own `phase` and `banner` are not read.
+ */
+export interface BranchStep extends StepBase {
+  kind: 'branch';
+  routes: Array<{ id: string; when: Expectation }>;
+}
+
+/**
+ * Puts the table back to how it was when step `to` began, and carries on from
+ * there: the end of a trap, so the learner chooses again. Every card that was
+ * out of a deck then goes back where it lay, out of a deck too if the trap put
+ * it in one; a card that stayed in its zone keeps its spot. The routes of the
+ * branches after `to` are forgotten, so they are picked again.
+ *
+ * `to` is a `do` step before this one. The rewind ends no battle and
+ * draws nothing: the steps before it keep the battle open, and a route that
+ * ends in a rewind may not draw. It belongs to a route (one in the main script
+ * would come round every time). It has no line: the line and the banner of
+ * the step before it stay up while the cards go back. Its own `phase` and
+ * `banner` are not read, and the cards it moves are not battle moves.
+ */
+export interface RewindStep extends StepBase {
+  kind: 'rewind';
+  /** The id of the step to go back to. */
+  to: string;
 }
 
 /** Tim speaks. Moves on when the learner taps Next on the last bubble. */
@@ -401,8 +478,10 @@ export interface DoStep extends StepBase {
    * A line of its own for one wrong card: said, in place of the next "not
    * that one" line, when the card the learner tried to pick up is this one.
    * For a card that is a fair thing to try, and wants its own answer.
+   * `preview` is the card the line shows in the preview, in place of the
+   * step's own (for a line that names a card the step's line doesn't).
    */
-  notThisCard?: Array<{ card: CardRef; line: string }>;
+  notThisCard?: Array<{ card: CardRef; line: string; preview?: CardRef }>;
   /**
    * Cards the learner draws from their own deck during this step, because a
    * card's ability says so. The step allows the `draw` control and expects the
@@ -447,7 +526,7 @@ export interface CompleteStep extends StepBase {
   note?: string;
 }
 
-export type Step =SayStep | DoStep | OpponentStep | CompleteStep;
+export type Step = SayStep | DoStep | OpponentStep | CompleteStep | BranchStep | RewindStep;
 
 // ---------------------------------------------------------------------------
 // The lesson
@@ -473,9 +552,31 @@ export interface Lesson {
   stopped: Bubble;
   /**
    * Table buttons this lesson teaches, shown throughout it. A lesson leaves
-   * out the ones it never teaches ('priority' is the toolbar's Priority).
+   * out the ones it never teaches ('priority' is the toolbar's Priority,
+   * 'pass-initiative' its "Your init").
    */
-  tableButtons?: Array<'priority'>;
+  tableButtons?: Array<'priority' | 'pass-initiative'>;
+  /**
+   * `false`: BaboonyTim's rings never dim the rest of the table in this
+   * lesson, on any line (lesson 6: Tim, 12/03, "Please stop dimming the
+   * screen as often as you do on this lesson").
+   */
+  dim?: false;
+  /**
+   * The learner moves the phase bar themselves on their own turns: the runner
+   * no longer sets their phase (the opponent's is still set), and a `do` step
+   * that expects `{ type: 'phase' }` opens that phase on the bar and no other.
+   */
+  learnerRunsPhases?: true;
+  /**
+   * What Tim says when the learner moves the phase bar wrongly, in place of
+   * the step's "not that one" lines. `skip` may hold `{next}`, which becomes
+   * the label of the phase that comes next (Draw, Upkeep, Preparation, Battle
+   * or Discard). `notNow` is for a phase move the step does not allow at all,
+   * such as leaving Battle with a battle open: it is said only while a card is
+   * in the battle zone, and otherwise the step's own "not that one" lines are.
+   */
+  phaseRefusals?: { back: string; skip: string; notNow: string };
 }
 
 // ---------------------------------------------------------------------------

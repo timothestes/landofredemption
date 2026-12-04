@@ -18,7 +18,7 @@ const ability = (name: string) => card(name).ability;
 
 function bubblesOf(step: Step): Bubble[] {
   if (step.kind === 'say') return step.bubbles;
-  return step.bubble ? [step.bubble] : [];
+  return step.kind !== 'branch' && step.kind !== 'rewind' && step.bubble ? [step.bubble] : [];
 }
 
 /** Every line the learner can be shown. */
