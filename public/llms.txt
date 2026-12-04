@@ -1,0 +1,52 @@
+# Land of Redemption
+
+> Land of Redemption is a community web app for Redemption, the Bible-themed collectible card game published by Cactus Game Design. Players use it to search cards and build decks, find and join tournaments, learn and play the game in the browser, and read articles, card rulings and the official rules documents.
+
+Card search, the deck builder, Learn to Play, Practice Mode, rulings, articles and tournament listings work without an account. Saving decks, playing online against another person, and deck photo scanning (in beta) need a free account.
+
+Stable URL patterns, all on https://landofredemption.com:
+
+- `/decklist/<id>`: a shared deck.
+- `/decklist/folders/<id>`: a shared folder of decks.
+- `/articles/<slug>`: an article.
+- `/tournaments/results/<id>`: one tournament's standings and decklists.
+- `/spoilers/<id>`: one revealed card from an upcoming set.
+
+## Decks and cards
+
+- [Deck Builder](https://landofredemption.com/decklist): Search every card and build a deck; the builder checks it against the deck building rules for its format.
+- [Community Decks](https://landofredemption.com/decklist/community): Public decks shared by players.
+- [Card Rulings](https://landofredemption.com/rulings): Search official card rulings by card name or keyword.
+- [Card Spoilers](https://landofredemption.com/spoilers): Cards from upcoming sets as they are revealed.
+
+## Learn and play
+
+- [Learn to Play](https://landofredemption.com/learn): Guided lessons played on the real game table in the browser. No account needed.
+- [Practice Mode](https://landofredemption.com/goldfish): Draw hands and play out turns with a deck against no opponent. Works signed out with the starter decks or any public deck.
+
+## Tournaments
+
+- [Upcoming Tournaments](https://landofredemption.com/tournaments): Events with dates, locations, formats and entry fees.
+- [Tournament Results](https://landofredemption.com/tournaments/results): Final standings and decklists from past events.
+- [Join a Tournament](https://landofredemption.com/join): Enter the code the event host gives you to join their tournament.
+- [RNRS Points](https://landofredemption.com/tournaments/rnrs-points): Redemption National Ranking System standings by season and format.
+
+## Rules documents
+
+- [Redemption Exegesis Guide (REG) v11.1.0](https://qrpnuz0u6exnvyt8.public.blob.vercel-storage.com/wp/wp-content/uploads/2026/11/REG_PDF_11.1.0.pdf): The official rulebook: ability structure, timing, and how the rules resolve.
+- [Official Redemption Dictionary of Identifiers and References (ORDIR) v7.1.0](https://qrpnuz0u6exnvyt8.public.blob.vercel-storage.com/wp/wp-content/uploads/2026/11/ORDIR_PDF_7.1.0.pdf): Set abbreviations, duplicate cards, and the glossary of terms.
+- [Redemption Errata List v1.0.0](https://qrpnuz0u6exnvyt8.public.blob.vercel-storage.com/wp/wp-content/uploads/2026/11/REL_PDF_1.0.0.pdf): Every card whose name, class, identifier, reference or ability text has been corrected.
+- [Deck Building Rules v2.0.0](https://qrpnuz0u6exnvyt8.public.blob.vercel-storage.com/wp/wp-content/uploads/2026/08/Deck_Building_Rules_2.0.pdf): Deck size, Lost Soul counts, Reserve and card limits for each format.
+- [Resources](https://landofredemption.com/resources): Every official document in one place, including Paragon format files and tournament host forms.
+
+## Articles
+
+- [Articles](https://landofredemption.com/articles): Strategy, deck techs, tournament reports and news.
+
+## Optional
+
+- [Metagame](https://landofredemption.com/tournaments/metagame): Card frequency across published tournament decklists, by format and time window.
+- [Nationals History](https://landofredemption.com/tournaments/history): Past Redemption Nationals: champions, players and stats.
+- [Deck Check PDF](https://landofredemption.com/decklist/generate): Turn a decklist into a printable deck check sheet for a tournament.
+- [Articles RSS feed](https://landofredemption.com/articles/feed.xml): New articles as an RSS feed.
+- [Sitemap](https://landofredemption.com/sitemap.xml): Public pages, including individual decks, articles, results and spoiled cards.

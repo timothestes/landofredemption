@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import BaboonyTimEyes from './BaboonyTimEyes';
-import { LOOK_FROM, eyesFor, gazeOffset } from './baboonyTimGaze';
+import BaboonyTimTongue from './BaboonyTimTongue';
+import { eyesFor, pupilOffsets } from './baboonyTimGaze';
+import { FUNNY_FACE } from './baboonyTimTease';
 import {
   FRAME_SIZE,
   POINTING_FRAME,
@@ -56,6 +58,10 @@ export interface BaboonyTimProps {
    * faces whose eyes are measured (see eyesFor).
    */
   followPointer?: boolean;
+  /** Holds a funny face, eyes screwed shut and tongue out (see FUNNY_FACE). Full body only. */
+  funnyFace?: boolean;
+  /** Called on a tap in place of the wiggle. Not with reduced motion, where a tap does nothing. */
+  onTap?: () => void;
   /** A one-off move. It plays when he appears, and again whenever this or `gestureKey` changes. */
   gesture?: TimGesture;
   gestureKey?: string | number;
@@ -87,6 +93,8 @@ export default function BaboonyTim({
   mouthOpen: holdMouthOpen = false,
   pointing = false,
   followPointer = false,
+  funnyFace = false,
+  onTap,
   gesture,
   gestureKey,
   variant = 'body',
@@ -177,21 +185,21 @@ export default function BaboonyTim({
     const look = (e: PointerEvent) => {
       const el = gestureRef.current;
       if (!el || e.pointerType !== 'mouse') return;
-      const box = el.getBoundingClientRect();
-      const { x, y } = gazeOffset(
-        e.clientX - (box.left + box.width * LOOK_FROM.x),
-        e.clientY - (box.top + box.height * LOOK_FROM.y),
+      pupilOffsets(e.clientX, e.clientY, el.getBoundingClientRect()).forEach(({ x, y }, i) =>
+        el.style.setProperty(`--tim-gaze-${i}`, `translate(${x}px, ${y}px)`),
       );
-      el.style.setProperty('--tim-gaze', `translate(${x}px, ${y}px)`);
       setWatching(true);
     };
     window.addEventListener('pointermove', look);
     return () => window.removeEventListener('pointermove', look);
   }, [follows]);
 
+  const funny = funnyFace && variant === 'body' && !holdPointing;
   const src = holdPointing
     ? POINTING_FRAME
-    : pickFrame(frameSetFor(variant, mood), {
+    : funny
+      ? FUNNY_FACE
+      : pickFrame(frameSetFor(variant, mood), {
         talking: speaking || (holdMouthOpen && animate),
         mouthOpen: (speaking && mouthOpen) || (holdMouthOpen && animate),
         eyesClosed: animate && eyesClosed,
@@ -206,8 +214,8 @@ export default function BaboonyTim({
     <span
       ref={gestureRef}
       className={className}
-      // A tap on him gets a wiggle. He is not a control: it does nothing else.
-      onClick={moving ? () => play(gestureRef.current, GESTURES.wiggle) : undefined}
+      // A tap on him gets a wiggle, unless `onTap` says otherwise. He is not a control: it does nothing else.
+      onClick={moving ? (onTap ?? (() => play(gestureRef.current, GESTURES.wiggle))) : undefined}
       style={{
         ...box,
         // No size given: the width comes from className, or the file's own size.
@@ -239,6 +247,7 @@ export default function BaboonyTim({
             }}
           />
           {eyes && <BaboonyTimEyes eyes={eyes} />}
+          {funny && <BaboonyTimTongue />}
         </span>
       </span>
     </span>
