@@ -380,9 +380,9 @@ const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', "T
 
 // The lines that stay up while the learner runs a turn of their own from
 // turn 3 on: one says what the turn is for, and nothing points at the phase
-// bar (the spec, "How choices work"). The attack step keeps the same words
-// and rings the souls at stake, so nothing is said twice. Turn 3's shows a
-// Herod in the preview, turn 5's Son of God: the card each one names.
+// bar (the spec, "How choices work"). Turn 3's shows a Herod in the
+// preview, turn 5's Son of God: the card each one names. The attack steps
+// say only what to do next and ring the souls at stake.
 // Tim's words (12/03), for turn 3's phases.
 const TURN_3_GOAL = "These new evil characters should be useful for blocking on their turn! Now let's rescue another soul! Move the phase to battle!";
 // Tim's words (12/03).
@@ -763,7 +763,7 @@ export const protectLesson: Lesson = {
         "Roman Spearman's defeated. Take him out of the battle and put him in your discard pile.",
         "A defeated character goes to its owner's discard pile. Put Roman Spearman in yours.",
       ],
-      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, SHIELDS_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
+      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, SHIELDS_ON_A_BLOCKER, KEEP_SON],
     },
     {
       id: 't2-small-lost',
@@ -773,7 +773,7 @@ export const protectLesson: Lesson = {
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Caleb won this battle. Choose Battle Lost.'],
-      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, SHIELDS_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
+      notThisCard: [SECOND_BLOCKER, NO_GOOD_ENHANCEMENT, SHIELDS_ON_A_BLOCKER, KEEP_SON],
     },
     {
       id: 't2-small-soul',
@@ -1155,6 +1155,7 @@ export const protectLesson: Lesson = {
       id: 't4-archelaus-over',
       kind: 'opponent',
       route: { branch: 't4-block', id: 'archelaus' },
+      banner: PROTECTED_BANNER,
       bubble: tim('happy', "Neither of you has anything to play, so the battle ends. Nobody's rescued."),
       actions: [
         { type: 'takePassedInitiative' },
@@ -1390,7 +1391,7 @@ export const protectLesson: Lesson = {
       // A choice: any of the three, from the hand or the territory.
       id: 't5-attack',
       kind: 'do',
-      bubble: tim('question', 'Put one of your Heroes into battle to attack.', atCards(widow, shutDoor), sonOfGod),
+      bubble: tim('question', 'Put one of your Heroes into battle to attack.', atCards(widow, shutDoor), widow),
       allow: { moves: intoBattle(joab, sibbechai, abishai) },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(sibbechai), inBattle(abishai)] }],
       notThatOne: [
@@ -1743,7 +1744,7 @@ function mutualDestruction(hero: CardRef, key: string): Step[] {
       id: `t3-mutual-${key}`,
       kind: 'opponent',
       route,
-      bubble: tim('sad', "You passed, and so do they, so both are discarded by mutual destruction. The rescue still succeeds!", atTotals, hero),
+      bubble: tim('sad', "You passed, and so did they, so both are discarded by mutual destruction. The rescue still succeeds!", atTotals, hero),
       actions: [{ type: 'takePassedInitiative' }],
     },
     {

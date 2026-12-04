@@ -395,6 +395,11 @@ describe('Protect lesson: the steps', () => {
       // at stake, the soul cards themselves (which ones, the whole-script test checks).
       expect(doStep(`${turn}-attack`).bubble.text).toMatch(/Put one of your Heroes into battle to attack\.$/);
       expect(['card', 'cards']).toContain(doStep(`${turn}-attack`).bubble.pointAt?.kind);
+      // The preview shows a soul it rings, not a card the line no longer names.
+      const attack = doStep(`${turn}-attack`);
+      const at = attack.bubble.pointAt;
+      const ringed = at?.kind === 'card' ? [at.card] : at?.kind === 'cards' ? at.cards : [];
+      expect(ringed, turn).toContainEqual(attack.bubble.preview);
     }
     // Tim's words (12/03) for turn 3's phases.
     expect(doStep('t3-upkeep').bubble.text).toBe("These new evil characters should be useful for blocking on their turn! Now let's rescue another soul! Move the phase to battle!");
@@ -481,12 +486,20 @@ describe('Protect lesson: the steps', () => {
       't4-archelaus-pass': 'Protected from lone heroes',
       // As on turn 2: they passed, so the initiative is the learner's.
       't4-archelaus-yours': 'Initiative: You (they passed)',
+      't4-archelaus-over': 'Protected from lone heroes',
       // Five Smooth Stones is taking their last character, and again once their negate is negated.
       't5-stones-war': 'Special Initiative: Opponent',
       't5-stones-again': 'Special Initiative: Opponent',
       't5-stones-discard': 'Five Smooth Stones: you choose',
     });
     for (const [id, banner] of banners) expect(banner!.length, id).toBeLessThanOrEqual(30);
+  });
+
+  it('list each refusal once per step', () => {
+    for (const s of lesson.steps) {
+      if (s.kind !== 'do' || !s.notThisCard) continue;
+      expect(new Set(s.notThisCard).size, s.id).toBe(s.notThisCard.length);
+    }
   });
 
   // The battle check fails any character that leaves an open battle without
