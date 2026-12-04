@@ -462,3 +462,21 @@ describe('isCompactViewport', () => {
     expect(isCompactViewport(1024, 768)).toBe(false);
   });
 });
+
+// Lesson 5, turn 2, measured at 1440 x 900 (engine design, feature 3): the
+// soul chooser is up, and Tim talks about the souls in it. Before, the window
+// was not avoided and covered his balloon.
+describe('placeTutorBubble with a window over the table', () => {
+  const wide: Rect = { left: 0, top: 48, width: 1440, height: 852 };
+  const balloon = { width: 500, height: 151 };
+  const chooser: Rect = { left: 262, top: 328, width: 420, height: 291 };
+  const prisoner: Rect = { left: 470, top: 400, width: 84, height: 118 };
+  const myHand: Rect = { left: 288, top: 770, width: 864, height: 118 };
+
+  it('lands clear of the window, while pointing at a card inside it', () => {
+    const p = placeTutorBubble({ bounds: wide, bubble: balloon, target: prisoner, avoid: [myHand, chooser], timWidth: TIM });
+    expect(p.cramped).toBe(false);
+    expect(apart(boxOf(p, balloon), chooser)).toBe(true);
+    expect(apart(boxOf(p, balloon), myHand)).toBe(true);
+  });
+});

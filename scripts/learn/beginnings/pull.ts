@@ -19,6 +19,7 @@ import { renderCardImage, type RenderIO } from "@/app/forge/lib/renderCard";
 import { designCardToCatalogRow } from "@/app/forge/lib/catalogRow";
 import type { DesignCard } from "@/app/forge/lib/designCard";
 import { CARD_NAMES } from "@/app/learn/lessons/cardNames";
+import { PINNED_PRINTINGS } from "@/app/learn/lessons/pinnedPrintings";
 
 const SET_SLUG = "beginnings";
 const IMAGE_DIR = path.join(process.cwd(), "public", "learn", "cards");
@@ -27,11 +28,7 @@ const DATA_FILE = path.join(process.cwd(), "app", "learn", "lessons", "beginning
 const IMAGE = { w: 500, h: 700, quality: 84 };
 const FONT_FILES = { title: "SYMPHOBL.TTF", stat: "grail.ttf" } as const;
 // The set can hold two printings under one name, as the real game does. For such a name, the
-// Forge card id of the one the lessons use.
-const LESSON_CARD_IDS: Record<string, string> = {
-  // "Rescue a Lost Soul.", not the later "Negate and rescue a Lost Soul."
-  "Son of God": "3f04a135-1625-4d17-b9fb-ef4ba97035f1",
-};
+// printings the lessons use, each pinned by its Forge card id and written under its own key.
 
 function arg(name: string, def?: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -82,22 +79,27 @@ async function main() {
 
   // Only the cards a lesson uses come out of the Forge; the rest of the set stays there.
   const wanted = new Set<string>(Object.values(CARD_NAMES));
+  const pinnedTitles = new Set(PINNED_PRINTINGS.map((p) => p.title));
   for (const name of wanted) {
     const n = (rows ?? []).filter((r) => (r.title ?? "").trim() === name).length;
-    if (n > 1 && !LESSON_CARD_IDS[name]) {
-      throw new Error(`${n} cards in the Beginnings set are called ${name}: add the lessons' one to LESSON_CARD_IDS`);
+    if (n > 1 && !pinnedTitles.has(name)) {
+      throw new Error(`${n} cards in the Beginnings set are called ${name}: pin the lessons' ones in app/learn/lessons/pinnedPrintings.ts`);
     }
   }
+  const pinnedKey = new Map(PINNED_PRINTINGS.map((p) => [p.forgeId, p.key]));
   const lessonRows = (rows ?? []).filter((r) => {
     const title = (r.title ?? "").trim();
-    return wanted.has(title) && (!LESSON_CARD_IDS[title] || r.id === LESSON_CARD_IDS[title]);
+    return wanted.has(title) && (!pinnedTitles.has(title) || pinnedKey.has(r.id));
   });
   const found = new Set(lessonRows.map((r) => (r.title ?? "").trim()));
-  const missing = [...wanted].filter((name) => !found.has(name));
+  const missing = [
+    ...[...wanted].filter((name) => !found.has(name)),
+    ...PINNED_PRINTINGS.filter((p) => !lessonRows.some((r) => r.id === p.forgeId)).map((p) => `${p.title} (${p.key})`),
+  ];
   if (missing.length) {
     throw new Error(
       `not in the Beginnings set (renamed or archived?): ${missing.join("; ")}. ` +
-        "Fix the names in app/learn/lessons/cardNames.ts",
+        "Fix the names in app/learn/lessons/cardNames.ts, or the pins in app/learn/lessons/pinnedPrintings.ts",
     );
   }
 
@@ -109,7 +111,7 @@ async function main() {
   for (const row of lessonRows) {
     const data = (row.working_snapshot ?? {}) as DesignCard;
     const title = (row.title ?? data.name ?? "").trim();
-    const key = cardKey(title);
+    const key = pinnedKey.get(row.id) ?? cardKey(title);
     if (!key) throw new Error("a card in the set has no name");
     if (keys.has(key)) throw new Error(`two cards share the file name ${key}: rename one of them`);
     keys.add(key);

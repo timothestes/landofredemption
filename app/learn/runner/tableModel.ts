@@ -52,6 +52,10 @@ export interface TableModel extends LessonReducers {
   draw(seat: Seat, count: number): void;
   /** move_card_to_bottom_of_deck, which the card menu's "Bottom of Deck" calls. */
   moveCardToBottomOfDeck(cardId: string): Promise<void>;
+  /** deny_zone_search, as the seat the request was made to: the row is deleted. */
+  denyRequest(requestId: string): Promise<void>;
+  /** complete_zone_search, as the seat that made it. `shuffled` shuffles nothing here. */
+  completeRequest(requestId: string, shuffled?: boolean): Promise<void>;
 }
 
 const PHASES = ['draw', 'upkeep', 'preparation', 'battle', 'discard'];
@@ -91,6 +95,15 @@ export function createTableModel(lesson: Lesson): TableModel {
   const actor = lesson.learnerSeat;
   // Tokens are made after the deal, so their ids count up from past every dealt card's.
   let nextTokenId = 900000;
+  // ZoneSearchRequest rows: asks for priority (and looks through a deck).
+  type ModelRequest = { id: string; zone: string; action: string; status: 'pending' | 'approved'; fromSeat: Seat };
+  let requests: ModelRequest[] = [];
+  let nextRequestId = 1;
+  const findRequest = (id: string): ModelRequest => {
+    const r = requests.find((x) => x.id === id);
+    if (!r) throw new Error('Request not found');
+    return r;
+  };
 
   const inZone = (seat: Seat, zone: string) =>
     all.filter((c) => c.ownerSeat === seat && c.zone === zone).sort((a, b) => a.zoneIndex - b.zoneIndex);
@@ -282,6 +295,7 @@ export function createTableModel(lesson: Lesson): TableModel {
         originPosY: c.originPosY === '' ? null : parseFloat(c.originPosY),
         attachedTo: c.attachedTo,
       }))),
+      requests: requests.map((r) => ({ ...r })),
       turnSeat,
       phase,
       battleState,
@@ -433,6 +447,35 @@ export function createTableModel(lesson: Lesson): TableModel {
         zone: 'land-of-bondage', zoneIndex: inZone(seat, 'land-of-bondage').length,
         posX: '', posY: '', originZone: '', originPosX: '', originPosY: '', notes: '', attachedTo: '',
       });
+    },
+
+    // request_lesson_priority: the seat asks the other; pending until answered.
+    async requestPriority(seat) {
+      if (requests.some((r) => r.fromSeat === seat && r.status === 'pending')) {
+        throw new Error('You already have a pending search request');
+      }
+      requests.push({ id: String(nextRequestId++), zone: 'action-priority', action: '', status: 'pending', fromSeat: seat });
+    },
+
+    // approve_zone_search, as the seat the request was made to.
+    async approveRequest(id) {
+      const r = findRequest(id);
+      if (r.status !== 'pending') throw new Error('Request is not pending');
+      r.status = 'approved';
+    },
+
+    // deny_zone_search: the row is deleted.
+    async denyRequest(id) {
+      const r = findRequest(id);
+      if (r.status !== 'pending') throw new Error('Request is not pending');
+      requests = requests.filter((x) => x !== r);
+    },
+
+    // complete_zone_search, as the seat that made it: an approved request is closed.
+    async completeRequest(id) {
+      const r = findRequest(id);
+      if (r.status !== 'approved') throw new Error('Request is not approved');
+      requests = requests.filter((x) => x !== r);
     },
 
     // set_note: any card in the game, by either seat.

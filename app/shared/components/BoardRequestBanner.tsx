@@ -13,6 +13,10 @@ interface BoardRequestBannerProps {
   onDeny: () => void;
   /** Outer width cap (Three Nails uses a wider message). */
   maxWidth?: number;
+  /** In a lesson: the names the tutor finds the whole banner and its
+   *  affirmative button by (`data-lesson-target`). */
+  lessonTarget?: string;
+  affirmLessonTarget?: string;
 }
 
 /**
@@ -27,6 +31,8 @@ export function BoardRequestBanner({
   onAffirm,
   onDeny,
   maxWidth,
+  lessonTarget,
+  affirmLessonTarget,
 }: BoardRequestBannerProps) {
   const { focusedIndex, setFocusedIndex } = useToastKeyboardNav({
     count: 2,
@@ -48,6 +54,7 @@ export function BoardRequestBanner({
       // mid-battle with a thumb; the blocking-prompt rule raises the ~35px
       // buttons to 44px on touch. A mis-tapped Deny is logged to the opponent.
       data-blocking-prompt
+      data-lesson-target={lessonTarget}
       style={{
         position: 'absolute',
         top: isTouch ? '28%' : '50%',
@@ -94,6 +101,7 @@ export function BoardRequestBanner({
         <div style={{ display: 'flex', gap: 10 }}>
           <button
             onClick={onAffirm}
+            data-lesson-target={affirmLessonTarget}
             onMouseEnter={() => setFocusedIndex(0)}
             style={{
               padding: isTouch ? '7px 14px' : '9px 20px',

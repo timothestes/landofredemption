@@ -49,6 +49,7 @@ import type {
   Seat,
   Step,
   TableCard,
+  TableRequest,
   TableSnapshot,
   ZoneRef,
 } from '../lessons/types';
@@ -135,13 +136,15 @@ function awaitsNextFirst(step: OpponentStep, progress: LessonProgress): boolean 
 }
 
 /**
- * The learner tapped Next: on a `say` step's bubble, or on the line of an
- * `opponent` step that stops for it (`waitForNext`). Anywhere else, and while
- * such a step's actions are still landing, it changes nothing.
+ * The learner tapped Next: on a `say` step's bubble, on the line of an
+ * `opponent` step that stops for it (`waitForNext`), or on an optional `do`
+ * step (moving on with nothing done). Anywhere else, and while such an
+ * opponent step's actions are still landing, it changes nothing.
  */
 export function nextBubble(lesson: Lesson, progress: LessonProgress): LessonProgress {
   const step = lesson.steps[progress.stepIndex];
   if (!step || progress.failure) return progress;
+  if (step.kind === 'do') return step.optional ? atStep(progress.stepIndex + 1) : progress;
   if (step.kind === 'opponent') {
     if (awaitsNextFirst(step, progress)) return { ...progress, nextTapped: true };
     const landed = progress.actionIndex >= step.actions.length;
@@ -194,7 +197,7 @@ export interface TutorLine {
   /** The card to show in the card preview: the line's `preview`, or else the card it points at. */
   preview: CardRef | null;
   /** The line's gesture hint (Bubble.hint), or null. */
-  hint: 'card-menu' | null;
+  hint: 'card-menu' | 'game-actions' | null;
 }
 
 export type ResolvedTarget =
@@ -204,7 +207,9 @@ export type ResolvedTarget =
   | { kind: 'zone'; zone: LessonZone; seat: Seat }
   | { kind: 'control'; control: LessonControl }
   | { kind: 'battleTotals' }
-  | { kind: 'battleBanner' };
+  | { kind: 'battleBanner' }
+  /** A card where a window over the table shows it, found by `data-lesson-card`. */
+  | { kind: 'windowCard'; cardId: string; card: CardRef };
 
 /** What the learner may do right now. Everything not listed is off. */
 export interface LessonGate {
@@ -218,6 +223,9 @@ export interface LessonGate {
   notes: Array<{ cardId: string; text: string }>;
   /** The souls the soul chooser may give up. Absent: any. */
   souls?: string[];
+  /** A card's ability searches the far seat's deck (Samuel's): the card it
+   *  takes, while it is still in that deck. Its move is in `moves`. */
+  search?: string;
 }
 
 export const EMPTY_GATE: LessonGate = { moves: [], controls: [], menus: [], notes: [] };
@@ -334,7 +342,20 @@ function isMet(expectation: Expectation, table: TableSnapshot, cards: CardIndex)
     }
     case 'anyOf':
       return expectation.of.some((e) => isMet(e, table, cards));
+    case 'request': {
+      const r = requestFrom(table, expectation.zone, expectation.from);
+      return expectation.state === 'none' ? !r : r?.status === expectation.state;
+    }
   }
+}
+
+/**
+ * The seat's request in that zone, if it has one: an ask for priority, or a
+ * look through a deck. A request that carries out an action (lesson 3's
+ * discard from the top of the deck) is not one of these.
+ */
+export function requestFrom(table: TableSnapshot, zone: string, seat: Seat): TableRequest | undefined {
+  return table.requests?.find((r) => r.zone === zone && r.fromSeat === seat && r.action === '');
 }
 
 function resolveTarget(target: LessonTarget | undefined, cards: CardIndex): ResolvedTarget | null {
@@ -343,13 +364,14 @@ function resolveTarget(target: LessonTarget | undefined, cards: CardIndex): Reso
     const cardIds = target.cards.flatMap((ref) => cards.get(refKey(ref.seat, ref.name))?.id ?? []);
     return cardIds.length > 0 ? { kind: 'cards', cardIds } : null;
   }
-  if (target.kind !== 'card') return target;
+  if (target.kind !== 'card' && target.kind !== 'windowCard') return target;
   const c = cards.get(refKey(target.card.seat, target.card.name));
-  return c ? { kind: 'card', cardId: c.id, card: target.card } : null;
+  return c ? { kind: target.kind, cardId: c.id, card: target.card } : null;
 }
 
 function tutorLine(bubble: Bubble, showNext: boolean): TutorLine {
-  const preview = bubble.preview ?? (bubble.pointAt?.kind === 'card' ? bubble.pointAt.card : null);
+  const pointAt = bubble.pointAt;
+  const preview = bubble.preview ?? (pointAt?.kind === 'card' || pointAt?.kind === 'windowCard' ? pointAt.card : null);
   return {
     text: bubble.text,
     mood: bubble.mood,
@@ -408,7 +430,9 @@ function takenFromDecks(step: Step | undefined): Array<{ seat: Seat; names: Set<
   const lots =
     step.kind === 'opponent'
       ? step.actions.flatMap((a) => (a.type === 'fromDeck' ? [a.cards] : a.type === 'soulFromDeck' ? [[a.card]] : []))
-      : step.kind === 'do' ? (step.allow.menu ?? []).flatMap((m) => (m.item === 'ability' && m.discards ? [m.discards] : []))
+      : step.kind === 'do'
+        ? (step.allow.menu ?? []).flatMap((m) =>
+            m.item !== 'ability' ? [] : [...(m.discards ? [m.discards] : []), ...(m.search ? [[m.search.card]] : [])])
       : [];
   const taken: Array<{ seat: Seat; names: Set<string> }> = [];
   for (const lot of lots) {
@@ -738,6 +762,19 @@ function resolveAction(lesson: Lesson, action: OpponentAction, table: TableSnaps
       const missing = action.count - soulTokensOf(table, action.seat);
       return missing > 0 ? { type: 'soulTokens', seat: action.seat, count: missing } : null;
     }
+    case 'requestPriority': {
+      const seat: Seat = lesson.learnerSeat === 0 ? 1 : 0;
+      return requestFrom(table, 'action-priority', seat) ? null : { type: 'requestPriority', seat };
+    }
+    case 'grantPriority': {
+      // The learner's own ask. The learner's client closes it once granted.
+      const r = requestFrom(table, 'action-priority', lesson.learnerSeat);
+      return r?.status === 'pending' ? { type: 'grantPriority', requestId: r.id } : null;
+    }
+    case 'closePriority': {
+      const r = requestFrom(table, 'action-priority', lesson.learnerSeat === 0 ? 1 : 0);
+      return r?.status === 'approved' ? { type: 'closePriority', requestId: r.id } : null;
+    }
     case 'claimBattle':
     case 'concedeBattle':
     case 'setPhase':
@@ -794,6 +831,13 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
       return zoneOf(action.card) === 'land-of-bondage';
     case 'soulTokens':
       return soulTokensOf(table, action.seat) >= action.count;
+    case 'requestPriority':
+      return !!requestFrom(table, 'action-priority', opponentSeat);
+    case 'grantPriority':
+      // Granted (approved), or granted and already closed by the learner's client.
+      return requestFrom(table, 'action-priority', opponentSeat === 0 ? 1 : 0)?.status !== 'pending';
+    case 'closePriority':
+      return !requestFrom(table, 'action-priority', opponentSeat);
     case 'claimBattle':
       return table.battleState !== 'active';
     case 'concedeBattle':
@@ -847,6 +891,7 @@ function buildGate(step: DoStep, cards: CardIndex): LessonGate {
   }
   const menus: LessonGate['menus'] = [];
   const notes: LessonGate['notes'] = [];
+  let search: string | undefined;
   for (const m of step.allow.menu ?? []) {
     const c = cards.get(refKey(m.card.seat, m.card.name));
     if (!isAt(c, m.from)) continue;
@@ -860,8 +905,17 @@ function buildGate(step: DoStep, cards: CardIndex): LessonGate {
       const d = cards.get(refKey(ref.seat, ref.name));
       if (isAt(d, { zone: 'deck', seat: ref.seat })) moves.push({ cardId: d.id, cardName: d.name, to: [{ zone: 'discard', seat: ref.seat }] });
     }
+    // A search of the far seat's deck: the one card it takes, as a move while
+    // it is still there. The card is named for the whole step: once it is out
+    // of the deck, the table closes the search (and shuffles their deck).
+    if (m.item === 'ability' && m.search) {
+      const s = cards.get(refKey(m.search.card.seat, m.search.card.name));
+      if (s) search = s.id;
+      if (isAt(s, { zone: 'deck', seat: m.search.card.seat })) moves.push({ cardId: s.id, cardName: s.name, to: [m.search.to] });
+    }
   }
   const gate: LessonGate = { moves, controls: [...(step.allow.controls ?? [])], menus, notes };
+  if (search) gate.search = search;
   if (step.allow.souls) {
     gate.souls = step.allow.souls.flatMap((ref) => {
       const c = cards.get(refKey(ref.seat, ref.name));
@@ -962,7 +1016,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
     return settled(
       {
         status: step.kind,
-        tutor: tutorLine(bubble, step.kind === 'say'),
+        tutor: tutorLine(bubble, step.kind === 'say' || (step.kind === 'do' && !!step.optional)),
         highlight: resolveTarget(bubble.pointAt, cards),
         ...more,
       },

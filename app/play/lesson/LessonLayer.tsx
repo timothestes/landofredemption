@@ -87,6 +87,13 @@ export interface LessonTableActions {
   /** Makes one Lost Soul token in that seat's Land of Bondage (spawn_lost_soul,
    *  testament NT, sent with that seat's player id). */
   spawnLostSoul: (seat: LessonSeat) => Promise<void>;
+  /** That seat asks the other for Action Priority (request_lesson_priority,
+   *  sent with that seat's player id). */
+  requestPriority: (seat: LessonSeat) => Promise<void>;
+  /** Grants a pending request (approve_zone_search). */
+  approveRequest: (requestId: string) => Promise<void>;
+  /** Closes an approved request (complete_zone_search, no shuffle). */
+  completeRequest: (requestId: string) => Promise<void>;
 }
 
 export interface LessonLayerProps {
@@ -135,6 +142,12 @@ const domRect = (selector: string): Rect | null => {
     ? { left: box.left, top: box.top, width: box.width, height: box.height }
     : null;
 };
+
+const domRects = (selector: string): Rect[] =>
+  [...document.querySelectorAll(selector)].flatMap((el) => {
+    const box = el.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 ? [{ left: box.left, top: box.top, width: box.width, height: box.height }] : [];
+  });
 
 const sameRects = (a: Rect[], b: Rect[]) =>
   a.length === b.length &&
@@ -542,6 +555,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       menus: gate?.menus ?? [],
       notes: gate?.notes ?? [],
       souls: gate?.souls,
+      search: gate?.search,
       battleBanner,
       onDenied,
     });
@@ -756,6 +770,31 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     () => (isTouch && typeof document !== 'undefined' ? [domRect('[data-soul-chooser]')].filter((r): r is Rect => r !== null) : []),
     sameRects,
   );
+  // A window over the table the learner works in (the soul chooser, a
+  // priority prompt, a search of a deck), on every input: Tim keeps out of it
+  // and sits above it, and a card he rings inside it is ringed above it.
+  const [windowRect] = useFollowed(
+    canvas,
+    () => (typeof document !== 'undefined'
+      ? ['[data-soul-chooser]', '[data-lesson-window]', '[data-blocking-prompt]']
+          .map((selector) => domRect(selector))
+          .filter((r): r is Rect => r !== null)
+          .slice(0, 1)
+      : []),
+    sameRects,
+  );
+  const windowRing = highlight?.kind === 'windowCard';
+  // On a phone a search window fills the screen, so there is no room beside
+  // it: Tim keeps off the cards in it and its Play button instead, and may
+  // stand over its title.
+  const windowParts = useFollowed(
+    canvas,
+    () => (isTouch && typeof document !== 'undefined'
+      ? domRects('[data-lesson-window] [data-lesson-card], [data-lesson-window] [data-lesson-target="search-place"]')
+      : []),
+    sameRects,
+  );
+  const windowAvoid = windowParts.length > 0 ? windowParts : windowRect ? [windowRect] : [];
 
   // "Leave the lesson?" is the table's own dialog. On a phone the turn bar it
   // lives in sits under everything else on the table, so Tim steps aside
@@ -804,8 +843,15 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
 
   return (
     <>
-      {/* The chooser's sheet already dims the table and stands alone on it. */}
-      {showTutor && !chooserSheet && <LessonHighlight rect={ringRect} bounds={dimArea ?? null} />}
+      {/* The chooser's sheet already dims the table and stands alone on it. A
+          card ringed inside a window is ringed above it, dimming only the window. */}
+      {showTutor && (!chooserSheet || windowRing) && (
+        <LessonHighlight
+          rect={ringRect}
+          bounds={windowRing && windowRect ? windowRect : dimArea ?? null}
+          zIndex={windowRing ? TUTOR_BUBBLE_Z + 90 : undefined}
+        />
+      )}
       {/* The note is up before Tim's bubble, and steps out from under it as it appears. */}
       {thinking && (
         <OpponentThinking
@@ -829,12 +875,12 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           said={look !== null}
           reaction={pastLine ? undefined : reaction}
           targetRect={ringRect}
-          avoidRects={chooserSheet ? [chooserSheet] : keepClear}
+          avoidRects={chooserSheet ? [chooserSheet] : [...keepClear, ...windowAvoid]}
           ways={chooserSheet ? undefined : ways}
           bounds={bubbleArea ?? null}
-          zIndex={chooserSheet ? TUTOR_BUBBLE_Z + 100 : undefined}
-          margin={chooserSheet ? 2 : undefined}
-          clearance={chooserSheet ? 0 : undefined}
+          zIndex={chooserSheet || windowRect ? TUTOR_BUBBLE_Z + 100 : undefined}
+          margin={chooserSheet || windowParts.length > 0 ? 2 : undefined}
+          clearance={chooserSheet || windowParts.length > 0 ? 0 : undefined}
           onNext={
             passing ? undefined
               : pastLine ? () => lookAt(lineIndex + 1)

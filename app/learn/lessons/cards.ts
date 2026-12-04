@@ -20,10 +20,11 @@
 import generated from './beginnings.generated.json';
 import type { LessonCard, LessonCardType, LessonDeckCard } from './types';
 import { CARD_NAMES as N } from './cardNames';
+import { PINNED_PRINTINGS } from './pinnedPrintings';
 
-const BY_NAME = new Map<string, LessonCard>(
+const BY_KEY = new Map<string, LessonCard>(
   generated.map((row) => [
-    row.name,
+    row.key,
     {
       key: row.key,
       name: row.name,
@@ -41,9 +42,18 @@ const BY_NAME = new Map<string, LessonCard>(
   ]),
 );
 
+/** A card by its name. A name printed more than once is asked for by key (`printing`). */
 function card(name: string): LessonCard {
-  const found = BY_NAME.get(name);
+  if (PINNED_PRINTINGS.some((p) => p.title === name)) throw new Error(`"${name}" is printed more than once: ask for it by key`);
+  const found = [...BY_KEY.values()].find((c) => c.name === name);
   if (!found) throw new Error(`Lesson card "${name}" is not in beginnings.generated.json`);
+  return found;
+}
+
+/** One printing of a name the set prints more than once (see pinnedPrintings.ts). */
+function printing(key: string): LessonCard {
+  const found = BY_KEY.get(key);
+  if (!found) throw new Error(`Lesson card "${key}" is not in beginnings.generated.json`);
   return found;
 }
 
@@ -59,7 +69,9 @@ export const PHARAOHS_HORSEMEN = card(N.PHARAOHS_HORSEMEN);
 export const TALL_EGYPTIAN = card(N.TALL_EGYPTIAN);
 export const PHARAOHS_BUTLER = card(N.PHARAOHS_BUTLER);
 export const PALE_GREEN_ENHANCEMENT = card(N.PALE_GREEN_ENHANCEMENT);
-export const SON_OF_GOD = card(N.SON_OF_GOD);
+// "Rescue a Lost Soul.": lessons 1 to 4. "Negate and rescue a Lost Soul.": lesson 5 on.
+export const SON_OF_GOD = printing('son-of-god');
+export const SON_OF_GOD_NEGATE = printing('son-of-god-negate');
 
 // The rest of a real hand: cards the learner holds and the first lesson never plays.
 export const GIDEON = card(N.GIDEON);
@@ -164,8 +176,22 @@ export const SHIELDS_OF_GOLD = card(N.SHIELDS_OF_GOLD);
 export const PHILISTINE_RAIDERS = card(N.PHILISTINE_RAIDERS);
 export const SIBBECHAI = card(N.SIBBECHAI);
 
+// White Heroes of the Exodus: the opponent in the fourth and fifth lessons.
+export const CALEB = card(N.CALEB);
+export const JOSHUA = card(N.JOSHUA);
+export const HANDS_HELD_UP = card(N.HANDS_HELD_UP);
+export const AARON = card(N.AARON);
+export const MIRIAM = card(N.MIRIAM);
+export const SEVENTY_ELDERS = card(N.SEVENTY_ELDERS);
+export const BEZALEL = card(N.BEZALEL);
+export const MOSES = card(N.MOSES);
+export const JETHRO = card(N.JETHRO);
+export const AHOLIAB = card(N.AHOLIAB);
+export const JOCHEBED = card(N.JOCHEBED);
+export const ZIPPORAH = card(N.ZIPPORAH);
+
 /** Every teaching card in the generated file, whichever lessons use it, once each. One image per entry. */
-export const ALL_LESSON_CARDS: LessonCard[] = [...BY_NAME.values()];
+export const ALL_LESSON_CARDS: LessonCard[] = [...BY_KEY.values()];
 
 /** One teaching card as an entry of the deck JSON the game server deals from. */
 export function toDeckCard(c: LessonCard): LessonDeckCard {

@@ -48,6 +48,12 @@ export interface LessonReducers {
   attachCard(weaponId: string, warriorId: string): Promise<unknown>;
   /** Makes one Lost Soul token in that seat's Land of Bondage (spawn_lost_soul, testament NT). */
   spawnLostSoul(seat: Seat): Promise<unknown>;
+  /** That seat asks the other for Action Priority (request_lesson_priority): pending until answered. */
+  requestPriority(seat: Seat): Promise<unknown>;
+  /** Grants a pending request (approve_zone_search), as the seat it was made to. */
+  approveRequest(requestId: string): Promise<unknown>;
+  /** Closes an approved request (complete_zone_search, no shuffle), as the seat that made it. */
+  completeRequest(requestId: string): Promise<unknown>;
 }
 
 /** One opponent action, with its cards already looked up. */
@@ -70,6 +76,12 @@ export type DriverAction =
   | { type: 'underdeck'; cardId: string }
   /** Lost Soul tokens made in a seat's Land of Bondage, one call each. */
   | { type: 'soulTokens'; seat: Seat; count: number }
+  /** A seat asks the other for Action Priority. */
+  | { type: 'requestPriority'; seat: Seat }
+  /** A pending request is granted, by the seat it was made to. */
+  | { type: 'grantPriority'; requestId: string }
+  /** A granted request is closed, by the seat that made it. */
+  | { type: 'closePriority'; requestId: string }
   /** The opponent attacked and won. */
   | { type: 'claimBattle' }
   /** The opponent lost: as the attacker it ends the battle, as the defender it owes a soul. */
@@ -165,6 +177,12 @@ export function planAction(action: DriverAction): ReducerCall[] {
       return [call('moveCardToBottomOfDeck', action.cardId)];
     case 'soulTokens':
       return Array.from({ length: action.count }, () => call('spawnLostSoul', action.seat));
+    case 'requestPriority':
+      return [call('requestPriority', action.seat)];
+    case 'grantPriority':
+      return [call('approveRequest', action.requestId)];
+    case 'closePriority':
+      return [call('completeRequest', action.requestId)];
     case 'claimBattle':
       return [call('resolveBattle')];
     case 'concedeBattle':

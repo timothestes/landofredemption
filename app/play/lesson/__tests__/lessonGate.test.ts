@@ -256,6 +256,117 @@ describe('a soul chooser limited to some souls', () => {
   });
 });
 
+describe("a Lost Soul's card menu Rescue", () => {
+  const rescue = gate({ menus: [{ cardId: '7', items: ['rescue'] }] });
+
+  it('is allowed for a card whose menu names the rescue item, with no soul chooser', () => {
+    expect(judgeGatedCall(rescue, 'rescueLostSoul', [7n], view()).allowed).toBe(true);
+  });
+
+  it('is refused for any other card, and for a card whose menu has another item', () => {
+    expect(denied(judgeGatedCall(rescue, 'rescueLostSoul', [8n], view()))).toEqual({ kind: 'control', control: 'soul-chooser' });
+    const other = gate({ menus: [{ cardId: '7', items: ['negated'] }] });
+    expect(denied(judgeGatedCall(other, 'rescueLostSoul', [7n], view()))).toEqual({ kind: 'control', control: 'soul-chooser' });
+  });
+
+  it('does not open the other soul calls', () => {
+    expect(judgeGatedCall(rescue, 'surrenderSoul', [7n], view()).allowed).toBe(false);
+  });
+});
+
+describe('action priority', () => {
+  // Request 31: the learner's ask, pending. 32: the far seat's ask, pending.
+  // 33: the learner's ask, granted. 34: the far seat's ask, granted.
+  const requests: Record<string, ReturnType<NonNullable<GateTableView['findRequest']>>> = {
+    '31': { zone: 'action-priority', action: '', status: 'pending', requesterSeat: 0, targetSeat: 1 },
+    '32': { zone: 'action-priority', action: '', status: 'pending', requesterSeat: 1, targetSeat: 0 },
+    '33': { zone: 'action-priority', action: '', status: 'approved', requesterSeat: 0, targetSeat: 1 },
+    '34': { zone: 'action-priority', action: '', status: 'approved', requesterSeat: 1, targetSeat: 0 },
+  };
+  const v = view({ findRequest: (id) => requests[id] });
+
+  it('lets the learner ask for priority only when the step opens Priority, and only as the learner', () => {
+    expect(judgeGatedCall(gate({ controls: ['priority'] }), 'requestLessonPriority', [10n], v).allowed).toBe(true);
+    expect(denied(judgeGatedCall(gate(), 'requestLessonPriority', [10n], v)))
+      .toEqual({ kind: 'control', control: 'priority' });
+    expect(denied(judgeGatedCall(gate({ controls: ['priority'] }), 'requestLessonPriority', [20n], v)))
+      .toEqual({ kind: 'action', detail: 'requestLessonPriority' });
+  });
+
+  it("lets the learner grant only the far seat's pending ask, and only when the step opens Grant", () => {
+    const grant = gate({ controls: ['grant-priority'] });
+    expect(judgeGatedCall(grant, 'approveZoneSearch', [32n], v).allowed).toBe(true);
+    expect(denied(judgeGatedCall(gate(), 'approveZoneSearch', [32n], v)))
+      .toEqual({ kind: 'control', control: 'grant-priority' });
+    // Not the learner's own ask, nor one already granted, nor one unknown.
+    for (const id of [31n, 34n, 99n]) {
+      expect(denied(judgeGatedCall(grant, 'approveZoneSearch', [id], v)), String(id))
+        .toEqual({ kind: 'action', detail: 'approveZoneSearch' });
+    }
+  });
+
+  it('never lets the learner deny, so the step says its line instead', () => {
+    expect(denied(judgeGatedCall(gate({ controls: ['grant-priority'] }), 'denyZoneSearch', [32n], v)))
+      .toEqual({ kind: 'action', detail: 'deny-priority' });
+  });
+
+  it("lets the learner's client close the learner's own granted ask, with any gate", () => {
+    expect(judgeGatedCall(gate(), 'completeZoneSearch', [33n, false], v).allowed).toBe(true);
+  });
+
+  it("refuses, without a word, closing the far seat's granted ask", () => {
+    expect(denied(judgeGatedCall(gate(), 'completeZoneSearch', [34n, false], v))).toBeNull();
+  });
+});
+
+describe("a card's ability that searches the far seat's deck (Samuel's)", () => {
+  // Card 4 is Samuel, in battle. 5 is Lost Boy in their deck; 6 another card
+  // there. Request 41 is the learner's look through their deck.
+  const deckCards: Record<string, { zone: string; ownerSeat: 0 | 1 }> = {
+    ...cards,
+    '5': { zone: 'deck', ownerSeat: 1 },
+    '6': { zone: 'deck', ownerSeat: 1 },
+  };
+  const look = { zone: 'deck', action: '', status: 'approved', requesterSeat: 0 as const, targetSeat: 1 as const };
+  const v = view({ findCard: (id) => deckCards[id], findRequest: (id) => (id === '41' ? look : undefined) });
+  const searchGate = gate({
+    moves: [{ cardId: '5', to: [{ zone: 'land-of-bondage', seat: 1 }] }],
+    menus: [{ cardId: '4', items: ['ability'] }],
+    search: '5',
+  });
+
+  it('lets the ability ask to look through their deck, and nothing else', () => {
+    expect(judgeGatedCall(searchGate, 'requestZoneSearch', ['deck'], v).allowed).toBe(true);
+    expect(denied(judgeGatedCall(searchGate, 'requestZoneSearch', ['hand'], v)))
+      .toEqual({ kind: 'action', detail: 'requestZoneSearch' });
+    // No search move: the ability menu of another kind (lesson 3's discard).
+    const discardGate = gate({ menus: [{ cardId: '4', items: ['ability'] }] });
+    expect(judgeGatedCall(discardGate, 'requestZoneSearch', ['deck'], v).allowed).toBe(false);
+  });
+
+  it('judges a card taken from their deck as a move', () => {
+    expect(judgeGatedCall(searchGate, 'moveOpponentCard', [41n, 5n, 'land-of-bondage', '', '', ''], v).allowed).toBe(true);
+    expect(denied(judgeGatedCall(searchGate, 'moveOpponentCard', [41n, 6n, 'land-of-bondage', '', '', ''], v)))
+      .toEqual({ kind: 'card', cardId: '6' });
+    expect(denied(judgeGatedCall(searchGate, 'moveOpponentCard', [41n, 5n, 'land-of-bondage', '', '', '10'], v)))
+      .toEqual({ kind: 'drop', cardId: '5', zone: 'land-of-bondage', seat: 0 });
+    expect(denied(judgeGatedCall(searchGate, 'moveOpponentCard', [41n, 5n, 'discard', '', '', ''], v)))
+      .toEqual({ kind: 'drop', cardId: '5', zone: 'discard', seat: 1 });
+  });
+
+  it('keeps the look open, without a word, until the card is taken; then closes it', () => {
+    expect(denied(judgeGatedCall(searchGate, 'completeZoneSearch', [41n, true], v))).toBeNull();
+    const placed: Record<string, { zone: string; ownerSeat: 0 | 1 }> = { ...deckCards, '5': { zone: 'land-of-bondage', ownerSeat: 1 } };
+    const after = view({ findCard: (id) => placed[id], findRequest: (id) => (id === '41' ? look : undefined) });
+    // The step's move is gone once the card has left the deck.
+    expect(judgeGatedCall(gate({ menus: [{ cardId: '4', items: ['ability'] }] }), 'completeZoneSearch', [41n, true], after).allowed).toBe(true);
+  });
+
+  it("refuses the window's Shuffle into Deck", () => {
+    expect(judgeGatedCall(searchGate, 'shuffleOpponentDeck', [41n], v).allowed).toBe(false);
+  });
+});
+
 describe('gateActions', () => {
   it('calls through when allowed, and tells onDenied when not', () => {
     const endTurn = vi.fn();
@@ -328,6 +439,15 @@ describe('reading the table', () => {
     expect(v.seatOfPlayer('0')).toBeUndefined();
     expect(v.findCard('5')).toEqual({ zone: 'battle', ownerSeat: 1 });
     expect(v.findCard('99')).toBeUndefined();
+  });
+
+  it('gives the gate each request with the seats it is between', () => {
+    const v = gateViewOf({
+      ...state,
+      zoneSearchRequests: [{ id: 7n, requesterId: 20n, targetPlayerId: 10n, zone: 'action-priority', status: 'pending', action: '' }],
+    });
+    expect(v.findRequest?.('7')).toEqual({ zone: 'action-priority', action: '', status: 'pending', requesterSeat: 1, targetSeat: 0 });
+    expect(v.findRequest?.('8')).toBeUndefined();
   });
 
   it('gives a lesson its snapshot, with home and owner seats', () => {

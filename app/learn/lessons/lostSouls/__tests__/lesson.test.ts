@@ -85,7 +85,7 @@ describe('Lost Souls lesson: its cards', () => {
     expect(numbers('Samuel')).toBe('4/4');
     expect(numbers('Philistine Archer')).toBe('3/5');
     expect(numbers('Honey from a Lion')).toBe('2/2');
-    expect(numbers('Benaiah')).toBe('8/8');
+    expect(numbers('Caleb')).toBe('8/8');
     expect(numbers("Pharaoh's Butler")).toBe('1/2');
     expect(numbers('Gideon')).toBe('6/6');
     expect(numbers("Gideon's 300")).toBe('3/3');
@@ -101,7 +101,7 @@ describe('Lost Souls lesson: its cards', () => {
     expect(ability("Gideon's 300")).toBe('May band to Gideon.');
     expect(ability('Sold into Egypt')).toBe('Capture your hero to protect Lost Souls from rescue until end of turn.');
     expect(ability('Harvest Time')).toBe('Create three Lost Soul tokens in each player’s Land of Bondage.');
-    expect(ability('Son of God')).toBe('Rescue a Lost Soul.');
+    expect(ability('Son of God')).toBe('Negate and rescue a Lost Soul.');
     expect(ability(soul('Not by Might'))).toBe('Protect this Lost Soul from rescue by Heroes with strength 7 or more.');
     expect(ability(soul('Hungry'))).toBe('If put in play, you may draw 1.');
     expect(ability(soul('Alone'))).toBe('Protect this Lost Soul from rescue by a lone Hero.');
@@ -111,7 +111,7 @@ describe('Lost Souls lesson: its cards', () => {
       expect(card(name).alignment, name).toBe('Good');
     }
     // The battles he explains by the numbers alone.
-    for (const name of ['Honey from a Lion', 'Benaiah', "Pharaoh's Butler", 'Gideon', 'Abishai', 'Hushai', 'Servants of Achish', 'Philistine Governors']) {
+    for (const name of ['Honey from a Lion', 'Caleb', "Pharaoh's Butler", 'Gideon', 'Joshua', 'Seventy Elders', 'Servants of Achish', 'Philistine Governors']) {
       expect(ability(name), name).toBe('');
     }
   });
@@ -165,14 +165,30 @@ describe('Lost Souls lesson: the decks', () => {
     expect(end.decks[1].length).toBeGreaterThan(0);
   });
 
-  // Samuel's search: a Lost Soul from deep in their deck, not one about to be drawn.
-  it('take Lost Boy from deep in their deck, and the script\'s deck follows', () => {
-    const searches = lesson.steps.flatMap((s) => (s.kind === 'opponent' ? s.actions.flatMap((a) => (a.type === 'soulFromDeck' ? [[s.id, a.card]] : [])) : []));
-    expect(searches).toEqual([['samuel-search', { seat: 1, name: soul('Lost Boy') }]]);
-    const i = ids.indexOf('samuel-search');
-    const before = scriptAt(lesson, i).decks[1].map((c) => c.name);
-    expect(before.indexOf(soul('Lost Boy'))).toBeGreaterThanOrEqual(8);
-    expect(scriptAt(lesson, i + 1).decks[1].map((c) => c.name)).not.toContain(soul('Lost Boy'));
+  // Samuel's search, from his card menu (Tim, 2026-11-30: "introduce searching
+  // decks with right click abilities to get a lost soul out"): a Lost Soul
+  // from deep in their deck, not one about to be drawn.
+  it("search their deck for Lost Boy from Samuel's card menu, and the script's deck follows", () => {
+    const search = { card: { seat: 1, name: soul('Lost Boy') }, to: { zone: 'land-of-bondage', seat: 1 } };
+    const menus = lesson.steps.flatMap((s) => (s.kind === 'do' ? (s.allow.menu ?? []).map((m) => [s.id, m.card.name, m.from.zone, m.item, m.search]) : []));
+    expect(menus).toEqual([
+      ['samuel-ability', 'Samuel', 'battle', 'ability', search],
+      ['find-soul', 'Samuel', 'battle', 'ability', search],
+    ]);
+    // No step carries the search out for the learner any more.
+    expect(lesson.steps.some((s) => s.kind === 'opponent' && s.actions.some((a) => a.type === 'soulFromDeck'))).toBe(false);
+    const i = ids.indexOf('samuel-ability');
+    const before = scriptAt(lesson, i).decks[1];
+    expect(before.map((c) => c.name).indexOf(soul('Lost Boy'))).toBeGreaterThanOrEqual(8);
+    expect(scriptAt(lesson, ids.indexOf('search-rule')).decks[1].map((c) => c.name)).not.toContain(soul('Lost Boy'));
+    // The window shows their deck's Lost Souls, the ones Samuel's filter takes:
+    // Lost Boy, Alone and Hardened, so the step answers each.
+    expect(before.filter((c) => c.type === 'Lost Soul').map((c) => c.name).sort())
+      .toEqual([soul('Alone'), soul('Hardened'), soul('Lost Boy')].sort());
+    const [samuels] = getAbilitiesForCard('Samuel');
+    expect(samuels).toMatchObject({ type: 'search_opponent_deck', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage' });
+    // After a search the script's deck is put back without a word: on a say step.
+    expect(step(ids[ids.indexOf('find-soul') + 1]).kind).toBe('say');
   });
 
   // Hungry is drawn among the three and replaced; its own draw takes the card after.
@@ -208,7 +224,8 @@ describe('Lost Souls lesson: the steps', () => {
   // The tokens are one card: which of two identical tokens is no choice.
   it('allow exactly one thing in every do step, and expect something', () => {
     for (const s of lesson.steps) {
-      if (s.kind !== 'do') continue;
+      // An optional step offers a choice of cards, or Next.
+      if (s.kind !== 'do' || s.optional) continue;
       const things = new Set([
         ...(s.allow.moves ?? []).map((m) => `card ${m.card.seat}:${baseName(m.card.name)}`),
         ...(s.allow.menu ?? []).map((m) => `menu ${m.card.seat}:${m.card.name}`),
@@ -247,7 +264,7 @@ describe('Lost Souls lesson: the steps', () => {
   // nothing: the "thinking" sign has nothing to say.
   it('mark as an ability\'s effect exactly the steps where the opponent decides nothing', () => {
     const effects = lesson.steps.filter((s) => s.kind === 'opponent' && s.abilityEffect).map((s) => s.id);
-    expect(effects).toEqual(['samuel-search', 'opp-has-soul', 'no-rescue-4', 'harvest-tokens', 'son-of-god-discarded']);
+    expect(effects).toEqual(['opp-has-soul', 'no-rescue-4', 'harvest-tokens', 'son-of-god-discarded']);
     for (const s of lesson.steps) {
       if (s.kind !== 'opponent' || !s.abilityEffect) continue;
       for (const a of s.actions) expect(['moveCard', 'arrange', 'soulFromDeck', 'soulTokens', 'concedeBattle'], s.id).toContain(a.type);
@@ -300,7 +317,7 @@ describe('Lost Souls lesson: the steps', () => {
     const give = step('give-soul');
     if (give.kind !== 'do') throw new Error('a do step');
     expect(give.allow).toEqual({ controls: ['soul-chooser'], souls: [{ seat: 0, name: soul('Prisoner') }] });
-    expect(give.notThisCard).toEqual([{ card: { seat: 0, name: soul('Not by Might') }, line: "Benaiah's strength 8 is 7 or more, so he cannot take Not by Might. Give up Prisoner." }]);
+    expect(give.notThisCard).toEqual([{ card: { seat: 0, name: soul('Not by Might') }, line: "Caleb's strength 8 is 7 or more, so he cannot take Not by Might. Give up Prisoner." }]);
     expect(give.expect).toEqual([{ type: 'cardInZone', card: { seat: 0, name: soul('Prisoner') }, zone: 'land-of-redemption', seat: 1 }]);
   });
 
@@ -308,8 +325,10 @@ describe('Lost Souls lesson: the steps', () => {
   // the capture from the territory, then the battle ends with no soul.
   it('capture your smallest Hero in play to your own Land of Bondage, and end the battle with no rescue', () => {
     expect(ids.slice(ids.indexOf('opp-attacks-4'), ids.indexOf('opp-ends-4'))).toEqual([
-      'opp-attacks-4', 'your-souls-4', 'read-sold', 'block-4', 'play-sold', 'read-capture', 'capture', 'captured', 'discard-butler', 'no-rescue-4',
+      'opp-attacks-4', 'your-souls-4', 'read-sold', 'not-beat-4', 'block-4', 'play-sold', 'read-capture', 'capture', 'captured', 'discard-butler', 'no-rescue-4',
     ]);
+    // Tim's words, 2026-11-30, said before the block.
+    expect(text('not-beat-4')).toBe("Sometimes, we don't have to beat the opposing Heroes in battle when we can protect Lost Souls from rescue.");
     const capture = step('capture');
     if (capture.kind !== 'do') throw new Error('a do step');
     expect(capture.allow.moves).toEqual([
@@ -328,11 +347,108 @@ describe('Lost Souls lesson: the steps', () => {
     if (take.kind !== 'do') throw new Error('a do step');
     expect(take.expect).toEqual([{ type: 'souls', seat: 0, count: 4 }]);
     for (const m of take.allow.moves ?? []) expect(isToken(m.card), m.card.name).toBe(true);
-    expect(take.notThisCard).toEqual([{ card: { seat: 1, name: soul('Hardened') }, line: 'Son of God cannot take Hardened. Take one of their tokens.' }]);
+    expect(take.notThisCard).toEqual([{ card: { seat: 1, name: soul('Hardened') }, line: 'Hardened cannot be negated, so Son of God cannot take it. Take one of their tokens.' }]);
     expect(text('soul-1')).toMatch(/One rescued, three to go/);
     expect(text('soul-3')).toMatch(/Two rescued, two to go/);
     expect(text('soul-5')).toMatch(/Three rescued, one to go/);
     expect(text('done')).toBe('Four Lost Souls rescued. You won again!');
+  });
+});
+
+// Tim's review of 2026-11-30 (docs/superpowers/specs/2026-11-30-learn-lessons-4-5-review.md).
+describe("Lost Souls lesson: Tim's review", () => {
+  const lostBoy = { seat: 1, name: soul('Lost Boy') } as const;
+
+  it("open Samuel's menu as he enters battle, with the gesture hint, then ring Lost Boy in their deck's window", () => {
+    expect(ids.slice(ids.indexOf('attack-1'), ids.indexOf('attack-1') + 4)).toEqual(['attack-1', 'samuel-ability', 'find-soul', 'search-rule']);
+    const open = step('samuel-ability');
+    if (open.kind !== 'do') throw new Error('a do step');
+    expect(open.bubble.hint).toBe('card-menu');
+    expect(open.bubble.pointAt).toEqual({ kind: 'card', card: { seat: 0, name: 'Samuel' } });
+    // Opened (the look is approved), or, with the dev fast-forward, Lost Boy already placed.
+    expect(open.expect).toEqual([{
+      type: 'anyOf',
+      of: [
+        { type: 'request', zone: 'deck', from: 0, state: 'approved' },
+        { type: 'cardInZone', card: lostBoy, zone: 'land-of-bondage', seat: 1 },
+      ],
+    }]);
+    const find = step('find-soul');
+    if (find.kind !== 'do') throw new Error('a do step');
+    expect(find.bubble.pointAt).toEqual({ kind: 'windowCard', card: lostBoy });
+    expect(find.expect).toEqual([
+      { type: 'cardInZone', card: lostBoy, zone: 'land-of-bondage', seat: 1 },
+      { type: 'request', zone: 'deck', from: 0, state: 'none' },
+    ]);
+    // Each other soul in the window has its own true answer, and the whole instruction.
+    expect(find.notThisCard).toEqual([
+      { card: { seat: 1, name: soul('Alone') }, line: 'Alone is protected from a lone Hero, and Samuel attacks alone. Pick Lost Boy, then choose Play to their Land of Bondage.' },
+      { card: { seat: 1, name: soul('Hardened') }, line: 'Hardened would do too, but this lesson saves it for later. Pick Lost Boy, then choose Play to their Land of Bondage.' },
+    ]);
+  });
+
+  it('ring the souls in the chooser, and Prisoner where it is picked', () => {
+    const read = step('read-not-by-might');
+    if (read.kind !== 'say') throw new Error('a say step');
+    expect(read.bubbles.map((b) => b.pointAt)).toEqual([
+      { kind: 'control', control: 'soul-chooser' },
+      { kind: 'windowCard', card: { seat: 0, name: soul('Not by Might') } },
+      { kind: 'windowCard', card: { seat: 0, name: soul('Prisoner') } },
+    ]);
+    const give = step('give-soul');
+    if (give.kind !== 'do') throw new Error('a do step');
+    expect(give.bubble.pointAt).toEqual({ kind: 'windowCard', card: { seat: 0, name: soul('Prisoner') } });
+  });
+
+  it('end turn 3 without telling the learner what they hold', () => {
+    expect(text('end-turn-3')).toBe('Choose End Turn.');
+  });
+
+  // Tim: "remind them that we can play heroes and evil characters in discard?
+  // Let this step be optional and tell them why they might want to do it".
+  it('offer characters into territory in the Discard Phase, as a choice, with the reason', () => {
+    expect(ids.slice(ids.indexOf('soul-3'), ids.indexOf('soul-3') + 4)).toEqual(['soul-3', 'discard-phase-3', 'characters-down-3', 'end-turn-3']);
+    const say = step('discard-phase-3');
+    expect(say.phase).toBe('discard');
+    expect(text('discard-phase-3')).toBe(
+      'This is your Discard Phase. You may put Heroes and Evil Characters from your hand into your territory. ' +
+      'You can end your turn with at most eight cards in hand. Putting characters in your territory brings that number down.',
+    );
+    const down = step('characters-down-3');
+    if (down.kind !== 'do') throw new Error('a do step');
+    expect(down.optional).toBe(true);
+    expect(text('characters-down-3')).toBe("You have eight cards, so you don't have to. Put Jephthah or Eli in your territory, or choose Next to keep them.");
+    expect((down.allow.moves ?? []).map((m) => [m.card.name, m.from.zone, m.to.zone])).toEqual([
+      ['Jephthah, the Rash', 'hand', 'territory'],
+      ['Eli', 'hand', 'territory'],
+    ]);
+    expect(down.bubble.preview).toEqual({ seat: 0, name: 'Eli' });
+    expect(down.notThisCard).toEqual([
+      { card: { seat: 0, name: "Pharaoh's Butler" }, line: "Keep Pharaoh's Butler in your hand, where they can't see him coming. Choose Jephthah or Eli, or Next." },
+      { card: { seat: 0, name: 'Hannah, Mother of Samuel' }, line: 'Keep Hannah in your hand this time. Choose Jephthah or Eli, or Next.' },
+    ]);
+  });
+
+  // Lesson 1 says a brigade is the colour of the top-left box (#773).
+  it('say once where a brigade is shown, at the first brigade match', () => {
+    const numbers = step('numbers-1');
+    if (numbers.kind !== 'say') throw new Error('a say step');
+    const last = numbers.bubbles.at(-1)!;
+    expect(last.text).toBe("Look at the box in each card's top-left corner. Honey from a Lion and Samuel are both gold.");
+    expect(last.pointAt).toEqual({ kind: 'card', card: { seat: 0, name: 'Samuel' } });
+    expect(last.preview).toEqual({ seat: 0, name: 'Honey from a Lion' });
+    expect(text('read-sold')).toContain("Pharaoh's Butler's box is pale green too.");
+  });
+
+  it('use the Son of God that negates', () => {
+    const sog = decks[0].find((c) => c.name === 'Son of God')!;
+    expect(sog.key).toBe('son-of-god-negate');
+    expect(sog.ability).toBe('Negate and rescue a Lost Soul.');
+  });
+
+  it("give the opponent White Heroes, and no enhancement on turn 4", () => {
+    for (const c of decks[1].filter((x) => x.type === 'Hero' || x.type === 'GE')) expect(c.brigade, c.name).toBe('White');
+    expect(decks[1].some((c) => c.type === 'GE' || c.type === 'EE')).toBe(false);
   });
 });
 
@@ -341,13 +457,23 @@ describe('Lost Souls lesson: BaboonyTim\'s lines', () => {
   // A card's own words, read out, count as one sentence.
   const abilities = cards.map((c) => c.ability).filter((a) => a.includes('. '));
 
+  // Lines the site owner dictated go in word for word, up to 145 characters
+  // (the first is 141), as in the other lessons.
+  const OWNERS_LINES = [
+    // Tim, 2026-12-02.
+    "Your Son of God says: Negate and rescue a Lost Soul. It could take Alone too, but I'd keep it for your winning soul or a more strategic time.",
+    'That is the game! You brought souls out, kept yours safe, and found a way to rescue four of theirs.',
+  ];
+
   it('are one or two short sentences', () => {
+    const all = steps.flatMap(linesOf);
+    for (const line of OWNERS_LINES) expect(all).toContain(line);
     for (const s of steps) {
       for (const line of linesOf(s)) {
         const spoken = abilities.reduce((l, a) => l.replace(a, 'X.'), line);
         const sentences = spoken.split(/[.!?]+(?:\s|$)/).filter((x) => x.trim() !== '');
         expect(sentences.length, `${s.id}: ${line}`).toBeLessThanOrEqual(2);
-        expect(line.length, `${s.id}: ${line}`).toBeLessThanOrEqual(125);
+        expect(line.length, `${s.id}: ${line}`).toBeLessThanOrEqual(OWNERS_LINES.includes(line) ? 145 : 125);
       }
     }
   });
@@ -391,7 +517,7 @@ describe('Lost Souls lesson: BaboonyTim\'s lines', () => {
       for (const b of lines) {
         if (![...names, ...shortNames].some((n) => b.text.includes(n))) continue;
         naming++;
-        const shown = b.preview ?? (b.pointAt?.kind === 'card' ? b.pointAt.card : undefined);
+        const shown = b.preview ?? (b.pointAt?.kind === 'card' || b.pointAt?.kind === 'windowCard' ? b.pointAt.card : undefined);
         expect(shown, `${s.id}: ${b.text}`).toBeDefined();
       }
     }
@@ -463,22 +589,27 @@ describe('Lost Souls lesson: BaboonyTim\'s lines', () => {
   it('teach bringing souls out, protected souls, capture and tokens', () => {
     expect(text('empty')).toMatch(/Their Land of Bondage is empty. A battle now would rescue nobody/);
     expect(text('empty')).toContain('Under his picture it says: Play a lost soul from opponent’s deck.');
-    // The search, and the shuffle a real game would do (REG 11.1 p. 76).
-    expect(text('search-rule')).toContain('In a real game you look through their deck, then shuffle it.');
+    // The search from his menu, and the shuffle it ends with (REG 11.1 p. 76).
+    expect(text('samuel-ability')).toBe("His ability happens as he enters battle. Open his card menu and choose Play a Lost Soul from opponent's deck.");
+    expect(text('find-soul')).toBe('Alone is protected from a lone Hero, and Samuel is alone. Pick Lost Boy, then choose Play to their Land of Bondage.');
+    expect(text('search-rule')).toContain('Looking through a deck is a search, so their deck was shuffled when the window closed.');
     expect(text('search-rule')).toMatch(/Now there is a soul, so Samuel can rescue it/);
+    // Tim, 2026-11-30.
+    expect(text('numbers-1')).toContain('In a stalemate, no soul is rescued. They played last, so the initiative is yours.');
     expect(text('read-not-by-might')).toMatch(/you choose which Lost Soul to give up/);
-    expect(text('read-not-by-might')).toMatch(/Benaiah's strength is 8, so he cannot take Not by Might/);
+    expect(text('read-not-by-might')).toMatch(/Caleb's strength is 8, so he cannot take Not by Might/);
     // Hungry: replaced in the draw, its ability after the three (p. 103).
     expect(text('turn-3')).toMatch(/went to your Land of Bondage and was replaced/);
     expect(text('turn-3')).toMatch(/after the draw. Under its picture it says: If put in play, you may draw 1/);
     expect(text('read-alone')).toMatch(/Two Heroes together can rescue it/);
-    // Son of God could take Alone, and is kept (the reviewer's ask).
-    expect(text('read-alone')).toMatch(/Son of God could take Alone too. Keep it for your winning soul/);
+    // Son of God could take Alone, and is kept (the reviewer's ask). Its words
+    // are read here, where it is first named: this lesson's printing negates.
+    expect(text('read-alone')).toContain("Your Son of God says: Negate and rescue a Lost Soul. It could take Alone too, but I'd keep it for your winning soul or a more strategic time.");
     expect(text('read-capture')).toMatch(/Capture is usually done to you/);
     expect(text('read-capture')).toMatch(/your smallest Hero in play/);
     expect(text('captured')).toMatch(/A captured person in your Land of Bondage counts as a Lost Soul/);
     expect(text('captured')).toMatch(/until the end of this turn, all your Lost Souls are protected/);
-    expect(text('plan-5')).toMatch(/Hardened is protected from Dominants, so Son of God cannot take it/);
+    expect(text('plan-5')).toContain("Son of God would negate Hardened's protection first, but Hardened cannot be negated.");
     expect(text('read-harvest')).toMatch(/gives them three souls too. But you can win this turn/);
     expect(text('soul-5')).toMatch(/keep Hardened, because no Dominant can take it/);
   });

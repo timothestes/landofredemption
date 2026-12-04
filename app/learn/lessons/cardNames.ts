@@ -109,4 +109,18 @@ export const CARD_NAMES = {
   LOST_SOUL_HUNGRY: 'Lost Soul "Hungry" [Luke 15:16]',
   LOST_SOUL_ALONE: 'Lost Soul "Alone" [Ecclesiastes 4:10]',
   LOST_SOUL_HARDENED: 'Lost Soul "Hardened" [Hebrews 3:15]',
+  // White Heroes of the Exodus: the opponent in lessons 4 and 5, in place of
+  // the purple mighty men (Tim, 2026-11-30).
+  CALEB: 'Caleb',
+  JOSHUA: 'Joshua',
+  HANDS_HELD_UP: 'Hands Held Up',
+  AARON: 'Aaron',
+  MIRIAM: 'Miriam',
+  SEVENTY_ELDERS: 'Seventy Elders',
+  BEZALEL: 'Bezalel',
+  MOSES: 'Moses',
+  JETHRO: 'Jethro',
+  AHOLIAB: 'Aholiab',
+  JOCHEBED: 'Jochebed',
+  ZIPPORAH: 'Zipporah',
 } as const;

@@ -33,7 +33,15 @@ export type LessonControl =
   | 'end-battle'
   | 'soul-chooser'
   /** Taking the top card of the learner's own deck: the deck itself, or the Draw button. */
-  | 'draw';
+  | 'draw'
+  /** The toolbar's Priority button: asks the active player for Action Priority. */
+  | 'priority'
+  /** Grant, on the centre prompt where the other seat asks for priority. */
+  | 'grant-priority'
+  /** For pointing only: the whole centre prompt ("… requests action priority"). */
+  | 'priority-request'
+  /** For pointing only: the folded toolbar's open button on a phone. */
+  | 'toolbar-expand';
 
 // ---------------------------------------------------------------------------
 // Cards
@@ -112,7 +120,10 @@ export type LessonTarget =
   | { kind: 'battleTotals' }
   /** The line along the top of an open battle that says who has the
    *  initiative ("Initiative: You (losing)"). */
-  | { kind: 'battleBanner' };
+  | { kind: 'battleBanner' }
+  /** A card where a window over the table shows it (the soul chooser, a
+   *  search of a deck), ringed there rather than on the table. */
+  | { kind: 'windowCard'; card: CardRef };
 
 /**
  * Small pictures a line can carry in its text: the icon printed in the corner
@@ -142,7 +153,7 @@ export interface Bubble {
    * differs between a mouse and a touch screen, which a line itself never
    * names. `card-menu`: how to open a card's menu.
    */
-  hint?: 'card-menu';
+  hint?: 'card-menu' | 'game-actions';
   /** The thing Tim points at. It is ringed and the rest of the table dims. */
   pointAt?: LessonTarget;
   /**
@@ -177,7 +188,14 @@ export type Expectation =
   /** The card carries this note (compared trimmed, ignoring case). */
   | { type: 'note'; card: CardRef; text: string }
   /** Any one of these is enough: a step where the learner chooses between cards. */
-  | { type: 'anyOf'; of: Expectation[] };
+  | { type: 'anyOf'; of: Expectation[] }
+  /**
+   * A request `from` a seat: an ask for Action Priority, or a look through
+   * the other seat's deck. 'none' is no such request at all (never made, or
+   * already closed). Requests that carry out an action (lesson 3's discard)
+   * are not counted.
+   */
+  | { type: 'request'; zone: 'action-priority' | 'deck'; from: Seat; state: 'none' | 'pending' | 'approved' };
 
 /** One card the learner may pick up, where it must be, and where it may go. */
 export interface AllowedMove {
@@ -192,8 +210,10 @@ export interface AllowedMove {
  * goes under its owner's deck. `negated`: the "Negated" note. `ability`: the
  * card's own ability, the item its entry in lib/cards/cardAbilities.ts puts in
  * the menu; so far only one that discards from the top of a deck (`discards`).
+ * `rescue`: the Rescue item of a Lost Soul in the other seat's Land of
+ * Bondage; the soul goes to the learner's Land of Redemption.
  */
-export type LessonMenuItem = 'bottom-of-deck' | 'negated' | 'ability';
+export type LessonMenuItem = 'bottom-of-deck' | 'negated' | 'ability' | 'rescue';
 
 /** One card whose menu the learner may open, where it is, and the item they may choose there. */
 export interface AllowedMenuItem {
@@ -206,6 +226,15 @@ export interface AllowedMenuItem {
    * step (a lesson test checks), and the script's idea of the deck drops them.
    */
   discards?: CardRef[];
+  /**
+   * `ability`, for a card whose ability searches the far seat's deck
+   * (Samuel's): the card it takes and where it goes. It must be in that
+   * seat's deck at this step and fit the ability's filter (a lesson test
+   * checks), and the script's idea of that deck drops it. The search shuffles
+   * their deck; the next step, which must be a `say` step, puts it back in
+   * written order without a word.
+   */
+  search?: { card: CardRef; to: ZoneRef };
 }
 
 /** Everything a `do` step switches on. Anything not listed stays off. */
@@ -303,6 +332,12 @@ export type OpponentAction =
    * already has count towards `count`, so it is never done twice.
    */
   | { type: 'soulTokens'; seat: Seat; count: number }
+  /** The opponent asks the learner for Action Priority (the centre prompt). Not done twice. */
+  | { type: 'requestPriority' }
+  /** The opponent grants the learner's pending ask for priority. Skipped when there is none. */
+  | { type: 'grantPriority' }
+  /** The opponent, granted, closes its ask before it plays. Skipped when it is gone. */
+  | { type: 'closePriority' }
   /** The opponent attacked and won: the learner now chooses a soul to give up. */
   | { type: 'claimBattle' }
   /**
@@ -351,6 +386,12 @@ export interface SayStep extends StepBase {
 /** Tim gives an instruction. Moves on when the table matches `expect`. */
 export interface DoStep extends StepBase {
   kind: 'do';
+  /**
+   * The learner may do this, or not: the line has a Next button, and Next
+   * moves on with nothing done. Its `expect` (usually an `anyOf`) moves on
+   * as well, when the learner does make one of its moves.
+   */
+  optional?: true;
   bubble: Bubble;
   allow: Allowance;
   expect: Expectation[];
@@ -430,6 +471,11 @@ export interface Lesson {
   steps: Step[];
   /** What Tim says when a scripted move is rejected and the lesson has to stop. */
   stopped: Bubble;
+  /**
+   * Table buttons this lesson teaches, shown throughout it. A lesson leaves
+   * out the ones it never teaches ('priority' is the toolbar's Priority).
+   */
+  tableButtons?: Array<'priority'>;
 }
 
 // ---------------------------------------------------------------------------
@@ -471,8 +517,22 @@ export interface TableCard {
  * client cache: a snapshot that mixes rows from before and after one server
  * transaction can make the runner undo a legitimate move.
  */
+/** A request row: an ask for Action Priority, or to look through a deck. */
+export interface TableRequest {
+  id: string;
+  /** 'action-priority', or 'deck' for a look through the other seat's deck. */
+  zone: string;
+  /** '' for a look or an ask; the action's name for one that acts (lesson 3's discard). */
+  action: string;
+  status: 'pending' | 'approved';
+  /** The seat that asked. */
+  fromSeat: Seat;
+}
+
 export interface TableSnapshot {
   cards: TableCard[];
+  /** The game's request rows. Left out by a table that has none. */
+  requests?: TableRequest[];
   turnSeat: Seat;
   phase: string;
   battleState: '' | 'active' | 'awaiting-soul';

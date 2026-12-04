@@ -12,23 +12,29 @@
 //
 // The game, turn by turn (the learner's souls / the opponent's). Revision 3,
 // after the site owner's review: blue Genesis heroes against brown Genesis
-// foes, Action Priority, and Burial.
+// foes, Action Priority, and Burial. Revision 4 (Tim's review of 2026-11-30,
+// docs/superpowers/specs/2026-11-30-learn-lessons-4-5-review.md): the
+// opponent's Heroes are White (the Exodus) instead of purple, and Action
+// Priority is asked for and granted on the table: the toolbar's Priority
+// button, and the centre prompt where the other seat asks.
 //   1  learner   Jacob attacks; Esau, his brother, blocks. Jacob's Ladder,
 //                then their Esau's Anger. Pillar of Fire puts Esau's Anger
 //                under their deck, numbers and all.                     1 / 0
-//   2  opponent  Laban goes in their territory. Abishai attacks; nothing in
+//   2  opponent  Laban goes in their territory. Joshua attacks; nothing in
 //                the learner's hand can block him. They have the first
-//                chance to play a Dominant (Action Priority) and pass; then
-//                the learner's Christian Martyr discards him on their turn.
+//                chance to play a Dominant (Action Priority): the learner
+//                asks with Priority, they pass by granting it, and the
+//                learner's Christian Martyr discards him on their turn.
 //   3  learner   Jacob attacks; Laban blocks from their territory: a
-//                stalemate. Angel of the Lord discards him. The learner
-//                passes Action Priority, and they play the Christian Martyr
-//                they held: Jacob goes, and the battle with him.
-//   4  opponent  Benaiah attacks; Tall Egyptian blocks. Royal Parade, then
+//                stalemate. Angel of the Lord discards him. The learner keeps
+//                its Dominants; they ask for priority, the learner grants it,
+//                and they play the Christian Martyr they held: Jacob goes,
+//                and the battle with him.
+//   4  opponent  Caleb attacks; Tall Egyptian blocks. Hands Held Up, then
 //                Ruthless, then their Pillar of Fire puts Ruthless under the
-//                learner's deck. They pass Action Priority, and the
-//                learner's Burial puts both its Lost Souls under its deck:
-//                Benaiah wins and rescues nobody.                        1 / 0
+//                learner's deck. The learner asks for priority, they grant
+//                it, and the learner's Burial puts both its Lost Souls under
+//                its deck: Caleb wins and rescues nobody.               1 / 0
 //   5  learner   New Jerusalem is drawn. Abraham rescues one in battle; then,
 //                in the Discard Phase, Son of God takes the third and New
 //                Jerusalem, copying it, the fourth.                      4 / 0
@@ -83,27 +89,27 @@ import {
   type Seat,
 } from '../types';
 import {
-  ABISHAI,
+  JOSHUA,
   ABRAHAM,
   ANGEL_OF_THE_LORD,
-  ASAHEL,
-  BENAIAH,
+  MIRIAM,
+  CALEB,
   BURIAL,
   CHRISTIAN_MARTYR,
-  DAVID,
+  MOSES,
   EGYPTIAN_HARVESTERS,
   EGYPTIAN_SOOTHSAYERS,
-  ELEAZAR,
-  ELHANAN,
+  BEZALEL,
+  JETHRO,
   ESAU,
   ESAUS_ANGER,
   HANNAH,
-  HUSHAI,
+  SEVENTY_ELDERS,
   ISAAC,
   ISHBIBENOB,
   JACOB,
   JACOBS_LADDER,
-  JOAB,
+  AARON,
   LABAN,
   LAHMI,
   LOST_SOUL_CAPTIVE,
@@ -118,7 +124,7 @@ import {
   PHARAOHS_BUTLER,
   PHILISTINE_GOVERNORS,
   PILLAR_OF_FIRE,
-  ROYAL_PARADE,
+  HANDS_HELD_UP,
   SAMSONS_STRENGTH,
   SERVANTS_OF_ACHISH,
   SON_OF_GOD,
@@ -151,11 +157,13 @@ const OPPONENT: Seat = 1;
 //     learner holds no good enhancement and no enhancement that interrupts
 //     or negates, so Angel of the Lord is its answer; it holds Son of God
 //     and Burial, which Special Initiative cannot use.
-//   - Turn 4: Ruthless is the learner's only evil enhancement, Royal Parade
+//   - Turn 4: Ruthless is the learner's only evil enhancement, Hands Held Up
 //     the opponent's only good one; after Pillar of Fire the opponent holds
 //     no Dominant. The learner's Land of Bondage holds Prisoner and Shut Door.
 //   - Turn 5: the opponent holds no enhancement, no Dominant and no blocker
 //     that beats Abraham, and three souls are in its Land of Bondage.
+//   - Moses (10 / 10) is never drawn: on turn 4 Caleb must be the biggest
+//     Hero the opponent has, or "why not attack with Moses?" has no answer.
 //   - Hands are eight or fewer at the end of each turn.
 
 const LEARNER_DECK: LessonCard[] = [
@@ -173,15 +181,15 @@ const LEARNER_DECK: LessonCard[] = [
 
 const OPPONENT_DECK: LessonCard[] = [
   LOST_SOUL_WIDOW, LOST_SOUL_LOST_BOY,
-  ESAU, ESAUS_ANGER, ABISHAI, LABAN, BENAIAH, ASAHEL, JOAB, HUSHAI,
+  ESAU, ESAUS_ANGER, JOSHUA, LABAN, CALEB, MIRIAM, AARON, SEVENTY_ELDERS,
   // Turn 2: a soul, and the Christian Martyr it holds for turn 3.
   LOST_SOUL_CAPTIVE,
   CHRISTIAN_MARTYR, PHILISTINE_GOVERNORS, SERVANTS_OF_ACHISH,
-  // Turn 4: the fourth soul, Royal Parade and Pillar of Fire.
+  // Turn 4: the fourth soul, Hands Held Up and Pillar of Fire.
   LOST_SOUL_SHEPHERDS,
-  ROYAL_PARADE, PILLAR_OF_FIRE, ELEAZAR,
+  HANDS_HELD_UP, PILLAR_OF_FIRE, BEZALEL,
   // Never drawn.
-  DAVID, ELHANAN, LAHMI, NO_BLACKSMITHS, ISHBIBENOB,
+  MOSES, JETHRO, LAHMI, NO_BLACKSMITHS, ISHBIBENOB,
 ];
 
 // ---------------------------------------------------------------------------
@@ -237,11 +245,11 @@ const turn5Draw = [newJerusalem, mine(ISAAC), mine(HANNAH)];
 
 const esau = theirs(ESAU);
 const esausAnger = theirs(ESAUS_ANGER);
-const abishai = theirs(ABISHAI);
+const joshua = theirs(JOSHUA);
 const laban = theirs(LABAN);
-const benaiah = theirs(BENAIAH);
+const caleb = theirs(CALEB);
 const theirMartyr = theirs(CHRISTIAN_MARTYR);
-const royalParade = theirs(ROYAL_PARADE);
+const handsHeldUp = theirs(HANDS_HELD_UP);
 const theirPillar = theirs(PILLAR_OF_FIRE);
 // The order the opponent's souls leave in. The last two go without a battle.
 const theirFirstSoul = theirs(LOST_SOUL_WIDOW);
@@ -269,6 +277,13 @@ const ONE_CHANCE = 'Special Initiative: You';
 const END_TURN_NOT = ['Nothing else to do this turn. Choose End Turn.', 'End Turn hands the game over to your opponent. Choose it now.'];
 const winNot = (why: string) => ['Not that. Choose Win Battle, beside the battle zone.', `${why}, so the battle is yours. Choose Win Battle.`];
 const THEY_END_TURN = 'Your opponent has nothing more to do, so they end their turn.';
+// Asking for priority is about a Dominant: enhancements in battle go by the
+// initiative (Action Priority, REG 11.1 p. 90), as Ruthless does on turn 4.
+const PRIORITY_NOT = (dominant: string) => [
+  'Not quite. Choose Priority, to ask for your chance to play a Dominant.',
+  'Ask for priority first. Choose Priority.',
+  `Try again. Choose Priority, then you can play ${dominant}.`,
+];
 
 // ---------------------------------------------------------------------------
 // The lesson
@@ -284,6 +299,9 @@ export const dominantsLesson: Lesson = {
   ],
 
   stopped: tim('sad', 'Something went wrong. Restart the lesson and we will try again.'),
+
+  // The toolbar's Priority button, taught on turns 2 and 4.
+  tableButtons: ['priority'],
 
   steps: [
     // --- Start --------------------------------------------------------------
@@ -371,7 +389,6 @@ export const dominantsLesson: Lesson = {
       id: 'why-pillar',
       kind: 'say',
       bubbles: [
-        tim('happy', "Negating Esau's Anger would do nothing: it has no ability, and its numbers would still count.", atCard(esausAnger)),
         tim('happy', 'Underdeck takes it away, numbers and all. And a Dominant cannot be negated, so nothing can undo it.', atCard(myPillar)),
       ],
     },
@@ -477,14 +494,14 @@ export const dominantsLesson: Lesson = {
       id: 'opp-attacks-2',
       kind: 'opponent',
       phase: 'battle',
-      bubble: tim('surprised', 'Abishai attacks from their hand. He is 8 / 8.', undefined, abishai),
-      actions: [{ type: 'attack', hero: abishai }],
+      bubble: tim('surprised', 'Joshua attacks from their hand. He is 8 / 8.', undefined, joshua),
+      actions: [{ type: 'attack', hero: joshua }],
     },
     {
       id: 'no-block-2',
       kind: 'say',
       bubbles: [
-        tim('sad', "Your only Evil Character in hand is Pharaoh's Butler, 1 / 2. He cannot stop Abishai.", atCard(butler)),
+        tim('sad', "Your only Evil Character in hand is Pharaoh's Butler, 1 / 2. He cannot stop Joshua.", atCard(butler)),
         // The site owner's line, 2026-11-28.
         tim('happy', "But you have an evil Dominant that could stop him cold. Dominants can be played on your opponent's turn too.", atCard(myMartyr)),
       ],
@@ -508,11 +525,26 @@ export const dominantsLesson: Lesson = {
       ],
     },
     {
-      // They hold Christian Martyr of their own, and keep it for turn 3.
+      // The toolbar's Priority button (Tim, 2026-11-30: "start teaching them
+      // about using the "priority" button to request priority on someone
+      // elses turn"). On a phone the toolbar is folded: the hint says how to open it.
+      id: 'ask-priority-2',
+      kind: 'do',
+      bubble: {
+        ...tim('question', 'To play a Dominant on their turn, ask for priority first. Choose Priority.', atControl('priority'), myMartyr),
+        hint: 'game-actions',
+      },
+      allow: { controls: ['priority'] },
+      expect: [{ type: 'request', zone: 'action-priority', from: LEARNER, state: 'pending' }],
+      notThatOne: PRIORITY_NOT('Christian Martyr'),
+    },
+    {
+      // They hold Christian Martyr of their own, and keep it for turn 3: they
+      // pass, which on the table is granting the ask.
       id: 'opp-passes-2',
       kind: 'opponent',
-      bubble: tim('happy', 'They pass. Now you may play yours.', undefined, myMartyr),
-      actions: [],
+      bubble: tim('happy', 'They pass, and grant you priority. Now you may play yours.', undefined, myMartyr),
+      actions: [{ type: 'grantPriority' }],
     },
     {
       id: 'play-martyr',
@@ -527,34 +559,34 @@ export const dominantsLesson: Lesson = {
       ],
     },
     {
-      // Said before Abishai goes: Special Initiative comes while the discard
+      // Said before Joshua goes: Special Initiative comes while the discard
       // waits (REG 11.1 p. 122), as it does for the learner on turn 3.
       id: 'their-chance-2',
       kind: 'say',
       banner: THEIR_ONE_CHANCE,
       bubbles: [
-        tim('happy', 'You aim it at Abishai. That would leave them nobody in battle, so they have Special Initiative.', atBanner, abishai),
-        tim('happy', 'Special Initiative lets them play only an enhancement, not a Dominant. And no enhancement can interrupt or negate one.', atBanner),
+        tim('happy', 'You aim it at Joshua. That would leave them nobody in battle, so they have Special Initiative.', atBanner, joshua),
+        tim('happy', "But it can't save Joshua. Special Initiative allows only an enhancement, and nothing can interrupt or negate a Dominant.", atBanner, joshua),
       ],
     },
     {
       // Either discard pile is allowed: on a phone the learner's own side is
       // offered first, and a discarded card goes to its owner's pile anyway.
-      id: 'discard-abishai',
+      id: 'discard-joshua',
       kind: 'do',
-      leavesBattleByAbility: [abishai],
-      bubble: tim('question', "Discard Abishai: put him in your opponent's discard pile.", atCard(abishai)),
+      leavesBattleByAbility: [joshua],
+      bubble: tim('question', "Discard Joshua: put him in your opponent's discard pile.", atCard(joshua)),
       allow: {
         moves: [
-          { card: abishai, from: theirBattleSide, to: theirDiscard },
-          { card: abishai, from: theirBattleSide, to: myDiscard },
+          { card: joshua, from: theirBattleSide, to: theirDiscard },
+          { card: joshua, from: theirBattleSide, to: myDiscard },
         ],
       },
-      expect: [{ type: 'cardInZone', card: abishai, zone: 'discard', seat: OPPONENT }],
+      expect: [{ type: 'cardInZone', card: joshua, zone: 'discard', seat: OPPONENT }],
       notThatOne: [
-        "Not quite. Put Abishai in your opponent's discard pile.",
-        "A discarded card goes to its owner's pile. Put Abishai in your opponent's.",
-        "Try again. Abishai, from the battle to your opponent's discard pile.",
+        "Not quite. Put Joshua in your opponent's discard pile.",
+        "A discarded card goes to its owner's pile. Put Joshua in your opponent's.",
+        "Try again. Joshua, from the battle to your opponent's discard pile.",
       ],
     },
     {
@@ -573,7 +605,7 @@ export const dominantsLesson: Lesson = {
       id: 'any-time',
       kind: 'say',
       bubbles: [
-        tim('happy', 'A Dominant can go in on any turn, in battle or out, with or without the initiative.', undefined, myMartyr),
+        tim('happy', 'A Dominant can be played on any turn, in battle or out, with or without normal initiative.', undefined, myMartyr),
         // The site owner's line, 2026-11-28.
         tim('happy', 'Just not before the first turn, or while another card is still doing what it says. Dominants cannot be played in Special Initiative.', undefined, myMartyr),
       ],
@@ -581,7 +613,7 @@ export const dominantsLesson: Lesson = {
     {
       id: 'opp-loses-2',
       kind: 'opponent',
-      bubble: tim('happy', 'Abishai is gone, so their rescue attempt is over.', undefined, abishai),
+      bubble: tim('happy', 'Joshua is gone, so their rescue attempt is over.', undefined, joshua),
       actions: [{ type: 'concedeBattle', as: 'attacker' }],
     },
     {
@@ -604,7 +636,7 @@ export const dominantsLesson: Lesson = {
       id: 'attack-3',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'Jacob attacks again. Put him into battle from your territory.', atCard(jacob)),
+      bubble: tim('question', "Let's attack with Jacob again. Put him into battle from your territory.", atCard(jacob)),
       allow: { moves: [{ card: jacob, from: myTerritory, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: jacob, side: LEARNER }],
       notThatOne: [
@@ -631,7 +663,7 @@ export const dominantsLesson: Lesson = {
       id: 'read-angel',
       kind: 'say',
       bubbles: [
-        tim('happy', 'You drew Angel of the Lord, the Dominant they used on you in lesson 2. It says: Discard an Evil Character.', atCard(angel)),
+        tim('happy', 'You drew Angel of the Lord. It says: Discard an Evil Character.', atCard(angel)),
       ],
     },
     {
@@ -680,21 +712,34 @@ export const dominantsLesson: Lesson = {
       actions: [{ type: 'moveCard', card: angel, to: myDiscard }],
     },
     {
-      // Action Priority on the learner's turn: the learner has the first
-      // chance, keeps its Dominants, and the opponent's comes next.
-      id: 'your-priority-3',
-      kind: 'say',
-      bubbles: [
-        tim('happy', 'It is your turn, so you get the first chance to play another Dominant. You keep yours for later.', atZone('hand', LEARNER)),
+      // Tim, 2026-11-30: "when opponent wants to play a dominant, introduce
+      // the asking for priority screen so we can see that".
+      id: 'opp-asks-priority-3',
+      kind: 'opponent',
+      bubble: tim('happy', 'Now they ask you for priority. This is what it looks like when someone wants to play a Dominant on your turn.', atControl('priority-request')),
+      actions: [{ type: 'requestPriority' }],
+    },
+    {
+      id: 'grant-priority-3',
+      kind: 'do',
+      bubble: tim('question', 'You are keeping your Dominants for later, so choose Grant.', atControl('grant-priority')),
+      allow: { controls: ['grant-priority'] },
+      expect: [{ type: 'request', zone: 'action-priority', from: OPPONENT, state: 'approved' }],
+      // A Deny is refused and lands here. The learner holds Son of God and
+      // Burial, so no line says they have nothing to play.
+      notThatOne: [
+        "You don't have any Dominants you want to play right now, so go ahead and choose Grant.",
+        'Not quite. Choose Grant, to let them play their Dominant.',
       ],
     },
     {
       // The opponent held it from turn 2 for this: their blocker is gone and
-      // Jacob, alone in battle, would rescue a soul.
+      // Jacob, alone in battle, would rescue a soul. Granted, it plays, then
+      // closes its ask (the line, which shows the card, waits for the play).
       id: 'opp-plays-martyr',
       kind: 'opponent',
       bubble: tim('surprised', 'Then they play Christian Martyr, on your turn! Under its picture it says: Discard a Hero.', undefined, theirMartyr),
-      actions: [{ type: 'playToTerritory', card: theirMartyr, at: THEIR_DOMINANT_SPOT }],
+      actions: [{ type: 'playToTerritory', card: theirMartyr, at: THEIR_DOMINANT_SPOT }, { type: 'closePriority' }],
       waitForNext: 'after',
     },
     {
@@ -703,7 +748,7 @@ export const dominantsLesson: Lesson = {
       banner: ONE_CHANCE,
       bubbles: [
         tim('sad', 'They aim it at Jacob. That would leave you nobody in battle, so you have Special Initiative.', atBanner, jacob),
-        tim('sad', 'Special Initiative allows only an enhancement, so not your Dominants. And no enhancement can interrupt or negate theirs.', atBanner),
+        tim('sad', "But it can't save Jacob. Special Initiative allows only an enhancement, and nothing can interrupt or negate a Dominant.", atBanner, jacob),
       ],
     },
     {
@@ -740,7 +785,7 @@ export const dominantsLesson: Lesson = {
     {
       id: 'end-turn-3',
       kind: 'do',
-      bubble: tim('question', 'You still hold Son of God. Choose End Turn.', atControl('end-turn'), sonOfGod),
+      bubble: tim('question', 'Choose End Turn.', atControl('end-turn')),
       allow: { controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
       notThatOne: END_TURN_NOT,
@@ -751,14 +796,14 @@ export const dominantsLesson: Lesson = {
       id: 'opp-attacks-4',
       kind: 'opponent',
       phase: 'battle',
-      bubble: tim('happy', 'Your opponent draws three cards, and Benaiah attacks from their hand. He is 8 / 8.', undefined, benaiah),
-      actions: [{ type: 'attack', hero: benaiah }],
+      bubble: tim('happy', 'Your opponent draws three cards, and Caleb attacks from their hand. He is 8 / 8.', undefined, caleb),
+      actions: [{ type: 'attack', hero: caleb }],
     },
     {
       id: 'read-block-4',
       kind: 'say',
       bubbles: [
-        tim('happy', "Tall Egyptian is 9 / 9. His 9 beats Benaiah's toughness of 8, and Benaiah's 8 cannot beat 9.", atCard(tallEgyptian)),
+        tim('happy', "Tall Egyptian is 9 / 9. His 9 beats Caleb's toughness of 8, and Caleb's 8 cannot beat 9.", atCard(tallEgyptian)),
       ],
     },
     {
@@ -776,14 +821,14 @@ export const dominantsLesson: Lesson = {
     {
       id: 'opp-plays-parade',
       kind: 'opponent',
-      bubble: tim('surprised', `They play Royal Parade, a good enhancement ${GOOD_ENH}. Benaiah is 11 / 11.`, undefined, royalParade),
-      actions: [{ type: 'playEnhancement', card: royalParade, on: benaiah }],
+      bubble: tim('surprised', `They play Hands Held Up, a good enhancement ${GOOD_ENH}. Caleb is 11 / 11.`, undefined, handsHeldUp),
+      actions: [{ type: 'playEnhancement', card: handsHeldUp, on: caleb }],
     },
     {
       id: 'numbers-4',
       kind: 'say',
       bubbles: [
-        tim('sad', "Benaiah's 11 beats Tall Egyptian's toughness of 9, and Tall Egyptian's 9 cannot beat 11.", atTotals, benaiah),
+        tim('sad', "Caleb's 11 beats Tall Egyptian's toughness of 9, and Tall Egyptian's 9 cannot beat 11.", atTotals, caleb),
         tim('happy', 'You are losing, so the initiative is yours.', atBanner),
       ],
     },
@@ -803,8 +848,8 @@ export const dominantsLesson: Lesson = {
       id: 'numbers-ruthless',
       kind: 'say',
       bubbles: [
-        tim('happy', "Tall Egyptian is 12 / 12. His 12 beats Benaiah's toughness of 11, and Benaiah's 11 cannot beat 12.", atTotals, tallEgyptian),
-        tim('happy', 'Benaiah is losing, so the initiative is theirs.', atBanner, benaiah),
+        tim('happy', "Tall Egyptian is 12 / 12. His 12 beats Caleb's toughness of 11, and Caleb's 11 cannot beat 12.", atTotals, tallEgyptian),
+        tim('happy', 'Caleb is losing, so the initiative is theirs.', atBanner, caleb),
       ],
     },
     {
@@ -830,7 +875,7 @@ export const dominantsLesson: Lesson = {
       id: 'numbers-4b',
       kind: 'say',
       bubbles: [
-        tim('sad', "Tall Egyptian is back to 9 / 9, and Benaiah's 11 beats him.", atTotals, tallEgyptian),
+        tim('sad', "Tall Egyptian is back to 9 / 9, and Caleb's 11 beats him.", atTotals, tallEgyptian),
         tim('sad', 'The initiative is yours, but you hold no enhancement that helps. You cannot win this battle now.', atBanner),
       ],
     },
@@ -842,7 +887,7 @@ export const dominantsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', `But Burial is an evil Dominant ${REAPER}. Under its picture it says: Underdeck any number of Lost Souls.`, undefined, burial),
-        tim('happy', 'Put your own Lost Souls under your deck, and Benaiah will have no soul to rescue when he wins.', atZone('land-of-bondage', LEARNER), burial),
+        tim('happy', 'If you are able to put your own Lost Souls under your deck, Caleb will have no soul to rescue if he wins.', atZone('land-of-bondage', LEARNER), burial),
       ],
     },
     {
@@ -853,10 +898,21 @@ export const dominantsLesson: Lesson = {
       ],
     },
     {
+      id: 'ask-priority-4',
+      kind: 'do',
+      bubble: {
+        ...tim('question', 'Ask for priority again. Choose Priority.', atControl('priority'), burial),
+        hint: 'game-actions',
+      },
+      allow: { controls: ['priority'] },
+      expect: [{ type: 'request', zone: 'action-priority', from: LEARNER, state: 'pending' }],
+      notThatOne: PRIORITY_NOT('Burial'),
+    },
+    {
       id: 'opp-passes-4',
       kind: 'opponent',
-      bubble: tim('happy', 'They have no Dominant left, so they pass. Now you may play yours.', undefined, burial),
-      actions: [],
+      bubble: tim('happy', 'They have no Dominant left, so they grant you priority. Now you may play yours.', undefined, burial),
+      actions: [{ type: 'grantPriority' }],
     },
     {
       id: 'play-burial',
@@ -923,18 +979,18 @@ export const dominantsLesson: Lesson = {
       // With no soul at stake, Battle Lost ends the battle (resolve_battle).
       id: 'concede-4',
       kind: 'do',
-      bubble: tim('question', 'Benaiah won. Choose Battle Lost.', atControl('battle-lost'), benaiah),
+      bubble: tim('question', 'Caleb won. Choose Battle Lost.', atControl('battle-lost'), caleb),
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'none' }],
-      notThatOne: ['Not that. Choose Battle Lost, beside the battle zone.', 'Benaiah won this battle. Choose Battle Lost.'],
+      notThatOne: ['Not that. Choose Battle Lost, beside the battle zone.', 'Caleb won this battle. Choose Battle Lost.'],
     },
     {
-      // Benaiah came from their hand, so he goes to his place in their Heroes' row.
+      // Caleb came from their hand, so he goes to his place in their Heroes' row.
       id: 'no-rescue-4',
       kind: 'opponent',
       abilityEffect: true,
-      bubble: tim('happy', 'Benaiah won the battle, but your Land of Bondage is empty, so he rescues nobody.', atZone('land-of-bondage', LEARNER), benaiah),
-      actions: [{ type: 'arrange', card: benaiah, at: THEIR_HERO_ROW }],
+      bubble: tim('happy', 'Caleb won the battle, but your Land of Bondage is empty, so he rescues nobody.', atZone('land-of-bondage', LEARNER), caleb),
+      actions: [{ type: 'arrange', card: caleb, at: THEIR_HERO_ROW }],
     },
     {
       id: 'opp-ends-4',
@@ -958,7 +1014,7 @@ export const dominantsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'Holding Son of God pays off: with New Jerusalem after it, it rescues two souls.', undefined, sonOfGod),
-        tim('happy', 'You need three: a battle for one, then Son of God and New Jerusalem for two.', undefined, sonOfGod),
+        tim('happy', 'You need three more to win this game. Son of God and New Jerusalem make up two. So we will now just need to win another battle.', undefined, sonOfGod),
       ],
     },
     {
@@ -1027,13 +1083,19 @@ export const dominantsLesson: Lesson = {
     {
       id: 'take-soul-3',
       kind: 'do',
-      bubble: tim('question', 'Son of God rescues a Lost Soul with no battle. Put their Lost Soul in your Land of Redemption.', atCard(theirThirdSoul)),
-      allow: { moves: [{ card: theirThirdSoul, from: theirBondage, to: myRedemption }] },
+      bubble: {
+        ...tim('question', "Son of God rescues with no battle. Choose Rescue from their Lost Soul's menu, or move it to your Land of Redemption.", atCard(theirThirdSoul)),
+        hint: 'card-menu',
+      },
+      allow: {
+        moves: [{ card: theirThirdSoul, from: theirBondage, to: myRedemption }],
+        menu: [{ card: theirThirdSoul, from: theirBondage, item: 'rescue' }],
+      },
       expect: [{ type: 'souls', seat: LEARNER, count: 3 }],
       notThatOne: [
-        "Not quite. Take the Lost Soul from your opponent's Land of Bondage.",
-        'The soul goes in your Land of Redemption, with the other two.',
-        'Try again. Their Lost Soul, into your Land of Redemption.',
+        "Not quite. Rescue the ringed Lost Soul from its menu, or move it to your Land of Redemption.",
+        'The soul goes in your Land of Redemption, with the other two. Use its menu or move it.',
+        'Try again. Their Lost Soul: Rescue from its menu, or into your Land of Redemption.',
       ],
     },
     {
@@ -1068,13 +1130,19 @@ export const dominantsLesson: Lesson = {
     {
       id: 'take-soul-4',
       kind: 'do',
-      bubble: tim('question', 'That soul is your fourth, so it wins the game. Put their last Lost Soul in your Land of Redemption.', atCard(theirFourthSoul)),
-      allow: { moves: [{ card: theirFourthSoul, from: theirBondage, to: myRedemption }] },
+      bubble: {
+        ...tim('question', 'Your fourth soul wins the game. Rescue their last Lost Soul, from its menu or by moving it.', atCard(theirFourthSoul)),
+        hint: 'card-menu',
+      },
+      allow: {
+        moves: [{ card: theirFourthSoul, from: theirBondage, to: myRedemption }],
+        menu: [{ card: theirFourthSoul, from: theirBondage, item: 'rescue' }],
+      },
       expect: [{ type: 'souls', seat: LEARNER, count: 4 }],
       notThatOne: [
-        "Not quite. Take the last Lost Soul from your opponent's Land of Bondage.",
-        'The soul goes in your Land of Redemption, with the other three.',
-        'Try again. Their Lost Soul, into your Land of Redemption.',
+        'Not quite. Rescue their last Lost Soul from its menu, or move it to your Land of Redemption.',
+        'The soul goes in your Land of Redemption, with the other three. Use its menu or move it.',
+        'Try again. Their last Lost Soul: Rescue from its menu, or into your Land of Redemption.',
       ],
     },
     {

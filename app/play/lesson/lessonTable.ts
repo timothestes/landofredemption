@@ -29,8 +29,20 @@ export interface LessonTableCard {
   attachedTo: string;
 }
 
+/** A request row: an ask for Action Priority, or to look through a deck. */
+export interface LessonTableRequest {
+  id: string;
+  zone: string;
+  /** '' for an ask or a look; the action's name for one that acts. */
+  action: string;
+  status: 'pending' | 'approved';
+  /** The seat that asked. */
+  fromSeat: LessonSeat;
+}
+
 export interface LessonTableSnapshot {
   cards: LessonTableCard[];
+  requests: LessonTableRequest[];
   turnSeat: LessonSeat;
   turnNumber: number;
   phase: string;
@@ -66,6 +78,8 @@ interface TableStateLike {
   opponentPlayer?: { id: bigint; seat: bigint } | undefined;
   myCards: Record<string, CardRowLike[]>;
   opponentCards: Record<string, CardRowLike[]>;
+  /** The game's ZoneSearchRequest rows. */
+  zoneSearchRequests?: Array<{ id: bigint; requesterId: bigint; zone: string; status: string; action: string }>;
 }
 
 const toSeat = (seat: bigint | undefined): LessonSeat => (seat === 1n ? 1 : 0);
@@ -113,10 +127,18 @@ export function readLessonTable(state: TableStateLike, battleCardRelW = 0): Less
     }
   }
 
+  // A refused request is deleted, so a row is pending or approved.
+  const requests: LessonTableRequest[] = (state.zoneSearchRequests ?? []).flatMap((r) =>
+    r.status === 'pending' || r.status === 'approved'
+      ? [{ id: String(r.id), zone: r.zone, action: r.action, status: r.status, fromSeat: seatOf(r.requesterId, 0) }]
+      : [],
+  );
+
   const battleState = game.battleState === 'active' || game.battleState === 'awaiting-soul' ? game.battleState : '';
   return {
     // Tokens share one name; the lesson tells them apart by number.
     cards: numberRepeatedNames(cards),
+    requests,
     turnSeat: toSeat(game.currentTurn),
     turnNumber: Number(game.turnNumber),
     phase: game.currentPhase,

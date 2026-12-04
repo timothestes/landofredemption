@@ -77,6 +77,9 @@ export interface GameToolbarProps {
    *  is still passed): no seat-swap pill, no Undo, and no "Your init" or "OK"
    *  (there is nobody on the far seat to pass to or signal). */
   lesson?: boolean;
+  /** In a lesson: the table buttons it teaches, shown though it is a solo
+   *  game ('priority': Priority, which the scripted seat answers). */
+  lessonButtons?: readonly 'priority'[];
 }
 
 /** Stable names a lesson finds toolbar buttons by (`data-lesson-target`). */
@@ -84,6 +87,7 @@ const LESSON_TARGETS: Record<string, string> = {
   draw: 'draw',
   roll: 'roll',
   endturn: 'toolbar-end-turn',
+  priority: 'priority',
 };
 
 // ---------------------------------------------------------------------------
@@ -114,6 +118,7 @@ export function GameToolbar({
   isTurnHeld,
   soloSeat,
   lesson = false,
+  lessonButtons,
 }: GameToolbarProps) {
   const seatSwap = lesson ? undefined : soloSeat;
   const isMultiplayer = mode === 'multiplayer';
@@ -236,7 +241,7 @@ export function GameToolbar({
       shortcut: '',
       disabled: !!isTurnHeld,
       pushRight: true,
-    }] : isMultiplayer && !isMyTurn && !isFinished && !isTurnHeld && !soloSeat ? [{
+    }] : isMultiplayer && !isMyTurn && !isFinished && !isTurnHeld && (!soloSeat || (lesson && lessonButtons?.includes('priority'))) ? [{
       icon: Hand,
       key: 'priority',
       label: 'Priority',
@@ -301,6 +306,7 @@ export function GameToolbar({
           type="button"
           aria-label="Game actions"
           data-testid="toolbar-expand"
+          data-lesson-target="toolbar-expand"
           onClick={() => setExpanded(true)}
           style={{
             display: 'flex', alignItems: 'center', justifyContent: 'center',

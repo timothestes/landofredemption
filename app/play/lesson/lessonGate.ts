@@ -42,7 +42,9 @@ export type LessonControl =
   | 'soul-chooser'  // picking a soul in the chooser
   | 'draw'          // Draw button and the D hotkey
   | 'shuffle'       // the S hotkey
-  | 'roll';         // Roll button and the R hotkey
+  | 'roll'          // Roll button and the R hotkey
+  | 'priority'      // the toolbar's Priority button (asks for Action Priority)
+  | 'grant-priority'; // Grant, on the centre prompt where the far seat asks
 
 /** What the learner tried that the gate refused. */
 export interface LessonDenied {
@@ -70,11 +72,13 @@ export interface LessonGate {
   controls: readonly string[];
   /** Cards whose menu (right-click, or press and hold on touch) may be
    *  opened, and the items that work in it ('bottom-of-deck', 'negated',
-   *  'ability'); every other item is shown dimmed and does nothing. A menu on
+   *  'ability', 'rescue'); every other item is shown dimmed and does nothing. A menu on
    *  any other card is closed again. An item's effect still has to pass the
    *  gate: a 'bottom-of-deck' item comes with a move to the deck in `moves`, a
    *  'negated' one with its note in `notes`, and an 'ability' one with the
-   *  moves the ability makes. Absent: no menus. */
+   *  moves the ability makes. A 'rescue' one needs no move: the step's own
+   *  move to the Land of Redemption is what tells the stray-card repair the
+   *  soul belongs there. Absent: no menus. */
   menus?: readonly { cardId: string; items: readonly string[] }[];
   /** Notes the learner may write on a card (compared trimmed, ignoring
    *  case). Absent: none. */
@@ -83,6 +87,11 @@ export interface LessonGate {
    *  given up. A pick of any other is refused as a 'card' with that card's
    *  id. Absent: any soul. */
   souls?: readonly string[];
+  /** A card's ability searches the far seat's deck (Samuel's): the card it
+   *  takes (its move is in `moves`), while that card is still in the deck.
+   *  Only then may a look through that deck be asked for, and the look is
+   *  not closed until the card is out. Absent: no search. */
+  search?: string;
   /** The line for the banner along the top of the battle zone, in place of
    *  the table's own ("Initiative: …"), which goes by the numbers alone.
    *  Absent or empty: the table's line. */
@@ -144,6 +153,11 @@ export interface GateTableView {
   mySeat: LessonSeat;
   /** '' | '0' | '1' */
   battleAttackerSeat: string;
+  /** A request row by id (an ask for priority, a look through a deck), with
+   *  the seats that made it and that it was made to. */
+  findRequest?: (requestId: string) =>
+    | { zone: string; action: string; status: string; requesterSeat?: LessonSeat; targetSeat?: LessonSeat }
+    | undefined;
 }
 
 export type GateVerdict =
@@ -173,6 +187,27 @@ function judgeMove(
 function judgeControl(gate: LessonGate, control: LessonControl): GateVerdict {
   if (gateAllowsControl(gate, control)) return ALLOW;
   return { allowed: false, denied: { kind: 'control', control } };
+}
+
+/**
+ * A card's ability that acts on the far seat's deck asks that seat first, and
+ * the request is tidied away once its moves are sent. A lesson is a solo
+ * game, so the server approves at once. The moves themselves are judged as
+ * moves. A lesson's 'ability' item only ever discards from the top of their
+ * deck: no other request, and the request is closed without shuffling their
+ * deck.
+ */
+/** The card the step's search takes is still in the far seat's deck. */
+function searchCardInFarDeck(gate: LessonGate, view: GateTableView): boolean {
+  const c = gate.search ? view.findCard(gate.search) : undefined;
+  return !!c && c.zone === 'deck' && c.ownerSeat !== view.mySeat;
+}
+
+function judgeAbilityRequest(gate: LessonGate, name: string, args: readonly unknown[]): GateVerdict {
+  const abilityOpen = (gate.menus ?? []).some((m) => m.items.includes('ability'));
+  const fits = name === 'requestOpponentAction' ? args[0] === 'discard_deck_top' : args[1] !== true;
+  if (abilityOpen && fits) return ALLOW;
+  return { allowed: false, denied: { kind: 'action', detail: name } };
 }
 
 function parseIds(json: unknown): string[] | null {
@@ -245,19 +280,54 @@ export function judgeGatedCall(
       return { allowed: false, denied: { kind: 'menu', cardId, detail: 'note' } };
     }
 
-    case 'requestOpponentAction':
-    case 'completeZoneSearch': {
-      // A card's ability that acts on the far seat's deck asks that seat
-      // first, and the request is tidied away once its moves are sent. A
-      // lesson is a solo game, so the server approves at once. The moves
-      // themselves are judged as moves. A lesson's 'ability' item only ever
-      // discards from the top of their deck: no other request, and the
-      // request is closed without shuffling their deck.
-      const abilityOpen = (gate.menus ?? []).some((m) => m.items.includes('ability'));
-      const fits = name === 'requestOpponentAction' ? args[0] === 'discard_deck_top' : args[1] !== true;
-      if (abilityOpen && fits) return ALLOW;
-      return { allowed: false, denied: { kind: 'action', detail: name } };
+    case 'requestLessonPriority': {
+      // (requesterId): the toolbar's Priority button, as the learner's own seat.
+      if (view.seatOfPlayer(String(args[0])) !== view.mySeat) return { allowed: false, denied: { kind: 'action', detail: name } };
+      return judgeControl(gate, 'priority');
     }
+
+    case 'approveZoneSearch': {
+      // (requestId): Grant on the centre prompt, for the far seat's pending ask.
+      const r = view.findRequest?.(String(args[0]));
+      const theirAsk = r?.zone === 'action-priority' && r.status === 'pending' && r.targetSeat === view.mySeat;
+      return theirAsk ? judgeControl(gate, 'grant-priority') : { allowed: false, denied: { kind: 'action', detail: name } };
+    }
+
+    case 'denyZoneSearch':
+      // Deny (or Escape on the prompt) is never the lesson's move: the step's
+      // "not that one" line answers it, and the ask stays up.
+      return { allowed: false, denied: { kind: 'action', detail: 'deny-priority' } };
+
+    case 'completeZoneSearch': {
+      // The learner's own ask for priority, granted: the table closes it as
+      // housekeeping. The far seat's is the script's to close, not the learner's.
+      const r = view.findRequest?.(String(args[0]));
+      if (r?.zone === 'action-priority' && r.status === 'approved') {
+        return r.requesterSeat === view.mySeat ? ALLOW : { allowed: false, denied: null };
+      }
+      // The learner's own look through the far seat's deck (Samuel's
+      // search): it stays open, without a word, while the card the step
+      // wants is still in that deck; the table closes it once the card is out.
+      if (r?.zone === 'deck' && r.action === '' && r.requesterSeat === view.mySeat) {
+        return searchCardInFarDeck(gate, view) ? { allowed: false, denied: null } : ALLOW;
+      }
+      return judgeAbilityRequest(gate, name, args);
+    }
+
+    case 'requestZoneSearch': {
+      // (zone): a look through the far seat's deck, only for an ability whose
+      // search the step opens (its move takes a card out of that deck).
+      const search = (gate.menus ?? []).some((m) => m.items.includes('ability')) && searchCardInFarDeck(gate, view);
+      return args[0] === 'deck' && search ? ALLOW : { allowed: false, denied: { kind: 'action', detail: name } };
+    }
+
+    case 'moveOpponentCard':
+      // (requestId, cardInstanceId, toZone, posX, posY, newOwnerId): a card
+      // taken from the far seat's deck in the search window, judged as a move.
+      return judgeMove(gate, view, String(args[1]), String(args[2]), String(args[5] ?? ''));
+
+    case 'requestOpponentAction':
+      return judgeAbilityRequest(gate, name, args);
 
     case 'reorderHand':
     case 'reorderLob': {
@@ -280,6 +350,8 @@ export function judgeGatedCall(
     case 'surrenderSoul':
     case 'surrenderLostSoul':
     case 'rescueLostSoul': {
+      // The card menu's Rescue, on a soul whose menu the step opened for it.
+      if (name === 'rescueLostSoul' && gateMenuItems(gate, String(args[0])).includes('rescue')) return ALLOW;
       const control = judgeControl(gate, 'soul-chooser');
       if (!control.allowed || !gate.souls) return control;
       // (cardInstanceId): only a soul the gate names.

@@ -354,6 +354,8 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   const isLessonRole = gameParams?.role === 'lesson';
   const lessonId = isLessonRole ? gameParams?.lessonId ?? '' : '';
   const lessonSetup = useMemo(() => (isLessonRole ? getLessonSetup(lessonId) : null), [isLessonRole, lessonId]);
+  // The table buttons the lesson teaches (lesson 4: Priority).
+  const lessonButtons = useMemo(() => (lessonSetup ? getLesson(lessonSetup.lessonId)?.tableButtons : undefined), [lessonSetup]);
   // True once this mount knows which game is its own: create_lesson_game has
   // been applied, or the game already there is being picked up after a
   // reload. Until then a game under this code may be an earlier one that the
@@ -796,6 +798,16 @@ function GameInner({ code, isConnected }: GameInnerProps) {
         if (!owner) return Promise.reject(new Error(`No player in seat ${seat}`));
         return done(conn.reducers.spawnLostSoul({ gameId, testament: 'NT', posX: '', posY: '', targetPlayerId: String(owner.id) }));
       },
+      // The asking seat by its own player id, for the same reason.
+      requestPriority: (seat) => {
+        const asker = lessonPlayersRef.current.find((p) => Number(p.seat) === seat);
+        if (!asker) return Promise.reject(new Error(`No player in seat ${seat}`));
+        return done(conn.reducers.requestLessonPriority({ gameId, requesterId: asker.id }));
+      },
+      // The server answers as the seat the request names.
+      approveRequest: (requestId) => done(conn.reducers.approveZoneSearch({ gameId, requestId: BigInt(requestId) })),
+      completeRequest: (requestId) =>
+        done(conn.reducers.completeZoneSearch({ gameId, requestId: BigInt(requestId), shuffled: false })),
     };
   }, [conn, gameId]);
 
@@ -2631,7 +2643,11 @@ function GameInner({ code, isConnected }: GameInnerProps) {
             onUndo={handleUndo}
             undoCount={undoStack.count}
             onEndTurn={requestEndTurn}
-            onRequestPriority={() => gameState.requestZoneSearch('action-priority')}
+            // In a lesson the learner's own seat asks, and the script answers.
+            onRequestPriority={() =>
+              isLesson && gameState.myPlayer
+                ? gameState.requestLessonPriority(gameState.myPlayer.id)
+                : gameState.requestZoneSearch('action-priority')}
             hasPendingPriority={gameState.zoneSearchRequests.some(
               (r: any) => r.zone === 'action-priority' && r.status === 'pending' && r.requesterId === gameState.myPlayer?.id
             )}
@@ -2655,6 +2671,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
               ? { deckName: gameState.myPlayer?.displayName ?? '', onSwap: gameState.swapSeat }
               : undefined}
             lesson={isLesson}
+            lessonButtons={lessonButtons}
           />
           <EmoteOverlay emotes={gameState.emotes} myPlayerId={gameState.myPlayer?.id ?? null} />
           <GameToastContainer />

@@ -32,6 +32,9 @@ function recorder(reject?: keyof LessonReducers) {
     setNote: make('setNote'),
     attachCard: make('attachCard'),
     spawnLostSoul: make('spawnLostSoul'),
+    requestPriority: make('requestPriority'),
+    approveRequest: make('approveRequest'),
+    completeRequest: make('completeRequest'),
   };
   return { calls, reducers };
 }
@@ -125,6 +128,12 @@ describe('opponent driver: one action, the reducer calls it becomes', () => {
   it('makes Lost Soul tokens one at a time, each in the seat named', async () => {
     expect(await callsFor({ type: 'soulTokens', seat: 1, count: 3 })).toEqual([['spawnLostSoul', 1], ['spawnLostSoul', 1], ['spawnLostSoul', 1]]);
     expect(await callsFor({ type: 'soulTokens', seat: 0, count: 1 })).toEqual([['spawnLostSoul', 0]]);
+  });
+
+  it('asks for priority as a seat, grants a request, and closes its own granted one', async () => {
+    expect(await callsFor({ type: 'requestPriority', seat: 1 })).toEqual([['requestPriority', 1]]);
+    expect(await callsFor({ type: 'grantPriority', requestId: '42' })).toEqual([['approveRequest', '42']]);
+    expect(await callsFor({ type: 'closePriority', requestId: '43' })).toEqual([['completeRequest', '43']]);
   });
 });
 

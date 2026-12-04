@@ -73,6 +73,69 @@ export function DeckFilterBar({
  * gold weapon from deck") and its own card can carry a weapon right now.
  * `onEquip` puts the picked weapon on that card.
  */
+/**
+ * What a search of the opponent's deck plays (Samuel's "Play a lost soul from
+ * opponent's deck."): `target` is the card it may take ("a Lost Soul"), and
+ * `label` the button ("Play to their Land of Bondage").
+ */
+export type DeckPlace = { target: string; label: string; onPlace: (cardId: string) => void };
+
+/**
+ * Under the filter line of the opponent's deck window: pick one card that
+ * fits the filter, then this button plays it. On a phone the window has no
+ * drag, so this is the way; with a mouse a drag works too.
+ */
+export function DeckPlaceBar({
+  place,
+  selected,
+  fits,
+  onDone,
+}: {
+  place: DeckPlace;
+  selected: GameCard[];
+  fits: (card: GameCard) => boolean;
+  onDone: () => void;
+}) {
+  const isTouch = useInputMode() === 'touch';
+  const card = selected.length === 1 && fits(selected[0]) ? selected[0] : null;
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+      <span style={{ color: 'var(--gf-text-dim)', fontSize: 11, minWidth: 0 }}>
+        {isTouch ? `Tap ${place.target}, then play it` : `Click ${place.target}, then play it`}
+      </span>
+      <button
+        data-lesson-target="search-place"
+        disabled={!card}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!card) return;
+          place.onPlace(card.instanceId);
+          onDone();
+        }}
+        style={{
+          flexShrink: 1,
+          minWidth: 0,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          minHeight: isTouch ? 40 : undefined,
+          padding: isTouch ? '8px 14px' : '5px 12px',
+          background: 'var(--gf-bg)',
+          border: '1px solid var(--gf-border)',
+          borderRadius: 5,
+          color: 'var(--gf-text-bright)',
+          fontSize: 12,
+          fontFamily: 'var(--font-cinzel), Georgia, serif',
+          cursor: card ? 'pointer' : 'default',
+          opacity: card ? 1 : 0.45,
+        }}
+      >
+        {place.label}
+      </button>
+    </div>
+  );
+}
+
 export type DeckEquip = { hostName: string; onEquip: (weaponId: string) => void };
 
 /**
