@@ -510,7 +510,7 @@ export const lostSoulsLesson: Lesson = {
       id: 'turn-3',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Your turn. These are the three cards you drew.', atCards(...turn3Draw)),
+        { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(...turn3Draw)), dim: false },
         tim('happy', 'A Lost Soul came up in your draw too. It went to your Land of Bondage and was replaced.', atCard(hungry)),
         tim('happy', 'Its ability happens now, after the draw. Under its picture it says: If put in play, you may draw 1.', atCard(hungry)),
       ],
@@ -788,7 +788,7 @@ export const lostSoulsLesson: Lesson = {
       id: 'turn-5',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Your turn. These are the three cards you drew.', atCards(...turn5Draw)),
+        { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(...turn5Draw)), dim: false },
         tim('happy', 'You need two more souls. Their only Lost Soul is Hardened.', atCard(hardened)),
         tim('sad', 'Under its picture it says: Protect this Lost Soul from rescue by Dominants. Cannot be negated.', atCard(hardened)),
       ],

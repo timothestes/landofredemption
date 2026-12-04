@@ -214,6 +214,35 @@ export function ringTarget(rects: Rect[]): { target: Rect | null; avoid: Rect[] 
   return rects.length === 1 ? { target: rects[0], avoid: [] } : { target: null, avoid: rects };
 }
 
+const overlaps = (a: Rect, b: Rect) =>
+  a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+
+/**
+ * Rings that overlap become one ring round them all: two fanned cards in the
+ * hand would otherwise be ringed by two crossing boxes (Tim, 12/03). Rings
+ * that only sit side by side stay apart. In the order of each group's first.
+ */
+export function mergeOverlapping(rects: Rect[]): Rect[] {
+  const merged: Rect[] = [];
+  for (const rect of rects) {
+    let box = rect;
+    for (let i = merged.length - 1; i >= 0; i--) {
+      if (!overlaps(box, merged[i])) continue;
+      const other = merged.splice(i, 1)[0];
+      const left = Math.min(box.left, other.left);
+      const top = Math.min(box.top, other.top);
+      box = {
+        left,
+        top,
+        width: Math.max(box.left + box.width, other.left + other.width) - left,
+        height: Math.max(box.top + box.height, other.top + other.height) - top,
+      };
+    }
+    merged.push(box);
+  }
+  return merged;
+}
+
 export interface LessonHighlightProps {
   /** The rects to ring, in viewport coordinates (see useLessonTargetRect). None draws nothing. */
   rects: Rect[];

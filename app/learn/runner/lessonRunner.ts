@@ -224,6 +224,8 @@ export interface TutorLine {
   preview: CardRef | null;
   /** The line's gesture hint (Bubble.hint), or null. */
   hint: 'card-menu' | 'game-actions' | null;
+  /** `false` when the table stays bright round the ring while this line is read (Bubble.dim); absent otherwise. */
+  dim?: false;
 }
 
 export type ResolvedTarget =
@@ -452,6 +454,7 @@ function tutorLine(bubble: Bubble, showNext: boolean): TutorLine {
     showNext,
     preview,
     hint: bubble.hint ?? null,
+    ...(bubble.dim === false ? { dim: false as const } : {}),
   };
 }
 

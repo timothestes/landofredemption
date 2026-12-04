@@ -22,6 +22,7 @@ import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import LessonComplete from '@/app/learn/components/LessonComplete';
 import LessonHighlight, {
   isOnScreen,
+  mergeOverlapping,
   ringTarget,
   sameRects,
   useFollowed,
@@ -868,7 +869,9 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     panned.current = visitKey;
     if (hintRings.some((r) => !isOnScreen(r))) canvas.showWholeBoard();
   }, [isTouch, canvas, hintRings, visitKey]);
-  const rings = hintRings.length > 0 ? hintRings : ringRect ? [ringRect] : [];
+  // Fanned hand cards overlap: one ring round them, not crossing boxes (Tim,
+  // 12/03). One ring round several choices still picks none of them.
+  const rings = hintRings.length > 0 ? mergeOverlapping(hintRings) : ringRect ? [ringRect] : [];
   const ringsInWindow = hintRings.length > 0 ? hintTargetList.every((t) => t.kind === 'windowCard') : windowRing;
   const { target: bubbleTarget, avoid: ringsToAvoid } = ringTarget(rings);
 
@@ -899,8 +902,9 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
         <LessonHighlight
           rects={rings}
           // The table stays bright while it is the learner's move: what they
-          // choose from must not be dimmed (Tim, lesson 6).
-          dim={status !== 'do'}
+          // choose from must not be dimmed (Tim, lesson 6). So does a line
+          // that only shows them the cards they drew (Bubble.dim).
+          dim={status !== 'do' && tutor?.dim !== false}
           bounds={ringsInWindow && windowRect ? windowRect : dimArea ?? null}
           zIndex={ringsInWindow ? TUTOR_BUBBLE_Z + 90 : undefined}
         />

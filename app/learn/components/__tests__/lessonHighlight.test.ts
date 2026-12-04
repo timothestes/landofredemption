@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import LessonHighlight, { ringTarget } from '../LessonHighlight';
+import LessonHighlight, { mergeOverlapping, ringTarget } from '../LessonHighlight';
 
 const area = { left: 0, top: 0, width: 1000, height: 600 };
 const joab = { left: 100, top: 400, width: 80, height: 110 };
@@ -43,5 +43,30 @@ describe('ringTarget', () => {
 
   it('points at nothing with no ring', () => {
     expect(ringTarget([])).toEqual({ target: null, avoid: [] });
+  });
+});
+
+describe('mergeOverlapping', () => {
+  // Two fanned cards in the hand overlap: one ring round both reads better
+  // than two crossing rings (Tim, 12/03, the hint on turn 1).
+  it('draws one ring round rings that overlap, and leaves the others alone', () => {
+    const first = { left: 500, top: 600, width: 90, height: 120 };
+    const second = { left: 570, top: 605, width: 90, height: 120 };
+    const apart = { left: 100, top: 100, width: 80, height: 110 };
+    expect(mergeOverlapping([first, second, apart])).toEqual([
+      { left: 500, top: 600, width: 160, height: 125 },
+      apart,
+    ]);
+  });
+
+  it('merges a chain: the third overlaps only the second', () => {
+    const a = { left: 0, top: 0, width: 50, height: 50 };
+    const b = { left: 40, top: 0, width: 50, height: 50 };
+    const c = { left: 80, top: 0, width: 50, height: 50 };
+    expect(mergeOverlapping([a, b, c])).toEqual([{ left: 0, top: 0, width: 130, height: 50 }]);
+  });
+
+  it('keeps rings that only sit side by side', () => {
+    expect(mergeOverlapping([joab, sibbechai])).toEqual([joab, sibbechai]);
   });
 });

@@ -388,11 +388,24 @@ describe('Protect lesson: the steps', () => {
         expect(s.bubble.text, s.id).toBe(phaseSteps[0].bubble.text);
         expect(s.bubble.pointAt, s.id).toBeUndefined();
       }
-      // The attack step keeps the same words, and rings the souls at stake:
-      // the soul cards themselves (which ones, the whole-script test checks).
-      expect(doStep(`${turn}-attack`).bubble.text).toBe(phaseSteps[0].bubble.text);
+      // In battle the line says what to do now: put a Hero into battle (Tim,
+      // 12/03: the goal said again there was confusing). It rings the souls
+      // at stake, the soul cards themselves (which ones, the whole-script test checks).
+      expect(doStep(`${turn}-attack`).bubble.text).toMatch(/Put one of your Heroes into battle to attack\.$/);
       expect(['card', 'cards']).toContain(doStep(`${turn}-attack`).bubble.pointAt?.kind);
     }
+    // Tim's words (12/03) for turn 3's phases.
+    expect(doStep('t3-upkeep').bubble.text).toBe("These new evil characters should be useful for blocking on their turn! Now let's rescue another soul! Move the phase to battle!");
+    expect(doStep('t3-attack').bubble.text).toBe("Now let's rescue another soul! Put one of your Heroes into battle to attack.");
+    expect(doStep('t5-attack').bubble.text).toBe('This turn can win the game. Put one of your Heroes into battle to attack.');
+  });
+
+  // Tim's words (12/03) for the start of their turn 2, pointing at the soul it names.
+  it('open their turn 2 in Tim\'s words, at the soul they put in their Land of Bondage', () => {
+    const prepares = step('t2-prepares');
+    if (prepares.kind !== 'opponent' || !prepares.bubble) throw new Error('an opponent step with a line');
+    expect(prepares.bubble.text).toBe('They draw three. They drew a Lost Soul and put it in their Land of Bondage. They also decided to put two Heroes into their territory.');
+    expect(prepares.bubble.pointAt).toEqual({ kind: 'card', card: theirs(soul('Shepherds')) });
   });
 
   // A step that acts out a card's ability decides nothing: the "thinking" sign
@@ -931,13 +944,21 @@ describe("Protect lesson: BaboonyTim's lines", () => {
   // A card's own words, read out, count as one sentence.
   const abilities = cards.map((c) => c.ability).filter((a) => a.includes('. '));
 
-  it('are one or two short sentences', () => {
+  // Lines Tim dictated go in word for word: they may run to three sentences
+  // and 140 characters, as in the other lessons.
+  const OWNERS_LINES = [
+    'They draw three. They drew a Lost Soul and put it in their Land of Bondage. They also decided to put two Heroes into their territory.',
+    "These new evil characters should be useful for blocking on their turn! Now let's rescue another soul! Move the phase to battle!",
+  ];
+
+  it('are one or two short sentences, but for the lines Tim dictated', () => {
+    for (const line of OWNERS_LINES) expect(all).toContain(line);
     for (const s of steps) {
       for (const line of linesOf(s)) {
         const spoken = abilities.reduce((l, a) => l.replace(a, 'X.'), line);
         const sentences = spoken.split(/[.!?]+(?:\s|$)/).filter((x) => x.trim() !== '');
-        expect(sentences.length, `${s.id}: ${line}`).toBeLessThanOrEqual(2);
-        expect(line.length, `${s.id}: ${line}`).toBeLessThanOrEqual(125);
+        if (!OWNERS_LINES.includes(line)) expect(sentences.length, `${s.id}: ${line}`).toBeLessThanOrEqual(2);
+        expect(line.length, `${s.id}: ${line}`).toBeLessThanOrEqual(OWNERS_LINES.includes(line) ? 140 : 125);
       }
     }
   });

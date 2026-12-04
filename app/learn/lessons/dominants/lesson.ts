@@ -629,7 +629,7 @@ export const dominantsLesson: Lesson = {
       id: 'turn-3',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Your turn. These are the three cards you drew.', atCards(...turn3Draw)),
+        { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(...turn3Draw)), dim: false },
       ],
     },
     {
@@ -1005,7 +1005,7 @@ export const dominantsLesson: Lesson = {
       id: 'turn-5',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Your turn. These are the three cards you drew.', atCards(...turn5Draw)),
+        { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(...turn5Draw)), dim: false },
         tim('happy', `New Jerusalem is a good Dominant ${LAMB}. It says: Copy the last good Dominant played during this phase.`, atCard(newJerusalem)),
       ],
     },

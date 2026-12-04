@@ -375,7 +375,8 @@ const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', "T
 // bar (the spec, "How choices work"). The attack step keeps the same words
 // and rings the souls at stake, so nothing is said twice. Turn 3's shows a
 // Herod in the preview, turn 5's Son of God: the card each one names.
-const TURN_3_GOAL = "Keep both Herods for blocking on their turn. Now let's rescue another soul.";
+// Tim's words (12/03), for turn 3's phases.
+const TURN_3_GOAL = "These new evil characters should be useful for blocking on their turn! Now let's rescue another soul! Move the phase to battle!";
 const TURN_5_GOAL = 'This turn can win the game: rescue a soul in battle, then Son of God takes your fourth.';
 
 // ---------------------------------------------------------------------------
@@ -637,7 +638,7 @@ export const protectLesson: Lesson = {
       id: 't2-prepares',
       kind: 'opponent',
       phase: 'preparation',
-      bubble: tim('happy', 'Their turn. They draw three, a Lost Soul goes to their Land of Bondage, and two Heroes go in their territory.', atZone('land-of-bondage', OPPONENT)),
+      bubble: tim('happy', 'They draw three. They drew a Lost Soul and put it in their Land of Bondage. They also decided to put two Heroes into their territory.', atCard(shepherds)),
       actions: [
         { type: 'playToTerritory', card: aaron, at: THEIR_HERO_ROW[0] },
         { type: 'playToTerritory', card: bezalel, at: THEIR_HERO_ROW[1] },
@@ -774,7 +775,7 @@ export const protectLesson: Lesson = {
       id: 't3-start',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Your turn. These are the three cards you drew.', atCards(bravery, archelaus, agrippa)),
+        { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(bravery, archelaus, agrippa)), dim: false },
       ],
     },
     {
@@ -817,7 +818,7 @@ export const protectLesson: Lesson = {
       // A choice: either 6 / 6, from the territory. The numbers below hold for either.
       id: 't3-attack',
       kind: 'do',
-      bubble: tim('question', TURN_3_GOAL, atCard(shepherds), shepherds),
+      bubble: tim('question', "Now let's rescue another soul! Put one of your Heroes into battle to attack.", atCard(shepherds), shepherds),
       allow: { moves: heroesIntoBattle },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(sibbechai)] }],
       notThatOne: [
@@ -1251,7 +1252,7 @@ export const protectLesson: Lesson = {
       id: 't5-start',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Your turn. These are the three cards you drew.', atCards(abishai, stones, arrows)),
+        { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(abishai, stones, arrows)), dim: false },
         tim('happy', "Their Charioteers carry an evil weapon, so in battle they're protected from harm.", atCards(philistineCharioteers, sword), philistineCharioteers),
       ],
     },
@@ -1295,7 +1296,7 @@ export const protectLesson: Lesson = {
       // A choice: any of the three, from the hand or the territory.
       id: 't5-attack',
       kind: 'do',
-      bubble: tim('question', TURN_5_GOAL, atCards(widow, shutDoor), sonOfGod),
+      bubble: tim('question', 'This turn can win the game. Put one of your Heroes into battle to attack.', atCards(widow, shutDoor), sonOfGod),
       allow: { moves: intoBattle(joab, sibbechai, abishai) },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(sibbechai), inBattle(abishai)] }],
       notThatOne: [

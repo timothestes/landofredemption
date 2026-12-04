@@ -157,6 +157,12 @@ export interface Bubble {
   /** The thing Tim points at. It is ringed and the rest of the table dims. */
   pointAt?: LessonTarget;
   /**
+   * `false`: the ring goes round `pointAt` but the table stays bright, for a
+   * line that only shows the learner their own cards (the three they drew:
+   * Tim, 12/03, "I don't think we need to grey out the screen").
+   */
+  dim?: false;
+  /**
    * The card shown in the card preview beside the table while this line is
    * up. Defaults to the card `pointAt` names. Give it whenever a line names a
    * card it does not point at, so the learner can read the card Tim means.

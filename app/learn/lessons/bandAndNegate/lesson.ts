@@ -587,7 +587,7 @@ export const bandAndNegateLesson: Lesson = {
       id: 'turn-3',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Your turn. These are the three cards you drew.', atCards(...turn3Draw)),
+        { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(...turn3Draw)), dim: false },
       ],
     },
     {
