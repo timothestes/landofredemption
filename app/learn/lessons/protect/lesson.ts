@@ -392,6 +392,8 @@ export const protectLesson: Lesson = {
     { displayName: 'Opponent', deck: OPPONENT_DECK, handSize: 8 },
   ],
   learnerRunsPhases: true,
+  // Turn 2's stalemate: with nothing to play, the learner passes the initiative back.
+  tableButtons: ['pass-initiative'],
   phaseRefusals: {
     back: 'A turn only moves forward.',
     skip: 'One phase at a time. Next is {next}.',
@@ -693,11 +695,35 @@ export const protectLesson: Lesson = {
     {
       // A stalemate, and the blocker played last, so the initiative is
       // theirs. Hands Held Up would make Caleb 11, still short of 12, so they
-      // pass and the battle ends. The line doesn't peek at their hand.
+      // pass. The line doesn't peek at their hand.
       id: 't2-big-pass',
       kind: 'opponent',
       route: { branch: 't2-block', id: 'big' },
-      bubble: tim('happy', "Caleb's strength 8 can't beat Prison Keepers' toughness 12. They pass, and nobody's rescued.", undefined, bigBlocker),
+      bubble: tim('happy', "Caleb's strength 8 can't beat Prison Keepers' toughness 12. They pass.", undefined, bigBlocker),
+      actions: [],
+    },
+    {
+      // A stalemate doesn't end by itself (Tim, 12/03): once they pass, the
+      // initiative is the learner's, who could play an evil enhancement.
+      // Shields of Gold is a good one, so there's nothing: "Your init" passes back.
+      id: 't2-big-yours',
+      kind: 'do',
+      route: { branch: 't2-block', id: 'big' },
+      banner: THEY_PASSED,
+      bubble: tim('question', "It's a stalemate, so the initiative comes to you. You've no evil enhancement to play, so choose Your init to pass.", atControl('pass-initiative'), bigBlocker),
+      allow: { controls: ['pass-initiative'] },
+      expect: [{ type: 'initiativePassed', by: LEARNER }],
+      notThatOne: [
+        'Choose Your init on the toolbar to pass the initiative back.',
+        "You've nothing to play here, so pass: choose Your init.",
+      ],
+      notThisCard: [SHIELDS_ON_A_BLOCKER, KEEP_SON],
+    },
+    {
+      id: 't2-big-over',
+      kind: 'opponent',
+      route: { branch: 't2-block', id: 'big' },
+      bubble: tim('happy', "Neither of you has anything to play, so the battle ends. Nobody's rescued."),
       actions: [
         { type: 'concedeBattle', as: 'attacker' },
         { type: 'arrange', card: caleb, at: THEIR_HERO_ROW[2] },

@@ -102,6 +102,8 @@ async function pressControl(model: TableModel, gate: LessonGate, control: Lesson
   if (control === 'end-battle') return void (await model.endBattle());
   // The toolbar's Priority button, as the learner.
   if (control === 'priority') return void (await model.requestPriority(0));
+  // The toolbar's "Your init", as the learner.
+  if (control === 'pass-initiative') return void (await model.passInitiative(0));
   // Grant, on the centre prompt: the other seat's pending ask.
   if (control === 'grant-priority') {
     const ask = model.snapshot().requests?.find((r) => r.zone === 'action-priority' && r.fromSeat === 1 && r.status === 'pending');

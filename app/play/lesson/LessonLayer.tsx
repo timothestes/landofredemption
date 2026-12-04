@@ -101,6 +101,8 @@ export interface LessonTableActions {
   /** That seat asks the other for Action Priority (request_lesson_priority,
    *  sent with that seat's player id). */
   requestPriority: (seat: LessonSeat) => Promise<void>;
+  /** The learner's seat gives the initiative to the other (pass_initiative, "Your init"). */
+  passInitiative: (seat: LessonSeat) => Promise<void>;
   /** Grants a pending request (approve_zone_search). */
   approveRequest: (requestId: string) => Promise<void>;
   /** Closes an approved request (complete_zone_search, no shuffle). */

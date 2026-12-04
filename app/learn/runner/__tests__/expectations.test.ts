@@ -124,6 +124,18 @@ describe('battleWinning', () => {
   });
 });
 
+describe('initiativePassed', () => {
+  // Lesson 6's stalemate: the learner, with nothing to play, passes with "Your init".
+  it('is met once the seat has passed the initiative to the other', async () => {
+    const model = await table(ELI);
+    const passed: Expectation = { type: 'initiativePassed', by: 0 };
+    expect(met(passed, model)).toBe(false);
+    await model.passInitiative(0);
+    expect(met(passed, model)).toBe(true);
+    expect(met({ type: 'initiativePassed', by: 1 }, model)).toBe(false);
+  });
+});
+
 describe('flattenExpectations', () => {
   it('flattenExpectations unwraps nested anyOf/allOf/not', () => {
     const a = inZone(0, 'Eli', 'territory');

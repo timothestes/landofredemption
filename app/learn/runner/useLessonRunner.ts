@@ -135,6 +135,8 @@ async function actAsLearner(out: RunnerOutput, table: TableSnapshot, lesson: Les
     if (soul) await reducers.surrenderSoul(soul.id);
   } else if (control === 'priority') {
     await reducers.requestPriority(lesson.learnerSeat);
+  } else if (control === 'pass-initiative') {
+    await reducers.passInitiative(lesson.learnerSeat);
   } else if (control === 'grant-priority') {
     // The other seat's pending ask, as Grant on the centre prompt answers it.
     const ask = table.requests?.find((r) => r.zone === 'action-priority' && r.fromSeat !== lesson.learnerSeat && r.status === 'pending');

@@ -457,6 +457,12 @@ export function createTableModel(lesson: Lesson): TableModel {
       requests.push({ id: String(nextRequestId++), zone: 'action-priority', action: '', status: 'pending', fromSeat: seat });
     },
 
+    // pass_initiative: the seat gives the initiative to the other, no handshake.
+    // The server records it as the other seat's approved ask, marked 'pass'.
+    async passInitiative(seat) {
+      requests.push({ id: String(nextRequestId++), zone: 'initiative', action: 'pass', status: 'approved', fromSeat: seat === 0 ? 1 : 0 });
+    },
+
     // approve_zone_search, as the seat the request was made to.
     async approveRequest(id) {
       const r = findRequest(id);

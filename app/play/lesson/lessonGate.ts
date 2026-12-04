@@ -44,6 +44,7 @@ export type LessonControl =
   | 'shuffle'       // the S hotkey
   | 'roll'          // Roll button and the R hotkey
   | 'priority'      // the toolbar's Priority button (asks for Action Priority)
+  | 'pass-initiative' // the toolbar's "Your init" (passes the initiative to the far seat)
   | 'grant-priority'; // Grant, on the centre prompt where the far seat asks
 
 /** What the learner tried that the gate refused. */
@@ -322,6 +323,10 @@ export function judgeGatedCall(
       if (view.seatOfPlayer(String(args[0])) !== view.mySeat) return { allowed: false, denied: { kind: 'action', detail: name } };
       return judgeControl(gate, 'priority');
     }
+
+    case 'passInitiative':
+      // The toolbar's "Your init": the learner, with nothing to play, gives the initiative back.
+      return judgeControl(gate, 'pass-initiative');
 
     case 'approveZoneSearch': {
       // (requestId): Grant on the centre prompt, for the far seat's pending ask.

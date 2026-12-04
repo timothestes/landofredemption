@@ -330,6 +330,14 @@ describe('action priority', () => {
       .toEqual({ kind: 'action', detail: 'requestLessonPriority' });
   });
 
+  // Lesson 6's stalemate (Tim, 12/03): they pass, and the learner, with
+  // nothing to play, passes the initiative back with "Your init".
+  it('lets the learner pass the initiative only when the step opens Your init', () => {
+    expect(judgeGatedCall(gate({ controls: ['pass-initiative'] }), 'passInitiative', [], v).allowed).toBe(true);
+    expect(denied(judgeGatedCall(gate(), 'passInitiative', [], v)))
+      .toEqual({ kind: 'control', control: 'pass-initiative' });
+  });
+
   it("lets the learner grant only the far seat's pending ask, and only when the step opens Grant", () => {
     const grant = gate({ controls: ['grant-priority'] });
     expect(judgeGatedCall(grant, 'approveZoneSearch', [32n], v).allowed).toBe(true);

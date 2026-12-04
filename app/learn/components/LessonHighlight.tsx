@@ -108,10 +108,11 @@ export function measureLessonTarget(target: ResolvedTarget | null, canvas: Lesso
   if (!target || typeof document === 'undefined') return null;
   if (target.kind === 'control') {
     // On a phone the toolbar is folded to one button until opened: Priority
-    // is not on screen, so the ring goes round the button that opens it.
+    // and "Your init" are not on screen, so the ring goes round the button that opens it.
+    const folded = target.control === 'priority' || target.control === 'pass-initiative';
     const el =
       document.querySelector(`[data-lesson-target="${target.control}"]`) ??
-      (target.control === 'priority' ? document.querySelector('[data-lesson-target="toolbar-expand"]') : null);
+      (folded ? document.querySelector('[data-lesson-target="toolbar-expand"]') : null);
     if (!el) return null;
     const box = el.getBoundingClientRect();
     return box.width > 0 && box.height > 0 ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;

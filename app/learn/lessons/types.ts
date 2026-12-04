@@ -36,6 +36,8 @@ export type LessonControl =
   | 'draw'
   /** The toolbar's Priority button: asks the active player for Action Priority. */
   | 'priority'
+  /** The toolbar's "Your init": gives the initiative to the other seat (a stalemate where nobody has anything to play). */
+  | 'pass-initiative'
   /** Grant, on the centre prompt where the other seat asks for priority. */
   | 'grant-priority'
   /** For pointing only: the whole centre prompt ("… requests action priority"). */
@@ -212,7 +214,9 @@ export type Expectation =
    * already closed). Requests that carry out an action (lesson 3's discard)
    * are not counted.
    */
-  | { type: 'request'; zone: 'action-priority' | 'deck'; from: Seat; state: 'none' | 'pending' | 'approved' };
+  | { type: 'request'; zone: 'action-priority' | 'deck'; from: Seat; state: 'none' | 'pending' | 'approved' }
+  /** The seat has given the initiative to the other with "Your init" (a stalemate where it has nothing to play). */
+  | { type: 'initiativePassed'; by: Seat };
 
 /** One card the learner may pick up, where it must be, and where it may go. */
 export interface AllowedMove {
@@ -537,9 +541,10 @@ export interface Lesson {
   stopped: Bubble;
   /**
    * Table buttons this lesson teaches, shown throughout it. A lesson leaves
-   * out the ones it never teaches ('priority' is the toolbar's Priority).
+   * out the ones it never teaches ('priority' is the toolbar's Priority,
+   * 'pass-initiative' its "Your init").
    */
-  tableButtons?: Array<'priority'>;
+  tableButtons?: Array<'priority' | 'pass-initiative'>;
   /**
    * The learner moves the phase bar themselves on their own turns: the runner
    * no longer sets their phase (the opponent's is still set), and a `do` step

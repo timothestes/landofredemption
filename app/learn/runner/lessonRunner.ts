@@ -421,6 +421,9 @@ export function isMet(expectation: Expectation, table: TableSnapshot, cards: Car
       const r = requestFrom(table, expectation.zone, expectation.from);
       return expectation.state === 'none' ? !r : r?.status === expectation.state;
     }
+    case 'initiativePassed':
+      // The server records a pass as the other seat's approved ask, marked 'pass'.
+      return !!table.requests?.some((r) => r.zone === 'initiative' && r.action === 'pass' && r.status === 'approved' && r.fromSeat !== expectation.by);
   }
 }
 

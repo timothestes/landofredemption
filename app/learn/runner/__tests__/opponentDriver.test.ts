@@ -33,6 +33,7 @@ function recorder(reject?: keyof LessonReducers) {
     attachCard: make('attachCard'),
     spawnLostSoul: make('spawnLostSoul'),
     requestPriority: make('requestPriority'),
+    passInitiative: make('passInitiative'),
     approveRequest: make('approveRequest'),
     completeRequest: make('completeRequest'),
   };

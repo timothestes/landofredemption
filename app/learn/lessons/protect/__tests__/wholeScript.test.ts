@@ -165,7 +165,7 @@ const CATCH = ['t1-catch-line', 't1-catch-back', 't1-enhance'];
 const T1_END = ['t1-band', 't1-band-numbers', 't1-win', 't1-soul', 't1-end-turn'];
 const T2 = ['t2-prepares', 't2-attack', 't2-blocker'];
 const T2_ROUTES: Record<Block2, string[]> = {
-  big: ['t2-big-pass'],
+  big: ['t2-big-pass', 't2-big-yours', 't2-big-over'],
   small: ['t2-small-discard', 't2-small-lost', 't2-small-soul', 't2-small-held'],
   none: ['t2-none-soul', 't2-none-held'],
 };

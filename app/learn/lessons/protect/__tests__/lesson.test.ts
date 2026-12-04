@@ -466,6 +466,8 @@ describe('Protect lesson: the steps', () => {
       't1-enhance': 'Protected from lone heroes',
       't1-catch-line': 'Protected from lone heroes',
       't1-band': 'Protected from lone heroes',
+      // Turn 2's stalemate: they passed, so the initiative is the learner's.
+      't2-big-yours': 'Initiative: You (they passed)',
       // Make Bricks is taking the learner's last Hero.
       't3-special-joab': 'Special Initiative: You',
       't3-special-sibbechai': 'Special Initiative: You',
@@ -925,16 +927,30 @@ describe('Protect lesson: branches and rewinds', () => {
       { id: 'none', when: { type: 'battle', state: 'awaiting-soul' } },
     ]);
     const routeOf = (id: string) => lesson.steps.filter((s) => s.route?.branch === 't2-block' && s.route.id === id).map((s) => s.id);
-    expect(routeOf('big')).toEqual(['t2-big-pass']);
+    expect(routeOf('big')).toEqual(['t2-big-pass', 't2-big-yours', 't2-big-over']);
     expect(routeOf('small')).toEqual(['t2-small-discard', 't2-small-lost', 't2-small-soul', 't2-small-held']);
     expect(routeOf('none')).toEqual(['t2-none-soul', 't2-none-held']);
     // The weaker choices hear what would have held.
     for (const id of ['t2-small-held', 't2-none-held']) expect(text(id), id).toBe("Prison Keepers would've held Caleb: his strength 8 can't beat their toughness 12.");
-    // The big blocker holds, and the line doesn't peek at their hand.
-    expect(text('t2-big-pass')).toBe("Caleb's strength 8 can't beat Prison Keepers' toughness 12. They pass, and nobody's rescued.");
+    // The big blocker holds, and the line doesn't peek at their hand. A
+    // stalemate doesn't end by itself (Tim, 12/03): once they pass, the
+    // initiative is the learner's, who has nothing to play and passes back
+    // with "Your init". Only then does the battle end.
+    expect(text('t2-big-pass')).toBe("Caleb's strength 8 can't beat Prison Keepers' toughness 12. They pass.");
     const pass = step('t2-big-pass');
     if (pass.kind !== 'opponent') throw new Error('an opponent step');
-    expect(pass.actions[0]).toEqual({ type: 'concedeBattle', as: 'attacker' });
+    expect(pass.actions).toEqual([]);
+    expect(text('t2-big-yours')).toBe("It's a stalemate, so the initiative comes to you. You've no evil enhancement to play, so choose Your init to pass.");
+    const yours = doStep('t2-big-yours');
+    expect(yours.allow).toEqual({ controls: ['pass-initiative'] });
+    expect(yours.expect).toEqual([{ type: 'initiativePassed', by: LEARNER }]);
+    expect(yours.bubble.pointAt).toEqual({ kind: 'control', control: 'pass-initiative' });
+    expect(text('t2-big-over')).toBe("Neither of you has anything to play, so the battle ends. Nobody's rescued.");
+    const over = step('t2-big-over');
+    if (over.kind !== 'opponent') throw new Error('an opponent step');
+    expect(over.actions[0]).toEqual({ type: 'concedeBattle', as: 'attacker' });
+    // "Your init" is on the toolbar for this lesson.
+    expect(lesson.tableButtons).toEqual(['pass-initiative']);
   });
 });
 
