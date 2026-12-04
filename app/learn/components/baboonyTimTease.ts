@@ -1,5 +1,5 @@
-// The /learn page's easter egg: what taps on BaboonyTim do. Each tap pulls a
-// face, tongue out. Keep tapping and bananas rain down on him, and the first
+// BaboonyTim's easter egg, on /learn and in every lesson: what taps on him do.
+// Each tap pulls a face, tongue out. Keep tapping and bananas rain down on him, and the first
 // to hit him makes him angry, until he is left alone for a while. No React
 // here so it can be tested in node.
 
@@ -19,6 +19,8 @@ export const BANANAS_PER_TAP = 2;
 
 /** The face he pulls: eyes screwed shut and mouth open, with TONGUE drawn over it. */
 export const FUNNY_FACE = frameSetFor('body', 'happy').talkBlink!;
+/** The same face on the head alone. */
+export const HEAD_FUNNY_FACE = frameSetFor('head', 'happy').talkBlink!;
 
 /**
  * His tongue, stuck out of FUNNY_FACE's open mouth, as SVG paths in drawing

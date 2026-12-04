@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { FLOOR, HEAD, atRest, dropBanana, dropOnHead, reachBelow, stepBanana, type Banana } from '../bananaFall';
+import { FLOOR, HEAD, HEAD_FLOOR, atRest, dropBanana, dropOnHead, reachBelow, stepBanana, type Banana } from '../bananaFall';
 import { frameSetFor } from '../baboonyTimFrames';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../../../../public', import.meta.url));
@@ -96,4 +96,19 @@ describe('where he is in the drawing', () => {
       expect(Math.abs(lowest - FLOOR)).toBeLessThan(0.01);
     },
   );
+});
+
+describe('bananas on the head alone', () => {
+  it('bonk him and come to rest at the bottom of his drawing, not down where his feet would be', () => {
+    let banana = over(0.52);
+    let bonks = 0;
+    for (let t = 0; t < 4; t += FRAME_DT) {
+      const step = stepBanana(banana, FRAME_DT, HEAD_FLOOR);
+      banana = step.banana;
+      if (step.bonked) bonks += 1;
+    }
+    expect(bonks).toBe(1);
+    expect(atRest(banana)).toBe(true);
+    expect(banana.y).toBeCloseTo(HEAD_FLOOR - reachBelow(banana.angle));
+  });
 });

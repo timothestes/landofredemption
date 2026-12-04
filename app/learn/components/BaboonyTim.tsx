@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import BaboonyTimEyes from './BaboonyTimEyes';
 import BaboonyTimTongue from './BaboonyTimTongue';
 import { eyesFor, pupilOffsets } from './baboonyTimGaze';
-import { FUNNY_FACE } from './baboonyTimTease';
+import { FUNNY_FACE, HEAD_FUNNY_FACE } from './baboonyTimTease';
 import {
   FRAME_SIZE,
   POINTING_FRAME,
@@ -58,7 +58,7 @@ export interface BaboonyTimProps {
    * faces whose eyes are measured (see eyesFor).
    */
   followPointer?: boolean;
-  /** Holds a funny face, eyes screwed shut and tongue out (see FUNNY_FACE). Full body only. */
+  /** Holds a funny face, eyes screwed shut and tongue out (see FUNNY_FACE). */
   funnyFace?: boolean;
   /** Called on a tap in place of the wiggle. Not with reduced motion, where a tap does nothing. */
   onTap?: () => void;
@@ -194,11 +194,11 @@ export default function BaboonyTim({
     return () => window.removeEventListener('pointermove', look);
   }, [follows]);
 
-  const funny = funnyFace && variant === 'body' && !holdPointing;
+  const funny = funnyFace && !holdPointing;
   const src = holdPointing
     ? POINTING_FRAME
     : funny
-      ? FUNNY_FACE
+      ? variant === 'head' ? HEAD_FUNNY_FACE : FUNNY_FACE
       : pickFrame(frameSetFor(variant, mood), {
         talking: speaking || (holdMouthOpen && animate),
         mouthOpen: (speaking && mouthOpen) || (holdMouthOpen && animate),
@@ -247,7 +247,7 @@ export default function BaboonyTim({
             }}
           />
           {eyes && <BaboonyTimEyes eyes={eyes} />}
-          {funny && <BaboonyTimTongue />}
+          {funny && <BaboonyTimTongue variant={variant} />}
         </span>
       </span>
     </span>

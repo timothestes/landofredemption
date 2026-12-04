@@ -2,8 +2,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { ART_SIZE } from '../baboonyTimGaze';
-import { FUNNY_FACE, RUN_GAP_MS, BANANAS_AT, TONGUE, UNTEASED, tap, type TapReaction, type Teasing } from '../baboonyTimTease';
+import { FRAME_SIZE, frameSetFor } from '../baboonyTimFrames';
+import { ART_SIZE, HEAD_ART } from '../baboonyTimGaze';
+import { FUNNY_FACE, HEAD_FUNNY_FACE, RUN_GAP_MS, BANANAS_AT, TONGUE, UNTEASED, tap, type TapReaction, type Teasing } from '../baboonyTimTease';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../../../../public', import.meta.url));
 
@@ -57,5 +58,32 @@ describe('his tongue', () => {
     expect(light(x0, y0)).toBeLessThan(60);
     expect(light(x1, y1)).toBeLessThan(60);
     expect(light((x0 + x1) / 2, (y0 + y1) / 2)).toBeLessThan(60);
+  });
+});
+
+describe('the head alone, as a phone draws him', () => {
+  it('is the window of the body drawing that HEAD_ART says it is', async () => {
+    const size = FRAME_SIZE.head;
+    const pixels = (img: ReturnType<typeof sharp>) => img.flatten({ background: '#fff' }).greyscale().raw().toBuffer();
+    const k = FRAME_SIZE.body.width / ART_SIZE;
+    const [head, body] = await Promise.all([
+      pixels(sharp(path.join(PUBLIC_DIR, frameSetFor('head', 'happy').rest))),
+      pixels(
+        sharp(path.join(PUBLIC_DIR, frameSetFor('body', 'happy').rest))
+          .extract({
+            left: Math.round(HEAD_ART.left * k),
+            top: Math.round(HEAD_ART.top * k),
+            width: Math.round(HEAD_ART.width * k),
+            height: Math.round(HEAD_ART.height * k),
+          })
+          .resize(size.width, size.height, { fit: 'fill' }),
+      ),
+    ]);
+    const off = head.reduce((sum, v, i) => sum + Math.abs(v - body[i]), 0) / head.length;
+    expect(off).toBeLessThan(20);
+  });
+
+  it('pulls the same face, with the mouth open for the tongue', () => {
+    expect(HEAD_FUNNY_FACE).toBe(frameSetFor('head', 'happy').talkBlink);
   });
 });

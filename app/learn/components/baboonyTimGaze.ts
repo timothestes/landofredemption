@@ -7,6 +7,13 @@ import { POINTING_FRAME, frameSetFor } from './baboonyTimFrames';
 /** The square the numbers are measured in. A body frame is this shape. */
 export const ART_SIZE = 1000;
 
+/**
+ * The part of the drawing the head-alone frames show, in drawing units. Half of
+ * HEAD_CROP in scripts/learn/convert-baboony-tim.mjs, for the faces that do not
+ * lean (all but `question`).
+ */
+export const HEAD_ART = { left: 207.5, top: 79, width: 585, height: (585 * 536) / 582 };
+
 interface Oval {
   cx: number;
   cy: number;

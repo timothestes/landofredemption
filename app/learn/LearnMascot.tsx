@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import BaboonyTim, { type TimGesture } from './components/BaboonyTim';
-import { BANANAS_PER_TAP, CALM_MS, FACE_MS, FIRST_BANANAS, UNTEASED, tap } from './components/baboonyTimTease';
-import { useBananas } from './components/useBananas';
+import BaboonyTim from './components/BaboonyTim';
+import { useTimTease } from './components/useTimTease';
 
 /**
  * BaboonyTim on the /learn page, taking notice of the visitor. His eyes follow
@@ -47,53 +46,8 @@ export default function LearnMascot({ className }: { className?: string }) {
     };
   }, []);
 
-  // Taps on him (see baboonyTimTease).
-  const teasing = useRef(UNTEASED);
-  const [pullingFace, setPullingFace] = useState(false);
-  const [angry, setAngry] = useState(false);
-  const [move, setMove] = useState<{ gesture?: TimGesture; n: number }>({ n: 0 });
-  const faceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const calmTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const layer = useRef<HTMLSpanElement | null>(null);
-  const play = (gesture: TimGesture) => setMove((m) => ({ gesture, n: m.n + 1 }));
-  // The first banana to hit him makes him angry. Each one jiggles him.
-  const bananas = useBananas(layer, () => {
-    clearTimeout(faceTimer.current);
-    setPullingFace(false);
-    setAngry(true);
-    play('jiggle');
-  });
-
-  useEffect(
-    () => () => {
-      clearTimeout(faceTimer.current);
-      clearTimeout(calmTimer.current);
-    },
-    [],
-  );
-
-  const onTap = () => {
-    const { now, reaction } = tap(teasing.current, performance.now());
-    teasing.current = now;
-    // Until a banana has hit him, every tap gets a face, even the one that brings them down.
-    if (!angry) {
-      clearTimeout(faceTimer.current);
-      setPullingFace(true);
-      play('raspberry');
-      faceTimer.current = setTimeout(() => setPullingFace(false), FACE_MS);
-    }
-    if (reaction === 'face') return;
-    // The first of them comes down on his head, so they are sure to make him angry.
-    if (reaction === 'bananas') bananas.drop(FIRST_BANANAS, true);
-    else bananas.drop(BANANAS_PER_TAP);
-    clearTimeout(calmTimer.current);
-    calmTimer.current = setTimeout(() => {
-      teasing.current = UNTEASED;
-      setAngry(false);
-      bananas.clear();
-      play('pop');
-    }, CALM_MS);
-  };
+  // Taps on him: faces, then bananas.
+  const tim = useTimTease();
 
   const starting = chosen > 0;
   return (
@@ -106,16 +60,15 @@ export default function LearnMascot({ className }: { className?: string }) {
       <BaboonyTim
         className="w-full"
         followPointer
-        mood={angry ? 'angry' : 'happy'}
-        funnyFace={pullingFace}
-        onTap={onTap}
+        mood={tim.angry ? 'angry' : 'happy'}
+        funnyFace={tim.funnyFace}
+        onTap={tim.onTap}
         mouthOpen={starting}
         pointing={onButton && !starting}
-        gesture={starting ? 'cheer' : move.gesture}
-        gestureKey={starting ? `chosen-${chosen}` : `tease-${move.n}`}
+        {...(starting ? { gesture: 'cheer' as const, gestureKey: `chosen-${chosen}` } : tim.gestureFor())}
       />
       {/* The bananas fall in here: useBananas fills it. */}
-      <span ref={layer} aria-hidden className="pointer-events-none absolute inset-0" />
+      <span ref={tim.layer} aria-hidden className="pointer-events-none absolute inset-0" />
     </span>
   );
 }

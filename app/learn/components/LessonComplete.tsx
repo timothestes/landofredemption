@@ -9,6 +9,7 @@ import BaboonyTim from './BaboonyTim';
 import { planSpeech } from './baboonyTimMotion';
 import { SpeechBalloon, TIM_PX, TimSeat, speechRow, speechText } from './TutorBubble';
 import { isCompactViewport } from './tutorBubblePlacement';
+import { useTimTease } from './useTimTease';
 import { useViewportSize } from './useViewportSize';
 
 /** Over everything on the table, like its own result modal. */
@@ -107,6 +108,8 @@ export default function LessonComplete({
   const [againHover, setAgainHover] = useState(false);
   const [homeHover, setHomeHover] = useState(false);
   const [starting, setStarting] = useState(false);
+  // Taps on him: faces, then bananas.
+  const tim = useTimTease(compact ? 'head' : 'body');
 
   useEffect(() => {
     markLessonDone(lessonId);
@@ -178,12 +181,15 @@ export default function LessonComplete({
             phone the heading goes beside him, over the balloon, to save a row. */}
         {!compact && <p style={LABEL}>Lesson complete</p>}
         <div style={{ ...speechRow(compact), marginTop: compact ? 0 : 4 }}>
-          <TimSeat compact={compact}>
+          <TimSeat compact={compact} bananaLayer={tim.layer}>
             <BaboonyTim
               variant={compact ? 'head' : 'body'}
+              mood={tim.angry ? 'angry' : 'happy'}
+              funnyFace={tim.funnyFace}
+              onTap={tim.onTap}
               talking={talking}
               saying={line}
-              gesture="dance"
+              {...tim.gestureFor('dance')}
               size={compact ? TIM_PX.head : TIM_PX.body}
             />
           </TimSeat>
