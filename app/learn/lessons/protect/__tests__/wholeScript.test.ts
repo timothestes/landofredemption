@@ -635,15 +635,13 @@ describe('Protect lesson: the whole script', () => {
 
       expect(checks.problems).toEqual([]);
       // A hidden card is shown only by a line that names it: Christian Martyr
-      // once, and Make Bricks at the reveal and, with Shields of Gold alone,
-      // beside the brigade line on turn 5. The Sword is named as the
+      // once, and Make Bricks at the reveal. The Sword is named as the
       // Charioteers land on turn 4, a moment before it is equipped from
       // their hand.
       expect([...new Set(shownHidden)]).toEqual([
         't3-protected: Christian Martyr',
         't3-reveal: Make Bricks',
         `t4-prepares: ${SWORD}`,
-        ...(plan.how === 'shields-abishai' ? ['t5-shields-pass: Make Bricks'] : []),
       ]);
       expect(out.status).toBe('complete');
       expect(out.progress.routes).toEqual(routesFor(plan));

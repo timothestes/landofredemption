@@ -362,8 +362,10 @@ const negateTheirs = (id: string, route: 'stones' | 'shields'): DoStep => ({
     KEEP_SON,
   ],
 });
-const HELD_BY_THE_BIG_ONE = "Prison Keepers would've held Caleb: his strength 8 can't beat their toughness 12.";
-const HELD_BY_ARCHELAUS = "Herod Archelaus would've held him: Moses came alone.";
+// Never "held him" (Tim, 12/03): say what the block could have done.
+const HELD_BY_THE_BIG_ONE = "Prison Keepers could have blocked Caleb: his strength 8 can't beat their toughness 12.";
+// Tim's words (12/03).
+const HELD_BY_ARCHELAUS = 'Herod Archelaus could have potentially blocked him because Moses was a lone hero and Herod Archelaus is protected from lone heroes.';
 const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
 
 const END_TURN_NOT = ["That's everything for this turn. Choose End Turn.", 'End Turn hands the game to your opponent. Choose it now.'];
@@ -377,7 +379,8 @@ const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', "T
 // Herod in the preview, turn 5's Son of God: the card each one names.
 // Tim's words (12/03), for turn 3's phases.
 const TURN_3_GOAL = "These new evil characters should be useful for blocking on their turn! Now let's rescue another soul! Move the phase to battle!";
-const TURN_5_GOAL = 'This turn can win the game: rescue a soul in battle, then Son of God takes your fourth.';
+// Tim's words (12/03).
+const TURN_5_GOAL = 'You can potentially win the game this turn: rescue a soul in battle, then Son of God can rescue the last Lost Soul you need to win the game.';
 
 // ---------------------------------------------------------------------------
 // The lesson
@@ -935,7 +938,7 @@ export const protectLesson: Lesson = {
       id: 't3-parade',
       kind: 'do',
       banner: THEY_PASSED,
-      bubble: tim('question', 'Their strength 6 still beats his toughness 6, so both would fall. Play Royal Parade to make his toughness 9.', atCard(royalParade)),
+      bubble: tim('question', 'Their strength 6 still beats his toughness 6, so both would be discarded by mutual destruction. Play Royal Parade to make his toughness 9.', atCard(royalParade)),
       allow: { moves: [played(royalParade)] },
       expect: [inBattle(royalParade)],
       notThatOne: [
@@ -959,7 +962,7 @@ export const protectLesson: Lesson = {
       // to, so both go to their places in the row.
       id: 't3-soul',
       kind: 'opponent',
-      bubble: tim('happy', 'The Charioteers are defeated, and they give up their Lost Soul. Two rescued, two to go!', atZone('land-of-redemption', LEARNER), egyptianCharioteers),
+      bubble: tim('happy', 'The Charioteers are defeated, and they give up their Lost Soul. Two rescued, two to go! (Normally, games are played to 5 Lost Souls.)', atZone('land-of-redemption', LEARNER), egyptianCharioteers),
       actions: [
         { type: 'discard', card: egyptianCharioteers },
         { type: 'chooseSoul', soul: shepherds },
@@ -1030,7 +1033,7 @@ export const protectLesson: Lesson = {
       // protected from more than one Hero fall if the learner picks him.
       id: 't4-blocker',
       kind: 'do',
-      bubble: tim('question', 'Moses is alone. Which of your Herods is protected from lone heroes?', undefined, archelaus),
+      bubble: tim('question', "Moses is alone and it's time to decide on a blocker. Read each of the Evil Characters in your hand and decide on the best block you have.", undefined, archelaus),
       allow: {
         moves: [
           { card: archelaus, from: myHand, to: myBattleSide },
@@ -1211,7 +1214,7 @@ export const protectLesson: Lesson = {
       id: 't4-small-discard',
       kind: 'do',
       route: { branch: 't4-block', id: 'small' },
-      bubble: tim('sad', "Moses' strength 10 beats Roman Spearman's toughness 5, so he's defeated. Put him in your discard pile.", atCard(smallBlocker)),
+      bubble: tim('sad', "Moses' strength 10 beats Roman Spearman's toughness 5 and we don't have any evil enhancements for the Spearman, so he's defeated. Put him in your discard pile.", atCard(smallBlocker)),
       allow: { moves: [{ card: smallBlocker, from: myBattleSide, to: myDiscard }] },
       expect: [{ type: 'cardInZone', card: smallBlocker, zone: 'discard', seat: LEARNER }],
       notThatOne: [
@@ -1322,7 +1325,7 @@ export const protectLesson: Lesson = {
       // A choice: any of the three, from the hand or the territory.
       id: 't5-attack',
       kind: 'do',
-      bubble: tim('question', 'This turn can win the game. Put one of your Heroes into battle to attack.', atCards(widow, shutDoor), sonOfGod),
+      bubble: tim('question', 'You can potentially win the game this turn. Put one of your Heroes into battle to attack.', atCards(widow, shutDoor), sonOfGod),
       allow: { moves: intoBattle(joab, sibbechai, abishai) },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(sibbechai), inBattle(abishai)] }],
       notThatOne: [
@@ -1566,7 +1569,7 @@ export const protectLesson: Lesson = {
       id: 't5-shields-pass',
       kind: 'opponent',
       route: { branch: 't5-how', id: 'shields-abishai' },
-      bubble: tim('happy', "They still hold Make Bricks, but it doesn't match the brigade of their black Charioteers. They pass.", undefined, makeBricks),
+      bubble: tim('happy', "They've no other evil enhancement that matches their black Charioteers, so they pass.", undefined, philistineCharioteers),
       actions: [],
     },
     {
@@ -1686,7 +1689,7 @@ function royalParadeFirst(hero: CardRef, key: string): Step[] {
       route,
       optional: true,
       banner: ONE_CHANCE,
-      bubble: tim('question', "It'd take your last Hero from battle, so you get Special Initiative. You can play an enhancement that interrupts or negates.", atBanner, makeBricks),
+      bubble: tim('question', "It'd take your last Hero, so you get Special Initiative. You don't have a negate or interrupt to stop it, so choose Next.", atBanner, makeBricks),
       allow: {},
       expect: [{ type: 'anyOf', of: [] }],
       notThatOne: [

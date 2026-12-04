@@ -397,7 +397,7 @@ describe('Protect lesson: the steps', () => {
     // Tim's words (12/03) for turn 3's phases.
     expect(doStep('t3-upkeep').bubble.text).toBe("These new evil characters should be useful for blocking on their turn! Now let's rescue another soul! Move the phase to battle!");
     expect(doStep('t3-attack').bubble.text).toBe("Now let's rescue another soul! Put one of your Heroes into battle to attack.");
-    expect(doStep('t5-attack').bubble.text).toBe('This turn can win the game. Put one of your Heroes into battle to attack.');
+    expect(doStep('t5-attack').bubble.text).toBe('You can potentially win the game this turn. Put one of your Heroes into battle to attack.');
   });
 
   // Tim's words (12/03) for the start of their turn 2, pointing at the soul it names.
@@ -694,7 +694,7 @@ describe('Protect lesson: branches and rewinds', () => {
       const special = doStep(`t3-special-${key}`);
       expect(special).toMatchObject({ optional: true, allow: {}, expect: [{ type: 'anyOf', of: [] }] });
       // Make Bricks hasn't been carried out yet: the line says what it would do.
-      expect(special.bubble.text).toBe("It'd take your last Hero from battle, so you get Special Initiative. You can play an enhancement that interrupts or negates.");
+      expect(special.bubble.text).toBe("It'd take your last Hero, so you get Special Initiative. You don't have a negate or interrupt to stop it, so choose Next.");
       // The learner holds Son of God, which negates: the lines are about
       // enhancements, as Special Initiative is.
       expect(special.notThatOne).toEqual([
@@ -741,7 +741,7 @@ describe('Protect lesson: branches and rewinds', () => {
       controls: ['battle-lost'],
     });
     // The guiding line names the question, not the card, and shows Archelaus.
-    expect(choice.bubble.text).toBe('Moses is alone. Which of your Herods is protected from lone heroes?');
+    expect(choice.bubble.text).toBe("Moses is alone and it's time to decide on a blocker. Read each of the Evil Characters in your hand and decide on the best block you have.");
     expect(choice.bubble.preview).toEqual(mine('Herod Archelaus'));
     const branch = step('t4-block');
     if (branch.kind !== 'branch') throw new Error('a branch');
@@ -771,7 +771,7 @@ describe('Protect lesson: branches and rewinds', () => {
     }
     // The weaker choices hear what would have held.
     expect(text('t4-big-held')).toBe('Against Herod Archelaus, a lone Moses counts as zero, and so does anything he uses.');
-    for (const id of ['t4-agrippa-held', 't4-small-held', 't4-none-held']) expect(text(id), id).toBe("Herod Archelaus would've held him: Moses came alone.");
+    for (const id of ['t4-agrippa-held', 't4-small-held', 't4-none-held']) expect(text(id), id).toBe('Herod Archelaus could have potentially blocked him because Moses was a lone hero and Herod Archelaus is protected from lone heroes.');
     // A soul given up ends the battle, on whichever route and at whatever score.
     for (const id of ['t4-agrippa-soul', 't4-big-soul', 't4-small-soul', 't4-none-soul']) expect(doStep(id).expect, id).toEqual([{ type: 'battle', state: 'none' }]);
   });
@@ -846,7 +846,7 @@ describe('Protect lesson: branches and rewinds', () => {
     expect(text('t5-stones-back')).toBe('The Ark Is Taken is negated, so its negate never happened. Five Smooth Stones comes back, and its discard goes on.');
     expect(text('t5-stones-again')).toBe('Five Smooth Stones is discarding their last character again. Special Initiative again, but they have nothing left.');
     expect(text('t5-shields-back')).toBe('The Ark Is Taken is negated, so its discard never happened. Shields of Gold is back: 13 / 11 against 9 / 10.');
-    expect(text('t5-shields-pass')).toBe("They still hold Make Bricks, but it doesn't match the brigade of their black Charioteers. They pass.");
+    expect(text('t5-shields-pass')).toBe("They've no other evil enhancement that matches their black Charioteers, so they pass.");
   });
 
   // Sibbechai's protection is read off his card only when he is the one in
@@ -931,7 +931,7 @@ describe('Protect lesson: branches and rewinds', () => {
     expect(routeOf('small')).toEqual(['t2-small-discard', 't2-small-lost', 't2-small-soul', 't2-small-held']);
     expect(routeOf('none')).toEqual(['t2-none-soul', 't2-none-held']);
     // The weaker choices hear what would have held.
-    for (const id of ['t2-small-held', 't2-none-held']) expect(text(id), id).toBe("Prison Keepers would've held Caleb: his strength 8 can't beat their toughness 12.");
+    for (const id of ['t2-small-held', 't2-none-held']) expect(text(id), id).toBe("Prison Keepers could have blocked Caleb: his strength 8 can't beat their toughness 12.");
     // The big blocker holds, and the line doesn't peek at their hand. A
     // stalemate doesn't end by itself (Tim, 12/03): once they pass, the
     // initiative is the learner's, who has nothing to play and passes back
@@ -961,10 +961,16 @@ describe("Protect lesson: BaboonyTim's lines", () => {
   const abilities = cards.map((c) => c.ability).filter((a) => a.includes('. '));
 
   // Lines Tim dictated go in word for word: they may run to three sentences
-  // and 140 characters, as in the other lessons.
+  // and 160 characters (his Spearman line is 158).
   const OWNERS_LINES = [
     'They draw three. They drew a Lost Soul and put it in their Land of Bondage. They also decided to put two Heroes into their territory.',
     "These new evil characters should be useful for blocking on their turn! Now let's rescue another soul! Move the phase to battle!",
+    "Their strength 6 still beats his toughness 6, so both would be discarded by mutual destruction. Play Royal Parade to make his toughness 9.",
+    "The Charioteers are defeated, and they give up their Lost Soul. Two rescued, two to go! (Normally, games are played to 5 Lost Souls.)",
+    "Moses is alone and it's time to decide on a blocker. Read each of the Evil Characters in your hand and decide on the best block you have.",
+    "Moses' strength 10 beats Roman Spearman's toughness 5 and we don't have any evil enhancements for the Spearman, so he's defeated. Put him in your discard pile.",
+    "Herod Archelaus could have potentially blocked him because Moses was a lone hero and Herod Archelaus is protected from lone heroes.",
+    'You can potentially win the game this turn: rescue a soul in battle, then Son of God can rescue the last Lost Soul you need to win the game.',
   ];
 
   it('are one or two short sentences, but for the lines Tim dictated', () => {
@@ -974,7 +980,7 @@ describe("Protect lesson: BaboonyTim's lines", () => {
         const spoken = abilities.reduce((l, a) => l.replace(a, 'X.'), line);
         const sentences = spoken.split(/[.!?]+(?:\s|$)/).filter((x) => x.trim() !== '');
         if (!OWNERS_LINES.includes(line)) expect(sentences.length, `${s.id}: ${line}`).toBeLessThanOrEqual(2);
-        expect(line.length, `${s.id}: ${line}`).toBeLessThanOrEqual(OWNERS_LINES.includes(line) ? 140 : 125);
+        expect(line.length, `${s.id}: ${line}`).toBeLessThanOrEqual(OWNERS_LINES.includes(line) ? 160 : 125);
       }
     }
   });
@@ -1192,7 +1198,7 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     expect(text('t3-numbers')).toContain("Abilities on evil cards harm your Heroes. Abilities on good cards don't.");
     expect(text('t3-enhance')).toBe('Some evil cards can take a Hero out of battle. Think about what they could do next, then pick an enhancement.');
     expect(text('t3-protected')).toContain("Your Hero's protected from harm now, even from Christian Martyr");
-    expect(text('t3-parade')).toBe('Their strength 6 still beats his toughness 6, so both would fall. Play Royal Parade to make his toughness 9.');
+    expect(text('t3-parade')).toBe('Their strength 6 still beats his toughness 6, so both would be discarded by mutual destruction. Play Royal Parade to make his toughness 9.');
     expect(text('t3-reveal')).toContain('Bravery of David kept it off your Hero');
     expect(text('t3-reveal')).toContain('only gets it past a prevent, not past protection');
     // The reveal shows their hidden card once, and turn 5's brigade line
@@ -1203,10 +1209,13 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     // The line after names Make Bricks alone, so it shows it too.
     expect(reveal.bubbles[1].text).toMatch(/^Make Bricks can't be prevented/);
     expect(reveal.bubbles[1].preview).toEqual(theirs('Make Bricks'));
+    // Turn 5's pass names no card in their hand: Make Bricks is told only to
+    // a learner who has seen it (Tim, 12/03).
     const pass = step('t5-shields-pass');
     if (pass.kind !== 'opponent') throw new Error('an opponent step');
-    expect(pass.bubble?.preview).toEqual(theirs('Make Bricks'));
-    expect(text('t3-soul')).toMatch(/Two rescued, two to go/);
+    expect(pass.bubble?.text).not.toContain('Make Bricks');
+    expect(pass.bubble?.preview).toEqual(theirs('Philistine Charioteers'));
+    expect(text('t3-soul')).toBe('The Charioteers are defeated, and they give up their Lost Soul. Two rescued, two to go! (Normally, games are played to 5 Lost Souls.)');
   });
 
   // The Sword lies under the Charioteers on the table, where a phone shows
