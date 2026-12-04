@@ -518,6 +518,12 @@ describe('interrupt-and-prevent lesson: BaboonyTim\'s lines', () => {
     }
   });
 
+  // The learner's first two-colour card: matching brigade takes one shared
+  // brigade (REG p. 97). A player's suggestion, 2026-12-03.
+  it('say a two-colour enhancement only has to match one colour, before Sword is played', () => {
+    expect(text('read-sword')).toContain("Sword's box has two colours, pale green and black. It only needs to match one of them.");
+  });
+
   // What the lesson is for: prevent, interrupt, the three modifiers and the
   // link between a negate made ahead of time and a prevent (the site owner,
   // 2026-11-28).
