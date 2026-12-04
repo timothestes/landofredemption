@@ -337,8 +337,9 @@ const notOnGideon = (card: CardRef, name: string) => ({ card, line: `${MATCHING_
 // Sling before the war it is for. Played first it could discard their Sword
 // (an evil enhancement, p. 128) and their protection with it, but The Ark Is
 // Taken would then take Sling and bring the Sword back (p. 58); kept, it
-// answers their card.
-const SLING_WAIT = { card: sling, line: 'Sling negates and discards an evil enhancement. You should keep it for when they play one.', preview: sling };
+// answers their card. The line grants the Sword and gives the reason to wait
+// (the common-sense review, 12/03).
+const SLING_WAIT = { card: sling, line: 'Sling could discard their weapon now, but keep it: if they play an evil enhancement, Sling can answer it.', preview: sling };
 // Royal Parade is still in hand on turn 5 only after turn 3's mutual
 // destruction. On Joab or Sibbechai it's 9 / 9 against 9 / 10: short.
 const PARADE_SHORT = { card: royalParade, line: 'Royal Parade makes your strength 9, short of their toughness 10. Try Five Smooth Stones.', preview: royalParade };
@@ -390,9 +391,9 @@ const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', "T
 // say only what to do next and ring the souls at stake.
 // Tim's words (12/03), for turn 3's phases.
 const TURN_3_GOAL = "These new evil characters should be useful for blocking on their turn! Now let's rescue another soul! Move the phase to battle!";
-// Tim's words (12/03).
 // Once a Hero is in battle, on either way.
 const T5_FIND_A_WAY = "You're losing, so it's your move. Find a way to win this battle.";
+// Tim's words (12/03).
 const TURN_5_GOAL = 'You can potentially win the game this turn: rescue a soul in battle, then Son of God can rescue the last Lost Soul you need to win the game.';
 
 // ---------------------------------------------------------------------------
@@ -1355,6 +1356,8 @@ export const protectLesson: Lesson = {
       kind: 'say',
       bubbles: [
         { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(gideon, stones, sling)), dim: false },
+        // After four turns of "your Heroes are purple", the gold one Strength waits for.
+        { ...tim('happy', 'Gideon is gold, like Strength.', atCards(gideon, strength), gideon), dim: false },
       ],
     },
     {

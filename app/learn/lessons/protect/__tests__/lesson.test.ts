@@ -1173,7 +1173,7 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     expect(own('t5-stones-negate', 'Royal Parade')).toBe('This time, answer The Ark Is Taken first: negate it with Sling.');
     for (const id of ['t5-stones-negate', 't5-strength-negate']) expect(own(id, 'Son of God'), id).toBe(KEEP_SON);
     // Sling, drawn on turn 5, before the war it is for.
-    const SLING_WAIT = 'Sling negates and discards an evil enhancement. You should keep it for when they play one.';
+    const SLING_WAIT = 'Sling could discard their weapon now, but keep it: if they play an evil enhancement, Sling can answer it.';
     expect(own('t5-to-battle', 'Sling')).toBe('Keep Sling in your hand for now. It negates and discards an evil enhancement.');
     expect(own('t5-attack', 'Sling')).toBe('Attack with a Hero first, then play enhancements on him.');
     for (const id of ['t5-goal-purple', 't5-goal-gideon']) expect(own(id, 'Sling'), id).toBe(SLING_WAIT);
@@ -1270,6 +1270,8 @@ describe("Protect lesson: BaboonyTim's lines", () => {
   it('teach the two ways past protection from harm, and finish with Son of God', () => {
     // Their protection is said once they block, not at the start of the turn (Tim, 12/03).
     expect(text('t5-start')).not.toContain('protected from harm');
+    // Four turns of "your Heroes are purple", and then a gold one.
+    expect(text('t5-start')).toBe('Your turn. These are the three cards you drew. Gideon is gold, like Strength.');
     expect(text('t5-numbers')).toContain("Their Charioteers carry an evil weapon, so in battle they're protected from harm.");
     expect(text('t5-numbers')).toContain("Their strength 9 beats your Hero's toughness 6, and his strength 6 can't beat their toughness 10.");
     expect(text('t5-goal-gideon')).toContain('Find a way to win this battle');

@@ -1180,12 +1180,12 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     const purple = await reachedAt('t5-goal-purple', PLANS[1]);
     expect(purple.out.gate.moves.map((m) => m.cardName)).toEqual(['Five Smooth Stones']);
     expect(purple.said('Strength')).toBe('You can only play enhancements on characters that have a matching brigade. Strength is gold, so only Gideon can use it.');
-    expect(purple.said('Sling')).toBe('Sling negates and discards an evil enhancement. You should keep it for when they play one.');
+    expect(purple.said('Sling')).toBe('Sling could discard their weapon now, but keep it: if they play an evil enhancement, Sling can answer it.');
     // With Gideon: Strength is the way, and the purple cards aren't his.
     const gold = await reachedAt('t5-goal-gideon');
     expect(gold.out.gate.moves.map((m) => m.cardName)).toEqual(['Strength']);
     expect(gold.said('Five Smooth Stones')).toBe('You can only play enhancements on characters that have a matching brigade. Five Smooth Stones is purple, and Gideon is gold.');
-    expect(gold.said('Sling')).toBe('Sling negates and discards an evil enhancement. You should keep it for when they play one.');
+    expect(gold.said('Sling')).toBe('Sling could discard their weapon now, but keep it: if they play an evil enhancement, Sling can answer it.');
   });
 
   it('answers the cards that can\'t answer their card while it stands, on both ways', async () => {
