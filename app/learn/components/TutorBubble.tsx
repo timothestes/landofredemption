@@ -1,14 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { hasActiveToastNav } from '@/app/shared/components/toastKeyboardNav';
 import { LINE_ICONS } from '../lessons/types';
 import { OVERLAY_SELECTOR, isFieldTarget, lessonArrowKey } from './lessonArrowKey';
 import BaboonyTim, { type TimMood } from './BaboonyTim';
+import { FRAME_SIZE } from './baboonyTimFrames';
+import { ART_SIZE, HEAD_ART } from './baboonyTimGaze';
 import { charsShownAt, planSpeech } from './baboonyTimMotion';
 import { isCompactViewport, placeTutorBubble, type BubblePlacement, type Rect } from './tutorBubblePlacement';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
+import { useTimTease } from './useTimTease';
 import { useViewportSize } from './useViewportSize';
 
 /** Above the table, its toasts and banners (800); below its result modal (900) and dialogs (1000). */
@@ -151,20 +154,48 @@ export function speechLine(text: string, unseen = false): ReactNode[] {
   });
 }
 
+/** The empty box bananas fall in (useTimTease's `layer`), the size of his whole drawing. */
+const WHOLE: CSSProperties = { position: 'absolute', inset: 0, pointerEvents: 'none' };
+/** The same box on a phone, laid around the head: most of the drawing is not there. */
+const AROUND_HEAD: CSSProperties = {
+  position: 'absolute',
+  left: `${(-HEAD_ART.left / HEAD_ART.width) * 100}%`,
+  top: `${(-HEAD_ART.top / HEAD_ART.height) * 100}%`,
+  width: `${(ART_SIZE / HEAD_ART.width) * 100}%`,
+  aspectRatio: '1',
+  pointerEvents: 'none',
+};
+
+/** Tapping him fast must not zoom the page on a phone. */
+const SEAT: CSSProperties = { flexShrink: 0, pointerEvents: 'auto', touchAction: 'manipulation' };
+
 /**
  * Where Tim sits beside his balloon. Give it a BaboonyTim of TIM_PX: the
  * sitting figure, which sits straight on the table, or on a phone the head,
- * which goes in a round frame.
+ * which goes in a round frame. `bananaLayer` is useTimTease's `layer`.
  */
-export function TimSeat({ compact, children }: { compact: boolean; children: ReactNode }) {
+export function TimSeat({
+  compact,
+  bananaLayer,
+  children,
+}: {
+  compact: boolean;
+  bananaLayer?: RefObject<HTMLSpanElement | null>;
+  children: ReactNode;
+}) {
   if (!compact) {
-    return <span style={{ display: 'block', flexShrink: 0, pointerEvents: 'auto', filter: HALO }}>{children}</span>;
+    return (
+      <span style={{ ...SEAT, position: 'relative', display: 'block', filter: HALO }}>
+        {children}
+        <span ref={bananaLayer} aria-hidden style={WHOLE} />
+      </span>
+    );
   }
   // The head is drawn down to the shoulders and stops, so the lower half of
   // the frame trims it. The upper half is open: his hair and ears stand out
   // over the ring.
   return (
-    <span style={{ position: 'relative', display: 'block', flexShrink: 0, width: DISC_PX, height: DISC_PX, pointerEvents: 'auto' }}>
+    <span style={{ ...SEAT, position: 'relative', display: 'block', width: DISC_PX, height: DISC_PX }}>
       <span
         aria-hidden
         style={{
@@ -188,6 +219,22 @@ export function TimSeat({ compact, children }: { compact: boolean; children: Rea
         }}
       >
         {children}
+      </span>
+      {/* Laid out as the head is, but outside its frame, which would cut the bananas off. */}
+      <span
+        aria-hidden
+        style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', pointerEvents: 'none' }}
+      >
+        <span
+          style={{
+            position: 'relative',
+            flexShrink: 0,
+            width: TIM_PX.head,
+            aspectRatio: `${FRAME_SIZE.head.width} / ${FRAME_SIZE.head.height}`,
+          }}
+        >
+          <span ref={bananaLayer} style={AROUND_HEAD} />
+        </span>
       </span>
     </span>
   );
@@ -543,6 +590,8 @@ export default function TutorBubble({
   }, [done, visible, line]);
   // A new line, or the same one said again: his pop, and the balloon's.
   const lineKey = visible ? line : '';
+  // Taps on him: faces, then bananas.
+  const tim = useTimTease(compact ? 'head' : 'body', lineKey);
 
   // A new line finds him at its place at once. In the middle of a line, a
   // card settling beside him can push him a few pixels (the table makes room
@@ -573,7 +622,8 @@ export default function TutorBubble({
   // He points once he has finished talking: the pointing pose has one mouth.
   // The drawn arm reaches to the viewer's right; it is mirrored for a target
   // on his other side.
-  const pointing = Boolean(targetRect) && done;
+  // While he is being teased his arm comes down: the pointing pose has one face.
+  const pointing = Boolean(targetRect) && done && !tim.teased;
   const timCentre = placement && size ? (side === 'left' ? placement.left + timWidth / 2 : placement.left + size.width - timWidth / 2) : 0;
   const targetIsLeft = targetRect && placement ? targetRect.left + targetRect.width / 2 < timCentre : false;
 
@@ -763,14 +813,15 @@ export default function TutorBubble({
       }}
     >
       {dots && !reducedMotion && <style>{WAIT_CSS}</style>}
-      <TimSeat compact={compact}>
+      <TimSeat compact={compact} bananaLayer={tim.layer}>
         <BaboonyTim
           variant={compact ? 'head' : 'body'}
-          mood={mood}
+          mood={tim.angry ? 'angry' : mood}
+          funnyFace={tim.funnyFace}
+          onTap={tim.onTap}
           talking={visible && !done}
           saying={text}
-          gesture={reaction ?? 'pop'}
-          gestureKey={lineKey}
+          {...tim.gestureFor(reaction ?? 'pop')}
           pointing={pointing}
           flip={pointing && targetIsLeft}
           size={compact ? TIM_PX.head : TIM_PX.body}

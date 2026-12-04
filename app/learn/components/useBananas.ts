@@ -27,21 +27,24 @@ export interface BananaShower {
 
 /**
  * Bananas falling on BaboonyTim. `layer` is an empty box laid exactly over his
- * drawing; the bananas are plain images this adds to it and takes away again,
- * moved by bananaFall each frame, so React never renders them. `onBonk` is
- * called when one lands on his head.
+ * whole drawing (even where only its head shows); the bananas are plain images
+ * this adds to it and takes away again, moved by bananaFall each frame, so
+ * React never renders them. `onBonk` is called when one lands on his head.
+ * `floor` is the ground they come to rest on (bananaFall's FLOOR by default).
  */
-export function useBananas(layer: RefObject<HTMLElement | null>, onBonk: () => void): BananaShower {
-  const bonk = useRef(onBonk);
+export function useBananas(layer: RefObject<HTMLElement | null>, onBonk: () => void, floor?: number): BananaShower {
+  const latest = useRef({ onBonk, floor });
   useEffect(() => {
-    bonk.current = onBonk;
+    latest.current = { onBonk, floor };
   });
-  const [shower] = useState(() => makeShower(() => layer.current, () => bonk.current()));
+  const [shower] = useState(() =>
+    makeShower(() => layer.current, () => latest.current.onBonk(), () => latest.current.floor),
+  );
   useEffect(() => () => shower.stop(), [shower]);
   return shower;
 }
 
-function makeShower(getLayer: () => HTMLElement | null, onBonk: () => void) {
+function makeShower(getLayer: () => HTMLElement | null, onBonk: () => void, getFloor: () => number | undefined) {
   let live: Live[] = [];
   let due: { at: number; onHead: boolean }[] = [];
   let frame = 0;
@@ -99,7 +102,7 @@ function makeShower(getLayer: () => HTMLElement | null, onBonk: () => void) {
     }
     for (const b of live) {
       if (atRest(b.banana)) continue;
-      const step = stepBanana(b.banana, dt);
+      const step = stepBanana(b.banana, dt, getFloor());
       b.banana = step.banana;
       if (step.bonked) onBonk();
       place(b);

@@ -3,7 +3,7 @@
 // scripts/learn/convert-baboony-tim.mjs.
 
 // The artist also drew an "excited" face. The site owner does not want it used.
-// `angry` is only for the /learn page's easter egg, not for lessons.
+// `angry` is only for the easter egg (see baboonyTimTease): no lesson line uses it.
 export type TimMood = 'happy' | 'question' | 'surprised' | 'sad' | 'angry';
 export type TimVariant = 'body' | 'head';
 

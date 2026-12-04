@@ -1,8 +1,10 @@
-// Bananas falling on BaboonyTim, the /learn page's easter egg for when he has
-// been tapped too often. A small 2D simulation in shares of his (square) box:
-// 0,0 is his top-left and 1,1 his bottom-right. Gravity pulls them down, they
-// bounce off his head and then off the ground he sits on, and they rock to
-// rest there. No React and no DOM here, so it is tested in node.
+// Bananas falling on BaboonyTim, the easter egg for when he has been tapped
+// too often. A small 2D simulation in shares of his (square) drawing: 0,0 is
+// its top-left and 1,1 its bottom-right. Gravity pulls them down, they bounce
+// off his head and then off the ground he sits on, and they rock to rest
+// there. No React and no DOM here, so it is tested in node.
+
+import { ART_SIZE, HEAD_ART } from './baboonyTimGaze';
 
 /** A banana's width, as a share of his. Drawn in a square (public/learn/banana.svg). */
 export const BANANA_SIZE = 0.22;
@@ -16,6 +18,12 @@ export const HEAD = { x: 0.5, y: 0.325, r: 0.2 };
 /** From a banana's middle down to its belly lying flat, and out to a tip. */
 const HALF_THICK = 0.22 * BANANA_SIZE;
 const HALF_LONG = 0.45 * BANANA_SIZE;
+
+/**
+ * The ground under the head alone (a phone's lessons): one banana's thickness
+ * below its drawing, so those at rest do not hide his mouth.
+ */
+export const HEAD_FLOOR = (HEAD_ART.top + HEAD_ART.height) / ART_SIZE + 2 * HALF_THICK;
 
 /** His widths per second, per second. Gravity, taking him as about 70 cm tall. */
 const GRAVITY = 14;
@@ -79,7 +87,7 @@ export function dropOnHead(fromY: number, random: () => number = Math.random): B
 }
 
 /** Where the banana is `dt` seconds on, and whether it bonked him on the head on the way. */
-export function stepBanana(was: Banana, dt: number): { banana: Banana; bonked: boolean } {
+export function stepBanana(was: Banana, dt: number, floor = FLOOR): { banana: Banana; bonked: boolean } {
   let { x, y, vx, vy, angle, spin, grounded } = was;
   let bonked = false;
   x += vx * dt;
@@ -89,7 +97,7 @@ export function stepBanana(was: Banana, dt: number): { banana: Banana; bonked: b
     spin += (-ROCK_STIFFNESS * (angle - restAngle(angle)) - ROCK_DAMPING * spin) * dt;
     angle += spin * dt;
     vx *= Math.exp(-GROUND_FRICTION * dt);
-    y = FLOOR - reachBelow(angle);
+    y = floor - reachBelow(angle);
   } else {
     vy += GRAVITY * dt;
     y += vy * dt;
@@ -117,7 +125,7 @@ export function stepBanana(was: Banana, dt: number): { banana: Banana; bonked: b
     }
 
     // The ground.
-    const ground = FLOOR - reachBelow(angle);
+    const ground = floor - reachBelow(angle);
     if (y >= ground) {
       y = ground;
       vx *= 0.7;
