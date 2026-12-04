@@ -397,6 +397,8 @@ export const protectLesson: Lesson = {
   learnerRunsPhases: true,
   // Turn 2's stalemate: with nothing to play, the learner passes the initiative back.
   tableButtons: ['pass-initiative'],
+  // The rings stay, but the table is never dimmed (Tim, 12/03).
+  dim: false,
   phaseRefusals: {
     back: 'A turn only moves forward.',
     skip: 'One phase at a time. Next is {next}.',

@@ -551,6 +551,12 @@ export interface Lesson {
    */
   tableButtons?: Array<'priority' | 'pass-initiative'>;
   /**
+   * `false`: BaboonyTim's rings never dim the rest of the table in this
+   * lesson, on any line (lesson 6: Tim, 12/03, "Please stop dimming the
+   * screen as often as you do on this lesson").
+   */
+  dim?: false;
+  /**
    * The learner moves the phase bar themselves on their own turns: the runner
    * no longer sets their phase (the opponent's is still set), and a `do` step
    * that expects `{ type: 'phase' }` opens that phase on the bar and no other.

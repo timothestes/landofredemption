@@ -956,6 +956,8 @@ describe('Protect lesson: branches and rewinds', () => {
     expect(over.actions[0]).toEqual({ type: 'concedeBattle', as: 'attacker' });
     // "Your init" is on the toolbar for this lesson.
     expect(lesson.tableButtons).toEqual(['pass-initiative']);
+    // And no line of this lesson dims the table (Tim, 12/03).
+    expect(lesson.dim).toBe(false);
   });
 });
 

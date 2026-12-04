@@ -122,11 +122,19 @@ describe('the lesson after this one', () => {
     expect(withNext).toContain('data-lesson-next-lesson="made-up-second"');
     expect(withNext).toContain('Next lesson: A second game');
 
-    // After the last lesson the one filled button is practice instead.
+    // After the last lesson the one filled button is Go home, back to /learn
+    // (Tim, 12/03: "It should be the biggest button, not practice with a
+    // starter deck"). Practice stays, as a quiet link.
     const last = endScreen(two, 'made-up-second');
     expect(last).not.toContain('data-lesson-next-lesson');
     expect(last).not.toContain('Next lesson');
+    expect(last).toMatch(/<a [^>]*href="\/learn"[^>]*>Go home/);
+    expect(last).toContain('data-lesson-go-home');
+    expect(last).toContain('data-lesson-primary="go-home"');
     expect(last).toContain('Practice with a starter deck');
+    // With a next lesson, that stays the big button and Go home is beside it.
+    expect(withNext).toContain('data-lesson-primary="next-lesson"');
+    expect(withNext).toContain('data-lesson-go-home');
   });
 
   // The end screen is kept short (the site owner, 2026-11-27): one way on,

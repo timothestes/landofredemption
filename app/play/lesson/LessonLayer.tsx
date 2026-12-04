@@ -906,7 +906,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           // The table stays bright while it is the learner's move: what they
           // choose from must not be dimmed (Tim, lesson 6). So does a line
           // that only shows them the cards they drew (Bubble.dim).
-          dim={status !== 'do' && tutor?.dim !== false}
+          dim={status !== 'do' && tutor?.dim !== false && lesson.dim !== false}
           bounds={ringsInWindow && windowRect ? windowRect : dimArea ?? null}
           zIndex={ringsInWindow ? TUTOR_BUBBLE_Z + 90 : undefined}
         />
