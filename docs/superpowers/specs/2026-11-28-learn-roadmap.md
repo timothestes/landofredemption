@@ -10,7 +10,7 @@ The plan for every lesson after the first two, agreed with Tim (site owner) on 2
 | Intermediate | 6 to 8 | Whole games with the guardrails loosening (Tim, 2026-11-27: "As more lessons are done, we'll turn off the guardrails more and more"). The learner chooses between moves; BaboonyTim reacts. |
 | Advanced | 9 to 13 | Short drills, not whole games (Tim, 2026-11-28). One battle or one situation, a few minutes each. |
 
-**Removal that isn't discard** (bounce, topdeck, underdeck, capture, convert) has no lesson of its own. Tim, 2026-11-28: "I think I'll introduce Removal that isn't discard throughout other lessons." The "Removal" line under each lesson below says where each kind first appears.
+**Removal that isn't discard** (bounce, topdeck, underdeck, capture, convert, banish) has no lesson of its own. Tim, 2026-11-28: "I think I'll introduce Removal that isn't discard throughout other lessons." The "Removal" line under each lesson below says where each kind first appears.
 
 **Protect and withdraw, never immune or ignore.** Tim, 2026-12-02: "DON'T USE IMMUNE OR IGNORE, just protect and withdraw." No Beginnings card and no lesson line says either word; `app/learn/lessons/__tests__/cards.test.ts` fails if one does. The two cards that did were reworded in the Forge that day: Sibbechai is "Protected from giants." and Egyptian Guards "Withdraw all gold Heroes in battle."
 
@@ -102,6 +102,16 @@ Cards: Gaza (gold Site), Ziklag (purple Site), Jonathan's Armorbearer (purple He
 
 ### 13. Building a deck (Advanced)
 Putting together a first deck to play other people. Not a table game: it hands off to the deck builder (`/decklist/card-search`) and the Deck Building Rules (`DOCS.deckBuildingRules` in `lib/resources.ts`). Beginnings cards are not in the card catalog, so this lesson has to use real cards or starter decks. Shape still open.
+
+## Concepts to be sure to cover
+
+Asked for by Tim on 2026-12-04. Check this list when scoping a lesson.
+
+| Concept | Where it stands |
+|---|---|
+| Hand advantage | Not placed in a lesson yet. |
+| Banish | Not placed in a lesson yet. Removal that isn't discard, so it goes inside another lesson. The set has no card that banishes (checked 2026-12-04). |
+| Toss | Lesson 11. Card: Turned Against Themselves. |
 
 ## Cards the set still lacks after batch five
 
