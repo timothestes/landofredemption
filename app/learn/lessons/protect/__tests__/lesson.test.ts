@@ -285,7 +285,7 @@ describe('Protect lesson: the steps', () => {
     expect(lesson.learnerRunsPhases).toBe(true);
     expect(lesson.phaseRefusals).toEqual({
       back: 'A turn only moves forward.',
-      skip: 'One phase at a time. Next is {next}.',
+      skip: 'Battle comes before Discard. Go on to Battle.',
       notNow: 'Finish the battle first.',
     });
   });

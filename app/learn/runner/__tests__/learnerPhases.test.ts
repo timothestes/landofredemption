@@ -70,9 +70,24 @@ describe('a lesson where the learner runs their phases', () => {
     expect(out.status).toBe('do');
   });
 
-  it('opens only the phase the step expects', () => {
+  // Tim, 12/03: "allow jumping straight to battle please. Don't need to do
+  // One phase at a time". The bar opens the phase the step expects and every
+  // phase after it up to Battle; Discard still waits for the battle.
+  it('opens the phase the step expects and every one after it, up to Battle', () => {
     const out = first(toy());
-    expect(out.gate.phases).toEqual(['upkeep']);
+    expect(out.gate.phases).toEqual(['upkeep', 'preparation', 'battle']);
+  });
+
+  it('a jump past the phase a step expects meets it, and the steps for the phases jumped over', async () => {
+    const l = toy();
+    const model = createTableModel(l);
+    const out = first(l);
+    expect(out.stepId).toBe('to-upkeep');
+    await model.setPhase('battle');
+    const after = runLesson(l, out.progress, model.snapshot());
+    // to-upkeep is met by Battle, and so is to-preparation: the lesson ends.
+    const end = runLesson(l, after.progress, model.snapshot());
+    expect([after.stepId, end.stepId]).toContain('done');
   });
 
   it("runner still sets the opponent's phase", () => {

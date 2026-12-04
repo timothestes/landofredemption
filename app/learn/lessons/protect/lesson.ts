@@ -401,7 +401,8 @@ export const protectLesson: Lesson = {
   dim: false,
   phaseRefusals: {
     back: 'A turn only moves forward.',
-    skip: 'One phase at a time. Next is {next}.',
+    // Jumps straight to Battle are fine (Tim, 12/03); only Discard waits.
+    skip: 'Battle comes before Discard. Go on to Battle.',
     notNow: 'Finish the battle first.',
   },
 

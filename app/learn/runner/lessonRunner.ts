@@ -410,7 +410,11 @@ export function isMet(expectation: Expectation, table: TableSnapshot, cards: Car
       return !!c && c.zone === 'battle' && battleSide(c, table) === expectation.side;
     }
     case 'phase':
-      return table.phase === expectation.phase;
+      // Where the learner runs their own phases they may jump ahead, which
+      // meets a step for a phase jumped over. The opponent's are set exactly.
+      return lesson.learnerRunsPhases && table.turnSeat === lesson.learnerSeat
+        ? phaseAtOrAfter(table.phase, expectation.phase)
+        : table.phase === expectation.phase;
     case 'turn':
       return table.turnSeat === expectation.seat;
     case 'battle':
@@ -1054,9 +1058,10 @@ function buildGate(lesson: Lesson, step: DoStep, cards: CardIndex): LessonGate {
   }
   const gate: LessonGate = { moves, controls: [...(step.allow.controls ?? [])], menus, notes };
   if (search) gate.search = search;
-  // The phase the step expects is the one phase the bar may go to.
+  // The phase the step expects, and any after it up to Battle: the learner
+  // may jump straight to Battle (Tim, 12/03). Discard waits for the battle.
   const phase = step.expect.find((e) => e.type === 'phase');
-  if (lesson.learnerRunsPhases && phase?.type === 'phase') gate.phases = [phase.phase];
+  if (lesson.learnerRunsPhases && phase?.type === 'phase') gate.phases = phasesFrom(phase.phase);
   if (step.allow.souls) {
     gate.souls = step.allow.souls.flatMap((ref) => {
       const c = cards.get(refKey(ref.seat, ref.name));
@@ -1096,6 +1101,18 @@ const PHASE_LABELS: Record<Phase, string> = {
   discard: 'Discard',
 };
 const PHASE_ORDER: Phase[] = ['draw', 'upkeep', 'preparation', 'battle', 'discard'];
+
+/** `phase` and every phase after it, up to Battle (or `phase` alone when it comes after Battle). */
+function phasesFrom(phase: Phase): Phase[] {
+  const from = PHASE_ORDER.indexOf(phase);
+  return PHASE_ORDER.slice(from, Math.max(from, PHASE_ORDER.indexOf('battle')) + 1);
+}
+
+/** Whether the table's phase is `phase` or one after it in the turn. */
+function phaseAtOrAfter(current: string, phase: Phase): boolean {
+  const now = PHASE_ORDER.indexOf(current as Phase);
+  return now >= 0 && now >= PHASE_ORDER.indexOf(phase);
+}
 
 /** The label of the phase after the table's, for a refusal's `{next}`. After Discard comes End Turn. */
 function nextPhaseLabel(phase: string): string {

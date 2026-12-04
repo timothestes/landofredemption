@@ -1006,10 +1006,12 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     return { model, out, said };
   }
 
-  it('opens the phase bar one phase at a time, and says why a wrong phase is refused', async () => {
+  // Tim, 12/03: "allow jumping straight to battle please". Any phase up to
+  // Battle is open; only Discard waits for the battle.
+  it('opens the phase bar up to Battle, and says why a wrong phase is refused', async () => {
     const upkeep = await reachedAt('t1-upkeep');
-    expect(upkeep.out.gate.phases).toEqual(['upkeep']);
-    expect(upkeep.said(undefined, 'phase-skip')).toBe('One phase at a time. Next is Upkeep.');
+    expect(upkeep.out.gate.phases).toEqual(['upkeep', 'preparation', 'battle']);
+    expect(upkeep.said(undefined, 'phase-skip')).toBe('Battle comes before Discard. Go on to Battle.');
     const preparation = await reachedAt('t1-preparation');
     expect(preparation.said(undefined, 'phase-back')).toBe('A turn only moves forward.');
     const enhance = await reachedAt('t1-enhance');
@@ -1018,10 +1020,19 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     // Turn 3 and turn 5 the same way, with nothing pointing at the bar.
     for (const id of ['t3-upkeep', 't5-upkeep']) {
       const turn = await reachedAt(id);
-      expect(turn.out.gate.phases, id).toEqual(['upkeep']);
+      expect(turn.out.gate.phases, id).toEqual(['upkeep', 'preparation', 'battle']);
       expect(turn.out.highlight, id).toBeNull();
-      expect(turn.said(undefined, 'phase-skip'), id).toBe('One phase at a time. Next is Upkeep.');
+      expect(turn.said(undefined, 'phase-skip'), id).toBe('Battle comes before Discard. Go on to Battle.');
     }
+  });
+
+  // A jump from Draw straight to Battle passes the phase steps jumped over,
+  // on the learner's own turns.
+  it('lets the learner jump straight to Battle on turn 3', async () => {
+    const turn = await reachedAt('t3-upkeep');
+    await turn.model.setPhase('battle');
+    const after = await playLesson(lesson, turn.model, { start: turn.out.progress, choose: chooseFrom(chooseFor(MAIN), 't3-attack') });
+    expect(after.out.status).toBe('complete');
   });
 
   // The phase bar tried on a step that expects no phase move, judged by the
