@@ -1532,7 +1532,7 @@ export const protectLesson: Lesson = {
       kind: 'opponent',
       route: { branch: 't5-target', id: 'shields' },
       abilityEffect: true,
-      bubble: tim('happy', 'The Ark Is Taken is negated, so its discard never happened. Shields of Gold is back: 13 / 11 against 9 / 10.', atTotals, shields),
+      bubble: tim('happy', 'The Ark Is Taken is negated, so its discard never happened. Shields of Gold is back: 13 / 11 against 9 / 13.', atTotals, shields),
       actions: [
         { type: 'setNote', card: ark, text: 'Negated' },
         { type: 'moveCard', card: shields, to: myBattleSide },

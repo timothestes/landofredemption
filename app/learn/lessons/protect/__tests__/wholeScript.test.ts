@@ -584,7 +584,7 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(at(model, mine(usesStones(plan) ? 'Five Smooth Stones' : 'Shields of Gold')).zone).toBe('discard');
         expect(checks.initiative()).toEqual(losing(LEARNER));
         // "Abishai's 8 / 8 again, and losing."
-        if (!usesStones(plan)) expect(totals(model)).toBe('8/8 v 9/10');
+        if (!usesStones(plan)) expect(totals(model)).toBe('8/8 v 9/13');
       }
       if (id === 't5-stones-again') {
         // "Five Smooth Stones comes back": in battle again, their card stamped.
@@ -592,10 +592,10 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(at(model, theirs(ARK)).note).toBe('Negated');
       }
       if (id === 't5-shields-pass') {
-        // "Shields of Gold is back: 13 / 11 against 9 / 10", and "They still hold Make Bricks".
+        // "Shields of Gold is back: 13 / 11 against 9 / 13", and "They still hold Make Bricks".
         expect(at(model, mine('Shields of Gold')).zone).toBe('battle');
         expect(at(model, theirs(ARK)).note).toBe('Negated');
-        expect(totals(model)).toBe('13/11 v 9/10');
+        expect(totals(model)).toBe('13/11 v 9/13');
         expect(checks.initiative()).toEqual(losing(OPPONENT));
         expect(held(model, OPPONENT, 'EE')).toEqual(['Make Bricks']);
       }
@@ -608,7 +608,7 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
           expect(at(model, theirs(ARK)).note).toBe('Negated');
         } else {
           // Abishai with Shields of Gold and Jonathan's Arrows, 13 / 11, beats their 9 / 10.
-          expect(totals(model)).toBe('13/11 v 9/10');
+          expect(totals(model)).toBe('13/11 v 9/13');
           expect(checks.initiative()).toEqual(losing(OPPONENT));
         }
       }

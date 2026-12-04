@@ -2048,7 +2048,7 @@
     "type": "EE",
     "brigade": "Black",
     "strength": "0",
-    "toughness": "0",
+    "toughness": "3",
     "class": "",
     "identifier": "",
     "specialAbility": "Negate and discard a Good Enhancement.",

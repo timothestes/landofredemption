@@ -1856,7 +1856,7 @@
     "source": { "imgFile": "027-Captured-Ark", "crop": { "x": 50, "y": 80, "w": 252, "h": 230 }, "whole": { "x": 8, "y": 47, "w": 298, "h": 272 }, "keyline": false },
     "data": {
       "name": "The Ark Is Taken", "cardType": ["EE"], "alignment": "Evil", "brigades": ["Black"],
-      "strength": 0, "toughness": 0, "reference": "I Samuel 5:1",
+      "strength": 0, "toughness": 3, "reference": "I Samuel 5:1",
       "scripture": "And the Philistines took the ark of God, and brought it from Eben-ezer unto Ashdod.",
       "rawText": "Negate and discard a Good Enhancement.",
       "artistCredit": "Lars Justinen / GoodSalt.com"

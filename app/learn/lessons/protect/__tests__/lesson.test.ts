@@ -156,10 +156,10 @@ describe('Protect lesson: its cards', () => {
     expect(card('Philistine Charioteers').type).toBe('Evil Character');
     // Christian Martyr is an evil Dominant: harm, which Bravery would stop.
     expect(card('Christian Martyr')).toMatchObject({ type: 'Dominant', alignment: 'Evil' });
-    // Turn 5's negate war. Their 0 / 0 keeps their totals 9 / 10 through it.
+    // Turn 5's negate war. Their 0 / 3 (Tim, 12/03) still lets the numbers way win after it: 13 against 13.
     // Jonathan's Arrows at 3 / 1 can't win the battle before it: on Abishai
     // it is 11 / 9 against 9 / 10, both defeated; on a 6 / 6 it is short.
-    expect(THE_ARK_IS_TAKEN).toMatchObject({ type: 'EE', brigade: 'Black', strength: '0', toughness: '0' });
+    expect(THE_ARK_IS_TAKEN).toMatchObject({ type: 'EE', brigade: 'Black', strength: '0', toughness: '3' });
     expect(JONATHANS_ARROWS).toMatchObject({ type: 'GE', brigade: 'Purple', strength: '3', toughness: '1' });
   });
 
@@ -850,7 +850,7 @@ describe('Protect lesson: branches and rewinds', () => {
     expect(text('t5-stones-negate')).toBe(`Jonathan's Arrows ${GOOD} says: Negate an Evil Enhancement. Play it to negate The Ark Is Taken.`);
     expect(text('t5-stones-back')).toBe('The Ark Is Taken is negated, so its negate never happened. Five Smooth Stones comes back, and its discard goes on.');
     expect(text('t5-stones-again')).toBe('Five Smooth Stones is discarding their last character again. Special Initiative again, but they have nothing left.');
-    expect(text('t5-shields-back')).toBe('The Ark Is Taken is negated, so its discard never happened. Shields of Gold is back: 13 / 11 against 9 / 10.');
+    expect(text('t5-shields-back')).toBe('The Ark Is Taken is negated, so its discard never happened. Shields of Gold is back: 13 / 11 against 9 / 13.');
     expect(text('t5-shields-pass')).toBe("They've no other evil enhancement that matches their black Charioteers, so they pass.");
   });
 
