@@ -1920,6 +1920,26 @@
     "number": ""
   },
   {
+    "key": "sling",
+    "name": "Sling",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/sling.jpg",
+    "officialSet": "Beginnings",
+    "type": "GE",
+    "brigade": "Good Gold/Purple",
+    "strength": "4",
+    "toughness": "2",
+    "class": "Warrior",
+    "identifier": "",
+    "specialAbility": "Negate and discard an Evil Enhancement.",
+    "rarity": "",
+    "reference": "Judges 20:16",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Jamison Services, Inc.",
+    "number": ""
+  },
+  {
     "key": "sold-into-egypt",
     "name": "Sold into Egypt",
     "set": "Lesson",
