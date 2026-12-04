@@ -137,4 +137,6 @@ export const CARD_NAMES = {
   // Turn 5's negate war: theirs negates and discards a good enhancement, ours negates theirs.
   THE_ARK_IS_TAKEN: 'The Ark Is Taken',
   JONATHANS_ARROWS: "Jonathan's Arrows",
+  // Gold and purple, so it answers The Ark Is Taken on Gideon or a purple Hero.
+  SLING: 'Sling',
 } as const;

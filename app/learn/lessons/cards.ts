@@ -205,6 +205,7 @@ export const ISHBIBENOBS_SWORD = card(N.ISHBIBENOBS_SWORD);
 // Turn 5's negate war: their black negate-and-discard, and our purple negate.
 export const THE_ARK_IS_TAKEN = card(N.THE_ARK_IS_TAKEN);
 export const JONATHANS_ARROWS = card(N.JONATHANS_ARROWS);
+export const SLING = card(N.SLING);
 
 /** Every teaching card in the generated file, whichever lessons use it, once each. One image per entry. */
 export const ALL_LESSON_CARDS: LessonCard[] = [...BY_KEY.values()];

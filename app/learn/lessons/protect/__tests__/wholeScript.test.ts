@@ -7,8 +7,8 @@
 //   - turn 3: Bravery of David first, or Royal Parade first (the trap: Make
 //     Bricks takes the Hero, and the table goes back), with either Hero;
 //   - turn 4: Herod Archelaus, Herod Agrippa, either gray blocker, or none;
-//   - turn 5: Five Smooth Stones, or Shields of Gold, with Abishai or a 6 / 6,
-//     and the nudge when a 6 / 6 with Shields is still short.
+//   - turn 5: Joab or Sibbechai with Five Smooth Stones, or Gideon (from the
+//     hand or the territory) with Strength, then Sling in the negate war.
 // This is the test that catches a deck order that does not match the steps,
 // and a line of BaboonyTim's that the table does not bear out.
 
@@ -39,6 +39,9 @@ const numbers = (seat: Seat, name: string) => {
   const c = lesson.seats[seat].deck.find((d) => d.name === name)!;
   return { strength: Number(c.strength), toughness: Number(c.toughness) };
 };
+
+/** A learner's card's brigades, from the lesson's own card data: Sling is "Good Gold/Purple". */
+const brigadesOf = (name: string) => lesson.seats[LEARNER].deck.find((d) => d.name === name)!.brigade.split('/');
 
 /** Each side's numbers added up, as the foot of the battle zone shows them: the learner's, then the opponent's. */
 function totals(model: TableModel): string {
@@ -87,7 +90,6 @@ const OPPONENT_DECK_LEFT = ['Christian Martyr', 'Joshua', 'Zipporah'];
 type Hero = 'Joab' | 'Sibbechai';
 type Block2 = 'big' | 'small' | 'none';
 type Block4 = 'archelaus' | 'agrippa' | 'big' | 'small' | 'none';
-type How = 'stones-abishai' | 'stones-six' | 'shields-abishai';
 
 interface Plan {
   name: string;
@@ -101,31 +103,28 @@ interface Plan {
   /** Royal Parade first at turn 3's enhancement choice: the trap. */
   trap?: true;
   t4: Block4;
-  /** Turn 5's attacker, and whether Abishai goes in the territory in Preparation. */
-  t5: Hero | 'Abishai';
-  abishaiDown?: true;
-  how: How;
-  /** A 6 / 6 plays Shields of Gold first, and is still short. */
-  short?: true;
+  /** Turn 5's attacker, and whether Gideon goes in the territory in Preparation. Gideon plays Strength; Joab or Sibbechai, Five Smooth Stones. */
+  t5: Hero | 'Gideon';
+  gideonDown?: true;
 }
 
-const MAIN: Plan = { name: 'the main route', t1: 'Joab', t1FromHand: true, t2: 'big', t3: 'Joab', t4: 'archelaus', t5: 'Abishai', how: 'stones-abishai' };
+const MAIN: Plan = { name: 'the main route', t1: 'Joab', t1FromHand: true, t2: 'big', t3: 'Joab', t4: 'archelaus', t5: 'Gideon' };
 
 const PLANS: Plan[] = [
-  { ...MAIN, name: 'the main route: Joab, Loyalty, the big blocker, Bravery first, Archelaus, Abishai with Five Smooth Stones' },
+  { ...MAIN, name: 'the main route: Joab, Loyalty, the big blocker, Bravery first, Archelaus, Gideon with Strength' },
   {
-    name: "the catch and the trap: Sibbechai, Royal Parade first twice, the small blocker, then Prison Keepers on turn 4, and Joab short with Shields",
-    t1: 'Sibbechai', catch: true, t2: 'small', t3: 'Sibbechai', trap: true, t4: 'big', t5: 'Joab', how: 'stones-six', short: true,
+    name: 'the catch and the trap: Sibbechai, Royal Parade first twice, the small blocker, then Prison Keepers on turn 4, and Joab with Five Smooth Stones',
+    t1: 'Sibbechai', catch: true, t2: 'small', t3: 'Sibbechai', trap: true, t4: 'big', t5: 'Joab',
   },
   {
-    name: 'no block on turn 2, the small blocker on turn 4, and Abishai from the territory with Shields of Gold',
-    t1: 'Joab', t2: 'none', t3: 'Joab', t4: 'small', t5: 'Abishai', abishaiDown: true, how: 'shields-abishai',
+    name: 'no block on turn 2, the small blocker on turn 4, and Gideon from the territory with Strength',
+    t1: 'Joab', t2: 'none', t3: 'Joab', t4: 'small', t5: 'Gideon', gideonDown: true,
   },
   { ...MAIN, name: 'the trap with Joab, then the main route', trap: true },
-  { ...MAIN, name: 'Herod Agrippa on turn 4, and Joab with Five Smooth Stones', t4: 'agrippa', t5: 'Joab', how: 'stones-six' },
+  { ...MAIN, name: 'Herod Agrippa on turn 4, and Joab with Five Smooth Stones', t4: 'agrippa', t5: 'Joab' },
   { ...MAIN, name: 'Prison Keepers from the territory on turn 4', t4: 'big' },
-  { ...MAIN, name: 'Roman Spearman on turn 4, and Abishai with Shields of Gold', t4: 'small', how: 'shields-abishai' },
-  { ...MAIN, name: 'no block on turn 4, and Sibbechai with Five Smooth Stones, Abishai kept in the territory', t4: 'none', t5: 'Sibbechai', abishaiDown: true, how: 'stones-six' },
+  { ...MAIN, name: 'Roman Spearman on turn 4, and Sibbechai with Five Smooth Stones, Gideon kept in the territory', t4: 'small', t5: 'Sibbechai', gideonDown: true },
+  { ...MAIN, name: 'no block on turn 4, and Sibbechai with Five Smooth Stones', t4: 'none', t5: 'Sibbechai' },
 ];
 
 /** What the test learner picks at each choice, by step id. */
@@ -143,10 +142,9 @@ function chooseFor(p: Plan): Record<string, LearnerChoice> {
       : p.t4 === 'big' ? { card: mine('Prison Keepers'), to: myBattle }
         : p.t4 === 'small' ? { card: mine('Roman Spearman'), to: myBattle }
           : { control: 'battle-lost' };
-  // Left alone, the test learner puts Abishai in the territory first.
-  if (!p.abishaiDown) c['t5-to-battle'] = { control: 'phase-bar' };
+  // Left alone, the test learner puts Gideon in the territory first.
+  if (!p.gideonDown) c['t5-to-battle'] = { control: 'phase-bar' };
   c['t5-attack'] = { card: mine(p.t5), to: myBattle };
-  c['t5-goal'] = { card: mine(p.how === 'stones-abishai' || (p.how === 'stones-six' && !p.short) ? 'Five Smooth Stones' : 'Shields of Gold'), to: myBattle };
   return c;
 }
 
@@ -184,18 +182,13 @@ const T4_ROUTES: Record<Block4, string[]> = {
   small: ['t4-small-discard', 't4-small-lost', 't4-small-soul', 't4-small-held'],
   none: ['t4-none-soul', 't4-none-held'],
 };
-const T5 = ['t5-start', 't5-upkeep', 't5-preparation', 't5-to-battle', 't5-attack', 't5-block', 't5-numbers', 't5-harm', 't5-goal'];
-// The negate war, each way: their card, ours, and the way finishing.
-const STONES = ['t5-stones-war', 't5-stones-negated', 't5-stones-negate', 't5-stones-back', 't5-stones-again', 't5-stones-discard', 't5-sword'];
-const SHIELDS = ['t5-shields-war', 't5-shields-discarded', 't5-shields-negate', 't5-shields-back'];
-const HOW: Record<How, string[]> = {
-  'stones-abishai': ['t5-how-stones-abishai'],
-  'stones-six': ['t5-how-stones-six'],
-  'shields-abishai': ['t5-shields-pass', 't5-how-shields-abishai'],
-};
+const T5 = ['t5-start', 't5-upkeep', 't5-preparation', 't5-to-battle', 't5-attack', 't5-block', 't5-numbers', 't5-harm'];
+// The negate war, each way: the enhancement, their card, Sling, and the way finishing.
+const STONES = ['t5-goal-purple', 't5-stones-war', 't5-stones-negated', 't5-stones-negate', 't5-stones-back', 't5-stones-again', 't5-stones-discard', 't5-sword', 't5-how-stones'];
+const STRENGTH = ['t5-goal-gideon', 't5-strength-war', 't5-strength-discarded', 't5-strength-negate', 't5-strength-back', 't5-strength-pass', 't5-how-strength'];
 const T5_END = ['t5-win', 't5-soul', 't5-son-of-god', 't5-rescue', 't5-son-discarded', 'outro', 'done'];
 
-const usesStones = (p: Plan) => p.how !== 'shields-abishai';
+const usesStones = (p: Plan) => p.t5 !== 'Gideon';
 
 function stepsFor(p: Plan): string[] {
   return [
@@ -203,7 +196,7 @@ function stepsFor(p: Plan): string[] {
     ...T2, ...T2_ROUTES[p.t2], 't2-end',
     ...T3, ...(p.trap ? trapSteps(p.t3.toLowerCase()) : []), ...t3End(p),
     ...T4, ...T4_ROUTES[p.t4], 't4-end',
-    ...T5, ...(p.short ? ['t5-short'] : []), ...(usesStones(p) ? STONES : SHIELDS), ...HOW[p.how], ...T5_END,
+    ...T5, ...(usesStones(p) ? STONES : STRENGTH), ...T5_END,
   ];
 }
 
@@ -218,9 +211,7 @@ function routesFor(p: Plan): Record<string, string> {
     't3-finish': 'parade',
     't3-seen': p.trap ? 'saw-bricks' : 'main',
     't4-block': p.t4,
-    't5-nudge': p.short ? 'short' : 'main',
-    't5-target': usesStones(p) ? 'stones' : 'shields',
-    't5-how': p.how,
+    't5-hero': usesStones(p) ? 'purple' : 'gideon',
   };
 }
 
@@ -236,11 +227,10 @@ function handsFor(p: Plan): Record<string, [number, number]> {
   // A blocker from the hand; Prison Keepers block from the territory after holding Caleb.
   const blockedFromHand = p.t4 === 'none' || (p.t4 === 'big' && p.t2 === 'big') ? 0 : 1;
   const t4 = t3 - blockedFromHand;
-  // Turn 5 draws three. Abishai leaves the hand if he attacks or goes down;
-  // one enhancement is played, or two when short; then Son of God.
-  const abishaiOut = p.t5 === 'Abishai' || p.abishaiDown ? 1 : 0;
-  // Jonathan's Arrows is played in the negate war, on every route.
-  const end = t4 + 3 - abishaiOut - (p.short ? 2 : 1) - 1 - 1;
+  // Turn 5 draws three. Gideon leaves the hand if he attacks or goes down;
+  // one enhancement is played, Sling in the negate war, then Son of God.
+  const gideonOut = p.t5 === 'Gideon' || p.gideonDown ? 1 : 0;
+  const end = t4 + 3 - gideonOut - 1 - 1 - 1;
   // Hands Held Up is played on turn 4 against Agrippa and the big blocker.
   const theirs4 = p.t4 === 'agrippa' || p.t4 === 'big' ? 5 : 6;
   return { t1: [t1, 7], t2: [t2, 7], t3: [t3, 6], t4: [t4, theirs4], end: [end, theirs4 - 1] };
@@ -282,7 +272,7 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
   let afterCatch: Played['afterCatch'] = null;
   let afterTrap: Played['afterTrap'] = null;
   const hero3 = mine(plan.t3);
-  const attacker5 = plan.t5 === 'Abishai' ? numbers(LEARNER, 'Abishai') : numbers(LEARNER, 'Joab');
+  const attacker5 = numbers(LEARNER, plan.t5);
 
   const result = await playLesson(lesson, model, {
     choose: chooseFor(plan),
@@ -351,7 +341,10 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(hand(model, OPPONENT)).toHaveLength(8);
         expect(namesIn(model, 'land-of-bondage', LEARNER)).toEqual([PRISONER, CAPTIVE]);
         expect(namesIn(model, 'land-of-bondage', OPPONENT)).toEqual([LOST_BOY]);
-        expect(held(model, LEARNER, 'GE')).toEqual(['Loyalty of Jonathan', 'Royal Parade', 'Shields of Gold']);
+        expect(held(model, LEARNER, 'GE')).toEqual(['Loyalty of Jonathan', 'Royal Parade', 'Strength']);
+        // Strength is gold, and no Hero the learner holds is, until Gideon on turn 5.
+        expect(lesson.seats[LEARNER].deck.find((d) => d.name === 'Strength')!.brigade).toBe('Good Gold');
+        for (const c of hand(model, LEARNER).filter((c) => c.def.type === 'Hero')) expect(brigadesOf(c.def.name), c.def.name).not.toContain('Good Gold');
         expect(held(model, LEARNER, 'Evil Character')).toEqual(['Prison Keepers', 'Roman Spearman']);
         // Turn 1: Pharaoh is their only Evil Character, and they hold no evil enhancement.
         expect(held(model, OPPONENT, 'Evil Character')).toEqual([PHARAOH]);
@@ -564,66 +557,67 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(totals(model)).toBe(`${attacker5.strength}/${attacker5.toughness} v 9/10`);
         expect(checks.initiative()).toEqual(losing(LEARNER));
       }
-      if (id === 't5-short') {
-        // A 6 / 6 with Shields of Gold: still short.
-        expect(totals(model)).toBe('8/8 v 9/10');
-        expect(checks.initiative()).toEqual(losing(LEARNER));
-      }
       // The negate war. Their card comes in Special Initiative (Stones) or
-      // with the initiative (Shields); ours undoes it, and the card it took comes back.
+      // with the initiative (Strength); Sling undoes it and discards it, and
+      // the card it took comes back.
       if (id === 't5-stones-war') {
         expect(at(model, mine('Five Smooth Stones')).zone).toBe('battle');
         expect(at(model, theirs('Philistine Charioteers')).zone).toBe('battle');
         expect(at(model, theirs(ARK)).zone).toBe('hand');
       }
-      if (id === 't5-shields-war') {
-        // "Abishai's winning, so the initiative is theirs."
+      if (id === 't5-strength-war') {
+        // "Gideon's winning, so the initiative is theirs."
         expect(totals(model)).toBe('10/10 v 9/10');
         expect(checks.initiative()).toEqual(losing(OPPONENT));
         expect(at(model, theirs(ARK)).zone).toBe('hand');
       }
-      if (id === 't5-stones-negate' || id === 't5-shields-negate') {
+      if (id === 't5-stones-negate' || id === 't5-strength-negate') {
         // Their card in battle, the one it took in the learner's discard pile, and the learner losing.
         expect(at(model, theirs(ARK)).zone).toBe('battle');
-        expect(at(model, mine(usesStones(plan) ? 'Five Smooth Stones' : 'Shields of Gold')).zone).toBe('discard');
+        expect(at(model, mine(usesStones(plan) ? 'Five Smooth Stones' : 'Strength')).zone).toBe('discard');
         expect(checks.initiative()).toEqual(losing(LEARNER));
-        // "Abishai's 8 / 8 again, and losing."
-        if (!usesStones(plan)) expect(totals(model)).toBe('8/8 v 9/13');
+        // "Gideon's 6 / 6 again, and losing."
+        if (!usesStones(plan)) expect(totals(model)).toBe('6/6 v 9/13');
       }
       if (id === 't5-stones-again') {
-        // "Five Smooth Stones comes back": in battle again, their card stamped.
+        // "Five Smooth Stones comes back", and Sling discarded their card.
         expect(at(model, mine('Five Smooth Stones')).zone).toBe('battle');
-        expect(at(model, theirs(ARK)).note).toBe('Negated');
+        expect(at(model, theirs(ARK)).zone).toBe('discard');
       }
-      if (id === 't5-shields-pass') {
-        // "Shields of Gold is back: 13 / 11 against 9 / 13", and "They still hold Make Bricks".
-        expect(at(model, mine('Shields of Gold')).zone).toBe('battle');
-        expect(at(model, theirs(ARK)).note).toBe('Negated');
-        expect(totals(model)).toBe('13/11 v 9/13');
+      if (id === 't5-strength-pass') {
+        // "Strength comes back: 14 / 12 against 9 / 10", and they've nothing that matches the Charioteers.
+        expect(at(model, mine('Strength')).zone).toBe('battle');
+        expect(at(model, theirs(ARK)).zone).toBe('discard');
+        expect(totals(model)).toBe('14/12 v 9/10');
         expect(checks.initiative()).toEqual(losing(OPPONENT));
         expect(held(model, OPPONENT, 'EE')).toEqual(['Make Bricks']);
       }
       if (id === 't5-win') {
+        // Every good enhancement in battle matches its Hero's brigade; Sling is gold and purple.
+        const mineInBattle = model.cards().filter((c) => c.zone === 'battle' && c.ownerSeat === LEARNER);
+        const heroes = mineInBattle.filter((c) => c.def.type === 'Hero');
+        expect(heroes.map((c) => c.def.name)).toEqual([plan.t5]);
+        for (const c of mineInBattle.filter((c) => c.def.type === 'GE')) {
+          expect(brigadesOf(c.def.name).some((b) => brigadesOf(plan.t5).includes(b)), c.def.name).toBe(true);
+        }
         if (usesStones(plan)) {
-          // The Charioteers and their Sword are gone: nothing is left to block.
-          // Their negated card stays until the battle ends (p. 94).
-          expect(namesIn(model, 'discard', OPPONENT)).toEqual(expect.arrayContaining(['Philistine Charioteers', SWORD]));
-          expect(model.cards().filter((c) => c.zone === 'battle' && c.ownerSeat === OPPONENT).map((c) => c.def.name)).toEqual([ARK]);
-          expect(at(model, theirs(ARK)).note).toBe('Negated');
+          // The Charioteers, their Sword and their card are gone: nothing of theirs is left in battle.
+          expect(namesIn(model, 'discard', OPPONENT)).toEqual(expect.arrayContaining(['Philistine Charioteers', SWORD, ARK]));
+          expect(model.cards().filter((c) => c.zone === 'battle' && c.ownerSeat === OPPONENT).map((c) => c.def.name)).toEqual([]);
         } else {
-          // Abishai with Shields of Gold and Jonathan's Arrows, 13 / 11, beats their 9 / 10.
-          expect(totals(model)).toBe('13/11 v 9/13');
+          // Gideon with Strength and Sling, 14 / 12, beats their 9 / 10.
+          expect(totals(model)).toBe('14/12 v 9/10');
           expect(checks.initiative()).toEqual(losing(OPPONENT));
         }
       }
       if (id === 't5-son-of-god') {
         expect(soulsRedeemed(model.snapshot(), LEARNER)).toBe(3);
         expect(model.snapshot().phase).toBe('discard');
-        // On every route, Shields of Gold's included, the Charioteers and
-        // their Sword end in their discard pile, the Sword on nothing.
+        // On every route, Strength's included, the Charioteers and their
+        // Sword end in their discard pile, the Sword on nothing.
         expect(namesIn(model, 'discard', OPPONENT)).toEqual(expect.arrayContaining(['Philistine Charioteers', SWORD]));
         expect(at(model, theirs(SWORD))).toMatchObject({ zone: 'discard', ownerSeat: OPPONENT, attachedTo: '' });
-        // Their negated card goes with the battle too, on both ways.
+        // Sling discarded their card, on both ways.
         expect(at(model, theirs(ARK)).zone).toBe('discard');
       }
       if (id === 'done') hands.set('end', handsNow());
@@ -685,8 +679,8 @@ describe('Protect lesson: the whole script', () => {
         ...(plan.t2 === 'big' && plan.t4 !== 'big' ? ['Prison Keepers'] : []),
         ...(plan.t4 === 'archelaus' ? ['Herod Archelaus'] : []),
       ];
-      const abishaiHome = plan.t5 === 'Abishai' || plan.abishaiDown ? ['Abishai'] : [];
-      expect(territory).toEqual(['Joab', 'Sibbechai', ...abishaiHome, ...blockersHome].sort());
+      const gideonHome = plan.t5 === 'Gideon' || plan.gideonDown ? ['Gideon'] : [];
+      expect(territory).toEqual(['Joab', 'Sibbechai', ...gideonHome, ...blockersHome].sort());
 
       // After the catch: only Royal Parade went back, and the battle stayed open.
       if (plan.catch) expect(afterCatch).toEqual({ royalParade: 'hand', battle: 'active', inBattle: [PHARAOH, plan.t1].sort() });
@@ -697,7 +691,7 @@ describe('Protect lesson: the whole script', () => {
         expect(afterTrap).toEqual({
           hero: 'battle', royalParade: 'hand', makeBricks: 'hand', battle: 'active',
           inBattle: ['Egyptian Charioteers', plan.t3].sort(),
-          deck: ['Abishai', 'Five Smooth Stones', "Jonathan's Arrows", ...LEARNER_DECK_LEFT],
+          deck: ['Gideon', 'Five Smooth Stones', 'Sling', ...LEARNER_DECK_LEFT],
         });
       } else {
         expect(afterTrap).toBeNull();
@@ -727,9 +721,7 @@ describe('Protect lesson: the whole script', () => {
       't3-finish': ['parade'],
       't3-seen': ['main', 'saw-bricks'],
       't4-block': ['agrippa', 'archelaus', 'big', 'none', 'small'],
-      't5-nudge': ['main', 'short'],
-      't5-target': ['shields', 'stones'],
-      't5-how': ['shields-abishai', 'stones-abishai', 'stones-six'],
+      't5-hero': ['gideon', 'purple'],
     });
   });
 
@@ -818,7 +810,7 @@ describe('Protect lesson: the whole script', () => {
       't5-preparation': 'upkeep',
       't5-to-battle': 'preparation',
       't5-attack': 'battle',
-      't5-goal': 'battle',
+      't5-goal-gideon': 'battle',
       // The soul given up moves the table on to Discard; Son of God works in any phase.
       't5-son-of-god': 'discard',
     };
@@ -998,14 +990,14 @@ describe('Protect lesson: mutual destruction on turn 3', () => {
 
 describe('Protect lesson: a reload in the negate war', () => {
   // The saved position keeps turn 5's route, so the war finishes the way it began.
-  for (const plan of [MAIN, PLANS[6]]) {
-    it(`finishes after a reload at our negate: ${plan.how}`, async () => {
+  for (const plan of [MAIN, PLANS[4]]) {
+    it(`finishes after a reload at our negate: ${usesStones(plan) ? 'Five Smooth Stones' : 'Strength'}`, async () => {
       const checks = withBattleChecks(lesson, createTableModel(lesson), PROTECTED);
-      const negateAt = usesStones(plan) ? 't5-stones-negate' : 't5-shields-negate';
+      const negateAt = usesStones(plan) ? 't5-stones-negate' : 't5-strength-negate';
       const negate = await playUntil(checks, plan, undefined, waitingAt(negateAt));
       const game = { code: 'ABC234', gameId: '77' };
       const resumed = resumeProgress(lesson, game, parseSavedPosition(JSON.stringify(toSavedPosition(lesson, game, negate.progress, 1000))));
-      expect(resumed?.routes['t5-target']).toBe(usesStones(plan) ? 'stones' : 'shields');
+      expect(resumed?.routes['t5-hero']).toBe(usesStones(plan) ? 'purple' : 'gideon');
       const rest = await playLesson(lesson, checks.model, { start: resumed!, choose: chooseFrom(chooseFor(plan), negateAt), onOutput: checks.see });
       expect(rest.out.status).toBe('complete');
       expect(rest.out.progress.routes).toEqual(routesFor(plan));
@@ -1128,14 +1120,15 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     expect(t3.said('Joab')).toBe('Attacks happen in the Battle Phase, so go on to Battle first.');
     expect(t3.said('Sibbechai')).toBe('Attacks happen in the Battle Phase, so go on to Battle first.');
     expect(t3.said('Son of God')).toBe('Keep Son of God for your winning soul.');
-    // Turn 5: Abishai may go down; Shields of Gold stays in hand this time.
+    // Turn 5: Gideon may go down; enhancements wait for the battle.
     const t5 = await reachedAt('t5-to-battle');
-    expect(t5.out.gate.moves.map((m) => [m.cardName, m.to.map((z) => z.zone)])).toEqual([['Abishai', ['territory']]]);
-    expect(t5.said('Shields of Gold')).toBe('You could equip it now, but keep Shields of Gold for the battle.');
+    expect(t5.out.gate.moves.map((m) => [m.cardName, m.to.map((z) => z.zone)])).toEqual([['Gideon', ['territory']]]);
+    expect(t5.said('Strength')).toBe('Enhancements are played in battle.');
     expect(t5.said('Five Smooth Stones')).toBe('Enhancements are played in battle.');
+    expect(t5.said('Sling')).toBe('Keep Sling in your hand for now. It negates and discards an evil enhancement.');
     expect(t5.said('Joab')).toBe('Attacks happen in the Battle Phase, so go on to Battle first.');
     expect(t5.said('Sibbechai')).toBe('Attacks happen in the Battle Phase, so go on to Battle first.');
-    expect(t5.said('Abishai')).toBe('Attacks happen in the Battle Phase, so go on to Battle first.');
+    expect(t5.said('Gideon')).toBe('Attacks happen in the Battle Phase, so go on to Battle first.');
     expect(t5.said('Son of God')).toBe('Keep Son of God for your winning soul.');
   });
 
@@ -1151,7 +1144,7 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     expect(t3.said('Herod Archelaus')).toBe('Heroes attack. Evil Characters block.');
     expect(t3.said('Bravery of David')).toBe('Attack with a Hero first, then play enhancements on him.');
     const t5 = await reachedAt('t5-attack');
-    expect(t5.out.gate.moves.map((m) => m.cardName)).toEqual(['Joab', 'Sibbechai', 'Abishai']);
+    expect(t5.out.gate.moves.map((m) => m.cardName)).toEqual(['Joab', 'Sibbechai', 'Gideon']);
     expect(t5.said('Son of God')).toBe('Keep Son of God for your winning soul.');
   });
 
@@ -1162,7 +1155,7 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     expect(block.said('Royal Parade')).toBe("An Evil Character can't use a good enhancement.");
     expect(block.said('Joab')).toBe('Heroes attack. Evil Characters block.');
     expect(block.said('Son of God')).toBe('Keep Son of God for your winning soul.');
-    expect(block.said('Shields of Gold')).toBe("An Evil Character can't use a good enhancement.");
+    expect(block.said('Strength')).toBe("An Evil Character can't use a good enhancement.");
     const small = await reachedAt('t2-small-discard', PLANS[1]);
     expect(small.said('Prison Keepers')).toBe('A second blocker needs a band ability to join.');
     const lost = await reachedAt('t2-small-lost', PLANS[1]);
@@ -1171,20 +1164,38 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
     const t4 = await reachedAt('t4-blocker');
     expect(t4.out.gate.moves.map((m) => m.cardName)).toEqual(['Herod Archelaus', 'Herod Agrippa', 'Prison Keepers', 'Roman Spearman']);
     expect(t4.out.gate.controls).toEqual(['battle-lost']);
-    expect(t4.said('Shields of Gold')).toBe("An Evil Character can't use a good enhancement.");
+    expect(t4.said('Strength')).toBe("An Evil Character can't use a good enhancement.");
     expect(t4.said('Sibbechai')).toBe('Heroes attack. Evil Characters block.');
     const agrippa = await reachedAt('t4-agrippa-discard', PLANS[4]);
     expect(agrippa.said('Herod Archelaus')).toBe('A second blocker needs a band ability to join.');
   });
 
-  it('answers the other way past their protection while their card stands, on both ways', async () => {
-    const NOW = "This time, answer The Ark Is Taken first: negate it with Jonathan's Arrows.";
-    const stones = await reachedAt('t5-stones-negate');
-    expect(stones.out.gate.moves.map((m) => m.cardName)).toEqual(["Jonathan's Arrows"]);
-    expect(stones.said('Shields of Gold')).toBe(NOW);
-    const shields = await reachedAt('t5-shields-negate', PLANS[6]);
-    expect(shields.said('Five Smooth Stones')).toBe(NOW);
-    expect(shields.said('Son of God')).toBe('Keep Son of God for your winning soul.');
+  // Tim, 12/03: Strength is gold, so it waits for a matching brigade, and
+  // BaboonyTim says why whenever it's tried on a purple Hero.
+  it('answers Strength on a purple Hero, and a purple card on Gideon, with the brigade rule', async () => {
+    const GOLD = 'You can only play enhancements on characters that have a matching brigade. Strength is gold, and your Heroes are purple.';
+    for (const id of ['t1-enhance', 't3-enhance']) expect((await reachedAt(id)).said('Strength'), id).toBe(GOLD);
+    expect((await reachedAt('t1-to-battle')).said('Strength')).toBe(GOLD);
+    // Turn 5, with a purple Hero in battle: Five Smooth Stones is the way.
+    const purple = await reachedAt('t5-goal-purple', PLANS[1]);
+    expect(purple.out.gate.moves.map((m) => m.cardName)).toEqual(['Five Smooth Stones']);
+    expect(purple.said('Strength')).toBe('You can only play enhancements on characters that have a matching brigade. Strength is gold, so only Gideon can use it.');
+    expect(purple.said('Sling')).toBe('Sling negates and discards an evil enhancement. You should keep it for when they play one.');
+    // With Gideon: Strength is the way, and the purple cards aren't his.
+    const gold = await reachedAt('t5-goal-gideon');
+    expect(gold.out.gate.moves.map((m) => m.cardName)).toEqual(['Strength']);
+    expect(gold.said('Five Smooth Stones')).toBe('You can only play enhancements on characters that have a matching brigade. Five Smooth Stones is purple, and Gideon is gold.');
+    expect(gold.said('Sling')).toBe('Sling negates and discards an evil enhancement. You should keep it for when they play one.');
+  });
+
+  it('answers the cards that can\'t answer their card while it stands, on both ways', async () => {
+    const stones = await reachedAt('t5-stones-negate', PLANS[1]);
+    expect(stones.out.gate.moves.map((m) => m.cardName)).toEqual(['Sling']);
+    expect(stones.said('Strength')).toBe('You can only play enhancements on characters that have a matching brigade. Strength is gold, so only Gideon can use it.');
+    const strength = await reachedAt('t5-strength-negate');
+    expect(strength.out.gate.moves.map((m) => m.cardName)).toEqual(['Sling']);
+    expect(strength.said('Five Smooth Stones')).toBe('You can only play enhancements on characters that have a matching brigade. Five Smooth Stones is purple, and Gideon is gold.');
+    expect(strength.said('Son of God')).toBe('Keep Son of God for your winning soul.');
   });
 
   it('answers a try at Bravery of David or Son of God in Special Initiative, and lets Next go on', async () => {
@@ -1198,7 +1209,7 @@ describe('Protect lesson: what BaboonyTim says to a wrong move', () => {
   });
 
   it('answers the Sword tried as the target of Five Smooth Stones', async () => {
-    const { model, out, said } = await reachedAt('t5-stones-discard');
+    const { model, out, said } = await reachedAt('t5-stones-discard', PLANS[1]);
     expect(out.gate.moves.map((m) => [m.cardName, m.to.map((z) => `${z.zone} ${z.seat}`)])).toEqual([['Philistine Charioteers', [`discard ${OPPONENT}`, `discard ${LEARNER}`]]]);
     expect(out.banner).toBe('Five Smooth Stones: you choose');
     expect(said(theirs(SWORD))).toBe('Discard the Charioteers, and their Sword goes with them.');
