@@ -330,7 +330,7 @@ const SHIELDS_ON_A_BLOCKER = { card: shields, line: "An Evil Character can't use
 const SAVE_SHIELDS = { card: shields, line: 'Save Shields of Gold for a later battle.', preview: shields };
 // Jonathan's Arrows before the war it is for. On Abishai it would take both
 // sides out (11 / 9 against 9 / 10); kept, it answers their enhancement.
-const ARROWS_WAIT = { card: arrows, line: "Jonathan's Arrows negates an evil enhancement. Keep it for when they play one.", preview: arrows };
+const ARROWS_WAIT = { card: arrows, line: "Jonathan's Arrows negates an evil enhancement. You should keep it for when they play one.", preview: arrows };
 // The other way past their protection, tried while their negate stands.
 const ANSWER_THEIRS = "This time, answer The Ark Is Taken first: negate it with Jonathan's Arrows.";
 
@@ -363,7 +363,7 @@ const negateTheirs = (id: string, route: 'stones' | 'shields'): DoStep => ({
   ],
 });
 // Never "held him" (Tim, 12/03): say what the block could have done.
-const HELD_BY_THE_BIG_ONE = "Prison Keepers could have blocked Caleb: his strength 8 can't beat their toughness 12.";
+const HELD_BY_THE_BIG_ONE = "Prison Keepers could have potentially blocked Caleb if they didn't have any enhancements to play.";
 // Tim's words (12/03).
 const HELD_BY_ARCHELAUS = 'Herod Archelaus could have potentially blocked him because Moses was a lone hero and Herod Archelaus is protected from lone heroes.';
 const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
@@ -507,7 +507,7 @@ export const protectLesson: Lesson = {
       kind: 'say',
       banner: PROTECTED_BANNER,
       bubbles: [
-        tim('sad', "Pharaoh's protected from lone heroes. The numbers say 6, but against him a lone Hero's strength counts as zero.", atTotals, pharaoh),
+        tim('sad', "The numbers say 6, but against him a lone Hero's strength counts as zero because he's protected from you.", atTotals, pharaoh),
       ],
     },
     {
@@ -869,7 +869,7 @@ export const protectLesson: Lesson = {
       // Their only Evil Character that can block, held since turn 2.
       id: 't3-block',
       kind: 'opponent',
-      bubble: tim('surprised', "They block with the Egyptian Charioteers. No evil weapon's in battle, so their protection is off.", undefined, egyptianCharioteers),
+      bubble: tim('surprised', "They block with the Egyptian Charioteers. There's no evil weapon in battle, so their protection is off.", undefined, egyptianCharioteers),
       actions: [{ type: 'block', character: egyptianCharioteers }],
     },
     {
@@ -879,7 +879,6 @@ export const protectLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('sad', "Their strength 6 beats your Hero's toughness 6. His strength 6 can't beat their toughness 8.", atTotals, egyptianCharioteers),
-        tim('happy', "Abilities on evil cards harm your Heroes. Abilities on good cards don't."),
       ],
     },
     {
@@ -887,7 +886,7 @@ export const protectLesson: Lesson = {
       // with the main script; Royal Parade first takes the trap's route.
       id: 't3-enhance',
       kind: 'do',
-      bubble: tim('question', 'Some evil cards can take a Hero out of battle. Think about what they could do next, then pick an enhancement.', undefined, egyptianCharioteers),
+      bubble: tim('question', 'Some evil cards can take a Hero out of battle (known as harm). Think about what they could do next, then play an enhancement.', undefined, egyptianCharioteers),
       allow: { moves: [played(bravery), played(royalParade)] },
       expect: [{ type: 'anyOf', of: [inBattle(bravery), inBattle(royalParade)] }],
       notThatOne: [
@@ -1023,7 +1022,7 @@ export const protectLesson: Lesson = {
       id: 't4-weapon',
       kind: 'say',
       bubbles: [
-        tim('happy', 'A warrior can keep a weapon, and it goes into every battle with him.', atCards(philistineCharioteers, sword), sword),
+        tim('happy', `A warrior ${LINE_ICONS.warrior.char} can equip one weapon ${LINE_ICONS.weapon.char}, and that weapon becomes attached to them.`, atCards(philistineCharioteers, sword), sword),
       ],
     },
     {
@@ -1090,7 +1089,7 @@ export const protectLesson: Lesson = {
       banner: PROTECTED_BANNER,
       bubbles: [
         tim('happy', "Moses came alone, so his 10 counts as zero against Archelaus' toughness 10.", atTotals, archelaus),
-        tim('happy', 'Anything a lone Moses uses counts as zero too.', undefined, moses),
+        tim('happy', 'Herod Archelaus is protected from any enhancements Moses uses and protected from dying by the numbers.', undefined, archelaus),
       ],
     },
     {
@@ -1289,7 +1288,6 @@ export const protectLesson: Lesson = {
       kind: 'say',
       bubbles: [
         { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(abishai, stones, arrows)), dim: false },
-        tim('happy', "Their Charioteers carry an evil weapon, so in battle they're protected from harm.", atCards(philistineCharioteers, sword), philistineCharioteers),
       ],
     },
     {
@@ -1364,6 +1362,7 @@ export const protectLesson: Lesson = {
       id: 't5-numbers',
       kind: 'say',
       bubbles: [
+        tim('happy', "Their Charioteers carry an evil weapon, so in battle they're protected from harm.", atCards(philistineCharioteers, sword), philistineCharioteers),
         tim('sad', "Their strength 9 beats your Hero's toughness, and his strength can't beat their toughness 10.", atTotals, philistineCharioteers),
       ],
     },
@@ -1375,7 +1374,8 @@ export const protectLesson: Lesson = {
       id: 't5-harm',
       kind: 'say',
       bubbles: [
-        tim('happy', "Protected from harm stops most abilities on your cards. Their numbers can still be beaten.", atTotals, philistineCharioteers),
+        tim('happy', "Protected from harm stops most abilities on your cards. But protection from harm doesn't stop dying by the numbers.", atTotals, philistineCharioteers),
+        tim('happy', 'We can beat them two ways: finding a way around their protection or trying to win a battle by the numbers.', atTotals, philistineCharioteers),
       ],
     },
     {

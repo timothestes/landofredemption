@@ -763,7 +763,7 @@ describe('Protect lesson: branches and rewinds', () => {
     expect(routeOf('t4-block', 'small')).toEqual(['t4-small-discard', 't4-small-lost', 't4-small-soul', 't4-small-held']);
     expect(routeOf('t4-block', 'none')).toEqual(['t4-none-soul', 't4-none-held']);
     // Archelaus holds: a lone Moses counts as zero, and so does what he uses.
-    expect(text('t4-archelaus-held')).toBe("Moses came alone, so his 10 counts as zero against Archelaus' toughness 10. Anything a lone Moses uses counts as zero too.");
+    expect(text('t4-archelaus-held')).toBe("Moses came alone, so his 10 counts as zero against Archelaus' toughness 10. Herod Archelaus is protected from any enhancements Moses uses and protected from dying by the numbers.");
     const pass = step('t4-archelaus-pass');
     if (pass.kind !== 'opponent') throw new Error('an opponent step');
     expect(pass.actions[0]).toEqual({ type: 'concedeBattle', as: 'attacker' });
@@ -841,7 +841,7 @@ describe('Protect lesson: branches and rewinds', () => {
     // The war's lines (the totals they name are checked on every route by the whole-script test).
     const EVIL = LINE_ICONS.evilEnhancement.char;
     const GOOD = LINE_ICONS.goodEnhancement.char;
-    expect(text('t5-harm')).toBe("Protected from harm stops most abilities on your cards. Their numbers can still be beaten.");
+    expect(text('t5-harm')).toBe("Protected from harm stops most abilities on your cards. But protection from harm doesn't stop dying by the numbers. We can beat them two ways: finding a way around their protection or trying to win a battle by the numbers.");
     expect(text('t5-goal')).toBe("You're losing, so it's your move. Find a way to win this battle.");
     expect(text('t5-stones-war')).toBe(`Five Smooth Stones would discard their last character, so they get Special Initiative. They play The Ark Is Taken ${EVIL}.`);
     expect(text('t5-stones-negated')).toBe('The Ark Is Taken negates Five Smooth Stones and discards it. Their Charioteers stay in battle.');
@@ -936,7 +936,7 @@ describe('Protect lesson: branches and rewinds', () => {
     expect(routeOf('small')).toEqual(['t2-small-discard', 't2-small-lost', 't2-small-soul', 't2-small-held']);
     expect(routeOf('none')).toEqual(['t2-none-soul', 't2-none-held']);
     // The weaker choices hear what would have held.
-    for (const id of ['t2-small-held', 't2-none-held']) expect(text(id), id).toBe("Prison Keepers could have blocked Caleb: his strength 8 can't beat their toughness 12.");
+    for (const id of ['t2-small-held', 't2-none-held']) expect(text(id), id).toBe("Prison Keepers could have potentially blocked Caleb if they didn't have any enhancements to play.");
     // The big blocker holds, and the line doesn't peek at their hand. A
     // stalemate doesn't end by itself (Tim, 12/03): once they pass, the
     // initiative is the learner's, who has nothing to play and passes back
@@ -1150,7 +1150,7 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     // Jonathan's Arrows, drawn on turn 5, before the war it is for. On Abishai
     // it would take both sides out (11 / 9 against 9 / 10); kept, it answers
     // their enhancement.
-    const ARROWS_WAIT = "Jonathan's Arrows negates an evil enhancement. Keep it for when they play one.";
+    const ARROWS_WAIT = "Jonathan's Arrows negates an evil enhancement. You should keep it for when they play one.";
     // While their card stands, the other way past their protection would win too: "this time", not "won't work".
     const NOW = "This time, answer The Ark Is Taken first: negate it with Jonathan's Arrows.";
     for (const id of ['t5-stones-negate', 't5-shields-negate']) {
@@ -1188,7 +1188,7 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     expect(text('t1-preparation')).toContain('Nothing happens in Upkeep today');
     expect(text('t1-territory')).toContain('Heroes can attack from your hand or your territory');
     expect(text('t1-attack')).toContain("let's rescue a soul");
-    expect(text('t1-pharaoh')).toContain("Pharaoh's protected from lone heroes. The numbers say 6, but against him a lone Hero's strength counts as zero.");
+    expect(text('t1-pharaoh')).toContain("The numbers say 6, but against him a lone Hero's strength counts as zero because he's protected from you.");
     expect(text('t1-sibbechai')).toContain("Sibbechai's protected from giants");
     expect(text('t1-catch-line')).toContain("Royal Parade's strength 3 counts as zero too");
     expect(text('t1-catch-line')).toMatch(/keep Royal Parade for later/);
@@ -1200,9 +1200,10 @@ describe("Protect lesson: BaboonyTim's lines", () => {
   });
 
   it('teach harm by alignment, protecting your own Hero first, and what "Cannot be prevented" gets past', () => {
-    expect(text('t3-block')).toBe("They block with the Egyptian Charioteers. No evil weapon's in battle, so their protection is off.");
-    expect(text('t3-numbers')).toContain("Abilities on evil cards harm your Heroes. Abilities on good cards don't.");
-    expect(text('t3-enhance')).toBe('Some evil cards can take a Hero out of battle. Think about what they could do next, then pick an enhancement.');
+    expect(text('t3-block')).toBe("They block with the Egyptian Charioteers. There's no evil weapon in battle, so their protection is off.");
+    // Harm is named once, at the choice (Tim, 12/03).
+    expect(text('t3-numbers')).not.toContain('harm');
+    expect(text('t3-enhance')).toBe("Some evil cards can take a Hero out of battle (known as harm). Think about what they could do next, then play an enhancement.");
     expect(text('t3-protected')).toContain("Your Hero's protected from harm now, even from Christian Martyr");
     expect(text('t3-parade')).toBe('Their strength 6 still beats his toughness 6, so both would be discarded by mutual destruction. Play Royal Parade to make his toughness 9.');
     // Make Bricks is named after the battle only to a learner who saw it in
@@ -1247,13 +1248,15 @@ describe("Protect lesson: BaboonyTim's lines", () => {
   });
 
   it('teach a weapon kept, and the right Herod against a lone Hero', () => {
-    expect(text('t4-weapon')).toBe('A warrior can keep a weapon, and it goes into every battle with him.');
+    expect(text('t4-weapon')).toBe(`A warrior ${LINE_ICONS.warrior.char} can equip one weapon ${LINE_ICONS.weapon.char}, and that weapon becomes attached to them.`);
     expect(text('t4-attack')).toBe("Moses attacks from their hand. He's 10 / 10.");
   });
 
   it('teach the two ways past protection from harm, and finish with Son of God', () => {
-    expect(text('t5-start')).toContain("Their Charioteers carry an evil weapon, so in battle they're protected from harm.");
-    expect(text('t5-numbers')).toBe("Their strength 9 beats your Hero's toughness, and his strength can't beat their toughness 10.");
+    // Their protection is said once they block, not at the start of the turn (Tim, 12/03).
+    expect(text('t5-start')).not.toContain('protected from harm');
+    expect(text('t5-numbers')).toContain("Their Charioteers carry an evil weapon, so in battle they're protected from harm.");
+    expect(text('t5-numbers')).toContain("Their strength 9 beats your Hero's toughness, and his strength can't beat their toughness 10.");
     expect(text('t5-goal')).toContain('Find a way to win this battle');
     expect(text('t5-soul')).toMatch(/Three rescued, one to go/);
     expect(text('t5-son-of-god')).toContain('Negate and rescue a Lost Soul.');
