@@ -312,6 +312,8 @@ describe('Protect lesson: the steps', () => {
       't3-attack': ['card 0:Joab', 'card 0:Sibbechai'],
       // Bravery first: the test learner's first move is the right one.
       't3-enhance': ['card 0:Bravery of David', 'card 0:Royal Parade'],
+      // Royal Parade wins it; Your init lets both fall by mutual destruction (Tim, 12/03).
+      't3-parade': ['card 0:Royal Parade', 'pass-initiative'],
       // Special Initiative with nothing that interrupts or negates: Next is the only way on.
       't3-special-joab': [],
       't3-special-sibbechai': [],
@@ -543,7 +545,7 @@ describe('Protect lesson: branches and rewinds', () => {
   const branches = lesson.steps.filter((s) => s.kind === 'branch');
 
   it("put a route's steps straight after its branch, each naming a real branch and route", () => {
-    expect(branches.map((b) => b.id)).toEqual(['t1-giants', 't1-catch', 't2-block', 't3-order', 't3-seen', 't4-block', 't5-nudge', 't5-target', 't5-how']);
+    expect(branches.map((b) => b.id)).toEqual(['t1-giants', 't1-catch', 't2-block', 't3-order', 't3-finish', 't3-seen', 't4-block', 't5-nudge', 't5-target', 't5-how']);
     lesson.steps.forEach((s, i) => {
       if (!s.route) return;
       const branch = lesson.steps.find((b) => b.id === s.route!.branch);
@@ -620,6 +622,11 @@ describe('Protect lesson: branches and rewinds', () => {
           // The trap, for whichever Hero attacked: Make Bricks takes that one.
           'card 0:Royal Parade': ['royal-parade-first-joab', 'royal-parade-first-sibbechai'],
         },
+      },
+      // After Bravery: Royal Parade wins it, or Your init lets both fall (Tim, 12/03).
+      't3-finish': {
+        choice: 't3-parade',
+        outcomes: { 'card 0:Royal Parade': ['parade'], 'pass-initiative': ['mutual-joab', 'mutual-sibbechai'] },
       },
       // After the battle, the trap's learner hears what Bravery stopped (Tim, 12/03).
       't3-seen': {
@@ -953,7 +960,8 @@ describe('Protect lesson: branches and rewinds', () => {
     expect(text('t2-big-over')).toBe("Neither of you has anything to play, so the battle ends. Nobody's rescued.");
     const over = step('t2-big-over');
     if (over.kind !== 'opponent') throw new Error('an opponent step');
-    expect(over.actions[0]).toEqual({ type: 'concedeBattle', as: 'attacker' });
+    // The pass is closed first, so turn 3's Your init counts anew; then the battle ends.
+    expect(over.actions.slice(0, 2)).toEqual([{ type: 'takePassedInitiative' }, { type: 'concedeBattle', as: 'attacker' }]);
     // "Your init" is on the toolbar for this lesson.
     expect(lesson.tableButtons).toEqual(['pass-initiative']);
     // And no line of this lesson dims the table (Tim, 12/03).

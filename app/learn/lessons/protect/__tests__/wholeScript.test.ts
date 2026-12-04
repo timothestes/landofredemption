@@ -172,6 +172,8 @@ const T2_ROUTES: Record<Block2, string[]> = {
 const T3 = ['t3-start', 't3-upkeep', 't3-preparation', 't3-to-battle', 't3-attack', 't3-block', 't3-numbers', 't3-enhance'];
 const trapSteps = (key: string) => [`t3-bricks-${key}`, `t3-special-${key}`, `t3-underdeck-${key}`, `t3-harm-${key}`, `t3-take-back-${key}`, 't3-enhance'];
 const T3_END = ['t3-protected', 't3-pass', 't3-parade', 't3-win', 't3-soul'];
+/** Turn 3 when the learner passes with Your init after Bravery: both fall, by mutual destruction. */
+const mutualSteps = (key: string) => [`t3-mutual-${key}`, `t3-mutual-discard-${key}`, `t3-mutual-win-${key}`];
 // Make Bricks is named after the battle only to a learner who saw it in the trap.
 const t3End = (p: Plan) => [...T3_END, ...(p.trap ? ['t3-reveal'] : []), 't3-end-turn'];
 const T4 = ['t4-prepares', 't4-weapon', 't4-attack', 't4-blocker'];
@@ -212,6 +214,7 @@ function routesFor(p: Plan): Record<string, string> {
     't1-catch': 'main',
     't2-block': p.t2,
     't3-order': 'main',
+    't3-finish': 'parade',
     't3-seen': p.trap ? 'saw-bricks' : 'main',
     't4-block': p.t4,
     't5-nudge': p.short ? 'short' : 'main',
@@ -719,6 +722,7 @@ describe('Protect lesson: the whole script', () => {
       't1-catch': ['main', 'royal-parade'],
       't2-block': ['big', 'none', 'small'],
       't3-order': ['main', 'royal-parade-first-joab', 'royal-parade-first-sibbechai'],
+      't3-finish': ['parade'],
       't3-seen': ['main', 'saw-bricks'],
       't4-block': ['agrippa', 'archelaus', 'big', 'none', 'small'],
       't5-nudge': ['main', 'short'],
@@ -959,6 +963,35 @@ describe('Protect lesson: a catch or a trap made again', () => {
     expect(rest.out.status).toBe('complete');
     expect(checks.problems).toEqual([]);
   });
+});
+
+describe('Protect lesson: mutual destruction on turn 3', () => {
+  // Tim, 12/03: "allow for mutual destruction here please if they choose to
+  // not play a good enhancement via the your init button". After Bravery,
+  // 13 / 6 against 6 / 8: both would fall. The learner passes instead of
+  // playing Royal Parade, both are discarded, and the rescue still succeeds
+  // (REG p. 112). Turn 2's stalemate pass is closed, so it can't count here.
+  for (const plan of [MAIN, { ...MAIN, t2: 'small' as const }]) {
+    it(`lets both fall when the learner passes, after turn 2 ${plan.t2}`, async () => {
+      const checks = withBattleChecks(lesson, createTableModel(lesson), PROTECTED);
+      const parade = await playUntil(checks, plan, undefined, waitingAt('t3-parade'));
+      expect(parade.gate.controls).toContain('pass-initiative');
+      const trace: RunnerOutput[] = [];
+      const rest = await playLesson(lesson, checks.model, {
+        start: parade.progress,
+        choose: { ...chooseFrom(chooseFor(plan), 't3-parade'), 't3-parade': { control: 'pass-initiative' } },
+        onOutput: (o) => { checks.see(o); trace.push(o); },
+      });
+      expect(rest.out.status).toBe('complete');
+      expect(checks.problems).toEqual([]);
+      const seen = shown(trace);
+      expect(seen.slice(0, 5)).toEqual(['t3-parade', ...mutualSteps('joab'), 't3-soul']);
+      expect(rest.out.progress.routes['t3-finish']).toBe('mutual-joab');
+      // Joab is gone; Royal Parade never left the hand; the soul was rescued.
+      expect(at(checks.model, mine('Joab')).zone).toBe('discard');
+      expect(namesIn(checks.model, 'land-of-redemption', LEARNER)).toContain(SHEPHERDS);
+    });
+  }
 });
 
 describe('Protect lesson: a reload in the negate war', () => {

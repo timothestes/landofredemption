@@ -331,6 +331,10 @@ const SAVE_SHIELDS = { card: shields, line: 'Save Shields of Gold for a later ba
 // Jonathan's Arrows before the war it is for. On Abishai it would take both
 // sides out (11 / 9 against 9 / 10); kept, it answers their enhancement.
 const ARROWS_WAIT = { card: arrows, line: "Jonathan's Arrows negates an evil enhancement. You should keep it for when they play one.", preview: arrows };
+// Royal Parade is still in hand on turn 5 only after turn 3's mutual
+// destruction. It would win by the numbers like Shields of Gold; the script's
+// turn 5 lines are written for Shields, so it is answered honestly.
+const PARADE_TOO = { card: royalParade, line: 'Royal Parade would work here too. This time, try Shields of Gold or Five Smooth Stones.', preview: royalParade };
 // The other way past their protection, tried while their negate stands.
 const ANSWER_THEIRS = "This time, answer The Ark Is Taken first: negate it with Jonathan's Arrows.";
 
@@ -731,6 +735,8 @@ export const protectLesson: Lesson = {
       route: { branch: 't2-block', id: 'big' },
       bubble: tim('happy', "Neither of you has anything to play, so the battle ends. Nobody's rescued."),
       actions: [
+        // The pass is closed, so turn 3's Your init counts anew.
+        { type: 'takePassedInitiative' },
         { type: 'concedeBattle', as: 'attacker' },
         { type: 'arrange', card: caleb, at: THEIR_HERO_ROW[2] },
         { type: 'arrange', card: bigBlocker, at: EVIL_ROW[0] },
@@ -941,8 +947,10 @@ export const protectLesson: Lesson = {
       kind: 'do',
       banner: THEY_PASSED,
       bubble: tim('question', 'Their strength 6 still beats his toughness 6, so both would be discarded by mutual destruction. Play Royal Parade to make his toughness 9.', atCard(royalParade)),
-      allow: { moves: [played(royalParade)] },
-      expect: [inBattle(royalParade)],
+      // Or pass with Your init and let both fall (Tim, 12/03): the rescue
+      // still succeeds by mutual destruction (REG p. 112).
+      allow: { moves: [played(royalParade)], controls: ['pass-initiative'] },
+      expect: [{ type: 'anyOf', of: [inBattle(royalParade), { type: 'initiativePassed', by: LEARNER }] }],
       notThatOne: [
         'Play Royal Parade on your Hero: put it into battle with him.',
         'Royal Parade is in your hand. Put it into battle with your Hero.',
@@ -950,10 +958,24 @@ export const protectLesson: Lesson = {
       notThisCard: [SAVE_SHIELDS, KEEP_SON],
     },
     {
+      id: 't3-finish',
+      kind: 'branch',
+      routes: [
+        { id: 'parade', when: inBattle(royalParade) },
+        ...(['joab', 'sibbechai'] as const).map((key) => ({
+          id: `mutual-${key}`,
+          when: { type: 'allOf' as const, of: [{ type: 'initiativePassed' as const, by: LEARNER }, inBattle(key === 'joab' ? joab : sibbechai)] },
+        })),
+      ],
+    },
+    ...mutualDestruction(joab, 'joab'),
+    ...mutualDestruction(sibbechai, 'sibbechai'),
+    {
       // Make Bricks would make them 8 / 12: 16 still beats 12, and 8 still
       // can't beat 9. So they pass.
       id: 't3-win',
       kind: 'do',
+      route: { branch: 't3-finish', id: 'parade' },
       bubble: tim('question', "Their strength 6 can't beat his toughness 9, and they pass. Choose Win Battle.", atControl('win-battle'), egyptianCharioteers),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
@@ -1403,6 +1425,7 @@ export const protectLesson: Lesson = {
         { card: sibbechai, line: SECOND_HERO },
         { card: abishai, line: SECOND_HERO },
         ARROWS_WAIT,
+        PARADE_TOO,
         KEEP_SON,
       ],
     },
@@ -1420,7 +1443,7 @@ export const protectLesson: Lesson = {
       allow: { moves: [played(stones)] },
       expect: [inBattle(stones)],
       notThatOne: ['Play another enhancement on your Hero.', 'Look at what you hold. Another enhancement goes into battle with your Hero.'],
-      notThisCard: [ARROWS_WAIT, KEEP_SON],
+      notThisCard: [ARROWS_WAIT, PARADE_TOO, KEEP_SON],
     },
     {
       // Short, the learner has played Stones as well: the Stones way.
@@ -1667,6 +1690,50 @@ export const protectLesson: Lesson = {
     },
   ],
 };
+
+/**
+ * Turn 3 when the learner, after Bravery, passes with Your init instead of
+ * playing Royal Parade (Tim, 12/03): 13 / 6 against 6 / 8, both defeated.
+ * Neither side plays more, so the battle ends in mutual destruction: every
+ * character is discarded and the rescue still succeeds (REG p. 112). The
+ * learner discards their own Hero, as in lesson 1, then wins the battle; the
+ * shared t3-soul discards the Charioteers and gives up the soul. One route
+ * for each Hero, as the one discarded is whichever attacked.
+ */
+function mutualDestruction(hero: CardRef, key: string): Step[] {
+  const route = { branch: 't3-finish', id: `mutual-${key}` };
+  return [
+    {
+      id: `t3-mutual-${key}`,
+      kind: 'opponent',
+      route,
+      bubble: tim('sad', "Neither side has anything more to play, so both are discarded by mutual destruction. The rescue still succeeds!", atTotals, hero),
+      actions: [{ type: 'takePassedInitiative' }],
+    },
+    {
+      id: `t3-mutual-discard-${key}`,
+      kind: 'do',
+      route,
+      bubble: tim('question', `${hero.name} gave everything. Put him in your discard pile.`, atCard(hero)),
+      allow: { moves: [{ card: hero, from: myBattleSide, to: myDiscard }] },
+      expect: [{ type: 'cardInZone', card: hero, zone: 'discard', seat: LEARNER }],
+      notThatOne: [
+        `Take ${hero.name} out of the battle and put him in your discard pile.`,
+        "A defeated character goes to its owner's discard pile. Put him in yours.",
+      ],
+      notThisCard: [KEEP_SON],
+    },
+    {
+      id: `t3-mutual-win-${key}`,
+      kind: 'do',
+      route,
+      bubble: tim('question', 'The rescue succeeded even though your Hero was discarded, so the battle is yours. Choose Win Battle.', atControl('win-battle')),
+      allow: { controls: ['win-battle'] },
+      expect: [{ type: 'battle', state: 'awaiting-soul' }],
+      notThatOne: WIN_NOT,
+    },
+  ];
+}
 
 /**
  * Turn 3's trap, for the Hero who attacked (Make Bricks takes whichever one

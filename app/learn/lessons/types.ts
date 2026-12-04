@@ -295,7 +295,8 @@ export type OpponentAction =
   /**
    * Slides a card that is already in a territory to another spot in it, to
    * keep the table tidy (a blocker back from battle goes to its own row).
-   * Either seat's card. It never changes the card's zone or owner.
+   * Either seat's card. It never changes the card's zone or owner, and a card
+   * that is no longer in a territory (discarded) is skipped.
    */
   | { type: 'arrange'; card: CardRef; at: TablePos }
   /**
@@ -369,6 +370,11 @@ export type OpponentAction =
   | { type: 'grantPriority' }
   /** The opponent, granted, closes its ask before it plays. Skipped when it is gone. */
   | { type: 'closePriority' }
+  /**
+   * The opponent takes the initiative the learner passed with "Your init":
+   * the pass is closed, so a later pass counts anew. Skipped when there is none.
+   */
+  | { type: 'takePassedInitiative' }
   /** The opponent attacked and won: the learner now chooses a soul to give up. */
   | { type: 'claimBattle' }
   /**

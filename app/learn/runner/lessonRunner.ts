@@ -441,8 +441,7 @@ export function isMet(expectation: Expectation, table: TableSnapshot, cards: Car
       // Read by a branch from the lesson's progress (see evaluate's branch), never from the table.
       return false;
     case 'initiativePassed':
-      // The server records a pass as the other seat's approved ask, marked 'pass'.
-      return !!table.requests?.some((r) => r.zone === 'initiative' && r.action === 'pass' && r.status === 'approved' && r.fromSeat !== expectation.by);
+      return !!passedInitiative(table, expectation.by);
   }
 }
 
@@ -453,6 +452,14 @@ export function isMet(expectation: Expectation, table: TableSnapshot, cards: Car
  */
 export function requestFrom(table: TableSnapshot, zone: string, seat: Seat): TableRequest | undefined {
   return table.requests?.find((r) => r.zone === zone && r.fromSeat === seat && r.action === '');
+}
+
+/**
+ * The initiative `by` passed with "Your init", still open. The server records
+ * a pass as the other seat's approved ask, marked 'pass'.
+ */
+function passedInitiative(table: TableSnapshot, by: Seat): TableRequest | undefined {
+  return table.requests?.find((r) => r.zone === 'initiative' && r.action === 'pass' && r.status === 'approved' && r.fromSeat !== by);
 }
 
 function resolveTarget(target: LessonTarget | undefined, cards: CardIndex): ResolvedTarget | null {
@@ -915,6 +922,11 @@ function resolveAction(lesson: Lesson, action: OpponentAction, table: TableSnaps
       const r = requestFrom(table, 'action-priority', lesson.learnerSeat === 0 ? 1 : 0);
       return r?.status === 'approved' ? { type: 'closePriority', requestId: r.id } : null;
     }
+    case 'takePassedInitiative': {
+      // The pass is the opponent's approved ask, marked 'pass': closed as the seat that holds it.
+      const r = passedInitiative(table, lesson.learnerSeat);
+      return r ? { type: 'closePriority', requestId: r.id } : null;
+    }
     case 'claimBattle':
     case 'concedeBattle':
     case 'setPhase':
@@ -939,8 +951,11 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
       return zoneOf(action.card) === 'discard';
     case 'arrange': {
       const c = cards.get(refKey(action.card.seat, action.card.name));
+      // A card no longer in a territory (discarded in a mutual destruction)
+      // has nothing to arrange: skipped, as resolveAction never moves it.
+      if (!c || c.zone !== 'territory') return true;
       return (
-        !!c && c.zone === 'territory' && c.posX !== null && c.posY !== null &&
+        c.posX !== null && c.posY !== null &&
         Math.abs(c.posX - action.at.x) < 0.005 && Math.abs(c.posY - action.at.y) < 0.005
       );
     }
@@ -978,6 +993,8 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
       return requestFrom(table, 'action-priority', opponentSeat === 0 ? 1 : 0)?.status !== 'pending';
     case 'closePriority':
       return !requestFrom(table, 'action-priority', opponentSeat);
+    case 'takePassedInitiative':
+      return !passedInitiative(table, opponentSeat === 0 ? 1 : 0);
     case 'claimBattle':
       return table.battleState !== 'active';
     case 'concedeBattle':
