@@ -1272,7 +1272,7 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     expect(text('t5-start')).not.toContain('protected from harm');
     // Four turns of "your Heroes are purple", and then a gold one.
     // And Sling, which every one of them can use: one shared brigade is enough (REG p. 97).
-    expect(text('t5-start')).toBe('Your turn. These are the three cards you drew. Gideon is gold, like Strength. Sling is gold and purple. Matching one is enough, so any of your Heroes can use it.');
+    expect(text('t5-start')).toBe('Your turn. These are the three cards you drew. Gideon is gold, like Strength. Sling has two brigades, gold and purple. Matching one is enough, so any of your Heroes can use it.');
     expect(text('t5-numbers')).toContain("Their Charioteers carry an evil weapon, so in battle they're protected from harm.");
     expect(text('t5-numbers')).toContain("Their strength 9 beats your Hero's toughness 6, and his strength 6 can't beat their toughness 10.");
     expect(text('t5-goal-gideon')).toContain('Find a way to win this battle');

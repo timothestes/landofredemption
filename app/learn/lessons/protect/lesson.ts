@@ -1359,7 +1359,7 @@ export const protectLesson: Lesson = {
         // After four turns of "your Heroes are purple", the gold one Strength waits for.
         { ...tim('happy', 'Gideon is gold, like Strength.', atCards(gideon, strength), gideon), dim: false },
         // And the other way round: one shared brigade is enough (REG p. 97).
-        { ...tim('happy', 'Sling is gold and purple. Matching one is enough, so any of your Heroes can use it.', atCard(sling), sling), dim: false },
+        { ...tim('happy', 'Sling has two brigades, gold and purple. Matching one is enough, so any of your Heroes can use it.', atCard(sling), sling), dim: false },
       ],
     },
     {
