@@ -927,7 +927,10 @@ export const interruptAndPreventLesson: Lesson = {
       kind: 'say',
       banner: PAUSED,
       bubbles: [
-        tim('happy', `You drew Sword, an evil enhancement ${EVIL_ENH}. Under its picture it says: Discard a card.`, atCard(mySword)),
+        tim('happy', `You drew Sword, an evil enhancement ${EVIL_ENH}. Under its picture it says: Discard a card.`, undefined, mySword),
+        // The learner's first two-brigade card: matching brigade takes one
+        // shared brigade (REG p. 97).
+        tim('happy', 'Sword has two brigades, pale green and black. It only needs to match one of them.', atCard(mySword)),
       ],
     },
     {

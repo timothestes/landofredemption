@@ -82,6 +82,7 @@ Removal: **bounce** from the Reserve side (David's Staff: reserve this card to b
 Teaches: choosing which character blocks, withdrawing from battle, first strike, paralyze, banding to an opponent's Hero.
 Cards: Ehud, the Benjamite (choose an Evil Character to block); King Achish, Egyptian Spears (withdraw); Egyptian Guards (withdraw all gold Heroes in battle, on a blocker; it said "ignores gold Heroes" until 2026-12-02); Shamgar's Oxgoad (first strike); Elhanan (paralyze); Barak (may band to opponent's Hero).
 Removal: **topdeck** (No Straw!, Lance).
+Also teaches **two-brigade characters** (a player's suggestion, agreed 2026-12-03): a character with two brigades can use enhancements of either. Needs one new gold/purple Hero with no ability in Beginnings (the set has no two-brigade character; Tim picks who). The learner holds Strength (gold) and Royal Parade (purple), and that one Hero uses both; make attacking with it, or with a one-brigade Hero, a choice. The enhancement half (a two-brigade enhancement only has to match one brigade, REG p. 97) is already said at Sword in lesson 3 and Sling in lesson 6.
 
 ### 9. Mass banding (Advanced drill)
 One battle: a band of three or more against a single blocker, then the answers.
