@@ -52,8 +52,8 @@ export const SET_YEARS: Readonly<Record<string, number>> = {
   L1P: 2023,
   RR: 2024,
   II: 2024,
-  RR2: 2025,
   T2C: 2025,
+  RR2: 2026,
   EoT: 2026,
   "Pmo-2026": 2026,
 };
