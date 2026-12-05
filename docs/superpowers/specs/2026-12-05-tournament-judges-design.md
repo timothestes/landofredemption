@@ -1,7 +1,7 @@
 # Tournament judges: design
 
 **Date:** 2026-12-05
-**Status:** Proposed, awaiting review
+**Status:** Reviewed (changes applied), in implementation
 **Branch:** `feat/tournament-judges`
 
 ## 1. Problem
@@ -15,9 +15,13 @@ Today only the host can see anything in a tournament. Production RLS, read from 
 |---|---|
 | `tournaments` | `host_can_access_tournaments`, FOR ALL, `auth.uid() = host_id` |
 | `participants`, `rounds`, `matches`, `byes` | FOR ALL, `auth.uid() = (select host_id from tournaments where id = <table>.tournament_id)` |
-| `tournament_decklists` | the same host policy, plus public SELECT once `decklists_published` |
+| `tournament_decklists` | the same host policy, plus `public_can_read_published_decklists` (see below) |
 | `tournament_deck_submissions` | RLS on, no policies, grants revoked ([084](../../../supabase/migrations/084_qr_join_and_deck_submissions.sql)). Service role only. |
 | `profiles` | SELECT `true` for everyone |
+
+`public_can_read_published_decklists` reads `tournaments.decklists_published` in a subquery. That subquery runs under
+the caller's own RLS, and RLS shows a tournament row only to its host. So in practice the policy matches only for the
+host: a signed-in non-host and anon both see 0 of the 67 production link rows.
 
 The lists a judge needs are in `tournament_deck_submissions`. Only the host reaches that table, through server
 actions that prove host authority with `requireHost` and then read with the admin client.
@@ -36,8 +40,9 @@ Read-only judges, one tournament at a time.
 - **Co-hosting** (entering scores from a second laptop). The host page reads and writes through the browser
   client, so a co-host needs RLS changes on five tables. It is a separate step, and `tournament_judges` can take a
   `role` column then.
+- **Current-round tables** on the judge page (§10).
 - Adding one judge to every category of an event in one action (§10).
-- Notifying the judge. The host sends the link (§7.1).
+- Notifying the judge. The host sends the judge link (§7.1).
 - A log of which judge opened which list.
 
 ## 3. Decisions
@@ -47,11 +52,12 @@ Read-only judges, one tournament at a time.
 | Where judge rows live | New default-deny table `tournament_judges`, built like `tournament_deck_submissions`. |
 | RLS on the tournament tables | Unchanged. Judges get data only through server actions. |
 | Where judges look | A new page, `/tracker/tournaments/[id]/judge`. The host page does not get a read-only mode. |
-| A judge who also plays | Allowed. The host is warned when adding them, and the judge stays marked "Also playing". |
-| Access after the event ends | Kept until the host removes the judge or deletes the event. |
-| Username match | Exact match, ignoring case. Every miss gets the same message. |
-| Current-round tables | Shown, read-only. |
-| A judge can leave an event | Yes: "Stop judging this event". Judgment call, §6.4. |
+| How a judge first reaches an event | Through the judge link the host copies from the panel. The first load stamps `accepted_at`. Only accepted events appear on the judge's Judging list. |
+| Judges per event | At most 20, enforced on the server. |
+| A judge who also plays | The host is warned before access is granted and must confirm. The judge then stays marked "Also playing". |
+| Access after the event ends | Kept until the host removes the judge or deletes the event. The panel says so. |
+| Username match | Ignoring case. Migration 136 makes usernames unique ignoring case, so at most one account matches. |
+| A judge can leave an event | Yes, with "Stop judging this event". It deletes the row, so a re-add is not listed until the judge opens the link again. |
 
 ## 4. Data model
 
@@ -66,6 +72,9 @@ create table public.tournament_judges (
   user_id uuid not null references auth.users(id) on delete cascade,
   added_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
+  -- Set the first time the judge opens the judge link. Until then the event is not
+  -- on their Judging list, so nobody's Tournaments page lists an event they never opened.
+  accepted_at timestamptz,
   primary key (tournament_id, user_id)
 );
 -- "Which events am I judging" reads by user.
@@ -73,11 +82,22 @@ create index tournament_judges_user_id_idx on public.tournament_judges (user_id)
 alter table public.tournament_judges enable row level security;
 revoke all on public.tournament_judges from anon, authenticated;
 -- No policies on purpose.
+
+-- Judges are added by username, matched ignoring case. Two accounts whose names
+-- differ only in capitals would let a lookalike be added in place of the real judge.
+-- None exist (checked 2026-12-05). setUsernameAction already reports 23505 as
+-- "This username is already taken".
+create unique index profiles_username_lower_key on public.profiles (lower(username));
 ```
 
 `user_id` references `auth.users`, as `participants.user_id` does. Deleting an account drops that account's judge
-rows, and deleting a tournament drops all of its rows. **Apply 136 before the deploy that ships the code.** Until it
-exists, judge checks fail closed (judges get `not_found`, hosts are unaffected), but adding a judge errors.
+rows, and deleting a tournament drops all of its rows.
+
+**Deploy order: apply 136 before the deploy that ships the code.** If the code runs first:
+- the host branch of `tournamentAccess` returns before `tournament_judges` is read, so hosts are unaffected;
+- for anyone else, a read error counts as no access, so judges get `not_found`;
+- adding a judge fails with "Couldn't add the judge. Try again.";
+- the Judging list renders nothing.
 
 **Why not widen RLS.** Each of the five policies is FOR ALL, so a judge would need a second, SELECT-only policy on
 every table, each reading the judge table through a security-definer function. That would also hand the judge the
@@ -86,35 +106,46 @@ the judge's surface to two reads that can be checked in one sitting.
 
 ## 5. One access check
 
-`lib/tournament/access.ts` is a plain server module with no `"use server"`, so it is not an endpoint itself:
+`lib/tournament/access.ts` is a plain server module with no `"use server"`, so it is not an endpoint itself. It is
+never re-exported from a `"use server"` file.
 
 ```ts
 export type TournamentRole = "host" | "judge";
 
-/**
- * The caller's standing in one tournament, or null for signed-out callers and everyone else.
- * Host: the user-scoped read of the tournament row succeeds (host_can_access_tournaments), the same proof as
- * requireHost. Judge: a tournament_judges row for THIS tournament and THIS user, read with the admin client
- * because the table is default-deny. Never cached, so a removed judge is refused on their next request.
- */
 export async function tournamentAccess(
-  tournamentId: string,
-): Promise<{ userId: string; role: TournamentRole } | null>;
+  tournamentId: unknown,
+): Promise<{ userId: string; role: TournamentRole; accepted: boolean } | null>;
 ```
+
+It returns null without reading anything when `tournamentId` is not a UUID string, and null when the caller is
+signed out. Otherwise:
+
+- **Host:** the user-scoped read of the tournament row succeeds (`host_can_access_tournaments`), the same proof as
+  `requireHost`. This branch returns before `tournament_judges` is read. `accepted` is `true`.
+- **Judge:** the admin client reads `tournament_judges` (`user_id, accepted_at`) filtered on both
+  `tournament_id = T` and `user_id = caller`. Admin, because the table is default-deny. A read error returns null.
+  `accepted` is `accepted_at != null`.
+
+The result is never cached, so a removed judge is refused on their next request.
 
 Rules for every action that accepts a judge:
 
-1. Its first step is `tournamentAccess(tournamentId)`. Null returns `{ success: false, error: "not_found" }`, as host
-   actions do, so a stranger can't tell an event with no judges from one that doesn't exist.
+1. Its first step is `tournamentAccess`. Null returns the action's refusal, `{ success: false, error: "not_found" }`,
+   as host actions do. A stranger can't tell an event with no judges from one that doesn't exist, and malformed
+   arguments get the same refusal without throwing.
 2. After that, every read uses the admin client and is filtered on that proven `tournamentId`. A participant id from
-   the caller is only ever matched together with it, never alone. This is the bug class described in the comment
-   on `attachDeckToParticipantAction` (participant ids of published events are public).
-3. Nothing a judge reaches writes, except `leaveJudgingAction` deleting the caller's own judge row.
+   the caller is only ever matched together with it, never alone.
+3. **The only writes a judge can cause are to their own `tournament_judges` row:**
+   - the acceptance stamp: `update tournament_judges set accepted_at = now() where tournament_id = T and user_id =
+     caller and accepted_at is null`, made by `getJudgeViewAction`;
+   - its deletion when they leave (`leaveJudgingAction`).
 4. Responses carry only what §7 shows. They never include `user_id`, emails, the host id, `deck_id` or the live deck.
+   For a judge, `getSubmissionAction` also returns `submittedByUsername: null`. The account behind a submission
+   links a player's typed name to a site account; the host needs that, a judge does not.
 
-`requireHost` in `actions.ts` stays exactly as it is. Host-only actions keep calling it, so a judge row can never
-satisfy them. The host-only actions in the new `judge-actions.ts` check `(await tournamentAccess(id))?.role ===
-"host"`, which is the same proof.
+`requireHost` in `actions.ts` stays as it is. Host-only actions keep calling it, so a judge row can never satisfy
+them. The host-only actions in the new `judge-actions.ts` check `(await tournamentAccess(id))?.role === "host"`, which
+is the same proof.
 
 ## 6. Server actions
 
@@ -122,16 +153,16 @@ satisfy them. The host-only actions in the new `judge-actions.ts` check `(await 
 
 | Action | File | Caller |
 |---|---|---|
-| `getSubmissionAction` | `actions.ts` | **host or judge** (changed, §6.2) |
+| `getSubmissionAction` | `actions.ts` | **host or judge** (changed, §6.3) |
 | `getJudgeViewAction` | `judge-actions.ts` (new) | **host or judge** |
 | `listJudgesAction`, `addJudgeAction`, `removeJudgeAction` | `judge-actions.ts` (new) | host |
 | `listJudgingAction`, `leaveJudgingAction` | `judge-actions.ts` (new) | anyone signed in, about their own rows only |
-| `loadTournamentDecklistsAction` | `actions.ts` | host (unchanged, §6.3) |
+| `loadTournamentDecklistsAction` | `actions.ts` | host (unchanged, §6.4) |
 | `attachDeckToParticipantAction`, `detachDeckFromParticipantAction` | `actions.ts` | host |
 | `updateSubmissionAsHostAction`, `recheckAllSubmissionsAction` | `actions.ts` | host |
 | `getJoinStatsAction`, `setQrJoinEnabledAction`, `updateJoinSettingsAction` | `actions.ts` | host |
-| `removeParticipantWithBlockAction`, `deleteTournamentAction` | `actions.ts` | host |
-| `setResultsPublishedAction`, `publishTournamentDecklistsAction`, `unpublishTournamentDecklistsAction`, `refreshFinalPlacesAction` | `actions.ts` | host (see the note below) |
+| `removeParticipantWithBlockAction`, `deleteTournamentAction`, `refreshFinalPlacesAction` | `actions.ts` | host |
+| `setResultsPublishedAction`, `publishTournamentDecklistsAction`, `unpublishTournamentDecklistsAction` | `actions.ts` | host (`requireHost` added first, §6.2) |
 | `repairMatchScoreAction`, `regenerateCurrentRoundPairingsAction` | `repair-actions.ts` | host (the RPCs check `host_id`) |
 | `searchDecksForTournamentAction` | `actions.ts` | not tied to a tournament (the caller's own decks and public decks); unchanged |
 | Direct browser-client reads and writes from the host page and its tabs (`tournaments`, `participants`, `rounds`, `matches`, `byes`, `tournament_decklists`, the `recompute_participant_totals` RPC) | various | host, by RLS; unchanged |
@@ -139,43 +170,63 @@ satisfy them. The host-only actions in the new `judge-actions.ts` check `(await 
 Anything not in this table stays host-only. `app/join/actions.ts` (a player's own join and list) and `/t/[code]` (the
 public live page) are unaffected.
 
-**Found while reading, not fixed here:** `unpublishTournamentDecklistsAction` has no host check. It reads the link
-rows with the caller's client, which the public published-decklists policy allows for any caller, then deletes the
-public deck copies with the admin client. Only its last step, the `tournaments` update, is stopped by RLS. Any
-caller can take down any published event's public decklists. The fix is `requireHost` first, as
-`deleteTournamentAction` does. Reported separately.
+### 6.2 Hardening: `requireHost` first in publish, unpublish and results
 
-### 6.2 `getSubmissionAction` (changed)
+This is a separate commit in this branch, covering only these three functions and their tests.
+
+**Publish and unpublish.**
+- `unpublishTournamentDecklistsAction` read the link rows with the caller's client, then deleted the public copies
+  with the admin client.
+- `publishTournamentDecklistsAction` → `publishDecklists` had one gate, the user-scoped `tournaments.single()`. Past
+  it, the action reads players' private decks with the admin client and writes public copies.
+- Neither is reachable by a non-host today. The only SELECT policies on those tables show their rows to the host
+  alone (§1), so a non-host reads nothing and the admin steps never run.
+
+Both now call `requireHost(tournamentId)` first and return `{ success: false, error: "not_found" }` to anyone else.
+
+**Rule:** `requireHost` must stay first in publish and unpublish, and should be present before any SELECT policy on
+`tournaments` or `tournament_decklists` is ever widened. Otherwise a wider policy makes both actions exploitable.
+
+**Results.** `setResultsPublishedAction` returned success to a non-host, because its update silently matched no rows.
+It gets the same gate. `updateJoinSettingsAction` has the same silent success, but other work in progress is changing
+it, so it is left alone.
+
+### 6.3 `getSubmissionAction` (changed)
 
 - `requireHost` becomes `tournamentAccess`.
 - The event name and format read moves from the user client to the admin client. Under RLS the user client returns
   nothing to a judge, which would leave the PDF without its event name and on the Type 1 sheet.
+- `submittedByUsername` is read only for the host. A judge gets null.
 - The submission read already goes through the admin client filtered on both `tournament_id` and `participant_id`.
 
-About six changed lines, all inside this function.
-
-### 6.3 Why `loadTournamentDecklistsAction` is not reused
+### 6.4 Why `loadTournamentDecklistsAction` is not reused
 
 Its main read is a user-scoped `tournament_decklists` join to the live `decks` row. RLS empties it for a judge, and
 it returns host-only fields (`deck_id`, the live deck's cover cards). A judge branch would be a second read path with
 a different shape, inside a function the host page polls every 8 seconds before the start. A judge-shaped action is
 smaller and returns less.
 
-### 6.4 `app/tracker/tournaments/judge-actions.ts` (new, `"use server"`)
+### 6.5 `app/tracker/tournaments/judge-actions.ts` (new)
+
+This is a `"use server"` file that exports only the six actions. Every one returns its refusal, without throwing,
+for arguments that are not strings or not UUIDs.
 
 **`getJudgeViewAction(tournamentId)`** returns `{ success: true, view: JudgeView }` or `{ success: false, error }`.
-After `tournamentAccess`, it makes these admin reads, each filtered on `tournament_id` (the tournament itself on `id`):
+After `tournamentAccess`, it makes three admin reads, each filtered on `tournament_id` (the tournament itself on
+`id`):
 
-1. `tournaments`: `name, deck_format, has_started, has_ended, current_round, n_rounds, numbering_mode`.
+1. `tournaments`: `name, category, deck_format, has_started, has_ended, current_round, n_rounds`.
 2. `participants`: `id, name, dropped_out`.
-3. `tournament_deck_submissions`: `participant_id, deck_snapshot, is_legal`. The server summarizes each snapshot
-   into a deck name and a main-deck count, the same count `loadTournamentDecklistsAction` uses. The snapshot itself
-   is never returned.
-4. Only while `has_started && !has_ended`: `matches` where `round = current_round` (`table_number, player1_id,
-   player2_id`), and `byes` where `round_number = current_round` (`participant_id`).
+3. `tournament_deck_submissions`: `participant_id, deck_snapshot, is_legal`. The server summarizes each snapshot into
+   a deck name and a main-deck count, the same count `loadTournamentDecklistsAction` uses. The snapshot itself is
+   never returned.
+
+Players are sorted by name (`localeCompare`, sensitivity `base`), dropped players last. For a judge whose `accepted`
+is false, the action then makes the acceptance stamp (§5 rule 3). If the stamp fails, the view is still returned, and
+the next load tries again.
 
 ```ts
-// lib/tournament/judgeRoster.ts
+// lib/tournament/judges.ts (types)
 export interface JudgeView {
   viewer: "host" | "judge";
   event: {
@@ -186,7 +237,6 @@ export interface JudgeView {
     hasEnded: boolean;
     currentRound: number | null;
     nRounds: number | null;
-    seatsMode: boolean;
   };
   players: JudgePlayer[];
 }
@@ -195,62 +245,64 @@ export interface JudgePlayer {
   participantId: string;
   name: string;
   dropped: boolean;
-  /** This round's stored table number. Null before the start, after the end, on a bye, when unpaired, or for a legacy match with no table_number. */
-  table: number | null;
-  bye: boolean;
   list: { deckName: string; mainCount: number; isLegal: boolean | null } | null;
 }
 ```
 
 The roster comes from `participants` and their submission rows, not from `tournament_decklists`, because the
-submission is the record a judge checks. A link row without a snapshot (events from before 084, or an attach whose
-snapshot failed) shows a judge "No list". Matches without a stored `table_number` show no table. The judge view does
-not copy the positional fallback in `buildPairings`, since current pairing code always stores the number
-(`assignTables`).
+submission is the record a judge checks. A link row without a snapshot shows a judge "No list". That covers events
+from before 084 and an attach whose snapshot failed.
 
-**`listJudgesAction(tournamentId)`**, host only. Returns `{ userId, username: string | null, isPlayer }[]`, oldest
-first. `isPlayer` means a `participants` row in this tournament carries the judge's `user_id`. It is computed on
-every load, so a judge who joins as a player after being added is marked too.
+**`listJudgesAction(tournamentId)`** is host only. It returns `{ userId, username: string | null, isPlayer, accepted }[]`,
+in the order the judges were added. `isPlayer` means a `participants` row in this tournament carries the judge's
+`user_id`. It is computed on every load, so a judge who joins as a player after being added is marked too.
 
-**`addJudgeAction(tournamentId, username)`**, host only. Steps:
-1. Host check. Fail: `not_found`.
-2. Normalize the username (§6.5). Null: `user_not_found`.
+**`addJudgeAction(tournamentId, username, options?: { allowPlayer?: boolean })`** is host only. Steps:
+
+1. Not the host: `not_found`.
+2. Normalize the username (§6.6). Null: `user_not_found`.
 3. Look up the profile. Miss: `user_not_found`.
 4. The caller's own account: `is_host`.
-5. Upsert `{ tournament_id, user_id, added_by }` with `onConflict: "tournament_id,user_id", ignoreDuplicates:
-   true`. Adding the same judge twice succeeds and changes nothing.
-6. Compute `isPlayer` and return `{ success: true, judge: { userId, username, isPlayer } }`.
+5. Already a judge: success, nothing written.
+6. 20 judges already: `too_many_judges`. This is count-then-insert, so two adds by the same host at the same moment
+   could land a 21st. That is harmless; a trigger would be the strict version.
+7. A participant in this event and `allowPlayer` not true: `{ success: false, error: "is_player", username }`.
+   Nothing is inserted until the host confirms.
+8. Upsert `{ tournament_id, user_id, added_by }` with `onConflict: "tournament_id,user_id", ignoreDuplicates: true`,
+   then return `{ success: true, judge: { userId, username, isPlayer, accepted: false } }`.
 
-**`removeJudgeAction(tournamentId, userId)`**, host only. Deletes filtered on both `tournament_id` and `user_id`.
-Removing someone who isn't a judge succeeds.
+**`removeJudgeAction(tournamentId, userId)`** is host only. It deletes filtered on both `tournament_id` and
+`user_id`. Removing someone who isn't a judge succeeds.
 
-**`listJudgingAction()`** reads the caller's own `tournament_judges` rows (`user_id = caller`), then those
-tournaments: `id, name, category, has_started, has_ended, current_round, n_rounds`. Newest event first. Signed out,
-it returns an empty list. Each row is itself the judge proof, so no further check is needed.
+**`listJudgingAction()`** reads the caller's own rows (`user_id = caller`, `accepted_at` not null), then those
+tournaments. Each event comes back as `{ id, name, typeLabel, hasStarted, hasEnded, currentRound, nRounds }`, newest
+event first. `typeLabel` is the category, or the format label when there is no category, as on the host's list.
+Signed out, it returns an empty list. Each row is itself the judge proof.
 
 **`leaveJudgingAction(tournamentId)`** deletes the caller's own row, filtered on `tournament_id` and `user_id =
-caller`. This is a judgment call, not in the brief. Nobody agrees to be added, and a host can put anyone's account
-on an event whose name the host chose (names are free text on Unofficial events). Without this action it would stay
-on that person's Tournaments page with no way to remove it. The action touches nothing but the caller's own row.
+caller`. Nobody agrees to be added, so the acceptance stamp and this action together keep an event a judge never
+opened, or chose to leave, off their Tournaments page. Adding them again leaves it off until they open the link
+again.
 
-### 6.5 Username lookup
+### 6.6 Username lookup
 
-These are pure helpers in `lib/tournament/judges.ts`, with no imports:
+These are pure helpers in `lib/tournament/judges.ts`, with no runtime imports:
 
-- `normalizeJudgeUsername(input)` trims the input and drops one leading `@`. It returns null if the result is empty,
-  longer than 40 characters, or has a character outside `[A-Za-z0-9_ .-]`. `setUsernameAction` allows 3 to 24
-  characters from `[A-Za-z0-9_-]`, and three older production usernames contain a space, so no real username is
-  rejected. `%`, `*` and `\` never reach a query pattern.
+- `isUuid(value)`.
+- `normalizeJudgeUsername(input)` trims the input and drops one leading `@`. It returns null if the input is not a
+  string, or if the result is empty, longer than 40 characters, or has a character outside `[A-Za-z0-9_ .-]`.
+  `setUsernameAction` allows 3 to 24 characters from `[A-Za-z0-9_-]`, and three older production usernames contain a
+  space, so no real username is rejected. `%`, `*` and `\` never reach a query pattern.
 - `usernameLikePattern(name)` escapes `_`, which eight production usernames contain. Unescaped, it matches any
   character.
-- `pickProfileByUsername(input, rows)` returns the row that matches the input exactly, case included, if there is one.
-  Otherwise it returns the one row that matches ignoring case. Otherwise it returns null. The unique index on
-  `profiles.username` is case-sensitive. Today no two of the 222 production usernames differ only by case, and this
-  rule stays correct if two ever do.
+- `pickProfileByUsername(name, rows)` returns the one row equal to `name` ignoring case, or null if there are none
+  or several.
 
-The query is admin `profiles.select("id, username").ilike("username", pattern).limit(5)`, then
-`pickProfileByUsername`. The JavaScript pick is what makes the match exact. A wildcard that slipped through could
-only add candidates, never change the result.
+The query uses the **user** client, because profiles are readable by everyone: `profiles.select("id,
+username").ilike("username", pattern).limit(2)`, then `pickProfileByUsername`. With `profiles_username_lower_key` at
+most one row can match. The JavaScript pick is what makes the match exact, so a wildcard that slipped through could
+only add candidates, never change the result. On a phone, the input has `autoCapitalize="none"`, `autoCorrect="off"`
+and `spellCheck={false}`.
 
 **Enumeration.** Everyone can already read `profiles` (policy "Public profiles are viewable by everyone.", qual
 `true`), and community deck search already does a substring search on usernames. This action discloses nothing new,
@@ -260,9 +312,12 @@ and it adds nothing on its own:
 - it returns only the matched username, never an id, email or full name;
 - every miss, unknown or malformed, gets the same `user_not_found`.
 
+298 of 520 profiles have no username and can't be added until their owner sets one, so the not-found copy says so
+(§7.1).
+
 ## 7. UI
 
-All copy here is final. There is no new green: the Add judge button is outline, because the Settings tab's one green
+All copy here is final. There is no new green: Add judge is an outline button, because the Settings tab's one green
 action is Save. `LegalityDot` keeps its existing colors. Focus rings stay suppressed, and tap targets are at least 44
 px on phones (`min-h-11`).
 
@@ -280,35 +335,43 @@ Card: `mt-6 rounded-xl border border-border bg-card p-4 sm:p-6`, no shadow, in t
 
 ```
 Judges
-Judges can open every player's submitted decklist, its deck check result and the PDF. They can't change anything.
+Judges can open every player's submitted decklist, its deck check result and the PDF. They can't change
+anything. They keep access until you remove them, including after the event ends.
 
 [ Their site username          ] [ Add judge ]
 
-@alice                         Also playing    Remove
-@bob                                           Remove
+@alice     Also playing                       Remove
+@bob       Hasn't opened the link yet         Remove
 
-Judge link                                     [ Copy link ]
-Judges also find this event under Judging on their Tournaments page.
+Judge link                                    [ Copy link ]
+Send this link to your judges. The event shows up in their Judging list once they open it.
+Players who joined with an account are detected as playing. Names you typed in are not.
 ```
 
 | Element | Copy |
 |---|---|
 | Heading (`text-lg font-semibold`) | `Judges` |
-| Description | `Judges can open every player's submitted decklist, its deck check result and the PDF. They can't change anything.` |
-| Input placeholder | `Their site username` |
+| Description | `Judges can open every player's submitted decklist, its deck check result and the PDF. They can't change anything. They keep access until you remove them, including after the event ends.` |
+| Input placeholder | `Their site username` (`autoCapitalize="none"`, `autoCorrect="off"`, `spellCheck={false}`) |
 | Button | `Add judge`, `Adding…` while busy. Disabled while the input is empty or busy. |
+| Loading | `Loading judges…` |
+| Load failed | `Couldn't load judges.`, with a `Try again` button. Never shown as the empty state. |
 | Empty list | `No judges yet.` |
-| `user_not_found` | `No account has the username "{input}". Check the spelling with them.` |
+| `user_not_found` | `No account has the username "{input}". Check the spelling with them. They may need to set a username first: My Decks asks for one when they make a deck public.` |
 | `is_host` | `That's you. As the host you already see every list.` |
+| `too_many_judges` | `An event can have up to 20 judges. Remove one to add another.` |
+| `is_player` (amber, inline confirm) | `{username} is playing in this event. As a judge they would see their opponents' lists.`, with `Add anyway` (outline) and `Cancel` (text) |
 | Any other error | `Couldn't add the judge. Try again.` |
-| Added a judge who plays (amber) | `{username} is also playing in this event, so they can see their opponents' lists.` |
+| Added | `Added. Send them the judge link below.` |
 | Row marker when `isPlayer` (small, amber) | `Also playing` |
+| Row marker when not `accepted` (small, muted) | `Hasn't opened the link yet` |
 | Row with no username | `Account without a username` |
 | Remove | `Remove`, `Removing…` while busy. On failure: `Couldn't remove. Try again.` No confirmation, because adding them again undoes it. |
 | Link row | `Judge link` with a `Copy link` button that reads `Copied` for 2 s. It copies `{origin}/tracker/tournaments/{id}/judge`. |
-| Footnote | `Judges also find this event under Judging on their Tournaments page.` |
+| Link note | `Send this link to your judges. The event shows up in their Judging list once they open it.` |
+| Detection note | `Players who joined with an account are detected as playing. Names you typed in are not.` |
 
-Errors and the amber note sit under the input. Rows are hairline-divided, `@{username}` on the left.
+Messages sit under the input. Rows are hairline-divided, `@{username}` on the left.
 
 ### 7.2 Judge page: `/tracker/tournaments/[id]/judge`
 
@@ -321,9 +384,8 @@ Middleware already requires sign-in under `/tracker`, so a signed-out judge goes
 - again whenever the tab becomes visible;
 - on Refresh.
 
-There is no interval polling: a judge's phone spends most of the day in a pocket, and taking it out refreshes the
-page. `SubmissionModal` loads through `next/dynamic`, as it does in `ParticipantTable`, so the card catalog stays out
-of the page's static bundle.
+There is no interval polling. `SubmissionModal` loads through `next/dynamic`, as it does in `ParticipantTable`, so
+the card catalog stays out of the page's static bundle.
 
 The layout is phone first, with hairline rows and no card per player. The header matches the host page's: `text-xl
 sm:text-2xl font-bold` with `TournamentName`. It is a sibling of that page, so it follows that page rather than the
@@ -336,17 +398,17 @@ Dec 5, 2026 Regional Type 1 Tournament              H1
 Round 3 of 6 · Limited
 You can view every list. Only the host can change them.
 
-[ Find a player or table              ]
+[ Find a player                       ]
 31 of 32 lists in · 2 flagged                Refresh
 
-Table 1   Alice Anderson
-          ● Gideon's Army · 52 cards
-Table 1   Bob Brown
-          ● Babylon Reborn · 56 cards · Flagged
-Bye       Carl Cole
-          No list
-—         Dana Dee  Dropped
-          ● Seven Seals · 50 cards
+Alice Anderson
+● Gideon's Army · 52 cards
+Bob Brown
+● Babylon Reborn · 56 cards · Flagged
+Carl Cole
+No list
+Dana Dee  Dropped
+● Seven Seals · 50 cards
 ```
 
 - **Breadcrumb:** `Tournaments` links to `/tracker/tournaments`. The short event name (`shortTournamentName`) links to
@@ -354,13 +416,9 @@ Bye       Carl Cole
 - **Status line:** `Not started`, `Round {n} of {N}` or `Ended`, then ` · {formatLabel}` when set. With no format, the
   line below it reads `This event has no deck format, so lists aren't checked.`
 - **Read-only line:** `You can view every list. Only the host can change them.`
-- **Order:** during a round (any player has a table or a bye), players sort by table, then byes, then the rest by
-  name, with dropped players last. Otherwise they sort by name, dropped players last.
-- **Table column:** shown only during a round. It reads `tableLabel(table, seatsMode)` from `liveRound.ts` ("Table 4"
-  or "Seats 7·8"), `Bye`, or `—`.
-- **Search:** placeholder `Find a player or table`. It filters as the judge types. A query of digits matches the table
-  number. Anything else uses `nameMatches` from `liveRound.ts`, the live page's prefix match on any word. With no
-  match: `No player matches "{q}".`
+- **Order:** by name, dropped players last, as the server returns it.
+- **Search:** placeholder `Find a player`. It filters by name as the judge types, using `nameMatches` from
+  `liveRound.ts`, the live page's prefix match on any word. With no match: `No player matches "{q}".`
 - **Rows:**
   - A row with a list is a button (`min-h-11`) that opens `SubmissionModal` with `readOnly`. It shows
     `● {deckName} · {mainCount} cards`.
@@ -384,15 +442,18 @@ Bye       Carl Cole
 
 ### 7.3 `SubmissionModal`: `readOnly`
 
-New optional prop `readOnly?: boolean`. When it is true, the `Edit list` button is not rendered. Everything else
-stays: the list, grouping, verdict and issues, and the PDF button. That is two lines.
+New optional prop `readOnly?: boolean`. When it is true:
+- the `Edit list` button is not rendered;
+- the provenance line drops its "by …" part and reads `Submitted {date}` or `Attached {date}`, since a judge gets no
+  username.
+
+Everything else stays: the list, grouping, verdict and issues, and the PDF button.
 
 ### 7.4 Judging list on `/tracker/tournaments`
 
 `components/tournament/JudgingList.tsx` is mounted in `app/tracker/tournaments/page.tsx` between the header row and
 the hosted list. It calls `listJudgingAction()` on mount and renders nothing while loading, when the list is empty,
-or when the call fails. Most users judge nothing, so they see no change. The hosted list's own error state already
-reports a dropped connection, and a reload retries.
+or when the call fails. Most users judge nothing, so they see no change.
 
 ```
 Judging
@@ -402,9 +463,11 @@ Dec 5 Regional Type 2        Type 2      Not started
 
 - **Heading:** `Judging` (`text-lg font-semibold`).
 - **Rows:** hairline rows like the hosted list. Each row links to `/tracker/tournaments/{id}/judge` and shows the
-  `shortTournamentName`, a category chip (the page's `FORMAT_CHIP` style) and a status chip in the hosted list's
-  tones: `Not started`, `Round {n} of {N}` or `Ended`. There is no trash icon.
-- **Which events:** all of them, newest first. People judge a few events a year.
+  `shortTournamentName`, a category chip and a status chip: `Not started`, `Round {n} of {N}` or `Ended`. There is no
+  trash icon.
+- **Shared styles:** `FORMAT_CHIP` and `STATUS_TONE` move out of the page into `components/tournament/eventChips.ts`.
+  A page file can't export them, so both the page and `JudgingList` import them from there.
+- **Which events:** accepted events only, all of them, newest first. People judge a few events a year.
 - **Placement:** above the hosted list. A judge with no events of their own would otherwise read "No tournaments
   found." before the event they came for.
 
@@ -412,120 +475,162 @@ Dec 5 Regional Type 2        Type 2      Not started
 
 | Moment | What the judge sees |
 |---|---|
+| Added, link not opened yet | Nothing on their Judging list. The link works; opening it stamps `accepted_at` and lists the event. |
 | Added before any list is in | The roster with `No list` rows, or `No players yet.` Lists appear on refresh as players submit. |
-| Event running | The same, plus each player's table this round. |
 | Host corrects a list | The corrected list, the next time the judge opens it. The modal reads the list each time it opens. |
-| Event ended | The lists stay, with no tables and the status `Ended`. Access lasts until the host removes the judge, because disputes and checks of the top decks happen after the end. |
-| Host removes the judge | Every request returns `not_found` from then on. The page shows "You can't view this event" at its next refresh: the tab becoming visible, or Refresh. An open modal keeps the list it already loaded. A PDF link already made stays downloadable; it is a file the judge already has. |
+| Event ended | The lists stay, and the status reads `Ended`. Access lasts until the host removes the judge. |
+| Host removes the judge | Every request returns `not_found` from then on. The page shows "You can't view this event" at its next refresh: the tab becoming visible, or Refresh. An open modal keeps the list it already loaded. A PDF already made stays where the generator put it: a public `decklists` storage bucket address that is random and never expires, like every PDF the generator makes. Removal can't recall it. |
+| Judge stops judging | The row is deleted. If the host adds them again, the event stays off their Judging list until they open the link again. |
 | Event deleted, or judge's account deleted | The rows cascade. The same as a removal. |
 
 ## 9. Playing judges
 
-Allowed. Small events have playing judges, and the host knows their own event. A hard block would make the feature
-useless to them. At the national event, each category is a separate tournament, so someone who judges Type 1 and
-plays Type 2 isn't flagged.
+Allowed, with consent from the host before access is granted. Small events have playing judges, and the host knows
+their own event, so a hard block would make the feature useless to them. At the national event, each category is a
+separate tournament, so someone who judges Type 1 and plays Type 2 isn't flagged.
 
-The host is warned when adding the judge and sees `Also playing` beside them for as long as it is true. Detection
-goes by account: a player the host typed in by name has no `user_id` and can't be matched.
+`addJudgeAction` returns `is_player` without inserting, and the host must press "Add anyway". After that, the judge
+stays marked `Also playing` for as long as it is true. That includes a judge who joins as a player after being
+added.
+
+Detection goes by account, and the panel says so in plain words: a player the host typed in by name has no `user_id`
+and can't be matched.
 
 Rejected: hiding a playing judge's opponents' lists from them. It takes away half of what the judge is there for,
 and every other list in the event is still visible.
 
 ## 10. Out of scope and later
 
+- **Current-round tables on the judge page.** Each player's table this round would help a floor judge find a player.
+  It means reading `matches` and `byes` for `current_round` and numbering them with `buildPairings` from
+  `liveRound.ts`. That is a possible later step.
 - **One judge for every category of an event.** The national event is one tournament per category, and each needs
   its own add. A later "Also add to the other categories" checkbox can build on this. A user-scoped read of
   `tournaments where listing_id = X` returns only the caller's own rows under RLS, which is the host proof for every
-  sibling, and then it is one upsert per id. It is not free, because partial failures need copy. For v1 the host adds
-  the judge to each category.
+  sibling, and then it is one upsert per id, within the cap. For v1 the host adds the judge to each category.
 - Co-hosting (§2).
-- Sending a judge who opens the host URL to the judge page. They see "Tournament not found", as today. The Judging
-  list and the copied link both go to the judge page. Other work is in progress on the host page, so it is left
-  alone.
+- Sending a judge who opens the host URL to the judge page. They see "Tournament not found", as today. Other work is
+  in progress on the host page, so it is left alone.
+- `checkUsernameAvailableAction` compares case exactly, so the username prompt can call a case variant of a taken name
+  "available". Saving it then fails with "already taken", because of the new index. Fixing the check belongs to the
+  username prompt, not to this feature.
 - Notifications, an access log, and judge notes on a list.
 
 ## 11. Files
 
 New:
-- `supabase/migrations/136_tournament_judges.sql`
+- `supabase/migrations/136_tournament_judges.sql`. Written in this branch, not applied.
 - `lib/tournament/access.ts`: `tournamentAccess`
-- `lib/tournament/judges.ts`: the username helpers (pure, no imports)
-- `lib/tournament/judgeRoster.ts`: the `JudgeView` types, `orderJudgeRoster`, `filterJudgeRoster` and `rosterSummary`.
-  It is pure and imports `nameMatches` and `tableLabel` from `liveRound.ts`. The server actions import only its types,
-  so `liveRound.ts`'s client-component import never reaches server code.
+- `lib/tournament/judges.ts`: the view types, `isUuid`, the username helpers, `orderJudgePlayers` and
+  `rosterSummary` (pure, no runtime imports)
 - `app/tracker/tournaments/judge-actions.ts`
 - `app/tracker/tournaments/[id]/judge/page.tsx` and `JudgeView.tsx`
-- `components/tournament/JudgesPanel.tsx` and `components/tournament/JudgingList.tsx`
+- `components/tournament/JudgesPanel.tsx`, `components/tournament/JudgingList.tsx` and
+  `components/tournament/eventChips.ts`
+- Tests:
+  - `lib/tournament/__tests__/judges.test.ts`
+  - `app/tracker/tournaments/__tests__/_fakeSupabase.ts`
+  - `app/tracker/tournaments/__tests__/tournamentAccess.test.ts`
+  - `app/tracker/tournaments/__tests__/judgeActions.test.ts`
+  - `app/tracker/tournaments/__tests__/hostGates.test.ts`
 
 Changed. The edits are small and local, because other work is in progress in `actions.ts` and on the host page:
-- `app/tracker/tournaments/actions.ts`: `getSubmissionAction` only (§6.2)
-- `components/ui/SubmissionModal.tsx`: `readOnly`
-- `components/ui/TournamentTabs.tsx`: one import and one line in the Settings tab
-- `app/tracker/tournaments/page.tsx`: one import and one line
-- `app/tracker/tournaments/[id]/__tests__/pageBundleNoCatalog.test.ts`: also traces the judge page
+- `app/tracker/tournaments/actions.ts`:
+  - `getSubmissionAction` (§6.3);
+  - the `requireHost` lines in `setResultsPublishedAction`, `publishTournamentDecklistsAction` and
+    `unpublishTournamentDecklistsAction` (§6.2).
+- `app/tracker/tournaments/__tests__/joinHostActions.test.ts`: the two `setResultsPublishedAction` tests now pass the
+  host check.
+- `components/ui/SubmissionModal.tsx`: `readOnly`.
+- `components/ui/TournamentTabs.tsx`: one import and one line in the Settings tab.
+- `app/tracker/tournaments/page.tsx`: the chip constants move out; one import and one line for `JudgingList`.
+- `app/tracker/tournaments/[id]/__tests__/pageBundleNoCatalog.test.ts`: also traces the judge page.
 
 The host page, `[id]/page.tsx`, is not touched.
 
 ## 12. Testing
 
-Unit tests come first. Vitest here runs in node, with no DOM. The action tests use the fake PostgREST chain from
-`joinHostActions.test.ts`, with `@/utils/supabase/server` and `@/lib/pricing/supabase-admin` mocked.
+### 12.1 Unit tests (node only; no network, no database)
 
-**`lib/tournament/__tests__/access.test.ts`**
-- Signed out: null. Neither client reads a table.
-- Host (the user-scoped tournament read returns a row): `host`. `tournament_judges` is never read.
-- Judge (the user read is empty, a judge row exists): `judge`. The judge read filters on `tournament_id = T` and
-  `user_id = caller`.
-- Non-judge (both reads empty): null.
-- Judge of another tournament: null. The judge query for T returns nothing, and the two filters above are what make
-  that so: a row for another tournament can't match.
+Vitest here runs in node, with no DOM. The fake chain in `joinHostActions.test.ts` returns canned responses and
+shares one node per table, so a test of a query's filters passes even with the filters removed.
 
-**`app/tracker/tournaments/__tests__/judgeActions.test.ts`**
+The new tests use `_fakeSupabase.ts` instead: in-memory tables seeded per test, behind a user client and an admin
+client that share them.
+- It applies every filter (`eq`, `neq`, `is`, `in`, `ilike` with LIKE escapes, `not … is null`) to the seeded rows.
+- It records every write.
+- The user client applies production RLS as read on 2026-12-05:
+  - tournament tables are visible only to the tournament's host;
+  - `profiles` is readable by everyone;
+  - `tournament_deck_submissions`, `tournament_judges` and `tournament_join_blocks` refuse with 42501.
+- A table can be set to fail, to test error paths.
+
+**`tournamentAccess.test.ts`**
+- Signed out: null, with no reads.
+- Not a UUID, or not a string: null, with no reads.
+- Host: `host`, and `tournament_judges` is never read.
+- Judge: `judge`, with `accepted` reflecting `accepted_at`.
+- Judge of another tournament: null. The row is seeded for a different tournament, and the filters keep it out.
+- Not a judge: null.
+- The judge read errors: null.
+
+**`judgeActions.test.ts`**
+- Every new action, given non-string or non-UUID arguments, returns its refusal and doesn't throw.
 - `getJudgeViewAction`:
-  - Signed out, a non-judge, or another tournament's judge: `not_found`, with no read of participants, submissions,
-    matches or byes.
-  - A judge gets players with list summaries. A JSON text scan of the payload finds no `cards`, `user_id`, `deck_id`
-    or `host_id`, the same check the live-page spec used.
-  - Every admin read is filtered on T. Matches and byes are read only while the event is running, filtered on
-    `current_round`. `viewer` matches the caller's role.
+  - Signed out, a non-judge, or another tournament's judge: `not_found`, with no read of participants or
+    submissions.
+  - A judge gets only this tournament's players, sorted with dropped players last, with summaries.
+  - A JSON text scan of the payload finds no `cards`, `user_id`, `deck_id` or `host_id`.
+  - The first load stamps `accepted_at` on only the caller's row; a later load writes nothing.
+  - The host gets `viewer: "host"` and nothing is written.
 - `getSubmissionAction`:
-  - A judge gets the submission, with `eventName` and `eventFormat` from the admin read.
-  - A non-judge gets `not_found`, and the submission is never read.
-  - A judge of T asking for a participant of another tournament: the submission query is filtered on both T and the
-    participant, so the result is `not_found`.
+  - A judge gets the submission, with `eventName` and `eventFormat`, and `submittedByUsername: null`.
+  - The host gets the username.
+  - A non-judge gets `not_found`.
+  - A judge of T asking for a participant seeded in another tournament: `not_found`.
 - `addJudgeAction`:
-  - A non-host, judges included: `not_found`, with no lookup and no insert.
+  - A non-host (a judge included): `not_found`, with no insert.
   - A malformed or unknown name: `user_not_found`.
   - `@Alice ` finds `alice`.
-  - `a_b` does not match a row `axb` that the pattern returns.
+  - `a_b` does not match a seeded `axb`.
   - The host's own account: `is_host`.
-  - The upsert carries `added_by` and `ignoreDuplicates`.
-  - Adding a participant returns `isPlayer: true`.
-- `removeJudgeAction`: a non-host or a judge gets `not_found`, with no delete. For the host, the delete is filtered on
-  both columns.
-- `listJudgesAction`: a non-host gets `not_found`. Judges who play are marked `isPlayer`.
-- `listJudgingAction`: signed out, an empty list with no read. It reads only `user_id = caller`.
-- `leaveJudgingAction`: signed out, a failure. The delete is filtered on T and `user_id = caller`.
-- **Regression net.** With a judge as the caller (user-scoped reads empty, a judge row present), these return their
-  refusal and make no admin write: `attachDeckToParticipantAction`, `updateSubmissionAsHostAction`,
-  `recheckAllSubmissionsAction`, `removeParticipantWithBlockAction`, `getJoinStatsAction` and
-  `deleteTournamentAction`. `loadTournamentDecklistsAction` merges in no submissions. This catches anyone who later
-  swaps `requireHost` for `tournamentAccess`.
+  - An existing judge: success, with no write.
+  - At 20 judges: `too_many_judges`.
+  - A participant: `is_player` with nothing inserted, then success with `allowPlayer`.
+  - The inserted row carries `added_by` and a null `accepted_at`.
+- `removeJudgeAction`: a non-host or a judge deletes nothing. The host deletes only that judge's row in this
+  tournament.
+- `listJudgesAction`: a non-host gets `not_found`. It marks `isPlayer` and `accepted`.
+- `listJudgingAction`: signed out, an empty list. Otherwise only the caller's accepted rows, newest event first.
+- `leaveJudgingAction`: signed out, a refusal. Otherwise it deletes only the caller's row in T.
+- **Regression net**, with a judge as the caller: `publishTournamentDecklistsAction`,
+  `unpublishTournamentDecklistsAction`, `detachDeckFromParticipantAction` and `refreshFinalPlacesAction` make no
+  admin write and no write at all. `getSubmissionAction` serves the judge.
 
-**`lib/tournament/__tests__/judges.test.ts`** covers normalizing, pattern escaping, and the pick: the exact-case match
-wins; a single match ignoring case is picked; two matches ignoring case with no exact one return null.
+**`hostGates.test.ts`**
+- `publishTournamentDecklistsAction`, `unpublishTournamentDecklistsAction` and `setResultsPublishedAction`, called by
+  a non-host or signed out, return `not_found` and read nothing beyond the host check. This holds even when the link
+  rows would be readable to the caller.
+- The host still unpublishes: the copies are deleted and the flag is cleared.
 
-**`lib/tournament/__tests__/judgeRoster.test.ts`** covers the in-round order (tables, byes, the rest, dropped last), name
-order otherwise, digit search by table, name search, and summary counts that leave out dropped players.
+**`lib/tournament/__tests__/judges.test.ts`** covers `isUuid`, normalizing, pattern escaping, the pick, ordering and
+the summary.
 
 **Bundle:** `pageBundleNoCatalog.test.ts` also traces `[id]/judge/page.tsx`.
 
-**Manual**, on the dev server with two accounts:
-1. The host adds the judge, typing the username in mixed case.
-2. The judge sees the event under Judging and opens it at 390×844.
-3. The judge opens a list and makes the PDF.
-4. Add a judge who is also playing: the warning and the marker appear.
-5. The host removes the judge: the judge's next refresh shows "You can't view this event".
-6. A judge presses Stop judging: the event leaves their Judging list.
-7. A judge opens the host URL and sees "Tournament not found".
-8. Safari on a real phone.
+### 12.2 Owed manual checks (not run)
+
+The only database is production; `.env.local` points at it. These checks write to it, so they wait until 136 is
+applied with the owner's OK. They need two accounts:
+
+1. The host adds a judge on a phone. The keyboard doesn't capitalize, and a mixed-case entry still finds the account.
+2. Adding an unknown username shows the My Decks hint.
+3. Adding a participant shows the warning, and nothing is added until Add anyway.
+4. Before the link is opened, the judge's Tournaments page has no Judging section and the panel row reads "Hasn't
+   opened the link yet". After the copied link is opened, both change.
+5. The judge page at 390×844: search, a list in the modal (no Edit list, no username), and the PDF.
+6. The host removes the judge: the judge's next refresh shows "You can't view this event".
+7. Stop judging: the event leaves the Judging list. A re-add doesn't list it until the link is opened again.
+8. The Judges panel's load-failed state (offline) reads "Couldn't load judges.", not "No judges yet."
+9. The host's Publish, Unpublish and results toggle still work after the hardening.
+10. Safari on a real phone.
