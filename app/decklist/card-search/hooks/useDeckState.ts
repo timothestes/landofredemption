@@ -585,17 +585,6 @@ export function useDeckState(
   }, []);
 
   /**
-   * Update deck public visibility (local state only — actual toggle calls server action separately)
-   */
-  const setDeckPublic = useCallback((isPublic: boolean) => {
-    setDeck((prevDeck) => ({
-      ...prevDeck,
-      isPublic,
-      visibility: isPublic ? "public" : "private",
-    }));
-  }, []);
-
-  /**
    * Update three-state deck visibility (local state only — the server action
    * setDeckVisibilityAction is called separately by the caller).
    */
@@ -778,7 +767,6 @@ export function useDeckState(
     setDeckDescription,
     setDeckFormat,
     setDeckParagon,
-    setDeckPublic,
     setDeckVisibility,
     setPreviewCards,
     clearDeck,

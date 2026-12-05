@@ -145,8 +145,6 @@ interface DeckBuilderPanelProps {
   onDeckFormatChange?: (format: string) => void;
   /** Callback when Paragon changes */
   onParagonChange?: (paragon: string | undefined) => void;
-  /** Callback when deck public status changes */
-  onDeckPublicChange?: (isPublic: boolean) => void;
   /** Callback when deck three-state visibility changes */
   onDeckVisibilityChange?: (visibility: DeckVisibility) => void;
   /** Callback to save deck to cloud */
@@ -235,7 +233,6 @@ export default function DeckBuilderPanel({
   onDeckNameChange,
   onDeckFormatChange,
   onParagonChange,
-  onDeckPublicChange,
   onDeckVisibilityChange,
   onSaveDeck,
   onAddCard,
@@ -335,7 +332,6 @@ export default function DeckBuilderPanel({
     const result = await setDeckVisibilityAction(deck.id, v);
     if (result.success) {
       onDeckVisibilityChange?.(v);
-      onDeckPublicChange?.(v === "unlisted" || v === "public");
       onNotify?.((result as any).message || "Visibility updated", "success");
     } else if ((result as any).needsUsername) {
       setShowUsernameModal(true);
@@ -4008,7 +4004,6 @@ export default function DeckBuilderPanel({
               const result = await setDeckVisibilityAction(deck.id, "public");
               if (result.success) {
                 onDeckVisibilityChange?.("public");
-                onDeckPublicChange?.(true);
                 onNotify?.('Deck is now public', 'success');
               } else {
                 onNotify?.(result.error || 'Failed to change visibility', 'error');
