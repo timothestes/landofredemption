@@ -531,7 +531,6 @@ export default function CardSearchClient({
     setDeckDescription,
     setDeckFormat,
     setDeckParagon,
-    setDeckPublic,
     setDeckVisibility,
     setPreviewCards,
     clearDeck,
@@ -3047,7 +3046,6 @@ export default function CardSearchClient({
             onDeckNameChange={setDeckName}
             onDeckFormatChange={handleDeckFormatChange}
             onParagonChange={setDeckParagon}
-            onDeckPublicChange={setDeckPublic}
             onDeckVisibilityChange={setDeckVisibility}
             onSaveDeck={saveDeckToCloud}
             onAddCard={(cardName, cardSet, zone) => {
@@ -3157,8 +3155,7 @@ export default function CardSearchClient({
               onDeckNameChange={setDeckName}
               onDeckFormatChange={handleDeckFormatChange}
               onParagonChange={setDeckParagon}
-              onDeckPublicChange={setDeckPublic}
-            onDeckVisibilityChange={setDeckVisibility}
+              onDeckVisibilityChange={setDeckVisibility}
               onSaveDeck={saveDeckToCloud}
               onAddCard={(cardName, cardSet, zone) => {
                 const card = cards.find(c => c.name === cardName && c.set === cardSet);
