@@ -57,6 +57,8 @@ export class FakeDb {
   reads: Read[] = [];
   /** Tables whose every query fails with this error. */
   failing = new Map<string, { message: string; code?: string }>();
+  /** Tables whose writes fail (reads still work). */
+  failingWrites = new Set<string>();
 
   constructor(tables: Tables = {}) {
     this.tables = clone(tables);
@@ -213,6 +215,9 @@ class Query implements PromiseLike<Result> {
     if (failure) return { data: null, error: failure, count: null };
     if (this.kind === "user" && DEFAULT_DENY.has(this.table)) {
       return { data: null, error: { code: "42501", message: `permission denied for table ${this.table}` }, count: null };
+    }
+    if (this.op !== "select" && this.db.failingWrites.has(this.table)) {
+      return { data: null, error: { message: `write to ${this.table} failed` }, count: null };
     }
     const all = this.db.rows(this.table);
     const matching = () => all.filter((r) => this.visible(r) && this.filters.every((f) => f(r)));
