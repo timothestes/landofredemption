@@ -1,44 +1,42 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRoundCountdown } from "./useRoundCountdown";
 
 interface RoundProgressBarProps {
   startTime: string | null;
   durationMinutes: number;
+  /** Set while the round timer is paused. */
+  pausedAt: string | null | undefined;
+  /** Milliseconds spent in finished pauses. */
+  pausedMs: number | null | undefined;
 }
 
 // Thin ambient indicator pinned to the top edge of the round-active sticky
 // header. Gives at-a-glance "how much time is left" without forcing the player
 // to read the digits — they fill in the precision.
-export default function RoundProgressBar({ startTime, durationMinutes }: RoundProgressBarProps) {
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(durationMinutes * 60);
-
-  useEffect(() => {
-    if (!startTime) return;
-
-    const tick = () => {
-      const startMs = new Date(startTime).getTime();
-      const endMs = startMs + durationMinutes * 60 * 1000;
-      const remaining = Math.max(0, Math.floor((endMs - Date.now()) / 1000));
-      setRemainingSeconds(remaining);
-    };
-
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [startTime, durationMinutes]);
+export default function RoundProgressBar({
+  startTime,
+  durationMinutes,
+  pausedAt,
+  pausedMs,
+}: RoundProgressBarProps) {
+  const { remainingSeconds, isExpired, isWarning, isUrgent } = useRoundCountdown(
+    startTime,
+    durationMinutes,
+    { pausedAt, pausedMs },
+  );
 
   const total = durationMinutes * 60;
   const percent = total > 0 ? Math.max(0, Math.min(1, remainingSeconds / total)) : 0;
-  const isExpired = remainingSeconds === 0;
-  const isWarning = !isExpired && percent <= 0.1;
-  const isUrgent = !isExpired && !isWarning && percent <= 0.25;
 
-  const fillClass = isExpired || isWarning
-    ? "bg-destructive"
-    : isUrgent
-      ? "bg-amber-500"
-      : "bg-foreground/40";
+  // Paused: the bar stops where it is, in the neutral fill.
+  const fillClass = pausedAt
+    ? "bg-foreground/40"
+    : isExpired || isWarning
+      ? "bg-destructive"
+      : isUrgent
+        ? "bg-amber-500"
+        : "bg-foreground/40";
 
   return (
     <div
