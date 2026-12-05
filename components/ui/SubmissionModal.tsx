@@ -34,6 +34,8 @@ interface SubmissionModalProps {
   participantName: string;
   /** The host saved a corrected list: the roster's legality dot and card count are out of date. */
   onChanged?: () => void;
+  /** A judge's view: no Edit list, and no "by @user" (a judge is not told whose account submitted). */
+  readOnly?: boolean;
 }
 
 interface SubmissionDetail {
@@ -212,6 +214,7 @@ export default function SubmissionModal({
   participantId,
   participantName,
   onChanged,
+  readOnly = false,
 }: SubmissionModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -364,9 +367,14 @@ export default function SubmissionModal({
               )}
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                 <p className="text-xs text-muted-foreground">
-                  {submission.source === "player" ? "Submitted" : "Attached"} by{" "}
-                  {submission.submittedByUsername ? `@${submission.submittedByUsername}` : "unknown"}
-                  {" · "}
+                  {submission.source === "player" ? "Submitted" : "Attached"}
+                  {readOnly ? " " : (
+                    <>
+                      {" "}by{" "}
+                      {submission.submittedByUsername ? `@${submission.submittedByUsername}` : "unknown"}
+                      {" · "}
+                    </>
+                  )}
                   {new Date(submission.submittedAt).toLocaleString()}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
@@ -485,7 +493,7 @@ export default function SubmissionModal({
                 })}
               />
             )}
-            {submission && !loading && (
+            {submission && !loading && !readOnly && (
               <button
                 type="button"
                 onClick={() => setDraft(submission.snapshot.cards)}

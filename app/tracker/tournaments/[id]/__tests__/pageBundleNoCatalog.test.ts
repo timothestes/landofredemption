@@ -18,8 +18,13 @@ import path from "path";
  * module is a boundary: a client component that imports one gets action
  * references, not the module's own imports. Fails with the offending chains.
  */
-const ROOT = process.cwd();
-const ENTRY = path.join(ROOT, "app/tracker/tournaments/[id]/page.tsx");
+// The repo root, from this file rather than process.cwd(), so a run started from another checkout traces this one.
+const ROOT = path.resolve(__dirname, "../../../../..");
+// The host page, and the judge page, which shows the same submission modal on a phone.
+const ENTRIES = [
+  path.join(ROOT, "app/tracker/tournaments/[id]/page.tsx"),
+  path.join(ROOT, "app/tracker/tournaments/[id]/judge/page.tsx"),
+];
 const CATALOG = /lib\/cards\/(lookup\.ts|generated\/cardData\.(ts|json))$|card-search\/data\/cardIndex\.ts$/;
 const EXTS = [".ts", ".tsx", ".js", ".jsx", ".json"];
 
@@ -75,8 +80,9 @@ function chainsToCatalog(entry: string): string[] {
   });
 }
 
-describe("tournament host view client bundle", () => {
-  it("has no static import path to the card catalog", () => {
-    expect(chainsToCatalog(ENTRY)).toEqual([]);
+describe("tournament host and judge views' client bundle", () => {
+  it.each(ENTRIES.map((e) => [path.relative(ROOT, e), e]))("%s has no static import path to the card catalog", (_name, entry) => {
+    expect(fs.existsSync(entry)).toBe(true);
+    expect(chainsToCatalog(entry)).toEqual([]);
   });
 });

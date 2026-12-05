@@ -367,7 +367,7 @@ Players who joined with an account are detected as playing. Names you typed in a
 | Row marker when not `accepted` (small, muted) | `Hasn't opened the link yet` |
 | Row with no username | `Account without a username` |
 | Remove | `Remove`, `Removing…` while busy. On failure: `Couldn't remove. Try again.` No confirmation, because adding them again undoes it. |
-| Link row | `Judge link` with a `Copy link` button that reads `Copied` for 2 s. It copies `{origin}/tracker/tournaments/{id}/judge`. |
+| Link row | `Judge link`, the path itself (muted, so it can be copied by hand if the clipboard is refused), and a `Copy link` button that reads `Copied` for 2 s. It copies `{origin}/tracker/tournaments/{id}/judge`. |
 | Link note | `Send this link to your judges. The event shows up in their Judging list once they open it.` |
 | Detection note | `Players who joined with an account are detected as playing. Names you typed in are not.` |
 
@@ -437,7 +437,7 @@ Dana Dee  Dropped
 | Load failed, nothing on screen yet | `Couldn't load the decklists. Check your connection and try again.` and a `Retry` button |
 | Refresh failed, a view already on screen | The view stays, with the host page's line: `Couldn't refresh. What's shown may be out of date.` |
 | `not_found` | Replaces any view on screen. Title `You can't view this event`. Body `Only the host and the judges they add can see its decklists. If you were judging it, the host may have removed you.` Link `Back to tournaments`. |
-| Footer, `viewer === "judge"` | Text button `Stop judging this event`. It opens a `ConfirmationDialog`: title `Stop judging this event?`, description `It leaves your Judging list and you lose access to its decklists. The host can add you again.`, confirm `Stop judging`, cancel `Cancel`. On success it goes to `/tracker/tournaments`. |
+| Footer, `viewer === "judge"` | Text button `Stop judging this event`. It opens a `ConfirmationDialog`: title `Stop judging this event?`, description `It leaves your Judging list and you lose access to its decklists. The host can add you again.`, confirm `Stop judging`, cancel `Cancel`. On success it goes to `/tracker/tournaments`. On failure: `Couldn't stop judging. Try again.` |
 | Footer, `viewer === "host"` | Link `Back to the host view`. |
 
 ### 7.3 `SubmissionModal`: `readOnly`
@@ -479,7 +479,7 @@ Dec 5 Regional Type 2        Type 2      Not started
 | Added before any list is in | The roster with `No list` rows, or `No players yet.` Lists appear on refresh as players submit. |
 | Host corrects a list | The corrected list, the next time the judge opens it. The modal reads the list each time it opens. |
 | Event ended | The lists stay, and the status reads `Ended`. Access lasts until the host removes the judge. |
-| Host removes the judge | Every request returns `not_found` from then on. The page shows "You can't view this event" at its next refresh: the tab becoming visible, or Refresh. An open modal keeps the list it already loaded. A PDF already made stays where the generator put it: a public `decklists` storage bucket address that is random and never expires, like every PDF the generator makes. Removal can't recall it. |
+| Host removes the judge | Every request returns `not_found` from then on. The page shows "You can't view this event" at its next refresh: the tab becoming visible, or Refresh. That refresh also closes an open modal; until then, the modal keeps the list it already loaded. A PDF already made stays where the generator put it: a public `decklists` storage bucket address that is random and never expires, like every PDF the generator makes. Removal can't recall it. |
 | Judge stops judging | The row is deleted. If the host adds them again, the event stays off their Judging list until they open the link again. |
 | Event deleted, or judge's account deleted | The rows cascade. The same as a removal. |
 
@@ -544,7 +544,9 @@ Changed. The edits are small and local, because other work is in progress in `ac
 - `components/ui/SubmissionModal.tsx`: `readOnly`.
 - `components/ui/TournamentTabs.tsx`: one import and one line in the Settings tab.
 - `app/tracker/tournaments/page.tsx`: the chip constants move out; one import and one line for `JudgingList`.
-- `app/tracker/tournaments/[id]/__tests__/pageBundleNoCatalog.test.ts`: also traces the judge page.
+- `app/tracker/tournaments/[id]/__tests__/pageBundleNoCatalog.test.ts`: also traces the judge page. Its root now comes
+  from the test file's own location instead of `process.cwd()`. Run from another checkout, it had been tracing that
+  checkout's files.
 
 The host page, `[id]/page.tsx`, is not touched.
 
