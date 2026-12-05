@@ -47,6 +47,7 @@ import { createClient } from "@/utils/supabase/server";
 import {
   setQrJoinEnabledAction,
   updateJoinSettingsAction,
+  setUnofficialFormatAction,
   attachDeckToParticipantAction,
   detachDeckFromParticipantAction,
   deleteTournamentAction,
@@ -220,6 +221,113 @@ describe("updateJoinSettingsAction", () => {
 
     for (const call of tournaments.update.mock.calls) {
       expect(call[0]).not.toHaveProperty("deck_format");
+    }
+  });
+});
+
+// ─── setUnofficialFormatAction ──────────────────────────────────────────
+//
+// The QR Join dialog's one event-type write: an Unofficial event's format,
+// computed by planEventTypeChange like a Settings save. Refused for any other
+// category, and once lists checked against the stored format are on record.
+
+describe("setUnofficialFormatAction", () => {
+  const ROW = {
+    name: "Friday Night Redemption",
+    tier: null,
+    category: "Unofficial",
+    city: "Wichita",
+    state: "KS",
+    deck_format: "Other",
+    max_score: 5,
+    round_length: 45,
+    require_decklists: false,
+    created_at: "2026-12-05T18:00:00Z",
+  };
+
+  function setup(row: Record<string, unknown> | null, submissions = 0) {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "host1" } } });
+    const tournaments = makeNode();
+    tournaments.maybeSingle
+      .mockResolvedValueOnce({ data: row ? { id: "t1" } : null, error: null }) // requireHost
+      .mockResolvedValueOnce({ data: row, error: null }) // the event row
+      .mockImplementationOnce(async () => ({
+        // The write answers with what it saved.
+        data: { require_decklists: false, ...tournaments.update.mock.calls[0]?.[0] },
+        error: null,
+      }));
+    userClientImpl = makeClient({ tournaments });
+    const counts = makeNode();
+    counts._resp = { data: null, count: submissions, error: null };
+    adminImpl = makeClient({ tournament_deck_submissions: counts });
+    return { tournaments, counts };
+  }
+
+  it.each(["Sealed", "", "T1"])("refuses %j before reading anything", async (format) => {
+    const r = await setUnofficialFormatAction("t1", format);
+    expect(r).toEqual({ success: false, error: "invalid_format" });
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it("not the host: not_found, nothing written, admin client untouched", async () => {
+    const { tournaments, counts } = setup(null);
+    const r = await setUnofficialFormatAction("t1", "T2");
+    expect(r).toEqual({ success: false, error: "not_found" });
+    expect(tournaments.update).not.toHaveBeenCalled();
+    expect(counts.select).not.toHaveBeenCalled();
+  });
+
+  it.each(["Type 2", null])("category %j: not_unofficial, nothing written", async (category) => {
+    const { tournaments } = setup({ ...ROW, category, deck_format: "T2" });
+    const r = await setUnofficialFormatAction("t1", "Paragon");
+    expect(r).toEqual({ success: false, error: "not_unofficial" });
+    expect(tournaments.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses once lists checked against the stored format are on record", async () => {
+    const { tournaments } = setup({ ...ROW, deck_format: "T2" }, 2);
+    const r = await setUnofficialFormatAction("t1", "Paragon");
+    expect(r).toEqual({ success: false, error: "decklists_submitted" });
+    expect(tournaments.update).not.toHaveBeenCalled();
+  });
+
+  it("lists on an Other event carry no verdict: the format still changes, and the count is never read", async () => {
+    const { tournaments, counts } = setup({ ...ROW, deck_format: "Other" }, 3);
+    const r = await setUnofficialFormatAction("t1", "T2");
+    expect(r).toEqual({ success: true, deckFormat: "T2", requireDecklists: false });
+    expect(tournaments.update).toHaveBeenCalledWith({ deck_format: "T2" });
+    expect(counts.select).not.toHaveBeenCalled();
+  });
+
+  it("the stored format again: success, nothing written or counted", async () => {
+    const { tournaments, counts } = setup({ ...ROW, deck_format: "T2", require_decklists: true });
+    const r = await setUnofficialFormatAction("t1", "T2");
+    expect(r).toEqual({ success: true, deckFormat: "T2", requireDecklists: true });
+    expect(tournaments.update).not.toHaveBeenCalled();
+    expect(counts.select).not.toHaveBeenCalled();
+  });
+
+  it("Other -> T2 writes the format and nothing else", async () => {
+    const { tournaments } = setup(ROW);
+    await setUnofficialFormatAction("t1", "T2");
+    expect(tournaments.update).toHaveBeenCalledTimes(1);
+    expect(tournaments.update).toHaveBeenCalledWith({ deck_format: "T2" });
+  });
+
+  it("T2 with decklists required -> Other turns the requirement off (no format, no required list)", async () => {
+    const { tournaments } = setup({ ...ROW, deck_format: "T2", require_decklists: true });
+    const r = await setUnofficialFormatAction("t1", "Other");
+    expect(tournaments.update).toHaveBeenCalledWith({ deck_format: "Other", require_decklists: false });
+    expect(r).toEqual({ success: true, deckFormat: "Other", requireDecklists: false });
+  });
+
+  it("never writes the name, category, tier or location", async () => {
+    const { tournaments } = setup({ ...ROW, tier: "Local (Open)" });
+    await setUnofficialFormatAction("t1", "Limited");
+    for (const [patch] of tournaments.update.mock.calls) {
+      for (const key of ["name", "category", "tier", "city", "state"]) {
+        expect(patch).not.toHaveProperty(key);
+      }
     }
   });
 });

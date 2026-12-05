@@ -53,6 +53,9 @@ bottom and the confirmation flashes for 1.5s off-screen at the top.
 3. Tournament Settings becomes the single owner of event identity (tier + location +
    category → format).
 4. The QR Join dialog stops writing `deck_format` and becomes read-only about it.
+   *Amended 2026-12-05:* an Unofficial event's format is editable in the dialog again, saved
+   server-side through `planEventTypeChange`; see
+   [`2026-12-05-join-setup-clarity-design.md`](2026-12-05-join-setup-clarity-design.md).
 5. Changing tier, location, or category cascades to the frozen name — and, for category,
    to the category-derived settings — under one predictable rule, previewed before save.
 6. Save feedback lands where the host is looking.
@@ -268,6 +271,10 @@ normalizing correctly.
 - Format renders read-only for **all** categories, not just name-frozen ones. Hint text:
   "Set in the Settings tab." No link — cross-tab navigation from a dialog is plumbing this
   does not need.
+  *Amended 2026-12-05:* `Unofficial` events get a format select here again
+  (`setUnofficialFormatAction`, which runs `planEventTypeChange`), locked while lists checked
+  against the stored format are on record. Official categories read "Set by the category".
+  See [`2026-12-05-join-setup-clarity-design.md`](2026-12-05-join-setup-clarity-design.md).
 - `formatLocked` and the editable `<select>` branch are deleted;
   [`initialFormat()`](../../../components/ui/QRJoinDialog.tsx) is kept as-is (it derives
   from category for name-frozen events, which stays correct and covers legacy drift).
@@ -282,6 +289,10 @@ normalizing correctly.
   Turning decklists *off* skips the lookup entirely.
 - The `format_required` error message changes to point at Settings:
   "Set a format in the Settings tab before requiring decklists."
+
+*Amended 2026-12-05:* the boundary below now has one exception: the dialog also sets an
+`Unofficial` event's format, through the same plan Settings applies. Settings still owns tier,
+category, location and date.
 
 Resulting boundary: **Settings owns event identity** (tier + category → format); **the QR
 dialog owns join knobs** (code, require-decklist, live counters).

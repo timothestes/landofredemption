@@ -14,11 +14,13 @@ import {
 import { Button } from "./button";
 import {
   setQrJoinEnabledAction,
+  setUnofficialFormatAction,
   updateJoinSettingsAction,
   getJoinStatsAction,
 } from "../../app/tracker/tournaments/actions";
-import { normalizeTournamentFormat, type FormatId } from "../../lib/formats";
+import { FORMAT_IDS, normalizeTournamentFormat, type FormatId } from "../../lib/formats";
 import { categoryDefaults, requireDecklistsDefault } from "../../utils/tournament/categoryDefaults";
+import { joinSetupView } from "../../utils/tournament/joinSetup";
 import { isNameFrozen } from "../../utils/tournament/naming";
 
 // Only the columns this dialog reads/writes — callers pass the full
@@ -42,8 +44,14 @@ const ERROR_MESSAGES: Record<string, string> = {
   not_found: "You don't have access to this tournament.",
   code_generation_failed: "Couldn't generate a join code — please try again.",
   invalid_format: "That format isn't valid.",
-  format_required: "Set a format in the Settings tab before requiring decklists.",
+  format_required: "Pick a format before requiring decklists.",
+  not_unofficial: "This event's format comes from its category. Change it in the Settings tab.",
+  decklists_submitted: "Decklists are already in. Change the format in the Settings tab.",
 };
+
+// Same field as Tournament Settings' selects, a thumb high on a phone.
+const SELECT_CLASSES =
+  "w-full min-h-11 bg-background border border-border text-foreground rounded-lg p-2.5 focus:outline-none focus:border-primary/60 transition-colors disabled:opacity-60 disabled:cursor-not-allowed";
 
 // Shown when a server action throws outright (network drop, expired
 // session, uncaught server exception) instead of resolving to
@@ -86,8 +94,9 @@ export default function QRJoinDialog({
 }: QRJoinDialogProps) {
   const enabled = !!tournament.code;
 
-  // Read-only here: Tournament Settings owns the event's category and format.
-  // This dialog owns the join knobs (code, require-decklist) and nothing else.
+  // Tournament Settings owns the event's category and identity. This dialog owns
+  // the join knobs (code, require-decklist) plus one event setting: an
+  // Unofficial event's format, saved through the same plan Settings applies.
   const [deckFormat, setDeckFormat] = useState<FormatId | "Other">(() => initialFormat(tournament));
   const [requireDecklists, setRequireDecklists] = useState<boolean>(() =>
     initialRequireDecklists(tournament)
@@ -102,19 +111,23 @@ export default function QRJoinDialog({
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Re-sync the form with the tournament's persisted values whenever the
-  // dialog opens (covers reopening after an external change).
+  // dialog opens (covers reopening after an external change). Not on a
+  // deck_format change: the dialog's own format save already set both fields
+  // from the server's answer, and re-running on the refetch would reset a
+  // checkbox the host ticked but hasn't enabled yet.
   useEffect(() => {
     if (!isOpen) return;
     setDeckFormat(initialFormat(tournament));
     setRequireDecklists(initialRequireDecklists(tournament));
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, tournament.deck_format, tournament.require_decklists, tournament.category, tournament.code]);
+  }, [isOpen, tournament.require_decklists, tournament.category, tournament.code]);
 
-  // Poll the join/decklist counter every 5s, but only while the dialog is
-  // open AND a code is live — never in the background, never pre-enable.
+  // Read the join/decklist counter once on open, then every 5s while a code is
+  // live — never in the background. The first read runs before Enable too:
+  // decks the host attached already count toward the format lock.
   useEffect(() => {
-    if (!isOpen || !enabled) return;
+    if (!isOpen) return;
 
     let cancelled = false;
     const poll = async () => {
@@ -124,7 +137,7 @@ export default function QRJoinDialog({
       }
     };
     poll();
-    pollRef.current = setInterval(poll, 5000);
+    if (enabled) pollRef.current = setInterval(poll, 5000);
 
     return () => {
       cancelled = true;
@@ -139,6 +152,13 @@ export default function QRJoinDialog({
       : "";
   // The site's address as a player would type it, for the code-entry page.
   const joinSite = typeof window !== "undefined" ? window.location.host : "";
+
+  const view = joinSetupView({
+    category: tournament.category,
+    format: deckFormat,
+    requireDecklists,
+    submitted: stats.submitted,
+  });
 
   async function handleEnable() {
     setSaving(true);
@@ -209,6 +229,41 @@ export default function QRJoinDialog({
     } catch {
       setError(GENERIC_ERROR_MESSAGE);
       setRequireDecklists(previous);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // An Unofficial event's format saves at once, enabled or not: it is the
+  // event's setting (Settings shows it too), not a join knob held until Enable.
+  async function handleFormatChange(next: FormatId | "Other") {
+    const previous = deckFormat;
+    setDeckFormat(next);
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await setUnofficialFormatAction(tournament.id, next);
+      if (res.success === false) {
+        setError(friendlyError(res.error ?? ""));
+        setDeckFormat(previous);
+        return;
+      }
+      const saved = res.deckFormat ?? next;
+      setDeckFormat(saved);
+      if (enabled) {
+        // Live: the server's answer is the setting (the plan can turn the requirement off).
+        setRequireDecklists(res.requireDecklists === true);
+      } else if (
+        !joinSetupView({ category: tournament.category, format: saved, requireDecklists, submitted: stats.submitted })
+          .canRequire
+      ) {
+        // Not live yet: keep the host's unsaved tick unless the new format can't require a list.
+        setRequireDecklists(false);
+      }
+      onTournamentUpdated();
+    } catch {
+      setError(GENERIC_ERROR_MESSAGE);
+      setDeckFormat(previous);
     } finally {
       setSaving(false);
     }
@@ -289,23 +344,45 @@ export default function QRJoinDialog({
           )}
 
           <div className="space-y-4">
-            <div>
-              <span className="text-sm font-medium text-foreground mb-1.5 block">Format</span>
-              <div className="w-full flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-2.5">
-                <span className="font-medium text-foreground">{deckFormat}</span>
-                <span className="text-xs text-muted-foreground">Set in the Settings tab</span>
+            {view.formatControl === "readonly" ? (
+              <div>
+                <span className="text-sm font-medium text-foreground mb-1.5 block">Format</span>
+                <div className="w-full flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-2.5">
+                  <span className="font-medium text-foreground">{deckFormat}</span>
+                  <span className="text-xs text-muted-foreground">{view.formatNote}</span>
+                </div>
               </div>
-            </div>
+            ) : (
+              <label className="block">
+                <span className="text-sm font-medium text-foreground mb-1.5 block">Format</span>
+                <select
+                  value={deckFormat}
+                  onChange={(e) => handleFormatChange(e.target.value as FormatId | "Other")}
+                  disabled={view.formatControl === "locked" || saving}
+                  className={SELECT_CLASSES}
+                >
+                  {FORMAT_IDS.map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))}
+                  <option value="Other">Other</option>
+                </select>
+                {view.formatNote && (
+                  <span className="text-xs text-muted-foreground mt-1 block">{view.formatNote}</span>
+                )}
+              </label>
+            )}
 
             <label
               className={`flex items-start gap-3 rounded-lg border border-border bg-background p-3 transition-colors ${
-                deckFormat === "Other" ? "opacity-60" : "cursor-pointer hover:bg-muted/40"
+                view.canRequire ? "cursor-pointer hover:bg-muted/40" : "opacity-60"
               }`}
             >
               <input
                 type="checkbox"
                 checked={requireDecklists}
-                disabled={deckFormat === "Other" || saving}
+                disabled={!view.canRequire || saving}
                 onChange={(e) => handleRequireChange(e.target.checked)}
                 className="mt-0.5 h-4 w-4 rounded border-2 border-border text-primary bg-card focus:outline-none focus:ring-0 flex-shrink-0"
               />
@@ -313,11 +390,7 @@ export default function QRJoinDialog({
                 <span className="text-sm font-medium text-foreground">
                   Require decklist to join
                 </span>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {deckFormat === "Other"
-                    ? "Choose a format above to require a validated decklist."
-                    : "Players must submit a deck that passes deck check for this format."}
-                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">{view.requireHint}</p>
               </div>
             </label>
           </div>
