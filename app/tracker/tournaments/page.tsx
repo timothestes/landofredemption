@@ -16,21 +16,12 @@ import { newTournamentFields } from "../../../utils/tournament/categoryDefaults"
 import type { FormatId } from "../../../lib/formats";
 import { nameDateToInputValue } from "../../../utils/tournament/naming";
 import { normalizeTier } from "../../../utils/tournament/tiers";
-import { hostedStatus, pageHostedEvents, type HostedStatus } from "../../../utils/tournament/hostedEvents";
+import { hostedStatus, pageHostedEvents } from "../../../utils/tournament/hostedEvents";
 import { parseTournamentName, sharedEventParts, shortTournamentName } from "../../../utils/tournament/displayName";
 import { getFormatDef } from "@/lib/formats";
 import { deleteTournamentAction } from "./actions";
-
-const FORMAT_CHIP = "inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tracking-wide text-muted-foreground";
-
-// The host page's status pill colours: amber before the start, foreground
-// while running, muted once ended. Green marks the one finished state.
-const STATUS_TONE: Record<HostedStatus["kind"], string> = {
-  not_started: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  in_progress: "bg-foreground/10 text-foreground",
-  ended: "bg-muted text-muted-foreground",
-  published: "bg-primary/10 text-primary",
-};
+import { FORMAT_CHIP, STATUS_TONE } from "../../../components/tournament/eventChips";
+import JudgingList from "../../../components/tournament/JudgingList";
 
 const CREATE_FAILED = "Couldn't create the tournament. Try again.";
 
@@ -446,6 +437,7 @@ function TournamentsPageInner() {
             onClose={() => setIsJoinDialogOpen(false)}
           />
         </div>
+        <JudgingList />
         {loading ? (
           <p>Loading tournaments...</p>
         ) : sessionError ? (

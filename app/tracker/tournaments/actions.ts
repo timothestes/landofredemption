@@ -16,6 +16,7 @@ import { planEventTypeChange } from "@/utils/tournament/eventType";
 import { canRequireDecklists } from "@/utils/tournament/categoryDefaults";
 import { checkDeck, type DeckCheckCard, type DeckCheckIssue } from "@/utils/deckcheck";
 import { derivePreviewCards } from "@/lib/tournament/previewCards";
+import { tournamentAccess } from "@/lib/tournament/access";
 
 // System user that owns published tournament deck copies
 const REDEMPTIONCCG_USER_ID = "a0a8e980-f372-4ebd-be25-d2f26507e98f";
@@ -783,17 +784,18 @@ export async function getSubmissionAction(
   };
   error?: string;
 }> {
-  const host = await requireHost(tournamentId);
-  if (!host) return { success: false, error: "not_found" };
+  // The host, or one of the event's judges (read-only). Everything below reads with the admin client, filtered on
+  // this tournament, with the participant matched together with it.
+  const access = await tournamentAccess(tournamentId);
+  if (!access) return { success: false, error: "not_found" };
 
-  const supabase = await createClient();
-  const { data: tournament } = await supabase
+  const admin = getSupabaseAdmin();
+  const { data: tournament } = await admin
     .from("tournaments")
     .select("name, deck_format")
     .eq("id", tournamentId)
     .maybeSingle();
 
-  const admin = getSupabaseAdmin();
   const { data: sub, error } = await admin
     .from("tournament_deck_submissions")
     .select("deck_snapshot, is_legal, deckcheck_issues, submitted_at, source, submitted_by")
@@ -804,8 +806,9 @@ export async function getSubmissionAction(
   if (error) return { success: false, error: error.message };
   if (!sub) return { success: false, error: "not_found" };
 
+  // Whose account submitted links a player's typed name to a site account: the host's to know, not a judge's.
   let submittedByUsername: string | null = null;
-  if (sub.submitted_by) {
+  if (sub.submitted_by && access.role === "host") {
     const { data: profile } = await admin
       .from("profiles")
       .select("username")
@@ -1003,6 +1006,9 @@ export async function setResultsPublishedAction(
   tournamentId: string,
   published: boolean
 ): Promise<{ success: boolean; error?: string }> {
+  // A non-host's update matched no rows and still reported success.
+  if (!(await requireHost(tournamentId))) return { success: false, error: "not_found" };
+
   if (published === true) {
     // Results page shows the Place column — compute + persist it here since
     // this path may run without ever publishing decklists.
@@ -1025,6 +1031,9 @@ export async function publishTournamentDecklistsAction(
   tournamentId: string,
   deckFormat: string
 ) {
+  // First, before any read: past the tournament read, publishDecklists reads players' private decks with the
+  // admin client. Keep this ahead of any SELECT policy on tournaments or tournament_decklists ever being widened.
+  if (!(await requireHost(tournamentId))) return { success: false, error: "not_found" };
   return publishDecklists(tournamentId, deckFormat);
 }
 
@@ -1361,6 +1370,10 @@ async function publishDecklists(
 // ─── Unpublish decklists ────────────────────────────────────────────
 
 export async function unpublishTournamentDecklistsAction(tournamentId: string) {
+  // First, before any read: the deletes below use the admin client, and the link rows are read with the caller's
+  // client, so a wider SELECT policy would otherwise let anyone take an event's public decklists down.
+  if (!(await requireHost(tournamentId))) return { success: false, error: "not_found" };
+
   const supabase = await createClient();
   const admin = getSupabaseAdmin();
 

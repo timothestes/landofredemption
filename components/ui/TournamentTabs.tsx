@@ -7,6 +7,7 @@ import { HiUserGroup } from "react-icons/hi";
 import { FaGear, FaClipboardList, FaQrcode, FaTowerBroadcast } from "react-icons/fa6";
 import { MdPeople } from "react-icons/md";
 import TournamentSettings from "./TournamentSettings";
+import JudgesPanel from "../tournament/JudgesPanel";
 import TournamentRounds from "./TournamentRounds";
 import ParticipantTable from "./ParticipantTable";
 import ParticipantFormModal from "./participant-form-modal";
@@ -427,6 +428,7 @@ export default function TournamentTabs({
             onTournamentUpdated={onTournamentUpdated}
             key={activeTab} // Force re-render when tab becomes active
           />
+          {isHost && tournamentId && <JudgesPanel tournamentId={tournamentId} />}
         </div>
       </Tabs.Item>
       {isHost && (

@@ -1058,6 +1058,8 @@ describe("setResultsPublishedAction", () => {
     participants._resp = { data: null, error: null };
     const tournaments = makeNode();
     tournaments._resp = { data: null, error: null };
+    mockGetUser.mockResolvedValue({ data: { user: { id: "host1" } } });
+    tournaments.maybeSingle.mockResolvedValueOnce({ data: { id: "t1" }, error: null }); // requireHost
     userClientImpl = makeClient({ participants, tournaments });
 
     mockBuildStateFromSupabase.mockResolvedValue({ fake: "state" });
@@ -1081,6 +1083,8 @@ describe("setResultsPublishedAction", () => {
   it("published=false does NOT recompute standings, only flips the flag", async () => {
     const tournaments = makeNode();
     tournaments._resp = { data: null, error: null };
+    mockGetUser.mockResolvedValue({ data: { user: { id: "host1" } } });
+    tournaments.maybeSingle.mockResolvedValueOnce({ data: { id: "t1" }, error: null }); // requireHost
     userClientImpl = makeClient({ tournaments });
 
     const r = await setResultsPublishedAction("t1", false);
