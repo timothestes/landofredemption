@@ -1,18 +1,22 @@
 # Pause the round timer — design
 
 **Date:** 2026-12-05
-**Status:** Draft, awaiting review
+**Status:** Revised after review; being implemented
 **Branch:** `feat/round-timer-pause`
 
 ## 1. Problem
 
-A tournament organizer asked for "the ability to pause the timer". Some reasons this happens at an event: a judge call that stops the room, a fire alarm, a lunch that runs long, or a pairing that had to be redone after the round began.
+A tournament organizer asked for "the ability to pause the timer". Typical reasons at an event: a judge call that stops the room, a fire alarm, a lunch that runs long, or a pairing that had to be redone after the round began.
 
-There is no pause anywhere today. The time left is computed as the round's start time plus the round length, minus now ([`lib/tournament/roundTimer.ts`](../../../lib/tournament/roundTimer.ts) `getRemainingSeconds`). The only thing a host can do is raise Round Length in Settings, and that changes every later round too.
+There is no pause anywhere today. The time left is the round's start time plus the round length, minus now ([`lib/tournament/roundTimer.ts`](../../../lib/tournament/roundTimer.ts) `getRemainingSeconds`). The only lever a host has is raising Round Length in Settings, which also changes every later round.
 
 **Goal:** the host can pause the current round's clock and resume it. Every screen showing that clock (the host page, the projector board, the players' live page) freezes on the same number and then carries on from it.
 
-**Non-goals:** an "add time" control (§9), pausing several events at once (§9), and syncing anything else between host devices.
+**Non-goals (settled in review):**
+- An "add time" control (§9).
+- Pausing every event at once.
+- Pausing by anyone but the host. Judges are read-only and get a separate page with no timer.
+- Syncing anything else between host devices.
 
 ## 2. Data model: keep `started_at`, add up the pauses
 
@@ -21,51 +25,63 @@ Migration `137_round_timer_pause.sql` adds two columns to `public.rounds`:
 | Column | Type | Meaning |
 |---|---|---|
 | `paused_at` | `timestamptz null` | Set while the clock is paused (database clock, to the millisecond). Null while it runs. |
-| `paused_ms` | `bigint not null default 0` | The total length of the round's finished pauses. |
+| `paused_ms` | `bigint not null default 0` | Total length of the round's finished pauses. |
 
-The round ends at `started_at + round_length + paused_ms`. While `paused_at` is set, every reader works out the time left **as of `paused_at`** rather than as of now, so the clock stands still.
+The round ends at `started_at + round_length + paused_ms`. While `paused_at` is set, every reader computes the time left **as of `paused_at`** rather than as of now, so the clock stands still.
 
 ### 2.1 Why not move `started_at` forward on resume
 
-I was asked to consider moving the start time forward on resume (`started_at += now() - paused_at`) and to say which approach is better. I chose adding up the pauses instead, for these reasons:
+This was weighed against moving the start time forward on resume (`started_at += now() - paused_at`), and the reviewer upheld this choice.
 
-- **The main advantage of moving the start time is weaker than it looks.** The claim is that readers can stay unchanged. That is only true *after* a resume. While the clock is paused, every countdown reader has to read `paused_at` to freeze, so all four countdowns (§5) change in either design. Once they take a pause argument, also adding `paused_ms` costs nothing more.
-- **Two readers need `started_at` to be the real start time:**
-  - The round line in [`TournamentRounds.tsx:1184-1190`](../../../components/ui/TournamentRounds.tsx) shows "Started {time} · Ended {time}". If the start time moved, a round that began at 10:00 and was paused for 20 minutes would say "Started 10:20".
-  - [`RepairTournamentBanner.tsx:30-34`](../../../components/ui/RepairTournamentBanner.tsx) looks for repairs with `edited_at >= rounds.started_at`. Moving `started_at` forward would hide repairs made earlier in the round. For example: a result is repaired at 10:05, the round is paused from 10:10 to 10:30, and after a reload the banner no longer shows that repair.
-- **Moving the start time would also cause churn on the host page.** `CountdownTimer` and `RoundProgressBar` are keyed on `started_at` ([`[id]/page.tsx:938, 996`](../../../app/tracker/tournaments/[id]/page.tsx)), so every resume would remount them.
+- **Moving the start time doesn't save the readers any work.** While the clock is paused, every countdown has to read `paused_at` to freeze, so all four countdowns (§5) change whichever approach is used. Once they take a pause argument, adding `paused_ms` costs nothing more.
+- **Two readers need `started_at` to be the true start:**
+  - The "Started {time} · Ended {time}" line ([`TournamentRounds.tsx:1184-1190`](../../../components/ui/TournamentRounds.tsx)). A round that started at 10:00 and was paused for 20 minutes would read "Started 10:20".
+  - The repair banner ([`RepairTournamentBanner.tsx:30-34`](../../../components/ui/RepairTournamentBanner.tsx)), which looks for `edited_at >= rounds.started_at`. Moving `started_at` forward would hide repairs made earlier in the round.
+- **Moving it would also remount the host clock.** `CountdownTimer` and `RoundProgressBar` are keyed on `started_at`, so every resume would remount them.
 
-Nothing else depends on the true start time. The tracker export ([`trackerExport.ts`](../../../lib/tournament/trackerExport.ts)) and the match edit log only ask whether a round has started, or read `edited_at` on its own.
-
-**Cost of this choice:** a second column. Also, a countdown reader we forgot to update would run short after a resume. §5 lists every reader, and all of them go through one pure function.
+The tracker export and the match edit log only ask whether a round has started, so neither cares.
 
 ### 2.2 Clocks
 
-Pause and resume both use the database clock, through two SQL functions (§3), not the host laptop's clock. As a result:
+Pause and resume both run on the database clock, inside two SQL functions (§3). The length of each pause is therefore exact. While paused, every screen shows `started_at + round_length + paused_ms − paused_at`, which involves no screen's clock at all. A phone with a wrong clock and the host laptop therefore agree on the number.
 
-- The length of each pause is exact, whatever the host's clock says.
-- While paused, every screen shows `started_at + round_length + paused_ms − paused_at`. No screen's clock is involved, so a phone with a wrong clock and the host laptop show the same number.
+`started_at` is still written from the host laptop's clock. If that clock is off by *s* seconds, the host page's figure moves by *s* when the pause starts and moves back on resume. That is accepted.
 
-`started_at` is still written from the host laptop's clock ([`TournamentRounds.tsx:398-406`](../../../components/ui/TournamentRounds.tsx)). If that laptop's clock is off by *s* seconds, the host page's figure moves by *s* when the pause starts, and moves back on resume. On a synced laptop that is under a second. I accept this and am not changing how `started_at` is written.
-
-`paused_at` is stored truncated to milliseconds (`date_trunc('milliseconds', now())`). The clients only use milliseconds, and older Safari is not guaranteed to parse ISO strings with six fractional digits.
+`paused_at` is stored truncated to milliseconds. The clients only use milliseconds, and older Safari is not guaranteed to parse six fractional digits.
 
 ## 3. Migration 137
 
+All of it is additive.
+
+**Columns.**
 ```sql
 alter table public.rounds
   add column paused_at timestamptz,
   add column paused_ms bigint not null default 0;
 ```
 
-Two functions, `pause_round(p_tournament_id uuid)` and `resume_round(p_tournament_id uuid)`. Both are `returns public.rounds`, `language plpgsql`, `security invoker`, `set search_path = public`, following the pattern of [`036`](../../../supabase/migrations/036_regenerate_pairings_require_rounds_row.sql):
+**A round that is (re)started never inherits a pause.** Start Round is an upsert ([`TournamentRounds.tsx:402`](../../../components/ui/TournamentRounds.tsx)). A stale second tab that still shows Start Round can therefore restart a round that is running, and possibly paused. That restart bug already exists today; this migration only makes sure it can't carry a pause over. A `before update of started_at` trigger resets both columns whenever `started_at` actually changes:
 
 ```sql
--- shared preamble (both functions)
+if new.started_at is distinct from old.started_at then
+  new.paused_at := null;
+  new.paused_ms := 0;
+end if;
+```
+
+New rows take the column defaults, so `ensureRoundRow` and the insert path of Start Round need nothing.
+
+**Two functions: `pause_round(p_tournament_id uuid)` and `resume_round(p_tournament_id uuid)`.**
+- Both `returns public.rounds`, `security invoker`, `set search_path = public`.
+- Both run on the tournament's `current_round`, so a stale tab cannot pause a round that has already ended.
+- Grants: `revoke all … from public`, `revoke execute … from anon`, `grant execute … to authenticated`.
+
+Shared preamble:
+```sql
 select host_id, current_round, round_length, has_ended into v_t
   from tournaments where id = p_tournament_id;
 if not found then raise exception '<fn>: tournament % not found', p_tournament_id; end if;
-if auth.uid() is null or auth.uid() <> v_t.host_id then
+if auth.uid() is null or v_t.host_id is distinct from auth.uid() then
   raise exception '<fn>: not the tournament host';
 end if;
 select * into v_round from rounds
@@ -74,22 +90,26 @@ select * into v_round from rounds
 if not found or v_round.started_at is null then
   raise exception '<fn>: round % has not started', v_t.current_round;
 end if;
-if coalesce(v_round.is_completed, false) or v_t.has_ended then
+if coalesce(v_round.is_completed, false) or coalesce(v_t.has_ended, false) then
   raise exception '<fn>: round % is over', v_t.current_round;
 end if;
+```
 
--- pause_round
+`pause_round`:
+```sql
 if v_round.paused_at is not null then return v_round; end if;   -- already paused: keep the first pause time
 v_end := v_round.started_at + make_interval(mins => v_t.round_length)
          + v_round.paused_ms * interval '1 millisecond';
-if v_end is not null and now() >= v_end then
-  raise exception 'pause_round: time is already up';
+if v_end is not null and now() > v_end - interval '1 second' then
+  raise exception 'pause_round: time is already up';            -- under 1 s left would freeze at 00:00
 end if;
 update rounds set paused_at = date_trunc('milliseconds', now())
  where id = v_round.id returning * into v_round;
 return v_round;
+```
 
--- resume_round
+`resume_round`:
+```sql
 if v_round.paused_at is null then return v_round; end if;       -- not paused: nothing to do
 update rounds
    set paused_ms = paused_ms
@@ -99,113 +119,99 @@ update rounds
 return v_round;
 ```
 
-Grants for each function: `revoke all ... from public; revoke execute ... from anon; grant execute ... to authenticated;`.
-
-**Host only.** The host check rejects anyone else, and `security invoker` keeps the existing host-only RLS policy on `rounds` in force underneath it.
-
-**The functions take the tournament, not a round number.** They always act on `current_round`. A stale tab therefore cannot pause a round that has already ended; it gets an error instead.
-
-The same migration redefines `get_public_round_view`, starting from [`109`](../../../supabase/migrations/109_public_round_view.sql). It is the only definition; prod's `pg_get_functiondef` is identical to 109 as of 2026-12-05. The body is copied unchanged except that each `rounds` object gains two keys after `'is_completed', r.is_completed`:
-
-```sql
-'paused_at', r.paused_at,
-'paused_ms', r.paused_ms
-```
-
-No other changes. The pause state is not personal data.
+**`get_public_round_view` is redefined** from [`109`](../../../supabase/migrations/109_public_round_view.sql). That is the only definition, and prod's matches it as of 2026-12-05. The body is copied unchanged except that each `rounds` object gains `'paused_at', r.paused_at, 'paused_ms', r.paused_ms`.
 
 ## 4. Operations and edge cases
 
 | Case | Result |
 |---|---|
-| Pause a running round | `paused_at = now()`. Every screen freezes. |
-| Pause while already paused (double click, or a second device) | No-op. Returns the row with the **original** `paused_at`, so no time is lost. |
-| Resume while paused | `paused_ms` grows by the length of this pause and `paused_at` is cleared. The clock continues from the frozen number. |
-| Resume while not paused | No-op; returns the row. |
-| Pause before the round starts | Refused with "has not started". The button isn't rendered then, because the timer isn't. |
-| Pause after time is up | Refused with "time is already up". The button is hidden once the countdown reaches 0. **Judgment call:** pausing at 0:00 would freeze nothing and would only add a "Paused" label next to TIME. |
-| Pause or resume on a completed round, or an ended event | Refused with "is over". |
-| End Round while paused | Allowed. The End Round update also writes `paused_at: null` (§5). The time from that last pause is not added to `paused_ms`; nothing reads `paused_ms` once a round is complete. |
-| End Tournament while paused | Goes through `handleEndRound` in `[id]/page.tsx`, so the same clearing applies. |
-| Start Round | The upsert also writes `paused_at: null, paused_ms: 0`. Start Round already overwrites `started_at`, and the pause columns belong to the same clock. |
-| Re-pair, score entry, or a past-result repair while paused | Unaffected and allowed. `regenerate_current_round_pairings` reads only `is_completed`, and redoing a pairing is one of the reasons to pause. |
-| Round Length changed in Settings while paused | The frozen number moves by the change, on every screen. The board also refetches when `tournaments` changes. |
+| Pause a running round with at least 1 s left | `paused_at = now()`. Every screen freezes on a value of at least 00:01. |
+| Pause with under 1 s left, or after time is up | Refused. The button is already hidden at 00:00. The 1 s rule is what keeps a pause from freezing at 00:00. |
+| Pause while already paused (double click, second device) | No-op. Returns the row with the **original** `paused_at`. |
+| Resume while paused | `paused_ms` grows by this pause and `paused_at` clears. The clock carries on from the frozen number. |
+| Resume while not paused | No-op. |
+| Pause or resume before the round starts | Refused. No button is shown then. |
+| Pause or resume on a completed round or an ended event | Refused. |
+| Round Length lowered in Settings while paused | The frozen number moves on every screen and may reach 00:00. **Resume is shown whenever `paused_at` is set**, so the host is never stuck. The alert plays once on resume (§7). |
+| End Round or End Tournament while paused | Allowed. **The End Round writes do not touch the pause columns**, so a completed round may keep a stale `paused_at`. That is harmless, because every reader checks "completed" before "paused": `derivePanelState` checks `is_completed` first, and `roundPhase` checks it before `running`. The host timer renders only while the round is started, not completed and the event has not ended. After End Round, TournamentRounds sets `latestRound.started_at` to null, and the page's own `handleEndRound` runs only inside End Tournament, which sets `has_ended`. Both functions refuse completed rounds, and nothing un-completes a round. |
+| Start Round on a fresh round | The row was made by `ensureRoundRow` with the defaults, and pausing needs a started round. So nothing is inherited. |
+| Start Round from a stale tab on a running, paused round | The trigger (§3) resets the pause along with the restart. |
+| Re-pair, score entry or a past-result repair while paused | Unaffected and allowed. |
 
-The client treats any error from either function the same way: it shows a toast (§7) and leaves the screen as it was. The refusals above only happen when the UI is stale.
+On any error from either function, the page shows a toast (§7) and refetches the tournament, which also re-reads the round.
 
 ## 5. Readers
 
-The pure maths stays in `roundTimer.ts`. The table below covers every file from the brief's grep, plus `RoundProgressBar.tsx`, which does its own countdown maths and was not in the list.
+All the maths stays in pure functions in `roundTimer.ts`.
 
-| Reader | What it uses today | While paused | Change |
+| Reader | Today | While paused | Change |
 |---|---|---|---|
-| [`lib/tournament/roundTimer.ts`](../../../lib/tournament/roundTimer.ts) | The maths | — | `getRemainingSeconds(start, minutes, nowMs, pause?: RoundPause)`, where `RoundPause = { pausedAt?: string \| null; pausedMs?: number \| null }`. The end time gains `pausedMs ?? 0`, and the reference time becomes `pausedAt` when it is set. `CurrentRound` gains optional `paused_at` and `paused_ms`. `PanelState` gains `"paused"`, which `derivePanelState` returns when the round has started, is not completed and `paused_at` is set. |
-| [`components/ui/useRoundCountdown.ts`](../../../components/ui/useRoundCountdown.ts) | Ticks `getRemainingSeconds` | Frozen value | A 4th parameter `pause: RoundPause = {}`. The effect depends on `pause.pausedAt` and `pause.pausedMs` (primitives, not the object). No interval runs while paused. |
-| [`components/ui/CountdownTimer.tsx`](../../../components/ui/CountdownTimer.tsx) | The host header's time and the end-of-round sound | Frozen time, muted, with a "Paused" label and a Resume button | New props `pausedAt`, `pausedMs`, `onTogglePause?`. It renders the button (§6). The sound code is unchanged (§7). |
-| [`components/ui/RoundProgressBar.tsx`](../../../components/ui/RoundProgressBar.tsx) | Its own copy of the maths | The bar freezes, with a neutral fill | Uses `useRoundCountdown` and `getUrgency` instead of its own maths. New props `pausedAt` and `pausedMs`. When paused, the fill is `bg-foreground/40` whatever the urgency. |
-| [`app/tracker/tournaments/[id]/page.tsx`](../../../app/tracker/tournaments/[id]/page.tsx) | `latestRound` select (l.711); renders the timer and bar; End Round write (l.526-533) and local merge (l.581) | — | Add `paused_at, paused_ms` to the select. Pass them to both components. Add `togglePause` (§6). Add `paused_at: null` to the End Round update and to the l.581 merge. Call `useRoundPauseSync` (§8). All changes sit in the header and End Round blocks. |
-| [`components/ui/TournamentRounds.tsx`](../../../components/ui/TournamentRounds.tsx) | Start Round upsert (l.402), End Round update (l.597), "Started · Ended" line | The line still shows the true start | Start upsert adds `paused_at: null, paused_ms: 0`. End update adds `paused_at: null`. Nothing else. |
-| [`app/board/boardData.ts`](../../../app/board/boardData.ts) | `select("started_at, is_completed")` | — | Add `paused_at, paused_ms`. |
-| [`app/board/BoardPanel.tsx`](../../../app/board/BoardPanel.tsx) | Large timer | Frozen digits, muted, with "Paused" beneath | Pass the pause to the hook and add a `state === "paused"` branch (§6). `expired` stays `state === "running" && isExpired`. |
+| [`lib/tournament/roundTimer.ts`](../../../lib/tournament/roundTimer.ts) | The maths | — | See the list below this table. |
+| [`components/ui/useRoundCountdown.ts`](../../../components/ui/useRoundCountdown.ts) | Ticks the maths | Frozen | New signature `(startTime, minutes, pause: RoundPause, clockOffsetMs = 0)`. **`pause` is required**, so `tsc` catches a reader that forgets to pass it. It doesn't tick while paused. |
+| [`components/ui/CountdownTimer.tsx`](../../../components/ui/CountdownTimer.tsx) | Host header time and the alert | Frozen and muted, with "Paused" and Resume | Props `pausedAt`, `pausedMs`, `onTogglePause?`. The alert effect goes through `endAlertStep`. The button comes from `pauseControlFor`. |
+| [`components/ui/RoundProgressBar.tsx`](../../../components/ui/RoundProgressBar.tsx) | Its own copy of the maths | Frozen, neutral fill | Uses `useRoundCountdown`. Props `pausedAt`, `pausedMs`. Fill is `bg-foreground/40` while paused. |
+| [`app/tracker/tournaments/[id]/page.tsx`](../../../app/tracker/tournaments/[id]/page.tsx) | `latestRound` select (l.711); renders the timer and bar | — | The select becomes `"*"` (§10). Pass the pause to both components. Call `useRoundPause` (§8). **No change to End Round.** |
+| [`components/ui/TournamentRounds.tsx`](../../../components/ui/TournamentRounds.tsx) | Start and End Round writes; "Started · Ended" | Unchanged | **None.** |
+| [`app/board/boardData.ts`](../../../app/board/boardData.ts) | `select("started_at, is_completed")` | — | `select("*")` (§10). |
+| [`app/board/BoardPanel.tsx`](../../../app/board/BoardPanel.tsx) | Large timer | Frozen and muted, with "Paused" beneath | Pass the pause to the hook. Add a `state === "paused"` branch. |
 | `get_public_round_view` (SQL) | Public JSON | — | Two keys added (§3). |
-| [`lib/tournament/liveRound.ts`](../../../lib/tournament/liveRound.ts) | `PublicRound`, `roundPhase`, `remainingSecondsWithOffset` | — | `PublicRound` gains optional `paused_at` and `paused_ms`. The `running` phase carries `pausedAt: string \| null` and `pausedMs: number`, read as `?? null` / `?? 0` so the old shape still works. `remainingSecondsWithOffset` gains an optional `pause` that is passed straight through. |
-| [`app/t/[code]/LiveRoundClient.tsx`](../../../app/t/[code]/LiveRoundClient.tsx) | Countdown and status line | Frozen time, muted; a status line saying it is paused | Pass the phase's pause to `useRoundCountdown`. Add a paused status line and `text-muted-foreground` (§6). |
-| [`components/ui/StandingsTable.tsx`](../../../components/ui/StandingsTable.tsx) l.269-285 | `started_at != null` (whether a bye counts) | Unchanged | None. `started_at` stays set. |
+| [`lib/tournament/liveRound.ts`](../../../lib/tournament/liveRound.ts) | `PublicRound`, `roundPhase`, status copy (in the client) | — | `PublicRound` gains optional `paused_at` and `paused_ms`. The `running` phase carries `pausedAt` (`?? null`) and `pausedMs` (`?? 0`). New pure `liveStatusText(phase, isExpired)` checks **paused before expired**. `remainingSecondsWithOffset` is unchanged; the live page doesn't call it. |
+| [`app/t/[code]/LiveRoundClient.tsx`](../../../app/t/[code]/LiveRoundClient.tsx) | Countdown, status line (l.258-267), "0:00" swap (l.315) | Frozen and muted; status says paused | Pass the phase's pause. Use `liveStatusText`. The "0:00" swap only applies when **not** paused. |
+| [`components/ui/StandingsTable.tsx`](../../../components/ui/StandingsTable.tsx) l.269-285 | `started_at != null` (bye gate) | Unchanged | None. |
 | [`utils/tournament/stateAdapter.ts`](../../../utils/tournament/stateAdapter.ts) l.119-126 | Same check | Unchanged | None. |
-| [`lib/tournament/trackerExport.ts`](../../../lib/tournament/trackerExport.ts) | `startedRounds` via stateAdapter | Unchanged | None. |
-| [`utils/tournament/pairingUtilsV2.ts`](../../../utils/tournament/pairingUtilsV2.ts) l.72-82 | `ensureRoundRow` inserts `started_at: null` | — | None. The new columns take their defaults. |
-| [`components/ui/TournamentSettings.tsx`](../../../components/ui/TournamentSettings.tsx) l.136-142 | Has round 1 started (locks Lost Souls) | Unchanged | None. |
-| [`components/ui/RepairTournamentBanner.tsx`](../../../components/ui/RepairTournamentBanner.tsx) | `edited_at >= started_at` | Unchanged | None. This reader is why `started_at` must stay the real start (§2.1). |
-| [`lib/tournament/types.ts`](../../../lib/tournament/types.ts) l.74 | A doc comment on `startedRounds` | — | None. |
-| SQL `recompute_participant_totals`, `repair_match_score` (039, read from prod) | `started_at IS NOT NULL` | Unchanged | None. |
+| [`lib/tournament/trackerExport.ts`](../../../lib/tournament/trackerExport.ts) | `startedRounds` | Unchanged | None. |
+| [`utils/tournament/pairingUtilsV2.ts`](../../../utils/tournament/pairingUtilsV2.ts) l.72-82 | Inserts `started_at: null` | — | None (defaults). |
+| [`components/ui/TournamentSettings.tsx`](../../../components/ui/TournamentSettings.tsx) l.136-142 | Round 1 started? | Unchanged | None. |
+| [`components/ui/RepairTournamentBanner.tsx`](../../../components/ui/RepairTournamentBanner.tsx) | `edited_at >= started_at` | Unchanged | None. This is why `started_at` stays the true start. |
+| [`lib/tournament/types.ts`](../../../lib/tournament/types.ts) l.74 | Doc comment | — | None. |
+| SQL `recompute_participant_totals`, `repair_match_score` (latest in [`110_match_forfeits.sql`](../../../supabase/migrations/110_match_forfeits.sql), l.102 and l.248) | `started_at IS NOT NULL` | Unchanged | None. |
 | SQL `regenerate_current_round_pairings` (036) | `is_completed` only | Unchanged | None. |
-| [`app/brackets/types.ts`](../../../app/brackets/types.ts) | Deck brackets' own `started_at` | — | Different table; unrelated. |
+| [`app/brackets/types.ts`](../../../app/brackets/types.ts) | Deck brackets' own `started_at` | — | Unrelated table. |
 
-The end-of-round sound plays only in `CountdownTimer` (`grep "new Audio"`).
+New in `roundTimer.ts`:
+- `getRemainingSeconds(start, minutes, nowMs, pause?: RoundPause)`, where `RoundPause = { pausedAt: string | null | undefined; pausedMs: number | null | undefined }`. The end time gains `pausedMs ?? 0`; the reference time is `pausedAt` when set.
+- `CurrentRound` gains optional `paused_at` and `paused_ms`. `PanelState` gains `"paused"`, which comes after the `is_completed` check.
+- `pauseControlFor(pausedAt, remainingSeconds)` decides which button the host sees.
+- `endAlertStep(prev, next, { paused, enabled, alreadyPlayed })` decides whether the alert plays.
+- `mergePauseFields(prev, row)` merges a round's pause into the host page's state.
+- `pauseFailureMessage(action, errorCode)` picks the error copy.
 
 ## 6. UI
 
-Pausing is the same on every screen: **the frozen number turns `text-muted-foreground`, with no pulse and none of the amber or red warning colours, and the word "Paused" appears.** No new colours, no flashing, no animation. A stopped clock should look quieter than a running one.
+The paused state looks the same on every screen: **the frozen number turns `text-muted-foreground`, with no pulse and no amber or red, and the word "Paused" appears.** There are no new colours and no animation.
 
-### 6.1 Host page (the sticky header, row 1)
+### 6.1 Host page (sticky header, row 1)
 
-`CountdownTimer` now renders an `inline-flex items-center gap-2` group, which wraps as one piece on a phone:
+`CountdownTimer` renders as one `inline-flex items-center gap-2` group, which wraps as a unit on a phone:
 
 ```
  Round 2 of 5   23:41  PAUSED  [▶ Resume]
 ```
 
-- **Time.** Running: unchanged. Paused: normal size (`text-xl sm:text-2xl font-semibold`), `text-muted-foreground`. Its `aria-label` is "Round timer paused: 23:41 remaining".
-- **Label.** "Paused" in the small-caps label style (`text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground`). Shown only while paused.
-- **Button.** `Button variant="outline" size="sm"` with `min-h-11 sm:min-h-0 gap-1.5` (44px tap target on phones). It shows the lucide `Pause` icon and "Pause", or the `Play` icon and "Resume". `aria-label` is "Pause the round timer" or "Resume the round timer". It is outline, not green: it is not the primary action on this page. It is disabled while its request is in flight. No confirmation step: a pause can be undone with one tap, and in a fire alarm it has to be quick.
-- **When it appears:** wherever the timer appears now (started, not completed, event not ended, round length set), **and** `isHost`, **and** time is not up. Non-hosts get no `onTogglePause`, so they see no button. If the judges work in progress gives judges this page, widening access means changing two places: the `isHost` gate and the host check in the SQL functions.
-- **`togglePause` in the page** (about 10 lines):
-  ```ts
-  const paused = !!latestRound?.paused_at;
-  const { data, error } = await supabase.rpc(paused ? "resume_round" : "pause_round",
-    { p_tournament_id: tournament.id });
-  if (error || !data) { showToast(<§7 copy>, "error"); return; }
-  setLatestRound((prev) => prev ? { ...prev, paused_at: data.paused_at, paused_ms: data.paused_ms } : prev);
-  ```
-  There is no optimistic update and no success toast; the clock freezing is the confirmation. Because the functions do nothing when called twice, a stale "Pause" after another device already paused still ends in the right state.
-- **Progress bar:** frozen, with a neutral fill (§5).
+- **Time.** While running, unchanged. While paused: `text-xl sm:text-2xl font-semibold text-muted-foreground`, with the `aria-label` "Round timer paused: 23:41 remaining".
+- **Label.** "Paused", in the small-caps label style (`text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground`), shown only while paused.
+- **Button**, from `pauseControlFor`:
+  - **Resume** whenever `paused_at` is set, even at 00:00.
+  - **Pause** only with at least 1 s left (`remainingSeconds >= 1`), matching the SQL refusal.
+  - Otherwise no button.
+  - It is a `Button variant="outline" size="sm"` with `min-h-11 sm:min-h-0 gap-1.5` and the lucide `Pause` or `Play` icon. Disabled while its request is in flight.
+  - No confirmation and no success toast.
+  - Hosts only: non-hosts get no `onTogglePause`.
+- **Progress bar.** Frozen, neutral fill.
 
 ### 6.2 Projector board
 
-Inside the panel, below "Round 2 of 5":
-
 ```
-        23:41          ← same size as now, text-muted-foreground instead of text-foreground
-        Paused         ← text-2xl sm:text-3xl text-muted-foreground (the "starting soon" style)
+        23:41          ← same size, text-muted-foreground instead of text-foreground
+        Paused         ← text-2xl sm:text-3xl text-muted-foreground
 ```
-
-TIME can never appear at the same time as Paused (§4).
 
 ### 6.3 Players' live page
 
-In the header row, the status line on the left reads **"Timer paused — waiting for the host to resume."** The countdown on the right is `text-muted-foreground`. This follows the existing pattern of "Pairings are posted — waiting for the host to start the round." The offset that corrects a wrong phone clock has no effect while paused, because the reference time is `paused_at`.
+- The status line reads "Timer paused — waiting for the host to resume."
+- The countdown shows the frozen time in `text-muted-foreground`, even at 00:00. The phone-clock offset has no effect while paused.
 
-## 7. Copy
+## 7. Copy and sound
 
 | Where | Text |
 |---|---|
@@ -213,79 +219,247 @@ In the header row, the status line on the left reads **"Timer paused — waiting
 | Host button `aria-label` | Pause the round timer / Resume the round timer |
 | Host label | Paused |
 | Host timer `aria-label` | Round timer paused: {time} remaining |
-| Host error toast | The timer could not be paused. Check your connection and try again. / The timer could not be resumed. Check your connection and try again. |
+| Pause refused (SQL raise, code `P0001`) | The timer wasn't paused: the round is over or its time is up. |
+| Resume refused (`P0001`) | The timer wasn't resumed: the round is already over. |
+| Any other error | The timer could not be paused. Check your connection and try again. / The timer could not be resumed. Check your connection and try again. |
 | Board | Paused |
 | Live page status | Timer paused — waiting for the host to resume. |
 
-**Sound.** `CountdownTimer` plays the alert only when the time left goes from above 0 to exactly 0 ([`CountdownTimer.tsx:29-44`](../../../components/ui/CountdownTimer.tsx)). It plays once for each `startTime`, and not on mount. While paused, the time left stays fixed above 0, so that change never happens and the sound cannot fire. After a resume the countdown carries on and reaches 0 at `started_at + length + paused_ms`, so the sound fires there, once. `startTime` does not change on resume, so the once-per-round guard is not reset. **No change to the sound code.** The one remaining gap is another host device that has not heard about the pause yet; §8 closes it.
+**Sound.** The alert decision moves into `endAlertStep(prev, next, { paused, enabled, alreadyPlayed })`:
+- **While paused it returns `{ play: false, prev }` and does not advance `prev`.** So when a resume lands at 00:00 (Round Length was lowered during the pause), the step from the last running value down to 0 still plays the alert, once.
+- While running it is the rule from today: play on a step from above 0 to exactly 0, if enabled and not already played.
+
+The guard that plays the alert once per round still resets only when `startTime` changes, and a resume doesn't change it. A pause can never freeze at 00:00 through the functions, because of the 1 s rule. The only route to 00:00 is the Round Length change, which the item above covers.
 
 ## 8. How the other screens hear about it
 
 | Screen | Mechanism | Delay |
 |---|---|---|
 | Host page, the device that pressed the button | The function's returned row | Immediate |
-| Projector board | It already subscribes to realtime changes on `rounds` and `tournaments` and refetches on any change ([`ProjectorBoard.tsx:50-79`](../../../app/board/ProjectorBoard.tsx)). `rounds` is in `supabase_realtime` with `REPLICA IDENTITY FULL` (checked in prod) | About 1 s. Only `boardData`'s select changes. |
-| Players' live page | It polls `get_public_round_view` every 10 s while the tab is visible, and refetches on focus or visibility change ([`LiveRoundClient.tsx:23, 134-163`](../../../app/t/[code]/LiveRoundClient.tsx)) | Up to 10 s, about 5 s on average |
-| Another host device (laptop at the head table, host on a phone) | New hook `components/ui/useRoundPauseSync.ts` | About 1 s |
+| Projector board | Its existing realtime subscription to `rounds` and `tournaments`, which refetches on any change | About 1 s |
+| Players' live page | Its existing poll of `get_public_round_view` every 10 s while visible, plus a refetch on focus | Up to 10 s |
+| The host's other devices | `useRoundPause` (below) | About 1 s |
 
-**Judgment call: the live page keeps its 10 s poll.** For up to 10 s a phone keeps counting down; then it jumps back to the exact frozen number. That is harmless. What the room actually watches is the board and the host's announcement. Every phone polls for the whole event, so a 3 s poll would roughly triple the RPC calls to shave a few seconds off something that happens rarely. Anonymous realtime is not an option either, because `rounds` is host-only under RLS. If the pause happens in the last 10 seconds of a round, a phone may briefly show "Time is up" and then correct itself.
+**The live page keeps its 10 s poll** (judgment call). A phone counts on for up to 10 s and then snaps to the exact frozen number. Polling faster would multiply RPC calls from every phone for the whole event.
 
-**Judgment call: `useRoundPauseSync`** (about 35 lines). Without it, a laptop with sound on keeps counting after the host pauses from a phone, and it beeps at the old end time.
+**`components/ui/useRoundPause.ts`** handles the host page's toggle and the sync with other devices in one hook, so that one sequence counter covers both:
 
-- It runs while a round is running: `useRoundPauseSync(tournament?.id, roundNumber, onPause)`, where `roundNumber` is `latestRound.round_number` when the round has started and is not completed, and `null` otherwise.
-- It copies the board's `getSession` → `realtime.setAuth` → subscribe sequence, listening for `UPDATE` on `rounds` with `filter: tournament_id=eq.{id}`.
-- On each event it **re-reads** `paused_at, paused_ms` for that round through PostgREST, rather than trusting the realtime payload's timestamp format, and calls `onPause(row)`.
-- `onPause` is held in a ref so the channel isn't recreated on every render.
-- The page's `onPause` merges only `paused_at` and `paused_ms`, and only when `prev.round_number` matches. It never touches `started_at` or `is_completed`, so it cannot conflict with `TournamentRounds`' own round state.
-- Syncing other host actions (start or end round) between devices is out of scope.
+```ts
+const toggleRoundPause = useRoundPause({
+  tournamentId, round: latestRound, setRound: setLatestRound,
+  refetch: fetchTournamentDetails, onError: (m) => showToast(m, "error"),
+});
+```
+
+- **Sequence guard.** Each re-read and each toggle takes `++seqRef.current`, and only a result whose number is still the latest may write. This follows the pattern at `page.tsx:84` and `TournamentRounds.tsx:200`. A slow, older re-read therefore can't undo a newer pause or resume.
+- **Sync.** While a round is running (started and not completed), the hook subscribes to `UPDATE` on `rounds` filtered by `tournament_id`, with the board's `getSession` → `realtime.setAuth` sequence first. On every event, and **on every `SUBSCRIBED`** (which includes reconnects), it re-reads the round with `select("*")` through PostgREST rather than trusting the payload's timestamp format. It then merges only `paused_at` and `paused_ms`, and only into the same `round_number` (`mergePauseFields`).
+- **Toggle.** The toggle calls `resume_round` when `paused_at` is set and `pause_round` otherwise.
+  - On error: `onError(pauseFailureMessage(action, error.code))`, then `refetch()`.
+  - If the returned `round_number` differs from the page's round (a stale tab acted on the event's real current round): `refetch()` with no merge.
+  - Otherwise the row is merged under the sequence guard.
+- **Callbacks are held in a ref**, so the channel is not recreated on every render.
 
 ## 9. Out of scope
 
-- **Add time.** Pause covers what was asked. A judge's extension for a single table is per match, which a single round clock can't represent. A round-wide extension isn't in the request, and raising Round Length in Settings already does that roughly. If one is wanted later, `paused_ms` is where the extra time would go.
-- **Pause all events at once.** A fire alarm stops every event in the room, but each event is paused from its own page. A "pause all" on the board would loop over `pause_round`. Not built.
-- Showing the total paused time in the round's "Started · Ended" line.
+- **Add time.** Pause covers what was asked. A judge's time extension for one table is per match, which a single round clock can't represent. Raising Round Length in Settings already gives a rough round-wide extension. If an add-time control is ever wanted, `paused_ms` is where it would go.
+- Pausing every event at once. Pausing by judges.
+- Showing the total paused time on the round's "Started · Ended" line.
 - Writing `started_at` from the database clock.
 
 ## 10. Rollout
 
-1. **Apply 137 before merging the code.** It is purely additive: two defaulted columns, two new functions, and an RPC that only gains keys. Code already running ignores all of it. The new code selects `paused_at` and `paused_ms` on the board and the host page, and PostgREST rejects a select of a column that doesn't exist yet. So deploying the code first would break the board and the host timer, and so would a preview pointed at prod.
-2. Merge the code.
+**The code no longer depends on the order of the two steps.** It never writes the new columns. It reads them through `select("*")` (host page, board and hook; a `rounds` row is eight short columns) and through `?? null` / `?? 0`, so a missing column or a missing RPC key reads as "never paused". Even so, the intended order is migration first.
+
+| Order | What happens |
+|---|---|
+| **137 applied, then the code merged** (intended) | In between, the old code is unaffected. It doesn't read the new columns, the RPC only gains keys, and the trigger fires only when `started_at` actually changes, where it resets values that are already null/0. Nothing can be paused, because no UI calls the functions yet. |
+| **Code merged before 137** | Starting, ending and showing rounds keep working, because nothing writes or names the new columns. The only failure is that Pause shows the connection-error toast, since the function doesn't exist yet. |
+| **Code rolled back after rounds have been paused** (137 stays) | The old code ignores both columns. A paused round looks as if it is running, and the round in progress **runs short by its `paused_ms`** on every screen, with the alert firing early by the same amount. Completed rounds are unaffected. Before rolling back, find affected rounds with `select tournament_id, round_number, paused_at, paused_ms from rounds where not coalesce(is_completed, false) and (paused_at is not null or paused_ms > 0)`. Tell those hosts to raise Round Length by `ceil(paused_ms / 60000)` minutes for the rest of that round, and to set it back afterwards. |
+| **137 rolled back** | Only after a code rollback. Drop the trigger, its function and both RPCs; restore `get_public_round_view` from 109; drop the columns. If the new code were still live, it would read "never paused" and Pause would show the error toast. |
+
+**Pre-merge gate** (also goes in the PR description). This must return 2 rows:
+
+```sql
+select column_name from information_schema.columns
+ where table_schema = 'public' and table_name = 'rounds'
+   and column_name in ('paused_at', 'paused_ms');
+```
 
 ## 11. Test plan
 
-**Unit tests first** (vitest, node only, no DOM, so everything runs on the pure functions).
+**No test touches a database.** The only database is prod.
 
-[`lib/tournament/__tests__/roundTimer.test.ts`](../../../lib/tournament/__tests__/roundTimer.test.ts):
-1. Paused: the time left is the same at `pausedAt + 1 min` and at `pausedAt + 1 h`, and equals `length − (pausedAt − start)`.
-2. Earlier pauses: with `pausedMs = 5 min` and no `pausedAt`, 10 minutes into a 45-minute round shows 40:00.
-3. Continuity: the frozen value equals the value at the moment of resume once `pausedMs` includes that pause (to the millisecond).
-4. A paused round never reaches 0 as `nowMs` grows. This is what keeps the sound from firing.
-5. After resume, the time left reaches 0 exactly at `start + length + pausedMs`, and not 1 second earlier.
-6. With a null `startTime`, the pause is ignored and the full duration comes back.
-7. `pausedMs` undefined or null is treated as 0. `setLatestRound` builds partial objects (`TournamentRounds.tsx:430`), so this case is real.
-8. `derivePanelState`: started + `paused_at` → `"paused"`; completed with a stale `paused_at` → `"between-rounds"`; existing cases unchanged.
+**Unit tests** (vitest, node only, run before writing the code). [`lib/tournament/__tests__/roundTimer.test.ts`](../../../lib/tournament/__tests__/roundTimer.test.ts):
+
+1. Paused: the same value at `pausedAt + 1 min` and `pausedAt + 1 h`.
+2. With `pausedMs = 5 min`, 10 minutes into a 45-minute round shows 40:00.
+3. Continuity: the frozen value equals the value at the moment of resume.
+4. A paused round never reaches 0 as now moves on.
+5. After resume, the clock reaches 0 exactly at `start + length + pausedMs`.
+6. A null start ignores the pause.
+7. `pausedMs` null or undefined reads as 0.
+8. `derivePanelState`:
+   - started + `paused_at` gives `"paused"`;
+   - completed with a stale `paused_at` gives `"between-rounds"`.
+9. `pauseControlFor`:
+   - Resume when paused, including at 0 s left;
+   - Pause at 1 s left;
+   - nothing at 0 s left while running;
+   - `pausedAt` 0.5 s before the end freezes at 0 and still shows Resume.
+10. `endAlertStep`:
+    - plays on a step from 1 to 0 while running;
+    - doesn't play when disabled or already played;
+    - while paused it neither plays nor advances `prev`, even when the frozen value is 0;
+    - a resume at 0 after a paused 0 plays once, and the next step doesn't play again;
+    - mounting at 0 doesn't play.
+11. `mergePauseFields`:
+    - merges on the same round;
+    - leaves state unchanged on a different round or a null state;
+    - keeps other fields.
+12. `pauseFailureMessage`: the refusal copy for `P0001`, the connection copy otherwise, for both actions.
 
 [`lib/tournament/__tests__/liveRound.test.ts`](../../../lib/tournament/__tests__/liveRound.test.ts):
 
-9. `roundPhase` carries `pausedAt` and `pausedMs` from the RPC row, and defaults to `null`/`0` when the keys are missing (the pre-137 shape).
-10. `remainingSecondsWithOffset` while paused gives the same value for a phone 5 minutes slow and one 5 minutes fast.
+13. The existing `roundPhase` running `toEqual` test gains `pausedAt: null, pausedMs: 0`. A new test checks that the phase carries `paused_at` and `paused_ms` from the RPC row.
+14. Frozen with a wrong phone clock: `getRemainingSeconds(start, 45, localNow + offset, pause)`, which is exactly what `useRoundCountdown` computes on the live page, is the same for a phone 5 minutes slow and one 5 minutes fast.
+15. `liveStatusText`:
+    - paused beats expired;
+    - expired while running gives "Time is up";
+    - the waiting, complete and ended copy is unchanged.
 
-**RPC tests:** `app/tracker/tournaments/__tests__/round-pause.test.ts`, following [`repair-actions.test.ts`](../../../app/tracker/tournaments/__tests__/repair-actions.test.ts) and skipped without `SUPABASE_SERVICE_ROLE_KEY`. Cases:
-- Non-host is rejected.
-- Pause before start is rejected.
-- Double pause keeps the first `paused_at`.
-- Resume adds the elapsed time to `paused_ms` and clears `paused_at`.
-- Resume while running is a no-op.
-- Pause after time is up (`started_at = now() − 2 h`) is rejected.
-- A completed round is rejected.
-- The public view includes both keys.
+**SQL check, after 137 is applied** (not run as part of this work). Paste it into the SQL editor. It runs inside one transaction that is rolled back, so nothing persists. `now()` is fixed inside a transaction, so elapsed time is simulated by backdating. Any `FAIL` aborts the script; success ends with the notice `pause checks passed`.
 
-These tests write rows to whatever database the environment points at, so run them only once 137 is applied and with Tim's say-so.
+```sql
+begin;
 
-**Manual checks** (the `verify` skill):
-1. Host laptop: start a round, pause it, wait a minute, resume. The clock carries on from the frozen number. Reload while paused: still paused at the same number. End Round while paused: the next round starts with a clean clock.
-2. `/board` in a second window: it freezes within about a second, shows "Paused", and carries on after resume.
-3. `/t/[code]` on a phone: within 10 s it shows the paused status line and the frozen number. With the phone's clock set wrong, the frozen number still matches the host's.
-4. Sound on: pause at 0:10, wait 30 s, then resume. No sound while paused, and exactly one when the clock reaches 0.
-5. Pause from a phone signed in as the host: the laptop freezes within a couple of seconds, and the laptop does not beep at the old end time.
-6. At 375px width, the header group (time, label, button) wraps as one piece without horizontal scroll. The Pause button disappears once time is up.
+-- Fixture, as the table owner. Any existing user stands in as host; all of it is rolled back.
+select set_config('pause_check.host', (select id::text from auth.users order by created_at limit 1), true);
+select set_config('pause_check.t', '00000000-0000-4000-8000-000000000137', true);
+select set_config('pause_check.code', upper(substr(md5(random()::text), 1, 6)), true);
+
+insert into public.tournaments (id, name, host_id, code, has_started, current_round, n_rounds, round_length)
+values (current_setting('pause_check.t')::uuid, 'Pause check', current_setting('pause_check.host')::uuid,
+        current_setting('pause_check.code'), true, 1, 3, 45);
+insert into public.rounds (tournament_id, round_number, started_at)
+values (current_setting('pause_check.t')::uuid, 1, now() - interval '10 minutes');
+
+set local role authenticated;
+
+-- 1. A signed-in non-host is refused.
+select set_config('request.jwt.claims',
+  json_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text, true);
+do $$ begin
+  perform public.pause_round(current_setting('pause_check.t')::uuid);
+  raise exception 'FAIL 1: a non-host paused';
+exception when others then
+  if sqlerrm like 'FAIL%' then raise; end if;
+end $$;
+
+-- 2-12 as the host.
+select set_config('request.jwt.claims',
+  json_build_object('sub', current_setting('pause_check.host'), 'role', 'authenticated')::text, true);
+do $$
+declare
+  t uuid := current_setting('pause_check.t')::uuid;
+  r public.rounds;
+  first_pause timestamptz;
+begin
+  -- 2. Pause sets paused_at.
+  r := public.pause_round(t);
+  if r.paused_at is null then raise exception 'FAIL 2: pause did not set paused_at'; end if;
+
+  -- 3. A second pause keeps the first pause time (backdated, since now() is fixed).
+  update public.rounds set paused_at = paused_at - interval '5 minutes' where id = r.id;
+  select paused_at into first_pause from public.rounds where id = r.id;
+  r := public.pause_round(t);
+  if r.paused_at <> first_pause then raise exception 'FAIL 3: a second pause moved paused_at'; end if;
+
+  -- 4. Resume adds the five minutes and clears paused_at.
+  r := public.resume_round(t);
+  if r.paused_at is not null or r.paused_ms not between 300000 and 300001 then
+    raise exception 'FAIL 4: resume gave paused_at %, paused_ms %', r.paused_at, r.paused_ms;
+  end if;
+
+  -- 5. Resume while running changes nothing.
+  r := public.resume_round(t);
+  if r.paused_ms not between 300000 and 300001 then raise exception 'FAIL 5: resume while running'; end if;
+
+  -- 6. A restart (Start Round's upsert from a stale tab) drops the pause.
+  update public.rounds set paused_at = now() where id = r.id;
+  update public.rounds set started_at = now() - interval '9 minutes' where id = r.id;
+  select * into r from public.rounds where id = r.id;
+  if r.paused_at is not null or r.paused_ms <> 0 then raise exception 'FAIL 6: a restart kept the pause'; end if;
+
+  -- 7. Under a second left is refused.
+  update public.rounds set started_at = now() - interval '45 minutes' + interval '500 milliseconds' where id = r.id;
+  begin
+    perform public.pause_round(t);
+    raise exception 'FAIL 7: paused with half a second left';
+  exception when others then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+
+  -- 8. Two seconds left is allowed, and the frozen clock reads at least one second.
+  update public.rounds set started_at = now() - interval '45 minutes' + interval '2 seconds' where id = r.id;
+  r := public.pause_round(t);
+  if r.paused_at is null
+     or extract(epoch from (r.started_at + interval '45 minutes'
+                            + r.paused_ms * interval '1 millisecond' - r.paused_at)) < 1 then
+    raise exception 'FAIL 8: pause with two seconds left';
+  end if;
+  r := public.resume_round(t);
+
+  -- 9. After time is up is refused.
+  update public.rounds set started_at = now() - interval '2 hours' where id = r.id;
+  begin
+    perform public.pause_round(t);
+    raise exception 'FAIL 9: paused after time was up';
+  exception when others then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+
+  -- 10. A completed round is refused, for pause and for resume.
+  update public.rounds set started_at = now() - interval '10 minutes', is_completed = true where id = r.id;
+  begin
+    perform public.pause_round(t);
+    raise exception 'FAIL 10: paused a completed round';
+  exception when others then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+  begin
+    perform public.resume_round(t);
+    raise exception 'FAIL 10: resumed a completed round';
+  exception when others then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+
+  -- 11. A round that has not started is refused.
+  update public.rounds set started_at = null, is_completed = false where id = r.id;
+  begin
+    perform public.pause_round(t);
+    raise exception 'FAIL 11: paused a round that had not started';
+  exception when others then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+
+  -- 12. The public view carries both keys.
+  if not ((public.get_public_round_view(current_setting('pause_check.code')) -> 'rounds' -> 0)
+          ?& array['paused_at', 'paused_ms']) then
+    raise exception 'FAIL 12: the public view lacks the pause keys';
+  end if;
+
+  raise notice 'pause checks passed';
+end $$;
+
+rollback;
+```
+
+**Browser checks, owed once 137 is applied** (with the `verify` skill):
+1. **Host laptop.** Start a round, pause it, wait a minute, resume. The clock carries on from the frozen number. Reload while paused: still frozen at the same number. End Round while paused: the next round starts with a clean clock.
+2. **Board** in a second window. It freezes within about 1 s, shows "Paused", and resumes.
+3. **Live page on a phone.** Within 10 s it shows the paused status and the frozen number. With the phone's clock set wrong, the frozen number still matches the host's.
+4. **Sound on.**
+   - Pause at 0:10, wait, resume: no alert while paused, exactly one at 0.
+   - Pause, lower Round Length below the elapsed time, resume: Resume stays visible at 00:00, and the alert plays once on resume.
+5. **Second host device.** Pause from a phone signed in as the host. The laptop freezes within a couple of seconds and does not alert at the old end time.
+6. **Phone width (375px).** The header group wraps as one piece. Pause is hidden at 00:00 while running.
