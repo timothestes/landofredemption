@@ -26,9 +26,28 @@ describe("cardYear", () => {
     expect(cardYear({ name: "Christian Martyr (2019) (Promo)", set: "Pmo-P2" })).toBe(2019);
   });
 
-  it("has no year for a promo that doesn't name one", () => {
-    expect(cardYear({ name: "Angel at Shur (Promo)", set: "Pmo-P1" })).toBeNull();
-    expect(cardYear({ name: "A Child is Born", set: "Pmo-P1" })).toBeNull();
+  it("looks up a promo whose name has no year in the promo list", () => {
+    expect(cardYear({ name: "Angel at Shur (Promo)", set: "Pmo-P1" })).toBe(2006);
+    expect(cardYear({ name: "A Child is Born", set: "Pmo-P1" })).toBe(2002);
+    expect(cardYear({ name: "Glory of the Lord (Promo)", set: "Pmo-P2" })).toBe(2014);
+  });
+
+  it("keeps the promo list to the promo sets", () => {
+    // "Elijah" is a 2005 promo and also an ordinary Prophets card.
+    expect(cardYear({ name: "Elijah", set: "Pmo-P1" })).toBe(2005);
+    expect(cardYear({ name: "Elijah", set: "Prp" })).toBe(1996);
+  });
+
+  it("has no year for a promo the list doesn't have, or a Fundraiser card", () => {
+    expect(cardYear({ name: "Moses (Promo)", set: "Pmo-P2" })).toBeNull();
+    expect(cardYear({ name: "Harvest Time [Fundraiser]", set: "Fund" })).toBeNull();
+  });
+
+  it("dates the starter printings the players confirmed", () => {
+    expect(cardYear({ name: "Anything", set: "K1P" })).toBe(2022);
+    expect(cardYear({ name: "Anything", set: "K" })).toBe(2023);
+    expect(cardYear({ name: "Anything", set: "I/J+" })).toBe(2022);
+    expect(cardYear({ name: "Anything", set: "2ER" })).toBe(2002);
   });
 
   it("ignores a number outside brackets", () => {

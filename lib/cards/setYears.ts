@@ -1,3 +1,5 @@
+import { PROMO_YEARS } from "./promoYears";
+
 /**
  * The year each printing came out, for the deck builder's Year filter.
  *
@@ -7,9 +9,8 @@
  *
  * An alternate-border printing takes its normal set's year.
  *
- * A set that came out in more than one wave but has a single catalog code
- * (Faith of Our Fathers and Rock of Ages extended in 2011, Prophecies of
- * Christ 2 in 2019) carries the year of its first wave.
+ * Faith of Our Fathers and Rock of Ages were each extended in 2011 under the
+ * same catalog code; every card in them carries the first release's year.
  *
  * A new set needs a line here; __tests__/setYears.test.ts fails until it has
  * one or is listed in SETS_WITHOUT_YEAR.
@@ -24,6 +25,7 @@ export const SET_YEARS: Readonly<Record<string, number>> = {
   War: 1999,
   "2E": 2000,
   Ap: 2001,
+  "2ER": 2002,
   Pat: 2002,
   Ki: 2003,
   "3E": 2004,
@@ -42,15 +44,19 @@ export const SET_YEARS: Readonly<Record<string, number>> = {
   CoW: 2016,
   RoJ: 2017,
   FoM: 2018,
-  PoC: 2018,
+  // Phase 1 became legal at Christmas 2018; the set counts as 2019.
+  PoC: 2019,
   LoC: 2020,
   GoC: 2022,
-  IR: 2023,
+  "I/J+": 2022,
+  // First print came out at 2022 Nationals; the second print is dated 2023.
+  K1P: 2022,
+  L1P: 2022,
   K: 2023,
   L: 2023,
-  K1P: 2023,
-  L1P: 2023,
-  RR: 2024,
+  IR: 2023,
+  // First appeared in Israel's Rebellion packs.
+  RR: 2023,
   II: 2024,
   T2C: 2025,
   RR2: 2026,
@@ -59,17 +65,15 @@ export const SET_YEARS: Readonly<Record<string, number>> = {
 };
 
 /**
- * Sets with no single year. Promos and Fundraiser cards span many years and
- * get theirs from the card name where it carries one; the rest have no
- * confirmed release year yet.
+ * Sets with no single year. Promos and Fundraiser cards span many years: a
+ * card gets its year from its name where the name carries one, a promo
+ * otherwise from ./promoYears.ts, and the rest have no known year.
  */
 export const SETS_WITHOUT_YEAR: ReadonlySet<string> = new Set([
   "Pmo-P1",
   "Pmo-P2",
   "Pmo-P3",
   "Fund",
-  "2ER",
-  "I/J+",
 ]);
 
 /**
@@ -104,5 +108,8 @@ const YEAR_IN_NAME = /[[(][^\])]*\b((?:19|20)\d\d)\b[^\])]*[\])]/;
 export function cardYear(card: { name: string; set: string }): number | null {
   const named = YEAR_IN_NAME.exec(card.name);
   if (named) return Number(named[1]);
+  // Promo names repeat cards from ordinary sets ("Elijah"), so the promo
+  // table only answers for the promo sets.
+  if (card.set.startsWith("Pmo-") && card.name in PROMO_YEARS) return PROMO_YEARS[card.name];
   return SET_YEARS[yearSetOf(card.set)] ?? null;
 }
