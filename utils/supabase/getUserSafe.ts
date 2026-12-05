@@ -58,12 +58,13 @@ const BEACON_DEDUP_WINDOW_MS = 1000;
 let lastBeaconKey = "";
 let lastBeaconAt = 0;
 
-function reportAuthAnomaly(payload: Record<string, unknown>): void {
+export function reportAuthAnomaly(payload: Record<string, unknown>): void {
   if (typeof window === "undefined") return;
   const enriched = {
     ...payload,
     path: window.location.pathname,
     online: navigator.onLine,
+    visibility: document.visibilityState,
     ts: new Date().toISOString(),
   };
   try {
