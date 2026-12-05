@@ -12,6 +12,7 @@ import {
 } from "../../utils/tournament/naming";
 import { TOURNAMENT_TIERS } from "../../utils/tournament/tiers";
 import { US_STATES, normalizeState } from "../../utils/tournament/usStates";
+import { FORMAT_IDS, type FormatId } from "../../lib/formats";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +34,8 @@ interface TournamentFormModalProps {
       tier: string | null;
       city: string | null;
       state: string | null;
+      // Set on the Unofficial item only: an official category derives its own.
+      deckFormat?: FormatId | "Other";
     }[]
   ) => void | Promise<void>;
   // Why the last create failed. Shown above the buttons; the dialog stays open.
@@ -82,6 +85,9 @@ const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
   const [eventDate, setEventDate] = useState<string>("");
   const [city, setCity] = useState<string>("");
   const [state, setState] = useState<string>("");
+  // The format an Unofficial event is deck-checked against. Only shown, and
+  // only sent, when Unofficial is checked.
+  const [unofficialFormat, setUnofficialFormat] = useState<FormatId | "Other">("Other");
   // Once the host edits the name, we stop auto-building it from the category.
   const [nameTouched, setNameTouched] = useState(false);
   // The standard categories beyond a listing's own formats start tucked away.
@@ -119,6 +125,7 @@ const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
     setEventDate(initialDate);
     setCity(initialCity);
     setState(initialState);
+    setUnofficialFormat("Other");
     setNameTouched(false);
     setShowOthers(false);
     setName(
@@ -214,9 +221,11 @@ const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       city: city.trim() || null,
       state: state || null,
     };
+    const formatFor = (c: string | undefined) =>
+      c === "Unofficial" ? { deckFormat: unofficialFormat } : {};
     if (isMulti) {
       submit(
-        selected.map((c) => ({ name: generatedName(c), category: c, ...shared }))
+        selected.map((c) => ({ name: generatedName(c), category: c, ...shared, ...formatFor(c) }))
       );
       return;
     }
@@ -228,7 +237,7 @@ const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
     }
     const trimmed = name.trim();
     if (!trimmed) return;
-    submit([{ name: trimmed, category: selected[0] ?? null, ...shared }]);
+    submit([{ name: trimmed, category: selected[0] ?? null, ...shared, ...formatFor(selected[0]) }]);
   };
 
   const fieldClasses =
@@ -379,6 +388,33 @@ const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                 sensible defaults (souls to win, round length) you can change later.
               </p>
             </div>
+            {selected.includes("Unofficial") && (
+              <div>
+                <label
+                  htmlFor="unofficial-format"
+                  className="block text-xs font-medium text-muted-foreground mb-1"
+                >
+                  {isMulti ? "Unofficial format" : "Format"}
+                </label>
+                <select
+                  id="unofficial-format"
+                  value={unofficialFormat}
+                  onChange={(e) => setUnofficialFormat(e.target.value as FormatId | "Other")}
+                  className={fieldClasses}
+                >
+                  {FORMAT_IDS.map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))}
+                  <option value="Other">Other</option>
+                </select>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Sets the deck check for decklists, and the starting souls and round length.
+                  Other means no deck check.
+                </p>
+              </div>
+            )}
             {isMulti ? (
               <div>
                 <span className="block text-xs font-medium text-muted-foreground mb-1">

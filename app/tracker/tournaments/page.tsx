@@ -12,7 +12,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import TournamentFormModal from "../../../components/ui/tournament-form-modal";
 import JoinCodeDialog from "../../../components/ui/JoinCodeDialog";
 import ConfirmationDialog from "../../../components/ui/confirmation-dialog";
-import { categoryDefaults, requireDecklistsDefault } from "../../../utils/tournament/categoryDefaults";
+import { newTournamentFields } from "../../../utils/tournament/categoryDefaults";
+import type { FormatId } from "../../../lib/formats";
 import { nameDateToInputValue } from "../../../utils/tournament/naming";
 import { normalizeTier } from "../../../utils/tournament/tiers";
 import { hostedStatus, pageHostedEvents, type HostedStatus } from "../../../utils/tournament/hostedEvents";
@@ -124,6 +125,7 @@ function TournamentsPageInner() {
       tier: string | null;
       city: string | null;
       state: string | null;
+      deckFormat?: FormatId | "Other";
     }[]
   ) => {
     if (items.length === 0) return;
@@ -146,21 +148,18 @@ function TournamentsPageInner() {
         return;
       }
 
-      const rows = items.map(({ name, category, tier, city, state }) => {
+      const rows = items.map(({ name, category, tier, city, state, deckFormat }) => {
         const row: Record<string, unknown> = { name, host_id: user.id };
         if (fromListingId) row.listing_id = fromListingId;
         if (tier) row.tier = tier;
         if (city) row.city = city;
         if (state) row.state = state;
         // A chosen category records the format and pre-fills sensible settings the
-        // host can still change later in Tournament Settings.
+        // host can still change later in Tournament Settings. An Unofficial event
+        // takes the format the host picked, and that format's starting settings.
         if (category) {
           row.category = category;
-          row.require_decklists = requireDecklistsDefault(category);
-          const defaults = categoryDefaults(category);
-          row.deck_format = defaults.deck_format;
-          row.max_score = defaults.max_score;
-          row.round_length = defaults.round_length;
+          Object.assign(row, newTournamentFields(category, deckFormat));
         }
         return row;
       });
