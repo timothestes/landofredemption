@@ -3,6 +3,7 @@ import React from "react";
 import clsx from "clsx";
 import type { AltArtMode } from "../stickyFilters";
 import { OWNED_MODE_LABELS, type OwnedFilterMode } from "../ownedFilter";
+import { SET_YEAR_OPTIONS } from "@/lib/cards/setYears";
 
 interface FilterGridProps {
   // Legality & Alignment
@@ -37,6 +38,10 @@ interface FilterGridProps {
   setToughnessFilter: (toughness: number | null) => void;
   toughnessOp: string;
   setToughnessOp: (op: string) => void;
+  yearFilter: number | null;
+  setYearFilter: (year: number | null) => void;
+  yearOp: string;
+  setYearOp: (op: string) => void;
   altArtMode: AltArtMode;
   setAltArtMode: (mode: AltArtMode) => void;
   noFirstPrint: boolean;
@@ -107,6 +112,10 @@ export default function FilterGrid({
   setToughnessFilter,
   toughnessOp,
   setToughnessOp,
+  yearFilter,
+  setYearFilter,
+  yearOp,
+  setYearOp,
   altArtMode,
   setAltArtMode,
   noFirstPrint,
@@ -449,6 +458,35 @@ export default function FilterGrid({
                   ))}
                 </select>
               </div>
+            </div>
+          </section>
+          {/* Year the printing came out */}
+          <section className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+            <span className="text-muted-foreground uppercase text-xs font-medium shrink-0 sm:w-[88px]">Year</span>
+            <div className="flex items-center gap-1.5">
+              <select
+                value={yearOp}
+                onChange={e => setYearOp(e.target.value)}
+                aria-label="Year comparison"
+                className="border rounded px-1.5 py-0.5 bg-muted text-foreground border-border text-xs focus:outline-none"
+              >
+                <option value="lt">&lt;</option>
+                <option value="lte">&le;</option>
+                <option value="eq">=</option>
+                <option value="gt">&gt;</option>
+                <option value="gte">&ge;</option>
+              </select>
+              <select
+                value={yearFilter === null ? '' : yearFilter}
+                onChange={e => setYearFilter(e.target.value === '' ? null : Number(e.target.value))}
+                aria-label="Year released"
+                className="border rounded px-1.5 py-0.5 bg-muted text-foreground border-border text-xs focus:outline-none"
+              >
+                <option value="">Any</option>
+                {SET_YEAR_OPTIONS.map(y => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
             </div>
           </section>
           <section className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
