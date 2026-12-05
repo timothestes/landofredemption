@@ -913,6 +913,9 @@ export async function setResultsPublishedAction(
   tournamentId: string,
   published: boolean
 ): Promise<{ success: boolean; error?: string }> {
+  // A non-host's update matched no rows and still reported success.
+  if (!(await requireHost(tournamentId))) return { success: false, error: "not_found" };
+
   if (published === true) {
     // Results page shows the Place column — compute + persist it here since
     // this path may run without ever publishing decklists.
@@ -935,6 +938,9 @@ export async function publishTournamentDecklistsAction(
   tournamentId: string,
   deckFormat: string
 ) {
+  // First, before any read: past the tournament read, publishDecklists reads players' private decks with the
+  // admin client. Keep this ahead of any SELECT policy on tournaments or tournament_decklists ever being widened.
+  if (!(await requireHost(tournamentId))) return { success: false, error: "not_found" };
   return publishDecklists(tournamentId, deckFormat);
 }
 
@@ -1257,6 +1263,10 @@ async function publishDecklists(
 // ─── Unpublish decklists ────────────────────────────────────────────
 
 export async function unpublishTournamentDecklistsAction(tournamentId: string) {
+  // First, before any read: the deletes below use the admin client, and the link rows are read with the caller's
+  // client, so a wider SELECT policy would otherwise let anyone take an event's public decklists down.
+  if (!(await requireHost(tournamentId))) return { success: false, error: "not_found" };
+
   const supabase = await createClient();
   const admin = getSupabaseAdmin();
 
