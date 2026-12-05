@@ -1,4 +1,4 @@
-import { PROMO_YEARS } from "./promoYears";
+import { FUNDRAISER_YEARS, PROMO_YEARS } from "./promoYears";
 
 /**
  * The year each printing came out, for the deck builder's Year filter.
@@ -66,8 +66,8 @@ export const SET_YEARS: Readonly<Record<string, number>> = {
 
 /**
  * Sets with no single year. Promos and Fundraiser cards span many years: a
- * card gets its year from its name where the name carries one, a promo
- * otherwise from ./promoYears.ts, and the rest have no known year.
+ * card gets its year from its name where the name carries one, otherwise
+ * from ./promoYears.ts, and a promo that isn't there has no known year.
  */
 export const SETS_WITHOUT_YEAR: ReadonlySet<string> = new Set([
   "Pmo-P1",
@@ -111,5 +111,6 @@ export function cardYear(card: { name: string; set: string }): number | null {
   // Promo names repeat cards from ordinary sets ("Elijah"), so the promo
   // table only answers for the promo sets.
   if (card.set.startsWith("Pmo-") && card.name in PROMO_YEARS) return PROMO_YEARS[card.name];
+  if (card.set === "Fund" && card.name in FUNDRAISER_YEARS) return FUNDRAISER_YEARS[card.name];
   return SET_YEARS[yearSetOf(card.set)] ?? null;
 }

@@ -38,9 +38,14 @@ describe("cardYear", () => {
     expect(cardYear({ name: "Elijah", set: "Prp" })).toBe(1996);
   });
 
-  it("has no year for a promo the list doesn't have, or a Fundraiser card", () => {
+  it("has no year for a promo the list doesn't have", () => {
     expect(cardYear({ name: "Moses (Promo)", set: "Pmo-P2" })).toBeNull();
-    expect(cardYear({ name: "Harvest Time [Fundraiser]", set: "Fund" })).toBeNull();
+  });
+
+  it("dates a Fundraiser card by which fundraiser sold it", () => {
+    expect(cardYear({ name: "Harvest Time [Fundraiser]", set: "Fund" })).toBe(2023);
+    expect(cardYear({ name: "Burial [Fundraiser]", set: "Fund" })).toBe(2025);
+    expect(CARDS.filter((c) => c.set === "Fund" && cardYear(c) === null)).toEqual([]);
   });
 
   it("dates the starter printings the players confirmed", () => {

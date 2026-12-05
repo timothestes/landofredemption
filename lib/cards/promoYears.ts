@@ -7,8 +7,8 @@
  * read 2026-12-04. Where the list has one name in several years, the printing
  * here is the one the catalog doesn't already date by name.
  *
- * Not covered: Fundraiser cards, and promos the list doesn't have. Those have
- * no year (see cardYear in ./setYears.ts).
+ * A promo the list doesn't have has no year (see cardYear in ./setYears.ts).
+ * Fundraiser cards are in FUNDRAISER_YEARS below.
  */
 export const PROMO_YEARS: Readonly<Record<string, number>> = {
   "Angel Food (Promo)": 1995,
@@ -114,4 +114,53 @@ export const PROMO_YEARS: Readonly<Record<string, number>> = {
   "David's Harp (Promo)": 2022,
   "Eye On It (Promo)": 2022,
   "Michael, Chief Prince": 2022,
+};
+
+/**
+ * Release years of the Fundraiser cards, keyed by catalog card name (set
+ * Fund). Cactus ran two fundraisers: the first opened in May 2023 (the Roots
+ * fundraiser), the second in 2025. Which card belongs to which is the bundle
+ * list in scripts/add-fundraiser-prices.ts.
+ */
+export const FUNDRAISER_YEARS: Readonly<Record<string, number>> = {
+  "Crowd's Choice [Fundraiser]": 2023,
+  "David, Giant Slayer [Fundraiser]": 2023,
+  "Goliath, Fear Bringer [Fundraiser]": 2023,
+  "Harvest Time [Fundraiser]": 2023,
+  "Holy Grail [Fundraiser]": 2023,
+  "Lost Soul \"Distressed\" [Zephaniah 1:17 - Fundraiser]": 2023,
+  "Lost Soul \"Hopper\" [II Chronicles 28:13 - Fundraiser]": 2023,
+  "Lost Soul \"Wanderer\" [Ezekiel 34:6 - Fundraiser]": 2023,
+  "Michael, Dragon Slayer [Fundraiser]": 2023,
+  "Moses, the Deliverer [Fundraiser]": 2023,
+  "Pharaoh, Ramses II [Fundraiser]": 2023,
+  "Red Dragon [Fundraiser]": 2023,
+  "Shipwreck [Fundraiser]": 2023,
+  "Son of God [Fundraiser - Greek]": 2023,
+  "Son of God [Fundraiser - Hebrew]": 2023,
+  "Son of God [Fundraiser]": 2023,
+  "Star of Bethlehem [Fundraiser]": 2023,
+  "The Second Coming [Fundraiser]": 2023,
+  "Three Woes [Fundraiser]": 2023,
+  "Boaz' Sandal [Fundraiser]": 2025,
+  "Buckler [Fundraiser]": 2025,
+  "Burial [Fundraiser]": 2025,
+  "Daniel's Prayer [Fundraiser]": 2025,
+  "Emperor Nero [Fundraiser]": 2025,
+  "Gabriel, Sent by God [Fundraiser]": 2025,
+  "Haman [Fundraiser]": 2025,
+  "Lost Soul \"Disoriented\" [Deuteronomy 7:23 - Fundraiser]": 2025,
+  "Lost Soul \"Grumbled\" [Exodus 15:24 - Fundraiser]": 2025,
+  "Lost Soul \"Shepherds\" [I Samuel 25:7 - Fundraiser]": 2025,
+  "Lost Soul (Daniel 9:5) [Fundraiser]": 2025,
+  "Lost Soul (Daniel 9:6) [Fundraiser]": 2025,
+  "Lost Soul (Daniel 9:7) [Fundraiser]": 2025,
+  "Mayhem [Fundraiser]": 2025,
+  "Prince of the Air [Fundraiser]": 2025,
+  "Son of God [Fundraiser Lion of Judah]": 2025,
+  "Storehouse [Fundraiser]": 2025,
+  "The Divining Damsel [Fundraiser]": 2025,
+  "The Second Coming [Fundraiser - Serialized]": 2025,
+  "Three Woes [Fundraiser - Serialized]": 2025,
+  "War in Heaven [Fundraiser]": 2025,
 };
