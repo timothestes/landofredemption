@@ -191,7 +191,8 @@ export async function addJudgeAction(
   const judge = (accepted: boolean): JudgeRow => ({ userId: profile.id, username: profile.username, isPlayer, accepted });
 
   if (existingRes.data) return { success: true, judge: judge(existingRes.data.accepted_at != null) };
-  // Count, then insert: two adds at the same moment could land one over the cap, which is harmless.
+  // Count, then insert: N adds running in parallel can each pass the check and exceed the cap by up to N-1.
+  // Acceptable: only the host can add, and a trigger would be the strict version.
   if ((countRes.count ?? 0) >= MAX_JUDGES) return { success: false, error: "too_many_judges" };
   if (isPlayer && options?.allowPlayer !== true) {
     return { success: false, error: "is_player", username: profile.username ?? name };

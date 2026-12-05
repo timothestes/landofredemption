@@ -35,6 +35,10 @@ import {
   unpublishTournamentDecklistsAction,
   detachDeckFromParticipantAction,
   refreshFinalPlacesAction,
+  recheckAllSubmissionsAction,
+  getJoinStatsAction,
+  deleteTournamentAction,
+  loadTournamentDecklistsAction,
 } from "../actions";
 
 const T = "11111111-1111-4111-8111-111111111111";
@@ -199,11 +203,21 @@ describe("getJudgeViewAction", () => {
   });
 
   it("the first load stamps acceptance on the caller's row only; later loads write nothing", async () => {
+    // Rows each filter must keep out: another unaccepted judge of T (the user filter), and the
+    // caller's own unaccepted row in another event (the tournament filter).
+    db.rows("tournament_judges").push(
+      { tournament_id: T, user_id: NEWCOMER, accepted_at: null },
+      { tournament_id: T3, user_id: JUDGE, accepted_at: null },
+    );
     as(JUDGE);
     await getJudgeViewAction(T);
     const judges = db.rows("tournament_judges");
-    expect(judges.find((j) => j.user_id === JUDGE)!.accepted_at).toEqual(expect.any(String));
-    expect(judges.find((j) => j.user_id === JUDGE_T2)!.accepted_at).toBe("2026-11-01T07:30:00Z");
+    const row = (tournamentId: string, userId: string) =>
+      judges.find((j) => j.tournament_id === tournamentId && j.user_id === userId)!;
+    expect(row(T, JUDGE).accepted_at).toEqual(expect.any(String));
+    expect(row(T, NEWCOMER).accepted_at).toBeNull();
+    expect(row(T3, JUDGE).accepted_at).toBeNull();
+    expect(row(T2, JUDGE_T2).accepted_at).toBe("2026-11-01T07:30:00Z");
     expect(db.changes()).toEqual([{ client: "admin", table: "tournament_judges", op: "update", affected: 1 }]);
 
     const before = db.writes.length;
@@ -330,16 +344,25 @@ describe("addJudgeAction", () => {
     expect(db.writes).toEqual([]);
   });
 
-  it("caps an event at 20 judges", async () => {
-    for (let i = 0; i < 19; i++) {
-      db.rows("tournament_judges").push({ tournament_id: T, user_id: `filler-${i}`, accepted_at: null });
+  it("caps an event at 20 judges, counting only that event's", async () => {
+    // T at 19 (JUDGE plus 18); T2 full at 20 (JUDGE_T2 plus 19). T2's judges must not count toward T.
+    for (let i = 0; i < 18; i++) {
+      db.rows("tournament_judges").push({ tournament_id: T, user_id: `filler-t-${i}`, accepted_at: null });
     }
-    // Another event's judges don't count toward T's cap.
+    for (let i = 0; i < 19; i++) {
+      db.rows("tournament_judges").push({ tournament_id: T2, user_id: `filler-t2-${i}`, accepted_at: null });
+    }
     as(HOST);
-    expect(await addJudgeAction(T, "alice")).toEqual({ success: false, error: "too_many_judges" });
-    expect(db.writes).toEqual([]);
+    expect((await addJudgeAction(T, "alice")).success).toBe(true);
+    expect(db.rows("tournament_judges").filter((j) => j.tournament_id === T)).toHaveLength(20);
+
+    // Now T is at 20: the next one is refused and nothing is written.
+    const writesBefore = db.writes.length;
+    expect(await addJudgeAction(T, "elsewhere")).toEqual({ success: false, error: "too_many_judges" });
+    expect(db.writes.length).toBe(writesBefore);
     // Someone already judging is still a success at the cap.
     expect((await addJudgeAction(T, "judgy")).success).toBe(true);
+    expect(db.writes.length).toBe(writesBefore);
   });
 
   it("a player in this event: is_player and nothing added until the host confirms", async () => {
@@ -364,8 +387,12 @@ describe("addJudgeAction", () => {
 
 describe("removeJudgeAction", () => {
   beforeEach(() => {
-    // JUDGE also judges T2: removing them from T must leave that alone.
-    db.rows("tournament_judges").push({ tournament_id: T2, user_id: JUDGE, accepted_at: null });
+    // JUDGE also judges T2 (the tournament filter), and T has a second judge (the user filter): removing JUDGE
+    // from T must leave both alone.
+    db.rows("tournament_judges").push(
+      { tournament_id: T2, user_id: JUDGE, accepted_at: null },
+      { tournament_id: T, user_id: NEWCOMER, accepted_at: null },
+    );
   });
 
   it.each([
@@ -382,7 +409,8 @@ describe("removeJudgeAction", () => {
     as(HOST);
     expect(await removeJudgeAction(T, JUDGE)).toEqual({ success: true });
     const left = db.rows("tournament_judges").map((j) => `${j.tournament_id}:${j.user_id}`);
-    expect(left).toEqual([`${T2}:${JUDGE_T2}`, `${T2}:${JUDGE}`]);
+    expect(left).toEqual([`${T2}:${JUDGE_T2}`, `${T2}:${JUDGE}`, `${T}:${NEWCOMER}`]);
+    expect(db.changes()).toEqual([{ client: "admin", table: "tournament_judges", op: "delete", affected: 1 }]);
   });
 
   it("removing someone who isn't a judge succeeds and changes nothing", async () => {
@@ -534,6 +562,30 @@ describe("a judge stays out of host-only actions", () => {
     expect(db.changes()).toEqual([]);
     expect(db.writes.filter((w) => w.client === "admin")).toEqual([]);
     expect(db.reads.filter((r) => r.client === "admin")).toEqual([]);
+  });
+
+  it("recheckAllSubmissionsAction", async () => {
+    expect(await recheckAllSubmissionsAction(T)).toEqual({ success: false, rechecked: 0, nowIllegal: 0, error: "not_found" });
+    expect(db.writes).toEqual([]);
+    expect(adminReadsOf("tournament_deck_submissions")).toEqual([]);
+  });
+
+  it("getJoinStatsAction", async () => {
+    // Its refusal carries no error code: zero counts and success false.
+    expect(await getJoinStatsAction(T)).toEqual({ success: false, joined: 0, submitted: 0 });
+    expect(adminReadsOf("tournament_deck_submissions")).toEqual([]);
+  });
+
+  it("deleteTournamentAction", async () => {
+    expect(await deleteTournamentAction(T)).toEqual({ success: false, error: "not_found" });
+    expect(db.writes).toEqual([]);
+    expect(db.rows("tournaments").map((t) => t.id)).toContain(T);
+  });
+
+  it("loadTournamentDecklistsAction", async () => {
+    // A non-host gets the rows RLS shows them, none here, and no submissions merged in.
+    expect(await loadTournamentDecklistsAction(T)).toEqual({ success: true, decklists: [] });
+    expect(adminReadsOf("tournament_deck_submissions")).toEqual([]);
   });
 
   it("getSubmissionAction does serve the judge", async () => {
