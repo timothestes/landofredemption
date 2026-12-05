@@ -19,6 +19,7 @@ import {
 import { DeckBuilderConfig, PUBLIC_BUILDER_CONFIG, BuilderConfigProvider } from "./builderConfig";
 import { readStickyFilters, writeStickyFilters, type AltArtMode } from "./stickyFilters";
 import { hasAbReprint } from "@/lib/cards/lookup";
+import { cardYear } from "@/lib/cards/setYears";
 import { isForgeCard } from "@/app/forge/lib/deckAdapter";
 import { compareCardsDefault, sortCardsDefault } from "@/lib/cards/defaultSort";
 import { isBannedInFormat, normalizeFormat, PARAGON_EXCLUDED_SETS } from "@/lib/formats";
@@ -216,6 +217,8 @@ export default function CardSearchClient({
   const [strengthOp, setStrengthOp] = useState<string>('eq');
   const [toughnessFilter, setToughnessFilter] = useState<number | null>(null);
   const [toughnessOp, setToughnessOp] = useState<string>('eq');
+  const [yearFilter, setYearFilter] = useState<number | null>(null);
+  const [yearOp, setYearOp] = useState<string>('eq');
   const [cards, setCards] = useState<Card[]>([]);
   // Card legality filter mode: Limited (rotation pool), Unlimited (all), Banned, Scrolls (not Rotation or Banned), Paragon
   const [legalityMode, setLegalityMode] = useState<'Limited'|'Unlimited'|'Banned'|'Scrolls'|'Paragon'>('Limited');
@@ -691,6 +694,10 @@ export default function CardSearchClient({
       params.set('toughness', filters.toughnessFilter.toString());
       params.set('toughnessOp', filters.toughnessOp);
     }
+    if (filters.yearFilter !== null) {
+      params.set('year', filters.yearFilter.toString());
+      params.set('yearOp', filters.yearOp);
+    }
     const ownedParam = ownedModeParam(filters.ownedMode);
     if (ownedParam) params.set('owned', ownedParam);
     if (filters.altArtMode !== 'hide') params.set('showAltArt', filters.altArtMode);
@@ -804,6 +811,12 @@ export default function CardSearchClient({
         setToughnessOp(searchParams.get('toughnessOp') || 'eq');
       }
 
+      const yearParam = searchParams.get('year');
+      if (yearParam) {
+        setYearFilter(parseInt(yearParam, 10));
+        setYearOp(searchParams.get('yearOp') || 'eq');
+      }
+
       // Explicit shared-link intent overrides the sticky default; otherwise the
       // values keep their initial state seeded from the saved per-device
       // preference (see the useState initializers above). Legacy shared links
@@ -870,6 +883,8 @@ export default function CardSearchClient({
       strengthOp,
       toughnessFilter,
       toughnessOp,
+      yearFilter,
+      yearOp,
       ownedMode,
       altArtMode,
       noFirstPrint,
@@ -894,7 +909,7 @@ export default function CardSearchClient({
     queries, legalityMode, iconFilterMode, selectedIconFilters,
     selectedAlignmentFilters, selectedRarityFilters, selectedTestaments, testamentNots,
     isGospel, gospelNot, strengthFilter,
-    strengthOp, toughnessFilter, toughnessOp, ownedMode, altArtMode, noFirstPrint,
+    strengthOp, toughnessFilter, toughnessOp, yearFilter, yearOp, ownedMode, altArtMode, noFirstPrint,
     nativityOnly, nativityNot, hasStarOnly, hasStarNot, cloudOnly, cloudNot,
     angelOnly, angelNot, demonOnly, demonNot, danielOnly, danielNot,
     postexilicOnly, postexilicNot, updateURL, mode
@@ -1262,6 +1277,21 @@ export default function CardSearchClient({
             default: return true;
           }
         })
+        // Year filter: the year this printing came out. A card with no known
+        // year (most older promos) is left out while the filter is on.
+        .filter((c) => {
+          if (yearFilter === null) return true;
+          const val = cardYear(c);
+          if (val === null) return false;
+          switch (yearOp) {
+            case 'lt': return val < yearFilter;
+            case 'lte': return val <= yearFilter;
+            case 'eq': return val === yearFilter;
+            case 'gt': return val > yearFilter;
+            case 'gte': return val >= yearFilter;
+            default: return true;
+          }
+        })
         // Misc filters (AB display mode, hide 1st Print K/L Starters)
         .filter((c) => {
           const isAB = c.set.includes("AB");
@@ -1337,7 +1367,7 @@ export default function CardSearchClient({
           const matches = postexilicCards.includes(c.name);
           return postexilicNot ? !matches : matches;
         }),
-    [cards, activeOwnedMode, ownedNames, queries, selectedIconFilters, legalityMode, deck.format, selectedAlignmentFilters, selectedRarityFilters, selectedTestaments, isGospel, altArtMode, noFirstPrint, nativityOnly, hasStarOnly, cloudOnly, angelOnly, demonOnly, danielOnly, postexilicOnly, strengthFilter, strengthOp, toughnessFilter, toughnessOp, iconFilterMode, nativityNot, hasStarNot, cloudNot, angelNot, demonNot, danielNot, postexilicNot, testamentNots, gospelNot]
+    [cards, activeOwnedMode, ownedNames, queries, selectedIconFilters, legalityMode, deck.format, selectedAlignmentFilters, selectedRarityFilters, selectedTestaments, isGospel, altArtMode, noFirstPrint, nativityOnly, hasStarOnly, cloudOnly, angelOnly, demonOnly, danielOnly, postexilicOnly, strengthFilter, strengthOp, toughnessFilter, toughnessOp, yearFilter, yearOp, iconFilterMode, nativityNot, hasStarNot, cloudNot, angelNot, demonNot, danielNot, postexilicNot, testamentNots, gospelNot]
   );
 
   // Effect to show all cards when any filter is applied
@@ -1352,8 +1382,9 @@ export default function CardSearchClient({
       selectedRarityFilters.length > 0 || 
       selectedTestaments.length > 0 || 
       isGospel || 
-      strengthFilter !== null || 
-      toughnessFilter !== null || 
+      strengthFilter !== null ||
+      toughnessFilter !== null ||
+      yearFilter !== null ||
       altArtMode !== 'hide' ||
       !noFirstPrint || 
       nativityOnly || 
@@ -1370,7 +1401,7 @@ export default function CardSearchClient({
     } else {
       setVisibleCount(0);
     }
-  }, [filtered.length, activeOwnedMode, queries, legalityMode, selectedIconFilters, selectedAlignmentFilters, selectedRarityFilters, selectedTestaments, isGospel, strengthFilter, toughnessFilter, altArtMode, noFirstPrint, nativityOnly, hasStarOnly, cloudOnly, angelOnly, demonOnly, danielOnly, postexilicOnly, testamentNots, gospelNot]);
+  }, [filtered.length, activeOwnedMode, queries, legalityMode, selectedIconFilters, selectedAlignmentFilters, selectedRarityFilters, selectedTestaments, isGospel, strengthFilter, toughnessFilter, yearFilter, altArtMode, noFirstPrint, nativityOnly, hasStarOnly, cloudOnly, angelOnly, demonOnly, danielOnly, postexilicOnly, testamentNots, gospelNot]);
 
   const sortedFiltered = useMemo(() => {
     if (sortBy === 'default') return sortCardsDefault(filtered);
@@ -1432,6 +1463,7 @@ export default function CardSearchClient({
     isGospel ||
     strengthFilter !== null ||
     toughnessFilter !== null ||
+    yearFilter !== null ||
     altArtMode !== 'hide' ||
     !noFirstPrint ||
     nativityOnly ||
@@ -1542,7 +1574,9 @@ export default function CardSearchClient({
     setStrengthOp('eq');
     setToughnessFilter(null);
     setToughnessOp('eq');
-    
+    setYearFilter(null);
+    setYearOp('eq');
+
     // Reset NOT states
     setNativityNot(false);
     setHasStarNot(false);
@@ -2346,6 +2380,13 @@ export default function CardSearchClient({
             <span className="ml-1">×</span>
           </span>
         )}
+        {/* Year */}
+        {yearFilter !== null && (
+          <span className={`${PILL_BASE} ${PILL_STYLES.stat}`} onClick={() => setYearFilter(null)} tabIndex={0} role="button" aria-label="Remove Year filter">
+            Year {yearOp === 'eq' ? '=' : yearOp === 'lt' ? '<' : yearOp === 'lte' ? '≤' : yearOp === 'gt' ? '>' : '≥'} {yearFilter}
+            <span className="ml-1">×</span>
+          </span>
+        )}
         {/* Misc booleans */}
         {altArtMode !== 'hide' && (
           <span className={`${PILL_BASE} ${PILL_STYLES.misc}`} onClick={() => setAltArtMode('hide')} tabIndex={0} role="button" aria-label="Remove AB Versions filter">
@@ -2505,6 +2546,10 @@ export default function CardSearchClient({
             toughnessFilter={toughnessFilter}
             setToughnessFilter={setToughnessFilter}
             toughnessOp={toughnessOp}
+            yearFilter={yearFilter}
+            setYearFilter={setYearFilter}
+            yearOp={yearOp}
+            setYearOp={setYearOp}
             setToughnessOp={setToughnessOp}
             altArtMode={altArtMode}
             setAltArtMode={setAltArtMode}
