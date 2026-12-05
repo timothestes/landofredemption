@@ -71,6 +71,44 @@ export function categoryDefaults(category: string): CategoryDefaults {
   return { deck_format: "Limited", max_score: 5, round_length: 45 };
 }
 
+// The standard category each format is played as: where a new Unofficial event
+// created with that format takes its starting score and round length from.
+const FORMAT_CATEGORY: Record<FormatId, string> = {
+  Limited: "Type 1 Limited",
+  Unlimited: "Type 1 Unlimited",
+  Teams: "Teams",
+  T2: "Type 2",
+  Paragon: "Paragon",
+};
+
+export interface NewTournamentFields {
+  deck_format: FormatId | "Other";
+  max_score: number;
+  round_length: number;
+  require_decklists: boolean;
+}
+
+/** The derived columns a new tournament starts with. Only an Unofficial event
+ * takes the host's format, and with a real one it starts on that format's score
+ * and round length (Unofficial + T2: 7 souls, 75 minutes). A later format
+ * change re-seeds nothing (planEventTypeChange). */
+export function newTournamentFields(
+  category: string,
+  unofficialFormat?: FormatId | "Other"
+): NewTournamentFields {
+  const source =
+    category === "Unofficial" && unofficialFormat && unofficialFormat !== "Other"
+      ? FORMAT_CATEGORY[unofficialFormat]
+      : category;
+  const defaults = categoryDefaults(source);
+  return {
+    deck_format: defaults.deck_format,
+    max_score: defaults.max_score,
+    round_length: defaults.round_length,
+    require_decklists: requireDecklistsDefault(category),
+  };
+}
+
 /** Whether the host page offers the draft pod generator. Pods are for events
  * played from sealed product. A constructed category never uses them, so the
  * button is left out there; an Unofficial event, or one with no category, can

@@ -29,9 +29,11 @@ export async function fetchActiveBoardData(): Promise<BoardTournament[]> {
 
   return Promise.all(
     tournaments.map(async (t) => {
+      // "*" so the timer's pause columns (migration 137) come along when they
+      // exist, and their absence reads as never paused.
       const { data: round } = await supabase
         .from("rounds")
-        .select("started_at, is_completed")
+        .select("*")
         .eq("tournament_id", t.id)
         .eq("round_number", t.current_round)
         .maybeSingle();

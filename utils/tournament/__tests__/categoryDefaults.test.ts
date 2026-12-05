@@ -1,10 +1,43 @@
 import { describe, it, expect } from "vitest";
 import {
   categoryDefaults,
+  newTournamentFields,
   otherCategories,
   showsPods,
   STANDARD_CATEGORIES,
 } from "../categoryDefaults";
+import { FORMAT_IDS } from "../../../lib/formats";
+
+describe("newTournamentFields", () => {
+  it("an Unofficial event created with a format starts on that format's settings", () => {
+    expect(newTournamentFields("Unofficial", "T2")).toEqual({
+      deck_format: "T2",
+      max_score: 7,
+      round_length: 75,
+      require_decklists: false,
+    });
+    expect(newTournamentFields("Unofficial", "Paragon")).toMatchObject({ deck_format: "Paragon", round_length: 40 });
+  });
+
+  it.each(FORMAT_IDS)("keeps %s as the Unofficial event's format", (id) => {
+    expect(newTournamentFields("Unofficial", id).deck_format).toBe(id);
+  });
+
+  it("an Unofficial event with no format, or Other, starts as today", () => {
+    const expected = { deck_format: "Other", max_score: 5, round_length: 45, require_decklists: false };
+    expect(newTournamentFields("Unofficial")).toEqual(expected);
+    expect(newTournamentFields("Unofficial", "Other")).toEqual(expected);
+  });
+
+  it("an official category ignores the Unofficial format", () => {
+    expect(newTournamentFields("Type 2", "Paragon")).toEqual({
+      deck_format: "T2",
+      max_score: 7,
+      round_length: 75,
+      require_decklists: true,
+    });
+  });
+});
 
 describe("showsPods", () => {
   it.each(["Booster Draft", "Booster Draft - 2 Player", "Sealed Deck", "Closed Deck - 2 Player"])(

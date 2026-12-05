@@ -11,7 +11,8 @@ import {
   cleanSnapshotCards,
   type DeckSnapshot,
 } from "@/lib/tournament/deckSubmission";
-import { normalizeTournamentFormat, type FormatId } from "@/lib/formats";
+import { FORMAT_IDS, normalizeTournamentFormat, type FormatId } from "@/lib/formats";
+import { planEventTypeChange } from "@/utils/tournament/eventType";
 import { checkDeck, type DeckCheckCard, type DeckCheckIssue } from "@/utils/deckcheck";
 import { derivePreviewCards } from "@/lib/tournament/previewCards";
 import { tournamentAccess } from "@/lib/tournament/access";
@@ -291,6 +292,20 @@ export async function attachDeckToParticipantAction(
     .maybeSingle();
   if (!participant) return { success: false, error: "not_found" };
 
+  // The deck must be one the host may read: their own, or one that is not private (the rule
+  // buildDeckSubmission enforces). Checked before anything is written: publishing copies a deck that has
+  // no submission straight from the live deck, so a standing attach of someone else's private deck would
+  // become a public copy of it.
+  const { data: deckAccess } = await admin
+    .from("decks")
+    .select("user_id, visibility")
+    .eq("id", deckId)
+    .maybeSingle();
+  if (!deckAccess) return { success: false, error: "deck_not_found" };
+  if (deckAccess.user_id !== host.userId && deckAccess.visibility === "private") {
+    return { success: false, error: "deck_not_accessible" };
+  }
+
   const supabase = await createClient();
 
   // Upsert: if participant already has a deck, replace it
@@ -327,9 +342,10 @@ export async function attachDeckToParticipantAction(
   }
 
   // Record a host-side submission snapshot (default-deny table — admin
-  // client, host authority already confirmed above). Best-effort: if the
-  // deck turns out to be private/inaccessible to the host, leave the
-  // tournament_decklists attach above intact and simply skip the snapshot.
+  // client, host authority already confirmed above). Best-effort: the deck's
+  // access was checked before the attach was written, so a snapshot is skipped
+  // only when the deck read fails here (deleted in between, say); the attach
+  // above stands either way.
   const { data: tournament } = await supabase
     .from("tournaments")
     .select("deck_format, decklists_published")
@@ -562,6 +578,74 @@ export async function updateJoinSettingsAction(
   return { success: true };
 }
 
+/**
+ * Sets an Unofficial event's format from the QR Join dialog. Tournament Settings owns the rest of the event's
+ * identity; this is the one piece the dialog may change, and it goes through the plan Settings applies, so the
+ * rules (the decklist invariant above all) live in one place. Refused once lists checked against the stored
+ * format are on record: a change would leave their verdicts stale, which Settings warns about instead.
+ */
+export async function setUnofficialFormatAction(
+  tournamentId: string,
+  format: string
+): Promise<{ success: boolean; deckFormat?: FormatId | "Other"; requireDecklists?: boolean; error?: string }> {
+  if (format !== "Other" && !(FORMAT_IDS as string[]).includes(format)) {
+    return { success: false, error: "invalid_format" };
+  }
+  const next = format as FormatId | "Other";
+
+  const host = await requireHost(tournamentId);
+  if (!host) return { success: false, error: "not_found" };
+
+  const supabase = await createClient();
+  const { data: row } = await supabase
+    .from("tournaments")
+    .select("name, tier, category, city, state, deck_format, max_score, round_length, require_decklists, created_at")
+    .eq("id", tournamentId)
+    .maybeSingle();
+  if (!row) return { success: false, error: "not_found" };
+  // An official category's format follows from the category, and only Settings changes that.
+  if (row.category !== "Unofficial") return { success: false, error: "not_unofficial" };
+
+  const current = normalizeTournamentFormat(row.deck_format) ?? "Other";
+  if (current === next) {
+    return { success: true, deckFormat: current, requireDecklists: row.require_decklists === true };
+  }
+
+  // Only lists with a deck check result have something to go stale. An Other event's lists were never checked,
+  // and a list hand-attached before a format was picked has no result either, so a mis-pick can be undone.
+  if (current !== "Other") {
+    const { count } = await getSupabaseAdmin()
+      .from("tournament_deck_submissions")
+      .select("id", { count: "exact", head: true })
+      .eq("tournament_id", tournamentId)
+      .not("is_legal", "is", null);
+    if ((count ?? 0) > 0) return { success: false, error: "decklists_submitted" };
+  }
+
+  // The category stays Unofficial, so nothing re-seeds; only the format and its decklist invariant move.
+  const plan = planEventTypeChange(
+    row,
+    { tier: row.tier, category: "Unofficial", city: row.city, state: row.state, unofficialFormat: next },
+    { maxScoreLocked: true }
+  );
+  const patch: { deck_format: FormatId | "Other"; require_decklists?: boolean } = { deck_format: plan.deck_format };
+  if (plan.require_decklists !== undefined) patch.require_decklists = plan.require_decklists;
+
+  const { data: saved, error } = await supabase
+    .from("tournaments")
+    .update(patch)
+    .eq("id", tournamentId)
+    .select("deck_format, require_decklists")
+    .maybeSingle();
+  if (error) return { success: false, error: error.message };
+  if (!saved) return { success: false, error: "not_found" };
+  return {
+    success: true,
+    deckFormat: normalizeTournamentFormat(saved.deck_format) ?? "Other",
+    requireDecklists: saved.require_decklists === true,
+  };
+}
+
 // ─── Final placements ────────────────────────────────────────────────
 //
 // participants.place is written in exactly one spot: here. Both a
@@ -655,9 +739,9 @@ export async function refreshFinalPlacesAction(
 
 export async function getJoinStatsAction(
   tournamentId: string
-): Promise<{ success: boolean; joined: number; submitted: number }> {
+): Promise<{ success: boolean; joined: number; submitted: number; checked: number }> {
   const host = await requireHost(tournamentId);
-  if (!host) return { success: false, joined: 0, submitted: 0 };
+  if (!host) return { success: false, joined: 0, submitted: 0, checked: 0 };
 
   const supabase = await createClient();
   const { count: joined } = await supabase
@@ -670,8 +754,14 @@ export async function getJoinStatsAction(
     .from("tournament_deck_submissions")
     .select("id", { count: "exact", head: true })
     .eq("tournament_id", tournamentId);
+  // The lists with a deck check result: the ones a format change would leave stale (the QR dialog's format lock).
+  const { count: checked } = await admin
+    .from("tournament_deck_submissions")
+    .select("id", { count: "exact", head: true })
+    .eq("tournament_id", tournamentId)
+    .not("is_legal", "is", null);
 
-  return { success: true, joined: joined ?? 0, submitted: submitted ?? 0 };
+  return { success: true, joined: joined ?? 0, submitted: submitted ?? 0, checked: checked ?? 0 };
 }
 
 // ─── Single submission (host review modal) ────────────────────────────
@@ -1015,7 +1105,7 @@ async function publishDecklists(
   if (host) {
     const { data: subs } = await admin
       .from("tournament_deck_submissions")
-      .select("participant_id, deck_snapshot, is_legal, deckcheck_issues")
+      .select("participant_id, deck_id, deck_snapshot, is_legal, deckcheck_issues")
       .eq("tournament_id", tournamentId);
     for (const s of subs ?? []) {
       submissionMap.set(s.participant_id, s);
@@ -1067,14 +1157,22 @@ async function publishDecklists(
       if (dl.deck_id !== null) {
         const { data: orig } = await admin
           .from("decks")
-          .select("preview_card_1, preview_card_2")
+          .select("preview_card_1, preview_card_2, user_id, visibility")
           .eq("id", dl.deck_id)
           .maybeSingle();
+        // The link row's deck_id is the host's to write, so it can point at any deck. A private deck's cover is
+        // used only when it is the host's own or the deck this list was submitted from: kept or dropped below,
+        // it would otherwise tell the host which cards someone else's private deck shows.
+        const coverReadable =
+          !!orig &&
+          (orig.visibility !== "private" || orig.user_id === host?.userId || dl.deck_id === submission.deck_id);
         // A cover the submitted list doesn't hold (added to the deck after it was submitted) is dropped.
         const inSnapshot = (file: string | null | undefined) =>
           file && snapshot.cards.some((c) => c.zone === "main" && c.quantity > 0 && c.imgFile === file) ? file : null;
-        chosen1 = inSnapshot(orig?.preview_card_1);
-        chosen2 = inSnapshot(orig?.preview_card_2);
+        if (coverReadable) {
+          chosen1 = inSnapshot(orig.preview_card_1);
+          chosen2 = inSnapshot(orig.preview_card_2);
+        }
       }
       // An empty slot takes a derived cover the other slot isn't showing.
       const cover1 = chosen1 ?? [derived1, derived2].find((f) => f && f !== chosen2) ?? null;
@@ -1105,11 +1203,17 @@ async function publishDecklists(
       // Fetch original deck metadata.
       const { data: origDeck } = await admin
         .from("decks")
-        .select("name, description, format, paragon, preview_card_1, preview_card_2, card_count, is_legal, deckcheck_issues")
+        .select("name, description, format, paragon, preview_card_1, preview_card_2, card_count, is_legal, deckcheck_issues, user_id, visibility")
         .eq("id", dl.deck_id)
         .single();
 
       if (!origDeck) {
+        failed += 1;
+        continue;
+      }
+      // This read bypasses RLS: never copy someone else's private deck into a public one. (An attach made
+      // before attachDeckToParticipantAction checked access, or a deck made private since, lands here.)
+      if (origDeck.visibility === "private" && origDeck.user_id !== host?.userId) {
         failed += 1;
         continue;
       }

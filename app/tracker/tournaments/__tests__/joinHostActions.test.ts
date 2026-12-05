@@ -47,6 +47,8 @@ import { createClient } from "@/utils/supabase/server";
 import {
   setQrJoinEnabledAction,
   updateJoinSettingsAction,
+  setUnofficialFormatAction,
+  getJoinStatsAction,
   attachDeckToParticipantAction,
   detachDeckFromParticipantAction,
   deleteTournamentAction,
@@ -224,6 +226,176 @@ describe("updateJoinSettingsAction", () => {
   });
 });
 
+// ─── setUnofficialFormatAction ──────────────────────────────────────────
+//
+// The QR Join dialog's one event-type write: an Unofficial event's format,
+// computed by planEventTypeChange like a Settings save. Refused for any other
+// category, and once lists checked against the stored format are on record.
+
+describe("setUnofficialFormatAction", () => {
+  const ROW = {
+    name: "Friday Night Redemption",
+    tier: null,
+    category: "Unofficial",
+    city: "Wichita",
+    state: "KS",
+    deck_format: "Other",
+    max_score: 5,
+    round_length: 45,
+    require_decklists: false,
+    created_at: "2026-12-05T18:00:00Z",
+  };
+
+  function setup(row: Record<string, unknown> | null, submissions = 0) {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "host1" } } });
+    const tournaments = makeNode();
+    tournaments.maybeSingle
+      .mockResolvedValueOnce({ data: row ? { id: "t1" } : null, error: null }) // requireHost
+      .mockResolvedValueOnce({ data: row, error: null }) // the event row
+      .mockImplementationOnce(async () => ({
+        // The write answers with what it saved.
+        data: { require_decklists: false, ...tournaments.update.mock.calls[0]?.[0] },
+        error: null,
+      }));
+    userClientImpl = makeClient({ tournaments });
+    const counts = makeNode();
+    counts._resp = { data: null, count: submissions, error: null };
+    adminImpl = makeClient({ tournament_deck_submissions: counts });
+    return { tournaments, counts };
+  }
+
+  it.each(["Sealed", "", "T1"])("refuses %j before reading anything", async (format) => {
+    const r = await setUnofficialFormatAction("t1", format);
+    expect(r).toEqual({ success: false, error: "invalid_format" });
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it("not the host: not_found, nothing written, admin client untouched", async () => {
+    const { tournaments, counts } = setup(null);
+    const r = await setUnofficialFormatAction("t1", "T2");
+    expect(r).toEqual({ success: false, error: "not_found" });
+    expect(tournaments.update).not.toHaveBeenCalled();
+    expect(counts.select).not.toHaveBeenCalled();
+  });
+
+  it.each(["Type 2", null])("category %j: not_unofficial, nothing written", async (category) => {
+    const { tournaments } = setup({ ...ROW, category, deck_format: "T2" });
+    const r = await setUnofficialFormatAction("t1", "Paragon");
+    expect(r).toEqual({ success: false, error: "not_unofficial" });
+    expect(tournaments.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses once lists checked against the stored format are on record", async () => {
+    const { tournaments, counts } = setup({ ...ROW, deck_format: "T2" }, 2);
+    const r = await setUnofficialFormatAction("t1", "Paragon");
+    expect(r).toEqual({ success: false, error: "decklists_submitted" });
+    expect(tournaments.update).not.toHaveBeenCalled();
+    // Only lists with a deck check result count: a hand-attached list with no verdict has nothing to go stale.
+    expect(counts.not).toHaveBeenCalledWith("is_legal", "is", null);
+    expect(counts.eq).toHaveBeenCalledWith("tournament_id", "t1");
+  });
+
+  it("a real format with only unchecked lists on record can still change (undoing a mis-pick)", async () => {
+    const { tournaments } = setup({ ...ROW, deck_format: "T2" }, 0);
+    const r = await setUnofficialFormatAction("t1", "Other");
+    expect(r.success).toBe(true);
+    expect(tournaments.update).toHaveBeenCalledWith({ deck_format: "Other" });
+  });
+
+  it("lists on an Other event carry no verdict: the format still changes, and the count is never read", async () => {
+    const { tournaments, counts } = setup({ ...ROW, deck_format: "Other" }, 3);
+    const r = await setUnofficialFormatAction("t1", "T2");
+    expect(r).toEqual({ success: true, deckFormat: "T2", requireDecklists: false });
+    expect(tournaments.update).toHaveBeenCalledWith({ deck_format: "T2" });
+    expect(counts.select).not.toHaveBeenCalled();
+  });
+
+  it("the stored format again: success, nothing written or counted", async () => {
+    const { tournaments, counts } = setup({ ...ROW, deck_format: "T2", require_decklists: true });
+    const r = await setUnofficialFormatAction("t1", "T2");
+    expect(r).toEqual({ success: true, deckFormat: "T2", requireDecklists: true });
+    expect(tournaments.update).not.toHaveBeenCalled();
+    expect(counts.select).not.toHaveBeenCalled();
+  });
+
+  it("Other -> T2 writes the format and nothing else", async () => {
+    const { tournaments } = setup(ROW);
+    await setUnofficialFormatAction("t1", "T2");
+    expect(tournaments.update).toHaveBeenCalledTimes(1);
+    expect(tournaments.update).toHaveBeenCalledWith({ deck_format: "T2" });
+  });
+
+  it("T2 with decklists required -> Other turns the requirement off (no format, no required list)", async () => {
+    const { tournaments } = setup({ ...ROW, deck_format: "T2", require_decklists: true });
+    const r = await setUnofficialFormatAction("t1", "Other");
+    expect(tournaments.update).toHaveBeenCalledWith({ deck_format: "Other", require_decklists: false });
+    expect(r).toEqual({ success: true, deckFormat: "Other", requireDecklists: false });
+  });
+
+  it("never writes the name, category, tier or location", async () => {
+    const { tournaments } = setup({ ...ROW, tier: "Local (Open)" });
+    await setUnofficialFormatAction("t1", "Limited");
+    for (const [patch] of tournaments.update.mock.calls) {
+      for (const key of ["name", "category", "tier", "city", "state"]) {
+        expect(patch).not.toHaveProperty(key);
+      }
+    }
+  });
+});
+
+// ─── getJoinStatsAction ─────────────────────────────────────────────────
+
+describe("getJoinStatsAction", () => {
+  // An admin client whose every count query is its own chain, answered by whether it filters on a verdict.
+  function countsClient(onRecord: number, checked: number) {
+    const chains: any[] = [];
+    return {
+      chains,
+      from: vi.fn((table: string) => {
+        const chain: any = { table, filters: [] as unknown[][] };
+        chain.select = vi.fn(() => chain);
+        chain.eq = vi.fn((...args: unknown[]) => (chain.filters.push(["eq", ...args]), chain));
+        chain.not = vi.fn((...args: unknown[]) => (chain.filters.push(["not", ...args]), chain));
+        chain.then = (resolve: any) =>
+          resolve({ count: chain.filters.some((f: unknown[]) => f[0] === "not") ? checked : onRecord, error: null });
+        chains.push(chain);
+        return chain;
+      }),
+    };
+  }
+
+  it("counts players, lists on record, and lists with a deck check result", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "host1" } } });
+    const tournaments = makeNode();
+    tournaments._resp = { data: { id: "t1" }, error: null };
+    const participants = makeNode();
+    participants._resp = { data: null, count: 9, error: null };
+    userClientImpl = makeClient({ tournaments, participants });
+    const admin = countsClient(5, 2);
+    adminImpl = admin;
+
+    const r = await getJoinStatsAction("t1");
+
+    expect(r).toEqual({ success: true, joined: 9, submitted: 5, checked: 2 });
+    const checkedQuery = admin.chains.find((c) => c.filters.some((f: unknown[]) => f[0] === "not"));
+    expect(checkedQuery.table).toBe("tournament_deck_submissions");
+    expect(checkedQuery.filters).toContainEqual(["not", "is_legal", "is", null]);
+    expect(checkedQuery.filters).toContainEqual(["eq", "tournament_id", "t1"]);
+  });
+
+  it("not the host: zeros, admin client untouched", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "intruder" } } });
+    const tournaments = makeNode();
+    tournaments._resp = { data: null, error: null };
+    userClientImpl = makeClient({ tournaments });
+    const admin = countsClient(5, 2);
+    adminImpl = admin;
+
+    expect(await getJoinStatsAction("t1")).toEqual({ success: false, joined: 0, submitted: 0, checked: 0 });
+    expect(admin.from).not.toHaveBeenCalled();
+  });
+});
+
 // ─── attachDeckToParticipantAction — no-format path access control ──────
 //
 // On a tournament with no declared format, host-attach can't route through
@@ -262,11 +434,11 @@ describe("attachDeckToParticipantAction — no-format path", () => {
       tournament_deck_submissions: submissions,
     });
 
-    return { decks, deckCards, submissions };
+    return { decks, deckCards, submissions, tournamentDecklists };
   }
 
-  it("private deck owned by someone else -> no card read, no submission upsert", async () => {
-    const { deckCards, submissions } = setupNoFormatHost({
+  it("private deck owned by someone else -> refused, nothing written", async () => {
+    const { deckCards, submissions, tournamentDecklists } = setupNoFormatHost({
       name: "Victim's Private Deck",
       user_id: "victim1",
       visibility: "private",
@@ -274,9 +446,11 @@ describe("attachDeckToParticipantAction — no-format path", () => {
 
     const r = await attachDeckToParticipantAction("t1", "p1", "victim-deck-1");
 
-    // The attach itself (tournament_decklists) still succeeds — only the
-    // submission-snapshot side effect is blocked.
-    expect(r).toEqual({ success: true });
+    // The attach row is refused too: a standing attach would be copied from the
+    // live deck when the event's decklists are published.
+    expect(r).toEqual({ success: false, error: "deck_not_accessible" });
+    expect(tournamentDecklists.insert).not.toHaveBeenCalled();
+    expect(tournamentDecklists.update).not.toHaveBeenCalled();
     expect(deckCards.select).not.toHaveBeenCalled();
     expect(submissions.upsert).not.toHaveBeenCalled();
   });
@@ -308,6 +482,91 @@ describe("attachDeckToParticipantAction — no-format path", () => {
 
     expect(r).toEqual({ success: true });
     expect(deckCards.select).toHaveBeenCalledTimes(1);
+    expect(submissions.upsert).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ─── attachDeckToParticipantAction — deck access, before any write ──────
+//
+// The attach row itself must obey the deck access rule (the host owns the
+// deck, or it is not private). Publishing copies a deck that has no
+// submission straight from the live deck, so a standing attach of someone
+// else's private deck would end up as a public copy.
+
+describe("attachDeckToParticipantAction — deck access", () => {
+  function setupHost(deck: { user_id: string; visibility: string } | null) {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "host1" } } });
+    mockBuildDeckSubmission.mockResolvedValue({
+      success: true,
+      snapshot: { deckName: "D", deckFormat: "Limited", cards: [] },
+      isLegal: true,
+      issues: [],
+      hasUnresolvedCards: false,
+    });
+
+    const tournaments = makeNode();
+    tournaments.maybeSingle
+      .mockResolvedValueOnce({ data: { id: "t1" }, error: null }) // requireHost
+      .mockResolvedValueOnce({ data: { deck_format: "Limited", decklists_published: false }, error: null });
+    const tournamentDecklists = makeNode();
+    tournamentDecklists._resp = { data: null, error: null }; // no existing row -> insert branch
+    userClientImpl = makeClient({ tournaments, tournament_decklists: tournamentDecklists });
+
+    const participants = makeNode();
+    participants._resp = { data: { id: "p1" }, error: null };
+    const decks = makeNode();
+    decks.maybeSingle.mockResolvedValue({ data: deck, error: null });
+    const submissions = makeNode();
+    adminImpl = makeClient({ participants, decks, tournament_deck_submissions: submissions });
+
+    return { tournamentDecklists, submissions };
+  }
+
+  it("someone else's private deck is refused, and nothing is written", async () => {
+    const { tournamentDecklists, submissions } = setupHost({ user_id: "victim1", visibility: "private" });
+
+    const r = await attachDeckToParticipantAction("t1", "p1", "victim-deck-1");
+
+    expect(r).toEqual({ success: false, error: "deck_not_accessible" });
+    expect(tournamentDecklists.select).not.toHaveBeenCalled();
+    expect(tournamentDecklists.insert).not.toHaveBeenCalled();
+    expect(tournamentDecklists.update).not.toHaveBeenCalled();
+    expect(mockBuildDeckSubmission).not.toHaveBeenCalled();
+    expect(submissions.upsert).not.toHaveBeenCalled();
+  });
+
+  it("a deck that does not exist is refused, and nothing is written", async () => {
+    const { tournamentDecklists, submissions } = setupHost(null);
+
+    const r = await attachDeckToParticipantAction("t1", "p1", "no-such-deck");
+
+    expect(r).toEqual({ success: false, error: "deck_not_found" });
+    expect(tournamentDecklists.insert).not.toHaveBeenCalled();
+    expect(tournamentDecklists.update).not.toHaveBeenCalled();
+    expect(submissions.upsert).not.toHaveBeenCalled();
+  });
+
+  it("the host's own private deck is attached", async () => {
+    const { tournamentDecklists, submissions } = setupHost({ user_id: "host1", visibility: "private" });
+
+    const r = await attachDeckToParticipantAction("t1", "p1", "own-deck-1");
+
+    expect(r).toEqual({ success: true });
+    expect(tournamentDecklists.insert).toHaveBeenCalledWith({
+      tournament_id: "t1",
+      participant_id: "p1",
+      deck_id: "own-deck-1",
+    });
+    expect(submissions.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("someone else's unlisted deck is attached", async () => {
+    const { tournamentDecklists, submissions } = setupHost({ user_id: "someoneElse", visibility: "unlisted" });
+
+    const r = await attachDeckToParticipantAction("t1", "p1", "unlisted-deck-1");
+
+    expect(r).toEqual({ success: true });
+    expect(tournamentDecklists.insert).toHaveBeenCalledTimes(1);
     expect(submissions.upsert).toHaveBeenCalledTimes(1);
   });
 });
@@ -869,7 +1128,8 @@ describe("publishTournamentDecklistsAction — snapshot-first", () => {
     // hand-picked, which lives on the deck row and not in the snapshot. Cards
     // and metadata must still come from the snapshot, so the "name,
     // description, format..." live-deck fetch must never fire.
-    expect(decks.select).toHaveBeenCalledWith("preview_card_1, preview_card_2");
+    // (Plus the owner and visibility that decide whether the cover may be used.)
+    expect(decks.select).toHaveBeenCalledWith("preview_card_1, preview_card_2, user_id, visibility");
     expect(decks.select).toHaveBeenCalledWith("id");
     expect(decks.select).not.toHaveBeenCalledWith(
       expect.stringContaining("description")
@@ -1020,6 +1280,176 @@ describe("publishTournamentDecklistsAction — snapshot-first", () => {
     // Not an error, but not reported as published either.
     expect(r).toEqual({ success: true, published: 0, failed: 1 });
     expect(decks.insert).not.toHaveBeenCalled();
+  });
+});
+
+// A deck with no submission is copied from the live deck, read with the admin
+// client. That read bypasses RLS, so a private deck the host does not own must
+// never be copied (it would become a public copy of someone's private list).
+describe("publishTournamentDecklistsAction — live deck fallback", () => {
+  function setup(liveDeck: { user_id: string; visibility: string }) {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "host1" } } });
+
+    const tournaments = makeNode();
+    tournaments.single.mockResolvedValue({ data: { name: "Spring Open" }, error: null });
+    tournaments.maybeSingle.mockResolvedValue({ data: { id: "t1" }, error: null }); // requireHost
+    tournaments._resp = { data: null, error: null };
+
+    const tournamentDecklists = makeNode();
+    tournamentDecklists._resp = {
+      data: [{ id: "dl1", deck_id: "live-1", published_deck_id: null, participant_id: "p1", participants: { name: "Timmy" } }],
+      error: null,
+    };
+    userClientImpl = makeClient({ tournaments, tournament_decklists: tournamentDecklists, participants: makeNode() });
+    mockBuildStateFromSupabase.mockResolvedValue(null);
+
+    const submissions = makeNode();
+    submissions._resp = { data: [], error: null }; // no submission: the live deck is the source
+    const decks = makeNode();
+    decks.single
+      .mockResolvedValueOnce({
+        data: {
+          name: "Live",
+          description: null,
+          format: "Limited",
+          paragon: null,
+          preview_card_1: null,
+          preview_card_2: null,
+          card_count: 1,
+          is_legal: null,
+          deckcheck_issues: null,
+          ...liveDeck,
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: { id: "new-1" }, error: null });
+    const deckCards = makeNode();
+    deckCards._resp = {
+      data: [{ card_name: "Live Card", card_set: "TPC", card_img_file: "live.jpg", quantity: 1, zone: "main" }],
+      error: null,
+    };
+    adminImpl = makeClient({
+      tournament_deck_submissions: submissions,
+      decks,
+      deck_cards: deckCards,
+      tournament_decklists: tournamentDecklists,
+    });
+    return { decks, deckCards };
+  }
+
+  it("someone else's private deck is not copied, and counts as failed", async () => {
+    const { decks, deckCards } = setup({ user_id: "victim1", visibility: "private" });
+
+    const r = await publishTournamentDecklistsAction("t1", "Limited");
+
+    expect(r).toEqual({ success: true, published: 0, failed: 1 });
+    expect(deckCards.select).not.toHaveBeenCalled();
+    expect(decks.insert).not.toHaveBeenCalled();
+  });
+
+  it("the host's own private deck is copied", async () => {
+    const { decks } = setup({ user_id: "host1", visibility: "private" });
+
+    const r = await publishTournamentDecklistsAction("t1", "Limited");
+
+    expect(r).toEqual({ success: true, published: 1, failed: 0 });
+    expect(decks.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: REDEMPTIONCCG_USER_ID, visibility: "public" })
+    );
+  });
+
+  it("someone else's unlisted deck is copied", async () => {
+    const { decks } = setup({ user_id: "someoneElse", visibility: "unlisted" });
+
+    const r = await publishTournamentDecklistsAction("t1", "Limited");
+
+    expect(r).toEqual({ success: true, published: 1, failed: 0 });
+    expect(decks.insert).toHaveBeenCalledTimes(1);
+  });
+});
+
+// A published copy from a snapshot takes the cover the player hand-picked on
+// the linked deck, kept only when the submitted list holds that card. The link
+// row's deck_id is the host's to write, so without a check the kept-or-dropped
+// cover would tell a host which cards someone else's private deck shows.
+describe("publishTournamentDecklistsAction — cover from the linked deck", () => {
+  function setup(linkedDeck: { user_id: string; visibility: string }, submittedFrom: string) {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "host1" } } });
+
+    const tournaments = makeNode();
+    tournaments.single.mockResolvedValue({ data: { name: "Spring Open" }, error: null });
+    tournaments.maybeSingle.mockResolvedValue({ data: { id: "t1" }, error: null });
+    const tournamentDecklists = makeNode();
+    tournamentDecklists._resp = {
+      data: [{ id: "dl1", deck_id: "linked-1", published_deck_id: null, participant_id: "p1", participants: { name: "Timmy" } }],
+      error: null,
+    };
+    userClientImpl = makeClient({ tournaments, tournament_decklists: tournamentDecklists, participants: makeNode() });
+    mockBuildStateFromSupabase.mockResolvedValue(null);
+
+    const submissions = makeNode();
+    submissions._resp = {
+      data: [
+        {
+          participant_id: "p1",
+          deck_id: submittedFrom,
+          is_legal: true,
+          deckcheck_issues: null,
+          deck_snapshot: {
+            deckName: "Timmy's Submitted Deck",
+            deckFormat: "Limited",
+            cards: [
+              { name: "Snapshot Card", set: "TPC", imgFile: "snap.jpg", quantity: 1, zone: "main" },
+              { name: "Snapshot Card Two", set: "TPC", imgFile: "snap2.jpg", quantity: 1, zone: "main" },
+            ],
+          },
+        },
+      ],
+      error: null,
+    };
+    // The linked deck's chosen cover is the list's second card, so using it swaps the derived order.
+    const decks = makeNode();
+    decks.maybeSingle.mockResolvedValue({
+      data: { preview_card_1: "snap2.jpg", preview_card_2: null, ...linkedDeck },
+      error: null,
+    });
+    decks.single.mockResolvedValue({ data: { id: "new-deck-1" }, error: null });
+    adminImpl = makeClient({
+      tournament_deck_submissions: submissions,
+      decks,
+      deck_cards: makeNode(),
+      tournament_decklists: tournamentDecklists,
+    });
+    return { decks };
+  }
+
+  it("someone else's private deck on the link row lends no cover", async () => {
+    const { decks } = setup({ user_id: "victim1", visibility: "private" }, "player-deck-1");
+
+    const r = await publishTournamentDecklistsAction("t1", "Limited");
+
+    expect(r).toEqual({ success: true, published: 1, failed: 0 });
+    const published = decks.insert.mock.calls[0][0];
+    expect(published.preview_card_1).toBe("snap.jpg");
+    expect(published.preview_card_2).toBe("snap2.jpg");
+  });
+
+  it("the player's private deck the list was submitted from keeps its chosen cover", async () => {
+    const { decks } = setup({ user_id: "player1", visibility: "private" }, "linked-1");
+
+    await publishTournamentDecklistsAction("t1", "Limited");
+
+    expect(decks.insert.mock.calls[0][0].preview_card_1).toBe("snap2.jpg");
+  });
+
+  it("the host's own private deck, and anyone's unlisted deck, keep their chosen cover", async () => {
+    const own = setup({ user_id: "host1", visibility: "private" }, "player-deck-1");
+    await publishTournamentDecklistsAction("t1", "Limited");
+    expect(own.decks.insert.mock.calls[0][0].preview_card_1).toBe("snap2.jpg");
+
+    const unlisted = setup({ user_id: "someoneElse", visibility: "unlisted" }, "player-deck-1");
+    await publishTournamentDecklistsAction("t1", "Limited");
+    expect(unlisted.decks.insert.mock.calls[0][0].preview_card_1).toBe("snap2.jpg");
   });
 });
 
@@ -1260,6 +1690,8 @@ describe("public copy follows host changes on a published event", () => {
 
   it("host attaches a deck: it gets a public copy straight away", async () => {
     const { decks, adminDecklists } = setup({ published_deck_id: null, name: "Sally", place: 3 });
+    // The attach's access check reads the deck first: a public deck of the player's.
+    decks.maybeSingle.mockResolvedValueOnce({ data: { user_id: "sally1", visibility: "public" }, error: null });
     decks.single.mockResolvedValue({ data: { id: "new-1" }, error: null });
 
     const r = await attachDeckToParticipantAction("t1", "p1", "deck-1");
