@@ -128,6 +128,11 @@ const ParticipantTable: React.FC<ParticipantTableProps> = ({
           "warning"
         );
       }
+    } else if (result?.error === "deck_not_accessible") {
+      // Trying again can't help with these two: say why instead.
+      showToast(`${deck.name} is someone else's private deck, so it can't be attached.`, "error");
+    } else if (result?.error === "deck_not_found") {
+      showToast(`${deck.name} no longer exists, so it can't be attached.`, "error");
     } else {
       showToast(`Couldn't attach ${deck.name} to ${attachTarget.name}. Try again.`, "error");
     }
