@@ -37,8 +37,8 @@ describe('desiredTags characterization vs productFromCard', () => {
       // brigade tag names (canonical names mapped through BRIGADE_TAGS)
       'Gold', 'Red', 'Silver', 'Teal', 'White', 'Green', 'Purple', 'Blue', 'Clay',
       'Brown', 'Evil Gold', 'Crimson', 'Black', 'Gray', 'Orange', 'Pale Green',
-      // rarity / legality / promo / dual
-      'Legacy Rare', 'Ultra Rare', 'Rotation Cards', 'Promos', 'Dual Alignment',
+      // rarity / legality (new name + retired name) / promo / dual
+      'Legacy Rare', 'Ultra Rare', 'Limited Cards', 'Rotation Cards', 'Promos', 'Dual Alignment',
       // spot-check officialSet values enumerated from card data
       'Kings', 'Prophecies of Christ', "Israel's Inheritance", 'Promo',
     ];
@@ -47,5 +47,44 @@ describe('desiredTags characterization vs productFromCard', () => {
     }
     // 'Good Gold' is a canonical brigade NAME but never a tag — BRIGADE_TAGS maps it to 'Gold'.
     expect(MANAGED_TAGS.has('Good Gold')).toBe(false);
+  });
+});
+
+describe('Covenant, Curse and Limited tags (YTG, Dec 2026)', () => {
+  const covenants = CARDS.filter(c => c.type === 'Covenant');
+  const curses = CARDS.filter(c => c.type === 'Curse');
+
+  it('every Covenant is also tagged Good Enhancement and Artifact', () => {
+    expect(covenants.length).toBeGreaterThan(0);
+    for (const card of covenants) {
+      expect(desiredTags(card), `${card.name}|${card.set}`).toEqual(
+        expect.arrayContaining(['Covenant', 'Good Enhancement', 'Artifact']),
+      );
+      expect(desiredTags(card)).not.toContain('Evil Enhancement');
+    }
+  });
+
+  it('every Curse is also tagged Evil Enhancement and Artifact', () => {
+    expect(curses.length).toBeGreaterThan(0);
+    for (const card of curses) {
+      expect(desiredTags(card), `${card.name}|${card.set}`).toEqual(
+        expect.arrayContaining(['Curse', 'Evil Enhancement', 'Artifact']),
+      );
+      expect(desiredTags(card)).not.toContain('Good Enhancement');
+    }
+  });
+
+  it('the extra enhancement tags never make a card Dual Alignment', () => {
+    for (const card of [...covenants, ...curses]) {
+      expect(desiredTags(card), `${card.name}|${card.set}`).not.toContain('Dual Alignment');
+    }
+  });
+
+  it('Limited-legal cards get Limited Cards, and nothing gets Rotation Cards any more', () => {
+    for (const card of CARDS) {
+      const tags = desiredTags(card);
+      expect(tags).not.toContain('Rotation Cards');
+      expect(tags.includes('Limited Cards'), `${card.name}|${card.set}`).toBe(card.legality === 'Rotation');
+    }
   });
 });

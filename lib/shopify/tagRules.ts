@@ -24,6 +24,17 @@ export const TYPE_TAGS: Record<string, string> = {
   'Covenant': 'Covenant', 'Curse': 'Curse',
   'Hero Token': 'Hero', 'Evil Character Token': 'Evil Character', 'Lost Soul Token': 'Lost Soul',
 };
+// A Covenant or Curse can be played in battle as an enhancement or put into play
+// as an artifact, so shoppers filtering by either should find it. (Andy at YTG,
+// Dec 2026.) Extra tags only: these don't count toward Dual Alignment.
+const EXTRA_TYPE_TAGS: Record<string, string[]> = {
+  'Covenant': ['Good Enhancement', 'Artifact'],
+  'Curse': ['Evil Enhancement', 'Artifact'],
+};
+// The store's tag for Limited-legal cards (CardData.legality === 'Rotation').
+const LIMITED_TAG = 'Limited Cards';
+// Its old name. Still managed so the tag sync can offer to remove it.
+const RETIRED_LIMITED_TAG = 'Rotation Cards';
 const GOOD_TYPE_PARTS = new Set(['Hero', 'GE']);
 const EVIL_TYPE_PARTS = new Set(['Evil Character', 'EE']);
 // Canonical brigade name -> YTG tag name (identity unless listed)
@@ -52,6 +63,7 @@ export function computeCardTags(card: CardData): CardTagComputation {
     const tag = TYPE_TAGS[part];
     if (tag) {
       tags.add(tag);
+      for (const extra of EXTRA_TYPE_TAGS[part] ?? []) tags.add(extra);
       matchedTypeParts.push(part);
     } else {
       warnings.push(`type-unmapped:${part}`);
@@ -77,7 +89,7 @@ export function computeCardTags(card: CardData): CardTagComputation {
   const normalizedRarity = normalizeRarity(card.rarity);
   if (normalizedRarity === 'Legacy Rare' || normalizedRarity === 'Ultra Rare') tags.add(normalizedRarity);
 
-  if (card.legality === 'Rotation') tags.add('Rotation Cards');
+  if (card.legality === 'Rotation') tags.add(LIMITED_TAG);
   if (card.officialSet.startsWith('Promo')) tags.add('Promos');
 
   return { tags: Array.from(tags).sort(), warnings };
@@ -104,7 +116,7 @@ function buildManagedTags(): ReadonlySet<string> {
   for (const card of CARDS) {
     if (card.officialSet) managed.add(card.officialSet);
   }
-  for (const tag of ['Legacy Rare', 'Ultra Rare', 'Rotation Cards', 'Promos', 'Dual Alignment']) {
+  for (const tag of ['Legacy Rare', 'Ultra Rare', LIMITED_TAG, RETIRED_LIMITED_TAG, 'Promos', 'Dual Alignment']) {
     managed.add(tag);
   }
   return managed;

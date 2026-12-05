@@ -105,7 +105,7 @@ describe('computeProductTagDiff', () => {
       ]),
     );
     expect(rows.map(r => r.title)).toEqual(['Alpha Card', 'Zeta Card']);
-    expect(rows[0].add).toEqual(['Apostles', 'Dominant', 'Rotation Cards']);
+    expect(rows[0].add).toEqual(['Apostles', 'Dominant', 'Limited Cards']);
     expect(rows[1].add).toEqual(['Hero', 'Kings']);
   });
 });
