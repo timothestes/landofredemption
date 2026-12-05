@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  canRequireDecklists,
   categoryDefaults,
   newTournamentFields,
   otherCategories,
@@ -7,6 +8,29 @@ import {
   STANDARD_CATEGORIES,
 } from "../categoryDefaults";
 import { FORMAT_IDS } from "../../../lib/formats";
+
+describe("canRequireDecklists", () => {
+  it("any event with a deck-check format can", () => {
+    for (const category of ["Type 2", "Unofficial", null, "Booster Draft"]) {
+      expect(canRequireDecklists(category, "Limited")).toBe(true);
+    }
+  });
+
+  it("an Unofficial or uncategorised event with no format still can: the list is collected unchecked", () => {
+    expect(canRequireDecklists("Unofficial", "Other")).toBe(true);
+    expect(canRequireDecklists("Unofficial", null)).toBe(true);
+    expect(canRequireDecklists(null, null)).toBe(true);
+  });
+
+  it.each([
+    ["Booster Draft", "Other"],
+    ["Sealed Deck - 2 Player", "Other"],
+    ["Closed Deck - 2 Player", "Other"],
+    ["Sealed Deck", "Sealed"],
+  ])("an official %s event (format %s) cannot: its decks are built after joining", (category, format) => {
+    expect(canRequireDecklists(category, format)).toBe(false);
+  });
+});
 
 describe("newTournamentFields", () => {
   it("an Unofficial event created with a format starts on that format's settings", () => {

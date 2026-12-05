@@ -1,4 +1,5 @@
-import { FormatId } from "../../lib/formats";
+import { FormatId, normalizeTournamentFormat } from "../../lib/formats";
+import { isNameFrozen } from "./naming";
 
 // Sensible defaults for a new tournament based on its category/format. These are
 // only a head start — the host can change any of them in Tournament Settings
@@ -130,4 +131,14 @@ export function requireDecklistsDefault(category: string | null): boolean {
   if (c.includes("type a") || c.includes("teams") || c.includes("unofficial")) return false;
   const fmt = categoryDefaults(category).deck_format;
   return fmt === "Limited" || fmt === "Unlimited" || fmt === "T2";
+}
+
+/** Whether an event may require a decklist to join. A format means the list is
+ * deck-checked. No format still collects lists, unchecked, except at an official
+ * draft or sealed event (the only official categories without a format): its
+ * decks are built after joining, from pods drawn from the joined roster. */
+export function canRequireDecklists(category: string | null, deckFormat: string | null): boolean {
+  const format = normalizeTournamentFormat(deckFormat);
+  if (format !== null && format !== "Other") return true;
+  return !isNameFrozen(category);
 }

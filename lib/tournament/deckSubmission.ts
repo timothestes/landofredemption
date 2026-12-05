@@ -81,7 +81,8 @@ export type SubmissionBuild =
   | {
       success: true;
       snapshot: DeckSnapshot;
-      isLegal: boolean;
+      /** Null when the event has no format: the list is collected without a check. */
+      isLegal: boolean | null;
       issues: DeckCheckIssue[];
       hasUnresolvedCards: boolean;
     }
@@ -92,13 +93,15 @@ export type SubmissionBuild =
  * serialized into an immutable snapshot. Access rule enforced here:
  * requester must own the deck OR the deck's visibility !== 'private'.
  * Callers decide policy (join/resubmit require isLegal && !hasUnresolvedCards;
- * host attach records the verdict but does not block).
+ * host attach records the verdict but does not block). With no format
+ * (`null`) the deck is read and access-checked the same way, but not checked:
+ * no verdict, no issues.
  */
 export async function buildDeckSubmission(
   admin: SupabaseClient,
   deckId: string,
   requestingUserId: string,
-  tournamentFormat: FormatId
+  tournamentFormat: FormatId | null
 ): Promise<SubmissionBuild> {
   const { data: deck, error } = await admin
     .from("decks")
@@ -127,7 +130,7 @@ export async function buildDeckSubmission(
   const main = (rows ?? []).filter((r) => r.zone === "main").map(toCheckCard);
   const reserve = (rows ?? []).filter((r) => r.zone === "reserve").map(toCheckCard);
 
-  const result = await checkDeck(main, reserve, tournamentFormat);
+  const result = tournamentFormat === null ? null : await checkDeck(main, reserve, tournamentFormat);
 
   return {
     success: true,
@@ -144,8 +147,8 @@ export async function buildDeckSubmission(
         zone: r.zone,
       })),
     },
-    isLegal: result.valid,
-    issues: result.issues,
-    hasUnresolvedCards: result.issues.some((i) => i.rule === "card-not-found"),
+    isLegal: result ? result.valid : null,
+    issues: result ? result.issues : [],
+    hasUnresolvedCards: result ? result.issues.some((i) => i.rule === "card-not-found") : false,
   };
 }

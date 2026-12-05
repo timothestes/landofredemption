@@ -8,7 +8,12 @@ import { FORMAT_IDS, normalizeTournamentFormat, type FormatId } from "../../lib/
 import { STANDARD_CATEGORIES } from "../../utils/tournament/categoryDefaults";
 import { TOURNAMENT_TIERS } from "../../utils/tournament/tiers";
 import { US_STATES } from "../../utils/tournament/usStates";
-import { eventDateInputValue, planEventTypeChange, type EventTypePlan } from "../../utils/tournament/eventType";
+import {
+  eventDateInputValue,
+  planEventTypeChange,
+  staleDecklistWarning,
+  type EventTypePlan,
+} from "../../utils/tournament/eventType";
 import { fromDateInputValue, isNameFrozen } from "../../utils/tournament/naming";
 import { getJoinStatsAction } from "../../app/tracker/tournaments/actions";
 
@@ -232,9 +237,11 @@ export default function TournamentSettings({
   const isDirty = scalarDirty || eventTypeDirty;
 
   // Changing the format leaves already-stored deck-check verdicts stale — they
-  // were computed against the old one and are not re-run.
-  const formatChanging =
-    !!plan && normalizeTournamentFormat(savedInfo.deck_format) !== plan.deck_format;
+  // were computed against the old one and are not re-run. Lists handed in with
+  // no format were never checked; the warning says how to check them.
+  const staleWarning = plan
+    ? staleDecklistWarning(submittedCount, normalizeTournamentFormat(savedInfo.deck_format), plan.deck_format)
+    : null;
 
   const handleSave = useCallback(async () => {
     const patch: Partial<TournamentInfo> = {};
@@ -552,16 +559,10 @@ export default function TournamentSettings({
               </div>
             )}
 
-            {formatChanging && submittedCount > 0 && (
+            {staleWarning && (
               <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
                 <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
-                <p className="text-xs text-amber-700 dark:text-amber-400">
-                  {submittedCount} submitted decklist{submittedCount === 1 ? " was" : "s were"}{" "}
-                  checked against{" "}
-                  {normalizeTournamentFormat(savedInfo.deck_format) ?? "no format"}. Changing
-                  the format won&apos;t re-check {submittedCount === 1 ? "it" : "them"} — the
-                  legality badges will be stale.
-                </p>
+                <p className="text-xs text-amber-700 dark:text-amber-400">{staleWarning}</p>
               </div>
             )}
           </div>

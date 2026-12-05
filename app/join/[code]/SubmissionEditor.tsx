@@ -10,6 +10,8 @@ import { getMySubmissionAction, updateMySubmissionAction } from "../actions";
 
 interface Props {
   code: string;
+  /** The event has a format, so the edited list is deck-checked before it replaces the one on record. */
+  checked: boolean;
   /** The edited list was accepted: the page reloads what it shows. */
   onSaved: () => void;
   onCancel: () => void;
@@ -19,14 +21,14 @@ const MESSAGES: Record<string, string> = {
   started: "This event has started, so the decklist is locked.",
   not_joined: "You're not registered for this event anymore.",
   not_signed_in: "Sign in again to change your decklist.",
-  decklist_required: "This event has no format set yet. Ask the host to set one.",
 };
 
 /**
- * The player's submitted list, open for touching up: change a card, a printing or a count, then check it against
- * the event's format and hand it in again. The list on record stays as it was until the edited one passes.
+ * The player's submitted list, open for touching up: change a card, a printing or a count, then hand it in again.
+ * On an event with a format it is checked first, and the list on record stays as it was until the edited one
+ * passes. The deck_illegal answer is handled either way: the host can set a format while the editor is open.
  */
-export default function SubmissionEditor({ code, onSaved, onCancel }: Props) {
+export default function SubmissionEditor({ code, checked, onSaved, onCancel }: Props) {
   const [original, setOriginal] = useState<DeckSnapshotCard[] | null>(null);
   const [cards, setCards] = useState<DeckSnapshotCard[]>([]);
   // `retry` is false when asking again cannot help (the event started, the player was removed or signed out).
@@ -115,7 +117,7 @@ export default function SubmissionEditor({ code, onSaved, onCancel }: Props) {
     <div className="mt-3 space-y-3">
       <p className="text-xs text-muted-foreground">
         Tap a card&apos;s name to swap it, or use − and + to change how many. Your current decklist stays until
-        the edited one passes.
+        {checked ? " the edited one passes." : " you resubmit."}
       </p>
 
       {/* Past the card's padding on a phone, as the photo tab's rows run: card names need the width. */}
@@ -161,7 +163,7 @@ export default function SubmissionEditor({ code, onSaved, onCancel }: Props) {
             disabled={saving || !changed}
             className="min-h-11 flex-[2] rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none disabled:opacity-50"
           >
-            {saving ? "Checking…" : "Check and resubmit"}
+            {saving ? (checked ? "Checking…" : "Saving…") : checked ? "Check and resubmit" : "Resubmit"}
           </button>
         </div>
       </div>

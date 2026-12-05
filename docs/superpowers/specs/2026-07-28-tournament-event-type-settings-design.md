@@ -156,6 +156,11 @@ returns `decklist_required` for every player. The re-seed rule alone does not pr
 (host turns the toggle on for Type A, then switches to Booster Draft), so it is enforced
 unconditionally.
 
+*Amended 2026-12-05:* narrowed to `!canRequireDecklists(category, deck_format)`. An event with no
+format now collects required lists without a deck check, so it is joinable; only official draft
+and sealed events (whose decks are built after joining) still have the requirement forced off.
+See [`2026-12-05-decklists-without-deck-check-design.md`](2026-12-05-decklists-without-deck-check-design.md).
+
 ### 4.1 Name regeneration
 
 Applies only when `isNameFrozen(next.category)` — switching *to* `Unofficial` never touches
@@ -289,6 +294,14 @@ normalizing correctly.
   Turning decklists *off* skips the lookup entirely.
 - The `format_required` error message changes to point at Settings:
   "Set a format in the Settings tab before requiring decklists."
+
+*Amended 2026-12-05 (the two bullets above):* `updateJoinSettingsAction` now reads the persisted
+`category` and `deck_format` and refuses only when `!canRequireDecklists(...)`, that is an
+official draft or sealed event, with `category_no_decklists` ("Draft and sealed events don't
+collect decklists at join."). `null`/`Other` on any other event is accepted, and the lists are
+collected without a deck check. A missing row answers `not_found`. `format_required` is no longer
+returned by this action. See
+[`2026-12-05-decklists-without-deck-check-design.md`](2026-12-05-decklists-without-deck-check-design.md).
 
 *Amended 2026-12-05:* the boundary below now has one exception: the dialog also sets an
 `Unofficial` event's format, through the same plan Settings applies. Settings still owns tier,

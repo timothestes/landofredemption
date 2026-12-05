@@ -530,6 +530,7 @@ export default function JoinClient({
         {editing && (
           <SubmissionEditor
             code={code}
+            checked={info.deckFormat !== null && info.deckFormat !== "Other"}
             onCancel={() => setShowEdit(false)}
             onSaved={() => {
               setShowEdit(false);
@@ -597,6 +598,11 @@ export default function JoinClient({
         {info.requiresDecklist && (
           <div>
             <p className="text-sm font-medium text-foreground">Decklist</p>
+            {(info.deckFormat === null || info.deckFormat === "Other") && (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                No deck check for this event. Your list goes to the host as it is.
+              </p>
+            )}
             {selectedDeck ? (
               <ChosenDeck name={selectedDeck.name} onChange={() => setSelectedDeck(null)} />
             ) : (

@@ -9,6 +9,7 @@ vi.mock("@/utils/deckcheck", () => ({ // MUST match the implementation's "@/" sp
   })),
 }));
 import { buildDeckSubmission } from "../deckSubmission";
+import { checkDeck } from "@/utils/deckcheck";
 
 function fakeAdmin(deckRow: any, cardRows: any[], calls: { in: any[] } = { in: [] }) {
   // Minimal PostgREST chain stub: .from().select().eq().single() for decks,
@@ -62,5 +63,35 @@ describe("buildDeckSubmission", () => {
   it("missing deck", async () => {
     const r = await buildDeckSubmission(fakeAdmin(null, []), "nope", "u", "Limited");
     expect(r.success).toBe(false);
+  });
+});
+
+// An event with no format still collects lists: the snapshot is taken as it is, with no verdict.
+describe("buildDeckSubmission with no format", () => {
+  it("snapshots the rows without running the deck check", async () => {
+    vi.mocked(checkDeck).mockClear();
+    const r = await buildDeckSubmission(fakeAdmin(deck, cards), "d1", "owner", null);
+    expect(checkDeck).not.toHaveBeenCalled();
+    expect(r).toEqual({
+      success: true,
+      snapshot: {
+        deckName: "My Deck",
+        deckFormat: "Limited",
+        cards: [
+          { name: "Son of God", set: "I/J", imgFile: "sog.jpg", quantity: 1, zone: "main" },
+          { name: "Burial", set: "I/J", imgFile: null, quantity: 1, zone: "reserve" },
+        ],
+      },
+      isLegal: null,
+      issues: [],
+      hasUnresolvedCards: false,
+    });
+  });
+
+  it("still refuses a stranger's private deck, before its cards are read", async () => {
+    const calls = { in: [] as any[] };
+    const r = await buildDeckSubmission(fakeAdmin(deck, cards, calls), "d1", "other", null);
+    expect(r).toEqual({ success: false, error: "deck_not_accessible" });
+    expect(calls.in).toEqual([]);
   });
 });
