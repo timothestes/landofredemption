@@ -340,9 +340,10 @@ export async function attachDeckToParticipantAction(
   }
 
   // Record a host-side submission snapshot (default-deny table — admin
-  // client, host authority already confirmed above). Best-effort: if the
-  // deck turns out to be private/inaccessible to the host, leave the
-  // tournament_decklists attach above intact and simply skip the snapshot.
+  // client, host authority already confirmed above). Best-effort: the deck's
+  // access was checked before the attach was written, so a snapshot is skipped
+  // only when the deck read fails here (deleted in between, say); the attach
+  // above stands either way.
   const { data: tournament } = await supabase
     .from("tournaments")
     .select("deck_format, decklists_published")
@@ -1020,7 +1021,7 @@ async function publishDecklists(
   if (host) {
     const { data: subs } = await admin
       .from("tournament_deck_submissions")
-      .select("participant_id, deck_snapshot, is_legal, deckcheck_issues")
+      .select("participant_id, deck_id, deck_snapshot, is_legal, deckcheck_issues")
       .eq("tournament_id", tournamentId);
     for (const s of subs ?? []) {
       submissionMap.set(s.participant_id, s);
@@ -1072,14 +1073,22 @@ async function publishDecklists(
       if (dl.deck_id !== null) {
         const { data: orig } = await admin
           .from("decks")
-          .select("preview_card_1, preview_card_2")
+          .select("preview_card_1, preview_card_2, user_id, visibility")
           .eq("id", dl.deck_id)
           .maybeSingle();
+        // The link row's deck_id is the host's to write, so it can point at any deck. A private deck's cover is
+        // used only when it is the host's own or the deck this list was submitted from: kept or dropped below,
+        // it would otherwise tell the host which cards someone else's private deck shows.
+        const coverReadable =
+          !!orig &&
+          (orig.visibility !== "private" || orig.user_id === host?.userId || dl.deck_id === submission.deck_id);
         // A cover the submitted list doesn't hold (added to the deck after it was submitted) is dropped.
         const inSnapshot = (file: string | null | undefined) =>
           file && snapshot.cards.some((c) => c.zone === "main" && c.quantity > 0 && c.imgFile === file) ? file : null;
-        chosen1 = inSnapshot(orig?.preview_card_1);
-        chosen2 = inSnapshot(orig?.preview_card_2);
+        if (coverReadable) {
+          chosen1 = inSnapshot(orig.preview_card_1);
+          chosen2 = inSnapshot(orig.preview_card_2);
+        }
       }
       // An empty slot takes a derived cover the other slot isn't showing.
       const cover1 = chosen1 ?? [derived1, derived2].find((f) => f && f !== chosen2) ?? null;

@@ -952,7 +952,8 @@ describe("publishTournamentDecklistsAction — snapshot-first", () => {
     // hand-picked, which lives on the deck row and not in the snapshot. Cards
     // and metadata must still come from the snapshot, so the "name,
     // description, format..." live-deck fetch must never fire.
-    expect(decks.select).toHaveBeenCalledWith("preview_card_1, preview_card_2");
+    // (Plus the owner and visibility that decide whether the cover may be used.)
+    expect(decks.select).toHaveBeenCalledWith("preview_card_1, preview_card_2, user_id, visibility");
     expect(decks.select).toHaveBeenCalledWith("id");
     expect(decks.select).not.toHaveBeenCalledWith(
       expect.stringContaining("description")
@@ -1188,6 +1189,91 @@ describe("publishTournamentDecklistsAction — live deck fallback", () => {
 
     expect(r).toEqual({ success: true, published: 1, failed: 0 });
     expect(decks.insert).toHaveBeenCalledTimes(1);
+  });
+});
+
+// A published copy from a snapshot takes the cover the player hand-picked on
+// the linked deck, kept only when the submitted list holds that card. The link
+// row's deck_id is the host's to write, so without a check the kept-or-dropped
+// cover would tell a host which cards someone else's private deck shows.
+describe("publishTournamentDecklistsAction — cover from the linked deck", () => {
+  function setup(linkedDeck: { user_id: string; visibility: string }, submittedFrom: string) {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "host1" } } });
+
+    const tournaments = makeNode();
+    tournaments.single.mockResolvedValue({ data: { name: "Spring Open" }, error: null });
+    tournaments.maybeSingle.mockResolvedValue({ data: { id: "t1" }, error: null });
+    const tournamentDecklists = makeNode();
+    tournamentDecklists._resp = {
+      data: [{ id: "dl1", deck_id: "linked-1", published_deck_id: null, participant_id: "p1", participants: { name: "Timmy" } }],
+      error: null,
+    };
+    userClientImpl = makeClient({ tournaments, tournament_decklists: tournamentDecklists, participants: makeNode() });
+    mockBuildStateFromSupabase.mockResolvedValue(null);
+
+    const submissions = makeNode();
+    submissions._resp = {
+      data: [
+        {
+          participant_id: "p1",
+          deck_id: submittedFrom,
+          is_legal: true,
+          deckcheck_issues: null,
+          deck_snapshot: {
+            deckName: "Timmy's Submitted Deck",
+            deckFormat: "Limited",
+            cards: [
+              { name: "Snapshot Card", set: "TPC", imgFile: "snap.jpg", quantity: 1, zone: "main" },
+              { name: "Snapshot Card Two", set: "TPC", imgFile: "snap2.jpg", quantity: 1, zone: "main" },
+            ],
+          },
+        },
+      ],
+      error: null,
+    };
+    // The linked deck's chosen cover is the list's second card, so using it swaps the derived order.
+    const decks = makeNode();
+    decks.maybeSingle.mockResolvedValue({
+      data: { preview_card_1: "snap2.jpg", preview_card_2: null, ...linkedDeck },
+      error: null,
+    });
+    decks.single.mockResolvedValue({ data: { id: "new-deck-1" }, error: null });
+    adminImpl = makeClient({
+      tournament_deck_submissions: submissions,
+      decks,
+      deck_cards: makeNode(),
+      tournament_decklists: tournamentDecklists,
+    });
+    return { decks };
+  }
+
+  it("someone else's private deck on the link row lends no cover", async () => {
+    const { decks } = setup({ user_id: "victim1", visibility: "private" }, "player-deck-1");
+
+    const r = await publishTournamentDecklistsAction("t1", "Limited");
+
+    expect(r).toEqual({ success: true, published: 1, failed: 0 });
+    const published = decks.insert.mock.calls[0][0];
+    expect(published.preview_card_1).toBe("snap.jpg");
+    expect(published.preview_card_2).toBe("snap2.jpg");
+  });
+
+  it("the player's private deck the list was submitted from keeps its chosen cover", async () => {
+    const { decks } = setup({ user_id: "player1", visibility: "private" }, "linked-1");
+
+    await publishTournamentDecklistsAction("t1", "Limited");
+
+    expect(decks.insert.mock.calls[0][0].preview_card_1).toBe("snap2.jpg");
+  });
+
+  it("the host's own private deck, and anyone's unlisted deck, keep their chosen cover", async () => {
+    const own = setup({ user_id: "host1", visibility: "private" }, "player-deck-1");
+    await publishTournamentDecklistsAction("t1", "Limited");
+    expect(own.decks.insert.mock.calls[0][0].preview_card_1).toBe("snap2.jpg");
+
+    const unlisted = setup({ user_id: "someoneElse", visibility: "unlisted" }, "player-deck-1");
+    await publishTournamentDecklistsAction("t1", "Limited");
+    expect(unlisted.decks.insert.mock.calls[0][0].preview_card_1).toBe("snap2.jpg");
   });
 });
 
