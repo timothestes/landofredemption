@@ -113,7 +113,7 @@ describe('productFromCard', () => {
     // reflects that, unlike the dump's manually-quoted title.
     expect(built.input.title).toBe('I AM Has Sent Me (PoC)');
     expect(built.input.handle).toBe('i-am-has-sent-me-poc');
-    expect(built.input.tags).toEqual(['Good Enhancement', 'Green', 'Prophecies of Christ', 'Rotation Cards', 'Teal']);
+    expect(built.input.tags).toEqual(['Good Enhancement', 'Green', 'Limited Cards', 'Prophecies of Christ', 'Teal']);
     expect(built.input.productType).toBe('Single');
     expect(built.input.vendor).toBe('Your Turn Games');
     expect(built.input.status).toBe('DRAFT');
@@ -131,7 +131,7 @@ describe('productFromCard', () => {
     expect(built.input.tags).toContain('Gospel of Christ');
   });
 
-  it('omits Rotation Cards for non-rotation cards', () => {
+  it('omits Limited Cards for non-Limited cards', () => {
     const built = productFromCard(ROMAN_SOLDIERS_FAITH, 'Ap', opts);
     expect(built.input.tags).toEqual(['Apostles', 'Good Enhancement', 'Red']);
   });
