@@ -572,7 +572,7 @@ describe("a judge stays out of host-only actions", () => {
 
   it("getJoinStatsAction", async () => {
     // Its refusal carries no error code: zero counts and success false.
-    expect(await getJoinStatsAction(T)).toEqual({ success: false, joined: 0, submitted: 0 });
+    expect(await getJoinStatsAction(T)).toEqual({ success: false, joined: 0, submitted: 0, checked: 0 });
     expect(adminReadsOf("tournament_deck_submissions")).toEqual([]);
   });
 
