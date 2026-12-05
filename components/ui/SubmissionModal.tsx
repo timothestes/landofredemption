@@ -14,6 +14,7 @@ import { getSubmissionAction, updateSubmissionAsHostAction } from "@/app/tracker
 import DecklistEditor from "@/components/tournament/DecklistEditor";
 import SubmissionPdfButton from "@/components/tournament/SubmissionPdfButton";
 import { findCard } from "@/lib/cards/lookup";
+import { normalizeTournamentFormat } from "@/lib/formats";
 import { sameCards, zoneTotals } from "@/lib/tournament/snapshotEdit";
 import {
   DEFAULT_VIEW_PREFS, GROUP_LABELS, GROUPS, SORT_LABELS, SORTS, VIEW_PREFS_KEY, groupCards, parseViewPrefs,
@@ -50,6 +51,12 @@ interface SubmissionDetail {
 type Group = { label: string; cards: DeckSnapshotCard[] };
 
 const resolveCard = (c: DeckSnapshotCard) => findCard(c.name, c.set, c.imgFile ?? undefined);
+
+/** An event with no format (or a draft or sealed one) saves a corrected list without a deck check. */
+const hasCheckFormat = (eventFormat: string | null) => {
+  const f = normalizeTournamentFormat(eventFormat);
+  return f !== null && f !== "Other";
+};
 
 function ZoneSection({ title, cards, groups }: { title: string; cards: DeckSnapshotCard[]; groups: Group[] }) {
   if (cards.length === 0) return null;
@@ -349,7 +356,8 @@ export default function SubmissionModal({
             <>
               <p className="text-xs text-muted-foreground">
                 Tap a card&apos;s name to swap it, or use − and + to change how many. Saving replaces the list on
-                record for {participantName || "this player"} and checks it against the event&apos;s format.
+                record for {participantName || "this player"}
+                {hasCheckFormat(submission.eventFormat) ? " and checks it against the event's format." : "."}
               </p>
               <DecklistEditor cards={draft} onChange={setDraft} editable={!saving} />
             </>

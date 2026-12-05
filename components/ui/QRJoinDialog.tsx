@@ -44,7 +44,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   not_found: "You don't have access to this tournament.",
   code_generation_failed: "Couldn't generate a join code — please try again.",
   invalid_format: "That format isn't valid.",
-  format_required: "Pick a format before requiring decklists.",
+  category_no_decklists: "Draft and sealed events don't collect decklists at join.",
   not_unofficial: "This event's format comes from its category. Change it in the Settings tab.",
   decklists_submitted: "Decklists are already in. Change the format in the Settings tab.",
 };

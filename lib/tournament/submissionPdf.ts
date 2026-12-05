@@ -1,13 +1,21 @@
 // Client-safe: no card catalog. The deck check PDF of a submitted list, made by the same service as /decklist/generate.
-import { getFormatDef } from "@/lib/formats";
+import { getFormatDef, normalizeTournamentFormat } from "@/lib/formats";
 import type { DeckSnapshotCard } from "./deckSubmission";
 
 export type PdfDeckType = "type_1" | "type_2" | "paragon";
 
-/** The PDF sheet an event's format is checked on. An event with no format, or one of its own, gets the Type 1 sheet. */
-export function pdfDeckType(format: string | null | undefined): PdfDeckType {
-  if (!format || format === "Other") return "type_1";
-  const family = getFormatDef(format).family;
+/**
+ * The PDF sheet a list is printed on: the event's format picks it. An event with no format (or a draft or sealed
+ * one) takes the sheet the list fits, since the service refuses a Type 1 sheet over 70 main or 10 reserve cards
+ * (lib/decksheets/limits.ts) and a house-format list can be Type 2 sized.
+ */
+export function pdfDeckType(format: string | null | undefined, cards: DeckSnapshotCard[]): PdfDeckType {
+  const f = normalizeTournamentFormat(format);
+  if (f === null || f === "Other") {
+    const count = (zone: DeckSnapshotCard["zone"]) => cards.reduce((n, c) => (c.zone === zone ? n + c.quantity : n), 0);
+    return count("main") > 70 || count("reserve") > 10 ? "type_2" : "type_1";
+  }
+  const family = getFormatDef(f).family;
   return family === "T2" ? "type_2" : family === "Paragon" ? "paragon" : "type_1";
 }
 
@@ -34,12 +42,13 @@ export interface SubmissionPdfRequest {
 
 /** What is sent to `/api/v1/generate-decklist`; the service caps the two names at 50 and 100 characters. */
 export function submissionPdfBody(r: SubmissionPdfRequest) {
+  const sheet = pdfDeckType(r.format, r.cards);
   return {
     decklist: snapshotDecklistText(r.cards),
-    decklist_type: pdfDeckType(r.format),
+    decklist_type: sheet,
     name: r.playerName.trim().slice(0, 50),
     event: r.eventName.trim().slice(0, 100),
-    show_alignment: pdfDeckType(r.format) === "type_2",
+    show_alignment: sheet === "type_2",
     m_count: false,
     aod_count: false,
     ...(r.isLegal != null ? { is_legal: r.isLegal } : {}),

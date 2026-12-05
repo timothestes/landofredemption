@@ -31,9 +31,9 @@ interface Props {
 }
 
 /**
- * The join page's photo source: the deck photo reader, with the page's own submit under the tray. The deck is
- * checked against the event's format before anything is saved, so the player can fix a row or add a photo and
- * try again.
+ * The join page's photo source: the deck photo reader, with the page's own submit under the tray. When the event
+ * has a format, the deck is checked against it before anything is saved, so the player can fix a row or add a
+ * photo and try again. With no format it is saved as read.
  */
 export default function PhotoDeckSource({ userId, code, eventName, eventFormat, active, submitLabel, blocked, onTray, onSelect }: Props) {
   return (
@@ -271,7 +271,9 @@ function SubmitBar({
           className="min-h-11 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none disabled:opacity-50"
         >
           {state.phase === "saving"
-            ? "Checking…"
+            ? eventFormat
+              ? "Checking…"
+              : "Saving…"
             : next
               ? next.label
               : submitLabel}

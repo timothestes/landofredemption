@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventDateInputValue, planEventTypeChange, renameForEventType } from "../eventType";
+import { eventDateInputValue, planEventTypeChange, renameForEventType, staleDecklistWarning } from "../eventType";
 import { normalizeTier, TOURNAMENT_TIERS } from "../tiers";
 import { formatLocation } from "../naming";
 import { normalizeState } from "../usStates";
@@ -338,5 +338,51 @@ describe("planEventTypeChange", () => {
     const legacy = { ...UNLIMITED, category: "Type 1", deck_format: "T1" };
     const plan = planEventTypeChange(legacy, { tier: null, category: "Unofficial", city: null, state: null }, UNLOCKED);
     expect(plan.deck_format).toBe("Limited");
+  });
+
+  it("an Unofficial event keeps requiring lists when its format becomes Other: they are collected unchecked", () => {
+    const unofficial = { ...UNLIMITED, name: "Friday Night", category: "Unofficial", deck_format: "T2", require_decklists: true };
+    const plan = planEventTypeChange(
+      unofficial,
+      { tier: null, category: "Unofficial", city: null, state: null, unofficialFormat: "Other" },
+      UNLOCKED
+    );
+    expect(plan.deck_format).toBe("Other");
+    expect(plan.require_decklists).toBeUndefined();
+  });
+
+  it("an Unofficial event collecting unchecked lists that becomes a Booster Draft stops requiring them", () => {
+    const unofficial = { ...UNLIMITED, name: "Friday Night", category: "Unofficial", deck_format: "Other", require_decklists: true };
+    const plan = planEventTypeChange(unofficial, { tier: null, category: "Booster Draft", city: null, state: null }, UNLOCKED);
+    expect(plan.require_decklists).toBe(false);
+  });
+});
+
+describe("staleDecklistWarning", () => {
+  it("says nothing with no lists on record, or no format change", () => {
+    expect(staleDecklistWarning(0, "T2", "Limited")).toBeNull();
+    expect(staleDecklistWarning(3, "T2", "T2")).toBeNull();
+  });
+
+  it("from a format with a check: the lists' verdicts go stale", () => {
+    expect(staleDecklistWarning(1, "T2", "Other")).toBe(
+      "1 submitted decklist was checked against T2. Changing the format won't re-check it — the legality badges will be stale."
+    );
+    expect(staleDecklistWarning(3, "Limited", "Paragon")).toBe(
+      "3 submitted decklists were checked against Limited. Changing the format won't re-check them — the legality badges will be stale."
+    );
+  });
+
+  it("from no format to one with a check: the lists were never checked, and Re-check all will", () => {
+    expect(staleDecklistWarning(1, "Other", "T2")).toBe(
+      "1 decklist was handed in without a deck check. Changing the format won't check it. Use Re-check all decklists on the Participants tab."
+    );
+    expect(staleDecklistWarning(4, null, "Limited")).toBe(
+      "4 decklists were handed in without a deck check. Changing the format won't check them. Use Re-check all decklists on the Participants tab."
+    );
+  });
+
+  it("from no format to no format: nothing was checked and nothing will be", () => {
+    expect(staleDecklistWarning(2, null, "Other")).toBeNull();
   });
 });

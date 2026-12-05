@@ -1,4 +1,5 @@
 import { FORMATS, type FormatId } from "../../lib/formats";
+import { canRequireDecklists } from "./categoryDefaults";
 import { isNameFrozen } from "./naming";
 
 // What the QR Join dialog shows for the event's format and the decklist
@@ -42,19 +43,18 @@ export function joinSetupView({ category, format, requireDecklists, checked }: J
     formatNote = isNameFrozen(category) ? "Set by the category" : "Set in the Settings tab";
   }
 
-  // A required list has to pass a deck check, so it needs a format to check against.
-  const canRequire = format !== "Other";
+  // With a format a required list is deck-checked; without one it is collected unchecked, except at an
+  // official draft or sealed event, whose decks are built after joining.
+  const canRequire = canRequireDecklists(category, format);
   let requireHint: string;
-  if (format !== "Other") {
-    requireHint = requireDecklists
-      ? `Players sign in and submit a deck that passes deck check for ${FORMATS[format].label}.`
-      : NAME_ONLY;
-  } else if (category === "Unofficial") {
-    requireHint = `${NAME_ONLY} Pick a format above to require a decklist.`;
-  } else if (isNameFrozen(category)) {
-    requireHint = `${NAME_ONLY} This category has no deck check.`;
+  if (!canRequire) {
+    requireHint = `${NAME_ONLY} Draft and sealed decks are built after joining, so they aren't collected here.`;
+  } else if (!requireDecklists) {
+    requireHint = NAME_ONLY;
+  } else if (format !== "Other") {
+    requireHint = `Players sign in and submit a deck that passes deck check for ${FORMATS[format].label}.`;
   } else {
-    requireHint = `${NAME_ONLY} Set a format in the Settings tab to require a decklist.`;
+    requireHint = "Players sign in and submit a deck. There is no deck check without a format.";
   }
 
   return { formatControl, formatNote, canRequire, requireHint };

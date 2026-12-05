@@ -324,12 +324,36 @@ describe("joinTournamentAction", () => {
     expect(mockBuildDeckSubmission).not.toHaveBeenCalled();
   });
 
-  it("format Other + require_decklists -> decklist_required (misconfigured event), never calls buildDeckSubmission", async () => {
+  it("no format + require_decklists: the list is collected without a deck check", async () => {
     mockGetUser.mockResolvedValue({ data: { user: { id: "u1" } } });
-    mockAdminImpl = makeAdmin({
-      tournaments: baseTournament({ require_decklists: true, deck_format: "Draft" }),
+    const admin = makeAdmin(
+      { tournaments: baseTournament({ require_decklists: true, deck_format: "Draft" }) },
+      { data: { ok: true, participant_id: "p1" }, error: null }
+    );
+    mockAdminImpl = admin;
+    const snapshotObj = { deckName: "House deck", deckFormat: "T2", cards: [] };
+    mockBuildDeckSubmission.mockResolvedValue({
+      success: true,
+      snapshot: snapshotObj,
+      isLegal: null,
+      issues: [],
+      hasUnresolvedCards: false,
     });
     const r = await joinTournamentAction(VALID_CODE, { displayName: "Timmy", deckId: "d1" });
+    expect(r).toEqual({ success: true });
+    // The signed-in player is the requester (their private decks are theirs to hand in); no format to check.
+    expect(mockBuildDeckSubmission).toHaveBeenCalledWith(admin, "d1", "u1", null);
+    const rpcArgs = admin.rpc.mock.calls[0][1];
+    expect(rpcArgs.p_snapshot).toBe(snapshotObj);
+    expect(rpcArgs.p_is_legal).toBeNull();
+    expect(rpcArgs.p_issues).toBeNull();
+    expect(rpcArgs.p_deck_id).toBe("d1");
+  });
+
+  it("no format + require_decklists, but no deck picked -> decklist_required", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "u1" } } });
+    mockAdminImpl = makeAdmin({ tournaments: baseTournament({ require_decklists: true, deck_format: "Other" }) });
+    const r = await joinTournamentAction(VALID_CODE, { displayName: "Timmy" });
     expect(r).toEqual({ success: false, error: "decklist_required" });
     expect(mockBuildDeckSubmission).not.toHaveBeenCalled();
   });
@@ -577,6 +601,17 @@ describe("the player's own submitted list", () => {
     mockCheckSnapshotCards.mockResolvedValue({ isLegal: false, issues, hasUnresolvedCards: false });
     expect(await updateMySubmissionAction(VALID_CODE, CARDS)).toEqual({ success: false, error: "deck_illegal", issues });
     expect(admin.rpc).not.toHaveBeenCalled();
+  });
+
+  it("on an event with no format, an edit is saved as it is, without a deck check", async () => {
+    const admin = joinedAdmin({ deck_format: "Other" });
+    mockAdminImpl = admin;
+    const edited = [{ ...CARDS[0], quantity: 120 }];
+    expect(await updateMySubmissionAction(VALID_CODE, edited)).toEqual({ success: true });
+    expect(mockCheckSnapshotCards).not.toHaveBeenCalled();
+    const args = admin.rpc.mock.calls[0][1];
+    expect(args).toMatchObject({ p_resubmit: true, p_is_legal: null, p_issues: null, p_deck_id: "d1" });
+    expect(args.p_snapshot).toEqual({ deckName: "My deck", deckFormat: "Type 1", cards: edited });
   });
 
   it("a card the catalog does not have blocks the save even when the check passes", async () => {

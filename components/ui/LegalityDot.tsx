@@ -10,7 +10,7 @@ export function LegalityDot({ isLegal }: { isLegal: boolean | null }) {
       : isLegal === false
         ? "bg-destructive"
         : "bg-muted-foreground/50";
-  const label = isLegal === true ? "Legal" : isLegal === false ? "Illegal" : "Legality unknown";
+  const label = isLegal === true ? "Legal" : isLegal === false ? "Illegal" : "Not checked";
   return (
     <span
       className={`inline-block h-2 w-2 flex-shrink-0 rounded-full ${color}`}

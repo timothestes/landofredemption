@@ -60,22 +60,26 @@ describe("joinSetupView: the decklist checkbox", () => {
     expect(off.requireHint).toBe(NAME_ONLY);
   });
 
-  it("an Unofficial event at Other is asked to pick a format above", () => {
-    const v = joinSetupView(input());
-    expect(v.canRequire).toBe(false);
-    expect(v.requireHint).toBe(`${NAME_ONLY} Pick a format above to require a decklist.`);
+  it("an Unofficial event at Other can require a list, collected without a deck check", () => {
+    const off = joinSetupView(input());
+    expect(off.canRequire).toBe(true);
+    expect(off.requireHint).toBe(NAME_ONLY);
+    const on = joinSetupView(input({ requireDecklists: true }));
+    expect(on.requireHint).toBe("Players sign in and submit a deck. There is no deck check without a format.");
   });
 
-  it("an official draft or sealed event has no deck check", () => {
+  it("an event with no category and no format can require one too", () => {
+    const v = joinSetupView(input({ category: null, requireDecklists: true }));
+    expect(v.canRequire).toBe(true);
+    expect(v.requireHint).toBe("Players sign in and submit a deck. There is no deck check without a format.");
+  });
+
+  it("an official draft or sealed event cannot, and says why", () => {
     const v = joinSetupView(input({ category: "Booster Draft", format: "Other" }));
     expect(v.canRequire).toBe(false);
-    expect(v.requireHint).toBe(`${NAME_ONLY} This category has no deck check.`);
-  });
-
-  it("an event with no category is sent to Settings for a format", () => {
-    const v = joinSetupView(input({ category: null }));
-    expect(v.canRequire).toBe(false);
-    expect(v.requireHint).toBe(`${NAME_ONLY} Set a format in the Settings tab to require a decklist.`);
+    expect(v.requireHint).toBe(
+      `${NAME_ONLY} Draft and sealed decks are built after joining, so they aren't collected here.`
+    );
   });
 
   it("never tells the host to use a control the dialog has disabled", () => {
