@@ -160,7 +160,14 @@ export default function JudgesPanel({ tournamentId }: { tournamentId: string }) 
               {confirmPlayer} is playing in this event. As a judge they would see their opponents&apos; lists.
             </p>
             <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={adding} onClick={() => void add(true)}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={adding}
+                onClick={() => void add(true)}
+                className="min-h-11"
+              >
                 {adding ? "Adding…" : "Add anyway"}
               </Button>
               <button
@@ -184,7 +191,7 @@ export default function JudgesPanel({ tournamentId }: { tournamentId: string }) 
           {loadState === "failed" && (
             <div className="flex items-center gap-3">
               <p className="text-sm text-destructive">Couldn&apos;t load judges.</p>
-              <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
+              <Button type="button" variant="outline" size="sm" onClick={() => void load()} className="min-h-11">
                 Try again
               </Button>
             </div>
@@ -231,7 +238,8 @@ export default function JudgesPanel({ tournamentId }: { tournamentId: string }) 
           Send this link to your judges. The event shows up in their Judging list once they open it.
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Players who joined with an account are detected as playing. Names you typed in are not.
+          Players who joined with an account are detected as playing. Players who joined without an account, or
+          whose names you typed in, are not.
         </p>
       </section>
     </div>

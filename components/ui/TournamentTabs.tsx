@@ -428,7 +428,7 @@ export default function TournamentTabs({
             onTournamentUpdated={onTournamentUpdated}
             key={activeTab} // Force re-render when tab becomes active
           />
-          {isHost && tournamentId && <JudgesPanel tournamentId={tournamentId} key={`judges-${activeTab}`} />}
+          {isHost && tournamentId && <JudgesPanel tournamentId={tournamentId} />}
         </div>
       </Tabs.Item>
       {isHost && (

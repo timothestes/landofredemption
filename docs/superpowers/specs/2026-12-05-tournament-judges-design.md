@@ -264,8 +264,9 @@ in the order the judges were added. `isPlayer` means a `participants` row in thi
 3. Look up the profile. Miss: `user_not_found`.
 4. The caller's own account: `is_host`.
 5. Already a judge: success, nothing written.
-6. 20 judges already: `too_many_judges`. This is count-then-insert, so two adds by the same host at the same moment
-   could land a 21st. That is harmless; a trigger would be the strict version.
+6. 20 judges already in this event: `too_many_judges`. Other events' judges don't count. This is count-then-insert,
+   so N adds running in parallel can each pass the check and exceed the cap by up to N-1. That is acceptable, since
+   only the host can add; a trigger would be the strict version.
 7. A participant in this event and `allowPlayer` not true: `{ success: false, error: "is_player", username }`.
    Nothing is inserted until the host confirms.
 8. Upsert `{ tournament_id, user_id, added_by }` with `onConflict: "tournament_id,user_id", ignoreDuplicates: true`,
@@ -345,7 +346,8 @@ anything. They keep access until you remove them, including after the event ends
 
 Judge link                                    [ Copy link ]
 Send this link to your judges. The event shows up in their Judging list once they open it.
-Players who joined with an account are detected as playing. Names you typed in are not.
+Players who joined with an account are detected as playing. Players who joined without an account, or whose
+names you typed in, are not.
 ```
 
 | Element | Copy |
@@ -369,9 +371,13 @@ Players who joined with an account are detected as playing. Names you typed in a
 | Remove | `Remove`, `Removing…` while busy. On failure: `Couldn't remove. Try again.` No confirmation, because adding them again undoes it. |
 | Link row | `Judge link`, the path itself (muted, so it can be copied by hand if the clipboard is refused), and a `Copy link` button that reads `Copied` for 2 s. It copies `{origin}/tracker/tournaments/{id}/judge`. |
 | Link note | `Send this link to your judges. The event shows up in their Judging list once they open it.` |
-| Detection note | `Players who joined with an account are detected as playing. Names you typed in are not.` |
+| Detection note | `Players who joined with an account are detected as playing. Players who joined without an account, or whose names you typed in, are not.` |
 
-Messages sit under the input. Rows are hairline-divided, `@{username}` on the left.
+Messages sit under the input. Rows are hairline-divided, `@{username}` on the left. Every button is at least 44 px
+tall on a phone (`min-h-11`).
+
+The panel loads its list once, when the host page mounts. It is not keyed to the active tab: Flowbite renders hidden
+tabs, so a tab key would re-read the judges on every tab change during a live event.
 
 ### 7.2 Judge page: `/tracker/tournaments/[id]/judge`
 
@@ -493,8 +499,8 @@ separate tournament, so someone who judges Type 1 and plays Type 2 isn't flagged
 stays marked `Also playing` for as long as it is true. That includes a judge who joins as a player after being
 added.
 
-Detection goes by account, and the panel says so in plain words: a player the host typed in by name has no `user_id`
-and can't be matched.
+Detection goes by account, and the panel says so in plain words. A player who joined as a guest, without an account,
+and a player the host typed in by name have no `user_id`, so neither can be matched.
 
 Rejected: hiding a playing judge's opponents' lists from them. It takes away half of what the judge is there for,
 and every other list in the event is still visible.
@@ -511,10 +517,20 @@ and every other list in the event is still visible.
 - Co-hosting (§2).
 - Sending a judge who opens the host URL to the judge page. They see "Tournament not found", as today. Other work is
   in progress on the host page, so it is left alone.
-- `checkUsernameAvailableAction` compares case exactly, so the username prompt can call a case variant of a taken name
-  "available". Saving it then fails with "already taken", because of the new index. Fixing the check belongs to the
-  username prompt, not to this feature.
 - Notifications, an access log, and judge notes on a list.
+
+### 10.1 Known limits
+
+- **The username prompt can say "available" and then refuse.** `checkUsernameAvailableAction` compares case exactly,
+  so it calls a capital-letter variant of a taken name "available". Saving it then fails with "already taken",
+  because of the new `lower(username)` index. Fixing the check belongs to the username prompt, not to this feature.
+- **Some usernames can't be added as judges.** A username with an apostrophe or a non-ASCII character fails
+  `normalizeJudgeUsername` (`[A-Za-z0-9_ .-]` only), so it can't be added. None exist today; `setUsernameAction`
+  allows only `[A-Za-z0-9_-]`.
+- **The test fake is looser than production in two ways.** `_fakeSupabase.ts` ignores `select` column lists, returning
+  whole rows. It also lets any signed-in caller read `decks`, which production RLS limits by visibility. Neither can
+  make a filter or access test pass wrongly, because those assert on rows and writes, but a test that depends on a
+  column being left out of a select, or on deck visibility, would not catch a regression there.
 
 ## 11. Files
 
@@ -583,7 +599,9 @@ client that share them.
     submissions.
   - A judge gets only this tournament's players, sorted with dropped players last, with summaries.
   - A JSON text scan of the payload finds no `cards`, `user_id`, `deck_id` or `host_id`.
-  - The first load stamps `accepted_at` on only the caller's row; a later load writes nothing.
+  - The first load stamps `accepted_at` on only the caller's row in T, changing exactly one row. The seed holds a
+    second unaccepted judge of T and the caller's own unaccepted row in another event, and both stay null, so
+    removing either filter fails the test (checked). A later load writes nothing.
   - The host gets `viewer: "host"` and nothing is written.
 - `getSubmissionAction`:
   - A judge gets the submission, with `eventName` and `eventFormat`, and `submittedByUsername: null`.
@@ -597,17 +615,24 @@ client that share them.
   - `a_b` does not match a seeded `axb`.
   - The host's own account: `is_host`.
   - An existing judge: success, with no write.
-  - At 20 judges: `too_many_judges`.
+  - The cap: with T at 19 and another event full at 20, an add succeeds. With T then at 20, the next add is refused
+    with `too_many_judges` and nothing written.
   - A participant: `is_player` with nothing inserted, then success with `allowPlayer`.
   - The inserted row carries `added_by` and a null `accepted_at`.
 - `removeJudgeAction`: a non-host or a judge deletes nothing. The host deletes only that judge's row in this
-  tournament.
+  tournament. A second judge of T, and the same judge's row in another event, both remain, so removing either filter
+  fails the test (checked).
 - `listJudgesAction`: a non-host gets `not_found`. It marks `isPlayer` and `accepted`.
 - `listJudgingAction`: signed out, an empty list. Otherwise only the caller's accepted rows, newest event first.
 - `leaveJudgingAction`: signed out, a refusal. Otherwise it deletes only the caller's row in T.
-- **Regression net**, with a judge as the caller: `publishTournamentDecklistsAction`,
-  `unpublishTournamentDecklistsAction`, `detachDeckFromParticipantAction` and `refreshFinalPlacesAction` make no
-  admin write and no write at all. `getSubmissionAction` serves the judge.
+- **Regression net**, with an accepted judge as the caller:
+  - `publishTournamentDecklistsAction`, `unpublishTournamentDecklistsAction`, `detachDeckFromParticipantAction` and
+    `refreshFinalPlacesAction` make no admin write and change no row.
+  - `recheckAllSubmissionsAction` and `deleteTournamentAction` return exactly `not_found`, and nothing is written.
+  - `getJoinStatsAction` returns its refusal, `{ success: false, joined: 0, submitted: 0 }`.
+  - `loadTournamentDecklistsAction` returns what any non-host gets, `{ success: true, decklists: [] }`, with no
+    submission read.
+  - `getSubmissionAction` serves the judge.
 
 **`hostGates.test.ts`**
 - `publishTournamentDecklistsAction`, `unpublishTournamentDecklistsAction` and `setResultsPublishedAction`, called by
