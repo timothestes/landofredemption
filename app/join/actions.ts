@@ -208,9 +208,8 @@ async function submitToTournament(
   const format = normalizeTournamentFormat(t.deck_format);
   if (t.require_decklists === true) {
     if (!deckId) return { success: false, error: "decklist_required" };
-    if (format === null || format === "Other")
-      return { success: false, error: "decklist_required" }; // misconfigured event; host must set a format
-    const built = await buildDeckSubmission(admin, deckId, user.id, format);
+    // No format: the list is collected as it is, with no verdict, and nothing is refused for legality.
+    const built = await buildDeckSubmission(admin, deckId, user.id, format === "Other" ? null : format);
     if (built.success === false) return { success: false, error: built.error };
     if (built.isLegal === false || built.hasUnresolvedCards === true)
       return { success: false, error: "deck_illegal", issues: built.issues };
@@ -360,8 +359,9 @@ export async function getMySubmissionAction(rawCode: string): Promise<MySubmissi
 
 /**
  * Replaces the cards of the player's own submitted list with an edited copy. The same rules as a resubmit: only
- * before the event starts, and only a list that passes the event's deck check is accepted, so the list on record
- * stays as it was until the new one is legal. The deck the list first came from is not changed.
+ * before the event starts, and on an event with a format only a list that passes its deck check is accepted, so
+ * the list on record stays as it was until the new one is legal. With no format the edit is saved as it is, with
+ * no verdict. The deck the list first came from is not changed.
  */
 export async function updateMySubmissionAction(rawCode: string, cards: unknown): Promise<JoinResult> {
   const code = normalizeJoinCode(rawCode);
@@ -380,10 +380,9 @@ export async function updateMySubmissionAction(rawCode: string, cards: unknown):
   const cleaned = cleanSnapshotCards(cards);
   if (!cleaned) return { success: false, error: "join_failed" };
   const format = normalizeTournamentFormat(t.deck_format);
-  if (format === null || format === "Other") return { success: false, error: "decklist_required" };
-
-  const verdict = await checkSnapshotCards(cleaned, format);
-  if (verdict.isLegal === false || verdict.hasUnresolvedCards === true)
+  // No format: nothing to check against, so the edit is saved without a verdict.
+  const verdict = format === null || format === "Other" ? null : await checkSnapshotCards(cleaned, format);
+  if (verdict && (verdict.isLegal === false || verdict.hasUnresolvedCards === true))
     return { success: false, error: "deck_illegal", issues: verdict.issues };
 
   const before = sub.deck_snapshot as DeckSnapshot;
@@ -399,8 +398,8 @@ export async function updateMySubmissionAction(rawCode: string, cards: unknown):
     p_display_name: null,
     p_deck_id: sub.deck_id ?? null,
     p_snapshot: snapshot,
-    p_is_legal: verdict.isLegal,
-    p_issues: verdict.issues.length ? verdict.issues : null,
+    p_is_legal: verdict ? verdict.isLegal : null,
+    p_issues: verdict && verdict.issues.length ? verdict.issues : null,
     p_resubmit: true,
   });
   if (error) return { success: false, error: "join_failed" };

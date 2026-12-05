@@ -13,6 +13,7 @@ import {
 } from "@/lib/tournament/deckSubmission";
 import { FORMAT_IDS, normalizeTournamentFormat, type FormatId } from "@/lib/formats";
 import { planEventTypeChange } from "@/utils/tournament/eventType";
+import { canRequireDecklists } from "@/utils/tournament/categoryDefaults";
 import { checkDeck, type DeckCheckCard, type DeckCheckIssue } from "@/utils/deckcheck";
 import { derivePreviewCards } from "@/lib/tournament/previewCards";
 import { tournamentAccess } from "@/lib/tournament/access";
@@ -553,19 +554,18 @@ export async function updateJoinSettingsAction(
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient();
 
-  // The format is Tournament Settings' to set, not this dialog's — but the
-  // invariant it protects still has to hold here: requiring a decklist on an
-  // event with no specific format makes it unjoinable (every player is bounced
-  // with `decklist_required`). Read the persisted format and refuse.
+  // The decklist rule, read from the persisted event: with a format the list is
+  // deck-checked; with none it is collected unchecked, except at an official
+  // draft or sealed event, whose decks are built after joining.
   if (s.requireDecklists === true) {
     const { data } = await supabase
       .from("tournaments")
-      .select("deck_format")
+      .select("category, deck_format")
       .eq("id", tournamentId)
       .maybeSingle();
-    const format = normalizeTournamentFormat(data?.deck_format);
-    if (format === null || format === "Other") {
-      return { success: false, error: "format_required" };
+    if (!data) return { success: false, error: "not_found" };
+    if (!canRequireDecklists(data.category, data.deck_format)) {
+      return { success: false, error: "category_no_decklists" };
     }
   }
 

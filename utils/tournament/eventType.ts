@@ -1,5 +1,5 @@
 import { FormatId, normalizeTournamentFormat } from "../../lib/formats";
-import { categoryDefaults, requireDecklistsDefault } from "./categoryDefaults";
+import { canRequireDecklists, categoryDefaults, requireDecklistsDefault } from "./categoryDefaults";
 import {
   buildTournamentName,
   formatLocation,
@@ -152,13 +152,35 @@ export function planEventTypeChange(
   if (oldDefaults && wasRequired === requireDecklistsDefault(current.category)) {
     requireDecklists = requireDecklistsDefault(next.category);
   }
-  // Hard invariant, overriding the re-seed rule: an event with no specific
-  // format cannot require decklists — every player would be bounced with
-  // `decklist_required` (app/join/actions.ts), making the event unjoinable.
-  // The rule alone doesn't prevent this: a host who turns the toggle on for
-  // Type A (default off) and then switches to Booster Draft keeps it on.
-  if (deckFormat === "Other") requireDecklists = false;
+  // Hard invariant, overriding the re-seed rule: an official draft or sealed
+  // event cannot require decklists. Its decks are built after joining, so a
+  // required list would hold up the roster the draft pods are drawn from.
+  // (Any other event with no format collects its lists unchecked.) The re-seed
+  // rule alone doesn't prevent this: a host who turns the toggle on for Type A
+  // (default off) and then switches to Booster Draft keeps it on.
+  if (!canRequireDecklists(next.category, deckFormat)) requireDecklists = false;
   if (requireDecklists !== wasRequired) plan.require_decklists = requireDecklists;
 
   return plan;
+}
+
+/**
+ * Settings' warning before a format change on an event with decklists on record, or null when there is nothing
+ * to warn about. Lists checked against the old format keep verdicts the new one won't re-check; lists handed in
+ * with no format were never checked, and Re-check all (shown once the new format has a check) will check them.
+ */
+export function staleDecklistWarning(
+  submitted: number,
+  from: FormatId | "Other" | null,
+  to: FormatId | "Other" | null
+): string | null {
+  if (submitted === 0 || from === to) return null;
+  const one = submitted === 1;
+  if (from !== null && from !== "Other") {
+    return `${submitted} submitted decklist${one ? " was" : "s were"} checked against ${from}. Changing the format won't re-check ${one ? "it" : "them"} — the legality badges will be stale.`;
+  }
+  if (to !== null && to !== "Other") {
+    return `${submitted} decklist${one ? " was" : "s were"} handed in without a deck check. Changing the format won't check ${one ? "it" : "them"}. Use Re-check all decklists on the Participants tab.`;
+  }
+  return null;
 }

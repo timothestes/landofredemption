@@ -147,46 +147,87 @@ describe("setQrJoinEnabledAction", () => {
 
 // ─── updateJoinSettingsAction ───────────────────────────────────────────
 
-// The format itself is no longer an input here — Tournament Settings owns it.
-// What this action still has to guarantee is the invariant that gate protected:
-// require_decklists=true must never persist on an event with no specific
-// format, because every player would then be bounced with `decklist_required`.
-// It now enforces that against the PERSISTED deck_format instead of a caller-
-// supplied one, which also closes the old bypass (passing "Sealed" instead of
-// the literal "Other") by construction.
+// The format itself is not an input here — Tournament Settings (and the QR
+// dialog's own format select) own it. What this action guarantees is the
+// decklist rule, read from the PERSISTED category and format: a format means
+// lists are deck-checked; no format still collects them unchecked, except at an
+// official draft or sealed event, whose decks are built after joining.
 describe("updateJoinSettingsAction", () => {
-  it("rejects require_decklists=true when the persisted format is 'Other'", async () => {
+  // These three were refusals while a required list needed a format.
+  it("accepts require_decklists=true with the persisted format 'Other': lists are collected unchecked", async () => {
     const tournaments = makeNode();
-    tournaments._resp = { data: { deck_format: "Other" }, error: null };
+    tournaments._resp = { data: { category: null, deck_format: "Other" }, error: null };
     userClientImpl = makeClient({ tournaments });
 
     const r = await updateJoinSettingsAction("t1", { requireDecklists: true });
 
-    expect(r).toEqual({ success: false, error: "format_required" });
-    expect(tournaments.update).not.toHaveBeenCalled();
+    expect(r).toEqual({ success: true });
+    expect(tournaments.update).toHaveBeenCalledWith({ require_decklists: true });
   });
 
-  it("rejects require_decklists=true when no format is set at all", async () => {
+  it("accepts require_decklists=true when no format is set at all", async () => {
     const tournaments = makeNode();
-    tournaments._resp = { data: { deck_format: null }, error: null };
+    tournaments._resp = { data: { category: null, deck_format: null }, error: null };
     userClientImpl = makeClient({ tournaments });
 
     const r = await updateJoinSettingsAction("t1", { requireDecklists: true });
 
-    expect(r).toEqual({ success: false, error: "format_required" });
+    expect(r).toEqual({ success: true });
+    expect(tournaments.update).toHaveBeenCalledWith({ require_decklists: true });
+  });
+
+  it("accepts a stored format that only normalizes to 'Other' (e.g. 'Sealed') on an uncategorised event", async () => {
+    const tournaments = makeNode();
+    tournaments._resp = { data: { category: null, deck_format: "Sealed" }, error: null };
+    userClientImpl = makeClient({ tournaments });
+
+    const r = await updateJoinSettingsAction("t1", { requireDecklists: true });
+
+    expect(r).toEqual({ success: true });
+  });
+
+  it("accepts require_decklists=true on an Unofficial event at Other", async () => {
+    const tournaments = makeNode();
+    tournaments._resp = { data: { category: "Unofficial", deck_format: "Other" }, error: null };
+    userClientImpl = makeClient({ tournaments });
+
+    const r = await updateJoinSettingsAction("t1", { requireDecklists: true });
+
+    expect(r).toEqual({ success: true });
+    expect(tournaments.update).toHaveBeenCalledWith({ require_decklists: true });
+  });
+
+  it("refuses a Booster Draft event: its decks are built after joining", async () => {
+    const tournaments = makeNode();
+    tournaments._resp = { data: { category: "Booster Draft", deck_format: "Other" }, error: null };
+    userClientImpl = makeClient({ tournaments });
+
+    const r = await updateJoinSettingsAction("t1", { requireDecklists: true });
+
+    expect(r).toEqual({ success: false, error: "category_no_decklists" });
     expect(tournaments.update).not.toHaveBeenCalled();
   });
 
   // The old bypass: "Sealed" isn't the literal "Other" but normalizes to it.
-  // Reading the persisted value through normalizeTournamentFormat catches it.
-  it("rejects a stored format that only normalizes to 'Other' (e.g. 'Sealed')", async () => {
+  it("refuses a Sealed Deck event whose stored format only normalizes to 'Other'", async () => {
     const tournaments = makeNode();
-    tournaments._resp = { data: { deck_format: "Sealed" }, error: null };
+    tournaments._resp = { data: { category: "Sealed Deck", deck_format: "Sealed" }, error: null };
     userClientImpl = makeClient({ tournaments });
 
     const r = await updateJoinSettingsAction("t1", { requireDecklists: true });
 
-    expect(r).toEqual({ success: false, error: "format_required" });
+    expect(r).toEqual({ success: false, error: "category_no_decklists" });
+    expect(tournaments.update).not.toHaveBeenCalled();
+  });
+
+  it("no row (not the host): not_found, nothing written", async () => {
+    const tournaments = makeNode();
+    tournaments._resp = { data: null, error: null };
+    userClientImpl = makeClient({ tournaments });
+
+    const r = await updateJoinSettingsAction("t1", { requireDecklists: true });
+
+    expect(r).toEqual({ success: false, error: "not_found" });
     expect(tournaments.update).not.toHaveBeenCalled();
   });
 
@@ -325,11 +366,17 @@ describe("setUnofficialFormatAction", () => {
     expect(tournaments.update).toHaveBeenCalledWith({ deck_format: "T2" });
   });
 
-  it("T2 with decklists required -> Other turns the requirement off (no format, no required list)", async () => {
+  it("T2 with decklists required -> Other keeps the requirement: lists are then collected unchecked", async () => {
     const { tournaments } = setup({ ...ROW, deck_format: "T2", require_decklists: true });
+    // The write's answer carries the stored requirement, which the patch leaves alone.
+    tournaments.maybeSingle.mockReset();
+    tournaments.maybeSingle
+      .mockResolvedValueOnce({ data: { id: "t1" }, error: null })
+      .mockResolvedValueOnce({ data: { ...ROW, deck_format: "T2", require_decklists: true }, error: null })
+      .mockResolvedValueOnce({ data: { deck_format: "Other", require_decklists: true }, error: null });
     const r = await setUnofficialFormatAction("t1", "Other");
-    expect(tournaments.update).toHaveBeenCalledWith({ deck_format: "Other", require_decklists: false });
-    expect(r).toEqual({ success: true, deckFormat: "Other", requireDecklists: false });
+    expect(tournaments.update).toHaveBeenCalledWith({ deck_format: "Other" });
+    expect(r).toEqual({ success: true, deckFormat: "Other", requireDecklists: true });
   });
 
   it("never writes the name, category, tier or location", async () => {

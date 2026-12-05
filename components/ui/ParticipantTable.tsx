@@ -18,6 +18,7 @@ import ToastNotification from "./toast-notification";
 import { Dialog, DialogContent, DialogHeader, DialogFooter } from "./dialog";
 import dynamic from "next/dynamic";
 import { typedDoubles } from "../../lib/tournament/rosterDoubles";
+import { normalizeTournamentFormat } from "../../lib/formats";
 
 // The submission modal reaches the whole card catalog through lib/cards/lookup
 // (findCard, to group the snapshot by type). It loads on demand so the catalog
@@ -356,10 +357,14 @@ const ParticipantTable: React.FC<ParticipantTableProps> = ({
   }
 
   const hasAnySubmission = decklists.some((dl) => dl.submission !== null);
+  // Re-checking needs a format to check against. On an event without one every
+  // list is collected unchecked, so the button would only ever say so.
+  const eventFormat = normalizeTournamentFormat(tournamentFormat);
+  const hasCheckFormat = eventFormat !== null && eventFormat !== "Other";
 
   return (
     <>
-      {isHost && hasAnySubmission && (
+      {isHost && hasAnySubmission && hasCheckFormat && (
         <div className="mb-3 flex justify-end">
           <button
             onClick={handleRecheckAll}
