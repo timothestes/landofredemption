@@ -290,6 +290,20 @@ export async function attachDeckToParticipantAction(
     .maybeSingle();
   if (!participant) return { success: false, error: "not_found" };
 
+  // The deck must be one the host may read: their own, or one that is not private (the rule
+  // buildDeckSubmission enforces). Checked before anything is written: publishing copies a deck that has
+  // no submission straight from the live deck, so a standing attach of someone else's private deck would
+  // become a public copy of it.
+  const { data: deckAccess } = await admin
+    .from("decks")
+    .select("user_id, visibility")
+    .eq("id", deckId)
+    .maybeSingle();
+  if (!deckAccess) return { success: false, error: "deck_not_found" };
+  if (deckAccess.user_id !== host.userId && deckAccess.visibility === "private") {
+    return { success: false, error: "deck_not_accessible" };
+  }
+
   const supabase = await createClient();
 
   // Upsert: if participant already has a deck, replace it
@@ -1096,11 +1110,17 @@ async function publishDecklists(
       // Fetch original deck metadata.
       const { data: origDeck } = await admin
         .from("decks")
-        .select("name, description, format, paragon, preview_card_1, preview_card_2, card_count, is_legal, deckcheck_issues")
+        .select("name, description, format, paragon, preview_card_1, preview_card_2, card_count, is_legal, deckcheck_issues, user_id, visibility")
         .eq("id", dl.deck_id)
         .single();
 
       if (!origDeck) {
+        failed += 1;
+        continue;
+      }
+      // This read bypasses RLS: never copy someone else's private deck into a public one. (An attach made
+      // before attachDeckToParticipantAction checked access, or a deck made private since, lands here.)
+      if (origDeck.visibility === "private" && origDeck.user_id !== host?.userId) {
         failed += 1;
         continue;
       }
