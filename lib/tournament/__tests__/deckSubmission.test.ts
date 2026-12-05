@@ -88,8 +88,10 @@ describe("buildDeckSubmission with no format", () => {
     });
   });
 
-  it("still refuses a stranger's private deck", async () => {
-    const r = await buildDeckSubmission(fakeAdmin(deck, cards), "d1", "other", null);
+  it("still refuses a stranger's private deck, before its cards are read", async () => {
+    const calls = { in: [] as any[] };
+    const r = await buildDeckSubmission(fakeAdmin(deck, cards, calls), "d1", "other", null);
     expect(r).toEqual({ success: false, error: "deck_not_accessible" });
+    expect(calls.in).toEqual([]);
   });
 });

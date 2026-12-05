@@ -61,11 +61,15 @@ An official category resolves to `Other` only when it is draft, sealed or closed
 ### 4.1 Host: QR Join dialog
 
 `joinSetupView` (from change A) computes `canRequire = canRequireDecklists(category, format)`.
-The format lock is unchanged: it fires only with a real stored format and lists on record.
+The format lock is unchanged: it fires only with a real stored format and lists with a deck check
+result on record.
 
 - Unofficial with `Other`: the checkbox is enabled. On, the hint says players submit a deck with
   no deck check.
-- Official draft/sealed: the checkbox stays disabled, and the hint says why.
+- Official draft/sealed: the checkbox stays disabled, and the hint says why. If such an event
+  somehow already requires lists (none does in production), the box stays usable so the host can
+  untick it: `joinSetupView` returns `canToggle = canRequire || requireDecklists`, and the dialog
+  disables the box on `!canToggle`, not on `!canRequire`.
 - No category, no format: the checkbox is enabled (the rule allows it); Format stays read-only.
 - Unofficial `T2` with the requirement on → `Other`: the requirement stays on.
   `setUnofficialFormatAction` returns `requireDecklists: true`.
@@ -186,6 +190,7 @@ Details:
 | Dialog checkbox hint | No check format, on | Players sign in and submit a deck. There is no deck check without a format. |
 | Dialog checkbox hint | No check format, off (Unofficial, no category) | Players will be asked for a name only. |
 | Dialog checkbox hint | Official draft/sealed | Players will be asked for a name only. Draft and sealed decks are built after joining, so they aren't collected here. |
+| Dialog checkbox hint | Official draft/sealed, requirement already on | Players sign in and submit a deck. Draft and sealed decks are built after joining, so untick this to let them join with a name. |
 | Dialog error `category_no_decklists` | | Draft and sealed events don't collect decklists at join. |
 | Join form, under "Decklist" | No check format | No deck check for this event. Your list goes to the host as it is. |
 | Photo tab button while saving | No check format | Saving… |
@@ -246,11 +251,14 @@ today's text; from `null` or `Other` to `T2` → the new text, singular and plur
 → null.
 
 **`utils/tournament/__tests__/joinSetup.test.ts`.** Replace the A-only hint rows with §7's rows;
-`canRequire` true for Unofficial `Other` and for no category, false for official draft.
+`canRequire` true for Unofficial `Other` and for no category, false for official draft;
+`canToggle` false for a draft event with the requirement off, true with it on (and the untick
+hint), true wherever a list can be required.
 
 **`lib/tournament/__tests__/deckSubmission.test.ts`.** `null` format: `checkDeck` never called,
 `isLegal: null`, `issues: []`, `hasUnresolvedCards: false`, snapshot rows as read; a stranger is
-still refused a private deck with `null`; the owner's private deck is snapshotted with `null`.
+still refused a private deck with `null`, and its cards are never read; the owner's private deck
+is snapshotted with `null`.
 
 **`lib/tournament/__tests__/submissionPdf.test.ts`.** Existing calls gain a card list. Add: no
 format with 100 main → `type_2` and `show_alignment: true`; no format with 50 main and 12 reserve

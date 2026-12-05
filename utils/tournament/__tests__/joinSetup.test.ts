@@ -77,9 +77,24 @@ describe("joinSetupView: the decklist checkbox", () => {
   it("an official draft or sealed event cannot, and says why", () => {
     const v = joinSetupView(input({ category: "Booster Draft", format: "Other" }));
     expect(v.canRequire).toBe(false);
+    expect(v.canToggle).toBe(false);
     expect(v.requireHint).toBe(
       `${NAME_ONLY} Draft and sealed decks are built after joining, so they aren't collected here.`
     );
+  });
+
+  it("a draft event that somehow requires lists can still be unticked", () => {
+    const v = joinSetupView(input({ category: "Sealed Deck", format: "Other", requireDecklists: true }));
+    expect(v.canRequire).toBe(false);
+    expect(v.canToggle).toBe(true);
+    expect(v.requireHint).toBe(
+      "Players sign in and submit a deck. Draft and sealed decks are built after joining, so untick this to let them join with a name."
+    );
+  });
+
+  it("the box can be used whenever a list can be required", () => {
+    expect(joinSetupView(input({ format: "T2" })).canToggle).toBe(true);
+    expect(joinSetupView(input()).canToggle).toBe(true);
   });
 
   it("never tells the host to use a control the dialog has disabled", () => {

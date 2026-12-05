@@ -21,6 +21,8 @@ export interface JoinSetupView {
   /** Under the locked select, or at the right of the read-only box. Null for an open select. */
   formatNote: string | null;
   canRequire: boolean;
+  /** Whether the checkbox can be used: to tick it where a list can be required, and always to untick it. */
+  canToggle: boolean;
   /** What players will be asked for, under the checkbox. */
   requireHint: string;
 }
@@ -46,8 +48,13 @@ export function joinSetupView({ category, format, requireDecklists, checked }: J
   // With a format a required list is deck-checked; without one it is collected unchecked, except at an
   // official draft or sealed event, whose decks are built after joining.
   const canRequire = canRequireDecklists(category, format);
+  // A requirement already on is always switchable off, even where it could not be turned on now.
+  const canToggle = canRequire || requireDecklists;
   let requireHint: string;
-  if (!canRequire) {
+  if (!canRequire && requireDecklists) {
+    requireHint =
+      "Players sign in and submit a deck. Draft and sealed decks are built after joining, so untick this to let them join with a name.";
+  } else if (!canRequire) {
     requireHint = `${NAME_ONLY} Draft and sealed decks are built after joining, so they aren't collected here.`;
   } else if (!requireDecklists) {
     requireHint = NAME_ONLY;
@@ -57,5 +64,5 @@ export function joinSetupView({ category, format, requireDecklists, checked }: J
     requireHint = "Players sign in and submit a deck. There is no deck check without a format.";
   }
 
-  return { formatControl, formatNote, canRequire, requireHint };
+  return { formatControl, formatNote, canRequire, canToggle, requireHint };
 }
