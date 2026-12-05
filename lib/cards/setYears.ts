@@ -5,6 +5,8 @@
  * set's year, so a reprint counts under the year of the reprint, not the year
  * the card first appeared.
  *
+ * An alternate-border printing takes its normal set's year.
+ *
  * A set that came out in more than one wave but has a single catalog code
  * (Faith of Our Fathers and Rock of Ages extended in 2011, Prophecies of
  * Christ 2 in 2019) carries the year of its first wave.
@@ -68,10 +70,15 @@ export const SETS_WITHOUT_YEAR: ReadonlySet<string> = new Set([
   "Fund",
   "2ER",
   "I/J+",
-  "CoW (AB)",
-  "RoJ (AB)",
-  "T2C (AB)",
 ]);
+
+/**
+ * The set a printing's year is looked up under: a banned printing and an
+ * alternate-border printing both count as their normal set.
+ */
+export function yearSetOf(set: string): string {
+  return set.replace(/ \[Ban\]$/, "").replace(/ \(AB\)$/, "");
+}
 
 const FIRST_YEAR = Math.min(...Object.values(SET_YEARS));
 const LAST_YEAR = Math.max(...Object.values(SET_YEARS));
@@ -97,5 +104,5 @@ const YEAR_IN_NAME = /[[(][^\])]*\b((?:19|20)\d\d)\b[^\])]*[\])]/;
 export function cardYear(card: { name: string; set: string }): number | null {
   const named = YEAR_IN_NAME.exec(card.name);
   if (named) return Number(named[1]);
-  return SET_YEARS[card.set.replace(/ \[Ban\]$/, "")] ?? null;
+  return SET_YEARS[yearSetOf(card.set)] ?? null;
 }

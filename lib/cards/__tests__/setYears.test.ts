@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CARDS } from "../lookup";
-import { SETS_WITHOUT_YEAR, SET_YEARS, SET_YEAR_OPTIONS, cardYear } from "../setYears";
-
-const baseSet = (set: string) => set.replace(/ \[Ban\]$/, "");
+import { SETS_WITHOUT_YEAR, SET_YEARS, SET_YEAR_OPTIONS, cardYear, yearSetOf } from "../setYears";
 
 describe("cardYear", () => {
   it("gives a printing its set's year", () => {
@@ -13,6 +11,12 @@ describe("cardYear", () => {
   it("counts a banned printing under its set", () => {
     expect(cardYear({ name: "Anything", set: "CoW [Ban]" })).toBe(2016);
     expect(cardYear({ name: "Anything", set: "Main UL [Ban]" })).toBe(1995);
+  });
+
+  it("counts an alternate-border printing under its normal set", () => {
+    expect(cardYear({ name: "Anything", set: "CoW (AB)" })).toBe(2016);
+    expect(cardYear({ name: "Anything", set: "RoJ (AB)" })).toBe(2017);
+    expect(cardYear({ name: "Anything", set: "T2C (AB)" })).toBe(2025);
   });
 
   it("reads a promo's year from its name", () => {
@@ -34,7 +38,7 @@ describe("cardYear", () => {
 
 describe("the set table", () => {
   it("covers every set in the catalog, by year or as a known gap", () => {
-    const unknown = [...new Set(CARDS.map((c) => baseSet(c.set)))].filter(
+    const unknown = [...new Set(CARDS.map((c) => yearSetOf(c.set)))].filter(
       (set) => !(set in SET_YEARS) && !SETS_WITHOUT_YEAR.has(set),
     );
     expect(unknown).toEqual([]);
