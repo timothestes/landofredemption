@@ -6,6 +6,7 @@ import {
   clockOffsetMs,
   remainingSecondsWithOffset,
   roundPhase,
+  liveStatusText,
   buildLiveStandings,
   buildPairings,
   pairingFor,
@@ -14,6 +15,7 @@ import {
   type PublicRoundView,
   type PublicParticipant,
 } from "../liveRound";
+import { getRemainingSeconds } from "../roundTimer";
 
 // ─── Fixtures ────────────────────────────────────────────────────────
 
@@ -179,6 +181,25 @@ describe("remainingSecondsWithOffset", () => {
   });
 });
 
+describe("a paused round on a phone with a wrong clock", () => {
+  // What useRoundCountdown computes on the live page: local clock + offset.
+  // Started 10 minutes before server-now, paused 2 minutes before → 37:00 frozen.
+  const startedAt = new Date(serverNowMs - 10 * 60_000).toISOString();
+  const pause = { pausedAt: new Date(serverNowMs - 2 * 60_000).toISOString(), pausedMs: 0 };
+
+  it("shows the same frozen number on a slow phone and a fast one", () => {
+    const slowPhoneNow = serverNowMs - 5 * 60_000;
+    const fastPhoneNow = serverNowMs + 12 * 60_000;
+    const slow = getRemainingSeconds(startedAt, 45, slowPhoneNow + clockOffsetMs(SERVER_NOW, slowPhoneNow), pause);
+    const fast = getRemainingSeconds(startedAt, 45, fastPhoneNow + clockOffsetMs(SERVER_NOW, fastPhoneNow), pause);
+    expect(slow).toBe(37 * 60);
+    expect(fast).toBe(37 * 60);
+  });
+  it("ignores even a broken offset while paused", () => {
+    expect(getRemainingSeconds(startedAt, 45, serverNowMs + 999_999, pause)).toBe(37 * 60);
+  });
+});
+
 // ─── Round phase ─────────────────────────────────────────────────────
 
 describe("roundPhase", () => {
@@ -187,6 +208,19 @@ describe("roundPhase", () => {
       kind: "running",
       round: 2,
       startedAt: "2026-09-26T17:50:00.000Z",
+      pausedAt: null,
+      pausedMs: 0,
+    });
+  });
+  it("carries the pause from the rounds row", () => {
+    const v = view();
+    v.rounds[1] = { ...v.rounds[1], paused_at: "2026-09-26T17:58:00.000Z", paused_ms: 90_000 };
+    expect(roundPhase(v)).toEqual({
+      kind: "running",
+      round: 2,
+      startedAt: "2026-09-26T17:50:00.000Z",
+      pausedAt: "2026-09-26T17:58:00.000Z",
+      pausedMs: 90_000,
     });
   });
   it("is waiting when the current round has no rounds row yet (pairings staged by End Round)", () => {
@@ -208,6 +242,31 @@ describe("roundPhase", () => {
     const v = view();
     v.tournament.has_ended = true;
     expect(roundPhase(v)).toEqual({ kind: "ended" });
+  });
+});
+
+describe("liveStatusText", () => {
+  const running = { kind: "running", round: 2, startedAt: "2026-09-26T17:50:00.000Z", pausedAt: null, pausedMs: 0 } as const;
+  const paused = { ...running, pausedAt: "2026-09-26T17:58:00.000Z" };
+
+  it("says paused before anything about time, even at zero", () => {
+    expect(liveStatusText(paused, false)).toBe("Timer paused — waiting for the host to resume.");
+    expect(liveStatusText(paused, true)).toBe("Timer paused — waiting for the host to resume.");
+  });
+  it("says time is up on a running clock at zero", () => {
+    expect(liveStatusText(running, true)).toBe("Time is up — finish your game.");
+  });
+  it("says in progress on a running clock", () => {
+    expect(liveStatusText(running, false)).toBe("In progress");
+  });
+  it("keeps the waiting, complete and ended lines", () => {
+    expect(liveStatusText({ kind: "waiting", round: 3 }, false)).toBe(
+      "Pairings are posted — waiting for the host to start the round.",
+    );
+    expect(liveStatusText({ kind: "complete", round: 2 }, false)).toBe(
+      "Round complete — waiting for the next round.",
+    );
+    expect(liveStatusText({ kind: "ended" }, false)).toBe("The event has ended.");
   });
 });
 

@@ -36,6 +36,10 @@ export interface PublicRound {
   round_number: number;
   started_at: string | null;
   is_completed: boolean | null;
+  /** Set while the host has the round timer paused (migration 137). */
+  paused_at?: string | null;
+  /** Milliseconds spent in finished pauses (migration 137). */
+  paused_ms?: number | null;
 }
 
 export interface PublicMatch {
@@ -132,7 +136,7 @@ export type RoundPhase =
   | { kind: "ended" }
   /** Pairings are posted (End Round stages them) but the host hasn't pressed Start. */
   | { kind: "waiting"; round: number }
-  | { kind: "running"; round: number; startedAt: string }
+  | { kind: "running"; round: number; startedAt: string; pausedAt: string | null; pausedMs: number }
   | { kind: "complete"; round: number };
 
 export function roundPhase(view: PublicRoundView): RoundPhase {
@@ -142,7 +146,28 @@ export function roundPhase(view: PublicRoundView): RoundPhase {
   const row = view.rounds.find((r) => Number(r.round_number) === round);
   if (!row || !row.started_at) return { kind: "waiting", round };
   if (row.is_completed) return { kind: "complete", round };
-  return { kind: "running", round, startedAt: row.started_at };
+  return {
+    kind: "running",
+    round,
+    startedAt: row.started_at,
+    pausedAt: row.paused_at ?? null,
+    pausedMs: row.paused_ms ?? 0,
+  };
+}
+
+/** The line under the round label. A paused clock says so before anything about time. */
+export function liveStatusText(phase: RoundPhase, isExpired: boolean): string {
+  switch (phase.kind) {
+    case "ended":
+      return "The event has ended.";
+    case "waiting":
+      return "Pairings are posted — waiting for the host to start the round.";
+    case "complete":
+      return "Round complete — waiting for the next round.";
+    case "running":
+      if (phase.pausedAt) return "Timer paused — waiting for the host to resume.";
+      return isExpired ? "Time is up — finish your game." : "In progress";
+  }
 }
 
 // ─── Standings ───────────────────────────────────────────────────────
