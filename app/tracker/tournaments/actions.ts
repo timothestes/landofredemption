@@ -595,12 +595,14 @@ export async function setUnofficialFormatAction(
     return { success: true, deckFormat: current, requireDecklists: row.require_decklists === true };
   }
 
-  // Lists on an Other event were never checked, so only a real format has verdicts to protect.
+  // Only lists with a deck check result have something to go stale. An Other event's lists were never checked,
+  // and a list hand-attached before a format was picked has no result either, so a mis-pick can be undone.
   if (current !== "Other") {
     const { count } = await getSupabaseAdmin()
       .from("tournament_deck_submissions")
       .select("id", { count: "exact", head: true })
-      .eq("tournament_id", tournamentId);
+      .eq("tournament_id", tournamentId)
+      .not("is_legal", "is", null);
     if ((count ?? 0) > 0) return { success: false, error: "decklists_submitted" };
   }
 
@@ -721,9 +723,9 @@ export async function refreshFinalPlacesAction(
 
 export async function getJoinStatsAction(
   tournamentId: string
-): Promise<{ success: boolean; joined: number; submitted: number }> {
+): Promise<{ success: boolean; joined: number; submitted: number; checked: number }> {
   const host = await requireHost(tournamentId);
-  if (!host) return { success: false, joined: 0, submitted: 0 };
+  if (!host) return { success: false, joined: 0, submitted: 0, checked: 0 };
 
   const supabase = await createClient();
   const { count: joined } = await supabase
@@ -736,8 +738,14 @@ export async function getJoinStatsAction(
     .from("tournament_deck_submissions")
     .select("id", { count: "exact", head: true })
     .eq("tournament_id", tournamentId);
+  // The lists with a deck check result: the ones a format change would leave stale (the QR dialog's format lock).
+  const { count: checked } = await admin
+    .from("tournament_deck_submissions")
+    .select("id", { count: "exact", head: true })
+    .eq("tournament_id", tournamentId)
+    .not("is_legal", "is", null);
 
-  return { success: true, joined: joined ?? 0, submitted: submitted ?? 0 };
+  return { success: true, joined: joined ?? 0, submitted: submitted ?? 0, checked: checked ?? 0 };
 }
 
 // ─── Single submission (host review modal) ────────────────────────────

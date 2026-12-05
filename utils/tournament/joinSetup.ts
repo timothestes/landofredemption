@@ -10,8 +10,8 @@ export interface JoinSetupInput {
   format: FormatId | "Other";
   /** The "Require decklist to join" checkbox. */
   requireDecklists: boolean;
-  /** Decklists on record, player-submitted or host-attached. */
-  submitted: number;
+  /** Decklists on record that carry a deck check result (is_legal not null), player-submitted or host-attached. */
+  checked: number;
 }
 
 export interface JoinSetupView {
@@ -26,13 +26,14 @@ export interface JoinSetupView {
 
 const NAME_ONLY = "Players will be asked for a name only.";
 
-export function joinSetupView({ category, format, requireDecklists, submitted }: JoinSetupInput): JoinSetupView {
+export function joinSetupView({ category, format, requireDecklists, checked }: JoinSetupInput): JoinSetupView {
   let formatControl: JoinSetupView["formatControl"];
   let formatNote: string | null;
   if (category === "Unofficial") {
     // Locked only where there is something to protect: lists on record that carry a verdict from
-    // this format. Lists on an Other event were never checked, so the format stays open.
-    const locked = format !== "Other" && submitted > 0;
+    // this format. Lists without one (an Other event's, or hand-attached before a format was picked)
+    // leave it open, so a mis-picked format can be undone here.
+    const locked = format !== "Other" && checked > 0;
     formatControl = locked ? "locked" : "select";
     formatNote = locked ? "Decklists are already in. Change the format in the Settings tab." : null;
   } else {

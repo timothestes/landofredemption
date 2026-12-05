@@ -8,7 +8,7 @@ const input = (over: Partial<JoinSetupInput> = {}): JoinSetupInput => ({
   category: "Unofficial",
   format: "Other",
   requireDecklists: false,
-  submitted: 0,
+  checked: 0,
   ...over,
 });
 
@@ -31,16 +31,22 @@ describe("joinSetupView: the format row", () => {
     expect(v.formatNote).toBeNull();
   });
 
-  it("locks once lists checked against the format are on record", () => {
-    const v = joinSetupView(input({ format: "T2", submitted: 1 }));
+  it("locks once lists with a deck check result are on record", () => {
+    const v = joinSetupView(input({ format: "T2", checked: 1 }));
     expect(v.formatControl).toBe("locked");
     expect(v.formatNote).toBe(LOCK_NOTE);
   });
 
-  it("stays open when the lists on record were never checked (format Other)", () => {
-    const v = joinSetupView(input({ format: "Other", submitted: 3 }));
+  it("stays open on an Other event, whatever is on record", () => {
+    const v = joinSetupView(input({ format: "Other", checked: 3 }));
     expect(v.formatControl).toBe("select");
     expect(v.formatNote).toBeNull();
+  });
+
+  it("a mis-picked format with only unchecked lists on record can still be undone", () => {
+    // Other -> T2 on an event whose hand-attached lists never got a result: none has a verdict to protect.
+    const v = joinSetupView(input({ format: "T2", checked: 0 }));
+    expect(v.formatControl).toBe("select");
   });
 });
 
@@ -75,8 +81,8 @@ describe("joinSetupView: the decklist checkbox", () => {
   it("never tells the host to use a control the dialog has disabled", () => {
     const formats = ["Limited", "Unlimited", "Teams", "T2", "Paragon", "Other"] as const;
     for (const format of formats) {
-      for (const submitted of [0, 2]) {
-        const v = joinSetupView(input({ format, submitted }));
+      for (const checked of [0, 2]) {
+        const v = joinSetupView(input({ format, checked }));
         if (v.formatControl === "locked") expect(v.requireHint).not.toContain("Pick a format above");
         if (!v.canRequire) expect(v.formatControl).toBe("select");
       }

@@ -48,6 +48,7 @@ import {
   setQrJoinEnabledAction,
   updateJoinSettingsAction,
   setUnofficialFormatAction,
+  getJoinStatsAction,
   attachDeckToParticipantAction,
   detachDeckFromParticipantAction,
   deleteTournamentAction,
@@ -285,10 +286,20 @@ describe("setUnofficialFormatAction", () => {
   });
 
   it("refuses once lists checked against the stored format are on record", async () => {
-    const { tournaments } = setup({ ...ROW, deck_format: "T2" }, 2);
+    const { tournaments, counts } = setup({ ...ROW, deck_format: "T2" }, 2);
     const r = await setUnofficialFormatAction("t1", "Paragon");
     expect(r).toEqual({ success: false, error: "decklists_submitted" });
     expect(tournaments.update).not.toHaveBeenCalled();
+    // Only lists with a deck check result count: a hand-attached list with no verdict has nothing to go stale.
+    expect(counts.not).toHaveBeenCalledWith("is_legal", "is", null);
+    expect(counts.eq).toHaveBeenCalledWith("tournament_id", "t1");
+  });
+
+  it("a real format with only unchecked lists on record can still change (undoing a mis-pick)", async () => {
+    const { tournaments } = setup({ ...ROW, deck_format: "T2" }, 0);
+    const r = await setUnofficialFormatAction("t1", "Other");
+    expect(r.success).toBe(true);
+    expect(tournaments.update).toHaveBeenCalledWith({ deck_format: "Other" });
   });
 
   it("lists on an Other event carry no verdict: the format still changes, and the count is never read", async () => {
@@ -329,6 +340,59 @@ describe("setUnofficialFormatAction", () => {
         expect(patch).not.toHaveProperty(key);
       }
     }
+  });
+});
+
+// ─── getJoinStatsAction ─────────────────────────────────────────────────
+
+describe("getJoinStatsAction", () => {
+  // An admin client whose every count query is its own chain, answered by whether it filters on a verdict.
+  function countsClient(onRecord: number, checked: number) {
+    const chains: any[] = [];
+    return {
+      chains,
+      from: vi.fn((table: string) => {
+        const chain: any = { table, filters: [] as unknown[][] };
+        chain.select = vi.fn(() => chain);
+        chain.eq = vi.fn((...args: unknown[]) => (chain.filters.push(["eq", ...args]), chain));
+        chain.not = vi.fn((...args: unknown[]) => (chain.filters.push(["not", ...args]), chain));
+        chain.then = (resolve: any) =>
+          resolve({ count: chain.filters.some((f: unknown[]) => f[0] === "not") ? checked : onRecord, error: null });
+        chains.push(chain);
+        return chain;
+      }),
+    };
+  }
+
+  it("counts players, lists on record, and lists with a deck check result", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "host1" } } });
+    const tournaments = makeNode();
+    tournaments._resp = { data: { id: "t1" }, error: null };
+    const participants = makeNode();
+    participants._resp = { data: null, count: 9, error: null };
+    userClientImpl = makeClient({ tournaments, participants });
+    const admin = countsClient(5, 2);
+    adminImpl = admin;
+
+    const r = await getJoinStatsAction("t1");
+
+    expect(r).toEqual({ success: true, joined: 9, submitted: 5, checked: 2 });
+    const checkedQuery = admin.chains.find((c) => c.filters.some((f: unknown[]) => f[0] === "not"));
+    expect(checkedQuery.table).toBe("tournament_deck_submissions");
+    expect(checkedQuery.filters).toContainEqual(["not", "is_legal", "is", null]);
+    expect(checkedQuery.filters).toContainEqual(["eq", "tournament_id", "t1"]);
+  });
+
+  it("not the host: zeros, admin client untouched", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "intruder" } } });
+    const tournaments = makeNode();
+    tournaments._resp = { data: null, error: null };
+    userClientImpl = makeClient({ tournaments });
+    const admin = countsClient(5, 2);
+    adminImpl = admin;
+
+    expect(await getJoinStatsAction("t1")).toEqual({ success: false, joined: 0, submitted: 0, checked: 0 });
+    expect(admin.from).not.toHaveBeenCalled();
   });
 });
 

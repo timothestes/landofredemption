@@ -104,9 +104,11 @@ export default function QRJoinDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [stats, setStats] = useState<{ joined: number; submitted: number }>({
+  // `checked`: the lists on record with a deck check result, which the format lock protects.
+  const [stats, setStats] = useState<{ joined: number; submitted: number; checked: number }>({
     joined: 0,
     submitted: 0,
+    checked: 0,
   });
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -125,7 +127,7 @@ export default function QRJoinDialog({
 
   // Read the join/decklist counter once on open, then every 5s while a code is
   // live — never in the background. The first read runs before Enable too:
-  // decks the host attached already count toward the format lock.
+  // decks the host attached with a deck check result count toward the format lock.
   useEffect(() => {
     if (!isOpen) return;
 
@@ -133,7 +135,7 @@ export default function QRJoinDialog({
     const poll = async () => {
       const res = await getJoinStatsAction(tournament.id);
       if (!cancelled && res.success === true) {
-        setStats({ joined: res.joined, submitted: res.submitted });
+        setStats({ joined: res.joined, submitted: res.submitted, checked: res.checked });
       }
     };
     poll();
@@ -157,7 +159,7 @@ export default function QRJoinDialog({
     category: tournament.category,
     format: deckFormat,
     requireDecklists,
-    submitted: stats.submitted,
+    checked: stats.checked,
   });
 
   async function handleEnable() {
@@ -254,7 +256,7 @@ export default function QRJoinDialog({
         // Live: the server's answer is the setting (the plan can turn the requirement off).
         setRequireDecklists(res.requireDecklists === true);
       } else if (
-        !joinSetupView({ category: tournament.category, format: saved, requireDecklists, submitted: stats.submitted })
+        !joinSetupView({ category: tournament.category, format: saved, requireDecklists, checked: stats.checked })
           .canRequire
       ) {
         // Not live yet: keep the host's unsaved tick unless the new format can't require a list.

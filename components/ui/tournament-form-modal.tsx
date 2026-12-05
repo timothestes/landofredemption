@@ -410,7 +410,8 @@ const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                   <option value="Other">Other</option>
                 </select>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Sets the deck check for decklists. Other means no deck check.
+                  Sets the deck check for decklists, and the starting souls and round length.
+                  Other means no deck check.
                 </p>
               </div>
             )}
