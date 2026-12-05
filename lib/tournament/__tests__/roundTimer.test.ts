@@ -6,6 +6,7 @@ import {
   derivePanelState,
   pauseControlFor,
   endAlertStep,
+  alertStartPrev,
   mergePauseFields,
   pauseFailureMessage,
 } from "../roundTimer";
@@ -112,6 +113,24 @@ describe("endAlertStep", () => {
     expect(onResume.play).toBe(true);
     const nextTick = endAlertStep(onResume.prevRemaining, 0, { ...running, alreadyPlayed: true });
     expect(nextTick.play).toBe(false);
+  });
+});
+
+describe("alertStartPrev", () => {
+  const running = { paused: false, enabled: true, alreadyPlayed: false };
+
+  it("starts from the value on screen while running, so mounting at zero stays quiet", () => {
+    expect(alertStartPrev(0, false)).toBe(0);
+    expect(alertStartPrev(300, false)).toBe(300);
+  });
+  it("starts from at least one while paused", () => {
+    expect(alertStartPrev(0, true)).toBe(1);
+    expect(alertStartPrev(300, true)).toBe(300);
+  });
+  it("alerts once when a page loaded paused at zero is resumed", () => {
+    const start = alertStartPrev(0, true);
+    const whilePaused = endAlertStep(start, 0, { ...running, paused: true });
+    expect(endAlertStep(whilePaused.prevRemaining, 0, running).play).toBe(true);
   });
 });
 

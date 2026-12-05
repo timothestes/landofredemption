@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { Button } from "./button";
 import { useRoundCountdown } from "./useRoundCountdown";
-import { endAlertStep, pauseControlFor } from "@/lib/tournament/roundTimer";
+import { alertStartPrev, endAlertStep, pauseControlFor } from "@/lib/tournament/roundTimer";
 
 interface CountdownTimerProps {
   startTime: string | null;
@@ -31,7 +31,7 @@ export default function CountdownTimer({
     useRoundCountdown(startTime, durationMinutes, { pausedAt, pausedMs });
   const [soundPlayed, setSoundPlayed] = useState(false);
   const [toggling, setToggling] = useState(false);
-  const prevRemainingRef = useRef(remainingSeconds);
+  const prevRemainingRef = useRef(alertStartPrev(remainingSeconds, paused));
 
   // Reset the once-per-round sound guard whenever a new round starts.
   useEffect(() => {

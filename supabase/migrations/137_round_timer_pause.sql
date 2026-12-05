@@ -34,6 +34,8 @@ begin
 end;
 $$;
 
+revoke execute on function public.rounds_reset_pause_on_start() from public, anon, authenticated;
+
 create trigger rounds_reset_pause_on_start
   before update of started_at on public.rounds
   for each row execute function public.rounds_reset_pause_on_start();

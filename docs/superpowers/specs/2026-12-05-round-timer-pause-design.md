@@ -69,7 +69,7 @@ if new.started_at is distinct from old.started_at then
 end if;
 ```
 
-New rows take the column defaults, so `ensureRoundRow` and the insert path of Start Round need nothing.
+New rows take the column defaults, so `ensureRoundRow` and the insert path of Start Round need nothing. EXECUTE on the trigger function is revoked from `public`, `anon` and `authenticated`. That doesn't affect the trigger, because PostgreSQL checks that privilege only when the trigger is created.
 
 **Two functions: `pause_round(p_tournament_id uuid)` and `resume_round(p_tournament_id uuid)`.**
 - Both `returns public.rounds`, `security invoker`, `set search_path = public`.
@@ -228,6 +228,7 @@ The paused state looks the same on every screen: **the frozen number turns `text
 **Sound.** The alert decision moves into `endAlertStep(prev, next, { paused, enabled, alreadyPlayed })`:
 - **While paused it returns `{ play: false, prev }` and does not advance `prev`.** So when a resume lands at 00:00 (Round Length was lowered during the pause), the step from the last running value down to 0 still plays the alert, once.
 - While running it is the rule from today: play on a step from above 0 to exactly 0, if enabled and not already played.
+- When the timer mounts, the remembered value starts at `alertStartPrev(remaining, paused)`. While running that is the value on screen, so a page opened after time is up stays quiet, as today. While paused it is at least 1, so a page opened on a clock frozen at 00:00 still alerts once on resume.
 
 The guard that plays the alert once per round still resets only when `startTime` changes, and a resume doesn't change it. A pause can never freeze at 00:00 through the functions, because of the 1 s rule. The only route to 00:00 is the Round Length change, which the item above covers.
 
@@ -242,7 +243,7 @@ The guard that plays the alert once per round still resets only when `startTime`
 
 **The live page keeps its 10 s poll** (judgment call). A phone counts on for up to 10 s and then snaps to the exact frozen number. Polling faster would multiply RPC calls from every phone for the whole event.
 
-**`components/ui/useRoundPause.ts`** handles the host page's toggle and the sync with other devices in one hook, so that one sequence counter covers both:
+**`components/ui/useRoundPause.ts`** handles the host page's toggle and the sync with other devices in one hook, so that one sequence counter covers the hook's own re-reads and its toggle:
 
 ```ts
 const toggleRoundPause = useRoundPause({
@@ -251,7 +252,8 @@ const toggleRoundPause = useRoundPause({
 });
 ```
 
-- **Sequence guard.** Each re-read and each toggle takes `++seqRef.current`, and only a result whose number is still the latest may write. This follows the pattern at `page.tsx:84` and `TournamentRounds.tsx:200`. A slow, older re-read therefore can't undo a newer pause or resume.
+- **Sequence guard.** Each re-read and each toggle takes `++seqRef.current`, and only a result whose number is still the latest may write. This follows the pattern at `page.tsx:84` and `TournamentRounds.tsx:200`. A slow, older re-read therefore can't undo a newer pause or resume. The page's own read of the round (`page.tsx:712-724`, run on every tournament refetch) is **not** under this counter. If such a read lands late with an older pause state, it is corrected by the realtime re-read that follows every committed pause or resume.
+- **A fresh channel topic per subscription** (`round-pause:{id}:{n}`). realtime-js returns the existing channel for a topic it still holds, and `removeChannel` only lets go once the server confirms. Subscribing that old channel again does nothing, so after a fast remount a reused topic would silently stop the sync.
 - **Sync.** While a round is running (started and not completed), the hook subscribes to `UPDATE` on `rounds` filtered by `tournament_id`, with the board's `getSession` → `realtime.setAuth` sequence first. On every event, and **on every `SUBSCRIBED`** (which includes reconnects), it re-reads the round with `select("*")` through PostgREST rather than trusting the payload's timestamp format. It then merges only `paused_at` and `paused_ms`, and only into the same `round_number` (`mergePauseFields`).
 - **Toggle.** The toggle calls `resume_round` when `paused_at` is set and `pause_round` otherwise.
   - On error: `onError(pauseFailureMessage(action, error.code))`, then `refetch()`.
@@ -311,7 +313,8 @@ select column_name from information_schema.columns
     - doesn't play when disabled or already played;
     - while paused it neither plays nor advances `prev`, even when the frozen value is 0;
     - a resume at 0 after a paused 0 plays once, and the next step doesn't play again;
-    - mounting at 0 doesn't play.
+    - mounting at 0 while running doesn't play;
+    - `alertStartPrev`: a page loaded while paused at 0 alerts once on resume.
 11. `mergePauseFields`:
     - merges on the same round;
     - leaves state unchanged on a different round or a null state;

@@ -103,6 +103,16 @@ export function endAlertStep(
   };
 }
 
+/**
+ * Where the alert's remembered previous value starts when the timer mounts.
+ * Running: the value on screen, so a page opened after time is up stays quiet.
+ * Paused: at least 1, so a page opened on a clock frozen at 00:00 (Round
+ * Length lowered during the pause) still alerts once on resume.
+ */
+export function alertStartPrev(remaining: number, paused: boolean): number {
+  return paused ? Math.max(remaining, 1) : remaining;
+}
+
 /** A rounds row's pause, as pause_round / resume_round return it. */
 export interface PauseFields {
   round_number: number;

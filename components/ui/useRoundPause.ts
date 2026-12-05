@@ -8,6 +8,11 @@ import {
   type PauseFields,
 } from "@/lib/tournament/roundTimer";
 
+// realtime-js hands back an existing channel for a topic it still holds, and
+// removeChannel only lets go once the server confirms; subscribing that old
+// channel again does nothing. A fresh topic per subscription avoids it.
+let channelSeq = 0;
+
 type RoundState = {
   round_number?: number | null;
   started_at?: string | null;
@@ -83,7 +88,7 @@ export function useRoundPause({ tournamentId, round, setRound, refetch, onError 
         if (cancelled) return;
       }
       channel = supabase
-        .channel(`round-pause:${tournamentId}`)
+        .channel(`round-pause:${tournamentId}:${++channelSeq}`)
         .on(
           "postgres_changes",
           {
