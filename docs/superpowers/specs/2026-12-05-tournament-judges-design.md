@@ -524,9 +524,14 @@ and every other list in the event is still visible.
 - **The username prompt can say "available" and then refuse.** `checkUsernameAvailableAction` compares case exactly,
   so it calls a capital-letter variant of a taken name "available". Saving it then fails with "already taken",
   because of the new `lower(username)` index. Fixing the check belongs to the username prompt, not to this feature.
-- **Some usernames can't be added as judges.** A username with an apostrophe or a non-ASCII character fails
-  `normalizeJudgeUsername` (`[A-Za-z0-9_ .-]` only), so it can't be added. None exist today; `setUsernameAction`
-  allows only `[A-Za-z0-9_-]`.
+- **Some usernames can't be added as judges.** A username with an apostrophe, a non-ASCII character or any other
+  character outside `[A-Za-z0-9_ .-]` fails `normalizeJudgeUsername`, so it can't be added. None exist today, but
+  they can arise:
+  - `setUsernameAction`, the username prompt, allows only `[A-Za-z0-9_-]`;
+  - `updateAuthorProfileAction`, the article author-profile editor in `app/admin/posts/lib/authorProfile.ts`, accepts
+    any characters up to 40, for anyone who can publish posts.
+
+  Such an account would need a plain username before it could be added.
 - **The test fake is looser than production in two ways.** `_fakeSupabase.ts` ignores `select` column lists, returning
   whole rows. It also lets any signed-in caller read `decks`, which production RLS limits by visibility. Neither can
   make a filter or access test pass wrongly, because those assert on rows and writes, but a test that depends on a
