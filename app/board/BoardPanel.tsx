@@ -11,6 +11,7 @@ export function BoardPanel({ tournament }: { tournament: BoardTournament }) {
   const { timeString, isExpired } = useRoundCountdown(
     tournament.round?.started_at ?? null,
     tournament.round_length,
+    { pausedAt: tournament.round?.paused_at, pausedMs: tournament.round?.paused_ms },
   );
   const expired = state === "running" && isExpired;
 
@@ -36,6 +37,15 @@ export function BoardPanel({ tournament }: { tournament: BoardTournament }) {
         <span className="font-mono text-[12vw] font-bold leading-none tabular-nums text-foreground md:text-[9vw]">
           {timeString}
         </span>
+      )}
+      {/* Paused: the same digits, muted and still, with the word beneath. */}
+      {state === "paused" && (
+        <>
+          <span className="font-mono text-[12vw] font-bold leading-none tabular-nums text-muted-foreground md:text-[9vw]">
+            {timeString}
+          </span>
+          <span className="text-2xl text-muted-foreground sm:text-3xl">Paused</span>
+        </>
       )}
       {expired && (
         <span className="font-mono text-[12vw] font-extrabold leading-none tabular-nums text-destructive md:text-[9vw] animate-pulse">

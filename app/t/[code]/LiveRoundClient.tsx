@@ -12,6 +12,7 @@ import {
   clockOffsetMs,
   findParticipants,
   formatAgo,
+  liveStatusText,
   pairingFor,
   roundPhase,
   tableLabel,
@@ -214,9 +215,13 @@ export default function LiveRoundClient({
   const ended = phase?.kind === "ended";
 
   const roundLength = tournament?.round_length ?? 0;
+  const paused = phase?.kind === "running" && !!phase.pausedAt;
   const countdown = useRoundCountdown(
     phase?.kind === "running" ? phase.startedAt : null,
     roundLength,
+    phase?.kind === "running"
+      ? { pausedAt: phase.pausedAt, pausedMs: phase.pausedMs }
+      : { pausedAt: null, pausedMs: 0 },
     offsetMs,
   );
   const showCountdown = phase?.kind === "running" && roundLength > 0;
@@ -255,22 +260,15 @@ export default function LiveRoundClient({
     ? "Final"
     : `Round ${roundNumber}${tournament.n_rounds ? ` of ${tournament.n_rounds}` : ""}`;
 
-  const statusText =
-    phase.kind === "ended"
-      ? "The event has ended."
-      : phase.kind === "waiting"
-        ? "Pairings are posted — waiting for the host to start the round."
-        : phase.kind === "complete"
-          ? "Round complete — waiting for the next round."
-          : countdown.isExpired
-            ? "Time is up — finish your game."
-            : "In progress";
+  const statusText = liveStatusText(phase, countdown.isExpired);
 
-  const countdownClass = countdown.isWarning
-    ? "text-destructive"
-    : countdown.isUrgent
-      ? "text-amber-600 dark:text-amber-400"
-      : "text-foreground";
+  const countdownClass = paused
+    ? "text-muted-foreground"
+    : countdown.isWarning
+      ? "text-destructive"
+      : countdown.isUrgent
+        ? "text-amber-600 dark:text-amber-400"
+        : "text-foreground";
 
   const format = normalizeTournamentFormat(tournament.deck_format);
   // A generated name already says its category, so the chip would repeat the heading.
@@ -312,7 +310,7 @@ export default function LiveRoundClient({
                 aria-live="off"
                 suppressHydrationWarning
               >
-                {countdown.isExpired ? "0:00" : countdown.timeString}
+                {countdown.isExpired && !paused ? "0:00" : countdown.timeString}
               </p>
             )}
           </div>
