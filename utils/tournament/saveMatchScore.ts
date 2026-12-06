@@ -15,6 +15,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getUserSafe } from "../supabase/getUserSafe";
+import { watchSlow } from "../supabase/slowTelemetry";
 import { forfeitMatchWrite, type ForfeitSide } from "../../lib/tournament/dropForfeit";
 
 export type SaveScoreResult =
@@ -79,6 +80,19 @@ export async function saveMatchScore(
     player2Score: number;
     maxScore: number;
   },
+): Promise<SaveScoreResult> {
+  // A save that takes five seconds or more is reported (see slowTelemetry).
+  const done = watchSlow("save.slow");
+  try {
+    return await writeMatchScore(client, args);
+  } finally {
+    done();
+  }
+}
+
+async function writeMatchScore(
+  client: SupabaseClient,
+  args: Parameters<typeof saveMatchScore>[1],
 ): Promise<SaveScoreResult> {
   const { matchId, player1Id, player2Id, player1Score, player2Score, maxScore } =
     args;
