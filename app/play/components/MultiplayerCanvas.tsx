@@ -10550,16 +10550,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           {/* Mill and reserve sprites — deck pile → discard or reserve pile.
               Drawn after the piles and hands so the flight is never covered.
               The opponent's piles are drawn turned 180°, so their sprites are
-              too (a rotated card's origin is its far corner). A milled card
-              flips face up for everyone; a reserved card only for a viewer who
-              may see that reserve — otherwise it stays a card back. */}
+              too (a rotated card's origin is its far corner). Milled and
+              reserved cards both flip face up for everyone: a card reserved
+              from the deck is shown on its way in, even to a viewer who may
+              not look through that reserve afterwards. */}
           {(() => {
             const boxes = millPileBoxRef.current;
             const build = (
               side: 'my' | 'opp',
               mills: typeof activeMills,
               toZone: 'discard' | 'reserve',
-              showFace: boolean,
             ): DealSpriteSpec[] => {
               const deck = boxes[`${side}-deck`];
               const pile = boxes[`${side}-${toZone}`];
@@ -10581,21 +10581,19 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                     : { x: pile.x, y: pile.y, rotation: 0 },
                   cardWidth: pile.w,
                   cardHeight: pile.h,
-                  // The reserve pile shows its cards face up whatever isFlipped
-                  // says (a deck row rests flipped), so the sprite does too.
-                  image: !showFace
-                    ? undefined
-                    : getCardImage(toZone === 'reserve' && card.isFlipped ? { ...card, isFlipped: false } : card),
+                  // A reserved card's row rests flipped (it came off the deck),
+                  // so ask for its face regardless.
+                  image: getCardImage(toZone === 'reserve' && card.isFlipped ? { ...card, isFlipped: false } : card),
                 });
               }
               return sprites;
             };
             return (
               <>
-                <DealLayer sprites={build('my', activeMills, 'discard', true)} onLanded={completeMill} />
-                <DealLayer sprites={build('opp', oppActiveMills, 'discard', true)} onLanded={completeOppMill} />
-                <DealLayer sprites={build('my', activeReserves, 'reserve', canViewMyReserve)} onLanded={completeReserve} />
-                <DealLayer sprites={build('opp', oppActiveReserves, 'reserve', canViewOppReserve)} onLanded={completeOppReserve} />
+                <DealLayer sprites={build('my', activeMills, 'discard')} onLanded={completeMill} />
+                <DealLayer sprites={build('opp', oppActiveMills, 'discard')} onLanded={completeOppMill} />
+                <DealLayer sprites={build('my', activeReserves, 'reserve')} onLanded={completeReserve} />
+                <DealLayer sprites={build('opp', oppActiveReserves, 'reserve')} onLanded={completeOppReserve} />
               </>
             );
           })()}
