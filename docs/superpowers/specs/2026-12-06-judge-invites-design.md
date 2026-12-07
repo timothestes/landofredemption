@@ -1,8 +1,9 @@
 # Judge invites: a link, and optionally email
 
 **Date:** 2026-12-06
-**Status:** Revised after adversary review (A1–A12, B1–B5). Part A (the link) is built on this branch. Part B (email)
-is specified only and waits for Tim.
+**Status:** Revised after adversary review (A1–A12, B1–B5), and again after the PR #822 review: a judge who joins
+by link sees lists only once the event starts, unless the host lets them in. Part A (the link) is built on this
+branch. Part B (email) is specified only and waits for Tim.
 **Branch:** `feat/judge-invites`
 **Builds on:** [2026-12-05-tournament-judges-design.md](2026-12-05-tournament-judges-design.md) (#815, migration 136 live)
 
@@ -81,10 +82,10 @@ Today a host adds a judge by site username only. In production on 2026-12-06, 30
 | Link token storage | `token` (raw) and `token_hash` (sha256 hex) in a default-deny table. | The raw token lets the host copy the link again from any device. A hash alone would allow showing it once and never again. The token guards only rows in this same database, so anyone who can read the table can already read the lists, and hashing it protects nothing. Lookups filter on `token_hash`, so the raw token never appears in a PostgREST URL or in Supabase's API logs. |
 | Does the link die when the event ends? | Yes, for events the host ends. `has_ended` is checked each time it is opened, and ending is final (§3). An event that is never ended keeps its link until the host resets it or turns it off. Judges who already joined keep access, as today. | That bounds how long a bearer link to every list can circulate, for events the host ends. After the end, a late judge is a deliberate choice, and adding them by username still works. |
 | A removed judge opens the link again | Refused: "The host removed you from this event's judges." A host removal writes a row to `tournament_judge_blocks`. Any successful add by username clears it. Leaving on one's own ("Stop judging") writes no block. | A link shared by 20 judges can't be reset every time one is removed. The table copies `tournament_join_blocks` (084), which does the same for players. A block stops that account only; the Remove note tells the host to reset the link if they have it. |
-| Marking link joiners | `tournament_judges.via_link` is true for a row the link created. The panel shows `Joined by link`. Adding the person by username clears it. | The host needs one fact about a link joiner that the joiner can't edit. A username can be changed or emptied through the API, so it identifies nobody for certain. |
+| Marking link joiners | `tournament_judges.via_link` is true for a row the link created. The panel shows `Joined by link`. The host clears it by adding the person by username, or with `Let them see lists now` on their row. | The host needs one fact about a link joiner that the joiner can't edit. A username can be changed or emptied through the API, so it identifies nobody for certain. |
 | A joiner without a username | Asked to choose one on the confirm screen, using the existing `UsernameModal`, before "Become a judge". | The host's row has a name to show in the usual case. It is a convenience, not proof of who joined (see the row above). |
 | A player opens the link | Refused. They're told to ask the host to add them by username, so the host's "Add anyway" warning stays the only way in for a playing judge. If they have no username, the screen offers the username prompt. | The brief's decision. |
-| **A link joiner who later joins as a player** (A1) | **Their access is off while they play.** `tournamentAccess` refuses a judge whose row has `via_link` and who has a `participants` row in the same event. The host turns access back on by adding them by username and choosing "Add anyway", which clears `via_link`. A judge the host added by username who later joins as a player keeps access, as in #815. | Joining by code (`submitToTournament`, `tournament_qr_join`) never looks at judges, so "player first" is the only order the link can refuse. Without this, opening the link and then registering would give a player every opponent's list with no warning to the host. |
+| **What a link joiner can see** (A1, revised after the PR #822 review) | **Lists only once the event has started, and none while they hold a seat in it.** `tournamentAccess` refuses a judge whose row has `via_link` until `has_started`, and refuses one with a `participants` row in the same event before and after the start. The host lets a link judge in sooner with one tap on their row (`Let them see lists now`), or by adding them by username; either clears `via_link` through the same player warning ("Add anyway"). A judge the host chose keeps access before the start and while playing, as in #815. | Lists are handed in as players join, before the start. A seat check alone let a player join by link, read every list during the week, press Stop judging (no block), and register by code before the start, with nothing on the host's panel. Registration closes at the start (§6.3 lists the four places that enforce it), so a link judge who can only read after the start can never read first and register later. |
 | The cap of 20 | Per event, counting judges (and pending email invites, with Part B). The link takes no slot. Checked when the link is opened and when it is accepted. | |
 | Response on the invite page | The event name, and the event id only once the person is the host or a judge. Never the token, an email, a user id or the host's identity. | |
 
@@ -110,10 +111,12 @@ Today a host adds a judge by site username only. In production on 2026-12-06, 30
 **What never sees the token:**
 - Vercel request logs: no path or query carries it.
 - Vercel Analytics and Speed Insights. Their hosted scripts send `location.href`: Analytics as the page view's `o`
-  field, Speed Insights as the `url` of its vitals, captured when the page first loads and sent when it is hidden. So
-  a small client wrapper (`components/VercelInsights.tsx`) mounts both components with the same `beforeSend`, which
-  cuts everything from the first `#`. The cutter (`withoutFragment` in `lib/analytics/withoutFragment.ts`) is a pure
-  function with tests. The root layout swaps its two tags for the wrapper and changes nothing else.
+  field, Speed Insights as each metric's `href` (`metrics[].href`) in a post sent when the tab is hidden or left.
+  Both packages hand that URL to `beforeSend` as `event.url`. So a small client wrapper
+  (`components/VercelInsights.tsx`) mounts both components with a `beforeSend` that cuts everything from the first
+  `#`. The cutter (`withoutFragment` in `lib/analytics/withoutFragment.ts`) is a pure function with tests. The root
+  layout swaps its two tags for the wrapper and changes nothing else. That the hosted Speed Insights script posts the
+  `beforeSend` result as `href` can't be seen in the package, so browser check 11 confirms it on a Vercel deployment.
 - `Referer` headers: browsers never send a fragment in one.
 - The sign-in and sign-up URLs, and `signup_redirect_to`: they hold `/invite/judge` only.
 - Supabase API logs: lookups filter on `token_hash`. The raw token travels only in insert and update bodies and in the
@@ -171,10 +174,10 @@ alter table public.tournament_judge_blocks enable row level security;
 revoke all on public.tournament_judge_blocks from anon, authenticated;
 -- No policies on either table, on purpose.
 
--- True when the invite link made this row. A link judge who also plays in the event
--- gets no access (tournamentAccess) until the host adds them by username and chooses
--- "Add anyway", which sets it back to false. Joining by code never looks at judges,
--- so this is what keeps "open the link, then register" from handing a player every list.
+-- True when the invite link made this row. Such a judge sees lists only once the event
+-- has started, and none while they hold a seat in it (tournamentAccess). Registration
+-- closes at the start, so nobody can read the lists by link and then register. The host
+-- choosing them (by username, or "Let them see lists now") sets it back to false.
 alter table public.tournament_judges add column via_link boolean not null default false;
 ```
 
@@ -185,35 +188,62 @@ A judge who joins by link is an ordinary `tournament_judges` row:
 
 ### 6.3 Access: `lib/tournament/access.ts` (changed)
 
-`tournamentAccess` keeps its signature and its result for everyone except one case. It now wraps a new function in
-the same plain module:
+`tournamentAccess` keeps its signature and its result for everyone except judges who joined by link. It now wraps a
+new function in the same plain module:
 
 ```ts
+export type JudgeRefusal = "playing" | "not_started";
 export async function resolveTournamentAccess(
   tournamentId: unknown,
-): Promise<{ access: TournamentAccess | null; refusedAsPlayer: boolean }>;
+): Promise<{ access: TournamentAccess | null; refused: JudgeRefusal | null }>;
 ```
 
 The host branch is unchanged. The judge branch reads `user_id, accepted_at, via_link`:
-- `via_link` false: access, as today.
-- `via_link` true: one more admin read, `participants` where `tournament_id = T and user_id = caller`, limit 1.
-  - A row: `{ access: null, refusedAsPlayer: true }`.
-  - A read error: no access, as with every other read error.
+- `via_link` false (the host chose them): access, as today, before the start and while playing.
+- `via_link` true: two more admin reads in parallel, `participants` where `tournament_id = T and user_id = caller`
+  (limit 1), and `tournaments.has_started` where `id = T`.
+  - A seat: `{ access: null, refused: "playing" }`, before the start and after it. A seat is checked first because
+    it refuses for good, where the start only makes them wait.
+  - No seat and `has_started` not true: `{ access: null, refused: "not_started" }`.
+  - A read error, or no event row: no access, as with every other read error.
 
-Every caller of `tournamentAccess` therefore refuses a link judge who plays: the judge page, `getSubmissionAction`,
-and the host-only checks (which refused judges already).
+Every caller of `tournamentAccess` therefore refuses a link judge before the start and while they play: the judge
+page, `getSubmissionAction`, and the host-only checks (which refused judges already).
+
+**Why the start gate closes the read-then-register path.** Lists are handed in as players join, before the start.
+With only a seat check, a player could join by link, read every list during the week, press Stop judging (which
+writes no block), and register by code before the start; the host's panel would show nothing. With the start gate a
+link judge reads nothing before the start, and after the start nobody can register. Registration closing at the
+start was checked in the code and in production (read-only, 2026-12-06):
+1. `submitToTournament` (`app/join/actions.ts:196`) returns `started` once `has_started`. Joining and resubmitting
+   both go through it; `updateMySubmissionAction` (:376) and guest join (:280) refuse the same way.
+2. `tournament_qr_join` (084, the only definition in the repo) locks the tournament row and returns `started` when
+   `has_started`. Production's body matches (`pg_proc`); so does `tournament_guest_join`'s.
+3. The resubmit action is `submitToTournament(..., resubmit = true)`, so (1) refuses it.
+4. Only Start writes `has_started`, and only `true` (`app/tracker/tournaments/[id]/page.tsx:603`). The settings form
+   writes only its six editable keys and the event-type plan, neither of which carries `has_started`. No migration,
+   function or trigger in production writes it false or null.
+
+Two more facts it relies on, both from production's policies: only the host can write `participants`
+(`host_can_access_participants`), so a link judge can't insert their own seat around the join actions; and only the
+host can update `tournaments` (`host_can_access_tournaments`). A host who set `has_started` back to false through the
+API could reopen registration; that is the host acting on their own event (§9).
 
 **What that person sees while refused:**
-- **Judge page:** `getJudgeViewAction` uses `resolveTournamentAccess`. When `refusedAsPlayer` is true it returns
-  `{ success: false, error: "playing" }`, and the page shows title `You're playing in this event` and body
+- **Judge page, before the start:** `getJudgeViewAction` returns `{ success: false, error: "not_started" }`. The
+  page shows title `Lists open when the event starts` and body `You joined this event's judges with the invite link,
+  so you'll see its decklists once the host starts it. The host can let you in sooner from their Judges panel.`, with
+  `Check again` and `Back to tournaments`. The page already re-reads when the tab comes back into view.
+- **Judge page, while playing:** `{ success: false, error: "playing" }`. Title `You're playing in this event`, body
   `You joined this event's judges with the invite link and then joined it as a player, so you can't see its
-  decklists. If you should be judging it too, ask the host to add you by your username.` with `Back to tournaments`.
-  Like `not_found`, it replaces any view on screen at the next load.
-- **Judging list:** the event is left off. `listJudgingAction` reads `via_link` with the rows, then
-  `participants` where `user_id = caller` and `tournament_id` is in the link rows' events, and drops those events.
-  It comes back once the host adds them by username.
-- **Host's row:** `@username` · `Joined by link` · amber `Playing, so they can't see lists until you add them by
-  username`. The host types the username and chooses "Add anyway".
+  decklists. If you should be judging it too, ask the host to add you by your username.`, with `Back to
+  tournaments`. Like `not_found`, both replace any view on screen at the next load.
+- **Judging list:** before the start the event is listed, and its status chip reads `Lists open at the start`
+  (`JudgingEvent.listsAtStart`, true only for a link row in an event that hasn't started). With a seat it is left
+  off: `listJudgingAction` reads `via_link` with the rows, then `participants` where `user_id = caller` and
+  `tournament_id` is in the link rows' events, and drops those events. It comes back once the host lets them in.
+- **Host's row** (§6.7): `Joined by link`, then `Sees lists once the event starts` before the start, or amber
+  `Playing, so they can't see lists` with a seat. Both rows carry `Let them see lists now`.
 
 ### 6.4 Host-side actions: `app/tracker/tournaments/judge-actions.ts`
 
@@ -224,13 +254,31 @@ throwing.
 **`listJudgesAction(tournamentId)`** (changed) returns:
 
 ```ts
-{ success: boolean; error?: string; judges: JudgeRow[]; linkToken: string | null; eventEnded: boolean }
+{
+  success: boolean; error?: string; judges: JudgeRow[];
+  linkToken: string | null; eventStarted: boolean; eventEnded: boolean;
+}
 ```
 
-- It reads the link (`tournament_judge_links.token`, `maybeSingle`) and `tournaments.has_ended` **before** the
-  zero-judges early return, so an event with a link and no judges still shows its link.
+- It reads the link (`tournament_judge_links.token`, `maybeSingle`) and `tournaments.has_started, has_ended`
+  **before** the zero-judges early return, so an event with a link and no judges still shows its link.
 - `JudgeRow` gains `viaLink: boolean`.
-- Any read failing returns `load_failed`, with `linkToken: null` and `eventEnded: false`.
+- Any read failing returns `load_failed`, with `linkToken: null`, `eventStarted: false` and `eventEnded: false`.
+
+**`letJudgeInAction(tournamentId, userId, options?: { allowPlayer?: boolean })`** (new):
+`{ success: boolean; error?: string; judge?: JudgeRow }`. The row's `Let them see lists now`.
+- It works by the row's user id, so it also works for a link judge with no username.
+- It reads the judge row for (T, user), their seat in T, and their username. No row: `not_found`.
+- `via_link` true: the same step as adding them by username. A player without `allowPlayer` gets `is_player` with
+  nothing written; otherwise `set via_link = false where tournament_id = T and user_id = X` (failure: `failed`), then
+  their block is cleared.
+- `via_link` already false: success, nothing written.
+- It returns the row with `viaLink: false`, so the panel replaces it in place.
+- Errors: `not_found`, `is_player`, `failed`. A judge, the link judge themselves, or a stranger gets `not_found`, as
+  with every host action.
+
+`addJudgeAction` and `letJudgeInAction` share one private helper for the "clear the link mark after the player
+warning" step.
 
 **`newJudgeLinkAction(tournamentId)`** (new): `{ success: boolean; error?: string; token?: string }`.
 - `has_ended`: `ended`, with no write.
@@ -279,6 +327,7 @@ export interface JudgeInvitePreview {
   eventName: string | null;    // null for dead and signed_out
   tournamentId: string | null; // set only for is_host and already_judge
   hasUsername: boolean;        // the caller's own profile; false when signed out
+  eventStarted: boolean;       // false for dead and signed_out
 }
 
 export function isInviteToken(v: unknown): v is string; // /^[A-Za-z0-9_-]{43}$/
@@ -289,7 +338,8 @@ Both actions run the same resolution. The first check that applies decides:
 1. `!isInviteToken(token)`: `dead`, with no read.
 2. No signed-in user (`auth.getUser()`): `signed_out`, with no read.
 3. Admin read of `tournament_judge_links` by `token_hash = sha256(token)`. A miss: `dead`.
-4. Admin read of `tournaments` (`name, host_id, has_ended`) by the link's `tournament_id`. A miss: `dead`.
+4. Admin read of `tournaments` (`name, host_id, has_started, has_ended`) by the link's `tournament_id`. A miss:
+   `dead`.
 5. `host_id === caller`: `is_host`.
 6. Then, in parallel:
    - the caller's `tournament_judges` row for T;
@@ -380,8 +430,8 @@ router dropping server actions.
 | Reading the token, or waiting on the server | – | `Opening the invite…` (muted) | – |
 | No token, or an invalid fragment | `This invite link is incomplete` | `Open the link again from the message the host sent you. You may need to sign in once more. If you copied the link, make sure you copied all of it.` | – |
 | `signed_out` (from the page, no server call) | `Judge invite` | `Sign in or create an account to open this judge invite.` | `Sign in` (green) → `/sign-in?redirectTo=%2Finvite%2Fjudge`. `Create an account` (outline) → `/sign-up?redirectTo=%2Finvite%2Fjudge`. |
-| `ok`, has a username | `{eventName}` | `You're invited to judge this event. Judges see every player's submitted decklist, its deck check result and the PDF. They can't change anything. The host can remove you at any time.` and below it `The host will see your username.` | `Become a judge` (green; `Joining…`). `Not now` (text): clears the stored token and goes to `/`. |
-| `ok`, no username | `{eventName}` | The same first paragraph, then `Choose a username first, so the host can see who joined.` | `Choose a username` (green) opens `UsernameModal`. On success the button becomes `Become a judge`. `Not now`. |
+| `ok`, has a username | `{eventName}` | `You're invited to judge this event. Judges see every player's submitted decklist, its deck check result and the PDF. They can't change anything. The host can remove you at any time.` Before the start, then `You'll see the lists once the event starts, unless the host lets you in sooner.` Below them, `The host will see your username.` | `Become a judge` (green; `Joining…`). `Not now` (text): clears the stored token and goes to `/`. Before the start, accepting lands on the judge page's waiting state (§6.3). |
+| `ok`, no username | `{eventName}` | The same paragraphs, then `Choose a username first, so the host can see who joined.` | `Choose a username` (green) opens `UsernameModal`. On success the button becomes `Become a judge`. `Not now`. |
 | `already_judge` | `{eventName}` | `You're already a judge for this event.` | `Open the judge view` (green). It calls accept (which stamps), then navigates. |
 | `is_host` | `{eventName}` | `You're the host of this event, so you already see every list.` | `Open the event` → `/tracker/tournaments/{id}`. |
 | `blocked` | `{eventName}` | `The host removed you from this event's judges. Ask them if they want to add you again.` | – |
@@ -409,9 +459,10 @@ Judges
 
 @alice     Also playing                                              Remove
 @bob       Hasn't opened the link yet                                Remove
-@carol     Joined by link                                            Remove
-@dave      Joined by link · Playing, so they can't see lists until   Remove
-           you add them by username
+@carol     Joined by link · Sees lists once the event starts
+                                          Let them see lists now     Remove
+@dave      Joined by link · Playing, so they can't see lists
+                                          Let them see lists now     Remove
 
 Judge page link, only works for judges you've added
 /tracker/tournaments/…/judge                  [ Copy link ]
@@ -421,7 +472,8 @@ Invite link, anyone with it can join
 https://landofredemption.com/invite/judge#k3J…  [ Copy link ]
 Reset link    Turn off
 Send it only to people you want judging. They choose a username if they don't have one, and they're marked
-"Joined by link". It stops working once you end the event.
+"Joined by link". They see lists once the event starts, unless you let them in sooner. It stops working once you
+end the event.
 
 Players who joined with an account are detected as playing. Players who joined without an account, or whose
 names you typed in, are not.
@@ -433,16 +485,19 @@ names you typed in, are not.
 | The existing link's label (changed; decision #14's loud label) | `Judge page link, only works for judges you've added` |
 | Its note (changed) | `The event shows up in their Judging list once they open it.` |
 | Invite link label (decision #14's loud label) | `Invite link, anyone with it can join` |
-| Invite link note (shown whether or not a link exists) | `Send it only to people you want judging. They choose a username if they don't have one, and they're marked "Joined by link". It stops working once you end the event.` |
+| Invite link note (shown whether or not a link exists) | `Send it only to people you want judging. They choose a username if they don't have one, and they're marked "Joined by link". They see lists once the event starts, unless you let them in sooner. It stops working once you end the event.` |
 | No link yet | `Create invite link` (outline; `Creating…`). On failure: `Couldn't create the link. Try again.` |
 | Link exists | The full URL (muted, `truncate`, so it can be selected by hand if the clipboard is refused) and `Copy link` (outline; `Copied` for 2 s). Below them, two text buttons: `Reset link` and `Turn off`. |
 | Reset confirm (`ConfirmationDialog`) | Title `Reset the invite link?`. Description `The current link stops working. Judges who already joined keep their access. Send the new link to anyone who hasn't joined yet.` Confirm `Reset link`, cancel `Cancel`. On failure: `Couldn't reset the link. Try again.` |
 | Turn off confirm (`ConfirmationDialog`) | Title `Turn off the invite link?`. Description `The link stops working. Judges who already joined keep their access.` Confirm `Turn off`, cancel `Cancel`. On failure: `Couldn't turn off the link. Try again.` |
 | `eventEnded` | All invite-link controls are replaced with `The invite link stopped working when the event ended. Add judges by username instead.` |
 | Row marker when `viaLink` (muted) | `Joined by link` |
-| Row marker when `viaLink` and `isPlayer` (amber; replaces `Also playing`) | `Playing, so they can't see lists until you add them by username` |
+| Row marker when `viaLink`, no seat, event not started (muted) | `Sees lists once the event starts` |
+| Row marker when `viaLink` and `isPlayer` (amber; replaces `Also playing`) | `Playing, so they can't see lists`. It states only what is true now. It says nothing about whether they read lists before, which the code can't know about an earlier row of theirs. |
+| Row button when `viaLink` and (`isPlayer` or not started) | `Let them see lists now` (text; `Letting in…`) → `letJudgeInAction`. On failure: `Couldn't let them in. Try again.` It isn't shown for a link judge in a started event with no seat, who already sees the lists. |
+| Its player warning (inline under the row, same words as the username add) | `{@username or "This account"} is playing in this event. As a judge they would see their opponents' lists.` with `Add anyway` (outline) and `Cancel`. |
+| After a let-in, or "Add anyway" by username, on a link joiner | Their row is replaced with the returned one, so it reads as a judge the host added: the link markers and the button go at once. |
 | After a removal, while a working link exists (A10) | `Removed. If they have the invite link, reset it.` |
-| After "Add anyway" on a link joiner | Their row is replaced with the returned one, so `Joined by link` and the amber marker go at once. |
 
 There is still no confirmation on Remove. Adding the person again by username undoes the removal and the block
 together.
@@ -456,8 +511,12 @@ here is acceptable. A host who projects their Settings tab would show the link, 
 |---|---|
 | Host creates the link | The link works for anyone signed in, subject to the checks. |
 | Someone opens it signed out | Sign in or sign up, then back to `/invite/judge` with the token from `localStorage` (same browser, within 24 hours). |
-| Someone joins | A judge row with `accepted_at` set and `via_link` true. The event is on their Judging list, and they land on the judge view. |
-| A link judge then joins as a player | Access is off: the judge page reads "You're playing in this event", the event leaves their Judging list, and the host's row says so. The host adds them by username with Add anyway to turn it back on. |
+| Someone joins before the start | A judge row with `accepted_at` set and `via_link` true. The event is on their Judging list as `Lists open at the start`, and they land on the judge page's waiting state. |
+| The host starts the event | Link judges with no seat see the lists. Registration is now closed, so none of them can take a seat. |
+| Someone joins after the start | The same row; they see the lists at once. |
+| The host lets a link judge in | `via_link` goes false, after the player warning if they play. They see the lists at once, before the start or while playing, as a judge the host added by username does. |
+| A link judge joins as a player (before the start) | No access before or after the start: the judge page reads "You're playing in this event", the event leaves their Judging list, and the host's row says so. The host lets them in (row button or username) with Add anyway to turn it on. |
+| A link judge stops judging, then registers | They were never able to read before the start. Their row is gone, and the link now answers `is_player`. |
 | Host resets the link | The old link is `dead` for everyone who hasn't joined. Joined judges are unaffected, and blocks stay. |
 | Host turns it off | The same, and there is no link until the host creates one. |
 | Host ends the event | The link answers `ended` from then on. Ending is final. |
@@ -698,9 +757,10 @@ A judge never sees an email address:
 ## 8. What stays true, and what changed
 
 - **A judge with access sees and does exactly what #815 allows,** however they joined.
-- **`tournamentAccess` changed in one case only:** a judge whose row has `via_link` and who plays in the event gets
-  no access (§6.3). Hosts, and judges added by username, get exactly the result they got before. #815's whole test
-  net is re-run unchanged. Its host-only regression cases now also run with a link judge as the caller.
+- **`tournamentAccess` changed for link judges only:** a judge whose row has `via_link` gets no access before the
+  event starts, and none while they hold a seat in it (§6.3). Hosts, and judges the host chose (by username or the
+  row's let-in), get exactly the result they got before, including before the start. #815's whole test net is re-run
+  unchanged. Its host-only regression cases now also run with a link judge as the caller.
 - **Every new table is default-deny,** reached only through the admin client, after host proof or token proof.
 - **`requireHost` stays first** in publish, unpublish and the results toggle.
 
@@ -712,23 +772,34 @@ A judge never sees an email address:
   insert after it. The host sees the person back on the next panel load and can remove them again.
 - **A block is per account.** A removed person with the link and a second account can rejoin until the host resets
   it. That's why the panel says so after a removal.
-- **A link judge who plays and has no username** can't be given access back, because "Add anyway" needs a username
-  to type. The host can remove them. A username can only be emptied through the API, not the UI.
-- **Player detection** still goes by account, as in #815 §9. A guest or typed-in player isn't detected, so a link
-  judge who registers a typed-in name, rather than joining with their account, keeps access. The panel's existing
+- **A judge the host chose is trusted, as in #815.** Once the host lets a link judge in before the start, or adds
+  anyone by username, that judge can read the lists and then register before the start; they keep access, and the
+  panel shows `Also playing` afterwards. The start gate covers only judges the host never chose.
+- **Player detection** still goes by account, as in #815 §9. A guest join or a name the host typed in isn't
+  detected. Guest join works only on events that collect no decklists, and only before the start, so it gives a
+  link judge nothing to read first; but a link judge who joined as a guest sees lists after the start. The panel's
   detection note says this.
+- **The host can reopen registration through the API.** `host_can_access_tournaments` lets a host set `has_started`
+  back to false on their own event; no screen does. A link judge could then register after reading. That is the
+  host acting on their own event, who can already add anyone.
 - **A sign-in that ends in another browser** loses the token (§6.1). Open the link again.
 - **A token in `localStorage`** stays on a shared computer for up to 24 hours if the person walks away before
   finishing.
 
 ## 10. Deploy order
 
-Apply **138** before the deploy that ships this code. If the code runs first:
-- `tournamentAccess` asks for `via_link`, a column that doesn't exist yet. Every judge's read fails and is refused
-  (hosts are unaffected).
+Apply **138 before merging**: merging deploys to production. 138 is additive (two new tables and a column with a
+default), and the code on main today reads none of them, so applying it first is safe. If this code runs without
+138:
+- `tournamentAccess` asks for `via_link`, a column that doesn't exist yet. Every judge's read fails and is refused,
+  including #815's judges (hosts are unaffected).
 - `listJudgesAction` returns `load_failed`, so the whole Judges panel shows "Couldn't load judges.".
+- `listJudgingAction` fails, so the Judging list disappears.
 - `/invite/judge` shows "Couldn't open the invite".
 - `removeJudgeAction` fails at the block write and removes nothing.
+
+**The PR's Vercel preview runs against the production database.** Until 138 is applied, every judge flow on the
+preview fails as above. The browser checks (§11.2) therefore need 138 applied first.
 
 **Probes once 138 is applied (read-only):**
 1. `select column_name, data_type, is_nullable, column_default from information_schema.columns where table_schema =
@@ -741,8 +812,11 @@ Apply **138** before the deploy that ships this code. If the code runs first:
    ('tournament_judge_links', 'tournament_judge_blocks')` → both `true`.
 5. `select count(*) from pg_policies where schemaname = 'public' and tablename in ('tournament_judge_links',
    'tournament_judge_blocks')` → 0.
-6. As the `authenticated` role: `set local role authenticated; select * from public.tournament_judge_links;` →
-   permission denied.
+6. `begin; set local role authenticated; select has_table_privilege('public.tournament_judge_links', 'SELECT'),
+   has_table_privilege('public.tournament_judge_blocks', 'SELECT'); rollback;` → `false`, `false`. Then the same with
+   `set local role anon` → `false`, `false`. Never a `select *` on the links table: it would print live tokens.
+7. `select indexname, indexdef from pg_indexes where schemaname = 'public' and tablename = 'tournament_judge_links'`
+   → the primary key on `tournament_id` and a unique index on `token_hash`.
 
 ## 11. Files
 
@@ -761,17 +835,18 @@ Apply **138** before the deploy that ships this code. If the code runs first:
   - `app/tracker/tournaments/__tests__/judgeInvites.test.ts`.
 
 **Changed (Part A):**
-- `lib/tournament/access.ts`: `resolveTournamentAccess` and the `via_link` case (§6.3).
-- `lib/tournament/judges.ts`: `JudgeRow.viaLink`.
+- `lib/tournament/access.ts`: `resolveTournamentAccess`, the start gate and the seat check for `via_link` (§6.3).
+- `lib/tournament/judges.ts`: `JudgeRow.viaLink`, `JudgingEvent.listsAtStart`.
 - `app/tracker/tournaments/judge-actions.ts`:
-  - `getJudgeViewAction` returns `playing`;
-  - `listJudgingAction` leaves out refused events;
-  - `listJudgesAction`;
+  - `getJudgeViewAction` returns `not_started` or `playing`;
+  - `listJudgingAction` marks events waiting for the start and leaves out events where the person plays;
+  - `listJudgesAction` (`linkToken`, `eventStarted`, `eventEnded`);
   - `addJudgeAction` and `removeJudgeAction`;
-  - new: `newJudgeLinkAction` and `turnOffJudgeLinkAction`.
-- `app/tracker/tournaments/[id]/judge/JudgeView.tsx`: the `playing` state.
-- `components/tournament/JudgesPanel.tsx`: the invite link block, the markers, the link labels and three copy
-  changes.
+  - new: `newJudgeLinkAction`, `turnOffJudgeLinkAction` and `letJudgeInAction`.
+- `app/tracker/tournaments/[id]/judge/JudgeView.tsx`: the `waiting` and `playing` states.
+- `components/tournament/JudgingList.tsx`: the `Lists open at the start` chip.
+- `components/tournament/JudgesPanel.tsx`: the invite link block, the markers, `Let them see lists now` with its
+  player warning, the link labels and three copy changes.
 - `app/decklist/my-decks/UsernameModal.tsx`: the optional `description`.
 - `app/layout.tsx`: `<Analytics />` and `<SpeedInsights />` become `<VercelInsights />`.
 - `app/tracker/tournaments/__tests__/_fakeSupabase.ts`: the new tables in its default-deny set.
@@ -848,49 +923,77 @@ the invite test file, and the suite fails if any output contains a token.
   - `addJudgeAction` clears the block, both on a new add and when the person is already a judge (A4);
   - `leaveJudgingAction` writes none;
   - a blocked user is still blocked after a reset (A11).
-- **A1:**
+- **A1, a link judge who plays:**
   - a link judge who then joins as a player: `getJudgeViewAction` returns `playing`; `getSubmissionAction` returns
     `not_found`; `listJudgingAction` leaves the event out; `listJudgesAction` shows `viaLink` and `isPlayer`;
   - a judge added by username who later joins as a player keeps access, as in #815;
   - the host's `addJudgeAction` on that link judge returns `is_player`. With `allowPlayer` it clears `via_link`, and
     access, the Judging list entry and `getSubmissionAction` all come back;
-  - adding a link judge who doesn't play clears `via_link`.
+  - adding a link judge who doesn't play clears `via_link` in this event only.
+- **A1, the start gate (PR #822 review):**
+  - a link judge before the start: `getJudgeViewAction` returns `not_started`, `getSubmissionAction` returns
+    `not_found`, and no submission is read;
+  - after the start: both serve them; accepting after the start gives access at once;
+  - the Judging list shows the event with `listsAtStart` true before the start and false after;
+  - a judge added by username sees lists before the start, as in #815, and their row isn't marked;
+  - **accept, try to read, stop judging, register:** refused at every step, before and after the start; the link
+    then answers `is_player`; no submission is ever read;
+  - accept, register without leaving, then the start: `playing` throughout;
+  - `listJudgesAction` reports `eventStarted`.
+- **`letJudgeInAction`:**
+  - before the start: clears `via_link` by user id in this event only (seeded link rows for T2 and for another
+    link judge of T keep the mark), one write, and the judge sees lists at once;
+  - a link judge who plays: `is_player` with nothing written; with `allowPlayer`, access;
+  - a link judge with no username, playing: the same, which removes the old "can only be removed" limit;
+  - clears that person's block in this event only;
+  - a judge the host already chose: success with nothing changed;
+  - someone who isn't a judge of T (a judge of T2 only, or a stranger): `not_found`, nothing written;
+  - signed out, a stranger, a judge of T, the link judge themselves and another event's host: `not_found`, nothing
+    written, with and without `allowPlayer`;
+  - malformed ids: refused without throwing;
+  - a failed update: `failed`, and the mark stays.
 - **Regression net:** #815's host-only cases run for a judge added by username and for a link judge.
-  `getJudgeViewAction` and `getSubmissionAction` serve a link judge who doesn't play.
+  `getJudgeViewAction` and `getSubmissionAction` serve a link judge who doesn't play in a started event.
 
 **`tournamentAccess.test.ts`:**
-- a link judge with no seat has access;
-- a link judge with a seat in T is refused, while a seat in T2 doesn't count;
-- a failed seat read refuses;
-- a judge added by username with a seat has access;
+- a link judge before the start is refused with `not_started`; another event having started doesn't count;
+- after the start, with no seat, a link judge has access;
+- a seat in T refuses with `playing` before and after the start, while a seat in T2 doesn't count;
+- a failed seat read or event read refuses;
+- a judge added by username with a seat, before the start, has access, and nothing beyond the judge row is read;
 - the host never reads `participants`.
+
+The new filters (the start read's tournament, the let-in seat read's tournament, and `listsAtStart`'s link check)
+were each removed in turn, and tests failed each time.
 
 ### 11.2 Browser checks (owed; they write to production, so not run without Tim's OK)
 
-The only database is production. These need two accounts.
+The only database is production, and 138 must be applied first (§10). These need two accounts.
 
-1. The host creates the link on a phone, copies it, then resets it. The old link shows "This invite doesn't work
+1. **The start gate and the let-in:** a link judge sees the waiting state ("Lists open when the event starts")
+   before the start and the lists after it. On another event, the host's one-tap `Let them see lists now` lets a
+   link judge in before the start.
+2. The host creates the link on a phone, copies it, then resets it. The old link reads "This invite doesn't work
    anymore".
-2. The link opened signed out in a fresh browser:
-   - sign in with a password and land on the confirm screen, with no `#` in the address bar;
-   - repeat with Google;
-   - repeat with a new sign-up confirmed in the same browser.
-3. An account with no username: the confirm screen asks for one. After setting it, Become a judge lands on the judge
-   view, and the host's panel shows `@username · Joined by link`.
-4. A participant opens the link: refused, with the username prompt when they have none.
-5. **A1 in the real flow:**
-   - a link judge then joins by code with a deck, and the judge page shows "You're playing in this event";
-   - the host's row reads "Playing, so they can't see lists…";
-   - Add anyway by username restores access.
-6. The host removes the judge, who opens the link again and sees "The host removed you". Re-adding by username works.
-7. The host ends the event: the link shows `ended`, and the panel replaces its link controls.
-8. **Analytics beacons, in DevTools on `/invite/judge#<token>`:**
-   - the body of the `/_vercel/insights/view` request (field `o`) has no `#`;
-   - after hiding the tab, the Speed Insights vitals post (field `url`) has no `#`.
+3. Signed out in a fresh browser: sign in with a password, then with Google, then a new sign-up confirmed in the same
+   browser. Each lands on the confirm screen with no `#` in the address bar.
+4. On an iPhone: sign up in Safari and confirm from the Gmail app. The Gmail app's browser shows "incomplete" with
+   the "sign in once more" copy, and opening the link again in Safari works.
+5. A bare `#` and a link cut short, on iOS Safari, both show "incomplete".
+6. Two events' links opened in one browser before signing in: the second wins, and the first works when opened
+   again.
+7. No username: the modal, then Become a judge; the host sees `@name · Joined by link`.
+8. A link judge then joins by code: the judge page says "You're playing in this event", the event leaves their
+   Judging list, and Add anyway restores access.
+9. Remove, then reopen the link: "The host removed you". Re-adding by username works.
+10. End the event: the link answers `ended`, and the panel swaps its link controls.
+11. **Analytics beacons carry no `#`.** On a Vercel deployment (localhost loads the debug script, which doesn't post),
+    open `/invite/judge#<token>` with DevTools:
+    - the `/_vercel/insights/view` request body: field `o` has no `#`;
+    - switch tabs or navigate away to trigger the Speed Insights post: `metrics[].href` has no `#`.
 
-   Check the request bodies, not the dashboard.
-9. Safari on a real phone: `replaceState`, the `localStorage` handoff, the clipboard, and the 15-second deadline on a
-   throttled connection.
+    Check the request bodies, not the dashboard.
+12. On a real phone: Copy link, and the 15-second deadline on a throttled connection.
 
 ## 12. Open questions for Tim
 
@@ -914,8 +1017,9 @@ The only database is production. These need two accounts.
 | 5 | A host removal blocks the link for that account | the brief leaned this way | No block, and the panel tells the host to reset the link after a removal. |
 | 6 | A link joiner must have a username | mine | Allow none. The host then sees "Account without a username · Joined by link". |
 | 7 | A player is refused through the link | brief | – |
-| 8 | A link judge who later plays loses access until the host adds them by username with Add anyway | coordinator, A1 option (a) | Refuse joining by code to anyone who judges the event, which changes `tournament_qr_join` and the join page; or accept the gap and let the host see "Joined by link · Also playing". |
-| 9 | A link joiner is marked "Joined by link" until the host adds them by username | coordinator, A1/A7 | Keep the mark forever as a record. |
+| 8 | A link judge sees lists only once the event has started, and none while they hold a seat in it, until the host lets them in (`Let them see lists now`, or by username, both through the Add anyway warning) | coordinator, A1 option (a) plus the PR #822 review's option (i) | Refuse joining by code to anyone who judges the event, which changes `tournament_qr_join` and the join page; or let link judges read before the start and accept that a player can read every list and then register. |
+| 9 | A link joiner is marked "Joined by link" until the host lets them in | coordinator, A1/A7 | Keep the mark forever as a record. |
+| 9a | Before the start, a link judge's event stays on their Judging list, with the chip `Lists open at the start` | mine, on the coordinator's lean | Leave it off until the start, as for a link judge who plays. |
 | 10 | Two links stay in the panel, labelled "Judge page link, only works for judges you've added" and "Invite link, anyone with it can join" | mine, with the coordinator's labels | One link. The invite link already handles someone added but not yet accepted (`already_judge` stamps), so the judge page link could be dropped. |
 | 11 | Part B: email invites built at all | open | See §2. |
 | 12 | Part B: invites expire after 14 days | coordinator, B2 | 7 days, like the Forge invites, or never. |
