@@ -107,7 +107,11 @@ export default function JudgeInvite({ signedIn }: { signedIn: boolean }) {
     } catch {
       // Storage refused (private mode): only a fragment can carry the token.
     }
-    const picked = pickInviteToken(window.location.hash, stored, Date.now());
+    // From href, not location.hash: a bare "#" (a link copied without its token) reads as "" there, and would let
+    // an older stored token stand in for the link just opened.
+    const href = window.location.href;
+    const hashAt = href.indexOf("#");
+    const picked = pickInviteToken(hashAt === -1 ? "" : href.slice(hashAt), stored, Date.now());
     try {
       if (picked.store) localStorage.setItem(INVITE_STORAGE_KEY, picked.store);
       else localStorage.removeItem(INVITE_STORAGE_KEY);
