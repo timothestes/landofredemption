@@ -10,6 +10,8 @@ import { FORMAT_CHIP, STATUS_TONE } from "./eventChips";
 function statusOf(e: JudgingEvent): { kind: "not_started" | "in_progress" | "ended"; label: string } {
   if (e.hasEnded) return { kind: "ended", label: "Ended" };
   if (e.hasStarted) return { kind: "in_progress", label: `Round ${e.currentRound || 1} of ${e.nRounds || "?"}` };
+  // Joined by the invite link: their lists open at the start unless the host lets them in sooner.
+  if (e.listsAtStart) return { kind: "not_started", label: "Lists open at the start" };
   return { kind: "not_started", label: "Not started" };
 }
 

@@ -3,8 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { addJudgeAction, listJudgesAction, removeJudgeAction } from "@/app/tracker/tournaments/judge-actions";
+import ConfirmationDialog from "@/components/ui/confirmation-dialog";
+import {
+  addJudgeAction,
+  letJudgeInAction,
+  listJudgesAction,
+  newJudgeLinkAction,
+  removeJudgeAction,
+  turnOffJudgeLinkAction,
+} from "@/app/tracker/tournaments/judge-actions";
 import type { JudgeRow } from "@/lib/tournament/judges";
+import { judgeInviteUrl } from "@/lib/tournament/judgeInvites";
 
 type Message = { tone: "error" | "warn" | "note"; text: string };
 
@@ -28,8 +37,19 @@ export default function JudgesPanel({ tournamentId }: { tournamentId: string }) 
   const [confirmPlayer, setConfirmPlayer] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [removeFailed, setRemoveFailed] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"page" | "invite" | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The invite link (design 2026-12-06 §6.7).
+  const [linkToken, setLinkToken] = useState<string | null>(null);
+  const [eventStarted, setEventStarted] = useState(false);
+  const [eventEnded, setEventEnded] = useState(false);
+  // "Let them see lists now" on a link judge's row: in flight, failed, or waiting on the player warning.
+  const [letting, setLetting] = useState<string | null>(null);
+  const [letInFailed, setLetInFailed] = useState<string | null>(null);
+  const [confirmLetIn, setConfirmLetIn] = useState<string | null>(null);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [confirmLink, setConfirmLink] = useState<"reset" | "off" | null>(null);
 
   const load = useCallback(async () => {
     setLoadState("loading");
@@ -37,6 +57,9 @@ export default function JudgesPanel({ tournamentId }: { tournamentId: string }) 
       const res = await listJudgesAction(tournamentId);
       if (res.success !== true) throw new Error(res.error);
       setJudges(res.judges);
+      setLinkToken(res.linkToken);
+      setEventStarted(res.eventStarted);
+      setEventEnded(res.eventEnded);
       setLoadState("ready");
     } catch {
       setLoadState("failed");
@@ -60,7 +83,12 @@ export default function JudgesPanel({ tournamentId }: { tournamentId: string }) 
       setConfirmPlayer(null);
       if (res.success === true && res.judge) {
         const judge = res.judge;
-        setJudges((prev) => (prev.some((j) => j.userId === judge.userId) ? prev : [...prev, judge]));
+        // An existing row is replaced: adding a link joiner by name clears their "Joined by link" mark.
+        setJudges((prev) =>
+          prev.some((j) => j.userId === judge.userId)
+            ? prev.map((j) => (j.userId === judge.userId ? judge : j))
+            : [...prev, judge],
+        );
         setUsername("");
         setMessage({ tone: "note", text: "Added. Send them the judge link below." });
       } else if (res.error === "is_player") {
@@ -68,7 +96,7 @@ export default function JudgesPanel({ tournamentId }: { tournamentId: string }) 
       } else if (res.error === "user_not_found") {
         setMessage({
           tone: "error",
-          text: `No account has the username "${typed}". Check the spelling with them. They may need to set a username first: My Decks asks for one when they make a deck public.`,
+          text: `No account has the username "${typed}". Check the spelling with them. If they don't have a username, send them the invite link below.`,
         });
       } else if (res.error === "is_host") {
         setMessage({ tone: "error", text: "That's you. As the host you already see every list." });
@@ -92,6 +120,8 @@ export default function JudgesPanel({ tournamentId }: { tournamentId: string }) 
       const res = await removeJudgeAction(tournamentId, userId);
       if (res.success !== true) throw new Error(res.error);
       setJudges((prev) => prev.filter((j) => j.userId !== userId));
+      // The removal blocks only that account. Anyone they pass the link to can still use it.
+      setMessage(linkToken && !eventEnded ? { tone: "note", text: "Removed. If they have the invite link, reset it." } : null);
     } catch {
       setRemoveFailed(userId);
     } finally {
@@ -99,17 +129,78 @@ export default function JudgesPanel({ tournamentId }: { tournamentId: string }) 
     }
   };
 
-  const judgePath = `/tracker/tournaments/${tournamentId}/judge`;
-  const copyLink = async () => {
+  // The host chooses a link judge from their row, so it works with no username. A player gets the same warning
+  // as adding them by username.
+  const letIn = async (userId: string, allowPlayer: boolean) => {
+    if (letting) return;
+    setLetting(userId);
+    setLetInFailed(null);
+    setConfirmLetIn(null);
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}${judgePath}`);
-      setCopied(true);
-      if (copiedTimer.current) clearTimeout(copiedTimer.current);
-      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
+      const res = await letJudgeInAction(tournamentId, userId, allowPlayer ? { allowPlayer: true } : undefined);
+      if (res.success === true && res.judge) {
+        const judge = res.judge;
+        setJudges((prev) => prev.map((j) => (j.userId === judge.userId ? judge : j)));
+      } else if (res.error === "is_player") {
+        setConfirmLetIn(userId);
+      } else if (res.error === "not_found") {
+        // No longer a judge here: they left, or another tab removed them.
+        setJudges((prev) => prev.filter((j) => j.userId !== userId));
+      } else {
+        throw new Error(res.error);
+      }
     } catch {
-      // Clipboard refused: the path is on screen to copy by hand.
+      setLetInFailed(userId);
+    } finally {
+      setLetting(null);
     }
   };
+
+  const judgePath = `/tracker/tournaments/${tournamentId}/judge`;
+  const copyLink = async (which: "page" | "invite", text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(which);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(null), 2000);
+    } catch {
+      // Clipboard refused: the link is on screen to copy by hand.
+    }
+  };
+
+  // Create and Reset are the same call: a new token, and the old link stops working.
+  const newLink = async (failText: string) => {
+    if (linkBusy) return;
+    setLinkBusy(true);
+    setLinkError(null);
+    try {
+      const res = await newJudgeLinkAction(tournamentId);
+      if (res.success === true && res.token) setLinkToken(res.token);
+      else if (res.error === "ended") setEventEnded(true);
+      else setLinkError(failText);
+    } catch {
+      setLinkError(failText);
+    } finally {
+      setLinkBusy(false);
+    }
+  };
+
+  const turnOffLink = async () => {
+    if (linkBusy) return;
+    setLinkBusy(true);
+    setLinkError(null);
+    try {
+      const res = await turnOffJudgeLinkAction(tournamentId);
+      if (res.success !== true) throw new Error(res.error);
+      setLinkToken(null);
+    } catch {
+      setLinkError("Couldn't turn off the link. Try again.");
+    } finally {
+      setLinkBusy(false);
+    }
+  };
+
+  const inviteUrl = linkToken && typeof window !== "undefined" ? judgeInviteUrl(window.location.origin, linkToken) : null;
 
   return (
     <div className="mx-auto mt-6 w-full max-w-[800px]">
@@ -199,49 +290,205 @@ export default function JudgesPanel({ tournamentId }: { tournamentId: string }) 
           {loadState === "ready" && judges.length === 0 && <p className="text-sm text-muted-foreground">No judges yet.</p>}
           {loadState === "ready" && judges.length > 0 && (
             <ul className="divide-y divide-border/60 border-y border-border/60">
-              {judges.map((j) => (
-                <li key={j.userId} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                  <span className="min-w-0 truncate text-sm font-medium text-foreground">
-                    {j.username ? `@${j.username}` : "Account without a username"}
-                  </span>
-                  {j.isPlayer && <span className="text-xs text-amber-600 dark:text-amber-400">Also playing</span>}
-                  {!j.accepted && <span className="text-xs text-muted-foreground">Hasn&apos;t opened the link yet</span>}
-                  <span className="ml-auto flex items-center gap-2">
-                    {removeFailed === j.userId && (
-                      <span className="text-xs text-destructive">Couldn&apos;t remove. Try again.</span>
+              {judges.map((j) => {
+                // A link judge sees lists only once the event starts, and none while they play (design §6.3).
+                const waiting = j.viaLink && !j.isPlayer && !eventStarted;
+                const canLetIn = j.viaLink && (j.isPlayer || !eventStarted);
+                return (
+                  <li key={j.userId} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                    <span className="min-w-0 truncate text-sm font-medium text-foreground">
+                      {j.username ? `@${j.username}` : "Account without a username"}
+                    </span>
+                    {j.viaLink && <span className="text-xs text-muted-foreground">Joined by link</span>}
+                    {j.isPlayer && (
+                      <span className="text-xs text-amber-600 dark:text-amber-400">
+                        {j.viaLink ? "Playing, so they can't see lists" : "Also playing"}
+                      </span>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => void remove(j.userId)}
-                      disabled={removing !== null}
-                      className="min-h-11 px-2 text-sm text-muted-foreground transition-colors hover:text-destructive disabled:opacity-50"
-                    >
-                      {removing === j.userId ? "Removing…" : "Remove"}
-                    </button>
-                  </span>
-                </li>
-              ))}
+                    {waiting && <span className="text-xs text-muted-foreground">Sees lists once the event starts</span>}
+                    {!j.accepted && <span className="text-xs text-muted-foreground">Hasn&apos;t opened the link yet</span>}
+                    <span className="ml-auto flex items-center gap-2">
+                      {letInFailed === j.userId && (
+                        <span className="text-xs text-destructive">Couldn&apos;t let them in. Try again.</span>
+                      )}
+                      {removeFailed === j.userId && (
+                        <span className="text-xs text-destructive">Couldn&apos;t remove. Try again.</span>
+                      )}
+                      {canLetIn && (
+                        <button
+                          type="button"
+                          onClick={() => void letIn(j.userId, false)}
+                          disabled={letting !== null}
+                          className="min-h-11 px-2 text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+                        >
+                          {letting === j.userId ? "Letting in…" : "Let them see lists now"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void remove(j.userId)}
+                        disabled={removing !== null}
+                        className="min-h-11 px-2 text-sm text-muted-foreground transition-colors hover:text-destructive disabled:opacity-50"
+                      >
+                        {removing === j.userId ? "Removing…" : "Remove"}
+                      </button>
+                    </span>
+                    {confirmLetIn === j.userId && (
+                      <div role="alert" className="w-full space-y-2 pb-1">
+                        <p className="text-sm text-amber-600 dark:text-amber-400">
+                          {j.username ? `@${j.username}` : "This account"} is playing in this event. As a judge they
+                          would see their opponents&apos; lists.
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={letting !== null}
+                            onClick={() => void letIn(j.userId, true)}
+                            className="min-h-11"
+                          >
+                            {letting === j.userId ? "Letting in…" : "Add anyway"}
+                          </Button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmLetIn(null)}
+                            className="min-h-11 px-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
+          )}
+          {/* Under the list rather than in each row, so a row still fits a phone. */}
+          {loadState === "ready" && judges.some((j) => j.viaLink && (j.isPlayer || !eventStarted)) && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Once you let someone in, they keep access if they register to play.
+            </p>
           )}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-sm font-medium text-foreground">Judge link</span>
-          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={judgePath}>
-            {judgePath}
-          </span>
-          <Button type="button" variant="outline" size="sm" onClick={() => void copyLink()} className="min-h-11 sm:min-h-9">
-            {copied ? "Copied" : "Copy link"}
-          </Button>
+        <div className="mt-4">
+          <p className="text-sm font-medium text-foreground">Judge page link, only works for judges you&apos;ve added</p>
+          <div className="mt-1 flex items-center gap-3">
+            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={judgePath}>
+              {judgePath}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void copyLink("page", `${window.location.origin}${judgePath}`)}
+              className="min-h-11 shrink-0 sm:min-h-9"
+            >
+              {copied === "page" ? "Copied" : "Copy link"}
+            </Button>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            The event shows up in their Judging list once they open it.
+          </p>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Send this link to your judges. The event shows up in their Judging list once they open it.
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
+
+        <div className="mt-5">
+          <p className="text-sm font-medium text-foreground">Invite link, anyone with it can join</p>
+          {eventEnded ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              The invite link stopped working when the event ended. Add judges by username instead.
+            </p>
+          ) : (
+            <>
+              {loadState === "ready" && inviteUrl && (
+                <>
+                  <div className="mt-1 flex items-center gap-3">
+                    <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={inviteUrl}>
+                      {inviteUrl}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void copyLink("invite", inviteUrl)}
+                      className="min-h-11 shrink-0 sm:min-h-9"
+                    >
+                      {copied === "invite" ? "Copied" : "Copy link"}
+                    </Button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={linkBusy}
+                      onClick={() => setConfirmLink("reset")}
+                      className="min-h-11 pr-2 text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+                    >
+                      Reset link
+                    </button>
+                    <button
+                      type="button"
+                      disabled={linkBusy}
+                      onClick={() => setConfirmLink("off")}
+                      className="min-h-11 px-2 text-sm text-muted-foreground transition-colors hover:text-destructive disabled:opacity-50"
+                    >
+                      Turn off
+                    </button>
+                  </div>
+                </>
+              )}
+              {loadState === "ready" && !linkToken && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={linkBusy}
+                  onClick={() => void newLink("Couldn't create the link. Try again.")}
+                  className="mt-2 min-h-11 sm:min-h-9"
+                >
+                  {linkBusy ? "Creating…" : "Create invite link"}
+                </Button>
+              )}
+              <p className="mt-1 text-xs text-muted-foreground">
+                Send it only to people you want judging. They choose a username if they don&apos;t have one, and
+                they&apos;re marked &ldquo;Joined by link&rdquo;. If you don&apos;t recognise someone marked that way,
+                remove them and reset the link. They see lists once the event starts, unless you let them in sooner.
+                It stops working once you end the event.
+              </p>
+            </>
+          )}
+          {linkError && (
+            <p role="alert" className="mt-1 text-sm text-destructive">
+              {linkError}
+            </p>
+          )}
+        </div>
+
+        <p className="mt-4 text-xs text-muted-foreground">
           Players who joined with an account are detected as playing. Players who joined without an account, or
           whose names you typed in, are not.
         </p>
       </section>
+
+      <ConfirmationDialog
+        open={confirmLink === "reset"}
+        onOpenChange={(open) => !open && setConfirmLink(null)}
+        onConfirm={() => void newLink("Couldn't reset the link. Try again.")}
+        variant="warning"
+        title="Reset the invite link?"
+        description="The current link stops working. Judges who already joined keep their access. Send the new link to anyone who hasn't joined yet."
+        confirmLabel="Reset link"
+      />
+      <ConfirmationDialog
+        open={confirmLink === "off"}
+        onOpenChange={(open) => !open && setConfirmLink(null)}
+        onConfirm={() => void turnOffLink()}
+        variant="warning"
+        title="Turn off the invite link?"
+        description="The link stops working. Judges who already joined keep their access."
+        confirmLabel="Turn off"
+      />
     </div>
   );
 }

@@ -35,6 +35,11 @@ export interface JudgeRow {
   isPlayer: boolean;
   /** Has opened the judge link. */
   accepted: boolean;
+  /**
+   * Joined through the invite link and not chosen by the host since. Such a judge sees lists only once the event
+   * has started, and none while they play.
+   */
+  viaLink: boolean;
 }
 
 /** One event on a judge's Judging list. */
@@ -47,6 +52,8 @@ export interface JudgingEvent {
   hasEnded: boolean;
   currentRound: number | null;
   nRounds: number | null;
+  /** A judge who joined by link and isn't let in yet: the lists open when the event starts. */
+  listsAtStart: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
