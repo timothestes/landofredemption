@@ -1,8 +1,10 @@
 "use client";
 
+import type { MutableRefObject } from "react";
 import Link from "next/link";
 import { Camera } from "lucide-react";
 import DeckPhotoReader from "../scan/components/DeckPhotoReader";
+import type { TrayJumps } from "../scan/components/DeckTray";
 import HandoffBar from "../scan/components/HandoffBar";
 import PhotoSteps from "../scan/components/PhotoSteps";
 import { DECK_COPY } from "../scan/copy";
@@ -16,6 +18,8 @@ interface Props {
   /** False while another source is showing: the reader stays mounted so a read in flight is not lost. */
   active: boolean;
   onChange: (state: DeckTrayState) => void;
+  /** Filled with the tray's jumps, so the page's own Generate confirm can open the Lost Soul picker. */
+  jumps?: MutableRefObject<TrayJumps | null>;
 }
 
 /**
@@ -23,7 +27,7 @@ interface Props {
  * under the tray (the page's own Generate button is the primary hand-off). Signed out, a sign-in prompt:
  * every read is a paid call behind per-user limits.
  */
-export default function PhotoSource({ userId, active, onChange }: Props) {
+export default function PhotoSource({ userId, active, onChange, jumps }: Props) {
   if (userId === null) {
     return (
       <div className="rounded-md bg-card p-6 text-center">
@@ -54,7 +58,10 @@ export default function PhotoSource({ userId, active, onChange }: Props) {
       signInHref={`/sign-in?redirectTo=${RETURN_TO}`}
       trayClassName="-mx-5 sm:mx-0"
       intro={<PhotoSteps then="generate below" />}
-      footer={ctx => <HandoffBar {...ctx} variant="builderOnly" />}
+      footer={ctx => {
+        if (jumps) jumps.current = ctx.jumps;
+        return <HandoffBar {...ctx} variant="builderOnly" />;
+      }}
     />
   );
 }

@@ -1,3 +1,4 @@
+import { findCard } from '@/lib/cards/lookup';
 import { osa, type MatchResult } from './match';
 import type { Box, DeckGroup, DeckOutput, DeckRead } from './deckSchema';
 import type { ScanDetection } from './schema';
@@ -85,7 +86,8 @@ const hasAbility = (id: ScanIdentity) => id.cards.some(c => c.specialAbility.tri
 export function classifyDeckRead(read: DeckRead, m: MatchResult): DeckClass {
   if (read.title == null) return { kind: 'unread', key: null };
   if (m.printingReason === 'reference_missing' || (normalizeTitle(read.title).startsWith('lost soul') && m.status === 'not_found')) return { kind: 'lost_soul', key: null };
-  if (m.printingReason === 'identity_ambiguous') {
+  // Tied cards of one name, or tied Lost Souls of one verse ("Foreigner" and "Orphans" share Jeremiah 22:3).
+  if (m.printingReason === 'identity_ambiguous' || m.printingReason === 'reference_ambiguous') {
     const cands = m.identityCandidates!;
     const legal = cands.filter(k => getScanIndex().identities.get(k)!.cards.some(rotation));
     // Decks are built for Limited first: one legal card among the tied ones is the answer, and with several the question is only among those.
@@ -93,7 +95,6 @@ export function classifyDeckRead(read: DeckRead, m: MatchResult): DeckClass {
     const among = legal.length > 1 ? legal : cands;
     return { kind: 'which', key: deckPrinting(among[0]), identityCandidates: among };
   }
-  if (m.printingReason === 'reference_ambiguous') return { kind: 'matched', key: deckPrinting(m.identityCandidates![0]) };
   if (m.status === 'not_found' || !m.identityKey) {
     const near = legalNear(read.title ?? '');
     return { kind: 'not_found', key: null, ...(near.length > 0 && { near }) };
@@ -116,6 +117,27 @@ export function classifyDeckRead(read: DeckRead, m: MatchResult): DeckClass {
   // The matcher's pick is not legal and exactly one card of its name is: that one.
   const key = legal?.length === 1 && !chosenLegal ? deckPrinting(legal[0].key) : deckPrinting(m.identityKey, m.chosen?.key);
   return { kind: m.nameReason === 'fuzzy' && read.confidence === 'low' ? 'read_as' : 'matched', key };
+}
+
+/** This many cards with no printing in the Limited pool and a Type 1 deck was not built for Limited. */
+export const UNLIMITED_MIN = 3;
+
+/**
+ * The format a deck read from a photo is saved under. Type 1 means Limited to the deck check, so a deck of old
+ * cards opened with every one of them flagged. The two Unlimited decks read by December 2026 held 8 and 15 cards
+ * with no Limited printing; every other deck held 0 or 1. Type 2 has no Unlimited and is left alone.
+ */
+export function scanDeckFormat(
+  format: 'Type 1' | 'Type 2',
+  rows: { card_name: string; card_set: string; card_img_file: string; quantity: number }[],
+): 'Type 1' | 'Type 2' | 'Unlimited' {
+  if (format !== 'Type 1') return format;
+  let outside = 0;
+  for (const r of rows) {
+    const card = findCard(r.card_name, r.card_set, r.card_img_file);
+    if (card && !getScanIndex().identityOf(card).cards.some(rotation)) outside += r.quantity;
+  }
+  return outside >= UNLIMITED_MIN ? 'Unlimited' : 'Type 1';
 }
 
 /** One deck-photo read, matched and classified: the row the review screen shows. */

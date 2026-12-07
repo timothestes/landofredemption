@@ -10,6 +10,7 @@ import { findCard } from "@/lib/cards/lookup";
 import { FORMAT_IDS, type FormatId } from "@/lib/formats";
 import { getSupabaseAdmin } from "@/lib/pricing/supabase-admin";
 import { isKnownCardKey } from "@/lib/scan/cardKeys";
+import { scanDeckFormat } from "@/lib/scan/deckClassify";
 import { cleanOutcomes, validateHandoff } from "./scan/lib/validateHandoff";
 import { forceMainOnly } from "./scan/lib/forceMainOnly";
 import type { DeckOutcome, SaveRow } from "./scan/lib/handoff";
@@ -2342,7 +2343,9 @@ export async function createDeckFromScanAction(input: {
       return { ok: false, code: "illegal", issues: result.issues };
   }
 
-  const saved = await saveDeckAction({ name: payload.name, format: eventFormat ?? payload.format, cards });
+  // With no event to enter, a deck of old cards is an Unlimited deck, not a Limited one full of illegal cards.
+  const format = eventFormat ?? scanDeckFormat(payload.format, cards);
+  const saved = await saveDeckAction({ name: payload.name, format, cards });
   if (!saved.success || !saved.deckId) return { ok: false, code: "save_failed" };
 
   await writeScanOutcomes(user.id, payload.outcomesByScanId);

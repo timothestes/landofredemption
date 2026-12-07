@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DECK_COPY, deckDoneLine, lostSoulRowLines, SMALL_PHOTO_EDGE } from '../copy';
+import { DECK_COPY, deckDoneLine, leftOutLines, lostSoulRowLines, SMALL_PHOTO_EDGE } from '../copy';
 
 const SPEC: Record<string, string> = {
   pageTitle: 'Deck from photo',
@@ -70,6 +70,13 @@ const SPEC: Record<string, string> = {
   whichCard: 'Which card?',
   totals: 'Main {m} · Reserve {r} · {ls} Lost Souls to pick · {u} unread',
   leftOut: '{n} cards left out',
+  leftOutOther: '{n} other cards left out',
+  leftOutOtherOne: '1 other card left out',
+  lostSoulsNotPicked: '{n} Lost Souls not picked',
+  lostSoulsNotPickedOne: '1 Lost Soul not picked',
+  pickLostSouls: 'Pick Lost Souls',
+  generateAnyway: 'Generate anyway',
+  openAnyway: 'Open anyway',
   openConfirm: 'Open with {n} cards?',
   open: 'Open in deck builder',
   copy: 'Copy as text',
@@ -103,6 +110,22 @@ describe('lostSoulRowLines', () => {
   it('stops asking once the player says that is all, and still flags the difference', () => {
     expect(lostSoulRowLines(6, 7, true)).toEqual({ title: '6 Lost Souls picked', sub: 'Photo showed 7', todo: true });
     expect(lostSoulRowLines(0, 7, true)).toEqual({ title: 'No Lost Souls picked', sub: 'Photo showed 7', todo: true });
+  });
+});
+
+// "8 cards left out" did not say they were the deck's Lost Souls: a player made the same PDF three times without them.
+describe('leftOutLines', () => {
+  it('names the Lost Souls nobody picked', () => {
+    expect(leftOutLines(0, 8)).toEqual({ souls: '8 Lost Souls not picked', other: null });
+    expect(leftOutLines(0, 1)).toEqual({ souls: '1 Lost Soul not picked', other: null });
+  });
+  it('counts the other rows apart from them', () => {
+    expect(leftOutLines(2, 8)).toEqual({ souls: '8 Lost Souls not picked', other: '2 other cards left out' });
+    expect(leftOutLines(1, 8).other).toBe('1 other card left out');
+  });
+  it('keeps the old line when no Lost Soul is short', () => {
+    expect(leftOutLines(3, 0)).toEqual({ souls: null, other: '3 cards left out' });
+    expect(leftOutLines(0, 0)).toEqual({ souls: null, other: null });
   });
 });
 
