@@ -87,8 +87,33 @@ function testamentOk(c, t) {
 // "Good Gold" (RR2) is one brigade: good/evil are not brigade words.
 const brigadeWords = (b) => new Set(b.toLowerCase().replace(/pale green/g, 'palegreen').split(/[^a-z]+/).filter((w) => w && w !== 'good' && w !== 'evil'));
 const brigadeSet = (c) => brigadeWords(c.brigade);
-// A two-sided card is stored as "Purple (Clay)": one entry per side.
-const sideBrigades = (c) => { const s = c.brigade.match(/^([^()]+)\(([^()]+)\)\s*$/); return (s ? [s[1], s[2]] : [c.brigade]).map(brigadeWords); };
+const GOOD_BRIGADES = new Set(['blue', 'clay', 'gold', 'green', 'purple', 'red', 'silver', 'teal', 'white']);
+const EVIL_BRIGADES = new Set(['black', 'brown', 'crimson', 'gold', 'gray', 'orange', 'palegreen']);
+// One entry per side, in the order of the type halves. A two-sided card is
+// stored as "Purple (Clay)". A Hero/Evil Character stored with no sides
+// ("Purple/Brown") has its good brigades on the Hero and its evil ones on the
+// Evil Character; Gold goes to the side with no other brigade, else it is good
+// when listed first and evil when listed last.
+function sideBrigades(c) {
+  const s = c.brigade.match(/^([^()]+)\(([^()]+)\)\s*$/);
+  if (s) return [s[1], s[2]].map(brigadeWords);
+  const all = brigadeWords(c.brigade);
+  const halves = c.type.split('/').map((h) => h.trim());
+  if (halves.length !== 2 || !halves.includes('Hero') || !halves.includes('Evil Character')) return [all];
+  const words = [...all];
+  if (!words.every((w) => GOOD_BRIGADES.has(w) || EVIL_BRIGADES.has(w))) return [all];
+  const good = words.filter((w) => w !== 'gold' && GOOD_BRIGADES.has(w));
+  const evil = words.filter((w) => w !== 'gold' && EVIL_BRIGADES.has(w));
+  if (all.has('gold')) {
+    if (!good.length) good.push('gold');
+    else if (!evil.length) evil.push('gold');
+    else if (words[0] === 'gold') good.push('gold');
+    else if (words[words.length - 1] === 'gold') evil.push('gold');
+    else return [all];
+  }
+  if (!good.length || !evil.length) return [all];
+  return halves.map((h) => new Set(h === 'Hero' ? good : evil));
+}
 // Optionally plural, never possessive ("Herod's Guard" is not a Herod).
 const wordRe = (w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:s|es)?\\b(?![’'])`, 'i');
 const halfAligns = (c, h) => (h === 'Hero' || h === 'GE' ? ['good'] : h === 'Evil Character' || h === 'EE' ? ['evil'] : dualDominant(c, [h]) ? ['good', 'evil'] : [c.alignment.toLowerCase()]);

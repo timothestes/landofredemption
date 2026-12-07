@@ -558,6 +558,59 @@ describe('matchesDeckCard rules', () => {
     expect(matchesDeckCard({ cardName: matthew.name, type: matthew.type, brigade: matthew.brigade, reference: matthew.reference, alignment: matthew.alignment, identifier: matthew.identifier }, match)).toBe(true);
   });
 
+  it('a Hero/Evil Character with no sides marked has its good brigades on the Hero and its evil ones on the Evil Character', () => {
+    const dual = (brigade: string) => ({ type: 'Hero/Evil Character', alignment: 'Neutral', brigade });
+    const hero: DeckCardMatch = { types: ['Hero'], singleBrigade: true };
+    const evil: DeckCardMatch = { types: ['Evil Character'], singleBrigade: true };
+    // King Saul: a purple Hero and a brown Evil Character.
+    expect(fits(dual('Purple/Brown'), hero)).toBe(true);
+    expect(fits(dual('Purple/Brown'), evil)).toBe(true);
+    // Amaziah: a purple/red Hero and a brown Evil Character.
+    expect(fits(dual('Purple/Red/Brown'), hero)).toBe(false);
+    expect(fits(dual('Purple/Red/Brown'), evil)).toBe(true);
+    // Judas: a purple Hero, and a crimson/orange Evil Character who is no single-brigade orange demon.
+    expect(fits(dual('Purple/Crimson/Orange'), hero)).toBe(true);
+    expect(fits(dual('Purple/Crimson/Orange'), { ...evil, brigades: ['Orange'] })).toBe(false);
+    expect(fits(dual('Purple/Crimson/Orange'), { ...evil, brigades: ['Purple'] })).toBe(false);
+    expect(fits(dual('Multi'), hero)).toBe(false);
+    // Only a card that is a Hero and an Evil Character: two good brigades on a Hero stay two.
+    expect(fits({ type: 'Hero', alignment: 'Good', brigade: 'Purple/Clay' }, hero)).toBe(false);
+    expect(fits({ type: 'GE/EE', alignment: 'Neutral', brigade: 'Green/Crimson' }, { types: ['Enhancement'], singleBrigade: true })).toBe(false);
+  });
+
+  it('Gold goes to the side with no other brigade, else good when listed first and evil when listed last', () => {
+    const dual = (brigade: string) => ({ type: 'Hero/Evil Character', alignment: 'Neutral', brigade });
+    const hero: DeckCardMatch = { types: ['Hero'], singleBrigade: true };
+    const evil: DeckCardMatch = { types: ['Evil Character'], singleBrigade: true };
+    // Zaccheus: a gold Hero and a crimson Evil Character.
+    expect(fits(dual('Gold/Crimson'), { ...hero, brigades: ['Gold'] })).toBe(true);
+    expect(fits(dual('Gold/Crimson'), { ...evil, brigades: ['Gold'] })).toBe(false);
+    // Pharaoh's Daughter: a purple/white Hero and a gold Evil Character.
+    expect(fits(dual('Purple/White/Gold'), hero)).toBe(false);
+    expect(fits(dual('Purple/White/Gold'), { ...evil, brigades: ['Gold'] })).toBe(true);
+    // The Centurions: a gold/red Hero and a gray Evil Character.
+    expect(fits(dual('Gold/Red/Gray'), hero)).toBe(false);
+    expect(fits(dual('Gold/Red/Gray'), evil)).toBe(true);
+    // Slaves in Egypt: a white Hero and a brown/gold Evil Character.
+    expect(fits(dual('White/Brown/Gold'), hero)).toBe(true);
+    expect(fits(dual('White/Brown/Gold'), evil)).toBe(false);
+    // Gold in the middle could be either side, so neither side is read as single.
+    expect(fits(dual('White/Gold/Brown'), hero)).toBe(false);
+    expect(fits(dual('White/Gold/Brown'), evil)).toBe(false);
+  });
+
+  it('Life Through Christ finds the Hero side of Zaccheus, Judas and Nicodemus, not of a Centurion', () => {
+    const { match } = getAbilitiesForCard('Life Through Christ').find(a => a.type === 'search_deck') as SearchDeck;
+    const found = (name: string) => {
+      const c = CARDS.find(card => card.name === name)!;
+      return matchesDeckCard({ cardName: c.name, type: c.type, brigade: c.brigade, reference: c.reference, alignment: c.alignment, identifier: c.identifier }, match);
+    };
+    expect(found('Zaccheus, the Repentant / Zaccheus, Tax Collector (GoC)')).toBe(true);
+    expect(found('Judas Iscariot / Judas, the Betrayer (GoC)')).toBe(true);
+    expect(found('Nicodemus, the Seeker / Nicodemus, the Teacher (2022 - National)')).toBe(true);
+    expect(found('The Centurion at Capernaum / Roman Centurion (GoC)')).toBe(false);
+  });
+
   it('ignores "Holds …" notes, reads curly apostrophes, skips "of the" in names', () => {
     expect(fits({ type: 'Fortress', identifier: 'Holds a Heavenly Temple Artifact' }, { traits: ['heavenly temple'] })).toBe(false);
     expect(fits({ identifier: 'Solomon’s Temple Priest' }, { traits: ["solomon's temple", 'priest'] })).toBe(true);
