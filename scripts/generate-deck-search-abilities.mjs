@@ -85,7 +85,10 @@ function testamentOk(c, t) {
   return refs(c.reference).some((r) => BOOKS.includes(r.book) && (NT.has(r.book) ? 'NT' : 'OT') === t);
 }
 // "Good Gold" (RR2) is one brigade: good/evil are not brigade words.
-const brigadeSet = (c) => new Set(c.brigade.toLowerCase().replace(/pale green/g, 'palegreen').split(/[^a-z]+/).filter((w) => w && w !== 'good' && w !== 'evil'));
+const brigadeWords = (b) => new Set(b.toLowerCase().replace(/pale green/g, 'palegreen').split(/[^a-z]+/).filter((w) => w && w !== 'good' && w !== 'evil'));
+const brigadeSet = (c) => brigadeWords(c.brigade);
+// A two-sided card is stored as "Purple (Clay)": one entry per side.
+const sideBrigades = (c) => { const s = c.brigade.match(/^([^()]+)\(([^()]+)\)\s*$/); return (s ? [s[1], s[2]] : [c.brigade]).map(brigadeWords); };
 // Optionally plural, never possessive ("Herod's Guard" is not a Herod).
 const wordRe = (w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:s|es)?\\b(?![’'])`, 'i');
 const halfAligns = (c, h) => (h === 'Hero' || h === 'GE' ? ['good'] : h === 'Evil Character' || h === 'EE' ? ['evil'] : dualDominant(c, [h]) ? ['good', 'evil'] : [c.alignment.toLowerCase()]);
@@ -122,8 +125,24 @@ function matchOne(c, m) {
     if (!rs.length) return false;
     if (m.chapters && !rs.some((r) => r.ch >= m.chapters[0] && r.ch <= m.chapters[1])) return false;
   }
-  if (m.brigades) { const s = brigadeSet(c); if (!m.brigades.some((b) => s.has(b.toLowerCase().replace(' ', '')))) return false; }
-  if (m.singleBrigade) { const s = brigadeSet(c); if (s.size !== 1 || s.has('multi')) return false; }
+  const wanted = m.brigades?.map((b) => b.toLowerCase().replace(' ', ''));
+  if (wanted) { const s = brigadeSet(c); if (!wanted.some((b) => s.has(b))) return false; }
+  // REG: a dual icon card ("Purple (Clay)", one brigade a side) is single-brigade
+  // if the targeted identity has one brigade. That identity must be the brigade
+  // asked for and, when the card lists a type per side, the type and alignment.
+  if (m.singleBrigade) {
+    const sides = sideBrigades(c);
+    const halves = c.type.split('/');
+    const perSide = sides.length > 1 && sides.length === halves.length;
+    const single = sides.some((s, i) => {
+      if (s.size !== 1 || s.has('multi') || (wanted && !wanted.some((b) => s.has(b)))) return false;
+      if (!perSide) return true;
+      const half = { type: halves[i] };
+      return (!m.types || m.types.some((t) => typeOk(half, t)))
+        && (!m.alignments || typeParts(half).some((h) => halfAligns(c, h).some((a) => m.alignments.includes(a))));
+    });
+    if (!single) return false;
+  }
   if (m.cardClass && !c.class.split(/[,/]/).map((s) => s.trim()).includes(m.cardClass)) return false;
   if (m.traits && !m.traits.every((t) => wordRe(t).test(identText(c)) || nameHasTrait(c.name, t))) return false;
   if (m.unique && /\bgeneric\b/i.test(c.identifier)) return false;

@@ -1051,6 +1051,16 @@ function brigadeWords(brigade: string): Set<string> {
   return new Set(brigade.toLowerCase().replace(/pale green/g, 'palegreen').split(/[^a-z]+/).filter((w) => w && w !== 'good' && w !== 'evil'));
 }
 
+/**
+ * The brigades of each side of a card. A two-sided card is stored as
+ * "Purple (Clay)": purple on one side, clay on the other. Any other card has
+ * one side.
+ */
+function sideBrigades(brigade: string): Set<string>[] {
+  const sides = brigade.match(/^([^()]+)\(([^()]+)\)\s*$/);
+  return (sides ? [sides[1], sides[2]] : [brigade]).map(brigadeWords);
+}
+
 /** The word, optionally plural — but not possessive: "Herod's Guard" is not a Herod. */
 function wordPattern(word: string): RegExp {
   return new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:s|es)?\\b(?![’'])`, 'i');
@@ -1120,13 +1130,27 @@ function fitsDeckCardMatch(c: DeckCardFields, m: DeckCardMatch): boolean {
     if (!refs.length) return false;
     if (m.chapters && !refs.some((r) => r.chapter >= m.chapters![0] && r.chapter <= m.chapters![1])) return false;
   }
-  if (m.brigades) {
+  const wanted = m.brigades?.map((b) => b.toLowerCase().replace(/\s+/g, ''));
+  if (wanted) {
     const words = brigadeWords(c.brigade ?? '');
-    if (!m.brigades.some((b) => words.has(b.toLowerCase().replace(/\s+/g, '')))) return false;
+    if (!wanted.some((b) => words.has(b))) return false;
   }
   if (m.singleBrigade) {
-    const words = brigadeWords(c.brigade ?? '');
-    if (words.size !== 1 || words.has('multi')) return false;
+    // REG: a dual icon card is single-brigade if the targeted identity has one
+    // brigade. That identity must also be the brigade asked for, and — when
+    // the card lists a type per side ("GE/EE", "Green/Purple (Pale Green)") —
+    // the type and alignment asked for: Abandoned's good half is not single.
+    const sides = sideBrigades(c.brigade ?? '');
+    const halves = (c.type ?? c.cardType ?? '').split('/');
+    const perSide = sides.length > 1 && sides.length === halves.length;
+    const single = sides.some((words, i) => {
+      if (words.size !== 1 || words.has('multi') || (wanted && !wanted.some((b) => words.has(b)))) return false;
+      if (!perSide) return true;
+      const half = typeParts({ type: halves[i] });
+      return (!m.types || m.types.some((t) => isDeckCardType(half, t)))
+        && (!m.alignments || half.some((h) => halfAlignments(c, h).some((a) => (m.alignments as string[]).includes(a))));
+    });
+    if (!single) return false;
   }
   if (m.cardClass) {
     // Multiplayer only carries class for Forge cards; read the rest from the index.

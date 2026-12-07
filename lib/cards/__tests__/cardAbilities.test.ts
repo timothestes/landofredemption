@@ -528,6 +528,36 @@ describe('matchesDeckCard rules', () => {
     expect(fits({ brigade: 'Multi' }, { singleBrigade: true })).toBe(false);
   });
 
+  it('a two-sided card is single brigade when one side has one brigade', () => {
+    // "Purple (Clay)": purple on top, clay on the bottom (Matthew the Publican).
+    expect(fits({ brigade: 'Purple (Clay)' }, { singleBrigade: true })).toBe(true);
+    expect(fits({ brigade: 'Gold (Gold/Red)' }, { singleBrigade: true })).toBe(true);
+    expect(fits({ brigade: 'Purple/Red (Purple/Red)' }, { singleBrigade: true })).toBe(false);
+    expect(fits({ brigade: 'Blue/Green (Multi)' }, { singleBrigade: true })).toBe(false);
+    // The single side must be the brigade asked for: a Seal is not single-brigade orange.
+    expect(fits({ brigade: 'Silver (Orange/Pale Green)' }, { brigades: ['Orange'], singleBrigade: true })).toBe(false);
+    expect(fits({ brigade: 'Silver (Orange/Pale Green)' }, { brigades: ['Silver'], singleBrigade: true })).toBe(true);
+  });
+
+  it('on a card with a type per side, the single-brigade side must be the type asked for', () => {
+    // Abandoned: a green/purple good Enhancement and a pale green evil one.
+    const abandoned = { type: 'GE/EE', alignment: 'Neutral', brigade: 'Green/Purple (Pale Green)' };
+    expect(fits(abandoned, { types: ['Enhancement'], alignments: ['good'], singleBrigade: true })).toBe(false);
+    expect(fits(abandoned, { types: ['Enhancement'], alignments: ['evil'], singleBrigade: true })).toBe(true);
+    // A Seal: a silver good Enhancement and a two-brigade Evil Character.
+    const seal = { type: 'GE/Evil Character', alignment: 'Neutral', brigade: 'Silver (Crimson/Gray)' };
+    expect(fits(seal, { types: ['Evil Character'], singleBrigade: true })).toBe(false);
+    expect(fits(seal, { types: ['Enhancement'], alignments: ['good'], singleBrigade: true })).toBe(true);
+    // Joab, the General: a purple Hero and a brown Evil Character.
+    expect(fits({ type: 'Hero/Evil Character', alignment: 'Neutral', brigade: 'Purple (Brown)' }, { types: ['Hero'], singleBrigade: true })).toBe(true);
+  });
+
+  it('Life Through Christ finds Matthew the Publican', () => {
+    const matthew = CARDS.find(c => c.name === 'Matthew the Publican / Matthew (Levi) (GoC)')!;
+    const { match } = getAbilitiesForCard('Life Through Christ').find(a => a.type === 'search_deck') as SearchDeck;
+    expect(matchesDeckCard({ cardName: matthew.name, type: matthew.type, brigade: matthew.brigade, reference: matthew.reference, alignment: matthew.alignment, identifier: matthew.identifier }, match)).toBe(true);
+  });
+
   it('ignores "Holds …" notes, reads curly apostrophes, skips "of the" in names', () => {
     expect(fits({ type: 'Fortress', identifier: 'Holds a Heavenly Temple Artifact' }, { traits: ['heavenly temple'] })).toBe(false);
     expect(fits({ identifier: 'Solomon’s Temple Priest' }, { traits: ["solomon's temple", 'priest'] })).toBe(true);
