@@ -38,7 +38,7 @@ function statusLine(event: View["event"]): string {
 export default function JudgeView({ tournamentId }: { tournamentId: string }) {
   const router = useRouter();
   const [view, setView] = useState<View | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "failed" | "no_access">("loading");
+  const [state, setState] = useState<"loading" | "ready" | "failed" | "no_access" | "playing">("loading");
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState("");
@@ -57,11 +57,12 @@ export default function JudgeView({ tournamentId }: { tournamentId: string }) {
         setView(res.view);
         setState("ready");
         setRefreshFailed(false);
-      } else if (res.error === "not_found") {
-        // Removed, never a judge, or the event is gone: nothing on screen is theirs to see any more.
+      } else if (res.error === "not_found" || res.error === "playing") {
+        // Removed, never a judge, the event is gone, or a link judge now playing: nothing on screen is theirs to
+        // see any more.
         setView(null);
         setOpened(null);
-        setState("no_access");
+        setState(res.error === "playing" ? "playing" : "no_access");
       } else {
         throw new Error(res.error);
       }
@@ -124,6 +125,22 @@ export default function JudgeView({ tournamentId }: { tournamentId: string }) {
             <p className="mt-2 text-sm text-muted-foreground">
               Only the host and the judges they add can see its decklists. If you were judging it, the host may have
               removed you.
+            </p>
+            <Link
+              href="/tracker/tournaments"
+              className="mt-4 inline-block rounded-md border border-border px-3 py-2 text-sm text-foreground hover:bg-muted"
+            >
+              Back to tournaments
+            </Link>
+          </div>
+        )}
+
+        {state === "playing" && (
+          <div className="my-12 rounded-lg border border-border bg-card p-8 text-center">
+            <h2 className="text-xl font-semibold text-foreground">You&apos;re playing in this event</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              You joined this event&apos;s judges with the invite link and then joined it as a player, so you can&apos;t
+              see its decklists. If you should be judging it too, ask the host to add you by your username.
             </p>
             <Link
               href="/tracker/tournaments"

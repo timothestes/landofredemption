@@ -15,9 +15,11 @@ import {
 interface UsernameModalProps {
   onSuccess: (username: string) => void;
   onClose: () => void;
+  /** Replaces the deck-specific line under the title. */
+  description?: string;
 }
 
-export default function UsernameModal({ onSuccess, onClose }: UsernameModalProps) {
+export default function UsernameModal({ onSuccess, onClose, description }: UsernameModalProps) {
   const [username, setUsername] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -84,8 +86,8 @@ export default function UsernameModal({ onSuccess, onClose }: UsernameModalProps
         <DialogHeader>
           <DialogTitle>Choose a Username</DialogTitle>
           <DialogDescription>
-            Your username will be displayed on your public decks so the community
-            can see who built them.
+            {description ??
+              "Your username will be displayed on your public decks so the community can see who built them."}
           </DialogDescription>
         </DialogHeader>
 
