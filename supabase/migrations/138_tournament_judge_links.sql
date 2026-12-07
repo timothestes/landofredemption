@@ -33,8 +33,8 @@ alter table public.tournament_judge_blocks enable row level security;
 revoke all on public.tournament_judge_blocks from anon, authenticated;
 -- No policies on either table, on purpose.
 
--- True when the invite link made this row. A link judge who also plays in the event
--- gets no access (tournamentAccess) until the host adds them by username and chooses
--- "Add anyway", which sets it back to false. Joining by code never looks at judges,
--- so this is what keeps "open the link, then register" from handing a player every list.
+-- True when the invite link made this row. Such a judge sees lists only once the event
+-- has started, and none while they hold a seat in it (tournamentAccess). Registration
+-- closes at the start, so nobody can read the lists by link and then register. The host
+-- choosing them (by username, or "Let them see lists now") sets it back to false.
 alter table public.tournament_judges add column via_link boolean not null default false;

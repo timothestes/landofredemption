@@ -24,6 +24,7 @@ import {
   addJudgeAction,
   getJudgeViewAction,
   leaveJudgingAction,
+  letJudgeInAction,
   listJudgesAction,
   listJudgingAction,
   newJudgeLinkAction,
@@ -205,12 +206,17 @@ describe("host link actions", () => {
     expect(db.writes).toEqual([]);
   });
 
-  it("listJudgesAction returns the link and the end state even with no judges", async () => {
+  it("listJudgesAction returns the link, the start and the end state even with no judges", async () => {
     db.tables.tournament_judges = db.rows("tournament_judges").filter((j) => j.tournament_id !== T);
     as(HOST);
-    expect(await listJudgesAction(T)).toEqual({ success: true, judges: [], linkToken: TOKEN_T, eventEnded: false });
+    expect(await listJudgesAction(T)).toEqual({
+      success: true, judges: [], linkToken: TOKEN_T, eventStarted: false, eventEnded: false,
+    });
+    db.rows("tournaments")[0].has_started = true;
     db.rows("tournaments")[0].has_ended = true;
-    expect(await listJudgesAction(T)).toEqual({ success: true, judges: [], linkToken: TOKEN_T, eventEnded: true });
+    expect(await listJudgesAction(T)).toEqual({
+      success: true, judges: [], linkToken: TOKEN_T, eventStarted: true, eventEnded: true,
+    });
   });
 
   it("listJudgesAction: no link is a null token; a failed link read is a failure", async () => {
@@ -247,7 +253,7 @@ describe("refusals, from both getJudgeInviteAction and acceptJudgeInviteAction, 
     expect(db.reads).toEqual([]);
     as(null);
     expect((await getJudgeInviteAction(TOKEN_T)).invite).toEqual({
-      state: "signed_out", eventName: null, tournamentId: null, hasUsername: false,
+      state: "signed_out", eventName: null, tournamentId: null, hasUsername: false, eventStarted: false,
     });
   });
 
@@ -255,7 +261,7 @@ describe("refusals, from both getJudgeInviteAction and acceptJudgeInviteAction, 
     await expectRefused(JOINER, UNKNOWN, "dead");
     as(JOINER);
     expect((await getJudgeInviteAction(UNKNOWN)).invite).toEqual({
-      state: "dead", eventName: null, tournamentId: null, hasUsername: false,
+      state: "dead", eventName: null, tournamentId: null, hasUsername: false, eventStarted: false,
     });
   });
 
@@ -324,12 +330,17 @@ describe("refusals, from both getJudgeInviteAction and acceptJudgeInviteAction, 
 // ─── Accepting ────────────────────────────────────────────────────────
 
 describe("accepting the link", () => {
-  it("open: ok with the event name, no event id, and whether they have a username", async () => {
+  it("open: ok with the event name, no event id, whether they have a username, and whether it has started", async () => {
     as(JOINER);
     expect(await getJudgeInviteAction(TOKEN_T)).toEqual({
       success: true,
-      invite: { state: "ok", eventName: "Dec 6, 2026 Regional Type 1 Tournament", tournamentId: null, hasUsername: true },
+      invite: {
+        state: "ok", eventName: "Dec 6, 2026 Regional Type 1 Tournament", tournamentId: null, hasUsername: true,
+        eventStarted: false,
+      },
     });
+    db.rows("tournaments")[0].has_started = true;
+    expect((await getJudgeInviteAction(TOKEN_T)).invite!.eventStarted).toBe(true);
     expect(db.writes).toEqual([]);
   });
 
@@ -518,7 +529,8 @@ describe("a link judge who then joins as a player", () => {
   });
 
   it("a seat in another event doesn't cut a link judge's access", async () => {
-    // JOINER plays in T2 (seeded) and judges T by link.
+    // JOINER plays in T2 (seeded) and judges T by link. T has started, so the link judge sees its lists.
+    db.rows("tournaments")[0].has_started = true;
     as(JOINER);
     await acceptJudgeInviteAction(TOKEN_T);
     expect((await getJudgeViewAction(T)).success).toBe(true);
@@ -552,5 +564,221 @@ describe("a link judge who then joins as a player", () => {
     expect(judgeRow(T2, JOINER)!.via_link).toBe(true);
     expect(judgeRow(T, OTHER_JUDGE)!.via_link).toBe(true);
     expect(db.changes().slice(before)).toEqual([{ client: "admin", table: "tournament_judges", op: "update", affected: 1 }]);
+  });
+});
+
+// ─── A link judge sees lists only once the event has started ──────────
+//
+// Lists are handed in as players join, before the start, and registration closes at the start. So a link judge
+// who could read before the start could read every list and then register; one who can read only after the
+// start can never register.
+
+describe("a link judge before the event starts", () => {
+  const P_JOINER = "c2222222-2222-4222-8222-222222222222";
+  const start = () => {
+    db.rows("tournaments")[0].has_started = true;
+  };
+  const seat = () =>
+    db.rows("participants").push({ id: P_JOINER, tournament_id: T, name: "Joiner", user_id: JOINER, dropped_out: false });
+  const listsRead = () => db.reads.filter((r) => r.client === "admin" && r.table === "tournament_deck_submissions");
+
+  it("is refused: the judge page waits for the start, and submissions are refused", async () => {
+    as(JOINER);
+    expect(await acceptJudgeInviteAction(TOKEN_T)).toEqual({ success: true, tournamentId: T });
+    expect(await getJudgeViewAction(T)).toEqual({ success: false, error: "not_started" });
+    expect(await getSubmissionAction(T, P1)).toEqual({ success: false, error: "not_found" });
+    expect(listsRead()).toEqual([]);
+  });
+
+  it("sees the lists once the host starts the event", async () => {
+    as(JOINER);
+    await acceptJudgeInviteAction(TOKEN_T);
+    start();
+    expect((await getJudgeViewAction(T)).success).toBe(true);
+    expect((await getSubmissionAction(T, P1)).success).toBe(true);
+  });
+
+  it("accepting after the start gives access at once", async () => {
+    start();
+    as(JOINER);
+    await acceptJudgeInviteAction(TOKEN_T);
+    expect((await getJudgeViewAction(T)).success).toBe(true);
+  });
+
+  it("the Judging list shows the event, marked as opening at the start", async () => {
+    as(JOINER);
+    await acceptJudgeInviteAction(TOKEN_T);
+    expect((await listJudgingAction()).events).toEqual([
+      expect.objectContaining({ id: T, hasStarted: false, listsAtStart: true }),
+    ]);
+    start();
+    expect((await listJudgingAction()).events).toEqual([
+      expect.objectContaining({ id: T, hasStarted: true, listsAtStart: false }),
+    ]);
+  });
+
+  it("a judge the host added by username sees lists before the start, as in #815", async () => {
+    as(JUDGE);
+    expect((await getJudgeViewAction(T)).success).toBe(true);
+    expect((await getSubmissionAction(T, P1)).success).toBe(true);
+    // Accepted on that first view; their Judging list row isn't marked.
+    expect((await listJudgingAction()).events).toEqual([expect.objectContaining({ id: T, listsAtStart: false })]);
+  });
+
+  it("accept, try to read, stop judging, register: never a reader, before or after the start", async () => {
+    as(JOINER);
+    await acceptJudgeInviteAction(TOKEN_T);
+    expect(await getJudgeViewAction(T)).toEqual({ success: false, error: "not_started" });
+    expect(await getSubmissionAction(T, P1)).toEqual({ success: false, error: "not_found" });
+    expect(await leaveJudgingAction(T)).toEqual({ success: true });
+    seat(); // registers by code before the start: registration is still open
+    expect(await getJudgeViewAction(T)).toEqual({ success: false, error: "not_found" });
+    expect(await getSubmissionAction(T, P1)).toEqual({ success: false, error: "not_found" });
+    expect(await openState(TOKEN_T)).toBe("is_player");
+    expect(await acceptJudgeInviteAction(TOKEN_T)).toEqual({ success: false, error: "is_player" });
+    start();
+    expect(await getJudgeViewAction(T)).toEqual({ success: false, error: "not_found" });
+    expect(await getSubmissionAction(T, P1)).toEqual({ success: false, error: "not_found" });
+    expect(listsRead()).toEqual([]);
+  });
+
+  it("accept, register without leaving, then the start: refused as a player throughout", async () => {
+    as(JOINER);
+    await acceptJudgeInviteAction(TOKEN_T);
+    seat();
+    expect(await getJudgeViewAction(T)).toEqual({ success: false, error: "playing" });
+    start();
+    expect(await getJudgeViewAction(T)).toEqual({ success: false, error: "playing" });
+    expect(await getSubmissionAction(T, P1)).toEqual({ success: false, error: "not_found" });
+    expect(await listJudgingAction()).toEqual({ success: true, events: [] });
+    expect(listsRead()).toEqual([]);
+  });
+
+  it("the host's panel says whether the event has started", async () => {
+    as(JOINER);
+    await acceptJudgeInviteAction(TOKEN_T);
+    as(HOST);
+    const r = await listJudgesAction(T);
+    expect(r.eventStarted).toBe(false);
+    expect(r.judges.find((j) => j.userId === JOINER)).toMatchObject({ viaLink: true, isPlayer: false });
+  });
+});
+
+// ─── The host lets a link judge in, by the row's user id ──────────────
+
+describe("letJudgeInAction", () => {
+  async function linkJudge(userId: string, opts: { plays?: boolean } = {}) {
+    db.rows("tournament_judges").push({
+      tournament_id: T, user_id: userId, added_by: HOST, created_at: "2026-12-06T08:00:00Z",
+      accepted_at: "2026-12-06T08:00:00Z", via_link: true,
+    });
+    if (opts.plays) {
+      db.rows("participants").push({ id: `p-${userId}`, tournament_id: T, name: "Seat", user_id: userId, dropped_out: false });
+    }
+  }
+
+  it("before the start: clears the link mark in this event only, and the judge sees lists at once", async () => {
+    await linkJudge(JOINER);
+    // Their link row in T2 (the tournament filter) and another link judge of T (the user filter) keep the mark.
+    db.rows("tournament_judges").push(
+      { tournament_id: T2, user_id: JOINER, accepted_at: "2026-12-06T08:00:00Z", via_link: true },
+      { tournament_id: T, user_id: OTHER_JUDGE, accepted_at: "2026-12-06T08:00:00Z", via_link: true },
+    );
+    as(HOST);
+    const before = db.changes().length;
+    expect(await letJudgeInAction(T, JOINER)).toEqual({
+      success: true,
+      judge: { userId: JOINER, username: "joiner", isPlayer: false, accepted: true, viaLink: false },
+    });
+    expect(judgeRow(T, JOINER)!.via_link).toBe(false);
+    expect(judgeRow(T2, JOINER)!.via_link).toBe(true);
+    expect(judgeRow(T, OTHER_JUDGE)!.via_link).toBe(true);
+    expect(db.changes().slice(before)).toEqual([{ client: "admin", table: "tournament_judges", op: "update", affected: 1 }]);
+    as(JOINER);
+    expect((await getJudgeViewAction(T)).success).toBe(true);
+    expect((await getSubmissionAction(T, P1)).success).toBe(true);
+  });
+
+  it("a link judge who plays: the player warning, nothing written; with allowPlayer, access", async () => {
+    await linkJudge(JOINER, { plays: true });
+    as(HOST);
+    expect(await letJudgeInAction(T, JOINER)).toEqual({ success: false, error: "is_player" });
+    expect(judgeRow(T, JOINER)!.via_link).toBe(true);
+    expect(db.changes()).toEqual([]);
+    expect(await letJudgeInAction(T, JOINER, { allowPlayer: true })).toEqual({
+      success: true,
+      judge: { userId: JOINER, username: "joiner", isPlayer: true, accepted: true, viaLink: false },
+    });
+    as(JOINER);
+    expect((await getJudgeViewAction(T)).success).toBe(true);
+  });
+
+  it("works for a link judge with no username, playing or not", async () => {
+    await linkJudge(NONAME, { plays: true });
+    as(HOST);
+    expect(await letJudgeInAction(T, NONAME)).toEqual({ success: false, error: "is_player" });
+    expect(await letJudgeInAction(T, NONAME, { allowPlayer: true })).toEqual({
+      success: true,
+      judge: { userId: NONAME, username: null, isPlayer: true, accepted: true, viaLink: false },
+    });
+    as(NONAME);
+    expect((await getJudgeViewAction(T)).success).toBe(true);
+  });
+
+  it("clears that person's block in this event, as every add does", async () => {
+    await linkJudge(JOINER);
+    db.rows("tournament_judge_blocks").push({ tournament_id: T, user_id: JOINER }, { tournament_id: T2, user_id: JOINER });
+    as(HOST);
+    expect((await letJudgeInAction(T, JOINER)).success).toBe(true);
+    expect(db.rows("tournament_judge_blocks")).toEqual([{ tournament_id: T2, user_id: JOINER }]);
+  });
+
+  it("a judge the host already chose: success, nothing changed", async () => {
+    as(HOST);
+    expect(await letJudgeInAction(T, JUDGE)).toEqual({
+      success: true,
+      judge: { userId: JUDGE, username: "judgy", isPlayer: false, accepted: false, viaLink: false },
+    });
+    expect(db.changes()).toEqual([]);
+  });
+
+  it("someone who isn't a judge of this event: not_found, nothing written", async () => {
+    as(HOST);
+    // JUDGE_T2 judges T2 only.
+    expect(await letJudgeInAction(T, JUDGE_T2)).toEqual({ success: false, error: "not_found" });
+    expect(await letJudgeInAction(T, STRANGER)).toEqual({ success: false, error: "not_found" });
+    expect(db.writes).toEqual([]);
+  });
+
+  it.each([
+    ["signed out", null],
+    ["a stranger", STRANGER],
+    ["a judge of this event", JUDGE],
+    ["the link judge themselves", JOINER],
+    ["another event's host", OTHER_HOST],
+  ])("%s: not_found, nothing written", async (_label, caller) => {
+    await linkJudge(JOINER);
+    as(caller);
+    expect(await letJudgeInAction(T, JOINER)).toEqual({ success: false, error: "not_found" });
+    expect(await letJudgeInAction(T, JOINER, { allowPlayer: true })).toEqual({ success: false, error: "not_found" });
+    expect(db.writes).toEqual([]);
+    expect(judgeRow(T, JOINER)!.via_link).toBe(true);
+  });
+
+  it("malformed ids: refused without throwing, nothing written", async () => {
+    as(HOST);
+    for (const bad of [undefined, null, 42, {}, "u1", `${JOINER}x`]) {
+      expect(await letJudgeInAction(T, bad as any)).toEqual({ success: false, error: "not_found" });
+      expect(await letJudgeInAction(bad as any, JOINER)).toEqual({ success: false, error: "not_found" });
+    }
+    expect(db.writes).toEqual([]);
+  });
+
+  it("a failed update: failed, and the mark stays", async () => {
+    await linkJudge(JOINER);
+    db.failingWrites.add("tournament_judges");
+    as(HOST);
+    expect(await letJudgeInAction(T, JOINER)).toEqual({ success: false, error: "failed" });
+    expect(judgeRow(T, JOINER)!.via_link).toBe(true);
   });
 });

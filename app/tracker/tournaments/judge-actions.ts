@@ -37,12 +37,15 @@ function formatLabel(deckFormat: string | null | undefined): string | null {
 
 // ─── The judge page ───────────────────────────────────────────────────
 
-/** Errors: not_found; playing (joined by link, then as a player: no access until the host adds them by name). */
+/**
+ * Errors: not_found; and for a judge who joined by link and isn't let in yet, not_started (lists open at the
+ * start) or playing (they hold a seat in the event).
+ */
 export async function getJudgeViewAction(
   tournamentId: string,
 ): Promise<{ success: boolean; error?: string; view?: JudgeView }> {
-  const { access, refusedAsPlayer } = await resolveTournamentAccess(tournamentId);
-  if (!access) return { success: false, error: refusedAsPlayer ? "playing" : "not_found" };
+  const { access, refused } = await resolveTournamentAccess(tournamentId);
+  if (!access) return { success: false, error: refused ?? "not_found" };
 
   const admin = getSupabaseAdmin();
   const [tournamentRes, peopleRes, subsRes] = await Promise.all([
@@ -118,9 +121,18 @@ export async function listJudgesAction(tournamentId: string): Promise<{
   judges: JudgeRow[];
   /** The event's invite link token, or null when there is no link. Host only. */
   linkToken: string | null;
+  /** Until the start, judges who joined by link wait for the lists unless the host lets them in. */
+  eventStarted: boolean;
   eventEnded: boolean;
 }> {
-  const refused = (error: string) => ({ success: false, error, judges: [], linkToken: null, eventEnded: false });
+  const refused = (error: string) => ({
+    success: false,
+    error,
+    judges: [],
+    linkToken: null,
+    eventStarted: false,
+    eventEnded: false,
+  });
   const access = await tournamentAccess(tournamentId);
   if (access?.role !== "host") return refused("not_found");
 
@@ -134,14 +146,15 @@ export async function listJudgesAction(tournamentId: string): Promise<{
       .eq("tournament_id", tournamentId)
       .order("created_at", { ascending: true }),
     admin.from("tournament_judge_links").select("token").eq("tournament_id", tournamentId).maybeSingle(),
-    admin.from("tournaments").select("has_ended").eq("id", tournamentId).maybeSingle(),
+    admin.from("tournaments").select("has_started, has_ended").eq("id", tournamentId).maybeSingle(),
   ]);
   if (judgesRes.error || linkRes.error || eventRes.error) return refused("load_failed");
   const rows = judgesRes.data ?? [];
   const linkToken: string | null = linkRes.data?.token ?? null;
+  const eventStarted = eventRes.data?.has_started === true;
   const eventEnded = eventRes.data?.has_ended === true;
   const ids = rows.map((r: any) => r.user_id as string);
-  if (ids.length === 0) return { success: true, judges: [], linkToken, eventEnded };
+  if (ids.length === 0) return { success: true, judges: [], linkToken, eventStarted, eventEnded };
 
   // Profiles are readable by everyone, so the caller's own client.
   const supabase = await createClient();
@@ -163,6 +176,7 @@ export async function listJudgesAction(tournamentId: string): Promise<{
       viaLink: r.via_link === true,
     })),
     linkToken,
+    eventStarted,
     eventEnded,
   };
 }
@@ -174,6 +188,26 @@ async function clearJudgeBlock(tournamentId: string, userId: string): Promise<vo
     .delete()
     .eq("tournament_id", tournamentId)
     .eq("user_id", userId);
+}
+
+/**
+ * The host chooses a judge who joined by link, by username or from their row: the link mark goes, so the start
+ * gate and the seat check no longer apply. A player is refused until the host confirms (`allowPlayer`), the
+ * same "Add anyway" warning a username add gives.
+ */
+async function clearLinkMark(
+  tournamentId: string,
+  userId: string,
+  isPlayer: boolean,
+  allowPlayer: boolean,
+): Promise<"ok" | "is_player" | "failed"> {
+  if (isPlayer && !allowPlayer) return "is_player";
+  const { error } = await getSupabaseAdmin()
+    .from("tournament_judges")
+    .update({ via_link: false })
+    .eq("tournament_id", tournamentId)
+    .eq("user_id", userId);
+  return error ? "failed" : "ok";
 }
 
 /**
@@ -231,15 +265,9 @@ export async function addJudgeAction(
     // A judge who joined by the invite link: adding them by name is the host choosing them, so the link mark
     // goes. If they also play, that is the "Add anyway" warning they never got.
     if (existing.via_link === true) {
-      if (isPlayer && options?.allowPlayer !== true) {
-        return { success: false, error: "is_player", username: profile.username ?? name };
-      }
-      const { error } = await admin
-        .from("tournament_judges")
-        .update({ via_link: false })
-        .eq("tournament_id", tournamentId)
-        .eq("user_id", profile.id);
-      if (error) return { success: false, error: "failed" };
+      const outcome = await clearLinkMark(tournamentId, profile.id, isPlayer, options?.allowPlayer === true);
+      if (outcome === "is_player") return { success: false, error: "is_player", username: profile.username ?? name };
+      if (outcome === "failed") return { success: false, error: "failed" };
     }
     await clearJudgeBlock(tournamentId, profile.id);
     return { success: true, judge: judge(existing.accepted_at != null) };
@@ -290,6 +318,56 @@ export async function removeJudgeAction(
     .eq("tournament_id", tournamentId)
     .eq("user_id", userId);
   return error ? { success: false, error: "failed" } : { success: true };
+}
+
+/**
+ * "Let them see lists now": the host chooses a judge who joined by link, from their row, before the start or
+ * while they play. Works by user id, so also for someone with no username. The same as adding them by username:
+ * the link mark goes, after the player warning (`allowPlayer`), and their block is cleared. A judge the host
+ * already chose is a success with nothing written. Errors: not_found, is_player, failed.
+ */
+export async function letJudgeInAction(
+  tournamentId: string,
+  userId: string,
+  options?: { allowPlayer?: boolean },
+): Promise<{ success: boolean; error?: string; judge?: JudgeRow }> {
+  if (!isUuid(userId)) return { success: false, error: "not_found" };
+  const access = await tournamentAccess(tournamentId);
+  if (access?.role !== "host") return { success: false, error: "not_found" };
+
+  const admin = getSupabaseAdmin();
+  // Profiles are readable by everyone, so the caller's own client.
+  const supabase = await createClient();
+  const [judgeRes, seatRes, profileRes] = await Promise.all([
+    admin
+      .from("tournament_judges")
+      .select("accepted_at, via_link")
+      .eq("tournament_id", tournamentId)
+      .eq("user_id", userId)
+      .maybeSingle(),
+    admin.from("participants").select("id").eq("tournament_id", tournamentId).eq("user_id", userId).limit(1),
+    supabase.from("profiles").select("username").eq("id", userId).maybeSingle(),
+  ]);
+  if (judgeRes.error || seatRes.error || profileRes.error) return { success: false, error: "failed" };
+  const row = judgeRes.data;
+  if (!row) return { success: false, error: "not_found" };
+
+  const isPlayer = (seatRes.data ?? []).length > 0;
+  if (row.via_link === true) {
+    const outcome = await clearLinkMark(tournamentId, userId, isPlayer, options?.allowPlayer === true);
+    if (outcome !== "ok") return { success: false, error: outcome };
+    await clearJudgeBlock(tournamentId, userId);
+  }
+  return {
+    success: true,
+    judge: {
+      userId,
+      username: profileRes.data?.username ?? null,
+      isPlayer,
+      accepted: row.accepted_at != null,
+      viaLink: false,
+    },
+  };
 }
 
 // ─── The host's invite link ───────────────────────────────────────────
@@ -359,8 +437,9 @@ export async function listJudgingAction(): Promise<{ success: boolean; events: J
   if (error) return { success: false, events: [] };
 
   // A judge who joined by link and then took a seat in the same event has no access there (tournamentAccess),
-  // so the event is left off until the host adds them by name.
+  // so the event is left off until the host lets them in. Before the start it stays, marked: lists open then.
   const linkIds = (rows ?? []).filter((r: any) => r.via_link === true).map((r: any) => r.tournament_id as string);
+  const viaLink = new Set(linkIds);
   let playing = new Set<string>();
   if (linkIds.length > 0) {
     const { data: seats, error: seatsError } = await admin
@@ -391,6 +470,7 @@ export async function listJudgingAction(): Promise<{ success: boolean; events: J
       hasEnded: t.has_ended === true,
       currentRound: t.current_round ?? null,
       nRounds: t.n_rounds ?? null,
+      listsAtStart: viaLink.has(t.id) && t.has_started !== true,
     })),
   };
 }

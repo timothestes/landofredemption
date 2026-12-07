@@ -22,6 +22,7 @@ interface Resolution {
   userId?: string;
   tournamentId?: string;
   eventName?: string;
+  eventStarted?: boolean;
   createdBy?: string | null;
   hasUsername?: boolean;
   judgeAccepted?: boolean;
@@ -48,7 +49,7 @@ async function resolveInvite(token: unknown): Promise<Resolution> {
 
   const { data: event, error: eventError } = await admin
     .from("tournaments")
-    .select("name, host_id, has_ended")
+    .select("name, host_id, has_started, has_ended")
     .eq("id", tournamentId)
     .maybeSingle();
   if (eventError) return { failed: true };
@@ -59,6 +60,7 @@ async function resolveInvite(token: unknown): Promise<Resolution> {
     userId: user.id,
     tournamentId,
     eventName: event.name ?? "",
+    eventStarted: event.has_started === true,
     createdBy: link.created_by ?? null,
   };
   if (event.host_id === user.id) return { ...base, state: "is_host", hasUsername: false, judgeAccepted: false };
@@ -106,7 +108,10 @@ export async function getJudgeInviteAction(
   const r = await resolveInvite(token);
   if (r.failed) return { success: false, error: "failed" };
   if (r.state === "signed_out" || r.state === "dead") {
-    return { success: true, invite: { state: r.state, eventName: null, tournamentId: null, hasUsername: false } };
+    return {
+      success: true,
+      invite: { state: r.state, eventName: null, tournamentId: null, hasUsername: false, eventStarted: false },
+    };
   }
   return {
     success: true,
@@ -115,6 +120,7 @@ export async function getJudgeInviteAction(
       eventName: r.eventName,
       tournamentId: r.state === "is_host" || r.state === "already_judge" ? r.tournamentId : null,
       hasUsername: r.hasUsername,
+      eventStarted: r.eventStarted === true,
     },
   };
 }

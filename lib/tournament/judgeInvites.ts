@@ -27,6 +27,8 @@ export interface JudgeInvitePreview {
   tournamentId: string | null;
   /** The caller's own profile has a username. False when signed out. */
   hasUsername: boolean;
+  /** A judge who joins by link sees the lists only once the event has started. False for dead and signed_out. */
+  eventStarted: boolean;
 }
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;

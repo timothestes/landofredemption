@@ -86,47 +86,74 @@ describe("tournamentAccess", () => {
   });
 });
 
-// A judge who joined by the invite link and then joined the same event as a player (design 2026-12-06 §6.3).
-describe("tournamentAccess: link judges who play", () => {
+// A judge who joined by the invite link (design 2026-12-06 §6.3): no lists before the event starts, and none
+// while they hold a seat in it.
+describe("tournamentAccess: judges who joined by link", () => {
   const LINKER = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+  const start = (id: string) => {
+    db.rows("tournaments").find((t) => t.id === id)!.has_started = true;
+  };
   beforeEach(() => {
     db.rows("tournament_judges").push({ tournament_id: T, user_id: LINKER, accepted_at: "2026-12-06T10:00:00Z", via_link: true });
   });
 
-  it("a link judge with no seat has access", async () => {
+  it("before the event starts: refused, waiting for the start", async () => {
+    as(LINKER);
+    expect(await tournamentAccess(T)).toBeNull();
+    expect(await resolveTournamentAccess(T)).toEqual({ access: null, refused: "not_started" });
+  });
+
+  it("once the event has started, with no seat: access", async () => {
+    start(T);
     as(LINKER);
     expect(await tournamentAccess(T)).toEqual({ userId: LINKER, role: "judge", accepted: true });
     expect(await resolveTournamentAccess(T)).toEqual({
       access: { userId: LINKER, role: "judge", accepted: true },
-      refusedAsPlayer: false,
+      refused: null,
     });
   });
 
-  it("a link judge with a seat in this event is refused", async () => {
+  it("another event having started doesn't count", async () => {
+    start(T2);
+    as(LINKER);
+    expect(await resolveTournamentAccess(T)).toEqual({ access: null, refused: "not_started" });
+  });
+
+  it("a seat in this event refuses, before the start and after it", async () => {
     db.rows("participants").push({ id: "p1", tournament_id: T, user_id: LINKER, name: "Linker" });
     as(LINKER);
+    expect(await resolveTournamentAccess(T)).toEqual({ access: null, refused: "playing" });
+    start(T);
     expect(await tournamentAccess(T)).toBeNull();
-    expect(await resolveTournamentAccess(T)).toEqual({ access: null, refusedAsPlayer: true });
+    expect(await resolveTournamentAccess(T)).toEqual({ access: null, refused: "playing" });
   });
 
   it("a seat in another event doesn't count", async () => {
+    start(T);
     db.rows("participants").push({ id: "p2", tournament_id: T2, user_id: LINKER, name: "Linker" });
     as(LINKER);
     expect(await tournamentAccess(T)).toMatchObject({ role: "judge" });
   });
 
   it("a failed seat read refuses", async () => {
+    start(T);
     as(LINKER);
     db.failing.set("participants", { message: "boom" });
-    expect(await resolveTournamentAccess(T)).toEqual({ access: null, refusedAsPlayer: false });
+    expect(await resolveTournamentAccess(T)).toEqual({ access: null, refused: null });
   });
 
-  it("a judge the host added by username keeps access while playing, as in #815", async () => {
+  it("a failed event read refuses", async () => {
+    as(LINKER);
+    db.failing.set("tournaments", { message: "boom" });
+    expect(await resolveTournamentAccess(T)).toEqual({ access: null, refused: null });
+  });
+
+  it("a judge the host added by username has access before the start and while playing, as in #815", async () => {
     db.rows("participants").push({ id: "p3", tournament_id: T, user_id: JUDGE, name: "Judge" });
     as(JUDGE);
     expect(await tournamentAccess(T)).toEqual({ userId: JUDGE, role: "judge", accepted: false });
-    // No seat lookup for a judge the host chose.
-    expect(db.reads.map((r) => r.table)).not.toContain("participants");
+    // No seat lookup and no start check for a judge the host chose.
+    expect(db.reads.map((r) => `${r.client}:${r.table}`)).toEqual(["user:tournaments", "admin:tournament_judges"]);
   });
 
   it("the host never reads participants", async () => {

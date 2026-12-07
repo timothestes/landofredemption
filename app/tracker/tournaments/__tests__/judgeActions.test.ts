@@ -443,6 +443,7 @@ describe("listJudgesAction", () => {
       error: "not_found",
       judges: [],
       linkToken: null,
+      eventStarted: false,
       eventEnded: false,
     });
   });
@@ -465,6 +466,7 @@ describe("listJudgesAction", () => {
         { userId: NEWCOMER, username: "alice", isPlayer: false, accepted: true, viaLink: true },
       ],
       linkToken: null,
+      eventStarted: true,
       eventEnded: false,
     });
   });
@@ -497,8 +499,8 @@ describe("listJudgingAction", () => {
     expect(r).toEqual({
       success: true,
       events: [
-        { id: T, name: "Dec 5, 2026 Regional Type 1 Tournament", typeLabel: "Type 1", hasStarted: true, hasEnded: false, currentRound: 3, nRounds: 6 },
-        { id: T2, name: "Nov 1, 2026 Type 2 Tournament", typeLabel: "Type 2", hasStarted: false, hasEnded: false, currentRound: null, nRounds: null },
+        { id: T, name: "Dec 5, 2026 Regional Type 1 Tournament", typeLabel: "Type 1", hasStarted: true, hasEnded: false, currentRound: 3, nRounds: 6, listsAtStart: false },
+        { id: T2, name: "Nov 1, 2026 Type 2 Tournament", typeLabel: "Type 2", hasStarted: false, hasEnded: false, currentRound: null, nRounds: null, listsAtStart: false },
       ],
     });
   });
