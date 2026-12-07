@@ -636,7 +636,7 @@ export function DeckSearchModal({ onClose, onStartDrag, onStartMultiDrag, didDra
           <div style={{ position: 'relative', flexShrink: 0 }}>
             <select
               value={searchField}
-              onChange={(e) => { setSearchField(e.target.value as typeof searchField); setSearch(''); searchInputRef.current?.focus(); }}
+              onChange={(e) => { setSearchField(e.target.value as typeof searchField); searchInputRef.current?.focus(); }}
               style={{
                 appearance: 'none',
                 WebkitAppearance: 'none',
