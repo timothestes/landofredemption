@@ -558,7 +558,7 @@ export function OpponentBrowseModal({
           <div style={{ position: 'relative', flexShrink: 0 }}>
             <select
               value={searchField}
-              onChange={(e) => { setSearchField(e.target.value); setSearch(''); }}
+              onChange={(e) => setSearchField(e.target.value)}
               style={{
                 appearance: 'none',
                 WebkitAppearance: 'none',
