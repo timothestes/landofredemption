@@ -67,7 +67,13 @@ type Screen =
   | { kind: "failed" }
   | { kind: "invite"; invite: JudgeInvitePreview };
 
-const SIGNED_OUT: JudgeInvitePreview = { state: "signed_out", eventName: null, tournamentId: null, hasUsername: false };
+const SIGNED_OUT: JudgeInvitePreview = {
+  state: "signed_out",
+  eventName: null,
+  tournamentId: null,
+  hasUsername: false,
+  eventStarted: false,
+};
 
 /** The judge invite page (design 2026-12-06 §6.6). The token never leaves this page except in a server action body. */
 export default function JudgeInvite({ signedIn }: { signedIn: boolean }) {
@@ -197,7 +203,7 @@ export default function JudgeInvite({ signedIn }: { signedIn: boolean }) {
       </>
     );
   } else {
-    const { state, eventName, tournamentId, hasUsername } = screen.invite;
+    const { state, eventName, tournamentId, hasUsername, eventStarted } = screen.invite;
     switch (state) {
       case "signed_out":
         content = (
@@ -223,6 +229,11 @@ export default function JudgeInvite({ signedIn }: { signedIn: boolean }) {
               You&apos;re invited to judge this event. Judges see every player&apos;s submitted decklist, its deck
               check result and the PDF. They can&apos;t change anything. The host can remove you at any time.
             </p>
+            {!eventStarted && (
+              <p className={BODY}>
+                You&apos;ll see the lists once the event starts, unless the host lets you in sooner.
+              </p>
+            )}
             <p className={MUTED}>
               {hasUsername
                 ? "The host will see your username."
