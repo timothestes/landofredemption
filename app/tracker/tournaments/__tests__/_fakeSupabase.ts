@@ -8,8 +8,9 @@
 //   - participants, rounds, matches, byes, tournament_decklists: visible to the
 //     tournament's host only (the published-decklists policy reads tournaments
 //     under the caller's RLS, so it never matches for anyone else);
-//   - tournament_deck_submissions, tournament_judges, tournament_join_blocks:
-//     grants revoked, so the user client is refused (42501);
+//   - tournament_deck_submissions, tournament_judges, tournament_join_blocks,
+//     tournament_judge_links, tournament_judge_blocks: grants revoked, so the
+//     user client is refused (42501);
 //   - everything else (profiles, decks): readable.
 // Nothing here touches the network or a database.
 
@@ -33,7 +34,13 @@ export interface Read {
 }
 
 const HOST_SCOPED = new Set(["participants", "rounds", "matches", "byes", "tournament_decklists"]);
-const DEFAULT_DENY = new Set(["tournament_deck_submissions", "tournament_judges", "tournament_join_blocks"]);
+const DEFAULT_DENY = new Set([
+  "tournament_deck_submissions",
+  "tournament_judges",
+  "tournament_join_blocks",
+  "tournament_judge_links",
+  "tournament_judge_blocks",
+]);
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

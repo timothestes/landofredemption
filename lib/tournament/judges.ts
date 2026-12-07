@@ -35,6 +35,8 @@ export interface JudgeRow {
   isPlayer: boolean;
   /** Has opened the judge link. */
   accepted: boolean;
+  /** Joined through the invite link and not added by name since. Such a judge who plays gets no access. */
+  viaLink: boolean;
 }
 
 /** One event on a judge's Judging list. */

@@ -309,7 +309,7 @@ describe("addJudgeAction", () => {
     const r = await addJudgeAction(T, "  @Alice ");
     expect(r).toEqual({
       success: true,
-      judge: { userId: NEWCOMER, username: "alice", isPlayer: false, accepted: false },
+      judge: { userId: NEWCOMER, username: "alice", isPlayer: false, accepted: false, viaLink: false },
     });
     const row = db.rows("tournament_judges").find((j) => j.user_id === NEWCOMER);
     expect(row).toMatchObject({ tournament_id: T, added_by: HOST });
@@ -336,12 +336,17 @@ describe("addJudgeAction", () => {
     expect(db.writes).toEqual([]);
   });
 
-  it("an existing judge: success, nothing written, acceptance kept", async () => {
+  it("an existing judge: success, no row changed, acceptance kept", async () => {
     db.rows("tournament_judges")[0].accepted_at = "2026-12-05T07:30:00Z";
     as(HOST);
     const r = await addJudgeAction(T, "judgy");
-    expect(r).toEqual({ success: true, judge: { userId: JUDGE, username: "judgy", isPlayer: false, accepted: true } });
-    expect(db.writes).toEqual([]);
+    expect(r).toEqual({
+      success: true,
+      judge: { userId: JUDGE, username: "judgy", isPlayer: false, accepted: true, viaLink: false },
+    });
+    // The only write is the (empty) block clear every successful add makes.
+    expect(db.changes()).toEqual([]);
+    expect(db.writes.map((w) => `${w.table}:${w.op}`)).toEqual(["tournament_judge_blocks:delete"]);
   });
 
   it("caps an event at 20 judges, counting only that event's", async () => {
@@ -360,9 +365,10 @@ describe("addJudgeAction", () => {
     const writesBefore = db.writes.length;
     expect(await addJudgeAction(T, "elsewhere")).toEqual({ success: false, error: "too_many_judges" });
     expect(db.writes.length).toBe(writesBefore);
-    // Someone already judging is still a success at the cap.
+    // Someone already judging is still a success at the cap, and no row changes.
+    const changesBefore = db.changes().length;
     expect((await addJudgeAction(T, "judgy")).success).toBe(true);
-    expect(db.writes.length).toBe(writesBefore);
+    expect(db.changes().length).toBe(changesBefore);
   });
 
   it("a player in this event: is_player and nothing added until the host confirms", async () => {
@@ -371,7 +377,10 @@ describe("addJudgeAction", () => {
     expect(db.writes).toEqual([]);
 
     const r = await addJudgeAction(T, "bobby", { allowPlayer: true });
-    expect(r).toEqual({ success: true, judge: { userId: PLAYER, username: "bobby", isPlayer: true, accepted: false } });
+    expect(r).toEqual({
+      success: true,
+      judge: { userId: PLAYER, username: "bobby", isPlayer: true, accepted: false, viaLink: false },
+    });
     expect(db.rows("tournament_judges").some((j) => j.tournament_id === T && j.user_id === PLAYER)).toBe(true);
   });
 
@@ -405,18 +414,22 @@ describe("removeJudgeAction", () => {
     expect(db.changes()).toEqual([]);
   });
 
-  it("the host removes that judge from this event only", async () => {
+  it("the host removes that judge from this event only, blocking the link for them first", async () => {
     as(HOST);
     expect(await removeJudgeAction(T, JUDGE)).toEqual({ success: true });
     const left = db.rows("tournament_judges").map((j) => `${j.tournament_id}:${j.user_id}`);
     expect(left).toEqual([`${T2}:${JUDGE_T2}`, `${T2}:${JUDGE}`, `${T}:${NEWCOMER}`]);
-    expect(db.changes()).toEqual([{ client: "admin", table: "tournament_judges", op: "delete", affected: 1 }]);
+    expect(db.changes()).toEqual([
+      { client: "admin", table: "tournament_judge_blocks", op: "upsert", affected: 1 },
+      { client: "admin", table: "tournament_judges", op: "delete", affected: 1 },
+    ]);
+    expect(db.rows("tournament_judge_blocks")).toEqual([{ tournament_id: T, user_id: JUDGE }]);
   });
 
-  it("removing someone who isn't a judge succeeds and changes nothing", async () => {
+  it("removing someone who isn't a judge succeeds and changes only the block", async () => {
     as(HOST);
     expect(await removeJudgeAction(T, STRANGER)).toEqual({ success: true });
-    expect(db.changes()).toEqual([]);
+    expect(db.changes()).toEqual([{ client: "admin", table: "tournament_judge_blocks", op: "upsert", affected: 1 }]);
   });
 });
 
@@ -425,13 +438,20 @@ describe("removeJudgeAction", () => {
 describe("listJudgesAction", () => {
   it("not the host: not_found", async () => {
     as(JUDGE);
-    expect(await listJudgesAction(T)).toEqual({ success: false, error: "not_found", judges: [] });
+    expect(await listJudgesAction(T)).toEqual({
+      success: false,
+      error: "not_found",
+      judges: [],
+      linkToken: null,
+      eventEnded: false,
+    });
   });
 
-  it("the host sees each judge with username, playing and accepted marks, in the order added", async () => {
+  it("the host sees each judge with username, playing, accepted and link marks, in the order added", async () => {
     db.rows("tournament_judges").push(
       { tournament_id: T, user_id: PLAYER, created_at: "2026-12-05T07:10:00Z", accepted_at: "2026-12-05T07:20:00Z" },
       { tournament_id: T, user_id: STRANGER, created_at: "2026-12-05T06:00:00Z", accepted_at: null },
+      { tournament_id: T, user_id: NEWCOMER, created_at: "2026-12-05T07:15:00Z", accepted_at: "2026-12-05T07:15:00Z", via_link: true },
     );
     db.rows("profiles").find((p) => p.id === STRANGER)!.username = null;
     as(HOST);
@@ -439,10 +459,13 @@ describe("listJudgesAction", () => {
     expect(r).toEqual({
       success: true,
       judges: [
-        { userId: STRANGER, username: null, isPlayer: false, accepted: false },
-        { userId: JUDGE, username: "judgy", isPlayer: false, accepted: false },
-        { userId: PLAYER, username: "bobby", isPlayer: true, accepted: true },
+        { userId: STRANGER, username: null, isPlayer: false, accepted: false, viaLink: false },
+        { userId: JUDGE, username: "judgy", isPlayer: false, accepted: false, viaLink: false },
+        { userId: PLAYER, username: "bobby", isPlayer: true, accepted: true, viaLink: false },
+        { userId: NEWCOMER, username: "alice", isPlayer: false, accepted: true, viaLink: true },
       ],
+      linkToken: null,
+      eventEnded: false,
     });
   });
 
@@ -529,14 +552,28 @@ describe("leaveJudgingAction", () => {
 
 // ─── Regression net: a judge row grants nothing else ─────────────────
 
-describe("a judge stays out of host-only actions", () => {
+// Run for a judge the host added by username and for one who joined by the invite link (design 2026-12-06 §8).
+describe.each([
+  ["added by username", JUDGE],
+  ["who joined by link", NEWCOMER],
+])("a judge %s stays out of host-only actions", (_label, caller) => {
   beforeEach(() => {
     db.rows("tournament_judges")[0].accepted_at = "2026-12-05T07:30:00Z";
+    db.rows("tournament_judges").push({
+      tournament_id: T, user_id: NEWCOMER, added_by: HOST, created_at: "2026-12-06T07:00:00Z",
+      accepted_at: "2026-12-06T07:00:00Z", via_link: true,
+    });
     db.rows("tournaments")[0].has_ended = true;
     db.rows("tournaments")[0].decklists_published = true;
     db.rows("tournament_decklists")[0].published_deck_id = "copy-1";
     db.rows("decks").push({ id: "copy-1", user_id: "a0a8e980-f372-4ebd-be25-d2f26507e98f", visibility: "public" });
-    as(JUDGE);
+    as(caller);
+  });
+
+  it("getJudgeViewAction serves them", async () => {
+    const r = await getJudgeViewAction(T);
+    expect(r.success).toBe(true);
+    expect(r.view.viewer).toBe("judge");
   });
 
   it("publishTournamentDecklistsAction", async () => {
