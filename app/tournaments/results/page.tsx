@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TbCardsFilled } from "react-icons/tb";
 import TopNav from "@/components/top-nav";
 import SiteFooter from "@/components/site-footer";
 import { loadPublicResultsIndexAction } from "../actions";
@@ -99,9 +100,22 @@ export default async function TournamentResultsIndexPage() {
                   href={`/tournaments/results/${e.id}`}
                   className="-mx-2 block px-2 py-3 transition-colors hover:bg-muted/40"
                 >
-                  <span className="text-sm font-medium text-foreground" title={e.name}>
-                    {parts.title}
-                  </span>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 text-sm font-medium text-foreground" title={e.name}>
+                      {parts.title}
+                    </span>
+                    {/* Most events publish standings only. The few with decklists
+                        get the row's one green mark, at the right edge, so they
+                        can be picked out by scanning down the list. Beside the
+                        title, not the line under it: that line is already full
+                        on a phone. */}
+                    {e.decklistCount > 0 && (
+                      <span className="-my-px inline-flex shrink-0 items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                        <TbCardsFilled className="h-3.5 w-3.5" aria-hidden />
+                        {e.decklistCount} decklist{e.decklistCount !== 1 ? "s" : ""}
+                      </span>
+                    )}
+                  </div>
                   {/* Name alone is not unique — the date, category and format are
                       what tell two same-day events apart. */}
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
