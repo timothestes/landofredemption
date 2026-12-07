@@ -463,6 +463,7 @@ Judges
                                           Let them see lists now     Remove
 @dave      Joined by link · Playing, so they can't see lists
                                           Let them see lists now     Remove
+Once you let someone in, they keep access if they register to play.
 
 Judge page link, only works for judges you've added
 /tracker/tournaments/…/judge                  [ Copy link ]
@@ -472,8 +473,8 @@ Invite link, anyone with it can join
 https://landofredemption.com/invite/judge#k3J…  [ Copy link ]
 Reset link    Turn off
 Send it only to people you want judging. They choose a username if they don't have one, and they're marked
-"Joined by link". They see lists once the event starts, unless you let them in sooner. It stops working once you
-end the event.
+"Joined by link". If you don't recognise someone marked that way, remove them and reset the link. They see lists
+once the event starts, unless you let them in sooner. It stops working once you end the event.
 
 Players who joined with an account are detected as playing. Players who joined without an account, or whose
 names you typed in, are not.
@@ -485,7 +486,7 @@ names you typed in, are not.
 | The existing link's label (changed; decision #14's loud label) | `Judge page link, only works for judges you've added` |
 | Its note (changed) | `The event shows up in their Judging list once they open it.` |
 | Invite link label (decision #14's loud label) | `Invite link, anyone with it can join` |
-| Invite link note (shown whether or not a link exists) | `Send it only to people you want judging. They choose a username if they don't have one, and they're marked "Joined by link". They see lists once the event starts, unless you let them in sooner. It stops working once you end the event.` |
+| Invite link note (shown whether or not a link exists) | `Send it only to people you want judging. They choose a username if they don't have one, and they're marked "Joined by link". If you don't recognise someone marked that way, remove them and reset the link. They see lists once the event starts, unless you let them in sooner. It stops working once you end the event.` |
 | No link yet | `Create invite link` (outline; `Creating…`). On failure: `Couldn't create the link. Try again.` |
 | Link exists | The full URL (muted, `truncate`, so it can be selected by hand if the clipboard is refused) and `Copy link` (outline; `Copied` for 2 s). Below them, two text buttons: `Reset link` and `Turn off`. |
 | Reset confirm (`ConfirmationDialog`) | Title `Reset the invite link?`. Description `The current link stops working. Judges who already joined keep their access. Send the new link to anyone who hasn't joined yet.` Confirm `Reset link`, cancel `Cancel`. On failure: `Couldn't reset the link. Try again.` |
@@ -495,6 +496,7 @@ names you typed in, are not.
 | Row marker when `viaLink`, no seat, event not started (muted) | `Sees lists once the event starts` |
 | Row marker when `viaLink` and `isPlayer` (amber; replaces `Also playing`) | `Playing, so they can't see lists`. It states only what is true now. It says nothing about whether they read lists before, which the code can't know about an earlier row of theirs. |
 | Row button when `viaLink` and (`isPlayer` or not started) | `Let them see lists now` (text; `Letting in…`) → `letJudgeInAction`. On failure: `Couldn't let them in. Try again.` It isn't shown for a link judge in a started event with no seat, who already sees the lists. |
+| Under the list, while any row shows that button (muted; one line, not in the row, so a row still fits 390 px) | `Once you let someone in, they keep access if they register to play.` |
 | Its player warning (inline under the row, same words as the username add) | `{@username or "This account"} is playing in this event. As a judge they would see their opponents' lists.` with `Add anyway` (outline) and `Cancel`. |
 | After a let-in, or "Add anyway" by username, on a link joiner | Their row is replaced with the returned one, so it reads as a judge the host added: the link markers and the button go at once. |
 | After a removal, while a working link exists (A10) | `Removed. If they have the invite link, reset it.` |
@@ -774,7 +776,16 @@ A judge never sees an email address:
   it. That's why the panel says so after a removal.
 - **A judge the host chose is trusted, as in #815.** Once the host lets a link judge in before the start, or adds
   anyone by username, that judge can read the lists and then register before the start; they keep access, and the
-  panel shows `Also playing` afterwards. The start gate covers only judges the host never chose.
+  panel shows `Also playing` afterwards. The start gate covers only judges the host never chose. The panel says so
+  under the list while any row offers the let-in.
+- **A player with a second account.** Someone who gets the link can make a second account (one click with Google),
+  join as a judge with it, and play under their main account. Once the event starts, the second account has no seat,
+  so it sees every list during the event. The host sees only an unfamiliar `@name · Joined by link`. This comes with
+  a link anyone can use, and the start gate can't close it. The invite link note tells the host to remove anyone
+  they don't recognise and reset the link.
+- **Let-in racing a registration.** If the host taps `Let them see lists now` in the same moment the person registers
+  by code, the seat read can come back empty and the mark is cleared without the player warning. The window is
+  milliseconds wide; it is not fixed.
 - **Player detection** still goes by account, as in #815 §9. A guest join or a name the host typed in isn't
   detected. Guest join works only on events that collect no decklists, and only before the start, so it gives a
   link judge nothing to read first; but a link judge who joined as a guest sees lists after the start. The panel's

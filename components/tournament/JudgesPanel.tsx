@@ -365,6 +365,12 @@ export default function JudgesPanel({ tournamentId }: { tournamentId: string }) 
               })}
             </ul>
           )}
+          {/* Under the list rather than in each row, so a row still fits a phone. */}
+          {loadState === "ready" && judges.some((j) => j.viaLink && (j.isPlayer || !eventStarted)) && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Once you let someone in, they keep access if they register to play.
+            </p>
+          )}
         </div>
 
         <div className="mt-4">
@@ -446,8 +452,9 @@ export default function JudgesPanel({ tournamentId }: { tournamentId: string }) 
               )}
               <p className="mt-1 text-xs text-muted-foreground">
                 Send it only to people you want judging. They choose a username if they don&apos;t have one, and
-                they&apos;re marked &ldquo;Joined by link&rdquo;. They see lists once the event starts, unless you let
-                them in sooner. It stops working once you end the event.
+                they&apos;re marked &ldquo;Joined by link&rdquo;. If you don&apos;t recognise someone marked that way,
+                remove them and reset the link. They see lists once the event starts, unless you let them in sooner.
+                It stops working once you end the event.
               </p>
             </>
           )}
