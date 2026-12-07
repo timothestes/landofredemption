@@ -71,6 +71,8 @@ export interface PublicResultsIndexEvent {
   deckFormat: string | null;
   endedAt: string | null;
   playerCount: number;
+  /** Decklists a visitor can open from this event's results; 0 when the host has not published them. */
+  decklistCount: number;
 }
 
 export async function loadPublicResultsIndexAction(
@@ -80,7 +82,7 @@ export async function loadPublicResultsIndexAction(
 
   const { data: tournaments, error } = await admin
     .from("tournaments")
-    .select("id, name, category, deck_format, ended_at")
+    .select("id, name, category, deck_format, ended_at, decklists_published")
     .eq("results_published", true);
 
   if (error || !tournaments) {
@@ -109,6 +111,28 @@ export async function loadPublicResultsIndexAction(
     }
   }
 
+  // Same gate as the event page: a decklist counts only when the host has
+  // published decklists AND that player's deck has a public copy to link to.
+  const decklistCounts = new Map<string, number>();
+  const sharedIds = limited
+    .filter((t: any) => t.decklists_published === true)
+    .map((t: any) => t.id);
+  if (sharedIds.length > 0) {
+    // A failed read leaves the counts at 0: the row loses its decklists mark,
+    // which beats dropping the whole results list.
+    const links = await fetchAllByIds(
+      admin,
+      "tournament_decklists",
+      "tournament_id, published_deck_id",
+      "tournament_id",
+      sharedIds,
+    );
+    for (const d of links ?? []) {
+      if (!d.published_deck_id) continue;
+      decklistCounts.set(d.tournament_id, (decklistCounts.get(d.tournament_id) ?? 0) + 1);
+    }
+  }
+
   const events: PublicResultsIndexEvent[] = limited.map((t: any) => ({
     id: t.id,
     name: t.name,
@@ -116,6 +140,7 @@ export async function loadPublicResultsIndexAction(
     deckFormat: t.deck_format,
     endedAt: t.ended_at,
     playerCount: counts.get(t.id) ?? 0,
+    decklistCount: decklistCounts.get(t.id) ?? 0,
   }));
 
   return { success: true, events };

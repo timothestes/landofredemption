@@ -50,6 +50,15 @@ function fakeAdmin(opts: {
             return Promise.resolve({ data: [], error: null });
           },
           in: () => {
+            if (table === "tournament_decklists") {
+              // The index pages this read: .in().order().range()
+              calls.decklists++;
+              return {
+                order: () => ({
+                  range: async () => ({ data: opts.decklists ?? [], error: null }),
+                }),
+              };
+            }
             calls.participants++;
             return Promise.resolve({ data: opts.participants ?? [], error: null });
           },
@@ -256,5 +265,48 @@ describe("loadPublicResultsIndexAction", () => {
     expect(r.events.map((e) => e.id)).toEqual(["t2", "t1"]);
     expect(r.events.find((e) => e.id === "t1")?.playerCount).toBe(2);
     expect(r.events.find((e) => e.id === "t2")?.playerCount).toBe(1);
+  });
+
+  it("counts the decklists a visitor can open, and only for events that published them", async () => {
+    const calls = { participants: 0, decklists: 0 };
+    vi.mocked(getSupabaseAdmin).mockReturnValue(
+      fakeAdmin({
+        tournamentsIndex: [
+          { id: "t1", name: "Shared", ended_at: "2026-02-01", decklists_published: true },
+          { id: "t2", name: "Not shared", ended_at: "2026-01-10", decklists_published: false },
+        ],
+        decklists: [
+          { tournament_id: "t1", published_deck_id: "d1" },
+          { tournament_id: "t1", published_deck_id: "d2" },
+          // Submitted, but no public copy to link to.
+          { tournament_id: "t1", published_deck_id: null },
+        ],
+        calls,
+      })
+    );
+
+    const r = await loadPublicResultsIndexAction();
+
+    expect(r.events.find((e) => e.id === "t1")?.decklistCount).toBe(2);
+    expect(r.events.find((e) => e.id === "t2")?.decklistCount).toBe(0);
+    expect(calls.decklists).toBe(1);
+  });
+
+  it("never reads decklists when no listed event has published them", async () => {
+    const calls = { participants: 0, decklists: 0 };
+    vi.mocked(getSupabaseAdmin).mockReturnValue(
+      fakeAdmin({
+        tournamentsIndex: [
+          { id: "t1", name: "Not shared", ended_at: "2026-02-01", decklists_published: false },
+        ],
+        decklists: [{ tournament_id: "t1", published_deck_id: "d1" }],
+        calls,
+      })
+    );
+
+    const r = await loadPublicResultsIndexAction();
+
+    expect(r.events[0].decklistCount).toBe(0);
+    expect(calls.decklists).toBe(0);
   });
 });
