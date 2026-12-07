@@ -362,7 +362,8 @@ The stored token is also removed:
 - on `Not now`;
 - after any of these answers: `dead`, `ended`, `blocked`, `full`, `is_host`, `is_player`.
 
-It stays after `ok`, `already_judge` and a failed call, so a reload or a trip through sign-in still has it.
+It stays after `ok`, `already_judge`, `signed_out` (a session that lapsed after the page loaded) and a failed call,
+so a reload or a trip through sign-in still has it.
 
 **Deadlines.** Each server call gets 15 seconds, after which it counts as failed. A dropped call therefore lands in
 the failure rows below rather than leaving a button disabled forever. This follows the existing note about the
@@ -412,15 +413,15 @@ Judges
 @dave      Joined by link · Playing, so they can't see lists until   Remove
            you add them by username
 
-Judge page link                               [ Copy link ]
-/tracker/tournaments/…/judge
-Only works for judges you've added. The event shows up in their Judging list once they open it.
+Judge page link, only works for judges you've added
+/tracker/tournaments/…/judge                  [ Copy link ]
+The event shows up in their Judging list once they open it.
 
-Invite link                                   [ Copy link ]
-https://landofredemption.com/invite/judge#k3J…
-Anyone with it can join as a judge, so send it only to people you want judging. They choose a username if they
-don't have one, and they're marked "Joined by link". It stops working once you end the event.
+Invite link, anyone with it can join
+https://landofredemption.com/invite/judge#k3J…  [ Copy link ]
 Reset link    Turn off
+Send it only to people you want judging. They choose a username if they don't have one, and they're marked
+"Joined by link". It stops working once you end the event.
 
 Players who joined with an account are detected as playing. Players who joined without an account, or whose
 names you typed in, are not.
@@ -429,10 +430,10 @@ names you typed in, are not.
 | Element | Copy |
 |---|---|
 | `user_not_found` (changed) | `No account has the username "{input}". Check the spelling with them. If they don't have a username, send them the invite link below.` |
-| The existing link's label (changed) | `Judge page link` |
-| Its note (changed) | `Only works for judges you've added. The event shows up in their Judging list once they open it.` |
-| Invite link label | `Invite link` |
-| Invite link note (shown whether or not a link exists) | `Anyone with it can join as a judge, so send it only to people you want judging. They choose a username if they don't have one, and they're marked "Joined by link". It stops working once you end the event.` |
+| The existing link's label (changed; decision #14's loud label) | `Judge page link, only works for judges you've added` |
+| Its note (changed) | `The event shows up in their Judging list once they open it.` |
+| Invite link label (decision #14's loud label) | `Invite link, anyone with it can join` |
+| Invite link note (shown whether or not a link exists) | `Send it only to people you want judging. They choose a username if they don't have one, and they're marked "Joined by link". It stops working once you end the event.` |
 | No link yet | `Create invite link` (outline; `Creating…`). On failure: `Couldn't create the link. Try again.` |
 | Link exists | The full URL (muted, `truncate`, so it can be selected by hand if the clipboard is refused) and `Copy link` (outline; `Copied` for 2 s). Below them, two text buttons: `Reset link` and `Turn off`. |
 | Reset confirm (`ConfirmationDialog`) | Title `Reset the invite link?`. Description `The current link stops working. Judges who already joined keep their access. Send the new link to anyone who hasn't joined yet.` Confirm `Reset link`, cancel `Cancel`. On failure: `Couldn't reset the link. Try again.` |
@@ -441,6 +442,7 @@ names you typed in, are not.
 | Row marker when `viaLink` (muted) | `Joined by link` |
 | Row marker when `viaLink` and `isPlayer` (amber; replaces `Also playing`) | `Playing, so they can't see lists until you add them by username` |
 | After a removal, while a working link exists (A10) | `Removed. If they have the invite link, reset it.` |
+| After "Add anyway" on a link joiner | Their row is replaced with the returned one, so `Joined by link` and the amber marker go at once. |
 
 There is still no confirmation on Remove. Adding the person again by username undoes the removal and the block
 together.
@@ -810,7 +812,7 @@ the invite test file, and the suite fails if any output contains a token.
   - with no fragment, a stored token less than 24 h old is used and kept;
   - a stored token 24 h plus 1 ms old, from the future, unparsable, or with a bad token, returns no token and clears
     storage.
-- `inviteTokenStaysStored`: true only for `ok` and `already_judge`.
+- `inviteTokenStaysStored`: true only for `ok`, `signed_out` and `already_judge`.
 
 **`app/tracker/tournaments/__tests__/judgeInvites.test.ts`:**
 - **Host link actions:**
@@ -914,7 +916,7 @@ The only database is production. These need two accounts.
 | 7 | A player is refused through the link | brief | – |
 | 8 | A link judge who later plays loses access until the host adds them by username with Add anyway | coordinator, A1 option (a) | Refuse joining by code to anyone who judges the event, which changes `tournament_qr_join` and the join page; or accept the gap and let the host see "Joined by link · Also playing". |
 | 9 | A link joiner is marked "Joined by link" until the host adds them by username | coordinator, A1/A7 | Keep the mark forever as a record. |
-| 10 | Two links stay in the panel, labelled "Judge page link" and "Invite link" | mine, with the coordinator's labels | One link. The invite link already handles someone added but not yet accepted (`already_judge` stamps), so the judge page link could be dropped. |
+| 10 | Two links stay in the panel, labelled "Judge page link, only works for judges you've added" and "Invite link, anyone with it can join" | mine, with the coordinator's labels | One link. The invite link already handles someone added but not yet accepted (`already_judge` stamps), so the judge page link could be dropped. |
 | 11 | Part B: email invites built at all | open | See §2. |
 | 12 | Part B: invites expire after 14 days | coordinator, B2 | 7 days, like the Forge invites, or never. |
 | 13 | Part B: limits of 20 per host and 50 on the site, per 24 hours, with no host requirement | mine, B1 | Set them from the Resend plan, and add a host requirement (§7.5). |
