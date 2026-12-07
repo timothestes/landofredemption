@@ -85,7 +85,35 @@ function testamentOk(c, t) {
   return refs(c.reference).some((r) => BOOKS.includes(r.book) && (NT.has(r.book) ? 'NT' : 'OT') === t);
 }
 // "Good Gold" (RR2) is one brigade: good/evil are not brigade words.
-const brigadeSet = (c) => new Set(c.brigade.toLowerCase().replace(/pale green/g, 'palegreen').split(/[^a-z]+/).filter((w) => w && w !== 'good' && w !== 'evil'));
+const brigadeWords = (b) => new Set(b.toLowerCase().replace(/pale green/g, 'palegreen').split(/[^a-z]+/).filter((w) => w && w !== 'good' && w !== 'evil'));
+const brigadeSet = (c) => brigadeWords(c.brigade);
+const GOOD_BRIGADES = new Set(['blue', 'clay', 'gold', 'green', 'purple', 'red', 'silver', 'teal', 'white']);
+const EVIL_BRIGADES = new Set(['black', 'brown', 'crimson', 'gold', 'gray', 'orange', 'palegreen']);
+// One entry per side, in the order of the type halves. A two-sided card is
+// stored as "Purple (Clay)". A Hero/Evil Character stored with no sides
+// ("Purple/Brown") has its good brigades on the Hero and its evil ones on the
+// Evil Character; Gold goes to the side with no other brigade, else it is good
+// when listed first and evil when listed last.
+function sideBrigades(c) {
+  const s = c.brigade.match(/^([^()]+)\(([^()]+)\)\s*$/);
+  if (s) return [s[1], s[2]].map(brigadeWords);
+  const all = brigadeWords(c.brigade);
+  const halves = c.type.split('/').map((h) => h.trim());
+  if (halves.length !== 2 || !halves.includes('Hero') || !halves.includes('Evil Character')) return [all];
+  const words = [...all];
+  if (!words.every((w) => GOOD_BRIGADES.has(w) || EVIL_BRIGADES.has(w))) return [all];
+  const good = words.filter((w) => w !== 'gold' && GOOD_BRIGADES.has(w));
+  const evil = words.filter((w) => w !== 'gold' && EVIL_BRIGADES.has(w));
+  if (all.has('gold')) {
+    if (!good.length) good.push('gold');
+    else if (!evil.length) evil.push('gold');
+    else if (words[0] === 'gold') good.push('gold');
+    else if (words[words.length - 1] === 'gold') evil.push('gold');
+    else return [all];
+  }
+  if (!good.length || !evil.length) return [all];
+  return halves.map((h) => new Set(h === 'Hero' ? good : evil));
+}
 // Optionally plural, never possessive ("Herod's Guard" is not a Herod).
 const wordRe = (w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:s|es)?\\b(?![’'])`, 'i');
 const halfAligns = (c, h) => (h === 'Hero' || h === 'GE' ? ['good'] : h === 'Evil Character' || h === 'EE' ? ['evil'] : dualDominant(c, [h]) ? ['good', 'evil'] : [c.alignment.toLowerCase()]);
@@ -122,8 +150,24 @@ function matchOne(c, m) {
     if (!rs.length) return false;
     if (m.chapters && !rs.some((r) => r.ch >= m.chapters[0] && r.ch <= m.chapters[1])) return false;
   }
-  if (m.brigades) { const s = brigadeSet(c); if (!m.brigades.some((b) => s.has(b.toLowerCase().replace(' ', '')))) return false; }
-  if (m.singleBrigade) { const s = brigadeSet(c); if (s.size !== 1 || s.has('multi')) return false; }
+  const wanted = m.brigades?.map((b) => b.toLowerCase().replace(' ', ''));
+  if (wanted) { const s = brigadeSet(c); if (!wanted.some((b) => s.has(b))) return false; }
+  // REG: a dual icon card ("Purple (Clay)", one brigade a side) is single-brigade
+  // if the targeted identity has one brigade. That identity must be the brigade
+  // asked for and, when the card lists a type per side, the type and alignment.
+  if (m.singleBrigade) {
+    const sides = sideBrigades(c);
+    const halves = c.type.split('/');
+    const perSide = sides.length > 1 && sides.length === halves.length;
+    const single = sides.some((s, i) => {
+      if (s.size !== 1 || s.has('multi') || (wanted && !wanted.some((b) => s.has(b)))) return false;
+      if (!perSide) return true;
+      const half = { type: halves[i] };
+      return (!m.types || m.types.some((t) => typeOk(half, t)))
+        && (!m.alignments || typeParts(half).some((h) => halfAligns(c, h).some((a) => m.alignments.includes(a))));
+    });
+    if (!single) return false;
+  }
   if (m.cardClass && !c.class.split(/[,/]/).map((s) => s.trim()).includes(m.cardClass)) return false;
   if (m.traits && !m.traits.every((t) => wordRe(t).test(identText(c)) || nameHasTrait(c.name, t))) return false;
   if (m.unique && /\bgeneric\b/i.test(c.identifier)) return false;
