@@ -177,6 +177,14 @@
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
     },
     {
+      "name": "Bartholomew",
+      "set": "Di",
+      "fields": {
+        "identifier": "Disciple"
+      },
+      "note": "One of the twelve: Disciple, like the set's other disciples (Philip, Thomas); the card data had no identifier. Player report 2026-12-08"
+    },
+    {
       "name": "Beast's Mark",
       "set": "EoT",
       "fields": {
