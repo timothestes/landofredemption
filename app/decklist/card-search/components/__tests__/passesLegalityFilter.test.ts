@@ -23,15 +23,18 @@ describe('passesLegalityFilter — Limited mode applies the format ban list', ()
     }
   });
 
-  it('hides the Imitate Lost Soul in Limited, Teams and T2', () => {
-    for (const format of ['Limited', 'Teams', 'T2'] as const) {
+  it('hides the Imitate Lost Soul in Limited and T2', () => {
+    for (const format of ['Limited', 'T2'] as const) {
       expect(passesLegalityFilter(IMITATE, 'Limited', format)).toBe(false);
       expect(passesLegalityFilter(IMITATE_AB, 'Limited', format)).toBe(false);
     }
   });
 
-  it('keeps the Imitate Lost Soul for an Unlimited deck, where it is legal', () => {
-    expect(passesLegalityFilter(IMITATE, 'Limited', 'Unlimited')).toBe(true);
+  it('keeps the Imitate Lost Soul for Unlimited and Teams decks, where it is legal', () => {
+    for (const format of ['Unlimited', 'Teams'] as const) {
+      expect(passesLegalityFilter(IMITATE, 'Limited', format)).toBe(true);
+      expect(passesLegalityFilter(IMITATE_AB, 'Limited', format)).toBe(true);
+    }
   });
 
   it('hides Harvest Time only in T2 and Burial only in Teams', () => {

@@ -53,12 +53,17 @@ const DANIEL_COW: BannedCardDef[] = [
   { name: 'Daniel (CoW AB)', set: 'CoW (AB)', note: 'Daniel (Cloud of Witnesses, AB)' },
 ];
 
+// On the Type 1 and Type 2 Limited lists, but not on the Teams one.
+const IMITATE_LOST_SOUL: BannedCardDef[] = [
+  { name: 'Lost Soul "Imitate" [III John 1:11]', set: 'RoJ', note: 'Lost Soul "Imitate" (Revelation of John)' },
+  { name: 'Lost Soul "Imitate" [III John 1:11]  [AB - RoJ]', set: 'RoJ (AB)', note: 'Lost Soul "Imitate" (Revelation of John, AB)' },
+];
+
 // Type 1 Limited ban list.
 const LIMITED_BAN_LIST: BannedCardDef[] = [
   ...DANIEL_COW,
   { name: 'Endless Treasures (Banned)', set: 'PoC [Ban]', note: 'Endless Treasures with the draw ability (Prophecies of Christ) — the errata printing stays legal' },
-  { name: 'Lost Soul "Imitate" [III John 1:11]', set: 'RoJ', note: 'Lost Soul "Imitate" (Revelation of John)' },
-  { name: 'Lost Soul "Imitate" [III John 1:11]  [AB - RoJ]', set: 'RoJ (AB)', note: 'Lost Soul "Imitate" (Revelation of John, AB)' },
+  ...IMITATE_LOST_SOUL,
   { name: 'Mourn and Weep', set: 'PoC [Ban]', note: 'Mourn and Weep (Prophecies of Christ)' },
   { name: 'The Foretelling Angel (PC)', set: 'TPC', note: 'The Foretelling Angel (Persecuted Church)' },
 ];
@@ -72,11 +77,12 @@ const T2_BAN_LIST: BannedCardDef[] = [
   { name: 'Harvest Time [Fundraiser]', set: 'Fund', note: 'Harvest Time (Gospel of Christ, fundraiser printing)' },
 ];
 
-// Type 1 Teams Limited ban list: Type 1's, plus Burial and High Places. As
-// with Harvest Time, the Fundraiser printing of Burial carries the same name
-// and ability text as the Gospel of Christ one, so the ban covers both.
+// Type 1 Teams Limited ban list: Type 1's without the Imitate Lost Soul, which
+// DBR 2.0 leaves off this list, plus Burial and High Places. As with Harvest
+// Time, the Fundraiser printing of Burial carries the same name and ability
+// text as the Gospel of Christ one, so the ban covers both.
 const TEAMS_BAN_LIST: BannedCardDef[] = [
-  ...LIMITED_BAN_LIST,
+  ...LIMITED_BAN_LIST.filter((entry) => !IMITATE_LOST_SOUL.includes(entry)),
   { name: 'Burial (GoC)', set: 'GoC', note: 'Burial (Gospel of Christ)' },
   { name: 'Burial [Fundraiser]', set: 'Fund', note: 'Burial (Gospel of Christ, fundraiser printing)' },
   { name: 'High Places (LoC)', set: 'LoC', note: 'High Places (Lineage of Christ)' },
@@ -128,7 +134,7 @@ export function matchesBanListEntry(
 /**
  * Is this card banned in the given format? Since DBR 2.0 the answer depends on
  * the format — the Imitate Lost Soul is banned in Limited and T2 but legal in
- * Unlimited, Harvest Time only in T2 — so the card browser has to ask per
+ * Unlimited and Teams, Harvest Time only in T2 — so the card browser has to ask per
  * format rather than reading the card's own legality flag.
  */
 export function isBannedInFormat(card: BanMatchable, id: FormatId): boolean {

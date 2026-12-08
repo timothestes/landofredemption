@@ -47,12 +47,21 @@ describe('FORMATS registry', () => {
     ]);
     // T2 is Limited's list plus Harvest Time (both printings).
     expect(FORMATS.T2.banList.length).toBe(FORMATS.Limited.banList.length + 2);
-    // Teams is Limited's list plus Burial (both printings) and High Places.
-    expect(FORMATS.Teams.banList.length).toBe(FORMATS.Limited.banList.length + 3);
     for (const entry of FORMATS.Limited.banList) {
       expect(FORMATS.T2.banList).toContainEqual(entry);
-      expect(FORMATS.Teams.banList).toContainEqual(entry);
     }
+    // Teams is Limited's list without the Imitate Lost Soul, plus Burial
+    // (both printings) and High Places.
+    expect(FORMATS.Teams.banList.map((e) => e.name).sort()).toEqual([
+      'Burial (GoC)',
+      'Burial [Fundraiser]',
+      'Daniel (CoW AB)',
+      'Daniel (CoW)',
+      'Endless Treasures (Banned)',
+      'High Places (LoC)',
+      'Mourn and Weep',
+      'The Foretelling Angel (PC)',
+    ]);
     // Paragon governs its pool with excluded sets, not a ban list.
     expect(FORMATS.Paragon.banList).toEqual([]);
   });
@@ -103,7 +112,7 @@ describe('isBannedInFormat', () => {
 
   it.each([
     ['Daniel (CoW)', { Limited: true, Unlimited: true, Teams: true, T2: true, Paragon: false }],
-    ['Lost Soul "Imitate" [III John 1:11]', { Limited: true, Unlimited: false, Teams: true, T2: true, Paragon: false }],
+    ['Lost Soul "Imitate" [III John 1:11]', { Limited: true, Unlimited: false, Teams: false, T2: true, Paragon: false }],
     ['Harvest Time (GoC)', { Limited: false, Unlimited: false, Teams: false, T2: true, Paragon: false }],
     ['Burial (GoC)', { Limited: false, Unlimited: false, Teams: true, T2: false, Paragon: false }],
     ['High Places (LoC)', { Limited: false, Unlimited: false, Teams: true, T2: false, Paragon: false }],
@@ -133,6 +142,8 @@ describe('DBR 2.0 bans that the legality flag does not cover', () => {
       expect(FORMATS.T2.banList.some((e) => matchesBanListEntry(card, e))).toBe(true);
       // Unlimited bans Daniel only.
       expect(FORMATS.Unlimited.banList.some((e) => matchesBanListEntry(card, e))).toBe(false);
+      // The Type 1 Teams Limited list does not carry it.
+      expect(FORMATS.Teams.banList.some((e) => matchesBanListEntry(card, e))).toBe(false);
     }
   });
 
