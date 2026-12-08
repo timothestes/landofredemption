@@ -4,7 +4,6 @@ import { useCallback, useMemo, useRef, useState, type Dispatch } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ToastNotification from '@/components/ui/toast-notification';
-import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { COPY } from '@/app/collection/scan/copy';
 import { createDeckFromScanAction } from '@/app/decklist/actions';
 import { DECK_COPY, fill } from '../copy';
@@ -13,6 +12,7 @@ import type { DeckTrayAction } from '../lib/deckTrayReducer';
 import { deckFormat, deckName, deckOutcomes, saveRows, totals } from '../lib/handoff';
 import type { DeckTrayState } from '../types';
 import type { TrayJumps } from './DeckTray';
+import LeftOutConfirm from './LeftOutConfirm';
 
 interface Props {
   state: DeckTrayState;
@@ -137,32 +137,19 @@ export default function HandoffBar({ state, dispatch, jumps, variant = 'sticky' 
       )}
 
       {confirming && (
-        <Dialog open onOpenChange={o => !o && setConfirming(false)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{fill(DECK_COPY.openConfirm, { n: saved })}</DialogTitle>
-            </DialogHeader>
-            <DialogBody>
-              <p className="text-sm text-muted-foreground">{fill(DECK_COPY.leftOut, { n: leftOut })}</p>
-              <div className="mt-4 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setConfirming(false)}
-                  className="min-h-11 rounded-lg px-4 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void open()}
-                  className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none"
-                >
-                  Open
-                </button>
-              </div>
-            </DialogBody>
-          </DialogContent>
-        </Dialog>
+        <LeftOutConfirm
+          title={fill(DECK_COPY.openConfirm, { n: saved })}
+          other={t.leftOut}
+          lostSoulsShort={t.lostSoulsShort}
+          go="Open"
+          anyway={DECK_COPY.openAnyway}
+          onGo={() => void open()}
+          onPickLostSouls={() => {
+            setConfirming(false);
+            jumps?.openLostSouls();
+          }}
+          onClose={() => setConfirming(false)}
+        />
       )}
 
       <ToastNotification

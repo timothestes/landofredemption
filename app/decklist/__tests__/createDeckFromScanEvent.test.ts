@@ -21,6 +21,7 @@ const mockCheckDeck = vi.fn();
 vi.mock("@/utils/deckcheck", () => ({ checkDeck: (...args: any[]) => mockCheckDeck(...args) }));
 
 import { CARDS } from "@/lib/cards/lookup";
+import { getScanIndex } from "@/lib/scan/stemIndex";
 import { createDeckFromScanAction } from "../actions";
 
 const card = CARDS[0];
@@ -85,5 +86,26 @@ describe("createDeckFromScanAction with an event format", () => {
     await createDeckFromScanAction(input);
     expect(mockCheckDeck).not.toHaveBeenCalled();
     expect(deckInserts[0]).toMatchObject({ format: "Type 1" });
+  });
+});
+
+// December 2026: a deck read for an Unlimited event was saved as Type 1 and opened with 21 deck check issues.
+describe("createDeckFromScanAction with a deck of old cards", () => {
+  const idx = getScanIndex();
+  const old = CARDS.filter((c) => !idx.identityOf(c).cards.some((x) => x.legality === "Rotation")).slice(0, 3);
+  const oldDeck = {
+    ...input,
+    rows: old.map((c) => ({ card_name: c.name, card_set: c.set, card_img_file: c.imgFile, quantity: 1, zone: "main" as const })),
+  };
+
+  it("saves it as Unlimited", async () => {
+    await createDeckFromScanAction(oldDeck);
+    expect(deckInserts[0]).toMatchObject({ format: "Unlimited" });
+  });
+
+  it("an event's format still wins", async () => {
+    mockCheckDeck.mockResolvedValue(verdict(true));
+    await createDeckFromScanAction({ ...oldDeck, eventFormat: "Limited" });
+    expect(deckInserts[0]).toMatchObject({ format: "Limited" });
   });
 });

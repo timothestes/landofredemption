@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { CARDS } from '@/lib/cards/lookup';
+import { CARDS, type CardData } from '@/lib/cards/lookup';
 import { matchDetection, type MatchResult } from '../match';
 import { getScanIndex } from '../stemIndex';
 import { cardKey, isAB } from '../vocab';
-import { classifyDeckRead, deckPrinting, deckReadToDetection, legalNear } from '../deckClassify';
+import { classifyDeckRead, deckPrinting, deckReadToDetection, legalNear, scanDeckFormat, UNLIMITED_MIN } from '../deckClassify';
 import type { DeckRead } from '../deckSchema';
 
 const read = (p: Partial<DeckRead>): DeckRead => ({ title: null, strength: null, toughness: null, type: 'unknown', brigade: null, reference: null, group: 1, position: 1, titleBox: null, confidence: 'high', ...p });
@@ -126,6 +126,41 @@ describe('classifyDeckRead: same name, several Rotation-legal cards', () => {
   });
   it('a Lost Soul matched by its verse is not asked about', () => {
     expect(classify(read({ title: 'Lost Soul', type: 'Lost Soul', reference: 'Ezekiel 34:12' })).kind).toBe('matched');
+  });
+  // Jeremiah 22:3 is on both "Foreigner" and "Orphans": a December 2026 read took the first, and the deck held the other.
+  it('a verse two Lost Souls share asks which of them', () => {
+    const c = classify(read({ title: 'Lost Soul', type: 'Lost Soul', reference: 'Jeremiah 22:3' }));
+    expect(c.kind).toBe('which');
+    expect(c.identityCandidates).toHaveLength(2);
+    expect(namesOf(c).join(' ')).toMatch(/Foreigner.*Orphans|Orphans.*Foreigner/);
+  });
+});
+
+describe('scanDeckFormat', () => {
+  const idx = getScanIndex();
+  const limited = (c: CardData) => idx.identityOf(c).cards.some(x => x.legality === 'Rotation');
+  const row = (c: CardData, quantity = 1) => ({ card_name: c.name, card_set: c.set, card_img_file: c.imgFile, quantity });
+  const legal = CARDS.filter(c => c.legality === 'Rotation').slice(0, 5).map(c => row(c));
+  const old = CARDS.filter(c => !limited(c));
+  // A printing outside the pool of a card that still has one inside it.
+  const oldPrinting = CARDS.find(c => c.legality !== 'Rotation' && limited(c))!;
+
+  it('a deck of Limited cards stays Type 1', () => expect(scanDeckFormat('Type 1', legal)).toBe('Type 1'));
+  it('one or two old cards are a Limited deck with a mistake in it', () => {
+    expect(scanDeckFormat('Type 1', [...legal, row(old[0]), row(old[1])])).toBe('Type 1');
+  });
+  it('three cards with no printing in the Limited pool make it Unlimited', () => {
+    expect(scanDeckFormat('Type 1', [...legal, row(old[0]), row(old[1]), row(old[2])])).toBe('Unlimited');
+    expect(scanDeckFormat('Type 1', [...legal, row(old[0], UNLIMITED_MIN)])).toBe('Unlimited');
+  });
+  it('an old printing of a card Limited still has does not count', () => {
+    expect(scanDeckFormat('Type 1', [...legal, row(oldPrinting, 5)])).toBe('Type 1');
+  });
+  it('a card the catalog does not know does not count', () => {
+    expect(scanDeckFormat('Type 1', [{ card_name: 'Nope', card_set: 'X', card_img_file: 'nope', quantity: 9 }])).toBe('Type 1');
+  });
+  it('Type 2 has no Unlimited: it is left alone', () => {
+    expect(scanDeckFormat('Type 2', [row(old[0], 9)])).toBe('Type 2');
   });
 });
 

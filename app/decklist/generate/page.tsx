@@ -4,13 +4,14 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { Button } from "flowbite-react";
 import { Camera, FileText } from "lucide-react";
 import ToastNotification from "../../../components/ui/toast-notification";
-import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import DeckSourcePicker from "./DeckSourcePicker";
 import NewFeatureCallout, { markPhotoCalloutDone } from "./NewFeatureCallout";
 import PhotoSource from "./PhotoSource";
 import { deckTypeFromMain, effectiveDeck, outcomesSignature, type Source } from "./decklistText";
 import { recordScanOutcomesAction } from "../actions";
-import { DECK_COPY, fill } from "../scan/copy";
+import LeftOutConfirm from "../scan/components/LeftOutConfirm";
+import type { TrayJumps } from "../scan/components/DeckTray";
+import { DECK_COPY, fill, leftOutLines } from "../scan/copy";
 import { buildDeckText } from "../scan/lib/deckText";
 import { deckOutcomes, totals, type DeckOutcome } from "../scan/lib/handoff";
 import type { DeckTrayState } from "../scan/types";
@@ -56,14 +57,16 @@ interface PhotoDeck {
   text: string;
   /** Cards that will be in the PDF. */
   cards: number;
-  /** Unresolved rows and Lost Souls not picked yet: not in the PDF. */
+  /** Unresolved rows: not in the PDF. */
   leftOut: number;
+  /** Lost Souls the photo showed that nobody picked: not in the PDF either. */
+  lostSoulsShort: number;
   /** A photo is queued or being read. */
   reading: boolean;
   outcomes: Record<string, DeckOutcome[]>;
 }
 
-const NO_PHOTO_DECK: PhotoDeck = { text: "", cards: 0, leftOut: 0, reading: false, outcomes: {} };
+const NO_PHOTO_DECK: PhotoDeck = { text: "", cards: 0, leftOut: 0, lostSoulsShort: 0, reading: false, outcomes: {} };
 
 export default function GenerateDeckList() {
   const [typedDecklist, setDecklist] = useState("");
@@ -93,6 +96,7 @@ export default function GenerateDeckList() {
   const photosDone = useRef(0);
   const photoReports = useRef(0);
   const lastRecorded = useRef<string | null>(null);
+  const photoJumps = useRef<TrayJumps | null>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   const successRef = useRef<HTMLDivElement>(null);
   const screenshotSuccessRef = useRef<HTMLDivElement>(null);
@@ -121,8 +125,9 @@ export default function GenerateDeckList() {
     setPhoto({
       text: buildDeckText(state, { columns: 2 }),
       cards: t.main + t.reserve,
+      leftOut: t.leftOut,
       // Short of what the photo showed, done picking or not: the PDF is never quietly a Lost Soul light.
-      leftOut: t.leftOut + t.lostSoulsShort,
+      lostSoulsShort: t.lostSoulsShort,
       reading: state.photos.some((p) => p.status === "queued" || p.status === "reading"),
       outcomes: deckOutcomes(state),
     });
@@ -332,10 +337,16 @@ export default function GenerateDeckList() {
     setConfirm(null);
     void (kind === "pdf" ? handleSubmit() : handleGenerateScreenshot());
   };
-  // Cards the photo could not settle are left out of the PDF: say how many before making it.
+  const leftOut = photo.leftOut + photo.lostSoulsShort;
+  const leftOutText = leftOutLines(photo.leftOut, photo.lostSoulsShort);
+  // Cards the photo could not settle are left out of the PDF: say how many, and which are Lost Souls, before making it.
   const requestGenerate = (kind: "pdf" | "image") => {
-    if (photoMode && photo.leftOut > 0) setConfirm(kind);
+    if (photoMode && leftOut > 0) setConfirm(kind);
     else generate(kind);
+  };
+  const pickLostSouls = () => {
+    setConfirm(null);
+    photoJumps.current?.openLostSouls();
   };
 
   return (
@@ -504,13 +515,21 @@ export default function GenerateDeckList() {
                 photoMounted={photoMounted}
                 lockSource={photo.reading}
                 photoSlot={(userId) => (
-                  <PhotoSource userId={userId} active={photoMode} onChange={handlePhotoChange} />
+                  <PhotoSource userId={userId} active={photoMode} onChange={handlePhotoChange} jumps={photoJumps} />
                 )}
               />
             </div>
 
-            {photoMode && photo.leftOut > 0 && (
-              <p className="text-sm text-amber-600 dark:text-amber-400">{fill(DECK_COPY.leftOut, { n: photo.leftOut })}</p>
+            {photoMode && leftOut > 0 && (
+              <p className="text-sm text-amber-600 dark:text-amber-400">
+                {leftOutText.souls && (
+                  <button type="button" onClick={pickLostSouls} className="min-h-9 font-medium underline-offset-4 hover:underline focus:outline-none">
+                    {leftOutText.souls}
+                  </button>
+                )}
+                {leftOutText.souls && leftOutText.other && " · "}
+                {leftOutText.other}
+              </p>
             )}
 
             <Button
@@ -542,32 +561,16 @@ export default function GenerateDeckList() {
         </div>
 
         {confirm && (
-          <Dialog open onOpenChange={(o) => !o && setConfirm(null)}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>{fill(DECK_COPY.generateConfirm, { n: photo.cards })}</DialogTitle>
-              </DialogHeader>
-              <DialogBody>
-                <p className="text-sm text-muted-foreground">{fill(DECK_COPY.leftOut, { n: photo.leftOut })}</p>
-                <div className="mt-4 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setConfirm(null)}
-                    className="min-h-11 rounded-lg px-4 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => generate(confirm)}
-                    className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none"
-                  >
-                    Generate
-                  </button>
-                </div>
-              </DialogBody>
-            </DialogContent>
-          </Dialog>
+          <LeftOutConfirm
+            title={fill(DECK_COPY.generateConfirm, { n: photo.cards })}
+            other={photo.leftOut}
+            lostSoulsShort={photo.lostSoulsShort}
+            go="Generate"
+            anyway={DECK_COPY.generateAnyway}
+            onGo={() => generate(confirm)}
+            onPickLostSouls={pickLostSouls}
+            onClose={() => setConfirm(null)}
+          />
         )}
 
         {/* Error Display */}
