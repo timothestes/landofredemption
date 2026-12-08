@@ -187,8 +187,8 @@ export default function DeckLegalityChecklist({
           isChecking && !useServer
             ? "bg-muted/50"
             : isValid
-              ? "bg-green-950/40"
-              : "bg-red-950/40"
+              ? "bg-green-50 dark:bg-green-950/40"
+              : "bg-red-50 dark:bg-red-950/40"
         }`}
       >
         <div className="flex items-center justify-between">
@@ -200,15 +200,15 @@ export default function DeckLegalityChecklist({
               </>
             ) : isValid ? (
               <>
-                <CheckIcon className="text-green-400" />
-                <span className="text-sm font-semibold text-green-400">
+                <CheckIcon className="text-green-700 dark:text-green-400" />
+                <span className="text-sm font-semibold text-green-700 dark:text-green-400">
                   {useServer ? "Tournament Legal" : "Passed Basic Checks"}
                 </span>
               </>
             ) : (
               <>
-                <XIcon className="text-red-400" />
-                <span className="text-sm font-semibold text-red-400">
+                <XIcon className="text-red-700 dark:text-red-400" />
+                <span className="text-sm font-semibold text-red-700 dark:text-red-400">
                   {errorCount} {errorCount === 1 ? "Issue" : "Issues"} Found
                 </span>
               </>
@@ -231,13 +231,13 @@ export default function DeckLegalityChecklist({
             return (
               <div key={category.id} className="flex items-center gap-1">
                 {hasFailed ? (
-                  <XIcon className="shrink-0 text-red-400 w-3 h-3" />
+                  <XIcon className="shrink-0 text-red-700 dark:text-red-400 w-3 h-3" />
                 ) : (
                   <CheckIcon className="shrink-0 text-muted-foreground w-3 h-3" />
                 )}
                 <span
                   className={`text-[11px] leading-none ${
-                    hasFailed ? "text-red-400 font-medium" : "text-muted-foreground"
+                    hasFailed ? "text-red-700 dark:text-red-400 font-medium" : "text-muted-foreground"
                   }`}
                 >
                   {category.label}
@@ -252,14 +252,14 @@ export default function DeckLegalityChecklist({
       {failedCategories.length > 0 && (
         <div className="space-y-2">
           {failedCategories.map((cat) => (
-            <div key={cat.id} className="rounded-lg bg-red-950/20 px-4 py-2.5">
+            <div key={cat.id} className="rounded-lg bg-red-50 dark:bg-red-950/20 px-4 py-2.5">
               <div className="flex items-center gap-1.5 mb-1.5">
-                <XIcon className="shrink-0 text-red-400 w-3.5 h-3.5" />
-                <span className="text-xs font-semibold text-red-400">{cat.label}</span>
+                <XIcon className="shrink-0 text-red-700 dark:text-red-400 w-3.5 h-3.5" />
+                <span className="text-xs font-semibold text-red-700 dark:text-red-400">{cat.label}</span>
               </div>
               <div className="space-y-1.5 ml-5">
                 {cat.errors.map((issue, idx) => (
-                  <p key={idx} className="text-xs leading-snug text-red-300/80">
+                  <p key={idx} className="text-xs leading-snug text-red-800 dark:text-red-300/80">
                     {issue.message}
                   </p>
                 ))}
