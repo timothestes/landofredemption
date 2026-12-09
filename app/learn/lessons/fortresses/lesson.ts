@@ -595,7 +595,7 @@ function searchAgain(after: 'staff' | 'stones'): Step {
     route: { branch: 't3-pick', id: after },
     bubble: both
       ? tim('question', "Goliath's in their hand, and now Ishbibenob too. What will you take?", atZone('reserve', LEARNER), ishbibenob)
-      : tim('question', "You watched them take Ishbibenob. Your Stones are gone, so what's left that can remove him?", atZone('reserve', LEARNER), ishbibenob),
+      : tim('question', "You watched them take Ishbibenob. Your Stones are gone, so what's left that can remove whoever blocks?", atZone('reserve', LEARNER), ishbibenob),
     allow: { moves: both ? [taken(staff), taken(stones)] : [taken(staff)] },
     expect: [{ type: 'anyOf', of: [inMyHand(staff), inMyHand(stones)] }],
     phaseRefusal: SEARCH_FIRST,
@@ -608,12 +608,14 @@ function searchAgain(after: 'staff' | 'stones'): Step {
         "Storehouse searches again. Open your Reserve and put David's Staff in your hand.",
         "David's Staff can still remove a character. Open your Reserve and put it in your hand.",
       ],
+    // On the Stones route Lahmi (10 / 10) blocks, unseen until he does: the
+    // line holds for him without naming him.
     notThisCard: [
       {
         card: abishai,
         line: both
           ? "Goliath has toughness 12 and Ishbibenob toughness 10. Abishai's strength 8 can't beat either."
-          : "Ishbibenob has toughness 10. Abishai's strength 8 can't beat it.",
+          : "Ishbibenob has toughness 10, and so does anyone else they could block with. Abishai's strength 8 can't beat that.",
         preview: abishai,
       },
       { card: shields, line: 'Shields of Gold only adds numbers. Take a card that can remove whoever blocks.', preview: shields },

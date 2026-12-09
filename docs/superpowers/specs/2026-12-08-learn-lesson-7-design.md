@@ -229,11 +229,11 @@ You draw the "Activate an Artifact." enhancement, New Jerusalem and one card wit
    | Turn 3's pick | What they have seen go to that hand | Right picks now | Line before the pick |
    |---|---|---|---|
    | David's Staff | Goliath (sent back), Ishbibenob (taken) | Staff again, or Stones | "Goliath's in their hand, and now Ishbibenob too. What will you take?" |
-   | Five Smooth Stones | Ishbibenob (taken) | Staff | "You watched them take Ishbibenob. Your Stones are gone, so what's left that can remove him?" |
+   | Five Smooth Stones | Ishbibenob (taken) | Staff | "You watched them take Ishbibenob. Your Stones are gone, so what's left that can remove whoever blocks?" |
 
    - Abishai and Shields of Gold are refused, and the learner can check the reason against cards they have seen:
      - Staff route: "Goliath's toughness is 12 and Ishbibenob's is 10. Abishai's 8 can't beat either."
-     - Stones route: "Ishbibenob's toughness is 10. Abishai's 8 can't beat it."
+     - Stones route: "Ishbibenob has toughness 10, and so does anyone else they could block with. Abishai's strength 8 can't beat that." Lahmi (10/10) is the one who blocks there, and the learner hasn't seen him yet, so the line holds for him without naming him.
 2. **Preparation: two problems, one activation.**
    - "You need three more souls: this battle, Son of God and New Jerusalem. Their Land of Bondage holds two."
    - Wool Fleece would bring out the third. But keeping the Ark face up is this turn's one activation, and turning the Fleece up would turn the Ark down.
