@@ -1091,8 +1091,12 @@ function buildGate(lesson: Lesson, step: DoStep, cards: CardIndex): LessonGate {
   if (search) gate.search = search;
   // The phase the step expects, and any after it up to Battle: the learner
   // may jump straight to Battle (Tim, 12/03). Discard waits for the battle.
+  // `only` opens that phase alone. A step with a refusal line of its own and
+  // no phase to expect opens none: a move ahead is then refused as a skip,
+  // which that line answers (without it, as "not now", which it does not).
   const phase = step.expect.find((e) => e.type === 'phase');
-  if (lesson.learnerRunsPhases && phase?.type === 'phase') gate.phases = phasesFrom(phase.phase);
+  if (lesson.learnerRunsPhases && phase?.type === 'phase') gate.phases = phase.only ? [phase.phase] : phasesFrom(phase.phase);
+  else if (lesson.learnerRunsPhases && step.phaseRefusal) gate.phases = [];
   if (step.allow.souls) {
     gate.souls = step.allow.souls.flatMap((ref) => {
       const c = cards.get(refKey(ref.seat, ref.name));
@@ -1154,6 +1158,10 @@ function nextPhaseLabel(phase: string): string {
 function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table: TableSnapshot, cards: CardIndex): Bubble {
   const { missCount, missCardId, missReason } = progress;
   if (missCount === 0) return step.bubble;
+  // A step's own refusal line answers any refused phase move but "not now".
+  if (step.phaseRefusal && missReason && missReason !== 'phase-not-now') {
+    return { text: step.phaseRefusal, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint };
+  }
   // A refused phase move has a line for its reason. "Not now" is the battle
   // still to finish, so it is said only with a card in the battle zone (the
   // table's battleState is 'active' for the whole Battle Phase); without one,

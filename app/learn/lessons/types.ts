@@ -189,7 +189,10 @@ export type Expectation =
   | { type: 'cardInZone'; card: CardRef; zone: LessonZone; seat: Seat }
   /** The card is in battle, fighting on `side`'s half. */
   | { type: 'cardInBattle'; card: CardRef; side: Seat }
-  | { type: 'phase'; phase: Phase }
+  /** The table is at `phase` or after it. With `only`, a lesson where the
+   *  learner runs their phases opens `phase` alone on the bar, not the ones
+   *  after it; the step is met just the same once the table is past it. */
+  | { type: 'phase'; phase: Phase; only?: true }
   | { type: 'turn'; seat: Seat }
   | { type: 'battle'; state: 'none' | 'active' | 'awaiting-soul' }
   /** `seat` has exactly `count` souls in its Land of Redemption. */
@@ -485,6 +488,13 @@ export interface DoStep extends StepBase {
   expect: Expectation[];
   /** Two or three short lines for when the learner tries something else. */
   notThatOne: string[];
+  /**
+   * A line of its own for a refused phase move, in place of the lesson's
+   * `phaseRefusals` line, for any refusal but "not now". In a lesson where the
+   * learner runs their phases, a step that expects no phase and has this line
+   * opens none, so a move ahead is refused as a skip.
+   */
+  phaseRefusal?: string;
   /**
    * A line of its own for one wrong card: said, in place of the next "not
    * that one" line, when the card the learner tried to pick up is this one.
