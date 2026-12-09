@@ -296,6 +296,7 @@ BaboonyTim talking to a friend (Tim's rule, 2026-12-02). The builder may tighten
 - "Before you play anything, look at the two hands. They're holding more cards than you."
 - "That's called hand advantage, and right now it's theirs."
 - "Now read your enhancement: If your opponent has hand advantage, draw 1. They do, so you'll draw."
+- "They hold more cards than you, so Help for David lets you draw. Press the Draw button." (Tim 12/09: "why not just say press the draw button?". Each of the step's refusals ends the same way. On a phone the folded toolbar hides the button, so the ring goes round the deck, which draws too.)
 - After it is played, a line that points at the totals (as lesson 6's route lines do) and names Hushai as the card drawn.
 
 **Turn 2**

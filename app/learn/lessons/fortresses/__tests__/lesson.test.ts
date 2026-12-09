@@ -673,12 +673,15 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
   });
 
   it('name the outcome, not the gesture, even for a card taken out of the Reserve window', () => {
-    // Tim's own words, which name the gesture (12/09). His lines win over the rule.
+    // Tim's own words, which name the gesture (12/09). His lines win over the
+    // rule; Help for David's draw asks for the button in each of its lines.
     const TIMS_OWN = ['You can look through it any time. Have a look by clicking it.'];
+    const DRAW = /\. Press the Draw button\.$/;
+    for (const line of linesOf(doStep('t1-draw'))) expect(line).toMatch(DRAW);
     // A phone can't drag a card out of the window: the window's own hint says how.
     for (const s of steps) {
       for (const line of linesOf(s)) {
-        if (TIMS_OWN.includes(line)) continue;
+        if (TIMS_OWN.includes(line) || (s.id === 't1-draw' && DRAW.test(line))) continue;
         expect(line, s.id).not.toMatch(/\b(drop|click|tap|press|swipe|hover)/i);
         expect(line, s.id).not.toMatch(/\bdrag(?!on)/i);
       }
@@ -824,6 +827,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t1-ark-intro')).toBe('The Ark of the Covenant is an Artifact, another new card type. Artifacts are played face down, in Preparation or Discard.');
     expect(text('t1-ark')).toBe('They do nothing until you turn them face up. Play the Ark to your territory.');
     expect(text('t1-ark-up')).toBe('Turn it face up to activate it. You can activate one Artifact a turn, in your Preparation phase.');
+    expect(text('t1-draw')).toBe('They hold more cards than you, so Help for David lets you draw. Press the Draw button.');
     expect(text('t1-ark-active')).toBe("Now it prevents the ability of every character in battle, until it's face down again.");
     expect(text('t1-prevented')).toBe("Philistine Raiders may discard a good card in a territory. That could've been your Storehouse. Your Ark prevented it.");
     expect(text('t1-hands')).toBe("Before you play anything, look at the two hands. They're holding more cards than you. That's called hand advantage, and right now it's theirs. Now read Help for David: If your opponent has hand advantage, draw 1. They do, so you'll draw.");

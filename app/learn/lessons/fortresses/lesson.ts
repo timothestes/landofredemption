@@ -9,9 +9,9 @@
 // His lines follow lesson 6's rules: a friend talking, one or two short
 // sentences, the outcome and never the gesture (but for a card taken out of
 // the Reserve window, where the learner needs to know what to do with their
-// hand, and for Tim's own words: "Have a look by clicking it"), both numbers
-// in every comparison, a card shown in the preview whenever a line names one.
-// No line says immune or ignore.
+// hand, and for Tim's own words: "Have a look by clicking it", "Press the Draw
+// button"), both numbers in every comparison, a card shown in the preview
+// whenever a line names one. No line says immune or ignore.
 //
 // The game, turn by turn (the learner's souls / the opponent's):
 //   1  learner   Storehouse goes down, then the Ark of the Covenant, turned
@@ -874,13 +874,15 @@ export const fortressesLesson: Lesson = {
       // The card's ability, carried out by the learner: one card, Hushai.
       id: 't1-draw',
       kind: 'do',
-      bubble: tim('question', 'They hold more cards than you, so Help for David lets you draw. Take the top card of your deck.', atControl('draw'), helpForDavid),
+      // "Press the Draw button": Tim's words (12/09). On a phone the toolbar
+      // is folded, so the ring goes round the deck, which draws as well.
+      bubble: tim('question', 'They hold more cards than you, so Help for David lets you draw. Press the Draw button.', atControl('draw'), helpForDavid),
       allow: { controls: ['draw'] },
       draws: 1,
       expect: [inMyHand(hushai)],
       notThatOne: [
-        'Help for David says draw 1. Take the top card of your deck.',
-        'Draw one card from your deck: Help for David lets you.',
+        'Help for David says draw 1. Press the Draw button.',
+        'Help for David lets you draw one card. Press the Draw button.',
       ],
     },
     {
