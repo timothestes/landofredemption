@@ -375,7 +375,11 @@ function mosesBlocked(turn: 't2' | 't4', within?: Step['route']): Step[] {
   const notNow = [{ card: keepers, line: SECOND_BLOCKER }, KEEP_SON];
   // Moses goes home to his place in their row, whichever way the battle went.
   const mosesHome = { type: 'arrange', card: moses, at: THEIR_HERO_ROW[1] } as const;
-  const couldHaveBlocked = tim('sad', "Prison Keepers' toughness 12 could have blocked Moses' strength 10.", undefined, keepers);
+  // Turn 4's Moses comes only after he got through on turn 2, where this
+  // line was said, so turn 4 says it as a second time.
+  const couldHaveBlocked = turn === 't2'
+    ? tim('sad', "Prison Keepers' toughness 12 could have blocked Moses' strength 10.", undefined, keepers)
+    : tim('sad', "Prison Keepers could've blocked Moses this time too: his strength 10 can't beat toughness 12.", undefined, keepers);
   return [
     {
       // A route for each block, and for none. No hint before it but the Ark's line.
@@ -645,14 +649,15 @@ function searchAgain(after: 'staff' | 'stones'): Step {
         "Storehouse searches again. Open your Reserve and put David's Staff in your hand.",
         "David's Staff can still remove a character. Open your Reserve and put it in your hand.",
       ],
-    // On the Stones route Lahmi (10 / 10) blocks, unseen until he does: the
-    // line holds for him and Ishbibenob (8 / 10) without naming him.
+    // On the Stones route Lahmi (10 / 10) blocks, unseen until he does. The
+    // line names Ishbibenob (8 / 10), the one the learner has seen, and its
+    // toughness 10 is Lahmi's too.
     notThisCard: [
       {
         card: abishai,
         line: both
           ? "Abishai's strength 8 can't beat Goliath's toughness 12 or Ishbibenob's 10. Take the Staff or Stones."
-          : "Whoever blocks has toughness 10. Abishai's strength 8 can't beat that, so take David's Staff.",
+          : "Ishbibenob's toughness is 10, and Abishai's strength is 8. Take David's Staff.",
         preview: abishai,
       },
       { card: shields, line: 'Shields of Gold only adds numbers. Take a card that can remove whoever blocks.', preview: shields },
@@ -1276,7 +1281,7 @@ export const fortressesLesson: Lesson = {
       // Down and up in one Preparation, as the learner's Ark on turn 1.
       id: 't4-altar',
       kind: 'opponent',
-      bubble: tim('surprised', "That's an Artifact of theirs: Altar of Dagon. It takes a black card from their Reserve.", atCard(altar)),
+      bubble: tim('surprised', "That's an Artifact of theirs: Altar of Dagon. Turned face up, it takes a black card from their Reserve.", atCard(altar)),
       actions: [
         { type: 'flip', card: altar, faceDown: false },
         { type: 'moveCard', card: ishbibenob, to: theirHand },
@@ -1677,7 +1682,7 @@ export const fortressesLesson: Lesson = {
       kind: 'complete',
       bubble: tim('happy', 'Five Lost Souls rescued. You won again!'),
       learned: ['The Reserve', 'Fortresses', 'Artifacts', 'One active Artifact', 'Hand advantage'],
-      note: 'In a real game your Reserve holds up to ten cards.',
+      note: 'In a real game, nobody may take a card from a Reserve until everyone has had a turn.',
     },
   ],
 };

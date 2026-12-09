@@ -217,7 +217,7 @@ They draw Lahmi among their three cards. He stays in their hand and no line name
    - It goes down and up in one Preparation, as the learner's Ark did on turn 1. (The first draft had it wait face down from turn 2; the common-sense reviewer asked why they would wait.)
 2. What they do next depends on turn 2.
    - **Prison Keepers blocked on turn 2** (he is in your territory, where they can see him): they do not attack. "They can see Prison Keepers, and Moses' 10 can't beat toughness 12. A player doesn't have to attack."
-   - **You lost a soul on turn 2** (Prison Keepers is still hidden in your hand): Moses attacks alone again, with turn 2's lines. A learner who got it wrong gets a second go. The blocks on offer are Prison Keepers, no block, and Herod Archelaus only if he is still in hand (he was discarded if he blocked on turn 2).
+   - **You lost a soul on turn 2** (Prison Keepers is still hidden in your hand): Moses attacks alone again, with turn 2's lines. A learner who got it wrong gets a second go. Only the could-have-blocked line changes, since they have heard it once: "Prison Keepers could've blocked Moses this time too: his strength 10 can't beat toughness 12." The blocks on offer are Prison Keepers, no block, and Herod Archelaus only if he is still in hand (he was discarded if he blocked on turn 2).
 3. They put two White Heroes in their territory, which brings their hand down to eight or fewer.
 4. They end their turn.
 
@@ -236,7 +236,7 @@ You draw the "Activate an Artifact." enhancement, New Jerusalem and one card wit
 
    - Abishai and Shields of Gold are refused, and the learner can check the reason against cards they have seen:
      - Staff route: "Abishai's strength 8 can't beat Goliath's toughness 12 or Ishbibenob's 10. Take the Staff or Stones."
-     - Stones route: "Whoever blocks has toughness 10. Abishai's strength 8 can't beat that, so take David's Staff." Lahmi (10/10) is the one who blocks there, and the learner hasn't seen him yet, so the line holds for him and Ishbibenob (8/10) without naming him.
+     - Stones route: "Ishbibenob's toughness is 10, and Abishai's strength is 8. Take David's Staff." Lahmi (10/10) is the one who blocks there, and the learner hasn't seen him yet. The line names Ishbibenob, whom they have seen, and its toughness 10 is Lahmi's too. (The first build said "Whoever blocks has toughness 10", which read as if the tutor knew their hidden hand.)
    - The step's other refusals name Storehouse, or on the Stones route David's Staff, so the preview shows that card (`refusalPreview`). The Stones route's refused phase move: "Storehouse's search comes first. Open your Reserve and put David's Staff in your hand."
    - On a phone the Reserve window fills the screen, and these lines are said over it. Each fits two rows (100 characters at most), so Tim stands over the window's title and clear of its hint, "Tap to select · Long-press a card for actions", which is what tells a phone how a card comes out.
 2. **Preparation: two problems, one activation.**
@@ -263,7 +263,7 @@ You draw the "Activate an Artifact." enhancement, New Jerusalem and one card wit
    - New Jerusalem before Son of God is refused: "New Jerusalem copies a Dominant you've already played. Son of God goes first."
 9. Outro, with the hook for lesson 8 ("Picking your fight").
 
-End screen `learned`: "The Reserve", "Fortresses", "Artifacts", "One active Artifact", "Hand advantage". The `note` on how a real game differs: a real Reserve holds up to ten cards.
+End screen `learned`: "The Reserve", "Fortresses", "Artifacts", "One active Artifact", "Hand advantage". The `note` on how a real game differs: "In a real game, nobody may take a card from a Reserve until everyone has had a turn." (REG p. 120's first-round rule. It replaced "a real Reserve holds up to ten cards", which turn 1 already says.)
 
 ## The hand advantage card
 
@@ -324,7 +324,7 @@ BaboonyTim talking to a friend (Tim's rule, 2026-12-02). The builder may tighten
 - Staff route: "Putting the Staff in your Reserve is its cost. Now Goliath goes back to their hand."
 
 **Turn 4**
-- "That's an Artifact of theirs: Altar of Dagon. It takes a black card from their Reserve."
+- "That's an Artifact of theirs: Altar of Dagon. Turned face up, it takes a black card from their Reserve." (An Artifact's ability is used when it is activated, p. 92, so the learner doesn't expect it to fetch again every turn.)
 - "They have to show you what they take. Read him: he negates enhancements."
 
 **Turn 5**
@@ -345,7 +345,7 @@ BaboonyTim talking to a friend (Tim's rule, 2026-12-02). The builder may tighten
 REG 11.1, pages as printed.
 
 - **Reserve** (p. 120). "A pile of cards that are only a valid target of cards that specifically target the Reserve." Its contents are "known information for the player that owns the Reserve", who may look at it while no effect is resolving. "All players are restricted from removing cards from any Reserve until the end of the first round of the game."
-  - Nothing reaches a Reserve before turn 3 in this lesson, so the first-round rule never comes up and no line says it.
+  - Nothing leaves a Reserve before turn 3 in this lesson, so the first-round rule never comes up in play. The end screen's note says it.
 - **Search** (p. 76). A card found by a search goes to hand unless the ability says otherwise, and "must be revealed before performing any other action with them". That is why the learner sees what the Altar takes.
 - **Fortress** (p. 107). "You play a Fortress by putting it in your territory." Fortresses "have no brigades" and "may be good or evil".
 - **Preparation Phase** (p. 117-118) and **Discard Phase** (p. 102). Both list "Play a Fortress" and "Put an Artifact face down in the Artifact pile". Only Preparation lists "Activate an Artifact on your Artifact pile (limit once per turn)" and "Deactivate an active Artifact you control".

@@ -578,7 +578,9 @@ describe('Fortresses lesson: the steps', () => {
     // they run to 88 characters, where lessons 1 to 6 keep to 80 (one line of
     // the end screen): this list wraps to a second line at some widths.
     expect(`You learned: ${done.learned.join(' · ')}`.length).toBeLessThanOrEqual(88);
-    expect(done.note).toMatch(/up to ten cards/);
+    // What a real game adds: REG p. 120's first-round rule, which the lesson
+    // never meets (nothing leaves a Reserve before turn 3).
+    expect(done.note).toBe('In a real game, nobody may take a card from a Reserve until everyone has had a turn.');
   });
 });
 
@@ -629,8 +631,9 @@ describe('Fortresses lesson: branches', () => {
       const over = step(`${turn}-keepers-over`);
       if (over.kind !== 'opponent') throw new Error('an opponent step');
       expect(over.actions.slice(0, 2)).toEqual([{ type: 'takePassedInitiative' }, { type: 'concedeBattle', as: 'attacker' }]);
-      // The same lines both turns: a second go at the same question.
-      for (const id of ['blocker', 'keepers-held', 'archelaus-prevented', 'archelaus-off', 'archelaus-keepers', 'none-keepers']) expect(text(`${turn}-${id}`), id).toBe(text(`t2-${id}`));
+      // The same lines both turns: a second go at the same question. Only the
+      // could-have-blocked line changes, as it is turn 4's second time.
+      for (const id of ['blocker', 'keepers-held', 'archelaus-prevented', 'archelaus-off']) expect(text(`${turn}-${id}`), id).toBe(text(`t2-${id}`));
     }
     // Turn 4 happens only where turn 2 lost a soul: they can see Prison Keepers in the territory otherwise.
     const moses = step('t4-moses');
@@ -883,7 +886,12 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t3-staff-bounce')).toBe('Putting the Staff in your Reserve is its cost. Now Goliath goes back to their hand.');
     expect(text('t3-staff-cost')).toBe("Goliath's back in their hand. But your Staff is back in your Reserve, and Storehouse can find it again next turn.");
     expect(text('t3-stones-cost')).toBe("Goliath's gone for good. So are your Stones. The Staff would've come back to your Reserve, but Goliath would've gone back to their hand.");
-    expect(text('t4-altar')).toBe("That's an Artifact of theirs: Altar of Dagon. It takes a black card from their Reserve.");
+    expect(text('t4-altar')).toBe("That's an Artifact of theirs: Altar of Dagon. Turned face up, it takes a black card from their Reserve.");
+    // Turn 4's Moses comes only after turn 2's, so its could-have-blocked line says it as a second time.
+    expect(text('t2-archelaus-keepers')).toBe("Prison Keepers' toughness 12 could have blocked Moses' strength 10.");
+    expect(text('t2-none-keepers')).toBe(text('t2-archelaus-keepers'));
+    expect(text('t4-archelaus-keepers')).toBe("Prison Keepers could've blocked Moses this time too: his strength 10 can't beat toughness 12.");
+    expect(text('t4-none-keepers')).toBe(text('t4-archelaus-keepers'));
     expect(text('t4-shown')).toBe('They have to show you what they take. Read him: he negates enhancements.');
     expect(text('t5-start')).toContain("New Jerusalem copies the last good Dominant you played this phase. Right after Son of God, that's a second soul.");
     expect(text('t5-search-after-staff')).toBe("Goliath's in their hand, and now Ishbibenob too. What will you take?");
@@ -923,7 +931,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     // And turn 5, checked against cards the learner has seen.
     expect(own('t5-search-after-staff', 'Abishai')).toBe("Abishai's strength 8 can't beat Goliath's toughness 12 or Ishbibenob's 10. Take the Staff or Stones.");
     // Lahmi blocks on this route, and the learner hasn't seen him yet.
-    expect(own('t5-search-after-stones', 'Abishai')).toBe("Whoever blocks has toughness 10. Abishai's strength 8 can't beat that, so take David's Staff.");
+    expect(own('t5-search-after-stones', 'Abishai')).toBe("Ishbibenob's toughness is 10, and Abishai's strength is 8. Take David's Staff.");
     expect(own('t5-search-after-stones', 'Abishai')).not.toContain('Lahmi');
     // A flip the turn doesn't want, and what it would do (Tim, 12/09). The
     // Outpost's line has come first: it says what can come out of their Reserve.
