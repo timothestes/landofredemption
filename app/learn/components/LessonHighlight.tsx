@@ -103,7 +103,6 @@ export function useFollowed<T>(
   return current;
 }
 
-/** Where a lesson target is on screen right now, in viewport coordinates. */
 /** Smaller than this (CSS px, either side), a pile's card is a phone's icon, not a card. */
 const MIN_PILE_RING = 28;
 
@@ -112,6 +111,7 @@ export function pileOrCell(pile: LessonRect | null, cell: LessonRect | null): Le
   return pile && pile.width >= MIN_PILE_RING && pile.height >= MIN_PILE_RING ? pile : cell ?? pile;
 }
 
+/** Where a lesson target is on screen right now, in viewport coordinates. */
 export function measureLessonTarget(target: ResolvedTarget | null, canvas: LessonCanvasHandle | null): Rect | null {
   if (!target || typeof document === 'undefined') return null;
   if (target.kind === 'control') {

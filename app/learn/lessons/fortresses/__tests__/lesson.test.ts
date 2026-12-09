@@ -921,7 +921,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     }
     // Reached for later on turn 1: the Reserve's rule, then the step's own instruction.
     const turn1 = [
-      ['t1-to-battle', 'Then go on to Battle.'],
+      ['t1-to-battle', 'Go on to Battle.'],
       ['t1-attack', 'Attack with Joab or Asahel.'],
       ['t1-enhance', 'Play Help for David.'],
     ];
@@ -937,7 +937,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     // And turn 5, checked against cards the learner has seen.
     expect(own('t5-search-after-staff', 'Abishai')).toBe("Abishai's strength 8 can't beat Goliath's toughness 12 or Ishbibenob's 10. Take the Staff or Stones.");
     // Lahmi blocks on this route, and the learner hasn't seen him yet.
-    expect(own('t5-search-after-stones', 'Abishai')).toBe("Ishbibenob's toughness is 10, and Abishai's strength is 8. Take David's Staff.");
+    expect(own('t5-search-after-stones', 'Abishai')).toBe("Abishai's strength 8 can't beat Ishbibenob's toughness 10. Take David's Staff.");
     expect(own('t5-search-after-stones', 'Abishai')).not.toContain('Lahmi');
     // A flip the turn doesn't want, and what it would do (Tim, 12/09). The
     // Outpost's line has come first: it says what can come out of their Reserve.

@@ -659,7 +659,7 @@ function searchAgain(after: 'staff' | 'stones'): Step {
         card: abishai,
         line: both
           ? "Abishai's strength 8 can't beat Goliath's toughness 12 or Ishbibenob's 10. Take the Staff or Stones."
-          : "Ishbibenob's toughness is 10, and Abishai's strength is 8. Take David's Staff.",
+          : "Abishai's strength 8 can't beat Ishbibenob's toughness 10. Take David's Staff.",
         preview: abishai,
       },
       { card: shields, line: 'Shields of Gold only adds numbers. Take a card that can remove whoever blocks.', preview: shields },
@@ -844,7 +844,7 @@ export const fortressesLesson: Lesson = {
         KEEP_HIM,
         { card: helpForDavid, line: IN_BATTLE },
         KEEP_SON,
-        ...inReserve('Then go on to Battle.'),
+        ...inReserve('Go on to Battle.'),
       ],
     },
     {
