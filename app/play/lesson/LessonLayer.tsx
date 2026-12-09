@@ -820,11 +820,21 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     () => typeof document !== 'undefined' && document.querySelector('[data-lesson-leave-confirm]') !== null,
     Object.is,
   );
+  // A card's Move to... menu in a window. On a phone it opens at the top of
+  // the screen, under the window's title where Tim stands, and its first item
+  // (Hand: how a card is taken out of the Reserve) would be under him. He
+  // steps aside until the menu closes.
+  const windowMenuOpen = useFollowed(
+    canvas,
+    () => isTouch && typeof document !== 'undefined' && document.querySelector('[data-lesson-window]') !== null &&
+      document.querySelector('[data-modal-keep-open="true"]:not([data-lesson-bubble])') !== null,
+    Object.is,
+  );
 
   // ---- The opponent is thinking ----
   // Shown for as long as the runner is waiting on the scripted opponent, so
   // the table never looks frozen. Nothing is measured while it is not showing.
-  const showTutor = tutor !== null && !leaveAsked;
+  const showTutor = tutor !== null && !leaveAsked && !windowMenuOpen;
   const thinking = !manual && !leaveAsked && (out?.thinking ?? false);
   const [opponentHalf, opponentHand, handCountGap, ...opponentCards] = useFollowed(
     canvas,
