@@ -150,7 +150,7 @@ const blockSteps = (turn: 't2' | 't4', b: Block) => ({
   archelaus: ['archelaus-prevented', 'archelaus-off', 'archelaus-discard', 'archelaus-lost', 'archelaus-soul', 'archelaus-keepers'],
   none: ['none-soul', 'none-keepers'],
 })[b].map((id) => `${turn}-${id}`);
-const T3 = ['t3-start', 't3-upkeep', 't3-storehouse', 't3-search', 't3-caught-up', 't3-preparation', 't3-fleece', 't3-to-battle', 't3-attack', 't3-block', 't3-why', 't3-initiative', 't3-outpost', 't3-goliath'];
+const T3 = ['t3-start', 't3-upkeep', 't3-storehouse', 't3-search', 't3-upkeep-triggers','t3-preparation', 't3-fleece', 't3-to-battle', 't3-attack', 't3-block', 't3-why', 't3-initiative', 't3-outpost', 't3-goliath'];
 const T5_END = ['t5-win', 't5-soul', 't5-son-of-god', 't5-rescue', 't5-son-discarded', 't5-new-jerusalem', 't5-rescue-last', 't5-new-jerusalem-discarded', 'outro', 'done'];
 
 function stepsFor(p: Plan): string[] {
@@ -368,11 +368,8 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(theirBondage()).toEqual([SHEPHERDS]);
       }
       if (id === 't3-storehouse') expect(model.snapshot().phase).toBe('upkeep');
-      if (id === 't3-caught-up') {
-        // "You've caught up": at least as many cards as they hold.
-        const [myCards, theirCards] = handsNow();
-        expect(theirCards).toBe(7);
-        expect(myCards).toBeGreaterThanOrEqual(theirCards);
+      if (id === 't3-upkeep-triggers') {
+        // Said once Storehouse's search is done, still in Upkeep.
         expect(at(model, mine(plan.pick3 === 'staff' ? STAFF : STONES)).zone).toBe('hand');
         expect(model.snapshot().phase).toBe('upkeep');
       }
@@ -777,20 +774,20 @@ describe('Fortresses lesson: what BaboonyTim says to a wrong move', () => {
     expect(verdict).toEqual({ allowed: false, denied: { kind: 'card', cardId: both[1] } });
     if (verdict.allowed) for (const id of both) await model.moveCard(id, 'hand', '', '', LEARNER);
     // Then a pick of one, and the lesson goes on with one of them in hand.
-    let caughtUp = false;
+    let searched = false;
     await playLesson(lesson, model, {
       start: search.out.progress,
       choose: chooseFrom(chooseFor(MAIN), 't3-search'),
       onOutput: (o) => {
-        if (o.stepId === 't3-caught-up') {
-          caughtUp = true;
+        if (o.stepId === 't3-upkeep-triggers') {
+          searched = true;
           throw new Stop();
         }
       },
     }).catch((e) => {
       if (!(e instanceof Stop)) throw e;
     });
-    expect(caughtUp).toBe(true);
+    expect(searched).toBe(true);
     expect(hand(model, LEARNER).map((c) => c.def.name).filter((n) => n === STAFF || n === STONES)).toEqual([STAFF]);
     expect(namesIn(model, 'reserve', LEARNER)).toContain(STONES);
   });

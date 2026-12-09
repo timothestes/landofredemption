@@ -1051,10 +1051,10 @@ export const fortressesLesson: Lesson = {
       ],
     },
     {
-      // Turn 1's hand advantage, changed sides: seven to nine cards against their seven.
-      id: 't3-caught-up',
+      // Tim's words (12/09), at the first Upkeep trigger the learner has used.
+      id: 't3-upkeep-triggers',
       kind: 'say',
-      bubbles: [tim('happy', "Count the hands again: you've caught up. A free card every turn does that.", atZone('hand', LEARNER))],
+      bubbles: [tim('happy', 'Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!', atCard(storehouse))],
     },
     {
       id: 't3-preparation',

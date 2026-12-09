@@ -186,7 +186,7 @@ You draw Wool Fleece and two cards with no use this game.
    - Two lines before the pick: their Outpost can bring a Philistine out of their Reserve in the middle of a battle, and you cannot see their Reserve, so take a card that can remove a character.
    - **Choice: David's Staff or Five Smooth Stones.** Both are right.
    - Abishai and Shields of Gold are refused, each with its own line. The point of both: you want a card that can remove whoever their Outpost brings.
-   - One line after the pick ties back to turn 1: count the hands again, and you have caught up. A free card every turn does that. (The learner now holds 7 to 9 cards against their 7.)
+   - One line after the pick, Tim's words (12/09): "Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!" It replaced a line that tied back to turn 1's hand advantage ("Count the hands again: you've caught up.").
 2. **Preparation.** Guided: put Wool Fleece face down beside the Ark. The line states the rule here: only one Artifact can be face up at a time.
    - Turning the Fleece up, or the Ark down, is refused: "You can't see their Reserve. Keep the Ark up: it prevents whoever comes out."
    - Heroes go to territory or stay in hand, the learner's call.
@@ -273,7 +273,7 @@ Tim: "Let's also add a card that references hand advantage so we can teach on th
 - BaboonyTim has the learner look at both hands before the card is played, names hand advantage, and says whose it is. Then the card is played and the learner draws.
 - The card they draw is Hushai, a third purple Hero. It is a card the learner can see a use for.
 
-**The pay-off is on turn 3.** After Storehouse's pick the learner holds 7 to 9 cards against their 7. The line there is "Count the hands again: you've caught up. A free card every turn does that." So the lesson shows hand advantage changing sides, and names the Fortress as the reason.
+**No pay-off line on turn 3 any more.** After Storehouse's pick the learner holds 7 to 9 cards against their 7, and the first build said so ("Count the hands again: you've caught up. A free card every turn does that."). Tim replaced that line on 12/09 with one about Upkeep triggers, so hand advantage is taught on turn 1 only.
 
 **It cannot move to a later turn.** From turn 3 the opponent no longer holds more, so the card would draw nothing. (The first draft offered turn 3 as a fallback; the common-sense reviewer's count showed it would not work.)
 
@@ -311,7 +311,7 @@ BaboonyTim talking to a friend (Tim's rule, 2026-12-02). The builder may tighten
 - "You can't see their Reserve. So take something that can remove a character."
 - Abishai: "Abishai's a big Hero, but you can't see who's coming. Take a card that can remove a character."
 - Shields of Gold: "Shields of Gold adds numbers. You want a card that can remove whoever their Outpost brings."
-- "Count the hands again: you've caught up. A free card every turn does that."
+- "Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!" (Tim's words, 12/09.)
 - "Put Wool Fleece face down with your Ark. Only one Artifact can be face up at a time."
 - "Philistine Governors, a 2 / 4, can't stop your Hero. Why would they block with that?"
 - "You're winning, so they have initiative. That's what their Outpost was waiting for."

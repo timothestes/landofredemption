@@ -799,7 +799,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(losing).toHaveLength(16);
     expect(hopped.filter((id) => losing.includes(id))).toEqual([]);
     for (const id of ['t1-block', 't2-attack', 't2-outpost', 't3-block', 't3-outpost', 't4-altar', 't4-attack', 't5-block-goliath', 't5-block-lahmi']) expect(hopped, id).not.toContain(id);
-    for (const id of ['t2-keepers-held', 't3-caught-up', 't5-rescue-last']) expect(hopped, id).toContain(id);
+    for (const id of ['t2-keepers-held', 't3-upkeep-triggers', 't5-rescue-last']) expect(hopped, id).toContain(id);
   });
 
   // The attack steps say what to do next, and point where the attacker goes
@@ -852,7 +852,8 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t2-ark')).toBe("Your Ark is still face up, and it prevents every character's ability in battle. Yours too.");
     expect(text('t2-fortress')).toBe("They've got a Fortress too, and theirs is evil. Read it. They played it after the battle. A Fortress can go down in Preparation or in Discard.");
     expect(text('t3-storehouse')).toBe("Now something happens in Upkeep. Storehouse lets you search your Reserve for a good card. Look at their Outpost first. It can bring a Philistine out of their Reserve in the middle of a battle. You can't see their Reserve. So take something that can remove a character.");
-    expect(text('t3-caught-up')).toBe("Count the hands again: you've caught up. A free card every turn does that.");
+    // Tim's words (12/09), in place of a line about the hands catching up.
+    expect(text('t3-upkeep-triggers')).toBe('Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!');
     expect(text('t3-fleece')).toBe('Put Wool Fleece face down with your Ark. Only one Artifact can be face up at a time.');
     expect(text('t3-why')).toBe("Philistine Governors, a 2 / 4, can't stop your Hero. Why would they block with that?");
     expect(text('t3-initiative')).toBe("You're winning, so they have initiative. That's what their Outpost was waiting for.");
