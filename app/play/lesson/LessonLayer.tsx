@@ -45,7 +45,7 @@ import {
   writeSavedPosition,
   type SavedPosition,
 } from '@/app/learn/runner/lessonResume';
-import { seatCards } from '@/app/learn/runner/seatCards';
+import { learnerHasReserve, seatCards } from '@/app/learn/runner/seatCards';
 import { stepApplies, stepAt } from '@/app/learn/runner/stepOrder';
 import { hintLine, hintTargets, STUCK_HINT_MS, stuckDelay } from '@/app/learn/runner/stuckHint';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
@@ -496,6 +496,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const isTouch = useInputMode() === 'touch';
   const lesson = useMemo(() => getLesson(lessonId), [lessonId]);
   const learnerSeat: LessonSeat = lesson?.learnerSeat ?? 0;
+  const reserveOpen = !!lesson && learnerHasReserve(lesson);
   const opponentSeat: LessonSeat = learnerSeat === 0 ? 1 : 0;
 
   // ---- The learner's place, kept across a reload ----
@@ -570,9 +571,11 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       search: gate?.search,
       phases: gate?.phases,
       battleBanner,
+      // From the lesson's data, on every step: the learner's own Reserve window.
+      reserveOpen: reserveOpen || undefined,
       onDenied,
     });
-  }, [gateKey, battleBanner, manual, setGate, onDenied]);
+  }, [gateKey, battleBanner, reserveOpen, manual, setGate, onDenied]);
   useEffect(() => () => setGate(null), [setGate]);
   const setManualGate = useCallback(
     (gate: LessonGate) => setGate({ ...gate, onDenied: logDenied }),

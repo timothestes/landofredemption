@@ -16,6 +16,7 @@ import { readLessonTable } from '../lessonTable';
 import { getLesson, getLessonSetup } from '../lessonHost';
 import { firstBattleGameSetup } from '@/app/learn/lessons/firstBattle/lesson';
 import { LESSONS } from '@/app/learn/lessons/registry';
+import { learnerHasReserve } from '@/app/learn/runner/seatCards';
 
 // Seat 0 is the learner (player id 10), seat 1 the scripted seat (id 20).
 const cards: Record<string, { zone: string; ownerSeat: 0 | 1 }> = {
@@ -156,6 +157,28 @@ describe("the learner's own Reserve", () => {
       .toEqual({ kind: 'drop', cardId: '4', zone: 'reserve', seat: 1 });
     expect(denied(judgeGatedCall(putAway, 'moveCard', [2n, 'reserve', '', '0', '0', '10'], reserveView)))
       .toEqual({ kind: 'card', cardId: '2' });
+  });
+});
+
+describe('which lessons open the learner\'s own Reserve window', () => {
+  const first = LESSONS[0].lesson;
+  const reserveCard = first.seats[0].deck[0];
+
+  it('is read from the lesson data: only a lesson that deals the learner a Reserve', () => {
+    for (const { lesson } of LESSONS) {
+      // Every written lesson without a learner Reserve keeps the window refused.
+      if (!lesson.seats[lesson.learnerSeat].reserve?.length) expect(learnerHasReserve(lesson), lesson.id).toBe(false);
+    }
+    expect(learnerHasReserve(first)).toBe(false);
+    const withReserve = { ...first, seats: [{ ...first.seats[0], reserve: [reserveCard] }, first.seats[1]] as typeof first.seats };
+    expect(learnerHasReserve(withReserve)).toBe(true);
+  });
+
+  it('does not count an empty Reserve, or one dealt to the far seat only', () => {
+    const empty = { ...first, seats: [{ ...first.seats[0], reserve: [] }, first.seats[1]] as typeof first.seats };
+    expect(learnerHasReserve(empty)).toBe(false);
+    const farOnly = { ...first, seats: [first.seats[0], { ...first.seats[1], reserve: [reserveCard] }] as typeof first.seats };
+    expect(learnerHasReserve(farOnly)).toBe(false);
   });
 });
 

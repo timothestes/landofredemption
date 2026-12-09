@@ -105,6 +105,10 @@ export interface LessonGate {
    *  read. Absent: `setPhase` follows the 'phase-bar' control, and a refusal
    *  is 'phase-back' (behind the current one) or 'phase-not-now'. */
   phases?: readonly string[];
+  /** The lesson deals the learner a Reserve: their own Reserve window may be
+   *  opened on any step. Absent: it is a refused surface like every other pile
+   *  window. Read from the lesson's data, never from the live table. */
+  reserveOpen?: true;
   /** Called once per refused attempt, so the tutor can say "not that one". */
   onDenied?: (what: LessonDenied) => void;
 }

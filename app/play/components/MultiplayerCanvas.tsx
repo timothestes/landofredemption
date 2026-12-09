@@ -3023,9 +3023,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     : multiCardContextMenu ? { kind: 'menu', detail: 'multi-card-menu' }
     : deckMenu ? { kind: 'menu', zone: 'deck', seat: lessonSeatOfOwner('my'), detail: 'deck-menu' }
     : opponentDeckMenu ? { kind: 'menu', zone: 'deck', seat: lessonSeatOfOwner('opponent'), detail: 'deck-menu' }
-    // The learner's own Reserve window is open to them: it is where a step
-    // takes a card from. What they may move out of it is the gate's to say.
-    : browseMyZone && browseMyZone !== 'reserve' ? { kind: 'zone', zone: browseMyZone, seat: lessonSeatOfOwner('my') }
+    // In a lesson that deals the learner a Reserve (lessonGate.reserveOpen,
+    // from the lesson's data) their own Reserve window is open to them: it is
+    // where a step takes a card from. What they may move out of it is the
+    // gate's to say. In any other lesson it is refused like every pile window.
+    : browseMyZone && !(browseMyZone === 'reserve' && lessonGate.reserveOpen) ? { kind: 'zone', zone: browseMyZone, seat: lessonSeatOfOwner('my') }
     : browseOpponentZone ? { kind: 'zone', zone: browseOpponentZone, seat: lessonSeatOfOwner('opponent') }
     : handMenu ? { kind: 'menu', zone: 'hand', seat: lessonSeatOfOwner('my'), detail: 'zone-menu' }
     : opponentHandMenu ? { kind: 'menu', zone: 'hand', seat: lessonSeatOfOwner('opponent'), detail: 'zone-menu' }
