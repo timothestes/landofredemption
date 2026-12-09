@@ -249,7 +249,7 @@ You draw the "Activate an Artifact." enhancement, New Jerusalem and one card wit
 5. **Play "Activate an Artifact." and turn Wool Fleece face up.** The Ark goes face down: "Only one Artifact is active at a time, so the Ark went face down."
    - The card is 1/1, so you are still losing and still have initiative.
    - The table carries out the Fleece: a Lost Soul comes out of the opponent's deck into their Land of Bondage. Now there are three.
-   - Removing the blocker first is refused, and the reason is lesson 1's rule: "Remove him and you're winning, and the winning player can't play a card. Turn the Fleece up first."
+   - Removing the blocker first is refused, and the reason is lesson 1's rule: "Remove him and you're winning, and the winning player can't play an enhancement. Turn the Fleece up first."
 6. **Remove him** with the card you took (Staff or Stones). Their last character is leaving battle, so they get Special Initiative and play nothing (lesson 6's line). Nothing blocks now.
 7. Win Battle; they give up a soul. That is your third.
    - Son of God played while the battle is still open is refused: "Finish the battle first. New Jerusalem only copies a Dominant played in the same phase."
@@ -445,7 +445,7 @@ Sites, Curses and Covenants, an Artifact on a Fortress, holding a character in a
 ## Checking it
 
 - **Tests:** `vitest` over `app/learn`, `app/play/lesson`, `app/shared`, `lib/cards`; `tsc`. The whole-script test plays every route.
-- **Browser walk** at 1440x900 with a mouse and 844x390 with touch: the Reserve window, both flips, both Storehouse searches, Storehouse played in Discard, the Staff going to the Reserve and coming back out on turn 5, Goliath arriving from their Reserve, the mid-battle activation and the Fleece search with the battle open, Son of God then New Jerusalem, and every step after the fifth soul, then a reload after it (the point where the server used to end the game). The lesson tests cannot see the server, so this is only checked on the real table.
+- **Browser walk** at 1440x900 with a mouse and 844x390 with touch: the Reserve window, both flips, both Storehouse searches, their Philistine Outpost played in the Discard Phase, the Staff going to the Reserve and coming back out on turn 5, Goliath arriving from their Reserve, the mid-battle activation and the Fleece search with the battle open, Son of God then New Jerusalem, and every step after the fifth soul, then a reload after it (the point where the server used to end the game). The lesson tests cannot see the server, so this is only checked on the real table.
 - **An ordinary game** still ends at five souls after the server change, and lesson 6 still ends at four.
 - **Phone:** the Reserve window and the card menu's flip item are the two things lessons have not used on a small screen.
 - **Reloads:** mid-search, between the Outpost firing and the learner's answer, and between the mid-battle activation and the Fleece search.
