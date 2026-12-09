@@ -319,7 +319,7 @@ const NO_USE_TURN_5 = [...NO_USE, noUse(ladder, 'blue')];
 const KEEP_ARK_3 = "You can't see their Reserve. Keep the Ark up: it prevents whoever comes out.";
 const KEEP_ARK_5 = 'Ishbibenob negates enhancements, and your Ark is what stops him. Keep it up for now.';
 // Turn 5: removing their blocker before the Fleece is up. Lesson 1's rule.
-const FLEECE_FIRST = "Remove him and you're winning, and the winning player can't play a card. Turn the Fleece up first.";
+const FLEECE_FIRST = "Remove him and you're winning, and the winning player can't play an enhancement. Turn the Fleece up first.";
 const fleeceFirst = (card: CardRef) => ({ card, line: FLEECE_FIRST, preview: fleece });
 
 const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
@@ -346,7 +346,7 @@ function mosesBlocked(turn: 't2' | 't4', within?: Step['route']): Step[] {
   const notNow = [{ card: keepers, line: SECOND_BLOCKER }, KEEP_SON];
   // Moses goes home to his place in their row, whichever way the battle went.
   const mosesHome = { type: 'arrange', card: moses, at: THEIR_HERO_ROW[1] } as const;
-  const couldHaveBlocked = tim('sad', "Prison Keepers' toughness 12 could have blocked Moses' 10.", undefined, keepers);
+  const couldHaveBlocked = tim('sad', "Prison Keepers' toughness 12 could have blocked Moses' strength 10.", undefined, keepers);
   return [
     {
       // A route for each block, and for none. No hint before it but the Ark's line.
@@ -598,7 +598,7 @@ function searchAgain(after: 'staff' | 'stones'): Step {
     notThatOne: both
       ? [
         'Storehouse searches again. Open your Reserve and drag a card to your hand.',
-        'Pick the card that removes their blocker. Open your Reserve and drag it to your hand.',
+        'Pick the card that removes whoever blocks. Open your Reserve and drag it to your hand.',
       ]
       : [
         "Storehouse searches again. Open your Reserve and drag David's Staff to your hand.",
@@ -612,7 +612,7 @@ function searchAgain(after: 'staff' | 'stones'): Step {
           : "Ishbibenob has toughness 10. Abishai's strength 8 can't beat it.",
         preview: abishai,
       },
-      { card: shields, line: 'Shields of Gold only adds numbers. Take a card that can remove their blocker.', preview: shields },
+      { card: shields, line: 'Shields of Gold only adds numbers. Take a card that can remove whoever blocks.', preview: shields },
     ],
   };
 }
@@ -801,7 +801,7 @@ export const fortressesLesson: Lesson = {
       id: 't1-prevented',
       kind: 'say',
       bubbles: [
-        tim('surprised', "Philistine Raiders may discard a good card in a territory. That would've been your Storehouse.", undefined, raiders),
+        tim('surprised', "Philistine Raiders may discard a good card in a territory. That could've been your Storehouse.", undefined, raiders),
         tim('happy', 'Your Ark prevented it.', atCard(ark)),
       ],
     },
@@ -1362,7 +1362,8 @@ export const fortressesLesson: Lesson = {
     {
       // Losing, so the initiative is the learner's. The card is 1 / 1: still
       // losing after it, so the card from the Reserve can follow. Removing
-      // the blocker first would leave the learner winning, with no card to play.
+      // the blocker first would leave the learner winning, with no initiative
+      // to play another enhancement.
       id: 't5-dedicated',
       kind: 'do',
       bubble: tim('question', "You're losing, so it's your move. Play Dedicated to the Lord on your Hero.", atCard(dedicated)),

@@ -8,6 +8,7 @@ import { scriptAt, startProgress } from '../../../runner/lessonRunner';
 import { readingTimeMs } from '../../../runner/opponentPacing';
 import { seatCards } from '../../../runner/seatCards';
 import type { Bubble, CardRef, LessonTarget, Step } from '../../types';
+import generated from '../../beginnings.generated.json';
 import { ALL_LESSON_CARDS, toDeckData } from '../../cards';
 import { COURSE } from '../../registry';
 import { fortressesLesson as lesson } from '../lesson';
@@ -183,7 +184,7 @@ describe('Fortresses lesson: its cards', () => {
   });
 
   // The spec's "Deck constraints", the ones the card data alone settles.
-  it('keep the cast: purple Heroes of 6 / 6 or less outside the Reserve, plain White Heroes for them, and no weapon in the Reserve', () => {
+  it('keep the cast: purple Heroes of 6 / 6 or less outside the Reserve, plain White Heroes for them, and no weapon among the enhancements the learner plays', () => {
     for (const c of decks[LEARNER].filter((x) => x.type === 'Hero')) {
       expect(c.brigade, c.name).toBe('Purple');
       expect(Number(c.strength), c.name).toBeLessThanOrEqual(6);
@@ -198,7 +199,13 @@ describe('Fortresses lesson: its cards', () => {
     for (const c of cards) expect(c.ability, c.name).not.toMatch(/band/i);
     expect(brought[OPPONENT].filter((c) => c.type === 'GE' || c.type === 'EE')).toEqual([]);
     // Ishbibenob negates enhancements except weapons: none of these is one.
-    for (const name of [STAFF, STONES, HELP, DEDICATED]) expect(`${card(name).identifier} ${card(name).ability}`, name).not.toMatch(/weapon/i);
+    // A card's class is the Forge's field; a LessonCard does not carry it, so
+    // it is read from the generated file.
+    for (const name of [STAFF, STONES, HELP, DEDICATED]) {
+      const row = generated.find((r) => r.key === card(name).key);
+      expect(typeof row?.class, name).toBe('string');
+      expect(row?.class, name).not.toMatch(/weapon/i);
+    }
     // The three cards with no use: good enhancements no purple Hero can use, with no ability.
     for (const name of ['Honey from a Lion', "Samson's Strength", "Jacob's Ladder"]) {
       expect(card(name), name).toMatchObject({ type: 'GE', ability: '' });
@@ -797,7 +804,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t1-ark')).toBe('The Ark of the Covenant is an Artifact. Put it in your territory: Artifacts start face down.');
     expect(text('t1-ark-up')).toBe('Turn it face up to activate it. You can activate one Artifact a turn, in Preparation.');
     expect(text('t1-ark-active')).toBe("Now it prevents the ability of every character in battle, until it's face down again.");
-    expect(text('t1-prevented')).toBe("Philistine Raiders may discard a good card in a territory. That would've been your Storehouse. Your Ark prevented it.");
+    expect(text('t1-prevented')).toBe("Philistine Raiders may discard a good card in a territory. That could've been your Storehouse. Your Ark prevented it.");
     expect(text('t1-hands')).toBe("Before you play anything, look at the two hands. They're holding more cards than you. That's called hand advantage, and right now it's theirs. Now read Help for David: If your opponent has hand advantage, draw 1. They do, so you'll draw.");
     expect(text('t2-ark')).toBe("Your Ark is still face up, and it prevents every character's ability in battle. Yours too.");
     expect(text('t2-fortress')).toBe("They've got a Fortress too, and theirs is evil. Read it. They played it after the battle. A Fortress can go down in Preparation or in Discard.");
@@ -846,7 +853,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     // Five Smooth Stones aimed at the Governors.
     expect(own('t3-stones-discard', 'Philistine Governors', OPPONENT)).toBe("Goliath's the one winning them this battle. Discard him.");
     // Removing the blocker before the Fleece is up.
-    const FLEECE_FIRST = "Remove him and you're winning, and the winning player can't play a card. Turn the Fleece up first.";
+    const FLEECE_FIRST = "Remove him and you're winning, and the winning player can't play an enhancement. Turn the Fleece up first.";
     for (const id of ['t5-dedicated', 't5-fleece-up']) {
       expect(own(id, STAFF), id).toBe(FLEECE_FIRST);
       expect(own(id, STONES), id).toBe(FLEECE_FIRST);

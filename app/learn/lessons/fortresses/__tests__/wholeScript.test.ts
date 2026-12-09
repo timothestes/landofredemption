@@ -298,7 +298,8 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(namesIn(model, 'territory', OPPONENT)).toEqual([]);
       }
       if (id === 't1-prevented') {
-        // "That would've been your Storehouse": the one good card in a territory, and the Ark is up.
+        // "That could've been your Storehouse": a good card in a territory (a Hero
+        // put down beside it is another), and the Ark is up.
         expect(at(model, mine('Storehouse')).zone).toBe('territory');
         expect(faceDown(model, mine('Ark of the Covenant'))).toBe(false);
       }
@@ -742,7 +743,7 @@ describe('Fortresses lesson: what BaboonyTim says to a wrong move', () => {
     const afterStones = await reachedAt('t5-search-after-stones', PLANS[1]);
     expect(afterStones.out.gate.moves.map((m) => m.cardName)).toEqual([STAFF]);
     const dedicated = await reachedAt('t5-dedicated');
-    expect(dedicated.said(STAFF)).toBe("Remove him and you're winning, and the winning player can't play a card. Turn the Fleece up first.");
+    expect(dedicated.said(STAFF)).toBe("Remove him and you're winning, and the winning player can't play an enhancement. Turn the Fleece up first.");
     expect(dedicated.said('Son of God')).toBe('Finish the battle first. New Jerusalem only copies a Dominant played in the same phase.');
     const son = await reachedAt('t5-son-of-god');
     expect(son.said('New Jerusalem')).toBe("New Jerusalem copies a Dominant you've already played. Son of God goes first.");
