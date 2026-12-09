@@ -311,6 +311,25 @@ describe("a Lost Soul's card menu Rescue", () => {
   });
 });
 
+describe("a card's card menu flip", () => {
+  const flip = gate({ menus: [{ cardId: '7', items: ['flip'] }] });
+
+  it('is allowed for a card whose menu names the flip item', () => {
+    expect(judgeGatedCall(flip, 'flipCard', [7n], view()).allowed).toBe(true);
+  });
+
+  it('is refused as that card for any other card, and for a card whose menu has another item', () => {
+    expect(denied(judgeGatedCall(flip, 'flipCard', [8n], view()))).toEqual({ kind: 'card', cardId: '8' });
+    const other = gate({ menus: [{ cardId: '7', items: ['negated'] }] });
+    expect(denied(judgeGatedCall(other, 'flipCard', [7n], view()))).toEqual({ kind: 'card', cardId: '7' });
+    expect(denied(judgeGatedCall(LESSON_GATE_CLOSED, 'flipCard', [7n], view()))).toEqual({ kind: 'card', cardId: '7' });
+  });
+
+  it('does not open any other action', () => {
+    expect(judgeGatedCall(flip, 'meekCard', [7n], view()).allowed).toBe(false);
+  });
+});
+
 describe('action priority', () => {
   // Request 31: the learner's ask, pending. 32: the far seat's ask, pending.
   // 33: the learner's ask, granted. 34: the far seat's ask, granted.

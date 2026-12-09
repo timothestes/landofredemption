@@ -133,6 +133,9 @@ export async function learnerActs(model: TableModel, gate: LessonGate, byHand = 
   if (note) return void (await model.setNote(note.cardId, note.text));
   const underdeck = gate.menus.find((m) => m.items.includes('bottom-of-deck'));
   if (underdeck) return void (await model.moveCardToBottomOfDeck(underdeck.cardId));
+  // "Turn Face-Up" / "Turn Face-Down".
+  const flip = gate.menus.find((m) => m.items.includes('flip'));
+  if (flip) return void (await model.flipCard(flip.cardId));
   const move = gate.moves[0];
   if (move) return dropCard(model, move.cardId, move.to[0], byHand);
   // The phase bar, to the one phase the step opens.

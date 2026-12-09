@@ -196,6 +196,8 @@ export type Expectation =
   | { type: 'souls'; seat: Seat; count: number }
   /** The card carries this note (compared trimmed, ignoring case). */
   | { type: 'note'; card: CardRef; text: string }
+  /** The card lies face down (`down: true`) or face up (`down: false`). A card the table gives no flag reads as face up. */
+  | { type: 'faceDown'; card: CardRef; down: boolean }
   /** Any one of these is enough: a step where the learner chooses between cards. */
   | { type: 'anyOf'; of: Expectation[] }
   /** Every one of these holds. */
@@ -238,9 +240,11 @@ export interface AllowedMove {
  * card's own ability, the item its entry in lib/cards/cardAbilities.ts puts in
  * the menu; so far only one that discards from the top of a deck (`discards`).
  * `rescue`: the Rescue item of a Lost Soul in the other seat's Land of
- * Bondage; the soul goes to the learner's Land of Redemption.
+ * Bondage; the soul goes to the learner's Land of Redemption. `flip`: "Turn
+ * Face-Up" or "Turn Face-Down", which turns the card over (the table's flip
+ * toggles, so a step expects the state it wants with `faceDown`).
  */
-export type LessonMenuItem = 'bottom-of-deck' | 'negated' | 'ability' | 'rescue';
+export type LessonMenuItem = 'bottom-of-deck' | 'negated' | 'ability' | 'rescue' | 'flip';
 
 /** One card whose menu the learner may open, where it is, and the item they may choose there. */
 export interface AllowedMenuItem {
@@ -320,6 +324,12 @@ export type OpponentAction =
    * goes home to a territory keeps it until the script clears it.
    */
   | { type: 'setNote'; card: CardRef; text: string }
+  /**
+   * Turns a card face down (`faceDown: true`) or face up. It names the state
+   * wanted, not a toggle: a card already in that state is left alone, so the
+   * flip is never sent twice. Either seat's card.
+   */
+  | { type: 'flip'; card: CardRef; faceDown: boolean }
   /**
    * Puts a weapon on a warrior of the same seat, the way the table attaches
    * one: the weapon tucks in behind the warrior and goes where he goes (into
@@ -617,6 +627,8 @@ export interface TableCard {
    * '' for none. Left out by a table that has no attachments.
    */
   attachedTo?: string;
+  /** The card lies face down. Absent means face up. */
+  isFlipped?: boolean;
 }
 
 /**

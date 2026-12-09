@@ -45,6 +45,7 @@ import {
   writeSavedPosition,
   type SavedPosition,
 } from '@/app/learn/runner/lessonResume';
+import { seatCards } from '@/app/learn/runner/seatCards';
 import { stepApplies, stepAt } from '@/app/learn/runner/stepOrder';
 import { hintLine, hintTargets, STUCK_HINT_MS, stuckDelay } from '@/app/learn/runner/stuckHint';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
@@ -92,6 +93,8 @@ export interface LessonTableActions {
   moveCardToBottomOfDeck: (cardId: string | bigint) => Promise<void>;
   /** Writes the note on a card (at most 40 characters); '' clears it. */
   setNote: (cardId: string | bigint, text: string) => Promise<void>;
+  /** Turns a card over (flip_card, a toggle). */
+  flipCard: (cardId: string | bigint) => Promise<void>;
   /** Attaches a weapon to a warrior of the same seat (acts as their owner):
    *  the weapon joins him where he is and goes where he goes. */
   attachCard: (weaponId: string | bigint, warriorId: string | bigint) => Promise<void>;
@@ -649,7 +652,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
 
   const previewRef = pastLine ? pastLine.preview : tutor?.preview ?? null;
   const deckCard = lesson && previewRef
-    ? lesson.seats[previewRef.seat].deck.find((c) => c.name === previewRef.name)
+    ? seatCards(lesson.seats[previewRef.seat]).find((c) => c.name === previewRef.name)
     : undefined;
   // A card in no deck (a Lost Soul token) is shown from its row on the table.
   const tableRow = !deckCard && previewRef

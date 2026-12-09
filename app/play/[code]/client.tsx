@@ -789,6 +789,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
       moveCardToBottomOfDeck: (cardId) =>
         done(conn.reducers.moveCardToBottomOfDeck({ gameId, cardInstanceId: BigInt(cardId) })),
       setNote: (cardId, text) => done(conn.reducers.setNote({ gameId, cardInstanceId: BigInt(cardId), text })),
+      flipCard: (cardId) => done(conn.reducers.flipCard({ gameId, cardInstanceId: BigInt(cardId) })),
       attachCard: (weaponId, warriorId) =>
         done(conn.reducers.attachCard({ gameId, weaponInstanceId: BigInt(weaponId), warriorInstanceId: BigInt(warriorId) })),
       // The seat's own player id, always: with no card to go by, the server

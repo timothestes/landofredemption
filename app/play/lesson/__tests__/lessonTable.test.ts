@@ -82,6 +82,14 @@ describe('reading a lesson table', () => {
     ]);
   });
 
+  it("carries each card's isFlipped, and reads a row without it as face up", () => {
+    const down = { ...row(2n, 'Ark', 'territory', 10n), isFlipped: true };
+    const up = { ...row(6n, 'Temple', 'territory', 10n), isFlipped: false };
+    const bare = row(7n, 'Honey', 'hand', 10n);
+    const cards = readLessonTable({ ...state, myCards: { territory: [down, up], hand: [bare] }, opponentCards: {} })!.cards;
+    expect(Object.fromEntries(cards.map((c) => [c.name, c.isFlipped]))).toEqual({ Ark: true, Temple: false, Honey: false });
+  });
+
   it('carries what a card is attached to: a weapon names its warrior, and nothing else names anything', () => {
     const samson = { ...row(2n, 'Samson', 'territory', 10n), equippedToInstanceId: 0n };
     const dagger = { ...row(6n, 'Dagger', 'territory', 10n), equippedToInstanceId: 2n };

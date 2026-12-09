@@ -426,6 +426,10 @@ export function isMet(expectation: Expectation, table: TableSnapshot, cards: Car
       const c = cards.get(refKey(expectation.card.seat, expectation.card.name));
       return !!c && c.note.trim().toLowerCase() === expectation.text.trim().toLowerCase();
     }
+    case 'faceDown': {
+      const c = cards.get(refKey(expectation.card.seat, expectation.card.name));
+      return !!c && !!c.isFlipped === expectation.down;
+    }
     case 'anyOf':
       return expectation.of.some((e) => isMet(e, table, cards, lesson));
     case 'allOf':
@@ -877,6 +881,11 @@ function resolveAction(lesson: Lesson, action: OpponentAction, table: TableSnaps
       const cardId = id(action.card);
       return cardId ? { type: 'setNote', cardId, text: action.text } : null;
     }
+    case 'flip': {
+      // The reducer toggles: only a card that is not yet in the wanted state.
+      const c = card(action.card);
+      return c && !!c.isFlipped !== action.faceDown ? { type: 'flip', cardId: c.id, faceDown: action.faceDown } : null;
+    }
     case 'equip': {
       const weaponId = id(action.weapon);
       const warriorId = id(action.on);
@@ -969,6 +978,10 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
     case 'setNote':
       // The table trims a note before it stores it.
       return cards.get(refKey(action.card.seat, action.card.name))?.note === action.text.trim();
+    case 'flip': {
+      const c = cards.get(refKey(action.card.seat, action.card.name));
+      return !!c && !!c.isFlipped === action.faceDown;
+    }
     case 'equip': {
       const weapon = cards.get(refKey(action.weapon.seat, action.weapon.name));
       const warrior = cards.get(refKey(action.on.seat, action.on.name));

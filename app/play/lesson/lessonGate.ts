@@ -73,13 +73,14 @@ export interface LessonGate {
   controls: readonly string[];
   /** Cards whose menu (right-click, or press and hold on touch) may be
    *  opened, and the items that work in it ('bottom-of-deck', 'negated',
-   *  'ability', 'rescue'); every other item is shown dimmed and does nothing. A menu on
+   *  'ability', 'rescue', 'flip'); every other item is shown dimmed and does nothing. A menu on
    *  any other card is closed again. An item's effect still has to pass the
    *  gate: a 'bottom-of-deck' item comes with a move to the deck in `moves`, a
    *  'negated' one with its note in `notes`, and an 'ability' one with the
    *  moves the ability makes. A 'rescue' one needs no move: the step's own
    *  move to the Land of Redemption is what tells the stray-card repair the
-   *  soul belongs there. Absent: no menus. */
+   *  soul belongs there. A 'flip' one needs nothing else: its `flipCard` call
+   *  passes for that card alone. Absent: no menus. */
   menus?: readonly { cardId: string; items: readonly string[] }[];
   /** Notes the learner may write on a card (compared trimmed, ignoring
    *  case). Absent: none. */
@@ -316,6 +317,14 @@ export function judgeGatedCall(
       const text = String(args[1] ?? '');
       if ((gate.notes ?? []).some((n) => n.cardId === cardId && sameNote(n.text, text))) return ALLOW;
       return { allowed: false, denied: { kind: 'menu', cardId, detail: 'note' } };
+    }
+
+    case 'flipCard': {
+      // (cardInstanceId): the card menu's Turn Face-Up / Turn Face-Down, on a
+      // card whose menu the step opened for it; any other card is refused as
+      // that card, so a step's "not this card" line can answer.
+      const cardId = String(args[0]);
+      return gateMenuItems(gate, cardId).includes('flip') ? ALLOW : { allowed: false, denied: { kind: 'card', cardId } };
     }
 
     case 'requestLessonPriority': {

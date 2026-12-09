@@ -843,6 +843,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
 
       <button
         style={itemStyle}
+        data-lesson-item={lessonItem('flip')}
         onClick={() => doAction(() => actions.flipCard(card.instanceId))}
         onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
         onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
