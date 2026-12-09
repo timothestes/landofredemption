@@ -773,7 +773,7 @@ describe('Fortresses lesson: what BaboonyTim says to a wrong move', () => {
       const reserveCards = ['Abishai', STAFF, STONES, 'Shields of Gold'];
       expect(reached.out.gate.moves.filter((m) => reserveCards.includes(m.cardName)), id).toEqual([]);
       expect(reached.said('Abishai'), id).toMatch(/^Abishai's in your Reserve, and only a card's ability can take him out\./);
-      expect(reached.said(STONES), id).toMatch(/^Five Smooth Stones is in your Reserve/);
+      expect(reached.said(STONES), id).toMatch(/^Only a card's ability can take Five Smooth Stones out of your Reserve\./);
     }
     expect((await reachedAt('t1-attack')).said('Abishai')).toMatch(/Attack with Joab or Asahel\.$/);
     const search = await reachedAt('t3-search');

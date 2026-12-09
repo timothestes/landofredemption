@@ -339,11 +339,13 @@ const dedicatedFirst = (card: CardRef) => ({ card, line: DEDICATED_FIRST, previe
 
 // The Reserve's cards on turn 1, reached for before anything takes them out:
 // the Reserve's rule, then the step's own instruction.
+// On a phone the window stays open and the line is said over it, so each
+// fits two rows (100 characters), as at the search steps.
 const inReserve = (then: string) => [abishai, staff, stones, shields].map((card) => ({
   card,
   line: card === abishai
     ? `Abishai's in your Reserve, and only a card's ability can take him out. ${then}`
-    : `${card.name} is in your Reserve, and only a card's ability can take it out. ${then}`,
+    : `Only a card's ability can take ${card.name} out of your Reserve. ${then}`,
   preview: card,
 }));
 
@@ -842,7 +844,7 @@ export const fortressesLesson: Lesson = {
         KEEP_HIM,
         { card: helpForDavid, line: IN_BATTLE },
         KEEP_SON,
-        ...inReserve("Go on to Battle when you're ready."),
+        ...inReserve('Then go on to Battle.'),
       ],
     },
     {
@@ -922,7 +924,7 @@ export const fortressesLesson: Lesson = {
         { card: joab, line: `${SECOND_HERO} Play Help for David on your Hero.` },
         { card: asahel, line: `${SECOND_HERO} Play Help for David on your Hero.` },
         KEEP_SON,
-        ...inReserve('Play Help for David on your Hero.'),
+        ...inReserve('Play Help for David.'),
       ],
     },
     {

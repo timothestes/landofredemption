@@ -687,6 +687,12 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     for (const id of ['t1-reserve', 't3-search', 't5-search-after-staff', 't5-search-after-stones']) {
       for (const line of linesOf(doStep(id))) expect(line.length, `${id}: ${line}`).toBeLessThanOrEqual(100);
     }
+    // Turn 1's refusals for a card taken out of the Reserve: the window stays open while they're said.
+    for (const id of ['t1-to-battle', 't1-attack', 't1-enhance']) {
+      const refusals = (doStep(id).notThisCard ?? []).filter((n) => n.card.seat === LEARNER && [STAFF, STONES, 'Abishai', 'Shields of Gold'].includes(n.card.name));
+      expect(refusals, id).toHaveLength(4);
+      for (const n of refusals) expect(n.line.length, `${id}: ${n.line}`).toBeLessThanOrEqual(100);
+    }
   });
 
   it('talk like a person: contractions, never "cannot" or "do not"', () => {
@@ -915,14 +921,14 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     }
     // Reached for later on turn 1: the Reserve's rule, then the step's own instruction.
     const turn1 = [
-      ['t1-to-battle', "Go on to Battle when you're ready."],
+      ['t1-to-battle', 'Then go on to Battle.'],
       ['t1-attack', 'Attack with Joab or Asahel.'],
-      ['t1-enhance', 'Play Help for David on your Hero.'],
+      ['t1-enhance', 'Play Help for David.'],
     ];
     for (const [id, then] of turn1) {
       expect(own(id, 'Abishai'), id).toBe(`Abishai's in your Reserve, and only a card's ability can take him out. ${then}`);
       for (const name of [STAFF, STONES, 'Shields of Gold']) {
-        expect(own(id, name), `${id} ${name}`).toBe(`${name} is in your Reserve, and only a card's ability can take it out. ${then}`);
+        expect(own(id, name), `${id} ${name}`).toBe(`Only a card's ability can take ${name} out of your Reserve. ${then}`);
       }
     }
     // Storehouse's search, turn 3.
