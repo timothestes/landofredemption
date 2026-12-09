@@ -816,10 +816,14 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('welcome')).toContain('From here on we play to five Lost Souls, like a real game.');
     expect(text('t1-reserve-pile')).toBe("See that pile? That's your Reserve: up to 10 cards you set aside before the game.");
     expect(text('t1-reserve')).toBe('You can look through it any time. Have a look by clicking it.');
-    expect(text('t1-storehouse')).toBe('Storehouse is a Fortress. Put it in your territory and it stays there.');
-    expect(text('t1-fortress')).toBe("A Fortress has no brigade, and it can be good or evil. This one's good. It searches your Reserve at the start of your Upkeep. Upkeep's gone by, so that starts on your next turn.");
-    expect(text('t1-ark')).toBe('The Ark of the Covenant is an Artifact. Put it in your territory: Artifacts start face down.');
-    expect(text('t1-ark-up')).toBe('Turn it face up to activate it. You can activate one Artifact a turn, in Preparation.');
+    // Tim's words (12/09), split across a line to read and the line that asks.
+    expect(text('t1-storehouse-intro')).toBe("Storehouse is a Fortress, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases.");
+    expect(text('t1-storehouse')).toBe("They have an effect that's always on. Play Storehouse to your territory.");
+    expect(doStep('t1-storehouse').notThatOne[0]).toBe('Play Storehouse to your territory.');
+    expect(text('t1-fortress')).toBe("A Fortress has no brigade, and it can be good or evil. This one's good. It searches your Reserve at the start of your Upkeep. We'll have to wait until your next Upkeep phase to use this effect.");
+    expect(text('t1-ark-intro')).toBe('The Ark of the Covenant is an Artifact, another new card type. Artifacts are played face down, in Preparation or Discard.');
+    expect(text('t1-ark')).toBe('They do nothing until you turn them face up. Play the Ark to your territory.');
+    expect(text('t1-ark-up')).toBe('Turn it face up to activate it. You can activate one Artifact a turn, in your Preparation phase.');
     expect(text('t1-ark-active')).toBe("Now it prevents the ability of every character in battle, until it's face down again.");
     expect(text('t1-prevented')).toBe("Philistine Raiders may discard a good card in a territory. That could've been your Storehouse. Your Ark prevented it.");
     expect(text('t1-hands')).toBe("Before you play anything, look at the two hands. They're holding more cards than you. That's called hand advantage, and right now it's theirs. Now read Help for David: If your opponent has hand advantage, draw 1. They do, so you'll draw.");

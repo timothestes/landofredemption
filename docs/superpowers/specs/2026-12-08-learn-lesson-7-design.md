@@ -144,9 +144,9 @@ Opening hand: Joab, Asahel, the hand advantage enhancement, Storehouse, Ark of t
 1. **The Reserve.** BaboonyTim points at the pile, and the pile's card is ringed the way a card is (every line that points at the Reserve, the searches on turns 3 and 5 included). The learner may open it and look (a step with a Next button, so looking is not forced).
    - Trying to take a card out is refused: "A card only leaves your Reserve when a card's ability takes it."
 2. **Guided: play Storehouse** into your territory, in Preparation.
-   - Lines: a Fortress stays in your territory; it has no brigade and can be good or evil, and this one is good; it searches your Reserve at the start of your Upkeep, which has already gone by this turn.
+   - Lines: a Fortress is a new card type, played in Preparation or Discard, with an effect that's always on; it has no brigade and can be good or evil, and this one is good; it searches your Reserve at the start of your Upkeep, so its effect waits for your next Upkeep.
    - That a Fortress may also be played in the Discard Phase (Tim) is shown on turn 2, when the opponent does it. Here Storehouse has to be down before the battle, because the block's line names it.
-3. **Guided: put the Ark of the Covenant in your territory.** It lands face down.
+3. **Guided: put the Ark of the Covenant in your territory.** It lands face down. A line before it says what an Artifact is, the way Storehouse's does.
 4. **Guided: turn the Ark face up** (the card's menu, "Turn Face-Up"). It is now active.
 5. **Choice: attack** with Joab or Asahel.
 6. **They block with Philistine Raiders (7/6)** from hand.
@@ -285,11 +285,11 @@ BaboonyTim talking to a friend (Tim's rule, 2026-12-02). The builder may tighten
 **Turn 1**
 - "From here on we play to five Lost Souls, like a real game."
 - "See that pile? That's your Reserve: up to 10 cards you set aside before the game." / "You can look through it any time. Have a look by clicking it." (Tim's words, 12/09: the one line that names a gesture.)
-- "Storehouse is a Fortress. Put it in your territory and it stays there."
+- "Storehouse is a Fortress, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases." / "They have an effect that's always on. Play Storehouse to your territory." (Tim's words, 12/09, split into a line to read and the line that asks.)
 - "A Fortress has no brigade, and it can be good or evil. This one's good."
-- "It searches your Reserve at the start of your Upkeep. Upkeep's gone by, so that starts on your next turn."
-- "The Ark of the Covenant is an Artifact. Put it in your territory: Artifacts start face down."
-- "Turn it face up to activate it. You can activate one Artifact a turn, in Preparation."
+- "It searches your Reserve at the start of your Upkeep. We'll have to wait until your next Upkeep phase to use this effect." (The second sentence is Tim's, 12/09.)
+- "The Ark of the Covenant is an Artifact, another new card type. Artifacts are played face down, in Preparation or Discard." / "They do nothing until you turn them face up. Play the Ark to your territory." (Storehouse's shape, Tim 12/09. Discard as well as Preparation: p. 102 lists putting an Artifact face down too.)
+- "Turn it face up to activate it. You can activate one Artifact a turn, in your Preparation phase." (The ending is Tim's, 12/09.)
 - "Now it prevents the ability of every character in battle, until it's face down again."
 - "Put one of your Heroes into battle to attack."
 - "Philistine Raiders may discard a good card in a territory. That would've been your Storehouse." / "Your Ark prevented it."

@@ -142,7 +142,7 @@ function chooseFor(p: Plan): Record<string, LearnerChoice> {
 }
 
 const T1 = [
-  'welcome', 't1-reserve-pile', 't1-reserve', 't1-upkeep', 't1-preparation', 't1-storehouse', 't1-fortress', 't1-ark', 't1-ark-up', 't1-ark-active',
+  'welcome', 't1-reserve-pile', 't1-reserve', 't1-upkeep', 't1-preparation', 't1-storehouse-intro', 't1-storehouse', 't1-fortress', 't1-ark-intro', 't1-ark', 't1-ark-up', 't1-ark-active',
   't1-to-battle', 't1-attack', 't1-block', 't1-prevented', 't1-numbers', 't1-hands', 't1-enhance', 't1-draw', 't1-drawn', 't1-win', 't1-soul', 't1-end-turn',
 ];
 const blockSteps = (turn: 't2' | 't4', b: Block) => ({

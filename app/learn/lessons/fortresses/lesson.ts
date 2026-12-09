@@ -719,16 +719,23 @@ export const fortressesLesson: Lesson = {
       ],
     },
     {
+      // Tim's words (12/09), split: what a Fortress is, then what to do. A
+      // Fortress goes down in Preparation or Discard (REG p. 117-118, p. 102).
+      id: 't1-storehouse-intro',
+      kind: 'say',
+      bubbles: [tim('happy', "Storehouse is a Fortress, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases.", atCard(storehouse))],
+    },
+    {
       // Storehouse has to be down before the battle: the block's line names it.
       id: 't1-storehouse',
       kind: 'do',
-      bubble: tim('question', 'Storehouse is a Fortress. Put it in your territory and it stays there.', atCard(storehouse)),
+      bubble: tim('question', "They have an effect that's always on. Play Storehouse to your territory.", atCard(storehouse)),
       allow: { moves: [{ card: storehouse, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: storehouse, zone: 'territory', seat: LEARNER }],
-      phaseRefusal: 'Stay in Preparation for now: put Storehouse in your territory first.',
+      phaseRefusal: 'Stay in Preparation for now: play Storehouse to your territory first.',
       notThatOne: [
-        'Put Storehouse in your territory.',
-        'Storehouse is in your hand. Put it in your territory, where it stays.',
+        'Play Storehouse to your territory.',
+        'Storehouse is in your hand. Play it to your territory.',
       ],
     },
     {
@@ -736,26 +743,34 @@ export const fortressesLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', "A Fortress has no brigade, and it can be good or evil. This one's good.", atCard(storehouse)),
-        tim('happy', "It searches your Reserve at the start of your Upkeep. Upkeep's gone by, so that starts on your next turn.", atCard(storehouse)),
+        tim('happy', "It searches your Reserve at the start of your Upkeep. We'll have to wait until your next Upkeep phase to use this effect.", atCard(storehouse)),
       ],
+    },
+    {
+      // The same shape as Storehouse's (Tim, 12/09). An Artifact goes down
+      // face down, in Preparation or Discard (REG p. 117-118, p. 102), and is
+      // active only while face up (p. 92).
+      id: 't1-ark-intro',
+      kind: 'say',
+      bubbles: [tim('happy', 'The Ark of the Covenant is an Artifact, another new card type. Artifacts are played face down, in Preparation or Discard.', atCard(ark))],
     },
     {
       // An Artifact played from the hand lands face down.
       id: 't1-ark',
       kind: 'do',
-      bubble: tim('question', 'The Ark of the Covenant is an Artifact. Put it in your territory: Artifacts start face down.', atCard(ark)),
+      bubble: tim('question', 'They do nothing until you turn them face up. Play the Ark to your territory.', atCard(ark)),
       allow: { moves: [{ card: ark, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: ark, zone: 'territory', seat: LEARNER }],
-      phaseRefusal: 'Stay in Preparation for now: put the Ark of the Covenant in your territory first.',
+      phaseRefusal: 'Stay in Preparation for now: play the Ark of the Covenant to your territory first.',
       notThatOne: [
-        'Put the Ark of the Covenant in your territory.',
-        'The Ark of the Covenant is in your hand. Put it in your territory, face down.',
+        'Play the Ark of the Covenant to your territory.',
+        'The Ark of the Covenant is in your hand. Play it to your territory.',
       ],
     },
     {
       id: 't1-ark-up',
       kind: 'do',
-      bubble: { ...tim('question', 'Turn it face up to activate it. You can activate one Artifact a turn, in Preparation.', atCard(ark)), hint: 'card-menu' },
+      bubble: { ...tim('question', 'Turn it face up to activate it. You can activate one Artifact a turn, in your Preparation phase.', atCard(ark)), hint: 'card-menu' },
       allow: { menu: [{ card: ark, from: myTerritory, item: 'flip' }] },
       expect: [{ type: 'faceDown', card: ark, down: false }],
       phaseRefusal: 'Stay in Preparation for now: turn the Ark of the Covenant face up first.',
