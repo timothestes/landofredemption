@@ -211,7 +211,7 @@ export const SLING = card(N.SLING);
 export const ALL_LESSON_CARDS: LessonCard[] = [...BY_KEY.values()];
 
 /** One teaching card as an entry of the deck JSON the game server deals from. */
-export function toDeckCard(c: LessonCard): LessonDeckCard {
+export function toDeckCard(c: LessonCard, isReserve = false): LessonDeckCard {
   return {
     cardName: c.name,
     cardSet: c.cardSet,
@@ -224,14 +224,15 @@ export function toDeckCard(c: LessonCard): LessonDeckCard {
     identifier: c.identifier,
     reference: c.reference,
     specialAbility: c.ability,
-    isReserve: false,
+    isReserve,
   };
 }
 
 /**
  * A seat's deck as the JSON string `create_lesson_game` takes. The array
- * order is the dealt order: the first element is the top of the deck.
+ * order is the dealt order: the first element is the top of the deck. The
+ * Reserve cards follow the deck, marked `isReserve`.
  */
-export function toDeckData(deck: LessonCard[]): string {
-  return JSON.stringify(deck.map(toDeckCard));
+export function toDeckData(deck: LessonCard[], reserve: LessonCard[] = []): string {
+  return JSON.stringify([...deck.map((c) => toDeckCard(c)), ...reserve.map((c) => toDeckCard(c, true))]);
 }

@@ -154,6 +154,26 @@ export function createTableModel(lesson: Lesson): TableModel {
         attachedTo: '',
       });
     });
+    // The Reserve is dealt the way `isReserve: true` entries are: into zone
+    // 'reserve', owned by the seat, and never drawn. Ids sit between the two
+    // seats' deck ids.
+    (s.reserve ?? []).forEach((def, i) => {
+      all.push({
+        id: String((seat + 1) * 1000 + 100 + i * 7),
+        def,
+        homeSeat: seat,
+        ownerSeat: seat,
+        zone: 'reserve',
+        zoneIndex: i,
+        posX: '',
+        posY: '',
+        originZone: '',
+        originPosX: '',
+        originPosY: '',
+        notes: '',
+        attachedTo: '',
+      });
+    });
     drawCards(seat, s.handSize);
   });
 

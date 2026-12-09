@@ -31,6 +31,7 @@
 
 import { battleSideOf, sideTotals, type BattleCardLike, type BattleSeat } from '@/app/play/lib/battleMath';
 import { positiveLeaves } from './expectations';
+import { seatCards } from './seatCards';
 import { nextStepIndex, stepApplies, stepBefore } from './stepOrder';
 import type {
   AllowedMove,
@@ -375,7 +376,7 @@ function isBattleWinning(seat: Seat, table: TableSnapshot, lesson: Lesson): bool
   if (table.battleState !== 'active') return false;
   const inBattle = table.cards.filter((c) => c.zone === 'battle');
   const likes: BattleCardLike[] = inBattle.map((c) => {
-    const def = lesson.seats[c.homeSeat].deck.find((d) => d.name === c.name);
+    const def = seatCards(lesson.seats[c.homeSeat]).find((d) => d.name === c.name);
     return {
       ownerSeat: String(c.ownerSeat) as BattleSeat,
       dbX: c.posX ?? 0,
@@ -740,7 +741,7 @@ function strayCardRepairs(baseline: Baseline, table: TableSnapshot, allowed: All
 
 /** Whether a card is a Hero or an Evil Character: one that stands in the row, not one played on another. */
 function isCharacter(lesson: Lesson, card: TableCard): boolean {
-  const type = lesson.seats[card.homeSeat].deck.find((d) => d.name === card.name)?.type;
+  const type = seatCards(lesson.seats[card.homeSeat]).find((d) => d.name === card.name)?.type;
   return type === 'Hero' || type === 'Evil Character';
 }
 
@@ -1186,7 +1187,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
     });
   }
 
-  const dealt = lesson.seats.every((s, seat) => s.deck.every((c) => cards.has(refKey(seat as Seat, c.name))));
+  const dealt = lesson.seats.every((s, seat) => seatCards(s).every((c) => cards.has(refKey(seat as Seat, c.name))));
   if (!dealt) return settled({ status: 'loading' });
 
   const step = lesson.steps[progress.stepIndex];

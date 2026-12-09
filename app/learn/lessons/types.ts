@@ -12,6 +12,7 @@ export type LessonZone =
   | 'territory'
   | 'battle'
   | 'discard'
+  | 'reserve'
   | 'land-of-bondage'
   | 'land-of-redemption';
 
@@ -49,7 +50,7 @@ export type LessonControl =
 // Cards
 // ---------------------------------------------------------------------------
 
-export type LessonCardType = 'Hero' | 'Evil Character' | 'GE' | 'EE' | 'Dominant' | 'Lost Soul';
+export type LessonCardType = 'Hero' | 'Evil Character' | 'GE' | 'EE' | 'Dominant' | 'Lost Soul' | 'Artifact' | 'Fortress';
 
 export interface LessonCard {
   /** File key: the image is `/learn/cards/<key>.jpg`. */
@@ -538,6 +539,11 @@ export interface LessonSeat {
   deck: LessonCard[];
   /** Cards drawn into the opening hand. Lost Souls on the way do not count. */
   handSize: number;
+  /**
+   * Cards dealt into the seat's Reserve. Never drawn; a step moves them out.
+   * Names are unique across the deck and the Reserve together.
+   */
+  reserve?: LessonCard[];
 }
 
 export interface Lesson {
