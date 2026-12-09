@@ -45,7 +45,7 @@ import {
   writeSavedPosition,
   type SavedPosition,
 } from '@/app/learn/runner/lessonResume';
-import { learnerHasReserve, seatCards } from '@/app/learn/runner/seatCards';
+import { learnerHasReserve, reserveSearchMenus, seatCards } from '@/app/learn/runner/seatCards';
 import { stepApplies, stepAt } from '@/app/learn/runner/stepOrder';
 import { hintLine, hintTargets, STUCK_HINT_MS, stuckDelay } from '@/app/learn/runner/stuckHint';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
@@ -559,13 +559,19 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const gateKey = out ? JSON.stringify(out.gate) : '';
   // The step's own line for the banner over the battle zone travels with the gate.
   const battleBanner = out?.banner ?? '';
+  // A card whose menu opens the learner's Reserve (lesson 7's Storehouse), on
+  // every step once it is in their territory. None in any other lesson.
+  const searchMenus = lesson && table ? reserveSearchMenus(lesson, table.cards) : [];
+  const searchMenusKey = JSON.stringify(searchMenus);
+  const searchMenusRef = useRef(searchMenus);
+  searchMenusRef.current = searchMenus;
   useEffect(() => {
     if (manual) return;
     const gate = gateRef.current;
     setGate({
       moves: gate?.moves ?? [],
       controls: gate?.controls ?? [],
-      menus: gate?.menus ?? [],
+      menus: [...(gate?.menus ?? []), ...searchMenusRef.current],
       notes: gate?.notes ?? [],
       souls: gate?.souls,
       search: gate?.search,
@@ -575,7 +581,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       reserveOpen: reserveOpen || undefined,
       onDenied,
     });
-  }, [gateKey, battleBanner, reserveOpen, manual, setGate, onDenied]);
+  }, [gateKey, battleBanner, reserveOpen, searchMenusKey, manual, setGate, onDenied]);
   useEffect(() => () => setGate(null), [setGate]);
   const setManualGate = useCallback(
     (gate: LessonGate) => setGate({ ...gate, onDenied: logDenied }),

@@ -6,11 +6,11 @@ import { flattenExpectations } from '../../../runner/expectations';
 import { cheersAt } from '../../../runner/lessonLines';
 import { scriptAt, startProgress } from '../../../runner/lessonRunner';
 import { readingTimeMs } from '../../../runner/opponentPacing';
-import { seatCards } from '../../../runner/seatCards';
+import { reserveSearchMenus, SEARCH_RESERVE, seatCards } from '../../../runner/seatCards';
 import type { Bubble, CardRef, LessonTarget, Step } from '../../types';
 import generated from '../../beginnings.generated.json';
 import { ALL_LESSON_CARDS, toDeckData } from '../../cards';
-import { COURSE } from '../../registry';
+import { COURSE, LESSONS } from '../../registry';
 import { fortressesLesson as lesson } from '../lesson';
 
 const LEARNER = lesson.learnerSeat;
@@ -180,6 +180,25 @@ describe('Fortresses lesson: its cards', () => {
     for (const c of cards) {
       if (LESSON_ABILITY_CARDS.includes(c.name)) continue;
       expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
+    }
+  });
+
+  // Tim, 12/09: Storehouse's menu opens the Reserve, as the pile does. The
+  // lesson's own data, not the registry: a real Storehouse has no such entry.
+  it("give Storehouse a lesson-only Search Reserve, once it is in the learner's territory", () => {
+    expect(lesson.reserveSearchCard).toBe('Storehouse');
+    expect(LESSON_ABILITY_CARDS).not.toContain('Storehouse');
+    expect(getAbilitiesForCard('Storehouse')).toEqual([]);
+    const row = (id: string, ownerSeat: 0 | 1, zone: string, name = 'Storehouse') => ({ id, name, ownerSeat, zone });
+    expect(reserveSearchMenus(lesson, [row('7', LEARNER, 'territory'), row('8', LEARNER, 'territory', 'Joab')]))
+      .toEqual([{ cardId: '7', items: [SEARCH_RESERVE] }]);
+    for (const zone of ['hand', 'deck', 'reserve', 'discard']) expect(reserveSearchMenus(lesson, [row('7', LEARNER, zone)]), zone).toEqual([]);
+    expect(reserveSearchMenus(lesson, [row('7', OPPONENT, 'territory')])).toEqual([]);
+    // No other lesson names one.
+    for (const { lesson: other } of LESSONS) {
+      if (other.id === lesson.id) continue;
+      expect(other.reserveSearchCard, other.id).toBeUndefined();
+      expect(reserveSearchMenus(other, [row('7', other.learnerSeat, 'territory')]), other.id).toEqual([]);
     }
   });
 

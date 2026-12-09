@@ -15,7 +15,7 @@
 import { describe, expect, it } from 'vitest';
 import { expectedDeck, findCard, noteMiss, runLesson, soulsRedeemed, type RunnerOutput } from '../../../runner/lessonRunner';
 import { parseSavedPosition, resumeProgress, toSavedPosition } from '../../../runner/lessonResume';
-import { seatCards } from '../../../runner/seatCards';
+import { reserveSearchMenus, SEARCH_RESERVE, seatCards } from '../../../runner/seatCards';
 import { createTableModel, type TableModel } from '../../../runner/tableModel';
 import { battleLayoutProblems, losing, territoryRowProblems, withBattleChecks, type BattleChecks } from '../../../runner/__tests__/battleChecks';
 import { playLesson, type LearnerChoice, type PlayOptions } from '../../../runner/__tests__/playLesson';
@@ -150,7 +150,7 @@ const blockSteps = (turn: 't2' | 't4', b: Block) => ({
   archelaus: ['archelaus-prevented', 'archelaus-off', 'archelaus-discard', 'archelaus-lost', 'archelaus-soul', 'archelaus-keepers'],
   none: ['none-soul', 'none-keepers'],
 })[b].map((id) => `${turn}-${id}`);
-const T3 = ['t3-start', 't3-upkeep', 't3-storehouse', 't3-search', 't3-upkeep-triggers','t3-preparation', 't3-fleece', 't3-to-battle', 't3-attack', 't3-block', 't3-why', 't3-initiative', 't3-outpost', 't3-goliath'];
+const T3 = ['t3-start', 't3-upkeep', 't3-storehouse', 't3-search', 't3-upkeep-triggers', 't3-preparation', 't3-fleece', 't3-to-battle', 't3-attack', 't3-block', 't3-why', 't3-initiative', 't3-outpost', 't3-goliath'];
 const T5_END = ['t5-win', 't5-soul', 't5-son-of-god', 't5-rescue', 't5-son-discarded', 't5-new-jerusalem', 't5-rescue-last', 't5-new-jerusalem-discarded', 'outro', 'done'];
 
 function stepsFor(p: Plan): string[] {
@@ -605,6 +605,30 @@ describe('Fortresses lesson: the whole script', () => {
       });
     }
     expect([...seen].sort()).toEqual(attacks);
+    expect([...new Set(wrong)]).toEqual([]);
+  });
+
+  it("offers Search Reserve on Storehouse's menu once it is down, at every search, on every route", async () => {
+    const searches = new Set<string>();
+    const wrong: string[] = [];
+    for (const plan of PLANS) {
+      const model = createTableModel(lesson);
+      await playLesson(lesson, model, {
+        choose: chooseFor(plan),
+        onOutput: (o) => {
+          if (!o.stepId) return;
+          const storehouse = model.cards().find((c) => c.def.name === 'Storehouse' && c.ownerSeat === LEARNER)!;
+          const menus = reserveSearchMenus(lesson, model.snapshot().cards);
+          const expected = storehouse.zone === 'territory' ? [{ cardId: storehouse.id, items: [SEARCH_RESERVE] }] : [];
+          if (JSON.stringify(menus) !== JSON.stringify(expected)) wrong.push(`${plan.name} ${o.stepId}: ${JSON.stringify(menus)}`);
+          if ((o.stepId === 't3-search' || o.stepId.startsWith('t5-search-after-')) && o.status === 'do') {
+            searches.add(o.stepId);
+            if (!menus.length) wrong.push(`${plan.name} ${o.stepId}: no Search Reserve`);
+          }
+        },
+      });
+    }
+    expect([...searches].sort()).toEqual(['t3-search', 't5-search-after-staff', 't5-search-after-stones']);
     expect([...new Set(wrong)]).toEqual([]);
   });
 

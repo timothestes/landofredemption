@@ -11081,6 +11081,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           onClose={() => setContextMenu(null)}
           // Lesson gate: only the items the gate names for this card work.
           lessonItems={lessonGate ? gateMenuItems(lessonGate, contextMenu.card.instanceId) : undefined}
+          // A lesson's "Search Reserve" (lesson 7's Storehouse): the same window a
+          // click on the Reserve pile opens. Undefined outside a lesson.
+          onSearchReserve={lessonGate?.reserveOpen ? () => setBrowseMyZone('reserve') : undefined}
           onExchange={(cardIds) => {
             setContextMenu(null);
             setExchangeState({ cardIds, targetZone: isSharedSoul ? 'soul-deck' : 'deck' });

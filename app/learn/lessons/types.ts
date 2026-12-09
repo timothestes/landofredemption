@@ -608,6 +608,14 @@ export interface Lesson {
    * in the battle zone, and otherwise the step's own "not that one" lines are.
    */
   phaseRefusals?: { back: string; skip: string; notNow: string };
+  /**
+   * The name of a card of the learner's whose menu, while it is in their
+   * territory, has "Search Reserve": it opens their Reserve window, as a press
+   * on the pile does, on every step (lesson 7's Storehouse: Tim, 12/09). Only
+   * in a lesson that deals the learner a Reserve. Not a card ability: real
+   * cards share the name, so nothing goes in the CARD_ABILITIES registry.
+   */
+  reserveSearchCard?: string;
 }
 
 // ---------------------------------------------------------------------------

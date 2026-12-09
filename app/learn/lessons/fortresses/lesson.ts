@@ -663,6 +663,8 @@ export const fortressesLesson: Lesson = {
     { displayName: 'Opponent', deck: OPPONENT_DECK, handSize: 8, reserve: OPPONENT_RESERVE },
   ],
   learnerRunsPhases: true,
+  // Tim, 12/09: Storehouse's own menu opens the Reserve too, as the pile does.
+  reserveSearchCard: STOREHOUSE.name,
   // The stalemate against Prison Keepers: with nothing to play, the learner passes the initiative back.
   tableButtons: ['pass-initiative'],
   dim: false,
