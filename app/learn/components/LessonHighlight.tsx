@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
-import type { LessonCanvasHandle } from '@/app/play/lesson/lessonCanvasHandle';
+import type { LessonCanvasHandle, LessonRect } from '@/app/play/lesson/lessonCanvasHandle';
 import type { ResolvedTarget } from '../runner/lessonRunner';
 import { TUTOR_BUBBLE_Z } from './TutorBubble';
 import type { Rect } from './tutorBubblePlacement';
@@ -104,6 +104,14 @@ export function useFollowed<T>(
 }
 
 /** Where a lesson target is on screen right now, in viewport coordinates. */
+/** Smaller than this (CSS px, either side), a pile's card is a phone's icon, not a card. */
+const MIN_PILE_RING = 28;
+
+/** The Reserve's card when it is drawn as a card, else its whole cell. */
+export function pileOrCell(pile: LessonRect | null, cell: LessonRect | null): LessonRect | null {
+  return pile && pile.width >= MIN_PILE_RING && pile.height >= MIN_PILE_RING ? pile : cell ?? pile;
+}
+
 export function measureLessonTarget(target: ResolvedTarget | null, canvas: LessonCanvasHandle | null): Rect | null {
   if (!target || typeof document === 'undefined') return null;
   if (target.kind === 'control') {
@@ -141,8 +149,10 @@ export function measureLessonTarget(target: ResolvedTarget | null, canvas: Lesso
       : target.kind === 'battleBanner' ? canvas.getBattleBannerRect()
       // The Reserve is ringed round its card, as a card is: a ring round its
       // whole cell lies on the cell's own frame and doesn't stand out (Tim,
-      // 12/09, lesson 7, the one lesson that points at a Reserve).
-      : target.zone === 'reserve' ? canvas.getPileCardRect('reserve', target.seat) ?? canvas.getZoneRect('reserve', target.seat)
+      // 12/09, lesson 7, the one lesson that points at a Reserve). A phone
+      // draws the pile as a small icon in its cell; a ring that small is
+      // lost, so there the cell is ringed.
+      : target.zone === 'reserve' ? pileOrCell(canvas.getPileCardRect('reserve', target.seat), canvas.getZoneRect('reserve', target.seat))
       : canvas.getZoneRect(target.zone, target.seat);
   // The handle answers in page coordinates; the overlay is fixed to the viewport.
   return rect

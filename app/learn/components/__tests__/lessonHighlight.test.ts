@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import LessonHighlight, { mergeOverlapping, ringTarget } from '../LessonHighlight';
+import LessonHighlight, { mergeOverlapping, pileOrCell, ringTarget } from '../LessonHighlight';
 
 const area = { left: 0, top: 0, width: 1000, height: 600 };
 const joab = { left: 100, top: 400, width: 80, height: 110 };
@@ -68,5 +68,22 @@ describe('mergeOverlapping', () => {
 
   it('keeps rings that only sit side by side', () => {
     expect(mergeOverlapping([joab, sibbechai])).toEqual([joab, sibbechai]);
+  });
+});
+
+describe('pileOrCell', () => {
+  const cell = { x: 1046, y: 541, width: 107, height: 111 };
+  it('rings the pile card when it is drawn as a card (a desktop)', () => {
+    const card = { x: 1070, y: 567, width: 58, height: 79 };
+    expect(pileOrCell(card, cell)).toEqual(card);
+  });
+  it('rings the whole cell when the card is a small icon (a phone)', () => {
+    expect(pileOrCell({ x: 815, y: 266, width: 14, height: 17 }, cell)).toEqual(cell);
+  });
+  it('falls back to whichever it has', () => {
+    expect(pileOrCell(null, cell)).toEqual(cell);
+    const icon = { x: 0, y: 0, width: 14, height: 17 };
+    expect(pileOrCell(icon, null)).toEqual(icon);
+    expect(pileOrCell(null, null)).toBeNull();
   });
 });
