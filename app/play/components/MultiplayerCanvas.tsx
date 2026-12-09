@@ -76,7 +76,7 @@ import { isHeroCard, hasReferenceBook } from '@/lib/cards/cardAbilities';
 import { ModalGameProvider, type ModalGameContextValue } from '@/app/shared/contexts/ModalGameContext';
 import { DeckSearchModal } from '@/app/shared/components/DeckSearchModal';
 import { DeckPeekModal } from '@/app/shared/components/DeckPeekModal';
-import { countRedeemedSouls, deckCardFilter, getEffectiveAbilities, isCharacterCard, isDanielCard, isHumanCharacter, isLostSoulCard, simplifyLostSoulName, type CardAbility } from '@/lib/cards/cardAbilities';
+import { countRedeemedSouls, deckCardFilter, getEffectiveAbilities, matchesDeckCard, isCharacterCard, isDanielCard, isHumanCharacter, isLostSoulCard, simplifyLostSoulName, type CardAbility } from '@/lib/cards/cardAbilities';
 import { DeckExchangeModal } from '@/app/shared/components/DeckExchangeModal';
 import { ZoneBrowseModal } from '@/app/shared/components/ZoneBrowseModal';
 import { useModalCardDrag } from '@/app/shared/hooks/useModalCardDrag';
@@ -2650,7 +2650,17 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           ability.position === 'top' ? 'reserve_deck_top'
           : ability.position === 'bottom' ? 'reserve_deck_bottom'
           : 'reserve_deck_random';
-        requestOpponentAction(action, JSON.stringify({ count: ability.count }));
+        // Samaritan Water Jar: the jar is spent (discarded, or reserved if I
+        // control a Samaritan). Applied on approval, so a decline costs nothing.
+        const sourceTo = ability.spendSelf
+          ? ((myCards['territory'] ?? []).some(c => matchesDeckCard(c, [{ traits: ['samaritan'], types: ['character'] }]))
+              ? 'reserve'
+              : 'discard')
+          : undefined;
+        requestOpponentAction(
+          action,
+          JSON.stringify({ count: ability.count, ...(sourceTo ? { sourceInstanceId: sourceInstanceId.toString(), sourceTo } : {}) }),
+        );
         return;
       }
       if (ability?.type === 'draw_brigades') {
@@ -3901,10 +3911,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     dispatchedActionRef.current = reqId;
 
     const { action, actionParams } = approvedSearchRequest;
-    let params: { count?: number; shuffleCount?: number; drawCount?: number; sourceInstanceId?: string; draw?: boolean } = {};
+    let params: { count?: number; shuffleCount?: number; drawCount?: number; sourceInstanceId?: string; sourceTo?: 'discard' | 'reserve'; draw?: boolean } = {};
     try { params = actionParams ? JSON.parse(actionParams) : {}; } catch {}
     const count = params.count ?? 0;
     const reqIdBig = BigInt(approvedSearchRequest.id);
+    // Samaritan Water Jar: spend the jar once the opponent has approved.
+    if (action.startsWith('reserve_deck_') && params.sourceInstanceId && params.sourceTo) {
+      gameState.moveCard(BigInt(params.sourceInstanceId), params.sourceTo);
+    }
 
     const complete = () => completeZoneSearch(reqIdBig);
 
