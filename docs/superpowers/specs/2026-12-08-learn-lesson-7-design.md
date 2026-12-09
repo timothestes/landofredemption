@@ -188,7 +188,7 @@ You draw Wool Fleece and two cards with no use this game.
    - Abishai and Shields of Gold are refused, each with its own line. The point of both: you want a card that can remove whoever their Outpost brings.
    - One line after the pick, Tim's words (12/09): "Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!" It replaced a line that tied back to turn 1's hand advantage ("Count the hands again: you've caught up.").
 2. **Preparation.** Guided: put Wool Fleece face down beside the Ark. The line states the rule here: only one Artifact can be face up at a time.
-   - Turning the Fleece up, or the Ark down, is refused: "You can't see their Reserve. Keep the Ark up: it prevents whoever comes out."
+   - Turning the Fleece up, or the Ark down, is refused, and the line says what the flip would do (Tim 12/09: "keep the refusal with a better reason"). The Fleece: "Turn the Fleece up and your Ark goes face down, so whoever comes out of their Reserve isn't prevented. Keep the Ark up." The Ark: "Turn your Ark face down and whoever comes out of their Reserve isn't prevented. Keep it up." The Storehouse line before the pick has already said their Outpost can bring a Philistine out of their Reserve.
    - Heroes go to territory or stay in hand, the learner's call.
 3. **Choice: attack** with Joab, Asahel or Hushai.
 4. **They block with Philistine Governors (2/4).** One line asks why they would block with that.

@@ -743,7 +743,8 @@ describe('Fortresses lesson: what BaboonyTim says to a wrong move', () => {
     expect(search.said('Abishai')).toMatch(/^Abishai's a big Hero/);
     expect(search.said('Shields of Gold')).toMatch(/^Shields of Gold adds numbers/);
     const fleece = await reachedAt('t3-to-battle');
-    expect(fleece.said('Wool Fleece')).toBe("You can't see their Reserve. Keep the Ark up: it prevents whoever comes out.");
+    expect(fleece.said('Wool Fleece')).toBe("Turn the Fleece up and your Ark goes face down, so whoever comes out of their Reserve isn't prevented. Keep the Ark up.");
+    expect(fleece.said('Ark of the Covenant')).toBe("Turn your Ark face down and whoever comes out of their Reserve isn't prevented. Keep it up.");
     const governors = await reachedAt('t3-stones-discard', PLANS[1]);
     expect(governors.said(theirs('Philistine Governors'))).toBe("Goliath's the one winning them this battle. Discard him.");
     // Turn 5 after the Stones: only the Staff is left to take.

@@ -323,8 +323,12 @@ const SECOND_BLOCKER = 'A second blocker needs a band ability to join.';
 const noUse = (card: CardRef, colour: string) => ({ card, line: `That one's ${colour}, and your Heroes are purple. An enhancement needs a matching brigade.` });
 const NO_USE = [noUse(honey, 'gold'), noUse(samsons, 'gold')];
 const NO_USE_TURN_5 = [...NO_USE, noUse(ladder, 'blue')];
-// A flip the turn doesn't want: the card's menu is closed, and the line says why.
-const KEEP_ARK_3 = "You can't see their Reserve. Keep the Ark up: it prevents whoever comes out.";
+// A flip the turn doesn't want: the card's menu is closed, and the line says
+// what the flip would do (Tim, 12/09: "keep the refusal with a better
+// reason"). Turn 3's Storehouse line has said their Outpost can bring a
+// Philistine out of their Reserve. One line for the Fleece, one for the Ark.
+const KEEP_ARK_3_FLEECE = "Turn the Fleece up and your Ark goes face down, so whoever comes out of their Reserve isn't prevented. Keep the Ark up.";
+const KEEP_ARK_3 = "Turn your Ark face down and whoever comes out of their Reserve isn't prevented. Keep it up.";
 const KEEP_ARK_5 = 'Ishbibenob negates enhancements, and your Ark is what stops him. Keep it up for now.';
 // Turn 5: removing their blocker before the Fleece is up. Lesson 1's rule.
 const FLEECE_FIRST = "Remove him and you're winning, and the winning player can't play an enhancement. Turn the Fleece up first.";
@@ -1087,7 +1091,7 @@ export const fortressesLesson: Lesson = {
       expect: [{ type: 'phase', phase: 'battle' }],
       notThatOne: TO_BATTLE_NOT,
       notThisCard: [
-        { card: fleece, line: KEEP_ARK_3, preview: ark },
+        { card: fleece, line: KEEP_ARK_3_FLEECE, preview: ark },
         { card: ark, line: KEEP_ARK_3, preview: ark },
         { card: joab, line: NOT_YET },
         { card: asahel, line: NOT_YET },

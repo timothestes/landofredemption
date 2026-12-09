@@ -889,10 +889,13 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     // Lahmi blocks on this route, and the learner hasn't seen him yet.
     expect(own('t5-search-after-stones', 'Abishai')).toBe("Whoever blocks has toughness 10. Abishai's strength 8 can't beat that, so take David's Staff.");
     expect(own('t5-search-after-stones', 'Abishai')).not.toContain('Lahmi');
-    // A flip the turn doesn't want.
-    const KEEP_ARK_3 = "You can't see their Reserve. Keep the Ark up: it prevents whoever comes out.";
+    // A flip the turn doesn't want, and what it would do (Tim, 12/09). The
+    // Outpost's line has come first: it says what can come out of their Reserve.
+    const KEEP_ARK_3 = "Turn your Ark face down and whoever comes out of their Reserve isn't prevented. Keep it up.";
     for (const id of ['t3-fleece', 't3-to-battle']) expect(own(id, 'Ark of the Covenant'), id).toBe(KEEP_ARK_3);
-    expect(own('t3-to-battle', 'Wool Fleece')).toBe(KEEP_ARK_3);
+    expect(own('t3-to-battle', 'Wool Fleece')).toBe("Turn the Fleece up and your Ark goes face down, so whoever comes out of their Reserve isn't prevented. Keep the Ark up.");
+    expect(text('t3-storehouse')).toContain('It can bring a Philistine out of their Reserve');
+    expect(ids.indexOf('t3-storehouse')).toBeLessThan(ids.indexOf('t3-fleece'));
     const KEEP_ARK_5 = 'Ishbibenob negates enhancements, and your Ark is what stops him. Keep it up for now.';
     expect(own('t5-to-battle', 'Ark of the Covenant')).toBe(KEEP_ARK_5);
     expect(own('t5-to-battle', 'Wool Fleece')).toBe(KEEP_ARK_5);
