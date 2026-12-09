@@ -691,16 +691,20 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     }
   });
 
-  it('show a card in the preview whenever they name one', () => {
+  it('show a card the line names in the preview whenever they name one', () => {
     const names = [...new Set(cards.filter((c) => c.type !== 'Lost Soul').map((c) => c.name))];
     const shortNames = ['Keepers', 'Archelaus', 'Raiders', 'Governors', 'Outpost', 'Altar', 'Ark', 'Fleece', 'Staff', 'Stones', 'Shields'];
+    // A card is named by its full name, or by a short name it contains.
+    const isNamed = (line: string, card: string) =>
+      line.includes(card) || shortNames.some((n) => line.includes(n) && card.includes(n));
     let naming = 0;
     for (const s of steps) {
       if (s.kind === 'complete') continue;
       const lines = s.kind === 'do'
         ? [
           s.bubble,
-          ...[...s.notThatOne, ...(s.phaseRefusal ? [s.phaseRefusal] : [])].map((t) => ({ ...s.bubble, text: t })),
+          ...[...s.notThatOne, ...(s.phaseRefusal ? [s.phaseRefusal] : [])]
+            .map((t) => ({ ...s.bubble, text: t, preview: s.refusalPreview ?? s.bubble.preview })),
           ...(s.notThisCard ?? []).map((n) => ({ ...s.bubble, text: n.line, preview: n.preview ?? s.bubble.preview })),
         ]
         : bubblesOf(s);
@@ -709,6 +713,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
         naming++;
         const shown = b.preview ?? (b.pointAt?.kind === 'card' || b.pointAt?.kind === 'windowCard' ? b.pointAt.card : undefined);
         expect(shown, `${s.id}: ${b.text}`).toBeDefined();
+        expect(isNamed(b.text, shown!.name), `${s.id}: ${b.text} (shows ${shown!.name})`).toBe(true);
       }
     }
     expect(naming).toBeGreaterThan(40);
@@ -850,9 +855,9 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(own('t3-search', 'Abishai')).toBe("Abishai's a big Hero, but you can't see who's coming. Take a card that can remove a character.");
     expect(own('t3-search', 'Shields of Gold')).toBe('Shields of Gold adds numbers. You want a card that can remove whoever their Outpost brings.');
     // And turn 5, checked against cards the learner has seen.
-    expect(own('t5-search-after-staff', 'Abishai')).toBe("Goliath has toughness 12 and Ishbibenob toughness 10. Abishai's strength 8 can't beat either.");
+    expect(own('t5-search-after-staff', 'Abishai')).toBe("Abishai's strength 8 can't beat Goliath's toughness 12 or Ishbibenob's 10. Take the Staff or Stones.");
     // Lahmi blocks on this route, and the learner hasn't seen him yet.
-    expect(own('t5-search-after-stones', 'Abishai')).toBe("Whoever they block with has toughness 10. Abishai's strength 8 can't beat that.");
+    expect(own('t5-search-after-stones', 'Abishai')).toBe("Whoever blocks has toughness 10. Abishai's strength 8 can't beat that, so take David's Staff.");
     expect(own('t5-search-after-stones', 'Abishai')).not.toContain('Lahmi');
     // A flip the turn doesn't want.
     const KEEP_ARK_3 = "You can't see their Reserve. Keep the Ark up: it prevents whoever comes out.";
@@ -863,11 +868,12 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(own('t5-to-battle', 'Wool Fleece')).toBe(KEEP_ARK_5);
     // Five Smooth Stones aimed at the Governors.
     expect(own('t3-stones-discard', 'Philistine Governors', OPPONENT)).toBe("Goliath's the one winning them this battle. Discard him.");
-    // Removing the blocker before the Fleece is up.
+    // Removing the blocker before Dedicated to the Lord, then before the Fleece is up.
+    const DEDICATED_FIRST = "Remove him and you're winning, and the winning player can't play an enhancement. Play Dedicated to the Lord first.";
     const FLEECE_FIRST = "Remove him and you're winning, and the winning player can't play an enhancement. Turn the Fleece up first.";
-    for (const id of ['t5-dedicated', 't5-fleece-up']) {
-      expect(own(id, STAFF), id).toBe(FLEECE_FIRST);
-      expect(own(id, STONES), id).toBe(FLEECE_FIRST);
+    for (const [id, line] of [['t5-dedicated', DEDICATED_FIRST], ['t5-fleece-up', FLEECE_FIRST]]) {
+      expect(own(id, STAFF), id).toBe(line);
+      expect(own(id, STONES), id).toBe(line);
     }
     // Son of God: kept all game, and not while turn 5's battle is open.
     const FINISH = 'Finish the battle first. New Jerusalem only copies a Dominant played in the same phase.';

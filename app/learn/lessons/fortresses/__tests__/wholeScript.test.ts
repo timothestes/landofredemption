@@ -744,7 +744,7 @@ describe('Fortresses lesson: what BaboonyTim says to a wrong move', () => {
     const afterStones = await reachedAt('t5-search-after-stones', PLANS[1]);
     expect(afterStones.out.gate.moves.map((m) => m.cardName)).toEqual([STAFF]);
     const dedicated = await reachedAt('t5-dedicated');
-    expect(dedicated.said(STAFF)).toBe("Remove him and you're winning, and the winning player can't play an enhancement. Turn the Fleece up first.");
+    expect(dedicated.said(STAFF)).toBe("Remove him and you're winning, and the winning player can't play an enhancement. Play Dedicated to the Lord first.");
     expect(dedicated.said('Son of God')).toBe('Finish the battle first. New Jerusalem only copies a Dominant played in the same phase.');
     const son = await reachedAt('t5-son-of-god');
     expect(son.said('New Jerusalem')).toBe("New Jerusalem copies a Dominant you've already played. Son of God goes first.");

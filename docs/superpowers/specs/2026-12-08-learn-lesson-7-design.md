@@ -232,8 +232,9 @@ You draw the "Activate an Artifact." enhancement, New Jerusalem and one card wit
    | Five Smooth Stones | Ishbibenob (taken) | Staff | "They took Ishbibenob, and your Stones are gone. What's left that can remove a blocker?" |
 
    - Abishai and Shields of Gold are refused, and the learner can check the reason against cards they have seen:
-     - Staff route: "Goliath's toughness is 12 and Ishbibenob's is 10. Abishai's 8 can't beat either."
-     - Stones route: "Whoever they block with has toughness 10. Abishai's strength 8 can't beat that." Lahmi (10/10) is the one who blocks there, and the learner hasn't seen him yet, so the line holds for him and Ishbibenob (8/10) without naming him.
+     - Staff route: "Abishai's strength 8 can't beat Goliath's toughness 12 or Ishbibenob's 10. Take the Staff or Stones."
+     - Stones route: "Whoever blocks has toughness 10. Abishai's strength 8 can't beat that, so take David's Staff." Lahmi (10/10) is the one who blocks there, and the learner hasn't seen him yet, so the line holds for him and Ishbibenob (8/10) without naming him.
+   - The step's other refusals name Storehouse, or on the Stones route David's Staff, so the preview shows that card (`refusalPreview`). The Stones route's refused phase move: "Storehouse's search comes first. Open your Reserve and put David's Staff in your hand."
    - On a phone the Reserve window fills the screen, and these lines are said over it. Each fits two rows (100 characters at most), so Tim stands over the window's title and clear of its hint, "Tap to select · Long-press a card for actions", which is what tells a phone how a card comes out.
 2. **Preparation: two problems, one activation.**
    - "You need three more souls: this battle, Son of God and New Jerusalem. Their Land of Bondage holds two."
@@ -250,7 +251,7 @@ You draw the "Activate an Artifact." enhancement, New Jerusalem and one card wit
 5. **Play "Activate an Artifact." and turn Wool Fleece face up.** The Ark goes face down: "Only one Artifact is active at a time, so the Ark went face down."
    - The card is 1/1, so you are still losing and still have initiative.
    - The table carries out the Fleece: a Lost Soul comes out of the opponent's deck into their Land of Bondage. Now there are three.
-   - Removing the blocker first is refused, and the reason is lesson 1's rule: "Remove him and you're winning, and the winning player can't play an enhancement. Turn the Fleece up first."
+   - Removing the blocker first is refused, and the reason is lesson 1's rule. Before Dedicated to the Lord: "Remove him and you're winning, and the winning player can't play an enhancement. Play Dedicated to the Lord first." After it, before the Fleece: the same, ending "Turn the Fleece up first."
 6. **Remove him** with the card you took (Staff or Stones). Their last character is leaving battle, so they get Special Initiative and play nothing (lesson 6's line). Nothing blocks now.
 7. Win Battle; they give up a soul. That is your third.
    - Son of God played while the battle is still open is refused: "Finish the battle first. New Jerusalem only copies a Dominant played in the same phase."

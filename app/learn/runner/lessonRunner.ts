@@ -1159,8 +1159,9 @@ function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table:
   const { missCount, missCardId, missReason } = progress;
   if (missCount === 0) return step.bubble;
   // A step's own refusal line answers any refused phase move but "not now".
+  const refusalPreview = step.refusalPreview ?? step.bubble.preview;
   if (step.phaseRefusal && missReason && missReason !== 'phase-not-now') {
-    return { text: step.phaseRefusal, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint };
+    return { text: step.phaseRefusal, mood: 'question', pointAt: step.bubble.pointAt, preview: refusalPreview, hint: step.bubble.hint };
   }
   // A refused phase move has a line for its reason. "Not now" is the battle
   // still to finish, so it is said only with a card in the battle zone (the
@@ -1178,7 +1179,7 @@ function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table:
     : (step.notThisCard ?? []).find((n) => cards.get(refKey(n.card.seat, n.card.name))?.id === missCardId);
   if (!own && step.notThatOne.length === 0) return step.bubble;
   const text = own ? own.line : step.notThatOne[(missCount - 1) % step.notThatOne.length];
-  return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: own?.preview ?? step.bubble.preview, hint: step.bubble.hint };
+  return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: own ? (own.preview ?? step.bubble.preview) : refusalPreview, hint: step.bubble.hint };
 }
 
 function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot): Evaluation {

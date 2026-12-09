@@ -302,7 +302,8 @@ const KEEP_SON = { card: sonOfGod, line: 'Keep Son of God for the end, with New 
 const KEEP_NEW_JERUSALEM = { card: newJerusalem, line: 'Keep New Jerusalem for the end, right behind Son of God.', preview: newJerusalem };
 // With turn 5's battle open.
 const FINISH_FIRST = 'Finish the battle first. New Jerusalem only copies a Dominant played in the same phase.';
-const FINISH_SON = { card: sonOfGod, line: FINISH_FIRST, preview: sonOfGod };
+// Son of God tried: the line is about New Jerusalem, so that's the card shown.
+const FINISH_SON = { card: sonOfGod, line: FINISH_FIRST, preview: newJerusalem };
 const FINISH_NEW_JERUSALEM = { card: newJerusalem, line: FINISH_FIRST, preview: newJerusalem };
 const HEROES_ATTACK = 'Heroes attack. Evil Characters block.';
 // Evil Characters stay in hand on the learner's turns: turn 4 turns on
@@ -325,6 +326,9 @@ const KEEP_ARK_5 = 'Ishbibenob negates enhancements, and your Ark is what stops 
 // Turn 5: removing their blocker before the Fleece is up. Lesson 1's rule.
 const FLEECE_FIRST = "Remove him and you're winning, and the winning player can't play an enhancement. Turn the Fleece up first.";
 const fleeceFirst = (card: CardRef) => ({ card, line: FLEECE_FIRST, preview: fleece });
+// The same, a step earlier: Dedicated to the Lord is the enhancement still to play.
+const DEDICATED_FIRST = "Remove him and you're winning, and the winning player can't play an enhancement. Play Dedicated to the Lord first.";
+const dedicatedFirst = (card: CardRef) => ({ card, line: DEDICATED_FIRST, preview: dedicated });
 
 const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
 const END_TURN_NOT = ["That's everything for this turn. Choose End Turn.", 'End Turn hands the game to your opponent. Choose it now.'];
@@ -440,7 +444,7 @@ function mosesBlocked(turn: 't2' | 't4', within?: Step['route']): Step[] {
       route: on('archelaus'),
       bubbles: [
         tim('sad', "Your Ark prevented Archelaus's protection too.", atCard(ark), archelaus),
-        tim('sad', "Moses' strength 10 beats his toughness 10, and his strength 9 can't beat Moses' toughness 10.", atTotals, archelaus),
+        tim('sad', "Moses' strength 10 beats Archelaus's toughness 10, and his strength 9 can't beat Moses' toughness 10.", atTotals, archelaus),
       ],
     },
     {
@@ -598,7 +602,9 @@ function searchAgain(after: 'staff' | 'stones'): Step {
       : tim('question', "They took Ishbibenob, and your Stones are gone. What's left that can remove a blocker?", atZone('reserve', LEARNER), ishbibenob),
     allow: { moves: both ? [taken(staff), taken(stones)] : [taken(staff)] },
     expect: [{ type: 'anyOf', of: [inMyHand(staff), inMyHand(stones)] }],
-    phaseRefusal: SEARCH_FIRST,
+    // The refusals name Storehouse, or the Staff when it's the one card left.
+    refusalPreview: both ? storehouse : staff,
+    phaseRefusal: both ? SEARCH_FIRST : "Storehouse's search comes first. Open your Reserve and put David's Staff in your hand.",
     notThatOne: both
       ? [
         'Storehouse searches again. Open your Reserve and put a card in your hand.',
@@ -614,8 +620,8 @@ function searchAgain(after: 'staff' | 'stones'): Step {
       {
         card: abishai,
         line: both
-          ? "Goliath has toughness 12 and Ishbibenob toughness 10. Abishai's strength 8 can't beat either."
-          : "Whoever they block with has toughness 10. Abishai's strength 8 can't beat that.",
+          ? "Abishai's strength 8 can't beat Goliath's toughness 12 or Ishbibenob's 10. Take the Staff or Stones."
+          : "Whoever blocks has toughness 10. Abishai's strength 8 can't beat that, so take David's Staff.",
         preview: abishai,
       },
       { card: shields, line: 'Shields of Gold only adds numbers. Take a card that can remove whoever blocks.', preview: shields },
@@ -1381,8 +1387,8 @@ export const fortressesLesson: Lesson = {
         'Dedicated to the Lord is in your hand. Put it into battle with your Hero.',
       ],
       notThisCard: [
-        fleeceFirst(staff),
-        fleeceFirst(stones),
+        dedicatedFirst(staff),
+        dedicatedFirst(stones),
         { card: joab, line: SECOND_HERO },
         { card: asahel, line: SECOND_HERO },
         { card: hushai, line: SECOND_HERO },
@@ -1561,7 +1567,7 @@ export const fortressesLesson: Lesson = {
       id: 't5-rescue-last',
       kind: 'do',
       bubble: {
-        ...tim('question', 'It copies Son of God, so rescue their last Lost Soul. Use its menu, or move it.', atZone('land-of-bondage', OPPONENT), newJerusalem),
+        ...tim('question', 'New Jerusalem copies Son of God, so rescue their last Lost Soul. Use its menu, or move it.', atZone('land-of-bondage', OPPONENT), newJerusalem),
         hint: 'card-menu',
       },
       allow: {

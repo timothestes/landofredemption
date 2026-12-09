@@ -496,6 +496,11 @@ export interface DoStep extends StepBase {
    */
   phaseRefusal?: string;
   /**
+   * The card the `notThatOne` and `phaseRefusal` lines show in the preview, in
+   * place of the step's own (for refusals that name a card its line doesn't).
+   */
+  refusalPreview?: CardRef;
+  /**
    * A line of its own for one wrong card: said, in place of the next "not
    * that one" line, when the card the learner tried to pick up is this one.
    * For a card that is a fair thing to try, and wants its own answer.
