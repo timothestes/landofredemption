@@ -281,7 +281,11 @@ const THEIR_HERO_ROW = [
   { x: 0.6, y: 0.3 },
   { x: 0.69, y: 0.3 },
 ];
-const THEIR_FORTRESS = { x: 0.15, y: 0.63 };
+// Their Outpost and their Altar share a place: the Outpost is discarded on
+// turn 3, before the Altar goes down on turn 4. Left of 0.24 a card of theirs
+// sits under the "Opponent's territory" label (to x 0.2 at 1440x900, 0.23 on
+// an 844x390 phone).
+const THEIR_FORTRESS = { x: 0.24, y: 0.63 };
 const THEIR_ARTIFACT = { x: 0.24, y: 0.63 };
 
 // The table works the banner over a battle out from the numbers alone. It
