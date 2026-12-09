@@ -296,10 +296,11 @@ BaboonyTim talking to a friend (Tim's rule, 2026-12-02). The builder may tighten
 - "Now it prevents the ability of every character in battle, until it's face down again."
 - "Put one of your Heroes into battle to attack." Said the same on turns 1, 3 and 5, pointing at the battle zone with a Lost Soul at stake in the preview. (Pointed at their souls, BaboonyTim sat at the top of the table while the learner worked at the bottom: Tim, 12/09.)
 - "Philistine Raiders may discard a good card in a territory. That could've been your Storehouse." / "Your Ark prevented it." (said as "Prevented" is written on Raiders)
-- "Before you play anything, look at the two hands. They're holding more cards than you."
+- "Philistine Raiders are 7 / 6, and their strength 7 beats your Hero's toughness 6 or 5. It's your move." (Joab is 6 / 6 and Asahel 4 / 5, so the line is true for either attacker.)
+- "Before you play anything, count the hands: they hold seven cards, and you hold five at most."
 - "That's called hand advantage, and right now it's theirs."
 - "Now read your enhancement: If your opponent has hand advantage, draw 1. They do, so you'll draw."
-- "They hold more cards than you, so Help for David lets you draw. Press the Draw button." (Tim 12/09: "why not just say press the draw button?". Each of the step's refusals ends the same way. On a phone the folded toolbar hides the button, so the ring goes round the deck, which draws too.)
+- "Help for David says draw 1. Press the Draw button." (Tim 12/09: "why not just say press the draw button?". Each of the step's refusals ends the same way. On a phone the folded toolbar hides the button, so the ring goes round the deck, which draws too.)
 - After it is played, a line that points at the totals (as lesson 6's route lines do) and names Hushai as the card drawn.
 
 **Turn 2**

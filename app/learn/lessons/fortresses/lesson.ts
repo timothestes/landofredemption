@@ -882,17 +882,21 @@ export const fortressesLesson: Lesson = {
     },
     {
       // Joab: both would fall, and they played last. Asahel: losing. Either
-      // way the initiative is the learner's.
+      // way the initiative is the learner's. Raiders' 7 beats Joab's
+      // toughness 6 and Asahel's 5: the line gives both, as it can't know
+      // which attacked. ("Won't survive that alone" invited a band.)
       id: 't1-numbers',
       kind: 'say',
-      bubbles: [tim('sad', "Philistine Raiders are 7 / 6, and your Hero won't survive that alone. It's your move.", atTotals, raiders)],
+      bubbles: [tim('sad', "Philistine Raiders are 7 / 6, and their strength 7 beats your Hero's toughness 6 or 5. It's your move.", atTotals, raiders)],
     },
     {
-      // Nobody has drawn yet: they hold seven, the learner five at most.
+      // Nobody has drawn yet: they hold seven (eight dealt, Raiders played),
+      // the learner five or four (eight dealt, Storehouse, the Ark, the
+      // attacker, and maybe the other Hero put down).
       id: 't1-hands',
       kind: 'say',
       bubbles: [
-        tim('happy', "Before you play anything, look at the two hands. They're holding more cards than you.", atZone('hand', OPPONENT)),
+        tim('happy', 'Before you play anything, count the hands: they hold seven cards, and you hold five at most.', atZone('hand', OPPONENT)),
         tim('happy', "That's called hand advantage, and right now it's theirs.", atZone('hand', OPPONENT)),
         tim('happy', "Now read Help for David: If your opponent has hand advantage, draw 1. They do, so you'll draw.", atCard(helpForDavid)),
       ],
@@ -921,8 +925,9 @@ export const fortressesLesson: Lesson = {
       id: 't1-draw',
       kind: 'do',
       // "Press the Draw button": Tim's words (12/09). On a phone the toolbar
-      // is folded, so the ring goes round the deck, which draws as well.
-      bubble: tim('question', 'They hold more cards than you, so Help for David lets you draw. Press the Draw button.', atControl('draw'), helpForDavid),
+      // is folded, so the ring goes round the deck, which draws as well. The
+      // reason has been said twice already, at t1-hands.
+      bubble: tim('question', 'Help for David says draw 1. Press the Draw button.', atControl('draw'), helpForDavid),
       allow: { controls: ['draw'] },
       draws: 1,
       expect: [inMyHand(hushai)],

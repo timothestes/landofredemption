@@ -860,14 +860,15 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t1-ark-intro')).toBe('The Ark of the Covenant is an Artifact, another new card type. Artifacts are played face down, in Preparation or Discard.');
     expect(text('t1-ark')).toBe('They do nothing until you turn them face up. Play the Ark to your territory.');
     expect(text('t1-ark-up')).toBe('Turn it face up to activate it. You can activate one Artifact a turn, in your Preparation phase.');
-    expect(text('t1-draw')).toBe('They hold more cards than you, so Help for David lets you draw. Press the Draw button.');
+    expect(text('t1-draw')).toBe('Help for David says draw 1. Press the Draw button.');
+    expect(text('t1-numbers')).toBe("Philistine Raiders are 7 / 6, and their strength 7 beats your Hero's toughness 6 or 5. It's your move.");
     expect(text('t1-ark-active')).toBe("Now it prevents the ability of every character in battle, until it's face down again.");
     expect(text('t1-prevented')).toBe("Philistine Raiders may discard a good card in a territory. That could've been your Storehouse.");
     expect(text('t1-ark-prevents')).toBe('Your Ark prevented it.');
     // Tim's words (12/09), on both turns Archelaus can block.
     expect(text('t2-archelaus-prevented')).toBe('You blocked with Archelaus, but his special ability was prevented.');
     expect(text('t2-archelaus-off')).toBe("That sweet sweet protection ability isn't going to help you this battle! Moses' strength 10 beats Archelaus's toughness 10, and his strength 9 can't beat Moses' toughness 10.");
-    expect(text('t1-hands')).toBe("Before you play anything, look at the two hands. They're holding more cards than you. That's called hand advantage, and right now it's theirs. Now read Help for David: If your opponent has hand advantage, draw 1. They do, so you'll draw.");
+    expect(text('t1-hands')).toBe("Before you play anything, count the hands: they hold seven cards, and you hold five at most. That's called hand advantage, and right now it's theirs. Now read Help for David: If your opponent has hand advantage, draw 1. They do, so you'll draw.");
     expect(text('t2-ark')).toBe("Your Ark is still face up, and it prevents every character's ability in battle. Yours too.");
     expect(text('t2-fortress')).toBe("They've got a Fortress too, and theirs is evil. Read it. They played it after the battle. A Fortress can go down in Preparation or in Discard.");
     expect(text('t3-storehouse')).toBe("Now something happens in Upkeep. Storehouse lets you search your Reserve for a good card. Look at their Outpost first. It can bring a Philistine out of their Reserve in the middle of a battle. You can't see their Reserve. So take something that can remove a character.");

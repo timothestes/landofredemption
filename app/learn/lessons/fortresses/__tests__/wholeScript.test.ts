@@ -307,13 +307,14 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
       if (id === 't1-numbers') {
         // The Ark's prevent is marked on Raiders.
         expect(at(model, theirs('Philistine Raiders')).note).toBe('Prevented');
-        // "Your Hero won't survive that alone. It's your move": losing, or both falling with their card played last.
+        // "Their strength 7 beats your Hero's toughness 6 or 5. It's your move": losing, or both falling with their card played last.
         expect(totals(model)).toBe(`${hero} v 7/6`);
+        expect(['6', '5']).toContain(hero.split('/')[1]);
         const now = checks.initiative(OPPONENT);
         expect(now).toMatchObject({ kind: 'initiative', seat: String(LEARNER) });
       }
-      if (id === 't1-enhance') {
-        // Hand advantage is theirs when Help for David is played.
+      if (id === 't1-hands' || id === 't1-enhance') {
+        // "They hold seven cards, and you hold five at most." Hand advantage is theirs when Help for David is played.
         const [myCards, theirCards] = handsNow();
         expect(theirCards).toBe(7);
         expect(myCards).toBe(plan.t1FromHand ? 5 : 4);
