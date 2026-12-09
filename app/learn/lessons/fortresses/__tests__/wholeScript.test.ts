@@ -449,6 +449,8 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(held(model, OPPONENT, 'Evil Character')).toEqual(['Ishbibenob', 'Lahmi'].filter((n) => n !== blocker(plan)));
         expect(totals(model)).toBe(`${hero} v ${numbers(OPPONENT, blocker(plan))}`);
         expect(checks.initiative()).toEqual(losing(LEARNER));
+        // Lahmi's prevented weapon search is marked on him, as Raiders' and Archelaus's are.
+        expect(at(model, theirs(blocker(plan))).note).toBe(blocker(plan) === 'Lahmi' ? 'Prevented' : '');
       }
       if (id === 't5-fleece-up') {
         // Dedicated to the Lord is 1 / 1: still losing, so still the learner's move.
@@ -470,6 +472,8 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
       if (id === 't5-win') {
         expect(theirBlockers()).toEqual([]);
         expect(at(model, theirs(blocker(plan))).zone).toBe(plan.pick5 === 'staff' ? 'hand' : 'discard');
+        // Out of play, the blocker leaves any note behind.
+        expect(at(model, theirs(blocker(plan))).note).toBe('');
       }
       if (id === 't5-son-of-god') {
         expect(soulsRedeemed(model.snapshot(), LEARNER)).toBe(3);

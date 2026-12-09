@@ -248,10 +248,11 @@ You draw the "Activate an Artifact." enhancement, New Jerusalem and one card wit
 3. **Choice: attack** with any Hero.
 4. **They block with their biggest giant.** With the Ark face up, Ishbibenob's ability would be prevented, so he is only an 8/10 and they have bigger.
    - They hold Goliath (turn 3 was the Staff): Goliath (12/12) blocks.
-   - Goliath is gone (turn 3 was the Stones): Lahmi (10/10) blocks. One line: his ability takes a weapon from their deck, and the Ark prevented it.
+   - Goliath is gone (turn 3 was the Stones): Lahmi (10/10) blocks. One line: his ability takes a weapon from their deck, and the Ark prevented it. With that line "Prevented" is written on him, as on Raiders and Archelaus; it goes when the Staff sends him back to their hand.
    - Either way one line says they kept Ishbibenob back, because your Ark would have prevented him. The blocker is in now and cannot be swapped, so the Ark has done its job.
    - You are losing and have initiative.
 5. **Play "Activate an Artifact." and turn Wool Fleece face up.** The Ark goes face down: "Only one Artifact is active at a time, so the Ark went face down."
+   - The line that asks for the card gives the order's reason on the main path: "Play Dedicated to the Lord on your Hero now, while you're losing. Once you're winning, you can't play an enhancement."
    - The card is 1/1, so you are still losing and still have initiative.
    - The table carries out the Fleece: a Lost Soul comes out of the opponent's deck into their Land of Bondage. Now there are three.
    - Removing the blocker first is refused, and the reason is lesson 1's rule. Before Dedicated to the Lord: "Remove him and you're winning, and the winning player can't play an enhancement. Play Dedicated to the Lord first." After it, before the Fleece: the same, ending "Turn the Fleece up first."
@@ -330,9 +331,9 @@ BaboonyTim talking to a friend (Tim's rule, 2026-12-02). The builder may tighten
 - "New Jerusalem copies the last good Dominant you played this phase. Right after Son of God, that's a second soul."
 - "Wool Fleece could bring out a third. But turn it face up now and your Ark goes face down."
 - "And Ishbibenob negates enhancements unless your Ark prevents him."
-- "This one activates an Artifact in the middle of a battle. So which Artifact do you want face up when they block?"
+- "Dedicated to the Lord activates an Artifact mid-battle. So which one do you want face up when they block?"
 - "They kept Ishbibenob back. With your Ark up, his ability would've been prevented."
-- Stones route: "Lahmi takes a weapon from their deck. Your Ark prevented that."
+- Stones route: "Lahmi takes a weapon from their deck. Your Ark prevented that." (said as "Prevented" is written on Lahmi)
 - "Their blocker's in, and they can't change it. Your Ark has done its job."
 - "Now play your new enhancement and turn Wool Fleece face up."
 - "Wool Fleece says: Play a Lost Soul from a deck. One comes out of their deck, into their Land of Bondage."

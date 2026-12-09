@@ -1366,7 +1366,7 @@ export const fortressesLesson: Lesson = {
         tim('happy', 'You need three more souls: this battle, Son of God and New Jerusalem. Their Land of Bondage holds two.', atZone('land-of-bondage', OPPONENT), sonOfGod),
         tim('happy', 'Wool Fleece could bring out a third. But turn it face up now and your Ark goes face down.', atCard(fleece)),
         tim('sad', 'And Ishbibenob negates enhancements unless your Ark prevents him.', undefined, ishbibenob),
-        tim('question', 'This one activates an Artifact in the middle of a battle. So which Artifact do you want face up when they block?', atCard(dedicated)),
+        tim('question', 'Dedicated to the Lord activates an Artifact mid-battle. So which one do you want face up when they block?', atCard(dedicated), dedicated),
       ],
     },
     {
@@ -1429,10 +1429,14 @@ export const fortressesLesson: Lesson = {
       actions: [{ type: 'block', character: lahmi }],
     },
     {
+      // Marked "Prevented" like Raiders and Archelaus. The note goes when the
+      // Staff sends him back to their hand.
       id: 't5-lahmi',
-      kind: 'say',
+      kind: 'opponent',
       route: { branch: 't3-pick', id: 'stones' },
-      bubbles: [tim('happy', 'Lahmi takes a weapon from their deck. Your Ark prevented that.', atCard(lahmi))],
+      abilityEffect: true,
+      bubble: tim('happy', 'Lahmi takes a weapon from their deck. Your Ark prevented that.', atCard(lahmi)),
+      actions: [{ type: 'setNote', card: lahmi, text: PREVENTED }],
     },
     {
       // The blocker is in and can't be swapped: the Ark has done its work.
@@ -1450,7 +1454,7 @@ export const fortressesLesson: Lesson = {
       // to play another enhancement.
       id: 't5-dedicated',
       kind: 'do',
-      bubble: tim('question', "You're losing, so it's your move. Play Dedicated to the Lord on your Hero.", atCard(dedicated)),
+      bubble: tim('question', "Play Dedicated to the Lord on your Hero now, while you're losing. Once you're winning, you can't play an enhancement.", atCard(dedicated)),
       allow: { moves: [played(dedicated)] },
       expect: [inBattle(dedicated)],
       notThatOne: [

@@ -428,7 +428,7 @@ describe('Fortresses lesson: the steps', () => {
       't2-archelaus-prevented', 't2-archelaus-keepers', 't2-none-keepers',
       't3-staff-bounce',
       't4-archelaus-prevented', 't4-archelaus-keepers', 't4-none-keepers',
-      't5-ark-down', 't5-fleece-soul', 't5-bounce-goliath', 't5-bounce-lahmi',
+      't5-lahmi', 't5-ark-down', 't5-fleece-soul', 't5-bounce-goliath', 't5-bounce-lahmi',
       't5-son-discarded', 't5-new-jerusalem-discarded',
     ]);
     for (const s of lesson.steps) {
@@ -439,13 +439,15 @@ describe('Fortresses lesson: the steps', () => {
 
   // The Ark's prevent, marked on the card it stops, the way lesson 4 marks a
   // prevented Sword (Tim, 12/09). The table drops the note when the card
-  // leaves play: Raiders and Archelaus are both discarded after the battle.
+  // leaves play: Raiders and Archelaus are discarded after the battle, and
+  // Lahmi goes back to their hand.
   it('mark "Prevented" on each character whose ability the Ark prevents', () => {
     const notes = lesson.steps.flatMap((s) => (s.kind === 'opponent' ? s.actions.filter((a) => a.type === 'setNote').map((a) => [s.id, a]) : []));
     expect(notes).toEqual([
       ['t1-ark-prevents', { type: 'setNote', card: theirs('Philistine Raiders'), text: 'Prevented' }],
       ['t2-archelaus-prevented', { type: 'setNote', card: mine('Herod Archelaus'), text: 'Prevented' }],
       ['t4-archelaus-prevented', { type: 'setNote', card: mine('Herod Archelaus'), text: 'Prevented' }],
+      ['t5-lahmi', { type: 'setNote', card: theirs('Lahmi'), text: 'Prevented' }],
     ]);
   });
 
@@ -886,8 +888,10 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t5-start')).toContain("New Jerusalem copies the last good Dominant you played this phase. Right after Son of God, that's a second soul.");
     expect(text('t5-search-after-staff')).toBe("Goliath's in their hand, and now Ishbibenob too. What will you take?");
     expect(text('t5-search-after-stones')).toBe("They took Ishbibenob, and your Stones are gone. What's left that can remove a blocker?");
-    expect(text('t5-plan')).toBe("You need three more souls: this battle, Son of God and New Jerusalem. Their Land of Bondage holds two. Wool Fleece could bring out a third. But turn it face up now and your Ark goes face down. And Ishbibenob negates enhancements unless your Ark prevents him. This one activates an Artifact in the middle of a battle. So which Artifact do you want face up when they block?");
+    expect(text('t5-plan')).toBe("You need three more souls: this battle, Son of God and New Jerusalem. Their Land of Bondage holds two. Wool Fleece could bring out a third. But turn it face up now and your Ark goes face down. And Ishbibenob negates enhancements unless your Ark prevents him. Dedicated to the Lord activates an Artifact mid-battle. So which one do you want face up when they block?");
     expect(text('t5-lahmi')).toBe('Lahmi takes a weapon from their deck. Your Ark prevented that.');
+    // The order's reason, on the main path and not only in the refusals.
+    expect(text('t5-dedicated')).toBe("Play Dedicated to the Lord on your Hero now, while you're losing. Once you're winning, you can't play an enhancement.");
     expect(text('t5-kept-back')).toBe("They kept Ishbibenob back. With your Ark up, his ability would've been prevented. Their blocker's in, and they can't change it. Your Ark has done its job.");
     expect(text('t5-ark-down')).toBe('Only one Artifact is active at a time, so the Ark went face down.');
     expect(text('t5-fleece-soul')).toBe('Wool Fleece says: Play a Lost Soul from a deck. One comes out of their deck, into their Land of Bondage.');
