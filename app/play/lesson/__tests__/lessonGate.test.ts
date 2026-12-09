@@ -150,6 +150,24 @@ describe("the learner's own Reserve", () => {
       .toEqual({ kind: 'drop', cardId: '5', zone: 'discard', seat: 0 });
   });
 
+  it('takes one card out of the Reserve at a time, even when the step allows either of two', () => {
+    const eitherOne = gate({
+      moves: [
+        { cardId: '5', to: [{ zone: 'hand', seat: 0 }] },
+        { cardId: '6', to: [{ zone: 'hand', seat: 0 }] },
+      ],
+    });
+    // Each on its own, and a batch of one, goes.
+    expect(judgeGatedCall(eitherOne, 'moveCard', [6n, 'hand', '', '', '', ''], reserveView).allowed).toBe(true);
+    expect(judgeGatedCall(eitherOne, 'moveCardsBatch', ['["6"]', 'hand'], reserveView).allowed).toBe(true);
+    // Both in one batch (the window's Move 2 cards to..., or a group drag) is
+    // refused as the second, so that card's own refusal answers.
+    expect(denied(judgeGatedCall(eitherOne, 'moveCardsBatch', ['["5","6"]', 'hand'], reserveView)))
+      .toEqual({ kind: 'card', cardId: '6' });
+    expect(denied(judgeGatedCall(eitherOne, 'moveCardsBatch', ['["6","5"]', 'hand', '', '10', ''], reserveView)))
+      .toEqual({ kind: 'card', cardId: '5' });
+  });
+
   it('a card may be put in the Reserve when the step allows it', () => {
     const putAway = gate({ moves: [{ cardId: '4', to: [{ zone: 'reserve', seat: 0 }] }] });
     expect(judgeGatedCall(putAway, 'moveCard', [4n, 'reserve', '', '0', '0', '10'], reserveView).allowed).toBe(true);

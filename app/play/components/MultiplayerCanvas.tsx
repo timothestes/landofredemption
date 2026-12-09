@@ -2805,9 +2805,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         }
       },
       moveCardsBatch: (ids, toZone) => {
+        const fromReserve = ids.filter((id) => findMyCardById(String(id))?.zone === 'reserve');
         const execute = () => gameState.moveCardsBatch(JSON.stringify(ids), String(toZone));
         if (checkReserveBatchProtection(ids.map(String), String(toZone), execute)) return;
         execute();
+        // The same for a batch the lesson's gate accepts: one card out of its Reserve.
+        const gate = lessonGateRef.current;
+        if (gate?.reserveOpen && fromReserve.length === 1
+          && ids.every((id) => gateAllowsMove(gate, String(id), String(toZone), lessonMySeat))) {
+          setBrowseMyZone(null);
+        }
       },
       moveCardToTopOfDeck: (id) => {
         if (undoStack) {

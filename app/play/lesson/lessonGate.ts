@@ -287,6 +287,11 @@ export function judgeGatedCall(
         const verdict = judgeMove(gate, view, id, String(args[1]), String(args[3] ?? ''));
         if (!verdict.allowed) return verdict;
       }
+      // One card leaves the Reserve at a time: a search takes one card, even
+      // where the step allows either of two. Refused as the second, so that
+      // card's own refusal answers.
+      const fromReserve = ids.filter((id) => view.findCard(id)?.zone === 'reserve');
+      if (fromReserve.length > 1) return { allowed: false, denied: { kind: 'card', cardId: fromReserve[1] } };
       return ALLOW;
     }
 

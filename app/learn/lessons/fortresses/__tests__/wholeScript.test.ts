@@ -20,6 +20,7 @@ import { createTableModel, type TableModel } from '../../../runner/tableModel';
 import { battleLayoutProblems, losing, territoryRowProblems, withBattleChecks, type BattleChecks } from '../../../runner/__tests__/battleChecks';
 import { playLesson, type LearnerChoice, type PlayOptions } from '../../../runner/__tests__/playLesson';
 import type { CardRef, Seat } from '../../types';
+import { judgeGatedCall, type GateTableView } from '@/app/play/lesson/lessonGate';
 import { fortressesLesson as lesson } from '../lesson';
 
 const LEARNER: Seat = lesson.learnerSeat;
@@ -747,6 +748,42 @@ describe('Fortresses lesson: what BaboonyTim says to a wrong move', () => {
     expect(dedicated.said('Son of God')).toBe('Finish the battle first. New Jerusalem only copies a Dominant played in the same phase.');
     const son = await reachedAt('t5-son-of-god');
     expect(son.said('New Jerusalem')).toBe("New Jerusalem copies a Dominant you've already played. Son of God goes first.");
+  });
+
+  it("lets Storehouse's search take one card, even when both are moved together", async () => {
+    const search = await reachedAt('t3-search');
+    const { model } = search;
+    const view: GateTableView = {
+      findCard: (id) => {
+        const c = model.cards().find((x) => x.id === id);
+        return c && { zone: c.zone, ownerSeat: c.ownerSeat };
+      },
+      seatOfPlayer: () => undefined,
+      mySeat: LEARNER,
+      battleAttackerSeat: '',
+    };
+    const both = [at(model, mine(STAFF)).id, at(model, mine(STONES)).id];
+    // The Reserve window's "Move 2 cards to... Hand", or a group drag.
+    const verdict = judgeGatedCall(search.out.gate, 'moveCardsBatch', [JSON.stringify(both), 'hand'], view);
+    expect(verdict).toEqual({ allowed: false, denied: { kind: 'card', cardId: both[1] } });
+    if (verdict.allowed) for (const id of both) await model.moveCard(id, 'hand', '', '', LEARNER);
+    // Then a pick of one, and the lesson goes on with one of them in hand.
+    let caughtUp = false;
+    await playLesson(lesson, model, {
+      start: search.out.progress,
+      choose: chooseFrom(chooseFor(MAIN), 't3-search'),
+      onOutput: (o) => {
+        if (o.stepId === 't3-caught-up') {
+          caughtUp = true;
+          throw new Stop();
+        }
+      },
+    }).catch((e) => {
+      if (!(e instanceof Stop)) throw e;
+    });
+    expect(caughtUp).toBe(true);
+    expect(hand(model, LEARNER).map((c) => c.def.name).filter((n) => n === STAFF || n === STONES)).toEqual([STAFF]);
+    expect(namesIn(model, 'reserve', LEARNER)).toContain(STONES);
   });
 
   // The other soul is the one New Jerusalem takes, whichever Son of God took.
