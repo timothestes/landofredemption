@@ -511,8 +511,8 @@ describe('placeTutorBubble at a line\'s own place', () => {
   const endBattle: Rect = { left: 11, top: 466, width: 123, height: 32 };
   const narrowBox = { width: 400, height: 132 };
   const ways = [joab, asahel, hushai].map((hero) => dragWays(hero, myHalf));
-  /** From a quarter of the zone's height above it down to the hand. */
-  const within: Rect = { left: zone.left, top: zone.top - zone.height / 4, width: zone.width, height: myHand.top - (zone.top - zone.height / 4) };
+  /** From a third of the zone's height above it down to the hand. */
+  const within: Rect = { left: zone.left, top: zone.top - zone.height / 3, width: zone.width, height: myHand.top - (zone.top - zone.height / 3) };
   const gapTo = (a: Rect, b: Rect) => Math.max(0, b.top - (a.top + a.height), a.top - (b.top + b.height));
 
   it('unhinted, places exactly as before the hint existed', () => {
@@ -544,20 +544,24 @@ describe('placeTutorBubble at a line\'s own place', () => {
   });
 
   it('sits at the battle zone, beside the half the Hero goes into, clear of the Heroes and the hand', () => {
-    const p = placeTutorBubble({
-      bounds: table, bubble: narrowBox, target: myHalf, avoid: [myHand, ...cards, words, endBattle], ways, timWidth: TIM,
-      within, firm: [joab, asahel, hushai],
-    });
-    const box = boxOf(p, narrowBox);
-    expect(box.left).toBeGreaterThanOrEqual(within.left);
-    expect(box.top).toBeGreaterThanOrEqual(within.top);
-    expect(box.left + box.width).toBeLessThanOrEqual(within.left + within.width);
-    expect(box.top + box.height).toBeLessThanOrEqual(within.top + within.height);
-    for (const rect of [myHalf, joab, asahel, hushai, myHand, endBattle]) expect(apart(box, rect)).toBe(true);
-    // In the zone's other half, nearer the battle than their hand.
-    expect(gapTo(box, zone)).toBe(0);
-    expect(box.top + box.height / 2).toBeGreaterThan(zone.top);
-    expect(p.side).toBe('right');
+    // The line, and a refusal of three rows.
+    for (const size of [narrowBox, { width: 400, height: 150 }]) {
+      const p = placeTutorBubble({
+        bounds: table, bubble: size, target: myHalf, avoid: [myHand, ...cards, words, endBattle], ways, timWidth: TIM,
+        within, firm: [joab, asahel, hushai],
+      });
+      const box = boxOf(p, size);
+      expect(box.left).toBeGreaterThanOrEqual(within.left);
+      expect(box.top).toBeGreaterThanOrEqual(within.top);
+      expect(box.left + box.width).toBeLessThanOrEqual(within.left + within.width);
+      expect(box.top + box.height).toBeLessThanOrEqual(within.top + within.height);
+      for (const rect of [myHalf, joab, asahel, hushai, myHand, endBattle]) expect(apart(box, rect)).toBe(true);
+      // In the zone's other half, nearer the battle than their hand.
+      expect(gapTo(box, zone)).toBe(0);
+      expect(box.top + box.height / 2).toBeGreaterThan(zone.top);
+      expect(gapTo(box, zone)).toBeLessThan(gapTo(box, theirHand));
+      expect(p.side).toBe('right');
+    }
   });
 
   it('on a phone, sits at the battle zone too, clear of the Heroes, the hand and the camera buttons', () => {
@@ -580,7 +584,7 @@ describe('placeTutorBubble at a line\'s own place', () => {
     ];
     const end: Rect = { left: 5, top: 193, width: 81, height: 44 };
     const twoRows = { width: 300, height: 68 };
-    const phoneWithin: Rect = { left: 2, top: 125, width: 755, height: 207 };
+    const phoneWithin: Rect = { left: 2, top: phoneZone.top - phoneZone.height / 3, width: 755, height: phoneHand.top - (phoneZone.top - phoneZone.height / 3) };
     const p = placeTutorBubble({
       bounds: phone, bubble: twoRows, target: phoneHalf, timWidth: 68, timSide: 'left',
       avoid: [phoneHand, cameraButtons, ...heroes, ...others, { left: 265, top: 150, width: 232, height: 12 }, end],

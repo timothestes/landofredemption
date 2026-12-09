@@ -265,13 +265,13 @@ function measureWays(canvas: LessonCanvasHandle | null, moves: OpenMove[], learn
  * For a line with Bubble.place `battle`, which asks for a Hero to be put into
  * battle: [0] is the learner's half of the battle zone, where the Hero goes,
  * which Tim sits beside and never covers. [1] is where he may be: across the
- * zone, from a quarter of its height above it down to the learner's hand. So
+ * zone, from a third of its height above it down to the learner's hand. So
  * he sits in the zone's other half (empty until someone blocks) or under the
  * zone, never up on the opponent's side. He may stand a little above the zone
  * when its End Battle button leaves him no room in it: at 1440 x 900 his box
- * is 132 tall and the zone 142, with the button along its bottom. After
- * those, what in the zone he keeps off: the words along its top and its
- * buttons. Empty while the zone is not on screen.
+ * is 132 tall (150 for a refusal of three rows) and the zone 142, with the
+ * button along its bottom. After those, what in the zone he keeps off: the
+ * words along its top and its buttons. Empty while the zone is not on screen.
  */
 function measureBattlePlace(canvas: LessonCanvasHandle | null, learnerSeat: LessonSeat): Rect[] {
   if (!canvas || typeof document === 'undefined') return [];
@@ -279,7 +279,7 @@ function measureBattlePlace(canvas: LessonCanvasHandle | null, learnerSeat: Less
   if (!zone) return [];
   const hand = toRect(canvas.getZoneRect('hand', learnerSeat));
   const half = zone.width / 2;
-  const top = zone.top - zone.height / 4;
+  const top = zone.top - zone.height / 3;
   const bottom = hand ? hand.top : zone.top + zone.height * 2;
   const banner = toRect(canvas.getBattleBannerRect());
   return [
