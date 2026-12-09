@@ -619,7 +619,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
         {/* Hint + leave open toggle */}
         {!readOnly && (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <span style={{ color: 'var(--gf-border)', fontSize: 10 }}>
+            <span data-lesson-hint style={{ color: 'var(--gf-border)', fontSize: 10 }}>
               {hintText}
             </span>
             <label

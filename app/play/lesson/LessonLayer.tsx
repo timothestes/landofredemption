@@ -802,13 +802,14 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const windowRing = highlight?.kind === 'windowCard';
   // On a phone a search window fills the screen, so there is no room beside
   // it: Tim keeps off the cards in it and its Play button instead, and may
-  // stand over its title. He keeps off the hint under the title too ("Tap to
-  // select · Long-press a card for actions", a pile's window's second row):
-  // no line of his says how a card comes out of a window on a phone.
+  // stand over its title. In a lesson that opens the learner's Reserve he
+  // keeps off the hint under the title too ("Tap to select · Long-press a card
+  // for actions"): no line of his says how a card comes out of a window on a
+  // phone.
   const windowParts = useFollowed(
     canvas,
     () => (isTouch && typeof document !== 'undefined'
-      ? domRects('[data-lesson-window] [data-lesson-card], [data-lesson-window] [data-lesson-target="search-place"], [data-lesson-window] > :nth-child(2) > span:first-child')
+      ? domRects(`[data-lesson-window] [data-lesson-card], [data-lesson-window] [data-lesson-target="search-place"]${reserveOpen ? ', [data-lesson-window] [data-lesson-hint]' : ''}`)
       : []),
     sameRects,
   );
@@ -822,13 +823,13 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     () => typeof document !== 'undefined' && document.querySelector('[data-lesson-leave-confirm]') !== null,
     Object.is,
   );
-  // A card's Move to... menu in a window. On a phone it opens at the top of
-  // the screen, under the window's title where Tim stands, and its first item
-  // (Hand: how a card is taken out of the Reserve) would be under him. He
-  // steps aside until the menu closes.
+  // A card's Move to... menu in a window, in a lesson that opens the learner's
+  // Reserve. On a phone it opens at the top of the screen, under the window's
+  // title where Tim stands, and its first item (Hand: how a card is taken out
+  // of the Reserve) would be under him. He steps aside until the menu closes.
   const windowMenuOpen = useFollowed(
     canvas,
-    () => isTouch && typeof document !== 'undefined' && document.querySelector('[data-lesson-window]') !== null &&
+    () => isTouch && reserveOpen && typeof document !== 'undefined' && document.querySelector('[data-lesson-window]') !== null &&
       document.querySelector('[data-modal-keep-open="true"]:not([data-lesson-bubble])') !== null,
     Object.is,
   );
