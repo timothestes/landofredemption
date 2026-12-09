@@ -6,8 +6,8 @@ The plan for every lesson after the first two, agreed with Tim (site owner) on 2
 
 | Level | Lessons | Format |
 |---|---|---|
-| Beginner | 1 to 5 | Whole games, heavily scripted: every learner step allows exactly one move. Four Lost Souls, finished with Son of God (Tim, 2026-11-27: "for consistency sake ... should be to 4 again and we should use son of god to finish"). |
-| Intermediate | 6 to 8 | Whole games with the guardrails loosening (Tim, 2026-11-27: "As more lessons are done, we'll turn off the guardrails more and more"). The learner chooses between moves; BaboonyTim reacts. |
+| Beginner | 1 to 5 | Whole games, heavily scripted: every learner step allows exactly one move. Four Lost Souls, finished with Son of God (Tim, 2026-11-27: "for consistency sake ... should be to 4 again and we should use son of god to finish"). That holds for lessons 1 to 6. |
+| Intermediate | 6 to 8 | Whole games with the guardrails loosening (Tim, 2026-11-27: "As more lessons are done, we'll turn off the guardrails more and more"). The learner chooses between moves; BaboonyTim reacts. From lesson 7 a game goes to five Lost Souls and finishes with Son of God, then New Jerusalem (Tim, 2026-12-08: "I don't need previous lessons to go to 5, I just meant this one and the ones following it"). |
 | Advanced | 9 to 13 | Short drills, not whole games (Tim, 2026-11-28). One battle or one situation, a few minutes each. |
 
 **Removal that isn't discard** (bounce, topdeck, underdeck, capture, convert, banish) has no lesson of its own. Tim, 2026-11-28: "I think I'll introduce Removal that isn't discard throughout other lessons." The "Removal" line under each lesson below says where each kind first appears.
@@ -24,7 +24,7 @@ The plan for every lesson after the first two, agreed with Tim (site owner) on 2
 | 4 | Dominants | Beginner | Built (`dominants/`) |
 | 5 | Lost Souls | Beginner | Built (`lostSouls/`) |
 | 6 | Protect | Intermediate | Built (`protect/`) |
-| 7 | Fortresses, Artifacts and the Reserve | Intermediate | Planned |
+| 7 | Fortresses, Artifacts and the Reserve | Intermediate | Built (`fortresses/`) |
 | 8 | Picking your fight | Intermediate | Planned |
 | 9 | Mass banding | Advanced drill | Planned |
 | 10 | Star abilities | Advanced drill | Planned |
@@ -75,8 +75,12 @@ Not in this lesson, and where it went:
 
 ### 7. Fortresses, Artifacts and the Reserve (Intermediate)
 Teaches: the preparation phase, one active Artifact, Fortresses that hold or help characters, and taking cards from the Reserve.
-Cards: Storehouse, Tent of Meeting, Judge's Seat, Potter's Field, Wall of Protection, Pharaoh's Throne Room, Philistine Outpost; Altar of Dagon, David's Harp, Ark of the Covenant, Tables of the Law, Wool Fleece; Philistine Armor Bearer (take an Evil Weapon from Reserve).
-Removal: **bounce** from the Reserve side (David's Staff: reserve this card to bounce a card).
+Built 2026-12-08 to its own design (`2026-12-08-learn-lesson-7-design.md`, approved by Tim and read by a rules reviewer and a common-sense reviewer). The first game to five Lost Souls: three battles, then Son of God and New Jerusalem. The learner runs their own phases one at a time, as each has something to wait for: Storehouse searches the Reserve in Upkeep, Artifacts go down and up in Preparation. Choices: the attacker each turn, the block against Moses (Prison Keepers, Herod Archelaus or none), and the Reserve pick on turns 3 and 5 (David's Staff or Five Smooth Stones). Five turns, ends 5 to 0-2 (the opponent's souls depend on the learner's blocks).
+Cards, as built:
+- Learner: Joab, Asahel, Hushai; Storehouse; Ark of the Covenant and Wool Fleece; Help for David (new: draw 1 if your opponent has hand advantage) and Dedicated to the Lord (new: activate an Artifact); Prison Keepers and Herod Archelaus, whose protection the learner's own Ark prevents; Son of God and New Jerusalem. Three enhancements with no use (Honey from a Lion, Samson's Strength, Jacob's Ladder). Reserve: David's Staff, Five Smooth Stones, Abishai, Shields of Gold.
+- Opponent: Philistine Raiders, Philistine Governors, Lahmi; Philistine Outpost and Altar of Dagon; Moses and plain White Heroes; no enhancement all game. Reserve: Goliath, Ishbibenob, Servants of Achish.
+Removal: **bounce** from the Reserve side (David's Staff: reserve this card to bounce a card), or discard with Five Smooth Stones, the learner's call.
+Not in this lesson: Tent of Meeting, Judge's Seat, Potter's Field, Wall of Protection, Pharaoh's Throne Room, David's Harp, Tables of the Law and Philistine Armor Bearer (one Fortress and one Artifact a side was enough to carry the rules); a Fortress that holds characters; harm from a neutral card an opponent controls; negating a protection.
 
 ### 8. Picking your fight (Intermediate)
 Teaches: choosing which character blocks, withdrawing from battle, first strike, paralyze, banding to an opponent's Hero.
@@ -109,7 +113,7 @@ Asked for by Tim on 2026-12-04. Check this list when scoping a lesson.
 
 | Concept | Where it stands |
 |---|---|
-| Hand advantage | Not placed in a lesson yet. |
+| Hand advantage | Lesson 7, turn 1. Card: Help for David. |
 | Banish | Not placed in a lesson yet. Removal that isn't discard, so it goes inside another lesson. The set has no card that banishes (checked 2026-12-04). |
 | Toss | Lesson 11. Card: Turned Against Themselves. |
 
