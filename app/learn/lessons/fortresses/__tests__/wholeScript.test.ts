@@ -307,7 +307,7 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
       if (id === 't1-numbers') {
         // The Ark's prevent is marked on Raiders.
         expect(at(model, theirs('Philistine Raiders')).note).toBe('Prevented');
-        // "Their strength 7 beats your Hero's toughness 6 or 5. It's your move": losing, or both falling with their card played last.
+        // "Their strength 7 beats Joab's toughness 6 or Asahel's 5. It's your move": losing, or both falling with their card played last.
         expect(totals(model)).toBe(`${hero} v 7/6`);
         expect(['6', '5']).toContain(hero.split('/')[1]);
         const now = checks.initiative(OPPONENT);

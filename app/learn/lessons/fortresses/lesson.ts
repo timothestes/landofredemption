@@ -894,7 +894,7 @@ export const fortressesLesson: Lesson = {
       // which attacked. ("Won't survive that alone" invited a band.)
       id: 't1-numbers',
       kind: 'say',
-      bubbles: [tim('sad', "Philistine Raiders are 7 / 6, and their strength 7 beats your Hero's toughness 6 or 5. It's your move.", atTotals, raiders)],
+      bubbles: [tim('sad', "Philistine Raiders are 7 / 6, and their strength 7 beats Joab's toughness 6 or Asahel's 5. It's your move.", atTotals, raiders)],
     },
     {
       // Nobody has drawn yet: they hold seven (eight dealt, Raiders played),

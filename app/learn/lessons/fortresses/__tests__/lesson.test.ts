@@ -872,7 +872,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t1-ark')).toBe('They do nothing until you turn them face up. Play the Ark to your territory.');
     expect(text('t1-ark-up')).toBe('Turn it face up to activate it. You can activate one Artifact a turn, in your Preparation phase.');
     expect(text('t1-draw')).toBe('Help for David says draw 1. Press the Draw button.');
-    expect(text('t1-numbers')).toBe("Philistine Raiders are 7 / 6, and their strength 7 beats your Hero's toughness 6 or 5. It's your move.");
+    expect(text('t1-numbers')).toBe("Philistine Raiders are 7 / 6, and their strength 7 beats Joab's toughness 6 or Asahel's 5. It's your move.");
     expect(text('t1-ark-active')).toBe("Now it prevents the ability of every character in battle, until it's face down again.");
     expect(text('t1-prevented')).toBe("Philistine Raiders may discard a good card in a territory. That could've been your Storehouse.");
     expect(text('t1-ark-prevents')).toBe('Your Ark prevented it.');
