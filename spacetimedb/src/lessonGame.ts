@@ -92,6 +92,12 @@ export function seatInHandAfterFlip(nextSeat: bigint, learnerSeat: bigint | unde
   return learnerSeat ?? nextSeat;
 }
 
+// In a lesson game an Artifact played from hand to territory lands face down,
+// so the lesson can teach turning it over. Nothing else changes.
+export function landsFaceDownInLesson(cardType: string, fromZone: string, toZone: string): boolean {
+  return cardType === 'Artifact' && fromZone === 'hand' && toZone === 'territory';
+}
+
 export interface LessonOwnership {
   gameId: bigint;
   isLesson: boolean;       // the game has a LessonGame row
