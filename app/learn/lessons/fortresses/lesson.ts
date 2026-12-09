@@ -1044,7 +1044,7 @@ export const fortressesLesson: Lesson = {
       id: 't3-storehouse',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Now something happens in Upkeep. Storehouse lets you search your Reserve for a good card.', atCard(storehouse)),
+        tim('happy', "Storehouse's turn: at the start of your Upkeep, you search your Reserve for a good card.", atCard(storehouse)),
         tim('happy', 'Look at their Outpost first. It can bring a Philistine out of their Reserve in the middle of a battle.', atCard(outpost)),
         tim('question', "You can't see their Reserve. So take something that can remove a character.", atZone('reserve', LEARNER)),
       ],
@@ -1095,12 +1095,12 @@ export const fortressesLesson: Lesson = {
     {
       id: 't3-fleece',
       kind: 'do',
-      bubble: tim('question', 'Put Wool Fleece face down with your Ark. Only one Artifact can be face up at a time.', atCard(fleece)),
+      bubble: tim('question', 'Wool Fleece is another Artifact. Put it face down by your Ark, ready for later: only one can be face up.', atCard(fleece)),
       allow: { moves: [{ card: fleece, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: fleece, zone: 'territory', seat: LEARNER }],
       phaseRefusal: 'Stay in Preparation for now: put Wool Fleece in your territory first.',
       notThatOne: [
-        'Put Wool Fleece in your territory, face down with your Ark.',
+        'Put Wool Fleece in your territory, face down by your Ark.',
         'Wool Fleece is in your hand. Put it in your territory, where it lands face down.',
       ],
       notThisCard: [{ card: ark, line: KEEP_ARK_3, preview: ark }],
@@ -1245,7 +1245,7 @@ export const fortressesLesson: Lesson = {
       route: { branch: 't3-pick', id: 'stones' },
       bubbles: [
         tim('happy', "Goliath's gone for good. So are your Stones.", atZone('discard', LEARNER), stones),
-        tim('sad', 'They saw you take the Stones, and made you spend them.', atZone('discard', LEARNER), stones),
+        tim('happy', "The Staff would've come back to your Reserve, but Goliath would've gone back to their hand.", atZone('reserve', LEARNER), staff),
       ],
     },
     {

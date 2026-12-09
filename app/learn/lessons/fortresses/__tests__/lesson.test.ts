@@ -871,16 +871,16 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t1-hands')).toBe("Before you play anything, count the hands: they hold seven cards, and you hold five at most. That's called hand advantage, and right now it's theirs. Now read Help for David: If your opponent has hand advantage, draw 1. They do, so you'll draw.");
     expect(text('t2-ark')).toBe("Your Ark is still face up, and it prevents every character's ability in battle. Yours too.");
     expect(text('t2-fortress')).toBe("They've got a Fortress too, and theirs is evil. Read it. They played it after the battle. A Fortress can go down in Preparation or in Discard.");
-    expect(text('t3-storehouse')).toBe("Now something happens in Upkeep. Storehouse lets you search your Reserve for a good card. Look at their Outpost first. It can bring a Philistine out of their Reserve in the middle of a battle. You can't see their Reserve. So take something that can remove a character.");
+    expect(text('t3-storehouse')).toBe("Storehouse's turn: at the start of your Upkeep, you search your Reserve for a good card. Look at their Outpost first. It can bring a Philistine out of their Reserve in the middle of a battle. You can't see their Reserve. So take something that can remove a character.");
     // Tim's words (12/09), in place of a line about the hands catching up.
     expect(text('t3-upkeep-triggers')).toBe('Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!');
-    expect(text('t3-fleece')).toBe('Put Wool Fleece face down with your Ark. Only one Artifact can be face up at a time.');
+    expect(text('t3-fleece')).toBe('Wool Fleece is another Artifact. Put it face down by your Ark, ready for later: only one can be face up.');
     expect(text('t3-why')).toBe("Philistine Governors, a 2 / 4, can't stop your Hero. Why would they block with that?");
     expect(text('t3-initiative')).toBe("You're winning, so they have initiative. That's what their Outpost was waiting for.");
     expect(text('t3-outpost')).toBe('They discarded the Outpost, and Goliath came out of their Reserve.');
     expect(text('t3-staff-bounce')).toBe('Putting the Staff in your Reserve is its cost. Now Goliath goes back to their hand.');
     expect(text('t3-staff-cost')).toBe("Goliath's back in their hand. But your Staff is back in your Reserve, and Storehouse can find it again next turn.");
-    expect(text('t3-stones-cost')).toBe("Goliath's gone for good. So are your Stones. They saw you take the Stones, and made you spend them.");
+    expect(text('t3-stones-cost')).toBe("Goliath's gone for good. So are your Stones. The Staff would've come back to your Reserve, but Goliath would've gone back to their hand.");
     expect(text('t4-altar')).toBe("That's an Artifact of theirs: Altar of Dagon. It takes a black card from their Reserve.");
     expect(text('t4-shown')).toBe('They have to show you what they take. Read him: he negates enhancements.');
     expect(text('t5-start')).toContain("New Jerusalem copies the last good Dominant you played this phase. Right after Son of God, that's a second soul.");

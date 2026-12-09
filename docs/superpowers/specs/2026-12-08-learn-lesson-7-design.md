@@ -189,7 +189,7 @@ You draw Wool Fleece and two cards with no use this game.
    - **Choice: David's Staff or Five Smooth Stones.** Both are right.
    - Abishai and Shields of Gold are refused, each with its own line. The point of both: you want a card that can remove whoever their Outpost brings.
    - One line after the pick, Tim's words (12/09): "Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!" It replaced a line that tied back to turn 1's hand advantage ("Count the hands again: you've caught up.").
-2. **Preparation.** Guided: put Wool Fleece face down beside the Ark. The line states the rule here: only one Artifact can be face up at a time.
+2. **Preparation.** Guided: put Wool Fleece face down beside the Ark. The line says what it is (another Artifact), that it waits for later, and the rule: only one Artifact can be face up at a time.
    - Turning the Fleece up, or the Ark down, is refused, and the line says what the flip would do (Tim 12/09: "keep the refusal with a better reason"). The Fleece: "Turn the Fleece up and your Ark goes face down, so whoever comes out of their Reserve isn't prevented. Keep the Ark up." The Ark: "Turn your Ark face down and whoever comes out of their Reserve isn't prevented. Keep it up." The Storehouse line before the pick has already said their Outpost can bring a Philistine out of their Reserve.
    - Heroes go to territory or stay in hand, the learner's call.
 3. **Choice: attack** with Joab, Asahel or Hushai.
@@ -205,7 +205,7 @@ You draw Wool Fleece and two cards with no use this game.
    - Either way only the Governors are left, and every attacker beats them.
 7. They have nothing to play. Win Battle; they give up a soul. One line on what your pick cost:
    - Staff: "Goliath's back in their hand. But your Staff is back in your Reserve, and Storehouse can find it again next turn."
-   - Stones: "Goliath's gone for good. So are your Stones." / "They saw you take the Stones, and made you spend them."
+   - Stones: "Goliath's gone for good. So are your Stones." / "The Staff would've come back to your Reserve, but Goliath would've gone back to their hand." (The trade the two picks teach. It replaced "They saw you take the Stones, and made you spend them.": their block is the same on both routes, and the reveal rule had not been taught.)
 8. End Turn.
 
 ### Turn 4 (them): their Artifact, and their Reserve
@@ -309,13 +309,13 @@ BaboonyTim talking to a friend (Tim's rule, 2026-12-02). The builder may tighten
 - "They played it after the battle. A Fortress can go down in Preparation or in Discard."
 
 **Turn 3**
-- "Now something happens in Upkeep. Storehouse lets you search your Reserve for a good card."
+- "Storehouse's turn: at the start of your Upkeep, you search your Reserve for a good card."
 - "Look at their Outpost first. It can bring a Philistine out of their Reserve in the middle of a battle."
 - "You can't see their Reserve. So take something that can remove a character."
 - Abishai: "Abishai's a big Hero, but you can't see who's coming. Take a card that can remove a character."
 - Shields of Gold: "Shields of Gold adds numbers. You want a card that can remove whoever their Outpost brings."
 - "Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!" (Tim's words, 12/09.)
-- "Put Wool Fleece face down with your Ark. Only one Artifact can be face up at a time."
+- "Wool Fleece is another Artifact. Put it face down by your Ark, ready for later: only one can be face up."
 - "Philistine Governors, a 2 / 4, can't stop your Hero. Why would they block with that?"
 - "You're winning, so they have initiative. That's what their Outpost was waiting for."
 - "They discarded the Outpost, and Goliath came out of their Reserve."
