@@ -578,7 +578,7 @@ describe('Fortresses lesson: the whole script', () => {
     }
   });
 
-  it('points at the Lost Souls in their Land of Bondage when asking for an attacker, on every route', async () => {
+  it('points at the battle zone when asking for an attacker, with a soul at stake in the preview, on every route', async () => {
     const attacks = ['t1-attack', 't3-attack', 't5-attack'];
     const seen = new Set<string>();
     const wrong: string[] = [];
@@ -590,10 +590,10 @@ describe('Fortresses lesson: the whole script', () => {
           if (!o.stepId || !attacks.includes(o.stepId) || o.status !== 'do') return;
           seen.add(o.stepId);
           const h = o.highlight;
-          const pointed = h?.kind === 'card' ? [h.cardId] : h?.kind === 'cards' ? h.cardIds : [];
-          const souls = model.cards().filter((c) => c.zone === 'land-of-bondage' && c.ownerSeat === OPPONENT).map((c) => c.id);
-          if (pointed.length === 0 || [...pointed].sort().join() !== [...souls].sort().join()) {
-            wrong.push(`${plan.name} ${o.stepId}: points at ${JSON.stringify(h)}, souls there ${souls.join()}`);
+          const preview = o.tutor?.preview;
+          const souls = model.cards().filter((c) => c.zone === 'land-of-bondage' && c.ownerSeat === OPPONENT).map((c) => c.def.name);
+          if (h?.kind !== 'zone' || h.zone !== 'battle' || !preview || preview.seat !== OPPONENT || !souls.includes(preview.name)) {
+            wrong.push(`${plan.name} ${o.stepId}: points at ${JSON.stringify(h)}, shows ${JSON.stringify(preview)}, souls there ${souls.join()}`);
           }
         },
       });

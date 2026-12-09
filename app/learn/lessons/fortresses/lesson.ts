@@ -337,6 +337,10 @@ const SOUL_NOT = ['Pick one of your Lost Souls to give up.', "Any of your Lost S
 const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', "The battle's yours. Choose Win Battle."];
 const TO_BATTLE_NOT = ['Put Heroes in your territory if you like, then go on to Battle.', "When you're ready, move the phase bar on to Battle."];
 const ATTACK = 'Put one of your Heroes into battle to attack.';
+// Where the attacker goes, with a soul at stake in the preview. Pointed at
+// their Land of Bondage, Tim sat at the top of the table while the learner
+// worked at the bottom (Tim, 12/09: "why is baboony all the way up here?").
+const atBattle = atZone('battle', LEARNER);
 const ATTACK_NOT = [ATTACK, "There's a soul to rescue first. Pick a Hero and put him into battle."];
 // A phase move while Storehouse's search waits, ahead or back.
 const SEARCH_FIRST = "Storehouse's search comes first. Open your Reserve and take a card to your hand.";
@@ -808,7 +812,7 @@ export const fortressesLesson: Lesson = {
       // after hold for both: Joab 6 / 6 and Asahel 4 / 5 against Raiders 7 / 6.
       id: 't1-attack',
       kind: 'do',
-      bubble: tim('question', ATTACK, atCard(lostBoy), lostBoy),
+      bubble: tim('question', ATTACK, atBattle, lostBoy),
       allow: { moves: intoBattle(joab, asahel) },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(asahel)] }],
       notThatOne: ATTACK_NOT,
@@ -1080,7 +1084,7 @@ export const fortressesLesson: Lesson = {
       // A choice: any of the three. Each beats the Governors' 2 / 4.
       id: 't3-attack',
       kind: 'do',
-      bubble: tim('question', ATTACK, atCard(shepherds), shepherds),
+      bubble: tim('question', ATTACK, atBattle, shepherds),
       allow: { moves: intoBattle(joab, asahel, hushai) },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(asahel), inBattle(hushai)] }],
       notThatOne: ATTACK_NOT,
@@ -1344,7 +1348,7 @@ export const fortressesLesson: Lesson = {
     {
       id: 't5-attack',
       kind: 'do',
-      bubble: tim('question', ATTACK, atCards(widow, shutDoor), widow),
+      bubble: tim('question', ATTACK, atBattle, widow),
       allow: { moves: intoBattle(joab, asahel, hushai) },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(asahel), inBattle(hushai)] }],
       notThatOne: ATTACK_NOT,

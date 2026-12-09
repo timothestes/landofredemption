@@ -291,7 +291,7 @@ BaboonyTim talking to a friend (Tim's rule, 2026-12-02). The builder may tighten
 - "The Ark of the Covenant is an Artifact, another new card type. Artifacts are played face down, in Preparation or Discard." / "They do nothing until you turn them face up. Play the Ark to your territory." (Storehouse's shape, Tim 12/09. Discard as well as Preparation: p. 102 lists putting an Artifact face down too.)
 - "Turn it face up to activate it. You can activate one Artifact a turn, in your Preparation phase." (The ending is Tim's, 12/09.)
 - "Now it prevents the ability of every character in battle, until it's face down again."
-- "Put one of your Heroes into battle to attack."
+- "Put one of your Heroes into battle to attack." Said the same on turns 1, 3 and 5, pointing at the battle zone with a Lost Soul at stake in the preview. (Pointed at their souls, BaboonyTim sat at the top of the table while the learner worked at the bottom: Tim, 12/09.)
 - "Philistine Raiders may discard a good card in a territory. That would've been your Storehouse." / "Your Ark prevented it."
 - "Before you play anything, look at the two hands. They're holding more cards than you."
 - "That's called hand advantage, and right now it's theirs."

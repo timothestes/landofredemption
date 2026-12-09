@@ -789,16 +789,17 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     for (const id of ['t2-keepers-held', 't3-caught-up', 't5-rescue-last']) expect(hopped, id).toContain(id);
   });
 
-  // The attack steps say what to do next, and ring the souls at stake.
-  it('ask for an attacker in the same words every turn, pointing at the souls', () => {
+  // The attack steps say what to do next, and point where the attacker goes
+  // (Tim, 12/09: pointed at their souls, BaboonyTim sat at the top of the
+  // table). A soul at stake is in the preview.
+  it('ask for an attacker in the same words every turn, pointing at the battle zone', () => {
     for (const id of ['t1-attack', 't3-attack', 't5-attack']) {
       const attack = doStep(id);
       expect(attack.bubble.text, id).toBe('Put one of your Heroes into battle to attack.');
       expect(attack.notThatOne[0], id).toBe('Put one of your Heroes into battle to attack.');
-      const at = attack.bubble.pointAt;
-      const ringed = at?.kind === 'card' ? [at.card] : at?.kind === 'cards' ? at.cards : [];
-      expect(ringed.length, id).toBeGreaterThan(0);
-      expect(ringed, id).toContainEqual(attack.bubble.preview);
+      expect(attack.bubble.pointAt, id).toEqual({ kind: 'zone', zone: 'battle', seat: LEARNER });
+      expect(card(attack.bubble.preview!.name).type, id).toBe('Lost Soul');
+      expect(attack.bubble.preview!.seat, id).toBe(OPPONENT);
     }
   });
 
