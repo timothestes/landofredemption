@@ -6,7 +6,7 @@ The plan for every lesson after the first two, agreed with Tim (site owner) on 2
 
 | Level | Lessons | Format |
 |---|---|---|
-| Beginner | 1 to 5 | Whole games, heavily scripted: every learner step allows exactly one move. Four Lost Souls, finished with Son of God (Tim, 2026-11-27: "for consistency sake ... should be to 4 again and we should use son of god to finish"). That holds for lessons 1 to 6. |
+| Beginner | 1 to 5 | Whole games, heavily scripted: every learner step allows exactly one move. Four Lost Souls, finished with Son of God (Tim, 2026-11-27: "for consistency sake ... should be to 4 again and we should use son of god to finish"). Lesson 6, the first Intermediate lesson, still plays to four; from lesson 7 it is five (next row). |
 | Intermediate | 6 to 8 | Whole games with the guardrails loosening (Tim, 2026-11-27: "As more lessons are done, we'll turn off the guardrails more and more"). The learner chooses between moves; BaboonyTim reacts. From lesson 7 a game goes to five Lost Souls and finishes with Son of God, then New Jerusalem (Tim, 2026-12-08: "I don't need previous lessons to go to 5, I just meant this one and the ones following it"). |
 | Advanced | 9 to 13 | Short drills, not whole games (Tim, 2026-11-28). One battle or one situation, a few minutes each. |
 
@@ -68,10 +68,10 @@ Not in this lesson, and where it went:
 - Goliath's Armor and Captain Potiphar's "protect from the next good card": ordering your enhancements, a good Advanced drill.
 - Captain Potiphar's capture: lesson 5 taught capture.
 - Wisdom: gold, and Bravery of David teaches the same thing in purple.
-- Wall of Protection: a Fortress, lesson 7.
-- Negating a protection (Hinds' Feet): it would be a third route through turn 5. Lesson 7 or a drill.
+- Wall of Protection: a Fortress, a later lesson (lesson 7 left it out).
+- Negating a protection (Hinds' Feet): it would be a third route through turn 5. A later lesson or a drill (lesson 7 left it out).
 - Five Smooth Stones on a weapon (legal; left out to keep turn 5 to two routes).
-- Harm from a neutral card an opponent controls: lesson 7, with neutral Artifacts. "Good cards don't harm your Heroes" on the table: lesson 8, with Barak.
+- Harm from a neutral card an opponent controls: a later lesson (lesson 7 left it out). "Good cards don't harm your Heroes" on the table: lesson 8, with Barak.
 
 ### 7. Fortresses, Artifacts and the Reserve (Intermediate)
 Teaches: the preparation phase, one active Artifact, Fortresses that hold or help characters, and taking cards from the Reserve.
