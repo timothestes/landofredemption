@@ -629,9 +629,6 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
   const all = steps.flatMap(linesOf);
   // A card's own words, read out, count as one sentence.
   const abilities = cards.map((c) => c.ability).filter((a) => a.includes('. '));
-  // The steps where the learner takes a card out of a pile in a window: the
-  // one place a line says what to do with their hand (the dispatch).
-  const RESERVE_STEPS = ['t3-search', 't5-search-after-staff', 't5-search-after-stones'];
 
   it('are one or two short sentences of 125 characters at most', () => {
     for (const s of steps) {
@@ -664,14 +661,15 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     }
   });
 
-  it('name the outcome, not the gesture, but for a card taken out of the Reserve window', () => {
+  it('name the outcome, not the gesture, even for a card taken out of the Reserve window', () => {
+    // A phone can't drag a card out of the window: the window's own hint says how.
     for (const s of steps) {
       for (const line of linesOf(s)) {
         expect(line, s.id).not.toMatch(/\b(drop|click|tap|press|swipe|hover)/i);
-        if (!RESERVE_STEPS.includes(s.id)) expect(line, s.id).not.toMatch(/\bdrag(?!on)/i);
+        expect(line, s.id).not.toMatch(/\bdrag(?!on)/i);
       }
     }
-    expect(doStep('t3-search').bubble.text).toMatch(/Drag it to your hand\.$/);
+    expect(doStep('t3-search').bubble.text).toBe('Open your Reserve and pick a card. Put it in your hand.');
   });
 
   it('write his name as one word', () => {

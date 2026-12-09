@@ -601,12 +601,12 @@ function searchAgain(after: 'staff' | 'stones'): Step {
     phaseRefusal: SEARCH_FIRST,
     notThatOne: both
       ? [
-        'Storehouse searches again. Open your Reserve and drag a card to your hand.',
-        'Pick the card that removes whoever blocks. Open your Reserve and drag it to your hand.',
+        'Storehouse searches again. Open your Reserve and put a card in your hand.',
+        'Pick the card that removes whoever blocks. Open your Reserve and put it in your hand.',
       ]
       : [
-        "Storehouse searches again. Open your Reserve and drag David's Staff to your hand.",
-        "David's Staff can still remove a character. Open your Reserve and drag it to your hand.",
+        "Storehouse searches again. Open your Reserve and put David's Staff in your hand.",
+        "David's Staff can still remove a character. Open your Reserve and put it in your hand.",
       ],
     notThisCard: [
       {
@@ -971,18 +971,19 @@ export const fortressesLesson: Lesson = {
       ],
     },
     {
-      // A choice: David's Staff or Five Smooth Stones, both right. The card
-      // is taken out of the Reserve window, so the line says how. A wrong
-      // card closes the window, and its line sends the learner back in.
+      // A choice: David's Staff or Five Smooth Stones, both right. The line
+      // says where the card goes, not how: a drag on desktop, Move to... on a
+      // phone, and the window's own hint says which. A wrong card closes the
+      // window, and its line sends the learner back in.
       id: 't3-search',
       kind: 'do',
-      bubble: tim('question', 'Open your Reserve and pick a card. Drag it to your hand.', atZone('reserve', LEARNER), storehouse),
+      bubble: tim('question', 'Open your Reserve and pick a card. Put it in your hand.', atZone('reserve', LEARNER), storehouse),
       allow: { moves: [taken(staff), taken(stones)] },
       expect: [{ type: 'anyOf', of: [inMyHand(staff), inMyHand(stones)] }],
       phaseRefusal: SEARCH_FIRST,
       notThatOne: [
-        'Storehouse gives you one good card. Open your Reserve and drag one to your hand.',
-        'Take a card that can remove a character. Open your Reserve and drag it to your hand.',
+        'Storehouse gives you one good card. Open your Reserve and put one in your hand.',
+        'Take a card that can remove a character. Open your Reserve and put it in your hand.',
       ],
       notThisCard: [
         { card: abishai, line: "Abishai's a big Hero, but you can't see who's coming. Take a card that can remove a character.", preview: abishai },
