@@ -641,6 +641,17 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     }
   });
 
+  // Said with the Reserve window open. On an 844x390 phone the window fills
+  // the screen, and Tim fits over its title, clear of the hint that says how a
+  // card comes out ("Long-press a card for actions"), only with two rows of
+  // words. Measured there: 100 characters of these lines made two rows, 102
+  // made three.
+  it('fit two rows on a phone while the Reserve window is open', () => {
+    for (const id of ['t1-reserve', 't3-search', 't5-search-after-staff', 't5-search-after-stones']) {
+      for (const line of linesOf(doStep(id))) expect(line.length, `${id}: ${line}`).toBeLessThanOrEqual(100);
+    }
+  });
+
   it('talk like a person: contractions, never "cannot" or "do not"', () => {
     const cardText = cards.map((c) => c.ability).filter((a) => a !== '');
     for (const s of steps) {
@@ -819,7 +830,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t4-shown')).toBe('They have to show you what they take. Read him: he negates enhancements.');
     expect(text('t5-start')).toContain("New Jerusalem copies the last good Dominant you played this phase. Right after Son of God, that's a second soul.");
     expect(text('t5-search-after-staff')).toBe("Goliath's in their hand, and now Ishbibenob too. What will you take?");
-    expect(text('t5-search-after-stones')).toBe("You watched them take Ishbibenob. Your Stones are gone, so what's left that can remove whoever blocks?");
+    expect(text('t5-search-after-stones')).toBe("They took Ishbibenob, and your Stones are gone. What's left that can remove a blocker?");
     expect(text('t5-plan')).toBe("You need three more souls: this battle, Son of God and New Jerusalem. Their Land of Bondage holds two. Wool Fleece could bring out a third. But turn it face up now and your Ark goes face down. And Ishbibenob negates enhancements unless your Ark prevents him. This one activates an Artifact in the middle of a battle. So which Artifact do you want face up when they block?");
     expect(text('t5-lahmi')).toBe('Lahmi takes a weapon from their deck. Your Ark prevented that.');
     expect(text('t5-kept-back')).toBe("They kept Ishbibenob back. With your Ark up, his ability would've been prevented. Their blocker's in, and they can't change it. Your Ark has done its job.");
@@ -841,7 +852,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     // And turn 5, checked against cards the learner has seen.
     expect(own('t5-search-after-staff', 'Abishai')).toBe("Goliath has toughness 12 and Ishbibenob toughness 10. Abishai's strength 8 can't beat either.");
     // Lahmi blocks on this route, and the learner hasn't seen him yet.
-    expect(own('t5-search-after-stones', 'Abishai')).toBe("Ishbibenob has toughness 10, and so does anyone else they could block with. Abishai's strength 8 can't beat that.");
+    expect(own('t5-search-after-stones', 'Abishai')).toBe("Whoever they block with has toughness 10. Abishai's strength 8 can't beat that.");
     expect(own('t5-search-after-stones', 'Abishai')).not.toContain('Lahmi');
     // A flip the turn doesn't want.
     const KEEP_ARK_3 = "You can't see their Reserve. Keep the Ark up: it prevents whoever comes out.";

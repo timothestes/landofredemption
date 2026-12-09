@@ -802,11 +802,13 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const windowRing = highlight?.kind === 'windowCard';
   // On a phone a search window fills the screen, so there is no room beside
   // it: Tim keeps off the cards in it and its Play button instead, and may
-  // stand over its title.
+  // stand over its title. He keeps off the hint under the title too ("Tap to
+  // select · Long-press a card for actions", a pile's window's second row):
+  // no line of his says how a card comes out of a window on a phone.
   const windowParts = useFollowed(
     canvas,
     () => (isTouch && typeof document !== 'undefined'
-      ? domRects('[data-lesson-window] [data-lesson-card], [data-lesson-window] [data-lesson-target="search-place"]')
+      ? domRects('[data-lesson-window] [data-lesson-card], [data-lesson-window] [data-lesson-target="search-place"], [data-lesson-window] > :nth-child(2) > span:first-child')
       : []),
     sameRects,
   );
