@@ -2797,6 +2797,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         const execute = () => gameState.moveCard(BigInt(id), String(toZone), undefined, posX?.toString(), posY?.toString());
         if (checkReserveProtection(fromZone, String(toZone), execute)) return;
         execute();
+        // A lesson's open Reserve: a card the step takes out of it by Move to...
+        // (how a phone takes one) closes the window, as a drag out of it does.
+        const gate = lessonGateRef.current;
+        if (gate?.reserveOpen && fromZone === 'reserve' && gateAllowsMove(gate, String(id), String(toZone), lessonMySeat)) {
+          setBrowseMyZone(null);
+        }
       },
       moveCardsBatch: (ids, toZone) => {
         const execute = () => gameState.moveCardsBatch(JSON.stringify(ids), String(toZone));
@@ -2907,7 +2913,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       logDeckSearchNoShuffle: ({ topCount, bottomCount }) =>
         gameState.logDeckSearchNoShuffle(topCount, bottomCount),
     },
-  }), [myCards, counters, gameState, findMyCardById, checkReserveProtection, checkReserveBatchProtection, undoStack, forgeResolver]);
+  }), [myCards, counters, gameState, findMyCardById, checkReserveProtection, checkReserveBatchProtection, undoStack, forgeResolver, lessonMySeat]);
 
   // ---- ModalGameProvider value for opponent deck modals (peek/search operate on opponent cards) ----
   const opponentModalGameValue = useMemo<ModalGameContextValue>(() => ({
