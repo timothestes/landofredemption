@@ -359,6 +359,8 @@ const ATTACK = 'Put one of your Heroes into battle to attack.';
 // their Land of Bondage, Tim sat at the top of the table while the learner
 // worked at the bottom (Tim, 12/09: "why is baboony all the way up here?").
 const atBattle = atZone('battle', LEARNER);
+/** The attack line, said at the battle zone itself (Bubble.place). */
+const attackLine = (soul: CardRef): Bubble => ({ ...tim('question', ATTACK, atBattle, soul), place: 'battle' });
 const ATTACK_NOT = [ATTACK, "There's a soul to rescue first. Pick a Hero and put him into battle."];
 // A phase move while Storehouse's search waits, ahead or back.
 const SEARCH_FIRST = "Storehouse's search comes first. Open your Reserve and take a card to your hand.";
@@ -852,7 +854,7 @@ export const fortressesLesson: Lesson = {
       // after hold for both: Joab 6 / 6 and Asahel 4 / 5 against Raiders 7 / 6.
       id: 't1-attack',
       kind: 'do',
-      bubble: tim('question', ATTACK, atBattle, lostBoy),
+      bubble: attackLine(lostBoy),
       allow: { moves: intoBattle(joab, asahel) },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(asahel)] }],
       notThatOne: ATTACK_NOT,
@@ -1138,7 +1140,7 @@ export const fortressesLesson: Lesson = {
       // A choice: any of the three. Each beats the Governors' 2 / 4.
       id: 't3-attack',
       kind: 'do',
-      bubble: tim('question', ATTACK, atBattle, shepherds),
+      bubble: attackLine(shepherds),
       allow: { moves: intoBattle(joab, asahel, hushai) },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(asahel), inBattle(hushai)] }],
       notThatOne: ATTACK_NOT,
@@ -1402,7 +1404,7 @@ export const fortressesLesson: Lesson = {
     {
       id: 't5-attack',
       kind: 'do',
-      bubble: tim('question', ATTACK, atBattle, widow),
+      bubble: attackLine(widow),
       allow: { moves: intoBattle(joab, asahel, hushai) },
       expect: [{ type: 'anyOf', of: [inBattle(joab), inBattle(asahel), inBattle(hushai)] }],
       notThatOne: ATTACK_NOT,

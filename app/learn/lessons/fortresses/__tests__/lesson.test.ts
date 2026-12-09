@@ -834,16 +834,31 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
 
   // The attack steps say what to do next, and point where the attacker goes
   // (Tim, 12/09: pointed at their souls, BaboonyTim sat at the top of the
-  // table). A soul at stake is in the preview.
-  it('ask for an attacker in the same words every turn, pointing at the battle zone', () => {
+  // table). A soul at stake is in the preview. Pointed at the whole battle
+  // zone he still sat at the top, so the line is said at the zone itself.
+  it('ask for an attacker in the same words every turn, pointing at the battle zone and said there', () => {
     for (const id of ['t1-attack', 't3-attack', 't5-attack']) {
       const attack = doStep(id);
       expect(attack.bubble.text, id).toBe('Put one of your Heroes into battle to attack.');
       expect(attack.notThatOne[0], id).toBe('Put one of your Heroes into battle to attack.');
       expect(attack.bubble.pointAt, id).toEqual({ kind: 'zone', zone: 'battle', seat: LEARNER });
+      expect(attack.bubble.place, id).toBe('battle');
       expect(card(attack.bubble.preview!.name).type, id).toBe('Lost Soul');
       expect(attack.bubble.preview!.seat, id).toBe(OPPONENT);
     }
+  });
+
+  // Bubble.place is lesson 7's own: every other line, here and in lessons 1
+  // to 6, sits where it always has.
+  it('give a line its own place only at the attack steps, in no other lesson', () => {
+    const bubblesOf = (step: Step): Bubble[] =>
+      step.kind === 'say' ? step.bubbles
+        : step.kind === 'do' || step.kind === 'complete' ? [step.bubble]
+        : step.kind === 'opponent' && step.bubble ? [step.bubble]
+        : [];
+    const placed = LESSONS.flatMap(({ lesson: l }) =>
+      [...l.steps.flatMap((s) => bubblesOf(s).filter((b) => b.place).map(() => `${l.id}/${s.id}`)), ...(l.stopped.place ? [`${l.id}/stopped`] : [])]);
+    expect(placed).toEqual(['fortresses/t1-attack', 'fortresses/t3-attack', 'fortresses/t5-attack']);
   });
 
   it("read out a card's own words exactly", () => {

@@ -81,6 +81,18 @@ export interface BubblePlacementInput {
    * way through a glide, does not move him.
    */
   held?: number | null;
+  /**
+   * Where the box must be, inside `bounds`: a lesson line's own place for him
+   * (Bubble.place). Of two spots there that are otherwise as good, he takes
+   * the one whose middle is nearer the target's. Without it he may be
+   * anywhere in `bounds`, and ties go as they always have.
+   */
+  within?: Rect;
+  /**
+   * Things kept off as firmly as the target: covering one costs as much. At a
+   * line's own place, the cards the learner is asked to move. Default none.
+   */
+  firm?: Rect[];
 }
 
 export interface BubblePlacement {
@@ -131,6 +143,11 @@ const VERTICAL_WEIGHT = 1.5;
 const STAY_PX = 32;
 /** Holding his place for a line, a box has to come this far under him before he gives way. */
 const HOLD_PX = 4;
+/**
+ * Inside `within`, a pixel between the box's middle and the target's costs
+ * this much: a tie-break, so a hundred pixels count for one of distance.
+ */
+const MIDDLE_WEIGHT = 0.01;
 
 function overlapArea(a: Rect, b: Rect): number {
   const w = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
@@ -206,15 +223,21 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
   const timSide = input.timSide ?? 'near';
 
   // A bubble wider or taller than the bounds is pinned to the top left corner.
-  const minLeft = bounds.left + margin;
-  const minTop = bounds.top + margin;
-  const maxLeft = Math.max(minLeft, bounds.left + bounds.width - margin - bubble.width);
-  const maxTop = Math.max(minTop, bounds.top + bounds.height - margin - bubble.height);
+  // So is one too big for `within`, inside it.
+  const room = input.within;
+  const minLeft = Math.max(bounds.left + margin, room ? room.left : -Infinity);
+  const minTop = Math.max(bounds.top + margin, room ? room.top : -Infinity);
+  const right = Math.min(bounds.left + bounds.width - margin, room ? room.left + room.width : Infinity);
+  const bottom = Math.min(bounds.top + bounds.height - margin, room ? room.top + room.height : Infinity);
+  const maxLeft = Math.max(minLeft, right - bubble.width);
+  const maxTop = Math.max(minTop, bottom - bubble.height);
   const clampLeft = (left: number) => Math.min(maxLeft, Math.max(minLeft, left));
   const clampTop = (top: number) => Math.min(maxTop, Math.max(minTop, top));
 
   const keepOffTarget = target ? grow(target, clearance) : null;
   const keepOff = avoid.map((rect) => grow(rect, clearance));
+  const firm = input.firm ?? [];
+  const keepOffFirmly = firm.map((rect) => grow(rect, clearance));
   const ways = (input.ways ?? [])
     .filter((group) => group.length > 0)
     .map((group) => group.map((way) => way.map((rect) => grow(rect, clearance))));
@@ -235,6 +258,7 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
     const way = inTheWay(box);
     return (
       (keepOffTarget ? overlapArea(box, keepOffTarget) * TARGET_WEIGHT : 0) +
+      keepOffFirmly.reduce((sum, rect) => sum + overlapArea(box, rect) * TARGET_WEIGHT, 0) +
       keepOff.reduce((sum, rect) => sum + overlapArea(box, rect) * AVOID_WEIGHT, 0) +
       (way > 0 ? WAY_PX + Math.sqrt(way) * WAY_WEIGHT : 0)
     );
@@ -257,11 +281,17 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
     return { distance: fromLeft, side: targetIsLeft ? 'left' : 'right' };
   };
 
+  /** Inside `within`: how far the box's middle is from the target's. */
+  const offMiddle = (left: number, top: number): number =>
+    room && target
+      ? Math.hypot(left + bubble.width / 2 - (target.left + target.width / 2), top + bubble.height / 2 - (target.top + target.height / 2))
+      : 0;
+
   const score = (left: number, top: number) => {
     const over = covered(left, top);
     if (target) {
       const { distance, side } = reach(left, top);
-      return { cost: over + distance, over, side: side as BubbleSide | null };
+      return { cost: over + distance + offMiddle(left, top) * MIDDLE_WEIGHT, over, side: side as BubbleSide | null };
     }
     return { cost: over + Math.hypot(left - anchor.left, top - anchor.top), over, side: null };
   };
@@ -269,7 +299,7 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
   /** How much of the target and the avoided boxes, each drawn in by `inset`, is under a box at (left, top). */
   const under = (left: number, top: number, inset = 0): number => {
     const box: Rect = { left, top, width: bubble.width, height: bubble.height };
-    return [...(target ? [target] : []), ...avoid].reduce((sum, rect) => sum + overlapArea(box, grow(rect, -inset)), 0);
+    return [...(target ? [target] : []), ...firm, ...avoid].reduce((sum, rect) => sum + overlapArea(box, grow(rect, -inset)), 0);
   };
 
   // Holding his place for the line: nothing has come further under him.
@@ -284,7 +314,7 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
   // on a phone the one free strip can be a few pixels taller than the bubble.
   // The same for each way's two ends, the card and the spot it is put down.
   const ends = ways.flatMap((group) => group.flatMap((way) => [way[0], way[way.length - 1]]));
-  for (const rect of [...keepOff, ...ends]) {
+  for (const rect of [...keepOffFirmly, ...keepOff, ...ends]) {
     lefts.push(clampLeft(rect.left - bubble.width), clampLeft(rect.left + rect.width));
     tops.push(clampTop(rect.top - bubble.height), clampTop(rect.top + rect.height));
   }

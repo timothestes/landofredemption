@@ -171,6 +171,15 @@ export interface Bubble {
    * card it does not point at, so the learner can read the card Tim means.
    */
   preview?: CardRef;
+  /**
+   * Where Tim sits for this line, when it is not simply beside what he points
+   * at. Absent: beside it, as always. `battle`: at the battle zone, for a line
+   * that asks for a Hero to be put into battle. He sits in the zone's other
+   * half (empty until someone blocks) or just under the zone, never over the
+   * half the Hero goes into, and never up on the opponent's side of the table
+   * (Tim, 12/09: "why is baboony all the way up here for battle?").
+   */
+  place?: 'battle';
 }
 
 /** Owner-local table coordinates, 0 to 1, as the server stores them. */

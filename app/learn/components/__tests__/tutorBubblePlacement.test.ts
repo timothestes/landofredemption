@@ -480,3 +480,127 @@ describe('placeTutorBubble with a window over the table', () => {
     expect(apart(boxOf(p, balloon), myHand)).toBe(true);
   });
 });
+
+// Lesson 7's "Put one of your Heroes into battle to attack", turn 3, as
+// walked at 1440 x 900 and 844 x 390 (Tim, 12/09: "why is baboony all the way
+// up here for battle?"). Pointed at the whole battle zone, Tim may not sit in
+// it, and went to the top of the table. The line's own place (Bubble.place,
+// measured by the lesson layer) is `within` and `firm`.
+describe('placeTutorBubble at a line\'s own place', () => {
+  const table: Rect = { left: 0, top: 48, width: 1152, height: 852 };
+  const zone: Rect = { left: 5, top: 363, width: 935, height: 142 };
+  const ring: Rect = { left: 1, top: 359, width: 943, height: 150 };
+  const myHalf: Rect = { left: 472.5, top: 363, width: 467.5, height: 142 };
+  const myHand: Rect = { left: 0, top: 773, width: 1152, height: 127 };
+  const theirHand: Rect = { left: 0, top: 48, width: 1152, height: 60 };
+  const joab: Rect = { left: 33, top: 515, width: 62, height: 86 };
+  const asahel: Rect = { left: 117, top: 515, width: 62, height: 86 };
+  const hushai: Rect = { left: 395, top: 538, width: 62, height: 86 };
+  const cards: Rect[] = [
+    joab, asahel, hushai,
+    { left: 285, top: 578, width: 62, height: 86 }, // Wool Fleece
+    { left: 313, top: 587, width: 62, height: 86 }, // Prison Keepers
+    { left: 510, top: 587, width: 62, height: 86 }, // Storehouse
+    { left: 594, top: 587, width: 62, height: 86 }, // the Ark
+    { left: 11, top: 695, width: 52, height: 73 }, { left: 69, top: 695, width: 52, height: 73 }, // my Lost Souls
+    { left: 11, top: 114, width: 52, height: 73 }, // their Lost Soul
+    { left: 402, top: 226, width: 62, height: 86 }, { left: 486, top: 226, width: 62, height: 86 }, { left: 655, top: 196, width: 62, height: 86 },
+    { left: 948, top: 111, width: 201, height: 316 }, { left: 948, top: 439, width: 201, height: 316 }, // the piles
+  ];
+  const words: Rect = { left: 350, top: 365, width: 247, height: 12 }; // "YOU ARE ATTACKING — RESCUE ATTEMPT"
+  const endBattle: Rect = { left: 11, top: 466, width: 123, height: 32 };
+  const narrowBox = { width: 400, height: 132 };
+  const ways = [joab, asahel, hushai].map((hero) => dragWays(hero, myHalf));
+  /** From a quarter of the zone's height above it down to the hand. */
+  const within: Rect = { left: zone.left, top: zone.top - zone.height / 4, width: zone.width, height: myHand.top - (zone.top - zone.height / 4) };
+  const gapTo = (a: Rect, b: Rect) => Math.max(0, b.top - (a.top + a.height), a.top - (b.top + b.height));
+
+  it('unhinted, places exactly as before the hint existed', () => {
+    // Recorded from the code before `within` and `firm`: lesson 1's Strength,
+    // the phone's long line, and this attack line pointed at the whole zone.
+    const strength: Rect = { left: 511, top: 772, width: 65, height: 89 };
+    const lesson1 = placeTutorBubble({
+      bounds: table, bubble, target: strength, timWidth: TIM, ways: [dragWays(strength, { ...myHalf, left: 472, width: 468 })],
+      avoid: [myHand, zone, theirHand, { left: 11, top: 114, width: 109, height: 73 }, { left: 411, top: 225, width: 137, height: 86 },
+        { left: 948, top: 111, width: 201, height: 316 }, { left: 948, top: 439, width: 201, height: 316 },
+        { left: 33, top: 587, width: 62, height: 86 }, { left: 11, top: 694, width: 166, height: 73 }],
+    });
+    expect(lesson1).toEqual({ spot: 'beside-target', left: 108, top: 536, side: 'right', cramped: false, under: 0 });
+
+    const phone: Rect = { left: 0, top: 48, width: 758, height: 342 };
+    const phoneZone: Rect = { left: 2, top: 148, width: 755, height: 92 };
+    const card: Rect = { left: 270, top: 327, width: 51, height: 65 };
+    const longLine = placeTutorBubble({
+      bounds: phone, bubble: { width: 500, height: 68 }, target: card, timWidth: 68, timSide: 'left',
+      avoid: [{ left: 462, top: 48, width: 289, height: 54 }, phoneZone, { left: 0, top: 332, width: 844, height: 59 }],
+      ways: [dragWays(card, { ...phoneZone, left: 380, width: 377 })],
+    });
+    expect(longLine).toEqual({ spot: 'beside-target', left: 204, top: 251, side: 'left', cramped: true, under: 0 });
+
+    const attack = placeTutorBubble({ bounds: table, bubble: narrowBox, target: ring, avoid: [myHand, zone, ...cards], ways, timWidth: TIM });
+    expect(attack).toEqual({ spot: 'beside-target', left: 76, top: 86, side: 'right', cramped: false, under: 0 });
+    // That is the place Tim objected to: nearer their hand than the battle.
+    expect(gapTo(boxOf(attack, narrowBox), theirHand)).toBeLessThan(gapTo(boxOf(attack, narrowBox), zone));
+  });
+
+  it('sits at the battle zone, beside the half the Hero goes into, clear of the Heroes and the hand', () => {
+    const p = placeTutorBubble({
+      bounds: table, bubble: narrowBox, target: myHalf, avoid: [myHand, ...cards, words, endBattle], ways, timWidth: TIM,
+      within, firm: [joab, asahel, hushai],
+    });
+    const box = boxOf(p, narrowBox);
+    expect(box.left).toBeGreaterThanOrEqual(within.left);
+    expect(box.top).toBeGreaterThanOrEqual(within.top);
+    expect(box.left + box.width).toBeLessThanOrEqual(within.left + within.width);
+    expect(box.top + box.height).toBeLessThanOrEqual(within.top + within.height);
+    for (const rect of [myHalf, joab, asahel, hushai, myHand, endBattle]) expect(apart(box, rect)).toBe(true);
+    // In the zone's other half, nearer the battle than their hand.
+    expect(gapTo(box, zone)).toBe(0);
+    expect(box.top + box.height / 2).toBeGreaterThan(zone.top);
+    expect(p.side).toBe('right');
+  });
+
+  it('on a phone, sits at the battle zone too, clear of the Heroes, the hand and the camera buttons', () => {
+    const phone: Rect = { left: 0, top: 48, width: 758, height: 342 };
+    const phoneZone: Rect = { left: 2, top: 148, width: 755, height: 92 };
+    const phoneHalf: Rect = { left: 379.5, top: 148, width: 377.5, height: 92 };
+    const phoneHand: Rect = { left: 0, top: 332, width: 844, height: 59 };
+    const cameraButtons: Rect = { left: 462, top: 48, width: 289, height: 54 };
+    const heroes: Rect[] = [
+      { left: 25, top: 207, width: 59, height: 83 },
+      { left: 93, top: 207, width: 59, height: 83 },
+      { left: 317, top: 207, width: 59, height: 83 },
+    ];
+    const others: Rect[] = [
+      { left: 229, top: 207, width: 59, height: 83 }, { left: 251, top: 207, width: 59, height: 83 },
+      { left: 410, top: 207, width: 59, height: 83 }, { left: 478, top: 207, width: 59, height: 83 },
+      { left: 5, top: 290, width: 38, height: 42 }, { left: 48, top: 290, width: 38, height: 42 },
+      { left: 5, top: 66, width: 40, height: 40 },
+      { left: 313, top: 108, width: 59, height: 40 }, { left: 381, top: 108, width: 59, height: 40 }, { left: 517, top: 108, width: 59, height: 40 },
+    ];
+    const end: Rect = { left: 5, top: 193, width: 81, height: 44 };
+    const twoRows = { width: 300, height: 68 };
+    const phoneWithin: Rect = { left: 2, top: 125, width: 755, height: 207 };
+    const p = placeTutorBubble({
+      bounds: phone, bubble: twoRows, target: phoneHalf, timWidth: 68, timSide: 'left',
+      avoid: [phoneHand, cameraButtons, ...heroes, ...others, { left: 265, top: 150, width: 232, height: 12 }, end],
+      ways: heroes.map((hero) => dragWays(hero, phoneHalf)),
+      within: phoneWithin, firm: heroes,
+    });
+    const box = boxOf(p, twoRows);
+    expect(box.top).toBeGreaterThanOrEqual(phoneWithin.top);
+    for (const rect of [phoneHalf, ...heroes, phoneHand, cameraButtons, end]) expect(apart(box, rect)).toBe(true);
+    expect(gapTo(box, phoneZone)).toBe(0);
+  });
+
+  it('covers a box it avoids before one it keeps off firmly', () => {
+    // A strip with room for the box only over one or the other.
+    const strip: Rect = { left: 0, top: 0, width: 600, height: 200 };
+    const hero: Rect = { left: 100, top: 40, width: 60, height: 80 };
+    const other: Rect = { left: 440, top: 40, width: 60, height: 80 };
+    const size = { width: 400, height: 120 };
+    const p = placeTutorBubble({ bounds: strip, bubble: size, target: null, avoid: [hero, other], firm: [hero], margin: 0, clearance: 0 });
+    expect(apart(boxOf(p, size), hero)).toBe(true);
+    expect(apart(boxOf(p, size), other)).toBe(false);
+  });
+});

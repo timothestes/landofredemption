@@ -213,6 +213,25 @@ describe('a phase step that opens one phase, and a step\'s own refusal', () => {
     expect(said(model.cards().find((c) => c.def.name === 'Cal')!.id)).toMatchObject({ text: 'Not Cal.', preview: cal });
   });
 
+  it("says a step's refusals where its own line is said (Bubble.place), and gives no place to a line without one", () => {
+    const cal = { seat: 0 as const, name: 'Cal' };
+    const done: Step = { id: 'done', kind: 'complete', bubble: { text: 'Done.', mood: 'happy' }, learned: [] };
+    const step = held({ bubble: { text: 'Do the thing.', mood: 'question', place: 'battle' }, phaseRefusal: 'X', notThisCard: [{ card: cal, line: 'Not Cal.' }] });
+    const l = toy({ steps: [step, done] });
+    const model = createTableModel(l);
+    const out = first(l);
+    const said = (cardId?: string, reason?: 'phase-skip') => runLesson(l, noteMiss(out.progress, cardId, reason), model.snapshot()).tutor;
+    expect(out.tutor?.place).toBe('battle');
+    expect(said()?.place).toBe('battle');
+    expect(said(undefined, 'phase-skip')?.place).toBe('battle');
+    expect(said(model.cards().find((c) => c.def.name === 'Cal')!.id)?.place).toBe('battle');
+
+    const plain = toy({ steps: [held({ phaseRefusal: 'X' }), done] });
+    const plainOut = first(plain);
+    expect(plainOut.tutor).not.toHaveProperty('place');
+    expect(runLesson(plain, noteMiss(plainOut.progress), createTableModel(plain).snapshot()).tutor).not.toHaveProperty('place');
+  });
+
   // On the table a forward move on a step that opens no phase is 'phase-not-now',
   // which the step's line does not answer. So a step with its own refusal and no
   // phase to expect opens none, and the table refuses a move ahead as a skip.

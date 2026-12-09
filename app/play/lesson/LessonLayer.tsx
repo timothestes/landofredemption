@@ -261,6 +261,35 @@ function measureWays(canvas: LessonCanvasHandle | null, moves: OpenMove[], learn
   });
 }
 
+/**
+ * For a line with Bubble.place `battle`, which asks for a Hero to be put into
+ * battle: [0] is the learner's half of the battle zone, where the Hero goes,
+ * which Tim sits beside and never covers. [1] is where he may be: across the
+ * zone, from a quarter of its height above it down to the learner's hand. So
+ * he sits in the zone's other half (empty until someone blocks) or under the
+ * zone, never up on the opponent's side. He may stand a little above the zone
+ * when its End Battle button leaves him no room in it: at 1440 x 900 his box
+ * is 132 tall and the zone 142, with the button along its bottom. After
+ * those, what in the zone he keeps off: the words along its top and its
+ * buttons. Empty while the zone is not on screen.
+ */
+function measureBattlePlace(canvas: LessonCanvasHandle | null, learnerSeat: LessonSeat): Rect[] {
+  if (!canvas || typeof document === 'undefined') return [];
+  const zone = toRect(canvas.getZoneRect('battle', learnerSeat));
+  if (!zone) return [];
+  const hand = toRect(canvas.getZoneRect('hand', learnerSeat));
+  const half = zone.width / 2;
+  const top = zone.top - zone.height / 4;
+  const bottom = hand ? hand.top : zone.top + zone.height * 2;
+  const banner = toRect(canvas.getBattleBannerRect());
+  return [
+    { ...zone, left: zone.left + half, width: half },
+    { left: zone.left, top, width: zone.width, height: Math.max(0, bottom - top) },
+    ...(banner ? [banner] : []),
+    ...domRects('[data-battle-resolution] button'),
+  ];
+}
+
 const sameWays = (a: Rect[][][], b: Rect[][][]) =>
   a.length === b.length &&
   a.every((ways, i) => ways.length === b[i].length && ways.every((way, j) => sameRects(way, b[i][j])));
@@ -701,7 +730,12 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const battleOpen =
     (!!table && (table.battleState !== '' || table.phase === 'battle')) ||
     moves.some((move) => move.to.some((to) => to.zone === 'battle'));
-  const measureClear = () => measureKeepClear(canvas, table, battleOpen, isTouch, moves.length > 0 ? opponentSeat : null);
+  // A line's own place for Tim at the battle zone (Bubble.place): its half
+  // where the Hero goes is what he sits beside, so the zone as a whole is not
+  // kept clear. Not on a look back: the table has moved on since.
+  const battlePlace = !pastLine && tutor?.place === 'battle';
+  const measureClear = () =>
+    measureKeepClear(canvas, table, battleOpen && !battlePlace, isTouch, moves.length > 0 ? opponentSeat : null);
 
   // ---- A card in the learner's hand, and the moment after it is let go ----
   // From the press until the table is at rest again, nothing drawn follows
@@ -901,6 +935,25 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const rings = hintRings.length > 0 ? mergeOverlapping(hintRings) : ringRect ? [ringRect] : [];
   const ringsInWindow = hintRings.length > 0 ? hintTargetList.every((t) => t.kind === 'windowCard') : windowRing;
   const { target: bubbleTarget, avoid: ringsToAvoid } = ringTarget(rings);
+  const [placeHalf, placeWithin, ...placeKeepOff] = useFollowed(
+    canvas,
+    () => (battlePlace ? measureBattlePlace(canvas, learnerSeat) : []),
+    sameRects,
+  );
+  // The Heroes he asks for, wherever they are: he covers a card of the
+  // learner's own sooner than one of them.
+  const heroes = useFollowed(
+    canvas,
+    () => (battlePlace && canvas ? moves.map((move) => toRect(canvas.getCardRect(move.cardId))).filter((r): r is Rect => r !== null) : []),
+    sameRects,
+  );
+  // He sits beside the half the Hero goes into, and keeps off the Heroes a
+  // stuck hint rings (the step's own ring is round the whole zone he sits in).
+  // A window over the table (the Reserve, opened at this step) has its own
+  // rules for where he stands.
+  const battleSpot = battlePlace && !chooserSheet && !windowRect && placeHalf && placeWithin
+    ? { half: placeHalf, place: { within: placeWithin, firm: heroes } }
+    : null;
 
   if (!lesson) return null;
   const completeStep = lesson.steps.find((s) => s.kind === 'complete');
@@ -960,10 +1013,15 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           said={look !== null}
           onSaid={pastLine ? undefined : () => setSaidLine(ownLine)}
           reaction={pastLine || hintText ? undefined : reaction}
-          targetRect={bubbleTarget}
-          avoidRects={chooserSheet ? [chooserSheet] : [...keepClear, ...windowAvoid, ...ringsToAvoid]}
+          targetRect={battleSpot ? battleSpot.half : bubbleTarget}
+          avoidRects={
+            chooserSheet ? [chooserSheet]
+              : battleSpot ? [...keepClear, ...windowAvoid, ...placeKeepOff, ...(hintRings.length > 0 ? rings : [])]
+              : [...keepClear, ...windowAvoid, ...ringsToAvoid]
+          }
           ways={chooserSheet ? undefined : ways}
           bounds={bubbleArea ?? null}
+          place={battleSpot ? battleSpot.place : null}
           zIndex={chooserSheet || windowRect ? TUTOR_BUBBLE_Z + 100 : undefined}
           margin={chooserSheet || windowParts.length > 0 ? 2 : undefined}
           clearance={chooserSheet || windowParts.length > 0 ? 0 : undefined}
