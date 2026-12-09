@@ -762,6 +762,15 @@ describe('Fortresses lesson: what BaboonyTim says to a wrong move', () => {
     const look = await reachedAt('t1-reserve');
     expect(look.out.tutor!.showNext).toBe(true);
     expect(look.said(STAFF)).toMatch(/^A card only leaves your Reserve when a card's ability takes it\./);
+    // Later on turn 1 the Reserve is closed to moves: a card taken out gets the rule and the step's instruction.
+    for (const id of ['t1-to-battle', 't1-attack', 't1-enhance']) {
+      const reached = await reachedAt(id);
+      const reserveCards = ['Abishai', STAFF, STONES, 'Shields of Gold'];
+      expect(reached.out.gate.moves.filter((m) => reserveCards.includes(m.cardName)), id).toEqual([]);
+      expect(reached.said('Abishai'), id).toMatch(/^Abishai's in your Reserve, and only a card's ability can take him out\./);
+      expect(reached.said(STONES), id).toMatch(/^Five Smooth Stones is in your Reserve/);
+    }
+    expect((await reachedAt('t1-attack')).said('Abishai')).toMatch(/Attack with Joab or Asahel\.$/);
     const search = await reachedAt('t3-search');
     expect(search.out.gate.moves.map((m) => m.cardName)).toEqual([STAFF, STONES]);
     expect(search.said('Abishai')).toMatch(/^Abishai's a big Hero/);

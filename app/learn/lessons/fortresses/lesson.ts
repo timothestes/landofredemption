@@ -337,6 +337,16 @@ const fleeceFirst = (card: CardRef) => ({ card, line: FLEECE_FIRST, preview: fle
 const DEDICATED_FIRST = "Remove him and you're winning, and the winning player can't play an enhancement. Play Dedicated to the Lord first.";
 const dedicatedFirst = (card: CardRef) => ({ card, line: DEDICATED_FIRST, preview: dedicated });
 
+// The Reserve's cards on turn 1, reached for before anything takes them out:
+// the Reserve's rule, then the step's own instruction.
+const inReserve = (then: string) => [abishai, staff, stones, shields].map((card) => ({
+  card,
+  line: card === abishai
+    ? `Abishai's in your Reserve, and only a card's ability can take him out. ${then}`
+    : `${card.name} is in your Reserve, and only a card's ability can take it out. ${then}`,
+  preview: card,
+}));
+
 const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
 const END_TURN_NOT = ["That's everything for this turn. Choose End Turn.", 'End Turn hands the game to your opponent. Choose it now.'];
 const SOUL_NOT = ['Pick one of your Lost Souls to give up.', "Any of your Lost Souls will do. They're all worth the same."];
@@ -693,8 +703,12 @@ export const fortressesLesson: Lesson = {
     {
       id: 't1-reserve-pile',
       kind: 'say',
-      // A real Reserve holds up to 10 cards (15 in Type 2): the deck building rules.
-      bubbles: [tim('happy', "See that pile? That's your Reserve: up to 10 cards you set aside before the game.", atZone('reserve', LEARNER))],
+      // A real Reserve holds up to 10 cards (15 in Type 2): the deck building
+      // rules. Only a card that targets the Reserve takes from it (REG p. 120).
+      bubbles: [
+        tim('happy', "See that pile? That's your Reserve: up to 10 cards you set aside before the game.", atZone('reserve', LEARNER)),
+        tim('happy', "Only a card's ability can take a card out of it.", atZone('reserve', LEARNER)),
+      ],
     },
     {
       // Looking is not forced: Next moves on. A card taken out goes back.
@@ -823,6 +837,7 @@ export const fortressesLesson: Lesson = {
         KEEP_HIM,
         { card: helpForDavid, line: IN_BATTLE },
         KEEP_SON,
+        ...inReserve("Go on to Battle when you're ready."),
       ],
     },
     {
@@ -839,6 +854,7 @@ export const fortressesLesson: Lesson = {
         { card: archelaus, line: HEROES_ATTACK },
         { card: helpForDavid, line: ATTACK_FIRST },
         KEEP_SON,
+        ...inReserve('Attack with Joab or Asahel.'),
       ],
     },
     {
@@ -897,6 +913,7 @@ export const fortressesLesson: Lesson = {
         { card: joab, line: `${SECOND_HERO} Play Help for David on your Hero.` },
         { card: asahel, line: `${SECOND_HERO} Play Help for David on your Hero.` },
         KEEP_SON,
+        ...inReserve('Play Help for David on your Hero.'),
       ],
     },
     {

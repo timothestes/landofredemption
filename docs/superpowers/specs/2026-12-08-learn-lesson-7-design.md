@@ -142,7 +142,9 @@ From the Beginnings Forge set, read from the live Forge rows on 2026-12-08. **Tw
 Opening hand: Joab, Asahel, the hand advantage enhancement, Storehouse, Ark of the Covenant, Prison Keepers, Herod Archelaus, Son of God. Two Lost Souls are dealt to your Land of Bondage.
 
 1. **The Reserve.** BaboonyTim points at the pile, and the pile's card is ringed the way a card is (every line that points at the Reserve, the searches on turns 3 and 5 included). A phone draws the pile as a small icon in its cell, so there the whole cell is ringed. The learner may open it and look (a step with a Next button, so looking is not forced).
+   - The pile's line is followed by its rule: "Only a card's ability can take a card out of it." (REG p. 120: a Reserve card is only a valid target of a card that targets the Reserve.)
    - Trying to take a card out is refused: "A card only leaves your Reserve when a card's ability takes it."
+   - Later on turn 1 (going on to Battle, the attack, Help for David) a learner who saw Abishai 8/8 and the Stones in there may reach for them. Each Reserve card has its own refusal there: the rule, then the step's instruction. "Abishai's in your Reserve, and only a card's ability can take him out. Attack with Joab or Asahel." The others say "... is in your Reserve, and only a card's ability can take it out." and end "Go on to Battle when you're ready." or "Play Help for David on your Hero."
 2. **Guided: play Storehouse** into your territory, in Preparation.
    - Lines: a Fortress is a new card type, played in Preparation or Discard, with an effect that's always on; it has no brigade and can be good or evil, and this one is good; it searches your Reserve at the start of your Upkeep, so its effect waits for your next Upkeep.
    - That a Fortress may also be played in the Discard Phase (Tim) is shown on turn 2, when the opponent does it. Here Storehouse has to be down before the battle, because the block's line names it.
@@ -285,7 +287,7 @@ BaboonyTim talking to a friend (Tim's rule, 2026-12-02). The builder may tighten
 
 **Turn 1**
 - "From here on we play to five Lost Souls, like a real game."
-- "See that pile? That's your Reserve: up to 10 cards you set aside before the game." / "You can look through it any time. Have a look by clicking it." (Tim's words, 12/09: the one line that names a gesture.)
+- "See that pile? That's your Reserve: up to 10 cards you set aside before the game." / "Only a card's ability can take a card out of it." / "You can look through it any time. Have a look by clicking it." (Tim's words, 12/09: the one line that names a gesture.)
 - "Storehouse is a Fortress, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases." / "They have an effect that's always on. Play Storehouse to your territory." (Tim's words, 12/09, split into a line to read and the line that asks.)
 - "A Fortress has no brigade, and it can be good or evil. This one's good."
 - "It searches your Reserve at the start of your Upkeep. We'll have to wait until your next Upkeep phase to use this effect." (The second sentence is Tim's, 12/09.)

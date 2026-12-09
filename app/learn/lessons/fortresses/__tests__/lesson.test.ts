@@ -850,7 +850,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
 
   it('say the lines the spec gives, word for word where they fit', () => {
     expect(text('welcome')).toContain('From here on we play to five Lost Souls, like a real game.');
-    expect(text('t1-reserve-pile')).toBe("See that pile? That's your Reserve: up to 10 cards you set aside before the game.");
+    expect(text('t1-reserve-pile')).toBe("See that pile? That's your Reserve: up to 10 cards you set aside before the game. Only a card's ability can take a card out of it.");
     expect(text('t1-reserve')).toBe('You can look through it any time. Have a look by clicking it.');
     // Tim's words (12/09), split across a line to read and the line that asks.
     expect(text('t1-storehouse-intro')).toBe("Storehouse is a Fortress, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases.");
@@ -899,6 +899,18 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     // A card taken out of the Reserve when nothing lets it out.
     for (const name of [STAFF, STONES, 'Abishai', 'Shields of Gold']) {
       expect(own('t1-reserve', name), name).toMatch(/^A card only leaves your Reserve when a card's ability takes it\./);
+    }
+    // Reached for later on turn 1: the Reserve's rule, then the step's own instruction.
+    const turn1 = [
+      ['t1-to-battle', "Go on to Battle when you're ready."],
+      ['t1-attack', 'Attack with Joab or Asahel.'],
+      ['t1-enhance', 'Play Help for David on your Hero.'],
+    ];
+    for (const [id, then] of turn1) {
+      expect(own(id, 'Abishai'), id).toBe(`Abishai's in your Reserve, and only a card's ability can take him out. ${then}`);
+      for (const name of [STAFF, STONES, 'Shields of Gold']) {
+        expect(own(id, name), `${id} ${name}`).toBe(`${name} is in your Reserve, and only a card's ability can take it out. ${then}`);
+      }
     }
     // Storehouse's search, turn 3.
     expect(own('t3-search', 'Abishai')).toBe("Abishai's a big Hero, but you can't see who's coming. Take a card that can remove a character.");
