@@ -151,6 +151,7 @@ Opening hand: Joab, Asahel, the hand advantage enhancement, Storehouse, Ark of t
 5. **Choice: attack** with Joab or Asahel.
 6. **They block with Philistine Raiders (7/6)** from hand.
    - Raiders' ability would have discarded a good card in a territory: Storehouse. The Ark prevented it, and a line says so. The Ark pays for itself in front of the learner.
+   - With that line the script writes "Prevented" on Raiders, the note lesson 4 puts on a prevented Sword (Tim 12/09: "shouldn't Philistine Raiders say prevented on it"). The table drops it when they are discarded.
    - Joab 6/6: their 7 beats your toughness 6 and your 6 beats their toughness 6, so both would fall. You did not play the last card, so you have initiative.
      - Passing initiative here is refused. Joab would win the soul and be discarded with Raiders; the enhancement saves him.
    - Asahel 4/5: their 7 beats your toughness 5 and your 4 cannot beat their 6. You are losing and have initiative.
@@ -170,7 +171,7 @@ Opening hand: Joab, Asahel, the hand advantage enhancement, Storehouse, Ark of t
    | Block | What happens | BaboonyTim |
    |---|---|---|
    | **Prison Keepers (right)** | Moses' 10 cannot beat toughness 12, and their 6 cannot beat Moses' 10: a stalemate. Neither side has anything to play, so the battle ends and nobody is rescued (closed the way lesson 6's stalemates are). Prison Keepers goes to your territory. | "Moses' 10 can't beat toughness 12. Prison Keepers didn't need an ability." |
-   | Herod Archelaus | The Ark prevents his protection. Moses' 10 beats his toughness 10, and his 9 cannot beat Moses' 10. Battle Lost: he is discarded and you give up a soul. | "Your Ark prevented Archelaus's protection too." / "Prison Keepers' toughness 12 could have blocked Moses' 10." |
+   | Herod Archelaus | The Ark prevents his protection, and "Prevented" is written on him (as on Raiders, turn 1; it goes when he is discarded). Moses' 10 beats his toughness 10, and his 9 cannot beat Moses' 10. Battle Lost: he is discarded and you give up a soul. | Tim's words (12/09): "You blocked with Archelaus, but his special ability was prevented." / "That sweet sweet protection ability isn't going to help you this battle!" Then the numbers, and "Prison Keepers' toughness 12 could have blocked Moses' 10." |
    | No block | You give up a soul. | "Prison Keepers' toughness 12 could have blocked Moses' 10." |
 
    In lesson 6 Archelaus was the right block against a lone Moses. Here the learner's own Artifact has changed that, which is the point of the turn.
@@ -292,7 +293,7 @@ BaboonyTim talking to a friend (Tim's rule, 2026-12-02). The builder may tighten
 - "Turn it face up to activate it. You can activate one Artifact a turn, in your Preparation phase." (The ending is Tim's, 12/09.)
 - "Now it prevents the ability of every character in battle, until it's face down again."
 - "Put one of your Heroes into battle to attack." Said the same on turns 1, 3 and 5, pointing at the battle zone with a Lost Soul at stake in the preview. (Pointed at their souls, BaboonyTim sat at the top of the table while the learner worked at the bottom: Tim, 12/09.)
-- "Philistine Raiders may discard a good card in a territory. That would've been your Storehouse." / "Your Ark prevented it."
+- "Philistine Raiders may discard a good card in a territory. That could've been your Storehouse." / "Your Ark prevented it." (said as "Prevented" is written on Raiders)
 - "Before you play anything, look at the two hands. They're holding more cards than you."
 - "That's called hand advantage, and right now it's theirs."
 - "Now read your enhancement: If your opponent has hand advantage, draw 1. They do, so you'll draw."

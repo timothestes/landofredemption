@@ -143,11 +143,11 @@ function chooseFor(p: Plan): Record<string, LearnerChoice> {
 
 const T1 = [
   'welcome', 't1-reserve-pile', 't1-reserve', 't1-upkeep', 't1-preparation', 't1-storehouse-intro', 't1-storehouse', 't1-fortress', 't1-ark-intro', 't1-ark', 't1-ark-up', 't1-ark-active',
-  't1-to-battle', 't1-attack', 't1-block', 't1-prevented', 't1-numbers', 't1-hands', 't1-enhance', 't1-draw', 't1-drawn', 't1-win', 't1-soul', 't1-end-turn',
+  't1-to-battle', 't1-attack', 't1-block', 't1-prevented', 't1-ark-prevents', 't1-numbers', 't1-hands', 't1-enhance', 't1-draw', 't1-drawn', 't1-win', 't1-soul', 't1-end-turn',
 ];
 const blockSteps = (turn: 't2' | 't4', b: Block) => ({
   keepers: ['keepers-held', 'keepers-pass', 'keepers-yours', 'keepers-over'],
-  archelaus: ['archelaus-off', 'archelaus-discard', 'archelaus-lost', 'archelaus-soul', 'archelaus-keepers'],
+  archelaus: ['archelaus-prevented', 'archelaus-off', 'archelaus-discard', 'archelaus-lost', 'archelaus-soul', 'archelaus-keepers'],
   none: ['none-soul', 'none-keepers'],
 })[b].map((id) => `${turn}-${id}`);
 const T3 = ['t3-start', 't3-upkeep', 't3-storehouse', 't3-search', 't3-caught-up', 't3-preparation', 't3-fleece', 't3-to-battle', 't3-attack', 't3-block', 't3-why', 't3-initiative', 't3-outpost', 't3-goliath'];
@@ -305,6 +305,8 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(faceDown(model, mine('Ark of the Covenant'))).toBe(false);
       }
       if (id === 't1-numbers') {
+        // The Ark's prevent is marked on Raiders.
+        expect(at(model, theirs('Philistine Raiders')).note).toBe('Prevented');
         // "Your Hero won't survive that alone. It's your move": losing, or both falling with their card played last.
         expect(totals(model)).toBe(`${hero} v 7/6`);
         const now = checks.initiative(OPPONENT);
@@ -323,6 +325,8 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(checks.initiative()).toEqual(losing(OPPONENT));
       }
       if (id === 't1-end-turn') {
+        // Raiders' "Prevented" went with them to the discard pile.
+        expect(at(model, theirs('Philistine Raiders'))).toMatchObject({ zone: 'discard', note: '' });
         expect(namesIn(model, 'land-of-redemption', LEARNER)).toEqual([LOST_BOY]);
         expect(namesIn(model, 'discard', LEARNER)).toEqual([HELP]);
         expect(model.snapshot().phase).toBe('discard');
@@ -341,9 +345,14 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(checks.initiative(LEARNER)).toEqual({ kind: 'initiative', seat: String(OPPONENT), reason: 'stalemate' });
       }
       if (id === 't2-archelaus-off' || id === 't4-archelaus-off') {
-        // The Ark prevents his protection, so the numbers count: he's losing.
+        // The Ark prevents his protection, marked on him, so the numbers count: he's losing.
+        expect(at(model, mine('Herod Archelaus')).note).toBe('Prevented');
         expect(totals(model)).toBe('9/10 v 10/10');
         expect(checks.initiative()).toEqual(losing(LEARNER));
+      }
+      // Discarded, he leaves the note behind.
+      if (id === 't2-archelaus-lost' || id === 't4-archelaus-lost') {
+        expect(at(model, mine('Herod Archelaus'))).toMatchObject({ zone: 'discard', note: '' });
       }
       if (id === 't2-outpost') expect(model.snapshot().phase).toBe('discard');
       if (id === 't2-end') {

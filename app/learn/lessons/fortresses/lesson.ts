@@ -293,6 +293,8 @@ const THEIR_ARTIFACT = { x: 0.24, y: 0.63 };
 // knows nothing of a pass, of Special Initiative, or of an ability being
 // carried out, so in those places the banner says what holds.
 const THEY_PASSED = 'Initiative: You (they passed)';
+// The note on a character whose ability the Ark prevents: lesson 4's word for a prevented card.
+const PREVENTED = 'Prevented';
 const THEIR_ONE_CHANCE = 'Special Initiative: Opponent';
 const STONES_CHOOSE = 'Five Smooth Stones: you choose';
 
@@ -442,13 +444,23 @@ function mosesBlocked(turn: 't2' | 't4', within?: Step['route']): Step[] {
       ],
     },
     // Herod Archelaus: in lesson 6 he was the block against a lone Moses.
-    // Here the learner's own Ark has prevented his protection.
+    // Here the learner's own Ark has prevented his protection, marked on him
+    // as on Raiders (turn 1). Tim's words (12/09). The note goes when he's
+    // discarded.
+    {
+      id: `${turn}-archelaus-prevented`,
+      kind: 'opponent',
+      route: on('archelaus'),
+      abilityEffect: true,
+      bubble: tim('sad', 'You blocked with Archelaus, but his special ability was prevented.', atCard(archelaus)),
+      actions: [{ type: 'setNote', card: archelaus, text: PREVENTED }],
+    },
     {
       id: `${turn}-archelaus-off`,
       kind: 'say',
       route: on('archelaus'),
       bubbles: [
-        tim('sad', "Your Ark prevented Archelaus's protection too.", atCard(ark), archelaus),
+        tim('sad', "That sweet sweet protection ability isn't going to help you this battle!", undefined, archelaus),
         tim('sad', "Moses' strength 10 beats Archelaus's toughness 10, and his strength 9 can't beat Moses' toughness 10.", atTotals, archelaus),
       ],
     },
@@ -834,10 +846,17 @@ export const fortressesLesson: Lesson = {
       // The Ark pays for itself in front of the learner.
       id: 't1-prevented',
       kind: 'say',
-      bubbles: [
-        tim('surprised', "Philistine Raiders may discard a good card in a territory. That could've been your Storehouse.", undefined, raiders),
-        tim('happy', 'Your Ark prevented it.', atCard(ark)),
-      ],
+      bubbles: [tim('surprised', "Philistine Raiders may discard a good card in a territory. That could've been your Storehouse.", undefined, raiders)],
+    },
+    {
+      // Marked on the card the way lesson 4 marks a prevented Sword (Tim,
+      // 12/09: "shouldn't Philistine Raiders say prevented on it"). The table
+      // drops the note when they're discarded.
+      id: 't1-ark-prevents',
+      kind: 'opponent',
+      abilityEffect: true,
+      bubble: tim('happy', 'Your Ark prevented it.', atCard(raiders), ark),
+      actions: [{ type: 'setNote', card: raiders, text: PREVENTED }],
     },
     {
       // Joab: both would fall, and they played last. Asahel: losing. Either

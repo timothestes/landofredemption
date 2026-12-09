@@ -405,16 +405,29 @@ describe('Fortresses lesson: the steps', () => {
   it("mark as an ability's effect exactly the steps where the opponent decides nothing", () => {
     const effects = lesson.steps.filter((s) => s.kind === 'opponent' && s.abilityEffect).map((s) => s.id);
     expect(effects).toEqual([
-      't2-archelaus-keepers', 't2-none-keepers',
+      't1-ark-prevents',
+      't2-archelaus-prevented', 't2-archelaus-keepers', 't2-none-keepers',
       't3-staff-bounce',
-      't4-archelaus-keepers', 't4-none-keepers',
+      't4-archelaus-prevented', 't4-archelaus-keepers', 't4-none-keepers',
       't5-ark-down', 't5-fleece-soul', 't5-bounce-goliath', 't5-bounce-lahmi',
       't5-son-discarded', 't5-new-jerusalem-discarded',
     ]);
     for (const s of lesson.steps) {
       if (s.kind !== 'opponent' || !s.abilityEffect) continue;
-      for (const a of s.actions) expect(['moveCard', 'arrange', 'flip', 'soulFromDeck'], s.id).toContain(a.type);
+      for (const a of s.actions) expect(['moveCard', 'arrange', 'flip', 'soulFromDeck', 'setNote'], s.id).toContain(a.type);
     }
+  });
+
+  // The Ark's prevent, marked on the card it stops, the way lesson 4 marks a
+  // prevented Sword (Tim, 12/09). The table drops the note when the card
+  // leaves play: Raiders and Archelaus are both discarded after the battle.
+  it('mark "Prevented" on each character whose ability the Ark prevents', () => {
+    const notes = lesson.steps.flatMap((s) => (s.kind === 'opponent' ? s.actions.filter((a) => a.type === 'setNote').map((a) => [s.id, a]) : []));
+    expect(notes).toEqual([
+      ['t1-ark-prevents', { type: 'setNote', card: theirs('Philistine Raiders'), text: 'Prevented' }],
+      ['t2-archelaus-prevented', { type: 'setNote', card: mine('Herod Archelaus'), text: 'Prevented' }],
+      ['t4-archelaus-prevented', { type: 'setNote', card: mine('Herod Archelaus'), text: 'Prevented' }],
+    ]);
   });
 
   it('change turns in three beats: the opponent ends, then the cards the learner drew are ringed', () => {
@@ -586,7 +599,7 @@ describe('Fortresses lesson: branches', () => {
         { id: 'none', when: { type: 'battle', state: 'awaiting-soul' } },
       ]);
       expect(routeOf(`${turn}-block`, 'keepers')).toEqual([`${turn}-keepers-held`, `${turn}-keepers-pass`, `${turn}-keepers-yours`, `${turn}-keepers-over`]);
-      expect(routeOf(`${turn}-block`, 'archelaus')).toEqual([`${turn}-archelaus-off`, `${turn}-archelaus-discard`, `${turn}-archelaus-lost`, `${turn}-archelaus-soul`, `${turn}-archelaus-keepers`]);
+      expect(routeOf(`${turn}-block`, 'archelaus')).toEqual([`${turn}-archelaus-prevented`, `${turn}-archelaus-off`, `${turn}-archelaus-discard`, `${turn}-archelaus-lost`, `${turn}-archelaus-soul`, `${turn}-archelaus-keepers`]);
       expect(routeOf(`${turn}-block`, 'none')).toEqual([`${turn}-none-soul`, `${turn}-none-keepers`]);
       // A stalemate doesn't end by itself: they pass, the learner passes with Your init.
       const yours = doStep(`${turn}-keepers-yours`);
@@ -596,7 +609,7 @@ describe('Fortresses lesson: branches', () => {
       if (over.kind !== 'opponent') throw new Error('an opponent step');
       expect(over.actions.slice(0, 2)).toEqual([{ type: 'takePassedInitiative' }, { type: 'concedeBattle', as: 'attacker' }]);
       // The same lines both turns: a second go at the same question.
-      for (const id of ['blocker', 'keepers-held', 'archelaus-off', 'archelaus-keepers', 'none-keepers']) expect(text(`${turn}-${id}`), id).toBe(text(`t2-${id}`));
+      for (const id of ['blocker', 'keepers-held', 'archelaus-prevented', 'archelaus-off', 'archelaus-keepers', 'none-keepers']) expect(text(`${turn}-${id}`), id).toBe(text(`t2-${id}`));
     }
     // Turn 4 happens only where turn 2 lost a soul: they can see Prison Keepers in the territory otherwise.
     const moses = step('t4-moses');
@@ -783,7 +796,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     const hopped = lesson.steps.flatMap((s, i) =>
       (cheersAt(lesson, { ...startProgress(), stepIndex: i, routes: s.route ? { [s.route.branch]: s.route.id } : {} }) ? [s.id] : []));
     const losing = lesson.steps.filter((s) => s.route && ['t2-block', 't4-block'].includes(s.route.branch) && s.route.id !== 'keepers').map((s) => s.id);
-    expect(losing).toHaveLength(14);
+    expect(losing).toHaveLength(16);
     expect(hopped.filter((id) => losing.includes(id))).toEqual([]);
     for (const id of ['t1-block', 't2-attack', 't2-outpost', 't3-block', 't3-outpost', 't4-altar', 't4-attack', 't5-block-goliath', 't5-block-lahmi']) expect(hopped, id).not.toContain(id);
     for (const id of ['t2-keepers-held', 't3-caught-up', 't5-rescue-last']) expect(hopped, id).toContain(id);
@@ -830,7 +843,11 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t1-ark-up')).toBe('Turn it face up to activate it. You can activate one Artifact a turn, in your Preparation phase.');
     expect(text('t1-draw')).toBe('They hold more cards than you, so Help for David lets you draw. Press the Draw button.');
     expect(text('t1-ark-active')).toBe("Now it prevents the ability of every character in battle, until it's face down again.");
-    expect(text('t1-prevented')).toBe("Philistine Raiders may discard a good card in a territory. That could've been your Storehouse. Your Ark prevented it.");
+    expect(text('t1-prevented')).toBe("Philistine Raiders may discard a good card in a territory. That could've been your Storehouse.");
+    expect(text('t1-ark-prevents')).toBe('Your Ark prevented it.');
+    // Tim's words (12/09), on both turns Archelaus can block.
+    expect(text('t2-archelaus-prevented')).toBe('You blocked with Archelaus, but his special ability was prevented.');
+    expect(text('t2-archelaus-off')).toBe("That sweet sweet protection ability isn't going to help you this battle! Moses' strength 10 beats Archelaus's toughness 10, and his strength 9 can't beat Moses' toughness 10.");
     expect(text('t1-hands')).toBe("Before you play anything, look at the two hands. They're holding more cards than you. That's called hand advantage, and right now it's theirs. Now read Help for David: If your opponent has hand advantage, draw 1. They do, so you'll draw.");
     expect(text('t2-ark')).toBe("Your Ark is still face up, and it prevents every character's ability in battle. Yours too.");
     expect(text('t2-fortress')).toBe("They've got a Fortress too, and theirs is evil. Read it. They played it after the battle. A Fortress can go down in Preparation or in Discard.");
