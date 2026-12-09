@@ -34,6 +34,12 @@ export interface LessonCanvasHandle {
    */
   getZoneRect: (zone: string, seat: LessonSeat) => LessonRect | null;
   /**
+   * Where a pile's card is drawn in its cell ('deck', 'discard', 'reserve'):
+   * the card, not the whole cell `getZoneRect` gives. The place is kept while
+   * the pile is empty. Null before the pile has been drawn.
+   */
+  getPileCardRect: (zone: string, seat: LessonSeat) => LessonRect | null;
+  /**
    * Where the two totals at the foot of the battle zone are (each side's
    * strength / toughness added up), as one rect around both. Null while no
    * battle is open or no card is in it yet, when the totals are not drawn.

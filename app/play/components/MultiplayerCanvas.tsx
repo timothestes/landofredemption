@@ -5966,6 +5966,21 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           height: bottomRight.y - topLeft.y,
         };
       },
+      getPileCardRect: (zone, seat): LessonRect | null => {
+        const g = lessonGeometryRef.current;
+        const origin = stageOrigin();
+        // The box each pile's card was last drawn in (the mill animation's too).
+        const box = millPileBoxRef.current[`${seat === g.mySeat ? 'my' : 'opp'}-${zone}`];
+        if (!origin || !box || box.w <= 0 || box.h <= 0) return null;
+        const topLeft = virtualToScreen(box.x, box.y, g.scale, g.offsetX, g.offsetY);
+        const bottomRight = virtualToScreen(box.x + box.w, box.y + box.h, g.scale, g.offsetX, g.offsetY);
+        return {
+          x: origin.x + topLeft.x,
+          y: origin.y + topLeft.y,
+          width: bottomRight.x - topLeft.x,
+          height: bottomRight.y - topLeft.y,
+        };
+      },
       getBattleTotalsRect: (): LessonRect | null => {
         const node = battleTotalsRef.current;
         const origin = stageOrigin();

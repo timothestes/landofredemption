@@ -9,8 +9,9 @@
 // His lines follow lesson 6's rules: a friend talking, one or two short
 // sentences, the outcome and never the gesture (but for a card taken out of
 // the Reserve window, where the learner needs to know what to do with their
-// hand), both numbers in every comparison, a card shown in the preview
-// whenever a line names one. No line says immune or ignore.
+// hand, and for Tim's own words: "Have a look by clicking it"), both numbers
+// in every comparison, a card shown in the preview whenever a line names one.
+// No line says immune or ignore.
 //
 // The game, turn by turn (the learner's souls / the opponent's):
 //   1  learner   Storehouse goes down, then the Ark of the Covenant, turned
@@ -670,14 +671,16 @@ export const fortressesLesson: Lesson = {
     {
       id: 't1-reserve-pile',
       kind: 'say',
-      bubbles: [tim('happy', "See that pile? That's your Reserve: cards you set aside before the game.", atZone('reserve', LEARNER))],
+      // A real Reserve holds up to 10 cards (15 in Type 2): the deck building rules.
+      bubbles: [tim('happy', "See that pile? That's your Reserve: up to 10 cards you set aside before the game.", atZone('reserve', LEARNER))],
     },
     {
       // Looking is not forced: Next moves on. A card taken out goes back.
+      // "By clicking it" is Tim's own wording (12/09), the one line here that names a gesture.
       id: 't1-reserve',
       kind: 'do',
       optional: true,
-      bubble: tim('happy', 'You can look through it any time. Have a look.', atZone('reserve', LEARNER)),
+      bubble: tim('happy', 'You can look through it any time. Have a look by clicking it.', atZone('reserve', LEARNER)),
       allow: {},
       expect: [{ type: 'anyOf', of: [] }],
       phaseRefusal: 'Your Reserve first: look through it if you like, then choose Next.',

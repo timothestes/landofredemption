@@ -673,9 +673,12 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
   });
 
   it('name the outcome, not the gesture, even for a card taken out of the Reserve window', () => {
+    // Tim's own words, which name the gesture (12/09). His lines win over the rule.
+    const TIMS_OWN = ['You can look through it any time. Have a look by clicking it.'];
     // A phone can't drag a card out of the window: the window's own hint says how.
     for (const s of steps) {
       for (const line of linesOf(s)) {
+        if (TIMS_OWN.includes(line)) continue;
         expect(line, s.id).not.toMatch(/\b(drop|click|tap|press|swipe|hover)/i);
         expect(line, s.id).not.toMatch(/\bdrag(?!on)/i);
       }
@@ -811,8 +814,8 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
 
   it('say the lines the spec gives, word for word where they fit', () => {
     expect(text('welcome')).toContain('From here on we play to five Lost Souls, like a real game.');
-    expect(text('t1-reserve-pile')).toBe("See that pile? That's your Reserve: cards you set aside before the game.");
-    expect(text('t1-reserve')).toBe('You can look through it any time. Have a look.');
+    expect(text('t1-reserve-pile')).toBe("See that pile? That's your Reserve: up to 10 cards you set aside before the game.");
+    expect(text('t1-reserve')).toBe('You can look through it any time. Have a look by clicking it.');
     expect(text('t1-storehouse')).toBe('Storehouse is a Fortress. Put it in your territory and it stays there.');
     expect(text('t1-fortress')).toBe("A Fortress has no brigade, and it can be good or evil. This one's good. It searches your Reserve at the start of your Upkeep. Upkeep's gone by, so that starts on your next turn.");
     expect(text('t1-ark')).toBe('The Ark of the Covenant is an Artifact. Put it in your territory: Artifacts start face down.');

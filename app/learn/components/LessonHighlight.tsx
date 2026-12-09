@@ -139,6 +139,10 @@ export function measureLessonTarget(target: ResolvedTarget | null, canvas: Lesso
     target.kind === 'card' ? canvas.getCardRect(target.cardId)
       : target.kind === 'battleTotals' ? canvas.getBattleTotalsRect()
       : target.kind === 'battleBanner' ? canvas.getBattleBannerRect()
+      // The Reserve is ringed round its card, as a card is: a ring round its
+      // whole cell lies on the cell's own frame and doesn't stand out (Tim,
+      // 12/09, lesson 7, the one lesson that points at a Reserve).
+      : target.zone === 'reserve' ? canvas.getPileCardRect('reserve', target.seat) ?? canvas.getZoneRect('reserve', target.seat)
       : canvas.getZoneRect(target.zone, target.seat);
   // The handle answers in page coordinates; the overlay is fixed to the viewport.
   return rect
