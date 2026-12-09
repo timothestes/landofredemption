@@ -67,7 +67,7 @@ const HELP = 'Help for David';
 const DEDICATED = 'Dedicated to the Lord';
 const STAFF = "David's Staff";
 const STONES = 'Five Smooth Stones';
-const NO_USE = ['Honey from a Lion', "Samson's Strength", "Jacob's Ladder"];
+const NO_USE = ['Hands Held Up', "Samson's Strength", "Jacob's Ladder"];
 const LEARNER_DECK_LEFT = ['Strength', 'Royal Parade'];
 const OPPONENT_DECK_LEFT = ['Joshua', 'Seventy Elders'];
 
@@ -364,7 +364,7 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
       // Turn 3.
       if (id === 't3-start') {
         expect(model.snapshot()).toMatchObject({ turnSeat: LEARNER, phase: 'draw', battleState: '' });
-        expect(hand(model, LEARNER).map((c) => c.def.name)).toEqual(expect.arrayContaining(['Wool Fleece', 'Honey from a Lion', "Samson's Strength"]));
+        expect(hand(model, LEARNER).map((c) => c.def.name)).toEqual(expect.arrayContaining(['Wool Fleece', 'Hands Held Up', "Samson's Strength"]));
         // Their Land of Bondage holds a soul at the start of turn 3.
         expect(theirBondage()).toEqual([SHEPHERDS]);
       }

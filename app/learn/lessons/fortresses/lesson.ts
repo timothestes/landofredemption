@@ -87,8 +87,8 @@ import {
   GOLIATH,
   GRAY_BLOCKER_BIG,
   HAND_ADVANTAGE_ENHANCEMENT,
+  HANDS_HELD_UP,
   HEROD_ARCHELAUS,
-  HONEY_FROM_A_LION,
   HUSHAI,
   ISHBIBENOB,
   JACOBS_LADDER,
@@ -137,7 +137,7 @@ const OPPONENT: Seat = 1;
 // item on every route:
 //   - The learner never holds a band ability, and no good enhancement but
 //     Help for David, the Reserve's pick, Dedicated to the Lord, and three
-//     with no use (gold and blue: no purple Hero can play them).
+//     with no use (white, gold and blue: no purple Hero can play them).
 //   - The opponent holds more cards when Help for David is played.
 //   - No Hero of the learner's outside the Reserve is bigger than 6 / 6.
 //   - The opponent holds no enhancement all game, so it never has a card to
@@ -157,8 +157,9 @@ const LEARNER_DECK: LessonCard[] = [
   JOAB, ASAHEL, HAND_ADVANTAGE_ENHANCEMENT, STOREHOUSE, ARK_OF_THE_COVENANT, GRAY_BLOCKER_BIG, HEROD_ARCHELAUS, SON_OF_GOD_NEGATE,
   // Turn 1: the card Help for David draws.
   HUSHAI,
-  // Turn 3: Wool Fleece, and two gold enhancements no purple Hero can use.
-  WOOL_FLEECE, HONEY_FROM_A_LION, SAMSONS_STRENGTH,
+  // Turn 3: Wool Fleece, and a white and a gold enhancement no purple Hero
+  // can use. Not Honey from a Lion: it shares its picture with Samson's Strength.
+  WOOL_FLEECE, HANDS_HELD_UP, SAMSONS_STRENGTH,
   // Turn 5: Dedicated to the Lord, New Jerusalem, and a blue enhancement with no use.
   ACTIVATE_ARTIFACT_ENHANCEMENT, NEW_JERUSALEM, JACOBS_LADDER,
   // Never drawn. They keep the deck from running out.
@@ -227,7 +228,7 @@ const keepers = mine(GRAY_BLOCKER_BIG);
 const archelaus = mine(HEROD_ARCHELAUS);
 const sonOfGod = mine(SON_OF_GOD_NEGATE);
 const newJerusalem = mine(NEW_JERUSALEM);
-const honey = mine(HONEY_FROM_A_LION);
+const handsUp = mine(HANDS_HELD_UP);
 const samsons = mine(SAMSONS_STRENGTH);
 const ladder = mine(JACOBS_LADDER);
 
@@ -321,7 +322,7 @@ const SECOND_HERO = 'A second Hero needs a band ability to join.';
 const SECOND_BLOCKER = 'A second blocker needs a band ability to join.';
 // The three cards with no use this game.
 const noUse = (card: CardRef, colour: string) => ({ card, line: `That one's ${colour}, and your Heroes are purple. An enhancement needs a matching brigade.` });
-const NO_USE = [noUse(honey, 'gold'), noUse(samsons, 'gold')];
+const NO_USE = [noUse(handsUp, 'white'), noUse(samsons, 'gold')];
 const NO_USE_TURN_5 = [...NO_USE, noUse(ladder, 'blue')];
 // A flip the turn doesn't want: the card's menu is closed, and the line says
 // what the flip would do (Tim, 12/09: "keep the refusal with a better
@@ -474,7 +475,7 @@ function mosesBlocked(turn: 't2' | 't4', within?: Step['route']): Step[] {
       kind: 'opponent',
       route: on('archelaus'),
       abilityEffect: true,
-      bubble: tim('sad', 'You blocked with Archelaus, but his special ability was prevented.', atCard(archelaus)),
+      bubble: tim('sad', 'You blocked with Archelaus, but your own Ark prevented his special ability.', atCard(archelaus)),
       actions: [{ type: 'setNote', card: archelaus, text: PREVENTED }],
     },
     {
@@ -774,7 +775,7 @@ export const fortressesLesson: Lesson = {
       // Storehouse has to be down before the battle: the block's line names it.
       id: 't1-storehouse',
       kind: 'do',
-      bubble: tim('question', "They have an effect that's always on. Play Storehouse to your territory.", atCard(storehouse)),
+      bubble: tim('question', 'They stay in play and keep working, turn after turn. Play Storehouse to your territory.', atCard(storehouse)),
       allow: { moves: [{ card: storehouse, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: storehouse, zone: 'territory', seat: LEARNER }],
       phaseRefusal: 'Stay in Preparation for now: play Storehouse to your territory first.',
@@ -1036,8 +1037,8 @@ export const fortressesLesson: Lesson = {
       id: 't3-start',
       kind: 'say',
       bubbles: [
-        { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(fleece, honey, samsons)), dim: false },
-        { ...tim('happy', "The two gold enhancements match none of your purple Heroes, so they'll wait in your hand.", atCards(honey, samsons)), dim: false },
+        { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(fleece, handsUp, samsons)), dim: false },
+        { ...tim('happy', "One enhancement's white and one's gold. Neither matches your purple Heroes, so they'll wait in your hand.", atCards(handsUp, samsons)), dim: false },
       ],
     },
     {

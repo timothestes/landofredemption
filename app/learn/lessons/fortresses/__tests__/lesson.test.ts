@@ -226,7 +226,7 @@ describe('Fortresses lesson: its cards', () => {
       expect(row?.class, name).not.toMatch(/weapon/i);
     }
     // The three cards with no use: good enhancements no purple Hero can use, with no ability.
-    for (const name of ['Honey from a Lion', "Samson's Strength", "Jacob's Ladder"]) {
+    for (const name of ['Hands Held Up', "Samson's Strength", "Jacob's Ladder"]) {
       expect(card(name), name).toMatchObject({ type: 'GE', ability: '' });
       expect(card(name).brigade, name).not.toMatch(/purple|gray/i);
     }
@@ -262,7 +262,7 @@ describe('Fortresses lesson: the decks', () => {
     // Turn 2: a soul and three White Heroes.
     expect(deckAt('t1-end-turn', OPPONENT).slice(0, 4)).toEqual([soul('Shepherds'), 'Aholiab', 'Jethro', 'Zipporah']);
     // Turn 3: Wool Fleece and two cards with no use.
-    expect(deckAt('t2-end', LEARNER).slice(0, 3)).toEqual(['Wool Fleece', 'Honey from a Lion', "Samson's Strength"]);
+    expect(deckAt('t2-end', LEARNER).slice(0, 3)).toEqual(['Wool Fleece', 'Hands Held Up', "Samson's Strength"]);
     // Turn 4: two souls, their Altar, Lahmi and a White Hero.
     expect(deckAt('t3-end-turn', OPPONENT).slice(0, 5)).toEqual([soul('Widow'), 'Altar of Dagon', soul('Shut Door'), 'Lahmi', 'Caleb']);
     // Turn 5: the activate card, New Jerusalem and one card with no use.
@@ -880,7 +880,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t1-reserve')).toBe('You can look through it any time. Have a look by clicking it.');
     // Tim's words (12/09), split across a line to read and the line that asks.
     expect(text('t1-storehouse-intro')).toBe("Storehouse is a Fortress, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases.");
-    expect(text('t1-storehouse')).toBe("They have an effect that's always on. Play Storehouse to your territory.");
+    expect(text('t1-storehouse')).toBe('They stay in play and keep working, turn after turn. Play Storehouse to your territory.');
     expect(doStep('t1-storehouse').notThatOne[0]).toBe('Play Storehouse to your territory.');
     expect(text('t1-fortress')).toBe("A Fortress has no brigade, and it can be good or evil. This one's good. It searches your Reserve at the start of your Upkeep. We'll have to wait until your next Upkeep phase to use this effect.");
     expect(text('t1-ark-intro')).toBe('The Ark of the Covenant is an Artifact, another new card type. Artifacts are played face down, in Preparation or Discard.');
@@ -892,7 +892,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t1-prevented')).toBe("Philistine Raiders may discard a good card in a territory. That could've been your Storehouse.");
     expect(text('t1-ark-prevents')).toBe('Your Ark prevented it.');
     // Tim's words (12/09), on both turns Archelaus can block.
-    expect(text('t2-archelaus-prevented')).toBe('You blocked with Archelaus, but his special ability was prevented.');
+    expect(text('t2-archelaus-prevented')).toBe('You blocked with Archelaus, but your own Ark prevented his special ability.');
     expect(text('t2-archelaus-off')).toBe("That sweet sweet protection ability isn't going to help you this battle! Moses' strength 10 beats Archelaus's toughness 10, and his strength 9 can't beat Moses' toughness 10.");
     expect(text('t1-hands')).toBe("Before you play anything, count the hands: they hold seven cards, and you hold five at most. That's called hand advantage, and right now it's theirs. Now read Help for David: If your opponent has hand advantage, draw 1. They do, so you'll draw.");
     expect(text('t2-ark')).toBe("Your Ark is still face up, and it prevents every character's ability in battle. Yours too.");
