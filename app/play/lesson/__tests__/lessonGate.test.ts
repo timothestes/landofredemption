@@ -125,6 +125,40 @@ describe('moves', () => {
   });
 });
 
+describe("the learner's own Reserve", () => {
+  // Card 5 is in the learner's Reserve, card 6 too; card 1 is in hand, card 4 in battle.
+  const reserveView = view({
+    findCard: (id) => ({ '5': { zone: 'reserve', ownerSeat: 0 as const }, '6': { zone: 'reserve', ownerSeat: 0 as const } }[id as '5' | '6'] ?? cards[id]),
+  });
+  const takeFive = gate({ moves: [{ cardId: '5', to: [{ zone: 'hand', seat: 0 }] }] });
+
+  it('a Reserve card the step allows may go to hand', () => {
+    expect(judgeGatedCall(takeFive, 'moveCard', [5n, 'hand', '', '', '', '10'], reserveView).allowed).toBe(true);
+    // The Reserve window's own call leaves the owner empty.
+    expect(judgeGatedCall(takeFive, 'moveCard', [5n, 'hand', '', '', '', ''], reserveView).allowed).toBe(true);
+    expect(judgeGatedCall(takeFive, 'moveCardsBatch', ['["5"]', 'hand', '', '10', ''], reserveView).allowed).toBe(true);
+  });
+
+  it('any other Reserve card is refused as that card', () => {
+    expect(denied(judgeGatedCall(takeFive, 'moveCard', [6n, 'hand', '', '', '', '10'], reserveView)))
+      .toEqual({ kind: 'card', cardId: '6' });
+    expect(denied(judgeGatedCall(takeFive, 'moveCardsBatch', ['["5","6"]', 'hand', '', '10', ''], reserveView)))
+      .toEqual({ kind: 'card', cardId: '6' });
+    // The allowed card, taken anywhere but hand, is a drop.
+    expect(denied(judgeGatedCall(takeFive, 'moveCard', [5n, 'discard', '', '', '', '10'], reserveView)))
+      .toEqual({ kind: 'drop', cardId: '5', zone: 'discard', seat: 0 });
+  });
+
+  it('a card may be put in the Reserve when the step allows it', () => {
+    const putAway = gate({ moves: [{ cardId: '4', to: [{ zone: 'reserve', seat: 0 }] }] });
+    expect(judgeGatedCall(putAway, 'moveCard', [4n, 'reserve', '', '0', '0', '10'], reserveView).allowed).toBe(true);
+    expect(denied(judgeGatedCall(putAway, 'moveCard', [4n, 'reserve', '', '0', '0', '20'], reserveView)))
+      .toEqual({ kind: 'drop', cardId: '4', zone: 'reserve', seat: 1 });
+    expect(denied(judgeGatedCall(putAway, 'moveCard', [2n, 'reserve', '', '0', '0', '10'], reserveView)))
+      .toEqual({ kind: 'card', cardId: '2' });
+  });
+});
+
 describe('card menus and notes', () => {
   // The runner's gate for a "Bottom of Deck" step on card 2 and a "Negated" step on card 3.
   const menuGate = gate({

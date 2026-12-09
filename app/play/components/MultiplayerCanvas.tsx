@@ -2107,12 +2107,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     execute: () => void,
   ): boolean => {
     if (!isMyFirstTurn || !hasOpponent) return false;
+    // In a lesson the gate answers a move out of the Reserve, not this prompt.
+    if (lessonGate) return false;
     // An Exchange with Reserve was already confirmed up front.
     if (exchangeStateRef.current?.targetZone === 'reserve') return false;
     if (fromZone !== 'reserve' || toZone === 'reserve') return false;
     setPendingReserveMove({ kind: 'single', execute });
     return true;
-  }, [isMyFirstTurn, hasOpponent]);
+  }, [isMyFirstTurn, hasOpponent, lessonGate]);
 
   /**
    * Check if a batch move contains any cards leaving the reserve on Turn 1.
@@ -2124,6 +2126,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     execute: () => void,
   ): boolean => {
     if (!isMyFirstTurn || !hasOpponent) return false;
+    if (lessonGate) return false;
     if (exchangeStateRef.current?.targetZone === 'reserve') return false;
     if (toZone === 'reserve') return false;
     const anyFromReserve = cardIds.some(id => {
@@ -2133,7 +2136,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     if (!anyFromReserve) return false;
     setPendingReserveMove({ kind: 'batch', execute });
     return true;
-  }, [isMyFirstTurn, hasOpponent, findMyCardById]);
+  }, [isMyFirstTurn, hasOpponent, findMyCardById, lessonGate]);
 
   // Equip to <card> for a window an equip ability opened — offered only while
   // that card can carry a weapon: your warrior, in territory or battle, with
@@ -3020,7 +3023,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     : multiCardContextMenu ? { kind: 'menu', detail: 'multi-card-menu' }
     : deckMenu ? { kind: 'menu', zone: 'deck', seat: lessonSeatOfOwner('my'), detail: 'deck-menu' }
     : opponentDeckMenu ? { kind: 'menu', zone: 'deck', seat: lessonSeatOfOwner('opponent'), detail: 'deck-menu' }
-    : browseMyZone ? { kind: 'zone', zone: browseMyZone, seat: lessonSeatOfOwner('my') }
+    // The learner's own Reserve window is open to them: it is where a step
+    // takes a card from. What they may move out of it is the gate's to say.
+    : browseMyZone && browseMyZone !== 'reserve' ? { kind: 'zone', zone: browseMyZone, seat: lessonSeatOfOwner('my') }
     : browseOpponentZone ? { kind: 'zone', zone: browseOpponentZone, seat: lessonSeatOfOwner('opponent') }
     : handMenu ? { kind: 'menu', zone: 'hand', seat: lessonSeatOfOwner('my'), detail: 'zone-menu' }
     : opponentHandMenu ? { kind: 'menu', zone: 'hand', seat: lessonSeatOfOwner('opponent'), detail: 'zone-menu' }
@@ -5263,7 +5268,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       }
 
       // Turn 1 reserve protection — check before executing the move
-      if (sourceZone === 'reserve' && targetZone !== 'reserve' && isMyFirstTurn && hasOpponent) {
+      // (Not in a lesson: the gate answers a move out of the Reserve.)
+      if (sourceZone === 'reserve' && targetZone !== 'reserve' && isMyFirstTurn && hasOpponent && !lessonGateRef.current) {
         const executeDragMove = () => {
           // Re-execute the move logic without protection check
           if (isGroupDrag) {
