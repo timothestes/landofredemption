@@ -141,7 +141,7 @@ From the Beginnings Forge set, read from the live Forge rows on 2026-12-08. **Tw
 
 Opening hand: Joab, Asahel, the hand advantage enhancement, Storehouse, Ark of the Covenant, Prison Keepers, Herod Archelaus, Son of God. Two Lost Souls are dealt to your Land of Bondage.
 
-1. **The Reserve.** BaboonyTim points at the pile, and the pile's card is ringed the way a card is (every line that points at the Reserve, the searches on turns 3 and 5 included). The learner may open it and look (a step with a Next button, so looking is not forced).
+1. **The Reserve.** BaboonyTim points at the pile, and the pile's card is ringed the way a card is (every line that points at the Reserve, the searches on turns 3 and 5 included). A phone draws the pile as a small icon in its cell, so there the whole cell is ringed. The learner may open it and look (a step with a Next button, so looking is not forced).
    - Trying to take a card out is refused: "A card only leaves your Reserve when a card's ability takes it."
 2. **Guided: play Storehouse** into your territory, in Preparation.
    - Lines: a Fortress is a new card type, played in Preparation or Discard, with an effect that's always on; it has no brigade and can be good or evil, and this one is good; it searches your Reserve at the start of your Upkeep, so its effect waits for your next Upkeep.
