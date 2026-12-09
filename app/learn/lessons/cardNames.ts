@@ -139,4 +139,16 @@ export const CARD_NAMES = {
   JONATHANS_ARROWS: "Jonathan's Arrows",
   // Gold and purple, so it answers The Ark Is Taken on Gideon or a purple Hero.
   SLING: 'Sling',
+
+  // Added for the seventh lesson: Fortresses, Artifacts and the Reserve.
+  STOREHOUSE: 'Storehouse',
+  ARK_OF_THE_COVENANT: 'Ark of the Covenant',
+  WOOL_FLEECE: 'Wool Fleece',
+  DAVIDS_STAFF: "David's Staff",
+  PHILISTINE_OUTPOST: 'Philistine Outpost',
+  ALTAR_OF_DAGON: 'Altar of Dagon',
+  // Purple enhancements: the first draws if the opponent has hand advantage,
+  // the second activates an Artifact.
+  HAND_ADVANTAGE_ENHANCEMENT: 'Help for David',
+  ACTIVATE_ARTIFACT_ENHANCEMENT: 'Dedicated to the Lord',
 } as const;

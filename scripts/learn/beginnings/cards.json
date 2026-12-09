@@ -1861,5 +1861,27 @@
       "rawText": "Negate and discard a Good Enhancement.",
       "artistCredit": "Lars Justinen / GoodSalt.com"
     }
+  },
+  {
+    "key": "help-for-david",
+    "source": { "imgFile": "105-Unified-Kingdom", "crop": { "x": 40, "y": 76, "w": 248, "h": 227 }, "whole": { "x": 28, "y": 48, "w": 290, "h": 259 }, "keyline": false },
+    "data": {
+      "name": "Help for David", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 3, "toughness": 3, "reference": "I Chronicles 12:22",
+      "scripture": "For at that time day by day there came to David to help him, until it was a great host, like the host of God.",
+      "rawText": "If your opponent has hand advantage, draw 1.",
+      "artistCredit": "William Dyce"
+    }
+  },
+  {
+    "key": "dedicated-to-the-lord",
+    "source": { "imgFile": "Gifts_and_Offerings_(CoW)", "crop": { "x": 50, "y": 76, "w": 250, "h": 229 }, "whole": { "x": 26, "y": 46, "w": 290, "h": 262 }, "keyline": false },
+    "data": {
+      "name": "Dedicated to the Lord", "cardType": ["GE"], "alignment": "Good", "brigades": ["Purple"],
+      "strength": 1, "toughness": 1, "reference": "II Samuel 8:11",
+      "scripture": "Which also king David did dedicate unto the Lord, with the silver and gold that he had dedicated of all nations which he subdued...",
+      "rawText": "Activate an Artifact.",
+      "artistCredit": "Artist Unknown"
+    }
   }
 ]

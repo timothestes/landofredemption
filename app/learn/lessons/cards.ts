@@ -207,6 +207,41 @@ export const THE_ARK_IS_TAKEN = card(N.THE_ARK_IS_TAKEN);
 export const JONATHANS_ARROWS = card(N.JONATHANS_ARROWS);
 export const SLING = card(N.SLING);
 
+// --- Added for the seventh lesson: Fortresses, Artifacts and the Reserve ------
+
+// The learner's Fortress and two Artifacts.
+export const STOREHOUSE = card(N.STOREHOUSE);
+export const ARK_OF_THE_COVENANT = card(N.ARK_OF_THE_COVENANT);
+export const WOOL_FLEECE = card(N.WOOL_FLEECE);
+// The learner's Reserve: the Staff bounces and goes back to the Reserve; Five
+// Smooth Stones (above) discards for good. Both are Warrior class, not Weapon.
+export const DAVIDS_STAFF = card(N.DAVIDS_STAFF);
+// The opponent's Fortress and Artifact.
+export const PHILISTINE_OUTPOST = card(N.PHILISTINE_OUTPOST);
+export const ALTAR_OF_DAGON = card(N.ALTAR_OF_DAGON);
+// Two new purple enhancements: draws 1 if the opponent has hand advantage
+// (3/3); activates an Artifact (1/1). Neither has the Weapon class.
+export const HAND_ADVANTAGE_ENHANCEMENT = card(N.HAND_ADVANTAGE_ENHANCEMENT);
+export const ACTIVATE_ARTIFACT_ENHANCEMENT = card(N.ACTIVATE_ARTIFACT_ENHANCEMENT);
+
+// Chosen for lesson 7's script, all from the cards above or the earlier lessons:
+//
+// The learner's three cards "with no use this game": good enhancements of a
+// brigade none of the learner's (purple) Heroes can use, no ability text, not
+// Weapon class. Honey from a Lion (Gold 2/2), Samson's Strength (Gold 3/1) and
+// Jacob's Ladder (Blue 4/4) all qualify. Use HONEY_FROM_A_LION,
+// SAMSONS_STRENGTH and JACOBS_LADDER.
+//
+// The opponent's Heroes are White, strength under 10, no ability. Besides Moses
+// (10/10) these already exist here: Aaron 6/5, Aholiab 5/3, Bezalel 5/7, Caleb
+// 8/8, Jethro 4/6, Jochebed 3/6, Joshua 8/8, Miriam 3/5, Seventy Elders 3/6 and
+// Zipporah 4/4. Ten of them, so at least three besides Moses is easily met.
+//
+// A black card for the opponent's Reserve beside Goliath and Ishbibenob that no
+// lesson-7 step uses: SERVANTS_OF_ACHISH (Philistine, 2/3, no ability, not a
+// Weapon). No Blacksmiths in Israel (evil enhancement 4/2, no ability) is the
+// spare if it should be an enhancement.
+
 /** Every teaching card in the generated file, whichever lessons use it, once each. One image per entry. */
 export const ALL_LESSON_CARDS: LessonCard[] = [...BY_KEY.values()];
 
