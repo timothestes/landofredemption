@@ -13,7 +13,7 @@
 // that what BaboonyTim says is true of the table when he says it.
 
 import { describe, expect, it } from 'vitest';
-import { expectedDeck, findCard, noteMiss, runLesson, soulsRedeemed, type RunnerOutput } from '../../../runner/lessonRunner';
+import { expectedDeck, findCard, nextBubble, noteMiss, runLesson, soulsRedeemed, type RunnerOutput } from '../../../runner/lessonRunner';
 import { parseSavedPosition, resumeProgress, toSavedPosition } from '../../../runner/lessonResume';
 import { reserveSearchMenus, SEARCH_RESERVE, seatCards } from '../../../runner/seatCards';
 import { createTableModel, type TableModel } from '../../../runner/tableModel';
@@ -829,6 +829,40 @@ describe('Fortresses lesson: what BaboonyTim says to a wrong move', () => {
     expect(searched).toBe(true);
     expect(hand(model, LEARNER).map((c) => c.def.name).filter((n) => n === STAFF || n === STONES)).toEqual([STAFF]);
     expect(namesIn(model, 'reserve', LEARNER)).toContain(STONES);
+  });
+
+  // Tim, 12/09: "So take something that can remove a character." reads as the
+  // instruction, and he opened his Reserve on it. The card is his to take there.
+  it("lets Storehouse's search take its card a line early, from the line that points at the Reserve", async () => {
+    const model = createTableModel(lesson);
+    let reached: RunnerOutput | null = null;
+    await playLesson(lesson, model, {
+      choose: chooseFor(MAIN),
+      onOutput: (o) => {
+        if (o.stepId === 't3-storehouse' && o.next.kind === 'wait') {
+          reached = o;
+          throw new Stop();
+        }
+      },
+    }).catch((e) => {
+      if (!(e instanceof Stop)) throw e;
+    });
+    const first = reached as unknown as RunnerOutput;
+    // Storehouse, then their Outpost: nothing to take yet.
+    expect(first.gate.moves).toEqual([]);
+    const second = runLesson(lesson, nextBubble(lesson, first.progress), model.snapshot());
+    expect(second.gate.moves).toEqual([]);
+    const third = runLesson(lesson, nextBubble(lesson, second.progress), model.snapshot());
+    expect(third).toMatchObject({ stepId: 't3-storehouse', status: 'say', highlight: { kind: 'zone', zone: 'reserve', seat: LEARNER } });
+    expect(third.tutor).toMatchObject({ text: "You can't see their Reserve. So take something that can remove a character.", showNext: true });
+    expect(third.gate.moves.map((m) => m.cardName)).toEqual([STAFF, STONES]);
+    expect(third.gate.moves.every((m) => m.to.length === 1 && m.to[0].zone === 'hand' && m.to[0].seat === LEARNER)).toBe(true);
+
+    await model.moveCard(at(model, mine(STONES)).id, 'hand', '', '', LEARNER);
+    const after = runLesson(lesson, third.progress, model.snapshot());
+    // Past `t3-search`, on the route of the card taken.
+    expect(after).toMatchObject({ stepId: 't3-upkeep-triggers', status: 'say' });
+    expect(after.progress.routes['t3-pick']).toBe('stones');
   });
 
   // The other soul is the one New Jerusalem takes, whichever Son of God took.
