@@ -721,6 +721,31 @@ describe("sortCardsDefault — End of Times cards keep their printed order", () 
     expect(names(sorted.filter((c) => c.set === "EoT"))).toEqual(["Alpha and Omega", "Armageddon"]);
   });
 
+  // 148 prints last but is a Dominant: dealt like the rest, it pushed every
+  // later End of Times card back a slot, putting an Artifact among Dominants.
+  it("keeps every End of Times card in its section when other sets are listed too", () => {
+    const cards = [
+      eot({ name: "Golden Censer [EoT]", type: "Artifact" }),
+      other({ name: "Doubt (LoC)", type: "Dominant", alignment: "Evil" }),
+      eot({ name: "Alpha and Omega [148]", type: "Dominant", alignment: "Good" }),
+      eot({ name: "Alpha and Omega", type: "Dominant", alignment: "Good" }),
+    ];
+    expect(names(sortCardsDefault(cards))).toEqual([
+      "Alpha and Omega", "Alpha and Omega [148]", "Doubt (LoC)", "Golden Censer [EoT]",
+    ]);
+  });
+
+  it("still closes the set with card 148 when only End of Times is listed", () => {
+    const cards = [
+      eot({ name: "Alpha and Omega [148]", type: "Dominant", alignment: "Good" }),
+      eot({ name: "Golden Censer [EoT]", type: "Artifact" }),
+      eot({ name: "Alpha and Omega", type: "Dominant", alignment: "Good" }),
+    ];
+    expect(names(sortCardsDefault(cards))).toEqual([
+      "Alpha and Omega", "Golden Censer [EoT]", "Alpha and Omega [148]",
+    ]);
+  });
+
   it("does not reorder the input array", () => {
     const cards = [
       eot({ name: "Word of the Lord", type: "Dominant", alignment: "Good" }),

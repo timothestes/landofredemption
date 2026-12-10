@@ -13,12 +13,14 @@ const eot = ALL_CARDS.filter((c) => c.set === "EoT");
 const byRules = [...eot].sort(compareCardsEndOfTimes);
 
 // The Default sort as it was before card numbers: the default order, with End
-// of Times cards dealt into their positions by the set's rules.
+// of Times cards dealt into their positions by the set's rules. Card 148 is
+// left where the default order puts it, among the Dominants.
 function orderBeforeNumbers(cards: readonly Card[]): Card[] {
+  const dealt = (c: Card) => c.set === "EoT" && c.name !== "Alpha and Omega [148]";
   const sorted = [...cards].sort(compareCardsDefault);
-  const inPrintOrder = sorted.filter((c) => c.set === "EoT").sort(compareCardsEndOfTimes);
+  const inPrintOrder = sorted.filter(dealt).sort(compareCardsEndOfTimes);
   let next = 0;
-  return sorted.map((c) => (c.set === "EoT" ? inPrintOrder[next++] : c));
+  return sorted.map((c) => (dealt(c) ? inPrintOrder[next++] : c));
 }
 
 describe("End of Times print order with card numbers", () => {
@@ -40,6 +42,11 @@ describe("End of Times print order with card numbers", () => {
     const now = sortCardsDefault(ALL_CARDS);
     const before = orderBeforeNumbers(ALL_CARDS);
     expect(now.map((c) => c.dataLine)).toEqual(before.map((c) => c.dataLine));
+  });
+
+  it("lists every Dominant ahead of everything else across the whole catalog", () => {
+    const isDominant = sortCardsDefault(ALL_CARDS).map((c) => c.type.startsWith("Dominant"));
+    expect(isDominant.lastIndexOf(true)).toBe(isDominant.filter(Boolean).length - 1);
   });
 
   it("leaves Group by Set unchanged for End of Times", () => {
