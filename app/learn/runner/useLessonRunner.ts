@@ -98,6 +98,9 @@ async function actAsLearner(out: RunnerOutput, table: TableSnapshot, lesson: Les
   if (note) return void (await reducers.setNote(note.cardId, note.text));
   const underdeck = out.gate.menus.find((m) => m.items.includes('bottom-of-deck'));
   if (underdeck) return void (await reducers.moveCardToBottomOfDeck(underdeck.cardId));
+  // "Turn Face-Up" / "Turn Face-Down": the step's expectation names the state wanted.
+  const flip = out.gate.menus.find((m) => m.items.includes('flip'));
+  if (flip) return void (await reducers.flipCard(flip.cardId));
   const move = out.gate.moves[0];
   if (move) {
     const to = move.to[0];

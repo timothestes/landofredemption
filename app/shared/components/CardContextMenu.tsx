@@ -72,10 +72,15 @@ interface CardContextMenuProps {
   cardImageUrl?: string;
   /** A "Learn to play" lesson: only these items work ('bottom-of-deck' is
    *  "Bottom of Deck", 'negated' is "Negated", 'ability' is the card's own
-   *  ability from the CARD_ABILITIES registry), each outlined. Every other
+   *  ability from the CARD_ABILITIES registry, 'search-reserve' is the
+   *  lesson-only "Search Reserve"), each outlined. Every other
    *  item is dimmed and does nothing; the touch sheet's header (read the
    *  card, close) still works. Left out in every real game. */
   lessonItems?: readonly string[];
+  /** A lesson's "Search Reserve" (lesson 7's Storehouse): opens the local
+   *  player's Reserve window. Shown only when `lessonItems` has
+   *  'search-reserve', so never in a real game. */
+  onSearchReserve?: () => void;
   /** Ability types this table cannot carry out, left out of the menu (indexes
    *  still line up with the dispatch path). Goldfish has no opponent deck, so
    *  it hides `search_opponent_deck`. */
@@ -93,7 +98,7 @@ const LESSON_MENU_CSS = `
   box-shadow: inset 0 0 0 2px var(--gf-accent), 0 0 10px rgba(var(--gf-accent-rgb), 0.45) !important;
 }`;
 
-export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, hiddenAbilityTypes }: CardContextMenuProps) {
+export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, onSearchReserve, hiddenAbilityTypes }: CardContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; ready: boolean }>({ left: x, top: y, ready: false });
   // Touch renders this menu as a bottom sheet (globals.css [data-context-menu]).
@@ -446,6 +451,22 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
             ×
           </button>
         </div>
+      )}
+
+      {/* A lesson's "Search Reserve" (lesson 7's Storehouse). Never in a real game. */}
+      {lessonItem('search-reserve') && onSearchReserve && (
+        <>
+          <button
+            data-lesson-item="search-reserve"
+            style={itemStyle}
+            onClick={() => doAction(onSearchReserve)}
+            onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+          >
+            Search Reserve
+          </button>
+          <div style={separatorStyle} />
+        </>
       )}
 
       {/* Card abilities from CARD_ABILITIES registry. Either player may fire an
@@ -843,6 +864,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
 
       <button
         style={itemStyle}
+        data-lesson-item={lessonItem('flip')}
         onClick={() => doAction(() => actions.flipCard(card.instanceId))}
         onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
         onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}

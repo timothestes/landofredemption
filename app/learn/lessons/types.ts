@@ -12,6 +12,7 @@ export type LessonZone =
   | 'territory'
   | 'battle'
   | 'discard'
+  | 'reserve'
   | 'land-of-bondage'
   | 'land-of-redemption';
 
@@ -49,7 +50,7 @@ export type LessonControl =
 // Cards
 // ---------------------------------------------------------------------------
 
-export type LessonCardType = 'Hero' | 'Evil Character' | 'GE' | 'EE' | 'Dominant' | 'Lost Soul';
+export type LessonCardType = 'Hero' | 'Evil Character' | 'GE' | 'EE' | 'Dominant' | 'Lost Soul' | 'Artifact' | 'Fortress';
 
 export interface LessonCard {
   /** File key: the image is `/learn/cards/<key>.jpg`. */
@@ -170,6 +171,15 @@ export interface Bubble {
    * card it does not point at, so the learner can read the card Tim means.
    */
   preview?: CardRef;
+  /**
+   * Where Tim sits for this line, when it is not simply beside what he points
+   * at. Absent: beside it, as always. `battle`: at the battle zone, for a line
+   * that asks for a Hero to be put into battle. He sits in the zone's other
+   * half (empty until someone blocks) or just under the zone, never over the
+   * half the Hero goes into, and never up on the opponent's side of the table
+   * (Tim, 12/09: "why is baboony all the way up here for battle?").
+   */
+  place?: 'battle';
 }
 
 /** Owner-local table coordinates, 0 to 1, as the server stores them. */
@@ -188,13 +198,18 @@ export type Expectation =
   | { type: 'cardInZone'; card: CardRef; zone: LessonZone; seat: Seat }
   /** The card is in battle, fighting on `side`'s half. */
   | { type: 'cardInBattle'; card: CardRef; side: Seat }
-  | { type: 'phase'; phase: Phase }
+  /** The table is at `phase` or after it. With `only`, a lesson where the
+   *  learner runs their phases opens `phase` alone on the bar, not the ones
+   *  after it; the step is met just the same once the table is past it. */
+  | { type: 'phase'; phase: Phase; only?: true }
   | { type: 'turn'; seat: Seat }
   | { type: 'battle'; state: 'none' | 'active' | 'awaiting-soul' }
   /** `seat` has exactly `count` souls in its Land of Redemption. */
   | { type: 'souls'; seat: Seat; count: number }
   /** The card carries this note (compared trimmed, ignoring case). */
   | { type: 'note'; card: CardRef; text: string }
+  /** The card lies face down (`down: true`) or face up (`down: false`). A card the table gives no flag reads as face up. */
+  | { type: 'faceDown'; card: CardRef; down: boolean }
   /** Any one of these is enough: a step where the learner chooses between cards. */
   | { type: 'anyOf'; of: Expectation[] }
   /** Every one of these holds. */
@@ -237,9 +252,11 @@ export interface AllowedMove {
  * card's own ability, the item its entry in lib/cards/cardAbilities.ts puts in
  * the menu; so far only one that discards from the top of a deck (`discards`).
  * `rescue`: the Rescue item of a Lost Soul in the other seat's Land of
- * Bondage; the soul goes to the learner's Land of Redemption.
+ * Bondage; the soul goes to the learner's Land of Redemption. `flip`: "Turn
+ * Face-Up" or "Turn Face-Down", which turns the card over (the table's flip
+ * toggles, so a step expects the state it wants with `faceDown`).
  */
-export type LessonMenuItem = 'bottom-of-deck' | 'negated' | 'ability' | 'rescue';
+export type LessonMenuItem = 'bottom-of-deck' | 'negated' | 'ability' | 'rescue' | 'flip';
 
 /** One card whose menu the learner may open, where it is, and the item they may choose there. */
 export interface AllowedMenuItem {
@@ -319,6 +336,12 @@ export type OpponentAction =
    * goes home to a territory keeps it until the script clears it.
    */
   | { type: 'setNote'; card: CardRef; text: string }
+  /**
+   * Turns a card face down (`faceDown: true`) or face up. It names the state
+   * wanted, not a toggle: a card already in that state is left alone, so the
+   * flip is never sent twice. Either seat's card.
+   */
+  | { type: 'flip'; card: CardRef; faceDown: boolean }
   /**
    * Puts a weapon on a warrior of the same seat, the way the table attaches
    * one: the weapon tucks in behind the warrior and goes where he goes (into
@@ -475,6 +498,18 @@ export interface DoStep extends StepBase {
   /** Two or three short lines for when the learner tries something else. */
   notThatOne: string[];
   /**
+   * A line of its own for a refused phase move, in place of the lesson's
+   * `phaseRefusals` line, for any refusal but "not now". In a lesson where the
+   * learner runs their phases, a step that expects no phase and has this line
+   * opens none, so a move ahead is refused as a skip.
+   */
+  phaseRefusal?: string;
+  /**
+   * The card the `notThatOne` and `phaseRefusal` lines show in the preview, in
+   * place of the step's own (for refusals that name a card its line doesn't).
+   */
+  refusalPreview?: CardRef;
+  /**
    * A line of its own for one wrong card: said, in place of the next "not
    * that one" line, when the card the learner tried to pick up is this one.
    * For a card that is a fair thing to try, and wants its own answer.
@@ -538,6 +573,11 @@ export interface LessonSeat {
   deck: LessonCard[];
   /** Cards drawn into the opening hand. Lost Souls on the way do not count. */
   handSize: number;
+  /**
+   * Cards dealt into the seat's Reserve. Never drawn; a step moves them out.
+   * Names are unique across the deck and the Reserve together.
+   */
+  reserve?: LessonCard[];
 }
 
 export interface Lesson {
@@ -577,6 +617,14 @@ export interface Lesson {
    * in the battle zone, and otherwise the step's own "not that one" lines are.
    */
   phaseRefusals?: { back: string; skip: string; notNow: string };
+  /**
+   * The name of a card of the learner's whose menu, while it is in their
+   * territory, has "Search Reserve": it opens their Reserve window, as a press
+   * on the pile does, on every step (lesson 7's Storehouse: Tim, 12/09). Only
+   * in a lesson that deals the learner a Reserve. Not a card ability: real
+   * cards share the name, so nothing goes in the CARD_ABILITIES registry.
+   */
+  reserveSearchCard?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -611,6 +659,8 @@ export interface TableCard {
    * '' for none. Left out by a table that has no attachments.
    */
   attachedTo?: string;
+  /** The card lies face down. Absent means face up. */
+  isFlipped?: boolean;
 }
 
 /**

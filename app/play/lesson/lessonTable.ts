@@ -27,6 +27,8 @@ export interface LessonTableCard {
   originPosY: number | null;
   /** The id of the card this one is attached to (a weapon on its warrior), or '' for none. */
   attachedTo: string;
+  /** The card lies face down. */
+  isFlipped: boolean;
 }
 
 /** A request row: an ask for Action Priority, or to look through a deck. */
@@ -68,6 +70,8 @@ interface CardRowLike {
   originPosY?: string;
   /** 0n when the card is attached to nothing. */
   equippedToInstanceId?: bigint;
+  /** True when the card lies face down. */
+  isFlipped?: boolean;
 }
 
 interface TableStateLike {
@@ -120,6 +124,7 @@ export function readLessonTable(state: TableStateLike, battleCardRelW = 0): Less
           originPosX: toPos(row.originPosX ?? ''),
           originPosY: toPos(row.originPosY ?? ''),
           attachedTo: row.equippedToInstanceId ? String(row.equippedToInstanceId) : '',
+          isFlipped: row.isFlipped === true,
         });
       }
     }

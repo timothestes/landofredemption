@@ -2107,12 +2107,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     execute: () => void,
   ): boolean => {
     if (!isMyFirstTurn || !hasOpponent) return false;
+    // In a lesson the gate answers a move out of the Reserve, not this prompt.
+    if (lessonGate) return false;
     // An Exchange with Reserve was already confirmed up front.
     if (exchangeStateRef.current?.targetZone === 'reserve') return false;
     if (fromZone !== 'reserve' || toZone === 'reserve') return false;
     setPendingReserveMove({ kind: 'single', execute });
     return true;
-  }, [isMyFirstTurn, hasOpponent]);
+  }, [isMyFirstTurn, hasOpponent, lessonGate]);
 
   /**
    * Check if a batch move contains any cards leaving the reserve on Turn 1.
@@ -2124,6 +2126,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     execute: () => void,
   ): boolean => {
     if (!isMyFirstTurn || !hasOpponent) return false;
+    if (lessonGate) return false;
     if (exchangeStateRef.current?.targetZone === 'reserve') return false;
     if (toZone === 'reserve') return false;
     const anyFromReserve = cardIds.some(id => {
@@ -2133,7 +2136,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     if (!anyFromReserve) return false;
     setPendingReserveMove({ kind: 'batch', execute });
     return true;
-  }, [isMyFirstTurn, hasOpponent, findMyCardById]);
+  }, [isMyFirstTurn, hasOpponent, findMyCardById, lessonGate]);
 
   // Equip to <card> for a window an equip ability opened — offered only while
   // that card can carry a weapon: your warrior, in territory or battle, with
@@ -2794,11 +2797,24 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         const execute = () => gameState.moveCard(BigInt(id), String(toZone), undefined, posX?.toString(), posY?.toString());
         if (checkReserveProtection(fromZone, String(toZone), execute)) return;
         execute();
+        // A lesson's open Reserve: a card the step takes out of it by Move to...
+        // (how a phone takes one) closes the window, as a drag out of it does.
+        const gate = lessonGateRef.current;
+        if (gate?.reserveOpen && fromZone === 'reserve' && gateAllowsMove(gate, String(id), String(toZone), lessonMySeat)) {
+          setBrowseMyZone(null);
+        }
       },
       moveCardsBatch: (ids, toZone) => {
+        const fromReserve = ids.filter((id) => findMyCardById(String(id))?.zone === 'reserve');
         const execute = () => gameState.moveCardsBatch(JSON.stringify(ids), String(toZone));
         if (checkReserveBatchProtection(ids.map(String), String(toZone), execute)) return;
         execute();
+        // The same for a batch the lesson's gate accepts: one card out of its Reserve.
+        const gate = lessonGateRef.current;
+        if (gate?.reserveOpen && fromReserve.length === 1
+          && ids.every((id) => gateAllowsMove(gate, String(id), String(toZone), lessonMySeat))) {
+          setBrowseMyZone(null);
+        }
       },
       moveCardToTopOfDeck: (id) => {
         if (undoStack) {
@@ -2904,7 +2920,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       logDeckSearchNoShuffle: ({ topCount, bottomCount }) =>
         gameState.logDeckSearchNoShuffle(topCount, bottomCount),
     },
-  }), [myCards, counters, gameState, findMyCardById, checkReserveProtection, checkReserveBatchProtection, undoStack, forgeResolver]);
+  }), [myCards, counters, gameState, findMyCardById, checkReserveProtection, checkReserveBatchProtection, undoStack, forgeResolver, lessonMySeat]);
 
   // ---- ModalGameProvider value for opponent deck modals (peek/search operate on opponent cards) ----
   const opponentModalGameValue = useMemo<ModalGameContextValue>(() => ({
@@ -3020,7 +3036,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     : multiCardContextMenu ? { kind: 'menu', detail: 'multi-card-menu' }
     : deckMenu ? { kind: 'menu', zone: 'deck', seat: lessonSeatOfOwner('my'), detail: 'deck-menu' }
     : opponentDeckMenu ? { kind: 'menu', zone: 'deck', seat: lessonSeatOfOwner('opponent'), detail: 'deck-menu' }
-    : browseMyZone ? { kind: 'zone', zone: browseMyZone, seat: lessonSeatOfOwner('my') }
+    // In a lesson that deals the learner a Reserve (lessonGate.reserveOpen,
+    // from the lesson's data) their own Reserve window is open to them: it is
+    // where a step takes a card from. What they may move out of it is the
+    // gate's to say. In any other lesson it is refused like every pile window.
+    : browseMyZone && !(browseMyZone === 'reserve' && lessonGate.reserveOpen) ? { kind: 'zone', zone: browseMyZone, seat: lessonSeatOfOwner('my') }
     : browseOpponentZone ? { kind: 'zone', zone: browseOpponentZone, seat: lessonSeatOfOwner('opponent') }
     : handMenu ? { kind: 'menu', zone: 'hand', seat: lessonSeatOfOwner('my'), detail: 'zone-menu' }
     : opponentHandMenu ? { kind: 'menu', zone: 'hand', seat: lessonSeatOfOwner('opponent'), detail: 'zone-menu' }
@@ -5263,7 +5283,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       }
 
       // Turn 1 reserve protection — check before executing the move
-      if (sourceZone === 'reserve' && targetZone !== 'reserve' && isMyFirstTurn && hasOpponent) {
+      // (Not in a lesson: the gate answers a move out of the Reserve.)
+      if (sourceZone === 'reserve' && targetZone !== 'reserve' && isMyFirstTurn && hasOpponent && !lessonGateRef.current) {
         const executeDragMove = () => {
           // Re-execute the move logic without protection check
           if (isGroupDrag) {
@@ -5938,6 +5959,21 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         if (!rect || rect.width <= 0 || rect.height <= 0) return null;
         const topLeft = virtualToScreen(rect.x, rect.y, g.scale, g.offsetX, g.offsetY);
         const bottomRight = virtualToScreen(rect.x + rect.width, rect.y + rect.height, g.scale, g.offsetX, g.offsetY);
+        return {
+          x: origin.x + topLeft.x,
+          y: origin.y + topLeft.y,
+          width: bottomRight.x - topLeft.x,
+          height: bottomRight.y - topLeft.y,
+        };
+      },
+      getPileCardRect: (zone, seat): LessonRect | null => {
+        const g = lessonGeometryRef.current;
+        const origin = stageOrigin();
+        // The box each pile's card was last drawn in (the mill animation's too).
+        const box = millPileBoxRef.current[`${seat === g.mySeat ? 'my' : 'opp'}-${zone}`];
+        if (!origin || !box || box.w <= 0 || box.h <= 0) return null;
+        const topLeft = virtualToScreen(box.x, box.y, g.scale, g.offsetX, g.offsetY);
+        const bottomRight = virtualToScreen(box.x + box.w, box.y + box.h, g.scale, g.offsetX, g.offsetY);
         return {
           x: origin.x + topLeft.x,
           y: origin.y + topLeft.y,
@@ -11045,6 +11081,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           onClose={() => setContextMenu(null)}
           // Lesson gate: only the items the gate names for this card work.
           lessonItems={lessonGate ? gateMenuItems(lessonGate, contextMenu.card.instanceId) : undefined}
+          // A lesson's "Search Reserve" (lesson 7's Storehouse): the same window a
+          // click on the Reserve pile opens. Undefined outside a lesson.
+          onSearchReserve={lessonGate?.reserveOpen ? () => setBrowseMyZone('reserve') : undefined}
           onExchange={(cardIds) => {
             setContextMenu(null);
             setExchangeState({ cardIds, targetZone: isSharedSoul ? 'soul-deck' : 'deck' });

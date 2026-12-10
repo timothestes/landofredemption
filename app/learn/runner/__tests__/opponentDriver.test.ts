@@ -30,6 +30,7 @@ function recorder(reject?: keyof LessonReducers) {
     moveCardToTopOfDeck: make('moveCardToTopOfDeck'),
     moveCardToBottomOfDeck: make('moveCardToBottomOfDeck'),
     setNote: make('setNote'),
+    flipCard: make('flipCard'),
     attachCard: make('attachCard'),
     spawnLostSoul: make('spawnLostSoul'),
     requestPriority: make('requestPriority'),
@@ -108,6 +109,10 @@ describe('opponent driver: one action, the reducer calls it becomes', () => {
   it('writes a note on a card, and clears it', async () => {
     expect(await callsFor({ type: 'setNote', cardId: '7', text: 'Negated' })).toEqual([['setNote', '7', 'Negated']]);
     expect(await callsFor({ type: 'setNote', cardId: '7', text: '' })).toEqual([['setNote', '7', '']]);
+  });
+
+  it('turns a card over with the one flip call', async () => {
+    expect(await callsFor({ type: 'flip', cardId: '7', faceDown: false })).toEqual([['flipCard', '7']]);
   });
 
   it('puts a weapon on a warrior: the weapon first, then the warrior', async () => {

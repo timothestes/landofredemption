@@ -54,7 +54,7 @@ describe('the teaching cards', () => {
 
   it('have types the table understands', () => {
     for (const c of cards) {
-      expect(['Hero', 'Evil Character', 'GE', 'EE', 'Dominant', 'Lost Soul'], c.name).toContain(c.type);
+      expect(['Hero', 'Evil Character', 'GE', 'EE', 'Dominant', 'Lost Soul', 'Artifact', 'Fortress'], c.name).toContain(c.type);
       expect(['Good', 'Evil', 'Neutral'], c.name).toContain(c.alignment);
     }
   });

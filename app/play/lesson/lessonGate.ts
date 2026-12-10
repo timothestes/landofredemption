@@ -73,13 +73,14 @@ export interface LessonGate {
   controls: readonly string[];
   /** Cards whose menu (right-click, or press and hold on touch) may be
    *  opened, and the items that work in it ('bottom-of-deck', 'negated',
-   *  'ability', 'rescue'); every other item is shown dimmed and does nothing. A menu on
+   *  'ability', 'rescue', 'flip'); every other item is shown dimmed and does nothing. A menu on
    *  any other card is closed again. An item's effect still has to pass the
    *  gate: a 'bottom-of-deck' item comes with a move to the deck in `moves`, a
    *  'negated' one with its note in `notes`, and an 'ability' one with the
    *  moves the ability makes. A 'rescue' one needs no move: the step's own
    *  move to the Land of Redemption is what tells the stray-card repair the
-   *  soul belongs there. Absent: no menus. */
+   *  soul belongs there. A 'flip' one needs nothing else: its `flipCard` call
+   *  passes for that card alone. Absent: no menus. */
   menus?: readonly { cardId: string; items: readonly string[] }[];
   /** Notes the learner may write on a card (compared trimmed, ignoring
    *  case). Absent: none. */
@@ -104,6 +105,10 @@ export interface LessonGate {
    *  read. Absent: `setPhase` follows the 'phase-bar' control, and a refusal
    *  is 'phase-back' (behind the current one) or 'phase-not-now'. */
   phases?: readonly string[];
+  /** The lesson deals the learner a Reserve: their own Reserve window may be
+   *  opened on any step. Absent: it is a refused surface like every other pile
+   *  window. Read from the lesson's data, never from the live table. */
+  reserveOpen?: true;
   /** Called once per refused attempt, so the tutor can say "not that one". */
   onDenied?: (what: LessonDenied) => void;
 }
@@ -282,6 +287,11 @@ export function judgeGatedCall(
         const verdict = judgeMove(gate, view, id, String(args[1]), String(args[3] ?? ''));
         if (!verdict.allowed) return verdict;
       }
+      // One card leaves the Reserve at a time: a search takes one card, even
+      // where the step allows either of two. Refused as the second, so that
+      // card's own refusal answers.
+      const fromReserve = ids.filter((id) => view.findCard(id)?.zone === 'reserve');
+      if (fromReserve.length > 1) return { allowed: false, denied: { kind: 'card', cardId: fromReserve[1] } };
       return ALLOW;
     }
 
@@ -316,6 +326,14 @@ export function judgeGatedCall(
       const text = String(args[1] ?? '');
       if ((gate.notes ?? []).some((n) => n.cardId === cardId && sameNote(n.text, text))) return ALLOW;
       return { allowed: false, denied: { kind: 'menu', cardId, detail: 'note' } };
+    }
+
+    case 'flipCard': {
+      // (cardInstanceId): the card menu's Turn Face-Up / Turn Face-Down, on a
+      // card whose menu the step opened for it; any other card is refused as
+      // that card, so a step's "not this card" line can answer.
+      const cardId = String(args[0]);
+      return gateMenuItems(gate, cardId).includes('flip') ? ALLOW : { allowed: false, denied: { kind: 'card', cardId } };
     }
 
     case 'requestLessonPriority': {

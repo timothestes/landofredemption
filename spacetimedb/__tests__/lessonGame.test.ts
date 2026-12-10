@@ -3,6 +3,7 @@ import {
   LESSON_DECK_MAX_BYTES,
   LESSON_DECK_MAX_CARDS,
   LESSON_ID_MAX_CHARS,
+  landsFaceDownInLesson,
   lessonGamesOwnedBy,
   lessonInputError,
   lessonPriorityError,
@@ -180,4 +181,17 @@ describe('lessonPriorityError (request_lesson_priority checks)', () => {
     expect(lessonPriorityError({ ...ok, requesterOwnedBySender: false })).toBe('Not your seat'));
   it('refuses a second pending request from the same seat', () =>
     expect(lessonPriorityError({ ...ok, hasPending: true })).toBe('You already have a pending search request'));
+});
+
+describe('landsFaceDownInLesson', () => {
+  it('is true for an Artifact played from hand to territory', () =>
+    expect(landsFaceDownInLesson('Artifact', 'hand', 'territory')).toBe(true));
+  it('is false for any other card type', () => {
+    expect(landsFaceDownInLesson('Fortress', 'hand', 'territory')).toBe(false);
+    expect(landsFaceDownInLesson('Hero', 'hand', 'territory')).toBe(false);
+  });
+  it('is false for an Artifact leaving any other zone', () =>
+    expect(landsFaceDownInLesson('Artifact', 'reserve', 'territory')).toBe(false));
+  it('is false for an Artifact going anywhere else', () =>
+    expect(landsFaceDownInLesson('Artifact', 'hand', 'discard')).toBe(false));
 });

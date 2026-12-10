@@ -44,6 +44,8 @@ export interface LessonReducers {
   moveCardToBottomOfDeck(cardId: string): Promise<unknown>;
   /** Writes the note on a card; '' clears it. */
   setNote(cardId: string, text: string): Promise<unknown>;
+  /** Turns a card over (flip_card): a toggle, for whichever card it is given. */
+  flipCard(cardId: string): Promise<unknown>;
   /** Attaches a weapon to a warrior of the same seat, in the zone the warrior is in. */
   attachCard(weaponId: string, warriorId: string): Promise<unknown>;
   /** Makes one Lost Soul token in that seat's Land of Bondage (spawn_lost_soul, testament NT). */
@@ -70,6 +72,8 @@ export type DriverAction =
   /** Acting out an ability: the card goes to `toZone` on `toSeat`'s side (null: it stays its owner's). */
   | { type: 'moveCard'; cardId: string; toZone: string; toSeat: Seat | null; at?: TablePos }
   | { type: 'setNote'; cardId: string; text: string }
+  /** A card that is not yet in the wanted state is turned over, once. */
+  | { type: 'flip'; cardId: string; faceDown: boolean }
   /** A weapon goes on a warrior of the same seat and stays with him. */
   | { type: 'equip'; weaponId: string; warriorId: string }
   /** Cards leave `seat`'s deck for its hand or its discard pile (a draw, or a discard from the deck). */
@@ -170,6 +174,9 @@ export function planAction(action: DriverAction): ReducerCall[] {
     }
     case 'setNote':
       return [call('setNote', action.cardId, action.text)];
+    case 'flip':
+      // The reducer toggles; the runner only sends this for a card not yet in the wanted state.
+      return [call('flipCard', action.cardId)];
     case 'equip':
       return [call('attachCard', action.weaponId, action.warriorId)];
     case 'fromDeck':

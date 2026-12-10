@@ -36,6 +36,12 @@ const WIDE_PX = 500;
 const NARROW_PX = 400;
 /** Further than this from what he points at, the wide box has "no room near". */
 const FAR_PX = 260;
+/**
+ * On a phone, the widest box at a line's own place (Bubble.place): its line
+ * goes onto two rows, beside a head as tall as they are, so the box fits
+ * between the cards in the learner's territory and not only across them.
+ */
+const PLACED_PHONE_PX = 300;
 
 /** How far apart two boxes are. 0 when they touch or overlap. */
 function gapTo(a: Rect, b: Rect): number {
@@ -405,6 +411,14 @@ export interface TutorBubbleProps {
   zIndex?: number;
   margin?: number;
   clearance?: number;
+  /**
+   * A line's own place for him (Bubble.place): `within`, the page rect the box
+   * must be inside (within `bounds`), and `firm`, what it keeps off as firmly
+   * as its target (see placeTutorBubble). The box is narrower there: on a
+   * desktop the narrow box from the start, on a phone a line of two rows (see
+   * PLACED_PHONE_PX). Left out, he sits anywhere in `bounds`, as always.
+   */
+  place?: { within: Rect; firm: Rect[] } | null;
 }
 
 /**
@@ -468,6 +482,7 @@ export default function TutorBubble({
   zIndex = TUTOR_BUBBLE_Z,
   margin,
   clearance,
+  place = null,
 }: TutorBubbleProps) {
   const reducedMotion = usePrefersReducedMotion();
   const isTouch = useInputMode() === 'touch';
@@ -532,8 +547,8 @@ export default function TutorBubble({
   /** Which width this line's box has settled on, if it has (see below, where `far` is worked out). */
   const [shaped, setShaped] = useState<{ line: string; shape: 'narrow' | 'wide' } | null>(null);
   const shape = shaped?.line === line ? shaped.shape : 'untried';
-  const narrow = !compact && shape === 'narrow';
-  const occasion =[line, size?.width, size?.height, targetRect ? 'target' : '', ways?.length ? 'lanes' : ''].join('\n');
+  const narrow = !compact && (place !== null || shape === 'narrow');
+  const occasion =[line, size?.width, size?.height, targetRect ? 'target' : '', ways?.length ? 'lanes' : '', place ? 'place' : ''].join('\n');
   const placement = useMemo(
     () => {
       const placed = placedRef.current;
@@ -552,10 +567,11 @@ export default function TutorBubble({
             timSide: compact ? 'left' : 'near',
             previous: placed,
             held: same ? placed.under : null,
+            ...(place ? { within: place.within, firm: place.firm } : {}),
           })
         : null;
     },
-    [size, area, targetRect, avoidRects, ways, margin, clearance, timWidth, compact, line, occasion, frozen],
+    [size, area, targetRect, avoidRects, ways, margin, clearance, timWidth, compact, line, occasion, frozen, place],
   );
   const visible = placement !== null;
 
@@ -573,7 +589,7 @@ export default function TutorBubble({
   useLayoutEffect(() => {
     const el = ref.current;
     // Only once the box has been measured at the width it is drawn at.
-    if (compact || frozen || !el || !size || size.width !== boxWidth || size.height !== el.offsetHeight) return;
+    if (place || compact || frozen || !el || !size || size.width !== boxWidth || size.height !== el.offsetHeight) return;
     if (shape === 'untried' && far) setShaped({ line, shape: 'narrow' });
     else if (shape === 'narrow' && far) setShaped({ line, shape: 'wide' });
   });
@@ -801,7 +817,7 @@ export default function TutorBubble({
         // from line to line and only the balloon changes size. On a phone the
         // table has little room: a short line gets a short box.
         width: compact ? 'max-content' : `min(${narrow ? NARROW_PX : WIDE_PX}px, calc(100vw - 24px))`,
-        maxWidth: `min(${narrow ? NARROW_PX : WIDE_PX}px, calc(100vw - 24px))`,
+        maxWidth: `min(${compact && place ? PLACED_PHONE_PX : narrow ? NARROW_PX : WIDE_PX}px, calc(100vw - 24px))`,
         // The table shows around him and the balloon, and can be used there.
         pointerEvents: 'none',
         opacity: faded ? FADED_OPACITY : 1,

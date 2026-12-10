@@ -31,6 +31,7 @@
 
 import { battleSideOf, sideTotals, type BattleCardLike, type BattleSeat } from '@/app/play/lib/battleMath';
 import { positiveLeaves } from './expectations';
+import { seatCards } from './seatCards';
 import { nextStepIndex, stepApplies, stepBefore } from './stepOrder';
 import type {
   AllowedMove,
@@ -238,6 +239,8 @@ export interface TutorLine {
   hint: 'card-menu' | 'game-actions' | null;
   /** `false` when the table stays bright round the ring while this line is read (Bubble.dim); absent otherwise. */
   dim?: false;
+  /** Where Tim sits for the line (Bubble.place); absent: beside what he points at. */
+  place?: 'battle';
 }
 
 export type ResolvedTarget =
@@ -375,7 +378,7 @@ function isBattleWinning(seat: Seat, table: TableSnapshot, lesson: Lesson): bool
   if (table.battleState !== 'active') return false;
   const inBattle = table.cards.filter((c) => c.zone === 'battle');
   const likes: BattleCardLike[] = inBattle.map((c) => {
-    const def = lesson.seats[c.homeSeat].deck.find((d) => d.name === c.name);
+    const def = seatCards(lesson.seats[c.homeSeat]).find((d) => d.name === c.name);
     return {
       ownerSeat: String(c.ownerSeat) as BattleSeat,
       dbX: c.posX ?? 0,
@@ -424,6 +427,10 @@ export function isMet(expectation: Expectation, table: TableSnapshot, cards: Car
     case 'note': {
       const c = cards.get(refKey(expectation.card.seat, expectation.card.name));
       return !!c && c.note.trim().toLowerCase() === expectation.text.trim().toLowerCase();
+    }
+    case 'faceDown': {
+      const c = cards.get(refKey(expectation.card.seat, expectation.card.name));
+      return !!c && !!c.isFlipped === expectation.down;
     }
     case 'anyOf':
       return expectation.of.some((e) => isMet(e, table, cards, lesson));
@@ -484,6 +491,7 @@ function tutorLine(bubble: Bubble, showNext: boolean): TutorLine {
     preview,
     hint: bubble.hint ?? null,
     ...(bubble.dim === false ? { dim: false as const } : {}),
+    ...(bubble.place ? { place: bubble.place } : {}),
   };
 }
 
@@ -740,7 +748,7 @@ function strayCardRepairs(baseline: Baseline, table: TableSnapshot, allowed: All
 
 /** Whether a card is a Hero or an Evil Character: one that stands in the row, not one played on another. */
 function isCharacter(lesson: Lesson, card: TableCard): boolean {
-  const type = lesson.seats[card.homeSeat].deck.find((d) => d.name === card.name)?.type;
+  const type = seatCards(lesson.seats[card.homeSeat]).find((d) => d.name === card.name)?.type;
   return type === 'Hero' || type === 'Evil Character';
 }
 
@@ -876,6 +884,11 @@ function resolveAction(lesson: Lesson, action: OpponentAction, table: TableSnaps
       const cardId = id(action.card);
       return cardId ? { type: 'setNote', cardId, text: action.text } : null;
     }
+    case 'flip': {
+      // The reducer toggles: only a card that is not yet in the wanted state.
+      const c = card(action.card);
+      return c && !!c.isFlipped !== action.faceDown ? { type: 'flip', cardId: c.id, faceDown: action.faceDown } : null;
+    }
     case 'equip': {
       const weaponId = id(action.weapon);
       const warriorId = id(action.on);
@@ -968,6 +981,10 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
     case 'setNote':
       // The table trims a note before it stores it.
       return cards.get(refKey(action.card.seat, action.card.name))?.note === action.text.trim();
+    case 'flip': {
+      const c = cards.get(refKey(action.card.seat, action.card.name));
+      return !!c && !!c.isFlipped === action.faceDown;
+    }
     case 'equip': {
       const weapon = cards.get(refKey(action.weapon.seat, action.weapon.name));
       const warrior = cards.get(refKey(action.on.seat, action.on.name));
@@ -1077,8 +1094,12 @@ function buildGate(lesson: Lesson, step: DoStep, cards: CardIndex): LessonGate {
   if (search) gate.search = search;
   // The phase the step expects, and any after it up to Battle: the learner
   // may jump straight to Battle (Tim, 12/03). Discard waits for the battle.
+  // `only` opens that phase alone. A step with a refusal line of its own and
+  // no phase to expect opens none: a move ahead is then refused as a skip,
+  // which that line answers (without it, as "not now", which it does not).
   const phase = step.expect.find((e) => e.type === 'phase');
-  if (lesson.learnerRunsPhases && phase?.type === 'phase') gate.phases = phasesFrom(phase.phase);
+  if (lesson.learnerRunsPhases && phase?.type === 'phase') gate.phases = phase.only ? [phase.phase] : phasesFrom(phase.phase);
+  else if (lesson.learnerRunsPhases && step.phaseRefusal) gate.phases = [];
   if (step.allow.souls) {
     gate.souls = step.allow.souls.flatMap((ref) => {
       const c = cards.get(refKey(ref.seat, ref.name));
@@ -1140,6 +1161,11 @@ function nextPhaseLabel(phase: string): string {
 function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table: TableSnapshot, cards: CardIndex): Bubble {
   const { missCount, missCardId, missReason } = progress;
   if (missCount === 0) return step.bubble;
+  // A step's own refusal line answers any refused phase move but "not now".
+  const refusalPreview = step.refusalPreview ?? step.bubble.preview;
+  if (step.phaseRefusal && missReason && missReason !== 'phase-not-now') {
+    return { text: step.phaseRefusal, mood: 'question', pointAt: step.bubble.pointAt, preview: refusalPreview, hint: step.bubble.hint, ...placeOf(step.bubble) };
+  }
   // A refused phase move has a line for its reason. "Not now" is the battle
   // still to finish, so it is said only with a card in the battle zone (the
   // table's battleState is 'active' for the whole Battle Phase); without one,
@@ -1148,7 +1174,7 @@ function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table:
   const refusal = missReason === 'phase-back' ? 'back' : missReason === 'phase-skip' ? 'skip' : missReason && battleOn ? 'notNow' : null;
   if (refusal && lesson.phaseRefusals) {
     const text = lesson.phaseRefusals[refusal].replace('{next}', nextPhaseLabel(table.phase));
-    return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint };
+    return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint, ...placeOf(step.bubble) };
   }
   // The card that was tried may have a line of its own.
   const own = missCardId === undefined
@@ -1156,7 +1182,15 @@ function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table:
     : (step.notThisCard ?? []).find((n) => cards.get(refKey(n.card.seat, n.card.name))?.id === missCardId);
   if (!own && step.notThatOne.length === 0) return step.bubble;
   const text = own ? own.line : step.notThatOne[(missCount - 1) % step.notThatOne.length];
-  return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: own?.preview ?? step.bubble.preview, hint: step.bubble.hint };
+  return {
+    text, mood: 'question', pointAt: step.bubble.pointAt, preview: own ? (own.preview ?? step.bubble.preview) : refusalPreview, hint: step.bubble.hint,
+    ...placeOf(step.bubble),
+  };
+}
+
+/** A refusal is said where the step's own line is (Bubble.place). */
+function placeOf(bubble: Bubble): Pick<Bubble, 'place'> {
+  return bubble.place ? { place: bubble.place } : {};
 }
 
 function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot): Evaluation {
@@ -1186,7 +1220,7 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
     });
   }
 
-  const dealt = lesson.seats.every((s, seat) => s.deck.every((c) => cards.has(refKey(seat as Seat, c.name))));
+  const dealt = lesson.seats.every((s, seat) => seatCards(s).every((c) => cards.has(refKey(seat as Seat, c.name))));
   if (!dealt) return settled({ status: 'loading' });
 
   const step = lesson.steps[progress.stepIndex];

@@ -207,11 +207,28 @@ export const THE_ARK_IS_TAKEN = card(N.THE_ARK_IS_TAKEN);
 export const JONATHANS_ARROWS = card(N.JONATHANS_ARROWS);
 export const SLING = card(N.SLING);
 
+// --- Added for the seventh lesson: Fortresses, Artifacts and the Reserve ------
+
+// The learner's Fortress and two Artifacts.
+export const STOREHOUSE = card(N.STOREHOUSE);
+export const ARK_OF_THE_COVENANT = card(N.ARK_OF_THE_COVENANT);
+export const WOOL_FLEECE = card(N.WOOL_FLEECE);
+// The learner's Reserve: the Staff bounces and goes back to the Reserve; Five
+// Smooth Stones (above) discards for good. Both are Warrior class, not Weapon.
+export const DAVIDS_STAFF = card(N.DAVIDS_STAFF);
+// The opponent's Fortress and Artifact.
+export const PHILISTINE_OUTPOST = card(N.PHILISTINE_OUTPOST);
+export const ALTAR_OF_DAGON = card(N.ALTAR_OF_DAGON);
+// Two new purple enhancements: draws 1 if the opponent has hand advantage
+// (3/3); activates an Artifact (1/1). Neither has the Weapon class.
+export const HAND_ADVANTAGE_ENHANCEMENT = card(N.HAND_ADVANTAGE_ENHANCEMENT);
+export const ACTIVATE_ARTIFACT_ENHANCEMENT = card(N.ACTIVATE_ARTIFACT_ENHANCEMENT);
+
 /** Every teaching card in the generated file, whichever lessons use it, once each. One image per entry. */
 export const ALL_LESSON_CARDS: LessonCard[] = [...BY_KEY.values()];
 
 /** One teaching card as an entry of the deck JSON the game server deals from. */
-export function toDeckCard(c: LessonCard): LessonDeckCard {
+export function toDeckCard(c: LessonCard, isReserve = false): LessonDeckCard {
   return {
     cardName: c.name,
     cardSet: c.cardSet,
@@ -224,14 +241,15 @@ export function toDeckCard(c: LessonCard): LessonDeckCard {
     identifier: c.identifier,
     reference: c.reference,
     specialAbility: c.ability,
-    isReserve: false,
+    isReserve,
   };
 }
 
 /**
  * A seat's deck as the JSON string `create_lesson_game` takes. The array
- * order is the dealt order: the first element is the top of the deck.
+ * order is the dealt order: the first element is the top of the deck. The
+ * Reserve cards follow the deck, marked `isReserve`.
  */
-export function toDeckData(deck: LessonCard[]): string {
-  return JSON.stringify(deck.map(toDeckCard));
+export function toDeckData(deck: LessonCard[], reserve: LessonCard[] = []): string {
+  return JSON.stringify([...deck.map((c) => toDeckCard(c)), ...reserve.map((c) => toDeckCard(c, true))]);
 }

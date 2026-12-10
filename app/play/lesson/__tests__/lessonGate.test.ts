@@ -16,6 +16,7 @@ import { readLessonTable } from '../lessonTable';
 import { getLesson, getLessonSetup } from '../lessonHost';
 import { firstBattleGameSetup } from '@/app/learn/lessons/firstBattle/lesson';
 import { LESSONS } from '@/app/learn/lessons/registry';
+import { learnerHasReserve } from '@/app/learn/runner/seatCards';
 
 // Seat 0 is the learner (player id 10), seat 1 the scripted seat (id 20).
 const cards: Record<string, { zone: string; ownerSeat: 0 | 1 }> = {
@@ -122,6 +123,80 @@ describe('moves', () => {
     const g = gate({ moves: [{ cardId: '1', to: [{ zone: 'deck', seat: 0 }] }] });
     expect(judgeGatedCall(g, 'moveCardToTopOfDeck', [1n], view()).allowed).toBe(true);
     expect(judgeGatedCall(g, 'shuffleCardIntoDeck', [2n], view()).allowed).toBe(false);
+  });
+});
+
+describe("the learner's own Reserve", () => {
+  // Card 5 is in the learner's Reserve, card 6 too; card 1 is in hand, card 4 in battle.
+  const reserveView = view({
+    findCard: (id) => ({ '5': { zone: 'reserve', ownerSeat: 0 as const }, '6': { zone: 'reserve', ownerSeat: 0 as const } }[id as '5' | '6'] ?? cards[id]),
+  });
+  const takeFive = gate({ moves: [{ cardId: '5', to: [{ zone: 'hand', seat: 0 }] }] });
+
+  it('a Reserve card the step allows may go to hand', () => {
+    expect(judgeGatedCall(takeFive, 'moveCard', [5n, 'hand', '', '', '', '10'], reserveView).allowed).toBe(true);
+    // The Reserve window's own call leaves the owner empty.
+    expect(judgeGatedCall(takeFive, 'moveCard', [5n, 'hand', '', '', '', ''], reserveView).allowed).toBe(true);
+    expect(judgeGatedCall(takeFive, 'moveCardsBatch', ['["5"]', 'hand', '', '10', ''], reserveView).allowed).toBe(true);
+  });
+
+  it('any other Reserve card is refused as that card', () => {
+    expect(denied(judgeGatedCall(takeFive, 'moveCard', [6n, 'hand', '', '', '', '10'], reserveView)))
+      .toEqual({ kind: 'card', cardId: '6' });
+    expect(denied(judgeGatedCall(takeFive, 'moveCardsBatch', ['["5","6"]', 'hand', '', '10', ''], reserveView)))
+      .toEqual({ kind: 'card', cardId: '6' });
+    // The allowed card, taken anywhere but hand, is a drop.
+    expect(denied(judgeGatedCall(takeFive, 'moveCard', [5n, 'discard', '', '', '', '10'], reserveView)))
+      .toEqual({ kind: 'drop', cardId: '5', zone: 'discard', seat: 0 });
+  });
+
+  it('takes one card out of the Reserve at a time, even when the step allows either of two', () => {
+    const eitherOne = gate({
+      moves: [
+        { cardId: '5', to: [{ zone: 'hand', seat: 0 }] },
+        { cardId: '6', to: [{ zone: 'hand', seat: 0 }] },
+      ],
+    });
+    // Each on its own, and a batch of one, goes.
+    expect(judgeGatedCall(eitherOne, 'moveCard', [6n, 'hand', '', '', '', ''], reserveView).allowed).toBe(true);
+    expect(judgeGatedCall(eitherOne, 'moveCardsBatch', ['["6"]', 'hand'], reserveView).allowed).toBe(true);
+    // Both in one batch (the window's Move 2 cards to..., or a group drag) is
+    // refused as the second, so that card's own refusal answers.
+    expect(denied(judgeGatedCall(eitherOne, 'moveCardsBatch', ['["5","6"]', 'hand'], reserveView)))
+      .toEqual({ kind: 'card', cardId: '6' });
+    expect(denied(judgeGatedCall(eitherOne, 'moveCardsBatch', ['["6","5"]', 'hand', '', '10', ''], reserveView)))
+      .toEqual({ kind: 'card', cardId: '5' });
+  });
+
+  it('a card may be put in the Reserve when the step allows it', () => {
+    const putAway = gate({ moves: [{ cardId: '4', to: [{ zone: 'reserve', seat: 0 }] }] });
+    expect(judgeGatedCall(putAway, 'moveCard', [4n, 'reserve', '', '0', '0', '10'], reserveView).allowed).toBe(true);
+    expect(denied(judgeGatedCall(putAway, 'moveCard', [4n, 'reserve', '', '0', '0', '20'], reserveView)))
+      .toEqual({ kind: 'drop', cardId: '4', zone: 'reserve', seat: 1 });
+    expect(denied(judgeGatedCall(putAway, 'moveCard', [2n, 'reserve', '', '0', '0', '10'], reserveView)))
+      .toEqual({ kind: 'card', cardId: '2' });
+  });
+});
+
+describe('which lessons open the learner\'s own Reserve window', () => {
+  const first = LESSONS[0].lesson;
+  const reserveCard = first.seats[0].deck[0];
+
+  it('is read from the lesson data: only a lesson that deals the learner a Reserve', () => {
+    for (const { lesson } of LESSONS) {
+      // Every written lesson without a learner Reserve keeps the window refused.
+      if (!lesson.seats[lesson.learnerSeat].reserve?.length) expect(learnerHasReserve(lesson), lesson.id).toBe(false);
+    }
+    expect(learnerHasReserve(first)).toBe(false);
+    const withReserve = { ...first, seats: [{ ...first.seats[0], reserve: [reserveCard] }, first.seats[1]] as typeof first.seats };
+    expect(learnerHasReserve(withReserve)).toBe(true);
+  });
+
+  it('does not count an empty Reserve, or one dealt to the far seat only', () => {
+    const empty = { ...first, seats: [{ ...first.seats[0], reserve: [] }, first.seats[1]] as typeof first.seats };
+    expect(learnerHasReserve(empty)).toBe(false);
+    const farOnly = { ...first, seats: [first.seats[0], { ...first.seats[1], reserve: [reserveCard] }] as typeof first.seats };
+    expect(learnerHasReserve(farOnly)).toBe(false);
   });
 });
 
@@ -308,6 +383,25 @@ describe("a Lost Soul's card menu Rescue", () => {
 
   it('does not open the other soul calls', () => {
     expect(judgeGatedCall(rescue, 'surrenderSoul', [7n], view()).allowed).toBe(false);
+  });
+});
+
+describe("a card's card menu flip", () => {
+  const flip = gate({ menus: [{ cardId: '7', items: ['flip'] }] });
+
+  it('is allowed for a card whose menu names the flip item', () => {
+    expect(judgeGatedCall(flip, 'flipCard', [7n], view()).allowed).toBe(true);
+  });
+
+  it('is refused as that card for any other card, and for a card whose menu has another item', () => {
+    expect(denied(judgeGatedCall(flip, 'flipCard', [8n], view()))).toEqual({ kind: 'card', cardId: '8' });
+    const other = gate({ menus: [{ cardId: '7', items: ['negated'] }] });
+    expect(denied(judgeGatedCall(other, 'flipCard', [7n], view()))).toEqual({ kind: 'card', cardId: '7' });
+    expect(denied(judgeGatedCall(LESSON_GATE_CLOSED, 'flipCard', [7n], view()))).toEqual({ kind: 'card', cardId: '7' });
+  });
+
+  it('does not open any other action', () => {
+    expect(judgeGatedCall(flip, 'meekCard', [7n], view()).allowed).toBe(false);
   });
 });
 

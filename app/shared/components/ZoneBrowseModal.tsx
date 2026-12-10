@@ -554,6 +554,8 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
       <div style={{ minHeight: holdPx ? `min(${holdPx}px, 85vh)` : undefined }}>
       <div
         ref={contentRef}
+        // The lesson tutor keeps clear of this window and rings cards in it.
+        data-lesson-window
         onClick={() => setContextCard(null)}
         onPointerDown={handleContentPointerDown}
         style={{
@@ -617,7 +619,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
         {/* Hint + leave open toggle */}
         {!readOnly && (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <span style={{ color: 'var(--gf-border)', fontSize: 10 }}>
+            <span data-lesson-hint style={{ color: 'var(--gf-border)', fontSize: 10 }}>
               {hintText}
             </span>
             <label
@@ -717,6 +719,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
                   key={card.instanceId}
                   ref={(el) => registerCardEl(card.instanceId, el)}
                   data-card-id={card.instanceId}
+                  data-lesson-card={card.instanceId}
                   style={{ position: 'relative', cursor: 'grab' }}
                   onPointerDown={(e) => { e.stopPropagation(); handlePointerDown(card, imageUrl, e); }}
                   onPointerUp={(e) => handlePointerUp(card, e)}

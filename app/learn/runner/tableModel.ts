@@ -13,7 +13,8 @@
 // move_card_to_top_of_deck, set_note (with leavePlayFieldOverrides, which
 // drops a note when its card leaves play) and attach_card (a weapon on a
 // warrior, with the three places a weapon follows him: into battle, out of
-// it, and home when the battle ends).
+// it, and home when the battle ends), and flip_card with the isFlipped rule
+// of the moves (face down in a deck or the Reserve, face up out of them).
 
 // A pure helper of the game server's, with no server imports of its own.
 import { makeFreeSpotAllocator } from '../../../spacetimedb/src/battlePlacement';
@@ -40,6 +41,8 @@ export interface ModelCard {
   notes: string;
   /** `equippedToInstanceId` on the server: the id of the warrior this weapon is attached to, '' for none. */
   attachedTo: string;
+  /** `isFlipped` on the server: the card lies face down. Cards in a deck or the Reserve do. */
+  isFlipped: boolean;
 }
 
 export interface TableModel extends LessonReducers {
@@ -122,6 +125,7 @@ export function createTableModel(lesson: Lesson): TableModel {
     let drawn = 0;
     for (const top of deck) {
       if (drawn >= count) break;
+      top.isFlipped = false;
       if (isLostSoul(top)) {
         top.zoneIndex = inZone(seat, 'land-of-bondage').length;
         top.zone = 'land-of-bondage';
@@ -152,6 +156,28 @@ export function createTableModel(lesson: Lesson): TableModel {
         originPosY: '',
         notes: '',
         attachedTo: '',
+        isFlipped: true,
+      });
+    });
+    // The Reserve is dealt the way `isReserve: true` entries are: into zone
+    // 'reserve', owned by the seat, and never drawn. Ids sit between the two
+    // seats' deck ids.
+    (s.reserve ?? []).forEach((def, i) => {
+      all.push({
+        id: String((seat + 1) * 1000 + 100 + i * 7),
+        def,
+        homeSeat: seat,
+        ownerSeat: seat,
+        zone: 'reserve',
+        zoneIndex: i,
+        posX: '',
+        posY: '',
+        originZone: '',
+        originPosX: '',
+        originPosY: '',
+        notes: '',
+        attachedTo: '',
+        isFlipped: true,
       });
     });
     drawCards(seat, s.handSize);
@@ -176,6 +202,17 @@ export function createTableModel(lesson: Lesson): TableModel {
     card.originPosY = card.posY;
   }
 
+  // move_card's isFlipped rule (spacetimedb/src/index.ts): a card entering a
+  // deck is face down, one leaving a deck or the Reserve is face up, and
+  // otherwise the flag is kept. Besides that, in a lesson game an Artifact
+  // played from a hand to a territory lands face down.
+  function faceDownAfter(card: ModelCard, toZone: string): boolean {
+    if (toZone === 'deck') return true;
+    if (card.zone === 'deck' || card.zone === 'reserve') return false;
+    if (card.def.type === 'Artifact' && card.zone === 'hand' && toZone === 'territory') return true;
+    return card.isFlipped;
+  }
+
   function place(card: ModelCard, zone: string, owner: Seat, posX = '', posY = '') {
     const from = { zone: card.zone, owner: card.ownerSeat };
     if (zone !== 'battle') {
@@ -185,6 +222,7 @@ export function createTableModel(lesson: Lesson): TableModel {
     }
     // A note lasts while its card is in play, the trip into battle and back included.
     if (ON_FIELD_ZONES.includes(card.zone) && !ON_FIELD_ZONES.includes(zone)) card.notes = '';
+    card.isFlipped = faceDownAfter(card, zone);
     // Leave the old pile first so the new index is not counted against itself.
     card.zone = '';
     card.zoneIndex = zone === 'hand' ? inZone(owner, 'hand').length : nextIndex(owner, zone);
@@ -294,6 +332,7 @@ export function createTableModel(lesson: Lesson): TableModel {
         originPosX: c.originPosX === '' ? null : parseFloat(c.originPosX),
         originPosY: c.originPosY === '' ? null : parseFloat(c.originPosY),
         attachedTo: c.attachedTo,
+        isFlipped: c.isFlipped,
       }))),
       requests: requests.map((r) => ({ ...r })),
       turnSeat,
@@ -408,6 +447,7 @@ export function createTableModel(lesson: Lesson): TableModel {
       card.zone = '';
       for (const c of inZone(card.homeSeat, 'deck')) c.zoneIndex += 1;
       card.zone = 'deck';
+      card.isFlipped = true;
       card.zoneIndex = 0;
       card.ownerSeat = card.homeSeat;
       card.posX = '';
@@ -426,6 +466,7 @@ export function createTableModel(lesson: Lesson): TableModel {
       card.zone = '';
       card.zoneIndex = nextIndex(card.homeSeat, 'deck');
       card.zone = 'deck';
+      card.isFlipped = true;
       card.ownerSeat = card.homeSeat;
       card.posX = '';
       card.posY = '';
@@ -445,7 +486,7 @@ export function createTableModel(lesson: Lesson): TableModel {
       all.push({
         id: String(nextTokenId++), def, homeSeat: seat, ownerSeat: seat,
         zone: 'land-of-bondage', zoneIndex: inZone(seat, 'land-of-bondage').length,
-        posX: '', posY: '', originZone: '', originPosX: '', originPosY: '', notes: '', attachedTo: '',
+        posX: '', posY: '', originZone: '', originPosX: '', originPosY: '', notes: '', attachedTo: '', isFlipped: false,
       });
     },
 
@@ -490,6 +531,12 @@ export function createTableModel(lesson: Lesson): TableModel {
       const trimmed = text.trim();
       if (trimmed.length > NOTE_MAX_CHARS) throw new Error('Note too long (max 40 chars)');
       card.notes = trimmed;
+    },
+
+    // flip_card: a toggle, for any card it is given.
+    async flipCard(cardId) {
+      const card = find(cardId);
+      card.isFlipped = !card.isFlipped;
     },
 
     // attach_card, for a weapon on a warrior: the weapon joins the warrior in

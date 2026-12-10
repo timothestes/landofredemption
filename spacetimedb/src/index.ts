@@ -34,7 +34,7 @@ import {
 import { TURN_PHASES, STOP_PHASES, gateBoundaryIndex, parseStops, toggleStop, firstStopInRange } from './stopFlow';
 import { pickSoloRow, type SeatHint } from './soloSeat';
 import { rematchRequestOutcome, pregameSinceMicros } from './rematchFlow';
-import { lessonInputError, lessonPriorityError, writtenOrderZoneIndices, seatInHandAfterFlip, ownsLessonGame, lessonGamesOwnedBy } from './lessonGame';
+import { landsFaceDownInLesson, lessonInputError, lessonPriorityError, writtenOrderZoneIndices, seatInHandAfterFlip, ownsLessonGame, lessonGamesOwnedBy } from './lessonGame';
 import { deleteGameRows } from './gameRows';
 
 // Auto-reveal duration for cards that land in a hand via a move whose log
@@ -3932,6 +3932,8 @@ function undoRescueWin(ctx: any, gameId: bigint, actor: any, reason: 'soul_remov
 function checkAndApplyWin(ctx: any, gameId: bigint) {
   const game = ctx.db.Game.id.find(gameId);
   if (!game || game.status !== 'playing') return;
+  // A lesson game never ends here: the lesson scripts steps after the fifth soul.
+  if (lessonGameRow(ctx, gameId)) return;
   const goal = normalizeFormat(game.format) === 'T2' ? 7 : 5;
   for (const player of ctx.db.Player.player_game_id.filter(gameId)) {
     const count = redeemedSoulCount(ctx, gameId, player.id);
@@ -4351,7 +4353,9 @@ export const move_card = spacetimedb.reducer(
     }
 
     // Moving to deck/soul-deck = face-down; leaving deck, reserve, or soul-deck = face-up; otherwise preserve
-    const isFlipped = (toZone === 'deck' || toZone === 'soul-deck') ? true : (fromZone === 'deck' || fromZone === 'reserve' || fromZone === 'soul-deck') ? false : card.isFlipped;
+    let isFlipped = (toZone === 'deck' || toZone === 'soul-deck') ? true : (fromZone === 'deck' || fromZone === 'reserve' || fromZone === 'soul-deck') ? false : card.isFlipped;
+    // Lesson games: an Artifact played from hand to territory lands face down.
+    if (lessonGameRow(ctx, gameId) && landsFaceDownInLesson(card.cardType, fromZone, toZone)) isFlipped = true;
     // Optionally transfer ownership (e.g. rescue lost soul, capture hero).
     let newOwnerId: bigint = resolveDestinationOwnerId(ownerRouting);
     // Paragon: dropping a soul-origin card back into the shared LoB resets ownership to the shared sentinel.
@@ -4766,7 +4770,9 @@ export const move_cards_batch = spacetimedb.reducer(
       if (card.gameId !== gameId) throw new SenderError('Card not in this game: ' + idStr);
 
       // Moving to deck/soul-deck = face-down; leaving deck, reserve, or soul-deck = face-up; otherwise preserve
-      const isFlipped = (toZone === 'deck' || toZone === 'soul-deck') ? true : (card.zone === 'deck' || card.zone === 'reserve' || card.zone === 'soul-deck') ? false : card.isFlipped;
+      let isFlipped = (toZone === 'deck' || toZone === 'soul-deck') ? true : (card.zone === 'deck' || card.zone === 'reserve' || card.zone === 'soul-deck') ? false : card.isFlipped;
+      // Lesson games: an Artifact played from hand to territory lands face down.
+      if (lessonGameRow(ctx, gameId) && landsFaceDownInLesson(card.cardType, card.zone, toZone)) isFlipped = true;
 
       // Hide card identity only when the owner moves their own hand card to a
       // hidden zone. Cross-player moves (sender ≠ source owner or sender ≠
