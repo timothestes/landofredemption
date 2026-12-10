@@ -36,6 +36,7 @@ import UsernameModal from "./UsernameModal";
 import QuickLookModal from "./QuickLookModal";
 import { buildSortInfo, compareDeckCards } from "./cardTypeSort";
 import { MAX_PINNED_DECKS, PIN_LIMIT_MESSAGE, pinnedFirst } from "./pinning";
+import { matchDeck, type DeckCardSummary } from "./deckSearch";
 import type { SortableCard } from "@/lib/cards/defaultSort";
 import { getCardImageUrlOrNull } from "@/app/shared/utils/cardImageUrl";
 import GeneratePDFModal from "../card-search/components/GeneratePDFModal";
@@ -248,7 +249,7 @@ export default function MyDecksClient() {
     setError(null);
     
     const [decksResult, foldersResult] = await Promise.all([
-      loadUserDecksAction(),
+      loadUserDecksAction({ withCards: true }),
       loadUserFoldersAction(),
     ]);
     
@@ -267,7 +268,7 @@ export default function MyDecksClient() {
 
   // Silent refetch (no full-page spinner) used to reconcile after mutations.
   async function refreshDecks() {
-    const r = await loadUserDecksAction();
+    const r = await loadUserDecksAction({ withCards: true });
     if (r.success) setDecks(r.decks);
   }
 
@@ -320,7 +321,7 @@ export default function MyDecksClient() {
       showToast(result.error || "Failed to duplicate deck");
       return;
     }
-    const loaded = await loadUserDecksAction();
+    const loaded = await loadUserDecksAction({ withCards: true });
     const copy = loaded.success ? loaded.decks.find((d) => d.id === result.deckId) : undefined;
     if (!copy) {
       showToast("Deck duplicated", "success");
@@ -671,7 +672,7 @@ export default function MyDecksClient() {
   }
 
   function handleEditDeck(deckId: string) {
-    router.push(`/decklist/card-search?deckId=${deckId}`);
+    router.push(deckHref(deckId));
   }
 
   // Filter decks based on selected folder. My Decks also shows pinned decks
@@ -682,8 +683,14 @@ export default function MyDecksClient() {
 
   // Apply search filter (search all folders or just current)
   const searchSource = searchQuery.trim() && searchAllFolders ? decks : folderDecks;
+  // A search hits deck names and card names; remember which cards it hit.
+  const matchedCards = new Map<string, DeckCardSummary[]>();
   const searchedDecks = searchQuery.trim()
-    ? searchSource.filter(d => d.name.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    ? searchSource.filter(d => {
+        const match = matchDeck(d, searchQuery);
+        matchedCards.set(d.id!, match.cards);
+        return match.matches;
+      })
     : searchSource;
 
   // Apply tag filter (client-side)
@@ -933,7 +940,7 @@ export default function MyDecksClient() {
             </svg>
             <input
               type="text"
-              placeholder={searchAllFolders ? "Search all folders..." : `Search ${selectedFolderName.toLowerCase()}...`}
+              placeholder="Search deck or card name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-28 py-2 text-sm border border-border rounded-lg bg-card focus-visible:outline-none focus:border-foreground/30"
@@ -1353,6 +1360,7 @@ export default function MyDecksClient() {
                           deck={deck}
                           folders={folders}
                           elsewhereFolderName={elsewhereFolderName(deck)}
+                          matchedCards={matchedCards.get(deck.id!)}
                           justCopied={deck.id === copiedDeckId}
                           selectionMode={selectionMode}
                           selected={selectedIds.includes(deck.id!)}
@@ -1379,6 +1387,7 @@ export default function MyDecksClient() {
                           deck={deck}
                           folders={folders}
                           elsewhereFolderName={elsewhereFolderName(deck)}
+                          matchedCards={matchedCards.get(deck.id!)}
                           justCopied={deck.id === copiedDeckId}
                           selectionMode={selectionMode}
                           selected={selectedIds.includes(deck.id!)}
@@ -1697,10 +1706,33 @@ function FolderItem({
 }
 
 // Deck Card Component (Grid View)
+const deckHref = (deckId: string) => `/decklist/card-search?deckId=${deckId}`;
+
+// A real link, so right-click and cmd-click can open the deck in a new tab.
+// Not draggable: a drag starting here must pick up the deck, not the URL.
+// No prefetch: the deck builder's chunk carries the whole card catalog.
+function DeckLink({ deckId, ...props }: { deckId: string } & Omit<React.ComponentProps<typeof Link>, "href">) {
+  return <Link href={deckHref(deckId)} prefetch={false} draggable={false} {...props} />;
+}
+
+/** The cards a search found in this deck. */
+function MatchedCards({ cards }: { cards?: DeckCardSummary[] }) {
+  if (!cards?.length) return null;
+  const shown = cards.slice(0, 3).map((c) => (c.quantity > 1 ? `${c.name} ×${c.quantity}` : c.name));
+  const more = cards.length - shown.length;
+  return (
+    <p className="mt-2 text-xs text-muted-foreground line-clamp-2">
+      Contains <span className="text-foreground">{shown.join(", ")}</span>
+      {more > 0 && ` +${more} more`}
+    </p>
+  );
+}
+
 function DeckCard({
   deck,
   folders,
   elsewhereFolderName,
+  matchedCards,
   justCopied,
   selectionMode,
   selected,
@@ -1720,6 +1752,7 @@ function DeckCard({
   deck: DeckData;
   folders: FolderData[];
   elsewhereFolderName?: string;
+  matchedCards?: DeckCardSummary[];
   justCopied: boolean;
   selectionMode: boolean;
   selected: boolean;
@@ -1738,9 +1771,6 @@ function DeckCard({
 }) {
   const updatedRelative = formatRelativeTime(deck.updated_at!);
   const updatedAbsolute = formatDateTime(deck.updated_at!);
-  // In selection mode the click bubbles to the card, which toggles selection.
-  const openCard = () => { if (!selectionMode) onEdit(deck.id!); };
-
   return (
     <div
       data-deck-id={deck.id}
@@ -1772,7 +1802,8 @@ function DeckCard({
       )}
       {/* Image Header */}
       {formatDeckType(deck.format) === "Paragon" && deck.paragon ? (
-        <div className="h-32 overflow-hidden rounded-t-lg cursor-pointer" onClick={openCard}>
+        <div className="relative h-32 overflow-hidden rounded-t-lg">
+          {!selectionMode && <DeckLink deckId={deck.id!} aria-label={`Open ${deck.name}`} className="absolute inset-0" />}
           <Image
             src={`/paragons/Paragon ${deck.paragon}.png`}
             alt={deck.paragon}
@@ -1783,14 +1814,15 @@ function DeckCard({
           />
         </div>
       ) : (getCardImageUrlOrNull(deck.preview_card_1) || getCardImageUrlOrNull(deck.preview_card_2)) ? (
-        <div className="relative h-32 overflow-hidden rounded-t-lg flex items-center justify-center gap-1 px-2 py-2 cursor-pointer" onClick={openCard}>
+        <div className="relative h-32 overflow-hidden rounded-t-lg flex items-center justify-center gap-1 px-2 py-2">
           {/* 112px tall inside the py-2 box, 78px wide at the 345x495 card aspect — sized
               to the rendered box so the optimizer serves the 96/256 variants, not the scan. */}
           {getCardImageUrlOrNull(deck.preview_card_1) && <Image src={getCardImageUrlOrNull(deck.preview_card_1)!} alt="" width={78} height={112} draggable={false} className="h-full object-contain rounded shadow-md" />}
           {getCardImageUrlOrNull(deck.preview_card_2) && <Image src={getCardImageUrlOrNull(deck.preview_card_2)!} alt="" width={78} height={112} draggable={false} className="h-full object-contain rounded shadow-md" />}
+          {!selectionMode && <DeckLink deckId={deck.id!} aria-label={`Open ${deck.name}`} className="absolute inset-0" />}
           {!selectionMode && <button
             onClick={(e) => { e.stopPropagation(); onEditCover(deck.id!); }}
-            className="absolute top-1.5 right-1.5 p-1 rounded-full bg-black/30 hover:bg-black/50 text-white/60 hover:text-white transition-colors"
+            className="absolute z-[1] top-1.5 right-1.5 p-1 rounded-full bg-black/30 hover:bg-black/50 text-white/60 hover:text-white transition-colors"
             title="Change cover cards"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -1819,7 +1851,9 @@ function DeckCard({
         <div className="flex items-start justify-between mb-2">
           <div className="flex items-center gap-2 flex-1 min-w-0">
             {deck.is_pinned && <PinnedMark />}
-            <h3 className="font-semibold text-lg truncate">{deck.name}</h3>
+            <h3 className="font-semibold text-lg truncate">
+              {selectionMode ? deck.name : <DeckLink deckId={deck.id!}>{deck.name}</DeckLink>}
+            </h3>
             <span className={`px-2 py-0.5 rounded-full text-xs font-medium flex-shrink-0 ${visibilityBadge(deckVisibility(deck)).classes}`}>
               {visibilityBadge(deckVisibility(deck)).label}
             </span>
@@ -1874,6 +1908,8 @@ function DeckCard({
           </div>
         )}
 
+        <MatchedCards cards={matchedCards} />
+
         <div className="mt-auto pt-3 border-t border-border">
           <p className="text-xs text-muted-foreground truncate" title={updatedAbsolute}>
             Updated {updatedRelative}
@@ -1883,12 +1919,12 @@ function DeckCard({
       </div>
 
       <div className={cn("border-t border-border px-4 py-3 flex gap-2", selectionMode && "pointer-events-none opacity-40")}>
-        <button
-          onClick={() => onEdit(deck.id!)}
-          className="flex-1 px-4 py-2 bg-muted text-foreground rounded-md hover:bg-muted/80 font-medium transition-colors"
+        <DeckLink
+          deckId={deck.id!}
+          className="flex-1 px-4 py-2 text-center bg-muted text-foreground rounded-md hover:bg-muted/80 font-medium transition-colors"
         >
           Open Deck
-        </button>
+        </DeckLink>
         <GoldfishButton deckId={deck.id} deckName={deck.name} format={deck.format} iconOnly />
       </div>
     </div>
@@ -1900,6 +1936,7 @@ function DeckListItem({
   deck,
   folders,
   elsewhereFolderName,
+  matchedCards,
   justCopied,
   selectionMode,
   selected,
@@ -1918,6 +1955,7 @@ function DeckListItem({
   deck: DeckData;
   folders: FolderData[];
   elsewhereFolderName?: string;
+  matchedCards?: DeckCardSummary[];
   justCopied: boolean;
   selectionMode: boolean;
   selected: boolean;
@@ -1969,7 +2007,9 @@ function DeckListItem({
           <div className="flex items-center gap-2 md:gap-3">
             {deck.is_pinned && <PinnedMark />}
             <FormatBadge format={deck.format} full className="flex-shrink-0" />
-            <h3 className="font-semibold truncate text-sm md:text-base">{deck.name}</h3>
+            <h3 className="font-semibold truncate text-sm md:text-base">
+              {selectionMode ? deck.name : <DeckLink deckId={deck.id!}>{deck.name}</DeckLink>}
+            </h3>
             <span className={`px-2 py-0.5 rounded-full text-xs font-medium flex-shrink-0 ${visibilityBadge(deckVisibility(deck)).classes}`}>
               {visibilityBadge(deckVisibility(deck)).label}
             </span>
@@ -1999,6 +2039,7 @@ function DeckListItem({
               ))}
             </div>
           )}
+          <MatchedCards cards={matchedCards} />
         </div>
 
         <div className="hidden md:flex items-center gap-6 text-sm text-muted-foreground">
@@ -2017,12 +2058,12 @@ function DeckListItem({
 
         {!selectionMode && (
           <div className="flex items-center gap-1 md:gap-2 flex-shrink-0">
-            <button
-              onClick={() => onEdit(deck.id!)}
+            <DeckLink
+              deckId={deck.id!}
               className="px-2 md:px-4 py-1.5 md:py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 text-xs md:text-sm font-medium transition-colors"
             >
               Edit
-            </button>
+            </DeckLink>
             <DropdownMenu
               folders={folders}
               currentFolderId={deck.folder_id}
