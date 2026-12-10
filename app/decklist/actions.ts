@@ -18,6 +18,7 @@ import { loadDeckTournamentContext, type DeckTournamentContext } from "./deckTou
 import { mergeDeckCardRows } from "./mergeDeckCards";
 import { defaultCovers } from "./defaultCovers";
 import { MAX_PINNED_DECKS, PIN_LIMIT_MESSAGE } from "./my-decks/pinning";
+import { summarizeDeckCards, type DeckCardSummary } from "./my-decks/deckSearch";
 
 // Three-state deck visibility. Mirrors the `visibility` column on `decks`.
 //   private  -> owner only
@@ -46,6 +47,8 @@ export interface DeckData {
   tags?: GlobalTag[];
   total_price?: number | null;
   budget_price?: number | null;
+  /** Card names in the deck, for My Decks search; only loaded on request. */
+  cards?: DeckCardSummary[];
 }
 
 export interface DeckCardData {
@@ -305,7 +308,7 @@ export async function saveDeckAction(params: SaveDeckParams) {
 /**
  * Load all decks for the current user
  */
-export async function loadUserDecksAction() {
+export async function loadUserDecksAction({ withCards = false } = {}) {
   try {
     const supabase = await createClient();
 
@@ -328,7 +331,7 @@ export async function loadUserDecksAction() {
         *,
         deck_cards (
           quantity,
-          zone
+          zone${withCards ? ",\n          card_name" : ""}
         )
       `)
       .eq("user_id", user.id)
@@ -396,6 +399,7 @@ export async function loadUserDecksAction() {
         ...deck,
         card_count: mainDeckCount,
         deck_cards: undefined,
+        cards: withCards ? summarizeDeckCards(deck.deck_cards || []) : undefined,
         tags: tagsMap.get(deck.id) || [],
         total_price: priceMap.get(deck.id) || null,
         budget_price: budgetPriceMap.get(deck.id) || null,
