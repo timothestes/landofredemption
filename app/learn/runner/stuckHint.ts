@@ -26,9 +26,11 @@ export function hintLine(step: DoStep): string | null {
  * lets move, every card whose menu it opens, and every live control. Never
  * just the right one, so a hint never chooses for the learner. A step that
  * waits for a phase rings the phase bar alone: the moves beside it are
- * optional. A card in a deck is ringed where a search window shows it, and
- * otherwise not at all. When the step names the souls the soul chooser may
- * give up, those souls are ringed in it, not the chooser.
+ * optional. The same for a step that waits for End Turn: a character that
+ * may go down first is the learner's to think of. A card in a deck is ringed
+ * where a search window shows it, and otherwise not at all. When the step
+ * names the souls the soul chooser may give up, those souls are ringed in it,
+ * not the chooser.
  *
  * `windowOpen`: a window is over the table (a deck search, the soul
  * chooser). The learner works in it, so only what it shows is ringed, when
@@ -36,6 +38,12 @@ export function hintLine(step: DoStep): string | null {
  */
 export function hintTargets(gate: LessonGate, table: TableSnapshot, windowOpen = false): ResolvedTarget[] {
   if (gate.phases?.length) return [{ kind: 'control', control: 'phase-bar' }];
+  if (gate.controls.includes('end-turn')) return [{ kind: 'control', control: 'end-turn' }];
+  return everyTarget(gate, table, windowOpen);
+}
+
+/** Every card and control the gate would take, optional or not. */
+function everyTarget(gate: LessonGate, table: TableSnapshot, windowOpen = false): ResolvedTarget[] {
   const targets: ResolvedTarget[] = [];
   const seen = new Set<string>();
   const ring = (cardId: string, menu: boolean) => {
@@ -64,9 +72,9 @@ export function hintTargets(gate: LessonGate, table: TableSnapshot, windowOpen =
 /**
  * How long to wait before the hint: longer when the step is a choice, more
  * than one thing it would take. The phase bar counts as one thing, and the
- * optional moves a phase step allows beside it as more.
+ * optional moves a phase step (or an End Turn step) allows beside it as more.
  */
 export function stuckDelay(gate: LessonGate, table: TableSnapshot): number {
-  const things = hintTargets({ ...gate, phases: undefined }, table).length + (gate.phases?.length ? 1 : 0);
+  const things = everyTarget(gate, table).length + (gate.phases?.length ? 1 : 0);
   return things > 1 ? STUCK_CHOICE_MS : STUCK_HINT_MS;
 }

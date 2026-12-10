@@ -72,6 +72,7 @@ const LEARNER_DECK_LEFT = ['Strength', 'Royal Parade'];
 const OPPONENT_DECK_LEFT = ['Joshua', 'Seventy Elders'];
 
 type Hero = 'Joab' | 'Asahel' | 'Hushai';
+type Evil = 'Prison Keepers' | 'Herod Archelaus';
 type Block = 'keepers' | 'archelaus' | 'none';
 type Pick = 'staff' | 'stones';
 
@@ -91,6 +92,14 @@ interface Plan {
   t5: Hero;
   /** The Heroes stay in the hand in turn 5's Preparation. */
   t5FromHand?: true;
+  /** A Hero put down as turn 1 ends (Hushai, just drawn). */
+  down1?: Hero[];
+  /** The Heroes stay in the hand in turn 3's Preparation. */
+  t3FromHand?: true;
+  /** Evil Characters put down in turn 3's Preparation, as turn 3 ends, and in turn 5's Preparation. */
+  prep3?: Evil[];
+  down3?: (Hero | Evil)[];
+  prep5?: Evil[];
 }
 
 const MAIN: Plan = { name: 'the main route', t1: 'Joab', t1FromHand: true, t2: 'keepers', pick3: 'staff', t3: 'Joab', pick5: 'staff', t5: 'Joab' };
@@ -115,11 +124,32 @@ const PLANS: Plan[] = [
   },
   { ...MAIN, name: 'the main route with the Stones on turn 5', pick5: 'stones' },
   { ...MAIN, name: 'no block on turn 2, then Prison Keepers on turn 4', t2: 'none', t4: 'keepers' },
+  // Tim's own play, 12/09: Herod Archelaus and Hushai still in hand as turn 3 ends, and put down there.
+  {
+    ...MAIN,
+    name: 'Herod Archelaus and Hushai put down as turn 3 ends, after the Stones',
+    t1FromHand: undefined, pick3: 'stones', t3FromHand: true, down3: ['Herod Archelaus', 'Hushai'],
+  },
+  {
+    name: 'no block on turn 2, then Prison Keepers put down in turn 3: no attack on turn 4',
+    t1: 'Joab', t2: 'none', pick3: 'staff', t3: 'Joab', prep3: ['Prison Keepers'], pick5: 'staff', t5: 'Joab',
+  },
+  {
+    name: 'Herod Archelaus put down in turn 3, and blocking from the territory on turn 4',
+    t1: 'Asahel', t2: 'none', pick3: 'stones', t3: 'Asahel', prep3: ['Herod Archelaus'], t4: 'archelaus', pick5: 'staff', t5: 'Joab',
+  },
+  {
+    name: 'Hushai put down as turn 1 ends, Prison Keepers as turn 3 ends, Herod Archelaus on turn 5',
+    t1: 'Asahel', down1: ['Hushai'], t2: 'none', pick3: 'staff', t3: 'Hushai', down3: ['Prison Keepers'], pick5: 'stones', t5: 'Hushai', prep5: ['Herod Archelaus'],
+  },
 ];
 
 /** Turn 5's blocker: Goliath if the Staff sent him back to their hand, Lahmi if the Stones discarded him. */
 const blocker = (p: Plan) => (p.pick3 === 'staff' ? 'Goliath' : 'Lahmi');
-const mosesAttacksAgain = (p: Plan) => p.t2 !== 'keepers';
+/** Every time `name` is put down by choice, not after a block. */
+const putDown = (p: Plan, name: Evil) => [...(p.prep3 ?? []), ...(p.down3 ?? []), ...(p.prep5 ?? [])].includes(name);
+/** Moses stays home on turn 4 if they can see Prison Keepers: after turn 2's block, or put down on turn 3. */
+const mosesAttacksAgain = (p: Plan) => p.t2 !== 'keepers' && ![...(p.prep3 ?? []), ...(p.down3 ?? [])].includes('Prison Keepers');
 
 /** What the test learner picks at each choice, by step id. */
 function chooseFor(p: Plan): Record<string, LearnerChoice> {
@@ -128,15 +158,22 @@ function chooseFor(p: Plan): Record<string, LearnerChoice> {
     : b === 'archelaus' ? { card: mine('Herod Archelaus'), to: myBattle }
       : { control: 'battle-lost' });
   const pick = (k: Pick): LearnerChoice => ({ card: mine(k === 'staff' ? STAFF : STONES), to: myHand });
-  // Left alone, the test learner puts every Hero in the territory first.
+  // Left alone, the test learner puts every character it may in the territory
+  // first: every Hero, and nobody else unless the plan says so.
+  const heroes = ['Joab', 'Asahel', 'Hushai'].map(mine);
+  const prep = (fromHand: true | undefined, evil: Evil[] = []): LearnerChoice =>
+    (fromHand ? { control: 'phase-bar' } : { only: [...heroes, ...evil.map(mine)] });
   if (p.t1FromHand) c['t1-to-battle'] = { control: 'phase-bar' };
   c['t1-attack'] = { card: mine(p.t1), to: myBattle };
+  c['t1-end-turn'] = { only: (p.down1 ?? []).map(mine) };
   c['t2-blocker'] = block(p.t2);
   c['t3-search'] = pick(p.pick3);
+  c['t3-to-battle'] = prep(p.t3FromHand, p.prep3);
   c['t3-attack'] = { card: mine(p.t3), to: myBattle };
+  c['t3-end-turn'] = { only: (p.down3 ?? []).map(mine) };
   if (mosesAttacksAgain(p)) c['t4-blocker'] = block(p.t4!);
   c[`t5-search-after-${p.pick3}`] = pick(p.pick5);
-  if (p.t5FromHand) c['t5-to-battle'] = { control: 'phase-bar' };
+  c['t5-to-battle'] = prep(p.t5FromHand, p.prep5);
   c['t5-attack'] = { card: mine(p.t5), to: myBattle };
   return c;
 }
@@ -534,7 +571,9 @@ describe('Fortresses lesson: the whole script', () => {
       // The learner's: Storehouse, both Artifacts (the Fleece up, the Ark down), and whoever is home.
       const territory = namesIn(model, 'territory', LEARNER);
       expect(territory).toEqual(expect.arrayContaining(['Storehouse', 'Ark of the Covenant', 'Wool Fleece', plan.t1, plan.t3, plan.t5]));
-      expect(territory.includes('Prison Keepers')).toBe(plan.t2 === 'keepers' || plan.t4 === 'keepers');
+      expect(territory.includes('Prison Keepers')).toBe(plan.t2 === 'keepers' || plan.t4 === 'keepers' || putDown(plan, 'Prison Keepers'));
+      // Herod Archelaus is home only if he was put down and never lost a block.
+      expect(territory.includes('Herod Archelaus')).toBe(putDown(plan, 'Herod Archelaus') && plan.t4 !== 'archelaus');
       expect(faceDown(model, mine('Ark of the Covenant'))).toBe(true);
       expect(faceDown(model, mine('Wool Fleece'))).toBe(false);
       // The Reserve: the Staff ends in it on every route, put back as its cost or left there on turn 5.

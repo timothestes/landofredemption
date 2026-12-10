@@ -338,6 +338,8 @@ describe('Fortresses lesson: the steps', () => {
   // the script goes the same way after any of them (or a branch picks a route).
   it('allow one thing in a guided do step, and exactly the listed moves in a choice', () => {
     const heroes = ['card 0:Joab', 'card 0:Asahel', 'card 0:Hushai'];
+    // From turn 3 the Evil Characters may go down as the Heroes do (Tim, 12/09).
+    const characters = [...heroes, 'card 0:Prison Keepers', 'card 0:Herod Archelaus'];
     const block = ['card 0:Prison Keepers', 'card 0:Herod Archelaus', 'battle-lost'];
     const picks = [`card 0:${STAFF}`, `card 0:${STONES}`];
     const lastTwo = [soul('Shut Door'), soul('Prisoner')];
@@ -347,13 +349,16 @@ describe('Fortresses lesson: the steps', () => {
       't1-reserve': [],
       't1-to-battle': ['card 0:Joab', 'card 0:Asahel', 'phase battle'],
       't1-attack': ['card 0:Joab', 'card 0:Asahel'],
+      // A character still in the hand may go down before End Turn.
+      't1-end-turn': [...heroes, 'end-turn'],
       't2-blocker': block,
       't3-search': picks,
-      't3-to-battle': [...heroes, 'phase battle'],
+      't3-to-battle': [...characters, 'phase battle'],
       't3-attack': heroes,
+      't3-end-turn': [...characters, 'end-turn'],
       't4-blocker': block,
       't5-search-after-staff': picks,
-      't5-to-battle': [...heroes, 'phase battle'],
+      't5-to-battle': [...characters, 'phase battle'],
       't5-attack': heroes,
       // Either of their last two souls, moved or rescued from its menu.
       't5-rescue': rescue,
@@ -531,7 +536,7 @@ describe('Fortresses lesson: the steps', () => {
       { type: 'moveCard', card: theirs('Goliath'), to: { zone: 'battle', seat: OPPONENT } },
     ]);
     // Their Altar: down, face up, and Ishbibenob to their hand, shown.
-    expect(actions('t4-prepares').at(-1)).toMatchObject({ type: 'playToTerritory', card: theirs('Altar of Dagon') });
+    expect(actions('t4-prepares').filter((a) => a.type === 'playToTerritory').at(-1)).toMatchObject({ type: 'playToTerritory', card: theirs('Altar of Dagon') });
     expect(actions('t4-altar')).toEqual([
       { type: 'flip', card: theirs('Altar of Dagon'), faceDown: false },
       { type: 'moveCard', card: theirs('Ishbibenob'), to: { zone: 'hand', seat: OPPONENT } },
@@ -989,8 +994,15 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     for (const id of ['t1-to-battle', 't1-attack', 't1-enhance', 't2-blocker', 't3-to-battle', 't3-attack', 't5-to-battle', 't5-attack']) expect(own(id, 'Son of God'), id).toBe(KEEP_SON);
     for (const id of ['t5-dedicated', 't5-fleece-up', 't5-win']) expect(own(id, 'Son of God'), id).toBe(FINISH);
     expect(own('t5-son-of-god', 'New Jerusalem')).toBe("New Jerusalem copies a Dominant you've already played. Son of God goes first.");
-    // Evil Characters stay in hand on the learner's turns (lesson 6's lines).
-    expect(own('t1-to-battle', 'Prison Keepers')).toBe("Keep them in your hand, where your opponent can't see them coming.");
-    expect(own('t1-to-battle', 'Herod Archelaus')).toBe("Keep him in your hand, where they can't see him coming.");
+    // Evil Characters stay in hand on turn 1 (lesson 6's lines): turn 2's block is the surprise.
+    for (const id of ['t1-to-battle', 't1-end-turn']) {
+      expect(own(id, 'Prison Keepers'), id).toBe("Keep them in your hand, where your opponent can't see them coming.");
+      expect(own(id, 'Herod Archelaus'), id).toBe("Keep him in your hand, where they can't see him coming.");
+    }
+    // From turn 3 they may go down, so no step refuses them with that line.
+    for (const id of ['t3-to-battle', 't3-end-turn', 't5-to-battle']) {
+      expect(own(id, 'Prison Keepers'), id).toBeUndefined();
+      expect(own(id, 'Herod Archelaus'), id).toBeUndefined();
+    }
   });
 });

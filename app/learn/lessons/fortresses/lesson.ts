@@ -257,8 +257,8 @@ const intoBattle = (...heroes: CardRef[]) => heroes.flatMap((card) => [
   { card, from: myHand, to: myBattleSide },
   { card, from: myTerritory, to: myBattleSide },
 ]);
-/** Each Hero still in the hand, into the territory. */
-const down = (...heroes: CardRef[]) => heroes.map((card) => ({ card, from: myHand, to: myTerritory }));
+/** Each character still in the hand, into the territory. */
+const down = (...characters: CardRef[]) => characters.map((card) => ({ card, from: myHand, to: myTerritory }));
 /** An enhancement from the hand, played on the Hero in battle. */
 const played = (card: CardRef) => ({ card, from: myHand, to: myBattleSide });
 /** A card Storehouse's search takes: out of the Reserve, into the hand. */
@@ -273,10 +273,25 @@ const HERO_ROW = [
   { x: 0.12, y: 0.05 },
   { x: 0.21, y: 0.05 },
 ];
-const EVIL_ROW = [{ x: 0.33, y: 0.45 }];
+const EVIL_ROW = [
+  { x: 0.33, y: 0.45 },
+  { x: 0.42, y: 0.45 },
+];
 const MY_FORTRESS = { x: 0.54, y: 0.45 };
 const MY_ARK = { x: 0.63, y: 0.45 };
 const MY_FLEECE = { x: 0.72, y: 0.45 };
+/**
+ * The learner's characters, slid into their rows. For the start of the
+ * opponent's turn, after an End Turn step that let the learner put them down
+ * wherever they let go. A card still in the hand is left there.
+ */
+const MY_ROWS = [
+  { type: 'arrange', card: joab, at: HERO_ROW[0] },
+  { type: 'arrange', card: asahel, at: HERO_ROW[1] },
+  { type: 'arrange', card: hushai, at: HERO_ROW[2] },
+  { type: 'arrange', card: keepers, at: EVIL_ROW[0] },
+  { type: 'arrange', card: archelaus, at: EVIL_ROW[1] },
+] as const;
 const THEIR_HERO_ROW = [
   { x: 0.42, y: 0.3 },
   { x: 0.51, y: 0.3 },
@@ -310,8 +325,10 @@ const FINISH_FIRST = 'Finish the battle first. New Jerusalem only copies a Domin
 const FINISH_SON = { card: sonOfGod, line: FINISH_FIRST, preview: newJerusalem };
 const FINISH_NEW_JERUSALEM = { card: newJerusalem, line: FINISH_FIRST, preview: newJerusalem };
 const HEROES_ATTACK = 'Heroes attack. Evil Characters block.';
-// Evil Characters stay in hand on the learner's turns: turn 4 turns on
-// whether they can see Prison Keepers. Prison Keepers are a crowd.
+// Evil Characters stay in hand on turn 1: turn 2's block is the learner's
+// surprise. From turn 3 they may go down like the Heroes (Tim, 12/09:
+// "Couldn't they play these characters if they choose?"), and turn 4 turns on
+// whether the opponent can see Prison Keepers. Prison Keepers are a crowd.
 const KEEP_HIM = { card: archelaus, line: "Keep him in your hand, where they can't see him coming." };
 const KEEP_THEM = { card: keepers, line: "Keep them in your hand, where your opponent can't see them coming." };
 const IN_BATTLE = 'Enhancements are played in battle.';
@@ -395,8 +412,10 @@ function mosesBlocked(turn: 't2' | 't4', within?: Step['route']): Step[] {
       allow: {
         moves: [
           { card: keepers, from: myHand, to: myBattleSide },
-          // Still in hand on turn 4 only if he didn't block on turn 2.
+          // Still in hand on turn 4 only if he didn't block on turn 2, or in
+          // the territory if the learner put him down on turn 3.
           { card: archelaus, from: myHand, to: myBattleSide },
+          { card: archelaus, from: myTerritory, to: myBattleSide },
         ],
         controls: ['battle-lost'],
       },
@@ -978,9 +997,11 @@ export const fortressesLesson: Lesson = {
       id: 't1-end-turn',
       kind: 'do',
       bubble: tim('question', "The battle's over, so the table moved on to Discard by itself. Choose End Turn.", atControl('end-turn')),
-      allow: { controls: ['end-turn'] },
+      // A Hero still in the hand may go down first, as in Preparation.
+      allow: { moves: down(joab, asahel, hushai), controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
       notThatOne: END_TURN_NOT,
+      notThisCard: [KEEP_THEM, KEEP_HIM],
     },
 
     // --- Turn 2, opponent: the Ark works on your characters too ---------------
@@ -989,7 +1010,9 @@ export const fortressesLesson: Lesson = {
       kind: 'opponent',
       phase: 'preparation',
       bubble: tim('happy', 'They draw three: a Lost Soul goes to their Land of Bondage, and a Hero to their territory.', atCard(shepherds)),
-      actions: [{ type: 'playToTerritory', card: aaron, at: THEIR_HERO_ROW[0] }],
+      // MY_ROWS second: the step's phase is set before its first action, and
+      // an arrange with nothing to move is passed over.
+      actions: [{ type: 'playToTerritory', card: aaron, at: THEIR_HERO_ROW[0] }, ...MY_ROWS],
       waitForNext: 'after',
     },
     {
@@ -1124,7 +1147,7 @@ export const fortressesLesson: Lesson = {
       id: 't3-to-battle',
       kind: 'do',
       bubble: tim('question', 'Heroes in your territory or in your hand, your call again. Then go on to Battle.'),
-      allow: { moves: down(joab, asahel, hushai) },
+      allow: { moves: down(joab, asahel, hushai, keepers, archelaus) },
       expect: [{ type: 'phase', phase: 'battle' }],
       notThatOne: TO_BATTLE_NOT,
       notThisCard: [
@@ -1133,8 +1156,6 @@ export const fortressesLesson: Lesson = {
         { card: joab, line: NOT_YET },
         { card: asahel, line: NOT_YET },
         { card: hushai, line: NOT_YET },
-        KEEP_THEM,
-        KEEP_HIM,
         { card: staff, line: IN_BATTLE },
         { card: stones, line: IN_BATTLE },
         KEEP_SON,
@@ -1239,9 +1260,7 @@ export const fortressesLesson: Lesson = {
       actions: [
         { type: 'discard', card: governors },
         { type: 'chooseSoul', soul: shepherds },
-        { type: 'arrange', card: joab, at: HERO_ROW[0] },
-        { type: 'arrange', card: asahel, at: HERO_ROW[1] },
-        { type: 'arrange', card: hushai, at: HERO_ROW[2] },
+        ...MY_ROWS,
         { type: 'arrange', card: fleece, at: MY_FLEECE },
       ],
     },
@@ -1264,7 +1283,8 @@ export const fortressesLesson: Lesson = {
       id: 't3-end-turn',
       kind: 'do',
       bubble: tim('question', 'Nothing else to do this turn. Choose End Turn.', atControl('end-turn')),
-      allow: { controls: ['end-turn'] },
+      // Any character still in the hand may go down first (Tim, 12/09).
+      allow: { moves: down(joab, asahel, hushai, keepers, archelaus), controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
       notThatOne: END_TURN_NOT,
     },
@@ -1277,10 +1297,13 @@ export const fortressesLesson: Lesson = {
       kind: 'opponent',
       phase: 'preparation',
       bubble: tim('happy', 'Their turn. They put two more Heroes in their territory, and one card face down.', atZone('territory', OPPONENT)),
+      // MY_ROWS after their own cards: the step's phase is set before its
+      // first action, and an arrange with nothing to move is passed over.
       actions: [
         { type: 'playToTerritory', card: bezalel, at: THEIR_HERO_ROW[2] },
         { type: 'playToTerritory', card: miriam, at: THEIR_HERO_ROW[3] },
         { type: 'playToTerritory', card: altar, at: THEIR_ARTIFACT },
+        ...MY_ROWS,
       ],
       waitForNext: 'after',
     },
@@ -1388,7 +1411,7 @@ export const fortressesLesson: Lesson = {
       id: 't5-to-battle',
       kind: 'do',
       bubble: tim('question', 'Put Heroes in your territory if you like, then go on to Battle.'),
-      allow: { moves: down(joab, asahel, hushai) },
+      allow: { moves: down(joab, asahel, hushai, keepers, archelaus) },
       expect: [{ type: 'phase', phase: 'battle' }],
       notThatOne: TO_BATTLE_NOT,
       notThisCard: [
@@ -1397,8 +1420,6 @@ export const fortressesLesson: Lesson = {
         { card: joab, line: NOT_YET },
         { card: asahel, line: NOT_YET },
         { card: hushai, line: NOT_YET },
-        KEEP_THEM,
-        KEEP_HIM,
         { card: dedicated, line: IN_BATTLE },
         { card: staff, line: IN_BATTLE },
         { card: stones, line: IN_BATTLE },
@@ -1600,9 +1621,7 @@ export const fortressesLesson: Lesson = {
       bubble: tim('happy', 'They give up a Lost Soul. Three rescued, two to go!', atZone('land-of-redemption', LEARNER)),
       actions: [
         { type: 'chooseSoul', soul: widow },
-        { type: 'arrange', card: joab, at: HERO_ROW[0] },
-        { type: 'arrange', card: asahel, at: HERO_ROW[1] },
-        { type: 'arrange', card: hushai, at: HERO_ROW[2] },
+        ...MY_ROWS,
       ],
     },
     {

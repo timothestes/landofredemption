@@ -67,6 +67,17 @@ describe('hintTargets', () => {
     expect(hintTargets(gate, table)).toEqual([{ kind: 'control', control: 'phase-bar' }]);
   });
 
+  // Lesson 7's End Turn steps let a character go down first. That is the
+  // learner's to think of: the hint is for what ends the step.
+  it('rings only End Turn on a step that waits for it, whatever may go down first', () => {
+    const territory = [{ zone: 'territory' as const, seat: 0 as const }];
+    const gate = gateOf({ controls: ['end-turn'], moves: [{ cardId: '1', cardName: 'Joab', to: territory }, { cardId: '2', cardName: 'Sibbechai', to: territory }] });
+    expect(hintTargets(gate, table)).toEqual([{ kind: 'control', control: 'end-turn' }]);
+    // A choice all the same, as a phase step with Heroes to put down is.
+    expect(stuckDelay(gate, table)).toBe(STUCK_CHOICE_MS);
+    expect(stuckDelay(gateOf({ controls: ['end-turn'] }), table)).toBe(STUCK_HINT_MS);
+  });
+
   it('rings every card it lets move, then every menu card, then every live control', () => {
     const gate = gateOf({
       moves: [{ cardId: '1', cardName: 'Joab', to }, { cardId: '2', cardName: 'Sibbechai', to }],
