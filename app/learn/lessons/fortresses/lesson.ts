@@ -54,6 +54,14 @@
 //     is gone the learner may play nothing more: turn 5 turns the Fleece up
 //     while the learner is still losing.
 //   - A card found by a search is shown; a Reserve is known to its owner.
+//   - Five Smooth Stones is a weapon (the site owner, 12/09: "5 smooth stones
+//     should also stay on warriors"; its Forge row says class "Warrior", the
+//     same value the warriors carry). A warrior keeps one weapon when the
+//     battle ends, and its ability happens again when he next enters battle
+//     carrying it; lesson 2 teaches both and quotes the rules (REG 11.1, pp.
+//     16, 95, 127, 128). Joab and Asahel are warriors and Hushai is not, so
+//     the Stones go home with either of the first two and are discarded with
+//     Hushai. David's Staff is a weapon as well, but reserving it is its cost.
 //
 // Abilities are not carried out by the table: BaboonyTim's lines carry them,
 // and the script moves what a card moves (Goliath out of their Reserve and
@@ -72,6 +80,7 @@ import type {
   Seat,
   Step,
 } from '../types';
+import { LINE_ICONS } from '../types';
 import {
   AARON,
   ABISHAI,
@@ -200,6 +209,10 @@ const atTotals: LessonTarget = { kind: 'battleTotals' };
 const atBanner: LessonTarget = { kind: 'battleBanner' };
 
 const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef): Bubble => ({ text, mood, pointAt, preview });
+
+// The shield under the corner box, drawn in the line as lesson 2 draws it.
+const WEAPON = LINE_ICONS.weapon.char;
+const WARRIOR = LINE_ICONS.warrior.char;
 
 const myHand = { zone: 'hand', seat: LEARNER } as const;
 const myTerritory = { zone: 'territory', seat: LEARNER } as const;
@@ -625,6 +638,37 @@ function stonesPlayed(turn: 't3' | 't5', route: NonNullable<Step['route']>, play
   };
 }
 
+/**
+ * Five Smooth Stones on a warrior: the script tucks it in behind him as soon
+ * as it is played, as lesson 2's `wield-weapon` does with Ehud's Dagger, and
+ * it goes home with him when the battle ends. A branch on who attacked: Joab
+ * and Asahel are warriors. Hushai is not, so with him nothing is tucked and
+ * the Stones are discarded with the battle. Turn 3 says so afterwards
+ * (`t3-stones-lost`), so there Hushai has a route of his own; turn 5 goes
+ * straight on to the Dominants.
+ */
+function stonesCarried(turn: 't3' | 't5', within: NonNullable<Step['route']>, banner?: string): Step[] {
+  const branch = `${turn}-carrier`;
+  const routeOf = (hero: CardRef) => hero.name.toLowerCase();
+  return [
+    {
+      id: branch,
+      kind: 'branch',
+      route: within,
+      routes: (turn === 't3' ? [joab, asahel, hushai] : [joab, asahel]).map((hero) => ({ id: routeOf(hero), when: inBattle(hero) })),
+    },
+    ...[joab, asahel].map((hero): Step => ({
+      id: `${turn}-stones-carried-${routeOf(hero)}`,
+      kind: 'opponent',
+      route: { branch, id: routeOf(hero) },
+      abilityEffect: true,
+      banner,
+      bubble: tim('happy', `Five Smooth Stones is a weapon ${WEAPON}, so ${hero.name} carries it: it tucks in behind him.`, atCards(hero, stones), stones),
+      actions: [{ type: 'equip', weapon: stones, on: hero }],
+    })),
+  ];
+}
+
 /** The learner carries out Five Smooth Stones on Goliath, as lesson 6's: either discard pile is his own. */
 function goliathDiscarded(turn: 't3' | 't5', route: NonNullable<Step['route']>, refused: DoStep['notThisCard']): Step {
   return {
@@ -649,7 +693,7 @@ function goliathDiscarded(turn: 't3' | 't5', route: NonNullable<Step['route']>, 
   };
 }
 
-/** Storehouse's search on turn 5, by what turn 3 took: the Staff is back in the Reserve, the Stones are gone. */
+/** Storehouse's search on turn 5, by what turn 3 took: the Staff is back in the Reserve, the Stones are on a warrior or discarded. */
 function searchAgain(after: 'staff' | 'stones'): Step {
   const both = after === 'staff';
   return {
@@ -658,7 +702,7 @@ function searchAgain(after: 'staff' | 'stones'): Step {
     route: { branch: 't3-pick', id: after },
     bubble: both
       ? tim('question', "Goliath's in their hand, and now Ishbibenob too. What will you take?", atZone('reserve', LEARNER), ishbibenob)
-      : tim('question', "They took Ishbibenob, and your Stones are gone. What's left that can remove a blocker?", atZone('reserve', LEARNER), ishbibenob),
+      : tim('question', "They took Ishbibenob. What's left in your Reserve that can remove a blocker?", atZone('reserve', LEARNER), ishbibenob),
     allow: { moves: both ? [taken(staff), taken(stones)] : [taken(staff)] },
     expect: [{ type: 'anyOf', of: [inMyHand(staff), inMyHand(stones)] }],
     // The refusals name Storehouse, or the Staff when it's the one card left.
@@ -1240,6 +1284,7 @@ export const fortressesLesson: Lesson = {
       ...NO_USE,
       KEEP_SON,
     ]),
+    ...stonesCarried('t3', { branch: 't3-pick', id: 'stones' }, STONES_CHOOSE),
     goliathDiscarded('t3', { branch: 't3-pick', id: 'stones' }, [
       { card: governors, line: "Goliath's the one winning them this battle. Discard him." },
     ]),
@@ -1271,13 +1316,20 @@ export const fortressesLesson: Lesson = {
       route: { branch: 't3-pick', id: 'staff' },
       bubbles: [tim('happy', "Goliath's back in their hand. But your Staff is back in your Reserve, and Storehouse can find it again next turn.", atZone('reserve', LEARNER), staff)],
     },
-    {
-      id: 't3-stones-cost',
+    // What the Stones cost, by who carried them. One line each. A second
+    // compared the Staff, a card this learner never took (Tim, 12/09: "doesn't
+    // make any sense for those who didn't pick up the staff").
+    ...[joab, asahel].map((hero): Step => ({
+      id: `t3-stones-kept-${hero.name.toLowerCase()}`,
       kind: 'say',
-      route: { branch: 't3-pick', id: 'stones' },
-      // One line. A second compared the Staff, a card this learner never took
-      // (Tim, 12/09: "doesn't make any sense for those who didn't pick up the staff").
-      bubbles: [tim('happy', "Goliath's gone for good. So are your Stones.", atZone('discard', LEARNER), stones)],
+      route: { branch: 't3-carrier', id: hero.name.toLowerCase() },
+      bubbles: [tim('happy', `Goliath's gone for good. ${hero.name}'s a warrior ${WARRIOR}, so he took Five Smooth Stones home with him.`, atCards(hero, stones), stones)],
+    })),
+    {
+      id: 't3-stones-lost',
+      kind: 'say',
+      route: { branch: 't3-carrier', id: 'hushai' },
+      bubbles: [tim('happy', `Goliath's gone for good. So are your Stones: Hushai isn't a warrior ${WARRIOR}, so he can't keep a weapon ${WEAPON}.`, atZone('discard', LEARNER), stones)],
     },
     {
       id: 't3-end-turn',
@@ -1445,6 +1497,24 @@ export const fortressesLesson: Lesson = {
         KEEP_NEW_JERUSALEM,
       ],
     },
+    // A warrior who kept the Stones on turn 3 brings them: a weapon's ability
+    // happens again as its warrior enters battle (lesson 2's `weapon-again`),
+    // and here that is before any block, with no evil card in battle to take.
+    {
+      id: 't5-armed',
+      kind: 'branch',
+      route: { branch: 't3-pick', id: 'stones' },
+      routes: [{ id: 'carried', when: inBattle(stones) }],
+    },
+    {
+      id: 't5-stones-again',
+      kind: 'say',
+      route: { branch: 't5-armed', id: 'carried' },
+      bubbles: [
+        tim('happy', 'Your Hero carried Five Smooth Stones into battle, so its ability happens again.', atCard(stones), stones),
+        tim('sad', "But nobody's blocked yet, so there's no evil card in battle to discard.", atZone('battle', OPPONENT)),
+      ],
+    },
     // They block with their biggest giant. With the Ark up, Ishbibenob's
     // ability would be prevented, so he is only an 8 / 10 and they have
     // bigger: Goliath if the Staff sent him back to their hand on turn 3,
@@ -1595,6 +1665,7 @@ export const fortressesLesson: Lesson = {
       FINISH_SON,
       FINISH_NEW_JERUSALEM,
     ]),
+    ...stonesCarried('t5', { branch: 't5-pick', id: 'stones' }),
     {
       id: 't5-stones-special',
       kind: 'opponent',

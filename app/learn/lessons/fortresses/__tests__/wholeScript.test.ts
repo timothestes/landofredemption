@@ -146,6 +146,15 @@ const PLANS: Plan[] = [
 
 /** Turn 5's blocker: Goliath if the Staff sent him back to their hand, Lahmi if the Stones discarded him. */
 const blocker = (p: Plan) => (p.pick3 === 'staff' ? 'Goliath' : 'Lahmi');
+/** Joab and Asahel are warriors, who keep a weapon. Hushai is not. */
+const warrior = (h: Hero) => h !== 'Hushai';
+/** The warrior who took the Stones home on turn 3, if one did. */
+const carrier3 = (p: Plan) => (p.pick3 === 'stones' && warrior(p.t3) ? p.t3 : null);
+/** He attacks again on turn 5, and the Stones go into battle with him. */
+const armed5 = (p: Plan) => carrier3(p) === p.t5;
+/** Where Five Smooth Stones ends: on a warrior at home, in the discard pile, or never taken. */
+const stonesEnd = (p: Plan) => (carrier3(p) || (p.pick5 === 'stones' && warrior(p.t5)) ? 'territory'
+  : p.pick3 === 'stones' || p.pick5 === 'stones' ? 'discard' : 'reserve');
 /** Every time `name` is put down by choice, not after a block. */
 const putDown = (p: Plan, name: Evil) => [...(p.prep3 ?? []), ...(p.down3 ?? []), ...(p.prep5 ?? [])].includes(name);
 /** Moses stays home on turn 4 if they can see Prison Keepers: after turn 2's block, or put down on turn 3. */
@@ -195,17 +204,22 @@ function stepsFor(p: Plan): string[] {
     ...T1,
     't2-prepares', 't2-attack', 't2-ark', 't2-blocker', ...blockSteps('t2', p.t2), 't2-outpost', 't2-fortress', 't2-end',
     ...T3,
-    ...(p.pick3 === 'staff' ? ['t3-staff-play', 't3-staff-reserve', 't3-staff-bounce'] : ['t3-stones-play', 't3-stones-discard']),
-    't3-win', 't3-soul', `t3-${p.pick3}-cost`, 't3-end-turn',
+    ...(p.pick3 === 'staff'
+      ? ['t3-staff-play', 't3-staff-reserve', 't3-staff-bounce']
+      : ['t3-stones-play', ...(carrier3(p) ? [`t3-stones-carried-${p.t3.toLowerCase()}`] : []), 't3-stones-discard']),
+    't3-win', 't3-soul',
+    p.pick3 === 'staff' ? 't3-staff-cost' : carrier3(p) ? `t3-stones-kept-${p.t3.toLowerCase()}` : 't3-stones-lost',
+    't3-end-turn',
     't4-prepares', 't4-altar', 't4-shown',
     ...(mosesAttacksAgain(p) ? ['t4-attack', 't4-blocker', ...blockSteps('t4', p.t4!)] : ['t4-stays']),
     't4-end',
     't5-start', 't5-upkeep', `t5-search-after-${p.pick3}`, 't5-preparation', 't5-plan', 't5-to-battle', 't5-attack',
+    ...(armed5(p) ? ['t5-stones-again'] : []),
     ...(p.pick3 === 'staff' ? ['t5-block-goliath'] : ['t5-block-lahmi', 't5-lahmi']),
     't5-kept-back', 't5-dedicated', 't5-fleece-up', 't5-ark-down', 't5-fleece-soul', 't5-three',
     ...(p.pick5 === 'staff'
       ? ['t5-staff-play', 't5-staff-reserve', 't5-staff-special', `t5-bounce-${blocker(p).toLowerCase()}`]
-      : ['t5-stones-play', 't5-stones-special', 't5-stones-discard']),
+      : ['t5-stones-play', ...(warrior(p.t5) ? [`t5-stones-carried-${p.t5.toLowerCase()}`] : []), 't5-stones-special', 't5-stones-discard']),
     ...T5_END,
   ];
 }
@@ -215,10 +229,12 @@ function routesFor(p: Plan): Record<string, string> {
   return {
     't2-block': p.t2,
     't3-pick': p.pick3,
+    ...(p.pick3 === 'stones' ? { 't3-carrier': p.t3.toLowerCase() } : {}),
     't4-moses': mosesAttacksAgain(p) ? 'attacks' : 'stays',
     ...(mosesAttacksAgain(p) ? { 't4-block': p.t4! } : {}),
     't5-pick': p.pick5,
-    ...(p.pick5 === 'staff' ? { 't5-bounce': blocker(p).toLowerCase() } : {}),
+    ...(p.pick3 === 'stones' ? { 't5-armed': armed5(p) ? 'carried' : 'main' } : {}),
+    ...(p.pick5 === 'staff' ? { 't5-bounce': blocker(p).toLowerCase() } : { 't5-carrier': warrior(p.t5) ? p.t5.toLowerCase() : 'main' }),
   };
 }
 
@@ -314,7 +330,8 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
       seen.add(o.stepId);
       const id = o.stepId;
       const attacker = id.startsWith('t1') ? plan.t1 : id.startsWith('t3') ? plan.t3 : plan.t5;
-      const hero = numbers(LEARNER, attacker);
+      // On turn 5 a warrior who kept the Stones brings their 2 / 0 with him.
+      const hero = id.startsWith('t5') && armed5(plan) ? plus(numbers(LEARNER, attacker), numbers(LEARNER, STONES)) : numbers(LEARNER, attacker);
 
       // What BaboonyTim says has to be true of the table at that moment.
       // Turn 1.
@@ -437,7 +454,22 @@ async function play(plan: Plan, more: Partial<PlayOptions> = {}): Promise<Played
         expect(at(model, theirs('Goliath')).zone).toBe(plan.pick3 === 'staff' ? 'hand' : 'discard');
       }
       if (id === 't3-staff-cost') expect(at(model, mine(STAFF)).zone).toBe('reserve');
-      if (id === 't3-stones-cost') expect(at(model, mine(STONES)).zone).toBe('discard');
+      if (id === 't3-stones-lost') expect(at(model, mine(STONES)).zone).toBe('discard');
+      // "He took Five Smooth Stones home with him": tucked behind the warrior, in the territory.
+      if (id.startsWith('t3-stones-kept-')) {
+        expect(at(model, mine(STONES))).toMatchObject({ zone: 'territory', attachedTo: at(model, mine(plan.t3)).id });
+        expect(at(model, mine(plan.t3)).zone).toBe('territory');
+      }
+      // Tucked in the moment it is played, on either turn.
+      if (id === 't3-stones-discard' || id === 't5-stones-special') {
+        const by = id.startsWith('t3') ? plan.t3 : plan.t5;
+        expect(at(model, mine(STONES))).toMatchObject({ zone: 'battle', attachedTo: warrior(by) ? at(model, mine(by)).id : '' });
+      }
+      // "Carried into battle ... no evil card in battle to discard."
+      if (id === 't5-stones-again') {
+        expect(at(model, mine(STONES))).toMatchObject({ zone: 'battle', attachedTo: at(model, mine(plan.t5)).id });
+        expect(theirBlockers()).toEqual([]);
+      }
       if (id === 't3-end-turn') {
         expect(namesIn(model, 'land-of-redemption', LEARNER)).toEqual([LOST_BOY, SHEPHERDS]);
         hands.set('t3', handsNow());
@@ -578,7 +610,8 @@ describe('Fortresses lesson: the whole script', () => {
       expect(faceDown(model, mine('Wool Fleece'))).toBe(false);
       // The Reserve: the Staff ends in it on every route, put back as its cost or left there on turn 5.
       expect(at(model, mine(STAFF)).zone).toBe('reserve');
-      expect(at(model, mine(STONES)).zone).toBe(plan.pick3 === 'stones' || plan.pick5 === 'stones' ? 'discard' : 'reserve');
+      // The Stones: home on the warrior who played them, discarded with Hushai, or never taken.
+      expect(at(model, mine(STONES)).zone).toBe(stonesEnd(plan));
       expect(at(model, theirs('Servants of Achish')).zone).toBe('reserve');
 
       // Both decks are left exactly as written: nothing drawn that shouldn't be.
@@ -598,10 +631,14 @@ describe('Fortresses lesson: the whole script', () => {
     expect(Object.fromEntries([...seenRoutes].map(([branch, routes]) => [branch, [...routes].sort()]))).toEqual({
       't2-block': ['archelaus', 'keepers', 'none'],
       't3-pick': ['staff', 'stones'],
+      't3-carrier': ['asahel', 'hushai', 'joab'],
       't4-moses': ['attacks', 'stays'],
       't4-block': ['archelaus', 'keepers', 'none'],
       't5-pick': ['staff', 'stones'],
+      't5-armed': ['carried', 'main'],
       't5-bounce': ['goliath', 'lahmi'],
+      // Hushai is no warrior: nothing is tucked, and turn 5 has no line for it.
+      't5-carrier': ['asahel', 'joab', 'main'],
     });
     expect([...attackers].sort()).toEqual(['Asahel', 'Hushai', 'Joab']);
     // Each pick on turn 5 that turn 3 leaves open: the Staff again, the Stones after the Staff, the Staff after the Stones.

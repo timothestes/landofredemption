@@ -7,7 +7,7 @@ import { cheersAt } from '../../../runner/lessonLines';
 import { scriptAt, startProgress } from '../../../runner/lessonRunner';
 import { readingTimeMs } from '../../../runner/opponentPacing';
 import { reserveSearchMenus, SEARCH_RESERVE, seatCards } from '../../../runner/seatCards';
-import type { Bubble, CardRef, LessonTarget, Step } from '../../types';
+import { LINE_ICONS, type Bubble, type CardRef, type LessonTarget, type Step } from '../../types';
 import generated from '../../beginnings.generated.json';
 import { ALL_LESSON_CARDS, toDeckData } from '../../cards';
 import { COURSE, LESSONS } from '../../registry';
@@ -15,6 +15,8 @@ import { fortressesLesson as lesson } from '../lesson';
 
 const LEARNER = lesson.learnerSeat;
 const OPPONENT = LEARNER === 0 ? 1 : 0;
+const WEAPON = LINE_ICONS.weapon.char;
+const WARRIOR = LINE_ICONS.warrior.char;
 
 const decks = lesson.seats.map((s) => s.deck);
 // Everything each seat brings: its deck, then its Reserve.
@@ -432,13 +434,16 @@ describe('Fortresses lesson: the steps', () => {
       't1-ark-prevents',
       't2-archelaus-prevented', 't2-archelaus-keepers', 't2-none-keepers',
       't3-staff-bounce',
+      // A weapon tucked in behind the warrior it was played on.
+      't3-stones-carried-joab', 't3-stones-carried-asahel',
       't4-archelaus-prevented', 't4-archelaus-keepers', 't4-none-keepers',
       't5-lahmi', 't5-ark-down', 't5-fleece-soul', 't5-bounce-goliath', 't5-bounce-lahmi',
+      't5-stones-carried-joab', 't5-stones-carried-asahel',
       't5-son-discarded', 't5-new-jerusalem-discarded',
     ]);
     for (const s of lesson.steps) {
       if (s.kind !== 'opponent' || !s.abilityEffect) continue;
-      for (const a of s.actions) expect(['moveCard', 'arrange', 'flip', 'soulFromDeck', 'setNote'], s.id).toContain(a.type);
+      for (const a of s.actions) expect(['moveCard', 'arrange', 'flip', 'soulFromDeck', 'setNote', 'equip'], s.id).toContain(a.type);
     }
   });
 
@@ -489,6 +494,8 @@ describe('Fortresses lesson: the steps', () => {
       't2-keepers-yours': 'Initiative: You (they passed)',
       't4-keepers-yours': 'Initiative: You (they passed)',
       // Five Smooth Stones is being carried out.
+      't3-stones-carried-joab': 'Five Smooth Stones: you choose',
+      't3-stones-carried-asahel': 'Five Smooth Stones: you choose',
       't3-stones-discard': 'Five Smooth Stones: you choose',
       't5-stones-discard': 'Five Smooth Stones: you choose',
       // Their last character is leaving the battle.
@@ -595,7 +602,7 @@ describe('Fortresses lesson: branches', () => {
   // A route's steps need not follow their branch here: turn 5 depends on
   // turn 3's pick, and the runner reads a step's route wherever it sits.
   it('name a real branch and route on every route step, after its branch, and give every route steps of its own', () => {
-    expect(branches.map((b) => b.id)).toEqual(['t2-block', 't3-pick', 't4-moses', 't4-block', 't5-pick', 't5-bounce']);
+    expect(branches.map((b) => b.id)).toEqual(['t2-block', 't3-pick', 't3-carrier', 't4-moses', 't4-block', 't5-pick', 't5-armed', 't5-bounce', 't5-carrier']);
     lesson.steps.forEach((s, i) => {
       if (!s.route) return;
       const at = ids.indexOf(s.route.branch);
@@ -657,12 +664,51 @@ describe('Fortresses lesson: branches', () => {
       expect(branch.routes, id).toEqual([{ id: 'staff', when: inHand(STAFF) }, { id: 'stones', when: inHand(STONES) }]);
     }
     expect(routeOf('t3-pick', 'staff')).toEqual(['t3-staff-play', 't3-staff-reserve', 't3-staff-bounce', 't3-staff-cost', 't5-search-after-staff', 't5-block-goliath']);
-    expect(routeOf('t3-pick', 'stones')).toEqual(['t3-stones-play', 't3-stones-discard', 't3-stones-cost', 't5-search-after-stones', 't5-block-lahmi', 't5-lahmi']);
+    expect(routeOf('t3-pick', 'stones')).toEqual(['t3-stones-play', 't3-carrier', 't3-stones-discard', 't5-search-after-stones', 't5-armed', 't5-block-lahmi', 't5-lahmi']);
     expect(routeOf('t5-pick', 'staff')).toEqual(['t5-staff-play', 't5-staff-reserve', 't5-staff-special', 't5-bounce']);
-    expect(routeOf('t5-pick', 'stones')).toEqual(['t5-stones-play', 't5-stones-special', 't5-stones-discard']);
+    expect(routeOf('t5-pick', 'stones')).toEqual(['t5-stones-play', 't5-carrier', 't5-stones-special', 't5-stones-discard']);
     // The Staff sends back whoever blocked.
     expect(routeOf('t5-bounce', 'goliath')).toEqual(['t5-bounce-goliath']);
     expect(routeOf('t5-bounce', 'lahmi')).toEqual(['t5-bounce-lahmi']);
+  });
+
+  // Tim, 12/09: "5 smooth stones should also stay on warriors".
+  it('tuck Five Smooth Stones in behind a warrior who plays it, and let Hushai lose it', () => {
+    const inBattle = (name: string) => ({ type: 'cardInBattle', card: mine(name), side: LEARNER });
+    const actions = (id: string) => {
+      const s = step(id);
+      if (s.kind !== 'opponent') throw new Error(`${id} is an opponent step`);
+      return s.actions;
+    };
+    // The Forge rows: the warriors and the Stones share one class value.
+    const classOf = (name: string) => generated.find((r) => r.key === card(name).key)?.class;
+    for (const name of ['Joab', 'Asahel', STONES]) expect(classOf(name), name).toBe('Warrior');
+    expect(classOf('Hushai')).toBe('');
+    for (const turn of ['t3', 't5']) {
+      const branch = step(`${turn}-carrier`);
+      if (branch.kind !== 'branch') throw new Error('a branch');
+      // Turn 3 says what became of the Stones on every route; turn 5 has nothing to add for Hushai.
+      expect(branch.routes.map((r) => r.id), turn).toEqual(turn === 't3' ? ['joab', 'asahel', 'hushai'] : ['joab', 'asahel']);
+      for (const r of branch.routes) expect(r.when, `${turn}/${r.id}`).toEqual(inBattle(r.id[0].toUpperCase() + r.id.slice(1)));
+      for (const name of ['Joab', 'Asahel']) {
+        const id = `${turn}-stones-carried-${name.toLowerCase()}`;
+        // Straight after the card is played: the battle's end would discard it loose.
+        expect(ids.indexOf(id), id).toBeGreaterThan(ids.indexOf(`${turn}-stones-play`));
+        expect(ids.indexOf(id), id).toBeLessThan(ids.indexOf(`${turn}-stones-discard`));
+        expect(actions(id), id).toEqual([{ type: 'equip', weapon: mine(STONES), on: mine(name) }]);
+        expect(text(id), id).toBe(`Five Smooth Stones is a weapon ${WEAPON}, so ${name} carries it: it tucks in behind him.`);
+      }
+    }
+    expect(routeOf('t3-carrier', 'joab')).toEqual(['t3-stones-carried-joab', 't3-stones-kept-joab']);
+    expect(routeOf('t3-carrier', 'asahel')).toEqual(['t3-stones-carried-asahel', 't3-stones-kept-asahel']);
+    expect(routeOf('t3-carrier', 'hushai')).toEqual(['t3-stones-lost']);
+    // Turn 5: carried back into battle, its ability has nothing to take before a block.
+    const armed = step('t5-armed');
+    if (armed.kind !== 'branch') throw new Error('a branch');
+    expect(armed.routes).toEqual([{ id: 'carried', when: inBattle(STONES) }]);
+    expect(routeOf('t5-armed', 'carried')).toEqual(['t5-stones-again']);
+    expect(ids.indexOf('t5-stones-again')).toBeGreaterThan(ids.indexOf('t5-attack'));
+    expect(ids.indexOf('t5-stones-again')).toBeLessThan(ids.indexOf('t5-block-lahmi'));
   });
 });
 
@@ -911,7 +957,11 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t3-outpost')).toBe('They discarded the Outpost, and Goliath came out of their Reserve.');
     expect(text('t3-staff-bounce')).toBe('Putting the Staff in your Reserve is its cost. Now Goliath goes back to their hand.');
     expect(text('t3-staff-cost')).toBe("Goliath's back in their hand. But your Staff is back in your Reserve, and Storehouse can find it again next turn.");
-    expect(text('t3-stones-cost')).toBe("Goliath's gone for good. So are your Stones.");
+    // The Stones are a weapon: a warrior keeps them, Hushai doesn't (Tim, 12/09).
+    expect(text('t3-stones-kept-joab')).toBe(`Goliath's gone for good. Joab's a warrior ${WARRIOR}, so he took Five Smooth Stones home with him.`);
+    expect(text('t3-stones-kept-asahel')).toBe(`Goliath's gone for good. Asahel's a warrior ${WARRIOR}, so he took Five Smooth Stones home with him.`);
+    expect(text('t3-stones-lost')).toBe(`Goliath's gone for good. So are your Stones: Hushai isn't a warrior ${WARRIOR}, so he can't keep a weapon ${WEAPON}.`);
+    expect(text('t5-stones-again')).toBe("Your Hero carried Five Smooth Stones into battle, so its ability happens again. But nobody's blocked yet, so there's no evil card in battle to discard.");
     expect(text('t4-stays')).toBe("Moses can't beat Prison Keepers, and your opponent can see them waiting in your territory. So they don't attack this turn.");
     expect(text('t4-altar')).toBe("That's an Artifact of theirs: Altar of Dagon. Turned face up, it takes a black card from their Reserve.");
     // Turn 4's Moses comes only after turn 2's, so its could-have-blocked line says it as a second time.
@@ -922,7 +972,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t4-shown')).toBe('They have to show you what they take. Read him: he negates enhancements.');
     expect(text('t5-start')).toContain("New Jerusalem copies the last good Dominant you played this phase. Right after Son of God, that's a second soul.");
     expect(text('t5-search-after-staff')).toBe("Goliath's in their hand, and now Ishbibenob too. What will you take?");
-    expect(text('t5-search-after-stones')).toBe("They took Ishbibenob, and your Stones are gone. What's left that can remove a blocker?");
+    expect(text('t5-search-after-stones')).toBe("They took Ishbibenob. What's left in your Reserve that can remove a blocker?");
     expect(text('t5-plan')).toBe("You need three more souls: this battle, Son of God and New Jerusalem. Their Land of Bondage holds two. Wool Fleece could bring out a third. But turn it face up now and your Ark goes face down. And Ishbibenob negates enhancements unless your Ark prevents him. Dedicated to the Lord activates an Artifact mid-battle. So which one do you want face up when they block?");
     expect(text('t5-lahmi')).toBe('Lahmi takes a weapon from their deck. Your Ark prevented that.');
     // The order's reason, on the main path and not only in the refusals.
