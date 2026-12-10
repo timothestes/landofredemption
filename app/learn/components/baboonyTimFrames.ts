@@ -46,6 +46,17 @@ const HEAD: Record<TimMood, FrameSet> = {
 /** The one pointing pose (full body, arm out to his left, the viewer's right). */
 export const POINTING_FRAME = `${BASE}/pointing.webp`;
 
+/**
+ * Whether a line keeps its own face when it points at something. The pointing
+ * pose is one drawing with a happy face, so a question Tim asks the learner
+ * ("Why would they block with that?") is said with the questioning look and
+ * his arm down. An instruction has the same mood but ends with a full stop,
+ * and there he points at the card.
+ */
+export function keepsQuestionFace(mood: TimMood, text: string): boolean {
+  return mood === 'question' && text.trim().endsWith('?');
+}
+
 /** Intrinsic pixel size of each variant's files. */
 export const FRAME_SIZE: Record<TimVariant, { width: number; height: number }> = {
   body: { width: 512, height: 512 },

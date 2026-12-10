@@ -8,6 +8,7 @@ import {
   baboonyTimFrames,
   canTalk,
   frameSetFor,
+  keepsQuestionFace,
   pickFrame,
   type TimMood,
 } from '../baboonyTimFrames';
@@ -36,6 +37,16 @@ describe('Baboony Tim frames', () => {
       expect(pickFrame(frameSetFor('body', mood), idle)).toMatch(/eyes-open-mouth-closed\.webp$/);
     }
     expect(pickFrame(frameSetFor('head', 'happy'), idle)).toMatch(/head-happy-eyes-open-mouth-closed\.webp$/);
+  });
+
+  // The pointing pose has one face, a happy one (Tim, 12/09, of "Why would
+  // they block with that?": "baboony should have a questioning look").
+  it('keeps the questioning face, not the pointing pose, for a question he asks', () => {
+    expect(keepsQuestionFace('question', "Philistine Governors, a 2 / 4, can't stop your Hero. Why would they block with that?")).toBe(true);
+    expect(keepsQuestionFace('question', 'What will you take? ')).toBe(true);
+    // An instruction is said with the same mood, and he points at its card.
+    expect(keepsQuestionFace('question', 'Put Samson into battle.')).toBe(false);
+    expect(keepsQuestionFace('happy', 'Remember Prayer at Mizpeh?')).toBe(false);
   });
 
   it('has no excited face', () => {

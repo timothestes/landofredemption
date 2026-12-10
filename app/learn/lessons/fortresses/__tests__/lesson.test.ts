@@ -900,13 +900,14 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t3-storehouse')).toBe("Storehouse's turn: at the start of your Upkeep, you search your Reserve for a good card. Look at their Outpost first. It can bring a Philistine out of their Reserve in the middle of a battle. You can't see their Reserve. So take something that can remove a character.");
     // Tim's words (12/09), in place of a line about the hands catching up.
     expect(text('t3-upkeep-triggers')).toBe('Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!');
-    expect(text('t3-fleece')).toBe('Wool Fleece is another Artifact. Put it face down by your Ark, ready for later: only one can be face up.');
+    expect(text('t3-fleece')).toBe('Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down by your Ark.');
     expect(text('t3-why')).toBe("Philistine Governors, a 2 / 4, can't stop your Hero. Why would they block with that?");
     expect(text('t3-initiative')).toBe("You're winning, so they have initiative. That's what their Outpost was waiting for.");
     expect(text('t3-outpost')).toBe('They discarded the Outpost, and Goliath came out of their Reserve.');
     expect(text('t3-staff-bounce')).toBe('Putting the Staff in your Reserve is its cost. Now Goliath goes back to their hand.');
     expect(text('t3-staff-cost')).toBe("Goliath's back in their hand. But your Staff is back in your Reserve, and Storehouse can find it again next turn.");
-    expect(text('t3-stones-cost')).toBe("Goliath's gone for good. So are your Stones. The Staff would've come back to your Reserve, but Goliath would've gone back to their hand.");
+    expect(text('t3-stones-cost')).toBe("Goliath's gone for good. So are your Stones.");
+    expect(text('t4-stays')).toBe("Moses can't beat Prison Keepers, and your opponent can see them waiting in your territory. So they don't attack this turn.");
     expect(text('t4-altar')).toBe("That's an Artifact of theirs: Altar of Dagon. Turned face up, it takes a black card from their Reserve.");
     // Turn 4's Moses comes only after turn 2's, so its could-have-blocked line says it as a second time.
     expect(text('t2-archelaus-keepers')).toBe("Prison Keepers' toughness 12 could have blocked Moses' strength 10.");
@@ -957,7 +958,10 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     // A flip the turn doesn't want, and what it would do (Tim, 12/09). The
     // Outpost's line has come first: it says what can come out of their Reserve.
     const KEEP_ARK_3 = "Turn your Ark face down and whoever comes out of their Reserve isn't prevented. Keep it up.";
-    for (const id of ['t3-fleece', 't3-to-battle']) expect(own(id, 'Ark of the Covenant'), id).toBe(KEEP_ARK_3);
+    expect(own('t3-to-battle', 'Ark of the Covenant')).toBe(KEEP_ARK_3);
+    // While the Fleece is still to go down, the Ark's line says where it goes
+    // (Tim, 12/09, clicked the Ark there and was told only to keep it up).
+    expect(own('t3-fleece', 'Ark of the Covenant')).toBe('Leave your Ark alone. Put Wool Fleece in your territory, and it lands face down beside it.');
     expect(own('t3-to-battle', 'Wool Fleece')).toBe("Turn the Fleece up and your Ark goes face down, so whoever comes out of their Reserve isn't prevented. Keep the Ark up.");
     expect(text('t3-storehouse')).toContain('It can bring a Philistine out of their Reserve');
     expect(ids.indexOf('t3-storehouse')).toBeLessThan(ids.indexOf('t3-fleece'));

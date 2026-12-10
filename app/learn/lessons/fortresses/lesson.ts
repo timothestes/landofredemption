@@ -1105,7 +1105,10 @@ export const fortressesLesson: Lesson = {
     {
       id: 't3-fleece',
       kind: 'do',
-      bubble: tim('question', 'Wool Fleece is another Artifact. Put it face down by your Ark, ready for later: only one can be face up.', atCard(fleece)),
+      // The line says where the card goes and that it lands face down by
+      // itself: told to "put it face down by your Ark", Tim (12/09) went for
+      // the Ark, and its line there was about turning it over.
+      bubble: tim('question', 'Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down by your Ark.', atCard(fleece)),
       allow: { moves: [{ card: fleece, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: fleece, zone: 'territory', seat: LEARNER }],
       phaseRefusal: 'Stay in Preparation for now: put Wool Fleece in your territory first.',
@@ -1113,7 +1116,7 @@ export const fortressesLesson: Lesson = {
         'Put Wool Fleece in your territory, face down by your Ark.',
         'Wool Fleece is in your hand. Put it in your territory, where it lands face down.',
       ],
-      notThisCard: [{ card: ark, line: KEEP_ARK_3, preview: ark }],
+      notThisCard: [{ card: ark, line: 'Leave your Ark alone. Put Wool Fleece in your territory, and it lands face down beside it.', preview: fleece }],
     },
     {
       // Heroes down or kept in hand, the learner's call. Turning the Fleece
@@ -1253,10 +1256,9 @@ export const fortressesLesson: Lesson = {
       id: 't3-stones-cost',
       kind: 'say',
       route: { branch: 't3-pick', id: 'stones' },
-      bubbles: [
-        tim('happy', "Goliath's gone for good. So are your Stones.", atZone('discard', LEARNER), stones),
-        tim('happy', "The Staff would've come back to your Reserve, but Goliath would've gone back to their hand.", atZone('reserve', LEARNER), staff),
-      ],
+      // One line. A second compared the Staff, a card this learner never took
+      // (Tim, 12/09: "doesn't make any sense for those who didn't pick up the staff").
+      bubbles: [tim('happy', "Goliath's gone for good. So are your Stones.", atZone('discard', LEARNER), stones)],
     },
     {
       id: 't3-end-turn',
@@ -1312,7 +1314,9 @@ export const fortressesLesson: Lesson = {
       id: 't4-stays',
       kind: 'say',
       route: { branch: 't4-moses', id: 'stays' },
-      bubbles: [tim('happy', "They can see Prison Keepers, and Moses' strength 10 can't beat toughness 12. A player doesn't have to attack.", atCard(keepers))],
+      // Tim, 12/09, of "They can see Prison Keepers… A player doesn't have to
+      // attack.": "makes no sense to new players".
+      bubbles: [tim('happy', "Moses can't beat Prison Keepers, and your opponent can see them waiting in your territory. So they don't attack this turn.", atCard(keepers))],
     },
     {
       id: 't4-attack',
