@@ -19,6 +19,8 @@ export interface ResurrectHeroesPage {
 interface ResurrectHeroesModalProps {
   /** One page per player present, source card's owner first. */
   pages: ResurrectHeroesPage[];
+  /** What the pages list, when narrower than every Hero ("angels"). */
+  noun?: string;
   onConfirm: (selectedInstanceIds: string[]) => void;
   onCancel: () => void;
   /** True while a card from this modal is being dragged onto the canvas.
@@ -34,7 +36,7 @@ interface ResurrectHeroesModalProps {
  * confirm the selected Heroes return to their own owner's Territory. Cards can
  * also be dragged out onto the canvas (when the page supplies drag handlers).
  */
-export function ResurrectHeroesModal({ pages, onConfirm, onCancel, isDragActive }: ResurrectHeroesModalProps) {
+export function ResurrectHeroesModal({ pages, noun = 'Heroes', onConfirm,onCancel, isDragActive }: ResurrectHeroesModalProps) {
   const [activeTab, setActiveTab] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -171,7 +173,7 @@ export function ResurrectHeroesModal({ pages, onConfirm, onCancel, isDragActive 
             marginBottom: 14,
           }}
         >
-          Resurrect Heroes
+          Resurrect {noun}
         </div>
 
         {/* Player tabs */}
@@ -227,7 +229,7 @@ export function ResurrectHeroesModal({ pages, onConfirm, onCancel, isDragActive 
                 fontSize: 13,
               }}
             >
-              No Heroes in this discard pile.
+              No {noun} in this discard pile.
             </div>
           ) : (
             <div
@@ -322,7 +324,7 @@ export function ResurrectHeroesModal({ pages, onConfirm, onCancel, isDragActive 
             <button
               onClick={() => onConfirm(allHeroIds)}
               disabled={allHeroIds.length === 0}
-              title="Resurrect every Hero from all discard piles"
+              title={`Resurrect all ${noun} listed`}
               style={btnStyle('secondary', allHeroIds.length === 0)}
               onMouseEnter={(e) => { if (allHeroIds.length > 0) e.currentTarget.style.background = 'var(--gf-hover)'; }}
               onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
