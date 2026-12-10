@@ -11,10 +11,19 @@ function setNameOf(dc: DeckCard): string {
   return dc.card.officialSet || dc.card.set || "Unknown set";
 }
 
-// Print order first (card numbers where a set has them); the sort by set name
-// is stable, so it keeps that order inside each set.
+// Each set is sorted on its own, so it reads in full print order (card numbers
+// where a set has them) whatever else is in the deck.
 export function sortDeckCardsBySet(cards: DeckCard[]): DeckCard[] {
-  return sortByCardDefault(cards, (dc) => dc.card).sort((a, b) => setNameOf(a).localeCompare(setNameOf(b)));
+  const bySet = new Map<string, DeckCard[]>();
+  for (const dc of cards) {
+    const set = setNameOf(dc);
+    const members = bySet.get(set);
+    if (members === undefined) bySet.set(set, [dc]);
+    else members.push(dc);
+  }
+  return [...bySet.keys()]
+    .sort((a, b) => a.localeCompare(b))
+    .flatMap((set) => sortByCardDefault(bySet.get(set)!, (dc) => dc.card));
 }
 
 export function groupDeckCardsBySet(cards: DeckCard[]) {

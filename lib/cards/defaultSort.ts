@@ -480,12 +480,20 @@ function comparePrintOrder(a: CatalogSortableCard, b: CatalogSortableCard): numb
  * consistent (Word of the Lord < Armageddon by number, Armageddon < Christian
  * Martyr by dual-first, Christian Martyr < Word of the Lord by name), and
  * Array.sort's result is then undefined.
+ *
+ * End of Times' card 148 is a Dominant that prints last. Dealing it in a mixed
+ * list would push every later card of the set back one position, across
+ * section lines, so there it stays where compareCardsDefault puts it. Only a
+ * list of one set has an end of set to put it at.
  */
 export function sortByCardDefault<T>(items: readonly T[], cardOf: (item: T) => CatalogSortableCard): T[] {
   const sorted = [...items].sort((a, b) => compareCardsDefault(cardOf(a), cardOf(b)));
+  const oneSet = sorted.every((item) => cardOf(item).set === cardOf(sorted[0]).set);
+  const groupOf = (item: T) =>
+    oneSet === false && cardOf(item).name === END_OF_TIMES_LAST_CARD ? null : printOrderGroup(cardOf(item));
   const groups = new Map<string, T[]>();
   for (const item of sorted) {
-    const group = printOrderGroup(cardOf(item));
+    const group = groupOf(item);
     if (group === null) continue;
     const members = groups.get(group);
     if (members === undefined) groups.set(group, [item]);
@@ -494,7 +502,7 @@ export function sortByCardDefault<T>(items: readonly T[], cardOf: (item: T) => C
   for (const members of groups.values()) members.sort((a, b) => comparePrintOrder(cardOf(a), cardOf(b)));
   const next = new Map<string, number>();
   return sorted.map((item) => {
-    const group = printOrderGroup(cardOf(item));
+    const group = groupOf(item);
     if (group === null) return item;
     const i = next.get(group) ?? 0;
     next.set(group, i + 1);

@@ -80,6 +80,16 @@ describe("groupDeckCardsBySet", () => {
     expect(group.cards.map((dc) => dc.card.name)).toEqual(["Hero", "Artifact", "Dominant"]);
   });
 
+  it("ends the End of Times group with card 148 when the deck has other sets too", () => {
+    const eot = (name: string, type: string) => entry(name, "End of Times", { set: "EoT", type });
+    const groups = groupDeckCardsBySet([
+      eot("Alpha and Omega [148]", "Dominant"),
+      eot("Golden Censer [EoT]", "Artifact"),
+      entry("Lamp", "Priests"),
+    ]);
+    expect(groups[0].cards.map((dc) => dc.card.name)).toEqual(["Golden Censer [EoT]", "Alpha and Omega [148]"]);
+  });
+
   it("counts copies, not rows", () => {
     const [group] = groupDeckCardsBySet([
       entry("Lamp", "Priests", { quantity: 3 }),
