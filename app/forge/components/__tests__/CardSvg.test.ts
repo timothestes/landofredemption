@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import CardSvg, { type CardSvgProps } from "@/app/forge/components/CardSvg";
 import { RENDER_VERSION } from "@/app/forge/lib/renderVersion";
 import { textWidth } from "@/app/forge/lib/textFit";
-import type { DesignCard } from "@/app/forge/lib/designCard";
+import { FULL_ART, type DesignCard } from "@/app/forge/lib/designCard";
 
 const FONTS = { title: "Title Face", stat: "Stat Face", body: "Body Face" };
 const props = (card: DesignCard, over: Partial<CardSvgProps> = {}): CardSvgProps => ({
@@ -107,6 +107,46 @@ describe("RENDER_VERSION guard", () => {
       .join("");
     const hash = createHash("sha256").update(markup).digest("hex");
     expect({ RENDER_VERSION, hash }).toEqual({ RENDER_VERSION: 8, hash: "ca0b510a992f905b3656c5e8fb12ccf0575c5cd69bfa6e552af2d3d11e1ea844" });
+  });
+});
+
+// Full art, as the U-Aint-Special promos print: art to the card's edge, no wash, no border or
+// art window, and boxes rounded on all four corners since there is no border to follow.
+describe("CardSvg full art", () => {
+  const ANGEL: DesignCard = { ...HERO, name: "Angel from the Sun", cardFrame: FULL_ART };
+  const BORDER = 'stroke-width="4.17"';
+  const WINDOW = '<rect x="75" y="110.7" width="600" height="548.5" rx="32.1" fill="none"';
+
+  it("draws the art over the whole card, with no wash under it", () => {
+    const html = render(props(ANGEL));
+    expect(html).toContain('<image href="data:art" x="0" y="0" width="750" height="1050"');
+    expect(html).toContain('<clipPath id="rwa"><rect x="0" y="0" width="750" height="1050" rx="0"');
+    expect(html).not.toContain("/forge/frames/washes/");
+    expect(html).not.toContain('fill="#b9b3aa"');
+  });
+
+  it("outlines no border or art window, though the usual frame does", () => {
+    const html = render(props(ANGEL));
+    expect(html).not.toContain(BORDER);
+    expect(html).not.toContain(WINDOW);
+    const framed = render(props(HERO));
+    expect(framed).toContain(BORDER);
+    expect(framed).toContain(WINDOW);
+  });
+
+  it("rounds every corner of the box alike", () => {
+    const corners = (html: string) => {
+      const d = html.match(/<clipPath id="rl"><path d="([^"]+)"/)![1];
+      return [...d.matchAll(/A(\d+) /g)].map((m) => Number(m[1]));
+    };
+    expect(corners(render(props(ANGEL)))).toEqual([22, 22, 22, 22]);
+    expect(corners(render(props(HERO)))).toEqual([22, 22, 22, 42]);
+  });
+
+  it("still dims the whole card and says NO ART when there is no art", () => {
+    const html = render(props(ANGEL, { noArt: true, rasters: { art: null } }));
+    expect(html).toContain('<rect x="0" y="0" width="750" height="1050" fill="rgba(35,31,32,.42)"');
+    expect(html).toContain("NO ART");
   });
 });
 

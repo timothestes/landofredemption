@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ForgeCardPreview from "@/app/forge/components/ForgeCardPreview";
 import { CANVAS, RECTS } from "@/app/forge/lib/frameGeometry";
 import { textFit, TEXT_METRICS } from "@/app/forge/lib/textFit";
-import type { DesignCard } from "@/app/forge/lib/designCard";
+import { FULL_ART, type DesignCard } from "@/app/forge/lib/designCard";
 
 const render = (card: Parameters<typeof ForgeCardPreview>[0]["card"]) =>
   renderToStaticMarkup(React.createElement(ForgeCardPreview, { card }));
@@ -272,5 +272,16 @@ describe("ForgeCardPreview plate", () => {
     const wrapper = render({ name: "Invented Card", cardType: ["Hero"] }).match(/^<div[^>]*>/)![0];
     expect(wrapper).toMatch(/background:#fff/);
     expect(wrapper).not.toMatch(/dark:/);
+  });
+});
+
+describe("ForgeCardPreview full art", () => {
+  const ANGEL: DesignCard = { name: "Angel from the Sun", cardType: ["Hero"], brigades: ["Silver"], strength: 3, toughness: 3, cardFrame: FULL_ART };
+
+  it("puts the art over the whole card, with no wash under it", () => {
+    const html = renderToStaticMarkup(React.createElement(ForgeCardPreview, { card: ANGEL, artUrl: "/forge/api/art/x" }));
+    expect(html).toContain("position:absolute;left:0%;top:0%;width:100%;height:100%");
+    expect(html).toContain('src="/forge/api/art/x"');
+    expect(html).not.toContain("/forge/frames/washes/");
   });
 });
