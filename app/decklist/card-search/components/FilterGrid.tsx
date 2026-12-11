@@ -244,6 +244,68 @@ export default function FilterGrid({
           </div>
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5">
+          <span className="text-muted-foreground uppercase text-xs font-medium shrink-0">Testament</span>
+          <div className="flex flex-wrap gap-1">
+            {['OT','NT'].map((t) => {
+              const isActive = selectedTestaments.includes(t);
+              const isNot = testamentNots[t] || false;
+              return (
+                <button
+                  key={t}
+                  className={clsx(
+                    'px-2 py-1 border rounded text-xs font-semibold transition-colors duration-150',
+                    isActive && !isNot && 'bg-primary/20 text-primary border-primary/30',
+                    isActive && isNot && 'bg-destructive/20 text-destructive border-destructive/30',
+                    !isActive && 'bg-muted text-foreground hover:bg-muted/80 border-border'
+                  )}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (!isActive) {
+                      setSelectedTestaments(prev => [...prev, t]);
+                      setTestamentNots(prev => ({ ...prev, [t]: false }));
+                    } else if (isActive && !isNot) {
+                      setTestamentNots(prev => ({ ...prev, [t]: true }));
+                    } else {
+                      setSelectedTestaments(prev => prev.filter(x => x !== t));
+                      setTestamentNots(prev => {
+                        const newNots = { ...prev };
+                        delete newNots[t];
+                        return newNots;
+                      });
+                    }
+                  }}
+                  title="Click to cycle: Include → Exclude → Off"
+                >
+                  {isNot ? 'NOT ' : ''}{t}
+                </button>
+              );
+            })}
+            <button
+              className={clsx(
+                'px-2 py-1 border rounded text-xs font-semibold transition-colors duration-150',
+                isGospel && !gospelNot && 'bg-primary/20 text-primary border-primary/30',
+                isGospel && gospelNot && 'bg-destructive/20 text-destructive border-destructive/30',
+                !isGospel && 'bg-muted text-foreground hover:bg-muted/80 border-border'
+              )}
+              onClick={(e) => {
+                e.preventDefault();
+                if (!isGospel) {
+                  setIsGospel(true);
+                  setGospelNot(false);
+                } else if (isGospel && !gospelNot) {
+                  setGospelNot(true);
+                } else {
+                  setIsGospel(false);
+                  setGospelNot(false);
+                }
+              }}
+              title="Click to cycle: Include → Exclude → Off"
+            >
+              {gospelNot ? 'NOT ' : ''}Gospel
+            </button>
+          </div>
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5">
           <span className="text-muted-foreground uppercase text-xs font-medium shrink-0">Rarity</span>
           <div className="flex flex-wrap gap-1">
             {['Common','Promo','Rare','Ultra Rare'].map((rarity) => (
@@ -344,68 +406,6 @@ export default function FilterGrid({
       {/* Advanced Filters panel — full width when open */}
       {advancedOpen && (
         <div className="p-3 border border-primary/30 rounded bg-primary/[0.03] flex flex-col gap-2">
-          <section className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-          <span className="text-muted-foreground uppercase text-xs font-medium shrink-0 sm:w-[88px]">Testament</span>
-          <div className="flex flex-wrap gap-1">
-            {['OT','NT'].map((t) => {
-              const isActive = selectedTestaments.includes(t);
-              const isNot = testamentNots[t] || false;
-              return (
-                <button
-                  key={t}
-                  className={clsx(
-                    'px-2 py-1 border rounded text-xs font-semibold transition-colors duration-150',
-                    isActive && !isNot && 'bg-primary/20 text-primary border-primary/30',
-                    isActive && isNot && 'bg-destructive/20 text-destructive border-destructive/30',
-                    !isActive && 'bg-muted text-foreground hover:bg-muted/80 border-border'
-                  )}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    if (!isActive) {
-                      setSelectedTestaments(prev => [...prev, t]);
-                      setTestamentNots(prev => ({ ...prev, [t]: false }));
-                    } else if (isActive && !isNot) {
-                      setTestamentNots(prev => ({ ...prev, [t]: true }));
-                    } else {
-                      setSelectedTestaments(prev => prev.filter(x => x !== t));
-                      setTestamentNots(prev => {
-                        const newNots = { ...prev };
-                        delete newNots[t];
-                        return newNots;
-                      });
-                    }
-                  }}
-                  title="Click to cycle: Include → Exclude → Off"
-                >
-                  {isNot ? 'NOT ' : ''}{t}
-                </button>
-              );
-            })}
-            <button
-              className={clsx(
-                'px-2 py-1 border rounded text-xs font-semibold transition-colors duration-150',
-                isGospel && !gospelNot && 'bg-primary/20 text-primary border-primary/30',
-                isGospel && gospelNot && 'bg-destructive/20 text-destructive border-destructive/30',
-                !isGospel && 'bg-muted text-foreground hover:bg-muted/80 border-border'
-              )}
-              onClick={(e) => {
-                e.preventDefault();
-                if (!isGospel) {
-                  setIsGospel(true);
-                  setGospelNot(false);
-                } else if (isGospel && !gospelNot) {
-                  setGospelNot(true);
-                } else {
-                  setIsGospel(false);
-                  setGospelNot(false);
-                }
-              }}
-              title="Click to cycle: Include → Exclude → Off"
-            >
-              {gospelNot ? 'NOT ' : ''}Gospel
-            </button>
-          </div>
-          </section>
           {/* Strength and Toughness Filters */}
           <section className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
             <span className="text-muted-foreground uppercase text-xs font-medium shrink-0 sm:w-[88px]">Stats</span>

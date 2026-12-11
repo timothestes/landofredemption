@@ -26,7 +26,7 @@ import FullDeckView from "./FullDeckView";
 import DragGhost from "./DragGhost";
 import { Switch } from "@headlessui/react";
 import { Card, normalizeBrigadeField } from "../utils";
-import { filterDeckCards } from "../utils/deckFilter";
+import { filterDeckCards, DECK_FILTER_FIELDS, type DeckFilterField } from "../utils/deckFilter";
 import { groupDeckCardsBySet } from "../utils/setGroups";
 import { DOCS } from "@/lib/resources";
 import { compareCardsByType, compareCardsDefault, compareTypeGroups } from "@/lib/cards/defaultSort";
@@ -642,6 +642,7 @@ export default function DeckBuilderPanel({
   const [viewLayout, setViewLayout] = useState<'grid' | 'list'>('grid');
   // Text filter over the deck's own cards (the box under the zone tabs). Session-only.
   const [deckFilter, setDeckFilter] = useState("");
+  const [deckFilterField, setDeckFilterField] = useState<DeckFilterField>("everything");
   // Shared app-wide preference (synced with the collection page)
   const [showPrices, setShowPrices] = useShowPrices();
 
@@ -756,9 +757,9 @@ export default function DeckBuilderPanel({
   const maybeboardCards = deck.cards.filter((dc) => dc.zone === 'maybeboard');
   // What each zone tab actually lists. Tab counts stay unfiltered so the
   // deck totals never look wrong while a filter is typed.
-  const visibleMainCards = filterDeckCards(mainDeckCards, deckFilter);
-  const visibleReserveCards = filterDeckCards(reserveCards, deckFilter);
-  const visibleMaybeboardCards = filterDeckCards(maybeboardCards, deckFilter);
+  const visibleMainCards = filterDeckCards(mainDeckCards, deckFilter, deckFilterField);
+  const visibleReserveCards = filterDeckCards(reserveCards, deckFilter, deckFilterField);
+  const visibleMaybeboardCards = filterDeckCards(maybeboardCards, deckFilter, deckFilterField);
   const mainDeckCount = mainDeckCards.reduce((sum, dc) => sum + dc.quantity, 0);
   const reserveCount = reserveCards.reduce((sum, dc) => sum + dc.quantity, 0);
   // Maybe tab badge shows unique-card count (matches the existing Main/Reserve
@@ -1118,6 +1119,8 @@ export default function DeckBuilderPanel({
     <div className="text-center py-12">
       <p className="text-muted-foreground text-sm">
         No cards match &ldquo;{deckFilter.trim()}&rdquo;
+        {deckFilterField !== "everything" &&
+          ` in ${DECK_FILTER_FIELDS.find((f) => f.value === deckFilterField)?.label}`}
       </p>
       <button
         type="button"
@@ -2322,8 +2325,18 @@ export default function DeckBuilderPanel({
           matches (name, type, brigade, ability, …). Hidden on the Stats and
           Details tabs, and in the expanded full deck view. */}
       {!isExpanded && (activeTab === "main" || activeTab === "reserve" || activeTab === "maybe") && (
-      <div className="flex-shrink-0 px-4 pt-3">
-        <div className="relative">
+      <div className="flex-shrink-0 px-4 pt-3 flex items-center gap-1.5">
+        <select
+          value={deckFilterField}
+          onChange={(e) => setDeckFilterField(e.target.value as DeckFilterField)}
+          aria-label="Field to filter by"
+          className="h-11 md:h-9 shrink-0 rounded border border-border bg-muted px-2 text-xs text-foreground focus:outline-none focus:border-ring"
+        >
+          {DECK_FILTER_FIELDS.map((f) => (
+            <option key={f.value} value={f.value}>{f.label}</option>
+          ))}
+        </select>
+        <div className="relative flex-1 min-w-0">
           <svg className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>

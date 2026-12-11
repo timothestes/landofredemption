@@ -35,29 +35,69 @@ function parseTerms(query: string): Term[] {
   return terms;
 }
 
-function haystack(c: Card): string {
-  return norm(
-    [
-      c.name,
-      c.type,
-      c.brigade,
-      c.alignment,
-      c.class,
-      searchableIdentifier(c),
-      c.specialAbility,
-      c.reference,
-      c.set,
-      c.officialSet,
-    ].join(" | "),
-  );
+// Same choices, in the same order, as the catalog search's field dropdown.
+export const DECK_FILTER_FIELDS = [
+  { value: "everything", label: "All" },
+  { value: "name", label: "Name" },
+  { value: "type", label: "Type" },
+  { value: "brigade", label: "Brigade" },
+  { value: "specialAbility", label: "Special Ability" },
+  { value: "setName", label: "Set Name" },
+  { value: "identifier", label: "Identifier" },
+  { value: "reference", label: "Reference" },
+  { value: "artist", label: "Artist" },
+] as const;
+
+export type DeckFilterField = (typeof DECK_FILTER_FIELDS)[number]["value"];
+
+// Accent-blind, so "Gerome" finds "Jean-Léon Gérôme".
+const plain = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+
+function fieldValues(c: Card, field: DeckFilterField): string[] {
+  switch (field) {
+    case "name":
+      return [c.name];
+    case "type":
+      return [c.type];
+    case "brigade":
+      return [c.brigade];
+    case "specialAbility":
+      return [c.specialAbility];
+    case "setName":
+      return [c.set, c.officialSet];
+    case "identifier":
+      return [searchableIdentifier(c)];
+    case "reference":
+      return [c.reference];
+    case "artist":
+      return [plain(c.artist ?? "")];
+    default:
+      // Artist stays out of "All", as in the catalog search.
+      return [
+        c.name,
+        c.type,
+        c.brigade,
+        c.alignment,
+        c.class,
+        searchableIdentifier(c),
+        c.specialAbility,
+        c.reference,
+        c.set,
+        c.officialSet,
+      ];
+  }
 }
 
 /** Narrow `cards` to those matching `query`. A blank query returns `cards` itself. */
-export function filterDeckCards(cards: DeckCard[], query: string): DeckCard[] {
-  const terms = parseTerms(query);
+export function filterDeckCards(
+  cards: DeckCard[],
+  query: string,
+  field: DeckFilterField = "everything",
+): DeckCard[] {
+  const terms = parseTerms(field === "artist" ? plain(query) : query);
   if (terms.length === 0) return cards;
   return cards.filter(({ card }) => {
-    const hay = haystack(card);
+    const hay = norm(fieldValues(card, field).join(" | "));
     return terms.every((t) => (t.kind === "word" ? hay.includes(t.text) : t.re.test(hay)));
   });
 }
