@@ -6,6 +6,26 @@ import { lessonFlow, type FlowRow } from '../lessonFlow';
 
 const stepRows = (rows: FlowRow[]) => rows.filter((r): r is Extract<FlowRow, { kind: 'step' }> => r.kind === 'step');
 
+/** A route heading is right above its steps (or a nested heading), and every step on a route sits under its own route's heading. */
+function expectHeadingsOverSteps(lesson: Lesson) {
+  const { rows } = lessonFlow(lesson);
+  rows.forEach((row, i) => {
+    if (row.kind !== 'route') return;
+    const next = rows[i + 1];
+    expect(next.kind === 'step' || next.kind === 'route', `${row.branch}/${row.route}`).toBe(true);
+    expect(next.depth).toBe(row.depth + 1);
+    expect(row.when, `${row.branch}/${row.route}`).not.toBe('');
+  });
+  const byId = new Map(lesson.steps.map((s) => [s.id, s]));
+  const heading: Array<Extract<FlowRow, { kind: 'route' }>> = [];
+  for (const row of rows) {
+    if (row.kind === 'route') heading[row.depth] = row;
+    if (row.kind !== 'step' || row.depth === 0) continue;
+    const route = byId.get(row.stepId)!.route!;
+    expect(heading[row.depth - 1], row.stepId).toMatchObject({ branch: route.branch, route: route.id });
+  }
+}
+
 /** Every step named "tN-…" sits under a "Turn N" divider. */
 function expectTurnsAsNamed(lesson: Lesson) {
   let turn = 0;
@@ -28,23 +48,7 @@ describe('lessonFlow', () => {
     });
 
     it(`${lesson.id}: puts a route's heading before its steps, one in from them, wherever they start again`, () => {
-      const { rows } = lessonFlow(lesson);
-      rows.forEach((row, i) => {
-        if (row.kind !== 'route') return;
-        const next = rows[i + 1];
-        expect(next.kind === 'step' || next.kind === 'route').toBe(true);
-        expect(next.depth).toBe(row.depth + 1);
-        expect(row.when, `${row.branch}/${row.route}`).not.toBe('');
-      });
-      // Every step on a route sits under that route's heading, not another's.
-      const byId = new Map(lesson.steps.map((s) => [s.id, s]));
-      const heading: Array<Extract<FlowRow, { kind: 'route' }>> = [];
-      for (const row of rows) {
-        if (row.kind === 'route') heading[row.depth] = row;
-        if (row.kind !== 'step' || row.depth === 0) continue;
-        const route = byId.get(row.stepId)!.route!;
-        expect(heading[row.depth - 1], row.stepId).toMatchObject({ branch: route.branch, route: route.id });
-      }
+      expectHeadingsOverSteps(lesson);
     });
 
     it(`${lesson.id}: numbers the turns as the step names do (t3-… is turn 3)`, () => {
@@ -63,7 +67,9 @@ describe('lessonFlow', () => {
     const made = (steps: unknown[]) => ({ id: 'made-up', learnerSeat: 0, firstSeat: 0, stopped: { text: 'Stopped.', mood: 'sad' }, steps }) as unknown as Lesson;
 
     it('carries on counting when routes start again turns later', () => {
-      expectTurnsAsNamed(made([branch, say('t1-a', 'a'), say('t1-b', 'b'), endTurn('t1-end'), theyEnd('t2-end'), say('t3-a', 'a'), say('t3-b', 'b'), endTurn('t3-end'), say('t4-after')]));
+      const lesson = made([branch, say('t1-a', 'a'), say('t1-b', 'b'), endTurn('t1-end'), theyEnd('t2-end'), say('t3-a', 'a'), say('t3-b', 'b'), endTurn('t3-end'), say('t4-after')]);
+      expectTurnsAsNamed(lesson);
+      expectHeadingsOverSteps(lesson);
     });
 
     it('shows the turn again when a route starts on an earlier turn than its sibling ended', () => {
@@ -71,7 +77,9 @@ describe('lessonFlow', () => {
       expectTurnsAsNamed(lesson);
       const flow = lessonFlow(lesson);
       const b = flow.rows.findIndex((r) => r.kind === 'step' && r.stepId === 't1-b');
-      expect(flow.rows[b - 1]).toMatchObject({ kind: 'turn', number: 1, to: 'learner' });
+      expect(flow.rows[b - 2]).toMatchObject({ kind: 'turn', number: 1, to: 'learner' });
+      expect(flow.rows[b - 1]).toMatchObject({ kind: 'route', route: 'b' });
+      expectHeadingsOverSteps(lesson);
     });
   });
 

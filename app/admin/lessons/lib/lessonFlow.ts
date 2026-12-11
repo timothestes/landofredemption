@@ -467,6 +467,8 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
         endTurns.delete(into.branch);
         for (const r of [...routeTurns.keys()]) if (r.startsWith(`${into.branch}/`)) routeTurns.delete(r);
       }
+      // A route back on an earlier turn says so above its heading.
+      showTurn(k);
       const when = branches.get(into.branch)?.routes.find((r) => r.id === into.route)?.when;
       rows.push({ kind: 'route', depth: k, branch: into.branch, route: into.route, when: when ? expectation(when) : '', continued: routesShown.has(key) });
       routesShown.add(key);

@@ -18,24 +18,25 @@ export default async function LessonLinesPage(props: { searchParams: Promise<{ l
   const entry = LESSONS.find((e) => e.lesson.id === wanted) ?? LESSONS[0];
   const flow = lessonFlow(entry.lesson);
 
-  // This lesson's edits on their own (at most its few hundred lines), so no
-  // row cap can leave one out; every lesson's, for the lesson buttons' counts
-  // and the "said in other lessons too" boxes.
+  // This lesson's edits on their own (at most its few hundred lines); every
+  // lesson's, for the lesson buttons' counts and the "said in other lessons
+  // too" boxes, a page at a time (the API answers 1000 rows at most).
   const [own, all] = await Promise.all([
     ctx.supabase.from("lesson_line_edits").select("original, text, updated_at").eq("lesson_id", entry.lesson.id),
-    ctx.supabase.from("lesson_line_edits").select("lesson_id, original, text").range(0, 4999),
+    allEdits(ctx.supabase),
   ]);
-  const error = own.error ?? all.error;
-  const rows = all.data ?? [];
   const saved: SavedEdit[] = (own.data ?? []).map((r) => ({ original: r.original, text: r.text, updatedAt: r.updated_at }));
+  const rows = all.rows ?? [];
 
   const linesOf = new Map(LESSONS.map((e) => [e.lesson.id, lessonLineCounts(e.lesson)]));
   const numberOf = new Map(LESSON_LIST.map((l) => [l.id, l.number]));
   const editsIn = (id: string) => rows.filter((r) => r.lesson_id === id && linesOf.get(id)?.has(r.original));
 
-  // For each line of this lesson, the other lessons that say the very same words, and what they say now.
+  // For each line of this lesson, the other lessons that say the very same
+  // words, and what they say now. Without their edits there is no telling
+  // what they say, so no box offers to change them.
   const elsewhere: Record<string, OtherLesson[]> = {};
-  for (const original of Object.keys(flow.uses)) {
+  for (const original of all.rows ? Object.keys(flow.uses) : []) {
     const others = LESSONS.filter((e) => e.lesson.id !== entry.lesson.id && linesOf.get(e.lesson.id)?.has(original)).map((e) => ({
       id: e.lesson.id,
       number: numberOf.get(e.lesson.id) ?? 0,
@@ -53,8 +54,32 @@ export default async function LessonLinesPage(props: { searchParams: Promise<{ l
         flow={flow}
         saved={saved}
         elsewhere={elsewhere}
-        loadError={error?.message ?? null}
+        loadError={
+          own.error
+            ? `Couldn't read this lesson's saved edits (${own.error.message}). The lines below are the script's own.`
+            : all.error
+              ? `Couldn't read the other lessons' edits (${all.error}), so their counts are missing and nothing here changes them.`
+              : null
+        }
       />
     </>
   );
+}
+
+type EditRow = { lesson_id: string; original: string; text: string };
+
+/** Every lesson's edits, a page of 1000 at a time; null rows when a page fails. */
+async function allEdits(supabase: NonNullable<Awaited<ReturnType<typeof requireSuperuser>>>["supabase"]) {
+  const rows: EditRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("lesson_line_edits")
+      .select("lesson_id, original, text")
+      .order("lesson_id")
+      .order("original")
+      .range(from, from + 999);
+    if (error) return { rows: null, error: error.message };
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) return { rows, error: null };
+  }
 }

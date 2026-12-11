@@ -283,7 +283,7 @@ function Editor({ lessons, lessonId, flow, saved, elsewhere, loadError }: Props)
 
       {loadError && (
         <div className="rounded-md border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-          Couldn&apos;t read the saved edits ({loadError}). The lines below are the script&apos;s own.
+          {loadError}
         </div>
       )}
 
@@ -650,6 +650,8 @@ function EditableLine({ line, edit, uses, others, mark, draft, onOpen, onDraft, 
             </p>
           )}
           {context}
+          {/* A save that failed after the line was closed (another line opened while it went). */}
+          {error && <p className="text-xs text-red-600 dark:text-red-400">Your last change to this line wasn&apos;t saved: {error}</p>}
         </div>
         <Button
           ref={pencil}
