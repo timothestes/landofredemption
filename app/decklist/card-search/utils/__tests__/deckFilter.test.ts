@@ -131,6 +131,26 @@ describe("filterDeckCards", () => {
     expect(names(filterDeckCards(deck, "antediluvian"))).toEqual(["Noah, the Righteous"]);
   });
 
+  it("searches only the chosen field", () => {
+    // "evil" is in Angel's ability text and everyone else's alignment.
+    expect(names(filterDeckCards(deck, "evil", "specialAbility"))).toEqual([
+      "Angel of the Lord",
+      "The Wages of Sin (FoM)",
+    ]);
+    expect(names(filterDeckCards(deck, "angel", "name"))).toEqual(["Angel of the Lord", "Evangelist"]);
+    expect(names(filterDeckCards(deck, "evil", "type"))).toEqual(["Foul Spirit", "Lying Spirit"]);
+    expect(names(filterDeckCards(deck, "fom", "setName"))).toEqual(["The Wages of Sin (FoM)"]);
+    expect(names(filterDeckCards(deck, "fall of man", "setName"))).toEqual(["The Wages of Sin (FoM)"]);
+    expect(names(filterDeckCards(deck, "antediluvian", "identifier"))).toEqual(["Noah, the Righteous"]);
+    expect(filterDeckCards(deck, "orange", "name")).toEqual([]);
+  });
+
+  it("finds artists accent-blind, and only through the artist field", () => {
+    const painted = [dc({ name: "Moses", artist: "Jean-Léon Gérôme" })];
+    expect(names(filterDeckCards(painted, "gerome", "artist"))).toEqual(["Moses"]);
+    expect(filterDeckCards(painted, "gerome")).toEqual([]);
+  });
+
   it("keeps the original DeckCard objects, quantities, and zones", () => {
     const result = filterDeckCards(deck, "wages");
     expect(result).toHaveLength(1);
