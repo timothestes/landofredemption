@@ -79,7 +79,7 @@ Built 2026-12-08 to its own design (`2026-12-08-learn-lesson-7-design.md`, appro
 Cards, as built:
 - Learner: Joab, Asahel, Hushai; Storehouse; Ark of the Covenant and Wool Fleece; Help for David (new: draw 1 if your opponent has hand advantage) and Dedicated to the Lord (new: activate an Artifact); Prison Keepers and Herod Archelaus, whose protection the learner's own Ark prevents; Son of God and New Jerusalem. Three enhancements with no use (Hands Held Up, Samson's Strength, Jacob's Ladder; not Honey from a Lion, which shares its picture with Samson's Strength). Reserve: David's Staff, Five Smooth Stones, Abishai, Shields of Gold.
 - Opponent: Philistine Raiders, Philistine Governors, Lahmi; Philistine Outpost and Altar of Dagon; Moses and plain White Heroes; no enhancement all game. Reserve: Goliath, Ishbibenob, Servants of Achish.
-Removal: **bounce** from the Reserve side (David's Staff: reserve this card to bounce a card), or discard with Five Smooth Stones, the learner's call.
+Removal: **bounce** from the Reserve side (David's Staff: reserve this card to bounce a card), or discard with Five Smooth Stones, the learner's call. Five Smooth Stones is a weapon: a warrior (Joab, Asahel) keeps it after the battle, and Hushai does not (changed 2026-12-09 after Tim's first play, with the other fixes listed at the end of the lesson's design).
 Not in this lesson: Tent of Meeting, Judge's Seat, Potter's Field, Wall of Protection, Pharaoh's Throne Room, David's Harp, Tables of the Law and Philistine Armor Bearer (one Fortress and one Artifact a side was enough to carry the rules); a Fortress that holds characters; harm from a neutral card an opponent controls; negating a protection.
 
 ### 8. Picking your fight (Intermediate)
@@ -122,7 +122,7 @@ Asked for by Tim on 2026-12-04. Check this list when scoping a lesson.
 From the survey on 2026-11-28, not yet asked for: Curses and Covenants, heal, a card that looks at or discards from the opponent's hand. None is needed by lessons 3 to 13 as planned. Territory-class Enhancements were already there (Dedication of Samuel, Make Bricks, Bringing Fear).
 
 To check with Tim:
-- Sling, David's Staff and Five Smooth Stones carry the Warrior class where a Weapon might be meant.
+- ~~Sling, David's Staff and Five Smooth Stones carry the Warrior class where a Weapon might be meant.~~ Answered by Tim, 2026-12-09: Five Smooth Stones is a weapon and stays on a warrior. On an enhancement, class "Warrior" in the Forge row means weapon. Lesson 7 does this since PR #832. Lesson 6 still discards Five Smooth Stones and Sling after its last battle (the lesson ends there); not changed.
 - Batch five's scripture was written as KJV from memory; check the verses.
 - Lost Soul "Hungry" has no artist credit (the original card says Artist Unknown).
 

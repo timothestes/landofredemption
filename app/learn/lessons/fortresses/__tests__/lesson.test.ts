@@ -7,7 +7,7 @@ import { cheersAt } from '../../../runner/lessonLines';
 import { scriptAt, startProgress } from '../../../runner/lessonRunner';
 import { readingTimeMs } from '../../../runner/opponentPacing';
 import { reserveSearchMenus, SEARCH_RESERVE, seatCards } from '../../../runner/seatCards';
-import type { Bubble, CardRef, LessonTarget, Step } from '../../types';
+import { LINE_ICONS, type Bubble, type CardRef, type LessonTarget, type Step } from '../../types';
 import generated from '../../beginnings.generated.json';
 import { ALL_LESSON_CARDS, toDeckData } from '../../cards';
 import { COURSE, LESSONS } from '../../registry';
@@ -15,6 +15,8 @@ import { fortressesLesson as lesson } from '../lesson';
 
 const LEARNER = lesson.learnerSeat;
 const OPPONENT = LEARNER === 0 ? 1 : 0;
+const WEAPON = LINE_ICONS.weapon.char;
+const WARRIOR = LINE_ICONS.warrior.char;
 
 const decks = lesson.seats.map((s) => s.deck);
 // Everything each seat brings: its deck, then its Reserve.
@@ -338,6 +340,8 @@ describe('Fortresses lesson: the steps', () => {
   // the script goes the same way after any of them (or a branch picks a route).
   it('allow one thing in a guided do step, and exactly the listed moves in a choice', () => {
     const heroes = ['card 0:Joab', 'card 0:Asahel', 'card 0:Hushai'];
+    // From turn 3 the Evil Characters may go down as the Heroes do (Tim, 12/09).
+    const characters = [...heroes, 'card 0:Prison Keepers', 'card 0:Herod Archelaus'];
     const block = ['card 0:Prison Keepers', 'card 0:Herod Archelaus', 'battle-lost'];
     const picks = [`card 0:${STAFF}`, `card 0:${STONES}`];
     const lastTwo = [soul('Shut Door'), soul('Prisoner')];
@@ -347,13 +351,16 @@ describe('Fortresses lesson: the steps', () => {
       't1-reserve': [],
       't1-to-battle': ['card 0:Joab', 'card 0:Asahel', 'phase battle'],
       't1-attack': ['card 0:Joab', 'card 0:Asahel'],
+      // A character still in the hand may go down before End Turn.
+      't1-end-turn': [...heroes, 'end-turn'],
       't2-blocker': block,
       't3-search': picks,
-      't3-to-battle': [...heroes, 'phase battle'],
+      't3-to-battle': [...characters, 'phase battle'],
       't3-attack': heroes,
+      't3-end-turn': [...characters, 'end-turn'],
       't4-blocker': block,
       't5-search-after-staff': picks,
-      't5-to-battle': [...heroes, 'phase battle'],
+      't5-to-battle': [...characters, 'phase battle'],
       't5-attack': heroes,
       // Either of their last two souls, moved or rescued from its menu.
       't5-rescue': rescue,
@@ -427,13 +434,16 @@ describe('Fortresses lesson: the steps', () => {
       't1-ark-prevents',
       't2-archelaus-prevented', 't2-archelaus-keepers', 't2-none-keepers',
       't3-staff-bounce',
+      // A weapon tucked in behind the warrior it was played on.
+      't3-stones-carried-joab', 't3-stones-carried-asahel',
       't4-archelaus-prevented', 't4-archelaus-keepers', 't4-none-keepers',
       't5-lahmi', 't5-ark-down', 't5-fleece-soul', 't5-bounce-goliath', 't5-bounce-lahmi',
+      't5-stones-carried-joab', 't5-stones-carried-asahel',
       't5-son-discarded', 't5-new-jerusalem-discarded',
     ]);
     for (const s of lesson.steps) {
       if (s.kind !== 'opponent' || !s.abilityEffect) continue;
-      for (const a of s.actions) expect(['moveCard', 'arrange', 'flip', 'soulFromDeck', 'setNote'], s.id).toContain(a.type);
+      for (const a of s.actions) expect(['moveCard', 'arrange', 'flip', 'soulFromDeck', 'setNote', 'equip'], s.id).toContain(a.type);
     }
   });
 
@@ -484,6 +494,8 @@ describe('Fortresses lesson: the steps', () => {
       't2-keepers-yours': 'Initiative: You (they passed)',
       't4-keepers-yours': 'Initiative: You (they passed)',
       // Five Smooth Stones is being carried out.
+      't3-stones-carried-joab': 'Five Smooth Stones: you choose',
+      't3-stones-carried-asahel': 'Five Smooth Stones: you choose',
       't3-stones-discard': 'Five Smooth Stones: you choose',
       't5-stones-discard': 'Five Smooth Stones: you choose',
       // Their last character is leaving the battle.
@@ -531,7 +543,7 @@ describe('Fortresses lesson: the steps', () => {
       { type: 'moveCard', card: theirs('Goliath'), to: { zone: 'battle', seat: OPPONENT } },
     ]);
     // Their Altar: down, face up, and Ishbibenob to their hand, shown.
-    expect(actions('t4-prepares').at(-1)).toMatchObject({ type: 'playToTerritory', card: theirs('Altar of Dagon') });
+    expect(actions('t4-prepares').filter((a) => a.type === 'playToTerritory').at(-1)).toMatchObject({ type: 'playToTerritory', card: theirs('Altar of Dagon') });
     expect(actions('t4-altar')).toEqual([
       { type: 'flip', card: theirs('Altar of Dagon'), faceDown: false },
       { type: 'moveCard', card: theirs('Ishbibenob'), to: { zone: 'hand', seat: OPPONENT } },
@@ -590,7 +602,7 @@ describe('Fortresses lesson: branches', () => {
   // A route's steps need not follow their branch here: turn 5 depends on
   // turn 3's pick, and the runner reads a step's route wherever it sits.
   it('name a real branch and route on every route step, after its branch, and give every route steps of its own', () => {
-    expect(branches.map((b) => b.id)).toEqual(['t2-block', 't3-pick', 't4-moses', 't4-block', 't5-pick', 't5-bounce']);
+    expect(branches.map((b) => b.id)).toEqual(['t2-block', 't3-pick', 't3-carrier', 't4-moses', 't4-block', 't5-pick', 't5-armed', 't5-bounce', 't5-carrier']);
     lesson.steps.forEach((s, i) => {
       if (!s.route) return;
       const at = ids.indexOf(s.route.branch);
@@ -652,12 +664,51 @@ describe('Fortresses lesson: branches', () => {
       expect(branch.routes, id).toEqual([{ id: 'staff', when: inHand(STAFF) }, { id: 'stones', when: inHand(STONES) }]);
     }
     expect(routeOf('t3-pick', 'staff')).toEqual(['t3-staff-play', 't3-staff-reserve', 't3-staff-bounce', 't3-staff-cost', 't5-search-after-staff', 't5-block-goliath']);
-    expect(routeOf('t3-pick', 'stones')).toEqual(['t3-stones-play', 't3-stones-discard', 't3-stones-cost', 't5-search-after-stones', 't5-block-lahmi', 't5-lahmi']);
+    expect(routeOf('t3-pick', 'stones')).toEqual(['t3-stones-play', 't3-carrier', 't3-stones-discard', 't5-search-after-stones', 't5-armed', 't5-block-lahmi', 't5-lahmi']);
     expect(routeOf('t5-pick', 'staff')).toEqual(['t5-staff-play', 't5-staff-reserve', 't5-staff-special', 't5-bounce']);
-    expect(routeOf('t5-pick', 'stones')).toEqual(['t5-stones-play', 't5-stones-special', 't5-stones-discard']);
+    expect(routeOf('t5-pick', 'stones')).toEqual(['t5-stones-play', 't5-carrier', 't5-stones-special', 't5-stones-discard']);
     // The Staff sends back whoever blocked.
     expect(routeOf('t5-bounce', 'goliath')).toEqual(['t5-bounce-goliath']);
     expect(routeOf('t5-bounce', 'lahmi')).toEqual(['t5-bounce-lahmi']);
+  });
+
+  // Tim, 12/09: "5 smooth stones should also stay on warriors".
+  it('tuck Five Smooth Stones in behind a warrior who plays it, and let Hushai lose it', () => {
+    const inBattle = (name: string) => ({ type: 'cardInBattle', card: mine(name), side: LEARNER });
+    const actions = (id: string) => {
+      const s = step(id);
+      if (s.kind !== 'opponent') throw new Error(`${id} is an opponent step`);
+      return s.actions;
+    };
+    // The Forge rows: the warriors and the Stones share one class value.
+    const classOf = (name: string) => generated.find((r) => r.key === card(name).key)?.class;
+    for (const name of ['Joab', 'Asahel', STONES]) expect(classOf(name), name).toBe('Warrior');
+    expect(classOf('Hushai')).toBe('');
+    for (const turn of ['t3', 't5']) {
+      const branch = step(`${turn}-carrier`);
+      if (branch.kind !== 'branch') throw new Error('a branch');
+      // Turn 3 says what became of the Stones on every route; turn 5 has nothing to add for Hushai.
+      expect(branch.routes.map((r) => r.id), turn).toEqual(turn === 't3' ? ['joab', 'asahel', 'hushai'] : ['joab', 'asahel']);
+      for (const r of branch.routes) expect(r.when, `${turn}/${r.id}`).toEqual(inBattle(r.id[0].toUpperCase() + r.id.slice(1)));
+      for (const name of ['Joab', 'Asahel']) {
+        const id = `${turn}-stones-carried-${name.toLowerCase()}`;
+        // Straight after the card is played: the battle's end would discard it loose.
+        expect(ids.indexOf(id), id).toBeGreaterThan(ids.indexOf(`${turn}-stones-play`));
+        expect(ids.indexOf(id), id).toBeLessThan(ids.indexOf(`${turn}-stones-discard`));
+        expect(actions(id), id).toEqual([{ type: 'equip', weapon: mine(STONES), on: mine(name) }]);
+        expect(text(id), id).toBe(`Five Smooth Stones is a weapon ${WEAPON}, so ${name} carries it: it tucks in behind him.`);
+      }
+    }
+    expect(routeOf('t3-carrier', 'joab')).toEqual(['t3-stones-carried-joab', 't3-stones-kept-joab']);
+    expect(routeOf('t3-carrier', 'asahel')).toEqual(['t3-stones-carried-asahel', 't3-stones-kept-asahel']);
+    expect(routeOf('t3-carrier', 'hushai')).toEqual(['t3-stones-lost']);
+    // Turn 5: carried back into battle, its ability has nothing to take before a block.
+    const armed = step('t5-armed');
+    if (armed.kind !== 'branch') throw new Error('a branch');
+    expect(armed.routes).toEqual([{ id: 'carried', when: inBattle(STONES) }]);
+    expect(routeOf('t5-armed', 'carried')).toEqual(['t5-stones-again']);
+    expect(ids.indexOf('t5-stones-again')).toBeGreaterThan(ids.indexOf('t5-attack'));
+    expect(ids.indexOf('t5-stones-again')).toBeLessThan(ids.indexOf('t5-block-lahmi'));
   });
 });
 
@@ -900,13 +951,18 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t3-storehouse')).toBe("Storehouse's turn: at the start of your Upkeep, you search your Reserve for a good card. Look at their Outpost first. It can bring a Philistine out of their Reserve in the middle of a battle. You can't see their Reserve. So take something that can remove a character.");
     // Tim's words (12/09), in place of a line about the hands catching up.
     expect(text('t3-upkeep-triggers')).toBe('Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!');
-    expect(text('t3-fleece')).toBe('Wool Fleece is another Artifact. Put it face down by your Ark, ready for later: only one can be face up.');
+    expect(text('t3-fleece')).toBe('Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down by your Ark.');
     expect(text('t3-why')).toBe("Philistine Governors, a 2 / 4, can't stop your Hero. Why would they block with that?");
     expect(text('t3-initiative')).toBe("You're winning, so they have initiative. That's what their Outpost was waiting for.");
     expect(text('t3-outpost')).toBe('They discarded the Outpost, and Goliath came out of their Reserve.');
     expect(text('t3-staff-bounce')).toBe('Putting the Staff in your Reserve is its cost. Now Goliath goes back to their hand.');
     expect(text('t3-staff-cost')).toBe("Goliath's back in their hand. But your Staff is back in your Reserve, and Storehouse can find it again next turn.");
-    expect(text('t3-stones-cost')).toBe("Goliath's gone for good. So are your Stones. The Staff would've come back to your Reserve, but Goliath would've gone back to their hand.");
+    // The Stones are a weapon: a warrior keeps them, Hushai doesn't (Tim, 12/09).
+    expect(text('t3-stones-kept-joab')).toBe(`Goliath's gone for good. Joab's a warrior ${WARRIOR}, so he took Five Smooth Stones home with him.`);
+    expect(text('t3-stones-kept-asahel')).toBe(`Goliath's gone for good. Asahel's a warrior ${WARRIOR}, so he took Five Smooth Stones home with him.`);
+    expect(text('t3-stones-lost')).toBe(`Goliath's gone for good. So are your Stones: Hushai isn't a warrior ${WARRIOR}, so he can't keep a weapon ${WEAPON}.`);
+    expect(text('t5-stones-again')).toBe("Your Hero carried Five Smooth Stones into battle, so its ability happens again. But nobody's blocked yet, so there's no evil card in battle to discard.");
+    expect(text('t4-stays')).toBe("Moses can't beat Prison Keepers, and your opponent can see them waiting in your territory. So they don't attack this turn.");
     expect(text('t4-altar')).toBe("That's an Artifact of theirs: Altar of Dagon. Turned face up, it takes a black card from their Reserve.");
     // Turn 4's Moses comes only after turn 2's, so its could-have-blocked line says it as a second time.
     expect(text('t2-archelaus-keepers')).toBe("Prison Keepers' toughness 12 could have blocked Moses' strength 10.");
@@ -916,7 +972,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t4-shown')).toBe('They have to show you what they take. Read him: he negates enhancements.');
     expect(text('t5-start')).toContain("New Jerusalem copies the last good Dominant you played this phase. Right after Son of God, that's a second soul.");
     expect(text('t5-search-after-staff')).toBe("Goliath's in their hand, and now Ishbibenob too. What will you take?");
-    expect(text('t5-search-after-stones')).toBe("They took Ishbibenob, and your Stones are gone. What's left that can remove a blocker?");
+    expect(text('t5-search-after-stones')).toBe("They took Ishbibenob. What's left in your Reserve that can remove a blocker?");
     expect(text('t5-plan')).toBe("You need three more souls: this battle, Son of God and New Jerusalem. Their Land of Bondage holds two. Wool Fleece could bring out a third. But turn it face up now and your Ark goes face down. And Ishbibenob negates enhancements unless your Ark prevents him. Dedicated to the Lord activates an Artifact mid-battle. So which one do you want face up when they block?");
     expect(text('t5-lahmi')).toBe('Lahmi takes a weapon from their deck. Your Ark prevented that.');
     // The order's reason, on the main path and not only in the refusals.
@@ -957,7 +1013,10 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     // A flip the turn doesn't want, and what it would do (Tim, 12/09). The
     // Outpost's line has come first: it says what can come out of their Reserve.
     const KEEP_ARK_3 = "Turn your Ark face down and whoever comes out of their Reserve isn't prevented. Keep it up.";
-    for (const id of ['t3-fleece', 't3-to-battle']) expect(own(id, 'Ark of the Covenant'), id).toBe(KEEP_ARK_3);
+    expect(own('t3-to-battle', 'Ark of the Covenant')).toBe(KEEP_ARK_3);
+    // While the Fleece is still to go down, the Ark's line says where it goes
+    // (Tim, 12/09, clicked the Ark there and was told only to keep it up).
+    expect(own('t3-fleece', 'Ark of the Covenant')).toBe('Leave your Ark alone. Put Wool Fleece in your territory, and it lands face down beside it.');
     expect(own('t3-to-battle', 'Wool Fleece')).toBe("Turn the Fleece up and your Ark goes face down, so whoever comes out of their Reserve isn't prevented. Keep the Ark up.");
     expect(text('t3-storehouse')).toContain('It can bring a Philistine out of their Reserve');
     expect(ids.indexOf('t3-storehouse')).toBeLessThan(ids.indexOf('t3-fleece'));
@@ -985,8 +1044,15 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     for (const id of ['t1-to-battle', 't1-attack', 't1-enhance', 't2-blocker', 't3-to-battle', 't3-attack', 't5-to-battle', 't5-attack']) expect(own(id, 'Son of God'), id).toBe(KEEP_SON);
     for (const id of ['t5-dedicated', 't5-fleece-up', 't5-win']) expect(own(id, 'Son of God'), id).toBe(FINISH);
     expect(own('t5-son-of-god', 'New Jerusalem')).toBe("New Jerusalem copies a Dominant you've already played. Son of God goes first.");
-    // Evil Characters stay in hand on the learner's turns (lesson 6's lines).
-    expect(own('t1-to-battle', 'Prison Keepers')).toBe("Keep them in your hand, where your opponent can't see them coming.");
-    expect(own('t1-to-battle', 'Herod Archelaus')).toBe("Keep him in your hand, where they can't see him coming.");
+    // Evil Characters stay in hand on turn 1 (lesson 6's lines): turn 2's block is the surprise.
+    for (const id of ['t1-to-battle', 't1-end-turn']) {
+      expect(own(id, 'Prison Keepers'), id).toBe("Keep them in your hand, where your opponent can't see them coming.");
+      expect(own(id, 'Herod Archelaus'), id).toBe("Keep him in your hand, where they can't see him coming.");
+    }
+    // From turn 3 they may go down, so no step refuses them with that line.
+    for (const id of ['t3-to-battle', 't3-end-turn', 't5-to-battle']) {
+      expect(own(id, 'Prison Keepers'), id).toBeUndefined();
+      expect(own(id, 'Herod Archelaus'), id).toBeUndefined();
+    }
   });
 });

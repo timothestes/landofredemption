@@ -416,7 +416,7 @@ Read against the code on 2026-12-08. The table already has a Reserve pile, a Res
 - The opponent's Land of Bondage holds a soul at the start of turns 1 and 3, and exactly two at the start of turn 5. Their deck still holds a Lost Soul for the Fleece.
 - Two Lost Souls are dealt to the learner's Land of Bondage, so there is one to give up on turn 2 and on turn 4. The learner draws no other Lost Soul.
 - The opponent is dealt one Lost Soul, draws one on turn 2 and two on turn 4, and keeps one more in the deck for the Fleece.
-- David's Staff, Five Smooth Stones and both new cards are not weapons (Ishbibenob says "except weapons"). Checked against the live Forge rows on 2026-12-08: Staff and Stones carry the Warrior class, not Weapon.
+- ~~David's Staff, Five Smooth Stones and both new cards are not weapons.~~ Wrong, corrected 2026-12-09 by Tim: David's Staff and Five Smooth Stones are weapons. Their Forge rows carry the class "Warrior", the same value the warrior characters carry, and the builder read that as "not a weapon". The two new cards (Help for David, Dedicated to the Lord) have no class. Ishbibenob says "except weapons", so he would not negate the Staff or the Stones; he still negates Dedicated to the Lord, which is what turn 5's plan turns on. See "Changed after Tim's first play".
 - The opponent holds no band ability and no Hero of strength 12 or more. Their Heroes other than Moses are White, under strength 10, with no ability.
 - The opponent's Evil Characters in hand: Raiders is the biggest on turn 1; Governors is the only one on turn 3; the giants are the only ones on turn 5.
 - The learner's three cards "with no use this game" are good enhancements of a brigade no learner Hero has, with no ability. They are not Heroes, gray cards, Artifacts or Dominants.
@@ -446,6 +446,18 @@ Read against the code on 2026-12-08. The table already has a Reserve pile, a Res
 - **Neutral-card harm is not in this lesson.** Tim raised it in lesson 6 and the lesson 6 plan pointed here. The REG says an opponent's neutral card does harm (p. 109), but no Artifact in the set targets an opponent's card, so there is nothing to show it with. It needs one new Artifact, and a Hero protected from harm for it to fail against.
 - **Banish is still unplaced.** The set has no card that banishes.
 - **Negating a protection** (Hinds' Feet), left over from lesson 6, is not here either. It is a better fit for a drill.
+
+## Changed after Tim's first play (2026-12-09)
+
+Tim played the merged lesson on production and sent notes. Where a line or rule above differs from this section, this section is what the lesson does now (PR #832).
+
+- **The Reserve may be opened a line early on turn 3.** "So take something that can remove a character." points at the Reserve, and the card may be taken from that line. Before, the window opened and the drag was dropped without a word. (Runner: a `say` line that points at the Reserve opens the next step's Reserve moves.)
+- **Wool Fleece step.** Line: "Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down by your Ark." The Ark pressed there: "Leave your Ark alone. Put Wool Fleece in your territory, and it lands face down beside it." The old refusal ("Turn your Ark face down and ... Keep it up.") told the learner nothing to do; it stays on the step after, where the Fleece is already down.
+- **BaboonyTim keeps his questioning face on a line that ends in a question mark**, even when the line points at something. Four lines in this lesson.
+- **Five Smooth Stones is a weapon.** A warrior who plays it carries it: "Five Smooth Stones is a weapon, so Joab carries it: it tucks in behind him." (Joab and Asahel are warriors; lesson 2 taught the rule with Ehud's Dagger.) After turn 3's battle: "Goliath's gone for good. Joab's a warrior, so he took Five Smooth Stones home with him." With Hushai: "Goliath's gone for good. So are your Stones: Hushai isn't a warrior, so he can't keep a weapon." The line comparing the Staff ("The Staff would've come back to your Reserve...") is cut: that learner never took the Staff.
+- **Turn 5 after the Stones.** The search line is "They took Ishbibenob. What's left in your Reserve that can remove a blocker?" If the warrior carrying the Stones attacks: "Your Hero carried Five Smooth Stones into battle, so its ability happens again." / "But nobody's blocked yet, so there's no evil card in battle to discard." He is a 2 / 0 bigger and still losing to Lahmi, so the rest of the turn is unchanged, and the Stones go home with him again.
+- **Characters may go down by choice.** A Hero still in the hand may go down at turn 1's End Turn step. From turn 3, any of the five characters may go down in Preparation and at the End Turn step, Evil Characters included. Turn 1 still keeps the two Evil Characters in hand, with the lines it had: turn 2's block is the surprise. Prison Keepers put down on turn 3 are seen, and Moses stays home on turn 4. Herod Archelaus may block from the territory.
+- **No attack on turn 4.** Line: "Moses can't beat Prison Keepers, and your opponent can see them waiting in your territory. So they don't attack this turn."
 
 ## Not in this lesson
 

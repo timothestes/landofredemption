@@ -6,7 +6,7 @@ import { hasActiveToastNav } from '@/app/shared/components/toastKeyboardNav';
 import { LINE_ICONS } from '../lessons/types';
 import { OVERLAY_SELECTOR, isFieldTarget, lessonArrowKey } from './lessonArrowKey';
 import BaboonyTim, { type TimMood } from './BaboonyTim';
-import { FRAME_SIZE } from './baboonyTimFrames';
+import { FRAME_SIZE, keepsQuestionFace } from './baboonyTimFrames';
 import { ART_SIZE, HEAD_ART } from './baboonyTimGaze';
 import { charsShownAt, planSpeech } from './baboonyTimMotion';
 import { isCompactViewport, placeTutorBubble, timGlide, type BubblePlacement, type Rect } from './tutorBubblePlacement';
@@ -632,7 +632,8 @@ export default function TutorBubble({
   // The drawn arm reaches to the viewer's right; it is mirrored for a target
   // on his other side.
   // While he is being teased his arm comes down: the pointing pose has one face.
-  const pointing = Boolean(targetRect) && done && !tim.teased;
+  // The same for a question he asks: it keeps its questioning look.
+  const pointing = Boolean(targetRect) && done && !tim.teased && !keepsQuestionFace(mood, text);
   const timCentre = placement && size ? (side === 'left' ? placement.left + timWidth / 2 : placement.left + size.width - timWidth / 2) : 0;
   const targetIsLeft = targetRect && placement ? targetRect.left + targetRect.width / 2 < timCentre : false;
 

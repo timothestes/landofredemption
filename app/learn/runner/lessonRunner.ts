@@ -1119,14 +1119,20 @@ function buildGate(lesson: Lesson, step: DoStep, cards: CardIndex): LessonGate {
  * without waiting for the instruction. The moves stay live for the rest of
  * the `say` step. Before that bubble, and when the next step is anything
  * else, a `say` step allows nothing.
+ *
+ * A ringed Reserve counts the same when the next step takes a card out of it
+ * ("So take something that can remove a character.", Tim, 12/09): its cards
+ * cannot be ringed until the learner opens it, so the pile is what Tim rings.
+ * Only the Reserve: a ringed hand or territory is not one card to move.
  */
 function earlyDoStep(lesson: Lesson, step: SayStep, progress: LessonProgress): DoStep | null {
   const next = lesson.steps[nextStepIndex(lesson, progress.stepIndex, progress.routes)];
   if (!next || next.kind !== 'do') return null;
   const moves = next.allow.moves ?? [];
   const ringed = step.bubbles.slice(0, progress.bubbleIndex + 1).some((b) => {
-    const card = b.pointAt?.kind === 'card' ? b.pointAt.card : null;
-    return !!card && moves.some((m) => m.card.seat === card.seat && m.card.name === card.name);
+    const at = b.pointAt;
+    if (at?.kind === 'card') return moves.some((m) => m.card.seat === at.card.seat && m.card.name === at.card.name);
+    return at?.kind === 'zone' && at.zone === 'reserve' && moves.some((m) => m.from.zone === 'reserve' && m.from.seat === at.seat);
   });
   return ringed ? next : null;
 }

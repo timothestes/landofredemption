@@ -22,9 +22,11 @@ import type { ModelCard, TableModel } from '../tableModel';
 /**
  * What the test learner does at a `do` step instead of the first thing the
  * gate allows: put a card in a zone, press a control, or choose Next (an
- * optional step passed up).
+ * optional step passed up). `only`: the first thing the gate allows, but of
+ * its card moves just these cards' (a step that lets several cards go down
+ * before its control; none named, the control straight away).
  */
-export type LearnerChoice = { card: CardRef; to: ZoneRef } | { control: LessonControl } | 'next';
+export type LearnerChoice = { card: CardRef; to: ZoneRef } | { control: LessonControl } | { only: CardRef[] } | 'next';
 
 export interface PlayOptions {
   /** The learner lets go of cards in battle roughly where they belong, not exactly (see `learnerActs`). */
@@ -156,6 +158,10 @@ export async function learnerChooses(
   byHand = false,
 ): Promise<void> {
   const refused = () => new Error(`choice not allowed at ${stepId}`);
+  if ('only' in choice) {
+    const ids = new Set(choice.only.map((ref) => findCard(model.snapshot(), ref)?.id));
+    return learnerActs(model, { ...gate, moves: gate.moves.filter((m) => ids.has(m.cardId)) }, byHand);
+  }
   if ('control' in choice) {
     const live = gate.controls.includes(choice.control) || (choice.control === 'phase-bar' && !!gate.phases?.length);
     if (!live) throw refused();

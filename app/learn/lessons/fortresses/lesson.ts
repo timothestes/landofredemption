@@ -54,6 +54,14 @@
 //     is gone the learner may play nothing more: turn 5 turns the Fleece up
 //     while the learner is still losing.
 //   - A card found by a search is shown; a Reserve is known to its owner.
+//   - Five Smooth Stones is a weapon (the site owner, 12/09: "5 smooth stones
+//     should also stay on warriors"; its Forge row says class "Warrior", the
+//     same value the warriors carry). A warrior keeps one weapon when the
+//     battle ends, and its ability happens again when he next enters battle
+//     carrying it; lesson 2 teaches both and quotes the rules (REG 11.1, pp.
+//     16, 95, 127, 128). Joab and Asahel are warriors and Hushai is not, so
+//     the Stones go home with either of the first two and are discarded with
+//     Hushai. David's Staff is a weapon as well, but reserving it is its cost.
 //
 // Abilities are not carried out by the table: BaboonyTim's lines carry them,
 // and the script moves what a card moves (Goliath out of their Reserve and
@@ -72,6 +80,7 @@ import type {
   Seat,
   Step,
 } from '../types';
+import { LINE_ICONS } from '../types';
 import {
   AARON,
   ABISHAI,
@@ -201,6 +210,10 @@ const atBanner: LessonTarget = { kind: 'battleBanner' };
 
 const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef): Bubble => ({ text, mood, pointAt, preview });
 
+// The shield under the corner box, drawn in the line as lesson 2 draws it.
+const WEAPON = LINE_ICONS.weapon.char;
+const WARRIOR = LINE_ICONS.warrior.char;
+
 const myHand = { zone: 'hand', seat: LEARNER } as const;
 const myTerritory = { zone: 'territory', seat: LEARNER } as const;
 const myBattleSide = { zone: 'battle', seat: LEARNER } as const;
@@ -257,8 +270,8 @@ const intoBattle = (...heroes: CardRef[]) => heroes.flatMap((card) => [
   { card, from: myHand, to: myBattleSide },
   { card, from: myTerritory, to: myBattleSide },
 ]);
-/** Each Hero still in the hand, into the territory. */
-const down = (...heroes: CardRef[]) => heroes.map((card) => ({ card, from: myHand, to: myTerritory }));
+/** Each character still in the hand, into the territory. */
+const down = (...characters: CardRef[]) => characters.map((card) => ({ card, from: myHand, to: myTerritory }));
 /** An enhancement from the hand, played on the Hero in battle. */
 const played = (card: CardRef) => ({ card, from: myHand, to: myBattleSide });
 /** A card Storehouse's search takes: out of the Reserve, into the hand. */
@@ -273,10 +286,25 @@ const HERO_ROW = [
   { x: 0.12, y: 0.05 },
   { x: 0.21, y: 0.05 },
 ];
-const EVIL_ROW = [{ x: 0.33, y: 0.45 }];
+const EVIL_ROW = [
+  { x: 0.33, y: 0.45 },
+  { x: 0.42, y: 0.45 },
+];
 const MY_FORTRESS = { x: 0.54, y: 0.45 };
 const MY_ARK = { x: 0.63, y: 0.45 };
 const MY_FLEECE = { x: 0.72, y: 0.45 };
+/**
+ * The learner's characters, slid into their rows. For the start of the
+ * opponent's turn, after an End Turn step that let the learner put them down
+ * wherever they let go. A card still in the hand is left there.
+ */
+const MY_ROWS = [
+  { type: 'arrange', card: joab, at: HERO_ROW[0] },
+  { type: 'arrange', card: asahel, at: HERO_ROW[1] },
+  { type: 'arrange', card: hushai, at: HERO_ROW[2] },
+  { type: 'arrange', card: keepers, at: EVIL_ROW[0] },
+  { type: 'arrange', card: archelaus, at: EVIL_ROW[1] },
+] as const;
 const THEIR_HERO_ROW = [
   { x: 0.42, y: 0.3 },
   { x: 0.51, y: 0.3 },
@@ -310,8 +338,10 @@ const FINISH_FIRST = 'Finish the battle first. New Jerusalem only copies a Domin
 const FINISH_SON = { card: sonOfGod, line: FINISH_FIRST, preview: newJerusalem };
 const FINISH_NEW_JERUSALEM = { card: newJerusalem, line: FINISH_FIRST, preview: newJerusalem };
 const HEROES_ATTACK = 'Heroes attack. Evil Characters block.';
-// Evil Characters stay in hand on the learner's turns: turn 4 turns on
-// whether they can see Prison Keepers. Prison Keepers are a crowd.
+// Evil Characters stay in hand on turn 1: turn 2's block is the learner's
+// surprise. From turn 3 they may go down like the Heroes (Tim, 12/09:
+// "Couldn't they play these characters if they choose?"), and turn 4 turns on
+// whether the opponent can see Prison Keepers. Prison Keepers are a crowd.
 const KEEP_HIM = { card: archelaus, line: "Keep him in your hand, where they can't see him coming." };
 const KEEP_THEM = { card: keepers, line: "Keep them in your hand, where your opponent can't see them coming." };
 const IN_BATTLE = 'Enhancements are played in battle.';
@@ -395,8 +425,10 @@ function mosesBlocked(turn: 't2' | 't4', within?: Step['route']): Step[] {
       allow: {
         moves: [
           { card: keepers, from: myHand, to: myBattleSide },
-          // Still in hand on turn 4 only if he didn't block on turn 2.
+          // Still in hand on turn 4 only if he didn't block on turn 2, or in
+          // the territory if the learner put him down on turn 3.
           { card: archelaus, from: myHand, to: myBattleSide },
+          { card: archelaus, from: myTerritory, to: myBattleSide },
         ],
         controls: ['battle-lost'],
       },
@@ -606,6 +638,37 @@ function stonesPlayed(turn: 't3' | 't5', route: NonNullable<Step['route']>, play
   };
 }
 
+/**
+ * Five Smooth Stones on a warrior: the script tucks it in behind him as soon
+ * as it is played, as lesson 2's `wield-weapon` does with Ehud's Dagger, and
+ * it goes home with him when the battle ends. A branch on who attacked: Joab
+ * and Asahel are warriors. Hushai is not, so with him nothing is tucked and
+ * the Stones are discarded with the battle. Turn 3 says so afterwards
+ * (`t3-stones-lost`), so there Hushai has a route of his own; turn 5 goes
+ * straight on to the Dominants.
+ */
+function stonesCarried(turn: 't3' | 't5', within: NonNullable<Step['route']>, banner?: string): Step[] {
+  const branch = `${turn}-carrier`;
+  const routeOf = (hero: CardRef) => hero.name.toLowerCase();
+  return [
+    {
+      id: branch,
+      kind: 'branch',
+      route: within,
+      routes: (turn === 't3' ? [joab, asahel, hushai] : [joab, asahel]).map((hero) => ({ id: routeOf(hero), when: inBattle(hero) })),
+    },
+    ...[joab, asahel].map((hero): Step => ({
+      id: `${turn}-stones-carried-${routeOf(hero)}`,
+      kind: 'opponent',
+      route: { branch, id: routeOf(hero) },
+      abilityEffect: true,
+      banner,
+      bubble: tim('happy', `Five Smooth Stones is a weapon ${WEAPON}, so ${hero.name} carries it: it tucks in behind him.`, atCards(hero, stones), stones),
+      actions: [{ type: 'equip', weapon: stones, on: hero }],
+    })),
+  ];
+}
+
 /** The learner carries out Five Smooth Stones on Goliath, as lesson 6's: either discard pile is his own. */
 function goliathDiscarded(turn: 't3' | 't5', route: NonNullable<Step['route']>, refused: DoStep['notThisCard']): Step {
   return {
@@ -630,7 +693,7 @@ function goliathDiscarded(turn: 't3' | 't5', route: NonNullable<Step['route']>, 
   };
 }
 
-/** Storehouse's search on turn 5, by what turn 3 took: the Staff is back in the Reserve, the Stones are gone. */
+/** Storehouse's search on turn 5, by what turn 3 took: the Staff is back in the Reserve, the Stones are on a warrior or discarded. */
 function searchAgain(after: 'staff' | 'stones'): Step {
   const both = after === 'staff';
   return {
@@ -639,7 +702,7 @@ function searchAgain(after: 'staff' | 'stones'): Step {
     route: { branch: 't3-pick', id: after },
     bubble: both
       ? tim('question', "Goliath's in their hand, and now Ishbibenob too. What will you take?", atZone('reserve', LEARNER), ishbibenob)
-      : tim('question', "They took Ishbibenob, and your Stones are gone. What's left that can remove a blocker?", atZone('reserve', LEARNER), ishbibenob),
+      : tim('question', "They took Ishbibenob. What's left in your Reserve that can remove a blocker?", atZone('reserve', LEARNER), ishbibenob),
     allow: { moves: both ? [taken(staff), taken(stones)] : [taken(staff)] },
     expect: [{ type: 'anyOf', of: [inMyHand(staff), inMyHand(stones)] }],
     // The refusals name Storehouse, or the Staff when it's the one card left.
@@ -978,9 +1041,11 @@ export const fortressesLesson: Lesson = {
       id: 't1-end-turn',
       kind: 'do',
       bubble: tim('question', "The battle's over, so the table moved on to Discard by itself. Choose End Turn.", atControl('end-turn')),
-      allow: { controls: ['end-turn'] },
+      // A Hero still in the hand may go down first, as in Preparation.
+      allow: { moves: down(joab, asahel, hushai), controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
       notThatOne: END_TURN_NOT,
+      notThisCard: [KEEP_THEM, KEEP_HIM],
     },
 
     // --- Turn 2, opponent: the Ark works on your characters too ---------------
@@ -989,7 +1054,9 @@ export const fortressesLesson: Lesson = {
       kind: 'opponent',
       phase: 'preparation',
       bubble: tim('happy', 'They draw three: a Lost Soul goes to their Land of Bondage, and a Hero to their territory.', atCard(shepherds)),
-      actions: [{ type: 'playToTerritory', card: aaron, at: THEIR_HERO_ROW[0] }],
+      // MY_ROWS second: the step's phase is set before its first action, and
+      // an arrange with nothing to move is passed over.
+      actions: [{ type: 'playToTerritory', card: aaron, at: THEIR_HERO_ROW[0] }, ...MY_ROWS],
       waitForNext: 'after',
     },
     {
@@ -1105,7 +1172,10 @@ export const fortressesLesson: Lesson = {
     {
       id: 't3-fleece',
       kind: 'do',
-      bubble: tim('question', 'Wool Fleece is another Artifact. Put it face down by your Ark, ready for later: only one can be face up.', atCard(fleece)),
+      // The line says where the card goes and that it lands face down by
+      // itself: told to "put it face down by your Ark", Tim (12/09) went for
+      // the Ark, and its line there was about turning it over.
+      bubble: tim('question', 'Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down by your Ark.', atCard(fleece)),
       allow: { moves: [{ card: fleece, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: fleece, zone: 'territory', seat: LEARNER }],
       phaseRefusal: 'Stay in Preparation for now: put Wool Fleece in your territory first.',
@@ -1113,7 +1183,7 @@ export const fortressesLesson: Lesson = {
         'Put Wool Fleece in your territory, face down by your Ark.',
         'Wool Fleece is in your hand. Put it in your territory, where it lands face down.',
       ],
-      notThisCard: [{ card: ark, line: KEEP_ARK_3, preview: ark }],
+      notThisCard: [{ card: ark, line: 'Leave your Ark alone. Put Wool Fleece in your territory, and it lands face down beside it.', preview: fleece }],
     },
     {
       // Heroes down or kept in hand, the learner's call. Turning the Fleece
@@ -1121,7 +1191,7 @@ export const fortressesLesson: Lesson = {
       id: 't3-to-battle',
       kind: 'do',
       bubble: tim('question', 'Heroes in your territory or in your hand, your call again. Then go on to Battle.'),
-      allow: { moves: down(joab, asahel, hushai) },
+      allow: { moves: down(joab, asahel, hushai, keepers, archelaus) },
       expect: [{ type: 'phase', phase: 'battle' }],
       notThatOne: TO_BATTLE_NOT,
       notThisCard: [
@@ -1130,8 +1200,6 @@ export const fortressesLesson: Lesson = {
         { card: joab, line: NOT_YET },
         { card: asahel, line: NOT_YET },
         { card: hushai, line: NOT_YET },
-        KEEP_THEM,
-        KEEP_HIM,
         { card: staff, line: IN_BATTLE },
         { card: stones, line: IN_BATTLE },
         KEEP_SON,
@@ -1216,6 +1284,7 @@ export const fortressesLesson: Lesson = {
       ...NO_USE,
       KEEP_SON,
     ]),
+    ...stonesCarried('t3', { branch: 't3-pick', id: 'stones' }, STONES_CHOOSE),
     goliathDiscarded('t3', { branch: 't3-pick', id: 'stones' }, [
       { card: governors, line: "Goliath's the one winning them this battle. Discard him." },
     ]),
@@ -1236,9 +1305,7 @@ export const fortressesLesson: Lesson = {
       actions: [
         { type: 'discard', card: governors },
         { type: 'chooseSoul', soul: shepherds },
-        { type: 'arrange', card: joab, at: HERO_ROW[0] },
-        { type: 'arrange', card: asahel, at: HERO_ROW[1] },
-        { type: 'arrange', card: hushai, at: HERO_ROW[2] },
+        ...MY_ROWS,
         { type: 'arrange', card: fleece, at: MY_FLEECE },
       ],
     },
@@ -1249,20 +1316,27 @@ export const fortressesLesson: Lesson = {
       route: { branch: 't3-pick', id: 'staff' },
       bubbles: [tim('happy', "Goliath's back in their hand. But your Staff is back in your Reserve, and Storehouse can find it again next turn.", atZone('reserve', LEARNER), staff)],
     },
-    {
-      id: 't3-stones-cost',
+    // What the Stones cost, by who carried them. One line each. A second
+    // compared the Staff, a card this learner never took (Tim, 12/09: "doesn't
+    // make any sense for those who didn't pick up the staff").
+    ...[joab, asahel].map((hero): Step => ({
+      id: `t3-stones-kept-${hero.name.toLowerCase()}`,
       kind: 'say',
-      route: { branch: 't3-pick', id: 'stones' },
-      bubbles: [
-        tim('happy', "Goliath's gone for good. So are your Stones.", atZone('discard', LEARNER), stones),
-        tim('happy', "The Staff would've come back to your Reserve, but Goliath would've gone back to their hand.", atZone('reserve', LEARNER), staff),
-      ],
+      route: { branch: 't3-carrier', id: hero.name.toLowerCase() },
+      bubbles: [tim('happy', `Goliath's gone for good. ${hero.name}'s a warrior ${WARRIOR}, so he took Five Smooth Stones home with him.`, atCards(hero, stones), stones)],
+    })),
+    {
+      id: 't3-stones-lost',
+      kind: 'say',
+      route: { branch: 't3-carrier', id: 'hushai' },
+      bubbles: [tim('happy', `Goliath's gone for good. So are your Stones: Hushai isn't a warrior ${WARRIOR}, so he can't keep a weapon ${WEAPON}.`, atZone('discard', LEARNER), stones)],
     },
     {
       id: 't3-end-turn',
       kind: 'do',
       bubble: tim('question', 'Nothing else to do this turn. Choose End Turn.', atControl('end-turn')),
-      allow: { controls: ['end-turn'] },
+      // Any character still in the hand may go down first (Tim, 12/09).
+      allow: { moves: down(joab, asahel, hushai, keepers, archelaus), controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
       notThatOne: END_TURN_NOT,
     },
@@ -1275,10 +1349,13 @@ export const fortressesLesson: Lesson = {
       kind: 'opponent',
       phase: 'preparation',
       bubble: tim('happy', 'Their turn. They put two more Heroes in their territory, and one card face down.', atZone('territory', OPPONENT)),
+      // MY_ROWS after their own cards: the step's phase is set before its
+      // first action, and an arrange with nothing to move is passed over.
       actions: [
         { type: 'playToTerritory', card: bezalel, at: THEIR_HERO_ROW[2] },
         { type: 'playToTerritory', card: miriam, at: THEIR_HERO_ROW[3] },
         { type: 'playToTerritory', card: altar, at: THEIR_ARTIFACT },
+        ...MY_ROWS,
       ],
       waitForNext: 'after',
     },
@@ -1312,7 +1389,9 @@ export const fortressesLesson: Lesson = {
       id: 't4-stays',
       kind: 'say',
       route: { branch: 't4-moses', id: 'stays' },
-      bubbles: [tim('happy', "They can see Prison Keepers, and Moses' strength 10 can't beat toughness 12. A player doesn't have to attack.", atCard(keepers))],
+      // Tim, 12/09, of "They can see Prison Keepers… A player doesn't have to
+      // attack.": "makes no sense to new players".
+      bubbles: [tim('happy', "Moses can't beat Prison Keepers, and your opponent can see them waiting in your territory. So they don't attack this turn.", atCard(keepers))],
     },
     {
       id: 't4-attack',
@@ -1384,7 +1463,7 @@ export const fortressesLesson: Lesson = {
       id: 't5-to-battle',
       kind: 'do',
       bubble: tim('question', 'Put Heroes in your territory if you like, then go on to Battle.'),
-      allow: { moves: down(joab, asahel, hushai) },
+      allow: { moves: down(joab, asahel, hushai, keepers, archelaus) },
       expect: [{ type: 'phase', phase: 'battle' }],
       notThatOne: TO_BATTLE_NOT,
       notThisCard: [
@@ -1393,8 +1472,6 @@ export const fortressesLesson: Lesson = {
         { card: joab, line: NOT_YET },
         { card: asahel, line: NOT_YET },
         { card: hushai, line: NOT_YET },
-        KEEP_THEM,
-        KEEP_HIM,
         { card: dedicated, line: IN_BATTLE },
         { card: staff, line: IN_BATTLE },
         { card: stones, line: IN_BATTLE },
@@ -1418,6 +1495,24 @@ export const fortressesLesson: Lesson = {
         ...NO_USE_TURN_5,
         KEEP_SON,
         KEEP_NEW_JERUSALEM,
+      ],
+    },
+    // A warrior who kept the Stones on turn 3 brings them: a weapon's ability
+    // happens again as its warrior enters battle (lesson 2's `weapon-again`),
+    // and here that is before any block, with no evil card in battle to take.
+    {
+      id: 't5-armed',
+      kind: 'branch',
+      route: { branch: 't3-pick', id: 'stones' },
+      routes: [{ id: 'carried', when: inBattle(stones) }],
+    },
+    {
+      id: 't5-stones-again',
+      kind: 'say',
+      route: { branch: 't5-armed', id: 'carried' },
+      bubbles: [
+        tim('happy', 'Your Hero carried Five Smooth Stones into battle, so its ability happens again.', atCard(stones), stones),
+        tim('sad', "But nobody's blocked yet, so there's no evil card in battle to discard.", atZone('battle', OPPONENT)),
       ],
     },
     // They block with their biggest giant. With the Ark up, Ishbibenob's
@@ -1570,6 +1665,7 @@ export const fortressesLesson: Lesson = {
       FINISH_SON,
       FINISH_NEW_JERUSALEM,
     ]),
+    ...stonesCarried('t5', { branch: 't5-pick', id: 'stones' }),
     {
       id: 't5-stones-special',
       kind: 'opponent',
@@ -1596,9 +1692,7 @@ export const fortressesLesson: Lesson = {
       bubble: tim('happy', 'They give up a Lost Soul. Three rescued, two to go!', atZone('land-of-redemption', LEARNER)),
       actions: [
         { type: 'chooseSoul', soul: widow },
-        { type: 'arrange', card: joab, at: HERO_ROW[0] },
-        { type: 'arrange', card: asahel, at: HERO_ROW[1] },
-        { type: 'arrange', card: hushai, at: HERO_ROW[2] },
+        ...MY_ROWS,
       ],
     },
     {
