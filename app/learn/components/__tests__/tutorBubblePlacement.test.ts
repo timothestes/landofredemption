@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dragLane, dragWays, isCompactViewport, placeTutorBubble, type Rect } from '../tutorBubblePlacement';
+import { dragLane, dragWays, isCompactViewport, placeTutorBubble, timGlide, type Rect } from '../tutorBubblePlacement';
 
 // A 1280 x 800 desktop table under a 48 px turn bar.
 const bounds: Rect = { left: 0, top: 48, width: 1280, height: 752 };
@@ -606,5 +606,20 @@ describe('placeTutorBubble at a line\'s own place', () => {
     const p = placeTutorBubble({ bounds: strip, bubble: size, target: null, avoid: [hero, other], firm: [hero], margin: 0, clearance: 0 });
     expect(apart(boxOf(p, size), hero)).toBe(true);
     expect(apart(boxOf(p, size), other)).toBe(false);
+  });
+});
+
+describe('timGlide', () => {
+  it('glides him up or down, however far', () => {
+    expect(timGlide({ x: 433, y: 689 }, { x: 380, y: 579 })).toEqual({ x: 53, y: 110 });
+    expect(timGlide({ x: 380, y: 579 }, { x: 380, y: 266 })).toEqual({ x: 0, y: 313 });
+  });
+
+  it('leaves a hop across the table instant', () => {
+    expect(timGlide({ x: 128, y: 190 }, { x: 700, y: 182 })).toBeNull();
+  });
+
+  it('does nothing when he has not moved', () => {
+    expect(timGlide({ x: 380, y: 579 }, { x: 380, y: 579 })).toBeNull();
   });
 });

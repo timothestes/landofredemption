@@ -9,7 +9,7 @@ import BaboonyTim, { type TimMood } from './BaboonyTim';
 import { FRAME_SIZE } from './baboonyTimFrames';
 import { ART_SIZE, HEAD_ART } from './baboonyTimGaze';
 import { charsShownAt, planSpeech } from './baboonyTimMotion';
-import { isCompactViewport, placeTutorBubble, type BubblePlacement, type Rect } from './tutorBubblePlacement';
+import { isCompactViewport, placeTutorBubble, timGlide, type BubblePlacement, type Rect } from './tutorBubblePlacement';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { useTimTease } from './useTimTease';
 import { useViewportSize } from './useViewportSize';
@@ -50,8 +50,8 @@ function gapTo(a: Rect, b: Rect): number {
   return Math.hypot(dx, dy);
 }
 
-/** In the middle of a line, a move of no more than this is eased. Further than that he is simply there. */
-const NUDGE_PX = 80;
+/** How long he takes to glide to a new place above or below. The table's cards glide in 200 ms. */
+const GLIDE_MS = 250;
 
 // ---------------------------------------------------------------------------
 // Tim and his balloon. LessonComplete uses these too, so he talks the same
@@ -191,7 +191,7 @@ export function TimSeat({
 }) {
   if (!compact) {
     return (
-      <span style={{ ...SEAT, position: 'relative', display: 'block', filter: HALO }}>
+      <span data-tim-seat style={{ ...SEAT, position: 'relative', display: 'block', filter: HALO }}>
         {children}
         <span ref={bananaLayer} aria-hidden style={WHOLE} />
       </span>
@@ -201,7 +201,7 @@ export function TimSeat({
   // the frame trims it. The upper half is open: his hair and ears stand out
   // over the ring.
   return (
-    <span style={{ ...SEAT, position: 'relative', display: 'block', width: DISC_PX, height: DISC_PX }}>
+    <span data-tim-seat style={{ ...SEAT, position: 'relative', display: 'block', width: DISC_PX, height: DISC_PX }}>
       <span
         aria-hidden
         style={{
@@ -455,10 +455,10 @@ function useTypedText(text: string, sayKey: string, started: boolean, instant: b
  * picks a spot clear of what it is pointing at (see tutorBubblePlacement).
  *
  * He is never seen arriving. The box stays out of sight until it has its own
- * size, then it is simply there, and the line starts. After that each new
- * line finds him already at its place: he does not slide across the table.
- * The caller gives him a line only once the table under him is at rest (see
- * lineHold).
+ * size, then it is simply there, and the line starts. After that, a move that
+ * is mostly up or down (the battle zone opening or closing) is a short glide,
+ * and a hop across the table is instant (see timGlide). The caller gives him
+ * a line only once the table under him is at rest (see lineHold).
  */
 export default function TutorBubble({
   text,
@@ -609,13 +609,6 @@ export default function TutorBubble({
   // Taps on him: faces, then bananas.
   const tim = useTimTease(compact ? 'head' : 'body', lineKey);
 
-  // A new line finds him at its place at once. In the middle of a line, a
-  // card settling beside him can push him a few pixels (the table makes room
-  // as a battle opens): that small step is eased, so he edges aside.
-  const placed = placedRef.current;
-  const nudged =
-    placement !== null && visible && placed !== null && placed.occasion === occasion &&
-    Math.hypot(placement.left - placed.left, placement.top - placed.top) <= NUDGE_PX;
   // Kept once it is on screen, not while rendering: React can render a line
   // twice before showing it, and the second time round its own new place
   // must not pass for where he already was (a hop across the table would
@@ -642,6 +635,48 @@ export default function TutorBubble({
   const pointing = Boolean(targetRect) && done && !tim.teased;
   const timCentre = placement && size ? (side === 'left' ? placement.left + timWidth / 2 : placement.left + size.width - timWidth / 2) : 0;
   const targetIsLeft = targetRect && placement ? targetRect.left + targetRect.width / 2 < timCentre : false;
+
+  // Where Tim was in the last frame drawn, part way through a glide included.
+  const drawnAt = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!visible) return;
+    let frame = requestAnimationFrame(function note() {
+      const seat = ref.current?.querySelector('[data-tim-seat]')?.getBoundingClientRect();
+      if (seat) drawnAt.current = { x: seat.left + seat.width / 2, y: seat.top + seat.height / 2 };
+      frame = requestAnimationFrame(note);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      drawnAt.current = null;
+    };
+  }, [visible]);
+
+  // When he is put somewhere new, he glides there from where he was drawn. It
+  // is read off the page after layout, so the end he sits at and the box's
+  // height count too. A line can be placed twice before it is painted (the box
+  // is measured, then moved): the second glide starts where the first did.
+  const goingTo = useRef('');
+  const glideRef = useRef<Animation | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const seat = el?.querySelector<HTMLElement>('[data-tim-seat]');
+    if (!el || !seat || !visible) return;
+    const to = {
+      x: el.offsetLeft + seat.offsetLeft + seat.offsetWidth / 2,
+      y: el.offsetTop + seat.offsetTop + seat.offsetHeight / 2,
+    };
+    const key = `${to.x},${to.y}`;
+    if (goingTo.current === key) return;
+    goingTo.current = key;
+    glideRef.current?.cancel();
+    const from = drawnAt.current && !reducedMotion ? timGlide(drawnAt.current, to) : null;
+    glideRef.current = from
+      ? el.animate?.(
+          [{ transform: `translate(${from.x}px, ${from.y}px)` }, { transform: 'none' }],
+          { duration: GLIDE_MS, easing: 'ease-in-out' },
+        ) ?? null
+      : null;
+  });
 
   const handleNext = () => {
     if (!done) finish();
@@ -821,11 +856,8 @@ export default function TutorBubble({
         // The table shows around him and the balloon, and can be used there.
         pointerEvents: 'none',
         opacity: faded ? FADED_OPACITY : 1,
-        transition: [
-          // Out a moment after the press, back at once when the card is let go.
-          faded ? 'opacity 0.15s ease-out 0.12s' : 'opacity 0.12s ease-out',
-          ...(nudged && !reducedMotion ? ['left 0.15s ease-out', 'top 0.15s ease-out'] : []),
-        ].join(', '),
+        // Out a moment after the press, back at once when the card is let go.
+        transition: faded ? 'opacity 0.15s ease-out 0.12s' : 'opacity 0.12s ease-out',
       }}
     >
       {dots && !reducedMotion && <style>{WAIT_CSS}</style>}

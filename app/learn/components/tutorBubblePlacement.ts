@@ -370,3 +370,18 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
 export function isCompactViewport(width: number, height: number): boolean {
   return height <= 500 || width < 640;
 }
+
+/** Further than this sideways it is a hop across the table: he is simply there. */
+const GLIDE_MAX_DX = 160;
+
+/**
+ * Where Tim starts from when he moves up or down (the battle zone opening or
+ * closing under him), as an offset from where he is going. Null when there is
+ * nothing to ease: he has not moved, or it is a hop across the table.
+ */
+export function timGlide(from: { x: number; y: number }, to: { x: number; y: number }): { x: number; y: number } | null {
+  const x = from.x - to.x;
+  const y = from.y - to.y;
+  if (Math.abs(x) > GLIDE_MAX_DX || Math.hypot(x, y) < 1) return null;
+  return { x, y };
+}
