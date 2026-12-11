@@ -64,7 +64,10 @@ export type CardAbility = AbilityBase & (
   | { type: 'look_at_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number }
   | { type: 'reveal_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number }
   | { type: 'discard_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number }
-  | { type: 'reserve_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number }
+  // `spendSelf` (Samaritan Water Jar): "discard this card (or reserve it if you
+  // control a Samaritan)". The source card is spent only once the opponent
+  // approves, so a declined request costs nothing.
+  | { type: 'reserve_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number; spendSelf?: 'discard_or_reserve_with_samaritan' }
   | { type: 'reserve_top_of_deck'; count: number }
   | { type: 'draw_bottom_of_deck'; count: number }
   | { type: 'draw_bottom_of_deck_choose' }
@@ -563,7 +566,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Citizens of Sychar (GoC)':                            [{ type: 'reserve_opponent_deck', position: 'bottom', count: 1 }],
   'Nadab, the Wicked':                                   [{ type: 'reserve_opponent_deck', position: 'bottom', count: 1 }],
   'Ridicule (GoC)':                                      [{ type: 'reserve_opponent_deck', position: 'top', count: 2, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
-  'Samaritan Water Jar (GoC)':                           [{ type: 'reserve_opponent_deck', position: 'top', count: 3 }],
+  'Samaritan Water Jar (GoC)':                           [{ type: 'reserve_opponent_deck', position: 'top', count: 3, spendSelf: 'discard_or_reserve_with_samaritan' }],
   'Simon of Cyrene (Roots)':                             [{ type: 'reserve_opponent_deck', position: 'top', count: 1 }, { type: 'reserve_top_of_deck', count: 1 }],
   'The Good Samaritan (GoC)':                            [{ type: 'reserve_opponent_deck', position: 'top', count: 1 }],
   'Watchful Servant (GoC)':                              [{ type: 'reserve_opponent_deck', position: 'bottom', count: 1 }],

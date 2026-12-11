@@ -1344,3 +1344,17 @@ describe('isHumanCharacter', () => {
     expect([...serverList.NON_HUMAN_CHARACTERS]).toEqual([...NON_HUMAN_CHARACTERS]);
   });
 });
+
+describe('Samaritan Water Jar spends itself', () => {
+  const jar = CARD_ABILITIES['Samaritan Water Jar (GoC)'];
+  const samaritan: DeckCardMatch[] = [{ traits: ['samaritan'], types: ['character'] }];
+
+  it('reserves the top 3 and spends the jar', () => {
+    expect(jar).toEqual([{ type: 'reserve_opponent_deck', position: 'top', count: 3, spendSelf: 'discard_or_reserve_with_samaritan' }]);
+  });
+
+  it('the Samaritan check sees a Samaritan Hero but not Sychar, which only mentions the jar', () => {
+    expect(matchesDeckCard(findCard('The Good Samaritan (GoC)')!, samaritan)).toBe(true);
+    expect(matchesDeckCard(findCard('Sychar (GoC)')!, samaritan)).toBe(false);
+  });
+});
