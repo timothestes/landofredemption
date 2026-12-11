@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import TopNav from "@/components/top-nav";
 import { requireSuperuser } from "@/app/admin/permissions/lib/auth";
 import { LESSONS, LESSON_LIST } from "@/app/learn/lessons/registry";
 import { lessonFlow } from "./lib/lessonFlow";
@@ -23,12 +24,15 @@ export default async function LessonLinesPage(props: { searchParams: Promise<{ l
   const saved: SavedEdit[] = (data ?? []).map((r) => ({ original: r.original, text: r.text, updatedAt: r.updated_at }));
 
   return (
-    <LessonFlowEditor
-      lessons={LESSON_LIST.map((l) => ({ id: l.id, number: l.number, title: l.title }))}
-      lessonId={entry.lesson.id}
-      flow={flow}
-      saved={saved}
-      loadError={error?.message ?? null}
-    />
+    <>
+      <TopNav />
+      <LessonFlowEditor
+        lessons={LESSON_LIST.map((l) => ({ id: l.id, number: l.number, title: l.title }))}
+        lessonId={entry.lesson.id}
+        flow={flow}
+        saved={saved}
+        loadError={error?.message ?? null}
+      />
+    </>
   );
 }

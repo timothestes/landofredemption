@@ -348,6 +348,16 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
                       )}
                       {isSuperuser && (
                         <Link
+                          href="/admin/lessons"
+                          onClick={() => setIsAdminOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2 text-sm text-foreground hover:bg-muted"
+                        >
+                          <HiAcademicCap className="w-4 h-4" />
+                          Lesson Lines
+                        </Link>
+                      )}
+                      {isSuperuser && (
+                        <Link
                           href="/admin/permissions"
                           onClick={() => setIsAdminOpen(false)}
                           className="flex items-center gap-2 px-4 py-2 text-sm text-foreground hover:bg-muted"
@@ -755,6 +765,16 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
                       >
                         <HiPencilAlt className="w-4 h-4" />
                         Manage Catalog
+                      </Link>
+                    )}
+                    {isSuperuser && (
+                      <Link
+                        href="/admin/lessons"
+                        onClick={closeMobileMenu}
+                        className="flex items-center gap-2 px-3 py-2 rounded-md text-sm text-muted-foreground hover:bg-muted"
+                      >
+                        <HiAcademicCap className="w-4 h-4" />
+                        Lesson Lines
                       </Link>
                     )}
                     {isSuperuser && (
