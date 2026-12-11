@@ -53,6 +53,13 @@ describe("diffCards", () => {
     expect(d).toHaveLength(1);
     expect(d[0]).toMatchObject({ field: "artistCredit", label: "Artist", kind: "changed", before: "Doug Gray", after: "Gustave Doré" });
   });
+
+  it("shows a card turned full art, and back, as a Card frame change", () => {
+    expect(diffCards({ name: "X" }, { name: "X", cardFrame: "Full art" })).toEqual([
+      { field: "cardFrame", label: "Card frame", kind: "added", before: null, after: "Full art" },
+    ]);
+    expect(diffCards({ cardFrame: "Full art" }, {})[0]).toMatchObject({ field: "cardFrame", kind: "removed" });
+  });
 });
 
 describe("summarizeDiff", () => {

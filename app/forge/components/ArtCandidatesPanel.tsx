@@ -21,11 +21,13 @@ const USE_FAILED = "Couldn’t switch the artwork. Check your connection and try
 const DELETE_FAILED = "Couldn’t delete that image. Check your connection and try again.";
 
 export default function ArtCandidatesPanel({
-  cardId, candidates, cardName,
+  cardId, candidates, cardName, fullArt = false,
 }: {
   cardId: string;
   candidates: ArtCandidate[];
   cardName: string | null;
+  /** The card is full art: the crop offers the whole card's shape, and starts on it. */
+  fullArt?: boolean;
 }) {
   const router = useRouter();
   const [progress, setProgress] = useState<UploadBatch | null>(null);
@@ -165,7 +167,7 @@ export default function ArtCandidatesPanel({
 
       {cropping && (
         <CropCandidateModal cardId={cardId} candidateId={cropping}
-          imageUrl={candidateUrl(cardId, cropping)} cardName={cardName}
+          imageUrl={candidateUrl(cardId, cropping)} cardName={cardName} fullArt={fullArt}
           onClose={() => setCropping(null)}
           onApplied={() => { setCropping(null); setActing({ id: cropping, kind: "use" }); settle(); }} />
       )}

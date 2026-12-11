@@ -20,8 +20,8 @@ import sharp from "sharp";
 import { renderAsync, type ResvgRenderOptions } from "@resvg/resvg-js";
 import CardSvg, { type CardSvgFonts } from "@/app/forge/components/CardSvg";
 import type { DesignCard } from "@/app/forge/lib/designCard";
-import { framePaths } from "@/app/forge/lib/frameAssets";
-import { CANVAS, RECTS } from "@/app/forge/lib/frameGeometry";
+import { artRect, framePaths } from "@/app/forge/lib/frameAssets";
+import { CANVAS } from "@/app/forge/lib/frameGeometry";
 import { fontFamilyName } from "@/app/forge/lib/fontName";
 
 export type PrivateFace = "title" | "stat";
@@ -171,7 +171,7 @@ function assetDataUri(publicPath: string): Promise<string> {
   return p;
 }
 
-async function artDataUri(key: string, io: RenderIO): Promise<string> {
+async function artDataUri(key: string, card: DesignCard, io: RenderIO): Promise<string> {
   let bytes: Buffer | null;
   try {
     bytes = await io.readArt(key);
@@ -179,9 +179,10 @@ async function artDataUri(key: string, io: RenderIO): Promise<string> {
     throw new RenderInputError(`art read failed: ${String(err)}`);
   }
   if (!bytes) throw new RenderInputError("art blob missing");
+  const box = artRect(card);
   const jpeg = await sharp(bytes)
     .rotate()
-    .resize(Math.round(RECTS.art.w), Math.round(RECTS.art.h), { fit: "cover" })
+    .resize(Math.round(box.w), Math.round(box.h), { fit: "cover" })
     .jpeg({ quality: 90 })
     .toBuffer();
   return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
@@ -191,7 +192,7 @@ export async function renderCardImage(input: RenderInput, io: RenderIO): Promise
   const card = sanitizeDesignCard(input.data);
   const body = await bodyFaces();
   const [title, stat] = await Promise.all([licensedFace("title", io, body), licensedFace("stat", io, body)]);
-  const art = input.artKey ? await artDataUri(input.artKey, io) : null;
+  const art = input.artKey ? await artDataUri(input.artKey, card, io) : null;
   const hrefs = new Map(await Promise.all(framePaths(card).map(async (p) => [p, await assetDataUri(p)] as const)));
   const fonts: CardSvgFonts = {
     title: `'${title.face.family}'`,
