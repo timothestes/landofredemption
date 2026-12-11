@@ -11,6 +11,10 @@ interface CardReaderOverlayProps {
   onClose: () => void;
 }
 
+// Phones never reach this. Lessons and spectators also open the reader on
+// desktop, where an uncapped scan filled the whole window.
+const MAX_SCAN_HEIGHT = 560;
+
 /**
  * Full-screen card reader.
  *
@@ -88,8 +92,8 @@ export function CardReaderOverlay({ card, imageUrl, onClose }: CardReaderOverlay
           onClick={onClose}
           style={{
             ...(isPortrait
-              ? { width: '100%', height: 'auto', maxHeight: '64%' }
-              : { height: '100%', width: 'auto', maxWidth: '55%' }),
+              ? { width: '100%', height: 'auto', maxHeight: `min(64%, ${MAX_SCAN_HEIGHT}px)` }
+              : { height: `min(100%, ${MAX_SCAN_HEIGHT}px)`, width: 'auto', maxWidth: '55%' }),
             objectFit: 'contain',
             borderRadius: 8,
             boxShadow: '0 10px 40px rgba(0,0,0,0.7)',
@@ -100,7 +104,9 @@ export function CardReaderOverlay({ card, imageUrl, onClose }: CardReaderOverlay
         <div
           onClick={(e) => e.stopPropagation()}
           style={{
-            ...(isPortrait ? { width: '100%', maxHeight: '64%' } : { height: '100%' }),
+            ...(isPortrait
+              ? { width: '100%', maxHeight: `min(64%, ${MAX_SCAN_HEIGHT}px)` }
+              : { height: `min(100%, ${MAX_SCAN_HEIGHT}px)` }),
             aspectRatio: '5 / 7',
             borderRadius: 8,
             border: '1px solid rgba(var(--gf-border-rgb), 0.5)',
