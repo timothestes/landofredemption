@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import BaboonyTimEyes from './BaboonyTimEyes';
+import BaboonyTimHands from './BaboonyTimHands';
 import BaboonyTimTongue from './BaboonyTimTongue';
+import type { TimCover } from './baboonyTimCover';
 import { eyesFor, pupilOffsets } from './baboonyTimGaze';
 import { FUNNY_FACE, HEAD_FUNNY_FACE } from './baboonyTimTease';
 import {
@@ -27,7 +29,7 @@ import {
 } from './baboonyTimMotion';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 
-export type { TimGesture, TimMood, TimVariant };
+export type { TimCover, TimGesture, TimMood, TimVariant };
 
 /** With no line to follow, the mouth changes this often: about three open-and-shut a second. */
 const MOUTH_MS = 150;
@@ -58,6 +60,22 @@ export interface BaboonyTimProps {
    * faces whose eyes are measured (see eyesFor).
    */
   followPointer?: boolean;
+  /**
+   * Where his pupils sit, in drawing units from where they are drawn (as
+   * gazeOffset gives them). Given, they glide there and take no notice of the
+   * mouse: for looking at something that is not the pointer. Pass null while
+   * he has nothing to look at: his pupils then go back to where they are
+   * drawn, and glide after the mouse if he follows it. Full body only, as
+   * followPointer is.
+   */
+  gaze?: { x: number; y: number } | null;
+  /**
+   * His hands over his eyes, or with two fingers parted to peek: for a view
+   * of the full body that stops at his chest (see baboonyTimCover). Pass null
+   * for hands that are down but ready to come up; left out, he has no hands
+   * to bring up.
+   */
+  cover?: TimCover | null;
   /** Holds a funny face, eyes screwed shut and tongue out (see FUNNY_FACE). */
   funnyFace?: boolean;
   /** Called on a tap in place of the wiggle. Not with reduced motion, where a tap does nothing. */
@@ -67,6 +85,11 @@ export interface BaboonyTimProps {
   gestureKey?: string | number;
   /** `body` is the sitting figure, `head` is the small avatar. Default `body`. */
   variant?: TimVariant;
+  /**
+   * The faces to load up front, for a page that shows few of them. Any other
+   * face still shows, once its file has come. Left out, every face is loaded.
+   */
+  preloadMoods?: TimMood[];
   /** Width in CSS pixels; leave it out to size him with `className`. The height follows the frame's shape. */
   size?: number;
   /** Mirrors him, so the pointing arm reaches to the viewer's left instead of right. */
@@ -93,11 +116,14 @@ export default function BaboonyTim({
   mouthOpen: holdMouthOpen = false,
   pointing = false,
   followPointer = false,
+  gaze,
+  cover,
   funnyFace = false,
   onTap,
   gesture,
   gestureKey,
   variant = 'body',
+  preloadMoods,
   size,
   flip = false,
   className,
@@ -116,9 +142,10 @@ export default function BaboonyTim({
   const poseRef = useRef<HTMLSpanElement | null>(null);
   const breathRef = useRef<HTMLSpanElement | null>(null);
 
+  const preloadKey = preloadMoods?.join(' ');
   useEffect(() => {
-    void preloadBaboonyTim([variant]);
-  }, [variant]);
+    void preloadBaboonyTim([variant], preloadKey === undefined ? undefined : (preloadKey.split(' ').filter(Boolean) as TimMood[]));
+  }, [variant, preloadKey]);
 
   useEffect(() => {
     if (!speaking) return;
@@ -176,12 +203,13 @@ export default function BaboonyTim({
     return () => move?.cancel();
   }, [moving, gesture, gestureKey]);
 
-  const follows = followPointer && moving && variant === 'body' && !flip;
+  const looking = gaze != null;
+  const follows = (followPointer || looking) && moving && variant === 'body' && !flip;
   // Until a mouse has moved he looks as he is drawn: a phone never changes him.
   const [watching, setWatching] = useState(false);
 
   useEffect(() => {
-    if (!follows) return;
+    if (!follows || looking) return;
     const look = (e: PointerEvent) => {
       const el = gestureRef.current;
       if (!el || e.pointerType !== 'mouse') return;
@@ -192,7 +220,24 @@ export default function BaboonyTim({
     };
     window.addEventListener('pointermove', look);
     return () => window.removeEventListener('pointermove', look);
-  }, [follows]);
+  }, [follows, looking]);
+
+  const gazeX = gaze?.x;
+  const gazeY = gaze?.y;
+  useEffect(() => {
+    const el = gestureRef.current;
+    if (!follows || gazeX === undefined || gazeY === undefined || !el) return;
+    for (const i of [0, 1]) el.style.setProperty(`--tim-gaze-${i}`, `translate(${gazeX}px, ${gazeY}px)`);
+  }, [follows, gazeX, gazeY]);
+
+  // Done looking, his eyes do not stay on the last place: back to where they are drawn, until the mouse moves.
+  useEffect(() => {
+    const el = gestureRef.current;
+    if (!looking || !el) return;
+    return () => {
+      for (const i of [0, 1]) el.style.setProperty(`--tim-gaze-${i}`, 'translate(0px, 0px)');
+    };
+  }, [looking]);
 
   const funny = funnyFace && !holdPointing;
   const src = holdPointing
@@ -205,7 +250,7 @@ export default function BaboonyTim({
         eyesClosed: animate && eyesClosed,
       });
 
-  const eyes = follows && watching ? eyesFor(src) : null;
+  const eyes = follows && (watching || looking) ? eyesFor(src) : null;
 
   const frame = FRAME_SIZE[variant];
   const box: CSSProperties = { display: 'block', transformOrigin: MOTION_ORIGIN[variant] };
@@ -246,8 +291,9 @@ export default function BaboonyTim({
               transform: flip ? 'scaleX(-1)' : undefined,
             }}
           />
-          {eyes && <BaboonyTimEyes eyes={eyes} />}
+          {eyes && <BaboonyTimEyes eyes={eyes} eased={gaze !== undefined} />}
           {funny && <BaboonyTimTongue variant={variant} />}
+          {cover !== undefined && variant === 'body' && <BaboonyTimHands cover={cover} eased={moving} />}
         </span>
       </span>
     </span>
