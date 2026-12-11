@@ -343,6 +343,19 @@ describe('resurrect_heroes registration', () => {
   it('labels the ability', () => {
     expect(abilityLabel({ type: 'resurrect_heroes' })).toBe('Resurrect Heroes…');
   });
+
+  it('narrows Everlasting Beings (RoJ) to your own angels', () => {
+    for (const name of ['Everlasting Beings (RoJ)', 'Everlasting Beings (RoJ AB)']) {
+      const [ability] = libCardAbilities[name];
+      if (ability.type !== 'resurrect_heroes' || !ability.only) throw new Error(`${name} is not narrowed`);
+      expect(abilityLabel(ability)).toBe('Resurrect your angels…');
+
+      const { matches } = deckCardFilter(ability.only);
+      const angel = findCard('Michael, the Archangel (RoJ)')!;
+      expect(matches(angel)).toBe(true);
+      expect(matches(findCard('Peter (EC)')!)).toBe(false);
+    }
+  });
 });
 
 describe('take_enhancement_from_reserve registration', () => {

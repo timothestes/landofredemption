@@ -1,4 +1,8 @@
 import type { GameCard } from '@/app/goldfish/types';
+import type { CardAbility } from '@/lib/cards/cardAbilities';
+
+/** The narrowing on a `resurrect_heroes` ability ("all of YOUR angels"). */
+export type ResurrectOnly = Extract<CardAbility, { type: 'resurrect_heroes' }>['only'];
 
 /**
  * Targeting request issued by the menu when the player picks an ability that
@@ -101,7 +105,7 @@ export interface GameActions {
   // pages from its own state, shows ResurrectHeroesModal, and on confirm
   // invokes resurrectHeroes with the chosen card instance ids. Each selected
   // Hero returns to its own owner's Territory (ownerId unchanged).
-  beginResurrectPrompt?(sourceInstanceId: string, abilityIndex: number): void;
+  beginResurrectPrompt?(sourceInstanceId: string, abilityIndex: number, only?: ResurrectOnly): void;
   // Storehouse (`take_enhancement_from_reserve`). The canvas lists the local
   // player's qualifying Reserve Enhancements in ReserveEnhancementModal and
   // moves the confirmed pick to hand with moveCard.

@@ -105,7 +105,9 @@ export type CardAbility = AbilityBase & (
   // owner's discard pile, then the activator draws N through the normal draw
   // path (Lost Souls auto-route when that option is on; hand limit applies).
   | { type: 'discard_self_and_draw'; count: number }
-  | { type: 'resurrect_heroes' }
+  // `only` is for "resurrect all of YOUR angels": the picker lists just the
+  // activator's discard pile, narrowed to `match`.
+  | { type: 'resurrect_heroes'; only?: { target: string; match: DeckCardMatch[] } }
   // Draw cards equal to the number of distinct brigades of a given alignment in
   // the opponent's revealed hand. `alignment: 'total'` counts all brigades
   // (Matthew); 'good'/'evil' count only that alignment. `limit` caps the draw
@@ -538,6 +540,10 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Everlasting Beings':                                  [{ type: 'resurrect_heroes' }],
   'Raising of the Saints (Wa)':                          [{ type: 'resurrect_heroes' }],
   'Valley of Dry Bones':                                 [{ type: 'resurrect_heroes' }],
+  // "Resurrect all of your angels." The picker shows only your own discard
+  // pile, narrowed to angels. The release and band halves are done by hand.
+  'Everlasting Beings (RoJ)':                            [{ type: 'resurrect_heroes', only: { target: 'angels', match: [{ traits: ['angel'], types: ['Hero'] }, { types: ['Hero'], brigades: ['Silver'], singleBrigade: true }] } }],
+  'Everlasting Beings (RoJ AB)':                         [{ type: 'resurrect_heroes', only: { target: 'angels', match: [{ traits: ['angel'], types: ['Hero'] }, { types: ['Hero'], brigades: ['Silver'], singleBrigade: true }] } }],
 
   // ---------------------------------------------------------------------------
   // Player-chosen count — opponent-facing and reveal variants

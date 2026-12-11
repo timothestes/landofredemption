@@ -67,7 +67,7 @@ import { BoardRequestBanner } from '@/app/shared/components/BoardRequestBanner';
 import { OpponentBrowseModal } from '@/app/shared/components/OpponentBrowseModal';
 import { showGameToast } from '@/app/shared/components/GameToast';
 import { TargetCardOverlay } from '@/app/shared/components/TargetCardOverlay';
-import type { GameActions, TargetingRequest, CountPromptRequest } from '@/app/shared/types/gameActions';
+import type { GameActions, TargetingRequest, CountPromptRequest, ResurrectOnly } from '@/app/shared/types/gameActions';
 import { CountPromptDialog } from '@/app/shared/components/CountPromptDialog';
 import { ResurrectHeroesModal } from '@/app/shared/components/ResurrectHeroesModal';
 import { KeepOneModal } from '@/app/shared/components/KeepOneModal';
@@ -1709,7 +1709,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // Cleared by Esc, the banner's Cancel button, or any eligible card click.
   const [targeting, setTargeting] = useState<TargetingRequest | null>(null);
   const [countPrompt, setCountPrompt] = useState<CountPromptRequest | null>(null);
-  const [resurrectReq, setResurrectReq] = useState<{ sourceInstanceId: string; abilityIndex: number } | null>(null);
+  const [resurrectReq, setResurrectReq] = useState<{ sourceInstanceId: string; abilityIndex: number; only?: ResurrectOnly } | null>(null);
   const [reserveEnhReq, setReserveEnhReq] = useState<{ sourceInstanceId: string; abilityIndex: number } | null>(null);
   // Philip's Daughters. The caster's picker carries the source card; the
   // responder's carries the request id it has to answer. Only one is ever set.
@@ -2775,7 +2775,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       gameState.executeCardAbilityWithCount(sourceInstanceId, abilityIndex, count);
     },
     beginCountPrompt: (req) => setCountPrompt(req),
-    beginResurrectPrompt: (sourceInstanceId, abilityIndex) => setResurrectReq({ sourceInstanceId, abilityIndex }),
+    beginResurrectPrompt: (sourceInstanceId, abilityIndex, only) => setResurrectReq({ sourceInstanceId, abilityIndex, only }),
     beginReserveEnhancementPrompt: (sourceInstanceId, abilityIndex) => setReserveEnhReq({ sourceInstanceId, abilityIndex }),
     beginKeepOnePrompt: (sourceInstanceId, _abilityIndex, opts) =>
       setKeepOneReq({ mode: 'caster', sourceInstanceId, draw: opts?.draw ?? true }),
@@ -12452,11 +12452,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         // so list their discard page first. Each page carries the drag handlers
         // for its owner — your own zones via modalStartDrag, the opponent's via
         // opponentModalStartDrag (same infra the zone-browse modals use).
+        // "Your angels" lists your page alone, narrowed to what the card names.
+        const { only } = resurrectReq;
         const pages = [
           {
             ownerId: 'player1',
             playerName: gameState.myPlayer?.displayName || 'You',
-            heroes: (myZones['discard'] ?? []).filter(isHeroCard),
+            heroes: (myZones['discard'] ?? []).filter(only ? deckCardFilter(only).matches : isHeroCard),
             onStartDrag: modalStartDrag,
             onStartMultiDrag: modalStartMultiDrag,
             didDragRef: modalDidDragRef,
@@ -12472,7 +12474,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         ];
         return (
           <ResurrectHeroesModal
-            pages={pages}
+            pages={only ? pages.slice(0, 1) : pages}
+            noun={only?.target}
             isDragActive={modalDrag.isDragging || opponentModalDrag.isDragging}
             onConfirm={(ids) => {
               gameState.resurrectHeroes(resurrectReq.sourceInstanceId, resurrectReq.abilityIndex, ids);
