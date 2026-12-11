@@ -320,17 +320,21 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
     switch (s.kind) {
       case 'say':
         return s.bubbles.map((b, i) => said(b, s.bubbles.length > 1 ? `Says (${i + 1} of ${s.bubbles.length})` : 'Says'));
-      case 'do':
+      case 'do': {
+        // A refusal is said in the step's own bubble, with its hint (lessonRunner's doBubble).
+        const refusalHint = s.bubble.hint ? { hint: s.bubble.hint } : {};
         return [
           said(s.bubble, 'Asks'),
           ...s.notThatOne.map((text, i) => ({
             text,
             label: wrongMove(i, s.notThatOne.length),
+            ...refusalHint,
             ...(i === 0 ? { note: HINT_NOTE } : {}),
           })),
-          ...(s.notThisCard ?? []).map((n) => ({ text: n.line, label: `If they try ${card(n.card)}` })),
-          ...(s.phaseRefusal ? [{ text: s.phaseRefusal, label: 'If they move the phase bar wrongly' }] : []),
+          ...(s.notThisCard ?? []).map((n) => ({ text: n.line, label: `If they try ${card(n.card)}`, ...refusalHint })),
+          ...(s.phaseRefusal ? [{ text: s.phaseRefusal, label: 'If they move the phase bar wrongly', ...refusalHint }] : []),
         ];
+      }
       case 'opponent':
         return s.bubble ? [said(s.bubble, 'Says')] : [];
       case 'complete':
@@ -410,17 +414,29 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
   // go: turn 3 is the third of the lesson, as step names like "t3-pick" count
   // them. The routes of a branch are alternatives: each starts from the turn
   // they part on, and the line after them goes on from the furthest any got.
-  let turns = 0;
-  const routeTurns = new Map<string, number>();
-  const partTurns = new Map<string, number>();
-  const endTurns = new Map<string, number>();
+  // A branch's routes can start again turns later (lesson 7's t3-pick routes
+  // carry on in turn 5): coming to them from outside starts a fresh run.
+  type TurnAt = { number: number; to: 'learner' | 'opponent' };
+  let turn: TurnAt = { number: 0, to: lesson.firstSeat === learner ? 'learner' : 'opponent' };
+  const later = (a: TurnAt, b: TurnAt) => (b.number > a.number ? b : a);
+  const routeTurns = new Map<string, TurnAt>();
+  const partTurns = new Map<string, TurnAt>();
+  const endTurns = new Map<string, TurnAt>();
 
   const rows: FlowRow[] = [];
-  const startTurn = (to: 'learner' | 'opponent', depth: number) => {
-    turns += 1;
-    rows.push({ kind: 'turn', depth, to, number: turns });
+  // The divider comes again wherever the turn under a step isn't the one last
+  // shown (a route that starts from an earlier turn than its sibling ended on).
+  let shown: TurnAt | null = null;
+  const showTurn = (depth: number) => {
+    if (shown && shown.number === turn.number && shown.to === turn.to) return;
+    rows.push({ kind: 'turn', depth, to: turn.to, number: turn.number });
+    shown = turn;
   };
-  startTurn(lesson.firstSeat === learner ? 'learner' : 'opponent', 0);
+  const startTurn = (to: 'learner' | 'opponent', depth: number) => {
+    turn = { number: turn.number + 1, to };
+    showTurn(depth);
+  };
+  startTurn(turn.to, 0);
 
   const routesShown = new Set<string>();
   let lastChain: RouteRef[] = [];
@@ -433,10 +449,10 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
     // Out of the last step's routes, deepest first.
     for (let k = lastChain.length - 1; k >= same; k--) {
       const left = lastChain[k];
-      routeTurns.set(keyOf(left), turns);
-      const end = Math.max(endTurns.get(left.branch) ?? turns, turns);
+      routeTurns.set(keyOf(left), turn);
+      const end = later(endTurns.get(left.branch) ?? turn, turn);
       endTurns.set(left.branch, end);
-      turns = end;
+      turn = end;
     }
     // Into this step's routes. Every time a route's steps start again after
     // another route's, its heading comes again: no step is left without its "If…".
@@ -444,9 +460,13 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
       const into = chain[k];
       const key = keyOf(into);
       const sibling = k === same && lastChain[k]?.branch === into.branch;
-      if (routeTurns.has(key)) turns = routeTurns.get(key)!;
-      else if (sibling) turns = partTurns.get(into.branch) ?? turns;
-      else partTurns.set(into.branch, turns);
+      if (sibling) {
+        turn = routeTurns.get(key) ?? partTurns.get(into.branch) ?? turn;
+      } else {
+        partTurns.set(into.branch, turn);
+        endTurns.delete(into.branch);
+        for (const r of [...routeTurns.keys()]) if (r.startsWith(`${into.branch}/`)) routeTurns.delete(r);
+      }
       const when = branches.get(into.branch)?.routes.find((r) => r.id === into.route)?.when;
       rows.push({ kind: 'route', depth: k, branch: into.branch, route: into.route, when: when ? expectation(when) : '', continued: routesShown.has(key) });
       routesShown.add(key);
@@ -454,6 +474,7 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
     lastChain = chain;
 
     const depth = chain.length;
+    showTurn(depth);
     const phase = s.phase && s.phase !== lastPhase ? PHASES[s.phase] : undefined;
     if (s.phase) lastPhase = s.phase;
     rows.push({ kind: 'step', stepId: s.id, stepKind: s.kind, depth, title: TITLES[s.kind], ...(phase ? { phase } : {}), facts: facts(s), lines: lines(s) });

@@ -112,7 +112,12 @@ function Editor({ lessons, lessonId, flow, saved, elsewhere, loadError }: Props)
   // A typed change isn't lost without a word: leaving the page, following a
   // link (another lesson, the nav), opening another line or Esc ask first.
   const dirty = open !== null && open.draft !== open.start;
-  const mayDiscard = () => !dirty || window.confirm(`Your change to "${clip(plainWords(open!.start))}" isn't saved. Throw it away?`);
+  /** The line whose save is on its way: its change isn't about to be lost. */
+  const saving = useRef<string | null>(null);
+  const mayDiscard = () =>
+    !dirty ||
+    saving.current === open!.place ||
+    window.confirm(`Your change to "${clip(plainWords(open!.start))}" isn't saved. Throw it away?`);
   const mayDiscardNow = useRef(mayDiscard);
   mayDiscardNow.current = mayDiscard;
   useEffect(() => {
@@ -139,10 +144,13 @@ function Editor({ lessons, lessonId, flow, saved, elsewhere, loadError }: Props)
 
   // What is listed: everything, or the lines the search or "only edited" keeps,
   // each with the turn and the route headings above it.
+  // The line being edited stays listed whatever the filter, so its draft, its
+  // boxes and a save on its way are never dropped by typing in the search.
   const q = searchable(query);
   const filtering = q !== "" || onlyEdited;
   const wordsHit = (l: FlowLine) => searchable(l.text).includes(q) || searchable(edits[l.text]?.text ?? "").includes(q);
-  const kept = (l: FlowLine) => (!onlyEdited || l.text in edits) && (q === "" || wordsHit(l));
+  const kept = (l: FlowLine, place: string) =>
+    open?.place === place || ((!onlyEdited || l.text in edits) && (q === "" || wordsHit(l)));
   const listed: Listed[] = [];
   if (!filtering) {
     flow.rows.forEach((row, at) => listed.push({ row, at }));
@@ -160,7 +168,7 @@ function Editor({ lessons, lessonId, flow, saved, elsewhere, loadError }: Props)
       const byName = q !== "" && row.stepId.toLowerCase().includes(q);
       const lines = row.lines
         .map((_, j) => j)
-        .filter((j) => (byName ? !onlyEdited || row.lines[j].text in edits : kept(row.lines[j])));
+        .filter((j) => (byName && (!onlyEdited || row.lines[j].text in edits)) || kept(row.lines[j], `${at}:${j}`));
       if (lines.length === 0 && !(byName && !onlyEdited)) return;
       const above = [turnAt, ...routeAt.slice(0, row.depth)].filter((i) => i >= 0 && !added.has(i)).sort((a, b) => a - b);
       for (const i of above) {
@@ -170,7 +178,7 @@ function Editor({ lessons, lessonId, flow, saved, elsewhere, loadError }: Props)
       listed.push({ row, at, lines });
     });
   }
-  const wide = flow.lessonWide.map((l, at) => ({ l, at })).filter(({ l }) => !filtering || kept(l));
+  const wide = flow.lessonWide.map((l, at) => ({ l, at })).filter(({ l, at }) => !filtering || kept(l, `wide:${at}`));
   const linesListed =
     wide.length + listed.reduce((n, { row, lines }) => n + (row.kind === "step" ? (lines ?? row.lines).length : 0), 0);
   const mark = q ? plainWords(query) : undefined;
@@ -196,9 +204,11 @@ function Editor({ lessons, lessonId, flow, saved, elsewhere, loadError }: Props)
       }}
       onFind={() => setQuery(plainWords(edits[l.text]?.text ?? l.text))}
       saysAnother={(stored) => stored !== (edits[l.text]?.text ?? l.text) && sayingNow.has(stored)}
-      onSave={async (text, alsoOthers) => {
-        const ids = [lessonId, ...(alsoOthers ? (elsewhere[l.text] ?? []).map((o) => o.id) : [])];
-        const r = await saveLessonLine(ids, l.text, text);
+      onSave={async (text, otherIds) => {
+        saving.current = place;
+        const r = await saveLessonLine([lessonId, ...otherIds], l.text, text).finally(() => {
+          if (saving.current === place) saving.current = null;
+        });
         if (r.ok === false) return r.error;
         const stored = storedLine(text);
         setEdits((prev) => {
@@ -211,9 +221,11 @@ function Editor({ lessons, lessonId, flow, saved, elsewhere, loadError }: Props)
         setOpen((o) => (o?.place === place ? null : o));
         return null;
       }}
-      onRevert={async (alsoOthers) => {
-        const ids = [lessonId, ...(alsoOthers ? (elsewhere[l.text] ?? []).map((o) => o.id) : [])];
-        const r = await revertLessonLine(ids, l.text);
+      onRevert={async (otherIds) => {
+        saving.current = place;
+        const r = await revertLessonLine([lessonId, ...otherIds], l.text).finally(() => {
+          if (saving.current === place) saving.current = null;
+        });
         if (r.ok === false) return r.error;
         setEdits((prev) => {
           const next = { ...prev };
@@ -293,7 +305,7 @@ function Editor({ lessons, lessonId, flow, saved, elsewhere, loadError }: Props)
           ) : (
             <span>{Object.keys(flow.uses).length} lines in all</span>
           )}
-          {editedCount > 0 ? (
+          {editedCount > 0 || onlyEdited ? (
             <button
               type="button"
               aria-pressed={onlyEdited}
@@ -478,16 +490,20 @@ interface EditableLineProps {
   onFind: () => void;
   /** Whether another line of the lesson already says these words (stored form). */
   saysAnother: (stored: string) => boolean;
-  /** Resolve to an error to show, or null when done. */
-  onSave: (text: string, alsoOthers: boolean) => Promise<string | null>;
-  onRevert: (alsoOthers: boolean) => Promise<string | null>;
+  /** Resolve to an error to show, or null when done. `otherIds`: the other lessons to change too. */
+  onSave: (text: string, otherIds: string[]) => Promise<string | null>;
+  onRevert: (otherIds: string[]) => Promise<string | null>;
 }
 
 function EditableLine({ line, edit, uses, others, mark, draft, onOpen, onDraft, onClose, onFind, saysAnother, onSave, onRevert }: EditableLineProps) {
   const current = edit?.text ?? line.text;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [alsoOthers, setAlsoOthers] = useState(true);
+  // Other lessons that say this line's words now change with it unless
+  // unticked; ones that word it differently (a difference made on purpose,
+  // or a lesson left out before) change only when ticked.
+  const [alsoSame, setAlsoSame] = useState(true);
+  const [alsoDiffering, setAlsoDiffering] = useState(false);
 
   const box = useRef<HTMLTextAreaElement>(null);
   const pencil = useRef<HTMLButtonElement>(null);
@@ -526,16 +542,17 @@ function EditableLine({ line, edit, uses, others, mark, draft, onOpen, onDraft, 
   const start = () => {
     if (isOpen) return;
     setError(null);
-    setAlsoOthers(true);
+    setAlsoSame(true);
+    setAlsoDiffering(false);
     focusBox.current = onOpen(toEditableText(current));
   };
   const stored = storedLine(draft ?? "");
   const check = checkLine(line.text, stored);
-  // The same words can still be news to the other lessons.
-  const othersDiffer = others.filter((o) => o.says !== stored);
-  const nothingToSave = stored === current && (!alsoOthers || othersDiffer.length === 0);
-  /** Other lessons with an edit of their own that this would replace. */
-  const reworded = othersDiffer.filter((o) => o.says !== line.text);
+  const same = others.filter((o) => o.says === current);
+  const differing = others.filter((o) => o.says !== current);
+  const otherIds = [...(alsoSame ? same : []), ...(alsoDiffering ? differing : [])].map((o) => o.id);
+  // Unchanged words still have somewhere to go when a differing lesson is ticked.
+  const nothingToSave = stored === current && !(alsoDiffering && differing.length > 0);
 
   const run = async (act: () => Promise<string | null>) => {
     setBusy(true);
@@ -553,7 +570,7 @@ function EditableLine({ line, edit, uses, others, mark, draft, onOpen, onDraft, 
     }
   };
   const save = () => {
-    if (draft !== null && !check.error && !nothingToSave && !busy) void run(() => onSave(draft, alsoOthers));
+    if (draft !== null && !check.error && !nothingToSave && !busy) void run(() => onSave(draft, otherIds));
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     // A bubble has no line breaks: Enter saves.
@@ -708,24 +725,40 @@ function EditableLine({ line, edit, uses, others, mark, draft, onOpen, onDraft, 
         {line.note && <p className="text-muted-foreground">{line.note}</p>}
         {line.text.includes("{next}") && <p className="text-muted-foreground">{"{next}"} is where the lesson puts the next phase&apos;s name.</p>}
       </div>
-      {others.length > 0 && (
+      {same.length > 0 && (
         <label className="flex items-start gap-2 text-xs text-foreground">
           <input
             type="checkbox"
-            checked={alsoOthers}
-            onChange={(e) => setAlsoOthers(e.target.checked)}
+            checked={alsoSame}
+            onChange={(e) => setAlsoSame(e.target.checked)}
             disabled={busy}
             className="mt-0.5 h-3.5 w-3.5 rounded border-input accent-[hsl(var(--primary))]"
           />
           <span>
-            Also change it in {lessonsWord(otherNumbers)}, which say the same words.
-            {reworded.length > 0 && (
-              <span className="text-muted-foreground">
-                {" "}
-                {reworded.length === 1 ? "Lesson" : "Lessons"} {andList(reworded.map((o) => o.number))}{" "}
-                {reworded.length === 1 ? "has its" : "have their"} own wording now, which this replaces.
+            Also change it in {lessonsWord(same.map((o) => o.number))}, which {same.length === 1 ? "says" : "say"} the same
+            words now.
+          </span>
+        </label>
+      )}
+      {differing.length > 0 && (
+        <label className="flex items-start gap-2 text-xs text-foreground">
+          <input
+            type="checkbox"
+            checked={alsoDiffering}
+            onChange={(e) => setAlsoDiffering(e.target.checked)}
+            disabled={busy}
+            className="mt-0.5 h-3.5 w-3.5 rounded border-input accent-[hsl(var(--primary))]"
+          />
+          <span className="space-y-0.5">
+            <span className="block">
+              Also change it in {lessonsWord(differing.map((o) => o.number))}, which {differing.length === 1 ? "words" : "word"}{" "}
+              it differently now:
+            </span>
+            {differing.map((o) => (
+              <span key={o.id} className="block text-muted-foreground">
+                Lesson {o.number}: {o.says === line.text ? "the script's words" : <>&ldquo;<LineText text={clip(o.says, 90)} />&rdquo;</>}
               </span>
-            )}
+            ))}
           </span>
         </label>
       )}
@@ -745,7 +778,7 @@ function EditableLine({ line, edit, uses, others, mark, draft, onOpen, onDraft, 
           Cancel
         </Button>
         {edit && (
-          <Button size="sm" variant="outline" onClick={() => void run(() => onRevert(alsoOthers))} disabled={busy}>
+          <Button size="sm" variant="outline" onClick={() => void run(() => onRevert(otherIds))} disabled={busy}>
             Back to the script&apos;s words
           </Button>
         )}

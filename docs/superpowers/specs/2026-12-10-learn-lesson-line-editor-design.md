@@ -36,7 +36,9 @@ The seven Learn to Play lessons are TypeScript scripts of 900 to 1,800 lines eac
 - Player: `LessonLayer` reads the lesson's edits through the browser Supabase client while BaboonyTim's frames preload, and holds the runner until both are done. The edits are given up after 2.5 s, and the original wording is used for that session, so a slow database never changes a line already on screen.
 - Page: `/admin/lessons?lesson=<id>`, superuser only (404 for anyone else, like /admin/permissions). Linked from the permissions portal.
 - RLS: anyone may read (learners can be signed out); only `is_superuser()` may write.
-- Lines shared between lessons (added 2026-12-11, owner's call): an edit row stays per lesson, but when a line's words appear in other lessons too, the editor shows "Also change it in lessons …" ticked by default. Save and "Back to the script's words" then write or delete the row in each of those lessons. Unticked, the lesson gets its own wording.
+- Lines shared between lessons (added 2026-12-11, owner's call): an edit row stays per lesson, but when a line's script words appear in other lessons too, the editor offers to change them as well. Save and "Back to the script's words" then write or delete the row in each ticked lesson.
+  - Lessons that say the same words as this one now: ticked by default (the owner's call).
+  - Lessons that word it differently now: a second box, unticked, which lists what each says. A difference made on purpose survives a stray Enter (review finding).
 - Usability pass (2026-12-11, from a UX review):
   - Unsaved drafts: a prompt before they are lost, whether by a link, a reload, opening another line or Esc.
   - The edit box: grows with its line; Enter saves; an icon row puts in a `{hero}`-style token at the cursor; a misspelt icon name gets "Did you mean".

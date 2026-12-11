@@ -18,13 +18,16 @@ export default async function LessonLinesPage(props: { searchParams: Promise<{ l
   const entry = LESSONS.find((e) => e.lesson.id === wanted) ?? LESSONS[0];
   const flow = lessonFlow(entry.lesson);
 
-  // Every lesson's edits: few rows, and the lesson buttons and the "said in
-  // other lessons too" box need them all.
-  const { data, error } = await ctx.supabase.from("lesson_line_edits").select("lesson_id, original, text, updated_at");
-  const rows = data ?? [];
-  const saved: SavedEdit[] = rows
-    .filter((r) => r.lesson_id === entry.lesson.id)
-    .map((r) => ({ original: r.original, text: r.text, updatedAt: r.updated_at }));
+  // This lesson's edits on their own (at most its few hundred lines), so no
+  // row cap can leave one out; every lesson's, for the lesson buttons' counts
+  // and the "said in other lessons too" boxes.
+  const [own, all] = await Promise.all([
+    ctx.supabase.from("lesson_line_edits").select("original, text, updated_at").eq("lesson_id", entry.lesson.id),
+    ctx.supabase.from("lesson_line_edits").select("lesson_id, original, text").range(0, 4999),
+  ]);
+  const error = own.error ?? all.error;
+  const rows = all.data ?? [];
+  const saved: SavedEdit[] = (own.data ?? []).map((r) => ({ original: r.original, text: r.text, updatedAt: r.updated_at }));
 
   const linesOf = new Map(LESSONS.map((e) => [e.lesson.id, lessonLineCounts(e.lesson)]));
   const numberOf = new Map(LESSON_LIST.map((l) => [l.id, l.number]));

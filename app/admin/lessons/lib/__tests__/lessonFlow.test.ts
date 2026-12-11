@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { lessonLineCounts } from '@/app/learn/lessons/lineEdits';
 import { LESSONS } from '@/app/learn/lessons/registry';
+import type { Lesson } from '@/app/learn/lessons/types';
 import { lessonFlow, type FlowRow } from '../lessonFlow';
 
 const stepRows = (rows: FlowRow[]) => rows.filter((r): r is Extract<FlowRow, { kind: 'step' }> => r.kind === 'step');
+
+/** Every step named "tN-…" sits under a "Turn N" divider. */
+function expectTurnsAsNamed(lesson: Lesson) {
+  let turn = 0;
+  for (const row of lessonFlow(lesson).rows) {
+    if (row.kind === 'turn') turn = row.number;
+    const named = row.kind === 'step' && /^t(\d+)-/.exec(row.stepId);
+    if (named) expect(turn, row.kind === 'step' ? row.stepId : '').toBe(Number(named[1]));
+  }
+}
 const fortresses = LESSONS.find((e) => e.lesson.id === 'fortresses')!.lesson;
 
 describe('lessonFlow', () => {
@@ -37,14 +48,32 @@ describe('lessonFlow', () => {
     });
 
     it(`${lesson.id}: numbers the turns as the step names do (t3-… is turn 3)`, () => {
-      let turn = 0;
-      for (const row of lessonFlow(lesson).rows) {
-        if (row.kind === 'turn') turn = row.number;
-        const named = row.kind === 'step' && /^t(\d+)-/.exec(row.stepId);
-        if (named) expect(turn, row.kind === 'step' ? row.stepId : '').toBe(Number(named[1]));
-      }
+      expectTurnsAsNamed(lesson);
     });
   }
+
+  describe('turns along routes (made-up lessons; step names say the turn each step is on)', () => {
+    const route = (id: string) => ({ branch: 'x', id });
+    const say = (id: string, r?: string) => ({ kind: 'say', id, bubbles: [{ text: `line ${id}`, mood: 'happy' }], ...(r ? { route: route(r) } : {}) });
+    const endTurn = (id: string, r?: string) => ({
+      kind: 'do', id, bubble: { text: `end ${id}`, mood: 'happy' }, allow: {}, expect: [{ type: 'turn', seat: 1 }], notThatOne: [], ...(r ? { route: route(r) } : {}),
+    });
+    const theyEnd = (id: string, r?: string) => ({ kind: 'opponent', id, actions: [{ type: 'endTurn' }], ...(r ? { route: route(r) } : {}) });
+    const branch = { kind: 'branch', id: 'x', routes: [{ id: 'a', when: { type: 'anyOf', of: [] } }, { id: 'b', when: { type: 'anyOf', of: [] } }] };
+    const made = (steps: unknown[]) => ({ id: 'made-up', learnerSeat: 0, firstSeat: 0, stopped: { text: 'Stopped.', mood: 'sad' }, steps }) as unknown as Lesson;
+
+    it('carries on counting when routes start again turns later', () => {
+      expectTurnsAsNamed(made([branch, say('t1-a', 'a'), say('t1-b', 'b'), endTurn('t1-end'), theyEnd('t2-end'), say('t3-a', 'a'), say('t3-b', 'b'), endTurn('t3-end'), say('t4-after')]));
+    });
+
+    it('shows the turn again when a route starts on an earlier turn than its sibling ended', () => {
+      const lesson = made([branch, endTurn('t1-a-end', 'a'), say('t2-a', 'a'), say('t1-b', 'b'), endTurn('t1-b-end', 'b'), say('t2-after')]);
+      expectTurnsAsNamed(lesson);
+      const flow = lessonFlow(lesson);
+      const b = flow.rows.findIndex((r) => r.kind === 'step' && r.stepId === 't1-b');
+      expect(flow.rows[b - 1]).toMatchObject({ kind: 'turn', number: 1, to: 'learner' });
+    });
+  });
 
   it('says again which route a step is on when it comes after another route (lesson 7, turn 3)', () => {
     const { rows } = lessonFlow(fortresses);
@@ -95,6 +124,17 @@ describe('lessonFlow', () => {
       "→ before-battle: if it isn't the Battle phase",
       '→ if none holds, carries straight on',
     ]);
+  });
+
+  it("gives a step's refusals its hint line, as the bubble shows them (lessonRunner's doBubble)", () => {
+    const hinted = LESSONS.flatMap((e) => e.lesson.steps).filter((s) => s.kind === 'do' && s.bubble.hint && s.notThatOne.length > 0);
+    expect(hinted.length).toBeGreaterThan(0);
+    const all = LESSONS.flatMap((e) => stepRows(lessonFlow(e.lesson).rows));
+    for (const s of hinted) {
+      const row = all.find((r) => r.stepId === s.id)!;
+      const wrong = row.lines.filter((l) => l.label.startsWith('Wrong move'));
+      expect(wrong.every((l) => l.hint === (s.kind === 'do' ? s.bubble.hint : undefined)), s.id).toBe(true);
+    }
   });
 
   it('labels the wrong-move lines in the order they are said', () => {
