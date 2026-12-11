@@ -33,7 +33,13 @@ export interface FlowLine {
   shows?: string;
   /** What BaboonyTim points at. */
   pointsAt?: string;
+  /** Something worth knowing before rewording it, shown while it is edited. */
+  note?: string;
 }
+
+/** stuckHint.ts says a do step's first "not that one" line as its hint, opener stripped. */
+const HINT_NOTE =
+  'BaboonyTim also says this as a hint when the learner sits still on this step for a while, without an opening "Not quite.", "Not that one." or "Not that."';
 
 export type FlowRow =
   | {
@@ -246,7 +252,8 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
           said(s.bubble, 'Asks'),
           ...s.notThatOne.map((text, i) => ({
             text,
-            label: s.notThatOne.length > 1 ? `If they try something else (${i + 1})` : 'If they try something else',
+            label: `If they try something else${s.notThatOne.length > 1 ? ` (${i + 1})` : ''}${i === 0 ? ', and the hint if they sit still' : ''}`,
+            ...(i === 0 ? { note: HINT_NOTE } : {}),
           })),
           ...(s.notThisCard ?? []).map((n) => ({ text: n.line, label: `If they try ${card(n.card)}` })),
           ...(s.phaseRefusal ? [{ text: s.phaseRefusal, label: 'If they move the phase bar wrongly' }] : []),

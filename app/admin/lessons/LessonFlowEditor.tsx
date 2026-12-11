@@ -55,20 +55,26 @@ function Editor({ lessons, lessonId, flow, saved, loadError }: Props) {
   const [edits, setEdits] = useState<Record<string, SavedEdit>>(() =>
     Object.fromEntries(saved.map((e) => [e.original, e])),
   );
-  /** Which line's editor is open: `${place}` from the list below. */
-  const [open, setOpen] = useState<string | null>(null);
+  /**
+   * The line being edited and its draft. A place is the line's position in
+   * the whole lesson (its row and its index there, never a position in the
+   * filtered list), so a search can't move the editor onto another line.
+   */
+  const [open, setOpen] = useState<{ place: string; draft: string } | null>(null);
   const [query, setQuery] = useState("");
 
   const orphans = Object.values(edits).filter((e) => !(e.original in flow.uses));
   const editedCount = Object.keys(edits).length - orphans.length;
+  /** What every line of the lesson says now, edits included. */
+  const sayingNow = new Set(Object.keys(flow.uses).map((t) => edits[t]?.text ?? t));
 
   const q = query.trim().toLowerCase();
   const matches = (l: FlowLine) =>
     l.text.toLowerCase().includes(q) || (edits[l.text]?.text.toLowerCase().includes(q) ?? false);
-  const rows = q
-    ? flow.rows.filter((r) => r.kind === "step" && (r.stepId.toLowerCase().includes(q) || r.lines.some(matches)))
-    : flow.rows;
-  const wide = q ? flow.lessonWide.filter(matches) : flow.lessonWide;
+  const rows = flow.rows
+    .map((row, at) => ({ row, at }))
+    .filter(({ row }) => !q || (row.kind === "step" && (row.stepId.toLowerCase().includes(q) || row.lines.some(matches))));
+  const wide = flow.lessonWide.map((l, at) => ({ l, at })).filter(({ l }) => !q || matches(l));
 
   const line = (l: FlowLine, place: string) => (
     <EditableLine
@@ -76,9 +82,11 @@ function Editor({ lessons, lessonId, flow, saved, loadError }: Props) {
       line={l}
       edit={edits[l.text]}
       uses={flow.uses[l.text] ?? 1}
-      isOpen={open === place}
-      onOpen={() => setOpen(place)}
+      draft={open?.place === place ? open.draft : null}
+      onOpen={(draft) => setOpen({ place, draft })}
+      onDraft={(draft) => setOpen({ place, draft })}
       onClose={() => setOpen(null)}
+      saysAnother={(stored) => stored !== (edits[l.text]?.text ?? l.text) && sayingNow.has(stored)}
       onSave={async (text) => {
         const r = await saveLessonLine(lessonId, l.text, text);
         if (r.ok === false) return r.error;
@@ -182,7 +190,7 @@ function Editor({ lessons, lessonId, flow, saved, loadError }: Props) {
       {wide.length > 0 && (
         <section className="space-y-1 rounded-md border border-border px-3 py-3">
           <h2 className="px-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Any time in the lesson</h2>
-          {wide.map((l, i) => line(l, `wide:${i}`))}
+          {wide.map(({ l, at }) => line(l, `wide:${at}`))}
         </section>
       )}
 
@@ -193,8 +201,8 @@ function Editor({ lessons, lessonId, flow, saved, loadError }: Props) {
           </p>
         )}
         {q && rows.length === 0 && <p className="text-sm text-muted-foreground">Nothing matches.</p>}
-        {rows.map((row, i) => (
-          <Row key={i} row={row} renderLine={(l, j) => line(l, `${i}:${j}`)} />
+        {rows.map(({ row, at }) => (
+          <Row key={at} row={row} renderLine={(l, j) => line(l, `${at}:${j}`)} />
         ))}
       </section>
     </div>
@@ -253,27 +261,30 @@ interface EditableLineProps {
   line: FlowLine;
   edit: SavedEdit | undefined;
   uses: number;
-  isOpen: boolean;
-  onOpen: () => void;
+  /** The text being typed (editor's form), or null while the line is not being edited. */
+  draft: string | null;
+  onOpen: (draft: string) => void;
+  onDraft: (draft: string) => void;
   onClose: () => void;
+  /** Whether another line of the lesson already says these words (stored form). */
+  saysAnother: (stored: string) => boolean;
   /** Resolves to an error to show, or null when saved. */
   onSave: (text: string) => Promise<string | null>;
   onRevert: () => Promise<string | null>;
 }
 
-function EditableLine({ line, edit, uses, isOpen, onOpen, onClose, onSave, onRevert }: EditableLineProps) {
+function EditableLine({ line, edit, uses, draft, onOpen, onDraft, onClose, saysAnother, onSave, onRevert }: EditableLineProps) {
   const current = edit?.text ?? line.text;
-  const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const start = () => {
-    setDraft(toEditableText(current));
     setError(null);
-    onOpen();
+    onOpen(toEditableText(current));
   };
-  const check = checkLine(line.text, fromEditableText(draft));
-  const unchanged = fromEditableText(draft).trim() === current;
+  const stored = fromEditableText(draft ?? "").trim();
+  const check = checkLine(line.text, stored);
+  const unchanged = stored === current;
 
   const run = async (act: () => Promise<string | null>) => {
     setBusy(true);
@@ -287,7 +298,7 @@ function EditableLine({ line, edit, uses, isOpen, onOpen, onClose, onSave, onRev
     }
   };
   const save = () => {
-    if (!check.error && !unchanged && !busy) void run(() => onSave(draft));
+    if (draft !== null && !check.error && !unchanged && !busy) void run(() => onSave(draft));
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -315,7 +326,7 @@ function EditableLine({ line, edit, uses, isOpen, onOpen, onClose, onSave, onRev
     </div>
   );
 
-  if (!isOpen) {
+  if (draft === null) {
     return (
       <div className="group flex items-start gap-2 rounded-md px-2 py-1.5 hover:bg-muted/50">
         <div className="min-w-0 flex-1 space-y-0.5">
@@ -342,7 +353,7 @@ function EditableLine({ line, edit, uses, isOpen, onOpen, onClose, onSave, onRev
       {meta}
       <textarea
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => onDraft(e.target.value)}
         onKeyDown={onKeyDown}
         autoFocus
         rows={3}
@@ -350,11 +361,18 @@ function EditableLine({ line, edit, uses, isOpen, onOpen, onClose, onSave, onRev
         aria-label={line.label}
       />
       <div className="space-y-0.5 text-xs">
-        <p className="text-muted-foreground">{fromEditableText(draft).trim().length} characters</p>
+        <p className="text-muted-foreground">{stored.length} characters</p>
         {check.error && <p className="text-red-600 dark:text-red-400">{check.error}</p>}
         {!check.error && check.warnings.map((w) => <p key={w} className="text-amber-700 dark:text-amber-400">{w}</p>)}
+        {!check.error && saysAnother(stored) && (
+          <p className="text-amber-700 dark:text-amber-400">
+            Another line in this lesson already says exactly this. The lesson treats lines with the same words as one
+            line, so only one of them shows when the learner looks back.
+          </p>
+        )}
         {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
         {uses > 1 && <p className="text-muted-foreground">Said in {uses} places in this lesson. Saving changes all of them.</p>}
+        {line.note && <p className="text-muted-foreground">{line.note}</p>}
         {/\{[a-zA-Z]+\}/.test(toEditableText(line.text)) && (
           <p className="text-muted-foreground">Words in braces, like {"{hero}"}, are icons or names the lesson fills in.</p>
         )}
@@ -392,10 +410,16 @@ function OrphanEdit({ edit, onRemove, onRemoved }: { edit: SavedEdit; onRemove: 
         disabled={busy}
         onClick={async () => {
           setBusy(true);
-          const r = await onRemove();
-          setBusy(false);
-          if (r.ok) onRemoved();
-          else setError(r.error ?? "Couldn't remove it.");
+          setError(null);
+          try {
+            const r = await onRemove();
+            if (r.ok) onRemoved();
+            else setError(r.error ?? "Couldn't remove it.");
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "Couldn't remove it.");
+          } finally {
+            setBusy(false);
+          }
         }}
       >
         Remove

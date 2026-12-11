@@ -123,17 +123,27 @@ export function checkLine(original: string, text: string): LineCheck {
   if (BANNED.test(trimmed)) {
     return { error: 'BaboonyTim never says "immune" or "ignore". Say protected or withdraw instead.', warnings: [] };
   }
-  const had = new Set(original.match(PLACEHOLDER) ?? []);
-  const has = new Set(trimmed.match(PLACEHOLDER) ?? []);
-  const unknown = [...has].find((p) => !had.has(p));
-  if (unknown) return { error: `${unknown} isn't something this line fills in. Take it out.`, warnings: [] };
+  const had = placeholderCounts(original);
+  const has = placeholderCounts(trimmed);
+  for (const [p, n] of has) {
+    const allowed = had.get(p) ?? 0;
+    if (allowed === 0) return { error: `${p} isn't something this line fills in. Take it out.`, warnings: [] };
+    // The runner fills in only the first one (lessonRunner's phase refusal).
+    if (n > allowed) return { error: `${p} can only be used ${allowed === 1 ? 'once' : `${allowed} times`} in this line.`, warnings: [] };
+  }
 
   const warnings: string[] = [];
   if (trimmed.length > BUBBLE_COMFORT) {
     warnings.push(`${trimmed.length} characters. Lines over ${BUBBLE_COMFORT} may not fit in the speech bubble on a phone.`);
   }
-  for (const p of had) {
+  for (const p of had.keys()) {
     if (!has.has(p)) warnings.push(`${p} is gone. It's where the lesson puts the next phase's name.`);
   }
   return { error: null, warnings };
+}
+
+function placeholderCounts(text: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const p of text.match(PLACEHOLDER) ?? []) counts.set(p, (counts.get(p) ?? 0) + 1);
+  return counts;
 }

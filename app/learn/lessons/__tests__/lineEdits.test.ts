@@ -43,6 +43,8 @@ describe('the lines of a lesson', () => {
       const spoken = spokenStrings(edited);
       expect(spoken.length).toBeGreaterThan(20);
       for (const text of spoken) expect(wrapped(text), text).toBe(true);
+      // And nothing else was touched: the walker wrapped exactly those strings.
+      expect(JSON.stringify(edited).split('«').length - 1).toBe(spoken.length);
       // Card notes ("Negated", "Prevented") are table state, not lines: untouched.
       const notes = (l: Lesson) => JSON.stringify(l.steps).match(/"type":"(setNote|note)"[^}]*"text":"[^"]*"/g) ?? [];
       expect(notes(edited)).toEqual(notes(lesson));
@@ -104,6 +106,10 @@ describe('checkLine', () => {
   it('refuses a placeholder the original never had', () => {
     expect(checkLine('Go on.', 'Next is {next}.').error).toMatch(/\{next\}/);
     expect(checkLine('One phase at a time. Next is {next}.', 'Slow down: {next} comes next.').error).toBeNull();
+  });
+
+  it('refuses a placeholder used more often than the original uses it (only the first is filled in)', () => {
+    expect(checkLine('One phase at a time. Next is {next}.', '{next}! Go on to {next}.').error).toMatch(/once/);
   });
 
   it('allows an icon anywhere', () => {
