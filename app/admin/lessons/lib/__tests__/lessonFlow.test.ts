@@ -16,17 +16,45 @@ describe('lessonFlow', () => {
       for (const text of shown) expect(flow.uses[text], text).toBeGreaterThan(0);
     });
 
-    it(`${lesson.id}: puts a route's heading just before its first step, one in from the steps`, () => {
+    it(`${lesson.id}: puts a route's heading before its steps, one in from them, wherever they start again`, () => {
       const { rows } = lessonFlow(lesson);
       rows.forEach((row, i) => {
         if (row.kind !== 'route') return;
         const next = rows[i + 1];
-        expect(next.kind).toBe('step');
+        expect(next.kind === 'step' || next.kind === 'route').toBe(true);
         expect(next.depth).toBe(row.depth + 1);
         expect(row.when, `${row.branch}/${row.route}`).not.toBe('');
       });
+      // Every step on a route sits under that route's heading, not another's.
+      const byId = new Map(lesson.steps.map((s) => [s.id, s]));
+      const heading: Array<Extract<FlowRow, { kind: 'route' }>> = [];
+      for (const row of rows) {
+        if (row.kind === 'route') heading[row.depth] = row;
+        if (row.kind !== 'step' || row.depth === 0) continue;
+        const route = byId.get(row.stepId)!.route!;
+        expect(heading[row.depth - 1], row.stepId).toMatchObject({ branch: route.branch, route: route.id });
+      }
+    });
+
+    it(`${lesson.id}: numbers the turns as the step names do (t3-… is turn 3)`, () => {
+      let turn = 0;
+      for (const row of lessonFlow(lesson).rows) {
+        if (row.kind === 'turn') turn = row.number;
+        const named = row.kind === 'step' && /^t(\d+)-/.exec(row.stepId);
+        if (named) expect(turn, row.kind === 'step' ? row.stepId : '').toBe(Number(named[1]));
+      }
     });
   }
+
+  it('says again which route a step is on when it comes after another route (lesson 7, turn 3)', () => {
+    const { rows } = lessonFlow(fortresses);
+    const at = rows.findIndex((r) => r.kind === 'step' && r.stepId === 't3-stones-cost');
+    expect(rows[at - 1]).toMatchObject({ kind: 'route', branch: 't3-pick', route: 'stones', continued: true });
+  });
+
+  it('opens with the first turn', () => {
+    expect(lessonFlow(fortresses).rows[0]).toEqual({ kind: 'turn', depth: 0, to: 'learner', number: 1 });
+  });
 
   it('hands the turn over after an End Turn step and after the opponent ends its turn', () => {
     const turns = lessonFlow(LESSONS[0].lesson).rows.filter((r) => r.kind === 'turn');
@@ -43,9 +71,37 @@ describe('lessonFlow', () => {
   it('says what a step waits for and what the opponent does, in plain words', () => {
     const steps = stepRows(lessonFlow(fortresses).rows);
     const blocker = steps.find((r) => r.stepId === 't2-blocker')!;
-    expect(blocker.facts[0]).toMatch(/^Waits for: your Prison Keepers is in battle, your Herod Archelaus is in battle or a soul is to be chosen$/);
+    expect(blocker.facts[0]).toMatch(/^Waits for: your Prison Keepers is in battle, your Herod Archelaus is in battle or a soul has to be chosen$/);
     expect(blocker.lines.map((l) => l.label)).toEqual(expect.arrayContaining(['Asks', 'If they try your Joab']));
     expect(steps.some((r) => r.facts.some((f) => /^Opponent: attacks with their Moses/.test(f)))).toBe(true);
+  });
+
+  it('says the opponent gives up its soul, to your Land of Redemption', () => {
+    const soul = stepRows(lessonFlow(fortresses).rows).find((r) => r.stepId === 't1-soul')!;
+    expect(soul.facts.join(' ')).toMatch(/gives up their .+, which goes to your Land of Redemption/);
+  });
+
+  it('says a step with nothing to wait for waits for Next', () => {
+    const reserve = stepRows(lessonFlow(fortresses).rows).find((r) => r.stepId === 't1-reserve')!;
+    expect(reserve.facts[0]).toBe('Waits for: Next');
+    expect(reserve.facts).not.toContain('Optional: Next carries on without it');
+  });
+
+  it('says "not" in words, and lists what a choice picks between', () => {
+    const protect = LESSONS.find((e) => e.lesson.id === 'protect')!.lesson;
+    const prep = stepRows(lessonFlow(protect).rows).find((r) => r.stepId === 't1-prep')!;
+    expect(prep.facts).toEqual([
+      'Picks the first route that holds, here and now:',
+      "→ before-battle: if it isn't the Battle phase",
+      '→ if none holds, carries straight on',
+    ]);
+  });
+
+  it('labels the wrong-move lines in the order they are said', () => {
+    const rows = stepRows(lessonFlow(fortresses).rows);
+    const labels = rows.flatMap((r) => r.lines.map((l) => l.label)).filter((l) => l.startsWith('Wrong move'));
+    expect(labels).toContain('Wrong move, 1st time (also his hint if they sit still)');
+    expect(labels.some((l) => /^Wrong move, \d\w\w time, then from the 1st again$/.test(l))).toBe(true);
   });
 
   it('names the card each line shows', () => {

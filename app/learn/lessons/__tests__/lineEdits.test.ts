@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lessonScriptVersion } from '../../runner/lessonResume';
-import { checkLine, fromEditableText, lessonLineCounts, toEditableText, withLineEdits } from '../lineEdits';
+import { checkLine, fromEditableText, lessonLineCounts, storedLine, toEditableText, withLineEdits } from '../lineEdits';
 import { LESSONS } from '../registry';
 import { LINE_ICONS, type Lesson } from '../types';
 
@@ -91,6 +91,10 @@ describe('icons in the editor', () => {
     expect(editable).toBe('Heroes have a {hero} and Evil Characters a {evilCharacter}.');
     expect(fromEditableText(editable)).toBe(stored);
   });
+
+  it('saves a typed line on one row, trimmed, with its icons', () => {
+    expect(storedLine('  A {hero}\nattacks.\r\n  Go on. ')).toBe(`A ${LINE_ICONS.hero.char} attacks. Go on.`);
+  });
 });
 
 describe('checkLine', () => {
@@ -110,6 +114,12 @@ describe('checkLine', () => {
 
   it('refuses a placeholder used more often than the original uses it (only the first is filled in)', () => {
     expect(checkLine('One phase at a time. Next is {next}.', '{next}! Go on to {next}.').error).toMatch(/once/);
+  });
+
+  it('names the icon a misspelt one was meant to be', () => {
+    expect(checkLine('Go on.', storedLine('A {goodenhancement} helps.')).error).toMatch(/Did you mean \{goodEnhancement\}\?/);
+    expect(checkLine('Go on.', storedLine('A {heroo} attacks.')).error).toMatch(/Did you mean \{hero\}\?/);
+    expect(checkLine('Go on.', storedLine('A {banana} attacks.')).error).toMatch(/isn't an icon, or a word this line fills in/);
   });
 
   it('allows an icon anywhere', () => {

@@ -94,6 +94,39 @@ export function fromEditableText(text: string): string {
   return ICON_NAMES.reduce((t, name) => t.split(`{${name}}`).join(LINE_ICONS[name].char), text);
 }
 
+/**
+ * What a typed line is saved as: icons as their characters, on one row (a
+ * bubble has no line breaks, and a pasted one would only show as a space),
+ * trimmed. The editor and the save action both use it.
+ */
+export function storedLine(typed: string): string {
+  return fromEditableText(typed).replace(/\s*[\r\n]+\s*/g, ' ').trim();
+}
+
+/** An icon's name a misspelt `{name}` was probably meant to be, or null. */
+function iconLike(placeholder: string): IconName | null {
+  const plain = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '');
+  const typed = plain(placeholder);
+  let best: { name: IconName; d: number } | null = null;
+  for (const name of ICON_NAMES) {
+    const d = editDistance(typed, plain(name));
+    if (d <= 2 && (!best || d < best.d)) best = { name, d };
+  }
+  return best?.name ?? null;
+}
+
+function editDistance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
 // ---------------------------------------------------------------------------
 // What a saved line must be
 // ---------------------------------------------------------------------------
@@ -127,14 +160,20 @@ export function checkLine(original: string, text: string): LineCheck {
   const has = placeholderCounts(trimmed);
   for (const [p, n] of has) {
     const allowed = had.get(p) ?? 0;
-    if (allowed === 0) return { error: `${p} isn't something this line fills in. Take it out.`, warnings: [] };
+    if (allowed === 0) {
+      const meant = iconLike(p);
+      return {
+        error: meant ? `${p} isn't an icon's name. Did you mean {${meant}}?` : `${p} isn't an icon, or a word this line fills in. Take it out.`,
+        warnings: [],
+      };
+    }
     // The runner fills in only the first one (lessonRunner's phase refusal).
     if (n > allowed) return { error: `${p} can only be used ${allowed === 1 ? 'once' : `${allowed} times`} in this line.`, warnings: [] };
   }
 
   const warnings: string[] = [];
   if (trimmed.length > BUBBLE_COMFORT) {
-    warnings.push(`${trimmed.length} characters. Lines over ${BUBBLE_COMFORT} may not fit in the speech bubble on a phone.`);
+    warnings.push(`Lines over ${BUBBLE_COMFORT} characters may not fit in the speech bubble on a phone.`);
   }
   for (const p of had.keys()) {
     if (!has.has(p)) warnings.push(`${p} is gone. It's where the lesson puts the next phase's name.`);

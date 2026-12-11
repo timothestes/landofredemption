@@ -33,6 +33,10 @@ export interface FlowLine {
   shows?: string;
   /** What BaboonyTim points at. */
   pointsAt?: string;
+  /** The small line the bubble shows under the words (Bubble.hint). */
+  hint?: Bubble['hint'];
+  /** Shown as text on the end screen, not in BaboonyTim's bubble. */
+  endScreen?: boolean;
   /** Something worth knowing before rewording it, shown while it is edited. */
   note?: string;
 }
@@ -55,15 +59,20 @@ export type FlowRow =
       facts: string[];
       lines: FlowLine[];
     }
-  /** The first step of a route: what has to be on the table for it. */
-  | { kind: 'route'; depth: number; branch: string; route: string; when: string }
-  /** The turn goes to the other player after the step above. */
-  | { kind: 'turn'; depth: number; to: 'learner' | 'opponent' };
+  /**
+   * Before the steps of a route: what had to be on the table when its branch
+   * chose it. Repeated (`continued`) wherever the route's steps carry on
+   * after another route's, so no step is left without its "If…".
+   */
+  | { kind: 'route'; depth: number; branch: string; route: string; when: string; continued: boolean }
+  /**
+   * A player's turn starts: before the first step, and after a step that
+   * hands the turn over. `number` counts the lesson's turns, both players'.
+   */
+  | { kind: 'turn'; depth: number; to: 'learner' | 'opponent'; number: number };
 
 export interface LessonFlow {
   lessonId: string;
-  /** Who plays first. */
-  firstTurn: 'learner' | 'opponent';
   rows: FlowRow[];
   /** Lines that belong to no step: the stopped line, the phase bar refusals. */
   lessonWide: FlowLine[];
@@ -120,7 +129,8 @@ const list = (items: string[], joiner = 'and') =>
 export function lessonFlow(lesson: Lesson): LessonFlow {
   const learner = lesson.learnerSeat;
   const whose = (seat: Seat) => (seat === learner ? 'your' : 'their');
-  const card = (ref: CardRef) => `${whose(ref.seat)} ${ref.name}`;
+  // "their The Twelve-Fingered Giant" reads badly: a name with its own "The" goes without.
+  const card = (ref: CardRef) => (/^The /.test(ref.name) ? ref.name : `${whose(ref.seat)} ${ref.name}`);
   const zone = (z: LessonZone, seat: Seat) => `${whose(seat)} ${ZONES[z]}`;
 
   const target = (t: LessonTarget): string => {
@@ -153,7 +163,7 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
       case 'turn':
         return e.seat === learner ? "it's your turn" : "it's their turn";
       case 'battle':
-        return e.state === 'none' ? 'no battle is open' : e.state === 'active' ? 'a battle is open' : 'a soul is to be chosen';
+        return e.state === 'none' ? 'no battle is open' : e.state === 'active' ? 'a battle is open' : 'a soul has to be chosen';
       case 'souls':
         return `${e.seat === learner ? 'you have' : 'they have'} ${e.count} rescued`;
       case 'note':
@@ -161,11 +171,14 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
       case 'faceDown':
         return `${card(e.card)} is face ${e.down ? 'down' : 'up'}`;
       case 'anyOf':
-        return list(e.of.map(expectation), 'or');
-      case 'allOf':
-        return list(e.of.map(expectation));
+        // Nothing to wait for: only Next carries the step on.
+        return e.of.length === 0 ? 'Next' : list(e.of.map(expectation), 'or');
+      case 'allOf': {
+        const cards = inBattleCards(e.of);
+        return cards ? `${list(cards)} are in battle` : list(e.of.map(expectation));
+      }
       case 'not':
-        return `not: ${expectation(e.of)}`;
+        return negated(e.of);
       case 'battleWinning':
         return e.seat === learner ? "you're winning the battle" : "they're winning the battle";
       case 'request': {
@@ -176,7 +189,55 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
       case 'initiativePassed':
         return e.by === learner ? 'you passed the initiative' : 'they passed the initiative';
       case 'tookBack':
-        return `the learner already went back on "${e.branch}"`;
+        return `the learner has already tried a route of ${e.branch} and been taken back`;
+    }
+  };
+
+  /** Two or more "is in battle" together, as their cards: "your Joab and your Asahel are in battle". */
+  const inBattleCards = (of: Expectation[]): string[] | null =>
+    of.length > 1 && of.every((x) => x.type === 'cardInBattle')
+      ? of.map((x) => card((x as Extract<Expectation, { type: 'cardInBattle' }>).card))
+      : null;
+
+  /** The expectation's opposite, said as a plain sentence. */
+  const negated = (e: Expectation): string => {
+    switch (e.type) {
+      case 'cardInZone':
+        return `${card(e.card)} isn't in ${zone(e.zone, e.seat)}`;
+      case 'cardInBattle':
+        return `${card(e.card)} isn't in battle`;
+      case 'phase':
+        return `it isn't the ${PHASES[e.phase]} phase`;
+      case 'turn':
+        return e.seat === learner ? "it isn't your turn" : "it isn't their turn";
+      case 'battle':
+        return e.state === 'none' ? 'a battle is open' : e.state === 'active' ? 'no battle is open' : 'no soul has to be chosen';
+      case 'souls':
+        return `${e.seat === learner ? "you don't" : "they don't"} have ${e.count} rescued`;
+      case 'note':
+        return `${card(e.card)} isn't marked "${e.text}"`;
+      case 'faceDown':
+        return `${card(e.card)} isn't face ${e.down ? 'down' : 'up'}`;
+      case 'anyOf':
+        return e.of.length === 1 ? negated(e.of[0]) : `none of these: ${list(e.of.map(expectation), 'or')}`;
+      case 'allOf': {
+        const cards = inBattleCards(e.of);
+        if (cards) return `${list(cards)} aren't ${cards.length === 2 ? 'both' : 'all'} in battle`;
+        return e.of.length === 1 ? negated(e.of[0]) : `not all of these: ${list(e.of.map(expectation))}`;
+      }
+      case 'not':
+        return expectation(e.of);
+      case 'battleWinning':
+        return e.seat === learner ? "you aren't winning the battle" : "they aren't winning the battle";
+      case 'initiativePassed':
+        return e.by === learner ? "you haven't passed the initiative" : "they haven't passed the initiative";
+      case 'tookBack':
+        return `the learner hasn't yet tried a route of ${e.branch} and been taken back`;
+      case 'request': {
+        const who = e.from === learner ? 'you' : 'they';
+        const what = e.zone === 'action-priority' ? 'priority' : 'a look through the deck';
+        return e.state === 'none' ? `${who} asked for ${what}` : `${who} haven't asked for ${what} (${e.state})`;
+      }
     }
   };
 
@@ -223,7 +284,10 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
       case 'concedeBattle':
         return a.as === 'attacker' ? 'loses the attack and goes home' : 'loses the block: a soul is owed';
       case 'chooseSoul':
-        return `takes ${card(a.soul)}`;
+        // surrender_soul: the soul goes to the attacker's Land of Redemption.
+        return a.soul.seat === learner
+          ? `takes ${card(a.soul)} to their Land of Redemption`
+          : `gives up ${card(a.soul)}, which goes to your Land of Redemption`;
       case 'setPhase':
         return `moves to ${PHASES[a.phase]}`;
       case 'endTurn':
@@ -240,7 +304,16 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
       mood: b.mood,
       ...(shown ? { shows: card(shown) } : {}),
       ...(b.pointAt ? { pointsAt: target(b.pointAt) } : {}),
+      ...(b.hint ? { hint: b.hint } : {}),
     };
+  };
+
+  /** The runner says a step's wrong-move lines in turn, then from the first again (lessonRunner's refusal). */
+  const wrongMove = (i: number, n: number) => {
+    const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+    const which = n > 1 ? `, ${ORDINAL[i] ?? `${i + 1}th`} time` : '';
+    const then = n > 1 && i === n - 1 ? ', then from the 1st again' : '';
+    return `Wrong move${which}${then}${i === 0 ? ' (also his hint if they sit still)' : ''}`;
   };
 
   const lines = (s: Step): FlowLine[] => {
@@ -252,7 +325,7 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
           said(s.bubble, 'Asks'),
           ...s.notThatOne.map((text, i) => ({
             text,
-            label: `If they try something else${s.notThatOne.length > 1 ? ` (${i + 1})` : ''}${i === 0 ? ', and the hint if they sit still' : ''}`,
+            label: wrongMove(i, s.notThatOne.length),
             ...(i === 0 ? { note: HINT_NOTE } : {}),
           })),
           ...(s.notThisCard ?? []).map((n) => ({ text: n.line, label: `If they try ${card(n.card)}` })),
@@ -263,8 +336,8 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
       case 'complete':
         return [
           said(s.bubble, 'Says'),
-          ...s.learned.map((text, i) => ({ text, label: `What they learned (${i + 1})` })),
-          ...(s.note ? [{ text: s.note, label: 'Note' }] : []),
+          ...s.learned.map((text, i) => ({ text, label: `What they learned (${i + 1})`, endScreen: true })),
+          ...(s.note ? [{ text: s.note, label: 'How a real game differs', endScreen: true }] : []),
         ];
       case 'branch':
       case 'rewind':
@@ -276,14 +349,15 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
     const out: string[] = [];
     switch (s.kind) {
       case 'do': {
-        out.push(`Waits for: ${list(s.expect.map(expectation))}`);
+        const waits = list(s.expect.map(expectation));
+        out.push(`Waits for: ${waits}`);
         const allowed = [
           ...(s.allow.moves ?? []).map((m) => `${card(m.card)} from ${zone(m.from.zone, m.from.seat)} to ${zone(m.to.zone, m.to.seat)}`),
           ...(s.allow.controls ?? []).map((c) => CONTROLS[c]),
           ...(s.allow.menu ?? []).map((m) => `${MENU_ITEMS[m.item]} on ${card(m.card)}`),
         ];
         if (allowed.length > 0) out.push(`Allowed: ${allowed.join('; ')}`);
-        if (s.optional) out.push('Optional: Next carries on without it');
+        if (s.optional && waits !== 'Next') out.push('Optional: Next carries on without it');
         if (s.draws) out.push(`Draws ${s.draws}`);
         break;
       }
@@ -295,7 +369,10 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
         break;
       }
       case 'branch':
-        out.push('Takes the first route below that holds; if none does, carries straight on');
+        // Its routes' steps can start well after it, so it says what it picks between.
+        out.push('Picks the first route that holds, here and now:');
+        for (const r of s.routes) out.push(`→ ${r.id}: if ${expectation(r.when)}`);
+        out.push('→ if none holds, carries straight on');
         break;
       case 'rewind':
         out.push(`Puts the table back to step ${s.to}, and the learner chooses again`);
@@ -316,28 +393,67 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
     rewind: 'Take it back',
   };
 
-  // Depth: a route's steps sit one in from the branch that picks them.
+  // A step's routes, outermost first: a route's steps sit one in from the
+  // branch that picks them, and a branch inside a route one further.
+  type RouteRef = { branch: string; route: string };
   const branches = new Map(lesson.steps.filter((s) => s.kind === 'branch').map((s) => [s.id, s]));
-  const depthOf = (s: Step, seen = new Set<string>()): number => {
-    if (!s.route) return 0;
+  const chainOf = (s: Step, seen = new Set<string>()): RouteRef[] => {
+    if (!s.route) return [];
+    const own = { branch: s.route.branch, route: s.route.id };
     const branch = branches.get(s.route.branch);
-    if (!branch || seen.has(branch.id)) return 1;
-    return depthOf(branch, new Set([...seen, branch.id])) + 1;
+    if (!branch || seen.has(branch.id)) return [own];
+    return [...chainOf(branch, new Set([...seen, branch.id])), own];
   };
+  const keyOf = (r: RouteRef) => `${r.branch}/${r.route}`;
+
+  // The turns, both players' together, counted along the way a learner can
+  // go: turn 3 is the third of the lesson, as step names like "t3-pick" count
+  // them. The routes of a branch are alternatives: each starts from the turn
+  // they part on, and the line after them goes on from the furthest any got.
+  let turns = 0;
+  const routeTurns = new Map<string, number>();
+  const partTurns = new Map<string, number>();
+  const endTurns = new Map<string, number>();
 
   const rows: FlowRow[] = [];
+  const startTurn = (to: 'learner' | 'opponent', depth: number) => {
+    turns += 1;
+    rows.push({ kind: 'turn', depth, to, number: turns });
+  };
+  startTurn(lesson.firstSeat === learner ? 'learner' : 'opponent', 0);
+
   const routesShown = new Set<string>();
+  let lastChain: RouteRef[] = [];
   let lastPhase: Phase | undefined;
   for (const s of lesson.steps) {
-    const depth = depthOf(s);
-    if (s.route) {
-      const key = `${s.route.branch}/${s.route.id}`;
-      if (!routesShown.has(key)) {
-        routesShown.add(key);
-        const when = branches.get(s.route.branch)?.routes.find((r) => r.id === s.route!.id)?.when;
-        rows.push({ kind: 'route', depth: depth - 1, branch: s.route.branch, route: s.route.id, when: when ? expectation(when) : '' });
-      }
+    const chain = chainOf(s);
+    let same = 0;
+    while (same < chain.length && same < lastChain.length && keyOf(chain[same]) === keyOf(lastChain[same])) same++;
+
+    // Out of the last step's routes, deepest first.
+    for (let k = lastChain.length - 1; k >= same; k--) {
+      const left = lastChain[k];
+      routeTurns.set(keyOf(left), turns);
+      const end = Math.max(endTurns.get(left.branch) ?? turns, turns);
+      endTurns.set(left.branch, end);
+      turns = end;
     }
+    // Into this step's routes. Every time a route's steps start again after
+    // another route's, its heading comes again: no step is left without its "If…".
+    for (let k = same; k < chain.length; k++) {
+      const into = chain[k];
+      const key = keyOf(into);
+      const sibling = k === same && lastChain[k]?.branch === into.branch;
+      if (routeTurns.has(key)) turns = routeTurns.get(key)!;
+      else if (sibling) turns = partTurns.get(into.branch) ?? turns;
+      else partTurns.set(into.branch, turns);
+      const when = branches.get(into.branch)?.routes.find((r) => r.id === into.route)?.when;
+      rows.push({ kind: 'route', depth: k, branch: into.branch, route: into.route, when: when ? expectation(when) : '', continued: routesShown.has(key) });
+      routesShown.add(key);
+    }
+    lastChain = chain;
+
+    const depth = chain.length;
     const phase = s.phase && s.phase !== lastPhase ? PHASES[s.phase] : undefined;
     if (s.phase) lastPhase = s.phase;
     rows.push({ kind: 'step', stepId: s.id, stepKind: s.kind, depth, title: TITLES[s.kind], ...(phase ? { phase } : {}), facts: facts(s), lines: lines(s) });
@@ -346,7 +462,7 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
       s.kind === 'do' ? s.expect.find((e): e is Extract<Expectation, { type: 'turn' }> => e.type === 'turn')?.seat
       : s.kind === 'opponent' && s.actions.some((a) => a.type === 'endTurn') ? learner
       : undefined;
-    if (handsTurnTo !== undefined) rows.push({ kind: 'turn', depth, to: handsTurnTo === learner ? 'learner' : 'opponent' });
+    if (handsTurnTo !== undefined) startTurn(handsTurnTo === learner ? 'learner' : 'opponent', depth);
   }
 
   const lessonWide: FlowLine[] = [said(lesson.stopped, 'If a scripted move fails and the lesson has to stop')];
@@ -360,7 +476,6 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
 
   return {
     lessonId: lesson.id,
-    firstTurn: lesson.firstSeat === learner ? 'learner' : 'opponent',
     rows,
     lessonWide,
     uses: Object.fromEntries(lessonLineCounts(lesson)),
