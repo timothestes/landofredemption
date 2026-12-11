@@ -34,6 +34,7 @@ import TutorBubble, { TUTOR_BUBBLE_Z } from '@/app/learn/components/TutorBubble'
 import { preloadBaboonyTim } from '@/app/learn/components/baboonyTimFrames';
 import { HOLD_MAX_MS, STILL_MS, isCalm, mayShowLine, moveMade } from '@/app/learn/components/lineHold';
 import { dragWays, type Rect } from '@/app/learn/components/tutorBubblePlacement';
+import { withLineEdits } from '@/app/learn/lessons/lineEdits';
 import type { Lesson } from '@/app/learn/lessons/types';
 import { cheersAt, linesBefore, resolveLineTarget } from '@/app/learn/runner/lessonLines';
 import { EMPTY_GATE, movesInSight, type LessonProgress, type ResolvedTarget, type RunnerOutput } from '@/app/learn/runner/lessonRunner';
@@ -58,6 +59,7 @@ import type { LessonDenied, LessonGate, LessonSeat } from './lessonGate';
 import { getLesson } from './lessonHost';
 import { readLessonTable, type LessonTableSnapshot } from './lessonTable';
 import { LessonDebugPanel, useLessonDebugFlag } from './LessonDebugPanel';
+import { useLessonLineEdits } from './useLessonLineEdits';
 import { useStuckHint } from './useStuckHint';
 
 /**
@@ -523,7 +525,14 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const debugMode = useLessonDebugFlag();
   const debug = debugMode !== 'off';
   const isTouch = useInputMode() === 'touch';
-  const lesson = useMemo(() => getLesson(lessonId), [lessonId]);
+  // The script as written, and as played: with the site owner's rewordings
+  // from /admin/lessons laid over it, once they have been read (or given up).
+  const scriptLesson = useMemo(() => getLesson(lessonId), [lessonId]);
+  const lineEdits = useLessonLineEdits(lessonId);
+  const lesson = useMemo(
+    () => (scriptLesson && lineEdits ? withLineEdits(scriptLesson, lineEdits) : scriptLesson),
+    [scriptLesson, lineEdits],
+  );
   const learnerSeat: LessonSeat = lesson?.learnerSeat ?? 0;
   const reserveOpen = !!lesson && learnerHasReserve(lesson);
   const opponentSeat: LessonSeat = learnerSeat === 0 ? 1 : 0;
@@ -531,18 +540,20 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // ---- The learner's place, kept across a reload ----
   // Read once, when the layer mounts: a place saved for this very game (and
   // this very script) is where the runner starts. From then on every change
-  // of place is saved.
+  // of place is saved. The place names the script as written, not as
+  // reworded, so a line edited on /admin/lessons never sends a learner back
+  // to the start (the play page checks the place against the same script).
   const [resumeFrom] = useState(() =>
-    lesson ? resumeProgress(lesson, { code: gameCode, gameId }, readSavedPosition(lesson.id)) : null,
+    scriptLesson ? resumeProgress(scriptLesson, { code: gameCode, gameId }, readSavedPosition(scriptLesson.id)) : null,
   );
   const lastSavedRef = useRef<SavedPosition | null>(null);
   const savePlace = useCallback((progress: LessonProgress) => {
-    if (!lesson) return;
-    const position = toSavedPosition(lesson, { code: gameCode, gameId }, progress, Date.now());
+    if (!scriptLesson) return;
+    const position = toSavedPosition(scriptLesson, { code: gameCode, gameId }, progress, Date.now());
     if (lastSavedRef.current && samePosition(lastSavedRef.current, position)) return;
     lastSavedRef.current = position;
     writeSavedPosition(position);
-  }, [lesson, gameCode, gameId]);
+  }, [scriptLesson, gameCode, gameId]);
 
   // Every mascot frame is loaded before Tim says a word, so a change of mood
   // never flashes. A slow network does not hold the lesson for ever.
@@ -568,7 +579,8 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const clearDenied = useCallback(() => setDenied([]), []);
 
   const table = readLessonTable(gameState, canvas?.getBattleCardRelWidth() ?? 0);
-  const runner = useLessonRunner(lesson, table, actions, manual || !framesReady, {
+  // Tim says nothing until his frames and the lesson's edited lines are in.
+  const runner = useLessonRunner(lesson, table, actions, manual || !framesReady || !lineEdits, {
     resumeFrom,
     onProgress: savePlace,
   });
