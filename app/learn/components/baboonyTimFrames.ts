@@ -104,6 +104,13 @@ export const BABOONY_TIM_FRAMES: string[] = [
   ...baboonyTimFrames('head'),
 ];
 
+/** The frames preloadBaboonyTim loads: every one of the variants', or only those of `moods`. */
+export function framesToPreload(variants: TimVariant[], moods?: TimMood[]): string[] {
+  return moods
+    ? variants.flatMap((variant) => moods.flatMap((mood) => framesOf(frameSetFor(variant, mood))))
+    : variants.flatMap(baboonyTimFrames);
+}
+
 // Loaded images are kept so the browser does not drop them: an image this
 // document has already loaded is swapped in with no blank frame.
 const loaded = new Map<string, Promise<void>>();
@@ -111,12 +118,13 @@ const retained: HTMLImageElement[] = [];
 
 /**
  * Loads the frames of the given variants (all of them by default) and resolves
- * when they are ready to show. A frame that fails to load does not reject: the
- * mascot is decoration and must not hold the lesson up. Safe to call twice.
+ * when they are ready to show. With `moods`, only those faces are loaded: for
+ * a page that shows few of them. A frame that fails to load does not reject:
+ * the mascot is decoration and must not hold the lesson up. Safe to call twice.
  */
-export function preloadBaboonyTim(variants: TimVariant[] = ['body', 'head']): Promise<void> {
+export function preloadBaboonyTim(variants: TimVariant[] = ['body', 'head'], moods?: TimMood[]): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
-  const urls = variants.flatMap(baboonyTimFrames);
+  const urls = framesToPreload(variants, moods);
   return Promise.all(
     urls.map((url) => {
       let ready = loaded.get(url);

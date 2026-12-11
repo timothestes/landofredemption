@@ -13,7 +13,9 @@ export const PLACEHOLDER_NOTE = "This art is marked as a placeholder.";
 // Decision 4). Cropping and switching both go through forge_set_working_art, which clears the flag.
 export const PLACEHOLDER_HELP = "Playtesters browsing the set see NO ART in its place, though games still draw it. Cropping or switching the image clears this.";
 
-export const FINISHED_NOTE = "Showing the finished image. Field edits won’t change it.";
+export const FULL_ART_HELP = "The art covers the whole card, with no frame around it, the way promos print.";
+
+export const FINISHED_NOTE ="Showing the finished image. Field edits won’t change it.";
 
 export const FINISHED_HELP_ON = "This image is what the card shows everywhere. Field edits won’t change it: replace it to match, or remove it to go back to the card drawn from its fields.";
 

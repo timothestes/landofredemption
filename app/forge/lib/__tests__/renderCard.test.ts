@@ -6,7 +6,7 @@ import {
   renderCardImage, stripXmlInvalid, sanitizeDesignCard, RenderInputError, _resetRenderCardCaches, type RenderIO,
 } from "../renderCard";
 import { RECTS } from "../frameGeometry";
-import type { DesignCard } from "../designCard";
+import { FULL_ART, type DesignCard } from "../designCard";
 
 const fontFile = (file: string) => readFileSync(path.join(process.cwd(), "public/forge/fonts", file));
 // No Blob at all: the licensed faces are unavailable, so the OFL stand-ins are used (degraded).
@@ -155,5 +155,21 @@ describe("renderCardImage dual alignment", () => {
     expect(mean(left, 1)).toBeGreaterThan(mean(left, 0) + 10);
     expect(mean(right, 0)).toBeGreaterThan(mean(right, 1) + 10);
     expect(meanDiff(left, right)).toBeGreaterThan(10);
+  }, 30000);
+});
+
+describe("renderCardImage full art", () => {
+  beforeEach(() => _resetRenderCardCaches());
+
+  it("paints the art out to the card's edge, where the frame and its wash would be", async () => {
+    const red = await sharp({ create: { width: 64, height: 48, channels: 3, background: { r: 220, g: 20, b: 20 } } }).png().toBuffer();
+    const withArt: RenderIO = { ...oflAsPrivate, readArt: async (key) => (key === "forge-art/k" ? red : null) };
+    // Down the left edge, outside the border rect and across the strip the wash fills.
+    const edge = { x: 4, y: RECTS.art.y + 200, w: RECTS.art.x - 12, h: 60 };
+    const full = await region((await render({ ...HERO, cardFrame: FULL_ART }, withArt, "forge-art/k")).jpeg, edge);
+    expect(mean(full, 0)).toBeGreaterThan(180);
+    expect(mean(full, 1)).toBeLessThan(70);
+    const framed = await region((await render(HERO, withArt, "forge-art/k")).jpeg, edge);
+    expect(mean(framed, 1)).toBeGreaterThan(mean(full, 1) + 40);
   }, 30000);
 });

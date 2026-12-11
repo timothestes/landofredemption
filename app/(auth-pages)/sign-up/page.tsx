@@ -7,6 +7,8 @@ import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { safeRedirectPath } from "../../../utils/auth/safeRedirectPath";
 import Link from "next/link";
+import { AuthHeading } from "../AuthHeading";
+import { PasswordField } from "../PasswordField";
 
 export const metadata = {
   title: "Sign Up",
@@ -30,8 +32,7 @@ export default async function Signup(props: {
 
   return (
     <div className="w-full">
-      <h1 className="font-cinzel text-2xl font-bold tracking-tight sm:text-3xl mb-3 text-foreground">Sign up</h1>
-      <p className="text-sm text-muted-foreground mb-6">
+      <AuthHeading title="Sign up" idle={"error" in searchParams ? "sad" : "happy"}>
         Already have an account?{" "}
         <Link
           className="text-primary hover:text-primary/80 font-medium underline"
@@ -43,7 +44,7 @@ export default async function Signup(props: {
         <Link className="text-primary hover:text-primary/80 font-medium underline" href="/forgot-password">
           reset your password
         </Link>
-      </p>
+      </AuthHeading>
 
       <OAuthSignInButtons redirectTo={redirectTo || undefined} />
 
@@ -75,8 +76,7 @@ export default async function Signup(props: {
 
           <div className="space-y-3">
             <Label htmlFor="password" className="text-foreground font-medium text-base">Password</Label>
-            <Input
-              type="password"
+            <PasswordField
               name="password"
               id="password"
               placeholder="Your password"

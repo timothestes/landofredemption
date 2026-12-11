@@ -16,9 +16,9 @@
 // sized in container units (cqw): WebKit multiplies those by the page-zoom factor a second time,
 // so a Safari reader with a remembered per-site zoom saw the ability run off the text box.
 
-import { printedName, type DesignCard } from "@/app/forge/lib/designCard";
+import { printedName, isFullArt, type DesignCard } from "@/app/forge/lib/designCard";
 import {
-  washColumns, washBands, iconBox, classIcons, isPreviewApproximate, type IconBox,
+  washColumns, washBands, iconBox, classIcons, isPreviewApproximate, artRect, type IconBox,
 } from "@/app/forge/lib/frameAssets";
 import { textFit, textWidth, TEXT_WIDTH, TEXT_METRICS as TM } from "@/app/forge/lib/textFit";
 import { CANVAS, RECTS, BORDER_STROKE } from "@/app/forge/lib/frameGeometry";
@@ -86,22 +86,24 @@ function clampText(text: string, size: number, width: number): string {
 
 // Icon box: a rounded tab in the frame corner, drawn over the border the way printed boxes
 // are (they overhang it by a hair). The outer corner follows the card corner; the other
-// three are tighter. Fill is the brigade color (banded top to bottom, one band per brigade)
-// or a badge; stats sit in the top band, the type icon at the template's slot.
+// three are tighter. On a full-art card there is no border to follow, and the promos round
+// all four corners alike. Fill is the brigade color (banded top to bottom, one band per
+// brigade) or a badge; stats sit in the top band, the type icon at the template's slot.
 const BOX_R = 22, BOX_OUTER_R = 42;
-function tabPath({ x, y, w, h }: Rect, side: "left" | "right"): string {
-  const [tl, tr] = side === "left" ? [BOX_OUTER_R, BOX_R] : [BOX_R, BOX_OUTER_R];
+function tabPath({ x, y, w, h }: Rect, side: "left" | "right", fullArt: boolean): string {
+  const outer = fullArt ? BOX_R : BOX_OUTER_R;
+  const [tl, tr] = side === "left" ? [outer, BOX_R] : [BOX_R, outer];
   const r = BOX_R;
   return `M${x + tl} ${y}H${x + w - tr}A${tr} ${tr} 0 0 1 ${x + w} ${y + tr}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}`
     + `H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + tl}A${tl} ${tl} 0 0 1 ${x + tl} ${y}Z`;
 }
 
-function IconBoxG({ id, box, side, statFont, assetHref }: {
-  id: string; box: IconBox; side: "left" | "right";
+function IconBoxG({ id, box, side, fullArt, statFont, assetHref }: {
+  id: string; box: IconBox; side: "left" | "right"; fullArt: boolean;
   statFont: string; assetHref: (publicPath: string) => string;
 }) {
   const { x, y, w, h } = box.rect;
-  const d = tabPath(box.rect, side);
+  const d = tabPath(box.rect, side, fullArt);
   const stat = box.stats;
   // Each band below the first runs to the bottom over the one before, in equal heights: two
   // brigades split the box 50 / 50 on every Roots, IR, Roots 2, II and T2C card checked, three
@@ -143,11 +145,11 @@ function IconBoxG({ id, box, side, statFont, assetHref }: {
 // brigade after the first fades in through a luminance mask, black to white over washBands —
 // the same bands as the browser preview's CSS masks; a dual-alignment card's evil column
 // fades in over its good column the same way, left to right), and the art window
-// (cover-cropped).
+// (cover-cropped), which on a full-art card is the whole card.
 function RasterLayers({ card, idPrefix, assetHref, art }: {
   card: DesignCard; idPrefix: string; assetHref: (publicPath: string) => string; art: string | null;
 }) {
-  const B = RECTS.border, A = RECTS.art;
+  const B = RECTS.border, A = artRect(card);
   // Every wash with its column's fade-in band; ids count across the columns.
   let k = 0;
   const columns = washColumns(card).map((col) => {
@@ -220,6 +222,7 @@ export default function CardSvg({
   const classes = classIcons(card);
   const fit = textFit(card);
   const approximate = isPreviewApproximate(card);
+  const fullArt = isFullArt(card);
 
   const A = RECTS.art, B = RECTS.border, T = RECTS.textBox, I = RECTS.textInset;
   const name = printedName(card) || "Card Name";
@@ -308,10 +311,11 @@ export default function CardSvg({
         </filter>
       </defs>
       <rect x={T.x} y={T.y} width={T.w} height={T.h} rx={T.r} fill={`url(#${uid}g)`} stroke={INK} strokeWidth={4} />
-      <rect x={A.x} y={A.y} width={A.w} height={A.h} rx={A.r} fill="none" stroke={INK} strokeWidth={4} />
-      <rect x={B.x} y={B.y} width={B.w} height={B.h} rx={B.r} fill="none" stroke={INK} strokeWidth={BORDER_STROKE} />
-      {left && <IconBoxG id={`${uid}l`} box={left} side="left" statFont={fonts.stat} assetHref={assetHref} />}
-      {right && <IconBoxG id={`${uid}r`} box={right} side="right" statFont={fonts.stat} assetHref={assetHref} />}
+      {/* A full-art card has no art window or border to outline. */}
+      {!fullArt && <rect x={A.x} y={A.y} width={A.w} height={A.h} rx={A.r} fill="none" stroke={INK} strokeWidth={4} />}
+      {!fullArt && <rect x={B.x} y={B.y} width={B.w} height={B.h} rx={B.r} fill="none" stroke={INK} strokeWidth={BORDER_STROKE} />}
+      {left && <IconBoxG id={`${uid}l`} box={left} side="left" fullArt={fullArt} statFont={fonts.stat} assetHref={assetHref} />}
+      {right && <IconBoxG id={`${uid}r`} box={right} side="right" fullArt={fullArt} statFont={fonts.stat} assetHref={assetHref} />}
       {classes.map((c, i) => (
         <image key={`${c.src}-${i}`} href={assetHref(c.src)} x={c.rect.x} y={c.rect.y} width={c.rect.w} height={c.rect.h} preserveAspectRatio="xMidYMid meet" />
       ))}

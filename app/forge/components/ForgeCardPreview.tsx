@@ -2,7 +2,7 @@
 
 import { useId, type CSSProperties } from "react";
 import type { DesignCard } from "@/app/forge/lib/designCard";
-import { washColumns, washBands } from "@/app/forge/lib/frameAssets";
+import { washColumns, washBands, artRect } from "@/app/forge/lib/frameAssets";
 import { CANVAS, RECTS } from "@/app/forge/lib/frameGeometry";
 import CardSvg, { INK } from "@/app/forge/components/CardSvg";
 
@@ -43,7 +43,7 @@ export default function ForgeCardPreview({
   const columns = washColumns(card);
   // A dual-alignment card's evil column fades in over its good one, left to right.
   const split = columns.length > 1 ? washBands(2)[1]! : null;
-  const B = RECTS.border, A = RECTS.art;
+  const B = RECTS.border, A = artRect(card);
 
   return (
     // The plate is white in every theme, as the card prints. Deliberate: don't make it follow the theme.
@@ -87,7 +87,8 @@ export default function ForgeCardPreview({
 
       {/* 2. art window: uploaded art clipped to the window, or, with no art yet, the frame's
             wash dimmed under a dark scrim — a white slot punched a hole in every draft grid
-            (the "NO ART" label is drawn with the rest of the text, in the canvas below) */}
+            (the "NO ART" label is drawn with the rest of the text, in the canvas below). On a
+            full-art card the window is the whole card, which has no wash. */}
       <div style={{ ...place(A), borderRadius: radius(A), overflow: "hidden", background: artUrl ? "#fff" : "rgba(35,31,32,.42)" }}>
         {artUrl && <Img src={artUrl} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
       </div>

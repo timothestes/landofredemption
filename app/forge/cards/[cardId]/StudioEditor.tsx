@@ -17,7 +17,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import ConfirmationDialog from "@/components/ui/confirmation-dialog";
 import { cn } from "@/lib/utils";
 import { saveCardFields, uploadFinished, setPlaceholder, type ForgeCardFull } from "@/app/forge/lib/cards";
-import { cardRawText, type DesignCard } from "@/app/forge/lib/designCard";
+import { cardRawText, isFullArt, FULL_ART, type DesignCard } from "@/app/forge/lib/designCard";
 import { sameSnapshot } from "@/app/forge/lib/cardDiff";
 import { reviewJumpLinks } from "@/app/forge/lib/reviewView";
 import { walkHint, type WalkPosition } from "@/app/forge/lib/cardFilters";
@@ -37,7 +37,7 @@ import { StudioDraftProvider, StudioSyncProvider } from "./StudioSyncContext";
 import CardDetailsFields from "./CardDetailsFields";
 import CopyCardImageButton from "./CopyCardImageButton";
 import RemoveFinishedButton from "./RemoveFinishedButton";
-import { FINISHED_HELP_ON, FINISHED_NOTE, PLACEHOLDER_HELP, PLACEHOLDER_NOTE, placeholderShowing } from "@/app/forge/lib/artStatus";
+import { FINISHED_HELP_ON, FINISHED_NOTE, FULL_ART_HELP, PLACEHOLDER_HELP, PLACEHOLDER_NOTE, placeholderShowing } from "@/app/forge/lib/artStatus";
 import ScriptureFields from "./ScriptureFields";
 import QuoteTextarea, { QuoteInput } from "./QuoteTextarea";
 
@@ -569,7 +569,17 @@ export default function StudioEditor({
             {/* Artwork (illustration) */}
             <fieldset className="rounded-lg border bg-card p-4">
               <legend className="px-1 text-sm font-medium">Artwork (illustration)</legend>
-              <ArtCandidatesPanel cardId={card.id} candidates={artCandidates} cardName={snapshot.name ?? null} />
+              <ArtCandidatesPanel cardId={card.id} candidates={artCandidates} cardName={snapshot.name ?? null} fullArt={isFullArt(snapshot)} />
+              <label className="mt-3 flex items-start gap-2">
+                <Checkbox className="mt-0.5" checked={isFullArt(snapshot)}
+                  onCheckedChange={(next) => update({ cardFrame: next === true ? FULL_ART : undefined })} />
+                <span>
+                  <span className="font-medium">Full art</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {FULL_ART_HELP}
+                  </span>
+                </span>
+              </label>
               <label className="mt-3 flex items-start gap-2">
                 <Checkbox className="mt-0.5" checked={placeholderTick.value ?? !!card.isPlaceholder} disabled={placeholderTick.saving}
                   onCheckedChange={(next) => { setPlaceholderErr(null); void placeholder.set(next === true); }} />

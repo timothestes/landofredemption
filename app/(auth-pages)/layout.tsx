@@ -12,7 +12,7 @@ export default async function Layout({
         <Header />
         <div className="flex-1 w-full flex flex-col items-center justify-center relative px-4 py-10">          
           {/* Content container with improved background and styling for better readability */}
-          <div className="z-10 bg-card p-6 sm:p-10 rounded-lg shadow-lg max-w-md w-full border border-border">
+          <div data-auth-card className="z-10 bg-card p-6 sm:p-10 rounded-lg shadow-lg max-w-md w-full border border-border">
             {children}
           </div>
         </div>

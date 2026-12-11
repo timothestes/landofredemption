@@ -20,10 +20,14 @@
 //    the wash blends good into evil left to right, and a character's class shields print
 //    under both boxes. (Perfidy, Measured Mien, Return to Fight, Quake in Edom, Joab the
 //    General, Battle Axe, Philosophy, Defenestrated!, Blood Avenger.)
+//  * A full-art card (promos; checked against the U-Aint-Special set, 2026-12-10) prints its art
+//    to the card's edge with no wash, border or art window. The boxes, class icons, title, text
+//    box and credits keep their places; a box's outer corner no longer follows a border, so it
+//    is rounded like the other three.
 
 import type { Alignment, Brigade, CardType, ClassIconKind, DesignCard, IconSide, StatValue } from "./designCard";
 import {
-  cardApplicability, multiBrigadeSide, iconSide, GOOD_TYPES, EVIL_TYPES, GOOD_BRIGADES, EVIL_BRIGADES,
+  cardApplicability, multiBrigadeSide, iconSide, isFullArt, GOOD_TYPES, EVIL_TYPES, GOOD_BRIGADES, EVIL_BRIGADES,
 } from "./designCard";
 import { BRIGADE_BOX_HEX, CANVAS, ICON_RECTS, RECTS } from "./frameGeometry";
 
@@ -124,10 +128,17 @@ function columnWashes(card: DesignCard): string[] {
 /** Wash columns, left to right: one for the usual card, two for a dual-alignment card (the
  *  good half's washes, then the evil half's), which the renderers blend left to right. Each
  *  column runs top to bottom (the renderer blends each wash in below the one before) and may
- *  be empty — no brigade on that side yet — which paints neutral. */
+ *  be empty — no brigade on that side yet — which paints neutral. A full-art card has none:
+ *  its art is the background. */
 export function washColumns(card: DesignCard): string[][] {
+  if (isFullArt(card)) return [];
   if (!isDualAlignment(card)) return [columnWashes(card)];
   return [columnWashes(sideCard(card, "left")), columnWashes(sideCard(card, "right"))];
+}
+
+/** Where the art is drawn, canvas px: the art window, or the whole card when it is full art. */
+export function artRect(card: DesignCard): { x: number; y: number; w: number; h: number; r: number } {
+  return isFullArt(card) ? { x: 0, y: 0, w: CANVAS.w, h: CANVAS.h, r: 0 } : RECTS.art;
 }
 
 /** Every wash a card draws, in draw order (left column first, each top to bottom). */
@@ -279,9 +290,11 @@ export function classIcons(card: DesignCard): ClassIcon[] {
 }
 
 export function isPreviewApproximate(card: DesignCard): boolean {
+  if (card.legality === "Classic") return true;
+  // The rest are wash stand-ins, and a full-art card draws no wash.
+  if (isFullArt(card)) return false;
   // The template has no multi-brigade wash; the box foil stands in for one.
   if (multiFoil(card.brigades ?? [])) return true;
-  if (card.legality === "Classic") return true;
   if ((card.brigades ?? []).some((b) => SYNTHESIZED_WASHES.has(BRIGADE_SLUG[b]))) return true;
   return false;
 }

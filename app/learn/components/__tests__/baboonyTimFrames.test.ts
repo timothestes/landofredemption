@@ -8,6 +8,7 @@ import {
   baboonyTimFrames,
   canTalk,
   frameSetFor,
+  framesToPreload,
   keepsQuestionFace,
   pickFrame,
   type TimMood,
@@ -30,6 +31,15 @@ describe('Baboony Tim frames', () => {
     expect(baboonyTimFrames('body')).toHaveLength(21);
     expect(baboonyTimFrames('body')).toContain(POINTING_FRAME);
     expect(baboonyTimFrames('head')).toHaveLength(20);
+  });
+
+  it('loads only the faces a page asks for, when it asks', () => {
+    expect(framesToPreload(['head'])).toEqual(baboonyTimFrames('head'));
+    const few = framesToPreload(['head'], ['sad', 'happy']);
+    expect(few).toHaveLength(8);
+    expect(few.every((url) => /\/head-(sad|happy)-/.test(url))).toBe(true);
+    // The face for a tap (eyes shut, mouth open) is one of the happy ones.
+    expect(framesToPreload(['head'], ['happy'])).toContain(frameSetFor('head', 'happy').talkBlink);
   });
 
   it('rests with eyes open and mouth closed in every mood', () => {

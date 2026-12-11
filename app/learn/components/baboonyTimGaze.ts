@@ -76,7 +76,7 @@ export function eyesFor(frame: string): Eye[] | null {
 export const LOOK_FROM = { x: 0.5, y: 0.415 };
 
 /** How far a pupil travels, in drawing units. */
-const TRAVEL = { x: 15, y: 13 };
+export const TRAVEL = { x: 15, y: 13 };
 /** How far off the pointer is, in screen pixels, when his eyes are turned all the way. */
 const REACH = 260;
 

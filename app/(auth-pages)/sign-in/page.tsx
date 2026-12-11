@@ -5,6 +5,8 @@ import { SubmitButton } from "../../../components/submit-button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import Link from "next/link";
+import { AuthHeading } from "../AuthHeading";
+import { PasswordField } from "../PasswordField";
 
 export const metadata = {
   title: "Sign In",
@@ -31,8 +33,7 @@ export default async function Login({
   
   return (
     <div className="w-full">
-      <h1 className="font-cinzel text-2xl font-bold tracking-tight sm:text-3xl mb-3 text-foreground">Sign in</h1>
-      <p className="text-sm text-muted-foreground mb-6">
+      <AuthHeading title="Sign in" idle={message ? "sad" : "happy"}>
         Don't have an account?{" "}
         <Link
           className="text-primary hover:text-primary/80 font-medium underline"
@@ -40,7 +41,7 @@ export default async function Login({
         >
           Sign up
         </Link>
-      </p>
+      </AuthHeading>
       
       <OAuthSignInButtons redirectTo={params.redirectTo} />
 
@@ -81,8 +82,7 @@ export default async function Login({
                 Forgot Password?
               </Link>
             </div>
-            <Input
-              type="password"
+            <PasswordField
               name="password"
               id="password"
               placeholder="Your password"

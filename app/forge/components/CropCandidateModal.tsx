@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { applyCrop, activateCandidate } from "@/app/forge/lib/artCandidates";
 import { cropBackgroundStyle, type CropRect } from "@/app/forge/lib/cropPreview";
 import { withDeadline } from "@/app/forge/lib/withDeadline";
+import { CANVAS } from "@/app/forge/lib/frameGeometry";
 
 // Redemption card art is square or portrait (never landscape), so those are the
 // two frame shapes on offer. Square default.
@@ -14,22 +15,26 @@ const ASPECTS = [
   { key: "square", label: "Square", value: 1 },
   { key: "portrait", label: "Portrait", value: 3 / 4 },
 ] as const;
+// A full-art card's art is the whole card, so its crop is offered that shape first.
+const FULL_CARD = { key: "card", label: "Full card", value: CANVAS.w / CANVAS.h } as const;
 
 const APPLY_FAILED = "Couldn’t save that. Check your connection and try again.";
 
 export default function CropCandidateModal({
-  cardId, candidateId, imageUrl, cardName, onClose, onApplied,
+  cardId, candidateId, imageUrl, cardName, fullArt = false, onClose, onApplied,
 }: {
   cardId: string;
   candidateId: string;
   imageUrl: string;
   cardName: string | null;
+  fullArt?: boolean;
   onClose: () => void;
   onApplied: () => void;
 }) {
+  const aspects = fullArt ? [FULL_CARD, ...ASPECTS] : ASPECTS;
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
-  const [aspect, setAspect] = useState<number>(ASPECTS[0].value);
+  const [aspect, setAspect] = useState<number>(aspects[0].value);
   // react-easy-crop reports croppedArea in PERCENTAGES of the source image.
   const [rect, setRect] = useState<CropRect | null>(null);
   const [busy, setBusy] = useState<"crop" | "full" | null>(null);
@@ -59,7 +64,7 @@ export default function CropCandidateModal({
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-medium">Crop artwork</p>
           <div className="flex gap-1">
-            {ASPECTS.map((a) => (
+            {aspects.map((a) => (
               <Button key={a.key} size="sm" variant={aspect === a.value ? "secondary" : "outline"}
                 className="h-7 text-xs" onClick={() => setAspect(a.value)}>
                 {a.label}

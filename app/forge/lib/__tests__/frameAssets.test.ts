@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { BRIGADES, CARD_TYPES, EVIL_BRIGADES, GOOD_BRIGADES, type DesignCard } from "../designCard";
+import { BRIGADES, CARD_TYPES, EVIL_BRIGADES, FULL_ART, GOOD_BRIGADES, type DesignCard } from "../designCard";
 import {
   BRIGADE_HEX, BRIGADE_SLUG, SYNTHESIZED_WASHES, washPaths, washColumns, iconBox, classIcons, framePaths,
-  isDualAlignment, sideStat,
+  isDualAlignment, sideStat, artRect,
   isPreviewApproximate, specialWash, showsStats,
 } from "../frameAssets";
 import { RECTS, CANVAS, BRIGADE_BOX_HEX, ICON_RECTS } from "../frameGeometry";
@@ -407,5 +407,38 @@ describe("dual alignment", () => {
       "/forge/frames/icons/cross.png", "/forge/frames/icons/dragon.png", "/forge/frames/icons/warrior.png",
     ]) expect(paths).toContain(p);
     expect(new Set(paths).size).toBe(paths.length);
+  });
+});
+
+// Full art, as the U-Aint-Special promos print: the art is the whole card, with no wash, and the
+// boxes, class icons and text keep their places.
+describe("full art", () => {
+  const ANGEL: DesignCard = { name: "Angel from the Sun", cardType: ["Hero"], brigades: ["Silver"], strength: 3, toughness: 3, cardFrame: FULL_ART };
+
+  it("draws no wash, of any kind", () => {
+    expect(washColumns(ANGEL)).toEqual([]);
+    expect(washPaths({ ...ANGEL, cardType: ["LostSoul"], brigades: [] })).toEqual([]);
+    expect(washColumns({ ...ANGEL, cardType: ["Hero", "EvilCharacter"], brigades: ["White", "Brown"] })).toEqual([]);
+    expect(framePaths(ANGEL).some((p) => p.includes("/washes/"))).toBe(false);
+  });
+
+  it("keeps the boxes and class icons of the usual frame", () => {
+    const { cardFrame: _, ...framed } = ANGEL;
+    expect(iconBox(ANGEL, "left")).toEqual(iconBox(framed, "left"));
+    const joab = { ...framed, cardType: ["Hero", "EvilCharacter"], brigades: ["Purple", "Brown"], class: ["Warrior"] } as DesignCard;
+    expect(iconBox({ ...joab, cardFrame: FULL_ART }, "right")).toEqual(iconBox(joab, "right"));
+    expect(classIcons({ ...joab, cardFrame: FULL_ART })).toEqual(classIcons(joab));
+  });
+
+  it("puts the art over the whole card, and only for full art", () => {
+    expect(artRect(ANGEL)).toEqual({ x: 0, y: 0, w: CANVAS.w, h: CANVAS.h, r: 0 });
+    expect(artRect({ ...ANGEL, cardFrame: undefined })).toEqual(RECTS.art);
+    expect(artRect({ ...ANGEL, cardFrame: "something else" })).toEqual(RECTS.art);
+  });
+
+  it("is not approximate for a wash it doesn't draw, but still is for Classic", () => {
+    expect(isPreviewApproximate({ ...ANGEL, brigades: [...EVIL_BRIGADES] })).toBe(false);
+    expect(isPreviewApproximate({ ...ANGEL, brigades: ["Teal"] })).toBe(false);
+    expect(isPreviewApproximate({ ...ANGEL, legality: "Classic" })).toBe(true);
   });
 });

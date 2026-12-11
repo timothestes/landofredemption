@@ -148,11 +148,21 @@ export type DesignCard = {
   rarity?: string;
   scripture?: string;
   artistCredit?: string;
+  /** FULL_ART for a full-art card; unset for the usual frame. */
   cardFrame?: string;
   /** The printed card number, as text: "1", "148", or "L1" for a Legacy reprint. Orders the
    *  set's cards (comparePrintedNumbers) and is carried into a release. */
   number?: string;
 };
+
+/** The `cardFrame` of a full-art card, the way promos print (the U-Aint-Special set): the art
+ *  runs to the card's edge, with no frame wash, border or art window, and the icon boxes float
+ *  on it as rounded boxes. Stored as it reads, so the card history says "Card frame: Full art". */
+export const FULL_ART = "Full art";
+
+export function isFullArt(card: Pick<DesignCard, "cardFrame">): boolean {
+  return card.cardFrame === FULL_ART;
+}
 
 export type ClassIconKind = "Warrior" | "Weapon" | "Territory";
 

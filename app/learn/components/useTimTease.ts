@@ -16,9 +16,10 @@ import { useBananas } from './useBananas';
  * The caller hands `onTap` and `funnyFace` to BaboonyTim, draws him angry while
  * `angry`, and puts `layer` on an empty box laid over his drawing (see
  * useBananas). `variant` is which drawing that is. `lineKey` names what he is
- * saying: see `gestureFor`.
+ * saying: see `gestureFor`. `floor` is the ground the bananas land on, where
+ * it is not the drawing's own (bananaFall's FLOOR, or HEAD_FLOOR for the head).
  */
-export function useTimTease(variant: TimVariant = 'body', lineKey: string | number = '') {
+export function useTimTease(variant: TimVariant = 'body', lineKey: string | number = '', floor?: number) {
   const teasing = useRef(UNTEASED);
   const [funnyFace, setFunnyFace] = useState(false);
   const [angry, setAngry] = useState(false);
@@ -40,7 +41,7 @@ export function useTimTease(variant: TimVariant = 'body', lineKey: string | numb
       setAngry(true);
       play('jiggle');
     },
-    variant === 'head' ? HEAD_FLOOR : undefined,
+    floor ?? (variant === 'head' ? HEAD_FLOOR : undefined),
   );
 
   useEffect(
