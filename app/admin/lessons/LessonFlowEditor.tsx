@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,7 +97,8 @@ function Editor({ lessons, lessonId, flow, saved, loadError }: Props) {
           else next[l.text] = { original: l.text, text: stored, updatedAt: new Date().toISOString() };
           return next;
         });
-        setOpen(null);
+        // Close this editor only: another line may have been opened while it saved.
+        setOpen((o) => (o?.place === place ? null : o));
         return null;
       }}
       onRevert={async () => {
@@ -108,7 +109,7 @@ function Editor({ lessons, lessonId, flow, saved, loadError }: Props) {
           delete next[l.text];
           return next;
         });
-        setOpen(null);
+        setOpen((o) => (o?.place === place ? null : o));
         return null;
       }}
     />
@@ -278,8 +279,21 @@ function EditableLine({ line, edit, uses, draft, onOpen, onDraft, onClose, saysA
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Focus the box when the pencil opens it, not when a search brings an open
+  // line back into the list (that would take the focus off the search box).
+  const box = useRef<HTMLTextAreaElement>(null);
+  const focusNext = useRef(false);
+  const isOpen = draft !== null;
+  useEffect(() => {
+    if (!isOpen || !focusNext.current || !box.current) return;
+    focusNext.current = false;
+    box.current.focus();
+    box.current.setSelectionRange(box.current.value.length, box.current.value.length);
+  }, [isOpen]);
+
   const start = () => {
     setError(null);
+    focusNext.current = true;
     onOpen(toEditableText(current));
   };
   const stored = fromEditableText(draft ?? "").trim();
@@ -353,9 +367,10 @@ function EditableLine({ line, edit, uses, draft, onOpen, onDraft, onClose, saysA
       {meta}
       <textarea
         value={draft}
+        ref={box}
         onChange={(e) => onDraft(e.target.value)}
         onKeyDown={onKeyDown}
-        autoFocus
+        readOnly={busy}
         rows={3}
         className="w-full rounded-md border-2 border-input bg-background px-3 py-2 text-sm leading-snug placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none"
         aria-label={line.label}
