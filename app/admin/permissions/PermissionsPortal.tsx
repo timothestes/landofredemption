@@ -202,12 +202,18 @@ export default function PermissionsPortal({
         <p className="text-sm text-muted-foreground mt-1">
           Superuser portal — manage app admins and Forge member roles.
         </p>
-        <div className="mt-2">
+        <div className="mt-2 flex gap-4">
           <Link
             href="/admin/catalog"
             className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
           >
             Catalog editor
+          </Link>
+          <Link
+            href="/admin/lessons"
+            className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          >
+            Lesson lines
           </Link>
         </div>
       </header>
