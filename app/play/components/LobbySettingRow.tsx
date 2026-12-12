@@ -37,7 +37,9 @@ export function LobbySwitch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative ml-1 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-        checked ? 'bg-primary' : 'bg-amber-200/20'
+        // The site's light-theme green, pinned: this card is dark in both
+        // themes, and dark mode's bright green looks neon on the gold.
+        checked ? 'bg-[#157F4D]' : 'bg-amber-200/20'
       }`}
     >
       <span

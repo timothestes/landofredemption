@@ -308,7 +308,7 @@ export function GameCodeHeader({ code, inviteUrl }: { code: string; inviteUrl?: 
       </button>
       <button
         onClick={copyInviteLink}
-        className="mx-auto mt-3 flex h-9 w-fit items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+        className="mx-auto mt-3 flex h-9 w-fit items-center gap-2 rounded-md bg-[#157F4D] px-4 text-sm font-medium text-white hover:bg-[#157F4D]/90 transition-colors"
       >
         {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
         {copied ? 'Invite link copied' : 'Copy invite link'}
