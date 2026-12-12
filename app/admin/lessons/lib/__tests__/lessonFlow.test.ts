@@ -85,8 +85,10 @@ describe('lessonFlow', () => {
 
   it('says again which route a step is on when it comes after another route (lesson 7, turn 3)', () => {
     const { rows } = lessonFlow(fortresses);
-    const at = rows.findIndex((r) => r.kind === 'step' && r.stepId === 't3-stones-cost');
-    expect(rows[at - 1]).toMatchObject({ kind: 'route', branch: 't3-pick', route: 'stones', continued: true });
+    // After the Staff's line, the Stones route is named again, then who carried them.
+    const at = rows.findIndex((r) => r.kind === 'step' && r.stepId === 't3-stones-kept-joab');
+    expect(rows[at - 2]).toMatchObject({ kind: 'route', branch: 't3-pick', route: 'stones', continued: true });
+    expect(rows[at - 1]).toMatchObject({ kind: 'route', branch: 't3-carrier', route: 'joab' });
   });
 
   it('opens with the first turn', () => {
