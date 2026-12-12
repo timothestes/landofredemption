@@ -33,8 +33,6 @@ export default function DeckDna({ breakdown }: { breakdown: TournamentBreakdown 
     return rows;
   }, [breakdown.decks, sort]);
 
-  const maxSpice = Math.max(...breakdown.decks.map((d) => d.spice), 0.0001);
-
   // With one event in the pool the name is the same on every row, and the
   // header above already says so — it only earns its space when it varies.
   const showEvents = breakdown.events.length > 1;
@@ -117,10 +115,12 @@ export default function DeckDna({ breakdown }: { breakdown: TournamentBreakdown 
 
             <div className="mt-2.5 grid gap-3 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-center">
               <div className="flex items-center gap-2">
+                {/* The track is 0–100% of the deck, matching the printed
+                    percentage — not scaled to the most unique deck. */}
                 <span className="h-2 w-full max-w-[7rem] overflow-hidden rounded-full bg-foreground/[0.06]">
                   <span
                     className="block h-full rounded-full bg-primary/70"
-                    style={{ width: `${Math.max((deck.spice / maxSpice) * 100, 2)}%` }}
+                    style={{ width: `${deck.spice > 0 ? Math.max(deck.spice * 100, 2) : 0}%` }}
                   />
                 </span>
                 <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">

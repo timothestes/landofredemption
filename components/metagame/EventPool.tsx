@@ -19,14 +19,13 @@ function formatDate(endedAt: string | null): string {
  * against each other is what stops that: a reader can see at a glance whether
  * they are looking at a broad sample or at Nationals wearing a different hat.
  *
- * Bar length carries the share; the count is printed on every row, so the tint
- * is a reading aid rather than the data.
+ * Bar length is the event's share of the pool, the same figure printed on the
+ * row, so a full bar means every pooled list. The tint is solid with a hard
+ * end: the end is where the value is, so it must not fade out.
  */
 export default function EventPool({ breakdown }: { breakdown: TournamentBreakdown }) {
   const { events, deckCount } = breakdown;
   if (events.length === 0) return null;
-
-  const largest = Math.max(...events.map((e) => e.deckCount), 1);
 
   return (
     <section className="space-y-3">
@@ -53,8 +52,8 @@ export default function EventPool({ breakdown }: { breakdown: TournamentBreakdow
               >
                 <span
                   aria-hidden
-                  className="absolute inset-y-0 left-0 bg-gradient-to-r from-primary/[0.14] to-primary/0"
-                  style={{ width: `${Math.max((event.deckCount / largest) * 100, 0.5)}%` }}
+                  className="absolute inset-y-0 left-0 bg-primary/[0.10]"
+                  style={{ width: `${Math.max(share * 100, 0.5)}%` }}
                 />
                 <span className="relative min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-foreground" title={event.name}>

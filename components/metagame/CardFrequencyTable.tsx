@@ -282,12 +282,11 @@ function CardRow({
       >
         {/* The play-rate bar is the row's own background rather than a separate
             column — it keeps the table scannable at a glance without spending
-            horizontal space that mobile does not have. It fades out towards its
-            end so the tint reads as a measurement rather than as a hard-edged
-            rectangle sitting on the row. */}
+            horizontal space that mobile does not have. The tint is solid with
+            a hard end: the end is where the value is, so it must not fade. */}
         <span
           aria-hidden
-          className="absolute inset-y-0 left-0 bg-gradient-to-r from-primary/[0.14] to-primary/0"
+          className="absolute inset-y-0 left-0 bg-primary/[0.10]"
           style={{ width: `${Math.max(card.fieldRate * 100, 0.5)}%` }}
         />
 
