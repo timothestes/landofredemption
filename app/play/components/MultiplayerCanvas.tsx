@@ -17,6 +17,7 @@ import {
 import { toScreenPos, toDbPos, cardCenter, adjustAnchorForRotationChange } from '../utils/coordinateTransforms';
 import { calculateHandPositions, HAND_TOOLBAR_RESERVE } from '../layout/multiplayerHandLayout';
 import { calculateAutoArrangePositions } from '../layout/multiplayerAutoArrange';
+import { territoryCardFitScale } from '../layout/territoryCardFit';
 import { splitLobCards } from '../layout/lobClassification';
 import { useDealAnimation } from '@/app/shared/hooks/useDealAnimation';
 import { MILL_STAGGER_MS } from '@/app/shared/hooks/dealAnimationCore';
@@ -247,6 +248,28 @@ function soulDeckPile(zone: ZoneRect, maxCardWidth: number, count: number) {
 /** Determine if a zone key is a free-form zone (cards positioned at arbitrary x/y). */
 function isFreeFormZone(zone: string): boolean {
   return zone === 'territory' || zone === 'battle';
+}
+
+/** The size one territory's cards are drawn at: full size, or smaller while
+ *  the battle band squeezes the territory (see territoryCardFit.ts). Equipped
+ *  weapons follow their host, so only free cards count. `idleHeight` is
+ *  undefined when there is no squeeze to undo. */
+function fitTerritoryCard(
+  cards: CardInstance[] | undefined,
+  zone: ZoneRect | undefined,
+  idleHeight: number | undefined,
+  cardWidth: number,
+  cardHeight: number,
+): { cardWidth: number; cardHeight: number } {
+  const full = { cardWidth, cardHeight };
+  if (!cards?.length || !zone || idleHeight === undefined) return full;
+  const positions = cards
+    .filter((c) => c.equippedToInstanceId === 0n && c.posX)
+    .map((c) => ({ x: parseFloat(c.posX), y: parseFloat(c.posY) }));
+  const s = territoryCardFitScale(positions, full, zone.width, zone.height, idleHeight);
+  if (s >= 1) return full;
+  // Floor, not round: half a pixel up would bring back a sliver of overlap.
+  return { cardWidth: Math.floor(cardWidth * s), cardHeight: Math.floor(cardHeight * s) };
 }
 
 /** Determine if a zone key is an auto-arrange zone (horizontal strip layout). */
@@ -1123,6 +1146,23 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       discard: mpLayout.sidebar.opponent.discard!,
     };
   }, [mpLayout]);
+
+  // While the battle band is open, each territory's cards shrink just enough
+  // that rows clear at full size stay clear. Phones keep full-size cards: their
+  // territories drop below one card tall, which needs its own answer.
+  const idleTerritoryHeights = useMemo(() => {
+    if (!battleActive || useCompactLayout) return undefined;
+    const idle = calculateMultiplayerLayout(virtualWidth, VIRTUAL_HEIGHT, normalizedFormat, viewerKind === 'spectator' ? 'spectator' : 'player', false, useCompactLayout);
+    return { my: idle.zones.playerTerritory.height, opponent: idle.zones.opponentTerritory.height };
+  }, [battleActive, useCompactLayout, virtualWidth, normalizedFormat, viewerKind]);
+  const myTerritoryCard = useMemo(
+    () => fitTerritoryCard(myCards['territory'], myZones['territory'], idleTerritoryHeights?.my, cardWidth, cardHeight),
+    [myCards, myZones, idleTerritoryHeights, cardWidth, cardHeight],
+  );
+  const oppTerritoryCard = useMemo(
+    () => fitTerritoryCard(opponentCards['territory'], opponentZones['territory'], idleTerritoryHeights?.opponent, cardWidth, cardHeight),
+    [opponentCards, opponentZones, idleTerritoryHeights, cardWidth, cardHeight],
+  );
 
   const myHandRect = mpLayout?.zones.playerHand ?? null;
   const opponentHandRect = mpLayout?.zones.opponentHand ?? null;
@@ -4361,6 +4401,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         dragCardSizeRef.current = { w: pileCardWidth, h: pileCardHeight };
       } else if (isAutoArrangeZone(card.zone)) {
         dragCardSizeRef.current = { w: lobCard.cardWidth, h: lobCard.cardHeight };
+      } else if (card.zone === 'territory') {
+        const t = card.ownerId === 'player1' ? myTerritoryCard : oppTerritoryCard;
+        dragCardSizeRef.current = { w: t.cardWidth, h: t.cardHeight };
       } else {
         dragCardSizeRef.current = { w: cardWidth, h: cardHeight };
       }
@@ -4544,7 +4587,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         dragFollowerOffsets.current = null;
       }
     },
-    [selectedIds, stopHoverAnimation, cardWidth, cardHeight, pileCardWidth, pileCardHeight, lobCard.cardWidth, lobCard.cardHeight, scale, offsetX, offsetY, findAnyCardById, myCards],
+    [selectedIds, stopHoverAnimation, cardWidth, cardHeight, myTerritoryCard, oppTerritoryCard, pileCardWidth, pileCardHeight, lobCard.cardWidth, lobCard.cardHeight, scale, offsetX, offsetY, findAnyCardById, myCards],
   );
 
   const handleCardDragMove = useCallback(
@@ -4929,6 +4972,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       ) {
         const isBattleTarget = targetZone === 'battle';
         const hostZoneRect = isBattleTarget ? battleBandRect : myZones['territory'];
+        // Warriors in territory may be drawn smaller while the band is open.
+        const hostCard = isBattleTarget ? { cardWidth, cardHeight } : myTerritoryCard;
         if (gameCardIsWeapon(card) && hostZoneRect) {
           const myHostRaw = isBattleTarget ? myCards['battle'] ?? [] : myCards['territory'] ?? [];
           const myHostCards = myHostRaw.map((c) => {
@@ -4949,8 +4994,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           const hitWarrior = hitTestWarrior(
             center.x,
             center.y,
-            cardWidth,
-            cardHeight,
+            hostCard.cardWidth,
+            hostCard.cardHeight,
             warriorCandidates,
             card.instanceId,
           );
@@ -4974,8 +5019,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           const hitNonWarrior = hitTestWarrior(
             center.x,
             center.y,
-            cardWidth,
-            cardHeight,
+            hostCard.cardWidth,
+            hostCard.cardHeight,
             nonWarriorCharacters,
             card.instanceId,
           );
@@ -5124,7 +5169,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           : isOpponentTarget
           ? 'opponent'
           : 'my';
-      const clampOpts = isFreeFormZone(targetZone) ? { cardWidth, cardHeight } : undefined;
+      // A territory drop clamps against the size that territory draws its
+      // cards at, so a card set down at the bottom edge stays where it landed.
+      const clampOpts =
+        targetZone === 'territory'
+          ? (isOpponentTarget ? oppTerritoryCard : myTerritoryCard)
+          : isFreeFormZone(targetZone)
+          ? { cardWidth, cardHeight }
+          : undefined;
       const toDb = (px: number, py: number) => toDbPos(px, py, zoneRect!, targetOwner, clampOpts);
 
       // Battle drops: when the band is closed, opening must be atomic with the
@@ -5592,6 +5644,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       updateCardPosition,
       cardWidth,
       cardHeight,
+      myTerritoryCard,
+      oppTerritoryCard,
       handCardWidth,
       handCardHeight,
       selectedIds,
@@ -6878,14 +6932,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           'my',
         );
         accessories.forEach((w, i) => {
-          const { dx, dy } = computeEquipOffset(cardWidth, cardHeight, i);
+          const { dx, dy } = computeEquipOffset(myTerritoryCard.cardWidth, myTerritoryCard.cardHeight, i);
           const x = hostX + dx;
           const y = hostY + dy;
           const seam =
             i === 0
               ? { x: hostX, y: hostY }
               : (() => {
-                  const { dx: adx, dy: ady } = computeEquipOffset(cardWidth, cardHeight, i - 1);
+                  const { dx: adx, dy: ady } = computeEquipOffset(myTerritoryCard.cardWidth, myTerritoryCard.cardHeight, i - 1);
                   return { x: hostX + adx, y: hostY + ady };
                 })();
           result.set(String(w.id), { x, y, seamX: seam.x, seamY: seam.y });
@@ -6899,7 +6953,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     }
 
     return result;
-  }, [myCards, myZones, cardWidth, cardHeight, myLobLayout]);
+  }, [myCards, myZones, myTerritoryCard, myLobLayout]);
 
   // Opponent accessory offsets are mirror-flipped (opponent zones render
   // rotated 180° from the local player's perspective). Seams aren't tracked
@@ -6928,7 +6982,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           'opponent',
         );
         accessories.forEach((w, i) => {
-          const { dx, dy } = computeEquipOffset(cardWidth, cardHeight, i);
+          const { dx, dy } = computeEquipOffset(oppTerritoryCard.cardWidth, oppTerritoryCard.cardHeight, i);
           // Rotation=180 anchors cards at their bottom-right; flipping the offset
           // sign places accessories visually up-and-left from the opponent's perspective.
           result.set(String(w.id), { x: hostX - dx, y: hostY - dy });
@@ -6942,7 +6996,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     }
 
     return result;
-  }, [opponentCards, opponentZones, cardWidth, cardHeight, opponentLobLayout]);
+  }, [opponentCards, opponentZones, oppTerritoryCard, opponentLobLayout]);
 
   // ---- Derive battle-band weapon offsets (same math as territory, anchored
   // to the band rect instead) ----
@@ -7049,7 +7103,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           x = myTerrZone.x + 20;
           y = myTerrZone.y + 24;
         }
-        y = Math.min(y, myTerrZone.y + myTerrZone.height - cardHeight);
+        y = Math.min(y, myTerrZone.y + myTerrZone.height - myTerritoryCard.cardHeight);
         m.set(String(card.id), { x, y, rotation: 0 });
       }
     }
@@ -7069,12 +7123,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           oppTerrZone,
           'opponent',
         );
-        const y = Math.max(rawY, oppTerrZone.y + cardHeight);
+        const y = Math.max(rawY, oppTerrZone.y + oppTerritoryCard.cardHeight);
         m.set(String(card.id), { x: rawX, y, rotation: 180 });
       }
     }
     return m;
-  }, [myCards, opponentCards, myZones, opponentZones, cardHeight, myDerivedWeaponPositions, opponentDerivedWeaponPositions]);
+  }, [myCards, opponentCards, myZones, opponentZones, myTerritoryCard, oppTerritoryCard, myDerivedWeaponPositions, opponentDerivedWeaponPositions]);
   useHandLayoutTween(territorySlots, cardNodeRefs);
 
   const battleSlots = useMemo(() => {
@@ -7605,8 +7659,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           instanceId: String(card.id),
           x,
           y,
-          width: cardWidth,
-          height: cardHeight,
+          width: myTerritoryCard.cardWidth,
+          height: myTerritoryCard.cardHeight,
           rotation: 0,
           owner: 'my',
         });
@@ -7627,10 +7681,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         // Rotation=180 means anchor is bottom-right corner; bounding box is (anchor-w, anchor-h) to (anchor)
         bounds.push({
           instanceId: String(card.id),
-          x: anchorX - cardWidth,
-          y: anchorY - cardHeight,
-          width: cardWidth,
-          height: cardHeight,
+          x: anchorX - oppTerritoryCard.cardWidth,
+          y: anchorY - oppTerritoryCard.cardHeight,
+          width: oppTerritoryCard.cardWidth,
+          height: oppTerritoryCard.cardHeight,
           rotation: 180,
           owner: 'opponent',
         });
@@ -7811,7 +7865,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     }
 
     return bounds;
-  }, [mpLayout, myHandRect, myZones, myCards, opponentZones, opponentCards, cardWidth, cardHeight, handCardWidth, handCardHeight, lobCard, isSpreadHand, viewerKind, myDerivedWeaponPositions, opponentDerivedWeaponPositions, normalizedFormat, sharedCards, sharedLobLayout, handToolbarReserve]);
+  }, [mpLayout, myHandRect, myZones, myCards, opponentZones, opponentCards, cardWidth, cardHeight, myTerritoryCard, oppTerritoryCard, handCardWidth, handCardHeight, lobCard, isSpreadHand, viewerKind, myDerivedWeaponPositions, opponentDerivedWeaponPositions, normalizedFormat, sharedCards, sharedLobLayout, handToolbarReserve]);
 
   // ---- Stage mouse handlers for marquee selection ----
   const handleStageMouseDown = useCallback(
@@ -8748,7 +8802,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               // Render-time bottom clamp (spec §2): battle mode compresses the
               // territories, so positions write-clamped against the taller idle
               // zone can otherwise park a card's bottom outside the clip rect.
-              if (myZone) y = Math.min(y, myZone.y + myZone.height - cardHeight);
+              if (myZone) y = Math.min(y, myZone.y + myZone.height - myTerritoryCard.cardHeight);
               return (
                 <GameCardNode
                   key={String(card.id)}
@@ -8757,8 +8811,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                   x={x}
                   y={y}
                   rotation={0}
-                  cardWidth={cardWidth}
-                  cardHeight={cardHeight}
+                  cardWidth={myTerritoryCard.cardWidth}
+                  cardHeight={myTerritoryCard.cardHeight}
                   image={getCardImage(card)}
                   {...(getTargetingProps(gameCard) ?? {})}
                   isSelected={isSelected(String(card.id))}
@@ -8831,7 +8885,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               // Mirrored render-time clamp (spec §2): the rot-180 anchor is the
               // visual bottom-right — keep the anchor at least a card-height
               // below the zone top so the VISUAL card stays inside.
-              y = Math.max(y, oppZone.y + cardHeight);
+              y = Math.max(y, oppZone.y + oppTerritoryCard.cardHeight);
               return (
                 <GameCardNode
                   key={String(card.id)}
@@ -8840,8 +8894,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                   x={x}
                   y={y}
                   rotation={180}
-                  cardWidth={cardWidth}
-                  cardHeight={cardHeight}
+                  cardWidth={oppTerritoryCard.cardWidth}
+                  cardHeight={oppTerritoryCard.cardHeight}
                   image={getCardImage(card)}
                   {...(getTargetingProps(gameCard) ?? {})}
                   isSelected={isSelected(String(card.id))}
