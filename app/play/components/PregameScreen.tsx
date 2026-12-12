@@ -290,28 +290,28 @@ export function GameCodeHeader({ code, inviteUrl }: { code: string; inviteUrl?: 
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // One button for code + caption, so the code sits dead centre (no icon
-  // beside it pushing it left).
+  // The code still copies on click; the green button below it is the obvious
+  // way to do it. The icon sits in the button, not beside the code, so the
+  // code stays dead centre.
   return (
     <div className="mb-5">
       <p className="text-[10px] uppercase tracking-[0.2em] text-amber-200/50 font-cinzel">Game Code</p>
       <button
         onClick={copyInviteLink}
         title="Copy invite link"
-        className="group mx-auto mt-1 flex flex-col items-center"
+        className="group mx-auto mt-1 block"
       >
         {/* pl balances tracking-wider's trailing space after the last letter */}
         <span className="pl-[0.05em] font-mono text-4xl sm:text-5xl font-bold tracking-wider text-amber-200/90 group-hover:text-amber-200 transition-colors select-none">
           {code}
         </span>
-        <span
-          className={`mt-1.5 inline-flex items-center gap-1.5 text-[11px] transition-colors ${
-            copied ? 'text-green-400' : 'text-amber-200/50 group-hover:text-amber-200/80'
-          }`}
-        >
-          {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-          {copied ? 'Invite link copied' : 'Copy invite link'}
-        </span>
+      </button>
+      <button
+        onClick={copyInviteLink}
+        className="mx-auto mt-3 flex h-9 w-fit items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+      >
+        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+        {copied ? 'Invite link copied' : 'Copy invite link'}
       </button>
     </div>
   );
