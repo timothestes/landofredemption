@@ -229,6 +229,9 @@ export default function CardSearchClient({
 
   const [modalCard, setModalCardRaw] = useState<Card | null>(null);
   const modalOpenedFromDeckRef = useRef(false);
+  // The search side's scroll containers: the pane on phones, the results on desktop.
+  const searchPaneRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLElement>(null);
   // The mobile deck drawer unmounts while the card modal is up; remember its
   // list scroll so reopening it doesn't land back at the top.
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
@@ -1553,12 +1556,21 @@ export default function CardSearchClient({
     setLegalityMode(next.legality);
   }
 
-  // "Show me this set" from a card's set name: start clean with only that set.
+  // "Show me this set" from a card's set name: start clean with only that set,
+  // and bring the results into view from the set's first card: the card may
+  // have been opened deep in the grid, from the expanded deck panel or from the
+  // phone's deck drawer. No URL clear first: updateURL rewrites the URL from
+  // state, and a clear would drop ?deckId=.
   function browseSet(slug: string) {
-    handleResetFilters();
+    clearFilters();
     const next = withSetPicked([], slug, legalityMode);
     setSelectedSets(next.sets);
     setLegalityMode(next.legality);
+    setShowSearch(true);
+    setIsMobileDeckDrawerOpen(false);
+    // Phones scroll the search pane, desktop scrolls the results.
+    searchPaneRef.current?.scrollTo({ top: 0 });
+    resultsRef.current?.scrollTo({ top: 0 });
   }
 
   // Brigade normalization helpers - now imported from utils
@@ -1576,8 +1588,8 @@ export default function CardSearchClient({
     }
   }
 
-  // Reset filters handler
-  function handleResetFilters() {
+  // Clears every filter except the sticky ones, without touching the URL.
+  function clearFilters() {
     setQueries([{text: "", field: "everything", operator: "AND"}]);
     setSelectedIconFilters([]);
     // Keep current legality mode when resetting (don't reset to Limited)
@@ -1617,6 +1629,11 @@ export default function CardSearchClient({
     setGospelNot(false);
     
     setVisibleCount(0); // Don't show any cards after reset
+  }
+
+  // Reset filters handler
+  function handleResetFilters() {
+    clearFilters();
 
     // Clear URL (skip for hosts that disable URL sync, e.g. the Forge)
     if (config.features?.syncFiltersToUrl !== false) {
@@ -1950,6 +1967,9 @@ export default function CardSearchClient({
           onAdjustCollection={collectionAvailable ? adjustCollectionQuantity : null}
           collectionSignedOut={!user}
           onBrowseSet={browseSet}
+          // Closing a card opened from the deck drawer reopens the drawer, over
+          // the set the player just asked for. Forget where it was opened from.
+          beforeBrowseSet={() => { modalOpenedFromDeckRef.current = false; }}
         />
       )}
       
@@ -1957,7 +1977,7 @@ export default function CardSearchClient({
       {/* Left panel: Card search */}
       {showSearch && (
         <div className={cn("flex-1 flex flex-col overflow-hidden min-w-0", !showDeckBuilder && "md:pr-6")}>
-        <div className="bg-background text-foreground transition-colors duration-200 flex-1 flex flex-col overflow-y-auto overflow-x-hidden md:overflow-hidden">
+        <div ref={searchPaneRef} className="bg-background text-foreground transition-colors duration-200 flex-1 flex flex-col overflow-y-auto overflow-x-hidden md:overflow-hidden">
           <div className="p-1.5 md:p-2 flex flex-col items-center md:sticky md:top-0 z-40 bg-background text-foreground border-b border-border shadow-sm">
         <div className="relative w-full px-1 md:px-2 flex flex-col items-center justify-center gap-1.5 md:gap-2">
           <div className="w-full flex flex-col gap-1.5 md:gap-2 text-center">
@@ -2557,7 +2577,7 @@ export default function CardSearchClient({
         </button>
         </div>
       </div>
-      <main className="p-2 pb-16 md:pb-2 md:overflow-auto md:flex-1 bg-background text-foreground transition-colors duration-200" style={{ scrollbarGutter: 'stable' }}>
+      <main ref={resultsRef} className="p-2 pb-16 md:pb-2 md:overflow-auto md:flex-1 bg-background text-foreground transition-colors duration-200" style={{ scrollbarGutter: 'stable' }}>
         {/* Responsive grid for filters. We hide via CSS instead of conditionally unmounting because
             the FilterGrid has ~50 buttons and ~35 images — mount/unmount on every toggle was
             stalling the main thread on mobile and producing a perceptible collapse lag. */}

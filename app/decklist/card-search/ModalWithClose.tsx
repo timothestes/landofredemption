@@ -577,6 +577,7 @@ export default function ModalWithClose({
   onAdjustCollection = null,
   collectionSignedOut = false,
   onBrowseSet,
+  beforeBrowseSet,
 }: {
   modalCard: Card | null;
   setModalCard: (card: Card | null) => void;
@@ -602,6 +603,8 @@ export default function ModalWithClose({
   /** Show this set (a lib/cards/sets.ts slug) in place, from the card's set name.
    *  Omitted → the set name links to the deck builder instead. */
   onBrowseSet?: (slug: string) => void;
+  /** Runs as a set name is tapped, before the card closes. */
+  beforeBrowseSet?: () => void;
 }) {
   const { getPrice, getProductUrl } = useCardPrices();
   // An unreleased Forge card's name stays in this modal: no store link, no rulings
@@ -726,9 +729,10 @@ export default function ModalWithClose({
       };
       window.addEventListener("popstate", go);
       setTimeout(go, 1000);
+      beforeBrowseSet?.();
       closeModal();
     },
-    [onBrowseSet, closeModal, router],
+    [onBrowseSet, beforeBrowseSet, closeModal, router],
   );
 
   // Swipe/carousel state
