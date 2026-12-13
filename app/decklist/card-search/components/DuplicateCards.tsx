@@ -3,7 +3,7 @@
 import React from 'react';
 import type { DuplicateSibling } from '@/lib/duplicateCards';
 import type { Card } from '../utils';
-import { isBannedInFormat, PARAGON_EXCLUDED_SETS, type FormatId } from '@/lib/formats';
+import { isBannedInFormat, isParagonLegal, type FormatId } from '@/lib/formats';
 
 interface DuplicateCardsProps {
   siblings: DuplicateSibling[];
@@ -33,7 +33,7 @@ export function passesLegalityFilter(card: Card, mode: string, format: FormatId)
   if (mode === 'Scrolls') return card.legality !== 'Rotation' && card.legality !== 'Banned';
   if (mode === 'Paragon') {
     if (card.type.toLowerCase().includes('lost soul')) return false;
-    return !PARAGON_EXCLUDED_SETS.has(card.officialSet);
+    return isParagonLegal(card);
   }
   return false;
 }

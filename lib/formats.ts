@@ -220,3 +220,43 @@ export const PARAGON_EXCLUDED_SETS: ReadonlySet<string> = new Set([
   'Warriors',
   'Women',
 ]);
+
+// Promos that are Paragon legal even though the Promo set is excluded above.
+// Exact CardData.name values; a test checks each one is a real card.
+// Two differ from the names the request used: the catalog dates Roaring Lion
+// 2025 (the community card list says 2026), and stores Might of Angels without
+// its year, under its own "Promo2026" set. Son of God [Knock] [2026 - Seasonal]
+// is legal too but not in the catalog yet: add it here when it is.
+export const PARAGON_LEGAL_PROMOS: ReadonlySet<string> = new Set([
+  'Saul of Tarsus [2022 - Seasonal]',
+  'Son of God [Tomb] [2022 - Seasonal]',
+  'Dust and Ashes [2023 - Seasonal]',
+  'Malakh the Nameless [2023 - State]',
+  'Magic Charms [2023 - Regional]',
+  'Angel of God [2023 - National]',
+  'Tribute [2023 - Seasonal]',
+  "Solomon's Temple [2024 - Seasonal]",
+  'Ark of the Covenant [2024 - Winner]',
+  'Banner of Love [2024 - State]',
+  'Warrior in Training [2024 - Seasonal]',
+  'Queen Tahpenes [2024 - Seasonal]',
+  'The Darkness [2025 - Seasonal]',
+  'Samson, Son of Manoah [2025 - State]',
+  'David the Unifier [2025 - Seasonal]',
+  'Redemption [2025 - National]',
+  'First Animals [2025 - Local]',
+  'Baruch the Scribe [2025 - Local]',
+  'Tribute to Assyria [2025 - District]',
+  'Jaddua, Son of Jonathan [2025 - Seasonal]',
+  'Roaring Lion [2025 - Seasonal]',
+  'Peter, the Believer [2026 - Seasonal]',
+  'Bound to the Law [2026 - State]',
+  'I Am Grace [2026 - Regional]',
+  'Ruth, the Retainer [2026 - National]',
+  'Might of Angels',
+]);
+
+/** Is this card in the Paragon card pool? Lost Souls are a separate rule. */
+export function isParagonLegal(card: { name: string; officialSet: string }): boolean {
+  return !PARAGON_EXCLUDED_SETS.has(card.officialSet) || PARAGON_LEGAL_PROMOS.has(card.name);
+}

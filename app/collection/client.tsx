@@ -16,7 +16,7 @@ import { useTradeListState } from "./hooks/useTradeListState";
 import { useTradeLogState } from "./hooks/useTradeLogState";
 import { useShowPrices } from "../../hooks/useShowPrices";
 import { compareCardsDefault } from "@/lib/cards/defaultSort";
-import { PARAGON_EXCLUDED_SETS } from "@/lib/formats";
+import { isParagonLegal } from "@/lib/formats";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 const BATCH_SIZE = 60;
@@ -42,7 +42,7 @@ function matchesFormat(card: Card, mode: FormatMode): boolean {
   if (mode === "Scrolls") return card.legality !== "Rotation" && card.legality !== "Banned";
   if (mode === "Paragon") {
     if (card.type.toLowerCase().includes("lost soul")) return false;
-    return !PARAGON_EXCLUDED_SETS.has(card.officialSet);
+    return isParagonLegal(card);
   }
   return false;
 }
