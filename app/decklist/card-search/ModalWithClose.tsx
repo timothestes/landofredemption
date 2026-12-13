@@ -1,4 +1,6 @@
 import React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { openYTGSearchPage } from "./ytgUtils";
 import { CardThumb } from "./components/CardThumb";
@@ -12,6 +14,7 @@ import { createRuling, updateRuling, deleteRuling } from "../../admin/rulings/ac
 import { DuplicateCards, DuplicateCardsMobile } from "./components/DuplicateCards";
 import { isForgeCard } from "@/app/forge/lib/deckAdapter";
 import type { FormatId } from "@/lib/formats";
+import { setBrowseHref, setForOfficialSet } from "@/lib/cards/sets";
 import type { Card } from "./utils";
 import type { DeckZone } from "./types/deck";
 
@@ -501,6 +504,41 @@ function Attribute({ label, value }: { label: string; value: string | boolean })
   return <p className="text-sm text-foreground"><strong>{label}:</strong> {displayValue}</p>;
 }
 
+/**
+ * A card's set name. When it is one of the sets on /sets it links to that set
+ * in the deck builder; a plain click goes through `onOpen`, which closes the
+ * card first. Ctrl/Cmd/middle-click still opens a new tab. Plain text for
+ * anything else (a Forge set, say).
+ */
+function SetNameLink({
+  officialSet,
+  onOpen,
+  className,
+}: {
+  officialSet: string;
+  onOpen: (slug: string) => void;
+  className?: string;
+}) {
+  const set = setForOfficialSet(officialSet);
+  if (!set) return <span className={className}>{officialSet}</span>;
+  return (
+    <Link
+      href={setBrowseHref(set.slug)}
+      // The deck builder route bundles the whole card catalog.
+      prefetch={false}
+      title={`See every card in ${set.name}`}
+      className={`${className ?? ""} underline decoration-dotted underline-offset-2 transition-colors hover:text-primary`}
+      onClick={(e) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        onOpen(set.slug);
+      }}
+    >
+      {officialSet}
+    </Link>
+  );
+}
+
 function prettifyFieldName(key: string): string {
   const map: Record<string, string> = {
     name: "Name",
@@ -538,6 +576,7 @@ export default function ModalWithClose({
   collectionQuantities = null,
   onAdjustCollection = null,
   collectionSignedOut = false,
+  onBrowseSet,
 }: {
   modalCard: Card | null;
   setModalCard: (card: Card | null) => void;
@@ -560,6 +599,9 @@ export default function ModalWithClose({
   onAdjustCollection?: ((card: Card, delta: number) => void) | null;
   /** True when there is definitely no signed-in user — shows a sign-in hint instead of the stepper. */
   collectionSignedOut?: boolean;
+  /** Show this set (a lib/cards/sets.ts slug) in place, from the card's set name.
+   *  Omitted → the set name links to the deck builder instead. */
+  onBrowseSet?: (slug: string) => void;
 }) {
   const { getPrice, getProductUrl } = useCardPrices();
   // An unreleased Forge card's name stays in this modal: no store link, no rulings
@@ -664,6 +706,30 @@ export default function ModalWithClose({
       setModalCard(null);
     }, 200);
   }, [setModalCard]);
+
+  // A set name tapped in the card closes it, then opens that set: in place in
+  // the builder (onBrowseSet), by navigating anywhere else. Closing pops the
+  // history entry the card pushed (above), so both wait for that pop, with a
+  // timer in case it never comes. Going first loses either way: the builder's
+  // URL write lands in the entry the pop discards, and a navigation is undone
+  // outright by the pop.
+  const router = useRouter();
+  const openSet = React.useCallback(
+    (slug: string) => {
+      let done = false;
+      const go = () => {
+        if (done) return;
+        done = true;
+        window.removeEventListener("popstate", go);
+        if (onBrowseSet) onBrowseSet(slug);
+        else router.push(setBrowseHref(slug));
+      };
+      window.addEventListener("popstate", go);
+      setTimeout(go, 1000);
+      closeModal();
+    },
+    [onBrowseSet, closeModal, router],
+  );
 
   // Swipe/carousel state
   const touchStartRef = React.useRef<{ x: number; y: number; time: number } | null>(null);
@@ -886,7 +952,11 @@ export default function ModalWithClose({
                 <span className="text-[10px] text-muted-foreground flex-shrink-0">{currentIndex + 1} of {visibleCards.length}</span>
               )}
               {modalCard.officialSet && (
-                <span className="text-[10px] text-muted-foreground truncate">{modalCard.officialSet}</span>
+                <SetNameLink
+                  officialSet={modalCard.officialSet}
+                  onOpen={openSet}
+                  className="text-[10px] text-muted-foreground truncate"
+                />
               )}
               {(() => {
                 const cardKey = `${modalCard.name}|${modalCard.set}|${modalCard.imgFile}`;
@@ -1357,9 +1427,16 @@ export default function ModalWithClose({
                     if (key === 'isGospel') return modalCard.isGospel === true;
                     return key !== "dataLine" && key !== "imgFile";
                 })
-                .map(([key, value]) => (
-                  <Attribute key={key} label={prettifyFieldName(key)} value={value as string} />
-                ))}
+                .map(([key, value]) =>
+                  key === "officialSet" && value ? (
+                    <p key={key} className="text-sm text-foreground">
+                      <strong>{prettifyFieldName(key)}:</strong>{" "}
+                      <SetNameLink officialSet={value as string} onOpen={openSet} />
+                    </p>
+                  ) : (
+                    <Attribute key={key} label={prettifyFieldName(key)} value={value as string} />
+                  ),
+                )}
               </div>
               {/* Collection — signed out: quiet hint so the feature is discoverable */}
               {collectionSignedOut && (

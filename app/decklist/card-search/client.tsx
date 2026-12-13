@@ -1949,6 +1949,7 @@ export default function CardSearchClient({
           collectionQuantities={collectionAvailable ? collectionQuantities : null}
           onAdjustCollection={collectionAvailable ? adjustCollectionQuantity : null}
           collectionSignedOut={!user}
+          onBrowseSet={browseSet}
         />
       )}
       
