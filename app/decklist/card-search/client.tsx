@@ -31,7 +31,7 @@ import { useCanScan } from "../../collection/hooks/useCanScan";
 import { ownedCardNames } from "./utils/collectionCheck";
 import { cycleOwnedMode, parseOwnedMode, ownedModeParam, OWNED_MODE_LABELS, type OwnedFilterMode } from "./ownedFilter";
 import { parseDeckText, generateDeckText, downloadDeckAsFile, downloadDeckAsFileBySet, copyDeckToClipboard } from "./utils/deckImportExport";
-import { continueHint, droppedHeading, importedCardCount, importNotice, nextImportStep } from "./utils/importOutcome";
+import { continueHint, droppedHeading, importedCardCount, importedDeckName, importNotice, importReplaceNote, nextImportStep } from "./utils/importOutcome";
 import { createClient } from "../../../utils/supabase/client";
 import { getUserSafe } from "../../../utils/supabase/getUserSafe";
 import type { User } from "@supabase/supabase-js";
@@ -1695,11 +1695,9 @@ export default function CardSearchClient({
     const dropped = result.errors.length;
     setImportErrors([]);
 
-    // Filename (from .txt upload) wins over the existing deck name; fall back to parser default
-    const importedName = importFilename || deck.name || result.deck.name;
     const importedDeck = {
       ...result.deck,
-      name: importedName,
+      name: importedDeckName({ filename: importFilename, openDeck: deck, parsedName: result.deck.name }),
     };
 
     loadDeck(importedDeck);
@@ -3221,6 +3219,10 @@ export default function CardSearchClient({
             <h3 className="text-xl font-semibold mb-4 text-foreground">
               Import Deck
             </h3>
+            {(() => {
+              const note = importReplaceNote({ openDeck: deck, signedIn: !!user });
+              return note && <p className="text-sm font-medium text-foreground mb-3">{note}</p>;
+            })()}
             <div className="text-sm text-muted-foreground mb-4 space-y-2">
               <p>
                 <strong>From Lackey CCG:</strong> Click the "Copy" button in your deck editor, then paste here.

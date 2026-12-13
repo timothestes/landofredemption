@@ -13,8 +13,41 @@ export function nextImportStep(result: Pick<ImportResult, "deck" | "errors">, ac
   return "import";
 }
 
-export function importedCardCount(deck: Deck | null): number {
+export function importedCardCount(deck: Pick<Deck, "cards"> | null): number {
   return (deck?.cards ?? []).reduce((total, deckCard) => total + deckCard.quantity, 0);
+}
+
+/**
+ * The imported deck's name. An uploaded file's name wins. Over a saved deck the
+ * import becomes a new deck, so it must not take that deck's name, or My Decks
+ * lists two decks with one name. Over an unsaved deck it keeps the name the
+ * player gave it.
+ */
+export function importedDeckName({ filename, openDeck, parsedName }: {
+  filename: string | null;
+  openDeck: Pick<Deck, "id" | "name">;
+  parsedName: string;
+}): string {
+  if (filename) return filename;
+  if (openDeck.id) return parsedName;
+  return openDeck.name || parsedName;
+}
+
+/**
+ * The line in the Import dialog that says what happens to the open deck, or
+ * null when it is empty. A saved deck stays in My Decks as last saved and the
+ * import opens as a new deck; anything else is replaced.
+ */
+export function importReplaceNote({ openDeck, signedIn }: {
+  openDeck: Pick<Deck, "id" | "name" | "cards">;
+  signedIn: boolean;
+}): string | null {
+  const count = importedCardCount(openDeck);
+  if (count === 0) return null;
+  if (signedIn && openDeck.id) {
+    return `This imports as a new deck. ${openDeck.name} stays in My Decks as it was last saved.`;
+  }
+  return `This replaces the ${count} card${count === 1 ? "" : "s"} in ${openDeck.name}.`;
 }
 
 function lineCount(n: number): string {

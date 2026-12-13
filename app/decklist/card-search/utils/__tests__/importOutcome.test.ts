@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Card } from "../../utils";
 import { parseDeckText } from "../deckImportExport";
-import { continueHint, droppedHeading, importedCardCount, importNotice, nextImportStep } from "../importOutcome";
+import {
+  continueHint,
+  droppedHeading,
+  importedCardCount,
+  importedDeckName,
+  importNotice,
+  importReplaceNote,
+  nextImportStep,
+} from "../importOutcome";
 
 const card = (name: string, set: string): Card =>
   ({ dataLine: `${name}|${set}|img`, name, set, imgFile: "img", officialSet: set, type: "Hero" } as Card);
@@ -111,5 +119,41 @@ describe("modal copy", () => {
     );
     expect(continueHint(47, false)).toBe("Correct the list and import again, or import the other 47 cards without these lines.");
     expect(continueHint(1, false)).toContain("the other card without");
+  });
+});
+
+describe("importedDeckName", () => {
+  it("uses an uploaded file's name first", () => {
+    expect(importedDeckName({ filename: "Angels", openDeck: { id: "d1", name: "Saved" }, parsedName: "Imported Deck" })).toBe("Angels");
+    expect(importedDeckName({ filename: "Angels", openDeck: { name: "Draft" }, parsedName: "Imported Deck" })).toBe("Angels");
+  });
+
+  it("never takes a saved deck's name, so My Decks does not list two decks with one name", () => {
+    expect(importedDeckName({ filename: null, openDeck: { id: "d1", name: "My Angels" }, parsedName: "Imported Deck" })).toBe("Imported Deck");
+  });
+
+  it("keeps the name of an unsaved deck", () => {
+    expect(importedDeckName({ filename: null, openDeck: { name: "My Angels" }, parsedName: "Imported Deck" })).toBe("My Angels");
+    expect(importedDeckName({ filename: null, openDeck: { name: "" }, parsedName: "Imported Deck" })).toBe("Imported Deck");
+  });
+});
+
+describe("importReplaceNote", () => {
+  const cards = parseDeckText("3\tInvented Hero\n1\tInvented Twin", pool).deck!.cards;
+
+  it("says nothing over an empty deck", () => {
+    expect(importReplaceNote({ openDeck: { name: "Untitled Deck", cards: [] }, signedIn: true })).toBeNull();
+  });
+
+  it("says the cards are replaced when the open deck is not in My Decks", () => {
+    expect(importReplaceNote({ openDeck: { name: "My Angels", cards }, signedIn: false })).toBe("This replaces the 4 cards in My Angels.");
+    expect(importReplaceNote({ openDeck: { name: "My Angels", cards }, signedIn: true })).toBe("This replaces the 4 cards in My Angels.");
+    expect(importReplaceNote({ openDeck: { name: "One", cards: cards.slice(1) }, signedIn: false })).toBe("This replaces the 1 card in One.");
+  });
+
+  it("says a saved deck stays in My Decks when signed in", () => {
+    expect(importReplaceNote({ openDeck: { id: "d1", name: "My Angels", cards }, signedIn: true })).toBe(
+      "This imports as a new deck. My Angels stays in My Decks as it was last saved.",
+    );
   });
 });
