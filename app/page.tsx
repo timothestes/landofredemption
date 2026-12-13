@@ -113,7 +113,7 @@ export default async function Index(props: {
                 Learn to play
               </Link>
               <Link
-                href="/decklist/card-search?new=true"
+                href="/decklist/card-search"
                 prefetch={false}
                 className="inline-flex min-h-11 items-center rounded-md border border-border px-5 text-sm font-semibold text-foreground transition-colors hover:bg-muted/40"
               >

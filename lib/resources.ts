@@ -229,7 +229,7 @@ export const RESOURCE_SECTIONS: ResourceSection[] = [
 /** Site tools worth pointing a first-time visitor at, shown at the foot of /resources. */
 export const RESOURCE_APP_TOOLS: { href: string; label: string; description: string; prefetch?: false }[] = [
   {
-    href: "/decklist/card-search?new=true",
+    href: "/decklist/card-search",
     label: "Deck Builder",
     description: "Search every card and build a legal deck.",
     prefetch: false,

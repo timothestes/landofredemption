@@ -23,7 +23,7 @@ export const COLUMNS: { heading: string; links: FooterLink[] }[] = [
   {
     heading: "Build",
     links: [
-      { label: "Deck Builder", href: "/decklist/card-search?new=true", prefetch: false },
+      { label: "Deck Builder", href: "/decklist/card-search", prefetch: false },
       { label: "Community decks", href: "/decklist/community" },
       { label: "Tier list", href: "/decklist/card-search/tier-list", prefetch: false },
     ],
