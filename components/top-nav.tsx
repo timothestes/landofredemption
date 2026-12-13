@@ -2,11 +2,11 @@
 
 import { useState, useEffect } from "react";
 import type { IconType } from "react-icons";
-import { HiMenu, HiDocumentText, HiUserAdd, HiShieldCheck, HiGlobeAlt, HiSparkles, HiCalendar, HiCollection, HiChartBar, HiKey, HiClipboardList, HiShoppingCart, HiPencilAlt, HiNewspaper, HiViewList, HiAcademicCap } from "react-icons/hi";
+import { HiMenu, HiDocumentText, HiUserAdd, HiShieldCheck, HiGlobeAlt, HiSparkles, HiCalendar, HiCollection, HiChartBar, HiKey, HiClipboardList, HiShoppingCart, HiPencilAlt, HiNewspaper, HiViewList, HiViewGrid, HiAcademicCap } from "react-icons/hi";
 import { GiCrossedSwords, GiAnvil } from "react-icons/gi";
 import { IoClose } from "react-icons/io5";
 import { FaTrophy, FaBookOpen } from "react-icons/fa6";
-import { TbCardsFilled, TbListNumbers, TbSearch } from "react-icons/tb";
+import { TbCardsFilled, TbSearch } from "react-icons/tb";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -54,8 +54,7 @@ export const deckLinks: NavLink[] = [
   { href: "/decklist/community", label: "Community Decks", icon: HiGlobeAlt },
   { href: "/decklist/my-decks", label: "My Decks", icon: TbCardsFilled, authRequired: true },
   { href: "/collection", label: "My Collection", icon: HiCollection, authRequired: true },
-  { href: "/decklist/generate", label: "Deck Check PDF", icon: TbCardsFilled },
-  { href: "/decklist/card-search/tier-list", label: "Tier List Maker", icon: TbListNumbers, prefetch: false },
+  { href: "/sets", label: "Card Sets", icon: HiViewGrid },
 ];
 
 // hideGameLinks: a playtester's Forge pages have their own Play, Decks and Deckbuilder right below

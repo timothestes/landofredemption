@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { createAnonClient } from "@/utils/supabase/anon";
 import { resolveLegacyWpParams } from "@/lib/wp/legacyParams";
-import { cn } from "@/lib/utils";
 import TopNav from "@/components/top-nav";
 import SiteFooter from "@/components/site-footer";
 import { loadPublishedPosts } from "@/app/articles/lib/queries";
@@ -16,6 +15,7 @@ export const metadata: Metadata = {
 
 const LINKS = [
   { href: "/decklist", title: "Deck Builder", desc: "Build, validate, and share Redemption decks." },
+  { href: "/sets", title: "Card Sets", desc: "Browse every set, newest first." },
   { href: "/tournaments", title: "Tournaments", desc: "Events, standings, and live pairings." },
   { href: "/play", title: "Play Online", desc: "Play Redemption in your browser." },
   { href: "/rulings", title: "Rulings", desc: "Search official card rulings." },
@@ -130,20 +130,17 @@ export default async function Index(props: {
         </div>
       </section>
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-8">
-        {/* Section index, newspaper-style: hairlines instead of five identical boxes. */}
+        {/* Section index, newspaper-style: hairlines instead of six identical boxes.
+            Six items: three rows of two on phones, two of three on tablets, one row from lg. */}
         <nav
           aria-label="Site sections"
-          className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-5 sm:gap-x-0 sm:divide-x sm:divide-border/60"
+          className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6 lg:gap-x-0 lg:divide-x lg:divide-border/60"
         >
-          {LINKS.map((l, i) => (
+          {LINKS.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className={cn(
-                "group min-w-0 sm:px-5 sm:first:pl-0 sm:last:pr-0",
-                // Five items in two columns would orphan the last one.
-                i === LINKS.length - 1 && "col-span-2 sm:col-span-1",
-              )}
+              className="group min-w-0 lg:px-5 lg:first:pl-0 lg:last:pr-0"
             >
               <div className="font-semibold transition-colors group-hover:text-primary">{l.title}</div>
               <p className="mt-1 text-sm text-muted-foreground">{l.desc}</p>
