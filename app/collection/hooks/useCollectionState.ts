@@ -6,8 +6,11 @@ import {
   bulkImportCollectionAction,
   clearCollectionAction,
   loadCollectionAction,
+  markCardsOwnedAction,
   setCollectionCardQuantityAction,
+  undoMarkOwnedAction,
   type CollectionCardRow,
+  type MarkedOwnedRow,
 } from "../actions";
 
 export function cardFullKey(card: Pick<Card, "name" | "set" | "imgFile">): string {
@@ -162,6 +165,43 @@ export function useCollectionState({ enabled = true }: { enabled?: boolean } = {
     [reload]
   );
 
+  // Bulk "mark as owned" is one server call, not a setQuantity per card. The
+  // map is patched from what the server actually created rather than
+  // reloaded, so a per-card edit still waiting to save isn't overwritten.
+  const markOwned = useCallback(async (cards: Card[]) => {
+    const result = await markCardsOwnedAction(cards.map(cardFullKey));
+    if (result.added.length) {
+      setQuantities((prev) => {
+        const next = new Map(prev);
+        for (const { key } of result.added) if (!next.has(key)) next.set(key, 1);
+        return next;
+      });
+    }
+    if (!result.success) setSyncError(result.error || "Failed to add cards");
+    return result;
+  }, []);
+
+  // Undo skips any card changed since the bulk add (no longer 1, or a save
+  // pending); the server re-checks quantity = 1 before deleting.
+  const undoMarkOwned = useCallback(
+    async (added: MarkedOwnedRow[]) => {
+      const ids = added
+        .filter(({ key }) => quantities.get(key) === 1 && !latestQtyRef.current.has(key))
+        .map(({ id }) => id);
+      const result = await undoMarkOwnedAction(ids);
+      if (result.removed.length) {
+        setQuantities((prev) => {
+          const next = new Map(prev);
+          for (const key of result.removed) next.delete(key);
+          return next;
+        });
+      }
+      if (!result.success) setSyncError(result.error || "Failed to undo");
+      return result;
+    },
+    [quantities]
+  );
+
   const clearCollection = useCallback(async () => {
     const result = await clearCollectionAction();
     if (result.success) {
@@ -181,6 +221,8 @@ export function useCollectionState({ enabled = true }: { enabled?: boolean } = {
     setQuantity,
     adjustQuantity,
     importRows,
+    markOwned,
+    undoMarkOwned,
     clearCollection,
     reload,
   };
