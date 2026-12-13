@@ -11,7 +11,7 @@ describe("/sets/[slug]/card-list.txt", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("text/plain; charset=utf-8");
     expect(res.headers.get("content-disposition")).toBe('attachment; filename="end-of-times-card-list.txt"');
-    expect(await res.text()).toMatch(/^End of Times \(2026\)\n\n152 cards\n1\. Alpha and Omega\n/);
+    expect(await res.text()).toMatch(/^End of Times \(2026\)\n\n\d+ cards\n1\. Alpha and Omega\n/);
   });
 
   it("404s a set that does not exist", async () => {

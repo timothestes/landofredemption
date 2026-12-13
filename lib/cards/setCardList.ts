@@ -20,7 +20,7 @@ export function setCardList(set: CardSet): string {
     const cards = sortCardsDefault(CARDS.filter((c) => c.officialSet === officialSet));
     const names = shortNames(cards);
     const lines = cards.map((c, i) => `${c.number || i + 1}. ${names[i]}`);
-    const count = `${cards.length} cards`;
+    const count = `${cards.length} ${cards.length === 1 ? "card" : "cards"}`;
     const heading = set.officialSets.length === 1 ? count : `${officialSet} — ${count}`;
     return [heading, ...lines].join("\n");
   });
