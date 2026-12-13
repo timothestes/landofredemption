@@ -25,7 +25,7 @@ const isDeckBuilder = (href: string) => href.startsWith("/decklist/card-search")
 describe("deck builder links do not prefetch", () => {
   it("top nav", () => {
     const builder = [...navLinks, ...tournamentLinks, ...deckLinks].filter((l) => isDeckBuilder(l.href));
-    expect(builder.map((l) => l.label)).toEqual(["Deck Builder", "Tier List Maker"]);
+    expect(builder.map((l) => l.label)).toEqual(["Deck Builder"]);
     for (const link of builder) expect(link.prefetch).toBe(false);
   });
 
@@ -41,6 +41,15 @@ describe("deck builder links do not prefetch", () => {
     );
     expect(builder.map((l) => l.label)).toEqual(["Tier List Maker", "Deck Builder"]);
     for (const link of builder) expect(link.prefetch).toBe(false);
+  });
+});
+
+// Deck Check PDF and Tier List Maker live in Resources → Deck Tools; the
+// Decks menu makes room for Card Sets.
+describe("the Decks menu", () => {
+  it("lists Card Sets and leaves the deck tools to Resources", () => {
+    expect(deckLinks.map((l) => l.label)).toEqual(["Community Decks", "My Decks", "My Collection", "Card Sets"]);
+    expect(deckLinks.find((l) => l.label === "Card Sets")?.href).toBe("/sets");
   });
 });
 
