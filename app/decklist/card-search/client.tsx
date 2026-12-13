@@ -31,7 +31,7 @@ import { useCardImageUrl } from "./hooks/useCardImageUrl";
 import { useCollectionState } from "../../collection/hooks/useCollectionState";
 import { useCanScan } from "../../collection/hooks/useCanScan";
 import { ownedCardNames } from "./utils/collectionCheck";
-import { cycleOwnedMode, parseOwnedMode, ownedModeParam, OWNED_MODE_LABELS, type OwnedFilterMode } from "./ownedFilter";
+import { toggledOwnedMode, parseOwnedMode, ownedModeParam, OWNED_MODE_LABELS, type OwnedFilterMode } from "./ownedFilter";
 import { parseDeckText, generateDeckText, downloadDeckAsFile, downloadDeckAsFileBySet, copyDeckToClipboard } from "./utils/deckImportExport";
 import { continueHint, droppedHeading, importedCardCount, importNotice, nextImportStep } from "./utils/importOutcome";
 import { createClient } from "../../../utils/supabase/client";
@@ -2581,11 +2581,9 @@ export default function CardSearchClient({
             toggleRarityFilter={toggleRarityFilter}
             selectedSets={selectedSets}
             onAddSet={addSet}
-            // /sets opens the public builder, so the Forge doesn't link to it.
-            showAllSetsLink={config.features?.syncFiltersToUrl !== false}
             showOwnedFilter={collectionFilterAvailable}
             ownedMode={ownedMode}
-            onCycleOwnedMode={() => setOwnedMode(cycleOwnedMode)}
+            onToggleOwnedMode={(clicked) => setOwnedMode((current) => toggledOwnedMode(current, clicked))}
             advancedOpen={advancedOpen}
             setAdvancedOpen={setAdvancedOpen}
             selectedTestaments={selectedTestaments}
