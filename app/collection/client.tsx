@@ -292,7 +292,9 @@ export default function CollectionClient({
     ? [...justCards, ...filteredCards.filter((c) => !justSet.has(c)).slice(0, visibleCount)]
     : filteredCards.slice(0, visibleCount);
 
-  // Infinite scroll: load the next batch when the sentinel scrolls into view
+  // Infinite scroll: load the next batch when the sentinel scrolls into view.
+  // showCards is a dependency because leaving the Cards view unmounts the
+  // sentinel; coming back mounts a new node the old observer can't see.
   useEffect(() => {
     const sentinel = sentinelRef.current;
     if (!sentinel || visibleCount >= filteredCards.length) return;
@@ -306,7 +308,7 @@ export default function CollectionClient({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [visibleCount, filteredCards.length]);
+  }, [visibleCount, filteredCards.length, showCards]);
 
   return (
     <div className="w-full max-w-screen-2xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
