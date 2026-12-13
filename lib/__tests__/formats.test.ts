@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeFormat, normalizeTournamentFormat, FORMATS, FORMAT_IDS, isBannedInFormat, PARAGON_EXCLUDED_SETS } from '../formats';
+import { normalizeFormat, normalizeTournamentFormat, FORMATS, FORMAT_IDS, isBannedInFormat, PARAGON_EXCLUDED_SETS, PARAGON_LEGAL_PROMOS, isParagonLegal } from '../formats';
 import { CARDS } from '../cards/lookup';
 import { matchesBanListEntry } from '@/utils/deckcheck/rules';
 
@@ -79,6 +79,23 @@ describe('FORMATS registry', () => {
   it('paragon excluded sets carried over', () => {
     expect(PARAGON_EXCLUDED_SETS.has('Cloud of Witnesses')).toBe(true);
     expect(PARAGON_EXCLUDED_SETS.has('Roots 2')).toBe(false);
+  });
+  it('End of Times is Paragon legal', () => {
+    const eot = CARDS.filter((c) => c.officialSet === 'End of Times');
+    expect(eot.length).toBeGreaterThan(0);
+    expect(eot.every(isParagonLegal)).toBe(true);
+  });
+  // Same lesson as the ban-list guard below: a name that matches no card
+  // allows nothing, silently.
+  it.each([...PARAGON_LEGAL_PROMOS])('Paragon promo %s is a real, legal card', (name) => {
+    const card = CARDS.find((c) => c.name === name);
+    expect(card).toBeDefined();
+    expect(isParagonLegal(card!)).toBe(true);
+  });
+  it('promos not on the list stay out of Paragon', () => {
+    const card = CARDS.find((c) => c.name === 'A Child is Born');
+    expect(card?.officialSet).toBe('Promo');
+    expect(isParagonLegal(card!)).toBe(false);
   });
 });
 

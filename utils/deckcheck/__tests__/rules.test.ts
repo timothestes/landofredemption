@@ -2352,6 +2352,13 @@ describe("pool legality", () => {
     expect(checkPoolLegality(FORMATS.Paragon, [card], []).length).toBe(1);
   });
 
+  it("accepts a listed Paragon promo and rejects an unlisted one", () => {
+    const listed = makeCard({ name: "Ruth, the Retainer [2026 - National]", officialSet: "Promo" });
+    const unlisted = makeCard({ name: "A Child is Born", officialSet: "Promo" });
+    const issues = checkPoolLegality(FORMATS.Paragon, [listed, unlisted], []);
+    expect(issues.map((i) => i.cards)).toEqual([["A Child is Born"]]);
+  });
+
   it("skips card-not-found stubs", () => {
     const stub = makeCard({ name: "Mystery", type: "", legality: "", officialSet: "" });
     expect(checkPoolLegality(FORMATS.Limited, [stub], [])).toEqual([]);

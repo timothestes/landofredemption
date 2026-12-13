@@ -22,7 +22,7 @@ import { hasAbReprint } from "@/lib/cards/lookup";
 import { cardYear } from "@/lib/cards/setYears";
 import { isForgeCard } from "@/app/forge/lib/deckAdapter";
 import { compareCardsDefault, sortCardsDefault } from "@/lib/cards/defaultSort";
-import { isBannedInFormat, normalizeFormat, PARAGON_EXCLUDED_SETS } from "@/lib/formats";
+import { isBannedInFormat, normalizeFormat, isParagonLegal } from "@/lib/formats";
 import { useDeckState } from "./hooks/useDeckState";
 import { useDeckCheck } from "./hooks/useDeckCheck";
 import { useCardImageUrl } from "./hooks/useCardImageUrl";
@@ -1166,7 +1166,7 @@ export default function CardSearchClient({
               return false;
             }
             // Paragon format: exclude non-legal sets (easier to maintain than include list)
-            return !PARAGON_EXCLUDED_SETS.has(c.officialSet);
+            return isParagonLegal(c);
           }
           return false;
         })

@@ -1,5 +1,5 @@
 import { ResolvedCard, DeckCheckIssue, CardGroup } from "./types";
-import { FormatDef, PARAGON_EXCLUDED_SETS, matchesBanListEntry } from "@/lib/formats";
+import { FormatDef, isParagonLegal, matchesBanListEntry } from "@/lib/formats";
 
 // ---------------------------------------------------------------------------
 // Helper predicates
@@ -928,7 +928,7 @@ export function checkPoolLegality(
         message: `"${card.name}" (${card.set}) is not in the ${def.label} card pool.`,
         cards: [card.name],
       });
-    } else if (def.pool === "paragon" && PARAGON_EXCLUDED_SETS.has(card.officialSet)) {
+    } else if (def.pool === "paragon" && !isParagonLegal(card)) {
       issues.push({
         type: "error",
         rule: "pool-legality",
