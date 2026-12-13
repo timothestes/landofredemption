@@ -20,6 +20,7 @@ import { DeckBuilderConfig, PUBLIC_BUILDER_CONFIG, BuilderConfigProvider } from 
 import { readStickyFilters, writeStickyFilters, type AltArtMode } from "./stickyFilters";
 import { hasAbReprint } from "@/lib/cards/lookup";
 import { cardYear } from "@/lib/cards/setYears";
+import { officialSetsFor, parseSetParam, setBySlug, withSetPicked } from "@/lib/cards/sets";
 import { isForgeCard } from "@/app/forge/lib/deckAdapter";
 import { compareCardsDefault, sortCardsDefault } from "@/lib/cards/defaultSort";
 import { isBannedInFormat, normalizeFormat, isParagonLegal } from "@/lib/formats";
@@ -55,6 +56,7 @@ const PILL_STYLES = {
   alignmentEvil: 'bg-rose-500/15 text-rose-300 hover:bg-rose-500/25',
   alignmentNeutral: 'bg-slate-500/20 text-slate-200 hover:bg-slate-500/30',
   rarity: 'bg-violet-500/15 text-violet-300 hover:bg-violet-500/25',
+  set: 'bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25',
   type: 'bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25',
   testament: 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25',
   gospel: 'bg-yellow-500/15 text-yellow-200 hover:bg-yellow-500/25',
@@ -243,6 +245,9 @@ export default function CardSearchClient({
   const [selectedAlignmentFilters, setSelectedAlignmentFilters] = useState<string[]>([]);
   // Rarity filters
   const [selectedRarityFilters, setSelectedRarityFilters] = useState<string[]>([]);
+  // Card sets by slug (lib/cards/sets.ts); a card passes when it is in any of them.
+  const [selectedSets, setSelectedSets] = useState<string[]>([]);
+  const selectedOfficialSets = useMemo(() => officialSetsFor(selectedSets), [selectedSets]);
   // Advanced filters
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [selectedTestaments, setSelectedTestaments] = useState<string[]>([]);
@@ -676,6 +681,7 @@ export default function CardSearchClient({
     }
     if (filters.selectedAlignmentFilters.length > 0) params.set('alignment', filters.selectedAlignmentFilters.join(','));
     if (filters.selectedRarityFilters.length > 0) params.set('rarity', filters.selectedRarityFilters.join(','));
+    if (filters.selectedSets.length > 0) params.set('set', filters.selectedSets.join(','));
     if (filters.selectedTestaments.length > 0) {
       params.set('testaments', filters.selectedTestaments.join(','));
       const negatedTestaments = filters.selectedTestaments.filter((t: string) => filters.testamentNots?.[t]);
@@ -789,6 +795,7 @@ export default function CardSearchClient({
       
       setSelectedAlignmentFilters(searchParams.get('alignment')?.split(',').filter(Boolean) || []);
       setSelectedRarityFilters(searchParams.get('rarity')?.split(',').filter(Boolean) || []);
+      setSelectedSets(parseSetParam(searchParams.get('set')));
       setSelectedTestaments(searchParams.get('testaments')?.split(',').filter(Boolean) || []);
       const testamentNotsParam = searchParams.get('testamentNots');
       if (testamentNotsParam) {
@@ -874,6 +881,7 @@ export default function CardSearchClient({
       selectedIconFilters,
       selectedAlignmentFilters,
       selectedRarityFilters,
+      selectedSets,
       selectedTestaments,
       testamentNots,
       isGospel,
@@ -906,7 +914,7 @@ export default function CardSearchClient({
     updateURL(filters);
   }, [
     queries, legalityMode, iconFilterMode, selectedIconFilters,
-    selectedAlignmentFilters, selectedRarityFilters, selectedTestaments, testamentNots,
+    selectedAlignmentFilters, selectedRarityFilters, selectedSets, selectedTestaments, testamentNots,
     isGospel, gospelNot, strengthFilter,
     strengthOp, toughnessFilter, toughnessOp, yearFilter, yearOp, ownedMode, altArtMode, noFirstPrint,
     nativityOnly, nativityNot, hasStarOnly, hasStarNot, cloudOnly, cloudNot,
@@ -1190,6 +1198,8 @@ export default function CardSearchClient({
           const cardRarityCategory = categorizeRarity(c.rarity, c.officialSet);
           return selectedRarityFilters.includes(cardRarityCategory);
         })
+        // Set filters (OR across selected sets)
+        .filter((c) => selectedSets.length === 0 || selectedOfficialSets.has(c.officialSet))
         .filter((c) => {
           if (selectedIconFilters.length === 0) return true;
           
@@ -1366,7 +1376,7 @@ export default function CardSearchClient({
           const matches = postexilicCards.includes(c.name);
           return postexilicNot ? !matches : matches;
         }),
-    [cards, activeOwnedMode, ownedNames, queries, selectedIconFilters, legalityMode, deck.format, selectedAlignmentFilters, selectedRarityFilters, selectedTestaments, isGospel, altArtMode, noFirstPrint, nativityOnly, hasStarOnly, cloudOnly, angelOnly, demonOnly, danielOnly, postexilicOnly, strengthFilter, strengthOp, toughnessFilter, toughnessOp, yearFilter, yearOp, iconFilterMode, nativityNot, hasStarNot, cloudNot, angelNot, demonNot, danielNot, postexilicNot, testamentNots, gospelNot]
+    [cards, activeOwnedMode, ownedNames, queries, selectedIconFilters, legalityMode, deck.format, selectedAlignmentFilters, selectedRarityFilters, selectedSets, selectedOfficialSets, selectedTestaments, isGospel, altArtMode, noFirstPrint, nativityOnly, hasStarOnly, cloudOnly, angelOnly, demonOnly, danielOnly, postexilicOnly, strengthFilter, strengthOp, toughnessFilter, toughnessOp, yearFilter, yearOp, iconFilterMode, nativityNot, hasStarNot, cloudNot, angelNot, demonNot, danielNot, postexilicNot, testamentNots, gospelNot]
   );
 
   // Effect to show all cards when any filter is applied
@@ -1378,9 +1388,10 @@ export default function CardSearchClient({
       activeOwnedMode !== 'off' ||
       selectedIconFilters.length > 0 || 
       selectedAlignmentFilters.length > 0 || 
-      selectedRarityFilters.length > 0 || 
-      selectedTestaments.length > 0 || 
-      isGospel || 
+      selectedRarityFilters.length > 0 ||
+      selectedSets.length > 0 ||
+      selectedTestaments.length > 0 ||
+      isGospel ||
       strengthFilter !== null ||
       toughnessFilter !== null ||
       yearFilter !== null ||
@@ -1400,7 +1411,7 @@ export default function CardSearchClient({
     } else {
       setVisibleCount(0);
     }
-  }, [filtered.length, activeOwnedMode, queries, legalityMode, selectedIconFilters, selectedAlignmentFilters, selectedRarityFilters, selectedTestaments, isGospel, strengthFilter, toughnessFilter, yearFilter, altArtMode, noFirstPrint, nativityOnly, hasStarOnly, cloudOnly, angelOnly, demonOnly, danielOnly, postexilicOnly, testamentNots, gospelNot]);
+  }, [filtered.length, activeOwnedMode, queries, legalityMode, selectedIconFilters, selectedAlignmentFilters, selectedRarityFilters, selectedSets, selectedTestaments, isGospel, strengthFilter, toughnessFilter, yearFilter, altArtMode, noFirstPrint, nativityOnly, hasStarOnly, cloudOnly, angelOnly, demonOnly, danielOnly, postexilicOnly, testamentNots, gospelNot]);
 
   const sortedFiltered = useMemo(() => {
     if (sortBy === 'default') return sortCardsDefault(filtered);
@@ -1457,6 +1468,7 @@ export default function CardSearchClient({
     legalityMode !== 'Limited' ||
     selectedAlignmentFilters.length > 0 ||
     selectedRarityFilters.length > 0 ||
+    selectedSets.length > 0 ||
     selectedIconFilters.length > 0 ||
     selectedTestaments.length > 0 ||
     isGospel ||
@@ -1533,6 +1545,22 @@ export default function CardSearchClient({
     );
   }
 
+  // Set filter: picking from the filter panel adds a set; Limited becomes
+  // Unlimited so an out-of-rotation set isn't empty.
+  function addSet(slug: string) {
+    const next = withSetPicked(selectedSets, slug, legalityMode);
+    setSelectedSets(next.sets);
+    setLegalityMode(next.legality);
+  }
+
+  // "Show me this set" from a card's set name: start clean with only that set.
+  function browseSet(slug: string) {
+    handleResetFilters();
+    const next = withSetPicked([], slug, legalityMode);
+    setSelectedSets(next.sets);
+    setLegalityMode(next.legality);
+  }
+
   // Brigade normalization helpers - now imported from utils
 
   // Handle deck format change - also update legality mode filter
@@ -1557,6 +1585,7 @@ export default function CardSearchClient({
     setIconFilterMode('AND');
     setSelectedAlignmentFilters([]);
     setSelectedRarityFilters([]);
+    setSelectedSets([]);
     setSelectedTestaments([]);
     setIsGospel(false);
     setOwnedMode('off');
@@ -2255,6 +2284,20 @@ export default function CardSearchClient({
             </span>
           );
         })}
+        {/* Sets */}
+        {selectedSets.map(slug => (
+          <span
+            key={slug}
+            className={`${PILL_BASE} ${PILL_STYLES.set}`}
+            onClick={() => setSelectedSets(selectedSets.filter(s => s !== slug))}
+            tabIndex={0}
+            role="button"
+            aria-label={`Remove ${setBySlug(slug)?.name} set filter`}
+          >
+            Set: {setBySlug(slug)?.name}
+            <span className="ml-1">×</span>
+          </span>
+        ))}
         {/* Legality */}
         {legalityMode !== 'Limited' && (
           <span className={`${PILL_BASE} ${PILL_STYLES.legality}`} onClick={() => setLegalityMode('Limited')} tabIndex={0} role="button" aria-label="Remove Legality filter">
@@ -2525,6 +2568,10 @@ export default function CardSearchClient({
             toggleAlignmentFilter={toggleAlignmentFilter}
             selectedRarityFilters={selectedRarityFilters}
             toggleRarityFilter={toggleRarityFilter}
+            selectedSets={selectedSets}
+            onAddSet={addSet}
+            // /sets opens the public builder, so the Forge doesn't link to it.
+            showAllSetsLink={config.features?.syncFiltersToUrl !== false}
             showOwnedFilter={collectionFilterAvailable}
             ownedMode={ownedMode}
             onCycleOwnedMode={() => setOwnedMode(cycleOwnedMode)}

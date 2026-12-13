@@ -1,6 +1,8 @@
 "use client";
 import React from "react";
+import Link from "next/link";
 import clsx from "clsx";
+import { CARD_SET_GROUPS, setYear } from "@/lib/cards/sets";
 import type { AltArtMode } from "../stickyFilters";
 import { OWNED_MODE_LABELS, type OwnedFilterMode } from "../ownedFilter";
 import { SET_YEAR_OPTIONS } from "@/lib/cards/setYears";
@@ -13,6 +15,11 @@ interface FilterGridProps {
   toggleAlignmentFilter: (value: string) => void;
   selectedRarityFilters: string[];
   toggleRarityFilter: (value: string) => void;
+  /** Picked card sets, by slug (lib/cards/sets.ts). */
+  selectedSets: string[];
+  onAddSet: (slug: string) => void;
+  /** Link to the /sets page beside the picker (public builder only). */
+  showAllSetsLink: boolean;
   /** Whether to offer the collection filter (signed in, non-Forge host). */
   showOwnedFilter: boolean;
   ownedMode: OwnedFilterMode;
@@ -91,6 +98,9 @@ export default function FilterGrid({
   toggleAlignmentFilter,
   selectedRarityFilters,
   toggleRarityFilter,
+  selectedSets,
+  onAddSet,
+  showAllSetsLink,
   showOwnedFilter,
   ownedMode,
   onCycleOwnedMode,
@@ -322,6 +332,38 @@ export default function FilterGrid({
                 {rarity}
               </button>
             ))}
+          </div>
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5">
+          <span className="text-muted-foreground uppercase text-xs font-medium shrink-0">Set</span>
+          <div className="flex items-center gap-2">
+            {/* Always reads as its placeholder: choosing a set adds a chip, and
+                the chips are what show (and remove) the sets in use. */}
+            <select
+              value=""
+              onChange={(e) => { if (e.target.value) onAddSet(e.target.value); }}
+              aria-label="Add a set filter"
+              className="px-2 py-1 border rounded text-xs font-semibold bg-muted text-foreground hover:bg-muted/80 border-border focus:outline-none"
+            >
+              <option value="">{selectedSets.length > 0 ? 'Add a set' : 'Any set'}</option>
+              {CARD_SET_GROUPS.map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.sets.map((set) => {
+                    const year = setYear(set);
+                    return (
+                      <option key={set.slug} value={set.slug} disabled={selectedSets.includes(set.slug)}>
+                        {set.name}{year !== null ? ` (${year})` : ''}
+                      </option>
+                    );
+                  })}
+                </optgroup>
+              ))}
+            </select>
+            {showAllSetsLink && (
+              <Link href="/sets" className="text-xs text-muted-foreground hover:text-foreground hover:underline underline-offset-2">
+                All sets
+              </Link>
+            )}
           </div>
         </div>
         {showOwnedFilter && (

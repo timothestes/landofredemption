@@ -109,6 +109,17 @@ export function setGroup(set: CardSet): string {
   return year === null ? "Promos" : `${Math.floor(year / 10) * 10}s`;
 }
 
+/** CARD_SETS in runs of one decade (it is already newest first). */
+export const CARD_SET_GROUPS: readonly { label: string; sets: CardSet[] }[] = CARD_SETS.reduce<
+  { label: string; sets: CardSet[] }[]
+>((groups, set) => {
+  const label = setGroup(set);
+  const last = groups[groups.length - 1];
+  if (last?.label === label) last.sets.push(set);
+  else groups.push({ label, sets: [set] });
+  return groups;
+}, []);
+
 /** The deck builder showing this set. Legality goes to Unlimited: the builder
  *  opens on Limited, which would show an old set as empty. */
 export function setBrowseHref(slug: string): string {
@@ -124,6 +135,22 @@ export function parseSetParam(raw: string | null): string[] {
   if (!raw) return [];
   const slugs = raw.split(",").map((s) => s.trim()).filter((s) => BY_SLUG.has(s));
   return [...new Set(slugs)];
+}
+
+/**
+ * The deck builder's filters after picking a set: the set is added once, and
+ * Limited (the builder's default) becomes Unlimited so an old set isn't empty.
+ * Any other legality mode was chosen on purpose and stays.
+ */
+export function withSetPicked<L extends string>(
+  sets: readonly string[],
+  slug: string,
+  legality: L,
+): { sets: string[]; legality: L | "Unlimited" } {
+  return {
+    sets: sets.includes(slug) ? [...sets] : [...sets, slug],
+    legality: legality === "Limited" ? "Unlimited" : legality,
+  };
 }
 
 /** Every catalog `officialSet` name the given sets cover. */

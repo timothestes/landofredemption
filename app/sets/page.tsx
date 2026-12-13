@@ -1,7 +1,7 @@
 import Link from "next/link";
 import TopNav from "@/components/top-nav";
 import SiteFooter from "@/components/site-footer";
-import { CARD_SETS, setBrowseHref, setGroup, setYear, ytgUrl, type CardSet } from "@/lib/cards/sets";
+import { CARD_SET_GROUPS, setBrowseHref, setYear, ytgUrl } from "@/lib/cards/sets";
 import SetPicture from "./SetPicture";
 
 export const metadata = {
@@ -14,18 +14,6 @@ export const metadata = {
 // The site's small-caps label, minus `uppercase`: it would print "2020S".
 const LABEL = "text-[11px] font-medium tracking-[0.1em] text-muted-foreground";
 
-/** CARD_SETS is already newest first, so groups come out in order. */
-function byDecade(sets: readonly CardSet[]) {
-  const groups: { label: string; sets: CardSet[] }[] = [];
-  for (const set of sets) {
-    const label = setGroup(set);
-    const last = groups[groups.length - 1];
-    if (last?.label === label) last.sets.push(set);
-    else groups.push({ label, sets: [set] });
-  }
-  return groups;
-}
-
 export default function SetsPage() {
   return (
     <div className="flex min-h-screen flex-col">
@@ -36,7 +24,7 @@ export default function SetsPage() {
           Every Redemption set, newest first. Open one to see its cards in the deck builder.
         </p>
 
-        {byDecade(CARD_SETS).map((group) => (
+        {CARD_SET_GROUPS.map((group) => (
           <section key={group.label} aria-label={group.label} className="mt-8">
             <h2 className={`border-b border-border/60 pb-2 ${LABEL}`}>{group.label}</h2>
             <ul className="mt-2 grid grid-cols-3 gap-x-2 gap-y-2 sm:grid-cols-4 md:grid-cols-6">

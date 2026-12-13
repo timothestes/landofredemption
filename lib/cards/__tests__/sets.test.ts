@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { CARDS } from "../lookup";
 import { SET_YEARS } from "../setYears";
 import {
+  CARD_SET_GROUPS,
   CARD_SETS,
   officialSetsFor,
   parseSetParam,
@@ -12,6 +13,7 @@ import {
   setForOfficialSet,
   setGroup,
   setYear,
+  withSetPicked,
   ytgUrl,
 } from "../sets";
 
@@ -94,6 +96,19 @@ describe("set helpers", () => {
     expect(names.has("Times to Come")).toBe(true);
     expect(names.has("Times to Come (Alternate Border)")).toBe(true);
     expect(officialSetsFor([]).size).toBe(0);
+  });
+
+  it("picks a set once, moving Limited to Unlimited and leaving other modes alone", () => {
+    expect(withSetPicked([], "women", "Limited")).toEqual({ sets: ["women"], legality: "Unlimited" });
+    expect(withSetPicked(["women"], "kings", "Unlimited")).toEqual({ sets: ["women", "kings"], legality: "Unlimited" });
+    expect(withSetPicked(["women"], "women", "Limited")).toEqual({ sets: ["women"], legality: "Unlimited" });
+    expect(withSetPicked([], "kings", "Paragon")).toEqual({ sets: ["kings"], legality: "Paragon" });
+    expect(withSetPicked([], "kings", "Banned")).toEqual({ sets: ["kings"], legality: "Banned" });
+  });
+
+  it("groups the whole list by decade, in order, losing no set", () => {
+    expect(CARD_SET_GROUPS.map((g) => g.label)).toEqual(["2020s", "2010s", "2000s", "1990s", "Promos"]);
+    expect(CARD_SET_GROUPS.flatMap((g) => g.sets)).toEqual(CARD_SETS);
   });
 
   it("groups by decade, and promos on their own", () => {
