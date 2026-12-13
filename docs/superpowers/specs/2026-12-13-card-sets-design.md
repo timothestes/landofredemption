@@ -59,6 +59,15 @@ The builder link is `/decklist/card-search?set=<slug>&legality=Unlimited`.
 
 Added to `sitemap.ts`.
 
+### Card lists (added after the first review, Tim's ask)
+
+A player on Discord wanted "a one or two page card list" for End of Times and Roots 2: numbered names in print order, nothing else. The builder's CSV had every column. So each set on `/sets` also gets a muted "Card list ↓" link beside "Buy at YTG ↗", which downloads `/sets/<slug>/card-list.txt`. The file is built statically, once per set:
+
+- Title line: the set's name and year (no year for Promo and Fundraiser).
+- One section per printing in the set (Times to Come and its Alternate Border each get one), headed by its card count.
+- One line per card, `N. Name`, in the builder's default order. N is the printed number where the card has one (End of Times, including L1–L4), its place in the list otherwise.
+- A name loses the tag that stands for its own set ("Isaiah's Call [T2C]" becomes "Isaiah's Call"; "[Psalm 1:4 - RR2]" becomes "[Psalm 1:4]"). That tag is the one that clearly dominates the printing's names: at least 3 uses and 3× the next. Where no tag dominates (10th Anniversary's G and H), every tag stays. A name that would then match another in its section keeps its tag.
+
 ### Deck builder Set filter
 
 - New state `selectedSets: string[]` (slugs). A card passes when no set is selected or its `officialSet` is in any selected set (OR across sets, AND with every other filter).

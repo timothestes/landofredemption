@@ -1,7 +1,7 @@
 import Link from "next/link";
 import TopNav from "@/components/top-nav";
 import SiteFooter from "@/components/site-footer";
-import { CARD_SET_GROUPS, setBrowseHref, setYear, ytgUrl } from "@/lib/cards/sets";
+import { CARD_SET_GROUPS, setBrowseHref, setCardListHref, setYear, ytgUrl } from "@/lib/cards/sets";
 import SetPicture from "./SetPicture";
 
 export const metadata = {
@@ -13,6 +13,8 @@ export const metadata = {
 
 // The site's small-caps label, minus `uppercase`: it would print "2020S".
 const LABEL = "text-[11px] font-medium tracking-[0.1em] text-muted-foreground";
+const SMALL_LINK =
+  "inline-flex min-h-11 items-center text-xs text-muted-foreground transition-colors hover:text-foreground";
 
 export default function SetsPage() {
   return (
@@ -21,7 +23,8 @@ export default function SetsPage() {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-10">
         <h1 className="font-cinzel text-3xl font-bold tracking-tight sm:text-4xl">Card Sets</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Every Redemption set, newest first. Open one to see its cards in the deck builder.
+          Every Redemption set, newest first. Open one to see its cards in the deck builder, or
+          download its card list.
         </p>
 
         {CARD_SET_GROUPS.map((group) => (
@@ -31,7 +34,12 @@ export default function SetsPage() {
               {group.sets.map((set) => {
                 const year = setYear(set);
                 return (
-                  <li key={set.slug} className="flex flex-col items-center text-center">
+                  // Two subgrid rows (tile, links) shared across the visual row, so every
+                  // set's links start at the same height whether or not a name wraps.
+                  <li
+                    key={set.slug}
+                    className="row-span-2 grid grid-rows-subgrid justify-items-center gap-y-0 text-center"
+                  >
                     {/* No prefetch: the deck builder route bundles the whole card catalog. */}
                     <Link
                       href={setBrowseHref(set.slug)}
@@ -46,16 +54,27 @@ export default function SetsPage() {
                         <span className="text-xs tabular-nums text-muted-foreground">{year}</span>
                       )}
                     </Link>
-                    {set.ytg && (
+                    {/* One line where the tile is wide enough, two on phones. */}
+                    <div className="flex flex-wrap content-start justify-center gap-x-3">
                       <a
-                        href={ytgUrl(set.ytg)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center text-xs text-muted-foreground transition-colors hover:text-foreground"
+                        href={setCardListHref(set.slug)}
+                        download={`${set.slug}-card-list.txt`}
+                        title={`Download a numbered list of every card in ${set.name}`}
+                        className={SMALL_LINK}
                       >
-                        Buy at YTG ↗
+                        Card list ↓
                       </a>
-                    )}
+                      {set.ytg && (
+                        <a
+                          href={ytgUrl(set.ytg)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={SMALL_LINK}
+                        >
+                          Buy at YTG ↗
+                        </a>
+                      )}
+                    </div>
                   </li>
                 );
               })}

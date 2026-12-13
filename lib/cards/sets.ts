@@ -126,6 +126,11 @@ export function setBrowseHref(slug: string): string {
   return `/decklist/card-search?set=${encodeURIComponent(slug)}&legality=Unlimited`;
 }
 
+/** The set's plain-text card list (app/sets/[slug]/card-list.txt). */
+export function setCardListHref(slug: string): string {
+  return `/sets/${encodeURIComponent(slug)}/card-list.txt`;
+}
+
 export function ytgUrl(handle: string): string {
   return `https://www.yourturngames.biz/products/${handle}`;
 }
