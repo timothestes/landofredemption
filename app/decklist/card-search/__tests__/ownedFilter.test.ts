@@ -1,23 +1,24 @@
 import { describe, it, expect } from "vitest";
 import {
-  cycleOwnedMode,
+  toggledOwnedMode,
   parseOwnedMode,
   ownedModeParam,
-  type OwnedFilterMode,
 } from "../ownedFilter";
 
-describe("cycleOwnedMode", () => {
-  it("cycles off → owned → missing → off", () => {
-    expect(cycleOwnedMode("off")).toBe("owned");
-    expect(cycleOwnedMode("owned")).toBe("missing");
-    expect(cycleOwnedMode("missing")).toBe("off");
+describe("toggledOwnedMode (the Owned: Yes / No chips)", () => {
+  it("turns a chip on from off", () => {
+    expect(toggledOwnedMode("off", "owned")).toBe("owned");
+    expect(toggledOwnedMode("off", "missing")).toBe("missing");
   });
 
-  it("returns to the start after three clicks", () => {
-    const modes: OwnedFilterMode[] = ["off", "owned", "missing"];
-    for (const start of modes) {
-      expect(cycleOwnedMode(cycleOwnedMode(cycleOwnedMode(start)))).toBe(start);
-    }
+  it("turns the active chip off when clicked again", () => {
+    expect(toggledOwnedMode("owned", "owned")).toBe("off");
+    expect(toggledOwnedMode("missing", "missing")).toBe("off");
+  });
+
+  it("switches straight from one chip to the other", () => {
+    expect(toggledOwnedMode("owned", "missing")).toBe("missing");
+    expect(toggledOwnedMode("missing", "owned")).toBe("owned");
   });
 });
 

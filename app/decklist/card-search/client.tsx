@@ -21,6 +21,7 @@ import { readStickyFilters, writeStickyFilters, type AltArtMode } from "./sticky
 import { hasAbReprint } from "@/lib/cards/lookup";
 import { cardYear } from "@/lib/cards/setYears";
 import { officialSetsFor, parseSetParam, setBySlug, withSetPicked } from "@/lib/cards/sets";
+import { toggledIconFilters, type IconFilterOperator, type IconFilterWithOp } from "./utils/iconFilters";
 import { isForgeCard } from "@/app/forge/lib/deckAdapter";
 import { compareCardsDefault, sortCardsDefault } from "@/lib/cards/defaultSort";
 import { isBannedInFormat, normalizeFormat, isParagonLegal } from "@/lib/formats";
@@ -30,7 +31,7 @@ import { useCardImageUrl } from "./hooks/useCardImageUrl";
 import { useCollectionState } from "../../collection/hooks/useCollectionState";
 import { useCanScan } from "../../collection/hooks/useCanScan";
 import { ownedCardNames } from "./utils/collectionCheck";
-import { cycleOwnedMode, parseOwnedMode, ownedModeParam, OWNED_MODE_LABELS, type OwnedFilterMode } from "./ownedFilter";
+import { toggledOwnedMode, parseOwnedMode, ownedModeParam, OWNED_MODE_LABELS, type OwnedFilterMode } from "./ownedFilter";
 import { parseDeckText, generateDeckText, downloadDeckAsFile, downloadDeckAsFileBySet, copyDeckToClipboard } from "./utils/deckImportExport";
 import { continueHint, droppedHeading, importedCardCount, importNotice, nextImportStep } from "./utils/importOutcome";
 import { createClient } from "../../../utils/supabase/client";
@@ -207,8 +208,6 @@ export default function CardSearchClient({
   const [queries, setQueries] = useState<QueryWithOp[]>([{text: "", field: "everything", operator: "AND"}]);
 
   // Icon filters with individual operators for each filter
-  type IconFilterOperator = 'AND' | 'OR' | 'AND NOT';
-  type IconFilterWithOp = { icon: string; operator: IconFilterOperator };
   const [selectedIconFilters, setSelectedIconFilters] = useState<IconFilterWithOp[]>([]);
   
   // Deprecated - keeping for backwards compatibility with URL params
@@ -1508,16 +1507,7 @@ export default function CardSearchClient({
 
   // Toggler for icon filters
   function toggleIconFilter(value: string) {
-    setSelectedIconFilters((prev) => {
-      const exists = prev.find(f => f.icon === value);
-      if (exists) {
-        // Remove the filter
-        return prev.filter((v) => v.icon !== value);
-      } else {
-        // Add the filter with default operator (AND)
-        return [...prev, { icon: value, operator: 'AND' }];
-      }
-    });
+    setSelectedIconFilters((prev) => toggledIconFilters(prev, value, iconFilterMode));
   }
   
   // Update operator for a specific icon filter
@@ -2591,11 +2581,9 @@ export default function CardSearchClient({
             toggleRarityFilter={toggleRarityFilter}
             selectedSets={selectedSets}
             onAddSet={addSet}
-            // /sets opens the public builder, so the Forge doesn't link to it.
-            showAllSetsLink={config.features?.syncFiltersToUrl !== false}
             showOwnedFilter={collectionFilterAvailable}
             ownedMode={ownedMode}
-            onCycleOwnedMode={() => setOwnedMode(cycleOwnedMode)}
+            onToggleOwnedMode={(clicked) => setOwnedMode((current) => toggledOwnedMode(current, clicked))}
             advancedOpen={advancedOpen}
             setAdvancedOpen={setAdvancedOpen}
             selectedTestaments={selectedTestaments}

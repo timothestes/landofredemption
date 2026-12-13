@@ -1,10 +1,9 @@
 "use client";
 import React from "react";
-import Link from "next/link";
 import clsx from "clsx";
 import { CARD_SET_GROUPS, setYear } from "@/lib/cards/sets";
 import type { AltArtMode } from "../stickyFilters";
-import { OWNED_MODE_LABELS, type OwnedFilterMode } from "../ownedFilter";
+import type { OwnedFilterMode } from "../ownedFilter";
 import { SET_YEAR_OPTIONS } from "@/lib/cards/setYears";
 
 interface FilterGridProps {
@@ -18,13 +17,11 @@ interface FilterGridProps {
   /** Picked card sets, by slug (lib/cards/sets.ts). */
   selectedSets: string[];
   onAddSet: (slug: string) => void;
-  /** Link to the /sets page beside the picker (public builder only). */
-  showAllSetsLink: boolean;
   /** Whether to offer the collection filter (signed in, non-Forge host). */
   showOwnedFilter: boolean;
   ownedMode: OwnedFilterMode;
-  /** Advance the filter: all → cards I own → cards I don't own → all. */
-  onCycleOwnedMode: () => void;
+  /** The Owned Yes (owned) / No (missing) chips: turn one on, or off if it's on. */
+  onToggleOwnedMode: (clicked: 'owned' | 'missing') => void;
   
   // Advanced filters
   advancedOpen: boolean;
@@ -100,10 +97,9 @@ export default function FilterGrid({
   toggleRarityFilter,
   selectedSets,
   onAddSet,
-  showAllSetsLink,
   showOwnedFilter,
   ownedMode,
-  onCycleOwnedMode,
+  onToggleOwnedMode,
   advancedOpen,
   setAdvancedOpen,
   selectedTestaments,
@@ -212,7 +208,9 @@ export default function FilterGrid({
 
   return (
     <div className="flex flex-col gap-2 md:gap-3 mb-4 text-foreground p-3 md:p-4">
-      {/* Band 1: Quick text filters — stacked on mobile, inline on desktop */}
+      {/* Band 1: Quick text filters — stacked on mobile, inline on desktop. Two
+          fixed rows, so groups don't hop between rows as the deck panel is resized. */}
+      <div className="flex flex-col gap-y-1.5">
       <div className="flex flex-wrap items-start gap-x-6 gap-y-1.5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5">
           <span className="text-muted-foreground uppercase text-xs font-medium shrink-0">Legality</span>
@@ -315,6 +313,8 @@ export default function FilterGrid({
             </button>
           </div>
         </div>
+      </div>
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-1.5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5">
           <span className="text-muted-foreground uppercase text-xs font-medium shrink-0">Rarity</span>
           <div className="flex flex-wrap gap-1">
@@ -336,118 +336,86 @@ export default function FilterGrid({
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5">
           <span className="text-muted-foreground uppercase text-xs font-medium shrink-0">Set</span>
-          <div className="flex items-center gap-2">
-            {/* Always reads as its placeholder: choosing a set adds a chip, and
-                the chips are what show (and remove) the sets in use. */}
-            <select
-              value=""
-              onChange={(e) => { if (e.target.value) onAddSet(e.target.value); }}
-              aria-label="Add a set filter"
-              className="px-2 py-1 border rounded text-xs font-semibold bg-muted text-foreground hover:bg-muted/80 border-border focus:outline-none"
-            >
-              <option value="">{selectedSets.length > 0 ? 'Add a set' : 'Any set'}</option>
-              {CARD_SET_GROUPS.map((group) => (
-                <optgroup key={group.label} label={group.label}>
-                  {group.sets.map((set) => {
-                    const year = setYear(set);
-                    return (
-                      <option key={set.slug} value={set.slug} disabled={selectedSets.includes(set.slug)}>
-                        {set.name}{year !== null ? ` (${year})` : ''}
-                      </option>
-                    );
-                  })}
-                </optgroup>
-              ))}
-            </select>
-            {showAllSetsLink && (
-              <Link href="/sets" className="text-xs text-muted-foreground hover:text-foreground hover:underline underline-offset-2">
-                All sets
-              </Link>
-            )}
-          </div>
+          {/* Always reads as its placeholder: choosing a set adds a chip, and
+              the chips are what show (and remove) the sets in use. Fixed width:
+              a select otherwise sizes to its longest set name; the open list
+              still shows names in full. */}
+          <select
+            value=""
+            onChange={(e) => { if (e.target.value) onAddSet(e.target.value); }}
+            aria-label="Add a set filter"
+            className="w-28 pl-2 pr-7 py-1 border rounded text-xs font-semibold bg-muted text-foreground hover:bg-muted/80 border-border focus:outline-none"
+          >
+            <option value="">{selectedSets.length > 0 ? 'Add a set' : 'Any set'}</option>
+            {CARD_SET_GROUPS.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.sets.map((set) => {
+                  const year = setYear(set);
+                  return (
+                    <option key={set.slug} value={set.slug} disabled={selectedSets.includes(set.slug)}>
+                      {set.name}{year !== null ? ` (${year})` : ''}
+                    </option>
+                  );
+                })}
+              </optgroup>
+            ))}
+          </select>
         </div>
         {showOwnedFilter && (
           <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5">
-            <span className="text-muted-foreground uppercase text-xs font-medium shrink-0">Collection</span>
-            <button
-              aria-pressed={ownedMode !== 'off'}
-              data-owned-mode={ownedMode}
-              // Fixed width so cycling between the two labels doesn't reflow the filter band.
-              className={clsx(
-                'px-2 py-1 border rounded text-xs font-semibold transition-colors duration-150 min-w-[8.25rem] text-center',
-                ownedMode === 'owned' && 'bg-primary/20 text-primary border-primary/30',
-                ownedMode === 'missing' && 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/40',
-                ownedMode === 'off' && 'bg-muted text-foreground hover:bg-muted/80 border-border'
-              )}
-              onClick={onCycleOwnedMode}
-              title="Click to cycle: all cards → cards I own → cards I don't own (any printing counts)"
-            >
-              {OWNED_MODE_LABELS[ownedMode]}
-            </button>
+            <span className="text-muted-foreground uppercase text-xs font-medium shrink-0">Owned</span>
+            <div className="flex flex-wrap gap-1" data-owned-mode={ownedMode}>
+              {([
+                ['owned', 'Yes', 'Only cards in your collection (any printing counts)'],
+                ['missing', 'No', "Only cards you don't own yet (any printing counts)"],
+              ] as const).map(([mode, label, title]) => (
+                <button
+                  key={mode}
+                  aria-pressed={ownedMode === mode}
+                  className={clsx(
+                    'px-2 py-1 border rounded text-xs font-semibold transition-colors duration-150',
+                    ownedMode === mode
+                      ? 'bg-primary/20 text-primary border-primary/30'
+                      : 'bg-muted text-foreground hover:bg-muted/80 border-border'
+                  )}
+                  onClick={() => onToggleOwnedMode(mode)}
+                  title={title}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
-        {/* Utility controls — inline with text filter rows */}
-        <div className="flex items-center gap-2">
-          <span
-            className="text-muted-foreground uppercase text-xs font-medium cursor-help"
-            title="Controls how multiple icon filters combine: Click button to cycle through modes"
-          >
-            Icon Mode
-          </span>
-          <button
+        {/* Grey open or shut: green in this band means a filter is on, and a
+            green toggle got lost among the green chips. The arrow shows the state. */}
+        <button
+          className="sm:ml-auto px-2 py-1 border text-xs font-semibold transition-colors rounded bg-muted text-foreground border-border hover:bg-muted/80"
+          aria-expanded={advancedOpen}
+          onClick={() => setAdvancedOpen(!advancedOpen)}
+        >
+          Advanced Filters
+          <svg
             className={clsx(
-              'px-2 py-1 border rounded text-xs font-semibold transition',
-              'bg-muted text-foreground border-border hover:bg-muted/80'
+              'inline-block ml-1.5 w-3 h-3 transition-transform duration-200',
+              advancedOpen && 'rotate-180'
             )}
-            onClick={(e) => {
-              e.preventDefault();
-              let newMode: 'AND' | 'OR' | 'AND NOT';
-              if (iconFilterMode === 'AND') {
-                newMode = 'OR';
-              } else if (iconFilterMode === 'OR') {
-                newMode = 'AND NOT';
-              } else {
-                newMode = 'AND';
-              }
-              setIconFilterMode(newMode);
-              updateAllIconFilterOperators(newMode);
-            }}
-            title="Click to cycle: AND → OR → AND NOT (applies to all active filters)"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           >
-            {iconFilterMode}
-          </button>
-          <button
-            className={clsx(
-              'px-2 py-1 border text-xs font-semibold transition-colors rounded',
-              advancedOpen
-                ? 'bg-primary/15 text-primary border-primary/40'
-                : 'bg-muted text-foreground border-border hover:bg-muted/80'
-            )}
-            aria-expanded={advancedOpen}
-            onClick={() => setAdvancedOpen(!advancedOpen)}
-          >
-            Advanced Filters
-            <svg
-              className={clsx(
-                'inline-block ml-1.5 w-3 h-3 transition-transform duration-200',
-                advancedOpen && 'rotate-180'
-              )}
-              viewBox="0 0 12 12"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M2 4l4 4 4-4" />
-            </svg>
-          </button>
-        </div>
+            <path d="M2 4l4 4 4-4" />
+          </svg>
+        </button>
+      </div>
       </div>
 
       {/* Advanced Filters panel — full width when open */}
       {advancedOpen && (
-        <div className="p-3 border border-primary/30 rounded bg-primary/[0.03] flex flex-col gap-2">
+        <div className="p-3 border border-border rounded flex flex-col gap-2">
           {/* Strength and Toughness Filters */}
           <section className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
             <span className="text-muted-foreground uppercase text-xs font-medium shrink-0 sm:w-[88px]">Stats</span>
@@ -743,7 +711,28 @@ export default function FilterGrid({
       <div className="flex flex-col gap-1.5">
         {/* Types */}
         <section className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-          <span className="text-muted-foreground uppercase text-xs font-medium shrink-0 sm:w-[88px]">Types</span>
+          {/* "Match" (once "Icon Mode", up in the band above) lives with the icons it
+              governs: how every picked type and brigade combines. */}
+          <div className="flex items-center justify-between gap-2 shrink-0 sm:w-[88px] sm:flex-col sm:items-start sm:justify-center sm:gap-1">
+            <span className="text-muted-foreground uppercase text-xs font-medium">Types</span>
+            <div className="flex items-center gap-1 whitespace-nowrap">
+              <span className="text-xs sm:text-[10px] text-muted-foreground">Match</span>
+              <button
+                type="button"
+                className="px-2 py-1 sm:px-1 sm:py-0.5 border rounded text-xs sm:text-[10px] font-semibold transition-colors bg-muted text-foreground border-border hover:bg-muted/80"
+                onClick={() => {
+                  const newMode: 'AND' | 'OR' | 'AND NOT' =
+                    iconFilterMode === 'AND' ? 'OR' : iconFilterMode === 'OR' ? 'AND NOT' : 'AND';
+                  setIconFilterMode(newMode);
+                  updateAllIconFilterOperators(newMode);
+                }}
+                aria-label={`How picked icons combine: ${iconFilterMode}`}
+                title="How picked icons combine. Click to cycle: AND → OR → AND NOT"
+              >
+                {iconFilterMode}
+              </button>
+            </div>
+          </div>
           <div className="flex flex-wrap gap-1">
             {typeIcons.map((t) => {
               const isActive = selectedIconFilters.some(f => f.icon === t.id);

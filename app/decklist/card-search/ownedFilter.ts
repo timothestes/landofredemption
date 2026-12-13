@@ -1,4 +1,4 @@
-// The card-search "Collection" filter, which cycles through three states:
+// The card-search "Owned" filter (Yes / No chips), which has three states:
 //
 //   off     — every card (no collection filtering)
 //   owned   — only cards in your collection
@@ -9,9 +9,9 @@
 
 export type OwnedFilterMode = "off" | "owned" | "missing";
 
-/** Click order for the filter button: all → owned → missing → all. */
-export function cycleOwnedMode(mode: OwnedFilterMode): OwnedFilterMode {
-  return mode === "off" ? "owned" : mode === "owned" ? "missing" : "off";
+/** Clicking the Yes (owned) or No (missing) chip: turns it on, or off if it was already on. */
+export function toggledOwnedMode(current: OwnedFilterMode, clicked: "owned" | "missing"): OwnedFilterMode {
+  return current === clicked ? "off" : clicked;
 }
 
 /**
@@ -32,7 +32,7 @@ export function ownedModeParam(mode: OwnedFilterMode): string | null {
   return null;
 }
 
-/** Button/pill label. `off` shows what a click would apply, like the other filter buttons. */
+/** Label for the removable pill above the results (shown only while the filter is on). */
 export const OWNED_MODE_LABELS: Record<OwnedFilterMode, string> = {
   off: "Cards I own",
   owned: "Cards I own",
