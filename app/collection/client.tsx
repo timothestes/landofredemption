@@ -18,6 +18,9 @@ import { useShowPrices } from "../../hooks/useShowPrices";
 import { compareCardsDefault } from "@/lib/cards/defaultSort";
 import { isParagonLegal } from "@/lib/formats";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import ToastNotification from "@/components/ui/toast-notification";
+import { setSummary } from "./utils/setSummary";
+import type { MarkedOwnedRow } from "./actions";
 
 const BATCH_SIZE = 60;
 const RARITY_OPTIONS = ["Common", "Rare", "Ultra Rare", "Promo"];
@@ -92,6 +95,8 @@ export default function CollectionClient({
     setQuantity,
     adjustQuantity,
     importRows,
+    markOwned,
+    undoMarkOwned,
     clearCollection,
     reload: reloadCollection,
   } = useCollectionState();
@@ -126,6 +131,22 @@ export default function CollectionClient({
   const [modalCard, setModalCard] = useState<Card | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [showMarkConfirm, setShowMarkConfirm] = useState(false);
+  const [isMarking, setIsMarking] = useState(false);
+  const [toast, setToast] = useState<{
+    id: number;
+    message: string;
+    type: "success" | "error";
+    undo?: MarkedOwnedRow[];
+  } | null>(null);
+  // Stable per toast (ToastNotification restarts its timer when onClose
+  // changes), and clears only its own toast: a replaced toast's exit timer
+  // still fires after the next one (e.g. "Removed N") is showing.
+  const toastId = toast?.id;
+  const closeToast = useMemo(
+    () => () => setToast((t) => (t?.id === toastId ? null : t)),
+    [toastId],
+  );
   const [showSetStats, setShowSetStats] = useState(false);
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -234,6 +255,40 @@ export default function CollectionClient({
     setVisibleCount(BATCH_SIZE);
   }
 
+  // "Mark N owned" acts on every filtered result, not just the 60 rendered.
+  const unownedShown = useMemo(
+    () => filteredCards.filter((c) => !quantities.has(cardFullKey(c))),
+    [filteredCards, quantities],
+  );
+
+  const confirmMarkOwned = async () => {
+    setIsMarking(true);
+    const result = await markOwned(unownedShown);
+    setIsMarking(false);
+    setShowMarkConfirm(false);
+    const n = result.added.length;
+    setToast({
+      id: Date.now(),
+      type: result.success ? "success" : "error",
+      message: result.success
+        ? `Marked ${n.toLocaleString()} card${n === 1 ? "" : "s"} as owned.`
+        : `Something went wrong; ${n.toLocaleString()} of ${unownedShown.length.toLocaleString()} cards were added.`,
+      undo: n > 0 ? result.added : undefined,
+    });
+  };
+
+  const undoMark = async (added: MarkedOwnedRow[]) => {
+    const result = await undoMarkOwned(added);
+    const n = result.removed.length;
+    setToast({
+      id: Date.now(),
+      type: result.success ? "success" : "error",
+      message: result.success
+        ? `Removed ${n.toLocaleString()} card${n === 1 ? "" : "s"}.`
+        : `Undo stopped partway: removed ${n.toLocaleString()} of ${added.length.toLocaleString()}.`,
+    });
+  };
+
   const stats = useMemo(() => {
     let totalCopies = 0;
     for (const qty of quantities.values()) totalCopies += qty;
@@ -292,7 +347,9 @@ export default function CollectionClient({
     ? [...justCards, ...filteredCards.filter((c) => !justSet.has(c)).slice(0, visibleCount)]
     : filteredCards.slice(0, visibleCount);
 
-  // Infinite scroll: load the next batch when the sentinel scrolls into view
+  // Infinite scroll: load the next batch when the sentinel scrolls into view.
+  // showCards is a dependency because leaving the Cards view unmounts the
+  // sentinel; coming back mounts a new node the old observer can't see.
   useEffect(() => {
     const sentinel = sentinelRef.current;
     if (!sentinel || visibleCount >= filteredCards.length) return;
@@ -306,7 +363,7 @@ export default function CollectionClient({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [visibleCount, filteredCards.length]);
+  }, [visibleCount, filteredCards.length, showCards]);
 
   return (
     <div className="w-full max-w-screen-2xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
@@ -681,13 +738,23 @@ export default function CollectionClient({
 
       {/* Result count */}
       {showCards && (
-      <p className="text-xs text-muted-foreground mb-3">
-        {isLoading
-          ? "Loading your collection…"
-          : filteredCards.length === COLLECTION_CARDS.length
-            ? `${filteredCards.length.toLocaleString()} cards`
-            : `${filteredCards.length.toLocaleString()} of ${COLLECTION_CARDS.length.toLocaleString()} cards`}
-      </p>
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <p className="text-xs text-muted-foreground">
+          {isLoading
+            ? "Loading your collection…"
+            : filteredCards.length === COLLECTION_CARDS.length
+              ? `${filteredCards.length.toLocaleString()} cards`
+              : `${filteredCards.length.toLocaleString()} of ${COLLECTION_CARDS.length.toLocaleString()} cards`}
+        </p>
+        {!isLoading && unownedShown.length > 0 && (
+          <button
+            onClick={() => setShowMarkConfirm(true)}
+            className="min-h-11 sm:min-h-0 px-3 py-1.5 text-sm border border-border rounded-lg hover:bg-muted"
+          >
+            Mark {unownedShown.length.toLocaleString()} owned
+          </button>
+        )}
+      </div>
       )}
 
       {/* Empty states */}
@@ -937,6 +1004,59 @@ export default function CollectionClient({
             </div>
           </DialogContent>
         </Dialog>
+      )}
+
+      {/* Mark-owned confirm: the set list is what catches a too-broad filter */}
+      {showMarkConfirm && (
+        <Dialog
+          open={true}
+          onOpenChange={(o) => {
+            if (!o && !isMarking) setShowMarkConfirm(false);
+          }}
+        >
+          <DialogContent className="rounded-xl p-5">
+            <h2 className="text-lg font-semibold mb-2">
+              Mark {unownedShown.length.toLocaleString()} card{unownedShown.length === 1 ? "" : "s"} as owned?
+            </h2>
+            <p className="text-sm text-muted-foreground mb-3">
+              Adds 1 copy of each card shown that you don&apos;t own yet.
+              {filteredCards.length > unownedShown.length &&
+                ` The ${(filteredCards.length - unownedShown.length).toLocaleString()} you already own stay as they are.`}
+            </p>
+            <p className="text-sm mb-4">
+              <span className="text-muted-foreground">{formatMode} · </span>
+              {setSummary(unownedShown)}
+            </p>
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => setShowMarkConfirm(false)}
+                disabled={isMarking}
+                className="px-4 py-2 text-sm border border-border rounded-lg hover:bg-muted disabled:opacity-40"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmMarkOwned}
+                disabled={isMarking}
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+              >
+                {isMarking ? "Adding…" : `Mark ${unownedShown.length.toLocaleString()} owned`}
+              </button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {toast && (
+        <ToastNotification
+          key={toast.id}
+          show={true}
+          message={toast.message}
+          type={toast.type}
+          onClose={closeToast}
+          duration={toast.undo ? 15000 : 4000}
+          action={toast.undo ? { label: "Undo", onClick: () => undoMark(toast.undo!) } : undefined}
+        />
       )}
     </div>
   );
