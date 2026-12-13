@@ -32,6 +32,7 @@ import { DOCS } from "@/lib/resources";
 import { compareCardsByType, compareCardsDefault, compareTypeGroups } from "@/lib/cards/defaultSort";
 import { FormatId, FORMAT_IDS, FORMATS, normalizeFormat } from "@/lib/formats";
 import { validateDeck } from "../utils/deckValidation";
+import { withClientParagonIssues } from "../utils/legality";
 import GeneratePDFModal from "./GeneratePDFModal";
 import AodCountCard from "./AodCountCard";
 import OpeningHandOddsCard from "./OpeningHandOddsCard";
@@ -670,6 +671,8 @@ export default function DeckBuilderPanel({
 
   // Calculate validation
   const validation = validateDeck(deck);
+  // The server check plus, for Paragon, the builder's Paragon-only checks it doesn't make.
+  const legalityResult = withClientParagonIssues(deckCheckResult ?? null, validation, deck.format);
 
   // Helper function to get brigade color
   const getBrigadeColor = (brigade: string): string => {
@@ -2224,16 +2227,16 @@ export default function DeckBuilderPanel({
                 <>
                   <span
                     className={`tab-badge items-center justify-center w-4 h-4 text-xs rounded-full ${
-                      (deckCheckResult?.valid ?? validation.isValid)
+                      (legalityResult?.valid ?? validation.isValid)
                         ? "bg-green-500 text-white"
                         : "bg-red-500 text-white"
                     }`}
                   >
-                    {(deckCheckResult?.valid ?? validation.isValid) ? "✓" : "!"}
+                    {(legalityResult?.valid ?? validation.isValid) ? "✓" : "!"}
                   </span>
                   <span
                     className={`tab-dot w-1.5 h-1.5 rounded-full ${
-                      (deckCheckResult?.valid ?? validation.isValid)
+                      (legalityResult?.valid ?? validation.isValid)
                         ? "bg-green-500"
                         : "bg-red-500"
                     }`}
@@ -2245,9 +2248,9 @@ export default function DeckBuilderPanel({
 
           {/* Validation Tooltip — compact pill, details live in Stats tab */}
           {showValidationTooltip && !ignoreLegalityChecks && validation.stats.totalCards > 0 && (() => {
-            const valid = deckCheckResult?.valid ?? validation.isValid;
-            const errCount = deckCheckResult
-              ? deckCheckResult.issues.filter(i => i.type === "error").length
+            const valid = legalityResult?.valid ?? validation.isValid;
+            const errCount = legalityResult
+              ? legalityResult.issues.filter(i => i.type === "error").length
               : validation.issues.filter(i => i.type === "error").length;
             const isT2Fmt = deckType === 'T2';
             const label = valid
@@ -3555,7 +3558,7 @@ export default function DeckBuilderPanel({
             ) : (
               <DeckLegalityChecklist
                 clientValidation={validation}
-                serverResult={deckCheckResult ?? null}
+                serverResult={legalityResult}
                 isChecking={isDeckChecking ?? false}
                 totalCards={validation.stats.totalCards}
                 format={deck.format}
@@ -3862,7 +3865,7 @@ export default function DeckBuilderPanel({
         <GeneratePDFModal
           deck={deck}
           onClose={() => setShowGeneratePDFModal(false)}
-          isLegal={ignoreLegalityChecks ? null : (deckCheckResult?.valid ?? null)}
+          isLegal={ignoreLegalityChecks ? null : (legalityResult?.valid ?? null)}
         />
       )}
 
@@ -3871,7 +3874,7 @@ export default function DeckBuilderPanel({
         <GenerateDeckImageModal
           deck={deck}
           onClose={() => setShowGenerateImageModal(false)}
-          isLegal={ignoreLegalityChecks ? null : (deckCheckResult?.valid ?? null)}
+          isLegal={ignoreLegalityChecks ? null : (legalityResult?.valid ?? null)}
         />
       )}
 

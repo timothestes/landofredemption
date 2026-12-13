@@ -2,7 +2,7 @@
 
 import { DeckCheckResult, DeckCheckIssue } from "@/utils/deckcheck/types";
 import { DeckValidation } from "../utils/deckValidation";
-import { normalizeFormat } from "@/lib/formats";
+import { groupErrors, ruleCategoriesFor } from "../utils/legality";
 import { DOCS } from "@/lib/resources";
 
 interface DeckLegalityChecklistProps {
@@ -12,94 +12,6 @@ interface DeckLegalityChecklistProps {
   totalCards: number;
   format?: string;
 }
-
-const T1_RULE_CATEGORIES = [
-  {
-    id: "structure",
-    label: "Deck Structure",
-    ruleIds: ["t1-deck-size", "t1-reserve-size", "t1-reserve-contents"],
-  },
-  {
-    id: "lost-souls",
-    label: "Lost Souls",
-    ruleIds: ["t1-lost-soul-count"],
-  },
-  {
-    id: "dominants",
-    label: "Dominants",
-    ruleIds: ["t1-dominant-limit", "t1-dominant-unique", "t1-mutual-exclusion"],
-  },
-  {
-    id: "quantities",
-    label: "Card Quantities",
-    ruleIds: [
-      "t1-quantity-multi-brigade",
-      "t1-quantity-ls-ability",
-      "t1-quantity-special-ability",
-      "t1-quantity-vanilla",
-      "t1-special-card",
-      "t1-character-alias",
-    ],
-  },
-  {
-    id: "pool",
-    label: "Card Pool",
-    ruleIds: ["pool-legality"],
-  },
-  {
-    id: "banned",
-    label: "Banned Cards",
-    ruleIds: ["banned-card"],
-  },
-  {
-    id: "sites-cities",
-    label: "Sites & Cities",
-    ruleIds: ["t1-sites-cities"],
-  },
-];
-
-const T2_RULE_CATEGORIES = [
-  {
-    id: "structure",
-    label: "Deck Structure",
-    ruleIds: ["t2-deck-size", "t2-reserve-size", "t1-reserve-contents"],
-  },
-  {
-    id: "lost-souls",
-    label: "Lost Souls",
-    ruleIds: ["t2-lost-soul-count"],
-  },
-  {
-    id: "dominants",
-    label: "Dominants",
-    ruleIds: ["t1-dominant-limit", "t1-dominant-unique", "t1-mutual-exclusion"],
-  },
-  {
-    id: "quantities",
-    label: "Card Quantities",
-    ruleIds: [
-      "t2-copy-limit",
-      "t2-ls-ability",
-      "t1-special-card",
-      "t1-character-alias",
-    ],
-  },
-  {
-    id: "balance",
-    label: "Good/Evil Balance",
-    ruleIds: ["t2-good-evil-balance"],
-  },
-  {
-    id: "pool",
-    label: "Card Pool",
-    ruleIds: ["pool-legality"],
-  },
-  {
-    id: "sites-cities",
-    label: "Sites & Cities",
-    ruleIds: ["t1-sites-cities"],
-  },
-];
 
 function CheckIcon({ className }: { className?: string }) {
   return (
@@ -142,7 +54,7 @@ function clientIssuesToDeckCheckIssues(validation: DeckValidation): DeckCheckIss
       case "format":
       case "paragon": rule = "t1-deck-size"; break;
     }
-    return { type: issue.type, rule, message: issue.message };
+    return { type: issue.type, rule: issue.rule ?? rule, message: issue.message };
   });
 }
 
@@ -153,8 +65,7 @@ export default function DeckLegalityChecklist({
   totalCards,
   format,
 }: DeckLegalityChecklistProps) {
-  const isT2 = normalizeFormat(format) === "T2";
-  const categories = isT2 ? T2_RULE_CATEGORIES : T1_RULE_CATEGORIES;
+  const categories = ruleCategoriesFor(format);
 
   if (totalCards === 0) {
     return (
@@ -173,11 +84,8 @@ export default function DeckLegalityChecklist({
   const errorIssues = issues.filter((i) => i.type === "error");
   const errorCount = errorIssues.length;
 
-  // Group errors by category for the error detail section
-  const failedCategories = categories.map((cat) => {
-    const catErrors = getIssuesForCategory(errorIssues, cat.ruleIds);
-    return { ...cat, errors: catErrors };
-  }).filter((cat) => cat.errors.length > 0);
+  // Group errors by category for the error detail section; uncategorised ones under "Other"
+  const failedCategories = groupErrors(errorIssues, categories);
 
   return (
     <div className="space-y-3">
