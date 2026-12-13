@@ -22,6 +22,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 1,
     },
     {
+      // Where a new player starts; lessons are still being added.
+      url: `${baseUrl}/learn`,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    {
       url: `${baseUrl}/decklist`,
       changeFrequency: "daily",
       priority: 0.9,
