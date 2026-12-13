@@ -51,8 +51,8 @@ export interface BaboonyTimProps {
   /** Holds his mouth open, as in a laugh, for as long as it is true. */
   mouthOpen?: boolean;
   /**
-   * Holds the pointing pose (full body only) and leans him towards the thing:
-   * to the viewer's right, or left with `flip`.
+   * Holds the pointing pose and leans him towards the thing: to the viewer's
+   * right, or left with `flip`. Full body only: the head takes no notice.
    */
   pointing?: boolean;
   /**
@@ -92,7 +92,7 @@ export interface BaboonyTimProps {
   preloadMoods?: TimMood[];
   /** Width in CSS pixels; leave it out to size him with `className`. The height follows the frame's shape. */
   size?: number;
-  /** Mirrors him, so the pointing arm reaches to the viewer's left instead of right. */
+  /** Mirrors him, so the pointing arm reaches to the viewer's left instead of right. Full body only. */
   flip?: boolean;
   className?: string;
   style?: CSSProperties;
@@ -186,16 +186,17 @@ export default function BaboonyTim({
   }, [moving]);
 
   // Talking, he bobs to the line. Pointing, he leans towards the thing and stays there.
+  // The head has no arm to point with: a held lean only makes it look lopsided.
   useEffect(() => {
     if (!moving) return;
     const move =
       speaking && plan
         ? play(poseRef.current, talkMotion(plan, variant))
-        : pointing
+        : holdPointing
           ? play(poseRef.current, leanMotion(variant, flip ? -1 : 1), { fill: 'forwards' })
           : undefined;
     return () => move?.cancel();
-  }, [moving, speaking, plan, pointing, flip, variant]);
+  }, [moving, speaking, plan, holdPointing, flip, variant]);
 
   useEffect(() => {
     if (!moving || !gesture) return;
@@ -288,7 +289,8 @@ export default function BaboonyTim({
               height: 'auto',
               aspectRatio: `${frame.width} / ${frame.height}`,
               userSelect: 'none',
-              transform: flip ? 'scaleX(-1)' : undefined,
+              // His tuft leans one way: mirrored with no arm to explain it, the head just looks wrong.
+              transform: flip && variant === 'body' ? 'scaleX(-1)' : undefined,
             }}
           />
           {eyes && <BaboonyTimEyes eyes={eyes} eased={gaze !== undefined} />}
