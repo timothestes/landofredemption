@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Settings, RotateCcw, RefreshCw, Clock, EyeOff, Link, Unlink, LayoutGrid, Layers } from 'lucide-react';
+import { Settings, RotateCcw, RefreshCw, Clock, EyeOff, Link, Unlink, LayoutGrid, Layers, Lock, Unlock } from 'lucide-react';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { GameBackgroundSetting } from './GameBackgroundSetting';
 
@@ -34,6 +34,10 @@ interface CardScaleControlProps {
   onToggleDeckSpread?: () => void;
   /** True while a spread is on the table — flips the label to Gather Deck. */
   isDeckSpread?: boolean;
+  /** Whether the opponent is stopped from organizing my Territory. */
+  isOpponentOrganizeBlocked?: boolean;
+  /** Toggle that block (multiplayer only). */
+  onToggleOpponentOrganize?: () => void;
 }
 
 export function CardScaleControl({
@@ -56,6 +60,8 @@ export function CardScaleControl({
   onToggleSoulCinematic,
   onToggleDeckSpread,
   isDeckSpread,
+  isOpponentOrganizeBlocked,
+  onToggleOpponentOrganize,
 }: CardScaleControlProps) {
   const [open, setOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -444,6 +450,50 @@ export function CardScaleControl({
               >
                 {isSoulCinematicEnabled ? <Link size={14} /> : <Unlink size={14} />}
                 {isSoulCinematicEnabled ? 'Soul Cinematic On' : 'Soul Cinematic Off'}
+              </button>
+            </>
+          )}
+
+          {/* Opponent Organize toggle — multiplayer only */}
+          {onToggleOpponentOrganize && (
+            <>
+              <div style={{
+                height: 1,
+                background: 'var(--gf-border, #3d2e1f)',
+                margin: '4px 0',
+              }} />
+              <button
+                onClick={onToggleOpponentOrganize}
+                data-testid="toggle-opponent-organize"
+                aria-pressed={!!isOpponentOrganizeBlocked}
+                title="Block your opponent's Organize button on your Territory. They can still move cards one at a time."
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  width: '100%',
+                  padding: '6px 4px',
+                  background: 'transparent',
+                  border: 'none',
+                  borderRadius: 4,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  color: 'var(--gf-text, #e8d5a3)',
+                  fontFamily: 'var(--font-cinzel), Georgia, serif',
+                  fontSize: 11,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  transition: 'background 0.15s',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = 'var(--gf-hover, #2a1f12)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'transparent';
+                }}
+              >
+                {isOpponentOrganizeBlocked ? <Lock size={14} /> : <Unlock size={14} />}
+                {isOpponentOrganizeBlocked ? 'Opponent Organize Blocked' : 'Opponent Organize Allowed'}
               </button>
             </>
           )}

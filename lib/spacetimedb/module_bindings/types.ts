@@ -194,6 +194,7 @@ export const Player = __t.object("Player", {
   shareHandWithSpectators: __t.bool(),
   topDeckRevealed: __t.bool(),
   keepOneUndo: __t.string(),
+  blockOpponentOrganize: __t.bool(),
 });
 export type Player = __Infer<typeof Player>;
 

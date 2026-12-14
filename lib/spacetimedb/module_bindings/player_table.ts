@@ -29,4 +29,5 @@ export default __t.row({
   shareHandWithSpectators: __t.bool().name("share_hand_with_spectators"),
   topDeckRevealed: __t.bool().name("top_deck_revealed"),
   keepOneUndo: __t.string().name("keep_one_undo"),
+  blockOpponentOrganize: __t.bool().name("block_opponent_organize"),
 });
