@@ -70,6 +70,16 @@ describe('arrangeTerritory', () => {
     expect(r.positions.s2).toEqual({ x: 114, y: 24 + H + 6 });
   });
 
+  it('continues the current row with a group that would wrap anyway', () => {
+    const cards = [
+      card('h1', 'Hero'), card('h2', 'Hero'),
+      ...['a', 'b', 'c', 'd', 'e', 'f'].map(id => card(`g${id}`, 'GE', { name: id })),
+    ];
+    const r = arrangeTerritory(cards, zone(450), W, H);
+    expect(r.positions.ga).toEqual({ x: 8 + 106 + 100 + 40, y: 24 });
+    expect(r.positions.gb).toEqual({ x: 8, y: 24 + H + 6 });
+  });
+
   it('wraps a group longer than a row', () => {
     const cards = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => card(id, 'Hero'));
     const r = arrangeTerritory(cards, zone(450), W, H);

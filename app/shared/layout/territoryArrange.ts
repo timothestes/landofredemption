@@ -10,9 +10,10 @@ import { EQUIP_OFFSET_RATIO } from '@/app/goldfish/utils/equipLayout';
  * tell the opponent what they are. Inside a face-up group the deck builder's
  * default order applies, so copies and same-brigade cards sit together.
  *
- * Cards flow left to right with a small gap. A group stays on the current row
- * only if the whole group fits there (after a wider gap); otherwise it starts
- * a new row, and a group longer than a row wraps. A warrior's slot reserves
+ * Cards flow left to right with a small gap, and a wider gap between groups.
+ * A group that fits a fresh row but not the rest of the current one starts a
+ * new row; a group longer than a row carries on in the current row and wraps,
+ * so it does not leave that row short. A warrior's slot reserves
  * room up-left for its attached weapons, which are drawn from the warrior's
  * spot (see app/goldfish/utils/equipLayout.ts). If the rows are taller than
  * Territory they overlap, each row lower than the last, so every upper row
@@ -99,8 +100,10 @@ export function arrangeTerritory(
 
     let row = rows[rows.length - 1];
     if (row.length > 0) {
+      // A group that fits a fresh row but not this one starts a new row; one
+      // that wraps anyway carries on here instead of leaving this row short.
       const groupWidth = members.reduce((w, c) => w + slotWidth(c), 0) + CARD_GAP * (members.length - 1);
-      if (rowEnd + groupGap + groupWidth > right) {
+      if (rowEnd + groupGap + groupWidth > right && left + groupWidth <= right) {
         row = [];
         rows.push(row);
       }

@@ -29,7 +29,7 @@ export function OrganizeTerritoryButton({ right, bottom, isTouch, onClick }: Org
       onContextMenu={(e) => e.preventDefault()}
       title="Organize Territory"
       aria-label="Organize Territory"
-      className="absolute flex items-center gap-1.5 rounded-md border border-[var(--gf-border)] bg-[rgba(var(--gf-panel-rgb),0.92)] px-2.5 text-[var(--gf-text)] transition-colors hover:bg-[var(--gf-hover)] hover:text-[var(--gf-text-bright)]"
+      className="absolute flex items-center gap-1.5 rounded-md border border-[var(--gf-border)] bg-[rgba(var(--gf-panel-rgb),0.92)] px-2.5 text-[var(--gf-text)] transition-colors hover:border-[var(--gf-accent)] hover:text-[var(--gf-text-bright)]"
       style={{
         left: right - INSET,
         top: bottom - INSET,

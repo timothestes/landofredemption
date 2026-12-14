@@ -23,7 +23,9 @@ Territory. One click lays every Territory card out:
   (`compareCardsDefault`), so copies and same-brigade cards sit together.
 - **Spacing:** cards flow left to right edge to edge with a small gap; a
   group starts on the current row if the whole group fits, otherwise on a new
-  row; a group longer than a row wraps. If the rows are taller than
+  row; a group longer than a row carries on in the current row and wraps (a
+  fresh row would only leave the current one short — seen on a phone with a
+  61-card Territory). If the rows are taller than
   Territory, rows overlap with each upper row's top strip (name, icons,
   stats) still showing — the "Spread Deck" convention.
 - **Weapons** stay attached: a warrior's slot reserves room up-left for its
