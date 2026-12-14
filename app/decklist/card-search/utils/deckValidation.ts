@@ -2,6 +2,7 @@ import { Deck, DeckCard } from "../types/deck";
 import { Card } from "../utils";
 import { getParagonByName, ParagonData } from "../data/paragons";
 import { getFormatDef, normalizeFormat } from "@/lib/formats";
+import { lostSoulCountMessage } from "@/utils/deckcheck/lostSoulMessage";
 
 export interface ValidationIssue {
   type: "error" | "warning" | "info";
@@ -389,17 +390,14 @@ export function validateDeck(deck: Deck): DeckValidation {
     }
   } else if (mainDeckSize >= minDeckSize) {
     // Standard formats: Lost Soul requirements
-    if (mainDeckLostSouls < requiredLostSouls) {
+    if (mainDeckLostSouls !== requiredLostSouls) {
+      const mainDeckHoppers = mainDeckCards
+        .filter((dc) => isHopperLostSoul(dc.card))
+        .reduce((sum, dc) => sum + dc.quantity, 0);
       issues.push({
         type: "error",
         category: "souls",
-        message: `Not enough Lost Souls in Main Deck: ${mainDeckLostSouls}/${requiredLostSouls} required for ${mainDeckSize} cards`,
-      });
-    } else if (mainDeckLostSouls > requiredLostSouls) {
-      issues.push({
-        type: "error",
-        category: "souls",
-        message: `Too many Lost Souls in Main Deck: ${mainDeckLostSouls}/${requiredLostSouls} required for ${mainDeckSize} cards (${mainDeckLostSouls - requiredLostSouls} extra)`,
+        message: lostSoulCountMessage(mainDeckSize, mainDeckLostSouls, mainDeckHoppers, getRequiredLostSouls),
       });
     }
   }

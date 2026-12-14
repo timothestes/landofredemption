@@ -619,8 +619,8 @@ describe("Rule: checkLostSoulCount (t1-lost-soul-count)", () => {
     const filler = makeCard({ quantity: 49 });
     const issues = checkLostSoulCount([hopper, filler]);
     expect(issues).toHaveLength(1);
-    expect(issues[0].message).toContain("0 counting toward the requirement");
-    expect(issues[0].message).toContain("1 Hopper LS not counted");
+    expect(issues[0].message).toContain("needs exactly 7, and yours has 0");
+    expect(issues[0].message).toContain("Hopper Lost Souls don't count");
   });
 
   it("skips check for deck smaller than 50", () => {

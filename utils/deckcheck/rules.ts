@@ -1,5 +1,6 @@
 import { ResolvedCard, DeckCheckIssue, CardGroup } from "./types";
 import { FormatDef, isParagonLegal, matchesBanListEntry } from "@/lib/formats";
+import { lostSoulCountMessage } from "./lostSoulMessage";
 
 // ---------------------------------------------------------------------------
 // Helper predicates
@@ -342,13 +343,10 @@ export function checkLostSoulCount(
     const hopperCount = lostSouls
       .filter((c) => isHopperLostSoul(c))
       .reduce((sum, c) => sum + c.quantity, 0);
-    const totalLS = nonHopperCount + hopperCount;
-    const hopperNote =
-      hopperCount > 0 ? ` (${hopperCount} Hopper LS not counted)` : "";
     issues.push({
       type: "error",
       rule: "t1-lost-soul-count",
-      message: `Deck requires exactly ${required} Lost Souls but has ${nonHopperCount} counting toward the requirement (${totalLS} total)${hopperNote}.`,
+      message: lostSoulCountMessage(mainDeckSize, nonHopperCount, hopperCount, getRequiredLostSouls),
     });
   }
 
@@ -1312,13 +1310,10 @@ export function checkT2LostSoulCount(
     const hopperCount = lostSouls
       .filter((c) => isHopperLostSoul(c))
       .reduce((sum, c) => sum + c.quantity, 0);
-    const totalLS = nonHopperCount + hopperCount;
-    const hopperNote =
-      hopperCount > 0 ? ` (${hopperCount} Hopper LS not counted)` : "";
     issues.push({
       type: "error",
       rule: "t2-lost-soul-count",
-      message: `Deck requires exactly ${required} Lost Souls but has ${nonHopperCount} counting toward the requirement (${totalLS} total)${hopperNote}.`,
+      message: lostSoulCountMessage(mainDeckSize, nonHopperCount, hopperCount, getT2RequiredLostSouls),
     });
   }
 
