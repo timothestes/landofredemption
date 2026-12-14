@@ -68,9 +68,10 @@
       "name": "Andrew, First Called / Andrew, Fisher of Men (GoC)",
       "set": "GoC",
       "fields": {
+        "brigade": "Purple (Clay)",
         "specialAbility": "TOP: You may reveal a good Dominant from hand to negate characters (except disciples). You may convert this card to meek to negate Enhancements. BOTTOM: Meek"
       },
-      "note": "Two-sided Hero: TOP:/BOTTOM: Meek markers like the other meek Heroes (printed bottom: Meek, has no special ability)"
+      "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
       "name": "Angel of Might",
@@ -652,9 +653,10 @@
       "name": "James, the Fisherman / James, Son of Thunder (GoC)",
       "set": "GoC",
       "fields": {
+        "brigade": "Purple (Clay)",
         "specialAbility": "STAR: Play Fishing Boat from Reserve. TOP: While you control a meek disciple, negate neutral cards. You may convert this card to meek to band to a disciple. BOTTOM: Meek"
       },
-      "note": "Two-sided Hero: TOP:/BOTTOM: Meek markers like the other meek Heroes (printed bottom: Meek, has no special ability)"
+      "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
       "name": "Jeremiah, the Weeper [T2C AB]",
@@ -676,9 +678,10 @@
       "name": "Joanna, the Generous / Joanna, Wife of Chuza (GoC)",
       "set": "GoC",
       "fields": {
+        "brigade": "White (Clay)",
         "specialAbility": "TOP: If blocked from hand, toss the next evil Enhancement played in battle. You may convert this card to meek to draw 2 (or take a good N.T. card from Reserve). BOTTOM: Meek"
       },
-      "note": "Two-sided Hero: TOP:/BOTTOM: Meek markers like the other meek Heroes (printed bottom: Meek, has no special ability)"
+      "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
       "name": "John, the Exiled",
@@ -692,17 +695,19 @@
       "name": "John, the Fisherman / John, Son of Thunder (GoC)",
       "set": "GoC",
       "fields": {
+        "brigade": "Purple (Clay/Green)",
         "specialAbility": "STAR: Topdeck a good Dominant from deck. TOP: You may reveal a good Dominant from hand to toss the next evil Enhancement played this battle. You may draw 2. BOTTOM: Meek"
       },
-      "note": "Two-sided Hero: TOP:/BOTTOM: Meek markers like the other meek Heroes (printed bottom: Meek, has no special ability)"
+      "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
       "name": "Joseph of Arimathea / Joseph the Courageous (GoC)",
       "set": "GoC",
       "fields": {
+        "brigade": "White (Clay)",
         "specialAbility": "TOP: If an opponent uses a search ability, you may bounce a character in a territory. If attacking, you may convert this card to meek to choose an evil human to block. BOTTOM: Meek"
       },
-      "note": "Two-sided Hero: TOP:/BOTTOM: Meek markers like the other meek Heroes (printed bottom: Meek, has no special ability)"
+      "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
       "name": "Joshua, Son of Nun (CoW AB)",
@@ -804,9 +809,10 @@
       "name": "Lazarus, the Called / Lazarus of Bethany (GoC)",
       "set": "GoC",
       "fields": {
+        "brigade": "White (Clay)",
         "specialAbility": "STAR: Resurrect a Gospel human Hero. TOP: You may convert a Bethany Hero to meek to negate evil cards. You may draw X. May band to Mary of Bethany. BOTTOM: Meek"
       },
-      "note": "Two-sided Hero: TOP:/BOTTOM: Meek markers like the other meek Heroes (printed bottom: Meek, has no special ability)"
+      "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
       "name": "Letters to Thessalonica",
@@ -908,9 +914,10 @@
       "name": "Martha, the Diligent / Martha of Bethany (GoC)",
       "set": "GoC",
       "fields": {
+        "brigade": "White (Clay)",
         "specialAbility": "STAR: Topdeck a N.T. Artifact from Reserve. TOP: Opponent must reserve an evil card from hand. May band to Lazarus. Bethany Heroes cannot be negated in battle. BOTTOM: Meek"
       },
-      "note": "Two-sided Hero: TOP:/BOTTOM: Meek markers like the other meek Heroes (printed bottom: Meek, has no special ability)"
+      "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
       "name": "Martyred for His Glory",
@@ -932,9 +939,10 @@
       "name": "Mary of Bethany / Mary, the Attentive (GoC)",
       "set": "GoC",
       "fields": {
+        "brigade": "White (Clay)",
         "specialAbility": "STAR: Topdeck a Gospel Hero from deck. TOP: Negate other characters in territories. While in battle, restrict evil Dominants. May band to Martha. BOTTOM: Meek"
       },
-      "note": "Two-sided Hero: TOP:/BOTTOM: Meek markers like the other meek Heroes (printed bottom: Meek, has no special ability)"
+      "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
       "name": "Mary, Holy Virgin / Mary, Willing Servant (GoC)",
@@ -948,9 +956,10 @@
       "name": "Mary, Mother of James / Mary, the Caregiver (GoC)",
       "set": "GoC",
       "fields": {
+        "brigade": "White (Clay)",
         "specialAbility": "TOP: If blocked from hand, good Gospel Enhancements cannot be negated. You may convert this card to meek to band to any number of empty tomb females. BOTTOM: Meek"
       },
-      "note": "Two-sided Hero: TOP:/BOTTOM: Meek markers like the other meek Heroes (printed bottom: Meek, has no special ability)"
+      "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
       "name": "Mary, the Expectant [RR2]",
@@ -964,9 +973,10 @@
       "name": "Mary, the Restored / Mary Magdalene (GoC)",
       "set": "GoC",
       "fields": {
+        "brigade": "White (Clay)",
         "specialAbility": "TOP: If blocked from hand, you may take a good N.T. card from deck. You may convert this card to meek to negate characters (except empty tomb Heroes) and Enhancements. BOTTOM: Meek"
       },
-      "note": "Two-sided Hero: TOP:/BOTTOM: Meek markers like the other meek Heroes (printed bottom: Meek, has no special ability)"
+      "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
       "name": "Meddling Mage",
@@ -1188,9 +1198,10 @@
       "name": "Salome the Sorrowful / Salome, Spice Bringer (GoC)",
       "set": "GoC",
       "fields": {
+        "brigade": "White (Clay)",
         "specialAbility": "TOP: If blocked from hand, protect Lost Souls and this card from evil cards. Good Enhancements are regardless of protect abilities if you convert this card to meek. BOTTOM: Meek"
       },
-      "note": "Two-sided Hero: TOP:/BOTTOM: Meek markers like the other meek Heroes (printed bottom: Meek, has no special ability)"
+      "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
       "name": "Saved by Faith",
@@ -1260,9 +1271,10 @@
       "name": "Simon Peter / Peter, the Rock (GoC)",
       "set": "GoC",
       "fields": {
+        "brigade": "Purple (Clay/Green)",
         "specialAbility": "STAR: Play a meek disciple from deck. TOP: You may convert this card to meek to play a good N.T. Fortress from deck. May band to a disciple. Cannot be negated. BOTTOM: Meek"
       },
-      "note": "Two-sided Hero: TOP:/BOTTOM: Meek markers like the other meek Heroes (printed bottom: Meek, has no special ability)"
+      "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
       "name": "Sinful Semiosis",
