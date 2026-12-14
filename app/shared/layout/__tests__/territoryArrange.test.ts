@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { arrangeTerritory, territoryGroup, type ArrangeCardInput } from '../territoryArrange';
+import { arrangeTerritory, territorySection, type ArrangeCardInput } from '../territoryArrange';
 
 const W = 100;
 const H = 140;
@@ -10,24 +10,29 @@ function card(id: string, type: string, extra: Partial<ArrangeCardInput> = {}): 
 
 const zone = (width = 1000, height = 600) => ({ x: 0, y: 0, width, height });
 
-describe('territoryGroup', () => {
-  it('puts every type with a character part in Characters', () => {
-    for (const t of ['Hero', 'Evil Character', 'Hero Token', 'GE/Hero', 'Evil Character/Fortress', 'Fortress / Evil Character']) {
-      expect(territoryGroup(t, false)).toBe(0);
+describe('territorySection', () => {
+  it('puts any type with a Hero part with the Heroes', () => {
+    for (const t of ['Hero', 'Hero Token', 'GE/Hero', 'Hero/Evil Character', 'Hero/Fortress']) {
+      expect(territorySection(t, false)).toBe('hero');
+    }
+  });
+  it('puts any other type with an Evil Character part with the Evil Characters', () => {
+    for (const t of ['Evil Character', 'Evil Character Token', 'EE/Evil Character', 'Evil Character/Fortress', 'Fortress / Evil Character']) {
+      expect(territorySection(t, false)).toBe('evil');
     }
   });
   it('sorts Fortresses, Sites and Cities together', () => {
-    for (const t of ['Fortress', 'Site', 'City']) expect(territoryGroup(t, false)).toBe(1);
+    for (const t of ['Fortress', 'Site', 'City']) expect(territorySection(t, false)).toBe('fort');
   });
   it('sorts Artifacts, Covenants and Curses together', () => {
-    for (const t of ['Artifact', 'Covenant', 'Curse', 'Dominant/Artifact/Curse']) expect(territoryGroup(t, false)).toBe(2);
+    for (const t of ['Artifact', 'Covenant', 'Curse', 'Dominant/Artifact/Curse']) expect(territorySection(t, false)).toBe('art');
   });
-  it('puts everything else in the last face-up group', () => {
-    for (const t of ['GE', 'EE', 'GE/EE', 'Dominant', 'Lost Soul', '']) expect(territoryGroup(t, false)).toBe(3);
+  it('puts everything else together', () => {
+    for (const t of ['GE', 'EE', 'GE/EE', 'Dominant', 'Lost Soul', '']) expect(territorySection(t, false)).toBe('other');
   });
-  it('puts a face-down card in its own group whatever its type', () => {
-    expect(territoryGroup('Hero', true)).toBe(4);
-    expect(territoryGroup('Site', true)).toBe(4);
+  it('puts a face-down card in the Artifact pile whatever its type', () => {
+    expect(territorySection('Hero', true)).toBe('facedown');
+    expect(territorySection('Site', true)).toBe('facedown');
   });
 });
 
@@ -36,12 +41,82 @@ describe('arrangeTerritory', () => {
     expect(arrangeTerritory([], zone(), W, H)).toEqual({ orderedIds: [], positions: {} });
   });
 
-  it('orders groups: characters, sites, artifacts, everything else', () => {
+  it('puts characters and everything else on the left, Fortresses then the Artifact pile on the right', () => {
     const r = arrangeTerritory(
       [card('a', 'GE'), card('b', 'Site'), card('c', 'Hero'), card('d', 'Artifact')],
       zone(), W, H,
     );
-    expect(r.orderedIds).toEqual(['c', 'b', 'd', 'a']);
+    expect(r.orderedIds).toEqual(['c', 'a', 'b', 'd']);
+    expect(r.positions.c).toEqual({ x: 8, y: 24 });
+    expect(r.positions.a).toEqual({ x: 148, y: 24 });
+    expect(r.positions.b).toEqual({ x: 892, y: 24 });
+    expect(r.positions.d).toEqual({ x: 892, y: 170 });
+  });
+
+  it('gives Heroes and Evil Characters their own rows', () => {
+    const r = arrangeTerritory([card('e', 'Evil Character'), card('h', 'Hero')], zone(), W, H);
+    expect(r.positions.h).toEqual({ x: 8, y: 24 });
+    expect(r.positions.e).toEqual({ x: 8, y: 170 });
+  });
+
+  it('lets everything else share the Evil Character row when it fits', () => {
+    const r = arrangeTerritory([card('h', 'Hero'), card('e', 'Evil Character'), card('g', 'GE')], zone(), W, H);
+    expect(r.positions.g).toEqual({ x: 148, y: 170 });
+  });
+
+  it('wraps characters before the block on the right', () => {
+    const heroes = Array.from({ length: 9 }, (_, i) => card(`h${i}`, 'Hero', { name: `n${i}` }));
+    const r = arrangeTerritory([...heroes, card('f', 'Fortress')], zone(), W, H);
+    // Row 0 ends 40px short of the Fortress at x 892 (x 852): 8 Heroes fit.
+    expect(r.positions.h7).toEqual({ x: 8 + 7 * 106, y: 24 });
+    expect(r.positions.h8).toEqual({ x: 8, y: 170 });
+    expect(r.positions.f).toEqual({ x: 892, y: 24 });
+  });
+
+  it('squeezes a Fortress row wider than Territory between the edges, characters below', () => {
+    const forts = Array.from({ length: 12 }, (_, i) => card(`f${i}`, 'Fortress', { name: `n${String(i).padStart(2, '0')}` }));
+    const r = arrangeTerritory([...forts, card('h', 'Hero')], zone(), W, H);
+    expect(r.positions.f0).toEqual({ x: 8, y: 24 });
+    expect(r.positions.f11.x).toBeCloseTo(892);
+    expect(r.positions.h).toEqual({ x: 8, y: 170 });
+  });
+
+  it('lines Fortresses, Cities and Sites up against the right edge', () => {
+    const r = arrangeTerritory([card('s', 'Site'), card('f', 'Fortress'), card('h', 'Hero')], zone(), W, H);
+    expect(r.positions.f).toEqual({ x: 786, y: 24 });
+    expect(r.positions.s).toEqual({ x: 892, y: 24 });
+  });
+
+  it('fans face-down cards slightly under the face-up Artifact, painted first', () => {
+    const r = arrangeTerritory(
+      [card('a', 'Artifact'), card('d1', 'Hero', { isFaceDown: true }), card('d2', 'GE', { isFaceDown: true }), card('f', 'Fortress')],
+      zone(), W, H,
+    );
+    expect(r.orderedIds).toEqual(['f', 'd1', 'd2', 'a']);
+    expect(r.positions.d1).toEqual({ x: 862, y: 170 });
+    expect(r.positions.d2).toEqual({ x: 877, y: 170 });
+    expect(r.positions.a).toEqual({ x: 892, y: 170 });
+  });
+
+  it('gives each face-up Artifact its own spot, with the pile under the rightmost', () => {
+    const r = arrangeTerritory(
+      [card('a2', 'Artifact', { name: 'B' }), card('d', 'GE', { isFaceDown: true }), card('a1', 'Artifact', { name: 'A' })],
+      zone(), W, H,
+    );
+    expect(r.orderedIds).toEqual(['a1', 'd', 'a2']);
+    expect(r.positions.a1.x).toBe(771);
+    expect(r.positions.d.x).toBe(877);
+    expect(r.positions.a2.x).toBe(892);
+  });
+
+  it('keeps face-down cards in the order they came when there is no face-up Artifact', () => {
+    const r = arrangeTerritory(
+      [card('z', 'Hero', { isFaceDown: true }), card('y', 'GE', { isFaceDown: true })],
+      zone(), W, H,
+    );
+    expect(r.orderedIds).toEqual(['z', 'y']);
+    expect(r.positions.z).toEqual({ x: 877, y: 24 });
+    expect(r.positions.y).toEqual({ x: 892, y: 24 });
   });
 
   it('lays one group edge to edge below the label strip', () => {
@@ -53,7 +128,7 @@ describe('arrangeTerritory', () => {
   it('keeps a group on the current row when the whole group fits, after a gap', () => {
     const cards = [
       card('h1', 'Hero'), card('h2', 'Hero'), card('h3', 'Hero'), card('h4', 'Hero'),
-      card('s1', 'Site'), card('s2', 'Site'),
+      card('s1', 'GE', { name: 'a' }), card('s2', 'GE', { name: 'b' }),
     ];
     const r = arrangeTerritory(cards, zone(1000), W, H);
     expect(r.positions.s1).toEqual({ x: 8 + 4 * 106 - 6 + 40, y: 24 });
@@ -63,7 +138,7 @@ describe('arrangeTerritory', () => {
   it('starts a group on a new row when the whole group does not fit', () => {
     const cards = [
       card('h1', 'Hero'), card('h2', 'Hero'), card('h3', 'Hero'), card('h4', 'Hero'),
-      card('s1', 'Site'), card('s2', 'Site'),
+      card('s1', 'GE', { name: 'a' }), card('s2', 'GE', { name: 'b' }),
     ];
     const r = arrangeTerritory(cards, zone(600), W, H);
     expect(r.positions.s1).toEqual({ x: 8, y: 24 + H + 6 });
@@ -145,12 +220,17 @@ describe('arrangeTerritory', () => {
     expect(new Set(r.orderedIds.map(id => r.positions[id].y)).size).toBe(1);
   });
 
-  it('puts face-down cards last, in the order they came, never by type', () => {
+  it('ends the one-row fallback with Fortresses, then the Artifact pile', () => {
+    const heroes = Array.from({ length: 10 }, (_, i) => card(`h${i}`, 'Hero', { name: `n${i}` }));
     const r = arrangeTerritory(
-      [card('z', 'Hero', { isFaceDown: true }), card('y', 'GE', { isFaceDown: true }), card('g', 'GE')],
-      zone(), W, H,
+      [...heroes, card('a', 'Artifact'), card('d', 'GE', { isFaceDown: true }), card('f', 'Fortress')],
+      zone(800, 150), W, H,
     );
-    expect(r.orderedIds).toEqual(['g', 'z', 'y']);
+    expect(new Set(r.orderedIds.map(id => r.positions[id].y)).size).toBe(1);
+    expect(r.orderedIds.slice(-3)).toEqual(['f', 'd', 'a']);
+    const xs = r.orderedIds.map(id => r.positions[id].x);
+    for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
+    expect(r.positions.a.x + W).toBeCloseTo(792);
   });
 
   it('sorts inside a group by the deck builder order, so copies sit together', () => {
