@@ -148,6 +148,7 @@ const ACTION_TYPE_LABELS: Record<string, string> = {
   ROLL_DICE: 'rolled dice',
   SEND_CHAT: 'sent a message',
   SET_PLAYER_OPTION: 'changed a setting',
+  ORGANIZE_OPPONENT_TERRITORY: 'organized their opponent’s Territory',
   RESIGN: 'resigned',
   RESIGN_GAME: 'resigned',
   LEAVE_GAME: 'left the game',

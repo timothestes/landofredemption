@@ -3014,8 +3014,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         );
         return (
           <OrganizeTerritoryButton
-            right={corner.x}
-            bottom={corner.y}
+            x={corner.x}
+            y={corner.y}
             isTouch={isTouch}
             onClick={handleOrganizeTerritory}
           />

@@ -17,6 +17,7 @@ import {
 import { toScreenPos, toDbPos, cardCenter, adjustAnchorForRotationChange } from '../utils/coordinateTransforms';
 import { arrangeTerritory } from '@/app/shared/layout/territoryArrange';
 import { OrganizeTerritoryButton } from '@/app/shared/components/OrganizeTerritoryButton';
+import { useBlockOpponentOrganizeSetting } from '@/app/shared/hooks/useBlockOpponentOrganizeSetting';
 import { calculateHandPositions, HAND_TOOLBAR_RESERVE } from '../layout/multiplayerHandLayout';
 import { calculateAutoArrangePositions } from '../layout/multiplayerAutoArrange';
 import { territoryCardFitScale } from '../layout/territoryCardFit';
@@ -1113,6 +1114,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   const { enabled: soulCinematicEnabled, toggle: toggleSoulCinematic } = useLostSoulCinematicSetting();
   const { activeBatch: soulCinematic, enqueue: enqueueSoulCinematic } =
     useLostSoulCinematic(soulCinematicEnabled);
+  // Gear-menu setting: stop the opponent organizing my Territory.
+  const { blocked: opponentOrganizeBlocked, toggle: toggleOpponentOrganize } =
+    useBlockOpponentOrganizeSetting(
+      isSpectator || isLesson ? undefined : gameState.myPlayer?.id,
+      gameState.setPlayerOption,
+    );
 
   // Four-tier card dimensions (scaled)
   const rawMain = mpLayout?.mainCard ?? { cardWidth: 0, cardHeight: 0 };
@@ -6963,19 +6970,21 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   }, [myCards, myZones, myTerritoryCard, myLobLayout]);
 
   // ---- Territory "Organize" button ----
-  // Lays my Territory out in rows by type (app/shared/layout/territoryArrange.ts)
-  // through the ordinary batch move: a same-zone move keeps attachments, paints
-  // in the order sent, logs nothing, and the territory slot tween glides the
-  // cards. Attached weapons are left out: they are drawn from their warrior's
-  // spot, never their own. While the battle band squeezes Territory, the
-  // layout uses the idle height at full card size, so fitTerritoryCard shrinks
-  // it the same way it shrinks any spread placed before the band opened.
-  const handleOrganizeTerritory = useCallback(() => {
-    const squeezed = myZones['territory'];
+  // Lays a Territory out in rows by type (app/shared/layout/territoryArrange.ts).
+  // Mine goes through the ordinary batch move: a same-zone move keeps
+  // attachments, paints in the order sent, logs nothing, and the territory slot
+  // tween glides the cards. The opponent's has its own reducer, which honours
+  // their block and logs it. Attached weapons are left out: they are drawn from
+  // their warrior's spot, never their own. While the battle band squeezes
+  // Territory, the layout uses the idle height at full card size, so
+  // fitTerritoryCard shrinks it the same way it shrinks any spread placed
+  // before the band opened.
+  const handleOrganizeTerritory = useCallback((owner: 'my' | 'opponent') => {
+    const squeezed = (owner === 'my' ? myZones : opponentZones)['territory'];
     const zone = squeezed && idleTerritoryHeights
-      ? { ...squeezed, height: idleTerritoryHeights.my }
+      ? { ...squeezed, height: idleTerritoryHeights[owner] }
       : squeezed;
-    const territory = myCards['territory'] ?? [];
+    const territory = (owner === 'my' ? myCards : opponentCards)['territory'] ?? [];
     if (!zone || territory.length === 0) return;
     const inputs = territory
       .filter((c) => c.equippedToInstanceId === 0n)
@@ -6994,11 +7003,17 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     const { orderedIds, positions } = arrangeTerritory(inputs, zone, cardWidth, cardHeight);
     const dbPositions: Record<string, { posX: string; posY: string }> = {};
     for (const id of orderedIds) {
+      // Positions are stored in the owner's frame, so theirs is laid out and
+      // converted as if it were 'my'; drawing does the mirroring.
       const db = toDbPos(positions[id].x, positions[id].y, zone, 'my', { cardWidth, cardHeight });
       dbPositions[id] = { posX: String(db.x), posY: String(db.y) };
     }
-    gameState.moveCardsBatch(JSON.stringify(orderedIds), 'territory', JSON.stringify(dbPositions), '');
-  }, [myZones, myCards, idleTerritoryHeights, cardWidth, cardHeight, gameState]);
+    if (owner === 'my') {
+      gameState.moveCardsBatch(JSON.stringify(orderedIds), 'territory', JSON.stringify(dbPositions), '');
+    } else {
+      gameState.organizeOpponentTerritory(JSON.stringify(orderedIds), JSON.stringify(dbPositions));
+    }
+  }, [myZones, opponentZones, myCards, opponentCards, idleTerritoryHeights, cardWidth, cardHeight, gameState]);
 
   // Opponent accessory offsets are mirror-flipped (opponent zones render
   // rotated 180° from the local player's perspective). Seams aren't tracked
@@ -10940,10 +10955,28 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         const corner = virtualToScreen(zone.x + zone.width, zone.y + zone.height, scale, offsetX, offsetY);
         return (
           <OrganizeTerritoryButton
-            right={corner.x}
-            bottom={corner.y}
+            x={corner.x}
+            y={corner.y}
             isTouch={isTouch}
-            onClick={handleOrganizeTerritory}
+            onClick={() => handleOrganizeTerritory('my')}
+          />
+        );
+      })()}
+
+      {/* The same button on the opponent's Territory, unless they blocked it.
+          In a solo game both seats are mine, so there is no block. */}
+      {!isSpectator && !isLesson && !lessonGate && gameStatus === 'playing' && !isCardDraggingUi &&
+        (isSolo || gameState.opponentPlayer?.blockOpponentOrganize === false) &&
+        (opponentCards['territory']?.length ?? 0) > 0 && opponentZones['territory'] && (() => {
+        const zone = opponentZones['territory'];
+        const corner = virtualToScreen(zone.x, zone.y, scale, offsetX, offsetY);
+        return (
+          <OrganizeTerritoryButton
+            opponent
+            x={corner.x}
+            y={corner.y}
+            isTouch={isTouch}
+            onClick={() => handleOrganizeTerritory('opponent')}
           />
         );
       })()}
@@ -11019,6 +11052,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         onToggleTimer={onToggleTimer}
         isSoulCinematicEnabled={soulCinematicEnabled}
         onToggleSoulCinematic={toggleSoulCinematic}
+        isOpponentOrganizeBlocked={opponentOrganizeBlocked}
+        onToggleOpponentOrganize={isSpectator || isLesson || isSolo ? undefined : toggleOpponentOrganize}
       />
 
       {/* ================================================================

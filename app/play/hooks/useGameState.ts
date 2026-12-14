@@ -127,6 +127,8 @@ export interface GameState {
   matthewDrawBrigades: (cardInstanceId: bigint, brigadeCount: bigint) => void;
   moveCard: (cardInstanceId: bigint, toZone: string, zoneIndex?: string, posX?: string, posY?: string, targetOwnerId?: string) => void;
   moveCardsBatch: (cardInstanceIds: string, toZone: string, positions?: string, targetOwnerId?: string, fromSource?: string) => void;
+  /** Reposition the opponent's free Territory cards (their Organize, pressed by me). */
+  organizeOpponentTerritory: (cardInstanceIds: string, positions: string) => void;
   attachCard: (weaponInstanceId: bigint, warriorInstanceId: bigint) => void;
   detachCard: (weaponInstanceId: bigint, posX?: string, posY?: string) => void;
   shuffleDeck: () => void;
@@ -591,6 +593,13 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
         targetOwnerId: targetOwnerId || '',
         fromSource: fromSource || '',
       });
+    },
+    [conn, gameId],
+  );
+
+  const organizeOpponentTerritory = useCallback(
+    (cardInstanceIds: string, positions: string) => {
+      conn?.reducers.organizeOpponentTerritory({ gameId, cardInstanceIds, positions });
     },
     [conn, gameId],
   );
@@ -1209,6 +1218,7 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     matthewDrawBrigades,
     moveCard,
     moveCardsBatch,
+    organizeOpponentTerritory,
     attachCard,
     detachCard,
     shuffleDeck,
@@ -1624,6 +1634,7 @@ export function useSpectatorGameState(gameId: bigint | null, forgeResolver?: For
       });
     }, [conn, gameId]),
     setPlayerOption: useCallback((_optionName: string, _value: string) => {}, []),
+    organizeOpponentTerritory: useCallback((_cardInstanceIds: string, _positions: string) => {}, []),
     revealHand: noopBool,
     revealReserve: noopBool,
     moveCardToTopOfDeck: noopBigint,

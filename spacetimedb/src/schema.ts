@@ -92,6 +92,9 @@ export const Player = table(
     // undo_keep_one_shuffle_draw and at the turn flip. New columns go LAST —
     // a mid-list insert aborts the publish with "requires a manual migration".
     keepOneUndo: t.string().default(''),
+    // When true, the opponent may not use Organize on this player's Territory
+    // (organize_opponent_territory).
+    blockOpponentOrganize: t.bool().default(false),
   }
 );
 
