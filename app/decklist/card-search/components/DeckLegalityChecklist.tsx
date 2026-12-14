@@ -31,7 +31,7 @@ const T1_RULE_CATEGORIES = [
   },
   {
     id: "quantities",
-    label: "Card Quantities",
+    label: "Copies per Card",
     ruleIds: [
       "t1-quantity-multi-brigade",
       "t1-quantity-ls-ability",
@@ -43,7 +43,7 @@ const T1_RULE_CATEGORIES = [
   },
   {
     id: "pool",
-    label: "Card Pool",
+    label: "Allowed Sets",
     ruleIds: ["pool-legality"],
   },
   {
@@ -76,7 +76,7 @@ const T2_RULE_CATEGORIES = [
   },
   {
     id: "quantities",
-    label: "Card Quantities",
+    label: "Copies per Card",
     ruleIds: [
       "t2-copy-limit",
       "t2-ls-ability",
@@ -91,7 +91,7 @@ const T2_RULE_CATEGORIES = [
   },
   {
     id: "pool",
-    label: "Card Pool",
+    label: "Allowed Sets",
     ruleIds: ["pool-legality"],
   },
   {
@@ -209,7 +209,7 @@ export default function DeckLegalityChecklist({
               <>
                 <XIcon className="text-red-700 dark:text-red-400" />
                 <span className="text-sm font-semibold text-red-700 dark:text-red-400">
-                  {errorCount} {errorCount === 1 ? "Issue" : "Issues"} Found
+                  Not Tournament Legal: {errorCount} {errorCount === 1 ? "Issue" : "Issues"}
                 </span>
               </>
             )}
@@ -220,7 +220,7 @@ export default function DeckLegalityChecklist({
             rel="noopener noreferrer"
             className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
           >
-            Rules v2.0
+            Deck building rules
           </a>
         </div>
 
