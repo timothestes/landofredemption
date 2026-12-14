@@ -324,7 +324,7 @@ export function useDeckState(
             zone: deckCard.zone,
           }));
 
-        // The chosen covers while their cards are still in the main deck; auto picks for the rest.
+        // The chosen covers while their cards are still in the main deck or Reserve; auto picks for the rest.
         const [previewCard1, previewCard2] = deckCovers(targetDeck);
 
         const result = await persistenceRef.current.save({

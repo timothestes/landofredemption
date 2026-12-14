@@ -28,6 +28,7 @@ import {
   FolderData,
   GlobalTag,
 } from "../actions";
+import { coverChoices } from "../pickCovers";
 import { GoldfishButton } from "../../goldfish/components/GoldfishButton";
 import DeleteDeckModal from "./DeleteDeckModal";
 import DeleteFolderModal from "./DeleteFolderModal";
@@ -2408,13 +2409,13 @@ function CoverPickerModal({
     loadDeckByIdAction(deckId).then(async (result) => {
       if (!active) return;
       if (result.success && result.deck) {
-        const mainCards = ((result.deck as any).cards?.filter((c: DeckCardData) => c.zone === 'main') || []) as DeckCardData[];
+        const choices = coverChoices(((result.deck as any).cards || []) as DeckCardData[], c => c.card_img_file);
         // Sort before showing: the grid used to render in name order and
         // re-sort by type when the card data arrived, swapping the card under
         // the pointer for another.
-        const info = await buildSortInfo(mainCards).catch(() => ({}));
+        const info = await buildSortInfo(choices).catch(() => ({}));
         if (!active) return;
-        setCards(mainCards);
+        setCards(choices);
         setSortInfo(info);
         setLoading(false);
       } else {

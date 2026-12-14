@@ -7008,11 +7008,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // Mirrors by CARD ownership (myCards['battle'] / opponentCards['battle']),
   // matching the battle render's split — NOT by hit owner, since the battle
   // hit-test always reports owner 'my' as a formality (see
-  // findZoneAtPosition). No seam tracking: battle doesn't have a detach
-  // ("unlink") icon yet; the context-menu Unequip reads the local map to keep
-  // the detached weapon where it was peeking out.
+  // findZoneAtPosition). The local map also carries the seam for the unlink
+  // icon, and both unequip paths read it to keep the detached weapon where it
+  // was peeking out.
   const myBattleDerivedWeaponPositions = useMemo(() => {
-    const result = new Map<string, { x: number; y: number }>();
+    const result = new Map<string, { x: number; y: number; seamX: number; seamY: number }>();
     const battle = myCards['battle'] ?? [];
     if (!battleBandRect || battle.length === 0) return result;
     const byHost = new Map<bigint, CardInstance[]>();
@@ -7031,9 +7031,18 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         battleBandRect,
         'my',
       );
+      // The battle render keeps own cards above the band's bottom edge; the
+      // seam follows the Warrior as drawn.
+      const shownHostY = Math.min(hostY, battleBandRect.y + battleBandRect.height - cardHeight);
       accessories.forEach((w, i) => {
         const { dx, dy } = computeEquipOffset(cardWidth, cardHeight, i);
-        result.set(String(w.id), { x: hostX + dx, y: hostY + dy });
+        const inFront = i === 0 ? { dx: 0, dy: 0 } : computeEquipOffset(cardWidth, cardHeight, i - 1);
+        result.set(String(w.id), {
+          x: hostX + dx,
+          y: hostY + dy,
+          seamX: hostX + inFront.dx,
+          seamY: shownHostY + inFront.dy,
+        });
       });
     }
     return result;
@@ -10891,18 +10900,21 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           doesn't update live while dragging. Never in a lesson: the learner
           does not take a weapon off its warrior there.
           ================================================================ */}
-      {!isCardDraggingUi && !lessonGate && myDerivedWeaponPositions.size > 0 && (
+      {!isCardDraggingUi && !lessonGate && !isSpectator && (
         <div className="pointer-events-none absolute inset-0 z-30">
           {[
             ...(myCards['territory'] ?? []),
             ...(myCards['land-of-bondage'] ?? []),
+            ...(battleActive ? myCards['battle'] ?? [] : []),
           ]
             .filter((accessory) => accessory.equippedToInstanceId !== 0n)
             .map((accessory) => {
-              const derived = myDerivedWeaponPositions.get(String(accessory.id));
+              const inBattle = accessory.zone === 'battle';
+              const derived = (inBattle ? myBattleDerivedWeaponPositions : myDerivedWeaponPositions)
+                .get(String(accessory.id));
               if (!derived) return null;
               const seam = virtualToScreen(derived.seamX, derived.seamY, scale, offsetX, offsetY);
-              const zone = myZones[accessory.zone];
+              const zone = inBattle ? battleBandRect : myZones[accessory.zone];
               const isLob = accessory.zone === 'land-of-bondage';
               return (
                 <button

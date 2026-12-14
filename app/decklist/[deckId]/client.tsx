@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { copyPublicDeckAction, updateDeckPreviewCardsAction, renameDeckAction, updateDeckDescriptionAction, updateDeckTagsAction, loadGlobalTagsAction, recordDeckViewAction, GlobalTag } from "../actions";
 import { createGlobalTagAction } from "../../admin/tags/actions";
+import { coverChoices } from "../pickCovers";
 import { HexColorPicker } from "react-colorful";
 import { useIsAdmin } from "../../../hooks/useIsAdmin";
 import type { Card } from "../card-search/utils";
@@ -1086,10 +1087,10 @@ export default function PublicDeckClient({ deck, descriptionRefs, isOwner, isLog
 
       {/* Cover card editor modal — owner only */}
       {isOwner && coverEditorOpen && (() => {
-        const coverMainCards = enrichedCards.filter(c => c.zone === 'main');
+        const choices = coverChoices(enrichedCards, c => c.card_img_file);
         const filteredCoverCards = coverPickerSearch.trim()
-          ? coverMainCards.filter(c => c.card_name.toLowerCase().includes(coverPickerSearch.trim().toLowerCase()))
-          : coverMainCards;
+          ? choices.filter(c => c.card_name.toLowerCase().includes(coverPickerSearch.trim().toLowerCase()))
+          : choices;
         const sortedCoverCards = [...filteredCoverCards].sort((a, b) => {
           switch (coverPickerSort) {
             case "name":

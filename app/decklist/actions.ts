@@ -119,7 +119,7 @@ export async function saveDeckAction(params: SaveDeckParams) {
     }
 
     const { deckId, name, description, format, paragon, folderId, cards } = params;
-    // A cover whose card left the main deck is swapped for the builder's pick, and so is a missing one
+    // A cover whose card left the main deck and Reserve is swapped for the builder's pick, and so is a missing one
     // (Duplicate, a deck read from a photo).
     const [previewCard1, previewCard2] = defaultCovers(cards, [params.previewCard1, params.previewCard2]);
 

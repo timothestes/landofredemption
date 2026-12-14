@@ -10,8 +10,8 @@ type CoverRow = {
 };
 
 /**
- * The covers a save stores (see pickCovers): the chosen ones while their cards are still in the main deck,
- * the builder's picks for the rest. Server side, so card types and names come from the catalog.
+ * The covers a save stores (see pickCovers): the chosen ones while their cards are still in the main deck
+ * or Reserve, the builder's picks for the rest. Server side, so card types and names come from the catalog.
  */
 export function defaultCovers(
   cards: CoverRow[],
