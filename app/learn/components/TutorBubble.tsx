@@ -419,6 +419,12 @@ export interface TutorBubbleProps {
    * PLACED_PHONE_PX). Left out, he sits anywhere in `bounds`, as always.
    */
   place?: { within: Rect; firm: Rect[] } | null;
+  /**
+   * The battle zone is open, or about to be. When it opens or closes, his
+   * next move is the zone's doing and is a glide however far it takes him
+   * (see timGlide). Default false.
+   */
+  battleOpen?: boolean;
 }
 
 /**
@@ -483,6 +489,7 @@ export default function TutorBubble({
   margin,
   clearance,
   place = null,
+  battleOpen = false,
 }: TutorBubbleProps) {
   const reducedMotion = usePrefersReducedMotion();
   const isTouch = useInputMode() === 'touch';
@@ -658,10 +665,20 @@ export default function TutorBubble({
   // is measured, then moved): the second glide starts where the first did.
   const goingTo = useRef('');
   const glideRef = useRef<Animation | null>(null);
+  // Whether the battle zone was open when his line began (`open`), and when
+  // the line before it began (`before`). The table holds a new line back until
+  // it is at rest, so the zone opens during the line before the one that moves
+  // him: it is that line's state he is compared with, for every placement of
+  // the new line (it can be placed twice before it is painted).
+  const battleAtLine = useRef<{ line: string; open: boolean; before: boolean } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     const seat = el?.querySelector<HTMLElement>('[data-tim-seat]');
     if (!el || !seat || !visible) return;
+    const at = battleAtLine.current;
+    const thisLine = at?.line === line ? at : { line, open: battleOpen, before: at ? at.open : battleOpen };
+    battleAtLine.current = thisLine;
+    const battleMoved = thisLine.before !== battleOpen;
     const to = {
       x: el.offsetLeft + seat.offsetLeft + seat.offsetWidth / 2,
       y: el.offsetTop + seat.offsetTop + seat.offsetHeight / 2,
@@ -670,7 +687,7 @@ export default function TutorBubble({
     if (goingTo.current === key) return;
     goingTo.current = key;
     glideRef.current?.cancel();
-    const from = drawnAt.current && !reducedMotion ? timGlide(drawnAt.current, to) : null;
+    const from = drawnAt.current && !reducedMotion ? timGlide(drawnAt.current, to, battleMoved) : null;
     glideRef.current = from
       ? el.animate?.(
           [{ transform: `translate(${from.x}px, ${from.y}px)` }, { transform: 'none' }],

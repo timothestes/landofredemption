@@ -761,6 +761,18 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   useEffect(() => {
     if (pointerDown) setSettling(true);
   }, [pointerDown]);
+  // The battle zone opening or closing moves the table too, and from the
+  // render it happens in: the server's answer to a press on Battle comes back
+  // a moment after the press has settled, before the table's watch or the
+  // runner has seen anything change. Tim keeps his place from then until the
+  // table is at rest, or he steps out of the zone's way for the line on show
+  // and then moves again for the line it brings (the site owner, 2026-12-13:
+  // "baboony jumps when you go to battle").
+  const [battleSeen, setBattleSeen] = useState(battleOpen);
+  if (battleSeen !== battleOpen) {
+    setBattleSeen(battleOpen);
+    setSettling(true);
+  }
   const handling = pointerDown || settling;
   // A move this line opened has been made (the card is on the table where it
   // was put), and the runner has not yet said what comes next: the line has
@@ -1034,6 +1046,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           ways={chooserSheet ? undefined : ways}
           bounds={bubbleArea ?? null}
           place={battleSpot ? battleSpot.place : null}
+          battleOpen={battleOpen}
           zIndex={chooserSheet || windowRect ? TUTOR_BUBBLE_Z + 100 : undefined}
           margin={chooserSheet || windowParts.length > 0 ? 2 : undefined}
           clearance={chooserSheet || windowParts.length > 0 ? 0 : undefined}
