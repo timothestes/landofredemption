@@ -1929,6 +1929,27 @@ function reduceGame(state: GameState, action: GameAction): GameState {
       return { ...state, zones, history, deckSpread: undefined };
     }
 
+    case 'ARRANGE_TERRITORY': {
+      // Territory "Organize" button: listed Territory cards take their new
+      // spots and paint in the listed order; everything else in Territory
+      // (attached weapons, which draw from their warrior's spot) follows in
+      // its old order. Nothing else about any card changes.
+      const { cardInstanceIds, positions } = action.payload;
+      if (!cardInstanceIds || cardInstanceIds.length === 0 || !positions) return state;
+      const byId = new Map(zones.territory.map(c => [c.instanceId, c]));
+      const listed: GameCard[] = [];
+      for (const id of cardInstanceIds) {
+        const card = byId.get(id);
+        const pos = positions[id];
+        if (!card || !pos) continue;
+        listed.push({ ...card, posX: pos.posX, posY: pos.posY });
+        byId.delete(id);
+      }
+      if (listed.length === 0) return state;
+      zones.territory = [...listed, ...zones.territory.filter(c => byId.has(c.instanceId))];
+      return { ...state, zones, history };
+    }
+
     default:
       return state;
   }

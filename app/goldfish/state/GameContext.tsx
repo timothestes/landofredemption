@@ -42,6 +42,8 @@ interface GameContextValue {
   /** Gear menu "Spread Deck" / "Gather Deck" — see layout/deckSpreadLayout.ts. */
   spreadDeckPile: (cardInstanceIds: string[], positions: Record<string, { posX: number; posY: number }>) => void;
   gatherDeckPile: () => void;
+  /** Territory "Organize" button — see app/shared/layout/territoryArrange.ts. */
+  arrangeTerritory: (cardInstanceIds: string[], positions: Record<string, { posX: number; posY: number }>) => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -173,6 +175,11 @@ export function GameProvider({ children, deck, optionsOverrides, username }: Gam
     [dispatch]
   );
   const gatherDeckPile = useCallback(() => dispatch(actions.gatherDeckPile()), [dispatch]);
+  const arrangeTerritory = useCallback(
+    (cardInstanceIds: string[], positions: Record<string, { posX: number; posY: number }>) =>
+      dispatch(actions.arrangeTerritory(cardInstanceIds, positions)),
+    [dispatch]
+  );
 
   const toggleSpreadHand = useCallback(() => {
     // Spread hand toggle — handled via a special action or direct state
@@ -221,6 +228,7 @@ export function GameProvider({ children, deck, optionsOverrides, username }: Gam
       toggleSpreadHand,
       spreadDeckPile,
       gatherDeckPile,
+      arrangeTerritory,
     }),
     [
       state, dispatch, drawCard, drawMultiple, moveCard,
@@ -228,7 +236,7 @@ export function GameProvider({ children, deck, optionsOverrides, username }: Gam
       shuffleDeck, undo, newGame, advancePhase, regressPhase, endTurn,
       addCounter, removeCounter, meekCard, unmeekCard, flipCard, revealCardInHand,
       addNote, addOpponentLostSoul, removeOpponentToken, executeCardAbility, moveCardsBatch, addPlayerLostSoul, reorderHand, reorderLob, attachCard, detachCard, toggleSpreadHand,
-      spreadDeckPile, gatherDeckPile,
+      spreadDeckPile, gatherDeckPile, arrangeTerritory,
     ]
   );
 

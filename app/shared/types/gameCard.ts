@@ -149,7 +149,8 @@ export type ActionType =
   | 'IMITATE_LOST_SOUL'
   | 'STOP_IMITATING_LOST_SOUL'
   | 'DECK_SPREAD'
-  | 'DECK_GATHER';
+  | 'DECK_GATHER'
+  | 'ARRANGE_TERRITORY';
 
 export interface GameAction {
   id: string;
