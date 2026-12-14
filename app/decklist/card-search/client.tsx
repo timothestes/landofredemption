@@ -29,6 +29,7 @@ import { useDeckState } from "./hooks/useDeckState";
 import { useDeckCheck } from "./hooks/useDeckCheck";
 import { useCardImageUrl } from "./hooks/useCardImageUrl";
 import { useCollectionState } from "../../collection/hooks/useCollectionState";
+import { useShowCollection } from "../../../hooks/useShowCollection";
 import { useCanScan } from "../../collection/hooks/useCanScan";
 import { ownedCardNames } from "./utils/collectionCheck";
 import { toggledOwnedMode, parseOwnedMode, ownedModeParam, OWNED_MODE_LABELS, type OwnedFilterMode } from "./ownedFilter";
@@ -594,6 +595,9 @@ export default function CardSearchClient({
     syncError: collectionSyncError,
     adjustQuantity: adjustCollectionQuantity,
   } = useCollectionState({ enabled: !!user });
+  // Off hides owned counts on tiles and in the card modal. The Owned filter and
+  // "Check my collection" are asked for by name, so they keep working.
+  const [showCollection] = useShowCollection();
 
   // Collection filter, cycling all → cards I own → cards I don't own. "Owned"
   // builds a deck from what's in your binder; "don't own" is the want-list view
@@ -1953,7 +1957,7 @@ export default function CardSearchClient({
           legalityFilter={legalityMode}
           legalityFormat={normalizeFormat(deck.format)}
           allCards={cards}
-          collectionQuantities={collectionAvailable ? collectionQuantities : null}
+          collectionQuantities={collectionAvailable && showCollection ? collectionQuantities : null}
           onAdjustCollection={collectionAvailable ? adjustCollectionQuantity : null}
           collectionSignedOut={!user}
           onBrowseSet={browseSet}
@@ -2655,7 +2659,7 @@ export default function CardSearchClient({
               const quantityInDeck = getCardQuantity(c.name, c.set, 'main');
               const quantityInReserve = getCardQuantity(c.name, c.set, 'reserve');
               const quantityInMaybeboard = getCardQuantity(c.name, c.set, 'maybeboard');
-              const quantityInCollection = collectionAvailable
+              const quantityInCollection = collectionAvailable && showCollection
                 ? collectionQuantities.get(c.dataLine) || 0
                 : 0;
               const isMenuOpen = openSearchMenuCard === c.dataLine;
