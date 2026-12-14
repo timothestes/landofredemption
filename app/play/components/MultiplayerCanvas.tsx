@@ -15,6 +15,8 @@ import {
   type ZoneRect,
 } from '../layout/multiplayerLayout';
 import { toScreenPos, toDbPos, cardCenter, adjustAnchorForRotationChange } from '../utils/coordinateTransforms';
+import { arrangeTerritory } from '@/app/shared/layout/territoryArrange';
+import { OrganizeTerritoryButton } from '@/app/shared/components/OrganizeTerritoryButton';
 import { calculateHandPositions, HAND_TOOLBAR_RESERVE } from '../layout/multiplayerHandLayout';
 import { calculateAutoArrangePositions } from '../layout/multiplayerAutoArrange';
 import { territoryCardFitScale } from '../layout/territoryCardFit';
@@ -6955,6 +6957,40 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     return result;
   }, [myCards, myZones, myTerritoryCard, myLobLayout]);
 
+  // ---- Territory "Organize" button ----
+  // Lays my Territory out in rows by type (app/shared/layout/territoryArrange.ts)
+  // through the ordinary batch move: a same-zone move keeps attachments, paints
+  // in the order sent, logs nothing, and the territory slot tween glides the
+  // cards. Attached weapons are left out: they draw from their warrior's spot,
+  // and sending them would paint them above their warrior.
+  const handleOrganizeTerritory = useCallback(() => {
+    const zone = myZones['territory'];
+    const territory = myCards['territory'] ?? [];
+    if (!zone || territory.length === 0) return;
+    const inputs = territory
+      .filter((c) => c.equippedToInstanceId === 0n)
+      .map((c) => ({
+        id: String(c.id),
+        name: c.cardName,
+        type: c.cardType,
+        brigade: c.brigade,
+        alignment: c.alignment,
+        strength: c.strength,
+        toughness: c.toughness,
+        reference: c.reference,
+        isFaceDown: c.isFlipped,
+        weaponCount: territory.filter((w) => w.equippedToInstanceId === c.id).length,
+      }));
+    const { cardWidth: w, cardHeight: h } = myTerritoryCard;
+    const { orderedIds, positions } = arrangeTerritory(inputs, zone, w, h);
+    const dbPositions: Record<string, { posX: string; posY: string }> = {};
+    for (const id of orderedIds) {
+      const db = toDbPos(positions[id].x, positions[id].y, zone, 'my', { cardWidth: w, cardHeight: h });
+      dbPositions[id] = { posX: String(db.x), posY: String(db.y) };
+    }
+    gameState.moveCardsBatch(JSON.stringify(orderedIds), 'territory', JSON.stringify(dbPositions), '');
+  }, [myZones, myCards, myTerritoryCard, gameState]);
+
   // Opponent accessory offsets are mirror-flipped (opponent zones render
   // rotated 180° from the local player's perspective). Seams aren't tracked
   // for the opponent since detach is local-player-only.
@@ -10877,6 +10913,22 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           </span>
         </div>
       )}
+
+      {/* Territory "Organize" button — bottom-right corner of my Territory.
+          Not for spectators, not in a lesson (its script places the cards). */}
+      {!isSpectator && !isLesson && !lessonGate && gameStatus === 'playing' && !isCardDraggingUi &&
+        (myCards['territory']?.length ?? 0) > 0 && myZones['territory'] && (() => {
+        const zone = myZones['territory'];
+        const corner = virtualToScreen(zone.x + zone.width, zone.y + zone.height, scale, offsetX, offsetY);
+        return (
+          <OrganizeTerritoryButton
+            right={corner.x}
+            bottom={corner.y}
+            isTouch={isTouch}
+            onClick={handleOrganizeTerritory}
+          />
+        );
+      })()}
 
       {/* ================================================================
           Detach ("unlink") icons at each weapon/warrior seam.
