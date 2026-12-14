@@ -8,7 +8,10 @@ import type { DerivedCard } from "@/lib/tournament/derive";
 /**
  * Brigade, card-type, Lost Soul and reserve distributions.
  *
- * All four are labelled horizontal bars on a shared "decks playing it" scale.
+ * All four are labelled horizontal bars, and no bar is scaled to its panel's
+ * leader: a full bar always means the whole of something. Card types run
+ * against every copy played; everything else against every deck in the pool.
+ *
  * That form is a deliberate constraint for the brigade panel in particular: its
  * palette is semantic (a Crimson bar reads crimson) and therefore cannot pass
  * the categorical colour-blindness gates, so no reading may depend on telling
@@ -49,13 +52,23 @@ export default function DistributionPanels({
     [cards],
   );
 
+  // Every count from the fewest souls to the most, so a count no deck ran
+  // shows as an empty row rather than vanishing from the histogram.
   const lostSoulSpread = useMemo(() => {
     const tally = new Map<number, number>();
     for (const deck of breakdown.decks) {
       tally.set(deck.lostSouls, (tally.get(deck.lostSouls) ?? 0) + 1);
     }
-    return [...tally.entries()].sort((a, b) => a[0] - b[0]);
+    if (tally.size === 0) return [];
+    const counts = [...tally.keys()];
+    const rows: [number, number][] = [];
+    for (let n = Math.min(...counts); n <= Math.max(...counts); n++) {
+      rows.push([n, tally.get(n) ?? 0]);
+    }
+    return rows;
   }, [breakdown.decks]);
+
+  const typeCopies = breakdown.types.reduce((sum, t) => sum + t.copies, 0);
 
   return (
     <div className="grid gap-8 lg:grid-cols-2">
@@ -76,7 +89,10 @@ export default function DistributionPanels({
         />
       </Panel>
 
-      <Panel title="Card types" blurb="Total copies played across the field.">
+      <Panel
+        title="Card types"
+        blurb="Total copies played across the field. Each bar is that type's share of every card played."
+      >
         <BarList
           rows={breakdown.types.map((slice) => ({
             key: slice.label,
@@ -84,7 +100,7 @@ export default function DistributionPanels({
             value: slice.copies,
             note: `${slice.decks} decks`,
           }))}
-          max={Math.max(...breakdown.types.map((t) => t.copies), 1)}
+          max={typeCopies}
           unit="copies"
         />
       </Panel>
@@ -115,8 +131,8 @@ export default function DistributionPanels({
               value: decks,
               note: `${decks} deck${decks === 1 ? "" : "s"}`,
             }))}
-            max={Math.max(...lostSoulSpread.map(([, decks]) => decks), 1)}
-            unit="decks"
+            max={breakdown.deckCount}
+            unit={`of ${breakdown.deckCount} decks`}
             compactLabel
           />
         </div>
@@ -194,7 +210,8 @@ function BarList({
     // space-y gives the 2px+ surface gap between adjacent fills.
     <ul className={`space-y-2 ${className}`}>
       {rows.map((row) => {
-        const width = max === 0 ? 0 : Math.max((row.value / max) * 100, 1);
+        // A sliver keeps a small non-zero value visible; zero draws nothing.
+        const width = max === 0 || row.value === 0 ? 0 : Math.max((row.value / max) * 100, 1);
         return (
           <li key={row.key} className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
             <span

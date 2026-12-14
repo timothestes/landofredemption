@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import seed from "../../public/data/nationals-history.json";
-import { AM_MODES, AM_COLS, computeMetric, sortRows } from "./metrics";
+import { AM_MODES, AM_COLS, computeMetric, countFilterLabel, sortRows } from "./metrics";
 import type { MetricFilters } from "./metrics";
 import { playerProfile } from "./selectors";
 
@@ -141,6 +141,39 @@ it("sortRows orders by a numeric column", () => {
   expect(asc[0].pct).toBe(0.5);
   const desc = sortRows(rows, cols, "pct", false);
   expect(desc[0].pct).toBe(0.9);
+});
+
+it("winpct Max appearances caps appearances, not games played", () => {
+  // The box sits beside an Appearances column. It used to cap W+L instead, so
+  // any max below 5 (the minimum decided games) emptied the table.
+  const out = computeMetric(data, { ...baseFilters, mode: "winpct", maxApp: 3 });
+  expect(out.rows.length).toBeGreaterThan(0);
+  expect(out.rows.every((r) => r.apps <= 3)).toBe(true);
+  expect(out.rows.some((r) => r.decisive > 3)).toBe(true);
+});
+
+it("rivalry Max caps the head-to-head count, like Min does", () => {
+  const out = computeMetric(data, { ...baseFilters, mode: "rivalry", rivalryMode: "wins", maxApp: 2 });
+  expect(out.rows.length).toBeGreaterThan(0);
+  expect(out.rows.every((r) => r.W <= 2)).toBe(true);
+});
+
+it("countFilterLabel names what the Min/Max boxes count in each mode", () => {
+  const label = (mode: string, rivalryMode: "wins" | "losses" = "wins") =>
+    countFilterLabel({ ...baseFilters, mode, rivalryMode });
+  for (const mode of ["winpct", "placement", "percentile", "podiums", "lsd", "pts"]) {
+    expect(label(mode)).toBe("appearances");
+  }
+  expect(label("topcut")).toBe("top-cut games");
+  expect(label("unique")).toBe("opponents beaten");
+  expect(label("vsp")).toBe("games");
+  expect(label("rivalry", "wins")).toBe("head-to-head wins");
+  expect(label("rivalry", "losses")).toBe("head-to-head losses");
+  // Multi Win % ignores the boxes, so the page hides them.
+  expect(label("multiwl")).toBeNull();
+  for (const m of AM_MODES) {
+    expect(label(m.id)).not.toBeUndefined();
+  }
 });
 
 it("rivalry wins mode returns opponent field", () => {

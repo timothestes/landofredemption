@@ -54,6 +54,27 @@ export const AM_MODES: { id: string; label: string }[] = [
   { id: "vsp",        label: "Record vs Player" },
 ];
 
+/**
+ * What the Min/Max boxes (filters.minApp / maxApp) count in a mode, for their
+ * labels. Not every mode counts appearances. null: the mode ignores the boxes.
+ */
+export function countFilterLabel(filters: MetricFilters): string | null {
+  switch (filters.mode) {
+    case "topcut":
+      return "top-cut games";
+    case "unique":
+      return "opponents beaten";
+    case "vsp":
+      return "games";
+    case "rivalry":
+      return filters.rivalryMode === "wins" ? "head-to-head wins" : "head-to-head losses";
+    case "multiwl":
+      return null;
+    default:
+      return "appearances";
+  }
+}
+
 // ── Column definitions (SRC:1956-2059) ────────────────────────────────────────
 
 export const AM_COLS: Record<string, Col[]> = {
@@ -291,7 +312,7 @@ function buildWinPct(seed: NationalsData, filters: MetricFilters): Record<string
     .filter(
       (r) =>
         r.decisive >= MIN_GAMES &&
-        r.decisive <= filters.maxApp &&
+        r.apps <= filters.maxApp &&
         r.apps >= minApp &&
         r.nats >= minNats &&
         r.nats <= filters.maxNats
@@ -674,7 +695,7 @@ function buildRivalry(seed: NationalsData, filters: MetricFilters): Record<strin
           best = opp;
         }
       });
-      if (!best || bestVal < minGames) return null;
+      if (!best || bestVal < minGames || bestVal > filters.maxApp) return null;
       const s = opps[best];
       const dec = s.W + s.L;
       const pct = dec > 0 ? s.W / dec : null;

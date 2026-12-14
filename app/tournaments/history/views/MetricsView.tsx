@@ -12,6 +12,7 @@ import {
   AM_MODES,
   AM_COLS,
   computeMetric,
+  countFilterLabel,
   sortRows,
   type MetricFilters,
   type Col,
@@ -499,6 +500,9 @@ export function MetricsView({ setView }: MetricsViewProps) {
     return sortRows(rawRows, columns, sortCol, sortAsc);
   }, [rawRows, columns, sortCol, sortAsc]);
 
+  // What the Min/Max boxes count in this mode (null: the mode ignores them)
+  const countLabel = countFilterLabel(filters);
+
   // Active years for custom picker highlighting
   const activeYrs = useMemo(() => activeYearsSet(filters), [filters]);
 
@@ -715,9 +719,10 @@ export function MetricsView({ setView }: MetricsViewProps) {
             </div>
           </div>
 
-          {/* Min appearances */}
+          {countLabel && (<>
+          {/* Min count (appearances in most modes) */}
           <div className="min-w-[120px]">
-            <div className={labelCls}>Min appearances</div>
+            <div className={labelCls}>Min {countLabel}</div>
             <div className="flex items-center gap-1.5">
               <input
                 type="number"
@@ -736,9 +741,9 @@ export function MetricsView({ setView }: MetricsViewProps) {
             </div>
           </div>
 
-          {/* Max appearances */}
+          {/* Max count */}
           <div className="min-w-[120px]">
-            <div className={labelCls}>Max appearances</div>
+            <div className={labelCls}>Max {countLabel}</div>
             <div className="flex items-center gap-1.5">
               <input
                 type="number"
@@ -757,6 +762,7 @@ export function MetricsView({ setView }: MetricsViewProps) {
               <span className="text-xs text-muted-foreground">max</span>
             </div>
           </div>
+          </>)}
 
           {/* Min Nats */}
           <div className="min-w-[120px]">
@@ -987,7 +993,9 @@ export function MetricsView({ setView }: MetricsViewProps) {
           title={
             filters.mode === "vsp" && !filters.vspTarget
               ? "Search for a player above to see records against them."
-              : "No results — try adjusting the filters or lowering the minimum appearances."
+              : countLabel
+              ? `No results — try adjusting the filters or lowering the minimum ${countLabel}.`
+              : "No results — try adjusting the filters."
           }
         />
       ) : (
