@@ -27,7 +27,12 @@ Territory. One click lays every Territory card out:
   fresh row would only leave the current one short — seen on a phone with a
   61-card Territory). If the rows are taller than
   Territory, rows overlap with each upper row's top strip (name, icons,
-  stats) still showing — the "Spread Deck" convention.
+  stats) still showing — the "Spread Deck" convention. If that strip would be
+  under a fifth of a card (online phone layout: Territory barely one card
+  tall), everything goes in one row overlapping sideways instead.
+- **Battle band open (online):** laid out against Territory's idle height at
+  full card size, so the existing battle-band card shrink applies to it like
+  any other spread.
 - **Weapons** stay attached: a warrior's slot reserves room up-left for its
   weapon, so the weapon still peeks out from behind it.
 - **Scope:** Territory only (never the battle band, Land of Bondage, or the

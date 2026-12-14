@@ -111,6 +111,31 @@ describe('arrangeTerritory', () => {
     for (const id of r.orderedIds) expect(r.positions[id].y + H).toBeLessThanOrEqual(300);
   });
 
+  it('keeps a taller weapon row inside when rows are squeezed', () => {
+    // Row 2 holds a warrior with a weapon (taller than row 3).
+    const cards = [
+      ...['a', 'b', 'c', 'd'].map(n => card(`h${n}`, 'Hero', { name: n })),
+      card('hw', 'Hero', { name: 'e', weaponCount: 1 }),
+      ...['a', 'b', 'c'].map(n => card(`g${n}`, 'GE', { name: n })),
+    ];
+    const r = arrangeTerritory(cards, zone(450, 330), W, H);
+    const wy = r.positions.hw.y;
+    expect(wy - 0.18 * H).toBeGreaterThanOrEqual(24 - 1e-9); // weapon top below the label strip
+    for (const id of r.orderedIds) expect(r.positions[id].y + H).toBeLessThanOrEqual(330 - 8 + 1e-9);
+  });
+
+  it('falls back to one overlapping row when stacked rows would hide the cards', () => {
+    // Territory barely taller than a card (the phone layout online).
+    const cards = Array.from({ length: 14 }, (_, i) => card(`c${i}`, 'Hero', { name: `n${String(i).padStart(2, '0')}` }));
+    const r = arrangeTerritory(cards, zone(800, 150), W, H);
+    const ys = new Set(r.orderedIds.map(id => r.positions[id].y));
+    expect(ys.size).toBe(1);
+    const xs = r.orderedIds.map(id => r.positions[id].x);
+    for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
+    expect(xs[0]).toBe(8);
+    expect(xs[xs.length - 1] + W).toBeCloseTo(800 - 8);
+  });
+
   it('puts face-down cards last, in the order they came, never by type', () => {
     const r = arrangeTerritory(
       [card('z', 'Hero', { isFaceDown: true }), card('y', 'GE', { isFaceDown: true }), card('g', 'GE')],

@@ -17,7 +17,9 @@ import { EQUIP_OFFSET_RATIO } from '@/app/goldfish/utils/equipLayout';
  * room up-left for its attached weapons, which are drawn from the warrior's
  * spot (see app/goldfish/utils/equipLayout.ts). If the rows are taller than
  * Territory they overlap, each row lower than the last, so every upper row
- * still shows its top strip.
+ * still shows its top strip. When that strip would drop below a fifth of a
+ * card (a Territory barely one card tall, as on phones online), all cards go
+ * in one row overlapping sideways instead, like Land of Bondage.
  *
  * Pure: the caller supplies the zone rect and the live card size, and gets
  * back the paint order plus each card's top-left in the same virtual px.
@@ -57,6 +59,9 @@ const EDGE_PAD = 8;
 const CARD_GAP = 6;
 /** Extra space between two groups sharing a row, as a fraction of card width. */
 const GROUP_GAP_RATIO = 0.4;
+/** Below this much of each card showing (fraction of card height), stacked
+ *  rows give way to one row overlapping sideways. */
+const MIN_ROW_STRIP_RATIO = 0.2;
 
 export function territoryGroup(type: string, isFaceDown: boolean): 0 | 1 | 2 | 3 | 4 {
   if (isFaceDown) return 4;
@@ -88,61 +93,96 @@ export function arrangeTerritory(
   const right = zone.x + zone.width - EDGE_PAD;
   const groupGap = Math.round(cardWidth * GROUP_GAP_RATIO);
 
-  // Horizontal pass: assign each card a row and a slot x.
-  const rows: { card: ArrangeCardInput; slotX: number }[][] = [[]];
-  let rowEnd = left; // right edge of the last slot in the current row
-  let i = 0;
-  while (i < sorted.length) {
-    const group = sorted[i].group;
-    let j = i;
-    while (j < sorted.length && sorted[j].group === group) j++;
-    const members = sorted.slice(i, j).map(s => s.card);
+  // Horizontal pass: assign each card a row and a slot x, wrapping at `edge`.
+  type Slot = { card: ArrangeCardInput; slotX: number };
+  const flow = (edge: number): Slot[][] => {
+    const rows: Slot[][] = [[]];
+    let rowEnd = left; // right edge of the last slot in the current row
+    let i = 0;
+    while (i < sorted.length) {
+      const group = sorted[i].group;
+      let j = i;
+      while (j < sorted.length && sorted[j].group === group) j++;
+      const members = sorted.slice(i, j).map(s => s.card);
 
-    let row = rows[rows.length - 1];
-    if (row.length > 0) {
-      // A group that fits a fresh row but not this one starts a new row; one
-      // that wraps anyway carries on here instead of leaving this row short.
-      const groupWidth = members.reduce((w, c) => w + slotWidth(c), 0) + CARD_GAP * (members.length - 1);
-      if (rowEnd + groupGap + groupWidth > right && left + groupWidth <= right) {
-        row = [];
-        rows.push(row);
+      let row = rows[rows.length - 1];
+      if (row.length > 0) {
+        // A group that fits a fresh row but not this one starts a new row; one
+        // that wraps anyway carries on here instead of leaving this row short.
+        const groupWidth = members.reduce((w, c) => w + slotWidth(c), 0) + CARD_GAP * (members.length - 1);
+        if (rowEnd + groupGap + groupWidth > edge && left + groupWidth <= edge) {
+          row = [];
+          rows.push(row);
+        }
       }
+      members.forEach((card, k) => {
+        const w = slotWidth(card);
+        let x = row.length === 0 ? left : rowEnd + (k === 0 ? groupGap : CARD_GAP);
+        if (row.length > 0 && x + w > edge) {
+          row = [];
+          rows.push(row);
+          x = left;
+        }
+        row.push({ card, slotX: x });
+        rowEnd = x + w;
+      });
+      i = j;
     }
-    members.forEach((card, k) => {
-      const w = slotWidth(card);
-      let x = row.length === 0 ? left : rowEnd + (k === 0 ? groupGap : CARD_GAP);
-      if (row.length > 0 && x + w > right) {
-        row = [];
-        rows.push(row);
-        x = left;
-      }
-      row.push({ card, slotX: x });
-      rowEnd = x + w;
-    });
-    i = j;
-  }
+    return rows;
+  };
 
-  // Vertical pass: row tops, squeezed together if they run past the bottom.
-  const extras = rows.map(row => Math.max(0, ...row.map(s => dy * s.card.weaponCount)));
-  const heights = extras.map(e => cardHeight + e);
-  const top = zone.y + TOP_PAD;
-  const bottom = zone.y + zone.height - EDGE_PAD;
-  const steps = heights.slice(0, -1).map(h => h + CARD_GAP);
-  const naturalSpan = steps.reduce((a, b) => a + b, 0);
-  const lastHeight = heights[heights.length - 1] ?? 0;
-  const factor = naturalSpan > 0 && top + naturalSpan + lastHeight > bottom
-    ? Math.max(0, (bottom - top - lastHeight) / naturalSpan)
-    : 1;
+  // Vertical pass: row tops, squeezed together (one factor for every step)
+  // until each row's bottom is inside. A Territory barely one card tall uses
+  // its full height instead of clearing the label strip.
+  const stack = (rows: Slot[][]) => {
+    const extras = rows.map(row => Math.max(0, ...row.map(s => dy * s.card.weaponCount)));
+    const heights = extras.map(e => cardHeight + e);
+    let top = zone.y + TOP_PAD;
+    let bottom = zone.y + zone.height - EDGE_PAD;
+    if (bottom - top < Math.max(...heights)) {
+      top = zone.y;
+      bottom = zone.y + zone.height;
+    }
+    let factor = 1;
+    let cum = 0;
+    for (let r = 1; r < rows.length; r++) {
+      cum += heights[r - 1] + CARD_GAP;
+      factor = Math.min(factor, Math.max(0, (bottom - top - heights[r]) / cum));
+    }
+    const tops: number[] = [];
+    let rowTop = top;
+    rows.forEach((_, r) => {
+      tops.push(rowTop);
+      rowTop += (heights[r] + CARD_GAP) * factor;
+    });
+    const minStep = rows.length > 1 ? Math.min(...heights.slice(0, -1)) * factor : Infinity;
+    return { tops, extras, minStep };
+  };
+
+  let rows = flow(right);
+  let stacked = stack(rows);
+  // Stacked rows that would hide all but a sliver of each card read worse
+  // than one row overlapping sideways (the Land of Bondage squeeze).
+  if (stacked.minStep < cardHeight * MIN_ROW_STRIP_RATIO) {
+    rows = flow(Infinity);
+    stacked = stack(rows);
+  }
 
   const orderedIds: string[] = [];
   const positions: TerritoryArrangement['positions'] = {};
-  let rowTop = top;
   rows.forEach((row, r) => {
+    // Squeeze a row that runs past the right edge so its last card ends there.
+    const last = row[row.length - 1];
+    const span = last ? last.slotX - left : 0;
+    const room = last ? right - left - slotWidth(last.card) : 0;
+    const fx = span > 0 && room < span ? Math.max(0, room / span) : 1;
     for (const { card, slotX } of row) {
       orderedIds.push(card.id);
-      positions[card.id] = { x: slotX + dx * card.weaponCount, y: rowTop + extras[r] };
+      positions[card.id] = {
+        x: left + (slotX - left) * fx + dx * card.weaponCount,
+        y: stacked.tops[r] + stacked.extras[r],
+      };
     }
-    if (r < steps.length) rowTop += steps[r] * factor;
   });
 
   return { orderedIds, positions };

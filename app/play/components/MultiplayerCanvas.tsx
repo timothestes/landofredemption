@@ -6961,10 +6961,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // Lays my Territory out in rows by type (app/shared/layout/territoryArrange.ts)
   // through the ordinary batch move: a same-zone move keeps attachments, paints
   // in the order sent, logs nothing, and the territory slot tween glides the
-  // cards. Attached weapons are left out: they draw from their warrior's spot,
-  // and sending them would paint them above their warrior.
+  // cards. Attached weapons are left out: they are drawn from their warrior's
+  // spot, never their own. While the battle band squeezes Territory, the
+  // layout uses the idle height at full card size, so fitTerritoryCard shrinks
+  // it the same way it shrinks any spread placed before the band opened.
   const handleOrganizeTerritory = useCallback(() => {
-    const zone = myZones['territory'];
+    const squeezed = myZones['territory'];
+    const zone = squeezed && idleTerritoryHeights
+      ? { ...squeezed, height: idleTerritoryHeights.my }
+      : squeezed;
     const territory = myCards['territory'] ?? [];
     if (!zone || territory.length === 0) return;
     const inputs = territory
@@ -6981,15 +6986,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         isFaceDown: c.isFlipped,
         weaponCount: territory.filter((w) => w.equippedToInstanceId === c.id).length,
       }));
-    const { cardWidth: w, cardHeight: h } = myTerritoryCard;
-    const { orderedIds, positions } = arrangeTerritory(inputs, zone, w, h);
+    const { orderedIds, positions } = arrangeTerritory(inputs, zone, cardWidth, cardHeight);
     const dbPositions: Record<string, { posX: string; posY: string }> = {};
     for (const id of orderedIds) {
-      const db = toDbPos(positions[id].x, positions[id].y, zone, 'my', { cardWidth: w, cardHeight: h });
+      const db = toDbPos(positions[id].x, positions[id].y, zone, 'my', { cardWidth, cardHeight });
       dbPositions[id] = { posX: String(db.x), posY: String(db.y) };
     }
     gameState.moveCardsBatch(JSON.stringify(orderedIds), 'territory', JSON.stringify(dbPositions), '');
-  }, [myZones, myCards, myTerritoryCard, gameState]);
+  }, [myZones, myCards, idleTerritoryHeights, cardWidth, cardHeight, gameState]);
 
   // Opponent accessory offsets are mirror-flipped (opponent zones render
   // rotated 180° from the local player's perspective). Seams aren't tracked
