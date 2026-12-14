@@ -155,7 +155,12 @@ export function arrangeTerritory(
       tops.push(rowTop);
       rowTop += (heights[r] + CARD_GAP) * factor;
     });
-    const minStep = rows.length > 1 ? Math.min(...heights.slice(0, -1)) * factor : Infinity;
+    // How much of each row's cards the next row leaves showing: the next
+    // row's weapons start at its top, so they cover this row's weapon offset too.
+    let minStep = Infinity;
+    for (let r = 0; r + 1 < rows.length; r++) {
+      minStep = Math.min(minStep, tops[r + 1] - tops[r] - extras[r]);
+    }
     return { tops, extras, minStep };
   };
 

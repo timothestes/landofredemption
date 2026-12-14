@@ -136,6 +136,15 @@ describe('arrangeTerritory', () => {
     expect(xs[xs.length - 1] + W).toBeCloseTo(800 - 8);
   });
 
+  it('counts the next row\'s weapons when judging how much of a row shows', () => {
+    // Every warrior carries a weapon: each row's weapons cover the row above
+    // by 0.18 × card height more than the bare row step suggests.
+    const cards = Array.from({ length: 12 }, (_, i) =>
+      card(`c${i}`, 'Hero', { name: `n${String(i).padStart(2, '0')}`, weaponCount: 1 }));
+    const r = arrangeTerritory(cards, zone(450, 326), W, H);
+    expect(new Set(r.orderedIds.map(id => r.positions[id].y)).size).toBe(1);
+  });
+
   it('puts face-down cards last, in the order they came, never by type', () => {
     const r = arrangeTerritory(
       [card('z', 'Hero', { isFaceDown: true }), card('y', 'GE', { isFaceDown: true }), card('g', 'GE')],
