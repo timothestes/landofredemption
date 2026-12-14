@@ -9,8 +9,8 @@
  * bottom row is pushed up off its spot.
  *
  * The answer is the largest size, up to full, at which:
- *  - two cards that were clear of each other at full size are still clear
- *    (cards the player stacked on purpose are left stacked), and
+ *  - two cards that were clear, or nearly clear, of each other at full size are
+ *    clear (cards the player stacked on purpose are left stacked), and
  *  - every card that fit inside the territory at full size still fits.
  * It never goes below the territory's own squeeze (zoneHeight / idleHeight),
  * which already satisfies both.
@@ -31,6 +31,9 @@ export function territoryCardFitScale(
   // Positions are write-clamped against the full-size card, so a card parked
   // at the bottom edge sits a rounding error away from it.
   const SLACK_PX = 0.5;
+  // Rows dropped by hand often clip each other by a few pixels. Only a deeper
+  // overlap than this (a quarter of a card) reads as a stack made on purpose.
+  const STACK_OVERLAP = 0.25;
   const h = card.cardHeight;
   let scale = 1;
 
@@ -46,7 +49,7 @@ export function territoryCardFitScale(
       const dx = Math.abs(positions[i].x - positions[j].x) * zoneWidth;
       if (dx >= card.cardWidth) continue; // side by side: never touch vertically
       const dy = Math.abs(positions[i].y - positions[j].y);
-      if (dy * idleHeight < h - SLACK_PX) continue; // already overlapping at full size
+      if (dy * idleHeight < h * (1 - STACK_OVERLAP)) continue; // stacked at full size
       scale = Math.min(scale, (dy * zoneHeight) / h);
     }
   }

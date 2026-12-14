@@ -46,6 +46,19 @@ describe('territoryCardFitScale', () => {
     expect(fit([{ x: 0, y: 0 }, { x: 0, y: 0.05 }])).toBe(1);
   });
 
+  it('shrinks rows that only barely overlap at full size', () => {
+    // From a real game: two rows a few pixels into each other outside battle
+    // were read as a deliberate stack, and overlapped by a quarter in it.
+    const s = territoryCardFitScale(
+      [{ x: 0, y: 0.013 }, { x: 0, y: 0.429 }],
+      { cardWidth: 91, cardHeight: 127 },
+      1350,
+      228,
+      300,
+    );
+    expect(s).toBeCloseTo(228 / 300, 6);
+  });
+
   it('never shrinks more than the territory itself did', () => {
     // 136.5px apart at idle counts as clear (half-pixel slack), and on its own
     // would ask for slightly less than 227/300.
