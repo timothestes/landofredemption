@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -704,13 +704,26 @@ export default function DeckBuilderPanel({
     onDeckFormatChange?.(newType);
   };
 
-  // Notify parent when tab changes
+  // Each tab keeps its own scroll position: leave Main halfway down, look at
+  // Reserve, come back, and Main is where you left it.
   const contentRef = useRef<HTMLDivElement>(null);
-  const handleTabChange = (tab: TabType) => {
+  const tabScrollTops = useRef<Partial<Record<TabType, number>>>({});
+  const switchTab = (tab: TabType) => {
+    if (tab === activeTab) return;
+    tabScrollTops.current[activeTab] = contentRef.current?.scrollTop ?? 0;
     setActiveTab(tab);
+  };
+  // Restore before paint so the previous tab's position never flashes.
+  useLayoutEffect(() => {
+    contentRef.current?.scrollTo(0, tabScrollTops.current[activeTab] ?? 0);
+  }, [activeTab]);
+
+  // Notify parent when tab changes
+  const handleTabChange = (tab: TabType) => {
+    // Clicking the tab you're already on jumps back to the top.
+    if (tab === activeTab) contentRef.current?.scrollTo(0, 0);
+    else switchTab(tab);
     onActiveTabChange?.(tab);
-    // Scroll content area to top when switching tabs
-    contentRef.current?.scrollTo(0, 0);
   };
 
   // Close menu when clicking outside
@@ -2123,7 +2136,7 @@ export default function DeckBuilderPanel({
           zone="main"
           onExternalDrop={(payload) => {
             onAddCard(payload.name, payload.set, "main");
-            setActiveTab("main");
+            switchTab("main");
           }}
           className={(isOver) =>
             `flex-1 min-w-0 rounded transition-colors ${
@@ -2149,7 +2162,7 @@ export default function DeckBuilderPanel({
           zone="reserve"
           onExternalDrop={(payload) => {
             onAddCard(payload.name, payload.set, "reserve");
-            setActiveTab("reserve");
+            switchTab("reserve");
           }}
           className={(isOver) =>
             `flex-1 min-w-0 rounded transition-colors ${
@@ -2175,7 +2188,7 @@ export default function DeckBuilderPanel({
           zone="maybeboard"
           onExternalDrop={(payload) => {
             onAddCard(payload.name, payload.set, "maybeboard");
-            setActiveTab("maybe");
+            switchTab("maybe");
           }}
           className={(isOver) =>
             `flex-1 min-w-0 rounded transition-colors ${
