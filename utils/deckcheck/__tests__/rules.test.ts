@@ -619,8 +619,8 @@ describe("Rule: checkLostSoulCount (t1-lost-soul-count)", () => {
     const filler = makeCard({ quantity: 49 });
     const issues = checkLostSoulCount([hopper, filler]);
     expect(issues).toHaveLength(1);
-    expect(issues[0].message).toContain("0 counting toward the requirement");
-    expect(issues[0].message).toContain("1 Hopper LS not counted");
+    expect(issues[0].message).toContain("needs exactly 7, and yours has 0");
+    expect(issues[0].message).toContain("Hopper Lost Souls don't count");
   });
 
   it("skips check for deck smaller than 50", () => {
@@ -744,8 +744,8 @@ describe("Rule: checkDominantLimit (t1-dominant-limit)", () => {
     const issues = checkDominantLimit(mainDeck, []);
     expect(issues).toHaveLength(1);
     expect(issues[0].rule).toBe("t1-dominant-limit");
-    expect(issues[0].message).toContain("3 Dominants");
-    expect(issues[0].message).toContain("2 counting Lost Souls");
+    expect(issues[0].message).toContain("Too many Dominants: you have 3");
+    expect(issues[0].message).toContain("your 2 Lost Souls");
   });
 
   it("does not count Hopper Lost Souls for the dominant cap", () => {
@@ -775,7 +775,7 @@ describe("Rule: checkDominantLimit (t1-dominant-limit)", () => {
     ];
     const issues = checkDominantLimit(mainDeck, reserve);
     expect(issues).toHaveLength(1);
-    expect(issues[0].message).toContain("3 Dominants");
+    expect(issues[0].message).toContain("Too many Dominants: you have 3");
   });
 });
 
@@ -795,8 +795,8 @@ describe("Rule: checkDominantUnique (t1-dominant-unique)", () => {
     expect(issues).toHaveLength(1);
     expect(issues[0].rule).toBe("t1-dominant-unique");
     expect(issues[0].message).toContain("Son of God");
-    expect(issues[0].message).toContain("max 1");
-    expect(issues[0].message).toContain("found 2");
+    expect(issues[0].message).toContain("only 1");
+    expect(issues[0].message).toContain("you have 2");
   });
 
   it("fails when same dominant appears as two separate entries (different sets) in same group", () => {
@@ -810,7 +810,7 @@ describe("Rule: checkDominantUnique (t1-dominant-unique)", () => {
     const groups = [makeGroup("Son of God", [d1, d2])];
     const issues = checkDominantUnique([], [], groups);
     expect(issues).toHaveLength(1);
-    expect(issues[0].message).toContain("found 2");
+    expect(issues[0].message).toContain("you have 2");
   });
 
   it("ignores non-dominant cards in groups", () => {
@@ -967,7 +967,7 @@ describe("Rule: checkMultiBrigadeLimit (t1-quantity-multi-brigade)", () => {
     expect(issues).toHaveLength(1);
     expect(issues[0].rule).toBe("t1-quantity-multi-brigade");
     expect(issues[0].message).toContain("Multi Hero");
-    expect(issues[0].message).toContain("found 2");
+    expect(issues[0].message).toContain("you have 2");
   });
 
   it("does not apply to Dominants (even if multi-brigade)", () => {
@@ -1006,7 +1006,7 @@ describe("Rule: checkMultiBrigadeLimit (t1-quantity-multi-brigade)", () => {
     const groups = [makeGroup("Multi Hero", [c1, c2])];
     const issues = checkMultiBrigadeLimit([], [], groups);
     expect(issues).toHaveLength(1);
-    expect(issues[0].message).toContain("found 2");
+    expect(issues[0].message).toContain("you have 2");
   });
 });
 
@@ -1031,7 +1031,7 @@ describe("Rule: checkLostSoulAbilityLimit (t1-quantity-ls-ability)", () => {
     const issues = checkLostSoulAbilityLimit([card], [], []);
     expect(issues).toHaveLength(1);
     expect(issues[0].rule).toBe("t1-quantity-ls-ability");
-    expect(issues[0].message).toContain("found 2");
+    expect(issues[0].message).toContain("you have 2");
   });
 
   it("fails for same-reference LS from different sets (Distressed example)", () => {
@@ -1054,7 +1054,7 @@ describe("Rule: checkLostSoulAbilityLimit (t1-quantity-ls-ability)", () => {
     const issues = checkLostSoulAbilityLimit([ls1, ls2], [], []);
     expect(issues).toHaveLength(1);
     expect(issues[0].rule).toBe("t1-quantity-ls-ability");
-    expect(issues[0].message).toContain("found 2");
+    expect(issues[0].message).toContain("you have 2");
   });
 
   it("allows different-reference LS (different cards)", () => {
@@ -1179,8 +1179,8 @@ describe("Rule: checkSpecialAbilityLimit (t1-quantity-special-ability)", () => {
     const issues = checkSpecialAbilityLimit(mainDeck, [], groups);
     expect(issues).toHaveLength(1);
     expect(issues[0].rule).toBe("t1-quantity-special-ability");
-    expect(issues[0].message).toContain("max 1");
-    expect(issues[0].message).toContain("found 2");
+    expect(issues[0].message).toContain("only 1");
+    expect(issues[0].message).toContain("you have 2");
   });
 
   it("passes for 2 copies of SA card in 100-card deck", () => {
@@ -1206,8 +1206,8 @@ describe("Rule: checkSpecialAbilityLimit (t1-quantity-special-ability)", () => {
     const groups = [makeGroup("SA Hero", [card])];
     const issues = checkSpecialAbilityLimit(mainDeck, [], groups);
     expect(issues).toHaveLength(1);
-    expect(issues[0].message).toContain("max 2");
-    expect(issues[0].message).toContain("found 3");
+    expect(issues[0].message).toContain("only 2");
+    expect(issues[0].message).toContain("you have 3");
   });
 
   it("skips Dominants (they have their own rules)", () => {
@@ -1281,7 +1281,7 @@ describe("Rule: checkSpecialAbilityLimit (t1-quantity-special-ability)", () => {
     const issues = checkSpecialAbilityLimit(mainDeck, [], [group]);
     expect(issues).toHaveLength(1);
     expect(issues[0].rule).toBe("t1-quantity-special-ability");
-    expect(issues[0].message).toContain("found 3");
+    expect(issues[0].message).toContain("you have 3");
   });
 
   it("allows 2 versions of same character in 100-card deck", () => {
@@ -1309,7 +1309,7 @@ describe("Rule: checkSpecialAbilityLimit (t1-quantity-special-ability)", () => {
     const mainDeck = makeValidMainDeck(50, [plain, able]);
     const issues = checkSpecialAbilityLimit(mainDeck, [], [makeGroup("Joab", [plain, able])]);
     expect(issues).toHaveLength(1);
-    expect(issues[0].message).toContain('"Joab (L)" + "Joab (Promo)" count as the same card');
+    expect(issues[0].message).toContain('"Joab (L)" and "Joab (Promo)" count as the same card');
     // A 100-card deck allows 2 of a card with an ability.
     expect(checkSpecialAbilityLimit(makeValidMainDeck(100, [plain, able]), [], [makeGroup("Joab", [plain, able])])).toHaveLength(0);
   });
@@ -1353,8 +1353,8 @@ describe("Rule: checkVanillaLimit (t1-quantity-vanilla)", () => {
     const issues = checkVanillaLimit([], [], groups);
     expect(issues).toHaveLength(1);
     expect(issues[0].rule).toBe("t1-quantity-vanilla");
-    expect(issues[0].message).toContain("max 1 copy");
-    expect(issues[0].message).toContain("found 2");
+    expect(issues[0].message).toContain("only 1 copy");
+    expect(issues[0].message).toContain("you have 2");
   });
 
   // 3 copies were legal under Deck Building Rules 1.3 — the exact case the
@@ -1443,7 +1443,7 @@ describe("Rule: checkVanillaLimit (t1-quantity-vanilla)", () => {
     const b = makeCard({ name: "Joab (UL)", type: "Hero", brigade: "Red", specialAbility: "", quantity: 1 });
     const issues = checkVanillaLimit([], [], [makeGroup("Joab", [a, b])]);
     expect(issues).toHaveLength(1);
-    expect(issues[0].message).toContain("found 2");
+    expect(issues[0].message).toContain("you have 2");
   });
 
   it("leaves a group with an ability on any printing to the special-ability rule", () => {
@@ -1514,7 +1514,7 @@ describe("Rule: checkSitesCitiesLimit (t1-sites-cities)", () => {
     const issues = checkSitesCitiesLimit(mainDeck, []);
     expect(issues).toHaveLength(1);
     expect(issues[0].rule).toBe("t1-sites-cities");
-    expect(issues[0].message).toContain("4 Sites/Cities");
+    expect(issues[0].message).toContain("you have 4, and together");
     expect(issues[0].message).toContain("3 Lost Souls");
   });
 
@@ -1527,7 +1527,7 @@ describe("Rule: checkSitesCitiesLimit (t1-sites-cities)", () => {
     ];
     const issues = checkSitesCitiesLimit(mainDeck, []);
     expect(issues).toHaveLength(1);
-    expect(issues[0].message).toContain("4 Sites/Cities");
+    expect(issues[0].message).toContain("you have 4, and together");
   });
 
   it("counts sites in reserve toward the limit", () => {
@@ -1582,8 +1582,8 @@ describe("Rule: checkSpecialCards (t1-special-card)", () => {
       const issues = checkSpecialCards(mainDeck, [], groups);
       expect(issues).toHaveLength(1);
       expect(issues[0].rule).toBe("t1-special-card");
-      expect(issues[0].message).toContain("max 4");
-      expect(issues[0].message).toContain("found 5");
+      expect(issues[0].message).toContain("only 4");
+      expect(issues[0].message).toContain("you have 5");
     });
 
     it("max remains 4 even in 100-card deck (flat max)", () => {
@@ -1598,7 +1598,7 @@ describe("Rule: checkSpecialCards (t1-special-card)", () => {
       const groups = [makeGroup("Faithful Witness", [card])];
       const issues = checkSpecialCards(mainDeck, [], groups);
       expect(issues).toHaveLength(1);
-      expect(issues[0].message).toContain("max 4");
+      expect(issues[0].message).toContain("only 4");
     });
 
     it("matches set abbreviation 'RJ'", () => {
@@ -1656,7 +1656,7 @@ describe("Rule: checkSpecialCards (t1-special-card)", () => {
       const groups = [makeGroup("Locust from the Pit", [card])];
       const issues = checkSpecialCards(mainDeck, [], groups);
       expect(issues).toHaveLength(1);
-      expect(issues[0].message).toContain("max 5");
+      expect(issues[0].message).toContain("only 5");
     });
 
     it("passes at 10 copies in 100-card deck (per-50 scaling)", () => {
@@ -1699,7 +1699,7 @@ describe("Rule: checkSpecialCards (t1-special-card)", () => {
       const groups = [makeGroup("Legion", [card])];
       const issues = checkSpecialCards(mainDeck, [], groups);
       expect(issues).toHaveLength(1);
-      expect(issues[0].message).toContain("max 4");
+      expect(issues[0].message).toContain("only 4");
     });
 
     it("scales to 8 copies in 100-card deck", () => {
@@ -1745,7 +1745,7 @@ describe("Rule: checkSpecialCards (t1-special-card)", () => {
       const issues = checkSpecialCards(mainDeck, [], groups);
       expect(issues).toHaveLength(1);
       expect(issues[0].message).toContain("Angry Mob [Black]");
-      expect(issues[0].message).toContain("max 4");
+      expect(issues[0].message).toContain("only 4");
     });
 
     it("tracks each brigade variant independently", () => {
@@ -1806,7 +1806,7 @@ describe("Rule: checkSpecialCards (t1-special-card)", () => {
     const groups = [makeGroup("Faithful Witness", [mainCard, reserveCard])];
     const issues = checkSpecialCards(mainDeck, [reserveCard], groups);
     expect(issues).toHaveLength(1);
-    expect(issues[0].message).toContain("found 5");
+    expect(issues[0].message).toContain("you have 5");
   });
 });
 
@@ -1961,7 +1961,7 @@ describe("Integration: Real decklist structure (Big Nativity v11)", () => {
     const groups = [makeGroup("Son of God", [d1, d2])];
     const issues = checkDominantUnique([], [], groups);
     expect(issues).toHaveLength(1);
-    expect(issues[0].message).toContain("found 2");
+    expect(issues[0].message).toContain("you have 2");
   });
 });
 
@@ -2186,7 +2186,7 @@ describe("Cross-reference Lost Soul grouping (checkLostSoulAbilityLimit)", () =>
     const issues = checkLostSoulAbilityLimit([revealer1, revealer2], [], []);
     expect(issues).toHaveLength(1);
     expect(issues[0].rule).toBe("t1-quantity-ls-ability");
-    expect(issues[0].message).toContain("found 2");
+    expect(issues[0].message).toContain("you have 2");
   });
 
   it("catches Hopper LS with different references (II Chronicles 28:13 + Matthew 18:12)", () => {
@@ -2207,7 +2207,7 @@ describe("Cross-reference Lost Soul grouping (checkLostSoulAbilityLimit)", () =>
     const issues = checkLostSoulAbilityLimit([hopper1, hopper2], [], []);
     expect(issues).toHaveLength(1);
     expect(issues[0].rule).toBe("t1-quantity-ls-ability");
-    expect(issues[0].message).toContain("found 2");
+    expect(issues[0].message).toContain("you have 2");
   });
 
   it("allows different LS with different ability names and references", () => {
