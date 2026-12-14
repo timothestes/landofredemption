@@ -63,3 +63,26 @@ export function openingHandCategory(id: string): OpeningHandCategory {
 export function isInCategory(card: Card, category: OpeningHandCategory): boolean {
   return category.matches(card);
 }
+
+const counted = (n: number, category: OpeningHandCategory) =>
+  `${n} ${n === 1 ? category.one : category.many}`;
+
+/**
+ * The line under the odds: what the figure is the chance of, and what it was
+ * counted from. `second` is the category paired with the first, if any; the
+ * same one twice asks for two of them. `both` is how many cards count as both.
+ */
+export function openingHandCaption(
+  first: OpeningHandCategory,
+  second: OpeningHandCategory | null,
+  counts: { first: number; second: number; both: number; handCards: number },
+): string {
+  const pool = `in ${counts.handCards} non-Lost Soul cards`;
+  if (!second) return `Chance of at least one · ${counted(counts.first, first)} ${pool}`;
+  if (second.id === first.id) return `Chance of at least two · ${counted(counts.first, first)} ${pool}`;
+  const each = `${counted(counts.first, first)} and ${counted(counts.second, second)}`;
+  if (counts.both === 0) return `Chance of at least one of each · ${each} ${pool}`;
+  // The deck has cards in both counts: say so, and that one of them is not the whole pair.
+  const shared = `${counts.both} ${counts.both === 1 ? "is" : "are"} both`;
+  return `Chance of at least one of each, on two different cards · ${each} (${shared}) ${pool}`;
+}

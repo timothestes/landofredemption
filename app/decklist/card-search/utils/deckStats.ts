@@ -80,18 +80,92 @@ export function openingHandOdds<T extends CountableCard>(
 ): OpeningHandOdds {
   let matching = 0;
   let handCards = 0;
-  for (const card of cards) {
-    if (card.zone !== "main") continue;
-    const type = (typeOf(card) || "").toLowerCase();
-    if (type.includes("lost soul")) continue;
+  for (const card of handPool(cards, typeOf)) {
     handCards += card.quantity;
     if (isTarget(card)) matching += card.quantity;
   }
 
-  // P(none) = C(handCards - matching, n) / C(handCards, n), as a running product.
-  let none = 1;
-  for (let i = 0; i < Math.min(handSize, handCards); i++) {
-    none *= Math.max(handCards - matching - i, 0) / (handCards - i);
-  }
+  const none = chanceOfNone(handCards, matching, Math.min(handSize, handCards));
   return { matching, handCards, chance: handCards === 0 ? 0 : 1 - none };
+}
+
+/** The main-deck cards an opening hand is drawn from: everything but Lost Souls. */
+function handPool<T extends CountableCard>(
+  cards: T[],
+  typeOf: (card: T) => string | null | undefined,
+): T[] {
+  return cards.filter(
+    (card) => card.zone === "main" && !(typeOf(card) || "").toLowerCase().includes("lost soul"),
+  );
+}
+
+/**
+ * Chance that `draws` cards out of `total` hold none of the `sought` ones:
+ * C(total - sought, draws) / C(total, draws), as a running product.
+ */
+function chanceOfNone(total: number, sought: number, draws: number): number {
+  let none = 1;
+  for (let i = 0; i < draws; i++) {
+    none *= Math.max(total - sought - i, 0) / (total - i);
+  }
+  return none;
+}
+
+export interface OpeningHandPairOdds {
+  /** Main-deck copies that count as the first kind. A card that is both kinds is in each count. */
+  first: number;
+  /** Main-deck copies that count as the second kind. */
+  second: number;
+  /** Main-deck copies that count as both kinds. */
+  both: number;
+  /** Main-deck copies that can sit in an opening hand: everything but Lost Souls. */
+  handCards: number;
+  /** Chance, 0 to 1, that the opening hand holds one of each on two different cards. */
+  chance: number;
+}
+
+/**
+ * Exact chance that the opening hand holds two different cards, one of the
+ * first kind and another of the second (a Hero and a Good Enhancement to play
+ * on it). Drawn from the same cards as `openingHandOdds`.
+ *
+ * One card never fills both halves: a good weapon is also a Good Enhancement,
+ * but "a Good Weapon and a Good Enhancement" needs a second card. Asking for
+ * the same kind twice therefore means two of them.
+ */
+export function openingHandPairOdds<T extends CountableCard>(
+  cards: T[],
+  typeOf: (card: T) => string | null | undefined,
+  isFirst: (card: T) => boolean,
+  isSecond: (card: T) => boolean,
+  handSize: number = OPENING_HAND_SIZE,
+): OpeningHandPairOdds {
+  let first = 0;
+  let second = 0;
+  let both = 0;
+  let handCards = 0;
+  for (const card of handPool(cards, typeOf)) {
+    handCards += card.quantity;
+    const a = isFirst(card);
+    const b = isSecond(card);
+    if (a) first += card.quantity;
+    if (b) second += card.quantity;
+    if (a && b) both += card.quantity;
+  }
+  if (handCards === 0) return { first, second, both, handCards, chance: 0 };
+
+  const either = first + second - both;
+  const draws = Math.min(handSize, handCards);
+  // A hand misses when it has none of the first kind, or none of the second
+  // (a hand with neither is in both of those, so it comes back out once)...
+  const missingAKind =
+    chanceOfNone(handCards, first, draws) +
+    chanceOfNone(handCards, second, draws) -
+    chanceOfNone(handCards, either, draws);
+  // ...or when its only card of either kind is a single card that is both:
+  // both * C(handCards - either, draws - 1) / C(handCards, draws).
+  const loneBoth =
+    both === 0 ? 0 : ((draws * both) / handCards) * chanceOfNone(handCards - 1, either - 1, draws - 1);
+  // Clamped because the subtraction can land a hair outside 0 to 1.
+  return { first, second, both, handCards, chance: Math.min(1, Math.max(0, 1 - missingAKind - loneBoth)) };
 }

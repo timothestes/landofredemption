@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { CARDS } from '@/lib/cards/lookup';
 import { matchesDeckCard, type DeckCardMatch } from '@/lib/cards/cardAbilities';
 import type { Card } from '../../utils';
-import { OPENING_HAND_CATEGORIES, isInCategory, openingHandCategory } from '../openingHandCategories';
+import { OPENING_HAND_CATEGORIES, isInCategory, openingHandCaption, openingHandCategory } from '../openingHandCategories';
 
 const card = (name: string): Card => {
   const found = CARDS.find((c) => c.name === name);
@@ -69,5 +69,35 @@ describe('opening hand categories', () => {
 
   it('falls back to Hero for an unknown id', () => {
     expect(openingHandCategory('nope').id).toBe('hero');
+  });
+});
+
+describe('opening hand caption', () => {
+  const hero = openingHandCategory('hero');
+  const enhancement = openingHandCategory('good-enhancement');
+  const weapon = openingHandCategory('good-weapon');
+
+  it('reads as it always has for one category', () => {
+    expect(openingHandCaption(hero, null, { first: 16, second: 0, both: 0, handCards: 60 }))
+      .toBe('Chance of at least one · 16 Heroes in 60 non-Lost Soul cards');
+    expect(openingHandCaption(hero, null, { first: 1, second: 0, both: 0, handCards: 43 }))
+      .toBe('Chance of at least one · 1 Hero in 43 non-Lost Soul cards');
+  });
+
+  it('names both counts for a pair', () => {
+    expect(openingHandCaption(hero, enhancement, { first: 16, second: 1, both: 0, handCards: 60 }))
+      .toBe('Chance of at least one of each · 16 Heroes and 1 Good Enhancement in 60 non-Lost Soul cards');
+  });
+
+  it('says two different cards, and how many are in both counts, when the deck has a card that is both', () => {
+    expect(openingHandCaption(weapon, enhancement, { first: 3, second: 12, both: 3, handCards: 60 }))
+      .toBe('Chance of at least one of each, on two different cards · 3 Good Weapons and 12 Good Enhancements (3 are both) in 60 non-Lost Soul cards');
+    expect(openingHandCaption(weapon, enhancement, { first: 1, second: 12, both: 1, handCards: 60 }))
+      .toBe('Chance of at least one of each, on two different cards · 1 Good Weapon and 12 Good Enhancements (1 is both) in 60 non-Lost Soul cards');
+  });
+
+  it('asks for two when the same category is picked twice', () => {
+    expect(openingHandCaption(hero, hero, { first: 16, second: 16, both: 16, handCards: 60 }))
+      .toBe('Chance of at least two · 16 Heroes in 60 non-Lost Soul cards');
   });
 });
