@@ -36,7 +36,7 @@ export const navLinks: NavLink[] = [
   // { href: "/register", label: NATIONALS_CONFIG.adminOnly ? `${NATIONALS_CONFIG.displayName} (Admin Only)` : `${NATIONALS_CONFIG.displayName}`, icon: HiUserAdd, highlight: true },
   { href: "/play", label: "Play", icon: GiCrossedSwords },
   { href: "/learn", label: "Learn", icon: HiAcademicCap, prefetch: false },
-  { href: "/decklist/card-search?new=true", label: "Deck Builder", icon: TbSearch, prefetch: false },
+  { href: "/decklist/card-search", label: "Deck Builder", icon: TbSearch, prefetch: false },
   { href: "/spoilers", label: "Spoilers", icon: HiSparkles },
   { href: "/articles", label: "Articles", icon: HiNewspaper },
 ];
@@ -158,7 +158,10 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
     }
   }, [isDecksOpen, isResourcesOpen, isAdminOpen, isTournamentsOpen]);
 
-  const isActive = (path: string) => pathname?.startsWith(path);
+  // The builder's sub-pages (Tier List, Random Card) belong to the Decks menu,
+  // so the Deck Builder link lights up on the builder itself only.
+  const isActive = (path: string) =>
+    path === "/decklist/card-search" ? pathname === path : pathname?.startsWith(path);
 
   // The document lists themselves live in lib/resources.ts so this dropdown and
   // the /resources page can never drift apart.
@@ -474,7 +477,7 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
                 <button
                   onClick={toggleDecks}
                   className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors
-                    ${isDecksOpen || isActive('/decklist')
+                    ${isDecksOpen || (isActive('/decklist') && !isActive('/decklist/card-search'))
                       ? 'bg-muted text-foreground'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                     }`}
