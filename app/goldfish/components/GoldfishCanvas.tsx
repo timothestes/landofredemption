@@ -3006,7 +3006,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
 
       {/* DOM overlays */}
 
-      {state.zones.territory.length > 0 && draggingCardIds.size === 0 && zoneLayout.territory && (() => {
+      {state.zones.territory.length > 0 && zoneLayout.territory && (() => {
         const corner = virtualToScreen(
           zoneLayout.territory.x + zoneLayout.territory.width,
           zoneLayout.territory.y + zoneLayout.territory.height,
@@ -3018,6 +3018,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             y={corner.y}
             isTouch={isTouch}
             onClick={handleOrganizeTerritory}
+            inert={draggingCardIds.size > 0}
           />
         );
       })()}
