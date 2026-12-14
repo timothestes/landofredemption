@@ -378,10 +378,21 @@ const GLIDE_MAX_DX = 160;
  * Where Tim starts from when he moves up or down (the battle zone opening or
  * closing under him), as an offset from where he is going. Null when there is
  * nothing to ease: he has not moved, or it is a hop across the table.
+ *
+ * `battleMoved`: the battle zone has opened or closed since the line before
+ * this one began, so the zone is what sent him, and a hop across the table is eased
+ * too. On a phone the zone can send him to the far side of the table, and
+ * there he was gone from one spot and somewhere else in the same frame just
+ * as the learner went to battle (the site owner, 2026-12-13: "baboony jumps
+ * when you go to battle").
  */
-export function timGlide(from: { x: number; y: number }, to: { x: number; y: number }): { x: number; y: number } | null {
+export function timGlide(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  battleMoved = false,
+): { x: number; y: number } | null {
   const x = from.x - to.x;
   const y = from.y - to.y;
-  if (Math.abs(x) > GLIDE_MAX_DX || Math.hypot(x, y) < 1) return null;
+  if ((!battleMoved && Math.abs(x) > GLIDE_MAX_DX) || Math.hypot(x, y) < 1) return null;
   return { x, y };
 }

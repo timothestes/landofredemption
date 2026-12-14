@@ -9,6 +9,8 @@ import { calculateZoneLayout, calculateCardPositionsInZone, type ZoneRect } from
 import { CARD_WIDTH, CARD_HEIGHT, CARD_ASPECT_RATIO } from '../layout/zoneLayout';
 import { calculateHandPositions } from '../layout/handLayout';
 import { computeDeckSpreadLayout } from '../layout/deckSpreadLayout';
+import { arrangeTerritory as computeTerritoryArrangement } from '@/app/shared/layout/territoryArrange';
+import { OrganizeTerritoryButton } from '@/app/shared/components/OrganizeTerritoryButton';
 import { calculateAutoArrangePositions } from '../../play/layout/multiplayerAutoArrange';
 import { VIRTUAL_WIDTH, VIRTUAL_HEIGHT, virtualToScreen } from '@/app/shared/layout/virtualCanvas';
 import { preloadImitateSouls } from '@/app/shared/utils/preloadImitateSouls';
@@ -114,7 +116,7 @@ function discardJitter(instanceId: string): { x: number; y: number; rotation: nu
 }
 
 export default function GoldfishCanvas({ containerWidth, containerHeight, scale, offsetX, offsetY, virtualWidth, onLoadDeck, hideBackButton }: GoldfishCanvasProps) {
-  const { state, dispatch, drawCard, drawMultiple, moveCard, moveCardsBatch, moveCardToTopOfDeck, moveCardToBottomOfDeck, shuffleCardIntoDeck, shuffleDeck, meekCard, unmeekCard, flipCard, revealCardInHand, addCounter, removeCounter, addNote, addOpponentLostSoul, removeOpponentToken, executeCardAbility, addPlayerLostSoul, reorderHand, attachCard, detachCard, spreadDeckPile, gatherDeckPile } = useGame();
+  const { state, dispatch, drawCard, drawMultiple, moveCard, moveCardsBatch, moveCardToTopOfDeck, moveCardToBottomOfDeck, shuffleCardIntoDeck, shuffleDeck, meekCard, unmeekCard, flipCard, revealCardInHand, addCounter, removeCounter, addNote, addOpponentLostSoul, removeOpponentToken, executeCardAbility, addPlayerLostSoul, reorderHand, attachCard, detachCard, spreadDeckPile, gatherDeckPile, arrangeTerritory } = useGame();
   const { setPreviewCard, isLoupeVisible } = useCardPreview();
   const stageRef = useRef<Konva.Stage>(null);
   const gameLayerRef = useRef<Konva.Layer>(null);
@@ -773,6 +775,31 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
     );
     spreadDeckPile(orderedIds, positions);
   }, [isDeckSpread, gatherDeckPile, spreadDeckPile, state.zones, zoneLayout, cardWidth, cardHeight]);
+
+  // ---- Territory "Organize" button ----
+  // Attached weapons are left out: they draw from their warrior's spot, and
+  // their warrior's slot reserves room for them.
+  const handleOrganizeTerritory = useCallback(() => {
+    const territory = state.zones.territory;
+    const inputs = territory
+      .filter(c => !c.equippedTo)
+      .map(c => ({
+        id: c.instanceId,
+        name: c.cardName,
+        type: c.type,
+        brigade: c.brigade,
+        alignment: c.alignment,
+        strength: c.strength,
+        toughness: c.toughness,
+        reference: c.reference,
+        isFaceDown: c.isFlipped,
+        weaponCount: territory.filter(w => w.equippedTo === c.instanceId).length,
+      }));
+    const { orderedIds, positions } = computeTerritoryArrangement(inputs, zoneLayout.territory, cardWidth, cardHeight);
+    const payload: Record<string, { posX: number; posY: number }> = {};
+    for (const id of orderedIds) payload[id] = { posX: positions[id].x, posY: positions[id].y };
+    arrangeTerritory(orderedIds, payload);
+  }, [state.zones.territory, zoneLayout, cardWidth, cardHeight, arrangeTerritory]);
 
   // Escape key clears selection
   useEffect(() => {
@@ -2978,6 +3005,22 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
       </div>
 
       {/* DOM overlays */}
+
+      {state.zones.territory.length > 0 && draggingCardIds.size === 0 && zoneLayout.territory && (() => {
+        const corner = virtualToScreen(
+          zoneLayout.territory.x + zoneLayout.territory.width,
+          zoneLayout.territory.y + zoneLayout.territory.height,
+          scale, offsetX, offsetY,
+        );
+        return (
+          <OrganizeTerritoryButton
+            x={corner.x}
+            y={corner.y}
+            isTouch={isTouch}
+            onClick={handleOrganizeTerritory}
+          />
+        );
+      })()}
 
       {/* Reserve lock indicator on turn 1 */}
       {state.turn === 1 && zoneLayout.reserve && (() => {

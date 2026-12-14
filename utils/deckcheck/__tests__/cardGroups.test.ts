@@ -160,7 +160,7 @@ describe("buildCardGroups: same name + same icon", () => {
     ];
     const issues = checkSpecialAbilityLimit(cards, [], buildCardGroups(cards));
     expect(issues).toHaveLength(1);
-    expect(issues[0].message).toContain('"The Seventh Trumpet" + "The Seventh Trumpet [EoT]"');
+    expect(issues[0].message).toContain('"The Seventh Trumpet" and "The Seventh Trumpet [EoT]"');
   });
 });
 

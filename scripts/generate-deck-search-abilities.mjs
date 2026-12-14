@@ -172,6 +172,7 @@ function matchOne(c, m) {
   if (m.traits && !m.traits.every((t) => wordRe(t).test(identText(c)) || nameHasTrait(c.name, t))) return false;
   if (m.unique && /\bgeneric\b/i.test(c.identifier)) return false;
   if (m.names && !m.names.some((n) => nameIs(c, n))) return false;
+  if (m.exceptNames && m.exceptNames.some((n) => nameIs(c, n))) return false;
   if (m.nameIncludes && !m.nameIncludes.some((n) => c.name.toLowerCase().includes(n.toLowerCase()))) return false;
   if (m.human && (!isCharacter(c) || NON_HUMAN.has(c.name))) return false;
   if (m.underdeck && !hasUnderdeckAbility(c.specialAbility)) return false;
@@ -503,6 +504,27 @@ const OVERRIDES = {
 // ---------- hand additions (appended to whatever the text scan produced) ----------
 const NOT_DOMINANT = ['Hero', 'Evil Character', 'Enhancement', 'Fortress', 'Site', 'City', 'Artifact', 'Curse', 'Covenant', 'Lost Soul'];
 const THESSALONIANS = ['I Thessalonians', 'II Thessalonians'];
+// ORDIR 7.1 "Martyr": "By rule, only Heroes are martyrs", then a list by name.
+// Older printings carry no Martyr tag, so the names find them; the tag (or
+// "martyr(s)" in the title) finds the generic and post-ORDIR ones. Philip the
+// Evangelist shares the disciple's first name but is not on the list.
+const MARTYR = [
+  { traits: ['martyr'], types: ['Hero'] },
+  {
+    names: ['Ananias of Damascus', 'Andrew', 'Antipas', 'Apphia', 'Archippus', 'Barsabbas', 'Bartholomew', 'James', 'Jude', 'Mark', 'Matthew', 'Matthias', 'Onesimus', 'Parmenas', 'Paul', 'Peter', 'Philemon', 'Philip', 'Polycarp', 'Saint Simon', 'Simon Peter', 'Simon the Zealot', 'Simon the Zealous', 'Stephen', 'Thaddaeus', 'Thaddeus', 'Thomas', 'Timon', 'Timothy'],
+    exceptNames: ['Philip the Evangelist'],
+    types: ['Hero'],
+  },
+];
+// ORDIR 7.1 "Disciple": the twelve (and Matthias), Heroes only, listed by
+// name — most older printings carry no Disciple tag. Not the tag: "Paul's
+// Disciples" has it in the title. Same first name, not one of the twelve:
+// James the Just, John the Baptist, Philip the Evangelist.
+const DISCIPLE = [{
+  names: ['Andrew', 'Bartholomew', 'James', 'John', 'Judas Iscariot', 'Matthew', 'Matthias', 'Peter', 'Philip', 'Saint Simon', 'Simon Peter', 'Simon the Zealot', 'Simon the Zealous', 'Thaddaeus', 'Thaddeus', 'Thomas'],
+  exceptNames: ['James, Leader in Jerusalem', 'James (half-brother of Jesus', 'John the Baptist', 'John the Forerunner', 'Philip the Evangelist'],
+  types: ['Hero'],
+}];
 const DESCENDANT_STAR = { kind: 'search_deck', label: 'a Hero', match: [{ types: ['Hero'] }], star: true }; // "STAR: Reveal hand: If there is no Hero, take one from deck."
 const EXTRA = {
   'Boaz’ Offspring (LoC)': [DESCENDANT_STAR],
@@ -519,6 +541,13 @@ const EXTRA = {
   // "…take an O.T. Site or an evil O.T. Fortress from a Reserve or an Assyrian
   // warrior from deck": the scan reads the Reserve half; this is the deck half.
   'King Sennacherib (LoC)': [{ kind: 'search_deck', label: 'an Assyrian warrior', match: [{ cardClass: 'Warrior', traits: ['assyrian'], types: ['character'] }] }],
+  // "Exchange this Hero with a martyr from hand, deck, territory or Reserve":
+  // the scan has no word for martyr. Hand and territory stay manual.
+  'Angel from the Sun (RoJ AB)': ['exchange_with_deck', 'exchange_with_reserve'].map((kind) => ({ kind, label: 'a martyr', match: MARTYR })),
+  'Angel from the Sun (RoJ)': ['exchange_with_deck', 'exchange_with_reserve'].map((kind) => ({ kind, label: 'a martyr', match: MARTYR })),
+  // "Exchange this Hero FOR a Disciple in hand, deck, or discard pile" — the
+  // scan reads "exchange … with". There is no exchange-with-discard window.
+  'Reassuring Angel (EC)': [{ kind: 'exchange_with_deck', label: 'a Disciple', match: DISCIPLE }],
   'The Thief (GoC)': [{ kind: 'exchange_with_deck', label: 'a thief or generic demon', match: [{ traits: ['thief'], types: ['character'] }, { traits: ['demon', 'generic'], types: ['Evil Character'] }, { traits: ['generic'], types: ['Evil Character'], brigades: ['Orange'], singleBrigade: true }] }],
   // Lost Souls whose wording the scan doesn't read. "Exchange a card from
   // hand with X from deck": the window takes X; the hand card goes back by hand.
@@ -612,7 +641,7 @@ for (const [card, list] of final) {
     const counts = x.match.map((m) => cards.filter((c) => matchOne(c, m)).length);
     if (counts.some((n) => n === 0)) throw new Error(`dead filter in final set: ${card} ${x.label} ${counts}`);
     // Every listed name must find a card, or a typo silently drops it from the list.
-    for (const m of x.match) for (const n of m.names ?? []) {
+    for (const m of x.match) for (const n of [...(m.names ?? []), ...(m.exceptNames ?? [])]) {
       if (!cards.some((c) => nameIs(c, n))) throw new Error(`name finds no card: ${card} ${x.label} "${n}"`);
     }
   }

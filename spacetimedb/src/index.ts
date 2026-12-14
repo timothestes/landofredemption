@@ -841,6 +841,7 @@ function createGameCore(
     shareHandWithSpectators: false,
     topDeckRevealed: false,
     keepOneUndo: '',
+    blockOpponentOrganize: false,
   });
 
   logAction(ctx, game.id, player.id, 'GAME_CREATED', JSON.stringify({ code }), 0n, 'draw');
@@ -914,6 +915,7 @@ function joinGameCore(
     shareHandWithSpectators: false,
     topDeckRevealed: false,
     keepOneUndo: '',
+    blockOpponentOrganize: false,
   });
 
   // Log join
@@ -1112,6 +1114,7 @@ function createSoloGameCore(
     shareHandWithSpectators: false,
     topDeckRevealed: false,
     keepOneUndo: '',
+    blockOpponentOrganize: false,
   }));
 
   logAction(ctx, game.id, players[0].id, 'GAME_CREATED', JSON.stringify({ code }), 0n, 'draw');
@@ -1974,6 +1977,7 @@ function startRematch(ctx: any, game: any, player: any, deckId: string, deckData
       revealedCards: '',
       topDeckRevealed: false,
       keepOneUndo: '',
+      blockOpponentOrganize: false,
     });
 
     // 3. Insert new cards, shuffle, draw opening hand
@@ -9107,6 +9111,65 @@ export const set_player_option = spacetimedb.reducer(
 
     if (optionName === 'autoRouteLostSouls') {
       ctx.db.Player.id.update({ ...player, autoRouteLostSouls: value === 'true' });
+    } else if (optionName === 'blockOpponentOrganize') {
+      ctx.db.Player.id.update({ ...player, blockOpponentOrganize: value === 'true' });
+    }
+  }
+);
+
+// ---------------------------------------------------------------------------
+// Reducer: organize_opponent_territory
+// The Organize button on the opponent's Territory. It only repositions their
+// free Territory cards (never zone, owner or attachments), and refuses when
+// they have blocked it.
+// ---------------------------------------------------------------------------
+export const organize_opponent_territory = spacetimedb.reducer(
+  {
+    gameId: t.u64(),
+    cardInstanceIds: t.string(), // JSON array of ids, bottom-most first
+    positions: t.string(),       // JSON { id: { posX, posY } }, owner-local
+  },
+  (ctx, { gameId, cardInstanceIds, positions }) => {
+    const game = ctx.db.Game.id.find(gameId);
+    if (!game) throw new SenderError('Game not found');
+    if (game.status !== 'playing') throw new SenderError('Game is not in playing state');
+
+    const player = findPlayerBySender(ctx, gameId);
+    const opponent = [...ctx.db.Player.player_game_id.filter(gameId)].find((p: any) => p.id !== player.id);
+    if (!opponent) throw new SenderError('No opponent');
+    // In a solo game both seats are the same person, so there is nobody to block.
+    if (opponent.blockOpponentOrganize && opponent.identity.toHexString() !== ctx.sender.toHexString()) {
+      throw new SenderError('Your opponent has blocked Organize');
+    }
+
+    const ids: string[] = JSON.parse(cardInstanceIds);
+    const posMap: Record<string, { posX: string; posY: string }> = JSON.parse(positions);
+
+    let zoneIndex = 0n;
+    for (const c of ctx.db.CardInstance.card_instance_game_id.filter(gameId)) {
+      if (c.ownerId === opponent.id && c.zone === 'territory' && c.zoneIndex >= zoneIndex) {
+        zoneIndex = c.zoneIndex + 1n;
+      }
+    }
+
+    let moved = 0;
+    for (const id of ids) {
+      const card = ctx.db.CardInstance.id.find(BigInt(id));
+      const pos = posMap[id];
+      // A card that left Territory since the click is simply skipped.
+      if (!card || !pos || card.gameId !== gameId || card.ownerId !== opponent.id) continue;
+      if (card.zone !== 'territory' || card.equippedToInstanceId !== 0n) continue;
+      ctx.db.CardInstance.id.update({
+        ...card,
+        posX: String(pos.posX),
+        posY: String(pos.posY),
+        zoneIndex: zoneIndex++,
+      });
+      moved++;
+    }
+
+    if (moved > 0) {
+      logAction(ctx, gameId, player.id, 'ORGANIZE_OPPONENT_TERRITORY', '', game.turnNumber, game.currentPhase);
     }
   }
 );

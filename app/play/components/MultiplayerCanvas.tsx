@@ -15,6 +15,9 @@ import {
   type ZoneRect,
 } from '../layout/multiplayerLayout';
 import { toScreenPos, toDbPos, cardCenter, adjustAnchorForRotationChange } from '../utils/coordinateTransforms';
+import { arrangeTerritory } from '@/app/shared/layout/territoryArrange';
+import { OrganizeTerritoryButton } from '@/app/shared/components/OrganizeTerritoryButton';
+import { useBlockOpponentOrganizeSetting } from '@/app/shared/hooks/useBlockOpponentOrganizeSetting';
 import { calculateHandPositions, HAND_TOOLBAR_RESERVE } from '../layout/multiplayerHandLayout';
 import { calculateAutoArrangePositions } from '../layout/multiplayerAutoArrange';
 import { territoryCardFitScale } from '../layout/territoryCardFit';
@@ -807,7 +810,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     (cardInstanceId, toZone, zoneIndex, posX, posY, targetOwnerId) => {
       if (undoStack) {
         const card = findCardForUndo(String(cardInstanceId));
-        if (card && card.zone !== toZone) {
+        // Same zone on the other side (your Land of Bondage to theirs) is a move too.
+        const ownerChanges = !!targetOwnerId && targetOwnerId !== String(card?.ownerId);
+        if (card && (card.zone !== toZone || ownerChanges)) {
           const captured: Captured = {
             cardId: String(cardInstanceId),
             fromZone: card.zone,
@@ -1109,6 +1114,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   const { enabled: soulCinematicEnabled, toggle: toggleSoulCinematic } = useLostSoulCinematicSetting();
   const { activeBatch: soulCinematic, enqueue: enqueueSoulCinematic } =
     useLostSoulCinematic(soulCinematicEnabled);
+  // Gear-menu setting: stop the opponent organizing my Territory.
+  const { blocked: opponentOrganizeBlocked, toggle: toggleOpponentOrganize } =
+    useBlockOpponentOrganizeSetting(
+      isSpectator || isLesson ? undefined : gameState.myPlayer?.id,
+      gameState.setPlayerOption,
+    );
 
   // Four-tier card dimensions (scaled)
   const rawMain = mpLayout?.mainCard ?? { cardWidth: 0, cardHeight: 0 };
@@ -1846,8 +1857,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // player opened the search from the deck menu.
   const [deckSearchAbility, setDeckSearchAbility] = useState<Extract<CardAbility, { type: 'search_deck' }> | null>(null);
   // A search of the far seat's deck (Samuel's), from the card menu: narrows
-  // their deck window once the look is approved.
-  const [opponentSearch, setOpponentSearch] = useState<Extract<CardAbility, { type: 'search_opponent_deck' }> | null>(null);
+  // their deck window once the look is approved. `sourceId` is the card that
+  // asked, which an exchange (Lost Soul "Covet") gives to their side.
+  const [opponentSearch, setOpponentSearch] = useState<{ ability: Extract<CardAbility, { type: 'search_opponent_deck' }>; sourceId: string } | null>(null);
   // The card whose equip ability opened Search Deck or your Reserve / Discard
   // ("equip a gold weapon from deck") — see equipOffer.
   const [equipSourceId, setEquipSourceId] = useState<string | null>(null);
@@ -2544,8 +2556,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         // Samuel: ask to look through the far seat's deck (their consent in a
         // game between two people; at once in a lesson). Their deck window
         // then opens narrowed to what the ability may take, with a button
-        // that plays the picked card where the ability says.
-        setOpponentSearch(ability);
+        // that plays the picked card where the ability says. An exchange
+        // gives this card away, so it has to be yours.
+        if (ability.exchange && !findMyCardById(sourceInstanceId)) return;
+        setOpponentSearch({ ability, sourceId: sourceInstanceId });
         if (!isSolo) showGameToast("Asking your opponent to look through their deck…");
         requestZoneSearch('deck');
         return;
@@ -6955,6 +6969,52 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     return result;
   }, [myCards, myZones, myTerritoryCard, myLobLayout]);
 
+  // ---- Territory "Organize" button ----
+  // Lays a Territory out in rows by type (app/shared/layout/territoryArrange.ts).
+  // Mine goes through the ordinary batch move: a same-zone move keeps
+  // attachments, paints in the order sent, logs nothing, and the territory slot
+  // tween glides the cards. The opponent's has its own reducer, which honours
+  // their block and logs it. Attached weapons are left out: they are drawn from
+  // their warrior's spot, never their own. While the battle band squeezes
+  // Territory, the layout uses the idle height at full card size, so
+  // fitTerritoryCard shrinks it the same way it shrinks any spread placed
+  // before the band opened.
+  const handleOrganizeTerritory = useCallback((owner: 'my' | 'opponent') => {
+    const squeezed = (owner === 'my' ? myZones : opponentZones)['territory'];
+    const zone = squeezed && idleTerritoryHeights
+      ? { ...squeezed, height: idleTerritoryHeights[owner] }
+      : squeezed;
+    const territory = (owner === 'my' ? myCards : opponentCards)['territory'] ?? [];
+    if (!zone || territory.length === 0) return;
+    const inputs = territory
+      .filter((c) => c.equippedToInstanceId === 0n)
+      .map((c) => ({
+        id: String(c.id),
+        name: c.cardName,
+        type: c.cardType,
+        brigade: c.brigade,
+        alignment: c.alignment,
+        strength: c.strength,
+        toughness: c.toughness,
+        reference: c.reference,
+        isFaceDown: c.isFlipped,
+        weaponCount: territory.filter((w) => w.equippedToInstanceId === c.id).length,
+      }));
+    const { orderedIds, positions } = arrangeTerritory(inputs, zone, cardWidth, cardHeight);
+    const dbPositions: Record<string, { posX: string; posY: string }> = {};
+    for (const id of orderedIds) {
+      // Positions are stored in the owner's frame, so theirs is laid out and
+      // converted as if it were 'my'; drawing does the mirroring.
+      const db = toDbPos(positions[id].x, positions[id].y, zone, 'my', { cardWidth, cardHeight });
+      dbPositions[id] = { posX: String(db.x), posY: String(db.y) };
+    }
+    if (owner === 'my') {
+      gameState.moveCardsBatch(JSON.stringify(orderedIds), 'territory', JSON.stringify(dbPositions), '');
+    } else {
+      gameState.organizeOpponentTerritory(JSON.stringify(orderedIds), JSON.stringify(dbPositions));
+    }
+  }, [myZones, opponentZones, myCards, opponentCards, idleTerritoryHeights, cardWidth, cardHeight, gameState]);
+
   // Opponent accessory offsets are mirror-flipped (opponent zones render
   // rotated 180° from the local player's perspective). Seams aren't tracked
   // for the opponent since detach is local-player-only.
@@ -7003,11 +7063,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // Mirrors by CARD ownership (myCards['battle'] / opponentCards['battle']),
   // matching the battle render's split — NOT by hit owner, since the battle
   // hit-test always reports owner 'my' as a formality (see
-  // findZoneAtPosition). No seam tracking: battle doesn't have a detach
-  // ("unlink") icon yet; the context-menu Unequip reads the local map to keep
-  // the detached weapon where it was peeking out.
+  // findZoneAtPosition). The local map also carries the seam for the unlink
+  // icon, and both unequip paths read it to keep the detached weapon where it
+  // was peeking out.
   const myBattleDerivedWeaponPositions = useMemo(() => {
-    const result = new Map<string, { x: number; y: number }>();
+    const result = new Map<string, { x: number; y: number; seamX: number; seamY: number }>();
     const battle = myCards['battle'] ?? [];
     if (!battleBandRect || battle.length === 0) return result;
     const byHost = new Map<bigint, CardInstance[]>();
@@ -7026,9 +7086,18 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         battleBandRect,
         'my',
       );
+      // The battle render keeps own cards above the band's bottom edge; the
+      // seam follows the Warrior as drawn.
+      const shownHostY = Math.min(hostY, battleBandRect.y + battleBandRect.height - cardHeight);
       accessories.forEach((w, i) => {
         const { dx, dy } = computeEquipOffset(cardWidth, cardHeight, i);
-        result.set(String(w.id), { x: hostX + dx, y: hostY + dy });
+        const inFront = i === 0 ? { dx: 0, dy: 0 } : computeEquipOffset(cardWidth, cardHeight, i - 1);
+        result.set(String(w.id), {
+          x: hostX + dx,
+          y: hostY + dy,
+          seamX: hostX + inFront.dx,
+          seamY: shownHostY + inFront.dy,
+        });
       });
     }
     return result;
@@ -10878,6 +10947,40 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         </div>
       )}
 
+      {/* Territory "Organize" button — bottom-right corner of my Territory.
+          Not for spectators, not in a lesson (its script places the cards). */}
+      {!isSpectator && !isLesson && !lessonGate && gameStatus === 'playing' && !isCardDraggingUi &&
+        (myCards['territory']?.length ?? 0) > 0 && myZones['territory'] && (() => {
+        const zone = myZones['territory'];
+        const corner = virtualToScreen(zone.x + zone.width, zone.y + zone.height, scale, offsetX, offsetY);
+        return (
+          <OrganizeTerritoryButton
+            x={corner.x}
+            y={corner.y}
+            isTouch={isTouch}
+            onClick={() => handleOrganizeTerritory('my')}
+          />
+        );
+      })()}
+
+      {/* The same button on the opponent's Territory, unless they blocked it.
+          In a solo game both seats are mine, so there is no block. */}
+      {!isSpectator && !isLesson && !lessonGate && gameStatus === 'playing' && !isCardDraggingUi &&
+        (isSolo || gameState.opponentPlayer?.blockOpponentOrganize === false) &&
+        (opponentCards['territory']?.length ?? 0) > 0 && opponentZones['territory'] && (() => {
+        const zone = opponentZones['territory'];
+        const corner = virtualToScreen(zone.x, zone.y, scale, offsetX, offsetY);
+        return (
+          <OrganizeTerritoryButton
+            opponent
+            x={corner.x}
+            y={corner.y}
+            isTouch={isTouch}
+            onClick={() => handleOrganizeTerritory('opponent')}
+          />
+        );
+      })()}
+
       {/* ================================================================
           Detach ("unlink") icons at each weapon/warrior seam.
           HTML overlay — only local-player weapons get the icon, since
@@ -10886,18 +10989,21 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           doesn't update live while dragging. Never in a lesson: the learner
           does not take a weapon off its warrior there.
           ================================================================ */}
-      {!isCardDraggingUi && !lessonGate && myDerivedWeaponPositions.size > 0 && (
+      {!isCardDraggingUi && !lessonGate && !isSpectator && (
         <div className="pointer-events-none absolute inset-0 z-30">
           {[
             ...(myCards['territory'] ?? []),
             ...(myCards['land-of-bondage'] ?? []),
+            ...(battleActive ? myCards['battle'] ?? [] : []),
           ]
             .filter((accessory) => accessory.equippedToInstanceId !== 0n)
             .map((accessory) => {
-              const derived = myDerivedWeaponPositions.get(String(accessory.id));
+              const inBattle = accessory.zone === 'battle';
+              const derived = (inBattle ? myBattleDerivedWeaponPositions : myDerivedWeaponPositions)
+                .get(String(accessory.id));
               if (!derived) return null;
               const seam = virtualToScreen(derived.seamX, derived.seamY, scale, offsetX, offsetY);
-              const zone = myZones[accessory.zone];
+              const zone = inBattle ? battleBandRect : myZones[accessory.zone];
               const isLob = accessory.zone === 'land-of-bondage';
               return (
                 <button
@@ -10946,6 +11052,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         onToggleTimer={onToggleTimer}
         isSoulCinematicEnabled={soulCinematicEnabled}
         onToggleSoulCinematic={toggleSoulCinematic}
+        isOpponentOrganizeBlocked={opponentOrganizeBlocked}
+        onToggleOpponentOrganize={isSpectator || isLesson || isSolo ? undefined : toggleOpponentOrganize}
       />
 
       {/* ================================================================
@@ -11804,7 +11912,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           ? findAnyCardById(lessonGate.menus?.find((m) => m.items.includes('ability'))?.cardId ?? '')
           : undefined;
         const search = approvedSearchRequest.zone !== 'deck' ? null
-          : opponentSearch ?? (lessonSource
+          : opponentSearch?.ability ?? (lessonSource
             ? getEffectiveAbilities({ cardName: resolveForgeCardName(lessonSource, forgeResolver), imitatingName: lessonSource.imitatingName })
                 .find((a): a is Extract<CardAbility, { type: 'search_opponent_deck' }> => a.type === 'search_opponent_deck') ?? null
             : null);
@@ -11816,10 +11924,20 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             filter={search ? deckCardFilter(search) : undefined}
             place={search ? {
               target: search.target,
-              label: 'Play to their Land of Bondage',
+              label: search.exchange ? 'Take to your Land of Bondage' : 'Play to their Land of Bondage',
               onPlace: (cardId) => {
                 recordOpponentCardUndo(cardId, search.to);
-                moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
+                if (!search.exchange) {
+                  moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
+                  return;
+                }
+                // Covet: their card comes to your side, and the card that
+                // asked goes to theirs.
+                moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to, undefined, undefined, String(gameState.myPlayer?.id ?? ''));
+                const sourceId = opponentSearch?.sourceId;
+                if (sourceId && gameState.opponentPlayer && findMyCardById(sourceId)) {
+                  moveCard(BigInt(sourceId), search.to, undefined, undefined, undefined, String(gameState.opponentPlayer.id));
+                }
               },
             } : undefined}
             lessonSearch={!!search && !!lessonGate?.search}

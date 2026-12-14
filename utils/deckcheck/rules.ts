@@ -1,5 +1,6 @@
 import { ResolvedCard, DeckCheckIssue, CardGroup } from "./types";
-import { FormatDef, PARAGON_EXCLUDED_SETS, matchesBanListEntry } from "@/lib/formats";
+import { FormatDef, isParagonLegal, matchesBanListEntry } from "@/lib/formats";
+import { lostSoulCountMessage } from "./lostSoulMessage";
 
 // ---------------------------------------------------------------------------
 // Helper predicates
@@ -79,13 +80,40 @@ export function getMaxPerFifty(
 }
 
 /**
- * Pluralize a card's canonical name for use in error messages.
- * Adds "es" when the name ends in s/x/z/sh/ch (e.g., "Faithful Witness"
- * -> "Faithful Witnesses"), otherwise adds "s".
+ * A card name in quotes, for a message. Names that already carry quotes
+ * (Lost Soul "Blind") are left alone rather than nested.
  */
-function pluralize(name: string): string {
-  if (/(?:s|x|z|sh|ch)$/i.test(name)) return `${name}es`;
-  return `${name}s`;
+function quoted(name: string): string {
+  return name.includes('"') ? name : `"${name}"`;
+}
+
+/** `"A"`, `"A" and "B"`, `"A", "B" and "C"`: card names for a message. */
+function quotedList(names: string[]): string {
+  const q = names.map(quoted);
+  return q.length <= 1 ? q.join("") : `${q.slice(0, -1).join(", ")} and ${q[q.length - 1]}`;
+}
+
+/** A note naming the printings that were counted together, or "" for one. */
+function sameCardNote(names: string[]): string {
+  return names.length > 1 ? ` ${quotedList(names)} count as the same card.` : "";
+}
+
+/**
+ * The shape every copy-limit message takes, so a player reads them all the
+ * same way: "Too many copies of X: you have N, and <the limit>."
+ */
+function tooManyCopies(name: string, have: number, limit: string): string {
+  return `Too many copies of ${name}: you have ${have}, and ${limit}.`;
+}
+
+const ONE_OF_EACH_CARD = "only 1 copy of each card is allowed";
+
+function onlyAllowed(max: number): string {
+  return max === 1 ? "only 1 is allowed" : `only ${max} are allowed`;
+}
+
+function lostSoulsWord(n: number): string {
+  return n === 1 ? "Lost Soul" : "Lost Souls";
 }
 
 // ---------------------------------------------------------------------------
@@ -96,36 +124,34 @@ interface SpecialCardDef {
   matchName: string;
   matchSets?: string[]; // if provided, card must come from one of these sets
   maxPerFiftyBase: number; // e.g. 4 means "4 per 50 cards"
-  note: string;
 }
 
 const SPECIAL_CARDS: SpecialCardDef[] = [
   {
+    // Revelation of John: max 4 per deck (flat, see checkSpecialCards)
     matchName: "Faithful Witness",
     matchSets: ["RoJ", "Revelation of John"],
     maxPerFiftyBase: 4,
-    note: "Faithful Witness (Revelation of John): max 4 per deck",
   },
   {
+    // Revelation of John: max 5 per 50 cards
     matchName: "Locust from the Pit",
     matchSets: ["RoJ", "Revelation of John"],
     maxPerFiftyBase: 5,
-    note: "Locust from the Pit (Revelation of John): max 5 per 50 cards",
   },
   {
     // Legion from Apostles (Ap) and Disciples (Di) — not "Legion of Angels"
     matchName: "Legion",
     matchSets: ["Ap", "Di", "Apostles", "Disciples", "RR", "Roots"],
     maxPerFiftyBase: 4,
-    note: "Legion: max 4 per 50 cards",
   },
 ];
 
-// Angry Mob variants by brigade
-const ANGRY_MOB_VARIANTS: { brigade: string; note: string }[] = [
-  { brigade: "Black", note: "Angry Mob [Black] (Early Church): max 4 per 50 cards" },
-  { brigade: "Brown", note: "Angry Mob [Brown] (Early Church): max 4 per 50 cards" },
-  { brigade: "Gray", note: "Angry Mob [Gray] (Early Church): max 4 per 50 cards" },
+// Angry Mob variants by brigade (Early Church): max 4 per 50 cards each
+const ANGRY_MOB_VARIANTS: { brigade: string }[] = [
+  { brigade: "Black" },
+  { brigade: "Brown" },
+  { brigade: "Gray" },
 ];
 
 function matchesSpecialCard(
@@ -342,13 +368,10 @@ export function checkLostSoulCount(
     const hopperCount = lostSouls
       .filter((c) => isHopperLostSoul(c))
       .reduce((sum, c) => sum + c.quantity, 0);
-    const totalLS = nonHopperCount + hopperCount;
-    const hopperNote =
-      hopperCount > 0 ? ` (${hopperCount} Hopper LS not counted)` : "";
     issues.push({
       type: "error",
       rule: "t1-lost-soul-count",
-      message: `Deck requires exactly ${required} Lost Souls but has ${nonHopperCount} counting toward the requirement (${totalLS} total)${hopperNote}.`,
+      message: lostSoulCountMessage(mainDeckSize, nonHopperCount, hopperCount, getRequiredLostSouls),
     });
   }
 
@@ -389,7 +412,7 @@ export function checkReserveContents(
     issues.push({
       type: "error",
       rule: "t1-reserve-contents",
-      message: `"${card.name}" is a Dominant and cannot be in the reserve.`,
+      message: `"${card.name}" is a Dominant, and Dominants can't go in the Reserve. Move it to the main deck or take it out.`,
       cards: [card.name],
     });
   }
@@ -399,7 +422,7 @@ export function checkReserveContents(
     issues.push({
       type: "error",
       rule: "t1-reserve-contents",
-      message: `"${card.name}" is a Lost Soul and cannot be in the reserve.`,
+      message: `"${card.name}" is a Lost Soul, and Lost Souls can't go in the Reserve. Move it to the main deck or take it out.`,
       cards: [card.name],
     });
   }
@@ -429,10 +452,12 @@ export function checkDominantLimit(
     .reduce((sum, c) => sum + c.quantity, 0);
 
   if (dominantCount > countingLostSouls) {
+    const hasHopper = mainDeckCards.some((c) => c.quantity > 0 && isHopperLostSoul(c));
+    const hopperNote = hasHopper ? " (Hopper Lost Souls don't count)" : "";
     issues.push({
       type: "error",
       rule: "t1-dominant-limit",
-      message: `Deck has ${dominantCount} Dominants but only ${countingLostSouls} counting Lost Souls — Dominants may not exceed Lost Soul count.`,
+      message: `Too many Dominants: you have ${dominantCount}, and they can't outnumber your ${countingLostSouls} ${lostSoulsWord(countingLostSouls)}${hopperNote}.`,
     });
   }
 
@@ -459,7 +484,7 @@ export function checkDominantUnique(
       issues.push({
         type: "error",
         rule: "t1-dominant-unique",
-        message: `"${group.canonicalName}" is a Dominant — max 1 copy allowed, found ${totalQty}.`,
+        message: tooManyCopies(quoted(group.canonicalName), totalQty, "only 1 copy of each Dominant is allowed"),
         cards: [group.canonicalName],
       });
     }
@@ -490,7 +515,7 @@ export function checkMutualExclusion(
       issues.push({
         type: "error",
         rule: "t1-mutual-exclusion",
-        message: `Cannot have both "${pair.cardA}" and "${pair.cardB}" in the same deck — they are mutually exclusive.`,
+        message: `"${pair.cardA}" and "${pair.cardB}" can't be in the same deck. Take one of them out.`,
         cards: [pair.cardA, pair.cardB],
       });
     }
@@ -520,7 +545,7 @@ export function checkMultiBrigadeLimit(
       issues.push({
         type: "error",
         rule: "t1-quantity-multi-brigade",
-        message: `"${group.canonicalName}" is multi-brigade — max 1 copy allowed, found ${totalQty}.`,
+        message: tooManyCopies(quoted(group.canonicalName), totalQty, ONE_OF_EACH_CARD),
         cards: [group.canonicalName],
       });
     }
@@ -649,11 +674,14 @@ export function checkLostSoulAbilityLimit(
     if (merged.has(refKey)) continue; // skip merged groups
     if (group.totalQty > maxCopies) {
       const names = [...new Set(group.cards.map((c) => c.name))];
-      const displayName = names.length === 1 ? names[0] : names.join(" / ");
+      const limit =
+        maxCopies === 1
+          ? "only 1 copy of each Lost Soul with a special ability is allowed"
+          : `only ${maxCopies} copies of each Lost Soul with a special ability are allowed`;
       issues.push({
         type: "error",
         rule,
-        message: `"${displayName}" is a Lost Soul with a special ability — max ${maxCopies} cop${maxCopies === 1 ? "y" : "ies"} allowed, found ${group.totalQty}.`,
+        message: tooManyCopies(quoted(names[0]), group.totalQty, limit) + sameCardNote(names),
         cards: names,
       });
     }
@@ -703,14 +731,14 @@ export function checkSpecialAbilityLimit(
       const distinctNames = Array.from(
         new Set(applicableCards.map((c) => c.name))
       );
-      const printingNote =
-        distinctNames.length > 1
-          ? ` (${distinctNames.map((n) => `"${n}"`).join(" + ")} count as the same card)`
-          : "";
+      const limit =
+        maxCopies === 1
+          ? ONE_OF_EACH_CARD
+          : `a ${mainDeckSize}-card deck can have only ${maxCopies} of each card`;
       issues.push({
         type: "error",
         rule: "t1-quantity-special-ability",
-        message: `Too many "${pluralize(group.canonicalName)}" — max ${maxCopies} per 50 cards, found ${totalQty}${printingNote}.`,
+        message: tooManyCopies(quoted(group.canonicalName), totalQty, limit) + sameCardNote(distinctNames),
         cards: distinctNames,
       });
     }
@@ -788,7 +816,7 @@ export function checkCharacterAliasLimit(
       issues.push({
         type: "error",
         rule: "t1-character-alias",
-        message: `${alias.label}: "${names.join('" and "')}" represent the same character and share an alignment — max ${maxCopies} per deck, found ${totalQty}.`,
+        message: `${tooManyCopies(alias.label, totalQty, onlyAllowed(maxCopies))} ${quotedList(names)} are the same person on the same side (Good or Evil), so they count as the same card.`,
         cards: names,
       });
     }
@@ -835,7 +863,7 @@ export function checkVanillaLimit(
       issues.push({
         type: "error",
         rule: "t1-quantity-vanilla",
-        message: `"${group.canonicalName}" — max 1 copy allowed, found ${totalQty}.`,
+        message: tooManyCopies(quoted(group.canonicalName), totalQty, ONE_OF_EACH_CARD),
         cards: [group.canonicalName],
       });
     }
@@ -866,7 +894,7 @@ export function checkSitesCitiesLimit(
     issues.push({
       type: "error",
       rule: "t1-sites-cities",
-      message: `Deck has ${siteCityCount} Sites/Cities but only ${lostSoulCount} Lost Souls — Sites + Cities may not exceed Lost Soul count.`,
+      message: `Too many Sites and Cities: you have ${siteCityCount}, and together they can't outnumber your ${lostSoulCount} ${lostSoulsWord(lostSoulCount)}.`,
     });
   }
 
@@ -925,10 +953,10 @@ export function checkPoolLegality(
       issues.push({
         type: "error",
         rule: "pool-legality",
-        message: `"${card.name}" (${card.set}) is not in the ${def.label} card pool.`,
+        message: `"${card.name}" (${card.set}) isn't allowed in ${def.label}, which only uses cards from recent sets.`,
         cards: [card.name],
       });
-    } else if (def.pool === "paragon" && PARAGON_EXCLUDED_SETS.has(card.officialSet)) {
+    } else if (def.pool === "paragon" && !isParagonLegal(card)) {
       issues.push({
         type: "error",
         rule: "pool-legality",
@@ -989,7 +1017,7 @@ export function checkSpecialCards(
       issues.push({
         type: "error",
         rule: "t1-special-card",
-        message: `"${spec.matchName}" — max ${maxAllowed} allowed, found ${totalQty}. ${spec.note}`,
+        message: tooManyCopies(quoted(spec.matchName), totalQty, onlyAllowed(maxAllowed)),
         cards: [spec.matchName],
       });
     }
@@ -1016,7 +1044,7 @@ export function checkSpecialCards(
       issues.push({
         type: "error",
         rule: "t1-special-card",
-        message: `"Angry Mob [${variant.brigade}]" — max ${maxAllowed} allowed, found ${totalQty}. ${variant.note}`,
+        message: tooManyCopies(`"Angry Mob [${variant.brigade}]"`, totalQty, onlyAllowed(maxAllowed)),
         cards: ["Angry Mob"],
       });
     }
@@ -1312,13 +1340,10 @@ export function checkT2LostSoulCount(
     const hopperCount = lostSouls
       .filter((c) => isHopperLostSoul(c))
       .reduce((sum, c) => sum + c.quantity, 0);
-    const totalLS = nonHopperCount + hopperCount;
-    const hopperNote =
-      hopperCount > 0 ? ` (${hopperCount} Hopper LS not counted)` : "";
     issues.push({
       type: "error",
       rule: "t2-lost-soul-count",
-      message: `Deck requires exactly ${required} Lost Souls but has ${nonHopperCount} counting toward the requirement (${totalLS} total)${hopperNote}.`,
+      message: lostSoulCountMessage(mainDeckSize, nonHopperCount, hopperCount, getT2RequiredLostSouls),
     });
   }
 
@@ -1366,7 +1391,7 @@ export function checkT2CopyLimit(cardGroups: CardGroup[]): DeckCheckIssue[] {
       issues.push({
         type: "error",
         rule: "t2-copy-limit",
-        message: `"${group.canonicalName}" — max 2 copies per card in T2, found ${totalQty}.`,
+        message: tooManyCopies(quoted(group.canonicalName), totalQty, "Type 2 allows only 2 copies of each card"),
         cards: [...new Set(capped.map((c) => c.name))],
       });
     }

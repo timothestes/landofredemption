@@ -619,6 +619,12 @@ describe('timGlide', () => {
     expect(timGlide({ x: 128, y: 190 }, { x: 700, y: 182 })).toBeNull();
   });
 
+  it('glides a hop across the table when the battle zone sent him there', () => {
+    // Lesson 7 on an iPhone 13 held sideways: "Go on to Battle" opens the zone,
+    // and the attack line sits him beside it, from the upper left to the lower right.
+    expect(timGlide({ x: 46, y: 100 }, { x: 406, y: 252 }, true)).toEqual({ x: -360, y: -152 });
+  });
+
   it('does nothing when he has not moved', () => {
     expect(timGlide({ x: 380, y: 579 }, { x: 380, y: 579 })).toBeNull();
   });

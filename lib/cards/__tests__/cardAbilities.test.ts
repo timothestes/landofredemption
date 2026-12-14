@@ -70,6 +70,16 @@ describe('CARD_ABILITIES registry', () => {
     expect(abilityLabel(CARD_ABILITIES['Samuel'][0])).toBe("Play a Lost Soul from opponent's deck…");
   });
 
+  it("Covet trades places with a Lost Soul from an opponent's deck", () => {
+    // "…you may take a Lost Soul from an opponent's deck to territory to give
+    // this card to that player's territory."
+    const covet = CARD_ABILITIES['Lost Soul "Covet" [Deuteronomy 5:21]'];
+    expect(covet).toEqual([
+      { type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage', exchange: true },
+    ]);
+    expect(abilityLabel(covet[0])).toBe("Exchange this card with a Lost Soul from opponent's deck…");
+  });
+
   it('every spawn_token.tokenName resolves via resolveTokenCard()', () => {
     // Real carddata tokens (Proselyte, etc.) resolve via findCard; handcrafted
     // tokens (Harvest Soul, Daniel Soul, etc.) resolve via SPECIAL_TOKEN_CARDS.
@@ -674,6 +684,14 @@ describe('matchesDeckCard rules', () => {
     expect(fits({ cardName: 'Faith of Abraham (CoW)', type: 'GE' }, { human: true })).toBe(false);
   });
 
+  it('exceptNames drops a name the broader one would catch', () => {
+    // ORDIR's martyr Philip is the disciple, not Philip the Evangelist.
+    const philip: DeckCardMatch = { names: ['Philip'], exceptNames: ['Philip the Evangelist'], types: ['Hero'] };
+    expect(fits({ cardName: 'Philip (Ap)', type: 'Hero' }, philip)).toBe(true);
+    expect(fits({ cardName: 'Philip of Bethsaida / Philip the Pragmatic (GoC)', type: 'Hero' }, philip)).toBe(true);
+    expect(fits({ cardName: 'Philip the Evangelist (EC)', type: 'Hero' }, philip)).toBe(false);
+  });
+
   it('"except a Hero" also drops a dual Hero/Evil Character card', () => {
     const notHero: DeckCardMatch = { types: ['character'], exceptTypes: ['Hero'], books: ['Luke'] };
     expect(fits({ cardName: 'Herod Antipas', type: 'Evil Character', reference: 'Luke 23:7' }, notHero)).toBe(true);
@@ -831,6 +849,41 @@ describe('generated search / exchange registry', () => {
     // "take an O.T. brown card from Reserve (or deck if you control a meek Lost Soul)"
     const absalom = CARD_ABILITIES['Absalom’s Soldiers [RR2]'].find(a => a.type === 'search_deck');
     expect(absalom).toMatchObject({ target: 'an O.T. brown card' });
+  });
+
+  it('Angel from the Sun exchanges itself with a martyr (ORDIR) from deck or Reserve', () => {
+    for (const name of ['Angel from the Sun (RoJ AB)', 'Angel from the Sun (RoJ)']) {
+      const list = CARD_ABILITIES[name] as Array<{ type: string; target: string; match: DeckCardMatch[] }>;
+      expect(list.map(a => [a.type, a.target]), name).toEqual([['exchange_with_deck', 'a martyr'], ['exchange_with_reserve', 'a martyr']]);
+    }
+    const [ex] = CARD_ABILITIES['Angel from the Sun (RoJ)'] as Array<{ match: DeckCardMatch[] }>;
+    const picks = new Set(CARDS.filter(c => matchesDeckCard(c, ex.match)).map(c => c.name));
+    // Tagged Martyr, or "martyr(s)" in the title.
+    expect(picks.has('Polycarp (RoJ)')).toBe(true);
+    expect(picks.has('Blessed Martyrs')).toBe(true);
+    // Untagged printings ORDIR lists by name.
+    expect(picks.has('Stephen (Ap)')).toBe(true);
+    expect(picks.has('Peter (I)')).toBe(true);
+    expect(picks.has('Timothy (H)')).toBe(true);
+    // Not a martyr: Philip the Evangelist; only Heroes are martyrs.
+    expect(picks.has('Philip the Evangelist (Ap)')).toBe(false);
+    expect(picks.has('Christian Martyr (A)')).toBe(false);
+    expect(picks.has('Resurrection of Martyrs (RoJ)')).toBe(false);
+  });
+
+  it('Reassuring Angel (EC) exchanges itself for a disciple (ORDIR) from deck', () => {
+    const list = CARD_ABILITIES['Reassuring Angel (EC)'] as Array<{ type: string; target: string; match: DeckCardMatch[] }>;
+    expect(list.map(a => [a.type, a.target])).toEqual([['exchange_with_deck', 'a Disciple']]);
+    expect(abilityLabel(CARD_ABILITIES['Reassuring Angel (EC)'][0])).toBe('Exchange this card with a Disciple from deck…');
+    const picks = new Set(CARDS.filter(c => matchesDeckCard(c, list[0].match)).map(c => c.name));
+    // Untagged printings of the twelve, and Judas before he turned.
+    for (const n of ['Andrew (Ap)', 'Peter (Ap)', 'Thomas (Ap)', 'John (Pr)', 'Matthias (Ap)', 'Judas Iscariot / Judas, the Betrayer (GoC)']) {
+      expect(picks.has(n), n).toBe(true);
+    }
+    // Same first name, not one of the twelve; a disciple in the title is not one either.
+    for (const n of ['John the Baptist (Di)', 'John the Forerunner (GoC)', 'James, Leader in Jerusalem', 'Philip the Evangelist (EC)', "Paul's Disciples"]) {
+      expect(picks.has(n), n).toBe(false);
+    }
   });
 
   it('every non-human name is a real character printing', async () => {

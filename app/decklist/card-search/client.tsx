@@ -20,16 +20,19 @@ import { DeckBuilderConfig, PUBLIC_BUILDER_CONFIG, BuilderConfigProvider } from 
 import { readStickyFilters, writeStickyFilters, type AltArtMode } from "./stickyFilters";
 import { hasAbReprint } from "@/lib/cards/lookup";
 import { cardYear } from "@/lib/cards/setYears";
+import { officialSetsFor, parseSetParam, setBySlug, withSetPicked } from "@/lib/cards/sets";
+import { toggledIconFilters, type IconFilterOperator, type IconFilterWithOp } from "./utils/iconFilters";
 import { isForgeCard } from "@/app/forge/lib/deckAdapter";
 import { compareCardsDefault, sortCardsDefault } from "@/lib/cards/defaultSort";
-import { isBannedInFormat, normalizeFormat, PARAGON_EXCLUDED_SETS } from "@/lib/formats";
+import { isBannedInFormat, normalizeFormat, isParagonLegal } from "@/lib/formats";
 import { useDeckState } from "./hooks/useDeckState";
 import { useDeckCheck } from "./hooks/useDeckCheck";
 import { useCardImageUrl } from "./hooks/useCardImageUrl";
 import { useCollectionState } from "../../collection/hooks/useCollectionState";
+import { useShowCollection } from "../../../hooks/useShowCollection";
 import { useCanScan } from "../../collection/hooks/useCanScan";
 import { ownedCardNames } from "./utils/collectionCheck";
-import { cycleOwnedMode, parseOwnedMode, ownedModeParam, OWNED_MODE_LABELS, type OwnedFilterMode } from "./ownedFilter";
+import { toggledOwnedMode, parseOwnedMode, ownedModeParam, OWNED_MODE_LABELS, type OwnedFilterMode } from "./ownedFilter";
 import { parseDeckText, generateDeckText, downloadDeckAsFile, downloadDeckAsFileBySet, copyDeckToClipboard } from "./utils/deckImportExport";
 import { continueHint, droppedHeading, importedCardCount, importNotice, nextImportStep } from "./utils/importOutcome";
 import { createClient } from "../../../utils/supabase/client";
@@ -55,6 +58,7 @@ const PILL_STYLES = {
   alignmentEvil: 'bg-rose-500/15 text-rose-300 hover:bg-rose-500/25',
   alignmentNeutral: 'bg-slate-500/20 text-slate-200 hover:bg-slate-500/30',
   rarity: 'bg-violet-500/15 text-violet-300 hover:bg-violet-500/25',
+  set: 'bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25',
   type: 'bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25',
   testament: 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25',
   gospel: 'bg-yellow-500/15 text-yellow-200 hover:bg-yellow-500/25',
@@ -205,8 +209,6 @@ export default function CardSearchClient({
   const [queries, setQueries] = useState<QueryWithOp[]>([{text: "", field: "everything", operator: "AND"}]);
 
   // Icon filters with individual operators for each filter
-  type IconFilterOperator = 'AND' | 'OR' | 'AND NOT';
-  type IconFilterWithOp = { icon: string; operator: IconFilterOperator };
   const [selectedIconFilters, setSelectedIconFilters] = useState<IconFilterWithOp[]>([]);
   
   // Deprecated - keeping for backwards compatibility with URL params
@@ -227,6 +229,9 @@ export default function CardSearchClient({
 
   const [modalCard, setModalCardRaw] = useState<Card | null>(null);
   const modalOpenedFromDeckRef = useRef(false);
+  // The search side's scroll containers: the pane on phones, the results on desktop.
+  const searchPaneRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLElement>(null);
   // The mobile deck drawer unmounts while the card modal is up; remember its
   // list scroll so reopening it doesn't land back at the top.
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
@@ -243,6 +248,9 @@ export default function CardSearchClient({
   const [selectedAlignmentFilters, setSelectedAlignmentFilters] = useState<string[]>([]);
   // Rarity filters
   const [selectedRarityFilters, setSelectedRarityFilters] = useState<string[]>([]);
+  // Card sets by slug (lib/cards/sets.ts); a card passes when it is in any of them.
+  const [selectedSets, setSelectedSets] = useState<string[]>([]);
+  const selectedOfficialSets = useMemo(() => officialSetsFor(selectedSets), [selectedSets]);
   // Advanced filters
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [selectedTestaments, setSelectedTestaments] = useState<string[]>([]);
@@ -587,6 +595,9 @@ export default function CardSearchClient({
     syncError: collectionSyncError,
     adjustQuantity: adjustCollectionQuantity,
   } = useCollectionState({ enabled: !!user });
+  // Off hides owned counts on tiles and in the card modal. The Owned filter and
+  // "Check my collection" are asked for by name, so they keep working.
+  const [showCollection] = useShowCollection();
 
   // Collection filter, cycling all → cards I own → cards I don't own. "Owned"
   // builds a deck from what's in your binder; "don't own" is the want-list view
@@ -676,6 +687,7 @@ export default function CardSearchClient({
     }
     if (filters.selectedAlignmentFilters.length > 0) params.set('alignment', filters.selectedAlignmentFilters.join(','));
     if (filters.selectedRarityFilters.length > 0) params.set('rarity', filters.selectedRarityFilters.join(','));
+    if (filters.selectedSets.length > 0) params.set('set', filters.selectedSets.join(','));
     if (filters.selectedTestaments.length > 0) {
       params.set('testaments', filters.selectedTestaments.join(','));
       const negatedTestaments = filters.selectedTestaments.filter((t: string) => filters.testamentNots?.[t]);
@@ -789,6 +801,7 @@ export default function CardSearchClient({
       
       setSelectedAlignmentFilters(searchParams.get('alignment')?.split(',').filter(Boolean) || []);
       setSelectedRarityFilters(searchParams.get('rarity')?.split(',').filter(Boolean) || []);
+      setSelectedSets(parseSetParam(searchParams.get('set')));
       setSelectedTestaments(searchParams.get('testaments')?.split(',').filter(Boolean) || []);
       const testamentNotsParam = searchParams.get('testamentNots');
       if (testamentNotsParam) {
@@ -874,6 +887,7 @@ export default function CardSearchClient({
       selectedIconFilters,
       selectedAlignmentFilters,
       selectedRarityFilters,
+      selectedSets,
       selectedTestaments,
       testamentNots,
       isGospel,
@@ -906,7 +920,7 @@ export default function CardSearchClient({
     updateURL(filters);
   }, [
     queries, legalityMode, iconFilterMode, selectedIconFilters,
-    selectedAlignmentFilters, selectedRarityFilters, selectedTestaments, testamentNots,
+    selectedAlignmentFilters, selectedRarityFilters, selectedSets, selectedTestaments, testamentNots,
     isGospel, gospelNot, strengthFilter,
     strengthOp, toughnessFilter, toughnessOp, yearFilter, yearOp, ownedMode, altArtMode, noFirstPrint,
     nativityOnly, nativityNot, hasStarOnly, hasStarNot, cloudOnly, cloudNot,
@@ -1166,7 +1180,7 @@ export default function CardSearchClient({
               return false;
             }
             // Paragon format: exclude non-legal sets (easier to maintain than include list)
-            return !PARAGON_EXCLUDED_SETS.has(c.officialSet);
+            return isParagonLegal(c);
           }
           return false;
         })
@@ -1190,6 +1204,8 @@ export default function CardSearchClient({
           const cardRarityCategory = categorizeRarity(c.rarity, c.officialSet);
           return selectedRarityFilters.includes(cardRarityCategory);
         })
+        // Set filters (OR across selected sets)
+        .filter((c) => selectedSets.length === 0 || selectedOfficialSets.has(c.officialSet))
         .filter((c) => {
           if (selectedIconFilters.length === 0) return true;
           
@@ -1366,7 +1382,7 @@ export default function CardSearchClient({
           const matches = postexilicCards.includes(c.name);
           return postexilicNot ? !matches : matches;
         }),
-    [cards, activeOwnedMode, ownedNames, queries, selectedIconFilters, legalityMode, deck.format, selectedAlignmentFilters, selectedRarityFilters, selectedTestaments, isGospel, altArtMode, noFirstPrint, nativityOnly, hasStarOnly, cloudOnly, angelOnly, demonOnly, danielOnly, postexilicOnly, strengthFilter, strengthOp, toughnessFilter, toughnessOp, yearFilter, yearOp, iconFilterMode, nativityNot, hasStarNot, cloudNot, angelNot, demonNot, danielNot, postexilicNot, testamentNots, gospelNot]
+    [cards, activeOwnedMode, ownedNames, queries, selectedIconFilters, legalityMode, deck.format, selectedAlignmentFilters, selectedRarityFilters, selectedSets, selectedOfficialSets, selectedTestaments, isGospel, altArtMode, noFirstPrint, nativityOnly, hasStarOnly, cloudOnly, angelOnly, demonOnly, danielOnly, postexilicOnly, strengthFilter, strengthOp, toughnessFilter, toughnessOp, yearFilter, yearOp, iconFilterMode, nativityNot, hasStarNot, cloudNot, angelNot, demonNot, danielNot, postexilicNot, testamentNots, gospelNot]
   );
 
   // Effect to show all cards when any filter is applied
@@ -1378,9 +1394,10 @@ export default function CardSearchClient({
       activeOwnedMode !== 'off' ||
       selectedIconFilters.length > 0 || 
       selectedAlignmentFilters.length > 0 || 
-      selectedRarityFilters.length > 0 || 
-      selectedTestaments.length > 0 || 
-      isGospel || 
+      selectedRarityFilters.length > 0 ||
+      selectedSets.length > 0 ||
+      selectedTestaments.length > 0 ||
+      isGospel ||
       strengthFilter !== null ||
       toughnessFilter !== null ||
       yearFilter !== null ||
@@ -1400,7 +1417,7 @@ export default function CardSearchClient({
     } else {
       setVisibleCount(0);
     }
-  }, [filtered.length, activeOwnedMode, queries, legalityMode, selectedIconFilters, selectedAlignmentFilters, selectedRarityFilters, selectedTestaments, isGospel, strengthFilter, toughnessFilter, yearFilter, altArtMode, noFirstPrint, nativityOnly, hasStarOnly, cloudOnly, angelOnly, demonOnly, danielOnly, postexilicOnly, testamentNots, gospelNot]);
+  }, [filtered.length, activeOwnedMode, queries, legalityMode, selectedIconFilters, selectedAlignmentFilters, selectedRarityFilters, selectedSets, selectedTestaments, isGospel, strengthFilter, toughnessFilter, yearFilter, altArtMode, noFirstPrint, nativityOnly, hasStarOnly, cloudOnly, angelOnly, demonOnly, danielOnly, postexilicOnly, testamentNots, gospelNot]);
 
   const sortedFiltered = useMemo(() => {
     if (sortBy === 'default') return sortCardsDefault(filtered);
@@ -1457,6 +1474,7 @@ export default function CardSearchClient({
     legalityMode !== 'Limited' ||
     selectedAlignmentFilters.length > 0 ||
     selectedRarityFilters.length > 0 ||
+    selectedSets.length > 0 ||
     selectedIconFilters.length > 0 ||
     selectedTestaments.length > 0 ||
     isGospel ||
@@ -1493,16 +1511,7 @@ export default function CardSearchClient({
 
   // Toggler for icon filters
   function toggleIconFilter(value: string) {
-    setSelectedIconFilters((prev) => {
-      const exists = prev.find(f => f.icon === value);
-      if (exists) {
-        // Remove the filter
-        return prev.filter((v) => v.icon !== value);
-      } else {
-        // Add the filter with default operator (AND)
-        return [...prev, { icon: value, operator: 'AND' }];
-      }
-    });
+    setSelectedIconFilters((prev) => toggledIconFilters(prev, value, iconFilterMode));
   }
   
   // Update operator for a specific icon filter
@@ -1533,6 +1542,31 @@ export default function CardSearchClient({
     );
   }
 
+  // Set filter: picking from the filter panel adds a set; Limited becomes
+  // Unlimited so an out-of-rotation set isn't empty.
+  function addSet(slug: string) {
+    const next = withSetPicked(selectedSets, slug, legalityMode);
+    setSelectedSets(next.sets);
+    setLegalityMode(next.legality);
+  }
+
+  // "Show me this set" from a card's set name: start clean with only that set,
+  // and bring the results into view from the set's first card: the card may
+  // have been opened deep in the grid, from the expanded deck panel or from the
+  // phone's deck drawer. No URL clear first: updateURL rewrites the URL from
+  // state, and a clear would drop ?deckId=.
+  function browseSet(slug: string) {
+    clearFilters();
+    const next = withSetPicked([], slug, legalityMode);
+    setSelectedSets(next.sets);
+    setLegalityMode(next.legality);
+    setShowSearch(true);
+    setIsMobileDeckDrawerOpen(false);
+    // Phones scroll the search pane, desktop scrolls the results.
+    searchPaneRef.current?.scrollTo({ top: 0 });
+    resultsRef.current?.scrollTo({ top: 0 });
+  }
+
   // Brigade normalization helpers - now imported from utils
 
   // Handle deck format change - also update legality mode filter
@@ -1548,8 +1582,8 @@ export default function CardSearchClient({
     }
   }
 
-  // Reset filters handler
-  function handleResetFilters() {
+  // Clears every filter except the sticky ones, without touching the URL.
+  function clearFilters() {
     setQueries([{text: "", field: "everything", operator: "AND"}]);
     setSelectedIconFilters([]);
     // Keep current legality mode when resetting (don't reset to Limited)
@@ -1557,6 +1591,7 @@ export default function CardSearchClient({
     setIconFilterMode('AND');
     setSelectedAlignmentFilters([]);
     setSelectedRarityFilters([]);
+    setSelectedSets([]);
     setSelectedTestaments([]);
     setIsGospel(false);
     setOwnedMode('off');
@@ -1588,6 +1623,11 @@ export default function CardSearchClient({
     setGospelNot(false);
     
     setVisibleCount(0); // Don't show any cards after reset
+  }
+
+  // Reset filters handler
+  function handleResetFilters() {
+    clearFilters();
 
     // Clear URL (skip for hosts that disable URL sync, e.g. the Forge)
     if (config.features?.syncFiltersToUrl !== false) {
@@ -1917,9 +1957,13 @@ export default function CardSearchClient({
           legalityFilter={legalityMode}
           legalityFormat={normalizeFormat(deck.format)}
           allCards={cards}
-          collectionQuantities={collectionAvailable ? collectionQuantities : null}
+          collectionQuantities={collectionAvailable && showCollection ? collectionQuantities : null}
           onAdjustCollection={collectionAvailable ? adjustCollectionQuantity : null}
           collectionSignedOut={!user}
+          onBrowseSet={browseSet}
+          // Closing a card opened from the deck drawer reopens the drawer, over
+          // the set the player just asked for. Forget where it was opened from.
+          beforeBrowseSet={() => { modalOpenedFromDeckRef.current = false; }}
         />
       )}
       
@@ -1927,7 +1971,7 @@ export default function CardSearchClient({
       {/* Left panel: Card search */}
       {showSearch && (
         <div className={cn("flex-1 flex flex-col overflow-hidden min-w-0", !showDeckBuilder && "md:pr-6")}>
-        <div className="bg-background text-foreground transition-colors duration-200 flex-1 flex flex-col overflow-y-auto overflow-x-hidden md:overflow-hidden">
+        <div ref={searchPaneRef} className="bg-background text-foreground transition-colors duration-200 flex-1 flex flex-col overflow-y-auto overflow-x-hidden md:overflow-hidden">
           <div className="p-1.5 md:p-2 flex flex-col items-center md:sticky md:top-0 z-40 bg-background text-foreground border-b border-border shadow-sm">
         <div className="relative w-full px-1 md:px-2 flex flex-col items-center justify-center gap-1.5 md:gap-2">
           <div className="w-full flex flex-col gap-1.5 md:gap-2 text-center">
@@ -2255,6 +2299,20 @@ export default function CardSearchClient({
             </span>
           );
         })}
+        {/* Sets */}
+        {selectedSets.map(slug => (
+          <span
+            key={slug}
+            className={`${PILL_BASE} ${PILL_STYLES.set}`}
+            onClick={() => setSelectedSets(selectedSets.filter(s => s !== slug))}
+            tabIndex={0}
+            role="button"
+            aria-label={`Remove ${setBySlug(slug)?.name} set filter`}
+          >
+            Set: {setBySlug(slug)?.name}
+            <span className="ml-1">×</span>
+          </span>
+        ))}
         {/* Legality */}
         {legalityMode !== 'Limited' && (
           <span className={`${PILL_BASE} ${PILL_STYLES.legality}`} onClick={() => setLegalityMode('Limited')} tabIndex={0} role="button" aria-label="Remove Legality filter">
@@ -2513,7 +2571,7 @@ export default function CardSearchClient({
         </button>
         </div>
       </div>
-      <main className="p-2 pb-16 md:pb-2 md:overflow-auto md:flex-1 bg-background text-foreground transition-colors duration-200" style={{ scrollbarGutter: 'stable' }}>
+      <main ref={resultsRef} className="p-2 pb-16 md:pb-2 md:overflow-auto md:flex-1 bg-background text-foreground transition-colors duration-200" style={{ scrollbarGutter: 'stable' }}>
         {/* Responsive grid for filters. We hide via CSS instead of conditionally unmounting because
             the FilterGrid has ~50 buttons and ~35 images — mount/unmount on every toggle was
             stalling the main thread on mobile and producing a perceptible collapse lag. */}
@@ -2525,9 +2583,11 @@ export default function CardSearchClient({
             toggleAlignmentFilter={toggleAlignmentFilter}
             selectedRarityFilters={selectedRarityFilters}
             toggleRarityFilter={toggleRarityFilter}
+            selectedSets={selectedSets}
+            onAddSet={addSet}
             showOwnedFilter={collectionFilterAvailable}
             ownedMode={ownedMode}
-            onCycleOwnedMode={() => setOwnedMode(cycleOwnedMode)}
+            onToggleOwnedMode={(clicked) => setOwnedMode((current) => toggledOwnedMode(current, clicked))}
             advancedOpen={advancedOpen}
             setAdvancedOpen={setAdvancedOpen}
             selectedTestaments={selectedTestaments}
@@ -2599,7 +2659,7 @@ export default function CardSearchClient({
               const quantityInDeck = getCardQuantity(c.name, c.set, 'main');
               const quantityInReserve = getCardQuantity(c.name, c.set, 'reserve');
               const quantityInMaybeboard = getCardQuantity(c.name, c.set, 'maybeboard');
-              const quantityInCollection = collectionAvailable
+              const quantityInCollection = collectionAvailable && showCollection
                 ? collectionQuantities.get(c.dataLine) || 0
                 : 0;
               const isMenuOpen = openSearchMenuCard === c.dataLine;

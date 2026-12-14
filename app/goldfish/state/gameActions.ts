@@ -124,6 +124,13 @@ export const actions = {
     return createAction('DECK_GATHER');
   },
 
+  /** Territory "Organize" button: move Territory cards to precomputed spots
+   *  (see app/shared/layout/territoryArrange.ts). `cardInstanceIds` is the
+   *  paint order. */
+  arrangeTerritory(cardInstanceIds: string[], positions: Record<string, { posX: number; posY: number }>): GameAction {
+    return createAction('ARRANGE_TERRITORY', { cardInstanceIds, positions });
+  },
+
   attachCard(cardInstanceId: string, warriorInstanceId: string): GameAction {
     return createAction('ATTACH_CARD', { cardInstanceId, warriorInstanceId });
   },

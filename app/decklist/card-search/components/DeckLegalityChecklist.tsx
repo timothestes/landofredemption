@@ -117,7 +117,7 @@ export default function DeckLegalityChecklist({
               <>
                 <XIcon className="text-red-700 dark:text-red-400" />
                 <span className="text-sm font-semibold text-red-700 dark:text-red-400">
-                  {errorCount} {errorCount === 1 ? "Issue" : "Issues"} Found
+                  Not Tournament Legal: {errorCount} {errorCount === 1 ? "Issue" : "Issues"}
                 </span>
               </>
             )}
@@ -128,7 +128,7 @@ export default function DeckLegalityChecklist({
             rel="noopener noreferrer"
             className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
           >
-            Rules v2.0
+            Deck building rules
           </a>
         </div>
 

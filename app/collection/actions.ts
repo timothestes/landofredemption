@@ -207,6 +207,80 @@ export async function clearCollectionAction() {
   }
 }
 
+export interface MarkedOwnedRow {
+  id: string;
+  key: string;
+}
+
+/**
+ * Bulk "mark as owned": one copy of each card the user doesn't own yet.
+ * Cards already in the collection are left alone (ON CONFLICT DO NOTHING), so
+ * the rows returned are exactly the ones this call created: what Undo removes.
+ * On a failed chunk the rows that did go in are still returned.
+ */
+export async function markCardsOwnedAction(keys: string[]) {
+  const added: MarkedOwnedRow[] = [];
+  try {
+    const { supabase, user } = await getAuthedClient();
+    if (!user) {
+      return { success: false, error: "You must be logged in to manage your collection", added };
+    }
+    const valid = [...new Set(keys)].filter(isKnownCardKey);
+    const now = new Date().toISOString();
+    for (let i = 0; i < valid.length; i += UPSERT_CHUNK_SIZE) {
+      const rows = valid.slice(i, i + UPSERT_CHUNK_SIZE).map((key) => {
+        const [card_name, card_set, card_img_file] = key.split("|");
+        return { user_id: user.id, card_name, card_set, card_img_file, quantity: 1, updated_at: now };
+      });
+      const { data, error } = await supabase
+        .from("collection_cards")
+        .upsert(rows, { onConflict: CONFLICT_KEY, ignoreDuplicates: true })
+        .select("id, card_name, card_set, card_img_file");
+      if (error) throw error;
+      for (const r of data ?? []) {
+        added.push({ id: r.id, key: `${r.card_name}|${r.card_set}|${r.card_img_file}` });
+      }
+    }
+    return { success: true, added };
+  } catch (error) {
+    console.error("Error in markCardsOwnedAction:", error);
+    return { success: false, error: "Failed to add cards", added };
+  }
+}
+
+/** Ids go in the DELETE's URL, so keep each request well under its length limit. */
+const UNDO_CHUNK_SIZE = 150;
+
+/**
+ * Undo a bulk mark: delete the rows it created that are still at quantity 1
+ * (one raised since then is kept). Returns the keys actually removed.
+ */
+export async function undoMarkOwnedAction(ids: string[]) {
+  const removed: string[] = [];
+  try {
+    const { supabase, user } = await getAuthedClient();
+    if (!user) {
+      return { success: false, error: "You must be logged in to manage your collection", removed };
+    }
+    const valid = ids.filter((id) => UUID.test(id));
+    for (let i = 0; i < valid.length; i += UNDO_CHUNK_SIZE) {
+      const { data, error } = await supabase
+        .from("collection_cards")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("quantity", 1)
+        .in("id", valid.slice(i, i + UNDO_CHUNK_SIZE))
+        .select("card_name, card_set, card_img_file");
+      if (error) throw error;
+      for (const r of data ?? []) removed.push(`${r.card_name}|${r.card_set}|${r.card_img_file}`);
+    }
+    return { success: true, removed };
+  } catch (error) {
+    console.error("Error in undoMarkOwnedAction:", error);
+    return { success: false, error: "Failed to undo", removed };
+  }
+}
+
 /**
  * Owned quantities aggregated by `name|set` (summed across printings/imgFiles).
  * Used by the YTG cart to subtract cards the user already owns. Returns an

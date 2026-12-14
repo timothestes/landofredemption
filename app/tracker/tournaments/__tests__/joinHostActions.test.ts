@@ -1420,7 +1420,7 @@ describe("publishTournamentDecklistsAction — live deck fallback", () => {
 // row's deck_id is the host's to write, so without a check the kept-or-dropped
 // cover would tell a host which cards someone else's private deck shows.
 describe("publishTournamentDecklistsAction — cover from the linked deck", () => {
-  function setup(linkedDeck: { user_id: string; visibility: string }, submittedFrom: string) {
+  function setup(linkedDeck: { user_id: string; visibility: string }, submittedFrom: string, cover = "snap2.jpg") {
     mockGetUser.mockResolvedValue({ data: { user: { id: "host1" } } });
 
     const tournaments = makeNode();
@@ -1448,6 +1448,7 @@ describe("publishTournamentDecklistsAction — cover from the linked deck", () =
             cards: [
               { name: "Snapshot Card", set: "TPC", imgFile: "snap.jpg", quantity: 1, zone: "main" },
               { name: "Snapshot Card Two", set: "TPC", imgFile: "snap2.jpg", quantity: 1, zone: "main" },
+              { name: "Reserve Card", set: "TPC", imgFile: "reserve.jpg", quantity: 1, zone: "reserve" },
             ],
           },
         },
@@ -1457,7 +1458,7 @@ describe("publishTournamentDecklistsAction — cover from the linked deck", () =
     // The linked deck's chosen cover is the list's second card, so using it swaps the derived order.
     const decks = makeNode();
     decks.maybeSingle.mockResolvedValue({
-      data: { preview_card_1: "snap2.jpg", preview_card_2: null, ...linkedDeck },
+      data: { preview_card_1: cover, preview_card_2: null, ...linkedDeck },
       error: null,
     });
     decks.single.mockResolvedValue({ data: { id: "new-deck-1" }, error: null });
@@ -1469,6 +1470,14 @@ describe("publishTournamentDecklistsAction — cover from the linked deck", () =
     });
     return { decks };
   }
+
+  it("a chosen Reserve card stays the cover", async () => {
+    const { decks } = setup({ user_id: "player1", visibility: "private" }, "linked-1", "reserve.jpg");
+
+    await publishTournamentDecklistsAction("t1", "Limited");
+
+    expect(decks.insert.mock.calls[0][0].preview_card_1).toBe("reserve.jpg");
+  });
 
   it("someone else's private deck on the link row lends no cover", async () => {
     const { decks } = setup({ user_id: "victim1", visibility: "private" }, "player-deck-1");

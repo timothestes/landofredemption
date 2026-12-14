@@ -14,7 +14,7 @@ export const T1_RULE_CATEGORIES: RuleCategory[] = [
   { id: "dominants", label: "Dominants", ruleIds: ["t1-dominant-limit", "t1-dominant-unique", "t1-mutual-exclusion"] },
   {
     id: "quantities",
-    label: "Card Quantities",
+    label: "Copies per Card",
     ruleIds: [
       "t1-quantity-multi-brigade",
       "t1-quantity-ls-ability",
@@ -24,7 +24,7 @@ export const T1_RULE_CATEGORIES: RuleCategory[] = [
       "t1-character-alias",
     ],
   },
-  { id: "pool", label: "Card Pool", ruleIds: ["pool-legality"] },
+  { id: "pool", label: "Allowed Sets", ruleIds: ["pool-legality"] },
   { id: "banned", label: "Banned Cards", ruleIds: ["banned-card"] },
   { id: "sites-cities", label: "Sites & Cities", ruleIds: ["t1-sites-cities"] },
 ];
@@ -33,9 +33,9 @@ export const T2_RULE_CATEGORIES: RuleCategory[] = [
   { id: "structure", label: "Deck Structure", ruleIds: ["t2-deck-size", "t2-reserve-size", "t1-reserve-contents"] },
   { id: "lost-souls", label: "Lost Souls", ruleIds: ["t2-lost-soul-count"] },
   { id: "dominants", label: "Dominants", ruleIds: ["t1-dominant-limit", "t1-dominant-unique", "t1-mutual-exclusion"] },
-  { id: "quantities", label: "Card Quantities", ruleIds: ["t2-copy-limit", "t2-ls-ability", "t1-special-card", "t1-character-alias"] },
+  { id: "quantities", label: "Copies per Card", ruleIds: ["t2-copy-limit", "t2-ls-ability", "t1-special-card", "t1-character-alias"] },
   { id: "balance", label: "Good/Evil Balance", ruleIds: ["t2-good-evil-balance"] },
-  { id: "pool", label: "Card Pool", ruleIds: ["pool-legality"] },
+  { id: "pool", label: "Allowed Sets", ruleIds: ["pool-legality"] },
   { id: "banned", label: "Banned Cards", ruleIds: ["banned-card"] },
   { id: "sites-cities", label: "Sites & Cities", ruleIds: ["t1-sites-cities"] },
 ];
@@ -52,7 +52,7 @@ export const PARAGON_RULE_CATEGORIES: RuleCategory[] = [
   { id: "dominants", label: "Dominants", ruleIds: ["paragon-dominant-limit", "t1-dominant-limit", "t1-dominant-unique", "t1-mutual-exclusion"] },
   {
     id: "quantities",
-    label: "Card Quantities",
+    label: "Copies per Card",
     ruleIds: [
       "t1-quantity-multi-brigade",
       "t1-quantity-ls-ability",
@@ -62,7 +62,7 @@ export const PARAGON_RULE_CATEGORIES: RuleCategory[] = [
       "t1-character-alias",
     ],
   },
-  { id: "pool", label: "Card Pool", ruleIds: ["pool-legality"] },
+  { id: "pool", label: "Allowed Sets", ruleIds: ["pool-legality"] },
   { id: "sites-cities", label: "Sites & Cities", ruleIds: ["t1-sites-cities"] },
 ];
 
@@ -106,7 +106,7 @@ export interface IssueGroup extends RuleCategory {
 /**
  * Error issues grouped by category, in category order. An error whose rule is in
  * no category goes under "Other", so the groups always list every error that the
- * "N Issues Found" header counts.
+ * "Not Tournament Legal: N Issues" header counts.
  */
 export function groupErrors(issues: DeckCheckIssue[], categories: RuleCategory[]): IssueGroup[] {
   const errors = issues.filter((i) => i.type === "error");

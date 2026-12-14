@@ -20,7 +20,9 @@ import {
 } from "@dnd-kit/core";
 import { Deck, DeckCard, DeckZone } from "../types/deck";
 import { useShowPrices } from "../../../../hooks/useShowPrices";
+import { useShowCollection } from "../../../../hooks/useShowCollection";
 import { SyncStatus, deckCovers } from "../hooks/useDeckState";
+import { coverChoices } from "../../pickCovers";
 import DeckCardList from "./DeckCardList";
 import FullDeckView from "./FullDeckView";
 import DragGhost from "./DragGhost";
@@ -646,6 +648,7 @@ export default function DeckBuilderPanel({
   const [deckFilterField, setDeckFilterField] = useState<DeckFilterField>("everything");
   // Shared app-wide preference (synced with the collection page)
   const [showPrices, setShowPrices] = useShowPrices();
+  const [showCollection, setShowCollection] = useShowCollection();
 
   // Swipe-to-dismiss for mobile bottom sheet
   const sheetTouchRef = useRef<{ startY: number; currentY: number } | null>(null);
@@ -2535,6 +2538,18 @@ export default function DeckBuilderPanel({
                     </button>
                   </div>
                 )}
+                {/* Show Collection — only where a collection loaded */}
+                {collectionAvailable && (
+                <div className="px-3 py-2">
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setShowCollection(!showCollection); }}
+                    className="w-full px-3 py-2 text-left text-sm rounded transition-colors flex items-center justify-between text-foreground hover:bg-muted"
+                  >
+                    <span>Show Collection</span>
+                    {showCollection && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>}
+                  </button>
+                </div>
+                )}
                 {/* Full Deck View (mobile only) */}
                 <div className="border-t border-border my-2"></div>
                 <button
@@ -2684,6 +2699,18 @@ export default function DeckBuilderPanel({
                       Spotlight
                     </button>
                   </div>
+                )}
+                {/* Show Collection — only where a collection loaded */}
+                {collectionAvailable && (
+                <div className="px-3 py-2">
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setShowCollection(!showCollection); }}
+                    className="w-full px-3 py-2 text-left text-sm rounded transition-colors flex items-center justify-between text-foreground hover:bg-muted"
+                  >
+                    <span>Show Collection</span>
+                    {showCollection && <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>}
+                  </button>
+                </div>
                 )}
                 {/* Full Deck View */}
                 <div className="border-t border-border my-2"></div>
@@ -3202,10 +3229,10 @@ export default function DeckBuilderPanel({
 
               {/* Card picker grid */}
               {coverPickerSlot !== null && (() => {
-                const mainCards = deck.cards.filter(dc => dc.zone === 'main' && dc.quantity > 0);
+                const choices = coverChoices(deck.cards, dc => dc.card.imgFile);
                 const filteredPickerCards = coverPickerSearch.trim()
-                  ? mainCards.filter(dc => dc.card.name.toLowerCase().includes(coverPickerSearch.trim().toLowerCase()))
-                  : mainCards;
+                  ? choices.filter(dc => dc.card.name.toLowerCase().includes(coverPickerSearch.trim().toLowerCase()))
+                  : choices;
                 const sortedPickerCards = [...filteredPickerCards].sort((a, b) => {
                   switch (coverPickerSort) {
                     case "name":
