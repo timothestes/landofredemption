@@ -22,6 +22,7 @@ import { Deck, DeckCard, DeckZone } from "../types/deck";
 import { useShowPrices } from "../../../../hooks/useShowPrices";
 import { useShowCollection } from "../../../../hooks/useShowCollection";
 import { SyncStatus, deckCovers } from "../hooks/useDeckState";
+import { coverChoices } from "../../pickCovers";
 import DeckCardList from "./DeckCardList";
 import FullDeckView from "./FullDeckView";
 import DragGhost from "./DragGhost";
@@ -3225,10 +3226,10 @@ export default function DeckBuilderPanel({
 
               {/* Card picker grid */}
               {coverPickerSlot !== null && (() => {
-                const mainCards = deck.cards.filter(dc => dc.zone === 'main' && dc.quantity > 0);
+                const choices = coverChoices(deck.cards, dc => dc.card.imgFile);
                 const filteredPickerCards = coverPickerSearch.trim()
-                  ? mainCards.filter(dc => dc.card.name.toLowerCase().includes(coverPickerSearch.trim().toLowerCase()))
-                  : mainCards;
+                  ? choices.filter(dc => dc.card.name.toLowerCase().includes(coverPickerSearch.trim().toLowerCase()))
+                  : choices;
                 const sortedPickerCards = [...filteredPickerCards].sort((a, b) => {
                   switch (coverPickerSort) {
                     case "name":
