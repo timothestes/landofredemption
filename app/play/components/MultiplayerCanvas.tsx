@@ -10949,7 +10949,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
 
       {/* Territory "Organize" button — bottom-right corner of my Territory.
           Not for spectators, not in a lesson (its script places the cards). */}
-      {!isSpectator && !isLesson && !lessonGate && gameStatus === 'playing' && !isCardDraggingUi &&
+      {!isSpectator && !isLesson && !lessonGate && gameStatus === 'playing' &&
         (myCards['territory']?.length ?? 0) > 0 && myZones['territory'] && (() => {
         const zone = myZones['territory'];
         const corner = virtualToScreen(zone.x + zone.width, zone.y + zone.height, scale, offsetX, offsetY);
@@ -10959,13 +10959,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             y={corner.y}
             isTouch={isTouch}
             onClick={() => handleOrganizeTerritory('my')}
+            inert={isCardDraggingUi}
           />
         );
       })()}
 
       {/* The same button on the opponent's Territory, unless they blocked it.
           In a solo game both seats are mine, so there is no block. */}
-      {!isSpectator && !isLesson && !lessonGate && gameStatus === 'playing' && !isCardDraggingUi &&
+      {!isSpectator && !isLesson && !lessonGate && gameStatus === 'playing' &&
         (isSolo || gameState.opponentPlayer?.blockOpponentOrganize === false) &&
         (opponentCards['territory']?.length ?? 0) > 0 && opponentZones['territory'] && (() => {
         const zone = opponentZones['territory'];
@@ -10977,6 +10978,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             y={corner.y}
             isTouch={isTouch}
             onClick={() => handleOrganizeTerritory('opponent')}
+            inert={isCardDraggingUi}
           />
         );
       })()}

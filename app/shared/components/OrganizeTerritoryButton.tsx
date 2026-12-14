@@ -12,6 +12,10 @@ interface OrganizeTerritoryButtonProps {
   /** True for the button on the opponent's Territory. Theirs is drawn turned
    *  round, so the matching corner is the top-left. */
   opponent?: boolean;
+  /** True while a card is being dragged (and until the drop lands). The button
+   *  looks the same but takes no presses, so a second finger or a fast click
+   *  can't pull the moving card back into Territory. */
+  inert?: boolean;
 }
 
 /** Inset from the Territory corner. */
@@ -23,7 +27,7 @@ const INSET = 6;
  * caller converts the corner from virtual to screen px with `virtualToScreen`,
  * so the button follows the board camera on phones.
  */
-export function OrganizeTerritoryButton({ x, y, isTouch, onClick, opponent }: OrganizeTerritoryButtonProps) {
+export function OrganizeTerritoryButton({ x, y, isTouch, onClick, opponent, inert }: OrganizeTerritoryButtonProps) {
   const label = opponent ? "Organize opponent's Territory" : 'Organize Territory';
   return (
     <button
@@ -40,6 +44,7 @@ export function OrganizeTerritoryButton({ x, y, isTouch, onClick, opponent }: Or
         transform: opponent ? undefined : 'translate(-100%, -100%)',
         height: isTouch ? 44 : 26,
         zIndex: 40,
+        pointerEvents: inert ? 'none' : undefined,
       }}
     >
       <LayoutGrid size={isTouch ? 16 : 13} />
