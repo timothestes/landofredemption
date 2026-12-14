@@ -151,7 +151,10 @@ export type CardAbility = AbilityBase & (
   // seat's `to` zone, keeping its owner. Closing shuffles their deck, as every
   // search does. Not `search_deck` with a flag: that type means your own deck
   // to its generator, its tests and both canvases.
-  | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage' }
+  // `exchange` (Lost Soul "Covet": "take a Lost Soul from an opponent's deck
+  // to territory to give this card to that player's territory"): the picked
+  // card comes to YOUR `to` zone instead, and this card goes to theirs.
+  | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage'; exchange?: true }
   | { type: 'custom'; reducerName: string; label: string }
 );
 
@@ -182,6 +185,8 @@ export type DeckCardMatch = {
   unique?: boolean;
   /** Card names ("David" also finds "David, the Shepherd"). */
   names?: string[];
+  /** Names a broader `names` entry would catch but must not ("Philip" is not "Philip the Evangelist"). */
+  exceptNames?: string[];
   /** "with 'Trumpet' in the title". */
   nameIncludes?: string[];
   /** A human character (ORDIR): not an angel, animal, demon or symbolic character. */
@@ -218,6 +223,9 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Lost Soul "Imitate" [III John 1:11]':                 [{ type: 'imitate_lost_soul' }],
   'Lost Soul "Imitate" [III John 1:11]  [AB - RoJ]':     [{ type: 'imitate_lost_soul' }],
   'Lost Soul "The First" [Luke 13:30]':                  [{ type: 'draw_and_topdeck_self' }],
+  // "…you may take a Lost Soul from an opponent's deck to territory to give
+  // this card to that player's territory": the two Lost Souls trade places.
+  'Lost Soul "Covet" [Deuteronomy 5:21]':                [{ type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage', exchange: true }],
   'Four-Drachma Coin':                                   [{ type: 'discard_self_and_draw', count: 4 }],
   'Four-Drachma Coin (GoC)':                             [{ type: 'discard_self_and_draw', count: 4 }],
   'Lost Soul "Lost Souls" [Proverbs 2:16-17]':           [{ type: 'spawn_token', tokenName: 'Lost Souls Token' }],
@@ -1195,6 +1203,10 @@ function fitsDeckCardMatch(c: DeckCardFields, m: DeckCardMatch): boolean {
     const character = parts.includes('Hero') || parts.includes('Evil Character');
     if (!m.names.some((n) => isNamed(name, n, character))) return false;
   }
+  if (m.exceptNames) {
+    const character = parts.includes('Hero') || parts.includes('Evil Character');
+    if (m.exceptNames.some((n) => isNamed(name, n, character))) return false;
+  }
   if (m.nameIncludes && !m.nameIncludes.some((n) => name.toLowerCase().includes(n.toLowerCase()))) return false;
   if (m.human) {
     const character = parts.includes('Hero') || parts.includes('Evil Character');
@@ -1384,7 +1396,7 @@ export function abilityLabel(a: CardAbility): string {
     case 'exchange_with_deck':
       return `Exchange this card with ${a.target} from deck…`;
     case 'search_opponent_deck':
-      return `Play ${a.target} from opponent's deck…`;
+      return a.exchange ? `Exchange this card with ${a.target} from opponent's deck…` : `Play ${a.target} from opponent's deck…`;
     case 'search_reserve':
       return a.equip ? `${equipVerb(a.equip)} ${a.target} from Reserve…` : `Search Reserve for ${a.target}…`;
     case 'exchange_with_reserve':

@@ -807,7 +807,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     (cardInstanceId, toZone, zoneIndex, posX, posY, targetOwnerId) => {
       if (undoStack) {
         const card = findCardForUndo(String(cardInstanceId));
-        if (card && card.zone !== toZone) {
+        // Same zone on the other side (your Land of Bondage to theirs) is a move too.
+        const ownerChanges = !!targetOwnerId && targetOwnerId !== String(card?.ownerId);
+        if (card && (card.zone !== toZone || ownerChanges)) {
           const captured: Captured = {
             cardId: String(cardInstanceId),
             fromZone: card.zone,
@@ -1846,8 +1848,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // player opened the search from the deck menu.
   const [deckSearchAbility, setDeckSearchAbility] = useState<Extract<CardAbility, { type: 'search_deck' }> | null>(null);
   // A search of the far seat's deck (Samuel's), from the card menu: narrows
-  // their deck window once the look is approved.
-  const [opponentSearch, setOpponentSearch] = useState<Extract<CardAbility, { type: 'search_opponent_deck' }> | null>(null);
+  // their deck window once the look is approved. `sourceId` is the card that
+  // asked, which an exchange (Lost Soul "Covet") gives to their side.
+  const [opponentSearch, setOpponentSearch] = useState<{ ability: Extract<CardAbility, { type: 'search_opponent_deck' }>; sourceId: string } | null>(null);
   // The card whose equip ability opened Search Deck or your Reserve / Discard
   // ("equip a gold weapon from deck") — see equipOffer.
   const [equipSourceId, setEquipSourceId] = useState<string | null>(null);
@@ -2544,8 +2547,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         // Samuel: ask to look through the far seat's deck (their consent in a
         // game between two people; at once in a lesson). Their deck window
         // then opens narrowed to what the ability may take, with a button
-        // that plays the picked card where the ability says.
-        setOpponentSearch(ability);
+        // that plays the picked card where the ability says. An exchange
+        // gives this card away, so it has to be yours.
+        if (ability.exchange && !findMyCardById(sourceInstanceId)) return;
+        setOpponentSearch({ ability, sourceId: sourceInstanceId });
         if (!isSolo) showGameToast("Asking your opponent to look through their deck…");
         requestZoneSearch('deck');
         return;
@@ -11804,7 +11809,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           ? findAnyCardById(lessonGate.menus?.find((m) => m.items.includes('ability'))?.cardId ?? '')
           : undefined;
         const search = approvedSearchRequest.zone !== 'deck' ? null
-          : opponentSearch ?? (lessonSource
+          : opponentSearch?.ability ?? (lessonSource
             ? getEffectiveAbilities({ cardName: resolveForgeCardName(lessonSource, forgeResolver), imitatingName: lessonSource.imitatingName })
                 .find((a): a is Extract<CardAbility, { type: 'search_opponent_deck' }> => a.type === 'search_opponent_deck') ?? null
             : null);
@@ -11816,10 +11821,20 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             filter={search ? deckCardFilter(search) : undefined}
             place={search ? {
               target: search.target,
-              label: 'Play to their Land of Bondage',
+              label: search.exchange ? 'Take to your Land of Bondage' : 'Play to their Land of Bondage',
               onPlace: (cardId) => {
                 recordOpponentCardUndo(cardId, search.to);
-                moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
+                if (!search.exchange) {
+                  moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
+                  return;
+                }
+                // Covet: their card comes to your side, and the card that
+                // asked goes to theirs.
+                moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to, undefined, undefined, String(gameState.myPlayer?.id ?? ''));
+                const sourceId = opponentSearch?.sourceId;
+                if (sourceId && gameState.opponentPlayer && findMyCardById(sourceId)) {
+                  moveCard(BigInt(sourceId), search.to, undefined, undefined, undefined, String(gameState.opponentPlayer.id));
+                }
               },
             } : undefined}
             lessonSearch={!!search && !!lessonGate?.search}

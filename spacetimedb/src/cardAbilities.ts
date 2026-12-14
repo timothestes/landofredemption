@@ -134,7 +134,7 @@ export type CardAbility = AbilityBase & (
   | { type: 'exchange_with_reserve'; target: string; match: DeckCardMatch[] }
   | { type: 'search_discard'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
   // Client-side (see lib/cards/cardAbilities.ts): never run by execute_card_ability.
-  | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage' }
+  | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage'; exchange?: true }
   | { type: 'custom'; reducerName: string; label: string }
 );
 
@@ -153,6 +153,7 @@ export type DeckCardMatch = {
   traits?: string[];
   unique?: boolean;
   names?: string[];
+  exceptNames?: string[];
   nameIncludes?: string[];
   human?: boolean;
   underdeck?: boolean;
@@ -179,6 +180,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Lost Soul "Imitate" [III John 1:11]':                 [{ type: 'imitate_lost_soul' }],
   'Lost Soul "Imitate" [III John 1:11]  [AB - RoJ]':     [{ type: 'imitate_lost_soul' }],
   'Lost Soul "The First" [Luke 13:30]':                  [{ type: 'draw_and_topdeck_self' }],
+  'Lost Soul "Covet" [Deuteronomy 5:21]':                [{ type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage', exchange: true }],
   'Four-Drachma Coin':                                   [{ type: 'discard_self_and_draw', count: 4 }],
   'Four-Drachma Coin (GoC)':                             [{ type: 'discard_self_and_draw', count: 4 }],
   'Lost Soul "Lost Souls" [Proverbs 2:16-17]':           [{ type: 'spawn_token', tokenName: 'Lost Souls Token' }],
