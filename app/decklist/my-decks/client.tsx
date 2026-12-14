@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { Pin, PinOff } from "lucide-react";
+import { Pin } from "lucide-react";
 import {
   loadUserDecksAction,
   deleteDeckAction,
@@ -1851,7 +1851,6 @@ function DeckCard({
       <div className="p-4 flex-1 flex flex-col">
         <div className="flex items-start justify-between mb-2">
           <div className="flex items-center gap-2 flex-1 min-w-0">
-            {deck.is_pinned && <PinnedMark />}
             <h3 className="font-semibold text-lg truncate">
               {selectionMode ? deck.name : <DeckLink deckId={deck.id!}>{deck.name}</DeckLink>}
             </h3>
@@ -1860,21 +1859,22 @@ function DeckCard({
             </span>
           </div>
           {!selectionMode && (
-            <DropdownMenu
-              folders={folders}
-              currentFolderId={deck.folder_id}
-              pinned={!!deck.is_pinned}
-              onTogglePin={() => onTogglePin(deck.id!)}
-              onQuickLook={() => onQuickLook(deck.id!)}
-              onEdit={() => onEdit(deck.id!)}
-              onDelete={() => onDelete(deck.id!, deck.name)}
-              onDuplicate={() => onDuplicate(deck.id!)}
-              onMove={(folderId) => onMove(deck.id!, folderId)}
-              onGeneratePDF={() => onGeneratePDF(deck.id!)}
-              onGenerateImage={() => onGenerateImage(deck.id!)}
-              onDownload={() => onDownload(deck.id!)}
-              onShare={() => onShare(deck.id!)}
-            />
+            <div className="flex items-center gap-1 flex-shrink-0">
+              <PinButton pinned={!!deck.is_pinned} onClick={() => onTogglePin(deck.id!)} />
+              <DropdownMenu
+                folders={folders}
+                currentFolderId={deck.folder_id}
+                onQuickLook={() => onQuickLook(deck.id!)}
+                onEdit={() => onEdit(deck.id!)}
+                onDelete={() => onDelete(deck.id!, deck.name)}
+                onDuplicate={() => onDuplicate(deck.id!)}
+                onMove={(folderId) => onMove(deck.id!, folderId)}
+                onGeneratePDF={() => onGeneratePDF(deck.id!)}
+                onGenerateImage={() => onGenerateImage(deck.id!)}
+                onDownload={() => onDownload(deck.id!)}
+                onShare={() => onShare(deck.id!)}
+              />
+            </div>
           )}
         </div>
 
@@ -2006,7 +2006,6 @@ function DeckListItem({
         )}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 md:gap-3">
-            {deck.is_pinned && <PinnedMark />}
             <FormatBadge format={deck.format} full className="flex-shrink-0" />
             <h3 className="font-semibold truncate text-sm md:text-base">
               {selectionMode ? deck.name : <DeckLink deckId={deck.id!}>{deck.name}</DeckLink>}
@@ -2065,11 +2064,10 @@ function DeckListItem({
             >
               Edit
             </DeckLink>
+            <PinButton pinned={!!deck.is_pinned} onClick={() => onTogglePin(deck.id!)} />
             <DropdownMenu
               folders={folders}
               currentFolderId={deck.folder_id}
-              pinned={!!deck.is_pinned}
-              onTogglePin={() => onTogglePin(deck.id!)}
               onQuickLook={() => onQuickLook(deck.id!)}
               onEdit={() => onEdit(deck.id!)}
               onDelete={() => onDelete(deck.id!, deck.name)}
@@ -2087,13 +2085,22 @@ function DeckListItem({
   );
 }
 
-// Marks a pinned deck next to its name; pin and unpin live in the ⋮ menu.
-function PinnedMark() {
+// Pins or unpins a deck. A filled pin marks the decks that are pinned.
+function PinButton({ pinned, onClick }: { pinned: boolean; onClick: () => void }) {
+  const label = pinned ? "Unpin" : "Pin to top";
   return (
-    <span className="flex-shrink-0 text-muted-foreground" title="Pinned">
-      <Pin className="w-4 h-4" aria-hidden />
-      <span className="sr-only">Pinned</span>
-    </span>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "p-1 rounded hover:bg-muted-foreground/15 hover:text-foreground transition-colors",
+        pinned ? "text-foreground" : "text-muted-foreground/60",
+      )}
+    >
+      <Pin className={cn("w-5 h-5", pinned && "fill-current")} aria-hidden />
+    </button>
   );
 }
 
@@ -2101,8 +2108,6 @@ function PinnedMark() {
 function DropdownMenu({
   folders,
   currentFolderId,
-  pinned,
-  onTogglePin,
   onQuickLook,
   onEdit,
   onDelete,
@@ -2115,8 +2120,6 @@ function DropdownMenu({
 }: {
   folders: FolderData[];
   currentFolderId?: string | null;
-  pinned: boolean;
-  onTogglePin: () => void;
   onQuickLook: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -2230,20 +2233,6 @@ function DropdownMenu({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
               </svg>
               Edit
-            </button>
-            <button
-              onClick={() => {
-                onTogglePin();
-                setIsOpen(false);
-              }}
-              className="w-full text-left px-4 py-2 hover:bg-muted flex items-center gap-2"
-            >
-              {pinned ? (
-                <PinOff className="w-4 h-4 text-muted-foreground" aria-hidden />
-              ) : (
-                <Pin className="w-4 h-4 text-muted-foreground" aria-hidden />
-              )}
-              {pinned ? "Unpin" : "Pin to top"}
             </button>
             <button
               onClick={() => {
