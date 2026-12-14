@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickCovers, type CoverCandidate } from "../pickCovers";
+import { coverChoices, pickCovers, type CoverCandidate } from "../pickCovers";
 
 const card = (imgFile: string, type: string, zone = "main", quantity = 1): CoverCandidate => ({
   imgFile,
@@ -24,9 +24,18 @@ describe("pickCovers", () => {
     expect(pickCovers(["hero-a", "gone"], [heroA, evilA, evilB])).toEqual(["hero-a", "evil-a"]);
   });
 
-  it("treats a cover moved to the Reserve or maybeboard, or down to zero copies, as cut", () => {
-    const deck = [heroA, evilA, card("hero-b", "Hero", "reserve"), card("evil-b", "Evil Character", "maybeboard")];
-    expect(pickCovers(["hero-b", "evil-b"], deck)).toEqual(["hero-a", "evil-a"]);
+  it("keeps a chosen cover that is in the Reserve", () => {
+    const deck = [heroA, evilA, card("hero-b", "Hero", "reserve")];
+    expect(pickCovers(["hero-b", "evil-a"], deck)).toEqual(["hero-b", "evil-a"]);
+  });
+
+  it("never picks a Reserve card on its own", () => {
+    expect(pickCovers([null, null], [card("hero-b", "Hero", "reserve"), fort])).toEqual(["fort", null]);
+  });
+
+  it("treats a cover moved to the maybeboard, or down to zero copies, as cut", () => {
+    const deck = [heroA, evilA, card("evil-b", "Evil Character", "maybeboard")];
+    expect(pickCovers(["hero-a", "evil-b"], deck)).toEqual(["hero-a", "evil-a"]);
     expect(pickCovers(["hero-a", "evil-a"], [card("hero-a", "Hero", "main", 0), heroB, evilA])).toEqual([
       "hero-b",
       "evil-a",
@@ -60,5 +69,22 @@ describe("pickCovers", () => {
   it("leaves a slot empty when the main deck has nothing else to show", () => {
     expect(pickCovers(["gone", "fort"], [fort])).toEqual([null, "fort"]);
     expect(pickCovers(["gone", "gone-too"], [])).toEqual([null, null]);
+  });
+});
+
+describe("coverChoices", () => {
+  it("offers Main and Reserve cards once per image, never the maybeboard", () => {
+    const cards = [
+      heroA,
+      card("hero-a", "Hero", "reserve"),
+      card("evil-b", "Evil Character", "reserve"),
+      card("evil-a", "Evil Character", "maybeboard"),
+      card("fort", "Fortress", "main", 0),
+      card("", "Site"),
+    ];
+    expect(coverChoices(cards, (c) => c.imgFile).map((c) => `${c.imgFile}:${c.zone}`)).toEqual([
+      "hero-a:main",
+      "evil-b:reserve",
+    ]);
   });
 });

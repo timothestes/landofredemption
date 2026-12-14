@@ -11,6 +11,7 @@ import {
   cleanSnapshotCards,
   type DeckSnapshot,
 } from "@/lib/tournament/deckSubmission";
+import { coverChoices } from "../../decklist/pickCovers";
 import { FORMAT_IDS, normalizeTournamentFormat, type FormatId } from "@/lib/formats";
 import { planEventTypeChange } from "@/utils/tournament/eventType";
 import { canRequireDecklists } from "@/utils/tournament/categoryDefaults";
@@ -1168,7 +1169,7 @@ async function publishDecklists(
           (orig.visibility !== "private" || orig.user_id === host?.userId || dl.deck_id === submission.deck_id);
         // A cover the submitted list doesn't hold (added to the deck after it was submitted) is dropped.
         const inSnapshot = (file: string | null | undefined) =>
-          file && snapshot.cards.some((c) => c.zone === "main" && c.quantity > 0 && c.imgFile === file) ? file : null;
+          file && coverChoices(snapshot.cards, (c) => c.imgFile).some((c) => c.imgFile === file) ? file : null;
         if (coverReadable) {
           chosen1 = inSnapshot(orig.preview_card_1);
           chosen2 = inSnapshot(orig.preview_card_2);
