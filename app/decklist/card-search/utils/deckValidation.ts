@@ -8,6 +8,11 @@ export interface ValidationIssue {
   type: "error" | "warning" | "info";
   message: string;
   category: "size" | "souls" | "quantity" | "reserve" | "dominants" | "format" | "paragon";
+  /**
+   * Rule id for the checks the server deck check doesn't make (Paragon only),
+   * so the Stats tab can add them to the server's answer.
+   */
+  rule?: "paragon-choice" | "paragon-brigades" | "paragon-dominant-limit" | "paragon-no-lost-souls";
 }
 
 export interface ParagonBrigadeStats {
@@ -268,6 +273,7 @@ function validateParagonDeck(
     issues.push({
       type: "error",
       category: "paragon",
+      rule: "paragon-brigades",
       message: `${paragonData.name} requires exactly ${paragonData.primaryGood} ${paragonData.goodBrigade} good cards (currently: ${stats.primaryGood})`,
     });
   }
@@ -277,6 +283,7 @@ function validateParagonDeck(
     issues.push({
       type: "error",
       category: "paragon",
+      rule: "paragon-brigades",
       message: `${paragonData.name} requires exactly ${paragonData.otherGood} other good cards (currently: ${stats.otherGood})`,
     });
   }
@@ -286,6 +293,7 @@ function validateParagonDeck(
     issues.push({
       type: "error",
       category: "paragon",
+      rule: "paragon-brigades",
       message: `${paragonData.name} requires exactly ${paragonData.neutral} neutral cards (currently: ${stats.neutral})`,
     });
   }
@@ -295,6 +303,7 @@ function validateParagonDeck(
     issues.push({
       type: "error",
       category: "paragon",
+      rule: "paragon-brigades",
       message: `${paragonData.name} requires exactly ${paragonData.primaryEvil} ${paragonData.evilBrigade} evil cards (currently: ${stats.primaryEvil})`,
     });
   }
@@ -304,6 +313,7 @@ function validateParagonDeck(
     issues.push({
       type: "error",
       category: "paragon",
+      rule: "paragon-brigades",
       message: `${paragonData.name} requires exactly ${paragonData.otherEvil} other evil cards (currently: ${stats.otherEvil})`,
     });
   }
@@ -313,6 +323,7 @@ function validateParagonDeck(
     issues.push({
       type: "error",
       category: "paragon",
+      rule: "paragon-dominant-limit",
       message: `Paragon format allows maximum 7 Dominants (currently: ${stats.dominants})`,
     });
   }
@@ -385,6 +396,7 @@ export function validateDeck(deck: Deck): DeckValidation {
       issues.push({
         type: "error",
         category: "souls",
+        rule: "paragon-no-lost-souls",
         message: `Paragon format does not allow Lost Souls: found ${mainDeckLostSouls + reserveLostSoulsCount} Lost Soul(s)`,
       });
     }
@@ -609,14 +621,18 @@ export function validateDeck(deck: Deck): DeckValidation {
       issues.push({
         type: "error",
         category: "paragon",
+        rule: "paragon-choice",
         message: `Unknown Paragon: "${deck.paragon}"`,
       });
     }
   } else if (isParagonFormat && !deck.paragon) {
+    // An error, not a warning: a Paragon deck can't be played without its Paragon,
+    // and its brigade requirements can't be checked.
     issues.push({
-      type: "warning",
+      type: "error",
       category: "paragon",
-      message: "No Paragon selected for Paragon format deck",
+      rule: "paragon-choice",
+      message: "No Paragon chosen. Choose one at the top of the deck to check its brigade requirements.",
     });
   }
   
