@@ -6,31 +6,7 @@ import {
   showCardChoicePrompt,
   dismissCardChoicePrompt,
 } from '@/app/shared/components/CardChoicePrompt';
-
-const PLAY_ZONES: ReadonlySet<string> = new Set([
-  'territory',
-  'land-of-bondage',
-  'land-of-redemption',
-]);
-
-// Any of these → a play zone fires the prompt. Excludes paragon and soul-deck
-// (different lifecycle) and the play zones themselves (cross-play moves don't
-// re-prompt since the choice would already have been made). Also excludes
-// deck: cards that land in play straight from the deck (top-deck toss
-// effects, reveals) aren't a deliberate play — interrupting with the
-// Choose Good/Evil dialog there is just noise (Three Woes feedback).
-const PROMPT_SOURCE_ZONES: ReadonlySet<string> = new Set([
-  'hand',
-  'reserve',
-  'discard',
-  'banish',
-]);
-
-export interface CardForPrompt {
-  instanceId: string;
-  cardName: string;
-  zone: string;
-}
+import { cardEnteringAlone, isInPlay, type CardForPrompt } from './cardEnterPlayPromptCore';
 
 interface Args {
   cards: CardForPrompt[];
@@ -40,8 +16,8 @@ interface Args {
 
 /**
  * Watches a list of locally-owned cards and, when one of them transitions
- * from `hand` into a play zone, shows an interactive prompt offering each
- * `set_card_outline` ability defined for that card. Dismisses the prompt
+ * from `hand` into a play zone on its own, shows an interactive prompt offering
+ * each `set_card_outline` ability defined for that card. Dismisses the prompt
  * automatically when the card leaves play (or is removed entirely).
  *
  * The hook is generic — any card whose registry entry contains
@@ -71,24 +47,17 @@ export function useCardEnterPlayPrompt({ cards, onChoose, enabled = true }: Args
       return;
     }
 
-    for (const card of cards) {
-      const prevZone = prevZones.get(card.instanceId);
-      const currZone = card.zone;
-      if (prevZone === currZone) continue;
-
-      if (PROMPT_SOURCE_ZONES.has(prevZone ?? '') && PLAY_ZONES.has(currZone)) {
-        const abilities = getAbilitiesForCard(card.cardName);
-        const setOutlineChoices = abilities
-          .map((ability, index) => ({ ability, index }))
-          .filter(
-            (entry): entry is {
-              ability: Extract<CardAbility, { type: 'set_card_outline' }>;
-              index: number;
-            } => entry.ability.type === 'set_card_outline',
-          );
-        if (setOutlineChoices.length === 0) continue;
-
-        const choices = setOutlineChoices.map(({ ability, index }) => ({
+    const card = cardEnteringAlone(prevZones, cards);
+    if (card) {
+      const choices = getAbilitiesForCard(card.cardName)
+        .map((ability, index) => ({ ability, index }))
+        .filter(
+          (entry): entry is {
+            ability: Extract<CardAbility, { type: 'set_card_outline' }>;
+            index: number;
+          } => entry.ability.type === 'set_card_outline',
+        )
+        .map(({ ability, index }) => ({
           label: ability.label,
           color: ability.color,
           onClick: () => {
@@ -97,13 +66,18 @@ export function useCardEnterPlayPrompt({ cards, onChoose, enabled = true }: Args
           },
         }));
 
+      if (choices.length > 0) {
         showCardChoicePrompt({
           key: card.instanceId,
           message: card.cardName,
           choices,
         });
-      } else if (PLAY_ZONES.has(prevZone ?? '') && !PLAY_ZONES.has(currZone)) {
-        dismissCardChoicePrompt(card.instanceId);
+      }
+    }
+
+    for (const c of cards) {
+      if (isInPlay(prevZones.get(c.instanceId) ?? '') && !isInPlay(c.zone)) {
+        dismissCardChoicePrompt(c.instanceId);
       }
     }
 
