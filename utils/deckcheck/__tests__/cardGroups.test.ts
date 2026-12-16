@@ -41,6 +41,10 @@ describe("sameNameKey (REG: Name)", () => {
     ["The Seven Trumpets (RoJ)", "Seven Trumpet"],
     ["Lamb's Book", "Lambs Book"],
     ["Whirlwind / Everlasting Ground", "Whirlwind"],
+    ["Son of God [Tomb] [2022 - Seasonal]", "Son of God [K]"],
+    ["Son of God (2019) (Promo)", "Son of God [K]"],
+    ['Son of God "Manger" (Promo)', "Son of God [K]"],
+    ["New Jerusalem (I/J+)", "New Jerusalem (Nats Promo)"],
   ])("%s ~ %s", (a, b) => {
     expect(sameNameKey(a)).toBe(sameNameKey(b));
   });
@@ -49,6 +53,7 @@ describe("sameNameKey (REG: Name)", () => {
     ["Seven Years of Famine", "Seven Years of Plenty"],
     ["The First Trumpet", "The Second Trumpet"],
     ["Trumpet Blast", "Trumpet"],
+    ["Bow and Arrow (Gold) (Ki)", "Bow and Arrow (Gray) (Ki)"],
   ])("%s ≁ %s", (a, b) => {
     expect(sameNameKey(a)).not.toBe(sameNameKey(b));
   });
@@ -131,6 +136,33 @@ describe("buildCardGroups: same name + same icon", () => {
       multiGroups([
         makeCard({ name: "Servant Angel (RoJ)", type: "Hero" }),
         makeCard({ name: "Servant Angel [EoT]", type: "Hero" }),
+      ])
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["Cyrus, the Great", "T2C", "Cyrus, the Great [T2C AB]", "T2C (AB)"],
+    ["Chaldeans [T2C]", "T2C", "Chaldeans [T2C AB]", "T2C (AB)"],
+    ["Cherubim [Blake]", "T2C", "Cherubim [Blake] [T2C AB]", "T2C (AB)"],
+    ["Pharaoh Ramses II (1st Print - K)", "K1P", "Pharaoh, Ramses II [K]", "K"],
+    ["David's Spies (1st Print - K)", "K1P", "David's Spies [K]", "K"],
+    ["Servant Angel (RoJ)", "RoJ", "Servant Angel (RoJ AB)", "RoJ (AB)"],
+  ])("joins a character with its 1st-print or alternate-border version: %s", (a, aSet, b, bSet) => {
+    const cards = [
+      makeCard({ name: a, set: aSet, type: "Hero" }),
+      makeCard({ name: b, set: bSet, type: "Hero" }),
+    ];
+    expect(multiGroups(cards)).toEqual([[a, b].sort()]);
+  });
+
+  it("keeps a character's different art apart, in one set or across its alternate border", () => {
+    expect(
+      multiGroups([
+        makeCard({ name: "Cherubim [Blake]", set: "T2C", type: "Hero" }),
+        makeCard({ name: "Cherubim [Unknown]", set: "T2C", type: "Hero" }),
+        makeCard({ name: "Cherubim [RR2]", set: "RR2", type: "Hero" }),
+        makeCard({ name: "The Depraved [Black] [T2C AB]", set: "T2C (AB)", type: "Evil Character" }),
+        makeCard({ name: "The Depraved [Brown]", set: "T2C", type: "Evil Character" }),
       ])
     ).toEqual([]);
   });
