@@ -10,25 +10,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
-import { Laptop, Moon, Sun } from "lucide-react";
+import { Laptop, Moon, Palette, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
-import { setCustomPanelOpen, useCustomColors } from "../lib/theme/customThemeStore";
-
-/** The visitor's own two colours: a fade when they blend, a split when they don't. */
-const CustomDot = () => {
-  const { main, second, blend } = useCustomColors();
-  return (
-    <span
-      className="h-4 w-4 shrink-0 rounded-full"
-      style={{
-        background: blend
-          ? `linear-gradient(135deg, ${main}, ${second})`
-          : `linear-gradient(135deg, ${main} 50%, ${second} 50%)`,
-      }}
-    />
-  );
-};
+import { setCustomPanelOpen } from "../lib/theme/customThemeStore";
 
 const ThemeSwitcher = () => {
   const [mounted, setMounted] = useState(false);
@@ -74,7 +59,11 @@ const ThemeSwitcher = () => {
               className={"text-indigo-400"}
             />
           ) : theme === "custom" ? (
-            <CustomDot key="custom" />
+            <Palette
+              key="custom"
+              size={ICON_SIZE}
+              className={"text-primary"}
+            />
           ) : (
             <Laptop
               key="system"
@@ -107,7 +96,7 @@ const ThemeSwitcher = () => {
             <span>Dark</span>
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem className="flex gap-2" value="custom" onSelect={openPanel}>
-            <CustomDot />{" "}
+            <Palette size={ICON_SIZE} className="text-muted-foreground" />{" "}
             <span>Custom</span>
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem className="flex gap-2" value="system">
