@@ -5,16 +5,12 @@ import { placeOpponentThinking } from './opponentThinkingPlacement';
 import { TUTOR_BUBBLE_Z } from './TutorBubble';
 import type { Rect } from './tutorBubblePlacement';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
+import WaitingSpinner from './WaitingSpinner';
 
 /** Over the table, its toasts and the highlight's dim; under the speech bubble. */
 const THINKING_Z = TUTOR_BUBBLE_Z - 5;
 
-// The dots brighten one after another, about once every 1.3 seconds: slow
-// enough to read as waiting, not as an alarm.
-const MOTION_CSS = `
-@keyframes lesson-thinking-dot { 0%, 70%, 100% { opacity: 0.3; } 35% { opacity: 1; } }
-@keyframes lesson-thinking-in { from { opacity: 0; } to { opacity: 1; } }
-`;
+const MOTION_CSS = '@keyframes lesson-thinking-in { from { opacity: 0; } to { opacity: 1; } }';
 
 export interface OpponentThinkingProps {
   /** Where it may look for room: the opponent's half of the playing field. Null until measured. */
@@ -101,22 +97,7 @@ export default function OpponentThinking({
         }}
       >
         <span>{label}</span>
-        <span aria-hidden style={{ display: 'inline-flex', gap: 4 }}>
-          {[0, 1, 2].map((i) => (
-            <span
-              key={i}
-              style={{
-                width: 4,
-                height: 4,
-                borderRadius: '50%',
-                background: 'var(--gf-accent)',
-                // Still, and plainly three dots, when motion is turned down.
-                opacity: reducedMotion ? 0.85 : 0.3,
-                animation: reducedMotion ? undefined : `lesson-thinking-dot 1.3s ease-in-out ${i * 0.2}s infinite`,
-              }}
-            />
-          ))}
-        </span>
+        <WaitingSpinner size={13} color="var(--gf-accent)" />
       </div>
     </>
   );
