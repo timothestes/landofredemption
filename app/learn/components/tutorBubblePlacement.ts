@@ -82,17 +82,23 @@ export interface BubblePlacementInput {
    */
   held?: number | null;
   /**
-   * Where the box must be, inside `bounds`: a lesson line's own place for him
-   * (Bubble.place). Of two spots there that are otherwise as good, he takes
-   * the one whose middle is nearer the target's. Without it he may be
-   * anywhere in `bounds`, and ties go as they always have.
+   * Where the box must be, inside `bounds`: the strip by the learner's hand,
+   * for a seat for a battle (see timSeat). Without it he may be anywhere in
+   * `bounds`.
    */
   within?: Rect;
   /**
-   * Things kept off as firmly as the target: covering one costs as much. At a
-   * line's own place, the cards the learner is asked to move. Default none.
+   * Things kept off as firmly as a target: covering one costs as much. In his
+   * seat for a battle, what he points at. Default none.
    */
   firm?: Rect[];
+  /**
+   * Things better left uncovered, but not worth much: he goes a long way
+   * along the table for a spot clear of them, and covers one sooner than
+   * anything in `avoid`. Only a seat for a battle has any (see timSeat).
+   * Default none.
+   */
+  idle?: Rect[];
 }
 
 export interface BubblePlacement {
@@ -117,6 +123,8 @@ const GRID_PX = 16;
 const TARGET_WEIGHT = 1000;
 /** One square pixel over an avoided box costs as much as this many pixels of distance. */
 const AVOID_WEIGHT = 40;
+/** The same for something idle: covering all of a card in a territory costs about as much as the width of the table. */
+const IDLE_WEIGHT = 0.15;
 /**
  * Standing in the clearest way at all costs this many pixels of distance. So
  * a clear spot up to about this much further off is taken before one in the
@@ -143,11 +151,6 @@ const VERTICAL_WEIGHT = 1.5;
 const STAY_PX = 32;
 /** Holding his place for a line, a box has to come this far under him before he gives way. */
 const HOLD_PX = 4;
-/**
- * Inside `within`, a pixel between the box's middle and the target's costs
- * this much: a tie-break, so a hundred pixels count for one of distance.
- */
-const MIDDLE_WEIGHT = 0.01;
 
 function overlapArea(a: Rect, b: Rect): number {
   const w = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
@@ -260,6 +263,7 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
       (keepOffTarget ? overlapArea(box, keepOffTarget) * TARGET_WEIGHT : 0) +
       keepOffFirmly.reduce((sum, rect) => sum + overlapArea(box, rect) * TARGET_WEIGHT, 0) +
       keepOff.reduce((sum, rect) => sum + overlapArea(box, rect) * AVOID_WEIGHT, 0) +
+      (input.idle ?? []).reduce((sum, rect) => sum + overlapArea(box, rect) * IDLE_WEIGHT, 0) +
       (way > 0 ? WAY_PX + Math.sqrt(way) * WAY_WEIGHT : 0)
     );
   };
@@ -281,17 +285,11 @@ export function placeTutorBubble(input: BubblePlacementInput): BubblePlacement {
     return { distance: fromLeft, side: targetIsLeft ? 'left' : 'right' };
   };
 
-  /** Inside `within`: how far the box's middle is from the target's. */
-  const offMiddle = (left: number, top: number): number =>
-    room && target
-      ? Math.hypot(left + bubble.width / 2 - (target.left + target.width / 2), top + bubble.height / 2 - (target.top + target.height / 2))
-      : 0;
-
   const score = (left: number, top: number) => {
     const over = covered(left, top);
     if (target) {
       const { distance, side } = reach(left, top);
-      return { cost: over + distance + offMiddle(left, top) * MIDDLE_WEIGHT, over, side: side as BubbleSide | null };
+      return { cost: over + distance, over, side: side as BubbleSide | null };
     }
     return { cost: over + Math.hypot(left - anchor.left, top - anchor.top), over, side: null };
   };
@@ -375,24 +373,22 @@ export function isCompactViewport(width: number, height: number): boolean {
 const GLIDE_MAX_DX = 160;
 
 /**
- * Where Tim starts from when he moves up or down (the battle zone opening or
- * closing under him), as an offset from where he is going. Null when there is
- * nothing to ease: he has not moved, or it is a hop across the table.
+ * Where Tim starts from when he moves, as an offset from where he is going.
+ * Null when there is nothing to ease: he has not moved, or it is a hop across
+ * the table from one ordinary line to the next.
  *
- * `battleMoved`: the battle zone has opened or closed since the line before
- * this one began, so the zone is what sent him, and a hop across the table is eased
- * too. On a phone the zone can send him to the far side of the table, and
- * there he was gone from one spot and somewhere else in the same frame just
- * as the learner went to battle (the site owner, 2026-12-13: "baboony jumps
- * when you go to battle").
+ * `eased`: however far it is, he is seen going there. So it is whenever he
+ * has a seat to leave or take (see timSeat): as a battle begins and ends ("baboony
+ * jumps when you go to battle", the site owner, 2026-12-13), and for a line
+ * that follows the opponent's thinking, through which he has been in view.
  */
 export function timGlide(
   from: { x: number; y: number },
   to: { x: number; y: number },
-  battleMoved = false,
+  eased = false,
 ): { x: number; y: number } | null {
   const x = from.x - to.x;
   const y = from.y - to.y;
-  if ((!battleMoved && Math.abs(x) > GLIDE_MAX_DX) || Math.hypot(x, y) < 1) return null;
+  if ((!eased && Math.abs(x) > GLIDE_MAX_DX) || Math.hypot(x, y) < 1) return null;
   return { x, y };
 }

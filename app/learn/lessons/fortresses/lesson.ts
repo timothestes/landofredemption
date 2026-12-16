@@ -352,8 +352,7 @@ const ATTACK = 'Put one of your Heroes into battle to attack.';
 // their Land of Bondage, Tim sat at the top of the table while the learner
 // worked at the bottom (Tim, 12/09: "why is baboony all the way up here?").
 const atBattle = atZone('battle', LEARNER);
-/** The attack line, said at the battle zone itself (Bubble.place). */
-const attackLine = (soul: CardRef): Bubble => ({ ...tim('question', ATTACK, atBattle, soul), place: 'battle' });
+const attackLine = (soul: CardRef): Bubble => tim('question', ATTACK, atBattle, soul);
 const ATTACK_NOT = [ATTACK, "There's a soul to rescue first. Pick a Hero and put him into battle."];
 // A phase move while Storehouse's search waits, ahead or back.
 const SEARCH_FIRST = "Storehouse's search comes first. Open your Reserve and take a card to your hand.";

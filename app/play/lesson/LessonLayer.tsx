@@ -30,7 +30,7 @@ import LessonHighlight, {
   useLessonTargetRects,
 } from '@/app/learn/components/LessonHighlight';
 import OpponentThinking from '@/app/learn/components/OpponentThinking';
-import TutorBubble, { TUTOR_BUBBLE_Z } from '@/app/learn/components/TutorBubble';
+import TutorBubble, { TUTOR_BUBBLE_Z, type TutorBubbleProps } from '@/app/learn/components/TutorBubble';
 import { preloadBaboonyTim } from '@/app/learn/components/baboonyTimFrames';
 import { HOLD_MAX_MS, STILL_MS, isCalm, mayShowLine, moveMade } from '@/app/learn/components/lineHold';
 import { dragWays, type Rect } from '@/app/learn/components/tutorBubblePlacement';
@@ -188,6 +188,13 @@ function measureTableArea(): Rect[] {
   ];
 }
 
+/** On touch, the bar that comes up with the places a tapped card may go, and the name of that card on it. */
+const PLACES_BAR = '[data-testid="destination-rail"]';
+const PLACES_BAR_CARD = '[data-testid="destination-rail-card-name"]';
+const PLACES_BAR_CANCEL = '[data-testid="destination-rail-cancel"]';
+/** The left end of that bar: its Mine and Theirs buttons, and the first place. It comes up just above the hand. */
+const PLACES_BAR_END = { width: 250, height: 54 };
+
 /** Zones whose cards lie face up on the table, each with a place of its own. */
 const OPEN_ZONES = ['territory', 'land-of-bondage', 'land-of-redemption'];
 /** Zones the bubble keeps off as a whole, for both seats: the hands and the piles. */
@@ -202,27 +209,52 @@ const KEPT_ZONES = ['hand', 'deck', 'discard'];
  * out: the opponent's, while the learner may move a card. Card backs tell
  * the learner nothing, and on a full table they are the only room left that
  * is out of the card's way (see measureLanes).
+ *
+ * The cards on the learner's own side that the line has no use for are the
+ * ones he may cover in a battle when he must: `idle`, not in this list.
+ *
+ * `usesBar`: a card may go somewhere that has a button on the bar of places,
+ * not only into battle, where the learner taps the zone itself.
+ *
+ * On a phone the learner's piles are beside the strip he sits in for a
+ * battle, and they are left out then too, for when a card in the middle of
+ * the strip moves him: in the room left next to it a long line would run up
+ * over the battle's totals and down over the hand. A line about a pile rings
+ * it, and he keeps off what is ringed.
  */
 function measureKeepClear(
   canvas: LessonCanvasHandle | null,
   table: LessonTableSnapshot | null,
+  learnerSeat: LessonSeat,
   battleOpen: boolean,
   isTouch: boolean,
   spareHandOf: LessonSeat | null,
+  idle: string[],
+  usesBar: boolean,
 ): Rect[] {
   if (typeof document === 'undefined') return [];
   const rects: Array<Rect | null> = [
     ...([0, 1] as const).flatMap((seat) =>
-      KEPT_ZONES.filter((zone) => !(zone === 'hand' && seat === spareHandOf))
+      KEPT_ZONES.filter((zone) => (zone === 'hand' ? seat !== spareHandOf : !(isTouch && battleOpen && seat === learnerSeat)))
         .map((zone) => toRect(canvas?.getZoneRect(zone, seat) ?? null))),
     battleOpen ? toRect(canvas?.getZoneRect('battle', 0) ?? null) : null,
     ...(table?.cards ?? [])
-      .filter((c) => OPEN_ZONES.includes(c.zone))
+      .filter((c) => OPEN_ZONES.includes(c.zone) && !idle.includes(c.id))
       .map((c) => toRect(canvas?.getCardRect(c.id) ?? null)),
   ];
   if (isTouch) {
-    // The camera buttons, and the bar of places an armed card may go.
-    rects.push(domRect('[data-testid="touch-controls"]'), domRect('[data-testid="destination-rail"]'));
+    rects.push(domRect('[data-testid="touch-controls"]'));
+    // The bar of places a tapped card may go. It comes up right where he sits
+    // for a battle, and most of it is bare, so there he keeps off only what
+    // the learner may want on it. Off its first buttons from the line's first
+    // word, so that it is not the tap that moves him.
+    if (!battleOpen) rects.push(domRect(PLACES_BAR));
+    else if (!usesBar) rects.push(domRect(PLACES_BAR_CANCEL));
+    else {
+      rects.push(...domRects(`${PLACES_BAR} button, ${PLACES_BAR_CARD}`));
+      const hand = toRect(canvas?.getZoneRect('hand', spareHandOf === 0 ? 1 : 0) ?? null);
+      if (hand) rects.push({ left: hand.left, top: hand.top - PLACES_BAR_END.height, ...PLACES_BAR_END });
+    }
   }
   return rects.filter((r): r is Rect => r !== null);
 }
@@ -267,32 +299,18 @@ function measureWays(canvas: LessonCanvasHandle | null, moves: OpenMove[], learn
 }
 
 /**
- * For a line with Bubble.place `battle`, which asks for a Hero to be put into
- * battle: [0] is the learner's half of the battle zone, where the Hero goes,
- * which Tim sits beside and never covers. [1] is where he may be: across the
- * zone, from a third of its height above it down to the learner's hand. So
- * he sits in the zone's other half (empty until someone blocks) or under the
- * zone, never up on the opponent's side. He may stand a little above the zone
- * when its End Battle button leaves him no room in it: at 1440 x 900 his box
- * is 132 tall (150 for a refusal of three rows) and the zone 142, with the
- * button along its bottom. After those, what in the zone he keeps off: the
- * words along its top and its buttons. Empty while the zone is not on screen.
+ * The strip under the battle zone, down to the learner's hand: their
+ * territory and their Land of Bondage, as they are while a battle is open.
+ * Tim's seat for a battle is here when there is room. Empty until the canvas
+ * can say.
  */
-function measureBattlePlace(canvas: LessonCanvasHandle | null, learnerSeat: LessonSeat): Rect[] {
+function measureBattleRoom(canvas: LessonCanvasHandle | null, learnerSeat: LessonSeat): Rect[] {
   if (!canvas || typeof document === 'undefined') return [];
   const zone = toRect(canvas.getZoneRect('battle', learnerSeat));
-  if (!zone) return [];
   const hand = toRect(canvas.getZoneRect('hand', learnerSeat));
-  const half = zone.width / 2;
-  const top = zone.top - zone.height / 3;
-  const bottom = hand ? hand.top : zone.top + zone.height * 2;
-  const banner = toRect(canvas.getBattleBannerRect());
-  return [
-    { ...zone, left: zone.left + half, width: half },
-    { left: zone.left, top, width: zone.width, height: Math.max(0, bottom - top) },
-    ...(banner ? [banner] : []),
-    ...domRects('[data-battle-resolution] button'),
-  ];
+  if (!zone || !hand) return [];
+  const top = zone.top + zone.height;
+  return [{ left: zone.left, top, width: zone.width, height: Math.max(0, hand.top - top) }];
 }
 
 const sameWays = (a: Rect[][][], b: Rect[][][]) =>
@@ -486,10 +504,12 @@ function measureThinkingKeepOff(canvas: LessonCanvasHandle | null, learnerSeat: 
 
 /**
  * Where Tim's bubble is, read every frame while `active`, and null until it
- * is on screen. The bubble arrives in the middle of the opponent's thinking
- * (just after their first move) and changes place from line to line, and the
- * note has to be out from under it the whole time, so the few-times-a-second
- * reading the rest of this layer uses is too slow here.
+ * is on screen. He sits through the opponent's thinking, his balloon comes
+ * back in the middle of it (just after their first move), and he may have to
+ * change place then. The note has to be out from under him and his balloon
+ * the whole time, so the few-times-a-second reading the rest of this layer
+ * uses is too slow here. The box keeps the balloon's room while he is quiet,
+ * so the note does not have to step aside when it comes back.
  */
 function useBubbleRect(active: boolean): Rect | null {
   const [rect, setRect] = useState<Rect | null>(null);
@@ -680,9 +700,24 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const [shown, setShown] = useState<{ id: string }>({ id: '' });
   /** The runner has a line that has not been let through yet. */
   const pending = liveId !== '' && shown.id !== liveId;
-  const lastDrawn = useRef<{ out: RunnerOutput; lineKey: string; resumed: boolean } | null>(null);
+  //
+  // While the opponent thinks, the runner has no line at all. Tim has been on
+  // show since the lesson's first, and stays: `lastSaid` is what he said
+  // last, and he sits there with no balloon until he has something to say
+  // (the site owner, 2026-12-16: "when baboony tim disappears then reappears
+  // quickly it can be jarring"). `waits` counts those waits, so the line after
+  // one is said afresh, and `afterWait` marks it: he says it from his seat.
+  const lastSaid = useRef<Pick<TutorBubbleProps, 'text' | 'mood' | 'hint' | 'sayKey' | 'reaction'> | null>(null);
+  if (!out || complete || manual) lastSaid.current = null;
+  const waits = useRef(0);
+  const lastDrawn = useRef<{ out: RunnerOutput; lineKey: string; resumed: boolean; id: string; afterWait: boolean } | null>(null);
   if (!liveOut) lastDrawn.current = null;
-  else if (!pending) lastDrawn.current = { out: liveOut, lineKey: runner.lineKey, resumed: runner.resumed };
+  else if (!pending) {
+    const was = lastDrawn.current;
+    const afterWait = was ? was.id === shown.id && was.afterWait : lastSaid.current !== null;
+    if (afterWait && !was) waits.current += 1;
+    lastDrawn.current = { out: liveOut, lineKey: runner.lineKey, resumed: runner.resumed, id: shown.id, afterWait };
+  }
   /** What is drawn: the runner's own line, or while that waits, the one before it (null before the first). */
   const drawn = liveOut ? lastDrawn.current : null;
   /** An earlier line is being kept on show while the table settles. */
@@ -759,12 +794,21 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const battleOpen =
     (!!table && (table.battleState !== '' || table.phase === 'battle')) ||
     moves.some((move) => move.to.some((to) => to.zone === 'battle'));
-  // A line's own place for Tim at the battle zone (Bubble.place): its half
-  // where the Hero goes is what he sits beside, so the zone as a whole is not
-  // kept clear. Not on a look back: the table has moved on since.
-  const battlePlace = !pastLine && tutor?.place === 'battle';
+  // One of the two zones on the learner's side that he sits in for a battle,
+  // when the line is about the whole of it. He keeps off its cards then, not
+  // off the bare table he sits on.
+  const ownZone =
+    battleOpen && highlight?.kind === 'zone' && highlight.seat === learnerSeat && ['territory', 'land-of-bondage'].includes(highlight.zone)
+      ? highlight.zone : null;
+  // The learner's own cards on the table that this line neither moves nor
+  // opens the menu of. (What it rings is kept off in any case.)
+  const asked = [...moves.map((move) => move.cardId), ...(drawn?.out.gate.menus ?? []).map((menu) => menu.cardId)];
+  const idleCards = (table?.cards ?? [])
+    .filter((c) => c.ownerSeat === learnerSeat && ['territory', 'land-of-bondage'].includes(c.zone) && c.zone !== ownZone && !asked.includes(c.id))
+    .map((c) => c.id);
+  const usesBar = moves.some((move) => move.to.some((to) => to.zone !== 'battle'));
   const measureClear = () =>
-    measureKeepClear(canvas, table, battleOpen && !battlePlace, isTouch, moves.length > 0 ? opponentSeat : null);
+    measureKeepClear(canvas, table, learnerSeat, battleOpen, isTouch, moves.length > 0 ? opponentSeat : null, idleCards, usesBar);
 
   // ---- A card in the learner's hand, and the moment after it is let go ----
   // From the press until the table is at rest again, nothing drawn follows
@@ -792,6 +836,19 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     setSettling(true);
   }
   const handling = pointerDown || settling;
+  // A card let go lies where it was put a moment before the server says so,
+  // and until then the line still asks for it. In a battle he keeps his seat
+  // through that moment, even with the card under him: the line it brings is
+  // soon enough to step off it.
+  const [letGo, setLetGo] = useState(false);
+  useEffect(() => {
+    if (cardHeld) {
+      setLetGo(true);
+      return;
+    }
+    const timer = setTimeout(() => setLetGo(false), HOLD_MAX_MS);
+    return () => clearTimeout(timer);
+  }, [cardHeld]);
   // A move this line opened has been made (the card is on the table where it
   // was put), and the runner has not yet said what comes next: the line has
   // done its job, and its ring is not drawn again round the card where it
@@ -834,7 +891,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     check();
     return () => cancelAnimationFrame(frame);
   }, [awaitingRest, shown, rest]);
-  // With no line to say there is nothing to hold: the bubble goes at once,
+  // With no line to say there is nothing to hold: the balloon goes at once,
   // and the next line waits for the table like any other.
   useLayoutEffect(() => {
     if (liveId === '' && shown.id !== '') setShown({ id: '' });
@@ -854,20 +911,28 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     return restingWays.current;
   };
   const keepClear = useFollowed(canvas, measureClear, sameRects);
+  const idleRects = useFollowed(
+    canvas,
+    () => (canvas ? idleCards.map((id) => toRect(canvas.getCardRect(id))).filter((r): r is Rect => r !== null) : []),
+    sameRects,
+  );
   const ways = useFollowed(canvas, measureWay, sameWays);
   const severalCards = highlight?.kind === 'cards' && highlight.cardIds.length > 1;
   const restingRing = useRef<{ occasion: string; rect: Rect | null }>({ occasion, rect: targetRect });
   if (!(severalCards && handling) || restingRing.current.occasion !== occasion) restingRing.current = { occasion, rect: targetRect };
   const ringRect = spent ? null : restingRing.current.rect;
-  // On touch the soul chooser comes with a shield over the whole table (a
-  // missed tap must not reach the board), and on a phone it fills most of the
-  // screen. The bubble goes above the shield and into the strip the chooser
-  // leaves. The hand is under the shield then, so it need not be kept clear.
-  const [chooserSheet] = useFollowed(
+  // While the soul chooser is open there is nothing else for the learner to
+  // press, so it is all that is kept clear: on a small screen it leaves Tim
+  // room only over the hand.
+  const [soulChooser] = useFollowed(
     canvas,
-    () => (isTouch && typeof document !== 'undefined' ? [domRect('[data-soul-chooser]')].filter((r): r is Rect => r !== null) : []),
+    () => (typeof document !== 'undefined' ? [domRect('[data-soul-chooser]')].filter((r): r is Rect => r !== null) : []),
     sameRects,
   );
+  // On touch it comes with a shield over the whole table (a missed tap must
+  // not reach the board), and on a phone it fills most of the screen. The
+  // bubble goes above the shield and into the strip the chooser leaves.
+  const chooserSheet = isTouch ? soulChooser : undefined;
   // A window over the table the learner works in (the soul chooser, a
   // priority prompt, a search of a deck), on every input: Tim keeps out of it
   // and sits above it, and a card he rings inside it is ringed above it.
@@ -920,6 +985,9 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // Shown for as long as the runner is waiting on the scripted opponent, so
   // the table never looks frozen. Nothing is measured while it is not showing.
   const showTutor = tutor !== null && !leaveAsked && !windowMenuOpen;
+  /** He has nothing to say just now, and sits where he is. */
+  const quiet = tutor === null && lastSaid.current !== null;
+  const showTim = showTutor || (quiet && !leaveAsked && !windowMenuOpen);
   const thinking = !manual && !leaveAsked && (out?.thinking ?? false);
   const [opponentHalf, opponentHand, handCountGap, ...opponentCards] = useFollowed(
     canvas,
@@ -931,7 +999,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     () => (thinking ? measureThinkingKeepOff(canvas, learnerSeat, isTouch) : []),
     sameRects,
   );
-  const bubbleRect = useBubbleRect(thinking && showTutor);
+  const bubbleRect = useBubbleRect(thinking && showTim);
   const thinkingKeepOff = [...tableKeepOff, ...(bubbleRect ? [bubbleRect] : []), ...(showTutor && ringRect ? [ringRect] : [])];
 
   // ---- Stuck: a hint after a while with nothing done ----
@@ -977,25 +1045,14 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const rings = hintRings.length > 0 ? mergeOverlapping(hintRings) : ringRect ? [ringRect] : [];
   const ringsInWindow = hintRings.length > 0 ? hintTargetList.every((t) => t.kind === 'windowCard') : windowRing;
   const { target: bubbleTarget, avoid: ringsToAvoid } = ringTarget(rings);
-  const [placeHalf, placeWithin, ...placeKeepOff] = useFollowed(
+  const [battleRoom] = useFollowed(canvas, () => (battleOpen ? measureBattleRoom(canvas, learnerSeat) : []), sameRects);
+  // A tapped card waits to be put somewhere: the bar of places is up, and the
+  // table draws the card lifted, under the bar.
+  const cardTapped = useFollowed(
     canvas,
-    () => (battlePlace ? measureBattlePlace(canvas, learnerSeat) : []),
-    sameRects,
+    () => isTouch && typeof document !== 'undefined' && document.querySelector(PLACES_BAR) !== null,
+    Object.is,
   );
-  // The Heroes he asks for, wherever they are: he covers a card of the
-  // learner's own sooner than one of them.
-  const heroes = useFollowed(
-    canvas,
-    () => (battlePlace && canvas ? moves.map((move) => toRect(canvas.getCardRect(move.cardId))).filter((r): r is Rect => r !== null) : []),
-    sameRects,
-  );
-  // He sits beside the half the Hero goes into, and keeps off the Heroes a
-  // stuck hint rings (the step's own ring is round the whole zone he sits in).
-  // A window over the table (the Reserve, opened at this step) has its own
-  // rules for where he stands.
-  const battleSpot = battlePlace && !chooserSheet && !windowRect && placeHalf && placeWithin
-    ? { half: placeHalf, place: { within: placeWithin, firm: heroes } }
-    : null;
 
   if (!lesson) return null;
   const completeStep = lesson.steps.find((s) => s.kind === 'complete');
@@ -1014,7 +1071,21 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const passing = holding || spent;
   // No Next on an opponent's line: the lesson moves on by itself (their cards
   // are still landing, or the line is being left up to be read).
-  const waiting = passing || (status === 'opponent' && !pastLine && !!tutor && !tutor.showNext);
+  const waiting = passing || quiet || (status === 'opponent' && !pastLine && !!tutor && !tutor.showNext);
+  if (tutor) {
+    const lineKey = `${drawn?.lineKey}|${waits.current}`;
+    lastSaid.current = {
+      text: pastLine ? pastLine.text : hintText ?? tutor.text,
+      mood: pastLine ? pastLine.mood : hintText ? 'question' : tutor.mood,
+      // How to open a card's menu, under the line that asks for it. Not
+      // on a look back: that step's menu is no longer open.
+      hint: pastLine ? null : tutor.hint,
+      // A refused attempt says its line afresh, even the same line as last
+      // time. So does the hint, said in place of the line that was up.
+      sayKey: pastLine ? `back-${lineIndex}` : hintText ? `${lineKey}|hint` : lineKey,
+      reaction: pastLine || hintText ? undefined : reaction,
+    };
+  }
 
   return (
     <>
@@ -1031,7 +1102,6 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           zIndex={ringsInWindow ? TUTOR_BUBBLE_Z + 90 : undefined}
         />
       )}
-      {/* The note is up before Tim's bubble, and steps out from under it as it appears. */}
       {thinking && (
         <OpponentThinking
           bounds={opponentHalf ?? null}
@@ -1041,38 +1111,30 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           cards={opponentCards}
         />
       )}
-      {showTutor && tutor && (
+      {showTim && lastSaid.current && (
         <TutorBubble
-          text={pastLine ? pastLine.text : hintText ?? tutor.text}
-          mood={pastLine ? pastLine.mood : hintText ? 'question' : tutor.mood}
-          // How to open a card's menu, under the line that asks for it. Not
-          // on a look back: that step's menu is no longer open.
-          hint={pastLine ? null : tutor.hint}
-          // A refused attempt says its line afresh, even the same line as last
-          // time. So does the hint, said in place of the line that was up.
-          sayKey={pastLine ? `back-${lineIndex}` : hintText ? `${drawn?.lineKey}|hint` : drawn?.lineKey}
+          {...lastSaid.current}
+          quiet={quiet}
+          keepSeat={drawn?.afterWait}
           // An earlier line, or the lesson's own after a look back: not typed out again.
           said={look !== null}
-          onSaid={pastLine ? undefined : () => setSaidLine(ownLine)}
-          reaction={pastLine || hintText ? undefined : reaction}
-          targetRect={battleSpot ? battleSpot.half : bubbleTarget}
-          avoidRects={
-            chooserSheet ? [chooserSheet]
-              : battleSpot ? [...keepClear, ...windowAvoid, ...placeKeepOff, ...(hintRings.length > 0 ? rings : [])]
-              : [...keepClear, ...windowAvoid, ...ringsToAvoid]
-          }
-          ways={chooserSheet ? undefined : ways}
+          onSaid={pastLine || quiet ? undefined : () => setSaidLine(ownLine)}
+          targetRect={bubbleTarget}
+          avoidRects={soulChooser ? [soulChooser] : [...keepClear, ...windowAvoid, ...ringsToAvoid]}
+          idleRects={soulChooser ? undefined : idleRects}
+          ways={soulChooser ? undefined : ways}
           bounds={bubbleArea ?? null}
-          place={battleSpot ? battleSpot.place : null}
           battleOpen={battleOpen}
+          battleRoom={battleRoom}
+          sitsOnTarget={cardTapped || ownZone !== null}
           zIndex={chooserSheet || windowRect ? TUTOR_BUBBLE_Z + 100 : undefined}
-          margin={chooserSheet || windowParts.length > 0 ? 2 : undefined}
-          clearance={chooserSheet || windowParts.length > 0 ? 0 : undefined}
+          margin={soulChooser || windowParts.length > 0 ? 2 : undefined}
+          clearance={soulChooser || windowParts.length > 0 ? 0 : undefined}
           onNext={
             passing ? undefined
               : pastLine ? () => lookAt(lineIndex + 1)
               : status === 'stopped' ? startOver
-              : tutor.showNext ? runner.next
+              : tutor?.showNext ? runner.next
               : undefined
           }
           nextLabel={status === 'stopped' ? 'Restart' : undefined}
@@ -1080,7 +1142,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           waiting={waiting}
           // Nor does he chase a table that is still moving: when it has
           // come to rest he steps clear of whatever landed under him, once.
-          frozen={handling || passing || moving}
+          frozen={handling || passing || moving || (battleOpen && letGo)}
           faded={cardHeld}
           onBack={canLookBack && !passing ? () => lookAt(lineIndex - 1) : undefined}
         />
