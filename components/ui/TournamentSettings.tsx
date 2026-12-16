@@ -346,7 +346,7 @@ export default function TournamentSettings({
             enough that a header-only confirmation flashes off-screen. */}
       </div>
 
-      <div className="bg-card jayden-gradient-bg shadow-md dark:shadow-none border border-border rounded-xl overflow-hidden">
+      <div className="bg-card custom-gradient-bg shadow-md dark:shadow-none border border-border rounded-xl overflow-hidden">
         {/* Tournament ID */}
         <div className="px-4 sm:px-6 py-4 border-b border-border bg-muted/30">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">

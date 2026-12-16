@@ -380,7 +380,7 @@ export default function RegistrationPage() {
               </div>
             </div>
           ) : (
-            <div className="bg-card border border-border rounded-lg shadow-sm p-8 jayden-gradient-bg">
+            <div className="bg-card border border-border rounded-lg shadow-sm p-8 custom-gradient-bg">
               <form onSubmit={handleSubmit} className="space-y-6">
             {/* Personal Information */}
             <div className="space-y-4">
@@ -796,7 +796,7 @@ export default function RegistrationPage() {
                         href="https://maps.app.goo.gl/JSoAe6ex487NL9pU9"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-blue-600 dark:text-blue-400 hover:underline"
+                        className="text-blue-600 dark:text-blue-400 [.custom_&]:text-custom-link hover:underline"
                         onClick={(e) => e.preventDefault()}
                       >
                         Bluegrass International Airport

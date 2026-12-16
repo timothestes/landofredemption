@@ -65,7 +65,7 @@ export default function CardTile({
       onMouseLeave={onHover ? () => onHover(null) : undefined}
     >
       <div
-        className={`relative w-full aspect-[2.5/3.5] bg-muted rounded-md overflow-hidden shadow-sm transition-all ${interactive ? "hover:shadow-md hover:ring-2 hover:ring-blue-500" : ""}`}
+        className={`relative w-full aspect-[2.5/3.5] bg-muted rounded-md overflow-hidden shadow-sm transition-all ${interactive ? "hover:shadow-md hover:ring-2 hover:ring-blue-500 [.custom_&]:hover:ring-custom-link" : ""}`}
       >
         {imgError || !src ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground text-xs p-1">

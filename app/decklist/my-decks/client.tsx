@@ -780,7 +780,7 @@ export default function MyDecksClient() {
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 md:px-4 py-4 md:py-8 overflow-x-hidden jayden-gradient-bg">
+    <div className="w-full max-w-7xl mx-auto px-3 md:px-4 py-4 md:py-8 overflow-x-hidden custom-gradient-bg">
 
       {/* Mobile folder strip (hidden on lg+) */}
       <div className="lg:hidden mb-4">
@@ -1783,7 +1783,7 @@ function DeckCard({
       }}
       onClick={selectionMode ? (e) => onToggleSelect(e.shiftKey) : undefined}
       className={cn(
-        "group relative bg-gradient-to-br from-card to-muted/40 rounded-lg border hover:shadow-lg transition-shadow flex flex-col jayden-gradient-bg",
+        "group relative bg-gradient-to-br from-card to-muted/40 rounded-lg border hover:shadow-lg transition-shadow flex flex-col custom-gradient-bg",
         selectionMode && "cursor-pointer select-none",
         selected || justCopied ? "border-primary ring-2 ring-primary" : "border-border",
       )}

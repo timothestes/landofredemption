@@ -1338,7 +1338,7 @@ export default function DeckBuilderPanel({
             {onNewDeck && (
               <button
                 onClick={() => onNewDeck(undefined, deck.folderId)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-blue-600 dark:text-blue-400 border border-blue-300 dark:border-blue-600 transition-colors"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-blue-600 dark:text-blue-400 [.custom_&]:text-custom-link border border-blue-300 dark:border-blue-600 [.custom_&]:border-custom-link/50 transition-colors"
                 title="New deck"
               >
                 <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -1484,7 +1484,7 @@ export default function DeckBuilderPanel({
                       onClick={() => { setShowReplaceGoodModal(true); setShowMenu(false); }}
                       className="w-full px-4 py-2.5 text-left hover:bg-muted flex items-center gap-2.5 text-foreground text-sm"
                     >
-                      <svg className="w-4 h-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className="w-4 h-4 text-blue-500 [.custom_&]:text-custom-link" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                       </svg>
                       Replace Good…
@@ -1999,7 +1999,7 @@ export default function DeckBuilderPanel({
                   onClick={() => { setShowReplaceGoodModal(true); setShowMenu(false); }}
                   className="w-full px-4 py-2.5 text-left hover:bg-muted flex items-center gap-2.5 text-foreground text-sm"
                 >
-                  <svg className="w-4 h-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-4 h-4 text-blue-500 [.custom_&]:text-custom-link" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                   </svg>
                   Replace Good…
@@ -2152,7 +2152,7 @@ export default function DeckBuilderPanel({
             onClick={() => handleTabChange("main")}
             className={`w-full overflow-hidden px-1.5 md:px-3 py-3 text-xs md:text-sm font-medium transition-colors duration-200 whitespace-nowrap text-center ${
               activeTab === "main"
-                ? "text-blue-600 dark:text-blue-400"
+                ? "text-blue-600 dark:text-blue-400 [.custom_&]:text-custom-link"
                 : "text-muted-foreground hover:text-foreground"
             } ${isDragging ? "bg-primary/5" : ""}`}
           >
@@ -2178,7 +2178,7 @@ export default function DeckBuilderPanel({
             onClick={() => handleTabChange("reserve")}
             className={`w-full overflow-hidden px-1.5 md:px-3 py-3 text-xs md:text-sm font-medium transition-colors duration-200 whitespace-nowrap text-center ${
               activeTab === "reserve"
-                ? "text-blue-600 dark:text-blue-400"
+                ? "text-blue-600 dark:text-blue-400 [.custom_&]:text-custom-link"
                 : "text-muted-foreground hover:text-foreground"
             } ${isDragging ? "bg-primary/5" : ""}`}
           >
@@ -2204,7 +2204,7 @@ export default function DeckBuilderPanel({
             onClick={() => handleTabChange("maybe")}
             className={`w-full overflow-hidden px-1.5 md:px-3 py-3 text-xs md:text-sm font-medium transition-colors duration-200 whitespace-nowrap text-center ${
               activeTab === "maybe"
-                ? "text-blue-600 dark:text-blue-400"
+                ? "text-blue-600 dark:text-blue-400 [.custom_&]:text-custom-link"
                 : "text-muted-foreground hover:text-foreground"
             } ${isDragging ? "bg-primary/5" : ""}`}
           >
@@ -2222,7 +2222,7 @@ export default function DeckBuilderPanel({
             isDragging ? "opacity-40 pointer-events-none" : ""
           } ${
             activeTab === "info"
-              ? "text-blue-600 dark:text-blue-400"
+              ? "text-blue-600 dark:text-blue-400 [.custom_&]:text-custom-link"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -2330,7 +2330,7 @@ export default function DeckBuilderPanel({
             isDragging ? "opacity-40 pointer-events-none" : ""
           } ${
             activeTab === "cover"
-              ? "text-blue-600 dark:text-blue-400"
+              ? "text-blue-600 dark:text-blue-400 [.custom_&]:text-custom-link"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -3230,7 +3230,7 @@ export default function DeckBuilderPanel({
                       {imgFile && (
                         <button
                           onClick={() => setCoverPickerSlot(slot)}
-                          className="text-xs text-blue-500 hover:text-blue-700 dark:hover:text-blue-400"
+                          className="text-xs text-blue-500 hover:text-blue-700 dark:hover:text-blue-400 [.custom_&]:text-custom-link [.custom_&]:hover:text-custom-link"
                         >
                           Replace
                         </button>
@@ -3314,7 +3314,7 @@ export default function DeckBuilderPanel({
                             onPreviewCardsChange?.(c1, c2);
                             setCoverPickerSlot(null);
                           }}
-                          className="relative aspect-[2.5/3.5] rounded overflow-hidden border border-border hover:border-blue-500 hover:scale-105 transition-all"
+                          className="relative aspect-[2.5/3.5] rounded overflow-hidden border border-border hover:border-blue-500 [.custom_&]:hover:border-custom-link hover:scale-105 transition-all"
                           title={dc.card.name}
                         >
                           <CardThumb
@@ -3408,7 +3408,7 @@ export default function DeckBuilderPanel({
                               )}
                               {createError && <p className="text-xs text-red-500">{createError}</p>}
                               <div className="flex gap-2">
-                                <button type="submit" disabled={creating || !createName.trim()} className="flex-1 py-1.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50">
+                                <button type="submit" disabled={creating || !createName.trim()} className="flex-1 py-1.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 [.custom_&]:bg-accent [.custom_&]:text-accent-foreground [.custom_&]:hover:bg-accent/90 disabled:opacity-50">
                                   {creating ? "Creating…" : "Create tag"}
                                 </button>
                                 <button type="button" onClick={() => { setCreateMode(false); setCreateError(null); setCreateName(""); setCreateColorOpen(false); }} className="flex-1 py-1.5 border border-border text-sm rounded-lg hover:bg-muted">

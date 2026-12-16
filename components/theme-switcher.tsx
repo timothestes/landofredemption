@@ -4,18 +4,38 @@ import { Button } from "../components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
 import { Laptop, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
-import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { setCustomPanelOpen, useCustomColors } from "../lib/theme/customThemeStore";
+
+/** The visitor's own two colours: a fade when they blend, a split when they don't. */
+const CustomDot = () => {
+  const { main, second, blend } = useCustomColors();
+  return (
+    <span
+      className="h-4 w-4 shrink-0 rounded-full"
+      style={{
+        background: blend
+          ? `linear-gradient(135deg, ${main}, ${second})`
+          : `linear-gradient(135deg, ${main} 50%, ${second} 50%)`,
+      }}
+    />
+  );
+};
 
 const ThemeSwitcher = () => {
   const [mounted, setMounted] = useState(false);
   const { theme, setTheme } = useTheme();
+  // The colour panel opens once the menu has closed: until then the menu holds
+  // the focus, and the panel needs it for Escape to work.
+  const panelNext = useRef(false);
 
   // useEffect only runs on the client, so now we can safely show the UI
   useEffect(() => {
@@ -28,6 +48,10 @@ const ThemeSwitcher = () => {
 
   const ICON_SIZE = 16;
 
+  const openPanel = () => {
+    panelNext.current = true;
+  };
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -35,7 +59,7 @@ const ThemeSwitcher = () => {
           aria-label="Change theme"
           variant="outline"
           size={"sm"}
-          className="bg-card border border-border shadow-sm rounded-full h-8 w-8 p-0 flex items-center justify-center [.jayden_&]:bg-zinc-800 [.jayden_&]:border-primary/30"
+          className="bg-card border border-border shadow-sm rounded-full h-8 w-8 p-0 flex items-center justify-center [.custom_&]:border-primary/30"
         >
           {theme === "light" ? (
             <Sun
@@ -49,15 +73,8 @@ const ThemeSwitcher = () => {
               size={ICON_SIZE}
               className={"text-indigo-400"}
             />
-          ) : theme === "jayden" ? (
-            <Image
-              key="jayden"
-              src="/jayden-icon.png"
-              alt="Jayden"
-              width={22}
-              height={22}
-              className="rounded-full"
-            />
+          ) : theme === "custom" ? (
+            <CustomDot key="custom" />
           ) : (
             <Laptop
               key="system"
@@ -67,7 +84,16 @@ const ThemeSwitcher = () => {
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-content" align="start">
+      <DropdownMenuContent
+        className="w-content"
+        align="start"
+        onCloseAutoFocus={(e) => {
+          if (!panelNext.current) return;
+          panelNext.current = false;
+          e.preventDefault();
+          setCustomPanelOpen(true);
+        }}
+      >
         <DropdownMenuRadioGroup
           value={theme}
           onValueChange={(e) => setTheme(e)}
@@ -80,15 +106,23 @@ const ThemeSwitcher = () => {
             <Moon size={ICON_SIZE} className="text-muted-foreground" />{" "}
             <span>Dark</span>
           </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem className="flex gap-2" value="jayden">
-            <Image src="/jayden-icon.png" alt="" width={20} height={20} className="rounded-full grayscale opacity-70 [.jayden_&]:grayscale-0 [.jayden_&]:opacity-100" />{" "}
-            <span>Jayden</span>
+          <DropdownMenuRadioItem className="flex gap-2" value="custom" onSelect={openPanel}>
+            <CustomDot />{" "}
+            <span>Custom</span>
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem className="flex gap-2" value="system">
             <Laptop size={ICON_SIZE} className="text-muted-foreground" />{" "}
             <span>System</span>
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
+        {theme === "custom" && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="pl-8" onSelect={openPanel}>
+              Change colors
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

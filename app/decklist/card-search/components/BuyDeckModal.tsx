@@ -391,7 +391,7 @@ export default function BuyDeckModal({ cards: allCards, onClose, initialMode }: 
               {result.matched.length > 1 && (
                 <button
                   onClick={() => setShowEdit(!showEdit)}
-                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 mb-2 flex items-center gap-1"
+                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 [.custom_&]:text-custom-link [.custom_&]:hover:text-custom-link mb-2 flex items-center gap-1"
                 >
                   <svg className={`w-3 h-3 transition-transform ${showEdit ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />

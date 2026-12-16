@@ -297,7 +297,7 @@ export function GameLobby({ decks, userId, displayName: initialDisplayName, hasU
       {/* Deck selection — hidden for Forge invites; the Forge lobby has its own
           playtest-deck picker. Matches community/my-decks card preview style. */}
       {showDeckSection && (
-      <section className="rounded-lg border border-border overflow-hidden bg-gradient-to-br from-card to-muted/40 [.jayden_&]:border-primary/30 [.jayden_&]:from-[hsla(0,80%,25%,0.15)] [.jayden_&]:via-[hsla(270,60%,20%,0.1)] [.jayden_&]:to-[hsla(230,80%,30%,0.15)]">
+      <section className="rounded-lg border border-border overflow-hidden bg-gradient-to-br from-card to-muted/40 [.custom_&]:border-primary/30 custom-tile">
         {selectedDeck ? (
           <>
             {/* Card preview header — same style as community DeckCard */}

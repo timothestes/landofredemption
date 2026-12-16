@@ -98,11 +98,16 @@
     --primary-foreground: 0 0% 98%;
   }
 
-  .jayden {
+  /* The Custom theme, in its starting colours: the Jayden look. When someone
+     picks their own, lib/theme/customTheme.ts overrides these tokens with ones
+     worked out from the two picks, so a token added here must be added there. */
+  .custom {
     color-scheme: dark;
     --background: 270 20% 4%;
     --foreground: 190 30% 93%;
     --hero-art: url("/brand/hero-art-jayden.webp");
+    /* Colours the grey masthead art of a picked theme; this file has its own. */
+    --hero-tint: none;
     --card: 270 25% 8%;
     --card-foreground: 190 30% 93%;
     --popover: 270 25% 8%;
@@ -126,16 +131,25 @@
     --chart-4: 240 90% 55%;
     --chart-5: 200 90% 55%;
 
-    /* Gradient spectrum: red (top) → pink → blue (bottom) */
-    --gradient-red: hsl(0, 90%, 55%);
-    --gradient-pink: hsl(330, 90%, 55%);
-    --gradient-purple: hsl(270, 70%, 50%);
-    --gradient-blue: hsl(230, 90%, 55%);
-    --jayden-gradient: linear-gradient(135deg, var(--gradient-red), var(--gradient-pink), var(--gradient-purple), var(--gradient-blue));
-    --jayden-gradient-subtle: linear-gradient(135deg, hsla(0, 80%, 50%, 0.06), hsla(330, 80%, 50%, 0.04), hsla(270, 60%, 50%, 0.04), hsla(230, 80%, 50%, 0.06));
-    --jayden-border-gradient: linear-gradient(135deg, hsla(0, 90%, 55%, 0.3), hsla(330, 90%, 55%, 0.2), hsla(270, 70%, 50%, 0.2), hsla(230, 90%, 55%, 0.3));
+    /* Headings and card surfaces: red (top) → pink → purple → blue (bottom) */
+    --custom-gradient: linear-gradient(135deg, hsl(0, 90%, 55%), hsl(330, 90%, 55%), hsl(270, 70%, 50%), hsl(230, 90%, 55%));
+    --custom-gradient-subtle: linear-gradient(135deg, hsla(0, 80%, 50%, 0.06), hsla(330, 80%, 50%, 0.04), hsla(270, 60%, 50%, 0.04), hsla(230, 80%, 50%, 0.06));
+    --custom-tile: linear-gradient(to bottom right, hsla(0, 80%, 25%, 0.15), hsla(270, 60%, 20%, 0.1), hsla(230, 80%, 30%, 0.15));
 
-    /* Dialog surface tokens (jayden) */
+    /* The second colour, as text and as a soft button */
+    --custom-link: 216.8 93% 72.2%;
+    --custom-soft-bg: rgb(23 37 84 / 0.35);
+    --custom-soft-bg-hover: rgb(35 56 118 / 0.4);
+    --custom-soft-border: rgb(63 131 248 / 0.3);
+    --custom-soft-text: #a4cafe;
+
+    /* The page backdrop (components/ui/background.tsx) */
+    --custom-plate-filter: brightness(0.7) contrast(1.15) saturate(2.2) hue-rotate(280deg);
+    --custom-glow: linear-gradient(135deg, hsla(0, 90%, 30%, 0.7) 0%, hsla(330, 85%, 35%, 0.55) 35%, hsla(270, 70%, 30%, 0.45) 60%, hsla(230, 85%, 35%, 0.7) 100%);
+    --custom-depth: linear-gradient(135deg, rgba(120, 0, 0, 0.35) 0%, rgba(140, 0, 80, 0.15) 40%, rgba(60, 0, 120, 0.15) 60%, rgba(0, 20, 120, 0.35) 100%);
+    --custom-floor: 230 40% 5%;
+
+    /* Dialog surface tokens (custom) */
     --dialog-bg: 270 25% 7%;
     --dialog-header-bg: 270 30% 10%;
     --dialog-border: 280 40% 25%;
@@ -161,21 +175,27 @@
   }
 }
 
-/* Jayden theme gradient utilities */
-.jayden .jayden-gradient-bg {
-  background: var(--jayden-gradient-subtle);
+/* Custom theme surfaces. These do nothing in the other themes. */
+.custom .custom-gradient-bg {
+  background: var(--custom-gradient-subtle);
 }
-.jayden .jayden-gradient-border {
-  border-image: var(--jayden-border-gradient) 1;
-}
-.jayden .jayden-gradient-text {
-  background: var(--jayden-gradient);
+.custom .custom-gradient-text {
+  background: var(--custom-gradient);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
-.jayden .jayden-gradient-accent {
-  background: var(--jayden-gradient);
+.custom .custom-tile {
+  background-image: var(--custom-tile);
+}
+/* `html` outranks the `dark:` utilities these buttons also carry. */
+html.custom .custom-soft {
+  background-color: var(--custom-soft-bg);
+  border-color: var(--custom-soft-border);
+  color: var(--custom-soft-text);
+}
+html.custom .custom-soft:hover {
+  background-color: var(--custom-soft-bg-hover);
 }
 
 /* Focus rings — placed outside @layer so it overrides utilities.
@@ -262,7 +282,7 @@ button:focus-visible,
   transform: translateX(-100%);
   animation: logo-shine 1600ms cubic-bezier(0.45, 0, 0.35, 1) 300ms;
 }
-:is(.dark, .jayden) .logo-shine::after {
+:is(.dark, .custom) .logo-shine::after {
   background: linear-gradient(120deg, transparent 30%, hsl(222 50% 14% / 0.5) 44%, rgb(255 255 255 / 0.6) 50%, hsl(222 50% 14% / 0.5) 56%, transparent 70%);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -985,7 +1005,7 @@ html[data-input-mode='touch'] [data-battle-resolution] button {
 }
 
 /* Article prose: @tailwindcss/typography colors from theme tokens. One block
-   covers light / .dark / .jayden because the tokens themselves change per
+   covers light / .dark / .custom because the tokens themselves change per
    theme (ArticleBody deliberately drops dark:prose-invert). Outside @layer so
    it wins over the plugin's component-layer defaults on source order. Every
    color var is set — any left out would keep prose-neutral's LIGHT value in

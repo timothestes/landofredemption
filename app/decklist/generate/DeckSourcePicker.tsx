@@ -243,7 +243,7 @@ export default function DeckSourcePicker({
                 href="/articles/installing-lackey-with-redemption-plugin"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-blue-500 hover:underline"
+                className="text-blue-500 [.custom_&]:text-custom-link hover:underline"
               >
                 Lackey
               </a>
@@ -284,7 +284,7 @@ export default function DeckSourcePicker({
                 <p className="text-sm text-muted-foreground">No saved decks yet</p>
                 <p className="text-xs text-muted-foreground mt-1">
                   Build a deck in the{" "}
-                  <a href="/decklist/card-search" className="text-blue-500 hover:underline">
+                  <a href="/decklist/card-search" className="text-blue-500 [.custom_&]:text-custom-link hover:underline">
                     deck builder
                   </a>{" "}
                   to use it here

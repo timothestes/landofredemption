@@ -868,7 +868,7 @@ export default function TournamentPage({
   }));
 
   return (
-    <div className="flex min-h-screen px-3 sm:px-5 w-full jayden-gradient-bg">
+    <div className="flex min-h-screen px-3 sm:px-5 w-full custom-gradient-bg">
       <div className="w-full max-w-4xl mx-auto space-y-5">
         <Breadcrumb
           items={[

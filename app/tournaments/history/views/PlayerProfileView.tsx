@@ -188,7 +188,7 @@ export function PlayerProfileView({
               </div>
               {championships > 0 && (
                 <div>
-                  <div className={`${statValueClass} text-amber-600 dark:text-amber-400 [.jayden_&]:text-amber-300`}>
+                  <div className={`${statValueClass} text-amber-600 dark:text-amber-400 [.custom_&]:text-amber-300`}>
                     {championships}
                   </div>
                   <div className={statLabelClass}>Titles</div>

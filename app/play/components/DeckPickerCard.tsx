@@ -59,9 +59,9 @@ export function DeckPickerCard({ deck, onClick, selected, badge, link }: DeckPic
         "relative h-full w-full text-left rounded-lg border",
         selected
           ? "border-primary"
-          : "border-border [.jayden_&]:border-primary/30",
+          : "border-border [.custom_&]:border-primary/30",
         "bg-gradient-to-br from-card to-muted/40",
-        "[.jayden_&]:from-[hsla(0,80%,25%,0.15)] [.jayden_&]:via-[hsla(270,60%,20%,0.1)] [.jayden_&]:to-[hsla(230,80%,30%,0.15)]",
+        "custom-tile",
         "hover:border-primary/70",
         "transition-colors cursor-pointer",
         "flex flex-col overflow-hidden",

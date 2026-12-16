@@ -2,7 +2,7 @@ import type { Config } from "tailwindcss";
 const flowbite = require("flowbite-react/tailwind");
 
 const config = {
-  darkMode: ["variant", ["&:is(.dark *)", "&:is(.jayden *)", "&:is(.dark)", "&:is(.jayden)"]],
+  darkMode: ["variant", ["&:is(.dark *)", "&:is(.custom *)", "&:is(.dark)", "&:is(.custom)"]],
   content: [
     "./pages/**/*.{ts,tsx}",
     "./components/**/*.{ts,tsx}",
@@ -46,6 +46,8 @@ const config = {
           DEFAULT: "hsl(var(--accent))",
           foreground: "hsl(var(--accent-foreground))",
         },
+        // Only set in the Custom theme: use as `[.custom_&]:text-custom-link`.
+        "custom-link": "hsl(var(--custom-link))",
         popover: {
           DEFAULT: "hsl(var(--popover))",
           foreground: "hsl(var(--popover-foreground))",

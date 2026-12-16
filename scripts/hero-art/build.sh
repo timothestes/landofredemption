@@ -3,9 +3,12 @@
 #   public/brand/hero-art-light.webp   dark pen drawing on the light page colour
 #   public/brand/hero-art-dark.webp    night: a soft light falls on the face
 #   public/brand/hero-art-jayden.webp  stained glass: the theme's red→pink→violet→blue spectrum as light
-# All three share one crop, so switching themes re-inks the same picture in the same place.
+#   public/brand/hero-art-gray.webp    the Jayden lighting without colour, for a Custom theme in
+#                                      someone's own colours; the page tints it (--hero-tint)
+# All four share one crop, so switching themes re-inks the same picture in the same place.
 # Each file is opaque and already sits on its theme's --background (the masthead band is
-# bg-background), so the page needs no blend modes. If a theme's --background changes in
+# bg-background), so the page needs no blend modes; the grey one, whose
+# ground is whatever the visitor picked, sits on a neutral near-black and is tinted by the page. If a theme's --background changes in
 # app/globals.css, update BG_* below and re-run.
 #
 # Source: the archived WordPress splash PNG (2030x1574, grey values only 17-41/255), at
@@ -23,7 +26,8 @@ Q=(-quality 74 -define webp:method=6)
 
 BG_LIGHT="#f9f9fb"   # :root   --background 220 27% 98%
 BG_DARK="#111827"    # .dark   --background 221 39% 11%
-BG_JAYDEN="#0a080c"  # .jayden --background 270 20% 4%
+BG_JAYDEN="#0a080c"  # .custom --background 270 20% 4%
+BG_GRAY="#0e0e0e"    # ends near any picked theme's 4%-lightness --background once tinted
 
 # ---- Shared crop (plate px 1240x725+430+110 -> 1200x701): head, fist and outstretched hand.
 CROP=(-crop 1240x725+430+110 +repage -filter Lanczos -resize 1200x701!)
@@ -69,6 +73,9 @@ magick $W/c.miff \( $W/ldir.miff +level 10%,100% \) -compose multiply -composite
 magick $W/j.miff $W/spectrum.miff -compose multiply -composite \
   \( $W/j.miff -evaluate pow 2.5 -evaluate multiply 0.55 \) -compose screen -composite \
   \( -size 1200x701 xc:$BG_JAYDEN \) -compose screen -composite $Q $OUT/hero-art-jayden.webp
+
+# Gray: the same lighting, uncoloured.
+magick $W/j.miff \( -size 1200x701 xc:$BG_GRAY \) -compose screen -composite $Q $OUT/hero-art-gray.webp
 
 rm -rf $W
 ls -la $OUT/hero-art-*.webp

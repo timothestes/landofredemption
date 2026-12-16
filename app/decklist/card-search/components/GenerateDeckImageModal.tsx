@@ -138,11 +138,11 @@ export default function GenerateDeckImageModal({ deck, onClose, isLegal }: Gener
                 <label className="block text-sm font-medium mb-2">Options</label>
                 <div className="flex flex-wrap gap-x-5 gap-y-2">
                   <label className="inline-flex items-center gap-2 text-sm cursor-pointer select-none" title="Average number of unique brigades when randomly drawing 8 non-lost soul cards">
-                    <input type="checkbox" checked={mCount} onChange={(e) => setMCount(e.target.checked)} className="rounded border-border text-blue-600 bg-transparent" />
+                    <input type="checkbox" checked={mCount} onChange={(e) => setMCount(e.target.checked)} className="rounded border-border text-blue-600 [.custom_&]:text-custom-link bg-transparent" />
                     Matthew count
                   </label>
                   <label className="inline-flex items-center gap-2 text-sm cursor-pointer select-none" title="Average number of Daniel cards in the top 9 cards of a randomly shuffled deck">
-                    <input type="checkbox" checked={aodCount} onChange={(e) => setAodCount(e.target.checked)} className="rounded border-border text-blue-600 bg-transparent" />
+                    <input type="checkbox" checked={aodCount} onChange={(e) => setAodCount(e.target.checked)} className="rounded border-border text-blue-600 [.custom_&]:text-custom-link bg-transparent" />
                     AoD count
                   </label>
                 </div>

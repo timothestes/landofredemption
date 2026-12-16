@@ -11,7 +11,7 @@ import { BoardPanel } from "./BoardPanel";
 import { useWakeLock } from "./useWakeLock";
 
 const HIDDEN_KEY = "board:hidden-tournament-ids";
-const THEMES = ["light", "dark", "jayden"] as const;
+const THEMES = ["light", "dark", "custom"] as const;
 
 function gridClassFor(count: number): string {
   if (count <= 1) return "grid-cols-1";

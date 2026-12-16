@@ -8,6 +8,8 @@ import ChunkErrorReloader from "../components/ChunkErrorReloader";
 import { InputModeReflector } from '@/app/shared/components/InputModeReflector';
 import { getSiteUrl } from "@/lib/siteUrl";
 import VercelInsights from "@/components/VercelInsights";
+import { CustomThemePanel } from "@/components/custom-theme-panel";
+import { CUSTOM_THEME_SCRIPT } from "@/lib/theme/customTheme";
 import "./globals.css";
 
 const cinzel = Cinzel({ subsets: ["latin"], variable: "--font-cinzel" });
@@ -48,18 +50,20 @@ export default function RootLayout({
       <body className="bg-background text-foreground">
         <InputModeReflector />
         <ChunkErrorReloader />
+        <script dangerouslySetInnerHTML={{ __html: CUSTOM_THEME_SCRIPT }} />
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
           enableSystem
           disableTransitionOnChange
-          themes={["light", "dark", "jayden", "system"]}
+          themes={["light", "dark", "custom", "system"]}
         >
           <AdminProvider>
             <Background>
               <main className="min-h-screen flex flex-col">{children}</main>
             </Background>
           </AdminProvider>
+          <CustomThemePanel />
         </ThemeProvider>
         <VercelInsights />
       </body>

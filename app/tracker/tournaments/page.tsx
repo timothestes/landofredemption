@@ -475,7 +475,7 @@ function TournamentsPageInner() {
                 return (
                   <div
                     key={block.tournaments[0].id}
-                    className="jayden-gradient-bg rounded-lg overflow-hidden border border-border"
+                    className="custom-gradient-bg rounded-lg overflow-hidden border border-border"
                   >
                     <ul className="divide-y divide-border">
                       {block.tournaments.map((t) => renderRow(t, true))}
@@ -493,7 +493,7 @@ function TournamentsPageInner() {
               return (
               <div
                 key={listingId}
-                className="jayden-gradient-bg rounded-lg overflow-hidden border border-border"
+                className="custom-gradient-bg rounded-lg overflow-hidden border border-border"
               >
                 <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 bg-muted/40 border-b border-border">
                   <div className="min-w-0">

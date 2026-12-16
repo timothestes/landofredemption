@@ -187,7 +187,7 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
                 width={118}
                 height={32}
                 style={{ width: "auto", height: "auto", maxHeight: "32px" }}
-                className="dark:hidden [.jayden_&]:hidden"
+                className="dark:hidden [.custom_&]:hidden"
                 priority
               />
               <Image
@@ -196,7 +196,7 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
                 width={118}
                 height={32}
                 style={{ width: "auto", height: "auto", maxHeight: "32px" }}
-                className="hidden dark:block [.jayden_&]:block"
+                className="hidden dark:block [.custom_&]:block"
                 priority
               />
             </div>

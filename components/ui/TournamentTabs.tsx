@@ -302,7 +302,7 @@ export default function TournamentTabs({
           <p>Loading participants...</p>
         ) : participants.length === 0 ? (
           <div className="w-full max-w-[800px] mx-auto overflow-x-auto">
-            <div className="rounded-lg border border-border bg-card jayden-gradient-bg shadow-sm">
+            <div className="rounded-lg border border-border bg-card custom-gradient-bg shadow-sm">
               <div className="flex flex-col items-center justify-center py-12 px-6 text-center">
                 <p className="text-foreground font-medium mb-2">No participants yet</p>
                 {tournamentLoaded && !tournamentStarted && !tournamentEnded && (

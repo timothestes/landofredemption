@@ -31,11 +31,11 @@ export default async function ForgeHomePage() {
             <SharedSetList sets={sharedSets} />
           </section>
           <section className="grid gap-3 sm:grid-cols-2">
-            <Link href="/forge/play/decks/new" className="rounded-lg border p-3 hover:bg-muted/50 [.jayden_&]:bg-card/80 [.jayden_&]:backdrop-blur-sm [.jayden_&]:border-primary/20 [.jayden_&]:hover:border-primary/60">
+            <Link href="/forge/play/decks/new" className="rounded-lg border p-3 hover:bg-muted/50 [.custom_&]:bg-card/80 [.custom_&]:backdrop-blur-sm [.custom_&]:border-primary/20 [.custom_&]:hover:border-primary/60">
               <div className="text-sm font-medium">Build a deck</div>
               <div className="text-xs text-muted-foreground">Mix the cards shared with you and the full pool.</div>
             </Link>
-            <Link href="/forge/play" className="rounded-lg border p-3 hover:bg-muted/50 [.jayden_&]:bg-card/80 [.jayden_&]:backdrop-blur-sm [.jayden_&]:border-primary/20 [.jayden_&]:hover:border-primary/60">
+            <Link href="/forge/play" className="rounded-lg border p-3 hover:bg-muted/50 [.custom_&]:bg-card/80 [.custom_&]:backdrop-blur-sm [.custom_&]:border-primary/20 [.custom_&]:hover:border-primary/60">
               <div className="text-sm font-medium">Find a game</div>
               <div className="text-xs text-muted-foreground">Host or join a private playtest game.</div>
             </Link>
@@ -48,20 +48,20 @@ export default async function ForgeHomePage() {
           <section className="space-y-3">
             <NewIdeaTile />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <Link href="/forge/import" className="rounded-lg border p-3 hover:bg-muted/50 [.jayden_&]:bg-card/80 [.jayden_&]:backdrop-blur-sm [.jayden_&]:border-primary/20 [.jayden_&]:hover:border-primary/60">
+              <Link href="/forge/import" className="rounded-lg border p-3 hover:bg-muted/50 [.custom_&]:bg-card/80 [.custom_&]:backdrop-blur-sm [.custom_&]:border-primary/20 [.custom_&]:hover:border-primary/60">
                 <div className="text-sm font-medium">Import a set</div>
                 <div className="text-xs text-muted-foreground">Bring in a Lackey zip, carddata.txt, or spreadsheet.</div>
               </Link>
-              <Link href="/forge/sets" className="rounded-lg border p-3 hover:bg-muted/50 [.jayden_&]:bg-card/80 [.jayden_&]:backdrop-blur-sm [.jayden_&]:border-primary/20 [.jayden_&]:hover:border-primary/60">
+              <Link href="/forge/sets" className="rounded-lg border p-3 hover:bg-muted/50 [.custom_&]:bg-card/80 [.custom_&]:backdrop-blur-sm [.custom_&]:border-primary/20 [.custom_&]:hover:border-primary/60">
                 <div className="text-sm font-medium">New set</div>
                 <div className="text-xs text-muted-foreground">Gather cards toward print.</div>
               </Link>
-              <Link href="/forge/play/decks" className="rounded-lg border p-3 hover:bg-muted/50 [.jayden_&]:bg-card/80 [.jayden_&]:backdrop-blur-sm [.jayden_&]:border-primary/20 [.jayden_&]:hover:border-primary/60">
+              <Link href="/forge/play/decks" className="rounded-lg border p-3 hover:bg-muted/50 [.custom_&]:bg-card/80 [.custom_&]:backdrop-blur-sm [.custom_&]:border-primary/20 [.custom_&]:hover:border-primary/60">
                 <div className="text-sm font-medium">Build a deck</div>
                 <div className="text-xs text-muted-foreground">Test new cards.</div>
               </Link>
               {(ctx.role === "superadmin" || ctx.role === "elder") && (
-                <Link href="/forge/admin" className="rounded-lg border p-3 hover:bg-muted/50 [.jayden_&]:bg-card/80 [.jayden_&]:backdrop-blur-sm [.jayden_&]:border-primary/20 [.jayden_&]:hover:border-primary/60">
+                <Link href="/forge/admin" className="rounded-lg border p-3 hover:bg-muted/50 [.custom_&]:bg-card/80 [.custom_&]:backdrop-blur-sm [.custom_&]:border-primary/20 [.custom_&]:hover:border-primary/60">
                   <div className="text-sm font-medium">Admin</div>
                   <div className="text-xs text-muted-foreground">Invites &amp; roles.</div>
                 </Link>

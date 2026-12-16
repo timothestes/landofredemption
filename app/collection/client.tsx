@@ -398,12 +398,12 @@ export default function CollectionClient({
           <img
             src="/sponsors/ytg-light.png"
             alt="Your Turn Games"
-            className="h-5 w-auto object-contain block [.dark_&]:hidden [.jayden_&]:hidden"
+            className="h-5 w-auto object-contain block [.dark_&]:hidden [.custom_&]:hidden"
           />
           <img
             src="/sponsors/ytg-dark.png"
             alt="Your Turn Games"
-            className="h-5 w-auto object-contain hidden [.dark_&]:block [.jayden_&]:block"
+            className="h-5 w-auto object-contain hidden [.dark_&]:block [.custom_&]:block"
           />
         </a>
         <span className="text-xs text-muted-foreground min-w-[80px]">

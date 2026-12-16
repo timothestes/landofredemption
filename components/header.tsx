@@ -30,12 +30,12 @@ function AuthButtonsKeepingRedirect() {
 
 export default function Header() {
   return (
-    <nav className="w-full flex justify-center border-b border-b-foreground/10 h-17 bg-background [.jayden_&]:bg-[hsl(270,20%,4%)]">
+    <nav className="w-full flex justify-center border-b border-b-foreground/10 h-17 bg-background">
       <div className="w-full max-w-1xl flex justify-between items-center p-3 px-5 text-sm">
         <div className="flex gap-5 items-center font-semibold">
           <Link href="/">
-            <img src="/brand/lor-wordmark-dark.webp" className="w-48 dark:hidden [.jayden_&]:hidden" alt="Land of Redemption" />
-            <img src="/brand/lor-wordmark.webp" className="w-48 hidden dark:block [.jayden_&]:block" alt="Land of Redemption" />
+            <img src="/brand/lor-wordmark-dark.webp" className="w-48 dark:hidden [.custom_&]:hidden" alt="Land of Redemption" />
+            <img src="/brand/lor-wordmark.webp" className="w-48 hidden dark:block [.custom_&]:block" alt="Land of Redemption" />
           </Link>
         </div>
         <div className="flex items-center gap-3">
