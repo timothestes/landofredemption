@@ -2481,6 +2481,14 @@ describe("validateParagonRules", () => {
     expect(check([...rest, ...doms(7)], reserve, "Moses")).toEqual(["error paragon-deck-size"]);
     expect(check([...rest, ...doms(8)], reserve, "Moses")).toEqual(["error paragon-deck-size", "error paragon-dominant-limit"]);
   });
+
+  it("allows 1 Legion, where other formats allow 4 for every 50 cards", () => {
+    const legion = (quantity: number) =>
+      makeCard({ name: "Legion (Roots)", set: "RR", type: "Evil Character", brigade: "Orange", alignment: "Evil", specialAbility: "X", officialSet: "Roots", quantity });
+    expect(check([...main.slice(0, 39), legion(1)], reserve, "Moses")).toEqual([]);
+    expect(check([...main.slice(0, 38), legion(2)], reserve, "Moses")).toEqual(["error t1-special-card"]);
+    expect(check([...main.slice(0, 39), legion(1)], [...reserve.slice(1), legion(1)], "Moses")).toEqual(["error t1-special-card"]);
+  });
 });
 
 describe("banned-card (checkFormatBanList)", () => {

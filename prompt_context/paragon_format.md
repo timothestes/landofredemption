@@ -13,8 +13,8 @@ rules are `DOCS.paragonRules` in `lib/resources.ts`.
 | The Paragon's four brigade minimums | `checkParagonRequirements` | `paragon-brigades` |
 | No Lost Souls, not even Hopper | `checkParagonNoLostSouls` | `paragon-no-lost-souls` |
 | Up to 7 Dominants, none in the Reserve | `checkParagonDominantLimit`, `checkReserveContents` | `paragon-dominant-limit` |
-| One copy of any card | the shared Type 1 copy rules | `t1-quantity-*` |
-| Card pool and promo list | `isParagonLegal` in `lib/formats.ts` | `pool-legality` |
+| One copy of any card, Legion included | the shared Type 1 copy rules, and `checkSpecialCards` with a limit of 1 | `t1-quantity-*`, `t1-special-card` |
+| Card pool, promo list, and promos identical to a legal card | `isParagonLegal` in `lib/formats.ts` | `pool-legality` |
 
 The builder runs its own copy of these (`app/decklist/card-search/utils/deckValidation.ts`) for the requirements strip and
 for the moment before the server answers. Both count with `lib/paragons.ts`.

@@ -990,11 +990,13 @@ export function isSpecialExceptionCard(card: ResolvedCard): boolean {
 
 /**
  * Rule: t1-special-card — Specific cards have custom quantity overrides.
+ * `flatMax` replaces them for a format that doesn't honor the exceptions.
  */
 export function checkSpecialCards(
   mainDeckCards: ResolvedCard[],
   reserveCards: ResolvedCard[],
-  cardGroups: CardGroup[]
+  cardGroups: CardGroup[],
+  flatMax?: number
 ): DeckCheckIssue[] {
   const issues: DeckCheckIssue[] = [];
   const mainDeckSize = mainDeckCards.reduce((sum, c) => sum + c.quantity, 0);
@@ -1009,7 +1011,9 @@ export function checkSpecialCards(
 
     // Faithful Witness: flat max 4 (not per 50)
     let maxAllowed: number;
-    if (spec.matchName === "Faithful Witness") {
+    if (flatMax != null) {
+      maxAllowed = flatMax;
+    } else if (spec.matchName === "Faithful Witness") {
       maxAllowed = 4;
     } else {
       maxAllowed = getMaxPerFifty(mainDeckSize, spec.maxPerFiftyBase);
@@ -1040,7 +1044,7 @@ export function checkSpecialCards(
     if (matchingCards.length === 0) continue;
 
     const totalQty = matchingCards.reduce((sum, c) => sum + c.quantity, 0);
-    const maxAllowed = getMaxPerFifty(mainDeckSize, 4);
+    const maxAllowed = flatMax ?? getMaxPerFifty(mainDeckSize, 4);
 
     if (totalQty > maxAllowed) {
       issues.push({
@@ -1274,8 +1278,8 @@ export function validateParagonRules(
   // Explicit ban list — def-driven, no-op when banList is empty (Paragon)
   issues.push(...checkFormatBanList(def, mainDeckCards, reserveCards));
 
-  // Special card exceptions
-  issues.push(...checkSpecialCards(mainDeckCards, reserveCards, cardGroups));
+  // One copy of any card, Legion included: no special card exceptions here
+  issues.push(...checkSpecialCards(mainDeckCards, reserveCards, cardGroups, 1));
 
   // Character alias checks
   issues.push(

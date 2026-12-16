@@ -211,6 +211,7 @@ export const PARAGON_EXCLUDED_SETS: ReadonlySet<string> = new Set([
   'Priests',
   'Promo',
   'Promo Token',
+  'Promo2026',
   'Prophecies of Christ',
   'Prophecies of Christ Token',
   'Prophets',
@@ -257,7 +258,50 @@ export const PARAGON_LEGAL_PROMOS: ReadonlySet<string> = new Set([
   'Might of Angels',
 ]);
 
+// Promos that are only a new look for a card from a legal set. Paragon Format
+// Rules 1.3 allow "any promo card that is mechanically identical to a card from
+// a legal set". Same name, type, brigade, numbers, class and ability; a test
+// compares them with the card data and fails when a new one is missing here.
+export const PARAGON_IDENTICAL_PROMOS: ReadonlySet<string> = new Set([
+  'Angel of the Lord (2016 Promo)',
+  'Angel of the Lord (2017 Promo)',
+  'Angel of the Lord (2020 Promo)',
+  'Angel of the Lord (Promo 2018)',
+  'Benaiah, Lion Slayer [2025 - 1st Place]',
+  'Buckler [Fundraiser]',
+  'Christian Martyr (2019) (Promo)',
+  'David, Giant Slayer [Fundraiser]',
+  'Gabriel, Sent by God [Fundraiser]',
+  'Goliath, Fear Bringer [Fundraiser]',
+  'Holy Grail [Fundraiser]',
+  'Michael, Dragon Slayer [Fundraiser]',
+  'Moses, the Deliverer [Fundraiser]',
+  'Murderous Command [2025 - 3rd Place]',
+  'New Jerusalem (2019) (Promo)',
+  'New Jerusalem (Nats Promo)',
+  'Pharaoh, Ramses II [Fundraiser]',
+  'Philosophy [2026 - Worker]',
+  'Red Dragon [Fundraiser]',
+  'Son of God "Manger" (Promo)',
+  'Son of God (2016 Promo)',
+  'Son of God (2017 Promo)',
+  'Son of God (2019) (Promo)',
+  'Son of God (2020 Promo)',
+  'Son of God (Promo 2018)',
+  'Son of God [2023 - 1st Place]',
+  'Son of God [2026 - 1st Place]',
+  'Son of God [Fundraiser - Greek]',
+  'Son of God [Fundraiser - Hebrew]',
+  'Son of God [Fundraiser Lion of Judah]',
+  'Son of God [Fundraiser]',
+  'Storehouse [Fundraiser]',
+  'Twenty Shekels [2025 - 2nd Place]',
+  'Warrior Overtaken [2026 - 3rd Place]',
+]);
+
 /** Is this card in the Paragon card pool? Lost Souls are a separate rule. */
 export function isParagonLegal(card: { name: string; officialSet: string }): boolean {
-  return !PARAGON_EXCLUDED_SETS.has(card.officialSet) || PARAGON_LEGAL_PROMOS.has(card.name);
+  return !PARAGON_EXCLUDED_SETS.has(card.officialSet)
+    || PARAGON_LEGAL_PROMOS.has(card.name)
+    || PARAGON_IDENTICAL_PROMOS.has(card.name);
 }

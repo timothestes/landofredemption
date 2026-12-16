@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeFormat, normalizeTournamentFormat, FORMATS, FORMAT_IDS, isBannedInFormat, PARAGON_EXCLUDED_SETS, PARAGON_LEGAL_PROMOS, isParagonLegal } from '../formats';
+import { normalizeFormat, normalizeTournamentFormat, FORMATS, FORMAT_IDS, isBannedInFormat, PARAGON_EXCLUDED_SETS, PARAGON_IDENTICAL_PROMOS, PARAGON_LEGAL_PROMOS, isParagonLegal } from '../formats';
 import { CARDS } from '../cards/lookup';
 import { matchesBanListEntry } from '@/utils/deckcheck/rules';
+import { sameNameKey } from '@/utils/deckcheck/cardGroups';
 
 describe('normalizeFormat', () => {
   it.each([
@@ -95,6 +96,20 @@ describe('FORMATS registry', () => {
     const card = CARDS.find((c) => c.name === 'A Child is Born');
     expect(card?.officialSet).toBe('Promo');
     expect(isParagonLegal(card!)).toBe(false);
+    expect(isParagonLegal({ name: 'A New Promo', officialSet: 'Promo2026' })).toBe(false);
+  });
+  // Paragon Format Rules 1.3: "any promo card that is mechanically identical to a card from a legal set". When a new
+  // promo fails this, it is a reprint of a Paragon legal card: add its name to PARAGON_IDENTICAL_PROMOS.
+  it('lists every promo that is a reprint of a Paragon legal card, and no other', () => {
+    const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const mechanics = (c: (typeof CARDS)[number]) =>
+      [sameNameKey(c.name), c.type, c.brigade, c.strength, c.toughness, c.class, plain(c.specialAbility)].join('|');
+    const legal = new Set(CARDS.filter((c) => !PARAGON_EXCLUDED_SETS.has(c.officialSet)).map(mechanics));
+    const reprints = CARDS.filter((c) =>
+      ['Promo', 'Promo2026', 'Fundraiser'].includes(c.officialSet) &&
+      !c.type.includes('Lost Soul') && !PARAGON_LEGAL_PROMOS.has(c.name) && legal.has(mechanics(c)));
+    expect(reprints.map((c) => c.name).sort()).toEqual([...PARAGON_IDENTICAL_PROMOS].sort());
+    expect(reprints.every(isParagonLegal)).toBe(true);
   });
 });
 

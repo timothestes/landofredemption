@@ -13,7 +13,7 @@ Approved by Tim in chat, 2026-12-15. Sources: "Paragon Format Rules" v1.3 (Decem
   A rainbow card is all seven good brigades or all six evil ones. A two-sided card ("Green (Pale Green)") counts for
   both sides (our reading; the rules don't name this case).
 - **Reserve must be exactly 10.** The site allowed fewer.
-- The card pool and promo list already match v1.3, except Son of God [Knock], which is not in the catalog yet.
+- The sets and promo list already match v1.3, except Son of God [Knock], which is not in the catalog yet. Promos identical to a legal card were missing and are now allowed (`PARAGON_IDENTICAL_PROMOS`, added 12/16).
 
 ## Decisions
 
