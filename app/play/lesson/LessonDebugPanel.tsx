@@ -142,6 +142,8 @@ export function LessonDebugPanel({
       },
       zoneRect: (zone: string, seat: LessonSeat) => (canvas ? canvas.getZoneRect(zone, seat) : null),
       battleTotalsRect: () => (canvas ? canvas.getBattleTotalsRect() : null),
+      /** Where Organize would put that seat's Territory cards, to compare with where they are. */
+      territoryLayout: (seat: LessonSeat) => (canvas ? canvas.getTerritoryLayout(seat) : null),
       showWholeBoard: () => canvas?.showWholeBoard(),
     };
     return () => { delete (window as any).__lessonDebug; };

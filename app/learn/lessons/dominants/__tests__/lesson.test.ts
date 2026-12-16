@@ -56,7 +56,7 @@ function refsOf(s: Step): CardRef[] {
   }
   if (s.kind === 'opponent') {
     for (const a of s.actions) {
-      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote' || a.type === 'arrange' || a.type === 'underdeck') refs.push(a.card);
+      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote' || a.type === 'underdeck') refs.push(a.card);
       if (a.type === 'equip') refs.push(a.weapon, a.on);
       if (a.type === 'attack') refs.push(a.hero);
       if (a.type === 'block') refs.push(a.character);
@@ -297,7 +297,7 @@ describe('dominants lesson: the steps', () => {
     expect(effects).toEqual(['angel-discarded', 'burial-discarded', 'no-rescue-4', 'son-of-god-discarded', 'new-jerusalem-discarded']);
     for (const s of lesson.steps) {
       if (s.kind !== 'opponent' || !s.abilityEffect) continue;
-      for (const a of s.actions) expect(['moveCard', 'arrange'], s.id).toContain(a.type);
+      for (const a of s.actions) expect(['moveCard'], s.id).toContain(a.type);
     }
   });
 

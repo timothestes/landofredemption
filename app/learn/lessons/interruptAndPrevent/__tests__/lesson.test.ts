@@ -53,7 +53,7 @@ function refsOf(step: Step): CardRef[] {
   }
   if (step.kind === 'opponent') {
     for (const a of step.actions) {
-      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote' || a.type === 'arrange') refs.push(a.card);
+      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote') refs.push(a.card);
       if (a.type === 'equip') refs.push(a.weapon, a.on);
       if (a.type === 'attack') refs.push(a.hero);
       if (a.type === 'block') refs.push(a.character);
@@ -293,7 +293,7 @@ describe('interrupt-and-prevent lesson: the steps', () => {
       'sword-prevented', 'dagger-paused', 'opp-draws', 'pause-over', 'keep-dagger',
       'stones-paused', 'bounced', 'after-bounce', 'opp-has-soul', 'equip-jawbone',
     ]);
-    const effectTypes = ['setNote', 'moveCard', 'equip', 'arrange', 'fromDeck'];
+    const effectTypes = ['setNote', 'moveCard', 'equip', 'fromDeck'];
     for (const step of lesson.steps) {
       if (step.kind !== 'opponent' || !step.abilityEffect) continue;
       for (const a of step.actions) expect(effectTypes, step.id).toContain(a.type);

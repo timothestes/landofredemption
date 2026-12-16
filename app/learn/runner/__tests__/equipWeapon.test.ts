@@ -175,7 +175,6 @@ describe('a weapon put on a warrior by the script', () => {
       expect(at(model, honey).zone).toBe('discard');
       expect(at(model, samson).zone).toBe('territory');
       expect(at(model, dagger)).toMatchObject({ zone: 'territory', ownerSeat: 0, attachedTo: at(model, samson).id });
-      expect(spot(model, dagger)).toEqual(spot(model, samson));
     });
     first('armed', () => {
       // One move by the learner, of Samson. The table took the weapon along.

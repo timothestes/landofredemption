@@ -149,6 +149,16 @@ export function gateMenuItems(gate: LessonGate, cardId: string): readonly string
   return (gate.menus ?? []).filter((m) => m.cardId === cardId).flatMap((m) => m.items);
 }
 
+/**
+ * The cards the learner is asked for now, to move or to open the menu of: the
+ * table draws them over the rest of their Territory (lessonPaintOrder).
+ * "Search Reserve" is open at every step, so it asks for nothing.
+ */
+export function gateAskedCards(gate: LessonGate): Set<string> {
+  const byMenu = (gate.menus ?? []).filter((m) => m.items.some((i) => i !== 'search-reserve'));
+  return new Set([...gate.moves, ...byMenu].map((m) => m.cardId));
+}
+
 const sameNote = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 // ---------------------------------------------------------------------------

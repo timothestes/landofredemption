@@ -234,28 +234,6 @@ const theirSecondSoul = theirs(LOST_SOUL_LOST_BOY);
 const theirThirdSoul = theirs(LOST_SOUL_PRISONER);
 const theirFourthSoul = theirs(LOST_SOUL_CAPTIVE);
 
-// Where the opponent sets its characters down, in its own coordinates: side by
-// side with a small gap, the way a player lays out a row.
-const LEFT = { x: 0.34, y: 0.3 };
-const MIDDLE = { x: 0.42, y: 0.3 };
-const RIGHT = { x: 0.5, y: 0.3 };
-
-// The opponent's Evil Characters wait in a row of their own, behind its Heroes
-// (nearer its hand: its coordinates run the other way up the screen). While a
-// battle is open its territory is less than two cards tall (166px for cards of
-// 86px, seen at 1440x900) and the table keeps every card inside it, so there
-// the two rows close up to 30px apart. The row therefore starts to the side of
-// the Heroes' row, clear of its three places and of the fourth a Hero home
-// from battle takes (x 0.59): no card ever covers any part of another.
-const THEIR_EVIL_ROW = { x: 0.26, y: 0.63 };
-
-// The learner's Evil Characters wait in a row of their own, under the Heroes
-// (a card back from battle lands in the Heroes' row, at y 0.05). The row
-// starts to the right of Samson (he stands at x 0.03), not straight under
-// him: a phone's territory is only one card tall, so there the two rows are
-// one line, and a blocker straight under a Hero would cover him.
-const EVIL_ROW = { x: 0.12, y: 0.45 };
-
 // ---------------------------------------------------------------------------
 // The lesson
 // ---------------------------------------------------------------------------
@@ -374,9 +352,9 @@ export const firstBattleLesson: Lesson = {
       waitForNext: 'after',
       bubble: tim('happy', 'They put three Heroes in their territory. You may put as many characters in yours as you like.'),
       actions: [
-        { type: 'playToTerritory', card: asahel, at: LEFT },
-        { type: 'playToTerritory', card: joab, at: MIDDLE },
-        { type: 'playToTerritory', card: hushai, at: RIGHT },
+        { type: 'playToTerritory', card: asahel },
+        { type: 'playToTerritory', card: joab },
+        { type: 'playToTerritory', card: hushai },
       ],
     },
     {
@@ -434,8 +412,6 @@ export const firstBattleLesson: Lesson = {
       actions: [
         { type: 'discard', card: asahel },
         { type: 'concedeBattle', as: 'attacker' },
-        // Back from battle, the blocker goes to its own row, clear of Samson.
-        { type: 'arrange', card: charioteers, at: EVIL_ROW },
       ],
     },
     {
@@ -595,7 +571,7 @@ export const firstBattleLesson: Lesson = {
       phase: 'preparation',
       waitForNext: 'after',
       bubble: tim('happy', 'Your opponent draws three cards, and puts Philistine Governors in their territory.', undefined, governors),
-      actions: [{ type: 'playToTerritory', card: governors, at: THEIR_EVIL_ROW }],
+      actions: [{ type: 'playToTerritory', card: governors }],
     },
     {
       id: 'opp-attacks-2',

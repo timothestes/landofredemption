@@ -49,12 +49,13 @@ import {
 import { learnerHasReserve, reserveSearchMenus, seatCards } from '@/app/learn/runner/seatCards';
 import { stepApplies, stepAt } from '@/app/learn/runner/stepOrder';
 import { hintLine, hintTargets, STUCK_HINT_MS, stuckDelay } from '@/app/learn/runner/stuckHint';
+import { makeTidier } from '@/app/learn/runner/territoryTidy';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
 import { baseName } from '@/app/learn/runner/repeatedNames';
 import { lessonAfter, plannedAfter } from '@/app/learn/lessonList';
 import { LESSON_LIST, PLANNED_LIST } from '@/app/learn/lessons/registry';
 import { startLesson } from '@/app/learn/startLesson';
-import type { LessonCanvasHandle } from './lessonCanvasHandle';
+import type { LessonCanvasHandle, TerritoryLayout } from './lessonCanvasHandle';
 import type { LessonDenied, LessonGate, LessonSeat } from './lessonGate';
 import { getLesson } from './lessonHost';
 import { readLessonTable, type LessonTableSnapshot } from './lessonTable';
@@ -112,6 +113,8 @@ export interface LessonTableActions {
   approveRequest: (requestId: string) => Promise<void>;
   /** Closes an approved request (complete_zone_search, no shuffle). */
   completeRequest: (requestId: string) => Promise<void>;
+  /** Puts a Territory's cards where Organize would: same cards, same attachments, new places. */
+  layOutTerritory: (whose: 'learner' | 'opponent', layout: TerritoryLayout) => Promise<void>;
 }
 
 export interface LessonLayerProps {
@@ -579,10 +582,24 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const clearDenied = useCallback(() => setDenied([]), []);
 
   const table = readLessonTable(gameState, canvas?.getBattleCardRelWidth() ?? 0);
+  // Both Territories lay themselves out as Organize would (there is no button
+  // in a lesson), and never under a card the learner is holding.
+  const cardHeldRef = useRef(false);
+  const tidy = useMemo(
+    () => canvas
+      ? makeTidier({
+          layoutOf: canvas.getTerritoryLayout,
+          send: ({ seat, layout }) => actions.layOutTerritory(seat === learnerSeat ? 'learner' : 'opponent', layout),
+          held: () => cardHeldRef.current,
+        })
+      : undefined,
+    [canvas, actions, learnerSeat],
+  );
   // Tim says nothing until his frames and the lesson's edited lines are in.
   const runner = useLessonRunner(lesson, table, actions, manual || !framesReady || !lineEdits, {
     resumeFrom,
     onProgress: savePlace,
+    tidy,
   });
   const { out, miss } = runner;
 
@@ -757,6 +774,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   // He sits near the hand, sometimes in a card's way to the battle: while a
   // card is held he keeps his place and fades, so the card shows through him.
   const cardHeld = usePointerDown(true);
+  cardHeldRef.current = cardHeld;
   const [settling, setSettling] = useState(false);
   useEffect(() => {
     if (pointerDown) setSettling(true);

@@ -18,6 +18,15 @@ export interface LessonRect {
   height: number;
 }
 
+/** Where Organize puts the cards of a Territory. Attached cards are not
+ *  listed: they are drawn from the card they are attached to. */
+export interface TerritoryLayout {
+  /** Paint order, bottom-most card first. */
+  orderedIds: string[];
+  /** Owner-local, 0 to 1, as strings: what the reducers take. */
+  positions: Record<string, { posX: string; posY: string }>;
+}
+
 export interface LessonCanvasHandle {
   /**
    * Where a card is drawn right now, or null when it has no node on the
@@ -54,6 +63,13 @@ export interface LessonCanvasHandle {
   /** A card's width as a fraction of the battle zone's width: the `cardRelW`
    *  the table gives `battleSideOf`. 0 until the canvas has been laid out. */
   getBattleCardRelWidth: () => number;
+  /**
+   * Where the Organize button would put `seat`'s Territory cards, as things
+   * stand now. Dominants are left out: in a lesson one lies there only until
+   * it is discarded. Null before the canvas is laid out, or with nothing to
+   * lay out.
+   */
+  getTerritoryLayout: (seat: LessonSeat) => TerritoryLayout | null;
   /**
    * Touch only (no effect with a mouse, where the board cannot be panned):
    * put the camera back on its default framing, the one a double-tap on bare

@@ -278,27 +278,6 @@ const heroesIntoBattle = intoBattle(joab, sibbechai);
 /** An enhancement from the hand, played on the Hero in battle. */
 const played = (card: CardRef) => ({ card, from: myHand, to: myBattleSide });
 
-// Where each side keeps its characters, as in the earlier lessons: Heroes in
-// a row along the top of a territory, Evil Characters in a row below and to
-// the side (a phone's territory is one card tall, so there the rows are one
-// line). A character back from battle lands where the table puts it, and the
-// script slides it to its row.
-const HERO_ROW = [
-  { x: 0.03, y: 0.05 },
-  { x: 0.12, y: 0.05 },
-];
-const EVIL_ROW = [
-  { x: 0.33, y: 0.45 },
-  { x: 0.42, y: 0.45 },
-];
-const THEIR_HERO_ROW = [
-  { x: 0.42, y: 0.3 },
-  { x: 0.51, y: 0.3 },
-  { x: 0.6, y: 0.3 },
-  { x: 0.69, y: 0.3 },
-];
-const THEIR_EVIL_ROW = [{ x: 0.33, y: 0.63 }];
-
 // The table works the banner over a battle out from the numbers alone. It
 // knows nothing of protection (against Pharaoh, or Herod Archelaus, a lone
 // Hero's strength counts as zero), of Special Initiative, of a pass, or of an
@@ -647,8 +626,6 @@ export const protectLesson: Lesson = {
       actions: [
         { type: 'discard', card: pharaoh },
         { type: 'chooseSoul', soul: lostBoy },
-        { type: 'arrange', card: joab, at: HERO_ROW[0] },
-        { type: 'arrange', card: sibbechai, at: HERO_ROW[1] },
       ],
     },
     {
@@ -670,8 +647,8 @@ export const protectLesson: Lesson = {
       phase: 'preparation',
       bubble: tim('happy', 'They draw three. They drew a Lost Soul and put it in their Land of Bondage. They also decided to put two Heroes into their territory.', atCard(shepherds)),
       actions: [
-        { type: 'playToTerritory', card: aaron, at: THEIR_HERO_ROW[0] },
-        { type: 'playToTerritory', card: bezalel, at: THEIR_HERO_ROW[1] },
+        { type: 'playToTerritory', card: aaron },
+        { type: 'playToTerritory', card: bezalel },
       ],
       waitForNext: 'after',
     },
@@ -756,8 +733,6 @@ export const protectLesson: Lesson = {
         // The pass is closed, so turn 3's Your init counts anew.
         { type: 'takePassedInitiative' },
         { type: 'concedeBattle', as: 'attacker' },
-        { type: 'arrange', card: caleb, at: THEIR_HERO_ROW[2] },
-        { type: 'arrange', card: bigBlocker, at: EVIL_ROW[0] },
       ],
     },
     {
@@ -793,13 +768,12 @@ export const protectLesson: Lesson = {
       notThatOne: SOUL_NOT,
     },
     {
-      // Caleb came from their hand, so he goes to his place in their Heroes' row.
       id: 't2-small-held',
       kind: 'opponent',
       route: { branch: 't2-block', id: 'small' },
       abilityEffect: true,
       bubble: tim('sad', HELD_BY_THE_BIG_ONE, undefined, bigBlocker),
-      actions: [{ type: 'arrange', card: caleb, at: THEIR_HERO_ROW[2] }],
+      actions: [],
     },
     {
       id: 't2-none-soul',
@@ -816,7 +790,7 @@ export const protectLesson: Lesson = {
       route: { branch: 't2-block', id: 'none' },
       abilityEffect: true,
       bubble: tim('sad', HELD_BY_THE_BIG_ONE, undefined, bigBlocker),
-      actions: [{ type: 'arrange', card: caleb, at: THEIR_HERO_ROW[2] }],
+      actions: [],
     },
     {
       id: 't2-end',
@@ -1000,16 +974,12 @@ export const protectLesson: Lesson = {
       notThatOne: WIN_NOT,
     },
     {
-      // A Hero that came back from the deck in a trap has no spot to go home
-      // to, so both go to their places in the row.
       id: 't3-soul',
       kind: 'opponent',
       bubble: tim('happy', 'The Charioteers are defeated, and they give up their Lost Soul. Two rescued, two to go! (Normally, games are played to 5 Lost Souls.)', atZone('land-of-redemption', LEARNER), egyptianCharioteers),
       actions: [
         { type: 'discard', card: egyptianCharioteers },
         { type: 'chooseSoul', soul: shepherds },
-        { type: 'arrange', card: joab, at: HERO_ROW[0] },
-        { type: 'arrange', card: sibbechai, at: HERO_ROW[1] },
       ],
     },
     {
@@ -1055,7 +1025,7 @@ export const protectLesson: Lesson = {
       // under them, so it is the one in the preview.
       bubble: tim('happy', "Their turn. They put the Philistine Charioteers in their territory, carrying Ishbibenob's Sword.", atZone('territory', OPPONENT), sword),
       actions: [
-        { type: 'playToTerritory', card: philistineCharioteers, at: THEIR_EVIL_ROW[0] },
+        { type: 'playToTerritory', card: philistineCharioteers },
         { type: 'equip', weapon: sword, on: philistineCharioteers },
       ],
       waitForNext: 'after',
@@ -1168,8 +1138,6 @@ export const protectLesson: Lesson = {
       actions: [
         { type: 'takePassedInitiative' },
         { type: 'concedeBattle', as: 'attacker' },
-        { type: 'arrange', card: moses, at: THEIR_HERO_ROW[3] },
-        { type: 'arrange', card: archelaus, at: EVIL_ROW[1] },
       ],
     },
     // Herod Agrippa ("yolo"). One Hero, so his protection is off: 11 / 9
@@ -1231,7 +1199,7 @@ export const protectLesson: Lesson = {
       route: { branch: 't4-block', id: 'agrippa' },
       abilityEffect: true,
       bubble: tim('sad', HELD_BY_ARCHELAUS, undefined, archelaus),
-      actions: [{ type: 'arrange', card: moses, at: THEIR_HERO_ROW[3] }],
+      actions: [],
     },
     // The big gray blocker: Moses' 10 can't beat its 12, nor its 6 his 10, a
     // stalemate. The blocker played last, so the initiative is theirs, and
@@ -1281,7 +1249,7 @@ export const protectLesson: Lesson = {
       route: { branch: 't4-block', id: 'big' },
       abilityEffect: true,
       bubble: tim('sad', 'Against Herod Archelaus, a lone Moses counts as zero, and so does anything he uses.', undefined, archelaus),
-      actions: [{ type: 'arrange', card: moses, at: THEIR_HERO_ROW[3] }],
+      actions: [],
     },
     // The small gray blocker: Moses' 10 beats its 5. They're winning, so they play nothing.
     {
@@ -1322,7 +1290,7 @@ export const protectLesson: Lesson = {
       route: { branch: 't4-block', id: 'small' },
       abilityEffect: true,
       bubble: tim('sad', HELD_BY_ARCHELAUS, undefined, archelaus),
-      actions: [{ type: 'arrange', card: moses, at: THEIR_HERO_ROW[3] }],
+      actions: [],
     },
     // No block: Battle Lost, and a soul given up.
     {
@@ -1340,7 +1308,7 @@ export const protectLesson: Lesson = {
       route: { branch: 't4-block', id: 'none' },
       abilityEffect: true,
       bubble: tim('sad', HELD_BY_ARCHELAUS, undefined, archelaus),
-      actions: [{ type: 'arrange', card: moses, at: THEIR_HERO_ROW[3] }],
+      actions: [],
     },
     {
       id: 't4-end',

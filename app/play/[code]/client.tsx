@@ -812,6 +812,14 @@ function GameInner({ code, isConnected }: GameInnerProps) {
       approveRequest: (requestId) => done(conn.reducers.approveZoneSearch({ gameId, requestId: BigInt(requestId) })),
       completeRequest: (requestId) =>
         done(conn.reducers.completeZoneSearch({ gameId, requestId: BigInt(requestId), shuffled: false })),
+      // What the Organize buttons send, for the learner's Territory and the
+      // other one. (The second writes a log line; a lesson shows no log.)
+      layOutTerritory: (whose, { orderedIds, positions }) => {
+        const cards = { gameId, cardInstanceIds: JSON.stringify(orderedIds), positions: JSON.stringify(positions) };
+        return done(whose === 'learner'
+          ? conn.reducers.moveCardsBatch({ ...cards, toZone: 'territory', targetOwnerId: '', fromSource: '' })
+          : conn.reducers.organizeOpponentTerritory(cards));
+      },
     };
   }, [conn, gameId]);
 

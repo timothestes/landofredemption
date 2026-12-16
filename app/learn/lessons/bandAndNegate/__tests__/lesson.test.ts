@@ -48,7 +48,7 @@ function refsOf(step: Step): CardRef[] {
   }
   if (step.kind === 'opponent') {
     for (const a of step.actions) {
-      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote' || a.type === 'arrange') refs.push(a.card);
+      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote') refs.push(a.card);
       if (a.type === 'equip') refs.push(a.weapon, a.on);
       if (a.type === 'attack') refs.push(a.hero);
       if (a.type === 'block') refs.push(a.character);
@@ -340,7 +340,7 @@ describe('band-and-negate lesson: the steps', () => {
       if (step.kind !== 'opponent') continue;
       const onlyEffects =
         step.actions.some((a) => a.type === 'setNote' || a.type === 'moveCard' || a.type === 'equip') &&
-        step.actions.every((a) => a.type === 'setNote' || a.type === 'moveCard' || a.type === 'equip' || a.type === 'arrange');
+        step.actions.every((a) => a.type === 'setNote' || a.type === 'moveCard' || a.type === 'equip');
       expect(!!step.abilityEffect, step.id).toBe(onlyEffects);
     }
   });
@@ -410,59 +410,6 @@ describe('band-and-negate lesson: the steps', () => {
       const places = step.actions.some((a) => a.type === 'playToTerritory');
       expect(step.waitForNext === 'after', step.id).toBe(places);
       if (step.waitForNext === 'before') expect(step.bubble, step.id).toBeDefined();
-    }
-  });
-
-  // Also from that review: the opponent's Evil Characters have a row of their
-  // own, apart from its Heroes.
-  it('set the opponent\'s Heroes and Evil Characters down in two rows', () => {
-    const placed = lesson.steps.flatMap((s) =>
-      s.kind === 'opponent'
-        ? s.actions.flatMap((a) =>
-            (a.type === 'playToTerritory' || a.type === 'arrange') && a.card.seat === 1 && a.at ? [{ name: a.card.name, ...a.at }] : [],
-          )
-        : [],
-    );
-    const typeOf = (name: string) => decks[1].find((c) => c.name === name)!.type;
-    // Its Dominant is in play only for a moment, beside the Heroes and clear of every character.
-    const dominant = placed.splice(placed.findIndex((p) => typeOf(p.name) === 'Dominant'), 1)[0];
-    expect(dominant.name).toBe('Angel of the Lord');
-    for (const p of placed) expect(Math.abs(p.x - dominant.x), p.name).toBeGreaterThan(0.0799);
-    expect(placed.map((p) => [p.name, typeOf(p.name)])).toEqual([
-      ['Joab', 'Hero'], ['Hushai', 'Hero'], ['The Twelve-Fingered Giant', 'Evil Character'], ['Philistine Governors', 'Evil Character'],
-    ]);
-    const rows = { Hero: new Set<number>(), 'Evil Character': new Set<number>() };
-    for (const p of placed) rows[typeOf(p.name) as 'Hero' | 'Evil Character'].add(p.y);
-    expect(rows.Hero.size).toBe(1);
-    expect(rows['Evil Character'].size).toBe(1);
-    expect([...rows.Hero][0]).not.toBe([...rows['Evil Character']][0]);
-    // No two of them within a card's width across the territory, whichever
-    // row they are in: a phone's territory is one card tall.
-    for (const a of placed) {
-      for (const b of placed) {
-        // (0.42 - 0.34 comes to a hair under 0.08.)
-        if (a !== b) expect(Math.abs(a.x - b.x), `${a.name} and ${b.name}`).toBeGreaterThan(0.0799);
-      }
-    }
-  });
-
-  // The script keeps both territories in rows, so no card comes home on top of another.
-  it('slide every character that came home from the hand to a place of its own', () => {
-    const arranged = lesson.steps.flatMap((s) =>
-      s.kind === 'opponent' ? s.actions.flatMap((a) => (a.type === 'arrange' ? [[`${a.card.seat}:${a.card.name}`, a.at.x, a.at.y] as const] : [])) : [],
-    );
-    expect(arranged.map(([card]) => card)).toEqual([
-      '0:Deborah the Judge', '0:Samson', '0:Egyptian Archer', '0:Egyptian Charioteers',
-      '1:The Twelve-Fingered Giant', '0:Gideon',
-    ]);
-    // No two cards of one seat are sent within a card's width of each other
-    // across the territory, whichever row they are in: a phone's territory is
-    // one card tall, so there the rows lie in one line.
-    for (const [card, x] of arranged) {
-      for (const [other, ox] of arranged) {
-        if (card === other || card[0] !== other[0]) continue;
-        expect(Math.abs(x - ox), `${card} and ${other}`).toBeGreaterThanOrEqual(0.08);
-      }
     }
   });
 

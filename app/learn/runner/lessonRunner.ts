@@ -861,11 +861,6 @@ function resolveAction(lesson: Lesson, action: OpponentAction, table: TableSnaps
       const cardId = id(action.card);
       return cardId ? { type: 'discard', cardId, seat: action.card.seat } : null;
     }
-    case 'arrange': {
-      const c = cards.get(refKey(action.card.seat, action.card.name));
-      // Only a card that is in a territory: this must never pull one out of a hand or a pile.
-      return c && c.zone === 'territory' ? { type: 'arrange', cardId: c.id, seat: c.ownerSeat, at: action.at } : null;
-    }
     case 'moveCard': {
       const c = card(action.card);
       if (!c) return null;
@@ -962,16 +957,6 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
       return zoneOf(action.card) === 'battle';
     case 'discard':
       return zoneOf(action.card) === 'discard';
-    case 'arrange': {
-      const c = cards.get(refKey(action.card.seat, action.card.name));
-      // A card no longer in a territory (discarded in a mutual destruction)
-      // has nothing to arrange: skipped, as resolveAction never moves it.
-      if (!c || c.zone !== 'territory') return true;
-      return (
-        c.posX !== null && c.posY !== null &&
-        Math.abs(c.posX - action.at.x) < 0.005 && Math.abs(c.posY - action.at.y) < 0.005
-      );
-    }
     case 'moveCard': {
       const c = cards.get(refKey(action.card.seat, action.card.name));
       const { zone, seat } = action.to;

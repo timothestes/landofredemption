@@ -243,25 +243,6 @@ const eli = mine(ELI);
 // their Land of Bondage (lib/cards/cardAbilities.ts: search_opponent_deck).
 const samuelsSearch: AllowedMenuItem = { card: samuel, from: myBattleSide, item: 'ability', search: { card: lostBoy, to: theirBondage } };
 
-// Where each side keeps its characters, as in the earlier lessons: Heroes in
-// a row along the top of a territory, Evil Characters in a row below and to
-// the side (a phone's territory is one card tall, so there the rows are one
-// line).
-const HERO_ROW = [
-  { x: 0.03, y: 0.05 },
-  { x: 0.12, y: 0.05 },
-  { x: 0.21, y: 0.05 },
-];
-const THEIR_HERO_ROW = [
-  { x: 0.42, y: 0.3 },
-  { x: 0.51, y: 0.3 },
-  { x: 0.6, y: 0.3 },
-];
-const THEIR_EVIL_ROW = [
-  { x: 0.33, y: 0.63 },
-  { x: 0.24, y: 0.63 },
-];
-
 const END_TURN_NOT = ['Nothing else to do this turn. Choose End Turn.', 'End Turn hands the game over to your opponent. Choose it now.'];
 const winNot = (why: string) => ['Not that. Choose Win Battle, beside the battle zone.', `${why}, so the battle is yours. Choose Win Battle.`];
 const THEY_END_TURN = 'Your opponent has nothing more to do, so they end their turn.';
@@ -425,7 +406,6 @@ export const lostSoulsLesson: Lesson = {
       actions: [
         { type: 'discard', card: archer },
         { type: 'chooseSoul', soul: lostBoy },
-        { type: 'arrange', card: samuel, at: HERO_ROW[0] },
       ],
     },
     {
@@ -443,7 +423,7 @@ export const lostSoulsLesson: Lesson = {
       kind: 'opponent',
       phase: 'preparation',
       bubble: tim('happy', 'Your opponent draws three cards, and a Lost Soul goes to their Land of Bondage. Joshua goes in their territory.', atZone('land-of-bondage', OPPONENT), joshua),
-      actions: [{ type: 'playToTerritory', card: joshua, at: THEIR_HERO_ROW[0] }],
+      actions: [{ type: 'playToTerritory', card: joshua }],
       waitForNext: 'after',
     },
     {
@@ -490,12 +470,11 @@ export const lostSoulsLesson: Lesson = {
       notThisCard: [{ card: notByMight, line: "Caleb's strength 8 is 7 or more, so he cannot take Not by Might. Give up Prisoner." }],
     },
     {
-      // Caleb came from their hand, so he goes to his place in their Heroes' row.
       id: 'opp-has-soul',
       kind: 'opponent',
       abilityEffect: true,
       bubble: tim('sad', 'Your opponent has a soul now, and Caleb goes home.', atZone('land-of-redemption', OPPONENT), caleb),
-      actions: [{ type: 'arrange', card: caleb, at: THEIR_HERO_ROW[1] }],
+      actions: [],
     },
     {
       id: 'opp-ends-2',
@@ -599,8 +578,6 @@ export const lostSoulsLesson: Lesson = {
       bubble: tim('happy', 'Two Heroes together, so Alone can be rescued. Two rescued, two to go!', atZone('land-of-redemption', LEARNER), alone),
       actions: [
         { type: 'chooseSoul', soul: alone },
-        { type: 'arrange', card: gideons300, at: HERO_ROW[1] },
-        { type: 'arrange', card: gideon, at: HERO_ROW[2] },
       ],
     },
     {
@@ -664,9 +641,9 @@ export const lostSoulsLesson: Lesson = {
       phase: 'preparation',
       bubble: tim('happy', 'Your opponent draws, and another Lost Soul goes to their Land of Bondage. They put three cards in their territory.', atZone('land-of-bondage', OPPONENT), seventyElders),
       actions: [
-        { type: 'playToTerritory', card: seventyElders, at: THEIR_HERO_ROW[2] },
-        { type: 'playToTerritory', card: servants, at: THEIR_EVIL_ROW[0] },
-        { type: 'playToTerritory', card: governors, at: THEIR_EVIL_ROW[1] },
+        { type: 'playToTerritory', card: seventyElders },
+        { type: 'playToTerritory', card: servants },
+        { type: 'playToTerritory', card: governors },
       ],
       waitForNext: 'after',
     },
@@ -869,7 +846,6 @@ export const lostSoulsLesson: Lesson = {
       bubble: tim('happy', 'They give up a token and keep Hardened, because no Dominant can take it. Three rescued, one to go!', atZone('land-of-redemption', LEARNER), hardened),
       actions: [
         { type: 'chooseSoul', soul: token(OPPONENT, 1) },
-        { type: 'arrange', card: gideon, at: HERO_ROW[2] },
       ],
     },
     {
