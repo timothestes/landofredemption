@@ -32,6 +32,7 @@ import { parseTournamentName, shortTournamentName } from "@/utils/tournament/dis
 import type { EnrichedCard } from "./enrichDeckCards";
 import type { ArticleRefs } from "@/app/articles/lib/refTypes";
 import dynamic from "next/dynamic";
+import { paragonImageUrl } from "@/lib/paragons";
 
 // Opened from explicit buttons (or the collapsed stats panel), so none of these
 // belong in the JS that gates first paint; each loads on first use.
@@ -517,7 +518,7 @@ export default function PublicDeckClient({ deck, descriptionRefs, isOwner, isLog
               </svg>
             </button>
             <Image
-              src={`/paragons/Paragon ${deck.paragon}.png`}
+              src={paragonImageUrl(deck.paragon)}
               alt={deck.paragon}
               width={800}
               height={1120}
@@ -1271,7 +1272,7 @@ export default function PublicDeckClient({ deck, descriptionRefs, isOwner, isLog
           {paragonVisible && (
             <div className="max-w-xs">
               <Image
-                src={`/paragons/Paragon ${deck.paragon}.png`}
+                src={paragonImageUrl(deck.paragon)}
                 alt={deck.paragon}
                 width={320}
                 height={448}

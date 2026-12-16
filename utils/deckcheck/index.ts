@@ -111,11 +111,16 @@ async function resolveCard(
  * Resolves cards against the card database, groups them by same-card
  * identity, runs Type 1 validation rules, and returns a complete result
  * with issues and stats.
+ *
+ * `paragon` matters to the Paragon format only: the deck's chosen Paragon, null when
+ * it has none, or undefined when the caller was given only cards (see
+ * checkParagonRequirements).
  */
 export async function checkDeck(
   cards: DeckCheckCard[],
   reserve: DeckCheckCard[],
-  format?: string
+  format?: string,
+  paragon?: string | null
 ): Promise<DeckCheckResult> {
   const def = getFormatDef(format);
   const issues: DeckCheckIssue[] = [];
@@ -146,8 +151,8 @@ export async function checkDeck(
   // Step 4: Run rules based on format — unless this is one of the official
   // preconstructed decks, which are legal as printed and exempt by content
   // (see officialDecks.ts). Any edit changes the fingerprint and drops the
-  // deck back onto the format's rules.
-  const officialDeck = matchOfficialDeck(allResolvedCards);
+  // deck back onto the format's rules. None of them is a Paragon deck.
+  const officialDeck = def.family === "Paragon" ? null : matchOfficialDeck(allResolvedCards);
 
   if (officialDeck) {
     issues.push({
@@ -158,7 +163,7 @@ export async function checkDeck(
   } else {
     const ruleIssues =
       def.family === "Paragon"
-        ? validateParagonRules(def, mainDeckCards, reserveCards, cardGroups)
+        ? validateParagonRules(def, mainDeckCards, reserveCards, cardGroups, paragon)
         : def.family === "T2"
           ? validateT2Rules(def, mainDeckCards, reserveCards, cardGroups)
           : validateT1Rules(def, mainDeckCards, reserveCards, cardGroups);

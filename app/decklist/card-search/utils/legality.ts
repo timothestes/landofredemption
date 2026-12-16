@@ -1,6 +1,5 @@
-import type { DeckCheckIssue, DeckCheckResult } from "@/utils/deckcheck/types";
+import type { DeckCheckIssue } from "@/utils/deckcheck/types";
 import { normalizeFormat } from "@/lib/formats";
-import type { DeckValidation } from "./deckValidation";
 
 export interface RuleCategory {
   id: string;
@@ -41,12 +40,11 @@ export const T2_RULE_CATEGORIES: RuleCategory[] = [
 ];
 
 /**
- * Paragon: the server's rules plus the builder's Paragon-only checks
- * (`paragon-*` rule ids on the client issues). The t1-* size / soul / dominant
- * ids are what the builder's own check reports before the server answers.
+ * Paragon: the t1-* size, soul and Dominant-limit ids are what the builder's own
+ * check reports before the server answers.
  */
 export const PARAGON_RULE_CATEGORIES: RuleCategory[] = [
-  { id: "structure", label: "Deck Structure", ruleIds: ["paragon-deck-size", "t1-deck-size", "t1-reserve-size", "t1-reserve-contents"] },
+  { id: "structure", label: "Deck Structure", ruleIds: ["paragon-deck-size", "paragon-reserve-size", "t1-deck-size", "t1-reserve-size", "t1-reserve-contents"] },
   { id: "paragon", label: "Paragon", ruleIds: ["paragon-choice", "paragon-brigades"] },
   { id: "lost-souls", label: "Lost Souls", ruleIds: ["paragon-no-lost-souls", "t1-lost-soul-count"] },
   { id: "dominants", label: "Dominants", ruleIds: ["paragon-dominant-limit", "t1-dominant-limit", "t1-dominant-unique", "t1-mutual-exclusion"] },
@@ -71,32 +69,6 @@ export function ruleCategoriesFor(format?: string): RuleCategory[] {
   if (f === "T2") return T2_RULE_CATEGORIES;
   if (f === "Paragon") return PARAGON_RULE_CATEGORIES;
   return T1_RULE_CATEGORIES;
-}
-
-/**
- * The server deck check has no Paragon brigade, Lost Soul, Dominant-limit or
- * Paragon-choice rules, so for a Paragon deck its answer alone can call an
- * illegal deck legal. Add the builder's Paragon-only issues to it, and count the
- * deck legal only when those pass too. Other formats are returned unchanged.
- */
-export function withClientParagonIssues(
-  server: DeckCheckResult | null,
-  client: DeckValidation,
-  format?: string,
-): DeckCheckResult | null {
-  if (!server || normalizeFormat(format) !== "Paragon") return server;
-
-  const serverRules = new Set(server.issues.map((i) => i.rule));
-  const extra: DeckCheckIssue[] = client.issues
-    .filter((i) => i.rule && !serverRules.has(i.rule))
-    .map((i) => ({ type: i.type, rule: i.rule as string, message: i.message }));
-  if (extra.length === 0) return server;
-
-  return {
-    ...server,
-    valid: server.valid && !extra.some((i) => i.type === "error"),
-    issues: [...server.issues, ...extra],
-  };
 }
 
 export interface IssueGroup extends RuleCategory {

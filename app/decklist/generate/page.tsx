@@ -44,6 +44,8 @@ async function checkLegality(decklist: string, deckType: string, deckId?: string
     if (result?.valid == null) {
       console.warn("[generate-legality] /api/deckcheck returned ok but `valid` is missing", { deckId, result });
     }
+    // A pasted Paragon list doesn't name its Paragon, so its brigades went unchecked: no seal rather than a wrong one.
+    if (result.valid && result.issues?.some((i: { rule: string }) => i.rule === "paragon-choice")) return null;
     return result.valid ?? null;
   } catch (err) {
     console.warn("[generate-legality] /api/deckcheck threw — output will render without legality seal", { deckId, err });

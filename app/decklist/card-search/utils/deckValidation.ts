@@ -1,7 +1,7 @@
-import { Deck, DeckCard } from "../types/deck";
+import { Deck } from "../types/deck";
 import { Card } from "../utils";
-import { getParagonByName, ParagonData } from "../data/paragons";
 import { getFormatDef, normalizeFormat } from "@/lib/formats";
+import { countParagonRequirements, getParagonByName, paragonChoiceProblem, paragonShortfalls, type Paragon } from "@/lib/paragons";
 import { lostSoulCountMessage } from "@/utils/deckcheck/lostSoulMessage";
 import { hasSpecialAbilityText } from "@/utils/deckcheck/specialAbility";
 
@@ -9,19 +9,13 @@ export interface ValidationIssue {
   type: "error" | "warning" | "info";
   message: string;
   category: "size" | "souls" | "quantity" | "reserve" | "dominants" | "format" | "paragon";
-  /**
-   * Rule id for the checks the server deck check doesn't make (Paragon only),
-   * so the Stats tab can add them to the server's answer.
-   */
+  /** Rule id of a Paragon check, so the Stats tab files it under the right heading before the server answers. */
   rule?: "paragon-choice" | "paragon-brigades" | "paragon-dominant-limit" | "paragon-no-lost-souls";
 }
 
 export interface ParagonBrigadeStats {
-  primaryGood: number;
-  otherGood: number;
-  neutral: number;
-  primaryEvil: number;
-  otherEvil: number;
+  /** Cards that count toward each of the Paragon's requirements, in the Paragon's order. */
+  counts: number[];
   dominants: number;
 }
 
@@ -63,7 +57,7 @@ export interface DeckValidation {
  * 3. Reserve Limits:
  *    - Type 1: Maximum 10 cards
  *    - Type 2: Maximum 20 cards
- *    - Paragon: Maximum 10 cards
+ *    - Paragon: 10 cards (exact)
  *    - Dominants and Lost Souls CANNOT be in Reserve
  *
  * 4. Dominant Limits:
@@ -169,167 +163,32 @@ function getMaximumReserveSize(format?: string): number {
 }
 
 /**
- * Check if a card's brigade matches the given brigade (case-insensitive, handles multi-brigade)
- */
-function cardHasBrigade(card: Card, brigade: string): boolean {
-  const cardBrigade = card.brigade?.toLowerCase() || "";
-  const targetBrigade = brigade.toLowerCase();
-  
-  // Handle multi-brigade cards (e.g., "Blue/Gold")
-  const brigades = cardBrigade.split(/[/,]/).map(b => b.trim());
-  
-  // Check for exact match first
-  if (brigades.includes(targetBrigade)) {
-    return true;
-  }
-  
-  // Handle "Good Gold" vs "Gold" and "Evil Gold" vs "Gold" matching
-  if (targetBrigade === "gold") {
-    return brigades.includes("good gold") || brigades.includes("evil gold");
-  }
-  
-  return false;
-}
-
-/**
- * Get card alignment: "good", "evil", or "neutral"
- */
-function getCardAlignment(card: Card): "good" | "evil" | "neutral" {
-  const alignment = card.alignment || "";
-  // Cards with "Good/Evil" alignment are considered neutral for Paragon
-  if (alignment.includes("Good/Evil")) return "neutral";
-  if (alignment.includes("Good")) return "good";
-  if (alignment.includes("Evil")) return "evil";
-  return "neutral";
-}
-
-/**
- * Calculate Paragon brigade distribution for deck
- */
-function calculateParagonStats(
-  deck: Deck,
-  paragonData: ParagonData
-): ParagonBrigadeStats {
-  const stats: ParagonBrigadeStats = {
-    primaryGood: 0,
-    otherGood: 0,
-    neutral: 0,
-    primaryEvil: 0,
-    otherEvil: 0,
-    dominants: 0,
-  };
-
-  // Count main deck + reserve only — maybeboard is a scratchpad and doesn't
-  // count toward Paragon brigade requirements
-  deck.cards.forEach((dc) => {
-    if (dc.zone === 'maybeboard') return;
-    const alignment = getCardAlignment(dc.card);
-    const hasPrimaryGood = cardHasBrigade(dc.card, paragonData.goodBrigade);
-    const hasPrimaryEvil = cardHasBrigade(dc.card, paragonData.evilBrigade);
-    
-    // Track dominants separately for max limit (but still count them in brigade requirements)
-    if (isDominant(dc.card)) {
-      stats.dominants += dc.quantity;
-      // Don't return - continue to count them in brigade requirements below
-    }
-    
-    // Skip Lost Souls from brigade counts
-    if (isLostSoul(dc.card)) {
-      return;
-    }
-
-    if (alignment === "good") {
-      if (hasPrimaryGood) {
-        stats.primaryGood += dc.quantity;
-      } else {
-        stats.otherGood += dc.quantity;
-      }
-    } else if (alignment === "evil") {
-      if (hasPrimaryEvil) {
-        stats.primaryEvil += dc.quantity;
-      } else {
-        stats.otherEvil += dc.quantity;
-      }
-    } else {
-      // Neutral
-      stats.neutral += dc.quantity;
-    }
-  });
-
-  return stats;
-}
-
-/**
  * Validate Paragon deck requirements
  */
-function validateParagonDeck(
-  deck: Deck,
-  paragonData: ParagonData,
-  issues: ValidationIssue[]
-): ParagonBrigadeStats {
-  const stats = calculateParagonStats(deck, paragonData);
+function validateParagonDeck(deck: Deck, paragon: Paragon, issues: ValidationIssue[]): ParagonBrigadeStats {
+  // Main deck + Reserve only: the maybeboard is a scratchpad.
+  const inDeck = deck.cards.filter((dc) => dc.zone !== 'maybeboard');
+  const cards = inDeck.map((dc) => ({
+    brigade: dc.card.brigade ?? "",
+    alignment: dc.card.alignment ?? "",
+    quantity: dc.quantity,
+  }));
 
-  // Validate primary good brigade
-  if (stats.primaryGood !== paragonData.primaryGood) {
-    issues.push({
-      type: "error",
-      category: "paragon",
-      rule: "paragon-brigades",
-      message: `${paragonData.name} requires exactly ${paragonData.primaryGood} ${paragonData.goodBrigade} good cards (currently: ${stats.primaryGood})`,
-    });
+  for (const message of paragonShortfalls(paragon, cards)) {
+    issues.push({ type: "error", category: "paragon", rule: "paragon-brigades", message });
   }
 
-  // Validate other good brigades
-  if (stats.otherGood !== paragonData.otherGood) {
-    issues.push({
-      type: "error",
-      category: "paragon",
-      rule: "paragon-brigades",
-      message: `${paragonData.name} requires exactly ${paragonData.otherGood} other good cards (currently: ${stats.otherGood})`,
-    });
-  }
-
-  // Validate neutral cards
-  if (stats.neutral !== paragonData.neutral) {
-    issues.push({
-      type: "error",
-      category: "paragon",
-      rule: "paragon-brigades",
-      message: `${paragonData.name} requires exactly ${paragonData.neutral} neutral cards (currently: ${stats.neutral})`,
-    });
-  }
-
-  // Validate primary evil brigade
-  if (stats.primaryEvil !== paragonData.primaryEvil) {
-    issues.push({
-      type: "error",
-      category: "paragon",
-      rule: "paragon-brigades",
-      message: `${paragonData.name} requires exactly ${paragonData.primaryEvil} ${paragonData.evilBrigade} evil cards (currently: ${stats.primaryEvil})`,
-    });
-  }
-
-  // Validate other evil brigades
-  if (stats.otherEvil !== paragonData.otherEvil) {
-    issues.push({
-      type: "error",
-      category: "paragon",
-      rule: "paragon-brigades",
-      message: `${paragonData.name} requires exactly ${paragonData.otherEvil} other evil cards (currently: ${stats.otherEvil})`,
-    });
-  }
-
-  // Validate dominants (max 7 in Paragon format)
-  if (stats.dominants > 7) {
+  const dominants = inDeck.filter((dc) => isDominant(dc.card)).reduce((sum, dc) => sum + dc.quantity, 0);
+  if (dominants > 7) {
     issues.push({
       type: "error",
       category: "paragon",
       rule: "paragon-dominant-limit",
-      message: `Paragon format allows maximum 7 Dominants (currently: ${stats.dominants})`,
+      message: `Paragon format allows maximum 7 Dominants (currently: ${dominants})`,
     });
   }
 
-  return stats;
+  return { counts: countParagonRequirements(paragon, cards), dominants };
 }
 
 /**
@@ -349,10 +208,6 @@ export function validateDeck(deck: Deck): DeckValidation {
   // Count Lost Souls (only in Main Deck for requirement calculation)
   // Exclude "Hopper" Lost Souls from the count as they don't count toward the requirement
   const mainDeckLostSouls = mainDeckCards
-    .filter((dc) => isLostSoul(dc.card) && !isHopperLostSoul(dc.card))
-    .reduce((sum, dc) => sum + dc.quantity, 0);
-  
-  const reserveLostSoulsCount = reserveCards
     .filter((dc) => isLostSoul(dc.card) && !isHopperLostSoul(dc.card))
     .reduce((sum, dc) => sum + dc.quantity, 0);
   
@@ -392,13 +247,16 @@ export function validateDeck(deck: Deck): DeckValidation {
   const isParagon = normalizeFormat(deck.format) === 'Paragon';
   
   if (isParagon) {
-    // Paragon format: No Lost Souls allowed
-    if (mainDeckLostSouls > 0 || reserveLostSoulsCount > 0) {
+    // Paragon format: No Lost Souls allowed, not even a Hopper
+    const lostSouls = [...mainDeckCards, ...reserveCards]
+      .filter((dc) => isLostSoul(dc.card))
+      .reduce((sum, dc) => sum + dc.quantity, 0);
+    if (lostSouls > 0) {
       issues.push({
         type: "error",
         category: "souls",
         rule: "paragon-no-lost-souls",
-        message: `Paragon format does not allow Lost Souls: found ${mainDeckLostSouls + reserveLostSoulsCount} Lost Soul(s)`,
+        message: `Paragon format does not allow Lost Souls: found ${lostSouls} Lost Soul(s)`,
       });
     }
   } else if (mainDeckSize >= minDeckSize) {
@@ -425,6 +283,14 @@ export function validateDeck(deck: Deck): DeckValidation {
     });
   }
   
+  if (isParagon && reserveSize < maxReserveSize) {
+    issues.push({
+      type: "error",
+      category: "reserve",
+      message: `Reserve has ${reserveSize} cards. Paragon requires exactly ${maxReserveSize}.`,
+    });
+  }
+
   // Validation: Dominants and Lost Souls cannot be in Reserve
   const reserveDominants = reserveCards.filter((dc) => isDominant(dc.card));
   const reserveLostSouls = reserveCards.filter((dc) => isLostSoul(dc.card));
@@ -612,27 +478,13 @@ export function validateDeck(deck: Deck): DeckValidation {
   let paragonStats: ParagonBrigadeStats | undefined;
   const isParagonFormat = normalizeFormat(deck.format) === 'Paragon';
   
-  if (isParagonFormat && deck.paragon) {
-    const paragonData = getParagonByName(deck.paragon);
-    if (paragonData) {
-      paragonStats = validateParagonDeck(deck, paragonData, issues);
-    } else {
-      issues.push({
-        type: "error",
-        category: "paragon",
-        rule: "paragon-choice",
-        message: `Unknown Paragon: "${deck.paragon}"`,
-      });
-    }
-  } else if (isParagonFormat && !deck.paragon) {
+  if (isParagonFormat) {
+    const paragon = deck.paragon ? getParagonByName(deck.paragon) : undefined;
+    if (paragon) paragonStats = validateParagonDeck(deck, paragon, issues);
     // An error, not a warning: a Paragon deck can't be played without its Paragon,
     // and its brigade requirements can't be checked.
-    issues.push({
-      type: "error",
-      category: "paragon",
-      rule: "paragon-choice",
-      message: "No Paragon chosen. Choose one at the top of the deck to check its brigade requirements.",
-    });
+    const problem = paragonChoiceProblem(deck.paragon);
+    if (problem) issues.push({ type: "error", category: "paragon", rule: "paragon-choice", message: problem });
   }
   
   // Determine if deck is valid (no errors, only warnings/info allowed)

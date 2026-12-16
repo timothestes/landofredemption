@@ -224,7 +224,6 @@ npm run dev                  # http://localhost:3000
 | `npm test` | Unit tests (Vitest) |
 | `npm run test:e2e` | End-to-end tests (Playwright) |
 | `make update-cards` | Pull the latest card data and regenerate TypeScript |
-| `make update-paragons` | Pull the latest Paragon data and regenerate TypeScript |
 
 Database migrations live in `supabase/migrations/` and apply in numeric order.
 

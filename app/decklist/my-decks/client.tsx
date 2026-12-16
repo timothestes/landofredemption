@@ -48,6 +48,7 @@ import { Card } from "../card-search/utils";
 import { cn } from "@/lib/utils";
 import { getFormatDef, FORMAT_IDS, FormatId } from "@/lib/formats";
 import { FormatBadge } from "@/components/ui/FormatBadge";
+import { paragonImageUrl } from "@/lib/paragons";
 
 // Derive three-state visibility from a deck row (falls back to the is_public mirror).
 function deckVisibility(deck: DeckData): DeckVisibility {
@@ -1806,7 +1807,7 @@ function DeckCard({
         <div className="relative h-32 overflow-hidden rounded-t-lg">
           {!selectionMode && <DeckLink deckId={deck.id!} aria-label={`Open ${deck.name}`} className="absolute inset-0" />}
           <Image
-            src={`/paragons/Paragon ${deck.paragon}.png`}
+            src={paragonImageUrl(deck.paragon)}
             alt={deck.paragon}
             width={400}
             height={560}

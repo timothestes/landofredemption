@@ -47,7 +47,8 @@ Fetches the deck and its cards from the database, then validates.
 |----------|-------------------|----------|------------|--------------------------------------|
 | cards    | DeckCheckCard[]   | yes      | —          | Main deck cards                      |
 | reserve  | DeckCheckCard[]   | no       | []         | Reserve/sideboard cards              |
-| format   | string            | no       | "Type 1"   | Deck format: `"Type 1"` or `"Type 2"` |
+| format   | string            | no       | "Type 1"   | Deck format: `"Type 1"`, `"Type 2"` or `"Paragon"` |
+| paragon  | string or null    | no       | —          | Paragon format only: the deck's Paragon, e.g. `"Moses"`. `null` means none is chosen (an error). Left out, the brigade requirements aren't checked and the result carries a `paragon-choice` warning. |
 
 ### Option C: Validate by raw decklist text
 
@@ -61,7 +62,8 @@ Fetches the deck and its cards from the database, then validates.
 | Field         | Type   | Required | Default    | Description                                          |
 |---------------|--------|----------|------------|------------------------------------------------------|
 | decklist      | string | yes      | —          | Raw decklist text (`quantity\tname` per line, `Reserve:` separator) |
-| decklist_type | string | no       | "type_1"   | `"type_1"` or `"type_2"` (maps to format internally) |
+| decklist_type | string | no       | "type_1"   | `"type_1"`, `"type_2"` or `"paragon"` (maps to format internally) |
+| paragon       | string or null | no  | —          | As in Option B                                       |
 
 This is useful when the caller only has the raw text (e.g., pasted by the user) and no deck ID or structured card list. The API parses the text server-side.
 
@@ -153,6 +155,19 @@ This is useful when the caller only has the raw text (e.g., pasted by the user) 
 T2 decks also use several shared rules from T1: `t1-reserve-contents`, `t1-dominant-limit`, `t1-dominant-unique`, `t1-mutual-exclusion`, `t1-sites-cities`, `t1-banned-card`, and `t1-special-card`.
 
 > **Note on `t2-good-evil-balance`:** This rule checks that Good and Evil card counts are equal in the main deck and reserve independently. All cards count by their alignment. Dual-alignment cards are resolved as follows: Neutral+Good = Good, Neutral+Evil = Evil, Good+Evil = Neutral. Cards with Neutral alignment (including Lost Souls) don't affect the balance. Brigade counts are deduplicated (e.g., "Crimson/Orange/Orange" = 2 unique brigades).
+
+#### Paragon Rule IDs
+
+| Rule ID                   | Description                                                        |
+|---------------------------|--------------------------------------------------------------------|
+| `paragon-deck-size`       | Main deck must be exactly 40 cards                                 |
+| `paragon-reserve-size`    | Reserve must be exactly 10 cards                                   |
+| `paragon-choice`          | No Paragon chosen, or not a current one. A warning when the request didn't say |
+| `paragon-brigades`        | Short of one of the Paragon's four brigade minimums (one issue each) |
+| `paragon-no-lost-souls`   | No Lost Souls in the deck, not even Hopper                         |
+| `paragon-dominant-limit`  | At most 7 Dominants                                                |
+
+Paragon decks also use `t1-reserve-contents`, `t1-dominant-unique`, `t1-mutual-exclusion`, the `t1-quantity-*` rules and `pool-legality`.
 
 ## Error Responses
 

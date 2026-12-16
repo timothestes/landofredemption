@@ -372,7 +372,7 @@ export async function attachDeckToParticipantAction(
     // back a private deck's full card list via the submission snapshot.
     const { data: deck } = await admin
       .from("decks")
-      .select("name, user_id, visibility")
+      .select("name, paragon, user_id, visibility")
       .eq("id", deckId)
       .maybeSingle();
     const isOwner = deck?.user_id === host.userId;
@@ -386,6 +386,7 @@ export async function attachDeckToParticipantAction(
       snapshot = {
         deckName: deck.name ?? "Untitled Deck",
         deckFormat: "",
+        paragon: deck.paragon ?? null,
         cards: (rows ?? []).map((r: any) => ({
           name: r.card_name,
           set: r.card_set,
@@ -876,13 +877,19 @@ export async function updateSubmissionAsHostAction(
     .maybeSingle();
   const format = normalizeTournamentFormat(tournament?.deck_format);
   // No declared format: there is nothing to check against, so the list is saved without a verdict.
-  const verdict = format === null || format === "Other" ? null : await checkSnapshotCards(cleaned, format);
-
   const before = sub.deck_snapshot as DeckSnapshot;
+  const verdict =
+    format === null || format === "Other" ? null : await checkSnapshotCards(cleaned, format, before?.paragon);
+
   const { error } = await admin
     .from("tournament_deck_submissions")
     .update({
-      deck_snapshot: { deckName: before?.deckName ?? "Deck", deckFormat: before?.deckFormat ?? "", cards: cleaned },
+      deck_snapshot: {
+        deckName: before?.deckName ?? "Deck",
+        deckFormat: before?.deckFormat ?? "",
+        paragon: before?.paragon,
+        cards: cleaned,
+      },
       is_legal: verdict ? verdict.isLegal : null,
       deckcheck_issues: verdict && verdict.issues.length > 0 ? verdict.issues : null,
       submitted_by: host.userId,
@@ -983,7 +990,7 @@ export async function recheckAllSubmissionsAction(
     });
     const main = snapshot.cards.filter((c) => c.zone === "main").map(toCheckCard);
     const reserve = snapshot.cards.filter((c) => c.zone === "reserve").map(toCheckCard);
-    const result = await checkDeck(main, reserve, format);
+    const result = await checkDeck(main, reserve, format, snapshot.paragon);
 
     if (sub.is_legal === true && result.valid === false) nowIllegal++;
 
@@ -1181,7 +1188,7 @@ async function publishDecklists(
       deckMeta = {
         description: null,
         format: snapshot.deckFormat || null,
-        paragon: null,
+        paragon: snapshot.paragon ?? null,
         // Never null: a published copy with no cover renders as a blank tile on
         // the community decks page, which is the bug this replaced.
         preview_card_1: cover1,

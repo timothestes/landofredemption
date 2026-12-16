@@ -11,6 +11,7 @@ export interface DeckCheckRequest {
   cards?: DeckCheckCard[];
   reserve?: DeckCheckCard[];
   format?: string; // defaults to "Type 1"
+  paragon?: string | null; // Paragon format only: the chosen Paragon, null for none, absent if unknown
 }
 
 // A resolved card with full data from the card database

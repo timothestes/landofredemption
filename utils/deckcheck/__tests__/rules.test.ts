@@ -29,6 +29,7 @@ import {
   checkFormatBanList,
   checkSpecialCards,
   validateT1Rules,
+  validateParagonRules,
 } from "../rules";
 
 // ---------------------------------------------------------------------------
@@ -2415,6 +2416,72 @@ describe("pool legality", () => {
 // ===========================================================================
 // I2. Explicit ban list (banned-card / checkFormatBanList)
 // ===========================================================================
+
+describe("validateParagonRules", () => {
+  // One copy each, so nothing but the Paragon rules can fail.
+  const many = (count: number, prefix: string, overrides: Partial<ResolvedCard>) =>
+    Array.from({ length: count }, (_, i) =>
+      makeCard({ name: `${prefix} ${i}`, identifier: `${prefix}-${i}`, legality: "Rotation", officialSet: "End of Times", ...overrides }));
+
+  /** 40 + 10 that meet Moses: 10 White, 8 Clay or Gold, 9 Brown, 7 Gray or Pale Green. */
+  const main = [
+    ...many(10, "White", { brigade: "White" }),
+    ...many(8, "Gold", { brigade: "Gold" }),
+    ...many(9, "Brown", { brigade: "Brown", alignment: "Evil", type: "Evil Character" }),
+    ...many(7, "Gray", { brigade: "Gray", alignment: "Evil", type: "Evil Character" }),
+    ...many(6, "Blue", { brigade: "Blue" }),
+  ];
+  const reserve = many(10, "Red", { brigade: "Red" });
+
+  const check = (m: ResolvedCard[], r: ResolvedCard[], paragon?: string | null) =>
+    validateParagonRules(FORMATS.Paragon, m, r, [], paragon).map((i) => `${i.type} ${i.rule}`);
+
+  it("passes a deck that meets its Paragon", () => {
+    expect(check(main, reserve, "Moses")).toEqual([]);
+  });
+
+  it("fails the same cards under another Paragon, with one message per short requirement", () => {
+    const issues = validateParagonRules(FORMATS.Paragon, main, reserve, [], "David");
+    expect(issues.every((i) => i.type === "error" && i.rule === "paragon-brigades")).toBe(true);
+    // Green 9 (has 0) and Black/Crimson 8 (has 0); Purple/White 9 and Brown 8 are met.
+    expect(issues.map((i) => i.message)).toEqual([
+      "David needs at least 9 Green cards. You have 0.",
+      "David needs at least 8 Black or Crimson cards. You have 0.",
+    ]);
+  });
+
+  it("counts Reserve cards toward a requirement", () => {
+    const swapped = [...main.slice(1), makeCard({ name: "Blue X", identifier: "bx", legality: "Rotation", officialSet: "End of Times" })];
+    expect(check(swapped, reserve, "Moses")).toEqual(["error paragon-brigades"]);
+    expect(check(swapped, [...reserve.slice(1), main[0]], "Moses")).toEqual([]);
+  });
+
+  it("none chosen and an old Paragon are errors; a list that can't say is a warning", () => {
+    expect(check(main, reserve, null)).toEqual(["error paragon-choice"]);
+    expect(check(main, reserve, "")).toEqual(["error paragon-choice"]);
+    expect(check(main, reserve, "Claudia")).toEqual(["error paragon-choice"]);
+    expect(check(main, reserve, undefined)).toEqual(["warning paragon-choice"]);
+  });
+
+  it("needs exactly 40 and exactly 10", () => {
+    expect(check(main.slice(0, 39), reserve, "Moses")).toEqual(["error paragon-deck-size"]);
+    expect(check(main, reserve.slice(1), "Moses")).toEqual(["error paragon-reserve-size"]);
+    expect(check(main, [...reserve, makeCard({ name: "Extra", legality: "Rotation", officialSet: "End of Times" })], "Moses")).toEqual(["error paragon-reserve-size"]);
+  });
+
+  it("allows no Lost Souls, not even Hopper", () => {
+    const hopper = makeLostSoul({ name: 'Lost Soul "Hopper"', legality: "Rotation", officialSet: "End of Times" });
+    expect(check([...main.slice(0, 39), hopper], reserve, "Moses")).toEqual(["error paragon-no-lost-souls"]);
+  });
+
+  it("allows 7 Dominants and not 8", () => {
+    const doms = (n: number) => many(n, "Dom", { type: "Dominant", brigade: "", specialAbility: "Discard a card." });
+    const rest = main.slice(0, 34); // the four requirements, without the 6 spare Blue
+    expect(check([...rest, ...doms(6)], reserve, "Moses")).toEqual([]);
+    expect(check([...rest, ...doms(7)], reserve, "Moses")).toEqual(["error paragon-deck-size"]);
+    expect(check([...rest, ...doms(8)], reserve, "Moses")).toEqual(["error paragon-deck-size", "error paragon-dominant-limit"]);
+  });
+});
 
 describe("banned-card (checkFormatBanList)", () => {
   const daniel = makeCard({

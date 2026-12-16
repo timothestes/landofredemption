@@ -60,6 +60,18 @@ describe("buildDeckSubmission", () => {
       fakeAdmin({ ...deck, visibility: "unlisted" }, cards), "d1", "other", "Limited");
     expect(r.success).toBe(true);
   });
+  it("checks a Paragon deck against its own Paragon, and keeps the name in the snapshot", async () => {
+    vi.mocked(checkDeck).mockClear();
+    const r = await buildDeckSubmission(
+      fakeAdmin({ ...deck, format: "Paragon", paragon: "Moses" }, cards), "d1", "owner", "Paragon");
+    expect(vi.mocked(checkDeck).mock.calls[0].slice(2)).toEqual(["Paragon", "Moses"]);
+    expect(r.success === true && r.snapshot.paragon).toBe("Moses");
+  });
+  it("a deck with no Paragon chosen is checked as having none, not as unknown", async () => {
+    vi.mocked(checkDeck).mockClear();
+    await buildDeckSubmission(fakeAdmin(deck, cards), "d1", "owner", "Paragon");
+    expect(vi.mocked(checkDeck).mock.calls[0][3]).toBeNull();
+  });
   it("missing deck", async () => {
     const r = await buildDeckSubmission(fakeAdmin(null, []), "nope", "u", "Limited");
     expect(r.success).toBe(false);
@@ -77,6 +89,7 @@ describe("buildDeckSubmission with no format", () => {
       snapshot: {
         deckName: "My Deck",
         deckFormat: "Limited",
+        paragon: null,
         cards: [
           { name: "Son of God", set: "I/J", imgFile: "sog.jpg", quantity: 1, zone: "main" },
           { name: "Burial", set: "I/J", imgFile: null, quantity: 1, zone: "reserve" },

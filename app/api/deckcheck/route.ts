@@ -102,13 +102,14 @@ export async function POST(request: NextRequest) {
     cards?: DeckCheckCard[];
     reserve?: DeckCheckCard[];
     format?: string;
+    paragon?: string | null;
     decklist?: string;
     decklist_type?: string;
   };
 
   // Accept both camelCase and snake_case for deck ID
   const deckId = rawBody.deckId || rawBody.deck_id;
-  const { cards, reserve, format, decklist, decklist_type } = rawBody;
+  const { cards, reserve, format, paragon, decklist, decklist_type } = rawBody;
 
   // Validate that we have at least one input method
   if (!deckId && !cards && !decklist) {
@@ -124,7 +125,7 @@ export async function POST(request: NextRequest) {
       const { mainCards, reserveCards } = parseDecklistText(decklist);
       const fmt =
         decklist_type === "type_2" ? "T2" : decklist_type === "type_1" ? "Limited" : (decklist_type || format || "Limited");
-      const result = await checkDeck(mainCards, reserveCards, fmt);
+      const result = await checkDeck(mainCards, reserveCards, fmt, paragon);
       return NextResponse.json(result);
     }
 
@@ -138,7 +139,7 @@ export async function POST(request: NextRequest) {
       // Fetch the deck
       const { data: deck, error: deckError } = await supabase
         .from("decks")
-        .select("id, format")
+        .select("id, format, paragon")
         .eq("id", deckId)
         .single();
 
@@ -182,12 +183,12 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      const result = await checkDeck(mainCards, reserveCards, deck.format);
+      const result = await checkDeck(mainCards, reserveCards, deck.format, deck.paragon ?? null);
       return NextResponse.json(result);
     }
 
     // Direct card validation
-    const result = await checkDeck(cards!, reserve || [], format);
+    const result = await checkDeck(cards!, reserve || [], format, paragon);
     return NextResponse.json(result);
   } catch (error) {
     console.error("Deck check error:", error);

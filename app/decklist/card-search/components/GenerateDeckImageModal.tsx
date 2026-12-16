@@ -46,7 +46,7 @@ export default function GenerateDeckImageModal({ deck, onClose, isLegal }: Gener
         try {
           const checkBody = deck.id
             ? { deckId: deck.id }
-            : { decklist, decklist_type: deckType };
+            : { decklist, decklist_type: deckType, paragon: deck.paragon ?? null };
           const checkRes = await fetch("/api/deckcheck", {
             method: "POST",
             headers: { "Content-Type": "application/json" },

@@ -38,7 +38,7 @@ describe('buildParagonEntries', () => {
     const result = buildParagonEntries({
       players: [{ id: 'p1', displayName: 'Alice', paragonName: 'David', isSelf: true }],
     });
-    expect(result[0].imageUrl).toBe('/paragons/Paragon David.png');
+    expect(result[0].imageUrl).toBe('/paragons/David.webp');
     expect(result[0].paragonName).toBe('David');
   });
 

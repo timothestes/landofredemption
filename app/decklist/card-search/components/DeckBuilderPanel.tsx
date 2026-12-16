@@ -34,7 +34,6 @@ import { DOCS } from "@/lib/resources";
 import { compareCardsByType, compareCardsDefault, compareTypeGroups } from "@/lib/cards/defaultSort";
 import { FormatId, FORMAT_IDS, FORMATS, normalizeFormat } from "@/lib/formats";
 import { validateDeck } from "../utils/deckValidation";
-import { withClientParagonIssues } from "../utils/legality";
 import GeneratePDFModal from "./GeneratePDFModal";
 import AodCountCard from "./AodCountCard";
 import OpeningHandOddsCard from "./OpeningHandOddsCard";
@@ -50,9 +49,10 @@ import { HexColorPicker } from "react-colorful";
 import { GoldfishButton } from "../../../goldfish/components/GoldfishButton";
 import { useIsAdmin } from "../../../../hooks/useIsAdmin";
 import UsernameModal from "../../my-decks/UsernameModal";
-import { getParagonNames, getParagonByName } from "../data/paragons";
+import { PARAGONS, getParagonByName, paragonImageUrl } from "@/lib/paragons";
 import { useCardPrices } from "../hooks/useCardPrices";
 import ParagonRequirements from "./ParagonRequirements";
+import ParagonSwatches from "./ParagonSwatches";
 import { useCardImageUrl } from "../hooks/useCardImageUrl";
 import { useBuilderConfig } from "../builderConfig";
 import { CardThumb } from "./CardThumb";
@@ -675,8 +675,8 @@ export default function DeckBuilderPanel({
 
   // Calculate validation
   const validation = validateDeck(deck);
-  // The server check plus, for Paragon, the builder's Paragon-only checks it doesn't make.
-  const legalityResult = withClientParagonIssues(deckCheckResult ?? null, validation, deck.format);
+  const legalityResult = deckCheckResult ?? null;
+  const chosenParagon = deck.paragon ? getParagonByName(deck.paragon) : undefined;
 
   // Helper function to get brigade color
   const getBrigadeColor = (brigade: string): string => {
@@ -1601,27 +1601,8 @@ export default function DeckBuilderPanel({
             >
               {deck.paragon ? (
                 <span className="flex items-center gap-1.5">
-                  {(() => {
-                    const paragonData = getParagonByName(deck.paragon);
-                    if (paragonData) {
-                      return (
-                        <>
-                          <span className="flex gap-0.5">
-                            <span
-                              className="w-3 h-3 rounded-sm border border-black"
-                              style={{ backgroundColor: getBrigadeColor(paragonData.goodBrigade) }}
-                            />
-                            <span
-                              className="w-3 h-3 rounded-sm border border-black"
-                              style={{ backgroundColor: getBrigadeColor(paragonData.evilBrigade) }}
-                            />
-                          </span>
-                          <span>{deck.paragon}</span>
-                        </>
-                      );
-                    }
-                    return <span>{deck.paragon}</span>;
-                  })()}
+                  {chosenParagon && <ParagonSwatches paragon={chosenParagon} colorOf={getBrigadeColor} />}
+                  <span>{deck.paragon}</span>
                 </span>
               ) : (
                 <span className="text-amber-700 dark:text-amber-300">Choose Paragon...</span>
@@ -1642,35 +1623,21 @@ export default function DeckBuilderPanel({
                 >
                   Choose a Paragon...
                 </button>
-                {getParagonNames().map((name) => {
-                  const paragonData = getParagonByName(name);
-                  return (
-                    <button
-                      key={name}
-                      onClick={() => {
-                        onParagonChange?.(name);
-                        setShowParagonDropdown(false);
-                      }}
-                      className={`w-full px-3 py-2 text-left text-xs hover:bg-amber-50 dark:hover:bg-amber-900/30 transition-colors flex items-center gap-2 ${
-                        deck.paragon === name ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-100' : 'text-foreground'
-                      }`}
-                    >
-                      {paragonData && (
-                        <span className="flex gap-0.5 flex-shrink-0">
-                          <span
-                            className="w-3 h-3 rounded-sm border border-black"
-                            style={{ backgroundColor: getBrigadeColor(paragonData.goodBrigade) }}
-                          />
-                          <span
-                            className="w-3 h-3 rounded-sm border border-black"
-                            style={{ backgroundColor: getBrigadeColor(paragonData.evilBrigade) }}
-                          />
-                        </span>
-                      )}
-                      <span className="font-medium">{name}</span>
-                    </button>
-                  );
-                })}
+                {PARAGONS.map((paragon) => (
+                  <button
+                    key={paragon.name}
+                    onClick={() => {
+                      onParagonChange?.(paragon.name);
+                      setShowParagonDropdown(false);
+                    }}
+                    className={`w-full px-3 py-2 text-left text-xs hover:bg-amber-50 dark:hover:bg-amber-900/30 transition-colors flex items-center gap-2 ${
+                      deck.paragon === paragon.name ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-100' : 'text-foreground'
+                    }`}
+                  >
+                    <ParagonSwatches paragon={paragon} colorOf={getBrigadeColor} />
+                    <span className="font-medium">{paragon.name}</span>
+                  </button>
+                ))}
               </div>
             )}
           </div>
@@ -1710,29 +1677,8 @@ export default function DeckBuilderPanel({
                   >
                     {deck.paragon ? (
                       <span className="flex items-center gap-1.5">
-                        {(() => {
-                          const paragonData = getParagonByName(deck.paragon);
-                          if (paragonData) {
-                            return (
-                              <>
-                                <span className="flex gap-0.5">
-                                  <span
-                                    className="w-3 h-3 rounded-sm border border-black"
-                                    style={{ backgroundColor: getBrigadeColor(paragonData.goodBrigade) }}
-                                    title={`${paragonData.goodBrigade} (Good)`}
-                                  />
-                                  <span
-                                    className="w-3 h-3 rounded-sm border border-black"
-                                    style={{ backgroundColor: getBrigadeColor(paragonData.evilBrigade) }}
-                                    title={`${paragonData.evilBrigade} (Evil)`}
-                                  />
-                                </span>
-                                <span>{deck.paragon}</span>
-                              </>
-                            );
-                          }
-                          return <span>{deck.paragon}</span>;
-                        })()}
+                        {chosenParagon && <ParagonSwatches paragon={chosenParagon} colorOf={getBrigadeColor} />}
+                        <span>{deck.paragon}</span>
                       </span>
                     ) : (
                       <span className="text-amber-700 dark:text-amber-300">Choose a Paragon...</span>
@@ -1754,37 +1700,21 @@ export default function DeckBuilderPanel({
                       >
                         Choose a Paragon...
                       </button>
-                      {getParagonNames().map((name) => {
-                        const paragonData = getParagonByName(name);
-                        return (
-                          <button
-                            key={name}
-                            onClick={() => {
-                              onParagonChange?.(name);
-                              setShowParagonDropdown(false);
-                            }}
-                            className={`w-full px-3 py-2 text-left text-xs hover:bg-amber-50 dark:hover:bg-amber-900/30 transition-colors flex items-center gap-2 ${
-                              deck.paragon === name ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-100' : 'text-foreground'
-                            }`}
-                          >
-                            {paragonData && (
-                              <span className="flex gap-0.5 flex-shrink-0">
-                                <span
-                                  className="w-3 h-3 rounded-sm border border-black"
-                                  style={{ backgroundColor: getBrigadeColor(paragonData.goodBrigade) }}
-                                  title={`${paragonData.goodBrigade} (Good)`}
-                                />
-                                <span
-                                  className="w-3 h-3 rounded-sm border border-black"
-                                  style={{ backgroundColor: getBrigadeColor(paragonData.evilBrigade) }}
-                                  title={`${paragonData.evilBrigade} (Evil)`}
-                                />
-                              </span>
-                            )}
-                            <span className="font-medium">{name}</span>
-                          </button>
-                        );
-                      })}
+                      {PARAGONS.map((paragon) => (
+                        <button
+                          key={paragon.name}
+                          onClick={() => {
+                            onParagonChange?.(paragon.name);
+                            setShowParagonDropdown(false);
+                          }}
+                          className={`w-full px-3 py-2 text-left text-xs hover:bg-amber-50 dark:hover:bg-amber-900/30 transition-colors flex items-center gap-2 ${
+                            deck.paragon === paragon.name ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-100' : 'text-foreground'
+                          }`}
+                        >
+                          <ParagonSwatches paragon={paragon} colorOf={getBrigadeColor} />
+                          <span className="font-medium">{paragon.name}</span>
+                        </button>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -2783,7 +2713,7 @@ export default function DeckBuilderPanel({
                     title="Click to view full card"
                   >
                     <Image
-                      src={`/paragons/Paragon ${deck.paragon}.png`}
+                      src={paragonImageUrl(deck.paragon)}
                       alt={deck.paragon}
                       width={128}
                       height={180}
@@ -4034,7 +3964,7 @@ export default function DeckBuilderPanel({
             
             {/* Paragon Card Image - Full Size */}
             <Image
-              src={`/paragons/Paragon ${deck.paragon}.png`}
+              src={paragonImageUrl(deck.paragon)}
               alt={deck.paragon}
               width={800}
               height={1120}

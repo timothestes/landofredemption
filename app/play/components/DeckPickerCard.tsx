@@ -7,6 +7,7 @@ import { useInputMode } from "@/app/shared/hooks/useInputMode";
 import { cn } from "@/lib/utils";
 import { getCardImageUrl } from "@/lib/card-images";
 import { getFormatDef } from "@/lib/formats";
+import { paragonImageUrl } from "@/lib/paragons";
 
 export type DeckOption = {
   id: string;
@@ -71,7 +72,7 @@ export function DeckPickerCard({ deck, onClick, selected, badge, link }: DeckPic
       {isParagon ? (
         <div className="h-24 overflow-hidden bg-muted">
           <img
-            src={`/paragons/Paragon ${deck.paragon}.png`}
+            src={paragonImageUrl(deck.paragon)}
             alt={deck.paragon!}
             className="w-full h-full object-cover object-top"
             onError={(e) => {

@@ -1,5 +1,6 @@
 import { ResolvedCard, DeckCheckIssue, CardGroup } from "./types";
 import { FormatDef, isParagonLegal, matchesBanListEntry } from "@/lib/formats";
+import { getParagonByName, paragonChoiceProblem, paragonShortfalls } from "@/lib/paragons";
 import { lostSoulCountMessage } from "./lostSoulMessage";
 import { hasSpecialAbilityText } from "./specialAbility";
 
@@ -834,7 +835,7 @@ export function checkCharacterAliasLimit(
  * singleton: "All other cards have a maximum of 1 of each in a deck", with only
  * meek Lost Souls exempt. That retired the 3-copy allowance these cards had
  * under Deck Building Rules 1.3. Paragon shares this check and agrees — Paragon
- * Format Rules 1.2 p.3: "You may not include more than 1 copy of any card in
+ * Format Rules 1.3 p.3: "You may not include more than 1 copy of any card in
  * your deck."
  *
  * A group with an ability on any printing is counted by
@@ -1150,26 +1151,104 @@ export function checkParagonDeckSize(mainDeckCards: ResolvedCard[]): DeckCheckIs
 }
 
 /**
+ * Rule: paragon-reserve-size — Reserve must be exactly 10 cards.
+ */
+export function checkParagonReserveSize(reserveCards: ResolvedCard[], required: number): DeckCheckIssue[] {
+  const size = reserveCards.reduce((sum, c) => sum + c.quantity, 0);
+  if (size === required) return [];
+  return [{
+    type: "error",
+    rule: "paragon-reserve-size",
+    message: `Reserve has ${size} cards — Paragon requires exactly ${required}.`,
+  }];
+}
+
+/**
+ * Rule: paragon-no-lost-souls — The Lost Souls are in the shared Soul Deck, so a
+ * player's own deck has none, "not even Hopper" (Paragon Format Rules 1.3 p.3).
+ */
+export function checkParagonNoLostSouls(
+  mainDeckCards: ResolvedCard[],
+  reserveCards: ResolvedCard[]
+): DeckCheckIssue[] {
+  const count = [...mainDeckCards, ...reserveCards].filter(isLostSoul).reduce((sum, c) => sum + c.quantity, 0);
+  if (count === 0) return [];
+  return [{
+    type: "error",
+    rule: "paragon-no-lost-souls",
+    message: `Paragon decks have no Lost Souls of their own. You have ${count}.`,
+  }];
+}
+
+/**
+ * Rule: paragon-dominant-limit — At most 7 Dominants, with no Lost Souls to set the limit.
+ */
+export function checkParagonDominantLimit(
+  mainDeckCards: ResolvedCard[],
+  reserveCards: ResolvedCard[]
+): DeckCheckIssue[] {
+  const count = [...mainDeckCards, ...reserveCards].filter(isDominant).reduce((sum, c) => sum + c.quantity, 0);
+  if (count <= 7) return [];
+  return [{
+    type: "error",
+    rule: "paragon-dominant-limit",
+    message: `Paragon decks may have up to 7 Dominants. You have ${count}.`,
+  }];
+}
+
+/**
+ * Rules: paragon-choice and paragon-brigades — the deck names a current Paragon and
+ * holds that Paragon's minimum of each brigade, main deck and Reserve together.
+ *
+ * `undefined` means the caller was given only cards and can't know the Paragon (pasted
+ * text, a photo, a tournament list saved before lists carried it): a warning, since
+ * nothing is known to be wrong. `null` or "" means the deck has none chosen: an error.
+ */
+export function checkParagonRequirements(
+  paragon: string | null | undefined,
+  mainDeckCards: ResolvedCard[],
+  reserveCards: ResolvedCard[]
+): DeckCheckIssue[] {
+  if (paragon === undefined) {
+    return [{
+      type: "warning",
+      rule: "paragon-choice",
+      message: "This list doesn't say which Paragon it uses, so the brigade requirements weren't checked.",
+    }];
+  }
+  const problem = paragonChoiceProblem(paragon);
+  if (problem) return [{ type: "error", rule: "paragon-choice", message: problem }];
+  return paragonShortfalls(getParagonByName(paragon!)!, [...mainDeckCards, ...reserveCards]).map((message) => ({
+    type: "error",
+    rule: "paragon-brigades",
+    message,
+  }));
+}
+
+/**
  * Validate a deck against Paragon rules.
  *
  * Paragon skips: Lost Soul count check, Dominant-vs-Lost-Soul limit.
- * Paragon keeps: deck size (40 exact), reserve size/contents, dominant uniqueness,
- *                mutual exclusion, quantity rules, pool legality, etc.
+ * Paragon keeps: dominant uniqueness, mutual exclusion, quantity rules, pool legality, etc.
+ * Paragon's own: 40 + 10 exactly, the chosen Paragon's brigades, no Lost Souls, 7 Dominants.
  */
 export function validateParagonRules(
   def: FormatDef,
   mainDeckCards: ResolvedCard[],
   reserveCards: ResolvedCard[],
-  cardGroups: CardGroup[]
+  cardGroups: CardGroup[],
+  paragon: string | null | undefined
 ): DeckCheckIssue[] {
   const issues: DeckCheckIssue[] = [];
 
-  // Paragon-specific deck size (exactly 40)
+  // Paragon-specific sizes (exactly 40 and 10); no Dominants/LS in reserve, as in T1
   issues.push(...checkParagonDeckSize(mainDeckCards));
-
-  // Reserve rules (same as T1: max 10, no Dominants/LS in reserve)
-  issues.push(...checkReserveSize(reserveCards, def.reserveMax));
+  issues.push(...checkParagonReserveSize(reserveCards, def.reserveMax));
   issues.push(...checkReserveContents(reserveCards));
+
+  issues.push(...checkParagonRequirements(paragon, mainDeckCards, reserveCards));
+  issues.push(...checkParagonNoLostSouls(mainDeckCards, reserveCards));
+  issues.push(...checkParagonDominantLimit(mainDeckCards, reserveCards));
 
   // Dominant uniqueness (max 1 copy of each — still applies)
   issues.push(...checkDominantUnique(mainDeckCards, reserveCards, cardGroups));
@@ -1202,8 +1281,6 @@ export function validateParagonRules(
   issues.push(
     ...checkCharacterAliasLimit(mainDeckCards, reserveCards, cardGroups)
   );
-
-  // NOTE: No checkLostSoulCount, no checkDominantLimit (Paragon has no LS)
 
   return issues;
 }
