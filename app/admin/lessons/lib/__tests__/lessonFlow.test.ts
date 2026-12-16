@@ -158,4 +158,13 @@ describe('lessonFlow', () => {
     const blocker = stepRows(lessonFlow(fortresses).rows).find((r) => r.stepId === 't2-blocker')!;
     expect(blocker.lines[0].shows).toBe('their Moses');
   });
+
+  it('says which part of a card a close-up lights, and the card it shows (lesson 1)', () => {
+    const readCard = stepRows(lessonFlow(LESSONS[0].lesson).rows).find((r) => r.stepId === 'read-card')!;
+    expect(readCard.lines.slice(0, 6).map((l) => l.pointsAt)).toEqual([
+      'all of your Tola, close up', 'the icon of your Tola, close up', 'the numbers of your Tola, close up',
+      'the corner box of your Tola, close up', 'the special ability of your Tola, close up', 'the Bible verse of your Tola, close up',
+    ]);
+    expect(readCard.lines[0].shows).toBe('your Tola');
+  });
 });

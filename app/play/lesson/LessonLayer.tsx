@@ -19,6 +19,8 @@ import { useRouter } from 'next/navigation';
 import type { GameState } from '@/app/play/hooks/useGameState';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
+import CardCloseUp from '@/app/learn/components/CardCloseUp';
+import { layOutCloseUp } from '@/app/learn/components/closeUpLayout';
 import LessonComplete from '@/app/learn/components/LessonComplete';
 import LessonHighlight, {
   isOnScreen,
@@ -33,7 +35,7 @@ import OpponentThinking from '@/app/learn/components/OpponentThinking';
 import TutorBubble, { TUTOR_BUBBLE_Z } from '@/app/learn/components/TutorBubble';
 import { preloadBaboonyTim } from '@/app/learn/components/baboonyTimFrames';
 import { HOLD_MAX_MS, STILL_MS, isCalm, mayShowLine, moveMade } from '@/app/learn/components/lineHold';
-import { dragWays, type Rect } from '@/app/learn/components/tutorBubblePlacement';
+import { dragWays, isCompactViewport, type Rect } from '@/app/learn/components/tutorBubblePlacement';
 import { withLineEdits } from '@/app/learn/lessons/lineEdits';
 import type { Lesson } from '@/app/learn/lessons/types';
 import { cheersAt, linesBefore, resolveLineTarget } from '@/app/learn/runner/lessonLines';
@@ -719,10 +721,11 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
 
   // An earlier line's target is ringed again only when the line belongs to
   // the step the lesson is on: the table has moved on since older steps, and
-  // what they pointed at may be somewhere else or gone.
+  // what they pointed at may be somewhere else or gone. A card close up is
+  // not on the table, so it comes back with its line from any step.
   const pointedAt: ResolvedTarget | null = !pastLine
     ? drawn?.out.highlight ?? null
-    : pastLine.stepIndex === stepIndex && table
+    : (pastLine.stepIndex === stepIndex || pastLine.pointAt?.kind === 'cardPart') && table
       ? resolveLineTarget(pastLine.pointAt, table)
       : null;
   // On touch the toolbar is folded down to one button, so its Draw button is
@@ -979,6 +982,17 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     ? { half: placeHalf, place: { within: placeWithin, firm: heroes } }
     : null;
 
+  // ---- A card close up ----
+  // The card has a place of its own in the middle of the table and Tim has
+  // the seat beside it, whatever is under them: the table is out of reach
+  // until the line has passed. On a phone the card is as tall as the screen.
+  const closeUp = tutor && highlight?.kind === 'cardPart' ? highlight : null;
+  const closeUpCard = lesson && closeUp
+    ? seatCards(lesson.seats[closeUp.card.seat]).find((c) => c.name === closeUp.card.name)
+    : undefined;
+  const compact = typeof window !== 'undefined' && isCompactViewport(window.innerWidth, window.innerHeight);
+  const closeUpSpot = closeUpCard && dimArea && bubbleArea ? layOutCloseUp(compact ? dimArea : bubbleArea, compact) : null;
+
   if (!lesson) return null;
   const completeStep = lesson.steps.find((s) => s.kind === 'complete');
   // Tim shakes his head at a refused move, and hops at the first line after
@@ -1013,6 +1027,17 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           zIndex={ringsInWindow ? TUTOR_BUBBLE_Z + 90 : undefined}
         />
       )}
+      {showTutor && closeUp && closeUpCard && closeUpSpot && (
+        <CardCloseUp
+          src={closeUpCard.cardImgFile}
+          name={closeUpCard.name}
+          part={closeUp.part}
+          card={closeUpSpot.card}
+          dim={dimArea}
+          shield={bubbleArea}
+          zIndex={windowRect ? TUTOR_BUBBLE_Z + 90 : undefined}
+        />
+      )}
       {/* The note is up before Tim's bubble, and steps out from under it as it appears. */}
       {thinking && (
         <OpponentThinking
@@ -1037,18 +1062,20 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           said={look !== null}
           onSaid={pastLine ? undefined : () => setSaidLine(ownLine)}
           reaction={pastLine || hintText ? undefined : reaction}
-          targetRect={battleSpot ? battleSpot.half : bubbleTarget}
+          targetRect={closeUpSpot ? closeUpSpot.card : battleSpot ? battleSpot.half : bubbleTarget}
           avoidRects={
-            chooserSheet ? [chooserSheet]
+            closeUpSpot ? []
+              : chooserSheet ? [chooserSheet]
               : battleSpot ? [...keepClear, ...windowAvoid, ...placeKeepOff, ...(hintRings.length > 0 ? rings : [])]
               : [...keepClear, ...windowAvoid, ...ringsToAvoid]
           }
-          ways={chooserSheet ? undefined : ways}
-          bounds={bubbleArea ?? null}
+          ways={chooserSheet || closeUpSpot ? undefined : ways}
+          bounds={closeUpSpot ? closeUpSpot.seat : bubbleArea ?? null}
+          maxWidth={closeUpSpot?.seat.width}
           place={battleSpot ? battleSpot.place : null}
           battleOpen={battleOpen}
           zIndex={chooserSheet || windowRect ? TUTOR_BUBBLE_Z + 100 : undefined}
-          margin={chooserSheet || windowParts.length > 0 ? 2 : undefined}
+          margin={closeUpSpot ? 0 : chooserSheet || windowParts.length > 0 ? 2 : undefined}
           clearance={chooserSheet || windowParts.length > 0 ? 0 : undefined}
           onNext={
             passing ? undefined

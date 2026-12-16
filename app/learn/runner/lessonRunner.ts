@@ -36,6 +36,7 @@ import { nextStepIndex, stepApplies, stepBefore } from './stepOrder';
 import type {
   AllowedMove,
   Bubble,
+  CardPart,
   CardRef,
   DoStep,
   Expectation,
@@ -252,7 +253,9 @@ export type ResolvedTarget =
   | { kind: 'battleTotals' }
   | { kind: 'battleBanner' }
   /** A card where a window over the table shows it, found by `data-lesson-card`. */
-  | { kind: 'windowCard'; cardId: string; card: CardRef };
+  | { kind: 'windowCard'; cardId: string; card: CardRef }
+  /** A card close up, drawn from its image: it needs no card on the table. */
+  | { kind: 'cardPart'; card: CardRef; part: CardPart };
 
 /** What the learner may do right now. Everything not listed is off. */
 export interface LessonGate {
@@ -482,7 +485,8 @@ function resolveTarget(target: LessonTarget | undefined, cards: CardIndex): Reso
 
 function tutorLine(bubble: Bubble, showNext: boolean): TutorLine {
   const pointAt = bubble.pointAt;
-  const preview = bubble.preview ?? (pointAt?.kind === 'card' || pointAt?.kind === 'windowCard' ? pointAt.card : null);
+  const pointsAtCard = pointAt?.kind === 'card' || pointAt?.kind === 'windowCard' || pointAt?.kind === 'cardPart';
+  const preview = bubble.preview ?? (pointsAtCard ? pointAt.card : null);
   return {
     text: bubble.text,
     mood: bubble.mood,
