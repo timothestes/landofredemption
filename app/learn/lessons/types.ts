@@ -112,6 +112,12 @@ export interface ZoneRef {
   seat: Seat;
 }
 
+/**
+ * What a card close up lights: `whole` is all of it, `brigade` the corner box
+ * whose colour it is, and `icon` and `numbers` are inside that box.
+ */
+export type CardPart = 'whole' | 'icon' | 'numbers' | 'brigade' | 'ability' | 'verse';
+
 export type LessonTarget =
   | { kind: 'card'; card: CardRef }
   /** Several cards lying together (the three cards just drawn): one ring around them all. */
@@ -126,7 +132,12 @@ export type LessonTarget =
   | { kind: 'battleBanner' }
   /** A card where a window over the table shows it (the soul chooser, a
    *  search of a deck), ringed there rather than on the table. */
-  | { kind: 'windowCard'; card: CardRef };
+  | { kind: 'windowCard'; card: CardRef }
+  /** A card close up: it fills the table with this part of it lit, and Tim
+   *  sits beside it. It keeps its place and size from one such line to the
+   *  next, so only the light moves. Nothing on the table can be moved
+   *  while it is up, and it does not count as ringing the card. */
+  | { kind: 'cardPart'; card: CardRef; part: CardPart };
 
 /**
  * Small pictures a line can carry in its text: the icon printed in the corner
@@ -145,6 +156,11 @@ export const LINE_ICONS = {
   /** The corner box of a good Dominant (a lamb) and of an evil one (a grim reaper). */
   goodDominant: { char: '\uE006', src: '/filter-icons/Good Dominant.png', alt: 'lamb icon' },
   evilDominant: { char: '\uE007', src: '/filter-icons/Evil Dominant.png', alt: 'grim reaper icon' },
+  /** The corner box of a Fortress: a walled building, on a different backdrop for a good one and an evil one. */
+  goodFortress: { char: '\uE008', src: '/filter-icons/Good Fortress.png', alt: 'fortress icon' },
+  evilFortress: { char: '\uE009', src: '/filter-icons/Evil Fortress.png', alt: 'evil fortress icon' },
+  /** The corner box of an Artifact: a golden cup. */
+  artifact: { char: '\uE00A', src: '/filter-icons/Artifact.png', alt: 'cup icon' },
 } as const;
 
 /** One speech bubble: one or two short sentences. */
@@ -171,15 +187,6 @@ export interface Bubble {
    * card it does not point at, so the learner can read the card Tim means.
    */
   preview?: CardRef;
-  /**
-   * Where Tim sits for this line, when it is not simply beside what he points
-   * at. Absent: beside it, as always. `battle`: at the battle zone, for a line
-   * that asks for a Hero to be put into battle. He sits in the zone's other
-   * half (empty until someone blocks) or just under the zone, never over the
-   * half the Hero goes into, and never up on the opponent's side of the table
-   * (Tim, 12/09: "why is baboony all the way up here for battle?").
-   */
-  place?: 'battle';
 }
 
 /** Owner-local table coordinates, 0 to 1, as the server stores them. */
@@ -301,6 +308,10 @@ export interface Allowance {
  * (see battleSlots.ts): a character the next place in the row, counting out
  * from the middle, and an enhancement on its character, a little further
  * out. `at` overrides that.
+ *
+ * A card put into a territory needs no `at`: once it has landed, the whole
+ * territory is laid out the way the Organize button does it (territoryTidy.ts).
+ * A Dominant is left where it is put, so it is the one card to give a spot.
  */
 export type OpponentAction =
   | { type: 'playToTerritory'; card: CardRef; at?: TablePos }
@@ -309,13 +320,6 @@ export type OpponentAction =
   /** `on` is the character the enhancement is played on: the card is laid on it, a little further out. */
   | { type: 'playEnhancement'; card: CardRef; on: CardRef; at?: TablePos }
   | { type: 'discard'; card: CardRef }
-  /**
-   * Slides a card that is already in a territory to another spot in it, to
-   * keep the table tidy (a blocker back from battle goes to its own row).
-   * Either seat's card. It never changes the card's zone or owner, and a card
-   * that is no longer in a territory (discarded) is skipped.
-   */
-  | { type: 'arrange'; card: CardRef; at: TablePos }
   /**
    * Moves a card to a zone on one seat's side, to act out what an ability
    * does (a hero sent home, a card returned to a hand). Either seat's card.

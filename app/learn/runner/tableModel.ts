@@ -55,6 +55,8 @@ export interface TableModel extends LessonReducers {
   draw(seat: Seat, count: number): void;
   /** move_card_to_bottom_of_deck, which the card menu's "Bottom of Deck" calls. */
   moveCardToBottomOfDeck(cardId: string): Promise<void>;
+  /** What Organize sends (move_cards_batch within a territory, or organize_opponent_territory): new places, painted in this order. */
+  layOutTerritory(orderedIds: string[], positions: Record<string, { posX: string; posY: string }>): Promise<void>;
   /** deny_zone_search, as the seat the request was made to: the row is deleted. */
   denyRequest(requestId: string): Promise<void>;
   /** complete_zone_search, as the seat that made it. `shuffled` shuffles nothing here. */
@@ -375,6 +377,16 @@ export function createTableModel(lesson: Lesson): TableModel {
       card.attachedTo = '';
       place(card, toZone, owner, posX, posY);
       carryAccessories(card, fromZone);
+    },
+
+    async layOutTerritory(orderedIds, positions) {
+      for (const id of orderedIds) {
+        const card = find(id);
+        if (card.zone !== 'territory') throw new Error('Card not in a territory');
+        card.posX = positions[id].posX;
+        card.posY = positions[id].posY;
+        card.zoneIndex = nextIndex(card.ownerSeat, 'territory');
+      }
     },
 
     // enter_battle: acts as the card's owner; opens the battle zone if closed.

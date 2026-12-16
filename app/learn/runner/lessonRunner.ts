@@ -36,6 +36,7 @@ import { nextStepIndex, stepApplies, stepBefore } from './stepOrder';
 import type {
   AllowedMove,
   Bubble,
+  CardPart,
   CardRef,
   DoStep,
   Expectation,
@@ -239,8 +240,6 @@ export interface TutorLine {
   hint: 'card-menu' | 'game-actions' | null;
   /** `false` when the table stays bright round the ring while this line is read (Bubble.dim); absent otherwise. */
   dim?: false;
-  /** Where Tim sits for the line (Bubble.place); absent: beside what he points at. */
-  place?: 'battle';
 }
 
 export type ResolvedTarget =
@@ -252,7 +251,9 @@ export type ResolvedTarget =
   | { kind: 'battleTotals' }
   | { kind: 'battleBanner' }
   /** A card where a window over the table shows it, found by `data-lesson-card`. */
-  | { kind: 'windowCard'; cardId: string; card: CardRef };
+  | { kind: 'windowCard'; cardId: string; card: CardRef }
+  /** A card close up, drawn from its image: it needs no card on the table. */
+  | { kind: 'cardPart'; card: CardRef; part: CardPart };
 
 /** What the learner may do right now. Everything not listed is off. */
 export interface LessonGate {
@@ -482,7 +483,8 @@ function resolveTarget(target: LessonTarget | undefined, cards: CardIndex): Reso
 
 function tutorLine(bubble: Bubble, showNext: boolean): TutorLine {
   const pointAt = bubble.pointAt;
-  const preview = bubble.preview ?? (pointAt?.kind === 'card' || pointAt?.kind === 'windowCard' ? pointAt.card : null);
+  const pointsAtCard = pointAt?.kind === 'card' || pointAt?.kind === 'windowCard' || pointAt?.kind === 'cardPart';
+  const preview = bubble.preview ?? (pointsAtCard ? pointAt.card : null);
   return {
     text: bubble.text,
     mood: bubble.mood,
@@ -491,7 +493,6 @@ function tutorLine(bubble: Bubble, showNext: boolean): TutorLine {
     preview,
     hint: bubble.hint ?? null,
     ...(bubble.dim === false ? { dim: false as const } : {}),
-    ...(bubble.place ? { place: bubble.place } : {}),
   };
 }
 
@@ -861,11 +862,6 @@ function resolveAction(lesson: Lesson, action: OpponentAction, table: TableSnaps
       const cardId = id(action.card);
       return cardId ? { type: 'discard', cardId, seat: action.card.seat } : null;
     }
-    case 'arrange': {
-      const c = cards.get(refKey(action.card.seat, action.card.name));
-      // Only a card that is in a territory: this must never pull one out of a hand or a pile.
-      return c && c.zone === 'territory' ? { type: 'arrange', cardId: c.id, seat: c.ownerSeat, at: action.at } : null;
-    }
     case 'moveCard': {
       const c = card(action.card);
       if (!c) return null;
@@ -962,16 +958,6 @@ function isApplied(action: OpponentAction, table: TableSnapshot, cards: CardInde
       return zoneOf(action.card) === 'battle';
     case 'discard':
       return zoneOf(action.card) === 'discard';
-    case 'arrange': {
-      const c = cards.get(refKey(action.card.seat, action.card.name));
-      // A card no longer in a territory (discarded in a mutual destruction)
-      // has nothing to arrange: skipped, as resolveAction never moves it.
-      if (!c || c.zone !== 'territory') return true;
-      return (
-        c.posX !== null && c.posY !== null &&
-        Math.abs(c.posX - action.at.x) < 0.005 && Math.abs(c.posY - action.at.y) < 0.005
-      );
-    }
     case 'moveCard': {
       const c = cards.get(refKey(action.card.seat, action.card.name));
       const { zone, seat } = action.to;
@@ -1170,7 +1156,7 @@ function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table:
   // A step's own refusal line answers any refused phase move but "not now".
   const refusalPreview = step.refusalPreview ?? step.bubble.preview;
   if (step.phaseRefusal && missReason && missReason !== 'phase-not-now') {
-    return { text: step.phaseRefusal, mood: 'question', pointAt: step.bubble.pointAt, preview: refusalPreview, hint: step.bubble.hint, ...placeOf(step.bubble) };
+    return { text: step.phaseRefusal, mood: 'question', pointAt: step.bubble.pointAt, preview: refusalPreview, hint: step.bubble.hint };
   }
   // A refused phase move has a line for its reason. "Not now" is the battle
   // still to finish, so it is said only with a card in the battle zone (the
@@ -1180,7 +1166,7 @@ function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table:
   const refusal = missReason === 'phase-back' ? 'back' : missReason === 'phase-skip' ? 'skip' : missReason && battleOn ? 'notNow' : null;
   if (refusal && lesson.phaseRefusals) {
     const text = lesson.phaseRefusals[refusal].replace('{next}', nextPhaseLabel(table.phase));
-    return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint, ...placeOf(step.bubble) };
+    return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint };
   }
   // The card that was tried may have a line of its own.
   const own = missCardId === undefined
@@ -1190,13 +1176,7 @@ function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table:
   const text = own ? own.line : step.notThatOne[(missCount - 1) % step.notThatOne.length];
   return {
     text, mood: 'question', pointAt: step.bubble.pointAt, preview: own ? (own.preview ?? step.bubble.preview) : refusalPreview, hint: step.bubble.hint,
-    ...placeOf(step.bubble),
   };
-}
-
-/** A refusal is said where the step's own line is (Bubble.place). */
-function placeOf(bubble: Bubble): Pick<Bubble, 'place'> {
-  return bubble.place ? { place: bubble.place } : {};
 }
 
 function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot): Evaluation {

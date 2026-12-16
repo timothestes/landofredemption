@@ -75,7 +75,7 @@ function refsOf(s: Step): CardRef[] {
   }
   if (s.kind === 'opponent') {
     for (const a of s.actions) {
-      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote' || a.type === 'arrange' || a.type === 'underdeck' || a.type === 'soulFromDeck' || a.type === 'flip') refs.push(a.card);
+      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote' || a.type === 'underdeck' || a.type === 'soulFromDeck' || a.type === 'flip') refs.push(a.card);
       if (a.type === 'equip') refs.push(a.weapon, a.on);
       if (a.type === 'attack') refs.push(a.hero);
       if (a.type === 'block') refs.push(a.character);
@@ -443,7 +443,7 @@ describe('Fortresses lesson: the steps', () => {
     ]);
     for (const s of lesson.steps) {
       if (s.kind !== 'opponent' || !s.abilityEffect) continue;
-      for (const a of s.actions) expect(['moveCard', 'arrange', 'flip', 'soulFromDeck', 'setNote', 'equip'], s.id).toContain(a.type);
+      for (const a of s.actions) expect(['moveCard', 'flip', 'soulFromDeck', 'setNote', 'equip'], s.id).toContain(a.type);
     }
   });
 
@@ -883,33 +883,17 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     for (const id of ['t2-keepers-held', 't3-upkeep-triggers', 't5-rescue-last']) expect(hopped, id).toContain(id);
   });
 
-  // The attack steps say what to do next, and point where the attacker goes
-  // (Tim, 12/09: pointed at their souls, BaboonyTim sat at the top of the
-  // table). A soul at stake is in the preview. Pointed at the whole battle
-  // zone he still sat at the top, so the line is said at the zone itself.
-  it('ask for an attacker in the same words every turn, pointing at the battle zone and said there', () => {
+  // The attack steps say what to do next, and point where the attacker goes.
+  // A soul at stake is in the preview.
+  it('ask for an attacker in the same words every turn, pointing at the battle zone', () => {
     for (const id of ['t1-attack', 't3-attack', 't5-attack']) {
       const attack = doStep(id);
       expect(attack.bubble.text, id).toBe('Put one of your Heroes into battle to attack.');
       expect(attack.notThatOne[0], id).toBe('Put one of your Heroes into battle to attack.');
       expect(attack.bubble.pointAt, id).toEqual({ kind: 'zone', zone: 'battle', seat: LEARNER });
-      expect(attack.bubble.place, id).toBe('battle');
       expect(card(attack.bubble.preview!.name).type, id).toBe('Lost Soul');
       expect(attack.bubble.preview!.seat, id).toBe(OPPONENT);
     }
-  });
-
-  // Bubble.place is lesson 7's own: every other line, here and in lessons 1
-  // to 6, sits where it always has.
-  it('give a line its own place only at the attack steps, in no other lesson', () => {
-    const bubblesOf = (step: Step): Bubble[] =>
-      step.kind === 'say' ? step.bubbles
-        : step.kind === 'do' || step.kind === 'complete' ? [step.bubble]
-        : step.kind === 'opponent' && step.bubble ? [step.bubble]
-        : [];
-    const placed = LESSONS.flatMap(({ lesson: l }) =>
-      [...l.steps.flatMap((s) => bubblesOf(s).filter((b) => b.place).map(() => `${l.id}/${s.id}`)), ...(l.stopped.place ? [`${l.id}/stopped`] : [])]);
-    expect(placed).toEqual(['fortresses/t1-attack', 'fortresses/t3-attack', 'fortresses/t5-attack']);
   });
 
   it("read out a card's own words exactly", () => {
@@ -930,11 +914,11 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t1-reserve-pile')).toBe("See that pile? That's your Reserve: up to 10 cards you set aside before the game. Only a card's ability can take a card out of it.");
     expect(text('t1-reserve')).toBe('You can look through it any time. Have a look by clicking it.');
     // Tim's words (12/09), split across a line to read and the line that asks.
-    expect(text('t1-storehouse-intro')).toBe("Storehouse is a Fortress, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases.");
+    expect(text('t1-storehouse-intro')).toBe(`Storehouse is a Fortress ${LINE_ICONS.goodFortress.char}, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases.`);
     expect(text('t1-storehouse')).toBe('They stay in play and keep working, turn after turn. Play Storehouse to your territory.');
     expect(doStep('t1-storehouse').notThatOne[0]).toBe('Play Storehouse to your territory.');
     expect(text('t1-fortress')).toBe("A Fortress has no brigade, and it can be good or evil. This one's good. It searches your Reserve at the start of your Upkeep. We'll have to wait until your next Upkeep phase to use this effect.");
-    expect(text('t1-ark-intro')).toBe('The Ark of the Covenant is an Artifact, another new card type. Artifacts are played face down, in Preparation or Discard.');
+    expect(text('t1-ark-intro')).toBe(`The Ark of the Covenant is an Artifact ${LINE_ICONS.artifact.char}, another new card type. Artifacts can be played face down in Preparation or Discard.`);
     expect(text('t1-ark')).toBe('They do nothing until you turn them face up. Play the Ark to your territory.');
     expect(text('t1-ark-up')).toBe('Turn it face up to activate it. You can activate one Artifact a turn, in your Preparation phase.');
     expect(text('t1-draw')).toBe('Help for David says draw 1. Press the Draw button.');
@@ -947,11 +931,11 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t2-archelaus-off')).toBe("That sweet sweet protection ability isn't going to help you this battle! Moses' strength 10 beats Archelaus's toughness 10, and his strength 9 can't beat Moses' toughness 10.");
     expect(text('t1-hands')).toBe("Before you play anything, count the hands: they hold seven cards, and you hold five at most. That's called hand advantage, and right now it's theirs. Now read Help for David: If your opponent has hand advantage, draw 1. They do, so you'll draw.");
     expect(text('t2-ark')).toBe("Your Ark is still face up, and it prevents every character's ability in battle. Yours too.");
-    expect(text('t2-fortress')).toBe("They've got a Fortress too, and theirs is evil. Read it. They played it after the battle. A Fortress can go down in Preparation or in Discard.");
+    expect(text('t2-fortress')).toBe(`They just played an evil Fortress ${LINE_ICONS.evilFortress.char}. Let's take a look at it! They played it after the battle. A Fortress can go down in Preparation or in Discard.`);
     expect(text('t3-storehouse')).toBe("Storehouse's turn: at the start of your Upkeep, you search your Reserve for a good card. Look at their Outpost first. It can bring a Philistine out of their Reserve in the middle of a battle. You can't see their Reserve. So take something that can remove a character.");
     // Tim's words (12/09), in place of a line about the hands catching up.
     expect(text('t3-upkeep-triggers')).toBe('Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!');
-    expect(text('t3-fleece')).toBe('Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down by your Ark.');
+    expect(text('t3-fleece')).toBe('Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down under your Ark.');
     expect(text('t3-why')).toBe("Philistine Governors, a 2 / 4, can't stop your Hero. Why would they block with that?");
     expect(text('t3-initiative')).toBe("You're winning, so they have initiative. That's what their Outpost was waiting for.");
     expect(text('t3-outpost')).toBe('They discarded the Outpost, and Goliath came out of their Reserve.');
@@ -1016,7 +1000,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(own('t3-to-battle', 'Ark of the Covenant')).toBe(KEEP_ARK_3);
     // While the Fleece is still to go down, the Ark's line says where it goes
     // (Tim, 12/09, clicked the Ark there and was told only to keep it up).
-    expect(own('t3-fleece', 'Ark of the Covenant')).toBe('Leave your Ark alone. Put Wool Fleece in your territory, and it lands face down beside it.');
+    expect(own('t3-fleece', 'Ark of the Covenant')).toBe('Leave your Ark alone. Put Wool Fleece in your territory, and it lands face down under it.');
     expect(own('t3-to-battle', 'Wool Fleece')).toBe("Turn the Fleece up and your Ark goes face down, so whoever comes out of their Reserve isn't prevented. Keep the Ark up.");
     expect(text('t3-storehouse')).toContain('It can bring a Philistine out of their Reserve');
     expect(ids.indexOf('t3-storehouse')).toBeLessThan(ids.indexOf('t3-fleece'));

@@ -253,6 +253,7 @@ const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef
 const CROSS = LINE_ICONS.hero.char;
 const GOOD_ENH = LINE_ICONS.goodEnhancement.char;
 const EVIL_ENH = LINE_ICONS.evilEnhancement.char;
+const LAMB = LINE_ICONS.goodDominant.char;
 const WEAPON = LINE_ICONS.weapon.char;
 const WARRIOR = LINE_ICONS.warrior.char;
 
@@ -301,57 +302,9 @@ const theirSecondSoul = theirs(LOST_SOUL_LOST_BOY);
 const theirThirdSoul = theirs(LOST_SOUL_PRISONER);
 const theirFourthSoul = theirs(LOST_SOUL_CAPTIVE);
 
-// Where the opponent sets its characters down, in its own coordinates, the
-// same way the first lesson does. Its Heroes go side by side with a small
-// gap, the way a player lays out a row. Its Evil Characters wait in a row of
-// their own behind the Heroes, nearer its hand (the site owner's review,
-// 2026-11-27).
-//
-// The Evil Characters' row starts to the side of the Heroes' row, not behind
-// it. With a battle open a desktop's territory is less than two cards tall,
-// and a phone's is one card tall at any time, so there the two rows close up
-// and a card straight behind another would be covered by it. The Heroes' row
-// grows the other way: a character home from a battle it entered from the
-// hand lands 0.09 beyond the last Hero (x 0.59), where the Giant stands for a
-// moment before the script slides him to his own row.
-//
-// The two Heroes take the first lesson's second and third places, which
-// leaves room for two Evil Characters beside them without the second coming
-// under the "Opponent's territory" label in the zone's corner (a card at
-// x 0.18 did, seen at 1440x900).
-const THEIR_HERO_ROW = [
-  { x: 0.42, y: 0.3 },
-  { x: 0.5, y: 0.3 },
-];
-const THEIR_EVIL_ROW = [
-  { x: 0.33, y: 0.63 },
-  { x: 0.24, y: 0.63 },
-];
-// Where the opponent sets its Dominant down for the moment it is in play: in
-// line with its Heroes, on the far side of them from its Evil Characters.
+// Where the opponent sets its Dominant down for the moment it is in play. The
+// table lays every other card out by itself (runner/territoryTidy.ts).
 const THEIR_DOMINANT_SPOT = { x: 0.6, y: 0.3 };
-
-// The learner's territory is kept in two rows, the way the first lesson keeps
-// it: Heroes along the top (where a card back from battle lands) and Evil
-// Characters in a row of their own under them. A character that went into
-// battle from the hand comes home to a spot the table picks (beside the last
-// card of the top-most row), so the script slides each to its place once its
-// battle is over; where the table's spot is already the right one, that does
-// nothing.
-//
-// The blockers' row starts to the right of the Heroes' row, not under it: a
-// phone's territory is only one card tall, so there the two rows are one line
-// (seen at 844x390), and a blocker straight under a Hero would be hidden by
-// him. Six cards a card's width apart fit across a phone.
-const HERO_ROW = [
-  { x: 0.03, y: 0.05 },
-  { x: 0.12, y: 0.05 },
-  { x: 0.21, y: 0.05 },
-];
-const EVIL_ROW = [
-  { x: 0.33, y: 0.45 },
-  { x: 0.42, y: 0.45 },
-];
 
 // The banner lines for the places the numbers alone would say the wrong
 // thing, or nothing of use: the opponent passed, the learner is carrying out
@@ -490,9 +443,6 @@ export const bandAndNegateLesson: Lesson = {
       actions: [
         { type: 'discard', card: goliath },
         { type: 'chooseSoul', soul: theirFirstSoul },
-        // Home from battle, the two Heroes go side by side in their row.
-        { type: 'arrange', card: deborah, at: HERO_ROW[0] },
-        { type: 'arrange', card: samson, at: HERO_ROW[1] },
       ],
     },
     {
@@ -511,8 +461,8 @@ export const bandAndNegateLesson: Lesson = {
       phase: 'preparation',
       bubble: tim('happy', "Your opponent's turn. They draw three cards and put two Heroes in their territory."),
       actions: [
-        { type: 'playToTerritory', card: joab, at: THEIR_HERO_ROW[0] },
-        { type: 'playToTerritory', card: hushai, at: THEIR_HERO_ROW[1] },
+        { type: 'playToTerritory', card: joab },
+        { type: 'playToTerritory', card: hushai },
       ],
       waitForNext: 'after',
     },
@@ -569,9 +519,6 @@ export const bandAndNegateLesson: Lesson = {
       actions: [
         { type: 'discard', card: abishai },
         { type: 'concedeBattle', as: 'attacker' },
-        // Back from battle, the two blockers go to their own row, under the Heroes.
-        { type: 'arrange', card: egyptianArcher, at: EVIL_ROW[0] },
-        { type: 'arrange', card: egyptianCharioteers, at: EVIL_ROW[1] },
       ],
     },
     {
@@ -692,15 +639,13 @@ export const bandAndNegateLesson: Lesson = {
     },
     {
       // A note stays on a card that goes home to its territory, so the script
-      // takes the stamp off Deborah now the battle is over. The Giant came
-      // from their hand; he goes to their Evil Characters' row.
+      // takes the stamp off Deborah now the battle is over.
       id: 'after-stalemate',
       kind: 'opponent',
       abilityEffect: true,
       bubble: tim('happy', 'A stalemate rescues no one and discards no one. Without Strength, Deborah would have been discarded.', atCard(deborah)),
       actions: [
         { type: 'setNote', card: deborah, text: '' },
-        { type: 'arrange', card: giant, at: THEIR_EVIL_ROW[0] },
       ],
     },
     {
@@ -784,7 +729,7 @@ export const bandAndNegateLesson: Lesson = {
       // before the Horsemen go.
       id: 'opp-plays-dominant',
       kind: 'opponent',
-      bubble: tim('surprised', 'They play Angel of the Lord! It is a Dominant, and under its picture it says: Discard an Evil Character.', undefined, angel),
+      bubble: tim('surprised', `They play Angel of the Lord! It is a Dominant ${LAMB}, and under its picture it says: Discard an Evil Character.`, undefined, angel),
       actions: [{ type: 'playToTerritory', card: angel, at: THEIR_DOMINANT_SPOT }],
       waitForNext: 'after',
     },
@@ -1041,10 +986,7 @@ export const bandAndNegateLesson: Lesson = {
       // The site owner's words (2026-11-28), over this line and the next.
       bubble: tim('happy', 'Your opponent puts Philistine Governors in their territory and makes no rescue attempt for the turn. Their hand must be really weak!', atCard(governors)),
       actions: [
-        // Beside the Giant, in their Evil Characters' row.
-        { type: 'playToTerritory', card: governors, at: THEIR_EVIL_ROW[1] },
-        // Gideon takes his place in the Heroes' row.
-        { type: 'arrange', card: gideon, at: HERO_ROW[2] },
+        { type: 'playToTerritory', card: governors },
       ],
       waitForNext: 'after',
     },

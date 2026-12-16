@@ -38,14 +38,16 @@ import {
   gateAllowsSoul,
   gateAllowsMove,
   gateAllowsPickup,
+  gateAskedCards,
   gateMenuItems,
   type LessonDenied,
   type LessonGate,
   type LessonSeat,
 } from '../lesson/lessonGate';
+import { lessonPaintOrder } from '../lesson/lessonPaintOrder';
 import { shouldAutoCloseSearch } from '../lesson/searchClose';
 import { useGatedGameState } from '../lesson/useGatedGameState';
-import type { LessonCanvasHandle, LessonRect } from '../lesson/lessonCanvasHandle';
+import type { LessonCanvasHandle, LessonRect, TerritoryLayout } from '../lesson/lessonCanvasHandle';
 import { DeckShuffleEffect, DeckStackUnderlay } from '../../shared/components/DeckStack';
 import { fitDeckStackCardHeight, layoutDeckStack } from '../../shared/layout/deckStack';
 import { useSelectionState, type CardBound } from '../../goldfish/hooks/useSelectionState';
@@ -720,6 +722,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     () => (lessonGate ? new Set(lessonGate.moves.map((m) => m.cardId)) : null),
     [lessonGate],
   );
+  const lessonAsked = useMemo(() => (lessonGate ? gateAskedCards(lessonGate) : null), [lessonGate]);
   const lessonBattleBanner = lessonGate?.battleBanner ?? '';
   const lessonMySeat: LessonSeat = playerGameState.myPlayer?.seat === 1n ? 1 : 0;
   /** The seat behind a zone hit's owner ('shared' has none). */
@@ -6124,6 +6127,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       else { resetCamera(); setActiveJumpId('fit'); }
     },
   };
+  /** Set further down (layOutTerritory). */
+  const layOutTerritoryRef = useRef<(owner: 'my' | 'opponent', dominants: boolean) => TerritoryLayout | null>(() => null);
   const lessonLayoutListenersRef = useRef(new Set<() => void>());
   const lessonLayoutFrameRef = useRef<number | null>(null);
   const notifyLessonLayout = useCallback(() => {
@@ -6210,6 +6215,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         return { x: origin.x + r.x + (r.width - width) / 2, y: origin.y + r.y, width, height: r.height };
       },
       getBattleCardRelWidth: () => lessonGeometryRef.current.battleCardRelW,
+      getTerritoryLayout: (seat) =>
+        layOutTerritoryRef.current(seat === lessonGeometryRef.current.mySeat ? 'my' : 'opponent', false),
       showWholeBoard: () => lessonGeometryRef.current.showWholeBoard(),
       subscribe: (listener) => {
         lessonLayoutListenersRef.current.add(listener);
@@ -7099,14 +7106,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // their host's spot, never their own. While the battle band squeezes
   // Territory, the layout uses the idle height at full card size, so
   // fitTerritoryCard shrinks it the same way it shrinks any spread placed
-  // before the band opened.
-  const handleOrganizeTerritory = useCallback((owner: 'my' | 'opponent') => {
+  // before the band opened. A lesson has no button: it asks for the same layout
+  // through getTerritoryLayout, without the Dominants.
+  const layOutTerritory = useCallback((owner: 'my' | 'opponent', dominants: boolean): TerritoryLayout | null => {
     const squeezed = (owner === 'my' ? myZones : opponentZones)['territory'];
     const zone = squeezed && idleTerritoryHeights
       ? { ...squeezed, height: idleTerritoryHeights[owner] }
       : squeezed;
-    const territory = (owner === 'my' ? myCards : opponentCards)['territory'] ?? [];
-    if (!zone || territory.length === 0) return;
+    const territory = ((owner === 'my' ? myCards : opponentCards)['territory'] ?? [])
+      .filter((c) => dominants || !c.cardType.toLowerCase().includes('dominant'));
+    if (!zone || territory.length === 0) return null;
     const { hosts, attached } = groupAttached(territory, ROW_LINK);
     const inputs = hosts.map((c) => ({
       id: String(c.id),
@@ -7129,12 +7138,17 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       const db = toDbPos(positions[id].x, positions[id].y, zone, 'my', { cardWidth, cardHeight });
       dbPositions[id] = { posX: String(db.x), posY: String(db.y) };
     }
-    if (owner === 'my') {
-      gameState.moveCardsBatch(JSON.stringify(orderedIds), 'territory', JSON.stringify(dbPositions), '');
-    } else {
-      gameState.organizeOpponentTerritory(JSON.stringify(orderedIds), JSON.stringify(dbPositions));
-    }
-  }, [myZones, opponentZones, myCards, opponentCards, idleTerritoryHeights, cardWidth, cardHeight, gameState]);
+    return { orderedIds, positions: dbPositions };
+  }, [myZones, opponentZones, myCards, opponentCards, idleTerritoryHeights, cardWidth, cardHeight]);
+  layOutTerritoryRef.current = layOutTerritory;
+  const handleOrganizeTerritory = useCallback((owner: 'my' | 'opponent') => {
+    const layout = layOutTerritory(owner, true);
+    if (!layout) return;
+    const ids = JSON.stringify(layout.orderedIds);
+    const positions = JSON.stringify(layout.positions);
+    if (owner === 'my') gameState.moveCardsBatch(ids, 'territory', positions, '');
+    else gameState.organizeOpponentTerritory(ids, positions);
+  }, [layOutTerritory, gameState]);
 
   // Opponent accessory offsets are mirror-flipped (opponent zones render
   // rotated 180° from the local player's perspective). Seams aren't tracked
@@ -8934,10 +8948,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             const cards = myCards[zoneKey];
             if (!cards || cards.length === 0) return null;
             const zone = myZones[zoneKey];
-            // In a lesson, the card the step asks for is drawn last, so a card
-            // the learner set down over it can never hide it or take its taps.
-            const lessonOnTop = (c: CardInstance) => (lessonPickable?.has(String(c.id)) ? 1 : 0);
-            const sorted = [...cards].sort((a, b) => lessonOnTop(a) - lessonOnTop(b) || Number(a.zoneIndex) - Number(b.zoneIndex));
+            const sorted = lessonAsked ? lessonPaintOrder(cards, lessonAsked) : byZoneIndex(cards);
             const { hosts: unequipped, attached } = groupAttached(sorted, ROW_LINK);
             const renderCard = (card: CardInstance, overridePos?: { x: number; y: number }) => {
               const gameCard = adaptCard(card, 'player1');
@@ -11016,7 +11027,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       )}
 
       {/* Territory "Organize" button — bottom-right corner of my Territory.
-          Not for spectators, not in a lesson (its script places the cards). */}
+          Not for spectators, not in a lesson (it lays both out by itself). */}
       {!isSpectator && !isLesson && !lessonGate && gameStatus === 'playing' &&
         (myCards['territory']?.length ?? 0) > 0 && myZones['territory'] && (() => {
         const zone = myZones['territory'];

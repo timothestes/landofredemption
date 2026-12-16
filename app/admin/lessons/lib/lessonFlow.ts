@@ -9,6 +9,7 @@ import { lessonLineCounts } from '@/app/learn/lessons/lineEdits';
 import type {
   AllowedMenuItem,
   Bubble,
+  CardPart,
   CardRef,
   Expectation,
   Lesson,
@@ -114,6 +115,16 @@ const CONTROLS: Record<LessonControl, string> = {
   'toolbar-expand': "the toolbar's open button",
 };
 
+/** What a close-up of a card lights, said of "your Tola". */
+const CARD_PARTS: Record<CardPart, string> = {
+  whole: 'all',
+  icon: 'the icon',
+  numbers: 'the numbers',
+  brigade: 'the corner box',
+  ability: 'the special ability',
+  verse: 'the Bible verse',
+};
+
 const MENU_ITEMS: Record<AllowedMenuItem['item'], string> = {
   'bottom-of-deck': 'Bottom of Deck',
   negated: 'Negated',
@@ -149,6 +160,8 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
         return 'the initiative banner';
       case 'windowCard':
         return `${card(t.card)}, in the window`;
+      case 'cardPart':
+        return `${CARD_PARTS[t.part]} of ${card(t.card)}, close up`;
     }
   };
 
@@ -253,8 +266,6 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
         return `plays ${card(a.card)} on ${card(a.on)}`;
       case 'discard':
         return `discards ${card(a.card)}`;
-      case 'arrange':
-        return null; // Tidying the table: nothing a reader needs.
       case 'moveCard':
         return `moves ${card(a.card)} to ${zone(a.to.zone, a.to.seat)}`;
       case 'setNote':
@@ -297,7 +308,7 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
 
   const said = (b: Bubble, label: string): FlowLine => {
     // The preview shows `preview`, or else the card the line points at.
-    const shown = b.preview ?? (b.pointAt?.kind === 'card' ? b.pointAt.card : undefined);
+    const shown = b.preview ?? (b.pointAt?.kind === 'card' || b.pointAt?.kind === 'cardPart' ? b.pointAt.card : undefined);
     return {
       text: b.text,
       label,

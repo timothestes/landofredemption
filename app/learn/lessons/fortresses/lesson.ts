@@ -23,7 +23,7 @@
 //                the block: a stalemate. Archelaus, or no block, costs a
 //                soul. After the battle they play Philistine Outpost.    1 / 0-1
 //   3  learner   Upkeep: Storehouse takes David's Staff or Five Smooth Stones
-//                from the Reserve. Wool Fleece goes down beside the Ark.
+//                from the Reserve. Wool Fleece goes down under the Ark.
 //                Philistine Governors (2 / 4) block and lose, which gives
 //                them the initiative: the Outpost brings Goliath out of
 //                their Reserve. The Staff bounces him (and goes back to the
@@ -213,6 +213,9 @@ const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef
 // The shield under the corner box, drawn in the line as lesson 2 draws it.
 const WEAPON = LINE_ICONS.weapon.char;
 const WARRIOR = LINE_ICONS.warrior.char;
+const FORTRESS = LINE_ICONS.goodFortress.char;
+const EVIL_FORTRESS = LINE_ICONS.evilFortress.char;
+const ARTIFACT = LINE_ICONS.artifact.char;
 
 const myHand = { zone: 'hand', seat: LEARNER } as const;
 const myTerritory = { zone: 'territory', seat: LEARNER } as const;
@@ -276,47 +279,6 @@ const down = (...characters: CardRef[]) => characters.map((card) => ({ card, fro
 const played = (card: CardRef) => ({ card, from: myHand, to: myBattleSide });
 /** A card Storehouse's search takes: out of the Reserve, into the hand. */
 const taken = (card: CardRef) => ({ card, from: myReserve, to: myHand });
-
-// Where each side keeps its cards: Heroes in a row along the top of a
-// territory, Evil Characters in a row below and to the side, and the
-// Fortress and the Artifacts beside them (a phone's territory is one card
-// tall, so there the rows are one line and only the spacing matters).
-const HERO_ROW = [
-  { x: 0.03, y: 0.05 },
-  { x: 0.12, y: 0.05 },
-  { x: 0.21, y: 0.05 },
-];
-const EVIL_ROW = [
-  { x: 0.33, y: 0.45 },
-  { x: 0.42, y: 0.45 },
-];
-const MY_FORTRESS = { x: 0.54, y: 0.45 };
-const MY_ARK = { x: 0.63, y: 0.45 };
-const MY_FLEECE = { x: 0.72, y: 0.45 };
-/**
- * The learner's characters, slid into their rows. For the start of the
- * opponent's turn, after an End Turn step that let the learner put them down
- * wherever they let go. A card still in the hand is left there.
- */
-const MY_ROWS = [
-  { type: 'arrange', card: joab, at: HERO_ROW[0] },
-  { type: 'arrange', card: asahel, at: HERO_ROW[1] },
-  { type: 'arrange', card: hushai, at: HERO_ROW[2] },
-  { type: 'arrange', card: keepers, at: EVIL_ROW[0] },
-  { type: 'arrange', card: archelaus, at: EVIL_ROW[1] },
-] as const;
-const THEIR_HERO_ROW = [
-  { x: 0.42, y: 0.3 },
-  { x: 0.51, y: 0.3 },
-  { x: 0.6, y: 0.3 },
-  { x: 0.69, y: 0.3 },
-];
-// Their Outpost and their Altar share a place: the Outpost is discarded on
-// turn 3, before the Altar goes down on turn 4. Left of 0.24 a card of theirs
-// sits under the "Opponent's territory" label (to x 0.2 at 1440x900, 0.23 on
-// an 844x390 phone).
-const THEIR_FORTRESS = { x: 0.24, y: 0.63 };
-const THEIR_ARTIFACT = { x: 0.24, y: 0.63 };
 
 // The table works the banner over a battle out from the numbers alone. It
 // knows nothing of a pass, of Special Initiative, or of an ability being
@@ -390,8 +352,7 @@ const ATTACK = 'Put one of your Heroes into battle to attack.';
 // their Land of Bondage, Tim sat at the top of the table while the learner
 // worked at the bottom (Tim, 12/09: "why is baboony all the way up here?").
 const atBattle = atZone('battle', LEARNER);
-/** The attack line, said at the battle zone itself (Bubble.place). */
-const attackLine = (soul: CardRef): Bubble => ({ ...tim('question', ATTACK, atBattle, soul), place: 'battle' });
+const attackLine = (soul: CardRef): Bubble => tim('question', ATTACK, atBattle, soul);
 const ATTACK_NOT = [ATTACK, "There's a soul to rescue first. Pick a Hero and put him into battle."];
 // A phase move while Storehouse's search waits, ahead or back.
 const SEARCH_FIRST = "Storehouse's search comes first. Open your Reserve and take a card to your hand.";
@@ -408,8 +369,6 @@ function mosesBlocked(turn: 't2' | 't4', within?: Step['route']): Step[] {
   const branch = `${turn}-block`;
   const on = (id: string) => ({ branch, id });
   const notNow = [{ card: keepers, line: SECOND_BLOCKER }, KEEP_SON];
-  // Moses goes home to his place in their row, whichever way the battle went.
-  const mosesHome = { type: 'arrange', card: moses, at: THEIR_HERO_ROW[1] } as const;
   // Turn 4's Moses comes only after he got through on turn 2, where this
   // line was said, so turn 4 says it as a second time.
   const couldHaveBlocked = turn === 't2'
@@ -494,8 +453,6 @@ function mosesBlocked(turn: 't2' | 't4', within?: Step['route']): Step[] {
         // The pass is closed, so a later Your init counts anew.
         { type: 'takePassedInitiative' },
         { type: 'concedeBattle', as: 'attacker' },
-        mosesHome,
-        { type: 'arrange', card: keepers, at: EVIL_ROW[0] },
       ],
     },
     // Herod Archelaus: in lesson 6 he was the block against a lone Moses.
@@ -558,7 +515,7 @@ function mosesBlocked(turn: 't2' | 't4', within?: Step['route']): Step[] {
       route: on('archelaus'),
       abilityEffect: true,
       bubble: couldHaveBlocked,
-      actions: [mosesHome],
+      actions: [],
     },
     // No block: Battle Lost, and a soul given up.
     {
@@ -576,7 +533,7 @@ function mosesBlocked(turn: 't2' | 't4', within?: Step['route']): Step[] {
       route: on('none'),
       abilityEffect: true,
       bubble: couldHaveBlocked,
-      actions: [mosesHome],
+      actions: [],
     },
   ];
 }
@@ -832,7 +789,7 @@ export const fortressesLesson: Lesson = {
       // Fortress goes down in Preparation or Discard (REG p. 117-118, p. 102).
       id: 't1-storehouse-intro',
       kind: 'say',
-      bubbles: [tim('happy', "Storehouse is a Fortress, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases.", atCard(storehouse))],
+      bubbles: [tim('happy', `Storehouse is a Fortress ${FORTRESS}, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases.`, atCard(storehouse))],
     },
     {
       // Storehouse has to be down before the battle: the block's line names it.
@@ -861,7 +818,7 @@ export const fortressesLesson: Lesson = {
       // active only while face up (p. 92).
       id: 't1-ark-intro',
       kind: 'say',
-      bubbles: [tim('happy', 'The Ark of the Covenant is an Artifact, another new card type. Artifacts are played face down, in Preparation or Discard.', atCard(ark))],
+      bubbles: [tim('happy', `The Ark of the Covenant is an Artifact ${ARTIFACT}, another new card type. Artifacts can be played face down in Preparation or Discard.`, atCard(ark))],
     },
     {
       // An Artifact played from the hand lands face down.
@@ -1031,10 +988,6 @@ export const fortressesLesson: Lesson = {
       actions: [
         { type: 'discard', card: raiders },
         { type: 'chooseSoul', soul: lostBoy },
-        { type: 'arrange', card: joab, at: HERO_ROW[0] },
-        { type: 'arrange', card: asahel, at: HERO_ROW[1] },
-        { type: 'arrange', card: storehouse, at: MY_FORTRESS },
-        { type: 'arrange', card: ark, at: MY_ARK },
       ],
     },
     {
@@ -1054,9 +1007,7 @@ export const fortressesLesson: Lesson = {
       kind: 'opponent',
       phase: 'preparation',
       bubble: tim('happy', 'They draw three: a Lost Soul goes to their Land of Bondage, and a Hero to their territory.', atCard(shepherds)),
-      // MY_ROWS second: the step's phase is set before its first action, and
-      // an arrange with nothing to move is passed over.
-      actions: [{ type: 'playToTerritory', card: aaron, at: THEIR_HERO_ROW[0] }, ...MY_ROWS],
+      actions: [{ type: 'playToTerritory', card: aaron }],
       waitForNext: 'after',
     },
     {
@@ -1080,14 +1031,14 @@ export const fortressesLesson: Lesson = {
       kind: 'opponent',
       phase: 'discard',
       bubble: tim('surprised', 'They put Philistine Outpost in their territory.', atZone('territory', OPPONENT), outpost),
-      actions: [{ type: 'playToTerritory', card: outpost, at: THEIR_FORTRESS }],
+      actions: [{ type: 'playToTerritory', card: outpost }],
       waitForNext: 'after',
     },
     {
       id: 't2-fortress',
       kind: 'say',
       bubbles: [
-        tim('happy', "They've got a Fortress too, and theirs is evil. Read it.", atCard(outpost)),
+        tim('happy', `They just played an evil Fortress ${EVIL_FORTRESS}. Let's take a look at it!`, atCard(outpost)),
         tim('happy', 'They played it after the battle. A Fortress can go down in Preparation or in Discard.', atCard(outpost)),
       ],
     },
@@ -1175,15 +1126,15 @@ export const fortressesLesson: Lesson = {
       // The line says where the card goes and that it lands face down by
       // itself: told to "put it face down by your Ark", Tim (12/09) went for
       // the Ark, and its line there was about turning it over.
-      bubble: tim('question', 'Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down by your Ark.', atCard(fleece)),
+      bubble: tim('question', 'Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down under your Ark.', atCard(fleece)),
       allow: { moves: [{ card: fleece, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: fleece, zone: 'territory', seat: LEARNER }],
       phaseRefusal: 'Stay in Preparation for now: put Wool Fleece in your territory first.',
       notThatOne: [
-        'Put Wool Fleece in your territory, face down by your Ark.',
+        'Put Wool Fleece in your territory, face down under your Ark.',
         'Wool Fleece is in your hand. Put it in your territory, where it lands face down.',
       ],
-      notThisCard: [{ card: ark, line: 'Leave your Ark alone. Put Wool Fleece in your territory, and it lands face down beside it.', preview: fleece }],
+      notThisCard: [{ card: ark, line: 'Leave your Ark alone. Put Wool Fleece in your territory, and it lands face down under it.', preview: fleece }],
     },
     {
       // Heroes down or kept in hand, the learner's call. Turning the Fleece
@@ -1305,8 +1256,6 @@ export const fortressesLesson: Lesson = {
       actions: [
         { type: 'discard', card: governors },
         { type: 'chooseSoul', soul: shepherds },
-        ...MY_ROWS,
-        { type: 'arrange', card: fleece, at: MY_FLEECE },
       ],
     },
     {
@@ -1349,13 +1298,10 @@ export const fortressesLesson: Lesson = {
       kind: 'opponent',
       phase: 'preparation',
       bubble: tim('happy', 'Their turn. They put two more Heroes in their territory, and one card face down.', atZone('territory', OPPONENT)),
-      // MY_ROWS after their own cards: the step's phase is set before its
-      // first action, and an arrange with nothing to move is passed over.
       actions: [
-        { type: 'playToTerritory', card: bezalel, at: THEIR_HERO_ROW[2] },
-        { type: 'playToTerritory', card: miriam, at: THEIR_HERO_ROW[3] },
-        { type: 'playToTerritory', card: altar, at: THEIR_ARTIFACT },
-        ...MY_ROWS,
+        { type: 'playToTerritory', card: bezalel },
+        { type: 'playToTerritory', card: miriam },
+        { type: 'playToTerritory', card: altar },
       ],
       waitForNext: 'after',
     },
@@ -1692,7 +1638,6 @@ export const fortressesLesson: Lesson = {
       bubble: tim('happy', 'They give up a Lost Soul. Three rescued, two to go!', atZone('land-of-redemption', LEARNER)),
       actions: [
         { type: 'chooseSoul', soul: widow },
-        ...MY_ROWS,
       ],
     },
     {

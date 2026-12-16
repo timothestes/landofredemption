@@ -234,8 +234,8 @@ describe('Lost Souls lesson: the whole script', () => {
       onOutput: (o) => {
         if (o.next.kind !== 'repair') untidy.push(...battleLayoutProblems(model).map((p) => `${o.stepId}: ${p}`));
         if (o.next.kind === 'wait' || o.next.kind === 'linger') {
-          untidy.push(...territoryRowProblems(model, LEARNER, { hero: 0.05, evil: 0.45 }).map((p) => `${o.stepId}: ${p}`));
-          untidy.push(...territoryRowProblems(model, OPPONENT, { hero: 0.3, evil: 0.63 }).map((p) => `${o.stepId}: ${p}`));
+          untidy.push(...territoryRowProblems(model, LEARNER).map((p) => `${o.stepId}: ${p}`));
+          untidy.push(...territoryRowProblems(model, OPPONENT).map((p) => `${o.stepId}: ${p}`));
         }
       },
     });

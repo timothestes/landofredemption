@@ -93,16 +93,13 @@ describe('first-battle lesson: the whole script', () => {
           expect(namesIn(model, 'hand', OPPONENT)).toContain('Abishai');
         }
         if (o.stepId === 'opp-attacks-2') {
-          // The opponent's Evil Character is in a row of its own: behind its
-          // Heroes, and to the side of every one of them, so none is covered.
+          // The opponent's Evil Character is in a row of its own, behind its Heroes.
           const theirs = model.cards().filter((c) => c.ownerSeat === OPPONENT && c.zone === 'territory');
           const governors = theirs.find((c) => c.def.name === 'Philistine Governors')!;
           const heroes = theirs.filter((c) => c.def.type === 'Hero');
           expect(heroes.map((c) => c.def.name).sort()).toEqual(['Hushai', 'Joab']);
           for (const hero of heroes) {
             expect(Number(governors.posY) - Number(hero.posY), hero.def.name).toBeGreaterThan(0.25);
-            // A card is about 0.066 of the territory's width on a desktop.
-            expect(Math.abs(Number(governors.posX) - Number(hero.posX)), hero.def.name).toBeGreaterThan(0.07);
           }
         }
         if (o.stepId === 'turn-3') {
@@ -257,8 +254,8 @@ describe('first-battle lesson: the whole script', () => {
         // From the step that says how players keep their territory, the
         // table agrees with it whenever nothing is on its way somewhere.
         if (seen.has('blocked') && (o.next.kind === 'wait' || o.next.kind === 'linger')) {
-          untidy.push(...territoryRowProblems(model, LEARNER, { hero: 0.05, evil: 0.45 }).map((p) => `${o.stepId}: ${p}`));
-          untidy.push(...territoryRowProblems(model, OPPONENT, { hero: 0.3, evil: 0.63 }).map((p) => `${o.stepId}: ${p}`));
+          untidy.push(...territoryRowProblems(model, LEARNER).map((p) => `${o.stepId}: ${p}`));
+          untidy.push(...territoryRowProblems(model, OPPONENT).map((p) => `${o.stepId}: ${p}`));
         }
         if (seen.has(o.stepId)) return;
         seen.add(o.stepId);

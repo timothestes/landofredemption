@@ -309,27 +309,6 @@ const theirSecondSoul = theirs(LOST_SOUL_LOST_BOY);
 const theirThirdSoul = theirs(LOST_SOUL_CAPTIVE);
 const theirFourthSoul = theirs(LOST_SOUL_SHEPHERDS);
 
-// Where each side keeps its characters, as in the second lesson: Heroes in a
-// row along the top of a territory, Evil Characters in a row below and to the
-// side (a phone's territory is one card tall, so there the rows are one line).
-const THEIR_HERO_ROW = [
-  { x: 0.42, y: 0.3 },
-  { x: 0.5, y: 0.3 },
-];
-const THEIR_EVIL_ROW = [
-  { x: 0.33, y: 0.63 },
-  { x: 0.24, y: 0.63 },
-];
-const HERO_ROW = [
-  { x: 0.03, y: 0.05 },
-  { x: 0.12, y: 0.05 },
-  { x: 0.21, y: 0.05 },
-];
-const EVIL_ROW = [
-  { x: 0.33, y: 0.45 },
-  { x: 0.42, y: 0.45 },
-];
-
 // The banner lines for the places the numbers alone would say the wrong
 // thing. About 30 characters fit between the cards on a phone.
 const THEIR_ONE_CHANCE = 'Special Initiative: Opponent';
@@ -480,7 +459,6 @@ export const interruptAndPreventLesson: Lesson = {
       actions: [
         { type: 'discard', card: goliath },
         { type: 'chooseSoul', soul: theirFirstSoul },
-        { type: 'arrange', card: samson, at: HERO_ROW[0] },
       ],
     },
     {
@@ -618,7 +596,6 @@ export const interruptAndPreventLesson: Lesson = {
       bubble: tim('happy', "Benaiah is gone, so the battle is over. Jashobeam's Spear and Make Bricks are discarded with it.", undefined, spear),
       actions: [
         { type: 'concedeBattle', as: 'attacker' },
-        { type: 'arrange', card: tallEgyptian, at: EVIL_ROW[0] },
       ],
     },
     {
@@ -801,7 +778,6 @@ export const interruptAndPreventLesson: Lesson = {
       bubble: tim('happy', 'Your opponent gives up another Lost Soul. Two rescued, two to go!', atZone('land-of-redemption', LEARNER)),
       actions: [
         { type: 'chooseSoul', soul: theirSecondSoul },
-        { type: 'arrange', card: gideon, at: HERO_ROW[1] },
       ],
     },
     {
@@ -1002,7 +978,6 @@ export const interruptAndPreventLesson: Lesson = {
       bubble: tim('happy', 'Asahel is gone, so the battle is over. Taskmaster is not a warrior, so both weapons are discarded after battle.', undefined, taskmaster),
       actions: [
         { type: 'concedeBattle', as: 'attacker' },
-        { type: 'arrange', card: taskmaster, at: EVIL_ROW[1] },
       ],
     },
     {
@@ -1111,7 +1086,7 @@ export const interruptAndPreventLesson: Lesson = {
       kind: 'opponent',
       abilityEffect: true,
       bubble: tim('happy', 'Servants of Achish go home, and Displeased Philistines is discarded.', undefined, servants),
-      actions: [{ type: 'arrange', card: servants, at: THEIR_EVIL_ROW[0] }],
+      actions: [],
     },
     {
       id: 'end-turn-5',
@@ -1130,8 +1105,8 @@ export const interruptAndPreventLesson: Lesson = {
       // Previews David: the line shows as he lands, with the Shields still in their hand.
       bubble: tim('happy', 'Your opponent draws three cards. David and Philistine Raiders go in their territory, and David gets Shields of Gold.', undefined, david),
       actions: [
-        { type: 'playToTerritory', card: david, at: THEIR_HERO_ROW[0] },
-        { type: 'playToTerritory', card: raiders, at: THEIR_EVIL_ROW[1] },
+        { type: 'playToTerritory', card: david },
+        { type: 'playToTerritory', card: raiders },
         // The table attaches a weapon from the hand straight to its warrior.
         { type: 'equip', weapon: shields, on: david },
       ],
@@ -1191,12 +1166,11 @@ export const interruptAndPreventLesson: Lesson = {
       notThatOne: ['Pick one of your Lost Souls to give up.', 'Any one of your Lost Souls will do. They are all worth the same.'],
     },
     {
-      // Jonathan came from their hand, so he goes to his place in their Heroes' row.
       id: 'opp-has-soul',
       kind: 'opponent',
       abilityEffect: true,
       bubble: tim('sad', 'Your opponent has a soul now, and their Heroes go home.', atZone('land-of-redemption', OPPONENT)),
-      actions: [{ type: 'arrange', card: jonathan, at: THEIR_HERO_ROW[1] }],
+      actions: [],
     },
     {
       id: 'opp-ends-6',
@@ -1253,7 +1227,6 @@ export const interruptAndPreventLesson: Lesson = {
       abilityEffect: true,
       bubble: tim('happy', 'Samson carries it now. Giving him a weapon does not use it: its ability happens when he enters battle.', atCards(samson, jawbone), jawbone),
       actions: [
-        { type: 'arrange', card: samson, at: HERO_ROW[0] },
         { type: 'equip', weapon: jawbone, on: samson },
       ],
     },

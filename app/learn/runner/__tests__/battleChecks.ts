@@ -102,34 +102,26 @@ export function battleLayoutProblems(model: TableModel): string[] {
   return problems;
 }
 
-/** Where the test learner sets a card down in a territory (playLesson.ts), as the table stores it. */
-const SET_DOWN_BY_HAND = ['0.3', '0.4'];
-
 /**
  * What in a seat's territory does not agree with the line "Most players keep
  * Heroes in a row along the top of their territory, and Evil Characters in a
- * row below", in words. `rows` is the height of each row in that seat's own
- * coordinates (the opponent's run the other way up the screen). No card may
- * be straight above another either: a phone's territory is one card tall, so
- * there the two rows are one line and the upper card would cover the lower.
- *
- * A card the learner has just set down themselves is left out, until the
- * script slides it into its row; so is a weapon attached to its warrior.
+ * row below", in words. Nothing is looked at while a battle is open: the
+ * territories are laid out once it has closed.
  */
-export function territoryRowProblems(model: TableModel, seat: Seat, rows: { hero: number; evil: number }): string[] {
-  const cards = model
-    .cards()
-    .filter((c) => c.zone === 'territory' && c.ownerSeat === seat && c.attachedTo === '')
-    .filter((c) => !(c.posX === SET_DOWN_BY_HAND[0] && c.posY === SET_DOWN_BY_HAND[1]));
-  const problems: string[] = [];
-  for (const c of cards) {
-    const y = parseFloat(c.posY);
-    if (c.def.type === 'Hero' && y !== rows.hero) problems.push(`${c.def.name} is not in the Heroes' row`);
-    if (c.def.type === 'Evil Character' && y !== rows.evil) problems.push(`${c.def.name} is not in the Evil Characters' row`);
-    const over = cards.find((o) => o !== c && Math.abs(parseFloat(o.posX) - parseFloat(c.posX)) < 0.08);
-    if (over) problems.push(`${c.def.name} is in line with ${over.def.name}`);
-  }
-  return problems;
+export function territoryRowProblems(model: TableModel, seat: Seat): string[] {
+  const { battleState, phase } = model.snapshot();
+  if (battleState !== '' || phase === 'battle') return [];
+  const row = (type: string) =>
+    model.cards()
+      .filter((c) => c.zone === 'territory' && c.ownerSeat === seat && c.attachedTo === '' && c.def.type === type)
+      .map((c) => ({ name: c.def.name, y: parseFloat(c.posY) }));
+  const heroes = row('Hero');
+  const evil = row('Evil Character');
+  return [
+    ...heroes.filter((c) => c.y !== heroes[0].y).map((c) => `${c.name} is not in the Heroes' row`),
+    ...evil.filter((c) => c.y !== evil[0].y).map((c) => `${c.name} is not in the Evil Characters' row`),
+    ...(heroes.length > 0 ? evil.filter((c) => c.y <= heroes[0].y).map((c) => `${c.name} is not below the Heroes`) : []),
+  ];
 }
 
 export interface BattleChecks {

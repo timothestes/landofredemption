@@ -27,6 +27,7 @@ import { freeBattleSlot } from './battleSlots';
 import { runOpponentAction, runRepairs, type LessonReducers } from './opponentDriver';
 import { lingerMs, thinkingPauseMs } from './opponentPacing';
 import { stepAt } from './stepOrder';
+import type { Tidier } from './territoryTidy';
 
 export { readingTimeMs } from './opponentPacing';
 
@@ -48,6 +49,9 @@ export interface LessonRunnerOptions {
   resumeFrom?: LessonProgress | null;
   /** Told the progress after every look at the table, for saving. */
   onProgress?: (progress: LessonProgress) => void;
+  /** Lays the Territories out when a card has landed in one (territoryTidy.ts).
+   *  Asked before the runner looks, which waits until it is done. */
+  tidy?: Tidier;
 }
 
 export interface LessonRunnerState {
@@ -172,6 +176,8 @@ export function useLessonRunner(
   const progressRef = useRef<LessonProgress>(resumedAt ?? startProgress());
   const onProgressRef = useRef(options.onProgress);
   onProgressRef.current = options.onProgress;
+  const tidyRef = useRef(options.tidy);
+  tidyRef.current = options.tidy;
   const tableRef = useRef(table);
   tableRef.current = table;
   const reducersRef = useRef(reducers);
@@ -202,6 +208,21 @@ export function useLessonRunner(
     const currentLesson = lessonRef.current;
     const currentTable = tableRef.current;
     if (!currentLesson || !currentTable || busyRef.current || pausedRef.current || !aliveRef.current) return;
+
+    // A card that has landed in a Territory finds its place first, so the next
+    // line is decided, and Tim sits down, on a table that has stopped moving.
+    const tidying = tidyRef.current?.(currentTable);
+    if (tidying) {
+      busyRef.current = true;
+      void tidying
+        .catch((e) => console.error('Lesson: a Territory could not be laid out', e))
+        .then(() => sleep(AFTER_CALL_MS))
+        .then(() => {
+          busyRef.current = false;
+          if (aliveRef.current) setTick((t) => t + 1);
+        });
+      return;
+    }
 
     const result = runLesson(currentLesson, progressRef.current, currentTable);
     progressRef.current = result.progress;

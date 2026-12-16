@@ -100,7 +100,7 @@ describe('a move made early: the card Tim has just ringed', () => {
     const second = await tapNext(model, first);
     expect(second.highlight).toEqual({ kind: 'battleBanner' });
     expect(second.gate).toEqual(NOTHING);
-    // "A card's brigade is the colour of the box …": Samson is ringed, but he
+    // "Brigade is the colour of the corner box …": Samson is ringed, but he
     // is not the card to move, so this must-read line still opens nothing.
     const brigade = await tapNext(model, second);
     expect(brigade.highlight).toMatchObject({ kind: 'card', card: samson });
@@ -143,7 +143,7 @@ describe('a move made early: the card Tim has just ringed', () => {
     expect(first.highlight).toMatchObject({ kind: 'card', card: charioteers });
     expect(first.gate).toEqual(intoBattle(model, charioteers));
     let out = first;
-    for (let i = 1; i < 4; i++) {
+    for (let i = 1; i < 3; i++) {
       out = await tapNext(model, out);
       expect(out.progress.bubbleIndex).toBe(i);
       expect(out.gate, `bubble ${i}`).toEqual(intoBattle(model, charioteers));

@@ -18,6 +18,7 @@ import {
 import { characterUnder, enhancementPlace, freeBattleSlot } from '../battleSlots';
 import { runOpponentAction, runRepairs, type LessonReducers } from '../opponentDriver';
 import type { ModelCard, TableModel } from '../tableModel';
+import { tidierOn, type Screen } from './tidyTable';
 
 /**
  * What the test learner does at a `do` step instead of the first thing the
@@ -31,6 +32,8 @@ export type LearnerChoice = { card: CardRef; to: ZoneRef } | { control: LessonCo
 export interface PlayOptions {
   /** The learner lets go of cards in battle roughly where they belong, not exactly (see `learnerActs`). */
   byHand?: boolean;
+  /** The screen the Territories are laid out for (a phone's is one card tall). Defaults to 'desktop'. */
+  screen?: Screen;
   /** Reducers for the script's own calls. Defaults to the model. */
   reducers?: LessonReducers;
   /** Sees every answer the runner gives, before it is acted on. */
@@ -180,6 +183,7 @@ export async function playLesson(
   options: PlayOptions = {},
 ): Promise<{ out: RunnerOutput; trace: RunnerOutput[] }> {
   const reducers = options.reducers ?? model;
+  const tidy = tidierOn(model, options.screen);
   const trace: RunnerOutput[] = [];
   const fumbled = new Set<string | null>();
   // The `choose` keys that fired: one that never does is reported at the end.
@@ -194,7 +198,15 @@ export async function playLesson(
     );
     if (granted) await model.completeRequest(granted.id, false);
 
-    const out = runLesson(lesson, progress, model.snapshot());
+    // As the glue does: the Territories are laid out before each look at the table.
+    let table = model.snapshot();
+    const tidying = tidy(table);
+    if (tidying) {
+      await tidying;
+      table = model.snapshot();
+    }
+
+    const out = runLesson(lesson, progress, table);
     progress = out.progress;
     trace.push(out);
     options.onOutput?.(out);

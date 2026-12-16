@@ -9,10 +9,12 @@ import BaboonyTim, { type TimMood } from './BaboonyTim';
 import { FRAME_SIZE, keepsQuestionFace } from './baboonyTimFrames';
 import { ART_SIZE, HEAD_ART } from './baboonyTimGaze';
 import { charsShownAt, planSpeech } from './baboonyTimMotion';
-import { isCompactViewport, placeTutorBubble, timGlide, type BubblePlacement, type Rect } from './tutorBubblePlacement';
+import { boxAtSeat, placeSeat, seatIn, type Seat, type SeatPlacement } from './timSeat';
+import { isCompactViewport, placeTutorBubble, timGlide, type BubblePlacement, type BubbleSide, type Rect } from './tutorBubblePlacement';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { useTimTease } from './useTimTease';
 import { useViewportSize } from './useViewportSize';
+import WaitingSpinner from './WaitingSpinner';
 
 /** Above the table, its toasts and banners (800); below its result modal (900) and dialogs (1000). */
 export const TUTOR_BUBBLE_Z = 850;
@@ -23,10 +25,6 @@ const TURN_BAR_PX = 48;
 /** The text on screen is brought up to date this often. How fast it appears is in planSpeech. */
 const TYPE_MS = 60;
 
-// The waiting dots brighten one after another, about once every 1.3 seconds,
-// as the "Opponent is thinking" note's do.
-const WAIT_CSS = '@keyframes lesson-wait-dot { 0%, 70%, 100% { opacity: 0.2; } 35% { opacity: 0.8; } }';
-
 /** How much of him shows while a card is held on the table. */
 const FADED_OPACITY = 0.3;
 
@@ -36,12 +34,8 @@ const WIDE_PX = 500;
 const NARROW_PX = 400;
 /** Further than this from what he points at, the wide box has "no room near". */
 const FAR_PX = 260;
-/**
- * On a phone, the widest box at a line's own place (Bubble.place): its line
- * goes onto two rows, beside a head as tall as they are, so the box fits
- * between the cards in the learner's territory and not only across them.
- */
-const PLACED_PHONE_PX = 300;
+
+const cornerOf = ({ left, top }: Rect) => ({ left, top });
 
 /** How far apart two boxes are. 0 when they touch or overlap. */
 function gapTo(a: Rect, b: Rect): number {
@@ -50,8 +44,28 @@ function gapTo(a: Rect, b: Rect): number {
   return Math.hypot(dx, dy);
 }
 
-/** How long he takes to glide to a new place above or below. The table's cards glide in 200 ms. */
+/** How long he takes to glide to a new place. The table's cards glide in 200 ms. */
 const GLIDE_MS = 250;
+/** A long way takes him longer, so that the eye can follow him: this much more for each pixel... */
+const GLIDE_MS_PER_PX = 0.4;
+/** ...and never more than this in all. */
+const GLIDE_MAX_MS = 450;
+
+/**
+ * The room a seat for a whole battle must have (see timSeat): the widths the
+ * box can be drawn at, each as tall as the longest line said in a battle makes
+ * it. On a desktop that is four rows of words at the full width and six at the
+ * narrow one, with a hint and the buttons under them; then without the hint;
+ * then, between a window and the hand, three rows and four. On a phone it is
+ * three rows.
+ */
+const SEAT_SHAPES = {
+  body: [{ width: WIDE_PX, heights: [198, 177, 150] }, { width: NARROW_PX, heights: [252, 231, 177] }],
+  head: [WIDE_PX, 475, 450, 425, NARROW_PX].map((width) => ({ width, heights: [79] })),
+};
+
+/** The row height, in ems, that gets a line of four rows into the strip under a phone's battle zone (speechText's is 1.4). */
+const CLOSE_ROWS = 1.25;
 
 // ---------------------------------------------------------------------------
 // Tim and his balloon. LessonComplete uses these too, so he talks the same
@@ -254,11 +268,14 @@ export function SpeechBalloon({
   side = 'left',
   compact,
   popKey,
+  hidden = false,
   children,
 }: {
   side?: SpeechSide;
   compact: boolean;
   popKey?: string;
+  /** Out of sight, with its room kept, so Tim does not move over. */
+  hidden?: boolean;
   children: ReactNode;
 }) {
   const variant = compact ? 'head' : 'body';
@@ -283,6 +300,7 @@ export function SpeechBalloon({
       ref={ref}
       style={{
         position: 'relative',
+        visibility: hidden ? 'hidden' : undefined,
         transformOrigin: side === 'left' ? '0 50%' : '100% 50%',
         boxSizing: 'border-box',
         minWidth: 0,
@@ -365,7 +383,7 @@ export interface TutorBubbleProps {
   /**
    * The lesson is about to move on by itself and there is nothing to press
    * (the opponent is still playing, or their line is being left up to be
-   * read): three quiet dots show where the Next button would be, from the
+   * read): a small spinner shows where the Next button would be, from the
    * line's first word, so the learner is not left hunting for a button.
    */
   waiting?: boolean;
@@ -411,20 +429,36 @@ export interface TutorBubbleProps {
   zIndex?: number;
   margin?: number;
   clearance?: number;
+  /** The widest the box may be, where `bounds` has less room than it takes by itself (beside a card close up). */
+  maxWidth?: number;
   /**
-   * A line's own place for him (Bubble.place): `within`, the page rect the box
-   * must be inside (within `bounds`), and `firm`, what it keeps off as firmly
-   * as its target (see placeTutorBubble). The box is narrower there: on a
-   * desktop the narrow box from the start, on a phone a line of two rows (see
-   * PLACED_PHONE_PX). Left out, he sits anywhere in `bounds`, as always.
-   */
-  place?: { within: Rect; firm: Rect[] } | null;
-  /**
-   * The battle zone is open, or about to be. When it opens or closes, his
-   * next move is the zone's doing and is a glide however far it takes him
-   * (see timGlide). Default false.
+   * The battle zone is open, or about to be. He takes one seat for the whole
+   * battle (see timSeat): one glide in, one glide out, and in between only
+   * the ring and his arm go from thing to thing. Default false.
    */
   battleOpen?: boolean;
+  /** The strip under the battle zone, down to the learner's hand: where that seat is. */
+  battleRoom?: Rect | null;
+  /**
+   * Page rects of the cards on the learner's side that this line has no use
+   * for. Kept off like the rest, but with no clear room under the battle
+   * zone his seat for the battle may cover one (see timSeat).
+   */
+  idleRects?: Rect[];
+  /**
+   * The opponent is about to act and he has nothing to say: he sits where he
+   * is, with no balloon. `text` and `sayKey` are still those of the line he
+   * said last, so the box keeps its size and he his place.
+   */
+  quiet?: boolean;
+  /** This line is the first after such a wait: he says it from where he sits, if he can. */
+  keepSeat?: boolean;
+  /**
+   * What he points at may be partly under his seat for a battle: a whole zone
+   * that he sits in (its cards are in `avoidRects`), or on touch a card that
+   * has been tapped, which is drawn lifted under the bar of places.
+   */
+  sitsOnTarget?: boolean;
 }
 
 /**
@@ -461,10 +495,13 @@ function useTypedText(text: string, sayKey: string, started: boolean, instant: b
  * picks a spot clear of what it is pointing at (see tutorBubblePlacement).
  *
  * He is never seen arriving. The box stays out of sight until it has its own
- * size, then it is simply there, and the line starts. After that, a move that
- * is mostly up or down (the battle zone opening or closing) is a short glide,
- * and a hop across the table is instant (see timGlide). The caller gives him
- * a line only once the table under him is at rest (see lineHold).
+ * size, then it is simply there, and the line starts. From then on he stays in
+ * view: while he has nothing to say (`quiet`) only his balloon is gone. For a
+ * battle, and for the line after such a wait, he keeps his seat, and a move
+ * he does have to make is a glide (see timSeat). Any other line is said
+ * beside what it points at: a move that is mostly up or down is a short glide
+ * and a hop across the table is instant (see timGlide). The caller gives him a
+ * line only once the table under him is at rest (see lineHold).
  */
 export default function TutorBubble({
   text,
@@ -488,14 +525,25 @@ export default function TutorBubble({
   zIndex = TUTOR_BUBBLE_Z,
   margin,
   clearance,
-  place = null,
+  maxWidth = WIDE_PX,
   battleOpen = false,
+  battleRoom = null,
+  idleRects,
+  quiet = false,
+  keepSeat = false,
+  sitsOnTarget = false,
 }: TutorBubbleProps) {
   const reducedMotion = usePrefersReducedMotion();
   const isTouch = useInputMode() === 'touch';
 
   const ref = useRef<HTMLDivElement | null>(null);
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const line = `${sayKey}\n${text}`;
+  /** On a phone, the line whose rows are set closer together (see `tooTall`). */
+  const [closeLine, setCloseLine] = useState('');
+  const close = closeLine === line;
+  /** The box as last measured, and what was in it: the line, and how its rows were set. */
+  const [size, setSize] = useState<{ width: number; height: number; of: string } | null>(null);
+  const drawn = close ? `${line}\nclose` : line;
   const viewport = useViewportSize();
   const [nextHover, setNextHover] = useState(false);
   const [backHover, setBackHover] = useState(false);
@@ -503,9 +551,9 @@ export default function TutorBubble({
   const measure = useCallback(() => {
     const el = ref.current;
     if (!el) return;
-    const next = { width: el.offsetWidth, height: el.offsetHeight };
-    setSize((prev) => (prev && prev.width === next.width && prev.height === next.height ? prev : next));
-  }, []);
+    const next = { width: el.offsetWidth, height: el.offsetHeight, of: drawn };
+    setSize((prev) => (prev && prev.width === next.width && prev.height === next.height && prev.of === drawn ? prev : next));
+  }, [drawn]);
   // A new line can make the box a new size. It is measured before that line
   // is painted, so the box is never seen at its old place in its new size.
   useLayoutEffect(measure);
@@ -549,38 +597,90 @@ export default function TutorBubble({
   // a moment before the next line does.
   const placedRef = useRef<{
     left: number; top: number; line: string; occasion: string; under: number; place: BubblePlacement;
+    /** Where he himself sits in it, how wide the box is drawn, and whether he kept his seat for the line. */
+    seat: Seat; width: number; seated: boolean;
+    /** It is the seat he took for a battle: he has not left it since. */
+    battle: boolean;
   } | null>(null);
-  const line = `${sayKey}\n${text}`;
+  // A line he began from his seat is finished from it, also when the battle closes under it.
+  const seated = battleOpen || keepSeat || (placedRef.current?.line === line && placedRef.current.seated);
+  /** In his seat for a battle, or on his way to it. */
+  const inBattle = seated && (battleOpen || placedRef.current?.battle === true);
+  // On a phone a line of four rows is taller than the strip he sits in for a
+  // battle, and would end over the battle's totals and on the cards in the
+  // hand. Its rows are set closer, and it fits. Once per line, before it is
+  // painted, and not for the line that is up as the zone opens.
+  const measured = size?.of === drawn;
+  const tooTall =
+    compact && inBattle && !close && measured && battleRoom !== null && size.height > battleRoom.height &&
+    (placedRef.current?.line !== line || placedRef.current.battle);
+  useLayoutEffect(() => {
+    if (tooTall) setCloseLine(line);
+  });
   /** Which width this line's box has settled on, if it has (see below, where `far` is worked out). */
   const [shaped, setShaped] = useState<{ line: string; shape: 'narrow' | 'wide' } | null>(null);
   const shape = shaped?.line === line ? shaped.shape : 'untried';
-  const narrow = !compact && (place !== null || shape === 'narrow');
-  const occasion =[line, size?.width, size?.height, targetRect ? 'target' : '', ways?.length ? 'lanes' : '', place ? 'place' : ''].join('\n');
+  const narrow = !compact && !seated && shape === 'narrow';
+  const occasion =[line, size?.width, size?.height, targetRect ? 'target' : '', ways?.length ? 'lanes' : ''].join('\n');
   const placement = useMemo(
-    () => {
+    (): BubblePlacement | SeatPlacement | null => {
       const placed = placedRef.current;
-      if (placed !== null && placed.line === line && frozen) return placed.place;
+      // It is his seat that is held, not the box's corner: losing its Next
+      // button can make the box a row taller. Nor does he leave a seat for a
+      // line until its box has been measured: the first time round it is
+      // still as big as the line before made it.
+      if (placed !== null && (placed.line === line ? frozen || quiet : seated && (!measured || tooTall))) {
+        return size ? { ...placed.place, spot: 'stay', ...cornerOf(boxAtSeat(placed.seat, size, timWidth)) } : placed.place;
+      }
       const same = placed !== null && placed.occasion === occasion;
+      if (seated && size && area) {
+        return placeSeat({
+          bounds: area,
+          size,
+          timWidth,
+          compact,
+          // Coming into a battle he takes a seat for it; in one he has his.
+          seat: placed && (placed.battle || !battleOpen) ? placed.seat : null,
+          room: battleOpen ? battleRoom : null,
+          target: sitsOnTarget ? null : targetRect,
+          avoid: [...(avoidRects ?? []), ...(inBattle ? [] : idleRects ?? [])],
+          idle: inBattle ? idleRects : undefined,
+          // A phone's cards are tapped, not dragged.
+          ways: compact ? undefined : ways,
+          // After a wait outside a battle, it is for this one line.
+          shapes: inBattle ? SEAT_SHAPES[compact ? 'head' : 'body'] : [{ width: size.width, heights: [size.height] }],
+          margin,
+          clearance,
+          held: same ? placed.under : null,
+        });
+      }
       return size && area
         ? placeTutorBubble({
             bounds: area,
             bubble: size,
             target: targetRect,
-            avoid: avoidRects ?? [],
+            avoid: [...(avoidRects ?? []), ...(idleRects ?? [])],
             ways,
             margin,
             clearance,
             timWidth,
             timSide: compact ? 'left' : 'near',
-            previous: placed,
+            // Out of a battle, a line that points at nothing leaves him in his seat.
+            previous: placed?.battle ? boxAtSeat(placed.seat, size, timWidth) : placed,
             held: same ? placed.under : null,
-            ...(place ? { within: place.within, firm: place.firm } : {}),
           })
         : null;
     },
-    [size, area, targetRect, avoidRects, ways, margin, clearance, timWidth, compact, line, occasion, frozen, place],
+    [
+      size, area, targetRect, avoidRects, ways, margin, clearance, timWidth, compact, line, occasion, frozen,
+      quiet, seated, inBattle, battleOpen, battleRoom, idleRects, sitsOnTarget, measured, tooTall,
+    ],
   );
   const visible = placement !== null;
+  /** How wide the box may be drawn. In his seat for a battle, as wide as the seat was taken for. */
+  const drawnWidth = inBattle
+    ? (placement && 'width' in placement ? placement.width : null) ?? placedRef.current?.width ?? WIDE_PX
+    : narrow ? NARROW_PX : WIDE_PX;
 
   // A line about a card should be said beside it, and for a card in the hand
   // that is where the site owner wants him (2026-11-28). With cards lying in
@@ -589,20 +689,21 @@ export default function TutorBubble({
   // fit: so when the full-width place is far from its target the narrow box
   // is tried, once per line, and kept only if it brings him near. All of it
   // happens before the line is painted.
-  const boxWidth = viewportWidth === undefined ? null : Math.min(narrow ? NARROW_PX : WIDE_PX, viewportWidth - 24);
+  const widest = Math.min(drawnWidth, maxWidth);
+  const boxWidth = viewportWidth === undefined ? null : Math.min(widest, viewportWidth - 24);
   const far =
     placement !== null && size !== null && targetRect !== null &&
     gapTo({ left: placement.left, top: placement.top, ...size }, targetRect) > FAR_PX;
   useLayoutEffect(() => {
     const el = ref.current;
     // Only once the box has been measured at the width it is drawn at.
-    if (place || compact || frozen || !el || !size || size.width !== boxWidth || size.height !== el.offsetHeight) return;
+    if (seated || compact || frozen || !el || !size || size.width !== boxWidth || size.height !== el.offsetHeight) return;
     if (shape === 'untried' && far) setShaped({ line, shape: 'narrow' });
     else if (shape === 'narrow' && far) setShaped({ line, shape: 'wide' });
   });
 
   // The line starts when he is there to say it.
-  const { count, done, finish } = useTypedText(text, sayKey, visible, reducedMotion || said);
+  const { count, done, finish } = useTypedText(text, sayKey, visible, reducedMotion || said || quiet);
   const onSaidRef = useRef(onSaid);
   onSaidRef.current = onSaid;
   const reportedLine = useRef('');
@@ -620,10 +721,29 @@ export default function TutorBubble({
   // twice before showing it, and the second time round its own new place
   // must not pass for where he already was (a hop across the table would
   // then be eased like a nudge, and he would be seen sliding).
+  // `easedRef`: a move to this line's place is a glide however far it takes
+  // him. So it is for every line he says from his seat, and for the one that
+  // takes him out of his seat for a battle. A line can be placed twice before
+  // it is painted, so it is kept for the line.
+  const easedRef = useRef(false);
   useLayoutEffect(() => {
-    if (placement && visible) {
-      placedRef.current = { left: placement.left, top: placement.top, line, occasion, under: placement.under, place: placement };
-    }
+    if (!placement || !size) return;
+    const was = placedRef.current;
+    if (seated && was && was.line !== line && (!measured || tooTall)) return;
+    const sitsAt: BubbleSide = compact ? 'left' : placement.side ?? sideRef.current;
+    const box = { left: placement.left, top: placement.top, ...size };
+    const kept = 'seat' in placement;
+    const holding = was?.line === line && (frozen || quiet);
+    easedRef.current = seated || was?.battle === true || (was?.line === line && easedRef.current);
+    placedRef.current = {
+      left: placement.left, top: placement.top, line, occasion, under: placement.under, place: placement,
+      seat: kept ? placement.seat : was && placement.spot === 'stay' && was.battle ? was.seat : seatIn(box, sitsAt, timWidth),
+      width: drawnWidth,
+      seated,
+      // A line that is only being held has taken no seat: the zone opens
+      // under the line before the one that takes it.
+      battle: (battleOpen && kept && !holding) || (was?.battle === true && placement.spot === 'stay'),
+    };
   });
 
   // The sitting figure points with a whole arm, so he sits at the end of the
@@ -640,7 +760,7 @@ export default function TutorBubble({
   // on his other side.
   // While he is being teased his arm comes down: the pointing pose has one face.
   // The same for a question he asks: it keeps its questioning look.
-  const pointing = Boolean(targetRect) && done && !tim.teased && !keepsQuestionFace(mood, text);
+  const pointing = Boolean(targetRect) && done && !quiet && !tim.teased && !keepsQuestionFace(mood, text);
   const timCentre = placement && size ? (side === 'left' ? placement.left + timWidth / 2 : placement.left + size.width - timWidth / 2) : 0;
   const targetIsLeft = targetRect && placement ? targetRect.left + targetRect.width / 2 < timCentre : false;
 
@@ -663,35 +783,26 @@ export default function TutorBubble({
   // is read off the page after layout, so the end he sits at and the box's
   // height count too. A line can be placed twice before it is painted (the box
   // is measured, then moved): the second glide starts where the first did.
-  const goingTo = useRef('');
+  const goingTo = useRef<{ x: number; y: number } | null>(null);
   const glideRef = useRef<Animation | null>(null);
-  // Whether the battle zone was open when his line began (`open`), and when
-  // the line before it began (`before`). The table holds a new line back until
-  // it is at rest, so the zone opens during the line before the one that moves
-  // him: it is that line's state he is compared with, for every placement of
-  // the new line (it can be placed twice before it is painted).
-  const battleAtLine = useRef<{ line: string; open: boolean; before: boolean } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     const seat = el?.querySelector<HTMLElement>('[data-tim-seat]');
     if (!el || !seat || !visible) return;
-    const at = battleAtLine.current;
-    const thisLine = at?.line === line ? at : { line, open: battleOpen, before: at ? at.open : battleOpen };
-    battleAtLine.current = thisLine;
-    const battleMoved = thisLine.before !== battleOpen;
     const to = {
       x: el.offsetLeft + seat.offsetLeft + seat.offsetWidth / 2,
       y: el.offsetTop + seat.offsetTop + seat.offsetHeight / 2,
     };
-    const key = `${to.x},${to.y}`;
-    if (goingTo.current === key) return;
-    goingTo.current = key;
+    // A pixel is only the box's size being rounded.
+    const going = goingTo.current;
+    if (going && Math.abs(going.x - to.x) <= 1.5 && Math.abs(going.y - to.y) <= 1.5) return;
+    goingTo.current = to;
     glideRef.current?.cancel();
-    const from = drawnAt.current && !reducedMotion ? timGlide(drawnAt.current, to, battleMoved) : null;
+    const from = drawnAt.current && !reducedMotion ? timGlide(drawnAt.current, to, easedRef.current) : null;
     glideRef.current = from
       ? el.animate?.(
           [{ transform: `translate(${from.x}px, ${from.y}px)` }, { transform: 'none' }],
-          { duration: GLIDE_MS, easing: 'ease-in-out' },
+          { duration: Math.min(GLIDE_MAX_MS, GLIDE_MS + Math.hypot(from.x, from.y) * GLIDE_MS_PER_PX), easing: 'ease-in-out' },
         ) ?? null
       : null;
   });
@@ -795,22 +906,9 @@ export default function TutorBubble({
     fontSize: compact ? 13 : 14,
   };
   // Nothing to press: the lesson moves on by itself in a moment.
-  const dots = waiting && !onNext && (
-    <span data-lesson-waiting aria-hidden style={{ display: 'inline-flex', gap: 4 }}>
-      {[0, 1, 2].map((i) => (
-        <span
-          key={i}
-          style={{
-            width: 5,
-            height: 5,
-            borderRadius: '50%',
-            background: WORDS,
-            // Still, and plainly three dots, when motion is turned down.
-            opacity: reducedMotion ? 0.6 : 0.2,
-            animation: reducedMotion ? undefined : `lesson-wait-dot 1.3s ease-in-out ${i * 0.2}s infinite`,
-          }}
-        />
-      ))}
+  const spinner = waiting && !onNext && (
+    <span data-lesson-waiting aria-hidden style={{ display: 'inline-flex' }}>
+      <WaitingSpinner size={compact ? 15 : 18} color={WORDS} />
     </span>
   );
   const end = onNext ? (
@@ -831,9 +929,9 @@ export default function TutorBubble({
   ) : nextComing ? (
     <span style={{ ...endBox, cursor: undefined, position: 'relative', display: 'flex', alignItems: 'center' }}>
       <span style={{ visibility: 'hidden' }}>{nextLabel}</span>
-      {dots && <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{dots}</span>}
+      {spinner && <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{spinner}</span>}
     </span>
-  ) : dots ? (
+  ) : spinner ? (
     <span
       style={{
         alignSelf: 'center',
@@ -845,7 +943,7 @@ export default function TutorBubble({
         minHeight: compact ? undefined : isTouch ? 44 : 32,
       }}
     >
-      {dots}
+      {spinner}
     </span>
   ) : null;
 
@@ -869,8 +967,8 @@ export default function TutorBubble({
         // On a desktop the box is always full width, so Tim keeps his place
         // from line to line and only the balloon changes size. On a phone the
         // table has little room: a short line gets a short box.
-        width: compact ? 'max-content' : `min(${narrow ? NARROW_PX : WIDE_PX}px, calc(100vw - 24px))`,
-        maxWidth: `min(${compact && place ? PLACED_PHONE_PX : narrow ? NARROW_PX : WIDE_PX}px, calc(100vw - 24px))`,
+        width: compact ? 'max-content' : `min(${widest}px, calc(100vw - 24px))`,
+        maxWidth: `min(${widest}px, calc(100vw - 24px))`,
         // The table shows around him and the balloon, and can be used there.
         pointerEvents: 'none',
         opacity: faded ? FADED_OPACITY : 1,
@@ -878,7 +976,6 @@ export default function TutorBubble({
         transition: faded ? 'opacity 0.15s ease-out 0.12s' : 'opacity 0.12s ease-out',
       }}
     >
-      {dots && !reducedMotion && <style>{WAIT_CSS}</style>}
       <TimSeat compact={compact} bananaLayer={tim.layer}>
         <BaboonyTim
           variant={compact ? 'head' : 'body'}
@@ -894,9 +991,9 @@ export default function TutorBubble({
         />
       </TimSeat>
 
-      <SpeechBalloon side={side} compact={compact} popKey={lineKey}>
+      <SpeechBalloon side={side} compact={compact} popKey={lineKey} hidden={quiet}>
         {compact && back}
-        <p style={{ ...speechText(compact), position: 'relative', flex: compact ? 1 : undefined }}>
+        <p style={{ ...speechText(compact), ...(close ? { lineHeight: CLOSE_ROWS } : {}), position: 'relative', flex: compact ? 1 : undefined }}>
           {/* For a screen reader the line is all there from the start. */}
           <span className="sr-only">{text.replace(EVERY_ICON_CHAR, '')}</span>
           {/* One layout of the whole line, with the part he has not said yet
