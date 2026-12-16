@@ -256,6 +256,14 @@ export const PARAGON_LEGAL_PROMOS: ReadonlySet<string> = new Set([
   'I Am Grace [2026 - Regional]',
   'Ruth, the Retainer [2026 - National]',
   'Might of Angels',
+  // Not on the printed list. Near-identical to a legal card and ruled legal
+  // (Dec 2026): the first three have no warrior icon, and War in Heaven says
+  // "in battle", which the End of Times printing dropped.
+  'Captain of the Host (2016 Promo)',
+  'Captain of the Host (2020 Promo)',
+  'The Strong Angel (Promo)',
+  'War in Heaven [2023 - Worker]',
+  'War in Heaven [Fundraiser]',
 ]);
 
 // Promos that are only a new look for a card from a legal set. Paragon Format
