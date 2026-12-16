@@ -13,6 +13,7 @@ import { isCompactViewport, placeTutorBubble, timGlide, type BubblePlacement, ty
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { useTimTease } from './useTimTease';
 import { useViewportSize } from './useViewportSize';
+import WaitingSpinner from './WaitingSpinner';
 
 /** Above the table, its toasts and banners (800); below its result modal (900) and dialogs (1000). */
 export const TUTOR_BUBBLE_Z = 850;
@@ -22,10 +23,6 @@ const TURN_BAR_PX = 48;
 
 /** The text on screen is brought up to date this often. How fast it appears is in planSpeech. */
 const TYPE_MS = 60;
-
-// The waiting dots brighten one after another, about once every 1.3 seconds,
-// as the "Opponent is thinking" note's do.
-const WAIT_CSS = '@keyframes lesson-wait-dot { 0%, 70%, 100% { opacity: 0.2; } 35% { opacity: 0.8; } }';
 
 /** How much of him shows while a card is held on the table. */
 const FADED_OPACITY = 0.3;
@@ -365,7 +362,7 @@ export interface TutorBubbleProps {
   /**
    * The lesson is about to move on by itself and there is nothing to press
    * (the opponent is still playing, or their line is being left up to be
-   * read): three quiet dots show where the Next button would be, from the
+   * read): a small spinner shows where the Next button would be, from the
    * line's first word, so the learner is not left hunting for a button.
    */
   waiting?: boolean;
@@ -795,22 +792,9 @@ export default function TutorBubble({
     fontSize: compact ? 13 : 14,
   };
   // Nothing to press: the lesson moves on by itself in a moment.
-  const dots = waiting && !onNext && (
-    <span data-lesson-waiting aria-hidden style={{ display: 'inline-flex', gap: 4 }}>
-      {[0, 1, 2].map((i) => (
-        <span
-          key={i}
-          style={{
-            width: 5,
-            height: 5,
-            borderRadius: '50%',
-            background: WORDS,
-            // Still, and plainly three dots, when motion is turned down.
-            opacity: reducedMotion ? 0.6 : 0.2,
-            animation: reducedMotion ? undefined : `lesson-wait-dot 1.3s ease-in-out ${i * 0.2}s infinite`,
-          }}
-        />
-      ))}
+  const spinner = waiting && !onNext && (
+    <span data-lesson-waiting aria-hidden style={{ display: 'inline-flex' }}>
+      <WaitingSpinner size={compact ? 15 : 18} color={WORDS} />
     </span>
   );
   const end = onNext ? (
@@ -831,9 +815,9 @@ export default function TutorBubble({
   ) : nextComing ? (
     <span style={{ ...endBox, cursor: undefined, position: 'relative', display: 'flex', alignItems: 'center' }}>
       <span style={{ visibility: 'hidden' }}>{nextLabel}</span>
-      {dots && <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{dots}</span>}
+      {spinner && <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{spinner}</span>}
     </span>
-  ) : dots ? (
+  ) : spinner ? (
     <span
       style={{
         alignSelf: 'center',
@@ -845,7 +829,7 @@ export default function TutorBubble({
         minHeight: compact ? undefined : isTouch ? 44 : 32,
       }}
     >
-      {dots}
+      {spinner}
     </span>
   ) : null;
 
@@ -878,7 +862,6 @@ export default function TutorBubble({
         transition: faded ? 'opacity 0.15s ease-out 0.12s' : 'opacity 0.12s ease-out',
       }}
     >
-      {dots && !reducedMotion && <style>{WAIT_CSS}</style>}
       <TimSeat compact={compact} bananaLayer={tim.layer}>
         <BaboonyTim
           variant={compact ? 'head' : 'body'}
