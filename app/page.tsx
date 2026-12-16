@@ -81,22 +81,23 @@ export default async function Index(props: {
           <h1 className="sr-only">
             Land of Redemption – Redemption CCG Strategy, Deck Building, and Tournaments
           </h1>
-          <img
-            src="/brand/lor-wordmark-dark.webp"
-            alt=""
-            aria-hidden
-            width={450}
-            height={122}
-            className="h-auto w-full max-w-[56%] sm:max-w-md dark:hidden"
-          />
-          <img
-            src="/brand/lor-wordmark.webp"
-            alt=""
-            aria-hidden
-            width={450}
-            height={122}
-            className="hidden h-auto w-full max-w-[56%] sm:max-w-md dark:block"
-          />
+          <div aria-hidden className="relative max-w-[56%] sm:max-w-md">
+            <img
+              src="/brand/lor-wordmark-dark.webp"
+              alt=""
+              width={450}
+              height={122}
+              className="h-auto w-full dark:hidden"
+            />
+            <img
+              src="/brand/lor-wordmark.webp"
+              alt=""
+              width={450}
+              height={122}
+              className="hidden h-auto w-full dark:block"
+            />
+            <span className="logo-shine" />
+          </div>
           <p className="mt-10 max-w-lg text-muted-foreground sm:mt-5 sm:text-lg">
             Strategy, deck building, and tournaments for Redemption — the collectible card
             game based on the Bible.
