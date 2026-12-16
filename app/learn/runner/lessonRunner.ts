@@ -239,8 +239,6 @@ export interface TutorLine {
   hint: 'card-menu' | 'game-actions' | null;
   /** `false` when the table stays bright round the ring while this line is read (Bubble.dim); absent otherwise. */
   dim?: false;
-  /** Where Tim sits for the line (Bubble.place); absent: beside what he points at. */
-  place?: 'battle';
 }
 
 export type ResolvedTarget =
@@ -491,7 +489,6 @@ function tutorLine(bubble: Bubble, showNext: boolean): TutorLine {
     preview,
     hint: bubble.hint ?? null,
     ...(bubble.dim === false ? { dim: false as const } : {}),
-    ...(bubble.place ? { place: bubble.place } : {}),
   };
 }
 
@@ -1170,7 +1167,7 @@ function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table:
   // A step's own refusal line answers any refused phase move but "not now".
   const refusalPreview = step.refusalPreview ?? step.bubble.preview;
   if (step.phaseRefusal && missReason && missReason !== 'phase-not-now') {
-    return { text: step.phaseRefusal, mood: 'question', pointAt: step.bubble.pointAt, preview: refusalPreview, hint: step.bubble.hint, ...placeOf(step.bubble) };
+    return { text: step.phaseRefusal, mood: 'question', pointAt: step.bubble.pointAt, preview: refusalPreview, hint: step.bubble.hint };
   }
   // A refused phase move has a line for its reason. "Not now" is the battle
   // still to finish, so it is said only with a card in the battle zone (the
@@ -1180,7 +1177,7 @@ function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table:
   const refusal = missReason === 'phase-back' ? 'back' : missReason === 'phase-skip' ? 'skip' : missReason && battleOn ? 'notNow' : null;
   if (refusal && lesson.phaseRefusals) {
     const text = lesson.phaseRefusals[refusal].replace('{next}', nextPhaseLabel(table.phase));
-    return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint, ...placeOf(step.bubble) };
+    return { text, mood: 'question', pointAt: step.bubble.pointAt, preview: step.bubble.preview, hint: step.bubble.hint };
   }
   // The card that was tried may have a line of its own.
   const own = missCardId === undefined
@@ -1190,13 +1187,7 @@ function doBubble(lesson: Lesson, step: DoStep, progress: LessonProgress, table:
   const text = own ? own.line : step.notThatOne[(missCount - 1) % step.notThatOne.length];
   return {
     text, mood: 'question', pointAt: step.bubble.pointAt, preview: own ? (own.preview ?? step.bubble.preview) : refusalPreview, hint: step.bubble.hint,
-    ...placeOf(step.bubble),
   };
-}
-
-/** A refusal is said where the step's own line is (Bubble.place). */
-function placeOf(bubble: Bubble): Pick<Bubble, 'place'> {
-  return bubble.place ? { place: bubble.place } : {};
 }
 
 function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot): Evaluation {
