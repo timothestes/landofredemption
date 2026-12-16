@@ -935,7 +935,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t3-storehouse')).toBe("Storehouse's turn: at the start of your Upkeep, you search your Reserve for a good card. Look at their Outpost first. It can bring a Philistine out of their Reserve in the middle of a battle. You can't see their Reserve. So take something that can remove a character.");
     // Tim's words (12/09), in place of a line about the hands catching up.
     expect(text('t3-upkeep-triggers')).toBe('Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!');
-    expect(text('t3-fleece')).toBe('Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down by your Ark.');
+    expect(text('t3-fleece')).toBe('Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down under your Ark.');
     expect(text('t3-why')).toBe("Philistine Governors, a 2 / 4, can't stop your Hero. Why would they block with that?");
     expect(text('t3-initiative')).toBe("You're winning, so they have initiative. That's what their Outpost was waiting for.");
     expect(text('t3-outpost')).toBe('They discarded the Outpost, and Goliath came out of their Reserve.');
@@ -1000,7 +1000,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(own('t3-to-battle', 'Ark of the Covenant')).toBe(KEEP_ARK_3);
     // While the Fleece is still to go down, the Ark's line says where it goes
     // (Tim, 12/09, clicked the Ark there and was told only to keep it up).
-    expect(own('t3-fleece', 'Ark of the Covenant')).toBe('Leave your Ark alone. Put Wool Fleece in your territory, and it lands face down beside it.');
+    expect(own('t3-fleece', 'Ark of the Covenant')).toBe('Leave your Ark alone. Put Wool Fleece in your territory, and it lands face down under it.');
     expect(own('t3-to-battle', 'Wool Fleece')).toBe("Turn the Fleece up and your Ark goes face down, so whoever comes out of their Reserve isn't prevented. Keep the Ark up.");
     expect(text('t3-storehouse')).toContain('It can bring a Philistine out of their Reserve');
     expect(ids.indexOf('t3-storehouse')).toBeLessThan(ids.indexOf('t3-fleece'));

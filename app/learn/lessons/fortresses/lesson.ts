@@ -23,7 +23,7 @@
 //                the block: a stalemate. Archelaus, or no block, costs a
 //                soul. After the battle they play Philistine Outpost.    1 / 0-1
 //   3  learner   Upkeep: Storehouse takes David's Staff or Five Smooth Stones
-//                from the Reserve. Wool Fleece goes down beside the Ark.
+//                from the Reserve. Wool Fleece goes down under the Ark.
 //                Philistine Governors (2 / 4) block and lose, which gives
 //                them the initiative: the Outpost brings Goliath out of
 //                their Reserve. The Staff bounces him (and goes back to the
@@ -1126,15 +1126,15 @@ export const fortressesLesson: Lesson = {
       // The line says where the card goes and that it lands face down by
       // itself: told to "put it face down by your Ark", Tim (12/09) went for
       // the Ark, and its line there was about turning it over.
-      bubble: tim('question', 'Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down by your Ark.', atCard(fleece)),
+      bubble: tim('question', 'Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down under your Ark.', atCard(fleece)),
       allow: { moves: [{ card: fleece, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: fleece, zone: 'territory', seat: LEARNER }],
       phaseRefusal: 'Stay in Preparation for now: put Wool Fleece in your territory first.',
       notThatOne: [
-        'Put Wool Fleece in your territory, face down by your Ark.',
+        'Put Wool Fleece in your territory, face down under your Ark.',
         'Wool Fleece is in your hand. Put it in your territory, where it lands face down.',
       ],
-      notThisCard: [{ card: ark, line: 'Leave your Ark alone. Put Wool Fleece in your territory, and it lands face down beside it.', preview: fleece }],
+      notThisCard: [{ card: ark, line: 'Leave your Ark alone. Put Wool Fleece in your territory, and it lands face down under it.', preview: fleece }],
     },
     {
       // Heroes down or kept in hand, the learner's call. Turning the Fleece
