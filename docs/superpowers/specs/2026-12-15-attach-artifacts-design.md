@@ -16,7 +16,10 @@ dragging the temple left its Artifact behind (reported by a player 2026-12-15).
   and it attaches, the way a weapon attaches to a Warrior: tucked behind with
   its name showing, moving with the holder, kept by Organize, with the same
   unlink button.
-- A face-down Artifact dropped on a holder turns face up and attaches.
+- A face-down Artifact dropped on a holder turns face up and attaches. If it
+  already lay over that holder it was only nudged, and stays face down.
+- I Am Refuge is a Covenant and a weapon. On a character it follows the weapon
+  rules; on Book of the Covenant it is a Covenant.
 - Dragging an attached Artifact off its holder unattaches it where it lands,
   with whatever is on it still on it. Weapons still need the unlink button.
 - Turning an attached Artifact face down unattaches it (REG: a deactivated
