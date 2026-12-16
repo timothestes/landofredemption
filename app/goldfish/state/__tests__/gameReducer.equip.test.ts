@@ -174,6 +174,47 @@ describe('auto-detach', () => {
   });
 });
 
+describe('FLIP_CARD on an attached Artifact', () => {
+  const temple = () => makeCard({ instanceId: 'temple', type: 'Fortress', posX: 400, posY: 300 });
+  const inTerritory = (state: GameState, id: string) => state.zones.territory.find(c => c.instanceId === id)!;
+
+  it('takes it off its holder when it is turned face down, near where it was peeking out', () => {
+    const artifact = makeCard({ instanceId: 'a1', type: 'Artifact', equippedTo: 'temple', posX: 0, posY: 0 });
+    const next = gameReducer(makeState([artifact, temple()]), act('FLIP_CARD', { cardInstanceId: 'a1' }));
+    const out = inTerritory(next, 'a1');
+    expect(out.isFlipped).toBe(true);
+    expect(out.equippedTo).toBeUndefined();
+    expect(out.posX).toBeCloseTo(400 - 120 * 0.18);
+    expect(out.posY).toBeCloseTo(300 - 168 * 0.18);
+  });
+
+  it('takes the Covenants off a Book that is turned face down', () => {
+    const next = gameReducer(makeState([
+      makeCard({ instanceId: 'cov1', type: 'Covenant', equippedTo: 'book' }),
+      makeCard({ instanceId: 'cov2', type: 'Covenant', equippedTo: 'book' }),
+      makeCard({ instanceId: 'book', type: 'Artifact', equippedTo: 'temple' }),
+      temple(),
+    ]), act('FLIP_CARD', { cardInstanceId: 'book' }));
+    for (const id of ['book', 'cov1', 'cov2']) expect(inTerritory(next, id).equippedTo).toBeUndefined();
+    expect(inTerritory(next, 'cov1').isFlipped).toBe(false);
+    const xs = ['temple', 'book', 'cov1', 'cov2'].map(id => inTerritory(next, id).posX!);
+    expect(xs).toEqual([...xs].sort((a, b) => b - a));
+    expect(new Set(xs).size).toBe(4);
+  });
+
+  it('leaves a weapon on its warrior when the weapon is turned face down', () => {
+    const weapon = makeCard({ instanceId: 'w1', type: 'GE', equippedTo: 'h1' });
+    const next = gameReducer(makeState([weapon, makeCard({ instanceId: 'h1' })]), act('FLIP_CARD', { cardInstanceId: 'w1' }));
+    expect(inTerritory(next, 'w1').equippedTo).toBe('h1');
+  });
+
+  it('leaves an unattached Artifact where it is', () => {
+    const artifact = makeCard({ instanceId: 'a1', type: 'Artifact', posX: 50, posY: 60 });
+    const next = gameReducer(makeState([artifact]), act('FLIP_CARD', { cardInstanceId: 'a1' }));
+    expect(inTerritory(next, 'a1')).toMatchObject({ posX: 50, posY: 60, isFlipped: true });
+  });
+});
+
 describe('LOB cascade', () => {
   it('MOVE_CARD sends a warrior to LOB and cascades its weapons to discard', () => {
     const weapon = makeCard({ instanceId: 'w1', equippedTo: 'h1' });

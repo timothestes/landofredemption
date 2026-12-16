@@ -27,6 +27,55 @@ export function getAttachedWeapons(
   return zoneCards.filter((c) => c.equippedTo === warrior.instanceId);
 }
 
+/** How to read the attach link off a card: Goldfish cards and online rows
+ *  store it differently. */
+export interface AttachLink<T> {
+  id: (card: T) => string;
+  host: (card: T) => string | undefined;
+}
+
+export const GAME_CARD_LINK: AttachLink<GameCard> = {
+  id: (c) => c.instanceId,
+  host: (c) => c.equippedTo,
+};
+
+/** Everything attached to `hostId`, nearest first, including what is attached
+ *  to those cards in turn (Covenants on a Book of the Covenant on a temple). */
+export function attachedChain<T>(hostId: string, cards: readonly T[], link: AttachLink<T>): T[] {
+  const seen = new Set([hostId]);
+  const chain: T[] = [];
+  const visit = (id: string) => {
+    for (const c of cards) {
+      if (link.host(c) !== id || seen.has(link.id(c))) continue;
+      seen.add(link.id(c));
+      chain.push(c);
+      visit(link.id(c));
+    }
+  };
+  visit(hostId);
+  return chain;
+}
+
+/** Splits a zone's cards into the ones that stand on their own and, for each,
+ *  the fan attached behind it. Every card lands in exactly one place: a card
+ *  whose host isn't in this zone stands on its own instead of vanishing. */
+export function groupAttached<T>(
+  cards: readonly T[],
+  link: AttachLink<T>,
+): { hosts: T[]; attached: Map<string, T[]> } {
+  const ids = new Set(cards.map(link.id));
+  const hosts = cards.filter((c) => {
+    const host = link.host(c);
+    return host === undefined || !ids.has(host);
+  });
+  const attached = new Map<string, T[]>();
+  for (const c of hosts) {
+    const chain = attachedChain(link.id(c), cards, link);
+    if (chain.length > 0) attached.set(link.id(c), chain);
+  }
+  return { hosts, attached };
+}
+
 /** Minimum fraction of a card's area that must overlap for a drop to count
  *  as "on" a warrior. 25% matches human intuition: if the dropped card looks
  *  obviously on the warrior, it attaches. */

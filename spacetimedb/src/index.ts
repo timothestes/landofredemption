@@ -5,6 +5,7 @@ import { t, SenderError } from 'spacetimedb/server';
 import { ScheduleAt, Timestamp } from 'spacetimedb';
 import { makeSeed, seededShuffle, seededDiceRoll, xorshift64, generateGameCode } from './utils';
 import { isLeavingPlayField, isOnFieldZone, equipLinksToClear } from './playField';
+import { artifactLimit, isArtifactKind, peekPosition } from './attachRules';
 import { makeFreeSpotAllocator, bandRowSlots, BAND_ROW_Y } from './battlePlacement';
 import { resolveDestinationOwnerId, resolveHomeOwnerId, resolveTrueHomeOwnerId, type OwnerRouting } from './cardOwnership';
 import { planResetRoute } from './boardReset';
@@ -6926,15 +6927,16 @@ export const rescue_lost_soul = spacetimedb.reducer(
 
 // ---------------------------------------------------------------------------
 // Reducer: attach_card
-// Generic "attach accessory to host" — supports warrior+weapon in Territory
-// and soul+site in Land of Bondage. Parameter names stay `weaponInstanceId` /
+// Generic "attach accessory to host" — supports warrior+weapon and
+// holder+Artifact in Territory, and soul+site in Land of Bondage. Parameter names stay `weaponInstanceId` /
 // `warriorInstanceId` for backward compatibility with existing client calls,
 // but semantically they are accessory/host.
 //
 // The accessory ends up in the host's zone with equippedToInstanceId pointing
 // at the host. In Territory it inherits the host's position (render layer
 // derives offsets); in LOB the positions are cleared (auto-arranged).
-// Enforces one-accessory-per-host server-side.
+// Enforces the per-host limit server-side: one weapon or Site, and separately
+// as many Artifacts as the host can hold (attachRules.ts).
 // ---------------------------------------------------------------------------
 export const attach_card = spacetimedb.reducer(
   {
@@ -6962,7 +6964,7 @@ export const attach_card = spacetimedb.reducer(
 
     // Determine the "natural" zone where this attachment lives:
     //   - Sites attach to souls in Land of Bondage.
-    //   - Weapons attach to warriors in Territory.
+    //   - Weapons attach to warriors, and Artifacts to holders, in Territory.
     // We infer from the accessory's cardType: any type containing "site" or
     // "city" → LOB; otherwise → Territory (the weapon+warrior case). Both
     // cards end up in the natural zone, even if one of them had to move from
@@ -6991,11 +6993,17 @@ export const attach_card = spacetimedb.reducer(
       throw new SenderError('Host not in a valid zone to attach');
     }
 
-    // Cap at one accessory per host (UI enforces this too; server is the source of truth).
+    // Cap the accessories on one host (UI enforces this too; server is the source
+    // of truth). Artifacts count apart from a weapon: David can have both. The
+    // first of either is never refused here, because a Forge card's identifier
+    // is blank on the server and the client is the one that can read it.
+    const isArtifact = isArtifactKind(accessory.cardType);
+    const limit = isArtifact ? Math.max(1, artifactLimit(host, accessory)) : 1;
     const existing = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
       (c: any) => c.equippedToInstanceId === warriorInstanceId && c.id !== weaponInstanceId
+        && isArtifactKind(c.cardType) === isArtifact
     );
-    if (existing.length >= 1) {
+    if (existing.length >= limit) {
       throw new SenderError('Host already has an accessory attached');
     }
 
@@ -8229,11 +8237,29 @@ export const flip_card = spacetimedb.reducer(
         ctx.db.CardCounter.id.delete(counter.id);
       }
     }
+    // An Artifact turned face down is no longer active, so it comes off the card
+    // it was on, and whatever was on it comes off too. Each stays about where it
+    // was peeking out.
+    const host = card.equippedToInstanceId !== 0n ? ctx.db.CardInstance.id.find(card.equippedToInstanceId) : null;
+    const deactivated = newFlipped && isArtifactKind(card.cardType);
     ctx.db.CardInstance.id.update({
       ...card,
       isFlipped: newFlipped,
       notes: newFlipped ? '' : card.notes,
+      ...(deactivated && host ? { equippedToInstanceId: 0n, ...peekPosition(host, 1) } : {}),
     });
+    if (deactivated) {
+      const onIt = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
+        (c: any) => c.equippedToInstanceId === cardInstanceId
+      );
+      onIt.forEach((c: any, i: number) => {
+        ctx.db.CardInstance.id.update({
+          ...c,
+          equippedToInstanceId: 0n,
+          ...peekPosition(host ?? card, host ? i + 2 : i + 1),
+        });
+      });
+    }
 
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');

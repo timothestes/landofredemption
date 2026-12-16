@@ -2,8 +2,11 @@ import { describe, it, expect } from 'vitest';
 import type { GameCard } from '../../types';
 import {
   EQUIP_OFFSET_RATIO,
+  GAME_CARD_LINK,
+  attachedChain,
   computeEquipOffset,
   getAttachedWeapons,
+  groupAttached,
   hitTestWarrior,
 } from '../equipLayout';
 
@@ -35,6 +38,33 @@ describe('computeEquipOffset', () => {
     expect(o0.dy).toBeCloseTo(-140 * EQUIP_OFFSET_RATIO);
     expect(o1.dy).toBeCloseTo(-140 * EQUIP_OFFSET_RATIO * 2);
     expect(o2.dy).toBeCloseTo(-140 * EQUIP_OFFSET_RATIO * 3);
+  });
+});
+
+describe('groupAttached', () => {
+  const ids = (cards: GameCard[] | undefined) => cards?.map(c => c.instanceId);
+
+  it('fans a stacked Artifact and what is on it behind the bottom card', () => {
+    const temple = card({ instanceId: 'temple' });
+    const book = card({ instanceId: 'book', equippedTo: 'temple' });
+    const cov1 = card({ instanceId: 'cov1', equippedTo: 'book' });
+    const cov2 = card({ instanceId: 'cov2', equippedTo: 'book' });
+    const free = card({ instanceId: 'free' });
+    const { hosts, attached } = groupAttached([cov1, book, free, temple, cov2], GAME_CARD_LINK);
+    expect(ids(hosts)).toEqual(['free', 'temple']);
+    expect(ids(attached.get('temple'))).toEqual(['book', 'cov1', 'cov2']);
+    expect(attached.has('free')).toBe(false);
+  });
+
+  it('shows a card on its own when its host is not in the zone', () => {
+    const lost = card({ instanceId: 'lost', equippedTo: 'gone' });
+    expect(ids(groupAttached([lost], GAME_CARD_LINK).hosts)).toEqual(['lost']);
+  });
+
+  it('attachedChain reads from any card, not only the bottom one', () => {
+    const book = card({ instanceId: 'book', equippedTo: 'temple' });
+    const cov = card({ instanceId: 'cov', equippedTo: 'book' });
+    expect(ids(attachedChain('book', [book, cov], GAME_CARD_LINK))).toEqual(['cov']);
   });
 });
 

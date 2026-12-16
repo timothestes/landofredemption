@@ -5,6 +5,7 @@ import { GameCard, ZoneId, ZONE_LABELS, COUNTER_COLORS, CounterColorId } from '.
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { GameActions } from '@/app/shared/types/gameActions';
 import { getEffectiveAbilities, abilityLabel, DEFAULT_ABILITY_SOURCE_ZONES, isNewTestamentLostSoul, type CardAbility } from '@/lib/cards/cardAbilities';
+import { isArtifactKind } from '@/spacetimedb/src/attachRules';
 
 const MOVE_TARGETS: ZoneId[] = [
   'territory',
@@ -879,7 +880,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
           onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
           onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
         >
-          Unequip
+          {isArtifactKind(card.type) ? 'Detach' : 'Unequip'}
         </button>
       )}
 

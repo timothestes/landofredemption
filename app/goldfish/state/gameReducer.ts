@@ -21,6 +21,9 @@ import {
   hasReferenceBook,
 } from '@/lib/cards/cardAbilities';
 import { findCard } from '@/lib/cards/lookup';
+import { isArtifactKind } from '@/spacetimedb/src/attachRules';
+import { CARD_WIDTH, CARD_HEIGHT } from '../layout/zoneLayout';
+import { computeEquipOffset } from '../utils/equipLayout';
 
 const MAX_HISTORY = 20;
 const HAND_LIMIT = 16;
@@ -1271,6 +1274,21 @@ function reduceGame(state: GameState, action: GameAction): GameState {
           if (card.isFlipped) {
             card.counters = [];
             card.notes = '';
+          }
+          // An Artifact turned face down is no longer active: it comes off the
+          // card it was on, and whatever was on it comes off too. Each stays
+          // about where it was peeking out.
+          if (card.isFlipped && isArtifactKind(card.type)) {
+            const host = zones[zoneId].find(c => c.instanceId === card.equippedTo);
+            const base = { posX: (host ?? card).posX, posY: (host ?? card).posY };
+            const onIt = zones[zoneId].filter(c => c.equippedTo === card.instanceId);
+            (host ? [card, ...onIt] : onIt).forEach((c, i) => {
+              c.equippedTo = undefined;
+              if (base.posX === undefined || base.posY === undefined) return;
+              const { dx, dy } = computeEquipOffset(CARD_WIDTH, CARD_HEIGHT, i);
+              c.posX = base.posX + dx;
+              c.posY = base.posY + dy;
+            });
           }
           return { ...state, zones, history };
         }
