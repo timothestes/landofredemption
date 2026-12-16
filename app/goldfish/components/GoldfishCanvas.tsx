@@ -60,7 +60,7 @@ import { DealLayer, type DealSpriteSpec } from '@/app/shared/components/DealLaye
 import { useCardEnterPlayPrompt } from '@/app/shared/hooks/useCardEnterPlayPrompt';
 import { CardChoicePromptContainer } from '@/app/shared/components/CardChoicePrompt';
 import { useRevealTick } from '@/app/shared/hooks/useRevealTick';
-import { attachedChain, computeEquipOffset, GAME_CARD_LINK, groupAttached, hitTestWarrior, tuckBehindHosts } from '../utils/equipLayout';
+import { attachedChain, fanOf, fanPaintOrder, GAME_CARD_LINK, groupAttached, hitTestWarrior, placeFan, restackFans } from '../utils/equipLayout';
 import { artifactHostsFor, gameCardIsArtifact, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, isOnAsArtifact } from '../utils/equipClass';
 import { findCard } from '@/lib/cards/lookup';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
@@ -618,7 +618,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   const dragGhostLayerRef = useRef<Konva.Layer | null>(null);
   // Drag-start position of the leader card so we can snap it back if the drop
   // opens a popup (deck/soul-deck) instead of moving the card immediately.
-  const dragStartPositionRef = useRef<{ instanceId: string; x: number; y: number } | null>(null);
+  const dragStartPositionRef = useRef<{ instanceId: string; x: number; y: number; zIndex: number } | null>(null);
 
   // Card left sitting on the deck pile while a deck-drop popup is open —
   // committing an option unmounts it into the deck; canceling glides it home.
@@ -793,7 +793,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
       toughness: c.toughness,
       reference: c.reference,
       isFaceDown: c.isFlipped,
-      attachedCount: attached.get(c.instanceId)?.length ?? 0,
+      attachedBehind: attached.get(c.instanceId)?.behind.length ?? 0,
+      attachedInFront: attached.get(c.instanceId)?.inFront.length ?? 0,
     }));
     const { orderedIds, positions } = computeTerritoryArrangement(inputs, zoneLayout.territory, cardWidth, cardHeight);
     const payload: Record<string, { posX: number; posY: number }> = {};
@@ -948,6 +949,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
     // the same parent (right-side hand fan, overlapping territory cards)
     // visually obscure the dragged node until drop triggers a re-render.
     const dragLeaderNode = cardNodeRefs.current.get(card.instanceId);
+    const startZIndex = dragLeaderNode?.zIndex() ?? 0;
     dragLeaderNode?.moveToTop();
     dragLeaderNode?.getLayer()?.batchDraw();
     if (dragLeaderNode) {
@@ -955,6 +957,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         instanceId: card.instanceId,
         x: dragLeaderNode.x(),
         y: dragLeaderNode.y(),
+        zIndex: startZIndex,
       };
     }
 
@@ -971,9 +974,9 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
     const multiSelectFollowerIds: string[] = (selectedIds.has(card.instanceId) && selectedIds.size > 1)
       ? Array.from(selectedIds).filter(id => id !== card.instanceId)
       : [];
-    // Deepest first, so the ghost paints each attached card under the next.
+    // In paint order, so the ghost stacks them the way they are drawn.
     const equipFollowerIds: string[] = card.zone === 'territory'
-      ? attachedChain(card.instanceId, state.zones.territory, GAME_CARD_LINK).map(c => c.instanceId).reverse()
+      ? fanPaintOrder(fanOf(card, state.zones.territory, GAME_CARD_LINK)).map(c => c.instanceId).filter(id => id !== card.instanceId)
       : [];
     const followerIds = multiSelectFollowerIds.length > 0
       ? multiSelectFollowerIds
@@ -1375,7 +1378,16 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             y: rect.top + screenPos.y,
           });
         }
-      } else if (targetZone && (targetZone !== card.zone || targetZone === 'territory')) {
+      } else if (!targetZone || (targetZone === card.zone && targetZone !== 'territory')) {
+        // Dropped between panels, or back on the pile or row it came from:
+        // nothing moves, so React would leave the node where it was let go,
+        // clipped out of sight.
+        if (dragStartPosition) {
+          node.position({ x: dragStartPosition.x, y: dragStartPosition.y });
+          node.zIndex(dragStartPosition.zIndex);
+          node.getLayer()?.batchDraw();
+        }
+      } else {
         // Hide the dragged card group immediately so it doesn't linger at the drop position
         // while React processes the state update and re-renders the card in its new zone.
         // Walk up from e.target to find the draggable Group (the card-level container).
@@ -1824,38 +1836,29 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   ], []);
 
   // Map attached card instanceId → { x, y, seamX, seamY } derived from the card
-  // it's attached to (a weapon's warrior, an Artifact's temple). They fan diagonally: index 0 sits closest to the warrior;
-  // higher indices peek out further behind. `seam` is the top-left of whatever
-  // sits in front of this weapon (warrior for index 0, weapon N-1 otherwise) —
-  // used to anchor the unlink icon at the visible attach point.
+  // it's attached to (a weapon's warrior, an Artifact's temple). See placeFan.
   // Only applies in Territory.
   const derivedWeaponPositions = useMemo(() => {
     const result = new Map<string, { x: number; y: number; seamX: number; seamY: number }>();
-    for (const [warriorId, weapons] of groupAttached(state.zones.territory, GAME_CARD_LINK).attached) {
-      const warrior = state.zones.territory.find(c => c.instanceId === warriorId);
-      if (!warrior || warrior.posX === undefined || warrior.posY === undefined) continue;
-      weapons.forEach((weapon, index) => {
-        const { dx, dy } = computeEquipOffset(cardWidth, cardHeight, index);
-        // This weapon's top-left in canvas coords.
-        const x = warrior.posX! + dx;
-        const y = warrior.posY! + dy;
-        // "Seam" for this weapon's detach icon: the top-left corner of whatever is
-        // in front of it. For index 0 that's the warrior; for index N that's weapon N-1.
-        const ahead = index === 0
-          ? { x: warrior.posX!, y: warrior.posY! }
-          : (() => {
-              const { dx: adx, dy: ady } = computeEquipOffset(cardWidth, cardHeight, index - 1);
-              return { x: warrior.posX! + adx, y: warrior.posY! + ady };
-            })();
-        result.set(weapon.instanceId, { x, y, seamX: ahead.x, seamY: ahead.y });
-      });
+    const zone = zoneLayout.territory;
+    if (!zone) return result;
+    for (const fan of groupAttached(state.zones.territory, GAME_CARD_LINK).attached.values()) {
+      const { posX, posY } = fan.host;
+      if (posX === undefined || posY === undefined) continue;
+      const room = {
+        right: zone.x + zone.width - posX - cardWidth,
+        bottom: zone.y + zone.height - posY - cardHeight,
+      };
+      for (const { card, dx, dy, seamDx, seamDy } of placeFan(fan, cardWidth, cardHeight, room)) {
+        result.set(card.instanceId, { x: posX + dx, y: posY + dy, seamX: posX + seamDx, seamY: posY + seamDy });
+      }
     }
     return result;
-  }, [state.zones.territory, cardWidth, cardHeight]);
+  }, [state.zones.territory, zoneLayout, cardWidth, cardHeight]);
   derivedWeaponPositionsRef.current = derivedWeaponPositions;
 
   useLayoutEffect(() => {
-    tuckBehindHosts(groupAttached(state.zones.territory, GAME_CARD_LINK).attached, GAME_CARD_LINK, cardNodeRefs.current);
+    restackFans(groupAttached(state.zones.territory, GAME_CARD_LINK).attached, GAME_CARD_LINK, cardNodeRefs.current);
   }, [state.zones.territory]);
 
   // Compute card bounds for all visible cards (used for selection rectangle intersection)
@@ -2570,11 +2573,10 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             }
 
             // Territory: free-form placement using stored positions.
-            // Per-cluster render so each card's attachments draw directly behind
-            // THAT card (not globally behind everything). We walk the
-            // non-attached cards in territory order; for each one, its
-            // attached cards are emitted first (higher-index first so fan
-            // z-order is correct), then the card itself.
+            // Per-cluster render so each card's attachments draw right next to
+            // THAT card. We walk the non-attached cards in territory order; each
+            // one is emitted with its fan, weapons behind it and Artifacts in
+            // front (fanPaintOrder).
             if (zoneId === 'territory') {
               const zone = zoneLayout[zoneId];
               const clipProps = dragSourceZone === 'territory'
@@ -2584,7 +2586,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
               return (
                 <Group key={zoneId} {...clipProps}>
                   {hosts.flatMap((card, i) => {
-                    const weaponNodes = [...(attached.get(card.instanceId) ?? [])].reverse().map(w => {
+                    const attachedNode = (w: GameCard) => {
                       const derived = derivedWeaponPositions.get(w.instanceId);
                       if (!derived) return null;
                       return (
@@ -2613,7 +2615,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
                           onMouseLeave={handleCardMouseLeave}
                         />
                       );
-                    });
+                    };
                     const x = card.posX ?? (zone.x + 8 + (i % 8) * (cardWidth + 4));
                     const y = card.posY ?? (zone.y + 20 + Math.floor(i / 8) * (cardHeight * 0.35));
                     const warriorNode = (
@@ -2642,7 +2644,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
                         onMouseLeave={handleCardMouseLeave}
                       />
                     );
-                    return [...weaponNodes, warriorNode];
+                    const fan = attached.get(card.instanceId);
+                    return fan ? fanPaintOrder(fan).map(c => (c === card ? warriorNode : attachedNode(c))) : [warriorNode];
                   })}
                 </Group>
               );

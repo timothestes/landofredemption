@@ -1278,29 +1278,31 @@ function reduceGame(state: GameState, action: GameAction): GameState {
           }
           // An Artifact turned face down is no longer active: it comes off the
           // card it was on, and whatever was on it comes off too. Each stays
-          // about where it was peeking out.
-          // Attached cards are drawn from the card at the front of the fan, so
+          // about where it was drawn, on top.
+          // Attached cards are drawn from the card at the bottom of the stack, so
           // that is where the spot comes from; their own positions go stale.
           const host = zones[zoneId].find(c => c.instanceId === card.equippedTo);
           if (card.isFlipped && isArtifactKind(card.type) && (!host || isOnAsArtifact(card, host))) {
-            let front = card;
+            let bottom = card;
             let depth = 0;
-            while (front.equippedTo && depth < 10) {
-              const next = zones[zoneId].find(c => c.instanceId === front.equippedTo);
+            while (bottom.equippedTo && depth < 10) {
+              const next = zones[zoneId].find(c => c.instanceId === bottom.equippedTo);
               if (!next) break;
-              front = next;
+              bottom = next;
               depth++;
             }
-            const base = { posX: front.posX, posY: front.posY };
+            const base = { posX: bottom.posX, posY: bottom.posY };
             const firstStep = host ? depth - 1 : 0;
             const onIt = zones[zoneId].filter(c => c.equippedTo === card.instanceId);
-            (host ? [card, ...onIt] : onIt).forEach((c, i) => {
+            const loose = host ? [card, ...onIt] : onIt;
+            loose.forEach((c, i) => {
               c.equippedTo = undefined;
               if (base.posX === undefined || base.posY === undefined) return;
               const { dx, dy } = computeEquipOffset(CARD_WIDTH, CARD_HEIGHT, firstStep + i);
-              c.posX = base.posX + dx;
-              c.posY = base.posY + dy;
+              c.posX = base.posX - dx;
+              c.posY = base.posY - dy;
             });
+            zones[zoneId] = [...zones[zoneId].filter(c => !loose.includes(c)), ...loose];
           }
           return { ...state, zones, history };
         }
@@ -1616,7 +1618,7 @@ function reduceGame(state: GameState, action: GameAction): GameState {
       if (!warrior) return state;
       // Weapon may be in ANY zone (e.g. hand, territory). Pull it out, move
       // it into territory, and set equippedTo. Insert it in the territory
-      // array immediately BEFORE the warrior so render order places it behind.
+      // array immediately BEFORE the warrior, after anything already on him.
       const found = findAndRemoveCard(zones, cardInstanceId);
       if (!found) return state;
       const attachedWeapon: GameCard = {
@@ -1639,9 +1641,9 @@ function reduceGame(state: GameState, action: GameAction): GameState {
     case 'DETACH_CARD': {
       const { cardInstanceId, posX, posY } = action.payload;
       if (!cardInstanceId) return state;
-      // Remove the weapon wherever it is, then reinsert it into territory
-      // immediately BEFORE its (former) warrior — this keeps it rendered
-      // behind the warrior after the link is broken.
+      // Remove the card wherever it is, then reinsert it into territory so it
+      // keeps its place in the stack after the link is broken: a weapon
+      // immediately BEFORE its (former) warrior, an Artifact on top.
       let foundIdx = -1;
       let foundZone: ZoneId | null = null;
       for (const zoneId of Object.keys(zones) as ZoneId[]) {
@@ -1660,7 +1662,7 @@ function reduceGame(state: GameState, action: GameAction): GameState {
       zones[foundZone].splice(foundIdx, 1);
       if (foundZone === 'territory' && warriorId) {
         const warriorIdxAfter = zones.territory.findIndex(c => c.instanceId === warriorId);
-        if (warriorIdxAfter >= 0) {
+        if (warriorIdxAfter >= 0 && !isOnAsArtifact(weapon, zones.territory[warriorIdxAfter])) {
           zones.territory.splice(warriorIdxAfter, 0, detached);
         } else {
           zones.territory.push(detached);

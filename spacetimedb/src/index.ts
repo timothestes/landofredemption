@@ -5,7 +5,7 @@ import { t, SenderError } from 'spacetimedb/server';
 import { ScheduleAt, Timestamp } from 'spacetimedb';
 import { makeSeed, seededShuffle, seededDiceRoll, xorshift64, generateGameCode } from './utils';
 import { isLeavingPlayField, isOnFieldZone, equipLinksToClear } from './playField';
-import { artifactLimit, attachesAsArtifact, isArtifactKind, peekPosition } from './attachRules';
+import { attachesAsArtifact, holdCount, isArtifactKind, peekPosition } from './attachRules';
 import { makeFreeSpotAllocator, bandRowSlots, BAND_ROW_Y } from './battlePlacement';
 import { resolveDestinationOwnerId, resolveHomeOwnerId, resolveTrueHomeOwnerId, type OwnerRouting } from './cardOwnership';
 import { planResetRoute } from './boardReset';
@@ -6999,11 +6999,11 @@ export const attach_card = spacetimedb.reducer(
     }
 
     // Cap the accessories on one host (UI enforces this too; server is the source
-    // of truth). Artifacts count apart from a weapon: David can have both. The
-    // first of either is never refused here, because a Forge card's identifier
-    // is blank on the server and the client is the one that can read it.
+    // of truth). Artifacts count apart from a weapon: David can have both. What
+    // kind belongs on which card is left to the client (artifactLimit), because
+    // a Forge card's details are blank on the server.
     const isArtifact = attachesAsArtifact(accessory, host);
-    const limit = isArtifact ? Math.max(1, artifactLimit(host, accessory)) : 1;
+    const limit = isArtifact ? Math.max(1, holdCount(host)) : 1;
     const existing = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
       (c: any) => c.equippedToInstanceId === warriorInstanceId && c.id !== weaponInstanceId
         && attachesAsArtifact(c, host) === isArtifact
@@ -8244,24 +8244,24 @@ export const flip_card = spacetimedb.reducer(
     }
     // An Artifact turned face down is no longer active, so it comes off the card
     // it was on, and whatever was on it comes off too. Each stays about where it
-    // was peeking out.
-    // Attached cards are drawn from the card at the front of the fan, so that is
-    // where the spot comes from; their own stored positions go stale.
+    // was drawn.
+    // Attached cards are drawn from the card at the bottom of the stack, so that
+    // is where the spot comes from; their own stored positions go stale.
     const host = card.equippedToInstanceId !== 0n ? ctx.db.CardInstance.id.find(card.equippedToInstanceId) : null;
     const deactivated = newFlipped && isArtifactKind(card.cardType) && (!host || attachesAsArtifact(card, host));
-    let front: any = card;
+    let bottom: any = card;
     let depth = 0;
-    while (front.equippedToInstanceId !== 0n && depth < 10) {
-      const next = ctx.db.CardInstance.id.find(front.equippedToInstanceId);
+    while (bottom.equippedToInstanceId !== 0n && depth < 10) {
+      const next = ctx.db.CardInstance.id.find(bottom.equippedToInstanceId);
       if (!next) break;
-      front = next;
+      bottom = next;
       depth++;
     }
     ctx.db.CardInstance.id.update({
       ...card,
       isFlipped: newFlipped,
       notes: newFlipped ? '' : card.notes,
-      ...(deactivated && host ? { equippedToInstanceId: 0n, ...peekPosition(front, depth) } : {}),
+      ...(deactivated && host ? { equippedToInstanceId: 0n, ...peekPosition(bottom, depth) } : {}),
     });
     if (deactivated) {
       const onIt = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
@@ -8271,7 +8271,7 @@ export const flip_card = spacetimedb.reducer(
         ctx.db.CardInstance.id.update({
           ...c,
           equippedToInstanceId: 0n,
-          ...peekPosition(front, depth + i + 1),
+          ...peekPosition(bottom, depth + i + 1),
         });
       });
     }

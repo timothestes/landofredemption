@@ -42,12 +42,12 @@ export function hasRoomForWeapon(warrior: GameCard, zoneCards: GameCard[]): bool
 
 /** The cards in `zoneCards` that `artifact` would attach to if it were dropped
  *  on them: face up, able to hold it, and with room left. Never itself or
- *  anything attached to it. Cards that stand on their own come first, so a drop
- *  on a temple with a Book of the Covenant behind it only reaches the Book once
- *  the temple is full. */
+ *  anything attached to it. Cards that stand on their own come first. */
 export function artifactHostsFor(artifact: GameCard, zoneCards: GameCard[]): GameCard[] {
   if (!gameCardIsArtifact(artifact)) return [];
-  const rule = (c: GameCard) => ({ cardName: c.cardName, cardType: c.type, identifier: c.identifier });
+  const rule = (c: GameCard) => ({
+    cardName: c.cardName, cardType: c.type, identifier: c.identifier, brigade: c.brigade, reference: c.reference,
+  });
   const own = new Set([
     artifact.instanceId,
     ...attachedChain(artifact.instanceId, zoneCards, GAME_CARD_LINK).map((c) => c.instanceId),
