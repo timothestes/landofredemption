@@ -17,6 +17,8 @@ dragging the temple left its Artifact behind (reported by a player 2026-12-15).
   its name showing, moving with the holder, kept by Organize, with the same
   unlink button.
 - A face-down Artifact dropped on a holder turns face up and attaches.
+- Dragging an attached Artifact off its holder unattaches it where it lands,
+  with whatever is on it still on it. Weapons still need the unlink button.
 - Turning an attached Artifact face down unattaches it (REG: a deactivated
   Artifact returns to the Artifact pile), so Organize then puts it in the pile.
   Anything attached to it comes off too.

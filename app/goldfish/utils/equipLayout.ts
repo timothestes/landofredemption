@@ -76,6 +76,34 @@ export function groupAttached<T>(
   return { hosts, attached };
 }
 
+/** The part of a Konva node that paint order needs. */
+interface PaintNode {
+  getParent(): unknown;
+  zIndex(index?: number): unknown;
+}
+
+/** Puts every attached card's node back under the card in front of it. A drag
+ *  reorders nodes without React knowing, so a card attached after one can be
+ *  inserted above its host. Run after react-konva has committed. */
+export function tuckBehindHosts<T>(
+  attached: Map<string, T[]>,
+  link: AttachLink<T>,
+  nodes: ReadonlyMap<string, PaintNode>,
+): void {
+  for (const [hostId, chain] of attached) {
+    let front = nodes.get(hostId);
+    for (const card of chain) {
+      const node = nodes.get(link.id(card));
+      if (!node) continue;
+      if (front && node.getParent() === front.getParent()) {
+        const frontIndex = front.zIndex() as number;
+        if ((node.zIndex() as number) > frontIndex) node.zIndex(frontIndex);
+      }
+      front = node;
+    }
+  }
+}
+
 /** Minimum fraction of a card's area that must overlap for a drop to count
  *  as "on" a warrior. 25% matches human intuition: if the dropped card looks
  *  obviously on the warrior, it attaches. */

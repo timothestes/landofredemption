@@ -110,7 +110,7 @@ import { DestinationRail } from '@/app/play/components/DestinationRail';
 import { TouchControls } from '@/app/play/components/TouchControls';
 import { BoardBrowseSheet, type BoardBrowseEntry } from './BoardBrowseSheet';
 import { CardReaderOverlay } from './CardReaderOverlay';
-import { attachedChain, computeEquipOffset, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, type AttachLink } from '@/app/goldfish/utils/equipLayout';
+import { attachedChain, computeEquipOffset, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, tuckBehindHosts, type AttachLink } from '@/app/goldfish/utils/equipLayout';
 import { artifactHostsFor, gameCardIsArtifact, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon } from '@/app/goldfish/utils/equipClass';
 import { findCard, isSite } from '@/lib/cards/lookup';
 import { isStarAbilityText } from '@/lib/cards/starCards';
@@ -259,11 +259,15 @@ const ROW_LINK: AttachLink<CardInstance> = {
   host: (c) => (c.equippedToInstanceId === 0n ? undefined : String(c.equippedToInstanceId)),
 };
 
+function byZoneIndex(cards: CardInstance[]): CardInstance[] {
+  return [...cards].sort((a, b) => Number(a.zoneIndex) - Number(b.zoneIndex));
+}
+
 /** A zone's cards that stand on their own, and the fan attached behind each,
  *  nearest first. Always read in zoneIndex order, so the spots and the paint
  *  order agree. */
 function groupRows(cards: CardInstance[]) {
-  return groupAttached([...cards].sort((a, b) => Number(a.zoneIndex) - Number(b.zoneIndex)), ROW_LINK);
+  return groupAttached(byZoneIndex(cards), ROW_LINK);
 }
 
 /** How far back each attached card sits in its fan (1 = right behind its host).
@@ -4503,7 +4507,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       // a separate zone from 'battle'/'territory' so this doesn't affect it.
       const equipFollowerIds: string[] =
         !isMultiSelectDrag && (card.zone === 'territory' || card.zone === 'battle') && card.ownerId === 'player1'
-          ? attachedChain(card.instanceId, myCards[card.zone] ?? [], ROW_LINK).map((c) => String(c.id))
+          ? attachedChain(card.instanceId, byZoneIndex(myCards[card.zone] ?? []), ROW_LINK).map((c) => String(c.id))
           : [];
       const followerIds: string[] = isMultiSelectDrag
         ? Array.from(selectedIds).filter((id) => id !== card.instanceId)
@@ -5292,6 +5296,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           node.moveTo(originalParent);
           node.setAbsolutePosition(absPos);
         }
+        // An attached Artifact set down away from its host comes off it, like
+        // the unlink button. What is attached to the Artifact stays on it.
+        const comesOff =
+          !isMultiSelectDrag &&
+          card.ownerId === 'player1' &&
+          gameCardIsArtifact(card) &&
+          !!sourceInstance &&
+          sourceInstance.equippedToInstanceId !== 0n;
         if (isGroupDrag) {
           // Followers are already at drop positions from handleCardDragMove; confirm positions
           if (followerOffsets) {
@@ -5356,15 +5368,20 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               positions[id] = { posX: String(fDb.x), posY: String(fDb.y) };
             }
           }
-          moveCardsBatch(
-            JSON.stringify(cardIds),
-            targetZone,
-            JSON.stringify(positions),
-          );
+          if (comesOff) {
+            gameState.detachCard(cardId, String(leadDb.x), String(leadDb.y));
+          } else {
+            moveCardsBatch(
+              JSON.stringify(cardIds),
+              targetZone,
+              JSON.stringify(positions),
+            );
+          }
           clearSelection();
         } else {
           const singleDb = toDb(dropX, dropY);
-          updateCardPosition(cardId, String(singleDb.x), String(singleDb.y));
+          if (comesOff) gameState.detachCard(cardId, String(singleDb.x), String(singleDb.y));
+          else updateCardPosition(cardId, String(singleDb.x), String(singleDb.y));
         }
         return;
       }
@@ -7039,6 +7056,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     return result;
   }, [myCards, myZones, myTerritoryCard, myLobLayout]);
   myDerivedWeaponPositionsRef.current = myDerivedWeaponPositions;
+
+  useLayoutEffect(() => {
+    for (const cards of [myCards, opponentCards]) {
+      for (const zone of ['territory', 'battle']) {
+        tuckBehindHosts(groupRows(cards[zone] ?? []).attached, ROW_LINK, cardNodeRefs.current);
+      }
+    }
+  }, [myCards, opponentCards]);
 
   // ---- Territory "Organize" button ----
   // Lays a Territory out in rows by type (app/shared/layout/territoryArrange.ts).

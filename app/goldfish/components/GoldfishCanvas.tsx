@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useCallback, useEffect, useMemo } from 'react';
+import { useRef, useState, useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Stage, Layer, Rect, Text, Image as KonvaImage, Group, Circle } from 'react-konva';
 import type Konva from 'konva';
 import KonvaLib from 'konva';
@@ -60,7 +60,7 @@ import { DealLayer, type DealSpriteSpec } from '@/app/shared/components/DealLaye
 import { useCardEnterPlayPrompt } from '@/app/shared/hooks/useCardEnterPlayPrompt';
 import { CardChoicePromptContainer } from '@/app/shared/components/CardChoicePrompt';
 import { useRevealTick } from '@/app/shared/hooks/useRevealTick';
-import { attachedChain, computeEquipOffset, GAME_CARD_LINK, groupAttached, hitTestWarrior } from '../utils/equipLayout';
+import { attachedChain, computeEquipOffset, GAME_CARD_LINK, groupAttached, hitTestWarrior, tuckBehindHosts } from '../utils/equipLayout';
 import { artifactHostsFor, gameCardIsArtifact, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon } from '../utils/equipClass';
 import { findCard } from '@/lib/cards/lookup';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
@@ -1380,7 +1380,11 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             cardGroup.getLayer()?.batchDraw();
           }
         }
-        if (isGroupDrag) {
+        if (multiSelectFollowerIds === null && targetZone === 'territory' && card.equippedTo && gameCardIsArtifact(card)) {
+          // An attached Artifact set down away from its host comes off it, like
+          // the unlink button. What is attached to the Artifact stays on it.
+          detachCard(card.instanceId, dropX, dropY);
+        } else if (isGroupDrag) {
           // For free-form zones, preserve each card's drop position
           let positions: Record<string, { posX: number; posY: number }> | undefined;
           if (freeFormZones.includes(targetZone)) {
@@ -1416,7 +1420,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         }, 700);
       }
     },
-    [findZoneAtPosition, moveCard, moveCardsBatch, handleDeckDrop, cardWidth, cardHeight, selectedIds, clearSelection, state.turn, scale, offsetX, offsetY, state.zones, state.zones.hand, state.zones['land-of-bondage'], state.zones.territory, state.isSpreadHand, virtualWidth, reorderHand, zoneLayout, attachCard]
+    [findZoneAtPosition, moveCard, moveCardsBatch, handleDeckDrop, cardWidth, cardHeight, selectedIds, clearSelection, state.turn, scale, offsetX, offsetY, state.zones, state.zones.hand, state.zones['land-of-bondage'], state.zones.territory, state.isSpreadHand, virtualWidth, reorderHand, zoneLayout, attachCard, detachCard]
   );
 
   // Konva fires `dblclick` whenever two pointer-ups happen on the same shape
@@ -1837,6 +1841,10 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
     return result;
   }, [state.zones.territory, cardWidth, cardHeight]);
   derivedWeaponPositionsRef.current = derivedWeaponPositions;
+
+  useLayoutEffect(() => {
+    tuckBehindHosts(groupAttached(state.zones.territory, GAME_CARD_LINK).attached, GAME_CARD_LINK, cardNodeRefs.current);
+  }, [state.zones.territory]);
 
   // Compute card bounds for all visible cards (used for selection rectangle intersection)
   const allCardBounds = useMemo((): CardBound[] => {
