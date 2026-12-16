@@ -11027,7 +11027,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       )}
 
       {/* Territory "Organize" button — bottom-right corner of my Territory.
-          Not for spectators, not in a lesson (its script places the cards). */}
+          Not for spectators, not in a lesson (it lays both out by itself). */}
       {!isSpectator && !isLesson && !lessonGate && gameStatus === 'playing' &&
         (myCards['territory']?.length ?? 0) > 0 && myZones['territory'] && (() => {
         const zone = myZones['territory'];

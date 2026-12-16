@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getAbilitiesForCard } from '@/lib/cards/cardAbilities';
 import { LESSON_ABILITY_CARDS } from '@/app/learn/lessons/lessonAbilityCards';
 import { scriptAt } from '../../../runner/lessonRunner';
-import type { Bubble, CardRef, LessonTarget, Step } from '../../types';
+import { LINE_ICONS, type Bubble, type CardRef, type LessonTarget, type Step } from '../../types';
 import { ALL_LESSON_CARDS, toDeckData } from '../../cards';
 import { firstBattleGameSetup, firstBattleLesson as lesson } from '../lesson';
 
@@ -28,7 +28,7 @@ function linesOf(step: Step): string[] {
 function refsOf(step: Step): CardRef[] {
   const refs: CardRef[] = [];
   const target = (t: LessonTarget | undefined) => {
-    if (t && t.kind === 'card') refs.push(t.card);
+    if (t && (t.kind === 'card' || t.kind === 'cardPart')) refs.push(t.card);
     if (t && t.kind === 'cards') refs.push(...t.cards);
   };
   bubblesOf(step).forEach((b) => {
@@ -65,6 +65,7 @@ describe('first-battle lesson: its cards', () => {
       const c = cards.find((x) => x.name === name)!;
       return `${c.strength}/${c.toughness}`;
     };
+    expect(numbers('Tola')).toBe('6/4');
     expect(numbers('Samson')).toBe('10/10');
     expect(numbers('Strength')).toBe('4/4');
     expect(numbers('Honey from a Lion')).toBe('2/2');
@@ -86,6 +87,8 @@ describe('first-battle lesson: its cards', () => {
     expect(brigade('Honey from a Lion')).toBe(brigade('Samson'));
     expect(brigade("Ehud's Dagger")).toBe(brigade('Samson'));
     expect(brigade('Samson')).toMatch(/gold/i);
+    expect(brigade('Tola')).toMatch(/gold/i);
+    expect(cards.find((x) => x.name === 'Tola')!.type).toBe('Hero');
     expect(brigade('Come and Fight')).toBe(brigade('Goliath'));
     expect(brigade('No Blacksmiths in Israel')).toBe(brigade('Philistine Governors'));
     expect(brigade('Goliath')).toMatch(/black/i);
@@ -100,6 +103,7 @@ describe('first-battle lesson: its cards', () => {
   // The same goes for the special abilities he reads out or leans on.
   it('still have the special abilities Tim reads out', () => {
     const ability = (name: string) => cards.find((x) => x.name === name)!.ability;
+    expect(ability('Tola')).toBe('Draw 2 cards.');
     expect(ability("Pharaoh's Horsemen")).toBe('Draw 2 cards.');
     expect(ability("Ehud's Dagger")).toBe('Discard an evil character.');
     expect(ability('Egyptian Charioteers')).not.toBe('');
@@ -301,10 +305,27 @@ describe('first-battle lesson: Tim\'s lines', () => {
         : bubblesOf(step);
       for (const b of lines) {
         if (![...names, ...shortNames].some((n) => b.text.includes(n))) continue;
-        const shown = b.preview ?? (b.pointAt?.kind === 'card' ? b.pointAt.card : undefined);
+        const shown = b.preview ?? (b.pointAt?.kind === 'card' || b.pointAt?.kind === 'cardPart' ? b.pointAt.card : undefined);
         expect(shown, `${step.id}: ${b.text}`).toBeDefined();
       }
     }
+  });
+
+  // The site owner approved these words (2026-12-16), each with the part of
+  // the card it lights.
+  it('take one card apart before the first battle, a part at a time', () => {
+    const step = lesson.steps.find((s) => s.id === 'read-card')!;
+    const closeUps = bubblesOf(step).flatMap((b) => (b.pointAt?.kind === 'cardPart' ? [[b.pointAt.part, b.text, b.pointAt.card]] : []));
+    const tola: CardRef = { seat: lesson.learnerSeat, name: 'Tola' };
+    expect(closeUps).toEqual([
+      ['whole', "Let's take a closer look at a card. This is Tola.", tola],
+      ['icon', `The cross ${LINE_ICONS.hero.char} means he's a Hero.`, tola],
+      ['numbers', '6 is his strength, how hard he hits. 4 is his toughness, how much he can take.', tola],
+      ['brigade', 'The colour of this box is his brigade. Tola is gold.', tola],
+      ['ability', 'This is his special ability. His lets you draw 2 cards.', tola],
+      ['verse', 'And this is the Bible verse he comes from.', tola],
+    ]);
+    expect(lesson.steps.indexOf(step)).toBeLessThan(lesson.steps.findIndex((s) => s.kind === 'do'));
   });
 
   it('use a mood the mascot has frames for', () => {

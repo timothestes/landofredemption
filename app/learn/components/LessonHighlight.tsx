@@ -114,6 +114,8 @@ export function pileOrCell(pile: LessonRect | null, cell: LessonRect | null): Le
 /** Where a lesson target is on screen right now, in viewport coordinates. */
 export function measureLessonTarget(target: ResolvedTarget | null, canvas: LessonCanvasHandle | null): Rect | null {
   if (!target || typeof document === 'undefined') return null;
+  // Not on the table: CardCloseUp draws the card and lights the part itself.
+  if (target.kind === 'cardPart') return null;
   if (target.kind === 'control') {
     // On a phone the toolbar is folded to one button until opened: Priority
     // and "Your init" are not on screen, so the ring goes round the button that opens it.

@@ -429,6 +429,8 @@ export interface TutorBubbleProps {
   zIndex?: number;
   margin?: number;
   clearance?: number;
+  /** The widest the box may be, where `bounds` has less room than it takes by itself (beside a card close up). */
+  maxWidth?: number;
   /**
    * The battle zone is open, or about to be. He takes one seat for the whole
    * battle (see timSeat): one glide in, one glide out, and in between only
@@ -523,6 +525,7 @@ export default function TutorBubble({
   zIndex = TUTOR_BUBBLE_Z,
   margin,
   clearance,
+  maxWidth = WIDE_PX,
   battleOpen = false,
   battleRoom = null,
   idleRects,
@@ -686,7 +689,8 @@ export default function TutorBubble({
   // fit: so when the full-width place is far from its target the narrow box
   // is tried, once per line, and kept only if it brings him near. All of it
   // happens before the line is painted.
-  const boxWidth = viewportWidth === undefined ? null : Math.min(narrow ? NARROW_PX : WIDE_PX, viewportWidth - 24);
+  const widest = Math.min(drawnWidth, maxWidth);
+  const boxWidth = viewportWidth === undefined ? null : Math.min(widest, viewportWidth - 24);
   const far =
     placement !== null && size !== null && targetRect !== null &&
     gapTo({ left: placement.left, top: placement.top, ...size }, targetRect) > FAR_PX;
@@ -963,8 +967,8 @@ export default function TutorBubble({
         // On a desktop the box is always full width, so Tim keeps his place
         // from line to line and only the balloon changes size. On a phone the
         // table has little room: a short line gets a short box.
-        width: compact ? 'max-content' : `min(${drawnWidth}px, calc(100vw - 24px))`,
-        maxWidth: `min(${drawnWidth}px, calc(100vw - 24px))`,
+        width: compact ? 'max-content' : `min(${widest}px, calc(100vw - 24px))`,
+        maxWidth: `min(${widest}px, calc(100vw - 24px))`,
         // The table shows around him and the balloon, and can be used there.
         pointerEvents: 'none',
         opacity: faded ? FADED_OPACITY : 1,

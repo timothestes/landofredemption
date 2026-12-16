@@ -56,6 +56,7 @@
 import {
   LINE_ICONS,
   type Bubble,
+  type CardPart,
   type CardRef,
   type Lesson,
   type LessonCard,
@@ -187,6 +188,7 @@ const atZone = (zone: LessonZone, seat: Seat): LessonTarget => ({ kind: 'zone', 
 const atControl = (control: LessonControl): LessonTarget => ({ kind: 'control', control });
 const atTotals: LessonTarget = { kind: 'battleTotals' };
 const atBanner: LessonTarget = { kind: 'battleBanner' };
+const closeUp = (card: CardRef, part: CardPart): LessonTarget => ({ kind: 'cardPart', card, part });
 
 const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef): Bubble => ({ text, mood, pointAt, preview });
 
@@ -207,6 +209,7 @@ const theirBondage = { zone: 'land-of-bondage', seat: OPPONENT } as const;
 const samson = mine(SAMSON);
 const strength = mine(STRENGTH);
 const honey = mine(HONEY_FROM_A_LION);
+const tola = mine(TOLA);
 const charioteers = mine(EGYPTIAN_CHARIOTEERS);
 const horsemen = mine(PHARAOHS_HORSEMEN);
 const sonOfGod = mine(SON_OF_GOD);
@@ -262,7 +265,24 @@ export const firstBattleLesson: Lesson = {
         tim('happy', 'And these are yours. Your opponent is after them.', atCards(mine(LOST_SOUL_PRISONER), mine(LOST_SOUL_SHUT_DOOR))),
         tim('happy', 'This is your hand. You start with eight cards, and only you can see them.', atZone('hand', LEARNER)),
         tim('happy', `Every deck has Heroes ${CROSS} to rescue with and Evil Characters ${DRAGON} to block with. You hold both.`, atZone('hand', LEARNER)),
-        tim('happy', `The icon in a card's top corner tells you which it is: a cross ${CROSS} for a Hero, a dragon ${DRAGON} for an Evil Character.`, atZone('hand', LEARNER)),
+      ],
+    },
+    // One card large over the table, a part at a time (the site owner,
+    // 2026-12-16: "being very explicit about the structure of a card"). The
+    // six lines about Tola are the ones he approved, word for word. It is
+    // Tola because he is in the opening hand, he has an ability, and his
+    // 6 / 4 tells strength from toughness where Samson's 10 / 10 cannot.
+    {
+      id: 'read-card',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "Let's take a closer look at a card. This is Tola.", closeUp(tola, 'whole')),
+        tim('happy', `The cross ${CROSS} means he's a Hero.`, closeUp(tola, 'icon')),
+        tim('happy', '6 is his strength, how hard he hits. 4 is his toughness, how much he can take.', closeUp(tola, 'numbers')),
+        tim('happy', 'The colour of this box is his brigade. Tola is gold.', closeUp(tola, 'brigade')),
+        tim('happy', 'This is his special ability. His lets you draw 2 cards.', closeUp(tola, 'ability')),
+        tim('happy', 'And this is the Bible verse he comes from.', closeUp(tola, 'verse')),
+        tim('happy', `Evil Characters have a dragon ${DRAGON} in the top corner, not a cross ${CROSS}. You're holding three of them.`, atCards(charioteers, horsemen, mine(PHARAOHS_BUTLER)), charioteers),
       ],
     },
 
@@ -371,8 +391,7 @@ export const firstBattleLesson: Lesson = {
         // The site owner's line (2026-11-28).
         tim('happy', "We'll want to block him. Try blocking with Egyptian Charioteers by placing them into battle.", atCard(charioteers)),
         tim('happy', `They are an Evil Character ${DRAGON}, and a blocker can come straight from your hand, just as Samson did.`, atCard(charioteers)),
-        tim('happy', 'The first number on a character is its strength and the second is its toughness. This one is 6 / 8: strength 6, toughness 8.', atCard(charioteers)),
-        tim('happy', 'It has a special ability written under its picture too. We will come to those soon.', atCard(charioteers)),
+        tim('happy', "They're 6 / 8: strength 6, toughness 8. We'll come to special abilities soon.", atCard(charioteers)),
       ],
     },
     {
@@ -470,7 +489,7 @@ export const firstBattleLesson: Lesson = {
         tim('happy', 'You are losing, so this time the initiative is yours: you may play an enhancement.', atBanner),
         // Before the line that rings Strength: from that line on the learner
         // may play it at once, and the rest of this step is skipped.
-        tim('happy', "A card's brigade is the colour of the box in its top-left corner, not its border. Samson's box is gold.", atCard(samson)),
+        tim('happy', "Brigade is the colour of the corner box, not the border. Samson's is gold, like Tola's.", atCard(samson)),
         tim('happy', `You hold a good enhancement ${GOOD_ENH} called Strength. It adds 4 / 4 to a character of the same brigade, or colour.`, atCard(strength)),
       ],
     },

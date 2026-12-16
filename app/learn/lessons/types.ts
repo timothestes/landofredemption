@@ -112,6 +112,12 @@ export interface ZoneRef {
   seat: Seat;
 }
 
+/**
+ * What a card close up lights: `whole` is all of it, `brigade` the corner box
+ * whose colour it is, and `icon` and `numbers` are inside that box.
+ */
+export type CardPart = 'whole' | 'icon' | 'numbers' | 'brigade' | 'ability' | 'verse';
+
 export type LessonTarget =
   | { kind: 'card'; card: CardRef }
   /** Several cards lying together (the three cards just drawn): one ring around them all. */
@@ -126,7 +132,12 @@ export type LessonTarget =
   | { kind: 'battleBanner' }
   /** A card where a window over the table shows it (the soul chooser, a
    *  search of a deck), ringed there rather than on the table. */
-  | { kind: 'windowCard'; card: CardRef };
+  | { kind: 'windowCard'; card: CardRef }
+  /** A card close up: it fills the table with this part of it lit, and Tim
+   *  sits beside it. It keeps its place and size from one such line to the
+   *  next, so only the light moves. Nothing on the table can be moved
+   *  while it is up, and it does not count as ringing the card. */
+  | { kind: 'cardPart'; card: CardRef; part: CardPart };
 
 /**
  * Small pictures a line can carry in its text: the icon printed in the corner

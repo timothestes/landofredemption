@@ -80,7 +80,7 @@ function everyLineBefore(lesson: Lesson, progress: LessonProgress): PastLine[] {
         text: bubble.text,
         mood: bubble.mood,
         pointAt: bubble.pointAt ?? null,
-        preview: bubble.preview ?? (bubble.pointAt?.kind === 'card' ? bubble.pointAt.card : null),
+        preview: bubble.preview ?? (bubble.pointAt?.kind === 'card' || bubble.pointAt?.kind === 'cardPart' ? bubble.pointAt.card : null),
       });
     }
   }
@@ -90,7 +90,8 @@ function everyLineBefore(lesson: Lesson, progress: LessonProgress): PastLine[] {
 /**
  * What a line's target is on the table as it stands now, or null when the
  * line points at nothing or its cards cannot be found. Only good for a line
- * of the step the lesson is on: the table has moved on since older ones.
+ * of the step the lesson is on: the table has moved on since older ones. (A
+ * card close up is not on the table, and is good for any line.)
  */
 export function resolveLineTarget(target: LessonTarget | null, table: TableSnapshot): ResolvedTarget | null {
   if (!target) return null;
