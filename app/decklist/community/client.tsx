@@ -977,7 +977,7 @@ export function DeckCard({ deck, currentUserId, onUsernameClick }: { deck: Publi
   }
 
   return (
-    <div className="flex flex-col bg-card rounded-lg border border-border/60 overflow-hidden jayden-gradient-bg">
+    <div className="flex flex-col bg-card rounded-lg border border-border/60 overflow-hidden custom-gradient-bg">
       {/* Clickable preview area */}
       <Link href={`/decklist/${deck.id}`} className="flex-1 block group">
         {/* Card preview */}

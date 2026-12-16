@@ -200,7 +200,7 @@ export default function AdminTagsPage() {
         </p>
 
         {/* Create new tag */}
-        <form onSubmit={handleCreate} className="mb-10 bg-card rounded-xl border border-border p-5 jayden-gradient-bg">
+        <form onSubmit={handleCreate} className="mb-10 bg-card rounded-xl border border-border p-5 custom-gradient-bg">
           <h2 className="text-base font-semibold mb-4">New Tag</h2>
           <div className="flex items-center gap-3">
             <ColorPickerPopover color={newColor} onChange={setNewColor} />
@@ -235,7 +235,7 @@ export default function AdminTagsPage() {
         </form>
 
         {/* Tag list */}
-        <div className="bg-card rounded-xl border border-border divide-y divide-border jayden-gradient-bg">
+        <div className="bg-card rounded-xl border border-border divide-y divide-border custom-gradient-bg">
           {loading ? (
             <div className="flex items-center justify-center py-12">
               <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-muted-foreground" />

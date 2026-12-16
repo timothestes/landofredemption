@@ -398,7 +398,7 @@ function Brigades({ breakdown, entries, rows, partial }: {
           background-color: var(--swatch-light);
         }
         .dark .bracket-brigade-swatch,
-        .jayden .bracket-brigade-swatch {
+        .custom .bracket-brigade-swatch {
           background-color: var(--swatch-dark);
         }
       `}</style>

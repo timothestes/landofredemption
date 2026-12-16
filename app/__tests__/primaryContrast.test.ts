@@ -31,7 +31,7 @@ describe("primary token contrast", () => {
   it.each([
     ["light", ":root"],
     ["dark", ".dark"],
-    ["jayden", ".jayden"],
+    ["custom", ".custom"],
   ])("%s: text on a primary button reaches 4.5:1", (_name, selector) => {
     expect(contrast(token(selector, "--primary"), token(selector, "--primary-foreground"))).toBeGreaterThanOrEqual(4.5);
   });

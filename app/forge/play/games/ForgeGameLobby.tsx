@@ -105,7 +105,7 @@ function LobbyInner({ decks, sharedDecks, displayName, userId, initialJoinCode }
         )}
       </section>
       <section className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-2 rounded-lg border p-4 [.jayden_&]:bg-card/80 [.jayden_&]:backdrop-blur-sm [.jayden_&]:border-primary/20">
+        <div className="flex flex-col gap-2 rounded-lg border p-4 [.custom_&]:bg-card/80 [.custom_&]:backdrop-blur-sm [.custom_&]:border-primary/20">
           <div className="font-medium">Host a game</div>
           <div className="text-sm text-muted-foreground">Get a code to share with another playtester.</div>
           <Button onClick={handleCreate} disabled={!selected || isCreating} className="mt-1 w-full">
@@ -119,7 +119,7 @@ function LobbyInner({ decks, sharedDecks, displayName, userId, initialJoinCode }
             )}
           </Button>
         </div>
-        <div className="rounded-lg border p-4 [.jayden_&]:bg-card/80 [.jayden_&]:backdrop-blur-sm [.jayden_&]:border-primary/20">
+        <div className="rounded-lg border p-4 [.custom_&]:bg-card/80 [.custom_&]:backdrop-blur-sm [.custom_&]:border-primary/20">
           <div className="font-medium">Join by code</div>
           <div className="mt-2 flex gap-2">
             <input
@@ -145,7 +145,7 @@ function LobbyInner({ decks, sharedDecks, displayName, userId, initialJoinCode }
         {openGames.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nobody is waiting right now.</p>
         ) : (
-          <ul className="max-w-md divide-y rounded-lg border [.jayden_&]:bg-card/80 [.jayden_&]:backdrop-blur-sm [.jayden_&]:border-primary/20">
+          <ul className="max-w-md divide-y rounded-lg border [.custom_&]:bg-card/80 [.custom_&]:backdrop-blur-sm [.custom_&]:border-primary/20">
             {openGames.map((g) => (
               <li key={String(g.id)} className="flex items-center justify-between gap-2 p-3">
                 <div>

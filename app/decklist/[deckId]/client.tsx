@@ -479,7 +479,7 @@ export default function PublicDeckClient({ deck, descriptionRefs, isOwner, isLog
   }
 
   return (
-    <div className={`w-full mx-auto py-8 jayden-gradient-bg ${viewMode === "stacked" ? "max-w-full px-2" : "max-w-7xl px-4"}`}>
+    <div className={`w-full mx-auto py-8 custom-gradient-bg ${viewMode === "stacked" ? "max-w-full px-2" : "max-w-7xl px-4"}`}>
       {/* Card detail modal — no add/remove buttons */}
       {modalCard && (
         <ModalWithClose

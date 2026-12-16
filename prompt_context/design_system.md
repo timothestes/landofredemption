@@ -14,7 +14,7 @@ Tokens live in `app/globals.css` and are consumed through Tailwind (`bg-backgrou
 - **Green `primary` is the only accent.** Hover and active states, the one primary CTA in a view, checked controls, and focus (the `Input` border turns `ring`; focus rings themselves are suppressed globally in `globals.css`). Never a decorative fill.
 - **Text on green is `primary-foreground`, never `text-white`.** Near-white on the light theme's darker green (4.8:1), navy on the dark theme's bright green (7.7:1; white there is 2.2:1). `/play` and `/goldfish` keep near-white for now through the `data-game-surface` marker in their layouts.
 - **Red lives only in the wordmark's R.** Blue is off-palette. Amber is reserved for tier and status (Regional/National, warnings). `destructive` is red.
-- **Jayden** is an easter-egg theme with its own gradient tokens; nothing outside `.jayden` uses gradients.
+- **Custom** is a dark theme built from two colours the visitor picks, starting on the Jayden look, with its own gradient tokens; nothing outside `.custom` uses gradients. Plain interface blues need `[.custom_&]:text-custom-link` to follow the second colour. Spec: `docs/superpowers/specs/2026-12-16-custom-theme-design.md`.
 
 ## Typography
 
@@ -51,7 +51,7 @@ State-conveying only: `transition-colors` on interactive text, short entrance fa
 | Q/A list | `app/rulings/page.tsx` |
 | Lead story + hairline list | `app/articles/page.tsx`, `app/articles/components/PostCard.tsx` |
 | Section index with hairlines | `app/page.tsx` (site sections) |
-| Tokens | `app/globals.css`; `tailwind.config.ts` (`fontFamily.cinzel`, the `darkMode` variant covers `.dark` and `.jayden`) |
+| Tokens | `app/globals.css`; `tailwind.config.ts` (`fontFamily.cinzel`, the `darkMode` variant covers `.dark` and `.custom`); `lib/theme/customTheme.ts` for picked colours |
 
 ## Don't
 

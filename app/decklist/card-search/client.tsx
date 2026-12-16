@@ -1965,7 +1965,7 @@ export default function CardSearchClient({
         />
       )}
       
-    <div ref={containerRef} className="flex w-full h-[calc(100dvh-4rem-1px)] overflow-hidden bg-background jayden-gradient-bg">
+    <div ref={containerRef} className="flex w-full h-[calc(100dvh-4rem-1px)] overflow-hidden bg-background custom-gradient-bg">
       {/* Left panel: Card search */}
       {showSearch && (
         <div className={cn("flex-1 flex flex-col overflow-hidden min-w-0", !showDeckBuilder && "md:pr-6")}>
@@ -2370,7 +2370,7 @@ export default function CardSearchClient({
               </span>
               {idx < selectedIconFilters.length - 1 && (
                 <span 
-                  className="animate-pill-enter mx-1 font-bold text-xs text-muted-foreground cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 transition-colors px-2 py-1 rounded hover:bg-muted"
+                  className="animate-pill-enter mx-1 font-bold text-xs text-muted-foreground cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 [.custom_&]:hover:text-custom-link transition-colors px-2 py-1 rounded hover:bg-muted"
                   onClick={(e) => {
                     e.preventDefault();
                     // Left-click: cycle through AND → OR → AND NOT → AND
@@ -2979,7 +2979,7 @@ export default function CardSearchClient({
       {/* Central Divider with Toggle Buttons */}
       {showSearch && showDeckBuilder && (
         <div
-          className="hidden md:flex relative bg-gradient-to-b from-transparent via-border to-transparent hover:via-primary/50 items-center justify-center cursor-ew-resize select-none transition-colors flex-shrink-0 [.jayden_&]:via-primary/30 [.jayden_&]:hover:via-primary/60"
+          className="hidden md:flex relative bg-gradient-to-b from-transparent via-border to-transparent hover:via-primary/50 items-center justify-center cursor-ew-resize select-none transition-colors flex-shrink-0 [.custom_&]:via-primary/30 [.custom_&]:hover:via-primary/60"
           style={{ width: '6px' }}
           onMouseDown={handleResizeStart}
           onClickCapture={(e) => { if (resizeMovedRef.current) e.stopPropagation(); }}

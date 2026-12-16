@@ -184,7 +184,7 @@ export default function TournamentStartModal({
             </div>
           )}
           {/* Number of Rounds */}
-          <div className="flex flex-col items-center jayden-gradient-bg rounded-lg border border-border p-5">
+          <div className="flex flex-col items-center custom-gradient-bg rounded-lg border border-border p-5">
             <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Number of Rounds
             </label>
@@ -216,7 +216,7 @@ export default function TournamentStartModal({
           </div>
 
           {/* Round Length */}
-          <div className="flex flex-col items-center jayden-gradient-bg rounded-lg border border-border p-5">
+          <div className="flex flex-col items-center custom-gradient-bg rounded-lg border border-border p-5">
             <label htmlFor="round-length" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Round Length (minutes)
             </label>

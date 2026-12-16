@@ -8,7 +8,7 @@ import { isBlockChange, readsAsRedline, wordDiff, type FieldChange, type TextOp 
 //   - `text-destructive` on white is 3.76:1 — under AA for body copy, and this text is
 //     14px, below the large-text threshold that would excuse it.
 // So the hue lives in a 2px edge plus a faint tint while the text stays `text-foreground`.
-// That reads in light, dark and jayden, where `--primary` is magenta and `bg-primary/10`
+// That reads in light, dark and custom, where `--primary` is magenta and `bg-primary/10`
 // vs `bg-destructive/10` are within ~1.02:1 of each other. Emerald/amber/violet/sky are
 // already used at rest by STATUS_BADGE_CLASS, so this is the established palette.
 const BEFORE = "whitespace-pre-wrap rounded border-l-2 border-rose-500 bg-rose-500/10 px-2 py-1 text-foreground";

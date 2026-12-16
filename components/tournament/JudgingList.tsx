@@ -42,7 +42,7 @@ export default function JudgingList() {
       <h2 id="judging-heading" className="mb-2 text-lg font-semibold text-foreground">
         Judging
       </h2>
-      <div className="jayden-gradient-bg overflow-hidden rounded-lg border border-border">
+      <div className="custom-gradient-bg overflow-hidden rounded-lg border border-border">
         <ul className="divide-y divide-border">
           {events.map((e) => {
             const status = statusOf(e);

@@ -70,7 +70,7 @@ function SponsorLogos() {
   }, []);
 
   const activeTheme = mounted ? (theme === "system" ? resolvedTheme : theme) : undefined;
-  const isDark = activeTheme === "dark" || activeTheme === "jayden";
+  const isDark = activeTheme === "dark" || activeTheme === "custom";
 
   return (
     <>
@@ -128,7 +128,7 @@ export default function SiteFooter() {
 
         <div className="mt-10 flex flex-col gap-6 border-t border-border/60 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            {/* Both wordmarks ship; `dark:` matches .dark AND .jayden (tailwind.config.ts),
+            {/* Both wordmarks ship; `dark:` matches .dark AND .custom (tailwind.config.ts),
                 so the swap is pure CSS — no theme hook, no hydration flash. */}
             <img
               src="/brand/lor-wordmark-dark.webp"

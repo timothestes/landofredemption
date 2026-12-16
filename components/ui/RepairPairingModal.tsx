@@ -239,7 +239,7 @@ export default function RepairPairingModal({
 
             {loading ? (
               <div className="flex justify-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 [.custom_&]:border-custom-link"></div>
               </div>
             ) : participants.length === 0 ? (
               <p className="text-center text-muted-foreground py-4">No available participants</p>

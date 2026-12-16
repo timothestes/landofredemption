@@ -30,7 +30,7 @@ export default function ForgeCardFace({
 
   if (finishedUrl) {
     return (
-      <div className={`${loaded ? "" : "rounded-[4%] bg-muted [.jayden_&]:bg-card/90"} ${className ?? ""}`} style={box}>
+      <div className={`${loaded ? "" : "rounded-[4%] bg-muted [.custom_&]:bg-card/90"} ${className ?? ""}`} style={box}>
         <Img
           src={finishedUrl}
           ref={(el) => { if (el?.complete && el.naturalWidth > 0) setLoaded(true); }}
@@ -47,7 +47,7 @@ export default function ForgeCardFace({
 
   return (
     <div
-      className={`overflow-hidden rounded-[4%] border bg-muted/30 [.jayden_&]:bg-card/90 [.jayden_&]:border-primary/20 ${className ?? ""}`}
+      className={`overflow-hidden rounded-[4%] border bg-muted/30 [.custom_&]:bg-card/90 [.custom_&]:border-primary/20 ${className ?? ""}`}
       style={{ ...box, display: "flex", flexDirection: "column", overflow: "hidden" }}
     >
       {artUrl && <Img src={artUrl} style={{ width: "100%", height: "48%", objectFit: "cover" }} />}

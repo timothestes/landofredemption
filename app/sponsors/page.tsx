@@ -50,7 +50,7 @@ export default function SponsorsPage() {
               className="group flex flex-col items-center gap-5 rounded-lg border border-border bg-card p-6 text-center transition-colors hover:border-primary/50 hover:bg-muted/40 sm:flex-row sm:text-left"
             >
               <div className="flex h-28 w-28 shrink-0 items-center justify-center">
-                {/* The tailwind dark variant covers both the dark and jayden themes. */}
+                {/* The tailwind dark variant covers both the dark and custom themes. */}
                 <Image
                   src={sponsor.logoLight}
                   alt=""

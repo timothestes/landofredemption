@@ -38,7 +38,7 @@ export default function NewIdeaTile() {
         type="button"
         onClick={onCreate}
         disabled={busy}
-        className="block w-full rounded-lg border bg-card p-4 text-left shadow-sm transition-shadow hover:bg-muted/50 hover:shadow [.jayden_&]:bg-gradient-to-br [.jayden_&]:from-[hsla(0,80%,25%,0.15)] [.jayden_&]:via-[hsla(270,60%,20%,0.1)] [.jayden_&]:to-[hsla(230,80%,30%,0.15)] [.jayden_&]:border-primary/30"
+        className="block w-full rounded-lg border bg-card p-4 text-left shadow-sm transition-shadow hover:bg-muted/50 hover:shadow custom-tile [.custom_&]:border-primary/30"
       >
         <div className="font-medium">New idea</div>
         <div className="text-sm text-muted-foreground">

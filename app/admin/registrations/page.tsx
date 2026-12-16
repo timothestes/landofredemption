@@ -1032,7 +1032,7 @@ export default function AdminRegistrationsPage() {
               </p>
             </div>
           ) : (
-            <div className="bg-card border rounded-lg shadow-sm overflow-hidden jayden-gradient-bg">
+            <div className="bg-card border rounded-lg shadow-sm overflow-hidden custom-gradient-bg">
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead className="bg-muted">
