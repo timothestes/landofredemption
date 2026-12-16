@@ -5,7 +5,7 @@ const W = 100;
 const H = 140;
 
 function card(id: string, type: string, extra: Partial<ArrangeCardInput> = {}): ArrangeCardInput {
-  return { id, name: id, type, isFaceDown: false, attachedCount: 0, ...extra };
+  return { id, name: id, type, isFaceDown: false, attachedBehind: 0, attachedInFront: 0, ...extra };
 }
 
 const zone = (width = 1000, height = 600) => ({ x: 0, y: 0, width, height });
@@ -165,7 +165,7 @@ describe('arrangeTerritory', () => {
 
   it('leaves room up-left for an attached weapon', () => {
     const r = arrangeTerritory(
-      [card('w', 'Hero', { name: 'Abel', attachedCount: 1 }), card('b', 'Hero', { name: 'Boaz' })],
+      [card('w', 'Hero', { name: 'Abel', attachedBehind: 1 }), card('b', 'Hero', { name: 'Boaz' })],
       zone(), W, H,
     );
     expect(r.positions.w.x).toBeCloseTo(8 + 18);
@@ -175,20 +175,28 @@ describe('arrangeTerritory', () => {
     expect(r.positions.b.y).toBeCloseTo(r.positions.w.y);
   });
 
-  it('leaves room up-left for an Artifact on a temple, still flush with the right edge', () => {
+  it('leaves room down-right for an Artifact on a temple, inside the right edge', () => {
     const r = arrangeTerritory(
-      [card('temple', 'Fortress', { name: 'a', attachedCount: 1 }), card('other', 'Fortress', { name: 'b' })],
+      [card('other', 'Fortress', { name: 'a' }), card('temple', 'Fortress', { name: 'b', attachedInFront: 1 })],
       zone(), W, H,
     );
-    expect(r.positions.other.x).toBeCloseTo(892);
-    expect(r.positions.temple.x).toBeCloseTo(892 - W - 6);
-    expect(r.positions.temple.y).toBeCloseTo(24 + H * 0.18);
-    expect(r.positions.other.y).toBeCloseTo(r.positions.temple.y);
+    expect(r.positions.temple.x).toBeCloseTo(892 - 18);
+    expect(r.positions.other.x).toBeCloseTo(892 - 18 - W - 6);
+    expect(r.positions.temple.y).toBeCloseTo(24);
+    expect(r.positions.other.y).toBeCloseTo(24);
+  });
+
+  it('starts the next row below an Artifact drawn in front', () => {
+    const r = arrangeTerritory(
+      [card('temple', 'Fortress', { attachedInFront: 1 }), card('art', 'Artifact')],
+      zone(), W, H,
+    );
+    expect(r.positions.art.y).toBeCloseTo(24 + H * 1.18 + 6);
   });
 
   it('keeps an Artifact with Covenants on it clear of the face-down pile', () => {
     const r = arrangeTerritory([
-      card('book', 'Artifact', { name: 'z', attachedCount: 2 }),
+      card('book', 'Artifact', { name: 'z', attachedInFront: 2 }),
       card('plain', 'Artifact', { name: 'a' }),
       card('d1', 'Artifact', { isFaceDown: true }),
       card('d2', 'Artifact', { isFaceDown: true }),
@@ -196,18 +204,18 @@ describe('arrangeTerritory', () => {
     expect(r.orderedIds).toEqual(['book', 'd1', 'd2', 'plain']);
     expect(r.positions.plain.x).toBeCloseTo(892);
     expect(r.positions.d1.x).toBeCloseTo(892 - 30);
-    expect(r.positions.book.x + W).toBeLessThanOrEqual(r.positions.d1.x - 6 + 0.001);
+    expect(r.positions.book.x + W + 2 * 18).toBeLessThanOrEqual(r.positions.d1.x - 6 + 0.001);
   });
 
   it('gives the face-down pile its own spot when every face-up Artifact has cards on it', () => {
     const r = arrangeTerritory([
-      card('book', 'Artifact', { attachedCount: 2 }),
+      card('book', 'Artifact', { attachedInFront: 2 }),
       card('d1', 'Artifact', { isFaceDown: true }),
       card('d2', 'Artifact', { isFaceDown: true }),
     ], zone(), W, H);
     expect(r.orderedIds).toEqual(['book', 'd1', 'd2']);
     expect(r.positions.d2.x).toBeCloseTo(892);
-    expect(r.positions.book.x + W).toBeLessThanOrEqual(r.positions.d1.x - 6 + 0.001);
+    expect(r.positions.book.x + W + 2 * 18).toBeLessThanOrEqual(r.positions.d1.x - 6 + 0.001);
   });
 
   it('overlaps rows to stay inside a short Territory, each row lower than the last', () => {
@@ -225,7 +233,7 @@ describe('arrangeTerritory', () => {
     // Row 2 holds a warrior with a weapon (taller than row 3).
     const cards = [
       ...['a', 'b', 'c', 'd'].map(n => card(`h${n}`, 'Hero', { name: n })),
-      card('hw', 'Hero', { name: 'e', attachedCount: 1 }),
+      card('hw', 'Hero', { name: 'e', attachedBehind: 1 }),
       ...['a', 'b', 'c'].map(n => card(`g${n}`, 'GE', { name: n })),
     ];
     const r = arrangeTerritory(cards, zone(450, 330), W, H);
@@ -250,7 +258,7 @@ describe('arrangeTerritory', () => {
     // Every warrior carries a weapon: each row's weapons cover the row above
     // by 0.18 × card height more than the bare row step suggests.
     const cards = Array.from({ length: 12 }, (_, i) =>
-      card(`c${i}`, 'Hero', { name: `n${String(i).padStart(2, '0')}`, attachedCount: 1 }));
+      card(`c${i}`, 'Hero', { name: `n${String(i).padStart(2, '0')}`, attachedInFront: 1 }));
     const r = arrangeTerritory(cards, zone(450, 326), W, H);
     expect(new Set(r.orderedIds.map(id => r.positions[id].y)).size).toBe(1);
   });

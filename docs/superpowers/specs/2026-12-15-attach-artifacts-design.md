@@ -1,6 +1,8 @@
 # Artifacts that are active on another card
 
-Goldfish and online games. Approved 2026-12-15.
+Goldfish and online games. Approved 2026-12-15. Changed 2026-12-16 after Tim
+played it: holders take only what they say they hold, and a held card sits in
+front of its holder.
 
 ## Why
 
@@ -13,9 +15,12 @@ dragging the temple left its Artifact behind (reported by a player 2026-12-15).
 ## Behaviour
 
 - Drop an Artifact, Covenant or Curse on a card that can have one active on it
-  and it attaches, the way a weapon attaches to a Warrior: tucked behind with
-  its name showing, moving with the holder, kept by Organize, with the same
-  unlink button.
+  and it attaches: in front of the holder, down and to the right, so the holder's
+  name still shows at the back. It moves with the holder, is kept by Organize,
+  and has the same unlink button as a weapon. A weapon still goes behind its
+  Warrior, up and to the left.
+- At the right or bottom edge of Territory the held card stops at the edge, as
+  long as some of the holder still shows.
 - A face-down Artifact dropped on a holder turns face up and attaches. If it
   already lay over that holder it was only nudged, and stays face down.
 - I Am Refuge is a Covenant and a weapon. On a character it follows the weapon
@@ -30,12 +35,20 @@ dragging the temple left its Artifact behind (reported by a player 2026-12-15).
     "May activate Unholy Writ on this evil card". Read from the identifier line,
     so new cards work without a code change.
   - A few printings that say it elsewhere, listed by name in the rules file.
-  - Any character, for an Artifact that says "May be activated on …"; or the
-    card it names (Pitch and Gopher Wood on Noah's Ark).
+  - The card an Artifact names in "May be activated on …" (David's Harp on a
+    David, Pitch and Gopher Wood on Noah's Ark). When it describes a character
+    instead ("your king of Judah"), any character will do.
+- What each one holds is checked against its wording: the kind of card, its
+  brigade, "single-brigade", the Genesis chapter, an idol, or a title. An
+  Artifact that doesn't fit is not attached and lands in Territory.
+- Temples follow the ORDIR's lists of Tabernacle, Temple (Solomon's),
+  Zerubbabel's, Herod's and Heavenly Temple Artifacts, because older printings
+  are missing labels. A card newer than the lists goes by its own label. The
+  first Zerubbabel's Temple follows its printed wording: any Temple Artifact but
+  the Ark and the Tables of the Law.
 - How many: one, unless the card says otherwise (Book of the Covenant two, The
   Fall of Man any number). Weapons count separately, so David can carry a
   sword and have his Harp on him.
-- The game does not check that the Artifact belongs there. Players do.
 - Book of the Covenant keeps its Covenants when it goes on a temple, and all
   of them stay visible.
 
@@ -51,13 +64,16 @@ dragging the temple left its Artifact behind (reported by a player 2026-12-15).
 
 ## How
 
-- `spacetimedb/src/attachRules.ts`: pure rules (what is an Artifact, how many a
-  card can hold), used by the server and both canvases.
+- `spacetimedb/src/attachRules.ts`: pure rules (what is an Artifact, what and
+  how many a card can hold), used by both canvases. The server checks only how
+  many: a Forge card's details are blank there. When a new ORDIR comes out,
+  update `TEMPLE_ARTIFACTS` and `IDOLS_BY_TITLE`.
 - `attach_card`: the limit of one attached card becomes one weapon or Site,
   plus the holder's Artifact limit. No schema change.
 - `flip_card` / `FLIP_CARD`: the face-down rule above.
 - `app/goldfish/utils/equipLayout.ts`: chains (Covenant on Book on temple) are
-  flattened into one fan behind the bottom card.
+  flattened into one fan on the bottom card, weapons behind and Artifacts in
+  front.
 - `arrangeTerritory`: slots in the right-hand block reserve room for attached
   cards, as character slots already did. Face-down Artifacts tuck under an
   Artifact that has nothing on it.

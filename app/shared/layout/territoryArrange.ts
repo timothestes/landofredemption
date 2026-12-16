@@ -12,17 +12,17 @@ import { EQUIP_OFFSET_RATIO } from '@/app/goldfish/utils/equipLayout';
  * share the row before it. Cards flow left to right with a small gap, a wider
  * gap between groups; a group that fits a fresh row but not the rest of the
  * current one starts a new row, and one longer than a row carries on and
- * wraps. A card's slot reserves room up-left for whatever is attached to it
- * (a warrior's weapon, a temple's Artifact), which is drawn from that card's
- * spot (app/goldfish/utils/equipLayout.ts).
+ * wraps. A card's slot reserves room for whatever is attached to it, which is
+ * drawn from that card's spot (app/goldfish/utils/equipLayout.ts): a weapon
+ * behind it, up-left; an Artifact in front of it, down-right.
  *
  * Right block, flush with the right edge: Fortresses, Cities and Sites along
  * the top row; the Artifact pile on the row below. Face-up Artifacts,
  * Covenants and Curses each get a spot; every face-down card goes in the pile
  * under the rightmost one, in the order it came, each peeking out sideways
  * just enough to count and hover (REG: inactive Artifacts are face down under
- * the active one). An Artifact with cards attached never tops the pile: they
- * would cover the part that peeks out. Face-down cards are never sorted by type, so where they
+ * the active one). An Artifact with cards attached never tops the pile: it has
+ * its own spot beside it. Face-down cards are never sorted by type, so where they
  * land tells the opponent nothing. Left rows beside the block wrap short of it.
  *
  * Inside a face-up group the deck builder's default order applies, so copies
@@ -48,8 +48,10 @@ export interface ArrangeCardInput {
   toughness?: string;
   reference?: string;
   isFaceDown: boolean;
-  /** Cards attached to this one (drawn up-left of it). 0 for most cards. */
-  attachedCount: number;
+  /** Cards attached to this one and drawn behind it, up-left. 0 for most cards. */
+  attachedBehind: number;
+  /** Cards attached to this one and drawn in front of it, down-right. */
+  attachedInFront: number;
 }
 
 export interface ArrangeZone {
@@ -92,14 +94,15 @@ export function territorySection(type: string, isFaceDown: boolean): TerritorySe
 }
 
 /** One card's place in a row: its footprint (card plus attached cards) starts at
- *  `slotX` and is `w` wide; the card itself sits `offsetX` into it and
- *  `extra` below the row top. */
+ *  `slotX` and is `w` wide; the card itself sits `offsetX` into it, `above`
+ *  below the row top, and has `below` under it. */
 interface Slot {
   card: ArrangeCardInput;
   slotX: number;
   w: number;
   offsetX: number;
-  extra: number;
+  above: number;
+  below: number;
 }
 
 export function arrangeTerritory(
@@ -121,8 +124,14 @@ export function arrangeTerritory(
   const groupGap = Math.round(cardWidth * GROUP_GAP_RATIO);
 
   const hostSlot = (card: ArrangeCardInput, x: number): Slot => ({
-    card, slotX: x, w: cardWidth + dx * card.attachedCount, offsetX: dx * card.attachedCount, extra: dy * card.attachedCount,
+    card,
+    slotX: x,
+    w: cardWidth + dx * (card.attachedBehind + card.attachedInFront),
+    offsetX: dx * card.attachedBehind,
+    above: dy * card.attachedBehind,
+    below: dy * card.attachedInFront,
   });
+  const hasAttached = (card: ArrangeCardInput) => card.attachedBehind + card.attachedInFront > 0;
 
   // ---- Right block, laid out from its own left edge (0) ----
   const sideBySide = (cards: ArrangeCardInput[]): { row: Slot[]; next: number } => {
@@ -136,11 +145,11 @@ export function arrangeTerritory(
   };
   const fortRow = sideBySide(sorted('fort')).row;
   const arts = sorted('art');
-  const plainArts = arts.filter(c => c.attachedCount === 0);
+  const plainArts = arts.filter(c => !hasAttached(c));
   const faceDown = section('facedown').map(c => c.card);
   const pile = [...faceDown, ...plainArts.slice(-1)];
   const { row: pileRow, next: pileX } = sideBySide([
-    ...arts.filter(c => c.attachedCount > 0),
+    ...arts.filter(hasAttached),
     ...plainArts.slice(0, -1),
   ]);
   pile.forEach((card, i) => pileRow.push(hostSlot(card, pileX + i * cardWidth * PILE_STEP_RATIO)));
@@ -220,8 +229,9 @@ export function arrangeTerritory(
   // bottom is inside. A Territory barely one card tall uses its full height
   // instead of clearing the label strip.
   const stack = (rows: Slot[][]) => {
-    const extras = rows.map(row => Math.max(0, ...row.map(s => s.extra)));
-    const heights = extras.map(e => cardHeight + e);
+    const extras = rows.map(row => Math.max(0, ...row.map(s => s.above)));
+    const below = rows.map(row => Math.max(0, ...row.map(s => s.below)));
+    const heights = rows.map((_, r) => extras[r] + cardHeight + below[r]);
     let top = zone.y + TOP_PAD;
     let bottom = zone.y + zone.height - EDGE_PAD;
     if (bottom - top < Math.max(...heights)) {
@@ -242,9 +252,10 @@ export function arrangeTerritory(
     });
     // How much of each row's cards the next row leaves showing: the next
     // row's attached cards start at its top, so they cover this row's offset too.
+    // A card in front starts lower than its host, so it is the first covered.
     let minStep = Infinity;
     for (let r = 0; r + 1 < rows.length; r++) {
-      minStep = Math.min(minStep, tops[r + 1] - tops[r] - extras[r]);
+      minStep = Math.min(minStep, tops[r + 1] - tops[r] - extras[r] - below[r]);
     }
     return { tops, extras, minStep };
   };

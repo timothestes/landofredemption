@@ -110,7 +110,7 @@ import { DestinationRail } from '@/app/play/components/DestinationRail';
 import { TouchControls } from '@/app/play/components/TouchControls';
 import { BoardBrowseSheet, type BoardBrowseEntry } from './BoardBrowseSheet';
 import { CardReaderOverlay } from './CardReaderOverlay';
-import { attachedChain, computeEquipOffset, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, tuckBehindHosts, type AttachLink } from '@/app/goldfish/utils/equipLayout';
+import { attachedChain, fanPaintOrder, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, placeFan, restackFans, type AttachLink } from '@/app/goldfish/utils/equipLayout';
 import { artifactHostsFor, gameCardIsArtifact, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon } from '@/app/goldfish/utils/equipClass';
 import { attachesAsArtifact, isArtifactKind } from '@/spacetimedb/src/attachRules';
 import { findCard, isSite } from '@/lib/cards/lookup';
@@ -258,29 +258,30 @@ function isFreeFormZone(zone: string): boolean {
 const ROW_LINK: AttachLink<CardInstance> = {
   id: (c) => String(c.id),
   host: (c) => (c.equippedToInstanceId === 0n ? undefined : String(c.equippedToInstanceId)),
+  inFront: attachesAsArtifact,
 };
 
 function byZoneIndex(cards: CardInstance[]): CardInstance[] {
   return [...cards].sort((a, b) => Number(a.zoneIndex) - Number(b.zoneIndex));
 }
 
-/** A zone's cards that stand on their own, and the fan attached behind each,
- *  nearest first. Always read in zoneIndex order, so the spots and the paint
+/** A zone's cards that stand on their own, and the fan attached to each. Always read in zoneIndex order, so the spots and the paint
  *  order agree. */
 function groupRows(cards: CardInstance[]) {
   return groupAttached(byZoneIndex(cards), ROW_LINK);
 }
 
-/** How far back each attached card sits in its fan (1 = right behind its host).
- *  Cards that stand on their own are absent. */
-function fanDepths(...zones: (CardInstance[] | undefined)[]): Map<string, number> {
-  const depths = new Map<string, number>();
+/** Each attached card's place in its fan's paint order: -1 is right behind the
+ *  host, 1 right in front of it. Cards that stand on their own are absent. */
+function fanSteps(...zones: (CardInstance[] | undefined)[]): Map<string, number> {
+  const steps = new Map<string, number>();
   for (const cards of zones) {
-    for (const chain of groupRows(cards ?? []).attached.values()) {
-      chain.forEach((c, i) => depths.set(String(c.id), i + 1));
+    for (const { behind, inFront } of groupRows(cards ?? []).attached.values()) {
+      behind.forEach((c, i) => steps.set(String(c.id), -(i + 1)));
+      inFront.forEach((c, i) => steps.set(String(c.id), i + 1));
     }
   }
-  return depths;
+  return steps;
 }
 
 /** The size one territory's cards are drawn at: full size, or smaller while
@@ -4588,11 +4589,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             const ghostH = maxY - minY;
 
             // Sort followers so the ghost image preserves stacking order (drawn
-            // first = underneath): attached cards, deepest first, then by zoneIndex.
-            const depths = fanDepths(myCards[card.zone], opponentCards[card.zone]);
+            // first = underneath): by place in the fan, then by zoneIndex.
+            const steps = fanSteps(myCards[card.zone], opponentCards[card.zone]);
             followerRects.sort((a, b) => {
-              const depth = (depths.get(b.f.id) ?? 0) - (depths.get(a.f.id) ?? 0);
-              if (depth !== 0) return depth;
+              const step = (steps.get(a.f.id) ?? 0) - (steps.get(b.f.id) ?? 0);
+              if (step !== 0) return step;
               const aCard = findAnyCardById(a.f.id);
               const bCard = findAnyCardById(b.f.id);
               return Number(aCard?.zoneIndex ?? 0) - Number(bCard?.zoneIndex ?? 0);
@@ -5356,19 +5357,17 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           }
           // Preserve relative z-order within the group, but place the entire
           // group above all other cards. Collect the group's Konva nodes and
-          // moveToTop in an order that keeps attached cards BELOW their host
-          // (deepest in the fan first, hosts last). Otherwise preserve zoneIndex
-          // ordering. moveToTop is last-wins, so emitting attached cards first
-          // leaves them beneath the hosts that are moved afterward.
+          // moveToTop in fan order: weapons below their host, Artifacts above
+          // it. Otherwise preserve zoneIndex ordering. moveToTop is last-wins.
           if (originalParent) {
-            const depths = fanDepths(myCards[card.zone], opponentCards[card.zone]);
-            type GroupNode = { node: Konva.Node; zoneIndex: number; depth: number };
+            const steps = fanSteps(myCards[card.zone], opponentCards[card.zone]);
+            type GroupNode = { node: Konva.Node; zoneIndex: number; step: number };
             const groupNodes: GroupNode[] = [];
             const leadCard = findAnyCardById(card.instanceId);
             groupNodes.push({
               node,
               zoneIndex: Number(leadCard?.zoneIndex ?? 0),
-              depth: depths.get(card.instanceId) ?? 0,
+              step: steps.get(card.instanceId) ?? 0,
             });
             if (followerOffsets) {
               for (const [id] of followerOffsets) {
@@ -5378,13 +5377,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                   groupNodes.push({
                     node: fNode,
                     zoneIndex: Number(fCard?.zoneIndex ?? 0),
-                    depth: depths.get(id) ?? 0,
+                    step: steps.get(id) ?? 0,
                   });
                 }
               }
             }
             groupNodes.sort((a, b) => {
-              if (a.depth !== b.depth) return b.depth - a.depth;
+              if (a.step !== b.step) return a.step - b.step;
               return a.zoneIndex - b.zoneIndex;
             });
             for (const { node: gNode } of groupNodes) {
@@ -7047,9 +7046,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
 
   // ---- Derive per-accessory screen positions + seam (for detach overlay) ----
   // Accessories (weapons and Artifacts in territory, sites in LOB) don't use their own posX/
-  // posY at render time — they're anchored to their host at an offset so they
-  // peek out from behind. `seam` is the point where the accessory meets the
-  // host, used to position the "unlink" icon.
+  // posY at render time — they're anchored to their host at an offset (placeFan).
+  // `seam` is the point where the accessory meets the host, used to position
+  // the "unlink" icon.
   const myDerivedWeaponPositions = useMemo(() => {
     const result = new Map<string, { x: number; y: number; seamX: number; seamY: number }>();
 
@@ -7057,28 +7056,20 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     const territory = myCards['territory'] ?? [];
     const myTerrZone = myZones['territory'];
     if (myTerrZone && territory.length > 0) {
-      for (const [hostId, accessories] of groupRows(territory).attached) {
-        const host = territory.find((c) => String(c.id) === hostId);
-        if (!host || !host.posX) continue;
-        const { x: hostX, y: hostY } = toScreenPos(
-          parseFloat(host.posX),
-          parseFloat(host.posY),
-          myTerrZone,
-          'my',
-        );
-        accessories.forEach((w, i) => {
-          const { dx, dy } = computeEquipOffset(myTerritoryCard.cardWidth, myTerritoryCard.cardHeight, i);
-          const x = hostX + dx;
-          const y = hostY + dy;
-          const seam =
-            i === 0
-              ? { x: hostX, y: hostY }
-              : (() => {
-                  const { dx: adx, dy: ady } = computeEquipOffset(myTerritoryCard.cardWidth, myTerritoryCard.cardHeight, i - 1);
-                  return { x: hostX + adx, y: hostY + ady };
-                })();
-          result.set(String(w.id), { x, y, seamX: seam.x, seamY: seam.y });
-        });
+      const { cardWidth: w, cardHeight: h } = myTerritoryCard;
+      for (const fan of groupRows(territory).attached.values()) {
+        const { host } = fan;
+        if (!host.posX) continue;
+        const { x: hostX, y: rawY } = toScreenPos(parseFloat(host.posX), parseFloat(host.posY), myTerrZone, 'my');
+        // The render keeps my cards above the bottom edge; follow the host as drawn.
+        const hostY = Math.min(rawY, myTerrZone.y + myTerrZone.height - h);
+        const room = {
+          right: myTerrZone.x + myTerrZone.width - hostX - w,
+          bottom: myTerrZone.y + myTerrZone.height - hostY - h,
+        };
+        for (const { card, dx, dy, seamDx, seamDy } of placeFan(fan, w, h, room)) {
+          result.set(String(card.id), { x: hostX + dx, y: hostY + dy, seamX: hostX + seamDx, seamY: hostY + seamDy });
+        }
       }
     }
 
@@ -7094,7 +7085,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   useLayoutEffect(() => {
     for (const cards of [myCards, opponentCards]) {
       for (const zone of ['territory', 'battle']) {
-        tuckBehindHosts(groupRows(cards[zone] ?? []).attached, ROW_LINK, cardNodeRefs.current);
+        restackFans(groupRows(cards[zone] ?? []).attached, ROW_LINK, cardNodeRefs.current);
       }
     }
   }, [myCards, opponentCards]);
@@ -7127,7 +7118,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       toughness: c.toughness,
       reference: c.reference,
       isFaceDown: c.isFlipped,
-      attachedCount: attached.get(String(c.id))?.length ?? 0,
+      attachedBehind: attached.get(String(c.id))?.behind.length ?? 0,
+      attachedInFront: attached.get(String(c.id))?.inFront.length ?? 0,
     }));
     const { orderedIds, positions } = arrangeTerritory(inputs, zone, cardWidth, cardHeight);
     const dbPositions: Record<string, { posX: string; posY: string }> = {};
@@ -7154,21 +7146,18 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     const territory = opponentCards['territory'] ?? [];
     const oppTerrZone = opponentZones['territory'];
     if (oppTerrZone && territory.length > 0) {
-      for (const [hostId, accessories] of groupRows(territory).attached) {
-        const host = territory.find((c) => String(c.id) === hostId);
-        if (!host || !host.posX) continue;
-        const { x: hostX, y: hostY } = toScreenPos(
-          parseFloat(host.posX),
-          parseFloat(host.posY),
-          oppTerrZone,
-          'opponent',
-        );
-        accessories.forEach((w, i) => {
-          const { dx, dy } = computeEquipOffset(oppTerritoryCard.cardWidth, oppTerritoryCard.cardHeight, i);
-          // Rotation=180 anchors cards at their bottom-right; flipping the offset
-          // sign places accessories visually up-and-left from the opponent's perspective.
-          result.set(String(w.id), { x: hostX - dx, y: hostY - dy });
-        });
+      const { cardWidth: w, cardHeight: h } = oppTerritoryCard;
+      for (const fan of groupRows(territory).attached.values()) {
+        const { host } = fan;
+        if (!host.posX) continue;
+        const { x: hostX, y: rawY } = toScreenPos(parseFloat(host.posX), parseFloat(host.posY), oppTerrZone, 'opponent');
+        const hostY = Math.max(rawY, oppTerrZone.y + h);
+        // Rotation=180 anchors cards at their visual bottom-right, so the owner's
+        // right and bottom are my left and top, and every offset flips its sign.
+        const room = { right: hostX - w - oppTerrZone.x, bottom: hostY - h - oppTerrZone.y };
+        for (const { card, dx, dy } of placeFan(fan, w, h, room)) {
+          result.set(String(card.id), { x: hostX - dx, y: hostY - dy });
+        }
       }
     }
 
@@ -7192,28 +7181,20 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     const result = new Map<string, { x: number; y: number; seamX: number; seamY: number }>();
     const battle = myCards['battle'] ?? [];
     if (!battleBandRect || battle.length === 0) return result;
-    for (const [hostId, accessories] of groupRows(battle).attached) {
-      const host = battle.find((c) => String(c.id) === hostId);
-      if (!host || !host.posX) continue;
-      const { x: hostX, y: hostY } = toScreenPos(
-        parseFloat(host.posX),
-        parseFloat(host.posY),
-        battleBandRect,
-        'my',
-      );
-      // The battle render keeps own cards above the band's bottom edge; the
-      // seam follows the Warrior as drawn.
-      const shownHostY = Math.min(hostY, battleBandRect.y + battleBandRect.height - cardHeight);
-      accessories.forEach((w, i) => {
-        const { dx, dy } = computeEquipOffset(cardWidth, cardHeight, i);
-        const inFront = i === 0 ? { dx: 0, dy: 0 } : computeEquipOffset(cardWidth, cardHeight, i - 1);
-        result.set(String(w.id), {
-          x: hostX + dx,
-          y: hostY + dy,
-          seamX: hostX + inFront.dx,
-          seamY: shownHostY + inFront.dy,
-        });
-      });
+    for (const fan of groupRows(battle).attached.values()) {
+      const { host } = fan;
+      if (!host.posX) continue;
+      const { x: hostX, y: rawY } = toScreenPos(parseFloat(host.posX), parseFloat(host.posY), battleBandRect, 'my');
+      // The battle render keeps own cards above the band's bottom edge; follow
+      // the host as drawn.
+      const hostY = Math.min(rawY, battleBandRect.y + battleBandRect.height - cardHeight);
+      const room = {
+        right: battleBandRect.x + battleBandRect.width - hostX - cardWidth,
+        bottom: battleBandRect.y + battleBandRect.height - hostY - cardHeight,
+      };
+      for (const { card, dx, dy, seamDx, seamDy } of placeFan(fan, cardWidth, cardHeight, room)) {
+        result.set(String(card.id), { x: hostX + dx, y: hostY + dy, seamX: hostX + seamDx, seamY: hostY + seamDy });
+      }
     }
     return result;
   }, [myCards, battleBandRect, cardWidth, cardHeight]);
@@ -7225,19 +7206,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     const result = new Map<string, { x: number; y: number }>();
     const battle = opponentCards['battle'] ?? [];
     if (!battleBandRect || battle.length === 0) return result;
-    for (const [hostId, accessories] of groupRows(battle).attached) {
-      const host = battle.find((c) => String(c.id) === hostId);
-      if (!host || !host.posX) continue;
-      const { x: hostX, y: hostY } = toScreenPos(
-        parseFloat(host.posX),
-        parseFloat(host.posY),
-        battleBandRect,
-        'opponent',
-      );
-      accessories.forEach((w, i) => {
-        const { dx, dy } = computeEquipOffset(cardWidth, cardHeight, i);
-        result.set(String(w.id), { x: hostX - dx, y: hostY - dy });
-      });
+    for (const fan of groupRows(battle).attached.values()) {
+      const { host } = fan;
+      if (!host.posX) continue;
+      const { x: hostX, y: rawY } = toScreenPos(parseFloat(host.posX), parseFloat(host.posY), battleBandRect, 'opponent');
+      const hostY = Math.max(rawY, battleBandRect.y + cardHeight);
+      const room = { right: hostX - cardWidth - battleBandRect.x, bottom: hostY - cardHeight - battleBandRect.y };
+      for (const { card, dx, dy } of placeFan(fan, cardWidth, cardHeight, room)) {
+        result.set(String(card.id), { x: hostX - dx, y: hostY - dy });
+      }
     }
     return result;
   }, [opponentCards, battleBandRect, cardWidth, cardHeight]);
@@ -8950,9 +8927,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
 
           {/* ================================================================
               Cards in free-form zones — My territory (draggable, clipped).
-              Two-pass per-cluster render: for each card that stands on its own,
-              emit its attached cards first (drawn behind, deepest first) and then
-              the card itself. This keeps a weapon or Artifact tucked behind its host.
+              Per-cluster render: each card that stands on its own is emitted
+              with its fan, weapons behind it and Artifacts in front.
               ================================================================ */}
           {FREE_FORM_ZONES.map((zoneKey) => {
             const cards = myCards[zoneKey];
@@ -9018,14 +8994,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                 clipHeight={zone?.height ?? VIRTUAL_HEIGHT}
               >
                 {unequipped.flatMap((card) => {
-                  const attachedWeapons = [...(attached.get(String(card.id)) ?? [])].reverse();
-                  const nodes: React.ReactNode[] = [];
-                  for (const weapon of attachedWeapons) {
-                    const derived = myDerivedWeaponPositions.get(String(weapon.id));
-                    nodes.push(renderCard(weapon, derived ? { x: derived.x, y: derived.y } : undefined));
-                  }
-                  nodes.push(renderCard(card));
-                  return nodes;
+                  const fan = attached.get(String(card.id));
+                  return fan
+                    ? fanPaintOrder(fan).map((c) => renderCard(c, c === card ? undefined : myDerivedWeaponPositions.get(String(c.id))))
+                    : [renderCard(card)];
                 })}
               </Group>
             );
@@ -9033,7 +9005,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
 
           {/* ================================================================
               Cards in free-form zones — Opponent territory (draggable).
-              Same two-pass cluster render as my territory, mirrored at 180°.
+              Same cluster render as my territory, mirrored at 180°.
               ================================================================ */}
           {FREE_FORM_ZONES.map((zoneKey) => {
             const cards = opponentCards[zoneKey];
@@ -9099,14 +9071,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                 clipHeight={zone?.height ?? VIRTUAL_HEIGHT}
               >
                 {unequipped.flatMap((card) => {
-                  const attachedWeapons = [...(attached.get(String(card.id)) ?? [])].reverse();
-                  const nodes: React.ReactNode[] = [];
-                  for (const weapon of attachedWeapons) {
-                    const derived = opponentDerivedWeaponPositions.get(String(weapon.id));
-                    nodes.push(renderCard(weapon, derived));
-                  }
-                  nodes.push(renderCard(card));
-                  return nodes;
+                  const fan = attached.get(String(card.id));
+                  return fan
+                    ? fanPaintOrder(fan).map((c) => renderCard(c, c === card ? undefined : opponentDerivedWeaponPositions.get(String(c.id))))
+                    : [renderCard(card)];
                 })}
               </Group>
             );
@@ -9186,9 +9154,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                 );
               };
             };
-            // Two-pass cluster render (weapons behind their hosts), mirroring
-            // the territory groups. Attached weapons render at their derived
-            // offset (peeking out from behind their host) instead of their
+            // Cluster render, mirroring the territory groups. Attached cards
+            // render at their derived offset from their host instead of their
             // own raw posX/posY.
             const buildBattleNodes = (
               cards: CardInstance[],
@@ -9198,13 +9165,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               const sorted = [...cards].sort((a, b) => Number(a.zoneIndex) - Number(b.zoneIndex));
               const { hosts: unequipped, attached } = groupAttached(sorted, ROW_LINK);
               return unequipped.flatMap((card) => {
-                const attachedWeapons = [...(attached.get(String(card.id)) ?? [])].reverse();
-                const nodes: React.ReactNode[] = [];
-                for (const weapon of attachedWeapons) {
-                  nodes.push(render(weapon, derivedPositions.get(String(weapon.id))));
-                }
-                nodes.push(render(card));
-                return nodes;
+                const fan = attached.get(String(card.id));
+                return fan
+                  ? fanPaintOrder(fan).map((c) => render(c, c === card ? undefined : derivedPositions.get(String(c.id))))
+                  : [render(card)];
               });
             };
             return (

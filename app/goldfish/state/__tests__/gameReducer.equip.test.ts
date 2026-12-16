@@ -88,6 +88,18 @@ describe('DETACH_CARD', () => {
     const out = next.zones.territory.find(c => c.instanceId === 'w1');
     expect(out?.equippedTo).toBeUndefined();
   });
+
+  it('leaves a weapon under its warrior and an Artifact on top', () => {
+    const order = (type: string) => {
+      const next = gameReducer(
+        makeState([makeCard({ instanceId: 'c', type, equippedTo: 'h' }), makeCard({ instanceId: 'h', type: 'Hero' }), makeCard({ instanceId: 'x' })]),
+        act('DETACH_CARD', { cardInstanceId: 'c' }),
+      );
+      return next.zones.territory.map(c => c.instanceId);
+    };
+    expect(order('GE')).toEqual(['c', 'h', 'x']);
+    expect(order('Artifact')).toEqual(['h', 'x', 'c']);
+  });
 });
 
 describe('auto-detach', () => {
@@ -178,14 +190,15 @@ describe('FLIP_CARD on an attached Artifact', () => {
   const temple = () => makeCard({ instanceId: 'temple', type: 'Fortress', posX: 400, posY: 300 });
   const inTerritory = (state: GameState, id: string) => state.zones.territory.find(c => c.instanceId === id)!;
 
-  it('takes it off its holder when it is turned face down, near where it was peeking out', () => {
+  it('takes it off its holder when it is turned face down, near where it was drawn, on top', () => {
     const artifact = makeCard({ instanceId: 'a1', type: 'Artifact', equippedTo: 'temple', posX: 0, posY: 0 });
     const next = gameReducer(makeState([artifact, temple()]), act('FLIP_CARD', { cardInstanceId: 'a1' }));
     const out = inTerritory(next, 'a1');
     expect(out.isFlipped).toBe(true);
     expect(out.equippedTo).toBeUndefined();
-    expect(out.posX).toBeCloseTo(400 - 120 * 0.18);
-    expect(out.posY).toBeCloseTo(300 - 168 * 0.18);
+    expect(out.posX).toBeCloseTo(400 + 120 * 0.18);
+    expect(out.posY).toBeCloseTo(300 + 168 * 0.18);
+    expect(next.zones.territory.map(c => c.instanceId)).toEqual(['temple', 'a1']);
   });
 
   it('takes the Covenants off a Book that is turned face down', () => {
@@ -198,7 +211,7 @@ describe('FLIP_CARD on an attached Artifact', () => {
     for (const id of ['book', 'cov1', 'cov2']) expect(inTerritory(next, id).equippedTo).toBeUndefined();
     expect(inTerritory(next, 'cov1').isFlipped).toBe(false);
     const xs = ['temple', 'book', 'cov1', 'cov2'].map(id => inTerritory(next, id).posX!);
-    expect(xs).toEqual([...xs].sort((a, b) => b - a));
+    expect(xs).toEqual([...xs].sort((a, b) => a - b));
     expect(new Set(xs).size).toBe(4);
   });
 
@@ -210,8 +223,8 @@ describe('FLIP_CARD on an attached Artifact', () => {
     ]), act('FLIP_CARD', { cardInstanceId: 'cov1' }));
     const out = inTerritory(next, 'cov1');
     expect(out.equippedTo).toBeUndefined();
-    expect(out.posX).toBeCloseTo(400 - 120 * 0.36);
-    expect(out.posY).toBeCloseTo(300 - 168 * 0.36);
+    expect(out.posX).toBeCloseTo(400 + 120 * 0.36);
+    expect(out.posY).toBeCloseTo(300 + 168 * 0.36);
     expect(inTerritory(next, 'book').equippedTo).toBe('temple');
   });
 
