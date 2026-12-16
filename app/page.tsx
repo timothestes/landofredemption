@@ -66,9 +66,11 @@ export default async function Index(props: {
           The band is the theme's own background, and each art file is baked onto
           that colour (scripts/hero-art/build.sh), so it needs no blend mode. (The
           exception is a Custom theme in someone's own colours: a grey file, tinted
-          by the inner div.) The file comes from the --hero-art variable in
-          globals.css, so only the active theme's file downloads. The source plate is a crushed near-black
-          render (grey 17-41/255): never filter it at runtime, rebuild the files.
+          by the inner div. Without bg-background under it, that tint flashes as a
+          bright gradient until the file arrives.) The file comes from the
+          --hero-art variable in globals.css, so only the active theme's file
+          downloads. The source plate is a crushed near-black render (grey
+          17-41/255): never filter it at runtime, rebuild the files.
           From `md`: the figure fills the right of the band, faded in from the left
           and from the top, so the cropped cape doesn't run into the nav's line.
           Below `md`: a head-and-shoulders crop of the same file sits beside a
@@ -76,7 +78,7 @@ export default async function Index(props: {
       <section className="relative overflow-hidden border-b border-border bg-background">
         <div
           aria-hidden
-          className="pointer-events-none absolute right-0 top-0 h-[150px] w-[188px] bg-[image:var(--hero-art)] bg-[length:484px_auto] bg-[position:-121px_-16px] bg-no-repeat [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_38%),linear-gradient(to_bottom,black_50%,transparent)] md:bottom-0 md:h-full md:w-[42%] md:bg-cover md:bg-[position:50%_30%] md:[mask-image:linear-gradient(to_right,transparent_12%,black_45%),linear-gradient(to_bottom,transparent,black_6rem)] lg:w-[min(60%,52rem)]"
+          className="pointer-events-none absolute right-0 top-0 h-[150px] w-[188px] bg-background bg-[image:var(--hero-art)] bg-[length:484px_auto] bg-[position:-121px_-16px] bg-no-repeat [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_38%),linear-gradient(to_bottom,black_50%,transparent)] md:bottom-0 md:h-full md:w-[42%] md:bg-cover md:bg-[position:50%_30%] md:[mask-image:linear-gradient(to_right,transparent_12%,black_45%),linear-gradient(to_bottom,transparent,black_6rem)] lg:w-[min(60%,52rem)]"
         >
           <div className="absolute inset-0 bg-[image:var(--hero-tint,none)] mix-blend-multiply" />
         </div>
