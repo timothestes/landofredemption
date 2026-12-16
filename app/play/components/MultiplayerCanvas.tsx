@@ -110,8 +110,9 @@ import { DestinationRail } from '@/app/play/components/DestinationRail';
 import { TouchControls } from '@/app/play/components/TouchControls';
 import { BoardBrowseSheet, type BoardBrowseEntry } from './BoardBrowseSheet';
 import { CardReaderOverlay } from './CardReaderOverlay';
-import { computeEquipOffset, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR } from '@/app/goldfish/utils/equipLayout';
-import { gameCardIsWarrior, gameCardIsWeapon } from '@/app/goldfish/utils/equipClass';
+import { attachedChain, computeEquipOffset, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, tuckBehindHosts, type AttachLink } from '@/app/goldfish/utils/equipLayout';
+import { artifactHostsFor, gameCardIsArtifact, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon } from '@/app/goldfish/utils/equipClass';
+import { attachesAsArtifact, isArtifactKind } from '@/spacetimedb/src/attachRules';
 import { findCard, isSite } from '@/lib/cards/lookup';
 import { isStarAbilityText } from '@/lib/cards/starCards';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
@@ -251,6 +252,35 @@ function soulDeckPile(zone: ZoneRect, maxCardWidth: number, count: number) {
 /** Determine if a zone key is a free-form zone (cards positioned at arbitrary x/y). */
 function isFreeFormZone(zone: string): boolean {
   return zone === 'territory' || zone === 'battle';
+}
+
+/** The attach link on an online row (`0n` = not attached). */
+const ROW_LINK: AttachLink<CardInstance> = {
+  id: (c) => String(c.id),
+  host: (c) => (c.equippedToInstanceId === 0n ? undefined : String(c.equippedToInstanceId)),
+};
+
+function byZoneIndex(cards: CardInstance[]): CardInstance[] {
+  return [...cards].sort((a, b) => Number(a.zoneIndex) - Number(b.zoneIndex));
+}
+
+/** A zone's cards that stand on their own, and the fan attached behind each,
+ *  nearest first. Always read in zoneIndex order, so the spots and the paint
+ *  order agree. */
+function groupRows(cards: CardInstance[]) {
+  return groupAttached(byZoneIndex(cards), ROW_LINK);
+}
+
+/** How far back each attached card sits in its fan (1 = right behind its host).
+ *  Cards that stand on their own are absent. */
+function fanDepths(...zones: (CardInstance[] | undefined)[]): Map<string, number> {
+  const depths = new Map<string, number>();
+  for (const cards of zones) {
+    for (const chain of groupRows(cards ?? []).attached.values()) {
+      chain.forEach((c, i) => depths.set(String(c.id), i + 1));
+    }
+  }
+  return depths;
 }
 
 /** The size one territory's cards are drawn at: full size, or smaller while
@@ -2049,6 +2079,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // BEFORE that same commit's mutation phase, so reading through the ref
   // always yields the zone data of the update that triggered the destroy.
   // (Same pattern as rawBattleActiveRef above.)
+  // Where attached cards are drawn, for the drop handler (which is declared first).
+  const myDerivedWeaponPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
   const findAnyCardByIdRef = useRef(findAnyCardById);
   findAnyCardByIdRef.current = findAnyCardById;
 
@@ -2197,8 +2229,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     if (!ability?.equip || !equipSourceId) return undefined;
     const host = findMyCardById(equipSourceId);
     if (!host || (host.zone !== 'territory' && host.zone !== 'battle')) return undefined;
-    if (!gameCardIsWarrior(cardInstanceToGameCard(host, [], 'player1', forgeResolver))) return undefined;
-    if ((myCards[host.zone] ?? []).some((c) => c.equippedToInstanceId === host.id)) return undefined;
+    const adapt = (c: CardInstance) => cardInstanceToGameCard(c, [], 'player1', forgeResolver);
+    if (!gameCardIsWarrior(adapt(host))) return undefined;
+    if (!hasRoomForWeapon(adapt(host), (myCards[host.zone] ?? []).map(adapt))) return undefined;
     return {
       hostName: host.cardName,
       onEquip: (weaponId: string) => {
@@ -2278,14 +2311,32 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       execute();
     },
     flipCard: (cardId) => {
-      // Flip is a toggle — reverse is just flip again
+      // Flip is a toggle — reverse is just flip again. Turning an Artifact face
+      // down also takes it off its host, and takes off what is on it, so those
+      // links go back too.
       if (undoStack) {
         const card = findMyCardById(cardId);
+        const links: [bigint, bigint][] = [];
+        if (card && !card.isFlipped && isArtifactKind(card.cardType)) {
+          if (card.equippedToInstanceId !== 0n) links.push([card.id, card.equippedToInstanceId]);
+          for (const c of byZoneIndex(myCards[card.zone] ?? [])) {
+            if (c.equippedToInstanceId === card.id) links.push([c.id, card.id]);
+          }
+        }
         undoStack.push({
           description: `Flipped ${card?.cardName || 'card'}`,
           reverseAction: () => {
-            if (!lookupForUndo(cardId)) return false; // card gone → refuse
+            // Read the board as it is now, not as it was at the flip: the cards
+            // may have moved since, or the Artifact been attached again, which
+            // already turned it back and leaves nothing to undo.
+            const now = findAnyCardByIdRef.current(cardId);
+            if (!now) return false; // card gone → refuse
+            if (now.isFlipped === card?.isFlipped) return true;
             gameState.flipCard(BigInt(cardId));
+            for (const [id, hostId] of links) {
+              const still = [id, hostId].every((x) => findAnyCardByIdRef.current(String(x))?.zone === card?.zone);
+              if (still) gameState.attachCard(id, hostId);
+            }
             return true;
           },
         });
@@ -4467,17 +4518,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       // weapons come along.
       const isMultiSelectDrag = selectedIds.has(card.instanceId) && selectedIds.size > 1;
       // A host being dragged carries its attached accessories along.
-      // Applies to territory AND battle warriors (with weapons) — a warrior
-      // dragged out of the band, or repositioned within it, keeps its weapon
+      // Applies to territory AND battle hosts (a warrior with a weapon, a
+      // temple with an Artifact) — a warrior dragged out of the band, or repositioned within it, keeps its weapon
       // attached. LOB souls do NOT drag their attached sites — when a soul is
       // rescued or otherwise leaves LoB, the site stays put in LoB (the
       // server's accessory cascade unlinks it in place); 'land-of-bondage' is
       // a separate zone from 'battle'/'territory' so this doesn't affect it.
       const equipFollowerIds: string[] =
         !isMultiSelectDrag && (card.zone === 'territory' || card.zone === 'battle') && card.ownerId === 'player1'
-          ? (myCards[card.zone] ?? [])
-              .filter((c) => c.equippedToInstanceId === BigInt(card.instanceId))
-              .map((c) => String(c.id))
+          ? attachedChain(card.instanceId, byZoneIndex(myCards[card.zone] ?? []), ROW_LINK).map((c) => String(c.id))
           : [];
       const followerIds: string[] = isMultiSelectDrag
         ? Array.from(selectedIds).filter((id) => id !== card.instanceId)
@@ -4538,9 +4587,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             const ghostW = maxX - minX;
             const ghostH = maxY - minY;
 
-            // Sort followers by zoneIndex so the ghost image preserves stacking order
-            // (lower zoneIndex drawn first = underneath; higher drawn last = on top).
+            // Sort followers so the ghost image preserves stacking order (drawn
+            // first = underneath): attached cards, deepest first, then by zoneIndex.
+            const depths = fanDepths(myCards[card.zone], opponentCards[card.zone]);
             followerRects.sort((a, b) => {
+              const depth = (depths.get(b.f.id) ?? 0) - (depths.get(a.f.id) ?? 0);
+              if (depth !== 0) return depth;
               const aCard = findAnyCardById(a.f.id);
               const bCard = findAnyCardById(b.f.id);
               return Number(aCard?.zoneIndex ?? 0) - Number(bCard?.zoneIndex ?? 0);
@@ -4963,6 +5015,65 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       // reposition regardless of which player owns the card.
       const isSameZone = targetZone === sourceZone && (hit.owner === sourceOwner || targetZone === 'battle');
 
+      // Attach: an Artifact, Covenant or Curse dropped on one of my Territory
+      // cards that can have it on it (attachRules.ts). It brings along whatever
+      // is attached to it, such as the Covenants on a Book of the Covenant.
+      if (
+        !isMultiSelectDrag &&
+        !lessonGateRef.current &&
+        targetZone === 'territory' &&
+        hit.owner === 'my' &&
+        card.ownerId === 'player1' &&
+        gameCardIsArtifact(card) &&
+        // attach_card moves one card, so a Book leaving the battle with Covenants
+        // on it goes through the ordinary group move, which brings them all.
+        (!hasEquipFollowers || sourceZone === 'territory') &&
+        myZones['territory']
+      ) {
+        const territoryRect = myZones['territory'];
+        const drawn = (myCards['territory'] ?? []).map((c) => {
+          const adapted = cardInstanceToGameCard(c, counters.get(c.id) ?? [], 'player1', forgeResolver);
+          // An attached host is drawn behind its own host, not at its stored spot.
+          const derived = myDerivedWeaponPositionsRef.current.get(adapted.instanceId);
+          if (derived) return { ...adapted, posX: derived.x, posY: derived.y };
+          if (adapted.posX === undefined || adapted.posY === undefined) return adapted;
+          const { x, y } = toScreenPos(adapted.posX, adapted.posY, territoryRect, 'my');
+          return { ...adapted, posX: x, posY: y };
+        });
+        const hitHost = hitTestWarrior(
+          center.x,
+          center.y,
+          myTerritoryCard.cardWidth,
+          myTerritoryCard.cardHeight,
+          artifactHostsFor(card, drawn),
+          card.instanceId,
+        );
+        // Nudging a face-down Artifact that already lay over this card is not
+        // activating it, and must not show it to the opponent.
+        let nudged = false;
+        if (hitHost && card.isFlipped && sourceZone === 'territory' && originalPos) {
+          const was = cardCenter(originalPos.x, originalPos.y, dragW, dragH, dropRot);
+          nudged = !!hitTestWarrior(
+            was.x, was.y, myTerritoryCard.cardWidth, myTerritoryCard.cardHeight, [hitHost], card.instanceId,
+          );
+        }
+        if (hitHost && !nudged) {
+          const execute = () => gameState.attachCard(cardId, BigInt(hitHost.instanceId));
+          if (!checkReserveProtection(sourceZone ?? undefined, 'territory', execute)) execute();
+          if (followerOffsets && originalPos) {
+            for (const [id, offset] of followerOffsets) {
+              const fNode = cardNodeRefs.current.get(id);
+              if (fNode) {
+                fNode.x(originalPos.x + offset.dx);
+                fNode.y(originalPos.y + offset.dy);
+              }
+            }
+          }
+          snapBack();
+          return;
+        }
+      }
+
       // Equip: if a weapon is dropped on a warrior in the local player's
       // territory OR on a warrior already in the battle band, attach instead
       // of moving. Gated to single-card drags (group drags are intentional
@@ -5002,8 +5113,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             if (c.instanceId === card.instanceId) return false;
             if (c.equippedTo) return false;
             if (!gameCardIsWarrior(c)) return false;
-            const attached = myHostCards.filter((x) => x.equippedTo === c.instanceId);
-            return attached.length < MAX_EQUIPPED_WEAPONS_PER_WARRIOR;
+            return hasRoomForWeapon(c, myHostCards);
           });
           const hitWarrior = hitTestWarrior(
             center.x,
@@ -5217,6 +5327,17 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           node.moveTo(originalParent);
           node.setAbsolutePosition(absPos);
         }
+        // An attached Artifact set down away from its host comes off it, like
+        // the unlink button. What is attached to the Artifact stays on it.
+        const hostInstance = sourceInstance?.equippedToInstanceId
+          ? findAnyCardById(String(sourceInstance.equippedToInstanceId))
+          : undefined;
+        const comesOff =
+          !isMultiSelectDrag &&
+          card.ownerId === 'player1' &&
+          !!sourceInstance &&
+          !!hostInstance &&
+          attachesAsArtifact(sourceInstance, hostInstance);
         if (isGroupDrag) {
           // Followers are already at drop positions from handleCardDragMove; confirm positions
           if (followerOffsets) {
@@ -5235,18 +5356,19 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           }
           // Preserve relative z-order within the group, but place the entire
           // group above all other cards. Collect the group's Konva nodes and
-          // moveToTop in an order that keeps attached weapons BELOW their
-          // warrior (weapons first, then warriors). Within each class, preserve
-          // zoneIndex ordering. moveToTop is last-wins, so emitting weapons
-          // first leaves them beneath the warriors that are moved afterward.
+          // moveToTop in an order that keeps attached cards BELOW their host
+          // (deepest in the fan first, hosts last). Otherwise preserve zoneIndex
+          // ordering. moveToTop is last-wins, so emitting attached cards first
+          // leaves them beneath the hosts that are moved afterward.
           if (originalParent) {
-            type GroupNode = { node: Konva.Node; zoneIndex: number; isWeapon: boolean };
+            const depths = fanDepths(myCards[card.zone], opponentCards[card.zone]);
+            type GroupNode = { node: Konva.Node; zoneIndex: number; depth: number };
             const groupNodes: GroupNode[] = [];
             const leadCard = findAnyCardById(card.instanceId);
             groupNodes.push({
               node,
               zoneIndex: Number(leadCard?.zoneIndex ?? 0),
-              isWeapon: !!(leadCard && leadCard.equippedToInstanceId && leadCard.equippedToInstanceId !== 0n),
+              depth: depths.get(card.instanceId) ?? 0,
             });
             if (followerOffsets) {
               for (const [id] of followerOffsets) {
@@ -5256,13 +5378,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                   groupNodes.push({
                     node: fNode,
                     zoneIndex: Number(fCard?.zoneIndex ?? 0),
-                    isWeapon: !!(fCard && fCard.equippedToInstanceId && fCard.equippedToInstanceId !== 0n),
+                    depth: depths.get(id) ?? 0,
                   });
                 }
               }
             }
             groupNodes.sort((a, b) => {
-              if (a.isWeapon !== b.isWeapon) return a.isWeapon ? -1 : 1;
+              if (a.depth !== b.depth) return b.depth - a.depth;
               return a.zoneIndex - b.zoneIndex;
             });
             for (const { node: gNode } of groupNodes) {
@@ -5280,15 +5402,20 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               positions[id] = { posX: String(fDb.x), posY: String(fDb.y) };
             }
           }
-          moveCardsBatch(
-            JSON.stringify(cardIds),
-            targetZone,
-            JSON.stringify(positions),
-          );
+          if (comesOff) {
+            gameState.detachCard(cardId, String(leadDb.x), String(leadDb.y));
+          } else {
+            moveCardsBatch(
+              JSON.stringify(cardIds),
+              targetZone,
+              JSON.stringify(positions),
+            );
+          }
           clearSelection();
         } else {
           const singleDb = toDb(dropX, dropY);
-          updateCardPosition(cardId, String(singleDb.x), String(singleDb.y));
+          if (comesOff) gameState.detachCard(cardId, String(singleDb.x), String(singleDb.y));
+          else updateCardPosition(cardId, String(singleDb.x), String(singleDb.y));
         }
         return;
       }
@@ -5653,6 +5780,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     [
       findZoneAtPosition,
       findAnyCardById,
+      checkReserveProtection,
       moveCard,
       moveCardsBatch,
       updateCardPosition,
@@ -6918,26 +7046,19 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   useHandLayoutTween(lobSlots, cardNodeRefs);
 
   // ---- Derive per-accessory screen positions + seam (for detach overlay) ----
-  // Accessories (weapons in territory, sites in LOB) don't use their own posX/
+  // Accessories (weapons and Artifacts in territory, sites in LOB) don't use their own posX/
   // posY at render time — they're anchored to their host at an offset so they
   // peek out from behind. `seam` is the point where the accessory meets the
   // host, used to position the "unlink" icon.
   const myDerivedWeaponPositions = useMemo(() => {
     const result = new Map<string, { x: number; y: number; seamX: number; seamY: number }>();
 
-    // Territory attachments (warrior + weapon)
+    // Territory attachments (warrior + weapon, holder + Artifact)
     const territory = myCards['territory'] ?? [];
     const myTerrZone = myZones['territory'];
     if (myTerrZone && territory.length > 0) {
-      const byHost = new Map<bigint, CardInstance[]>();
-      for (const c of territory) {
-        if (c.equippedToInstanceId === 0n) continue;
-        const list = byHost.get(c.equippedToInstanceId);
-        if (list) list.push(c);
-        else byHost.set(c.equippedToInstanceId, [c]);
-      }
-      for (const [hostId, accessories] of byHost) {
-        const host = territory.find((c) => c.id === hostId);
+      for (const [hostId, accessories] of groupRows(territory).attached) {
+        const host = territory.find((c) => String(c.id) === hostId);
         if (!host || !host.posX) continue;
         const { x: hostX, y: hostY } = toScreenPos(
           parseFloat(host.posX),
@@ -6968,14 +7089,23 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
 
     return result;
   }, [myCards, myZones, myTerritoryCard, myLobLayout]);
+  myDerivedWeaponPositionsRef.current = myDerivedWeaponPositions;
+
+  useLayoutEffect(() => {
+    for (const cards of [myCards, opponentCards]) {
+      for (const zone of ['territory', 'battle']) {
+        tuckBehindHosts(groupRows(cards[zone] ?? []).attached, ROW_LINK, cardNodeRefs.current);
+      }
+    }
+  }, [myCards, opponentCards]);
 
   // ---- Territory "Organize" button ----
   // Lays a Territory out in rows by type (app/shared/layout/territoryArrange.ts).
   // Mine goes through the ordinary batch move: a same-zone move keeps
   // attachments, paints in the order sent, logs nothing, and the territory slot
   // tween glides the cards. The opponent's has its own reducer, which honours
-  // their block and logs it. Attached weapons are left out: they are drawn from
-  // their warrior's spot, never their own. While the battle band squeezes
+  // their block and logs it. Attached cards are left out: they are drawn from
+  // their host's spot, never their own. While the battle band squeezes
   // Territory, the layout uses the idle height at full card size, so
   // fitTerritoryCard shrinks it the same way it shrinks any spread placed
   // before the band opened.
@@ -6986,20 +7116,19 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       : squeezed;
     const territory = (owner === 'my' ? myCards : opponentCards)['territory'] ?? [];
     if (!zone || territory.length === 0) return;
-    const inputs = territory
-      .filter((c) => c.equippedToInstanceId === 0n)
-      .map((c) => ({
-        id: String(c.id),
-        name: c.cardName,
-        type: c.cardType,
-        brigade: c.brigade,
-        alignment: c.alignment,
-        strength: c.strength,
-        toughness: c.toughness,
-        reference: c.reference,
-        isFaceDown: c.isFlipped,
-        weaponCount: territory.filter((w) => w.equippedToInstanceId === c.id).length,
-      }));
+    const { hosts, attached } = groupAttached(territory, ROW_LINK);
+    const inputs = hosts.map((c) => ({
+      id: String(c.id),
+      name: c.cardName,
+      type: c.cardType,
+      brigade: c.brigade,
+      alignment: c.alignment,
+      strength: c.strength,
+      toughness: c.toughness,
+      reference: c.reference,
+      isFaceDown: c.isFlipped,
+      attachedCount: attached.get(String(c.id))?.length ?? 0,
+    }));
     const { orderedIds, positions } = arrangeTerritory(inputs, zone, cardWidth, cardHeight);
     const dbPositions: Record<string, { posX: string; posY: string }> = {};
     for (const id of orderedIds) {
@@ -7021,19 +7150,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   const opponentDerivedWeaponPositions = useMemo(() => {
     const result = new Map<string, { x: number; y: number }>();
 
-    // Territory attachments (warrior + weapon)
+    // Territory attachments (warrior + weapon, holder + Artifact)
     const territory = opponentCards['territory'] ?? [];
     const oppTerrZone = opponentZones['territory'];
     if (oppTerrZone && territory.length > 0) {
-      const byHost = new Map<bigint, CardInstance[]>();
-      for (const c of territory) {
-        if (c.equippedToInstanceId === 0n) continue;
-        const list = byHost.get(c.equippedToInstanceId);
-        if (list) list.push(c);
-        else byHost.set(c.equippedToInstanceId, [c]);
-      }
-      for (const [hostId, accessories] of byHost) {
-        const host = territory.find((c) => c.id === hostId);
+      for (const [hostId, accessories] of groupRows(territory).attached) {
+        const host = territory.find((c) => String(c.id) === hostId);
         if (!host || !host.posX) continue;
         const { x: hostX, y: hostY } = toScreenPos(
           parseFloat(host.posX),
@@ -7070,15 +7192,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     const result = new Map<string, { x: number; y: number; seamX: number; seamY: number }>();
     const battle = myCards['battle'] ?? [];
     if (!battleBandRect || battle.length === 0) return result;
-    const byHost = new Map<bigint, CardInstance[]>();
-    for (const c of battle) {
-      if (c.equippedToInstanceId === 0n) continue;
-      const list = byHost.get(c.equippedToInstanceId);
-      if (list) list.push(c);
-      else byHost.set(c.equippedToInstanceId, [c]);
-    }
-    for (const [hostId, accessories] of byHost) {
-      const host = battle.find((c) => c.id === hostId);
+    for (const [hostId, accessories] of groupRows(battle).attached) {
+      const host = battle.find((c) => String(c.id) === hostId);
       if (!host || !host.posX) continue;
       const { x: hostX, y: hostY } = toScreenPos(
         parseFloat(host.posX),
@@ -7110,15 +7225,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     const result = new Map<string, { x: number; y: number }>();
     const battle = opponentCards['battle'] ?? [];
     if (!battleBandRect || battle.length === 0) return result;
-    const byHost = new Map<bigint, CardInstance[]>();
-    for (const c of battle) {
-      if (c.equippedToInstanceId === 0n) continue;
-      const list = byHost.get(c.equippedToInstanceId);
-      if (list) list.push(c);
-      else byHost.set(c.equippedToInstanceId, [c]);
-    }
-    for (const [hostId, accessories] of byHost) {
-      const host = battle.find((c) => c.id === hostId);
+    for (const [hostId, accessories] of groupRows(battle).attached) {
+      const host = battle.find((c) => String(c.id) === hostId);
       if (!host || !host.posX) continue;
       const { x: hostX, y: hostY } = toScreenPos(
         parseFloat(host.posX),
@@ -8842,9 +8950,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
 
           {/* ================================================================
               Cards in free-form zones — My territory (draggable, clipped).
-              Two-pass per-cluster render: for each unequipped card, emit its
-              attached weapons first (drawn behind) and then the card itself.
-              This keeps equipped weapons visually tucked behind their warriors.
+              Two-pass per-cluster render: for each card that stands on its own,
+              emit its attached cards first (drawn behind, deepest first) and then
+              the card itself. This keeps a weapon or Artifact tucked behind its host.
               ================================================================ */}
           {FREE_FORM_ZONES.map((zoneKey) => {
             const cards = myCards[zoneKey];
@@ -8854,7 +8962,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             // the learner set down over it can never hide it or take its taps.
             const lessonOnTop = (c: CardInstance) => (lessonPickable?.has(String(c.id)) ? 1 : 0);
             const sorted = [...cards].sort((a, b) => lessonOnTop(a) - lessonOnTop(b) || Number(a.zoneIndex) - Number(b.zoneIndex));
-            const unequipped = sorted.filter((c) => c.equippedToInstanceId === 0n);
+            const { hosts: unequipped, attached } = groupAttached(sorted, ROW_LINK);
             const renderCard = (card: CardInstance, overridePos?: { x: number; y: number }) => {
               const gameCard = adaptCard(card, 'player1');
               const myZone = myZones[zoneKey];
@@ -8910,9 +9018,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                 clipHeight={zone?.height ?? VIRTUAL_HEIGHT}
               >
                 {unequipped.flatMap((card) => {
-                  const attachedWeapons = sorted.filter(
-                    (w) => w.equippedToInstanceId === card.id
-                  );
+                  const attachedWeapons = [...(attached.get(String(card.id)) ?? [])].reverse();
                   const nodes: React.ReactNode[] = [];
                   for (const weapon of attachedWeapons) {
                     const derived = myDerivedWeaponPositions.get(String(weapon.id));
@@ -8934,7 +9040,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             if (!cards || cards.length === 0) return null;
             const zone = opponentZones[zoneKey];
             const sorted = [...cards].sort((a, b) => Number(a.zoneIndex) - Number(b.zoneIndex));
-            const unequipped = sorted.filter((c) => c.equippedToInstanceId === 0n);
+            const { hosts: unequipped, attached } = groupAttached(sorted, ROW_LINK);
             const renderCard = (card: CardInstance, overridePos?: { x: number; y: number }) => {
               const gameCard = adaptCard(card, 'player2');
               const oppZone = opponentZones[zoneKey];
@@ -8993,9 +9099,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                 clipHeight={zone?.height ?? VIRTUAL_HEIGHT}
               >
                 {unequipped.flatMap((card) => {
-                  const attachedWeapons = sorted.filter(
-                    (w) => w.equippedToInstanceId === card.id
-                  );
+                  const attachedWeapons = [...(attached.get(String(card.id)) ?? [])].reverse();
                   const nodes: React.ReactNode[] = [];
                   for (const weapon of attachedWeapons) {
                     const derived = opponentDerivedWeaponPositions.get(String(weapon.id));
@@ -9092,9 +9196,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               derivedPositions: Map<string, { x: number; y: number }>,
             ) => {
               const sorted = [...cards].sort((a, b) => Number(a.zoneIndex) - Number(b.zoneIndex));
-              const unequipped = sorted.filter((c) => c.equippedToInstanceId === 0n);
+              const { hosts: unequipped, attached } = groupAttached(sorted, ROW_LINK);
               return unequipped.flatMap((card) => {
-                const attachedWeapons = sorted.filter((w) => w.equippedToInstanceId === card.id);
+                const attachedWeapons = [...(attached.get(String(card.id)) ?? [])].reverse();
                 const nodes: React.ReactNode[] = [];
                 for (const weapon of attachedWeapons) {
                   nodes.push(render(weapon, derivedPositions.get(String(weapon.id))));

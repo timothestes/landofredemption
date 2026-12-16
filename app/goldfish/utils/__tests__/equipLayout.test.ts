@@ -2,9 +2,13 @@ import { describe, it, expect } from 'vitest';
 import type { GameCard } from '../../types';
 import {
   EQUIP_OFFSET_RATIO,
+  GAME_CARD_LINK,
+  attachedChain,
   computeEquipOffset,
   getAttachedWeapons,
+  groupAttached,
   hitTestWarrior,
+  tuckBehindHosts,
 } from '../equipLayout';
 
 function card(partial: Partial<GameCard> & { instanceId: string }): GameCard {
@@ -35,6 +39,33 @@ describe('computeEquipOffset', () => {
     expect(o0.dy).toBeCloseTo(-140 * EQUIP_OFFSET_RATIO);
     expect(o1.dy).toBeCloseTo(-140 * EQUIP_OFFSET_RATIO * 2);
     expect(o2.dy).toBeCloseTo(-140 * EQUIP_OFFSET_RATIO * 3);
+  });
+});
+
+describe('groupAttached', () => {
+  const ids = (cards: GameCard[] | undefined) => cards?.map(c => c.instanceId);
+
+  it('fans a stacked Artifact and what is on it behind the bottom card', () => {
+    const temple = card({ instanceId: 'temple' });
+    const book = card({ instanceId: 'book', equippedTo: 'temple' });
+    const cov1 = card({ instanceId: 'cov1', equippedTo: 'book' });
+    const cov2 = card({ instanceId: 'cov2', equippedTo: 'book' });
+    const free = card({ instanceId: 'free' });
+    const { hosts, attached } = groupAttached([cov1, book, free, temple, cov2], GAME_CARD_LINK);
+    expect(ids(hosts)).toEqual(['free', 'temple']);
+    expect(ids(attached.get('temple'))).toEqual(['book', 'cov1', 'cov2']);
+    expect(attached.has('free')).toBe(false);
+  });
+
+  it('shows a card on its own when its host is not in the zone', () => {
+    const lost = card({ instanceId: 'lost', equippedTo: 'gone' });
+    expect(ids(groupAttached([lost], GAME_CARD_LINK).hosts)).toEqual(['lost']);
+  });
+
+  it('attachedChain reads from any card, not only the bottom one', () => {
+    const book = card({ instanceId: 'book', equippedTo: 'temple' });
+    const cov = card({ instanceId: 'cov', equippedTo: 'book' });
+    expect(ids(attachedChain('book', [book, cov], GAME_CARD_LINK))).toEqual(['cov']);
   });
 });
 
@@ -98,5 +129,48 @@ describe('hitTestWarrior', () => {
     // warrior's right edge, but rects overlap by 50% of a card area.
     const c = card({ instanceId: 'h1', posX: 100, posY: 100 });
     expect(hitTestWarrior(200, 170, 100, 140, [c], 'skip')?.instanceId).toBe('h1');
+  });
+});
+
+describe('tuckBehindHosts', () => {
+  /** Paints `order` bottom to top, tucks, and returns the new order. */
+  function tuck(order: string[], cards: GameCard[], elsewhere: string[] = []): string[] {
+    const layers: Record<string, string[]> = { zone: [...order], drag: [...elsewhere] };
+    const node = (id: string, parent: string) => ({
+      getParent: () => parent,
+      zIndex: (index?: number) => {
+        const layer = layers[parent];
+        if (index !== undefined) {
+          layer.splice(layer.indexOf(id), 1);
+          layer.splice(index, 0, id);
+        }
+        return layer.indexOf(id);
+      },
+    });
+    const nodes = new Map([
+      ...order.map((id) => [id, node(id, 'zone')] as const),
+      ...elsewhere.map((id) => [id, node(id, 'drag')] as const),
+    ]);
+    tuckBehindHosts(groupAttached(cards, GAME_CARD_LINK).attached, GAME_CARD_LINK, nodes);
+    return layers.zone;
+  }
+  const david = card({ instanceId: 'david' });
+  const sword = card({ instanceId: 'sword', equippedTo: 'david' });
+  const harp = card({ instanceId: 'harp', equippedTo: 'david' });
+
+  it('moves an attached card painted over its host to just behind it', () => {
+    expect(tuck(['other', 'sword', 'david', 'harp'], [david, sword, harp])).toEqual(['other', 'harp', 'sword', 'david']);
+  });
+
+  it('sorts a whole fan that is upside down', () => {
+    const temple = card({ instanceId: 'temple' });
+    const book = card({ instanceId: 'book', equippedTo: 'temple' });
+    const noah = card({ instanceId: 'noah', equippedTo: 'book' });
+    expect(tuck(['temple', 'book', 'noah'], [temple, book, noah])).toEqual(['noah', 'book', 'temple']);
+  });
+
+  it('leaves the order alone when it is already right, and skips a card being dragged', () => {
+    expect(tuck(['harp', 'sword', 'david'], [david, sword, harp])).toEqual(['harp', 'sword', 'david']);
+    expect(tuck(['sword', 'david'], [david, sword, harp], ['harp'])).toEqual(['sword', 'david']);
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useCallback, useEffect, useMemo } from 'react';
+import { useRef, useState, useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Stage, Layer, Rect, Text, Image as KonvaImage, Group, Circle } from 'react-konva';
 import type Konva from 'konva';
 import KonvaLib from 'konva';
@@ -60,8 +60,8 @@ import { DealLayer, type DealSpriteSpec } from '@/app/shared/components/DealLaye
 import { useCardEnterPlayPrompt } from '@/app/shared/hooks/useCardEnterPlayPrompt';
 import { CardChoicePromptContainer } from '@/app/shared/components/CardChoicePrompt';
 import { useRevealTick } from '@/app/shared/hooks/useRevealTick';
-import { computeEquipOffset, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR } from '../utils/equipLayout';
-import { gameCardIsWarrior, gameCardIsWeapon } from '../utils/equipClass';
+import { attachedChain, computeEquipOffset, GAME_CARD_LINK, groupAttached, hitTestWarrior, tuckBehindHosts } from '../utils/equipLayout';
+import { artifactHostsFor, gameCardIsArtifact, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, isOnAsArtifact } from '../utils/equipClass';
 import { findCard } from '@/lib/cards/lookup';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
 import { countRedeemedSouls, deckCardFilter, getEffectiveAbilities, isDanielCard, isLostSoulCard, isHeroCard, simplifyLostSoulName, type CardAbility } from '@/lib/cards/cardAbilities';
@@ -278,7 +278,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
     if (!ability?.equip || !equipSourceId) return undefined;
     const host = state.zones.territory.find(c => c.instanceId === equipSourceId);
     if (!host || !gameCardIsWarrior(host)) return undefined;
-    if (state.zones.territory.some(c => c.equippedTo === host.instanceId)) return undefined;
+    if (!hasRoomForWeapon(host, state.zones.territory)) return undefined;
     return { hostName: host.cardName, onEquip: (weaponId: string) => attachCard(weaponId, host.instanceId) };
   };
 
@@ -609,6 +609,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
       cardNodeRefs.current.delete(instanceId);
     }
   }, []);
+  // Where attached cards are drawn, for the drop handler (which is declared first)
+  const derivedWeaponPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
   // Offsets of follower cards relative to the dragged card during group drag
   const dragFollowerOffsets = useRef<Map<string, { dx: number; dy: number }> | null>(null);
   // Ghost image for multi-card drag — a single rasterized snapshot of all followers
@@ -777,24 +779,22 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   }, [isDeckSpread, gatherDeckPile, spreadDeckPile, state.zones, zoneLayout, cardWidth, cardHeight]);
 
   // ---- Territory "Organize" button ----
-  // Attached weapons are left out: they draw from their warrior's spot, and
-  // their warrior's slot reserves room for them.
+  // Attached cards are left out: they draw from their host's spot, and their
+  // host's slot reserves room for them.
   const handleOrganizeTerritory = useCallback(() => {
-    const territory = state.zones.territory;
-    const inputs = territory
-      .filter(c => !c.equippedTo)
-      .map(c => ({
-        id: c.instanceId,
-        name: c.cardName,
-        type: c.type,
-        brigade: c.brigade,
-        alignment: c.alignment,
-        strength: c.strength,
-        toughness: c.toughness,
-        reference: c.reference,
-        isFaceDown: c.isFlipped,
-        weaponCount: territory.filter(w => w.equippedTo === c.instanceId).length,
-      }));
+    const { hosts, attached } = groupAttached(state.zones.territory, GAME_CARD_LINK);
+    const inputs = hosts.map(c => ({
+      id: c.instanceId,
+      name: c.cardName,
+      type: c.type,
+      brigade: c.brigade,
+      alignment: c.alignment,
+      strength: c.strength,
+      toughness: c.toughness,
+      reference: c.reference,
+      isFaceDown: c.isFlipped,
+      attachedCount: attached.get(c.instanceId)?.length ?? 0,
+    }));
     const { orderedIds, positions } = computeTerritoryArrangement(inputs, zoneLayout.territory, cardWidth, cardHeight);
     const payload: Record<string, { posX: number; posY: number }> = {};
     for (const id of orderedIds) payload[id] = { posX: positions[id].x, posY: positions[id].y };
@@ -967,12 +967,13 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
     stopHoverAnimation();
 
     // Multi-card drag: build a single rasterized ghost of all follower cards
-    // Follower set: multi-select takes precedence; else attached weapons in territory.
+    // Follower set: multi-select takes precedence; else whatever is attached in territory.
     const multiSelectFollowerIds: string[] = (selectedIds.has(card.instanceId) && selectedIds.size > 1)
       ? Array.from(selectedIds).filter(id => id !== card.instanceId)
       : [];
+    // Deepest first, so the ghost paints each attached card under the next.
     const equipFollowerIds: string[] = card.zone === 'territory'
-      ? state.zones.territory.filter(c => c.equippedTo === card.instanceId).map(c => c.instanceId)
+      ? attachedChain(card.instanceId, state.zones.territory, GAME_CARD_LINK).map(c => c.instanceId).reverse()
       : [];
     const followerIds = multiSelectFollowerIds.length > 0
       ? multiSelectFollowerIds
@@ -1177,10 +1178,40 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         });
       }
 
-      // Equip: if a weapon is dropped on top of a warrior in territory, attach.
+      // Attach: an Artifact dropped on a card that can hold it, or a weapon
+      // dropped on a warrior, in territory.
       // Runs only for single-card drags (group drags are intentional batch moves).
       const isGroupDragForEquip = selectedIds.has(card.instanceId) && selectedIds.size > 1;
       if (!isGroupDragForEquip) {
+        if (gameCardIsArtifact(card)) {
+          const dropCenterX = e.target.x() + cardWidth / 2;
+          const dropCenterY = e.target.y() + cardHeight / 2;
+          if (findZoneAtPosition(dropCenterX, dropCenterY) === 'territory') {
+            // An attached host is drawn behind its own host, not at its stored spot.
+            const drawn = state.zones.territory.map(c => {
+              const derived = derivedWeaponPositionsRef.current.get(c.instanceId);
+              return derived ? { ...c, posX: derived.x, posY: derived.y } : c;
+            });
+            const hit = hitTestWarrior(
+              dropCenterX, dropCenterY, cardWidth, cardHeight, artifactHostsFor(card, drawn), card.instanceId,
+            );
+            const start = card.zone === 'territory' && dragStartPosition?.instanceId === card.instanceId
+              ? dragStartPosition
+              : null;
+            // Nudging a face-down Artifact that already lay over this card is not
+            // activating it.
+            const nudged = !!hit && !!start && card.isFlipped && !!hitTestWarrior(
+              start.x + cardWidth / 2, start.y + cardHeight / 2, cardWidth, cardHeight, [hit], card.instanceId,
+            );
+            if (hit && !nudged) {
+              // Back to its old spot first: re-attaching to the same card changes
+              // no position, so React would leave the node where it was dropped.
+              if (start) e.target.position({ x: start.x, y: start.y });
+              attachCard(card.instanceId, hit.instanceId);
+              return;
+            }
+          }
+        }
         if (gameCardIsWeapon(card)) {
           const dropNode = e.target;
           const dropCenterX = dropNode.x() + cardWidth / 2;
@@ -1193,8 +1224,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
               if (c.instanceId === card.instanceId) return false;
               if (c.equippedTo) return false; // a weapon attached to someone else isn't a valid target
               if (!gameCardIsWarrior(c)) return false;
-              const attached = state.zones.territory.filter(x => x.equippedTo === c.instanceId);
-              return attached.length < MAX_EQUIPPED_WEAPONS_PER_WARRIOR;
+              return hasRoomForWeapon(c, state.zones.territory);
             });
             const hit = hitTestWarrior(
               dropCenterX, dropCenterY, cardWidth, cardHeight, warriorCandidates, card.instanceId,
@@ -1216,14 +1246,12 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
       const centerY = dropY + cardHeight / 2;
       const targetZone = findZoneAtPosition(centerX, centerY);
 
-      // Group drag: multi-select takes precedence; else attached weapons travel with warrior.
+      // Group drag: multi-select takes precedence; else attached cards travel with their host.
       const multiSelectFollowerIds = selectedIds.has(card.instanceId) && selectedIds.size > 1
         ? Array.from(selectedIds)
         : null;
       const equipFollowerIds = card.zone === 'territory'
-        ? state.zones.territory
-            .filter(c => c.equippedTo === card.instanceId)
-            .map(c => c.instanceId)
+        ? attachedChain(card.instanceId, state.zones.territory, GAME_CARD_LINK).map(c => c.instanceId)
         : [];
       const isGroupDrag = multiSelectFollowerIds !== null || equipFollowerIds.length > 0;
       const cardIds = multiSelectFollowerIds ?? [card.instanceId, ...equipFollowerIds];
@@ -1363,7 +1391,12 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             cardGroup.getLayer()?.batchDraw();
           }
         }
-        if (isGroupDrag) {
+        const host = state.zones.territory.find(c => c.instanceId === card.equippedTo);
+        if (multiSelectFollowerIds === null && targetZone === 'territory' && host && isOnAsArtifact(card, host)) {
+          // An attached Artifact set down away from its host comes off it, like
+          // the unlink button. What is attached to the Artifact stays on it.
+          detachCard(card.instanceId, dropX, dropY);
+        } else if (isGroupDrag) {
           // For free-form zones, preserve each card's drop position
           let positions: Record<string, { posX: number; posY: number }> | undefined;
           if (freeFormZones.includes(targetZone)) {
@@ -1399,7 +1432,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         }, 700);
       }
     },
-    [findZoneAtPosition, moveCard, moveCardsBatch, handleDeckDrop, cardWidth, cardHeight, selectedIds, clearSelection, state.turn, scale, offsetX, offsetY, state.zones, state.zones.hand, state.zones['land-of-bondage'], state.zones.territory, state.isSpreadHand, virtualWidth, reorderHand, zoneLayout, attachCard]
+    [findZoneAtPosition, moveCard, moveCardsBatch, handleDeckDrop, cardWidth, cardHeight, selectedIds, clearSelection, state.turn, scale, offsetX, offsetY, state.zones, state.zones.hand, state.zones['land-of-bondage'], state.zones.territory, state.isSpreadHand, virtualWidth, reorderHand, zoneLayout, attachCard, detachCard]
   );
 
   // Konva fires `dblclick` whenever two pointer-ups happen on the same shape
@@ -1790,23 +1823,15 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
     'land-of-redemption', 'deck', 'discard', 'reserve', 'banish',
   ], []);
 
-  // Map weapon instanceId → { x, y, seamX, seamY } derived from the warrior it's
-  // attached to. Weapons fan diagonally: index 0 sits closest to the warrior;
+  // Map attached card instanceId → { x, y, seamX, seamY } derived from the card
+  // it's attached to (a weapon's warrior, an Artifact's temple). They fan diagonally: index 0 sits closest to the warrior;
   // higher indices peek out further behind. `seam` is the top-left of whatever
   // sits in front of this weapon (warrior for index 0, weapon N-1 otherwise) —
   // used to anchor the unlink icon at the visible attach point.
   // Only applies in Territory.
   const derivedWeaponPositions = useMemo(() => {
     const result = new Map<string, { x: number; y: number; seamX: number; seamY: number }>();
-    // Group weapons by their warrior id, preserving territory array order.
-    const byWarrior = new Map<string, typeof state.zones.territory>();
-    for (const card of state.zones.territory) {
-      if (!card.equippedTo) continue;
-      const list = byWarrior.get(card.equippedTo);
-      if (list) list.push(card);
-      else byWarrior.set(card.equippedTo, [card]);
-    }
-    for (const [warriorId, weapons] of byWarrior) {
+    for (const [warriorId, weapons] of groupAttached(state.zones.territory, GAME_CARD_LINK).attached) {
       const warrior = state.zones.territory.find(c => c.instanceId === warriorId);
       if (!warrior || warrior.posX === undefined || warrior.posY === undefined) continue;
       weapons.forEach((weapon, index) => {
@@ -1827,6 +1852,11 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
     }
     return result;
   }, [state.zones.territory, cardWidth, cardHeight]);
+  derivedWeaponPositionsRef.current = derivedWeaponPositions;
+
+  useLayoutEffect(() => {
+    tuckBehindHosts(groupAttached(state.zones.territory, GAME_CARD_LINK).attached, GAME_CARD_LINK, cardNodeRefs.current);
+  }, [state.zones.territory]);
 
   // Compute card bounds for all visible cards (used for selection rectangle intersection)
   const allCardBounds = useMemo((): CardBound[] => {
@@ -1847,9 +1877,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
       state.zones.territory.forEach((card, i) => {
         let x: number;
         let y: number;
-        if (card.equippedTo) {
-          const derived = derivedWeaponPositions.get(card.instanceId);
-          if (!derived) return; // can't place without derived — skip from selection bounds
+        const derived = derivedWeaponPositions.get(card.instanceId);
+        if (derived) {
           x = derived.x;
           y = derived.y;
         } else {
@@ -2541,27 +2570,21 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             }
 
             // Territory: free-form placement using stored positions.
-            // Per-cluster render so each warrior's weapons draw directly behind
-            // THAT warrior (not globally behind all warriors). We walk the
-            // non-attached cards in territory order; for each warrior, its
-            // attached weapons are emitted first (higher-index first so fan
-            // z-order is correct), then the warrior itself.
+            // Per-cluster render so each card's attachments draw directly behind
+            // THAT card (not globally behind everything). We walk the
+            // non-attached cards in territory order; for each one, its
+            // attached cards are emitted first (higher-index first so fan
+            // z-order is correct), then the card itself.
             if (zoneId === 'territory') {
               const zone = zoneLayout[zoneId];
               const clipProps = dragSourceZone === 'territory'
                 ? {}
                 : { clipX: zone.x, clipY: zone.y, clipWidth: zone.width, clipHeight: zone.height };
+              const { hosts, attached } = groupAttached(cards, GAME_CARD_LINK);
               return (
                 <Group key={zoneId} {...clipProps}>
-                  {cards.filter(c => !c.equippedTo).flatMap((card, i) => {
-                    const attached = cards
-                      .filter(w => w.equippedTo === card.instanceId)
-                      .slice()
-                      .sort((a, b) => {
-                        const warriorWeapons = cards.filter(c => c.equippedTo === a.equippedTo);
-                        return warriorWeapons.indexOf(b) - warriorWeapons.indexOf(a);
-                      });
-                    const weaponNodes = attached.map(w => {
+                  {hosts.flatMap((card, i) => {
+                    const weaponNodes = [...(attached.get(card.instanceId) ?? [])].reverse().map(w => {
                       const derived = derivedWeaponPositions.get(w.instanceId);
                       if (!derived) return null;
                       return (
@@ -2966,8 +2989,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         </Layer>
       </Stage>
 
-      {/* Equip unlink icons — one per attached weapon, anchored at that weapon's seam
-          (top-left of whatever sits in front of it: warrior for index 0, weapon N-1 otherwise).
+      {/* Unlink icons — one per attached card, anchored at that card's seam
+          (top-left of whatever sits in front of it: its host for index 0, card N-1 otherwise).
           Hidden only when this specific link's warrior or weapon is part of the active drag —
           the overlay reads from state (which lags behind the Konva node mid-drag), so leaving
           it visible for the moving card would make the icon drift. Other links stay put. */}
@@ -2988,6 +3011,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             // so the HTML button aligns over the rendered Konva cards.
             const seam = virtualToScreen(derived.seamX, derived.seamY, scale, offsetX, offsetY);
             const warrior = state.zones.territory.find(c => c.instanceId === weapon.equippedTo);
+            const verb = gameCardIsArtifact(weapon) ? 'Detach' : 'Unequip';
             return (
               <button
                 key={weapon.instanceId}
@@ -2995,8 +3019,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
                 onClick={() => detachCard(weapon.instanceId, derived.x, derived.y)}
                 className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--gf-panel-rgb))] p-1.5 text-[var(--gf-accent)] shadow-md ring-1 ring-[rgba(var(--gf-accent-rgb),0.4)] transition hover:bg-[var(--gf-bg)] hover:ring-[var(--gf-accent)]"
                 style={{ left: `${seam.x}px`, top: `${seam.y}px` }}
-                title="Unequip"
-                aria-label={warrior ? `Unequip ${weapon.cardName} from ${warrior.cardName}` : 'Unequip'}
+                title={verb}
+                aria-label={warrior ? `${verb} ${weapon.cardName} from ${warrior.cardName}` : verb}
               >
                 <Link2Off size={14} strokeWidth={2} />
               </button>
