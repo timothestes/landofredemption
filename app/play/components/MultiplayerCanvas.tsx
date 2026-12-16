@@ -112,6 +112,7 @@ import { BoardBrowseSheet, type BoardBrowseEntry } from './BoardBrowseSheet';
 import { CardReaderOverlay } from './CardReaderOverlay';
 import { attachedChain, computeEquipOffset, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, tuckBehindHosts, type AttachLink } from '@/app/goldfish/utils/equipLayout';
 import { artifactHostsFor, gameCardIsArtifact, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon } from '@/app/goldfish/utils/equipClass';
+import { attachesAsArtifact, isArtifactKind } from '@/spacetimedb/src/attachRules';
 import { findCard, isSite } from '@/lib/cards/lookup';
 import { isStarAbilityText } from '@/lib/cards/starCards';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
@@ -2310,14 +2311,27 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       execute();
     },
     flipCard: (cardId) => {
-      // Flip is a toggle — reverse is just flip again
+      // Flip is a toggle — reverse is just flip again. Turning an Artifact face
+      // down also takes it off its host, and takes off what is on it, so those
+      // links go back too.
       if (undoStack) {
         const card = findMyCardById(cardId);
+        const links: [bigint, bigint][] = [];
+        if (card && !card.isFlipped && isArtifactKind(card.cardType)) {
+          if (card.equippedToInstanceId !== 0n) links.push([card.id, card.equippedToInstanceId]);
+          for (const c of byZoneIndex(myCards[card.zone] ?? [])) {
+            if (c.equippedToInstanceId === card.id) links.push([c.id, card.id]);
+          }
+        }
         undoStack.push({
           description: `Flipped ${card?.cardName || 'card'}`,
           reverseAction: () => {
             if (!lookupForUndo(cardId)) return false; // card gone → refuse
             gameState.flipCard(BigInt(cardId));
+            for (const [id, hostId] of links) {
+              const still = [id, hostId].every((x) => lookupForUndo(String(x))?.zone === card?.zone);
+              if (still) gameState.attachCard(id, hostId);
+            }
             return true;
           },
         });
@@ -5006,6 +5020,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         hit.owner === 'my' &&
         card.ownerId === 'player1' &&
         gameCardIsArtifact(card) &&
+        // attach_card moves one card, so a Book leaving the battle with Covenants
+        // on it goes through the ordinary group move, which brings them all.
+        (!hasEquipFollowers || sourceZone === 'territory') &&
         myZones['territory']
       ) {
         const territoryRect = myZones['territory'];
@@ -5026,7 +5043,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           artifactHostsFor(card, drawn),
           card.instanceId,
         );
-        if (hitHost) {
+        // Nudging a face-down Artifact that already lay over this card is not
+        // activating it, and must not show it to the opponent.
+        let nudged = false;
+        if (hitHost && card.isFlipped && sourceZone === 'territory' && originalPos) {
+          const was = cardCenter(originalPos.x, originalPos.y, dragW, dragH, dropRot);
+          nudged = !!hitTestWarrior(
+            was.x, was.y, myTerritoryCard.cardWidth, myTerritoryCard.cardHeight, [hitHost], card.instanceId,
+          );
+        }
+        if (hitHost && !nudged) {
           const execute = () => gameState.attachCard(cardId, BigInt(hitHost.instanceId));
           if (!checkReserveProtection(sourceZone ?? undefined, 'territory', execute)) execute();
           if (followerOffsets && originalPos) {
@@ -5298,12 +5324,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         }
         // An attached Artifact set down away from its host comes off it, like
         // the unlink button. What is attached to the Artifact stays on it.
+        const hostInstance = sourceInstance?.equippedToInstanceId
+          ? findAnyCardById(String(sourceInstance.equippedToInstanceId))
+          : undefined;
         const comesOff =
           !isMultiSelectDrag &&
           card.ownerId === 'player1' &&
-          gameCardIsArtifact(card) &&
           !!sourceInstance &&
-          sourceInstance.equippedToInstanceId !== 0n;
+          !!hostInstance &&
+          attachesAsArtifact(sourceInstance, hostInstance);
         if (isGroupDrag) {
           // Followers are already at drop positions from handleCardDragMove; confirm positions
           if (followerOffsets) {

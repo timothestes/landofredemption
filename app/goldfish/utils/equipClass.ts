@@ -1,5 +1,5 @@
 import { findCard, classIsWarrior, classIsWeapon } from '@/lib/cards/lookup';
-import { artifactLimit, isArtifactKind } from '@/spacetimedb/src/attachRules';
+import { artifactLimit, attachesAsArtifact, isArtifactKind } from '@/spacetimedb/src/attachRules';
 import type { GameCard } from '../types';
 import { GAME_CARD_LINK, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, attachedChain } from './equipLayout';
 
@@ -29,9 +29,14 @@ export function gameCardIsArtifact(card: Pick<GameCard, 'type'>): boolean {
   return isArtifactKind(card.type);
 }
 
+/** `card` is on `host` as an active Artifact, not as a weapon. */
+export function isOnAsArtifact(card: Pick<GameCard, 'cardName' | 'type'>, host: Pick<GameCard, 'type'>): boolean {
+  return attachesAsArtifact({ cardName: card.cardName, cardType: card.type }, { cardType: host.type });
+}
+
 /** The warrior has room for a weapon. An Artifact on him doesn't count. */
 export function hasRoomForWeapon(warrior: GameCard, zoneCards: GameCard[]): boolean {
-  const weapons = zoneCards.filter((c) => c.equippedTo === warrior.instanceId && !gameCardIsArtifact(c));
+  const weapons = zoneCards.filter((c) => c.equippedTo === warrior.instanceId && !isOnAsArtifact(c, warrior));
   return weapons.length < MAX_EQUIPPED_WEAPONS_PER_WARRIOR;
 }
 
@@ -50,7 +55,7 @@ export function artifactHostsFor(artifact: GameCard, zoneCards: GameCard[]): Gam
   const hosts = zoneCards.filter((host) => {
     if (own.has(host.instanceId) || host.isFlipped) return false;
     const taken = zoneCards.filter(
-      (c) => c.equippedTo === host.instanceId && c.instanceId !== artifact.instanceId && gameCardIsArtifact(c),
+      (c) => c.equippedTo === host.instanceId && c.instanceId !== artifact.instanceId && isOnAsArtifact(c, host),
     );
     return taken.length < artifactLimit(rule(host), rule(artifact));
   });

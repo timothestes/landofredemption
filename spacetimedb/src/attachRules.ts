@@ -46,6 +46,19 @@ const HOLDERS_BY_TITLE: Record<string, number> = {
 /** Artifacts that go on a character, but say so outside the identifier line. */
 const GOES_ON_A_CHARACTER_BY_TITLE = new Set(['priestly breastplate']);
 
+/** Covenants that are also weapons: a Warrior carries one the way they carry a
+ *  sword, but on a Book of the Covenant it is a Covenant like any other. */
+const ALSO_A_WEAPON_BY_TITLE = new Set(['i am refuge']);
+
+/** True when `card` is on `host` as an active Artifact, not as a weapon. */
+export function attachesAsArtifact(
+  card: Pick<AttachRuleCard, 'cardName' | 'cardType'>,
+  host: Pick<AttachRuleCard, 'cardType'>,
+): boolean {
+  if (!isArtifactKind(card.cardType)) return false;
+  return !(ALSO_A_WEAPON_BY_TITLE.has(title(card.cardName)) && isCharacter(host.cardType));
+}
+
 /** How many Artifacts this card says it can have on it. 0 for most cards. */
 function heldLimit(host: AttachRuleCard): number {
   const byTitle = HOLDERS_BY_TITLE[title(host.cardName)];

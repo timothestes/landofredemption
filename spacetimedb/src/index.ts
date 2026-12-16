@@ -5,7 +5,7 @@ import { t, SenderError } from 'spacetimedb/server';
 import { ScheduleAt, Timestamp } from 'spacetimedb';
 import { makeSeed, seededShuffle, seededDiceRoll, xorshift64, generateGameCode } from './utils';
 import { isLeavingPlayField, isOnFieldZone, equipLinksToClear } from './playField';
-import { artifactLimit, isArtifactKind, peekPosition } from './attachRules';
+import { artifactLimit, attachesAsArtifact, isArtifactKind, peekPosition } from './attachRules';
 import { makeFreeSpotAllocator, bandRowSlots, BAND_ROW_Y } from './battlePlacement';
 import { resolveDestinationOwnerId, resolveHomeOwnerId, resolveTrueHomeOwnerId, type OwnerRouting } from './cardOwnership';
 import { planResetRoute } from './boardReset';
@@ -3595,19 +3595,24 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
   // Pass 2: attached accessories follow their host's routed destination,
   // attachment preserved. Position inherits the host's only in Territory
   // (mirrors attach_card's `inheritPos`, ~4673) since that's the only
-  // destination a host — always a character, rule 3 — can land in while
-  // still carrying an attached accessory.
-  for (const c of inBattle) {
-    if (c.equippedToInstanceId === 0n) continue;
-    const host = hosts.get(c.equippedToInstanceId.toString());
-    if (!host) {
-      // Defensive: a host is always a character, which rule 3 always routes
-      // to Territory, so this should be unreachable. Never leave a card
-      // stranded in the closed 'battle' zone though — route the orphaned
-      // accessory itself (routeCard already clears equippedToInstanceId).
-      routeCard(c);
+  // destination a host — a character (rule 3), or a Fortress or Artifact that
+  // entered from there (rule 5) — can land in while still carrying one.
+  // An accessory can have its own (Covenants on a Book of the Covenant that is
+  // on a temple), so each one is routed only after its host has been.
+  const waiting = inBattle.filter((c: any) => c.equippedToInstanceId !== 0n);
+  while (waiting.length > 0) {
+    const ready = waiting.findIndex((c: any) => hosts.has(c.equippedToInstanceId.toString()));
+    if (ready === -1) {
+      // Defensive: the host isn't in the band. Never leave a card stranded in
+      // the closed 'battle' zone though — route the orphaned accessory itself
+      // (routeCard already clears equippedToInstanceId).
+      const orphan = waiting.shift()!;
+      routeCard(orphan);
       continue;
     }
+    const [c] = waiting.splice(ready, 1);
+    const host = hosts.get(c.equippedToInstanceId.toString())!;
+    hosts.set(c.id.toString(), host);
     const destZone = host.zone;
     const zoneIndex = nextIndexFor(host.ownerId, destZone);
     clearCountersIfLeavingPlay(ctx, c.id, 'battle', destZone);
@@ -6997,11 +7002,11 @@ export const attach_card = spacetimedb.reducer(
     // of truth). Artifacts count apart from a weapon: David can have both. The
     // first of either is never refused here, because a Forge card's identifier
     // is blank on the server and the client is the one that can read it.
-    const isArtifact = isArtifactKind(accessory.cardType);
+    const isArtifact = attachesAsArtifact(accessory, host);
     const limit = isArtifact ? Math.max(1, artifactLimit(host, accessory)) : 1;
     const existing = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
       (c: any) => c.equippedToInstanceId === warriorInstanceId && c.id !== weaponInstanceId
-        && isArtifactKind(c.cardType) === isArtifact
+        && attachesAsArtifact(c, host) === isArtifact
     );
     if (existing.length >= limit) {
       throw new SenderError('Host already has an accessory attached');
@@ -8240,13 +8245,23 @@ export const flip_card = spacetimedb.reducer(
     // An Artifact turned face down is no longer active, so it comes off the card
     // it was on, and whatever was on it comes off too. Each stays about where it
     // was peeking out.
+    // Attached cards are drawn from the card at the front of the fan, so that is
+    // where the spot comes from; their own stored positions go stale.
     const host = card.equippedToInstanceId !== 0n ? ctx.db.CardInstance.id.find(card.equippedToInstanceId) : null;
-    const deactivated = newFlipped && isArtifactKind(card.cardType);
+    const deactivated = newFlipped && isArtifactKind(card.cardType) && (!host || attachesAsArtifact(card, host));
+    let front: any = card;
+    let depth = 0;
+    while (front.equippedToInstanceId !== 0n && depth < 10) {
+      const next = ctx.db.CardInstance.id.find(front.equippedToInstanceId);
+      if (!next) break;
+      front = next;
+      depth++;
+    }
     ctx.db.CardInstance.id.update({
       ...card,
       isFlipped: newFlipped,
       notes: newFlipped ? '' : card.notes,
-      ...(deactivated && host ? { equippedToInstanceId: 0n, ...peekPosition(host, 1) } : {}),
+      ...(deactivated && host ? { equippedToInstanceId: 0n, ...peekPosition(front, depth) } : {}),
     });
     if (deactivated) {
       const onIt = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
@@ -8256,7 +8271,7 @@ export const flip_card = spacetimedb.reducer(
         ctx.db.CardInstance.id.update({
           ...c,
           equippedToInstanceId: 0n,
-          ...peekPosition(host ?? card, host ? i + 2 : i + 1),
+          ...peekPosition(front, depth + i + 1),
         });
       });
     }

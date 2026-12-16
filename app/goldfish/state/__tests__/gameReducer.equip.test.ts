@@ -202,6 +202,25 @@ describe('FLIP_CARD on an attached Artifact', () => {
     expect(new Set(xs).size).toBe(4);
   });
 
+  it('puts a Covenant on a nested Book beside the temple, not at its own old spot', () => {
+    const next = gameReducer(makeState([
+      makeCard({ instanceId: 'cov1', type: 'Covenant', equippedTo: 'book', posX: 5, posY: 5 }),
+      makeCard({ instanceId: 'book', type: 'Artifact', equippedTo: 'temple', posX: 10, posY: 10 }),
+      temple(),
+    ]), act('FLIP_CARD', { cardInstanceId: 'cov1' }));
+    const out = inTerritory(next, 'cov1');
+    expect(out.equippedTo).toBeUndefined();
+    expect(out.posX).toBeCloseTo(400 - 120 * 0.36);
+    expect(out.posY).toBeCloseTo(300 - 168 * 0.36);
+    expect(inTerritory(next, 'book').equippedTo).toBe('temple');
+  });
+
+  it('leaves I Am Refuge on its warrior when it is turned face down', () => {
+    const refuge = makeCard({ instanceId: 'r1', cardName: 'I Am Refuge', type: 'Covenant', equippedTo: 'h1' });
+    const next = gameReducer(makeState([refuge, makeCard({ instanceId: 'h1', type: 'Hero' })]), act('FLIP_CARD', { cardInstanceId: 'r1' }));
+    expect(inTerritory(next, 'r1').equippedTo).toBe('h1');
+  });
+
   it('leaves a weapon on its warrior when the weapon is turned face down', () => {
     const weapon = makeCard({ instanceId: 'w1', type: 'GE', equippedTo: 'h1' });
     const next = gameReducer(makeState([weapon, makeCard({ instanceId: 'h1' })]), act('FLIP_CARD', { cardInstanceId: 'w1' }));

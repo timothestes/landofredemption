@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { CARDS, type CardData } from '@/lib/cards/lookup';
-import { artifactLimit, isArtifactKind, peekPosition, type AttachRuleCard } from '../src/attachRules';
+import { CARDS, classIsWeapon, type CardData } from '@/lib/cards/lookup';
+import { artifactLimit, attachesAsArtifact, isArtifactKind, peekPosition, type AttachRuleCard } from '../src/attachRules';
 
 const toRule = (c: CardData): AttachRuleCard => ({ cardName: c.name, cardType: c.type, identifier: c.identifier });
 
@@ -46,8 +46,9 @@ describe('artifactLimit: cards that hold an Artifact', () => {
     expect(artifactLimit(card('The Tabernacle'), plainHero)).toBe(0);
   });
 
-  it('finds exactly these holders in the catalog', () => {
-    expect(titles(CARDS.filter((c) => artifactLimit(toRule(c), plainArtifact) > 0))).toEqual([
+  // Not an exact list: a new set may add holders, and the rule should find them.
+  it('finds these holders in the catalog', () => {
+    expect(titles(CARDS.filter((c) => artifactLimit(toRule(c), plainArtifact) > 0))).toEqual(expect.arrayContaining([
       'Areopagus',
       'Assyrian Laborers',
       'Bethlehem Stable',
@@ -76,7 +77,7 @@ describe('artifactLimit: cards that hold an Artifact', () => {
       'The Tabernacle',
       'Transgressors',
       "Zerubbabel's Temple",
-    ]);
+    ]));
   });
 });
 
@@ -105,8 +106,8 @@ describe('artifactLimit: Artifacts that say where they go', () => {
     expect(artifactLimit(plainHero, plainArtifact)).toBe(0);
   });
 
-  it('finds exactly these Artifacts in the catalog', () => {
-    expect(titles(CARDS.filter((c) => artifactLimit(plainHero, toRule(c)) > 0))).toEqual([
+  it('finds these Artifacts in the catalog', () => {
+    expect(titles(CARDS.filter((c) => artifactLimit(plainHero, toRule(c)) > 0))).toEqual(expect.arrayContaining([
       "David's Harp",
       'Four-Drachma Coin',
       'Gifts of the Magi',
@@ -121,7 +122,26 @@ describe('artifactLimit: Artifacts that say where they go', () => {
       'Priestly Breastplate',
       'Ridicule',
       'Wool Fleece',
-    ]);
+    ]));
+  });
+});
+
+describe('attachesAsArtifact', () => {
+  it('treats I Am Refuge as a weapon on a character and a Covenant on a Book', () => {
+    const refuge = toRule(CARDS.find((c) => /^I Am Refuge/i.test(c.name))!);
+    expect(attachesAsArtifact(refuge, plainHero)).toBe(false);
+    expect(attachesAsArtifact(refuge, card('Book of the Covenant (PoC)'))).toBe(true);
+  });
+
+  it('names every Artifact, Covenant or Curse in the catalog that is also a weapon', () => {
+    const both = CARDS.filter((c) => isArtifactKind(c.type) && classIsWeapon(c.class));
+    expect(both.length).toBeGreaterThan(0);
+    for (const c of both) expect(attachesAsArtifact(toRule(c), plainHero), c.name).toBe(false);
+  });
+
+  it('is true for an ordinary Artifact on a character, and false for a sword', () => {
+    expect(attachesAsArtifact(card("David's Harp (Promo)"), plainHero)).toBe(true);
+    expect(attachesAsArtifact(card('Sword of Punishment'), plainHero)).toBe(false);
   });
 });
 

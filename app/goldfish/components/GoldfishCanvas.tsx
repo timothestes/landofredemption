@@ -61,7 +61,7 @@ import { useCardEnterPlayPrompt } from '@/app/shared/hooks/useCardEnterPlayPromp
 import { CardChoicePromptContainer } from '@/app/shared/components/CardChoicePrompt';
 import { useRevealTick } from '@/app/shared/hooks/useRevealTick';
 import { attachedChain, computeEquipOffset, GAME_CARD_LINK, groupAttached, hitTestWarrior, tuckBehindHosts } from '../utils/equipLayout';
-import { artifactHostsFor, gameCardIsArtifact, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon } from '../utils/equipClass';
+import { artifactHostsFor, gameCardIsArtifact, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, isOnAsArtifact } from '../utils/equipClass';
 import { findCard } from '@/lib/cards/lookup';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
 import { countRedeemedSouls, deckCardFilter, getEffectiveAbilities, isDanielCard, isLostSoulCard, isHeroCard, simplifyLostSoulName, type CardAbility } from '@/lib/cards/cardAbilities';
@@ -1195,7 +1195,18 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             const hit = hitTestWarrior(
               dropCenterX, dropCenterY, cardWidth, cardHeight, artifactHostsFor(card, drawn), card.instanceId,
             );
-            if (hit) {
+            const start = card.zone === 'territory' && dragStartPosition?.instanceId === card.instanceId
+              ? dragStartPosition
+              : null;
+            // Nudging a face-down Artifact that already lay over this card is not
+            // activating it.
+            const nudged = !!hit && !!start && card.isFlipped && !!hitTestWarrior(
+              start.x + cardWidth / 2, start.y + cardHeight / 2, cardWidth, cardHeight, [hit], card.instanceId,
+            );
+            if (hit && !nudged) {
+              // Back to its old spot first: re-attaching to the same card changes
+              // no position, so React would leave the node where it was dropped.
+              if (start) e.target.position({ x: start.x, y: start.y });
               attachCard(card.instanceId, hit.instanceId);
               return;
             }
@@ -1380,7 +1391,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             cardGroup.getLayer()?.batchDraw();
           }
         }
-        if (multiSelectFollowerIds === null && targetZone === 'territory' && card.equippedTo && gameCardIsArtifact(card)) {
+        const host = state.zones.territory.find(c => c.instanceId === card.equippedTo);
+        if (multiSelectFollowerIds === null && targetZone === 'territory' && host && isOnAsArtifact(card, host)) {
           // An attached Artifact set down away from its host comes off it, like
           // the unlink button. What is attached to the Artifact stays on it.
           detachCard(card.instanceId, dropX, dropY);
