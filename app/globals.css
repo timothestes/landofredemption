@@ -238,12 +238,40 @@ button:focus-visible,
 .coffee-steam {
   animation: coffee-steam 2.6s ease-in-out infinite;
 }
+/* Homepage masthead — one streak of light crosses the wordmark on arrival.
+   The wordmark's own shape masks it, so only the letters and the red slab
+   catch it, and 120deg matches the slab's slant. The light theme's dark
+   letters take a white streak. White letters can't get brighter, so the dark
+   themes shade them on either side of it instead. At rest it sits off to the
+   left, which is also all that reduced motion ever shows. */
+@keyframes logo-shine {
+  to { transform: translateX(100%); }
+}
+.logo-shine {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mask: url("/brand/lor-wordmark.webp") 0 0 / 100% 100% no-repeat;
+}
+.logo-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 38%, rgb(255 255 255 / 0.7) 50%, transparent 62%);
+  transform: translateX(-100%);
+  animation: logo-shine 1600ms cubic-bezier(0.45, 0, 0.35, 1) 300ms;
+}
+:is(.dark, .jayden) .logo-shine::after {
+  background: linear-gradient(120deg, transparent 30%, hsl(222 50% 14% / 0.5) 44%, rgb(255 255 255 / 0.6) 50%, hsl(222 50% 14% / 0.5) 56%, transparent 70%);
+}
 @media (prefers-reduced-motion: reduce) {
   .animate-pill-enter,
   .animate-qty-pop,
   .animate-card-in,
   .deck-card-enter,
-  .coffee-steam {
+  .coffee-steam,
+  .logo-shine::after {
     animation: none;
   }
 }

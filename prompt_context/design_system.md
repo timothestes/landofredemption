@@ -40,7 +40,7 @@ Tokens live in `app/globals.css` and are consumed through Tailwind (`bg-backgrou
 
 ## Motion
 
-State-conveying only: `transition-colors` on interactive text, short entrance fades in the deck builder, `--ease-out-quart`. No bounce, no decorative animation, no animated backgrounds.
+State-conveying only: `transition-colors` on interactive text, short entrance fades in the deck builder, `--ease-out-quart`. No bounce, no decorative animation, no animated backgrounds. One exception: the homepage wordmark takes a single streak of light on arrival (`.logo-shine` in `app/globals.css`); don't repeat it elsewhere.
 
 ## Reference implementations
 
