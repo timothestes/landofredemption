@@ -195,6 +195,7 @@ const CROSS = LINE_ICONS.hero.char;
 const DRAGON = LINE_ICONS.evilCharacter.char;
 const GOOD_ENH = LINE_ICONS.goodEnhancement.char;
 const EVIL_ENH = LINE_ICONS.evilEnhancement.char;
+const LAMB = LINE_ICONS.goodDominant.char;
 
 const myHand = { zone: 'hand', seat: LEARNER } as const;
 const myTerritory = { zone: 'territory', seat: LEARNER } as const;
@@ -730,7 +731,7 @@ export const firstBattleLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'Your turn again, so you draw three cards.', atCards(...turn5Draw)),
-        tim('happy', 'Look what you drew: Son of God! It is a Dominant, and a Dominant can be played at any time.', atCard(sonOfGod)),
+        tim('happy', `Look what you drew: Son of God! It is a Dominant ${LAMB}, and a Dominant can be played at any time.`, atCard(sonOfGod)),
         tim('happy', 'Let us keep it in your hand for now and play it later. You do not have to play a Dominant right away.', atCard(sonOfGod)),
         tim('happy', 'It is often good strategy to hold a Dominant in your hand until the right opportunity.', atCard(sonOfGod)),
       ],

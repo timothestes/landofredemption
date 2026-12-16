@@ -145,6 +145,11 @@ export const LINE_ICONS = {
   /** The corner box of a good Dominant (a lamb) and of an evil one (a grim reaper). */
   goodDominant: { char: '\uE006', src: '/filter-icons/Good Dominant.png', alt: 'lamb icon' },
   evilDominant: { char: '\uE007', src: '/filter-icons/Evil Dominant.png', alt: 'grim reaper icon' },
+  /** The corner box of a Fortress: a walled building, on a different backdrop for a good one and an evil one. */
+  goodFortress: { char: '\uE008', src: '/filter-icons/Good Fortress.png', alt: 'fortress icon' },
+  evilFortress: { char: '\uE009', src: '/filter-icons/Evil Fortress.png', alt: 'evil fortress icon' },
+  /** The corner box of an Artifact: a golden cup. */
+  artifact: { char: '\uE00A', src: '/filter-icons/Artifact.png', alt: 'cup icon' },
 } as const;
 
 /** One speech bubble: one or two short sentences. */

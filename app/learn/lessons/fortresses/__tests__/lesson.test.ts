@@ -930,11 +930,11 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t1-reserve-pile')).toBe("See that pile? That's your Reserve: up to 10 cards you set aside before the game. Only a card's ability can take a card out of it.");
     expect(text('t1-reserve')).toBe('You can look through it any time. Have a look by clicking it.');
     // Tim's words (12/09), split across a line to read and the line that asks.
-    expect(text('t1-storehouse-intro')).toBe("Storehouse is a Fortress, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases.");
+    expect(text('t1-storehouse-intro')).toBe(`Storehouse is a Fortress ${LINE_ICONS.goodFortress.char}, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases.`);
     expect(text('t1-storehouse')).toBe('They stay in play and keep working, turn after turn. Play Storehouse to your territory.');
     expect(doStep('t1-storehouse').notThatOne[0]).toBe('Play Storehouse to your territory.');
     expect(text('t1-fortress')).toBe("A Fortress has no brigade, and it can be good or evil. This one's good. It searches your Reserve at the start of your Upkeep. We'll have to wait until your next Upkeep phase to use this effect.");
-    expect(text('t1-ark-intro')).toBe('The Ark of the Covenant is an Artifact, another new card type. Artifacts are played face down, in Preparation or Discard.');
+    expect(text('t1-ark-intro')).toBe(`The Ark of the Covenant is an Artifact ${LINE_ICONS.artifact.char}, another new card type. Artifacts can be played face down in Preparation or Discard.`);
     expect(text('t1-ark')).toBe('They do nothing until you turn them face up. Play the Ark to your territory.');
     expect(text('t1-ark-up')).toBe('Turn it face up to activate it. You can activate one Artifact a turn, in your Preparation phase.');
     expect(text('t1-draw')).toBe('Help for David says draw 1. Press the Draw button.');
@@ -947,7 +947,7 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t2-archelaus-off')).toBe("That sweet sweet protection ability isn't going to help you this battle! Moses' strength 10 beats Archelaus's toughness 10, and his strength 9 can't beat Moses' toughness 10.");
     expect(text('t1-hands')).toBe("Before you play anything, count the hands: they hold seven cards, and you hold five at most. That's called hand advantage, and right now it's theirs. Now read Help for David: If your opponent has hand advantage, draw 1. They do, so you'll draw.");
     expect(text('t2-ark')).toBe("Your Ark is still face up, and it prevents every character's ability in battle. Yours too.");
-    expect(text('t2-fortress')).toBe("They've got a Fortress too, and theirs is evil. Read it. They played it after the battle. A Fortress can go down in Preparation or in Discard.");
+    expect(text('t2-fortress')).toBe(`They just played an evil Fortress ${LINE_ICONS.evilFortress.char}. Let's take a look at it! They played it after the battle. A Fortress can go down in Preparation or in Discard.`);
     expect(text('t3-storehouse')).toBe("Storehouse's turn: at the start of your Upkeep, you search your Reserve for a good card. Look at their Outpost first. It can bring a Philistine out of their Reserve in the middle of a battle. You can't see their Reserve. So take something that can remove a character.");
     // Tim's words (12/09), in place of a line about the hands catching up.
     expect(text('t3-upkeep-triggers')).toBe('Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!');

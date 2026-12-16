@@ -213,6 +213,9 @@ const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef
 // The shield under the corner box, drawn in the line as lesson 2 draws it.
 const WEAPON = LINE_ICONS.weapon.char;
 const WARRIOR = LINE_ICONS.warrior.char;
+const FORTRESS = LINE_ICONS.goodFortress.char;
+const EVIL_FORTRESS = LINE_ICONS.evilFortress.char;
+const ARTIFACT = LINE_ICONS.artifact.char;
 
 const myHand = { zone: 'hand', seat: LEARNER } as const;
 const myTerritory = { zone: 'territory', seat: LEARNER } as const;
@@ -832,7 +835,7 @@ export const fortressesLesson: Lesson = {
       // Fortress goes down in Preparation or Discard (REG p. 117-118, p. 102).
       id: 't1-storehouse-intro',
       kind: 'say',
-      bubbles: [tim('happy', "Storehouse is a Fortress, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases.", atCard(storehouse))],
+      bubbles: [tim('happy', `Storehouse is a Fortress ${FORTRESS}, a card type we haven't seen yet. Fortresses can be played in your Preparation or Discard phases.`, atCard(storehouse))],
     },
     {
       // Storehouse has to be down before the battle: the block's line names it.
@@ -861,7 +864,7 @@ export const fortressesLesson: Lesson = {
       // active only while face up (p. 92).
       id: 't1-ark-intro',
       kind: 'say',
-      bubbles: [tim('happy', 'The Ark of the Covenant is an Artifact, another new card type. Artifacts are played face down, in Preparation or Discard.', atCard(ark))],
+      bubbles: [tim('happy', `The Ark of the Covenant is an Artifact ${ARTIFACT}, another new card type. Artifacts can be played face down in Preparation or Discard.`, atCard(ark))],
     },
     {
       // An Artifact played from the hand lands face down.
@@ -1087,7 +1090,7 @@ export const fortressesLesson: Lesson = {
       id: 't2-fortress',
       kind: 'say',
       bubbles: [
-        tim('happy', "They've got a Fortress too, and theirs is evil. Read it.", atCard(outpost)),
+        tim('happy', `They just played an evil Fortress ${EVIL_FORTRESS}. Let's take a look at it!`, atCard(outpost)),
         tim('happy', 'They played it after the battle. A Fortress can go down in Preparation or in Discard.', atCard(outpost)),
       ],
     },

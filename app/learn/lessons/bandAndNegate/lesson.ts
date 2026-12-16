@@ -253,6 +253,7 @@ const tim = (mood: Mood, text: string, pointAt?: LessonTarget, preview?: CardRef
 const CROSS = LINE_ICONS.hero.char;
 const GOOD_ENH = LINE_ICONS.goodEnhancement.char;
 const EVIL_ENH = LINE_ICONS.evilEnhancement.char;
+const LAMB = LINE_ICONS.goodDominant.char;
 const WEAPON = LINE_ICONS.weapon.char;
 const WARRIOR = LINE_ICONS.warrior.char;
 
@@ -784,7 +785,7 @@ export const bandAndNegateLesson: Lesson = {
       // before the Horsemen go.
       id: 'opp-plays-dominant',
       kind: 'opponent',
-      bubble: tim('surprised', 'They play Angel of the Lord! It is a Dominant, and under its picture it says: Discard an Evil Character.', undefined, angel),
+      bubble: tim('surprised', `They play Angel of the Lord! It is a Dominant ${LAMB}, and under its picture it says: Discard an Evil Character.`, undefined, angel),
       actions: [{ type: 'playToTerritory', card: angel, at: THEIR_DOMINANT_SPOT }],
       waitForNext: 'after',
     },
