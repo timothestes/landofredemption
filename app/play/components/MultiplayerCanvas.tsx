@@ -2326,10 +2326,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         undoStack.push({
           description: `Flipped ${card?.cardName || 'card'}`,
           reverseAction: () => {
-            if (!lookupForUndo(cardId)) return false; // card gone → refuse
+            // Read the board as it is now, not as it was at the flip: the cards
+            // may have moved since, or the Artifact been attached again, which
+            // already turned it back and leaves nothing to undo.
+            const now = findAnyCardByIdRef.current(cardId);
+            if (!now) return false; // card gone → refuse
+            if (now.isFlipped === card?.isFlipped) return true;
             gameState.flipCard(BigInt(cardId));
             for (const [id, hostId] of links) {
-              const still = [id, hostId].every((x) => lookupForUndo(String(x))?.zone === card?.zone);
+              const still = [id, hostId].every((x) => findAnyCardByIdRef.current(String(x))?.zone === card?.zone);
               if (still) gameState.attachCard(id, hostId);
             }
             return true;
