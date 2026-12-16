@@ -257,16 +257,8 @@ const theirSecondSoul = theirs(LOST_SOUL_LOST_BOY);
 const theirThirdSoul = theirs(LOST_SOUL_CAPTIVE);
 const theirFourthSoul = theirs(LOST_SOUL_SHEPHERDS);
 
-// Where each side keeps its characters, as in the second and third lessons:
-// Heroes in a row along the top of a territory, Evil Characters in a row below
-// and to the side (a phone's territory is one card tall, so there the rows are
-// one line).
-const THEIR_HERO_ROW = { x: 0.42, y: 0.3 };
-const THEIR_EVIL_ROW = { x: 0.33, y: 0.63 };
-const HERO_ROW = { x: 0.03, y: 0.05 };
-// Where the opponent sets its Dominant down for the moment it is in play: in
-// line with its Heroes, on the far side of them from its Evil Characters (the
-// second lesson's spot).
+// Where the opponent sets its Dominant down for the moment it is in play (the
+// second lesson's spot). The table lays every other card out by itself.
 const THEIR_DOMINANT_SPOT = { x: 0.6, y: 0.3 };
 
 // The banner lines for the places the numbers alone would say the wrong
@@ -458,7 +450,6 @@ export const dominantsLesson: Lesson = {
       actions: [
         { type: 'discard', card: esau },
         { type: 'chooseSoul', soul: theirFirstSoul },
-        { type: 'arrange', card: jacob, at: HERO_ROW },
       ],
     },
     {
@@ -487,7 +478,7 @@ export const dominantsLesson: Lesson = {
       kind: 'opponent',
       phase: 'preparation',
       bubble: tim('happy', 'Your opponent draws three cards and puts Laban in their territory. He is 6 / 12.', undefined, laban),
-      actions: [{ type: 'playToTerritory', card: laban, at: THEIR_EVIL_ROW }],
+      actions: [{ type: 'playToTerritory', card: laban }],
       waitForNext: 'after',
     },
     {
@@ -985,12 +976,11 @@ export const dominantsLesson: Lesson = {
       notThatOne: ['Not that. Choose Battle Lost, beside the battle zone.', 'Caleb won this battle. Choose Battle Lost.'],
     },
     {
-      // Caleb came from their hand, so he goes to his place in their Heroes' row.
       id: 'no-rescue-4',
       kind: 'opponent',
       abilityEffect: true,
       bubble: tim('happy', 'Caleb won the battle, but your Land of Bondage is empty, so he rescues nobody.', atZone('land-of-bondage', LEARNER), caleb),
-      actions: [{ type: 'arrange', card: caleb, at: THEIR_HERO_ROW }],
+      actions: [],
     },
     {
       id: 'opp-ends-4',
@@ -1057,7 +1047,6 @@ export const dominantsLesson: Lesson = {
       bubble: tim('happy', 'Your opponent gives up another Lost Soul. Two rescued, two to go!', atZone('land-of-redemption', LEARNER)),
       actions: [
         { type: 'chooseSoul', soul: theirSecondSoul },
-        { type: 'arrange', card: abraham, at: HERO_ROW },
       ],
     },
     {

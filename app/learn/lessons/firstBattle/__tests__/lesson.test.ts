@@ -41,7 +41,7 @@ function refsOf(step: Step): CardRef[] {
   }
   if (step.kind === 'opponent') {
     for (const a of step.actions) {
-      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'arrange') refs.push(a.card);
+      if (a.type === 'playToTerritory' || a.type === 'discard') refs.push(a.card);
       if (a.type === 'attack') refs.push(a.hero);
       if (a.type === 'block') refs.push(a.character);
       if (a.type === 'playEnhancement') refs.push(a.card, a.on);

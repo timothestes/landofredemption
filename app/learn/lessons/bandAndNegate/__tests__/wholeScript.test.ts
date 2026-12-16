@@ -43,9 +43,6 @@ const stalemateFor = (seat: Seat) => ({ kind: 'initiative', seat: String(seat), 
 const LEARNER_DECK_LEFT = ['Egyptian Soothsayers', "Samson's Strength", 'Lost Soul "Captive" [II Timothy 2:26]'];
 const OPPONENT_DECK_LEFT = ['Lost Soul "Shepherds" [I Samuel 25:7]', 'Elhanan', 'Ishbibenob', 'Come and Fight', 'No Blacksmiths in Israel'];
 
-/** Samson's place in the Heroes' row, where he and the weapon he carries come home to. */
-const SAMSON_HOME = [0.12, 0.05];
-
 describe('band-and-negate lesson: the whole script', () => {
   it('reaches the completion screen with four souls rescued', async () => {
     const { model, see, defeated, byAbility, problems } = withBattleChecks(lesson, createTableModel(lesson));
@@ -140,13 +137,9 @@ describe('band-and-negate lesson: the whole script', () => {
           });
           expect(namesIn(model, 'hand', LEARNER).slice(-3)).toEqual(['Strength', 'Tall Egyptian', 'Eli']);
           // Both territories are in rows: Heroes on top, the blockers under them.
-          expect(spot(model, mine('Deborah the Judge'))).toEqual([0.03, 0.05]);
-          expect(spot(model, mine('Samson'))).toEqual([0.12, 0.05]);
-          expect(spot(model, mine('Egyptian Archer'))).toEqual([0.33, 0.45]);
-          expect(spot(model, mine('Egyptian Charioteers'))).toEqual([0.42, 0.45]);
-          // Their Heroes are side by side in a row, as in the first lesson.
-          expect(spot(model, theirs('Joab'))).toEqual([0.42, 0.3]);
-          expect(spot(model, theirs('Hushai'))).toEqual([0.5, 0.3]);
+          expect(namesIn(model, 'territory', LEARNER)).toEqual(['Samson', 'Deborah the Judge', 'Egyptian Charioteers', 'Egyptian Archer']);
+          expect(namesIn(model, 'territory', OPPONENT)).toEqual(['Joab', 'Hushai']);
+          expect([...territoryRowProblems(model, LEARNER), ...territoryRowProblems(model, OPPONENT)]).toEqual([]);
         }
         if (o.stepId === 'attack-again') {
           // Both from the territory this time, and the Giant from their hand.
@@ -160,7 +153,6 @@ describe('band-and-negate lesson: the whole script', () => {
           // The band is undone: Samson is back on the spot he left, and
           // Deborah is stamped and still fighting.
           expect(at(model, mine('Samson'))).toMatchObject({ zone: 'territory', ownerSeat: LEARNER, ...samsonHome });
-          expect(spot(model, mine('Samson'))).toEqual([0.12, 0.05]);
           expect(at(model, mine('Deborah the Judge'))).toMatchObject({ zone: 'battle', note: 'Negated' });
           expect(totals(model)).toBe('4/4 v 6/12');
           expect(initiative(model)).toEqual(losing(LEARNER));
@@ -225,7 +217,7 @@ describe('band-and-negate lesson: the whole script', () => {
           // "Your opponent has a soul now." Asahel is home, beside their other Heroes.
           expect(soulsRedeemed(model.snapshot(), OPPONENT)).toBe(1);
           expect(at(model, theirs('Asahel')).zone).toBe('territory');
-          expect(spot(model, theirs('Asahel'))).toEqual([0.59, 0.3]);
+          expect(territoryRowProblems(model, OPPONENT)).toEqual([]);
         }
         if (o.stepId === 'turn-5') {
           // "Three more cards", ringed.
@@ -234,9 +226,9 @@ describe('band-and-negate lesson: the whole script', () => {
             cardIds: ["Ehud's Dagger", "Gideon's 300", 'Pharaoh, Hard Hearted'].map((name) => at(model, mine(name)).id),
           });
           // "The Twelve-Fingered Giant is still over there": in their Evil
-          // Characters' row, behind their Heroes' row and to one side of it.
+          // Characters' row, behind their Heroes' row.
           expect(at(model, theirs('The Twelve-Fingered Giant')).zone).toBe('territory');
-          expect(spot(model, theirs('The Twelve-Fingered Giant'))).toEqual([0.33, 0.63]);
+          expect(territoryRowProblems(model, OPPONENT)).toEqual([]);
           expect(namesIn(model, 'territory', LEARNER)).toContain('Samson');
           // The blockers' row is the two Egyptians: the Horsemen were discarded.
           expect(namesIn(model, 'territory', LEARNER).sort()).toEqual(['Deborah the Judge', 'Egyptian Archer', 'Egyptian Charioteers', 'Samson']);
@@ -303,10 +295,8 @@ describe('band-and-negate lesson: the whole script', () => {
           expect(model.snapshot().phase).toBe('discard');
           expect(namesIn(model, 'hand', LEARNER)).toContain('Gideon');
           // "Ehud's Dagger stays with Samson, not in the discard pile": it
-          // went home with him, to his place in the Heroes' row.
+          // went home with him, still attached.
           expect(at(model, mine("Ehud's Dagger"))).toMatchObject({ zone: 'territory', ownerSeat: LEARNER, attachedTo: at(model, mine('Samson')).id });
-          expect(spot(model, mine('Samson'))).toEqual(SAMSON_HOME);
-          expect(spot(model, mine("Ehud's Dagger"))).toEqual(SAMSON_HOME);
           expect(namesIn(model, 'discard', LEARNER)).toEqual(['Strength', "Pharaoh's Horsemen"]);
         }
         if (o.stepId === 'end-turn-5') expect(hand(model, LEARNER)).toHaveLength(8);
@@ -314,8 +304,7 @@ describe('band-and-negate lesson: the whole script', () => {
           // The Governors are beside the Giant in their Evil Characters' row;
           // the learner drew the negate and Son of God.
           expect(at(model, theirs('Philistine Governors')).zone).toBe('territory');
-          expect(spot(model, theirs('Philistine Governors'))).toEqual([0.24, 0.63]);
-          expect(spot(model, mine('Gideon'))).toEqual([0.21, 0.05]);
+          expect([...territoryRowProblems(model, LEARNER), ...territoryRowProblems(model, OPPONENT)]).toEqual([]);
           expect(o.highlight).toEqual({
             kind: 'cards',
             cardIds: ['The Sword of Gideon', 'Son of God', 'Honey from a Lion'].map((name) => at(model, mine(name)).id),
@@ -390,9 +379,7 @@ describe('band-and-negate lesson: the whole script', () => {
         if (o.stepId === 'one-weapon') {
           // "Samson went home with Ehud's Dagger again ... The Sword of Gideon was discarded."
           expect(at(model, mine('Samson')).zone).toBe('territory');
-          expect(spot(model, mine('Samson'))).toEqual(SAMSON_HOME);
           expect(at(model, mine("Ehud's Dagger"))).toMatchObject({ zone: 'territory', attachedTo: at(model, mine('Samson')).id });
-          expect(spot(model, mine("Ehud's Dagger"))).toEqual(SAMSON_HOME);
           expect(at(model, mine('The Sword of Gideon')).zone).toBe('discard');
           expect(at(model, theirs('Sword')).zone).toBe('discard');
         }
@@ -505,8 +492,8 @@ describe('band-and-negate lesson: the whole script', () => {
         // a row along the top, Evil Characters in a row below. The table
         // agrees with it whenever nothing is on its way somewhere.
         if (o.next.kind === 'wait' || o.next.kind === 'linger') {
-          untidy.push(...territoryRowProblems(model, LEARNER, { hero: 0.05, evil: 0.45 }).map((p) => `${o.stepId}: ${p}`));
-          untidy.push(...territoryRowProblems(model, OPPONENT, { hero: 0.3, evil: 0.63 }).map((p) => `${o.stepId}: ${p}`));
+          untidy.push(...territoryRowProblems(model, LEARNER).map((p) => `${o.stepId}: ${p}`));
+          untidy.push(...territoryRowProblems(model, OPPONENT).map((p) => `${o.stepId}: ${p}`));
         }
         if (seen.has(o.stepId)) return;
         seen.add(o.stepId);

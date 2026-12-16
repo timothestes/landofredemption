@@ -253,8 +253,6 @@ export function lessonFlow(lesson: Lesson): LessonFlow {
         return `plays ${card(a.card)} on ${card(a.on)}`;
       case 'discard':
         return `discards ${card(a.card)}`;
-      case 'arrange':
-        return null; // Tidying the table: nothing a reader needs.
       case 'moveCard':
         return `moves ${card(a.card)} to ${zone(a.to.zone, a.to.seat)}`;
       case 'setNote':

@@ -66,7 +66,7 @@ function refsOf(s: Step): CardRef[] {
   }
   if (s.kind === 'opponent') {
     for (const a of s.actions) {
-      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote' || a.type === 'arrange' || a.type === 'underdeck' || a.type === 'soulFromDeck') refs.push(a.card);
+      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote' || a.type === 'underdeck' || a.type === 'soulFromDeck') refs.push(a.card);
       if (a.type === 'equip') refs.push(a.weapon, a.on);
       if (a.type === 'attack') refs.push(a.hero);
       if (a.type === 'block') refs.push(a.character);
@@ -435,7 +435,7 @@ describe('Protect lesson: the steps', () => {
     for (const s of lesson.steps) {
       if (s.kind !== 'opponent' || !s.abilityEffect) continue;
       // A Negated stamp is a card's effect too (lesson 2 stamps the same way).
-      for (const a of s.actions) expect(['moveCard', 'arrange', 'underdeck', 'setNote'], s.id).toContain(a.type);
+      for (const a of s.actions) expect(['moveCard', 'underdeck', 'setNote'], s.id).toContain(a.type);
     }
   });
 

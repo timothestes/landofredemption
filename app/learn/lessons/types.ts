@@ -301,6 +301,10 @@ export interface Allowance {
  * (see battleSlots.ts): a character the next place in the row, counting out
  * from the middle, and an enhancement on its character, a little further
  * out. `at` overrides that.
+ *
+ * A card put into a territory needs no `at`: once it has landed, the whole
+ * territory is laid out the way the Organize button does it (territoryTidy.ts).
+ * A Dominant is left where it is put, so it is the one card to give a spot.
  */
 export type OpponentAction =
   | { type: 'playToTerritory'; card: CardRef; at?: TablePos }
@@ -309,13 +313,6 @@ export type OpponentAction =
   /** `on` is the character the enhancement is played on: the card is laid on it, a little further out. */
   | { type: 'playEnhancement'; card: CardRef; on: CardRef; at?: TablePos }
   | { type: 'discard'; card: CardRef }
-  /**
-   * Slides a card that is already in a territory to another spot in it, to
-   * keep the table tidy (a blocker back from battle goes to its own row).
-   * Either seat's card. It never changes the card's zone or owner, and a card
-   * that is no longer in a territory (discarded) is skipped.
-   */
-  | { type: 'arrange'; card: CardRef; at: TablePos }
   /**
    * Moves a card to a zone on one seat's side, to act out what an ability
    * does (a hero sent home, a card returned to a hand). Either seat's card.

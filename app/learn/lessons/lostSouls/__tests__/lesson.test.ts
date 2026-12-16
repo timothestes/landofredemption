@@ -57,7 +57,7 @@ function refsOf(s: Step): CardRef[] {
   }
   if (s.kind === 'opponent') {
     for (const a of s.actions) {
-      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote' || a.type === 'arrange' || a.type === 'underdeck' || a.type === 'soulFromDeck') refs.push(a.card);
+      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote' || a.type === 'underdeck' || a.type === 'soulFromDeck') refs.push(a.card);
       if (a.type === 'equip') refs.push(a.weapon, a.on);
       if (a.type === 'attack') refs.push(a.hero);
       if (a.type === 'block') refs.push(a.character);
@@ -267,7 +267,7 @@ describe('Lost Souls lesson: the steps', () => {
     expect(effects).toEqual(['opp-has-soul', 'no-rescue-4', 'harvest-tokens', 'son-of-god-discarded']);
     for (const s of lesson.steps) {
       if (s.kind !== 'opponent' || !s.abilityEffect) continue;
-      for (const a of s.actions) expect(['moveCard', 'arrange', 'soulFromDeck', 'soulTokens', 'concedeBattle'], s.id).toContain(a.type);
+      for (const a of s.actions) expect(['moveCard', 'soulFromDeck', 'soulTokens', 'concedeBattle'], s.id).toContain(a.type);
     }
   });
 

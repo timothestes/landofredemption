@@ -4,6 +4,7 @@ import {
   gateActions,
   gateAllowsMove,
   gateAllowsPickup,
+  gateAskedCards,
   gateMenuItems,
   gateAllowsSoul,
   judgeGatedCall,
@@ -48,6 +49,21 @@ describe('the closed gate', () => {
       const verdict = judgeGatedCall(LESSON_GATE_CLOSED, name, ['1', 'territory', '', '', '', '10'], view());
       expect(verdict.allowed, name).toBe(false);
     }
+  });
+});
+
+describe('the cards asked for, which the table draws over the others', () => {
+  it('are those to move and those to open the menu of', () => {
+    const asked = gateAskedCards(gate({
+      moves: [{ cardId: '1', to: [{ zone: 'territory', seat: 0 }] }],
+      menus: [{ cardId: '2', items: ['flip'] }],
+    }));
+    expect([...asked]).toEqual(['1', '2']);
+  });
+
+  it('do not count the Reserve search, which is open at every step', () => {
+    expect(gateAskedCards(gate({ menus: [{ cardId: '2', items: ['search-reserve'] }] })).size).toBe(0);
+    expect([...gateAskedCards(gate({ menus: [{ cardId: '2', items: ['search-reserve', 'flip'] }] }))]).toEqual(['2']);
   });
 });
 

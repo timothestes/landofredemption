@@ -75,7 +75,7 @@ function refsOf(s: Step): CardRef[] {
   }
   if (s.kind === 'opponent') {
     for (const a of s.actions) {
-      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote' || a.type === 'arrange' || a.type === 'underdeck' || a.type === 'soulFromDeck' || a.type === 'flip') refs.push(a.card);
+      if (a.type === 'playToTerritory' || a.type === 'discard' || a.type === 'moveCard' || a.type === 'setNote' || a.type === 'underdeck' || a.type === 'soulFromDeck' || a.type === 'flip') refs.push(a.card);
       if (a.type === 'equip') refs.push(a.weapon, a.on);
       if (a.type === 'attack') refs.push(a.hero);
       if (a.type === 'block') refs.push(a.character);
@@ -443,7 +443,7 @@ describe('Fortresses lesson: the steps', () => {
     ]);
     for (const s of lesson.steps) {
       if (s.kind !== 'opponent' || !s.abilityEffect) continue;
-      for (const a of s.actions) expect(['moveCard', 'arrange', 'flip', 'soulFromDeck', 'setNote', 'equip'], s.id).toContain(a.type);
+      for (const a of s.actions) expect(['moveCard', 'flip', 'soulFromDeck', 'setNote', 'equip'], s.id).toContain(a.type);
     }
   });
 
