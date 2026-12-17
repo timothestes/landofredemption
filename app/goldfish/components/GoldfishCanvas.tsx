@@ -54,7 +54,12 @@ import { useLostSoulCinematic } from '@/app/shared/hooks/useLostSoulCinematic';
 import { useLostSoulCinematicSetting } from '@/app/shared/hooks/useLostSoulCinematicSetting';
 import { LostSoulCinematic } from '@/app/shared/components/LostSoulCinematic';
 import { useDealAnimation } from '@/app/shared/hooks/useDealAnimation';
-import { MILL_STAGGER_MS } from '@/app/shared/hooks/dealAnimationCore';
+import {
+  MILL_STAGGER_MS,
+  RESERVE_FLIGHT_MS,
+  RESERVE_MAX_SPREAD_MS,
+  RESERVE_STAGGER_MS,
+} from '@/app/shared/hooks/dealAnimationCore';
 import { useHandLayoutTween } from '@/app/shared/hooks/useHandLayoutTween';
 import { DealLayer, type DealSpriteSpec } from '@/app/shared/components/DealLayer';
 import { useCardEnterPlayPrompt } from '@/app/shared/hooks/useCardEnterPlayPrompt';
@@ -86,16 +91,26 @@ interface GoldfishCanvasProps {
 }
 
 const MILL_ROUTE = { toZone: 'discard', staggerMs: MILL_STAGGER_MS };
-const RESERVE_ROUTE = { toZone: 'reserve', staggerMs: MILL_STAGGER_MS };
+const RESERVE_ROUTE = { toZone: 'reserve', staggerMs: RESERVE_STAGGER_MS, maxSpreadMs: RESERVE_MAX_SPREAD_MS };
 
-/** The reserve row: cards in the canonical default order and the x step between them. */
+/**
+ * The reserve row: cards in the canonical default order and the x step between
+ * them. A card just reserved from the deck sits last, uncovered, until its
+ * reveal runs out.
+ */
 function layoutReserve(cards: GameCard[], zoneWidth: number, cardWidth: number) {
   const pad = 8;
   const availW = zoneWidth - pad * 2;
-  const sorted = [...cards].sort((a, b) => compareCardsDefault(
-    { name: a.cardName, type: a.type, brigade: a.brigade, alignment: a.alignment, strength: a.strength, reference: a.reference },
-    { name: b.cardName, type: b.type, brigade: b.brigade, alignment: b.alignment, strength: b.strength, reference: b.reference },
-  ));
+  const now = Date.now();
+  const isRevealed = (c: GameCard) => c.revealUntil !== undefined && c.revealUntil > now;
+  const sorted = [...cards].sort((a, b) => {
+    if (isRevealed(a) !== isRevealed(b)) return isRevealed(a) ? 1 : -1;
+    if (isRevealed(a)) return 0;
+    return compareCardsDefault(
+      { name: a.cardName, type: a.type, brigade: a.brigade, alignment: a.alignment, strength: a.strength, reference: a.reference },
+      { name: b.cardName, type: b.type, brigade: b.brigade, alignment: b.alignment, strength: b.strength, reference: b.reference },
+    );
+  });
   const overlap = sorted.length <= 1
     ? 0
     : Math.min(cardWidth * 0.3, (availW - cardWidth) / (sorted.length - 1));
@@ -213,7 +228,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   } = useDealAnimation(cardZoneSnapshot, true, null, RESERVE_ROUTE);
 
   // Drive 1s re-renders while any visible card has an active per-card reveal —
-  // hand (30s flash) or reserve top (10s from Herod's Temple). Needed for the
+  // hand (30s flash) or a card just reserved from the deck. Needed for the
   // countdown badge to tick and the auto-expiry flip-back to render.
   const handHasActiveReveal = useMemo(() => {
     const hasReveal = (cards: typeof state.zones.hand) =>
@@ -2968,7 +2983,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
                 image: getImage(sorted[idx].cardImgFile),
               });
             }
-            return <DealLayer sprites={sprites} onLanded={completeReserve} />;
+            return <DealLayer sprites={sprites} flightMs={RESERVE_FLIGHT_MS} onLanded={completeReserve} />;
           })()}
         </Layer>
 

@@ -23,7 +23,12 @@ import { calculateAutoArrangePositions } from '../layout/multiplayerAutoArrange'
 import { territoryCardFitScale } from '../layout/territoryCardFit';
 import { splitLobCards } from '../layout/lobClassification';
 import { useDealAnimation } from '@/app/shared/hooks/useDealAnimation';
-import { MILL_STAGGER_MS } from '@/app/shared/hooks/dealAnimationCore';
+import {
+  MILL_STAGGER_MS,
+  RESERVE_FLIGHT_MS,
+  RESERVE_MAX_SPREAD_MS,
+  RESERVE_STAGGER_MS,
+} from '@/app/shared/hooks/dealAnimationCore';
 import { useHandLayoutTween } from '@/app/shared/hooks/useHandLayoutTween';
 import { DealLayer, type DealSpriteSpec } from '@/app/shared/components/DealLayer';
 import {
@@ -153,7 +158,7 @@ import {
 
 /** Sidebar zones that display as a pile with a count badge (not individual cards). */
 const MILL_ROUTE = { toZone: 'discard', staggerMs: MILL_STAGGER_MS };
-const RESERVE_ROUTE = { toZone: 'reserve', staggerMs: MILL_STAGGER_MS };
+const RESERVE_ROUTE = { toZone: 'reserve', staggerMs: RESERVE_STAGGER_MS, maxSpreadMs: RESERVE_MAX_SPREAD_MS };
 const SIDEBAR_PILE_ZONES =['deck', 'discard', 'reserve', 'banish', 'land-of-redemption'] as const;
 
 // Compact touch: the icon-rail sidebar is too narrow for the full pile names —
@@ -9818,15 +9823,17 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             // Discard, LOR, and Reserve show top card face-up; everything else shows card back
             // Reserve always shows face-up to the owner regardless of isFlipped
             // Reserve sorts in the canonical default order to match the browse modal.
-            // While a per-card reveal is active (e.g. Herod's Temple), pin the revealed
-            // card to the end so it renders on top of the visual stack instead of being
-            // buried by the sort.
+            // While a per-card reveal is active (a card just reserved from the deck), pin
+            // the revealed card to the end so it renders on top of the visual stack instead
+            // of being buried by the sort. Of several, the last to land is on top: they
+            // fly in zoneIndex order.
             const nowMicrosForSort = BigInt(Date.now()) * 1000n;
             const sortedCards = zoneKey === 'reserve'
               ? [...cards].sort((a, b) => {
                   const aRevealed = a.revealExpiresAt !== undefined && a.revealExpiresAt.microsSinceUnixEpoch > nowMicrosForSort ? 1 : 0;
                   const bRevealed = b.revealExpiresAt !== undefined && b.revealExpiresAt.microsSinceUnixEpoch > nowMicrosForSort ? 1 : 0;
                   if (aRevealed !== bRevealed) return aRevealed - bRevealed;
+                  if (aRevealed) return Number(a.zoneIndex - b.zoneIndex);
                   return compareCardsDefault(
                     { name: a.cardName ?? '', type: a.cardType ?? '', brigade: a.brigade, alignment: a.alignment, strength: a.strength, reference: a.reference },
                     { name: b.cardName ?? '', type: b.cardType ?? '', brigade: b.brigade, alignment: b.alignment, strength: b.strength, reference: b.reference },
@@ -9838,7 +9845,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             // element. For face-up piles (discard/reserve/banish/LOR) the last
             // element renders on top, so that one is the visible top card.
             const topCard = zoneKey === 'deck' ? sortedCards[0] : sortedCards[sortedCards.length - 1];
-            const showFace = topCard && ((zoneKey === 'discard' || zoneKey === 'land-of-redemption' || zoneKey === 'banish') ? !topCard.isFlipped : (zoneKey === 'reserve' && canViewMyReserve));
+            // A revealed reserve card shows to a spectator too, as it does on the far side.
+            const topReserveRevealed = zoneKey === 'reserve'
+              && topCard?.revealExpiresAt !== undefined
+              && topCard.revealExpiresAt.microsSinceUnixEpoch > nowMicrosForSort;
+            const showFace = topCard && ((zoneKey === 'discard' || zoneKey === 'land-of-redemption' || zoneKey === 'banish') ? !topCard.isFlipped : (zoneKey === 'reserve' && (canViewMyReserve || topReserveRevealed)));
 
             const openMyPileGroupMenu = (pt: { x: number; y: number }) => {
               closeAllMenus();
@@ -10041,7 +10052,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                       // discard from mounting hundreds of invisible Konva nodes:
                       // only the topmost node is grabbable, so drag paths never
                       // reference a buried card, and 3 covers rapid repeat drags.
-                      sortedCards.slice(-3).map((c) => {
+                      // A viewer who may not see this reserve gets the revealed card only.
+                      sortedCards.slice(zoneKey === 'reserve' && !canViewMyReserve ? -1 : -3).map((c) => {
                         const effective = zoneKey === 'reserve' && c.isFlipped
                           ? { ...c, isFlipped: false }
                           : c;
@@ -10193,12 +10205,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
 
             const oppReserveRevealed = gameState.opponentPlayer?.reserveRevealed ?? false;
             const nowMicrosForReveal = BigInt(Date.now()) * 1000n;
-            // For per-card reveals on opponent reserve (e.g. Herod's Temple),
-            // pick the revealed card as the displayed top card so the actual
-            // revealed card shows on the visual stack — not whichever card
-            // happens to be last in DB insertion order.
+            // For per-card reveals on opponent reserve (a card just reserved
+            // from the deck), pick the revealed card as the displayed top card
+            // so the actual revealed card shows on the visual stack. Pile cards
+            // are in zoneIndex order, the order they fly in, so the last
+            // revealed one is the last to land.
             const revealedReserveCard = zoneKey === 'reserve'
-              ? cards.find(c => c.revealExpiresAt !== undefined && c.revealExpiresAt.microsSinceUnixEpoch > nowMicrosForReveal)
+              ? cards.filter(c => c.revealExpiresAt !== undefined && c.revealExpiresAt.microsSinceUnixEpoch > nowMicrosForReveal).pop()
               : undefined;
             // Opponent's top-deck reveal toggle (The Foretelling Angel): their
             // top deck card renders face up. Deck cards sort zoneIndex-
@@ -10844,8 +10857,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               <>
                 <DealLayer sprites={build('my', activeMills, 'discard')} onLanded={completeMill} />
                 <DealLayer sprites={build('opp', oppActiveMills, 'discard')} onLanded={completeOppMill} />
-                <DealLayer sprites={build('my', activeReserves, 'reserve')} onLanded={completeReserve} />
-                <DealLayer sprites={build('opp', oppActiveReserves, 'reserve')} onLanded={completeOppReserve} />
+                <DealLayer sprites={build('my', activeReserves, 'reserve')} flightMs={RESERVE_FLIGHT_MS} onLanded={completeReserve} />
+                <DealLayer sprites={build('opp', oppActiveReserves, 'reserve')} flightMs={RESERVE_FLIGHT_MS} onLanded={completeOppReserve} />
               </>
             );
           })()}

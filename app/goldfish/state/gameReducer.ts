@@ -845,6 +845,9 @@ function underdeckTopOfDeckInState(
   return { ...state, zones, history };
 }
 
+/** A card reserved from the deck stays on top of the reserve this long: 10s, plus about 2 to fly there. */
+const RESERVE_REVEAL_MS = 12_000;
+
 function reserveTopOfDeckInState(
   state: GameState,
   _source: GameCard,
@@ -857,7 +860,7 @@ function reserveTopOfDeckInState(
 
   // Phase 2 — build new zones. Top of deck is zones.deck[0] (matches shift()
   // usage in shuffleAndDrawInState and drawCard). Reserved cards land face-down
-  // on top of the reserve with a 10s reveal so the player can briefly see what
+  // on top of the reserve with a timed reveal so the player can briefly see what
   // came off the deck (matches the per-card hand reveal mechanic). Lost Souls
   // auto-route to Land of Bondage face-up (no reveal) when the option is on.
   const zones = cloneZones(state.zones);
@@ -865,8 +868,7 @@ function reserveTopOfDeckInState(
   const taken = zones.deck.slice(0, n);
   zones.deck = zones.deck.slice(n);
 
-  const REVEAL_MS = 10_000;
-  const revealUntil = Date.now() + REVEAL_MS;
+  const revealUntil = Date.now() + RESERVE_REVEAL_MS;
   const reservedCards: GameCard[] = [];
   for (const card of taken) {
     if (state.options.autoRouteLostSouls && isLostSoul(card)) {
@@ -887,7 +889,7 @@ function reserveTopOfDeckInState(
         posX: undefined,
         posY: undefined,
         revealUntil,
-        revealDurationMs: REVEAL_MS,
+        revealDurationMs: RESERVE_REVEAL_MS,
       });
     }
   }
@@ -1002,6 +1004,10 @@ function reduceGame(state: GameState, action: GameAction): GameState {
       // Per-card hand reveals are ephemeral — clear when the card changes zone.
       if (result.fromZone !== toZone) {
         result.card.revealUntil = undefined;
+      }
+      if (result.fromZone === 'deck' && toZone === 'reserve') {
+        result.card.revealUntil = Date.now() + RESERVE_REVEAL_MS;
+        result.card.revealDurationMs = RESERVE_REVEAL_MS;
       }
       // Counters, text notes, and the Three Woes Choose Good/Evil outline are
       // in-play state — drop them whenever the card leaves Territory or Land
@@ -1417,6 +1423,10 @@ function reduceGame(state: GameState, action: GameAction): GameState {
         result.card.zone = finalZone;
         if (result.fromZone !== finalZone) {
           result.card.revealUntil = undefined;
+        }
+        if (result.fromZone === 'deck' && finalZone === 'reserve') {
+          result.card.revealUntil = Date.now() + RESERVE_REVEAL_MS;
+          result.card.revealDurationMs = RESERVE_REVEAL_MS;
         }
         if (
           result.fromZone !== finalZone &&
@@ -1858,7 +1868,7 @@ function reduceGame(state: GameState, action: GameAction): GameState {
       const idx = zones.hand.findIndex(c => c.instanceId === cardInstanceId);
       if (idx === -1) return state;
       zones.hand = [...zones.hand];
-      zones.hand[idx] = { ...zones.hand[idx], revealUntil: value };
+      zones.hand[idx] = { ...zones.hand[idx], revealUntil: value, revealDurationMs: undefined };
       return { ...state, zones, history };
     }
 

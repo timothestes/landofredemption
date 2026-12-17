@@ -121,3 +121,41 @@ describe('reveal lifecycle clears when hand card moves', () => {
     expect(next.zones.discard.every(c => c.revealUntil === undefined)).toBe(true);
   });
 });
+
+describe('reserving from the deck', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-04-20T00:00:00Z')); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const REVEAL_MS = 12_000;
+
+  it('MOVE_CARD deck → reserve reveals the card for a while', () => {
+    const state = makeState();
+    state.zones.deck = [makeCard('c1', 'deck')];
+    const next = gameReducer(state, action('MOVE_CARD', { cardInstanceId: 'c1', toZone: 'reserve' }));
+    expect(next.zones.reserve[0].revealUntil).toBe(Date.now() + REVEAL_MS);
+    expect(next.zones.reserve[0].revealDurationMs).toBe(REVEAL_MS);
+  });
+
+  it('MOVE_CARDS_BATCH deck → reserve reveals every card', () => {
+    const state = makeState();
+    state.zones.deck = [makeCard('c1', 'deck'), makeCard('c2', 'deck')];
+    const next = gameReducer(state, action('MOVE_CARDS_BATCH', { cardInstanceIds: ['c1', 'c2'], toZone: 'reserve' }));
+    expect(next.zones.reserve.map(c => c.revealUntil)).toEqual([Date.now() + REVEAL_MS, Date.now() + REVEAL_MS]);
+  });
+
+  it('a card reserved from hand is not revealed', () => {
+    const state = makeState([makeCard('c1', 'hand')]);
+    const next = gameReducer(state, action('MOVE_CARD', { cardInstanceId: 'c1', toZone: 'reserve' }));
+    expect(next.zones.reserve[0].revealUntil).toBeUndefined();
+  });
+
+  it('leaving the reserve ends the reveal, and a later hand reveal runs its own length', () => {
+    const state = makeState();
+    state.zones.deck = [makeCard('c1', 'deck')];
+    const reserved = gameReducer(state, action('MOVE_CARD', { cardInstanceId: 'c1', toZone: 'reserve' }));
+    const inHand = gameReducer(reserved, action('MOVE_CARD', { cardInstanceId: 'c1', toZone: 'hand' }));
+    expect(inHand.zones.hand[0].revealUntil).toBeUndefined();
+    const shown = gameReducer(inHand, action('REVEAL_CARD_IN_HAND', { cardInstanceId: 'c1', value: Date.now() + 30_000 }));
+    expect(shown.zones.hand[0].revealDurationMs).toBeUndefined();
+  });
+});
