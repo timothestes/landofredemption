@@ -50,16 +50,18 @@ function prefersReducedMotion(): boolean {
  *
  * `route` retargets the hook at another deck → pile movement. The mill
  * animation passes `{ toZone: 'discard', staggerMs: MILL_STAGGER_MS }` and no
- * openingKey; reserving from the deck passes `toZone: 'reserve'` the same way.
+ * openingKey; reserving from the deck passes `toZone: 'reserve'` the same way,
+ * with its own slower timings.
  */
 export function useDealAnimation(
   cards: DealCardSnapshot[],
   enabled: boolean,
   openingKey?: string | null,
-  route?: { toZone: string; staggerMs?: number },
+  route?: { toZone: string; staggerMs?: number; maxSpreadMs?: number },
 ) {
   const toZone = route?.toZone ?? 'hand';
   const routeStaggerMs = route?.staggerMs;
+  const maxSpreadMs = route?.maxSpreadMs;
   const prevZonesRef = useRef<Map<string, string> | null>(null);
   const prevOpeningKeyRef = useRef<string | null>(null);
   const lastStartAtRef = useRef(-Infinity);
@@ -140,7 +142,7 @@ export function useDealAnimation(
     }
 
     const now = performance.now();
-    const { startAts } = scheduleDeals(now, lastStartAtRef.current, toDeal.length, staggerMs);
+    const { startAts } = scheduleDeals(now, lastStartAtRef.current, toDeal.length, staggerMs, maxSpreadMs);
     lastStartAtRef.current = startAts[startAts.length - 1];
 
     setDeals(prev => [
@@ -156,7 +158,7 @@ export function useDealAnimation(
       if (existing) clearTimeout(existing);
       failsafeTimersRef.current.set(instanceId, t);
     });
-  }, [cards, enabled, openingKey, completeDeal, toZone, routeStaggerMs]);
+  }, [cards, enabled, openingKey, completeDeal, toZone, routeStaggerMs, maxSpreadMs]);
 
   const dealingIds = useMemo(() => new Set(deals.map(d => d.instanceId)), [deals]);
 

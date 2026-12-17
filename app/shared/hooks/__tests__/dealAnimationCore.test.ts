@@ -110,6 +110,12 @@ describe('scheduleDeals', () => {
     expect(startAts[1] - startAts[0]).toBeGreaterThan(0);
   });
 
+  it('lets a route spread a large batch wider than the default cap', () => {
+    const { startAts } = scheduleDeals(0, -Infinity, 11, 600, 4000);
+    expect(startAts[1] - startAts[0]).toBe(400);
+    expect(startAts[10]).toBe(4000);
+  });
+
   it('accepts a custom stagger (opening-hand fast deal)', () => {
     const { startAts } = scheduleDeals(500, -Infinity, 8, 90);
     expect(startAts[0]).toBe(500);

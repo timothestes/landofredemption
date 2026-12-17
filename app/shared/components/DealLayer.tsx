@@ -21,16 +21,18 @@ export interface DealSpriteSpec {
   image: HTMLImageElement | undefined;
 }
 
-/** Fraction of the flight elapsed when the back→face flip starts. */
-const FLIP_START_FRACTION = 0.3;
+/** When the back→face flip starts. Fixed, so a slower flight shows the face for longer. */
+const FLIP_START_MS = DEAL_FLIGHT_MS * 0.3;
 const FLIP_SHRINK_S = 0.09;
 const FLIP_GROW_S = 0.14;
 
 function DealSprite({
   spec,
+  flightMs,
   onLanded,
 }: {
   spec: DealSpriteSpec;
+  flightMs: number;
   onLanded: (instanceId: string) => void;
 }) {
   const groupRef = useRef<Konva.Group | null>(null);
@@ -59,7 +61,7 @@ function DealSprite({
         node.visible(true);
         const flight = new KonvaLib.Tween({
           node,
-          duration: DEAL_FLIGHT_MS / 1000,
+          duration: flightMs / 1000,
           x: spec.target.x,
           y: spec.target.y,
           rotation: spec.target.rotation,
@@ -99,7 +101,7 @@ function DealSprite({
               });
               tweens.push(shrink);
               shrink.play();
-            }, DEAL_FLIGHT_MS * FLIP_START_FRACTION),
+            }, FLIP_START_MS),
           );
         }
       }, wait),
@@ -152,16 +154,19 @@ function DealSprite({
  */
 export function DealLayer({
   sprites,
+  flightMs = DEAL_FLIGHT_MS,
   onLanded,
 }: {
   sprites: DealSpriteSpec[];
+  /** Flight duration for one card. */
+  flightMs?: number;
   onLanded: (instanceId: string) => void;
 }) {
   if (sprites.length === 0) return null;
   return (
     <Group listening={false}>
       {sprites.map(spec => (
-        <DealSprite key={spec.deal.instanceId} spec={spec} onLanded={onLanded} />
+        <DealSprite key={spec.deal.instanceId} spec={spec} flightMs={flightMs} onLanded={onLanded} />
       ))}
     </Group>
   );

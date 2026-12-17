@@ -44,6 +44,10 @@ import { deleteGameRows } from './gameRows';
 // sees what they got without scanning the chat log.
 const AUTO_REVEAL_HAND_MICROS = 10_000_000n; // 10 seconds
 
+// A card reserved from the deck stays face up on its reserve pile so both
+// players can read it: 10 seconds, plus about 2 for the client to fly it there.
+const RESERVE_REVEAL_MICROS = 12_000_000n;
+
 // Maximum cards a player may hold in hand. Mirrors the client-side cap used
 // in goldfish/multiplayer UIs (HAND_LIMIT). Auto-draws stop short of this.
 const HAND_LIMIT = 16;
@@ -4468,10 +4472,11 @@ export const move_card = spacetimedb.reducer(
     const hideIdentity = !isCrossPlayerMove && (isFlipped ||
       (fromZone === 'hand' && (toZone === 'deck' || toZone === 'reserve') && player.id === card.ownerId));
     const autoReveal = toZone === 'hand' && fromZone !== 'hand' && !hideIdentity;
-    const newRevealExpiresAt = autoReveal
-      ? new Timestamp(ctx.timestamp.microsSinceUnixEpoch + AUTO_REVEAL_HAND_MICROS)
+    const reserveReveal = toZone === 'reserve' && fromZone === 'deck';
+    const newRevealExpiresAt = autoReveal || reserveReveal
+      ? new Timestamp(ctx.timestamp.microsSinceUnixEpoch + (reserveReveal ? RESERVE_REVEAL_MICROS : AUTO_REVEAL_HAND_MICROS))
       : undefined;
-    const newRevealStartedAt = autoReveal ? ctx.timestamp : undefined;
+    const newRevealStartedAt = autoReveal || reserveReveal ? ctx.timestamp : undefined;
 
     const battleEntryUpdates: any = {};
     if (toZone === 'battle') {
@@ -5029,10 +5034,11 @@ export const move_cards_batch = spacetimedb.reducer(
         || fromSource === 'bottom-of-deck' || fromSource === 'random-from-deck';
       const autoReveal = cardFinalZone === 'hand' && card.zone !== 'hand'
         && !isBlindDeckDraw && !hideIdentity;
-      const newRevealExpiresAt = autoReveal
-        ? new Timestamp(ctx.timestamp.microsSinceUnixEpoch + AUTO_REVEAL_HAND_MICROS)
+      const reserveReveal = cardFinalZone === 'reserve' && card.zone === 'deck';
+      const newRevealExpiresAt = autoReveal || reserveReveal
+        ? new Timestamp(ctx.timestamp.microsSinceUnixEpoch + (reserveReveal ? RESERVE_REVEAL_MICROS : AUTO_REVEAL_HAND_MICROS))
         : undefined;
-      const newRevealStartedAt = autoReveal ? ctx.timestamp : undefined;
+      const newRevealStartedAt = autoReveal || reserveReveal ? ctx.timestamp : undefined;
 
       // Tokens dropped into a non-play zone (deck/hand/discard/reserve/banish) —
       // including via a group drag — are deleted, not moved. Mirrors the single
@@ -5790,8 +5796,8 @@ function reserveTopOfDeckImpl(
   const n = Math.min(ability.count, deckCards.length);
 
   // Split: Lost Souls auto-route to LoB when the option is on; the rest go to
-  // reserve. Each reserved card gets a 10s reveal so the player (and opponent)
-  // can briefly see what came off the deck — matches the per-card hand reveal.
+  // reserve. Each reserved card gets a timed reveal so the player (and opponent)
+  // can briefly see what came off the deck — same as reserving from the deck menu.
   const taken = deckCards.slice(0, n);
   const toReserve: any[] = [];
   const toLob: any[] = [];
@@ -5813,8 +5819,7 @@ function reserveTopOfDeckImpl(
     }
   }
 
-  const TEN_SECONDS_MICROS = 10_000_000n;
-  const expiresAt = new Timestamp(ctx.timestamp.microsSinceUnixEpoch + TEN_SECONDS_MICROS);
+  const expiresAt = new Timestamp(ctx.timestamp.microsSinceUnixEpoch + RESERVE_REVEAL_MICROS);
   const reservedCards: { name: string; img: string }[] = [];
   for (let i = 0; i < toReserve.length; i++) {
     const top = toReserve[i];
@@ -9826,6 +9831,7 @@ export const move_opponent_card = spacetimedb.reducer(
       finalZoneIndex = maxIdx + 1n;
     }
 
+    const reserveReveal = toZone === 'reserve' && fromZone === 'deck';
     clearCountersIfLeavingPlay(ctx, card.id, fromZone, toZone);
     ctx.db.CardInstance.id.update({
       ...card,
@@ -9835,6 +9841,10 @@ export const move_opponent_card = spacetimedb.reducer(
       posX,
       posY,
       isFlipped,
+      revealExpiresAt: reserveReveal
+        ? new Timestamp(ctx.timestamp.microsSinceUnixEpoch + RESERVE_REVEAL_MICROS)
+        : undefined,
+      revealStartedAt: reserveReveal ? ctx.timestamp : undefined,
       ...leavePlayFieldOverrides(card, fromZone, toZone),
     });
 

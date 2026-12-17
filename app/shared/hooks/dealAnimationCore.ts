@@ -17,6 +17,14 @@ export const MILL_STAGGER_MS = 110;
 export const DEAL_FLIGHT_MS = 420;
 /** A batch never spreads its launches over more than this (big draws compress). */
 export const DEAL_MAX_SPREAD_MS = 1600;
+/**
+ * Deck → reserve runs slower than a draw or a mill: the flight is the only look
+ * an opponent gets at the card, and every card lands on the same pile, so each
+ * needs time to be read before the next one covers it.
+ */
+export const RESERVE_FLIGHT_MS = 1200;
+export const RESERVE_STAGGER_MS = 600;
+export const RESERVE_MAX_SPREAD_MS = 4000;
 
 export interface DealDiffResult {
   /** Instance IDs newly arrived in hand FROM THE DECK, in current hand order. */
@@ -59,9 +67,10 @@ export function scheduleDeals(
   prevLastStartAt: number,
   count: number,
   staggerMs: number = DEAL_STAGGER_MS,
+  maxSpreadMs: number = DEAL_MAX_SPREAD_MS,
 ): { startAts: number[] } {
   const stagger =
-    count > 1 ? Math.min(staggerMs, DEAL_MAX_SPREAD_MS / (count - 1)) : staggerMs;
+    count > 1 ? Math.min(staggerMs, maxSpreadMs / (count - 1)) : staggerMs;
   const first = Math.max(nowMs, prevLastStartAt + stagger);
   return {
     startAts: Array.from({ length: count }, (_, i) => first + i * stagger),
