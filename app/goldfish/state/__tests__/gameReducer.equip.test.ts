@@ -195,16 +195,27 @@ describe('auto-detach', () => {
     expect(next.zones.discard.find(c => c.instanceId === 'w1')?.equippedTo).toBeUndefined();
   });
 
-  it('keeps a weapon with its warrior when the pair is batch-moved to the hand', () => {
+  // A dragged warrior and what is on it arrive as one batch.
+  it('discards the weapon when the pair is batch-moved to the hand', () => {
     const weapon = makeCard({ instanceId: 'w1', equippedTo: 'h1' });
     const warrior = makeCard({ instanceId: 'h1' });
     const next = gameReducer(makeState([weapon, warrior]), act('MOVE_CARDS_BATCH', {
       cardInstanceIds: ['h1', 'w1'],
       toZone: 'hand' as ZoneId,
     }));
+    expect(next.zones.hand.map(c => c.instanceId)).toEqual(['h1']);
+    expect(next.zones.discard.map(c => c.instanceId)).toEqual(['w1']);
+    expect(next.zones.discard[0].equippedTo).toBeUndefined();
+  });
+
+  it('moves two cards that are not attached to each other where they are sent', () => {
+    const weapon = makeCard({ instanceId: 'w1', equippedTo: 'other' });
+    const warrior = makeCard({ instanceId: 'h1' });
+    const next = gameReducer(makeState([weapon, warrior]), act('MOVE_CARDS_BATCH', {
+      cardInstanceIds: ['h1', 'w1'],
+      toZone: 'hand' as ZoneId,
+    }));
     expect(next.zones.hand.map(c => c.instanceId)).toEqual(['h1', 'w1']);
-    expect(next.zones.hand.every(c => c.equippedTo === undefined)).toBe(true);
-    expect(next.zones.discard).toEqual([]);
   });
 
   it('clears weapon equippedTo when weapon alone is batch-moved out of territory', () => {

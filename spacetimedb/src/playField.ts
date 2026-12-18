@@ -27,12 +27,17 @@ export function moveDiscardsWhatIsOnIt(fromZone: string, toZone: string): boolea
   return !isOnFieldZone(toZone) || (toZone === 'land-of-bondage' && fromZone !== 'land-of-bondage');
 }
 
+// A Site is attached to the Lost Soul in it, but it is not "on" the soul: it
+// stays when the soul leaves.
+export function isSiteType(cardType: string): boolean {
+  return /site|city/i.test(cardType ?? '');
+}
+
 // The cards that go to the discard pile with `hostIds`: what is on them (a
 // weapon, placed Enhancements, the Artifacts a holder holds) and whatever is on
-// those. Never one of `hostIds` itself, which is already going somewhere. Never
-// a Site either: the Lost Soul was in it, not under it, so the Site stays.
-// `read` says where a card's id, host and type are, because the server and the
-// solo table name them differently.
+// those. Never one of `hostIds` itself, which is already going somewhere, and
+// never a Site. `read` says where a card's id, host and type are, because the
+// server and the solo table name them differently.
 export function cardsDiscardedWith<Id, T>(
   cards: readonly T[],
   hostIds: ReadonlySet<Id>,
@@ -44,7 +49,7 @@ export function cardsDiscardedWith<Id, T>(
     found = false;
     for (const card of cards) {
       const { id, hostId, cardType } = read(card);
-      if (hostId === undefined || gone.has(id) || !gone.has(hostId) || /site|city/i.test(cardType)) continue;
+      if (hostId === undefined || gone.has(id) || !gone.has(hostId) || isSiteType(cardType)) continue;
       gone.add(id);
       discarded.push(card);
       found = true;

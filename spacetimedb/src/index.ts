@@ -4,7 +4,7 @@ import { DisconnectTimeout, setDisconnectTimeoutReducer, ChooseFirstTimeout, set
 import { t, SenderError } from 'spacetimedb/server';
 import { ScheduleAt, Timestamp } from 'spacetimedb';
 import { makeSeed, seededShuffle, seededDiceRoll, xorshift64, generateGameCode } from './utils';
-import { isLeavingPlayField, isOnFieldZone, equipLinksToClear, moveDiscardsWhatIsOnIt, cardsDiscardedWith } from './playField';
+import { isLeavingPlayField, isOnFieldZone, equipLinksToClear, moveDiscardsWhatIsOnIt, cardsDiscardedWith, isSiteType } from './playField';
 import { attachKind, attachesAsArtifact, holdCount, isArtifactKind, isEnhancement, peekPosition, type AttachKind } from './attachRules';
 import { makeFreeSpotAllocator, bandRowSlots, BAND_ROW_Y } from './battlePlacement';
 import { resolveDestinationOwnerId, resolveHomeOwnerId, resolveTrueHomeOwnerId, type OwnerRouting } from './cardOwnership';
@@ -4771,9 +4771,11 @@ export const move_cards_batch = spacetimedb.reducer(
     };
 
     // Accessory cascade pre-pass: redirect accessories-whose-host-is-in-the-batch
-    // to Discard only for the capture case (host in Territory or battle, batch
-    // going to LOB). All other cross-zone scenarios let the accessory travel
-    // with the batch: cards a player picked together go where they are sent.
+    // to Discard when the batch takes the host off the table or captures it.
+    // The client sends a dragged host and what is on it as one batch, so this
+    // is the usual way a Hero's weapon is discarded with him. Any other move
+    // (into or out of battle, across the table) lets the accessory travel with
+    // the batch.
     //
     // We also capture each mover's original zone here so the post-pass cascade
     // can distinguish "actually left zone" from "same-zone reposition".
@@ -4786,10 +4788,10 @@ export const move_cards_batch = spacetimedb.reducer(
       originalZoneById.set(idStr, c.zone);
       originalOwnerById.set(idStr, c.ownerId);
       const redirected =
-        toZone === 'land-of-bondage' &&
         moveDiscardsWhatIsOnIt(c.zone, toZone) &&
         c.equippedToInstanceId !== 0n &&
-        batchIdSet.has(c.equippedToInstanceId);
+        batchIdSet.has(c.equippedToInstanceId) &&
+        !isSiteType(c.cardType);
       finalZoneById.set(idStr, redirected ? 'discard' : toZone);
     }
 
@@ -4825,8 +4827,11 @@ export const move_cards_batch = spacetimedb.reducer(
       // Allow moves by either player in the game (cards move between zones during battles)
       if (card.gameId !== gameId) throw new SenderError('Card not in this game: ' + idStr);
 
+      // The zone this card actually lands in: an accessory the pre-pass
+      // redirected goes to Discard, not to the batch target.
+      const cardFinalZone = finalZoneById.get(idStr) ?? toZone;
       // Moving to deck/soul-deck = face-down; leaving deck, reserve, or soul-deck = face-up; otherwise preserve
-      let isFlipped = (toZone === 'deck' || toZone === 'soul-deck') ? true : (card.zone === 'deck' || card.zone === 'reserve' || card.zone === 'soul-deck') ? false : card.isFlipped;
+      let isFlipped = (cardFinalZone === 'deck' || cardFinalZone === 'soul-deck') ? true : (card.zone === 'deck' || card.zone === 'reserve' || card.zone === 'soul-deck') ? false : card.isFlipped;
       // Lesson games: an Artifact played from hand to territory lands face down.
       if (lessonGameRow(ctx, gameId) && landsFaceDownInLesson(card.cardType, card.zone, toZone)) isFlipped = true;
 
@@ -4862,7 +4867,6 @@ export const move_cards_batch = spacetimedb.reducer(
       // a Discard always belongs to the card's true owner. Routing it against
       // the LoB target let the explicit-drop rule hand a captured hero's
       // weapon to the captor's discard pile.
-      const cardFinalZone = finalZoneById.get(idStr) ?? toZone;
       const ownerRouting: OwnerRouting = {
         ownerId: card.ownerId,
         originalOwnerId: card.originalOwnerId,

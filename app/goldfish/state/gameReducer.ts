@@ -22,7 +22,7 @@ import {
 } from '@/lib/cards/cardAbilities';
 import { findCard } from '@/lib/cards/lookup';
 import { isArtifactKind } from '@/spacetimedb/src/attachRules';
-import { cardsDiscardedWith, moveDiscardsWhatIsOnIt } from '@/spacetimedb/src/playField';
+import { cardsDiscardedWith, isSiteType, moveDiscardsWhatIsOnIt } from '@/spacetimedb/src/playField';
 import { isOnAsArtifact } from '../utils/equipClass';
 import { CARD_WIDTH, CARD_HEIGHT } from '../layout/zoneLayout';
 import { computeEquipOffset } from '../utils/equipLayout';
@@ -1385,9 +1385,10 @@ function reduceGame(state: GameState, action: GameAction): GameState {
       if (!cardInstanceIds || !toZone) return state;
 
       const movedIds = new Set(cardInstanceIds);
-      // Pre-compute per-card final destination. Weapons whose attached warrior
-      // is also in this batch and going to LOB get redirected to discard — a
-      // warrior heading to LOB takes its weapons down with it.
+      // Pre-compute per-card final destination. A card attached to another
+      // card in this batch is redirected to discard when the batch takes that
+      // card off the table or to the LOB: a warrior takes its weapons down
+      // with it, even when both were dragged together.
       const finalZoneById = new Map<string, ZoneId>();
       for (const id of cardInstanceIds) {
         let cardObj: GameCard | undefined;
@@ -1397,9 +1398,10 @@ function reduceGame(state: GameState, action: GameAction): GameState {
         }
         if (!cardObj) continue;
         const redirected =
-          toZone === 'land-of-bondage' &&
+          moveDiscardsWhatIsOnIt(cardObj.zone, toZone) &&
           !!cardObj.equippedTo &&
-          movedIds.has(cardObj.equippedTo);
+          movedIds.has(cardObj.equippedTo) &&
+          !isSiteType(cardObj.type);
         finalZoneById.set(id, redirected ? 'discard' : toZone);
       }
 
@@ -1465,9 +1467,8 @@ function reduceGame(state: GameState, action: GameAction): GameState {
         result.card.posY = finalZone === 'territory' ? pos?.posY : undefined;
         // Leaving territory — always unlink (batch grouping doesn't preserve
         // the attach the way it used to). A mover that leaves the table or
-        // goes to the LOB takes what is on it to the discard pile, unless that
-        // card is in the batch too: cards picked together go where they are
-        // sent (finalZoneById already routes them).
+        // goes to the LOB takes what is on it to the discard pile: a card in
+        // the batch by finalZoneById, any other after the loop.
         if (finalZone !== 'territory') {
           if (result.card.equippedTo) {
             result.card.equippedTo = undefined;

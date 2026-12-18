@@ -131,9 +131,11 @@ way out left the weapon or placed card lying on the table, unattached.
 - Each goes to its real owner's pile, so an Enhancement an opponent placed goes
   back to them.
 - A Site stays when its Lost Soul is rescued, unattached: the soul was in it.
-- Cards picked together and moved together go where they are sent: a Hero and
-  its weapon selected as a pair and dragged to the hand both go to the hand.
-  Capture is the exception, as before: the weapon is discarded.
+- The same when the card and what is on it move as one group. The table sends
+  a dragged Hero with what is on it as one batch, so a Hero dragged to the hand
+  goes to the hand and its weapon to the discard pile. A Hero and its weapon
+  picked by hand as a pair behave the same way; the table can't tell the two
+  apart.
 - Into or out of battle, and across to the other Territory, nothing changes:
   what is on the card comes along.
 
