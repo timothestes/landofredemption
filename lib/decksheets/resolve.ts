@@ -1,4 +1,5 @@
 import { CARDS, type CardData } from "@/lib/cards/lookup";
+import { RENAMED_CARDS } from "@/lib/cards/renamedCards";
 import { normalizeApostrophes } from "./parse";
 import { normalizeBrigadesFrozen } from "./brigades";
 import type { DeckEntry, ParsedDeck, ResolvedCard, ResolvedDeck } from "./types";
@@ -10,6 +11,11 @@ export function buildNormalizedCardMap(): Map<string, CardData> {
   if (cardMap) return cardMap;
   cardMap = new Map();
   for (const card of CARDS) cardMap.set(normalizeApostrophes(card.name), card);
+  // A decklist copied out of Lackey still uses a name we've corrected.
+  for (const [old, now] of Object.entries(RENAMED_CARDS)) {
+    const card = cardMap.get(normalizeApostrophes(now));
+    if (card) cardMap.set(normalizeApostrophes(old), card);
+  }
   return cardMap;
 }
 

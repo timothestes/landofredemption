@@ -107,7 +107,7 @@ export const PROMO_YEARS: Readonly<Record<string, number>> = {
   "The Divining Damsel (Promo)": 2019,
   "Daniel's Prayer (Promo)": 2020,
   "Lurking (Promo)": 2020,
-  "Nehemiah, the Viligant (Promo)": 2020,
+  "Nehemiah, the Vigilant (Promo)": 2020,
   "Prince of Tyrus (Promo)": 2020,
   "Humble Seeker": 2021,
   "Pride of Lions": 2021,

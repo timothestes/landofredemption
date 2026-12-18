@@ -7,6 +7,7 @@
 
 import { CARDS } from './generated/cardData';
 import abMap from './generated/abMap.json';
+import { RENAMED_CARDS } from './renamedCards';
 
 export { CARDS, type CardData } from './generated/cardData';
 
@@ -65,6 +66,7 @@ export function findCard(
   imgFile?: string,
 ): CardData | undefined {
   if (!name) return undefined;
+  name = RENAMED_CARDS[name] ?? name;
   const lower = name.toLowerCase();
 
   if (set && imgFile) {
