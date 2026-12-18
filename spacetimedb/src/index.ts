@@ -4851,7 +4851,9 @@ export const move_cards_batch = spacetimedb.reducer(
       }
       const cardOwnerChanged = newOwnerId !== null && newOwnerId !== card.ownerId;
       if (card.zone !== toZone || cardOwnerChanged) {
-        movedCards.push({ name: logName, img: logImg, from: card.zone });
+        // The log line names the batch target, so a card redirected to
+        // Discard is left out of it: it did not go there.
+        if (cardFinalZone === toZone) movedCards.push({ name: logName, img: logImg, from: card.zone });
         if (card.zone === 'hand') {
           handCompactOwners.add(card.ownerId);
         }
