@@ -109,6 +109,19 @@ export function sideTotals(cards: BattleCardLike[], side: BattleSeat): SideTotal
 }
 
 /**
+ * How an Enhancement that is placed on another card counts toward the totals.
+ * Its numbers are for the character that USED it (REG, Use), so they count
+ * only in the battle it was played into, and for the player who played it,
+ * whichever card it ends up on. One that came in on its card from a Territory
+ * was not played this battle: null, it counts for nobody.
+ */
+export function placedCardForTotals(card: BattleCardLike, playedBySeat: BattleSeat): BattleCardLike | null {
+  if (card.originZone === 'territory' || card.originZone === 'land-of-bondage') return null;
+  // dbX 0.5 puts the card's center on its owner's half: see battleSideOf.
+  return { ...card, ownerSeat: playedBySeat, dbX: 0.5 };
+}
+
+/**
  * Extracts the meek-side stat from a raw CardInstance strength/toughness
  * string. Redemption printings that support a Meek conversion encode both
  * stats in one field, "<normal>(<meek>)" — e.g. Matthias (GoC): strength

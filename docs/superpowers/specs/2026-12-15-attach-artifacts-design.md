@@ -107,10 +107,16 @@ opponent's card, on 2026-12-17.
   in battle and are not attached.
 - In a Forge playtest game the server can't read a card's words, so the limit
   and the kind of card are checked by the table alone.
+- Battle totals. An Enhancement's numbers are for the character that used it
+  (REG, Use), and a placed card that follows its card into battle was not
+  played (REG, Temporary Control). So one that came in on its card from
+  Territory adds nothing; one played during the battle adds its numbers for
+  the player who played it, even when it sits on the other side's Hero.
 
 How: `placedOnWhat`, `goesOnAsPlaced` and `attachKind` in `attachRules.ts`;
 `attach_card` moves the card to the holder's side; `gameCardIsPlaced` and
-`placedHostsFor` in `equipClass.ts` decide the drop on both canvases.
+`placedHostsFor` in `equipClass.ts` decide the drop on both canvases;
+`placedCardForTotals` in `battleMath.ts` for the totals.
 
 ## Later, not in this change
 

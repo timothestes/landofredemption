@@ -144,6 +144,7 @@ import { makeReverseAction, makeBatchReverseAction, reverseIsSafe } from '../hoo
 import {
   battleSideOf,
   sideTotals,
+  placedCardForTotals,
   computeInitiative,
   parseAlignmentStats,
   siteAttachedSoulIds,
@@ -7565,8 +7566,20 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     };
 
     const battleLikes = battleCardEntries.map((e) => e.like);
-    const myTotals = mySeatStr ? sideTotals(battleLikes, mySeatStr as BattleSeat) : { str: 0, tgh: 0, hasUnknown: false };
-    const oppTotals = oppSeatStr ? sideTotals(battleLikes, oppSeatStr as BattleSeat) : { str: 0, tgh: 0, hasUnknown: false };
+    // The cards whose numbers count. An Enhancement placed on a card is not
+    // just another card on that card's side: see placedCardForTotals.
+    const entryById = new Map(battleCardEntries.map((e) => [e.row.id, e]));
+    const asGameCard = (e: BattleCardEntry) =>
+      cardInstanceToGameCard(e.row, [], e.owner === 'my' ? 'player1' : 'player2', forgeResolver);
+    const numberLikes = battleCardEntries.flatMap((e) => {
+      const host = e.row.equippedToInstanceId ? entryById.get(e.row.equippedToInstanceId) : undefined;
+      if (!host || attachKindOn(asGameCard(e), asGameCard(host)) !== 'placed') return [e.like];
+      const playedBy = (e.row.originalOwnerId || e.row.ownerId) === gameState.myPlayer?.id ? mySeatStr : oppSeatStr;
+      const counted = playedBy ? placedCardForTotals(e.like, playedBy as BattleSeat) : null;
+      return counted ? [counted] : [];
+    });
+    const myTotals = mySeatStr ? sideTotals(numberLikes, mySeatStr as BattleSeat) : { str: 0, tgh: 0, hasUnknown: false };
+    const oppTotals = oppSeatStr ? sideTotals(numberLikes, oppSeatStr as BattleSeat) : { str: 0, tgh: 0, hasUnknown: false };
 
     // No ⚔ prefixes anywhere in this chrome: Konva canvas text gets no emoji
     // fallback, so U+2694 rendered as a bare "×"-looking glyph (PR #197 UX
@@ -7583,7 +7596,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     // that state), which also keeps reconnecting players and spectators
     // oriented.
     const initiative = computeInitiative(
-      battleLikes,
+      numberLikes,
       attackerSeat as BattleSeat,
       (gameState.lastBattlePlayBySeat || '') as BattleSeat | '',
     );
@@ -7788,6 +7801,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     gameStatus,
     mpLayout,
     battleCardEntries,
+    forgeResolver,
     stakesLostSoulCount,
     normalizedFormat,
     gameState.battleState,
