@@ -40,7 +40,7 @@ import AodCountCard from "./AodCountCard";
 import OpeningHandOddsCard from "./OpeningHandOddsCard";
 import GenerateDeckImageModal from "./GenerateDeckImageModal";
 import ClearDeckModal from "./ClearDeckModal";
-import LoadDeckModal from "./LoadDeckModal";
+import LoadDeckModal, { startDeckListLoad } from "./LoadDeckModal";
 import ShareDeckModal from "./ShareDeckModal";
 import { duplicateDeckAction, setDeckVisibilityAction, loadGlobalTagsAction, updateDeckTagsAction, GlobalTag } from "../../actions";
 import { DeckVisibility } from "../types/deck";
@@ -741,6 +741,13 @@ export default function DeckBuilderPanel({
     document.addEventListener('click', handleClick);
     return () => document.removeEventListener('click', handleClick);
   }, [showMenu]);
+
+  // Load Deck and the two Replace rows live in this menu: ask for the deck
+  // list as it opens, so the dialog rarely opens on a spinner. (The Forge
+  // lists its own decks.)
+  useEffect(() => {
+    if (showMenu && isAuthenticated && !builderConfig.persistence) startDeckListLoad();
+  }, [showMenu, isAuthenticated, builderConfig.persistence]);
 
   // Close view dropdown when clicking outside
   useEffect(() => {

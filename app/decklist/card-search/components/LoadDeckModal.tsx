@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { loadUserDecksAction } from "../../actions";
+import { loadMyDeckListAction } from "../../actions";
 import type { DeckListItem } from "../builderConfig";
 import {
   Dialog,
@@ -17,6 +17,24 @@ function formatDeckType(format?: string): string {
   return getFormatDef(format).id;
 }
 
+// The builder asks for the list as its menu opens, so it is usually back by
+// the time a row in that menu opens this dialog. An old answer is not reused.
+const EARLY_LOAD_FRESH_MS = 30_000;
+let earlyLoad: { at: number; result: ReturnType<typeof loadMyDeckListAction> } | null = null;
+
+export function startDeckListLoad() {
+  const result = loadMyDeckListAction();
+  // The dialog reports a failure when it reads the result; nothing else listens.
+  result.catch(() => {});
+  earlyLoad = { at: Date.now(), result };
+}
+
+function deckListLoad() {
+  return earlyLoad && Date.now() - earlyLoad.at < EARLY_LOAD_FRESH_MS
+    ? earlyLoad.result
+    : loadMyDeckListAction();
+}
+
 interface LoadDeckModalProps {
   onLoadDeck: (deckId: string) => void;
   onClose: () => void;
@@ -26,7 +44,7 @@ interface LoadDeckModalProps {
   subtitle?: string;
   /** When set, only decks of the same normalized type (Limited/Unlimited/T2/Paragon) are shown. */
   matchFormat?: string;
-  /** Override the deck list source (defaults to the public `loadUserDecksAction`). */
+  /** Override the deck list source (defaults to the public `loadMyDeckListAction`). */
   listDecks?: () => Promise<DeckListItem[]>;
 }
 
@@ -54,7 +72,7 @@ export default function LoadDeckModal({
           );
           setDecks(sorted);
         } else {
-          const result = await loadUserDecksAction();
+          const result = await deckListLoad();
           if (result.success && result.decks) {
             const sorted = [...result.decks].sort((a, b) =>
               new Date(b.updated_at ?? 0).getTime() - new Date(a.updated_at ?? 0).getTime()

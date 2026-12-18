@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
-import { loadUserDecksAction, loadPublicDeckAction } from "@/app/decklist/actions";
+import { loadMyDeckListAction, loadPublicDeckAction } from "@/app/decklist/actions";
 import { searchDecksForTournamentAction, type DeckSearchResult } from "@/app/tracker/tournaments/actions";
 import { STORAGE_KEY } from "@/app/decklist/scan/lib/deckTrayReducer";
 import { FORMATS, normalizeFormat, type FormatId } from "@/lib/formats";
@@ -165,7 +165,7 @@ export default function DeckPicker({
   useEffect(() => {
     if (myDecks !== null || myFailed) return;
     setMyLoading(true);
-    loadUserDecksAction()
+    loadMyDeckListAction()
       .then((res) => {
         if (res.success !== true) {
           setMyFailed(true);

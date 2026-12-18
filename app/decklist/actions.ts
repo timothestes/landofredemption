@@ -420,6 +420,62 @@ export async function loadUserDecksAction({ withCards = false } = {}) {
   }
 }
 
+/** One row of a "pick one of my decks" list: what `MyDeckList` draws. */
+export interface MyDeckListEntry {
+  id: string;
+  name: string;
+  format?: string;
+  paragon?: string;
+  card_count?: number;
+  updated_at?: string;
+  preview_card_1?: string | null;
+  preview_card_2?: string | null;
+}
+
+/**
+ * The current user's decks for a picker: one query over `decks`, and the card
+ * count is the stored one. `loadUserDecksAction` also fetches every card row,
+ * the tags and two price totals, which My Decks shows and a picker does not.
+ */
+export async function loadMyDeckListAction(): Promise<{
+  success: boolean;
+  decks: MyDeckListEntry[];
+  error?: string;
+}> {
+  try {
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return {
+        success: false,
+        error: "You must be logged in to view your decks",
+        decks: [],
+      };
+    }
+
+    const { data: decks, error } = await supabase
+      .from("decks")
+      .select("id, name, format, paragon, card_count, updated_at, preview_card_1, preview_card_2")
+      .eq("user_id", user.id)
+      .order("updated_at", { ascending: false });
+
+    if (error) {
+      console.error("Error loading deck list:", error);
+      return { success: false, error: "Failed to load decks", decks: [] };
+    }
+
+    return { success: true, decks: (decks || []) as MyDeckListEntry[] };
+  } catch (error) {
+    console.error("Error in loadMyDeckListAction:", error);
+    return { success: false, error: "An unexpected error occurred", decks: [] };
+  }
+}
+
 /**
  * Load a specific deck by ID with all its cards
  */
