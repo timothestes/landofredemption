@@ -19,10 +19,19 @@ async function freshModule() {
 /** Let settled promises run their handlers. */
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
+/** A load that answers when the test says so. */
+function deferred() {
+  let answer!: (v: unknown) => void;
+  const promise = new Promise((r) => { answer = r; });
+  return { promise, answer };
+}
+
+const at = (ms: number) => vi.setSystemTime(new Date(Date.UTC(2026, 11, 18) + ms));
+
 beforeEach(() => {
-  vi.mocked(loadMyDeckListAction).mockReset();
+  loadMyDeckListAction.mockReset();
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-12-18T00:00:00Z"));
+  at(0);
 });
 
 afterEach(() => {
@@ -32,7 +41,7 @@ afterEach(() => {
 describe("deck list early load", () => {
   it("a picker opening after the row was reached reads the load already asked for", async () => {
     const { startDeckListLoad, takeDeckListLoad } = await freshModule();
-    vi.mocked(loadMyDeckListAction).mockResolvedValue(ok("a") as any);
+    loadMyDeckListAction.mockResolvedValue(ok("a"));
 
     startDeckListLoad();
     const result = await takeDeckListLoad();
@@ -41,36 +50,82 @@ describe("deck list early load", () => {
     expect(result).toEqual(ok("a"));
   });
 
-  it("reaching the row again within ten seconds does not ask again", async () => {
+  it("reaching the row again while the load is still out does not ask again", async () => {
     const { startDeckListLoad } = await freshModule();
-    vi.mocked(loadMyDeckListAction).mockResolvedValue(ok("a") as any);
+    loadMyDeckListAction.mockReturnValue(deferred().promise);
 
     startDeckListLoad();
-    vi.setSystemTime(new Date("2026-12-18T00:00:09Z"));
+    at(4_000);
     startDeckListLoad();
 
     expect(loadMyDeckListAction).toHaveBeenCalledTimes(1);
   });
 
-  it("a load older than ten seconds is not used", async () => {
+  it("an answer just back is used", async () => {
     const { startDeckListLoad, takeDeckListLoad } = await freshModule();
-    vi.mocked(loadMyDeckListAction)
-      .mockResolvedValueOnce(ok("old") as any)
-      .mockResolvedValueOnce(ok("new") as any);
+    loadMyDeckListAction.mockResolvedValue(ok("a"));
 
     startDeckListLoad();
-    vi.setSystemTime(new Date("2026-12-18T00:00:11Z"));
+    await flush();
+    at(1_000);
+    const result = await takeDeckListLoad();
+
+    expect(loadMyDeckListAction).toHaveBeenCalledTimes(1);
+    expect(result).toEqual(ok("a"));
+  });
+
+  // The row is crossed on the way to Delete Deck: the answer comes back, nobody
+  // reads it, the deck is deleted, and Load Deck is opened a few seconds later.
+  it("an answer nobody read is not used a few seconds later: the list may have changed", async () => {
+    const { startDeckListLoad, takeDeckListLoad } = await freshModule();
+    loadMyDeckListAction
+      .mockResolvedValueOnce(ok("before delete"))
+      .mockResolvedValueOnce(ok("after delete"));
+
+    startDeckListLoad();
+    await flush();
+    at(3_000);
+    startDeckListLoad();
+    const result = await takeDeckListLoad();
+
+    expect(loadMyDeckListAction).toHaveBeenCalledTimes(2);
+    expect(result).toEqual(ok("after delete"));
+  });
+
+  it("a load still out after five seconds is not waited on", async () => {
+    const { startDeckListLoad, takeDeckListLoad } = await freshModule();
+    loadMyDeckListAction
+      .mockReturnValueOnce(deferred().promise)
+      .mockResolvedValueOnce(ok("new"));
+
+    startDeckListLoad();
+    at(6_000);
     const result = await takeDeckListLoad();
 
     expect(loadMyDeckListAction).toHaveBeenCalledTimes(2);
     expect(result).toEqual(ok("new"));
   });
 
+  it("after a save, a new deck or a delete, the load asked for before is dropped", async () => {
+    const { startDeckListLoad, takeDeckListLoad, forgetDeckListLoad } = await freshModule();
+    loadMyDeckListAction
+      .mockResolvedValueOnce(ok("before save"))
+      .mockResolvedValueOnce(ok("after save"));
+
+    startDeckListLoad();
+    await flush();
+    forgetDeckListLoad();
+    const result = await takeDeckListLoad();
+
+    expect(loadMyDeckListAction).toHaveBeenCalledTimes(2);
+    expect(result).toEqual(ok("after save"));
+  });
+
   it("a load serves one picker: the next picker asks again", async () => {
     const { startDeckListLoad, takeDeckListLoad } = await freshModule();
-    vi.mocked(loadMyDeckListAction)
-      .mockResolvedValueOnce(ok("first") as any)
-      .mockResolvedValueOnce(ok("second") as any);
+    loadMyDeckListAction
+      .mockResolvedValueOnce(ok("first"))
+      .mockResolvedValueOnce(ok("second"));
 
     startDeckListLoad();
     await takeDeckListLoad();
@@ -83,7 +138,7 @@ describe("deck list early load", () => {
 
   it("a picker's double read before the answer comes back asks once (React's dev double effect)", async () => {
     const { startDeckListLoad, takeDeckListLoad } = await freshModule();
-    vi.mocked(loadMyDeckListAction).mockResolvedValue(ok("a") as any);
+    loadMyDeckListAction.mockResolvedValue(ok("a"));
 
     startDeckListLoad();
     const [one, two] = await Promise.all([takeDeckListLoad(), takeDeckListLoad()]);
@@ -94,9 +149,9 @@ describe("deck list early load", () => {
 
   it("a failed load is not kept: the picker asks again", async () => {
     const { startDeckListLoad, takeDeckListLoad } = await freshModule();
-    vi.mocked(loadMyDeckListAction)
-      .mockResolvedValueOnce({ success: false, error: "Failed to load decks", decks: [] } as any)
-      .mockResolvedValueOnce(ok("retry") as any);
+    loadMyDeckListAction
+      .mockResolvedValueOnce({ success: false, error: "Failed to load decks", decks: [] })
+      .mockResolvedValueOnce(ok("retry"));
 
     startDeckListLoad();
     await flush();
@@ -108,9 +163,9 @@ describe("deck list early load", () => {
 
   it("a load that threw is not kept either", async () => {
     const { startDeckListLoad, takeDeckListLoad } = await freshModule();
-    vi.mocked(loadMyDeckListAction)
+    loadMyDeckListAction
       .mockRejectedValueOnce(new Error("network"))
-      .mockResolvedValueOnce(ok("retry") as any);
+      .mockResolvedValueOnce(ok("retry"));
 
     startDeckListLoad();
     await flush();
@@ -122,7 +177,7 @@ describe("deck list early load", () => {
 
   it("with nothing asked for, a picker asks for itself", async () => {
     const { takeDeckListLoad } = await freshModule();
-    vi.mocked(loadMyDeckListAction).mockResolvedValue(ok("a") as any);
+    loadMyDeckListAction.mockResolvedValue(ok("a"));
 
     const result = await takeDeckListLoad();
 
