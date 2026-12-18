@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { loadUserDecksAction } from "../../actions";
+import { takeDeckListLoad } from "../deckListEarlyLoad";
 import type { DeckListItem } from "../builderConfig";
 import {
   Dialog,
@@ -26,7 +26,7 @@ interface LoadDeckModalProps {
   subtitle?: string;
   /** When set, only decks of the same normalized type (Limited/Unlimited/T2/Paragon) are shown. */
   matchFormat?: string;
-  /** Override the deck list source (defaults to the public `loadUserDecksAction`). */
+  /** Override the deck list source (defaults to the public `loadMyDeckListAction`). */
   listDecks?: () => Promise<DeckListItem[]>;
 }
 
@@ -54,7 +54,7 @@ export default function LoadDeckModal({
           );
           setDecks(sorted);
         } else {
-          const result = await loadUserDecksAction();
+          const result = await takeDeckListLoad();
           if (result.success && result.decks) {
             const sorted = [...result.decks].sort((a, b) =>
               new Date(b.updated_at ?? 0).getTime() - new Date(a.updated_at ?? 0).getTime()

@@ -41,6 +41,7 @@ import OpeningHandOddsCard from "./OpeningHandOddsCard";
 import GenerateDeckImageModal from "./GenerateDeckImageModal";
 import ClearDeckModal from "./ClearDeckModal";
 import LoadDeckModal from "./LoadDeckModal";
+import { forgetDeckListLoad, startDeckListLoad } from "../deckListEarlyLoad";
 import ShareDeckModal from "./ShareDeckModal";
 import { duplicateDeckAction, setDeckVisibilityAction, loadGlobalTagsAction, updateDeckTagsAction, GlobalTag } from "../../actions";
 import { DeckVisibility } from "../types/deck";
@@ -741,6 +742,16 @@ export default function DeckBuilderPanel({
     document.addEventListener('click', handleClick);
     return () => document.removeEventListener('click', handleClick);
   }, [showMenu]);
+
+  // The menu rows that open a deck picker ask for the deck list as the pointer
+  // or the keyboard reaches them, so the picker rarely opens on a spinner.
+  // Load Deck in the Forge lists its own decks, so only the public one asks.
+  const askForDeckList = { onPointerEnter: startDeckListLoad, onFocus: startDeckListLoad };
+  const askForDeckListOnLoad = builderConfig.persistence ? {} : askForDeckList;
+  // A list asked for before a save, a new deck or a delete is out of date.
+  useEffect(() => {
+    forgetDeckListLoad();
+  }, [deck.id, syncStatus?.lastSavedAt]);
 
   // Close view dropdown when clicking outside
   useEffect(() => {
@@ -1470,6 +1481,7 @@ export default function DeckBuilderPanel({
                   )}
                   {canLoadDeckList && onLoadDeck && isAuthenticated && (
                     <button
+                      {...askForDeckListOnLoad}
                       onClick={() => { setShowLoadDeckModal(true); setShowMenu(false); }}
                       className="w-full px-4 py-2.5 text-left hover:bg-muted flex items-center gap-2.5 text-foreground text-sm"
                     >
@@ -1481,6 +1493,7 @@ export default function DeckBuilderPanel({
                   )}
                   {onReplaceGood && isAuthenticated && deckType === 'T2' && (
                     <button
+                      {...askForDeckList}
                       onClick={() => { setShowReplaceGoodModal(true); setShowMenu(false); }}
                       className="w-full px-4 py-2.5 text-left hover:bg-muted flex items-center gap-2.5 text-foreground text-sm"
                     >
@@ -1492,6 +1505,7 @@ export default function DeckBuilderPanel({
                   )}
                   {onReplaceEvil && isAuthenticated && deckType === 'T2' && (
                     <button
+                      {...askForDeckList}
                       onClick={() => { setShowReplaceEvilModal(true); setShowMenu(false); }}
                       className="w-full px-4 py-2.5 text-left hover:bg-muted flex items-center gap-2.5 text-foreground text-sm"
                     >
@@ -1981,6 +1995,7 @@ export default function DeckBuilderPanel({
               )}
               {canLoadDeckList && onLoadDeck && isAuthenticated && (
                 <button
+                  {...askForDeckListOnLoad}
                   onClick={() => {
                     setShowLoadDeckModal(true);
                     setShowMenu(false);
@@ -1996,6 +2011,7 @@ export default function DeckBuilderPanel({
               )}
               {onReplaceGood && isAuthenticated && deckType === 'T2' && (
                 <button
+                  {...askForDeckList}
                   onClick={() => { setShowReplaceGoodModal(true); setShowMenu(false); }}
                   className="w-full px-4 py-2.5 text-left hover:bg-muted flex items-center gap-2.5 text-foreground text-sm"
                 >
@@ -2007,6 +2023,7 @@ export default function DeckBuilderPanel({
               )}
               {onReplaceEvil && isAuthenticated && deckType === 'T2' && (
                 <button
+                  {...askForDeckList}
                   onClick={() => { setShowReplaceEvilModal(true); setShowMenu(false); }}
                   className="w-full px-4 py-2.5 text-left hover:bg-muted flex items-center gap-2.5 text-foreground text-sm"
                 >

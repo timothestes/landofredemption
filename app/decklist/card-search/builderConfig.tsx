@@ -30,8 +30,8 @@ export interface RenderThumbOpts {
   onClick?: () => void;
 }
 
-/** Minimal deck summary the Load Deck modal renders. `DeckData` (public) and
- *  the Forge's mapped `ForgeDeckSummary` both satisfy it. */
+/** Minimal deck summary the Load Deck modal renders. `MyDeckListEntry` (public)
+ *  and the Forge's mapped `ForgeDeckSummary` both satisfy it. */
 export type DeckListItem = {
   id: string;
   name: string;
@@ -61,7 +61,7 @@ export interface DeckBuilderPersistence {
     card_img_file?: string | null;
   }) => Card | null;
   /** List the caller's decks for the Load Deck modal. Omitted → the modal uses
-   *  the public default (`loadUserDecksAction` over the `decks` table). With a
+   *  the public default (`loadMyDeckListAction` over the `decks` table). With a
    *  custom persistence, Load Deck stays hidden unless this is provided (the
    *  Forge lists `forge_decks`). */
   listDecks?: () => Promise<DeckListItem[]>;

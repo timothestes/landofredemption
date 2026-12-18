@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback, type ReactNode } from "react";
 import { Camera } from "lucide-react";
-import { loadUserDecksAction, loadDeckByIdAction, DeckData, DeckCardData } from "../actions";
+import { loadMyDeckListAction, loadDeckByIdAction, DeckData, DeckCardData } from "../actions";
 import { createClient } from "@/utils/supabase/client";
 import { getUserSafe } from "@/utils/supabase/getUserSafe";
 import { getFormatDef } from "@/lib/formats";
@@ -102,7 +102,7 @@ export default function DeckSourcePicker({
       setUserId(user?.id ?? null);
       if (user) {
         // Preload deck count so we can show it on the button
-        loadUserDecksAction().then((result) => {
+        loadMyDeckListAction().then((result) => {
           if (result.success && result.decks) {
             setDecks(result.decks as DeckData[]);
             setDeckCount(result.decks.length);
@@ -117,7 +117,7 @@ export default function DeckSourcePicker({
     setLoading(true);
     setError(null);
     try {
-      const result = await loadUserDecksAction();
+      const result = await loadMyDeckListAction();
       if (result.success && result.decks) {
         setDecks(result.decks as DeckData[]);
         setDeckCount(result.decks.length);
