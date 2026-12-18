@@ -5,7 +5,7 @@ import { t, SenderError } from 'spacetimedb/server';
 import { ScheduleAt, Timestamp } from 'spacetimedb';
 import { makeSeed, seededShuffle, seededDiceRoll, xorshift64, generateGameCode } from './utils';
 import { isLeavingPlayField, isOnFieldZone, equipLinksToClear } from './playField';
-import { attachesAsArtifact, holdCount, isArtifactKind, peekPosition } from './attachRules';
+import { attachKind, attachesAsArtifact, holdCount, isArtifactKind, isEnhancement, peekPosition, type AttachKind } from './attachRules';
 import { makeFreeSpotAllocator, bandRowSlots, BAND_ROW_Y } from './battlePlacement';
 import { resolveDestinationOwnerId, resolveHomeOwnerId, resolveTrueHomeOwnerId, type OwnerRouting } from './cardOwnership';
 import { planResetRoute } from './boardReset';
@@ -4512,15 +4512,22 @@ export const move_card = spacetimedb.reducer(
       // unlink-in-place else-branch below, stranding it (unattached) in the
       // closed band, where it would get discarded at the next End Battle.
       const sendAccessoriesOutOfBattle = fromZone === 'battle' && toZone === 'territory';
+      // Host taken across the table, Territory to Territory (Nicolaitan's
+      // Teaching: "Place on that Hero: Take Hero to your territory") — what is
+      // on it comes along, still attached.
+      const sendAccessoriesAcross = fromZone === 'territory' && toZone === 'territory';
       const attachedAccessories = gameCards.filter(
         (c: any) => c.equippedToInstanceId === cardInstanceId
       );
       for (const accessory of attachedAccessories) {
         if (sendAccessoriesToDiscard) {
-          // Warrior dragged to LOB — weapons go to Discard.
+          // Warrior dragged to LOB — weapons go to Discard. A discard pile is
+          // always the card's true owner's: an Enhancement an opponent placed
+          // on this card goes back to them.
+          const discardOwnerId = resolveTrueHomeOwnerId(accessory);
           let maxDiscardIdx = -1n;
           for (const c of ctx.db.CardInstance.card_instance_game_id.filter(gameId)) {
-            if (c.ownerId === accessory.ownerId && c.zone === 'discard' && c.zoneIndex > maxDiscardIdx) {
+            if (c.ownerId === discardOwnerId && c.zone === 'discard' && c.zoneIndex > maxDiscardIdx) {
               maxDiscardIdx = c.zoneIndex;
             }
           }
@@ -4531,6 +4538,7 @@ export const move_card = spacetimedb.reducer(
             zoneIndex: maxDiscardIdx + 1n,
             posX: '',
             posY: '',
+            ownerId: discardOwnerId,
             equippedToInstanceId: 0n,
             revealExpiresAt: undefined,
       revealStartedAt: undefined,
@@ -4574,6 +4582,20 @@ export const move_card = spacetimedb.reducer(
             revealExpiresAt: undefined,
             revealStartedAt: undefined,
             ...leavePlayFieldOverrides(accessory, accessory.zone, 'territory'),
+          });
+        } else if (sendAccessoriesAcross) {
+          let terrMaxIdx = -1n;
+          for (const c of ctx.db.CardInstance.card_instance_game_id.filter(gameId)) {
+            if (c.ownerId === resolvedOwnerId && c.zone === 'territory' && c.zoneIndex > terrMaxIdx) {
+              terrMaxIdx = c.zoneIndex;
+            }
+          }
+          ctx.db.CardInstance.id.update({
+            ...accessory,
+            zoneIndex: terrMaxIdx + 1n,
+            posX,
+            posY,
+            ownerId: resolvedOwnerId,
           });
         } else {
           ctx.db.CardInstance.id.update({ ...accessory, equippedToInstanceId: 0n });
@@ -5104,9 +5126,11 @@ export const move_cards_batch = spacetimedb.reducer(
       );
       for (const accessory of nonBatchAccessories) {
         if (sendToDiscard) {
+          // Its true owner's discard pile, as in move_card.
+          const discardOwnerId = resolveTrueHomeOwnerId(accessory);
           let maxDiscardIdx = -1n;
           for (const c of ctx.db.CardInstance.card_instance_game_id.filter(gameId)) {
-            if (c.ownerId === accessory.ownerId && c.zone === 'discard' && c.zoneIndex > maxDiscardIdx) {
+            if (c.ownerId === discardOwnerId && c.zone === 'discard' && c.zoneIndex > maxDiscardIdx) {
               maxDiscardIdx = c.zoneIndex;
             }
           }
@@ -5117,6 +5141,7 @@ export const move_cards_batch = spacetimedb.reducer(
             zoneIndex: maxDiscardIdx + 1n,
             posX: '',
             posY: '',
+            ownerId: discardOwnerId,
             equippedToInstanceId: 0n,
             revealExpiresAt: undefined,
       revealStartedAt: undefined,
@@ -6946,7 +6971,9 @@ export const rescue_lost_soul = spacetimedb.reducer(
 // at the host. In Territory it inherits the host's position (render layer
 // derives offsets); in LOB the positions are cleared (auto-arranged).
 // Enforces the per-host limit server-side: one weapon or Site, and separately
-// as many Artifacts as the host can hold (attachRules.ts).
+// as many Artifacts as the host can hold (attachRules.ts). An Enhancement that
+// says "Place on …" has no limit and can go on an opponent's card; it then sits
+// on their side of the table, attached, until it is moved off.
 // ---------------------------------------------------------------------------
 export const attach_card = spacetimedb.reducer(
   {
@@ -6965,16 +6992,37 @@ export const attach_card = spacetimedb.reducer(
     if (accessory.gameId !== gameId || host.gameId !== gameId) {
       throw new SenderError('Card not in this game');
     }
-    if (accessory.ownerId !== player.id || host.ownerId !== player.id) {
-      throw new SenderError('Cannot attach opponent cards');
-    }
     if (weaponInstanceId === warriorInstanceId) {
       throw new SenderError('Cannot attach a card to itself');
+    }
+
+    // How the accessory is on the host. A Forge card's words are blank on the
+    // server, so an Enhancement in a playtest game can't be read as placed
+    // here: the client's check stands alone for it.
+    const forgeGame = isForgeGame(ctx, gameId);
+    const kindOf = (c: any): AttachKind => {
+      const kind = attachKind(c, host);
+      const unreadable = forgeGame && c.specialAbility === '' && isEnhancement(c.cardType);
+      return kind === 'weapon' && unreadable ? 'placed' : kind;
+    };
+    const kind = kindOf(accessory);
+
+    // A placed Enhancement can go on an opponent's card (Image of Jealousy on a
+    // Hero): it moves to their side with that card, and finds its way home by
+    // originalOwnerId. Nothing goes on a shared Lost Soul (owner 0).
+    const ownsBoth = accessory.ownerId === player.id && host.ownerId === player.id;
+    const mayPlace =
+      kind === 'placed' &&
+      host.ownerId !== 0n &&
+      (accessory.ownerId === player.id || resolveTrueHomeOwnerId(accessory) === player.id);
+    if (!ownsBoth && !mayPlace) {
+      throw new SenderError('Cannot attach opponent cards');
     }
 
     // Determine the "natural" zone where this attachment lives:
     //   - Sites attach to souls in Land of Bondage.
     //   - Weapons attach to warriors, and Artifacts to holders, in Territory.
+    //   - A placed Enhancement stays where the card it goes on is.
     // We infer from the accessory's cardType: any type containing "site" or
     // "city" → LOB; otherwise → Territory (the weapon+warrior case). Both
     // cards end up in the natural zone, even if one of them had to move from
@@ -6986,7 +7034,11 @@ export const attach_card = spacetimedb.reducer(
     // weapon/site joins the host in 'battle' instead of its normal home zone.
     // Spec §4.
     const attachZone: string =
-      host.zone === 'battle' ? 'battle' : accessoryIsSite ? 'land-of-bondage' : 'territory';
+      host.zone === 'battle'
+        ? 'battle'
+        : accessoryIsSite || (kind === 'placed' && host.zone === 'land-of-bondage')
+        ? 'land-of-bondage'
+        : 'territory';
 
     // Host must be coming from a sensible zone (Territory, LOB, Hand, Reserve,
     // LOR, or already in Battle). We'll move the host to the attach zone if
@@ -6999,19 +7051,20 @@ export const attach_card = spacetimedb.reducer(
       'reserve',
       'battle',
     ]);
-    if (!validSourceZones.has(host.zone)) {
+    // An opponent's card is never moved to take what is placed on it.
+    if (!validSourceZones.has(host.zone) || (host.zone !== attachZone && host.ownerId !== player.id)) {
       throw new SenderError('Host not in a valid zone to attach');
     }
 
     // Cap the accessories on one host (UI enforces this too; server is the source
-    // of truth). Artifacts count apart from a weapon: David can have both. What
-    // kind belongs on which card is left to the client (artifactLimit), because
-    // a Forge card's details are blank on the server.
-    const isArtifact = attachesAsArtifact(accessory, host);
-    const limit = isArtifact ? Math.max(1, holdCount(host)) : 1;
+    // of truth). Each kind counts apart: David can have a sword, his Harp and
+    // any number of placed Enhancements. What belongs on which card is left to
+    // the client (artifactLimit, goesOnAsPlaced), because a Forge card's
+    // details are blank on the server.
+    const limit = kind === 'artifact' ? Math.max(1, holdCount(host)) : kind === 'placed' ? Infinity : 1;
     const existing = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
       (c: any) => c.equippedToInstanceId === warriorInstanceId && c.id !== weaponInstanceId
-        && attachesAsArtifact(c, host) === isArtifact
+        && kindOf(c) === kind
     );
     if (existing.length >= limit) {
       throw new SenderError('Host already has an accessory attached');
@@ -7046,10 +7099,10 @@ export const attach_card = spacetimedb.reducer(
     }
 
     // Move the ACCESSORY to the attach zone (inheriting host's position in
-    // Territory/Battle; cleared in LOB).
+    // Territory/Battle; cleared in LOB), on the host's side of the table.
     let accMaxIdx = -1n;
     for (const c of ctx.db.CardInstance.card_instance_game_id.filter(gameId)) {
-      if (c.ownerId === player.id && c.zone === attachZone && c.zoneIndex > accMaxIdx) {
+      if (c.ownerId === host.ownerId && c.zone === attachZone && c.zoneIndex > accMaxIdx) {
         accMaxIdx = c.zoneIndex;
       }
     }
@@ -7073,12 +7126,13 @@ export const attach_card = spacetimedb.reducer(
       posX: inheritPos ? hostPosX : '',
       posY: inheritPos ? hostPosY : '',
       isFlipped: false,
+      ownerId: host.ownerId,
       equippedToInstanceId: warriorInstanceId,
       ...accessoryBattleUpdates,
     });
-    if (accessoryFromZone === 'hand') compactOwners.hand.add(player.id);
-    if (accessoryFromZone === 'land-of-bondage' && attachZone !== 'land-of-bondage') {
-      compactOwners.lob.add(player.id);
+    if (accessoryFromZone === 'hand') compactOwners.hand.add(accessory.ownerId);
+    if (accessoryFromZone === 'land-of-bondage' && (attachZone !== 'land-of-bondage' || accessory.ownerId !== host.ownerId)) {
+      compactOwners.lob.add(accessory.ownerId);
     }
 
     for (const ownerId of compactOwners.hand) compactHandIndices(ctx, gameId, ownerId);
@@ -7103,7 +7157,8 @@ export const attach_card = spacetimedb.reducer(
         game.currentPhase
       );
     }
-    if (accessoryFromZone !== attachZone) {
+    const accessoryChangedSides = accessory.ownerId !== host.ownerId;
+    if (accessoryFromZone !== attachZone || accessoryChangedSides) {
       logAction(
         ctx,
         gameId,
@@ -7115,6 +7170,7 @@ export const attach_card = spacetimedb.reducer(
           to: attachZone,
           cardName: accessory.cardName,
           cardImgFile: accessory.cardImgFile,
+          ...(accessoryChangedSides ? { targetOwnerId: host.ownerId.toString() } : {}),
         }),
         game.turnNumber,
         game.currentPhase
@@ -7142,7 +7198,11 @@ export const detach_card = spacetimedb.reducer(
     const weapon = ctx.db.CardInstance.id.find(weaponInstanceId);
     if (!weapon) throw new SenderError('Card not found');
     if (weapon.gameId !== gameId) throw new SenderError('Card not in this game');
-    if (weapon.ownerId !== player.id) throw new SenderError('Not your card');
+    // Your own card placed on an opponent's card sits on their side, and is
+    // still yours to take off.
+    if (weapon.ownerId !== player.id && resolveTrueHomeOwnerId(weapon) !== player.id) {
+      throw new SenderError('Not your card');
+    }
 
     ctx.db.CardInstance.id.update({
       ...weapon,

@@ -108,6 +108,10 @@ export function classIsWeapon(cls: string | undefined): boolean {
   return classTokens(cls).includes('weapon');
 }
 
+export function classIsTerritory(cls: string | undefined): boolean {
+  return classTokens(cls).includes('territory');
+}
+
 export function isWarrior(card: CardData | undefined): boolean {
   return classIsWarrior(card?.class);
 }

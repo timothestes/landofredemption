@@ -1,5 +1,7 @@
-import { findCard, classIsWarrior, classIsWeapon } from '@/lib/cards/lookup';
-import { artifactLimit, attachesAsArtifact, isArtifactKind } from '@/spacetimedb/src/attachRules';
+import { findCard, classIsTerritory, classIsWarrior, classIsWeapon } from '@/lib/cards/lookup';
+import {
+  artifactLimit, attachKind, attachesAsArtifact, goesOnAsPlaced, isArtifactKind, placedOnWhat, type AttachKind,
+} from '@/spacetimedb/src/attachRules';
 import type { GameCard } from '../types';
 import { GAME_CARD_LINK, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, attachedChain } from './equipLayout';
 
@@ -34,10 +36,50 @@ export function isOnAsArtifact(card: Pick<GameCard, 'cardName' | 'type'>, host: 
   return attachesAsArtifact({ cardName: card.cardName, cardType: card.type }, { cardType: host.type });
 }
 
-/** The warrior has room for a weapon. An Artifact on him doesn't count. */
+/** How `card` is on `host`: as an Artifact it holds, as an Enhancement placed
+ *  on it, or as a weapon. */
+export function attachKindOn(
+  card: Pick<GameCard, 'cardName' | 'type' | 'specialAbility'>,
+  host: Pick<GameCard, 'cardName' | 'type'>,
+): AttachKind {
+  return attachKind(
+    { cardName: card.cardName, cardType: card.type, specialAbility: card.specialAbility },
+    { cardName: host.cardName, cardType: host.type },
+  );
+}
+
+/** The warrior has room for a weapon. An Artifact or a placed Enhancement on
+ *  him doesn't count. */
 export function hasRoomForWeapon(warrior: GameCard, zoneCards: GameCard[]): boolean {
-  const weapons = zoneCards.filter((c) => c.equippedTo === warrior.instanceId && !isOnAsArtifact(c, warrior));
+  const weapons = zoneCards.filter((c) => c.equippedTo === warrior.instanceId && attachKindOn(c, warrior) === 'weapon');
   return weapons.length < MAX_EQUIPPED_WEAPONS_PER_WARRIOR;
+}
+
+/** A Territory-class card that says "Place on …": it stays on the card it is
+ *  placed on. Other "Place on" Enhancements are played in battle and are left
+ *  to the players. */
+export function gameCardIsPlaced(card: ClassFields & Pick<GameCard, 'specialAbility'>): boolean {
+  return classIsTerritory(classOf(card)) && placedOnWhat(card.specialAbility) !== null;
+}
+
+/** The cards in `zoneCards` that `card` would attach to if it were dropped on
+ *  them as a placed Enhancement: face up and the kind of card it names. Never
+ *  itself or anything attached to it. There is no limit on how many one card
+ *  can have. Cards that stand on their own come first. */
+export function placedHostsFor(card: GameCard, zoneCards: GameCard[]): GameCard[] {
+  if (!gameCardIsPlaced(card)) return [];
+  const rule = { cardType: card.type, specialAbility: card.specialAbility };
+  const own = new Set([
+    card.instanceId,
+    ...attachedChain(card.instanceId, zoneCards, GAME_CARD_LINK).map((c) => c.instanceId),
+  ]);
+  const hosts = zoneCards.filter(
+    (host) =>
+      !own.has(host.instanceId) &&
+      !host.isFlipped &&
+      goesOnAsPlaced(rule, { cardName: host.cardName, cardType: host.type }),
+  );
+  return [...hosts.filter((h) => !h.equippedTo), ...hosts.filter((h) => h.equippedTo)];
 }
 
 /** The cards in `zoneCards` that `artifact` would attach to if it were dropped
