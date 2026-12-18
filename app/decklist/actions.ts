@@ -127,9 +127,10 @@ export async function saveDeckAction(params: SaveDeckParams) {
       return { success: false, error: "Folder not found" };
     }
 
-    // Calculate card count (main deck only — reserve and maybeboard excluded)
+    // Calculate card count (main deck only — reserve and maybeboard excluded).
+    // A card with no zone is saved as main (mergeDeckCardRows), so it counts as main.
     const cardCount = cards
-      .filter(card => card.zone === 'main')
+      .filter(card => (card.zone ?? 'main') === 'main')
       .reduce((sum, card) => sum + card.quantity, 0);
 
     if (deckId) {

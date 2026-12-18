@@ -219,6 +219,29 @@ describe("filing a deck into a folder requires owning the folder", () => {
   });
 });
 
+// Deck pickers show the stored card_count, so it must count what the save
+// writes as main deck, a card with no zone included (mergeDeckCardRows).
+describe("the stored card count", () => {
+  it("counts main deck cards and cards with no zone, not Reserve or Maybe", async () => {
+    const tables = seed();
+    vi.mocked(createClient).mockResolvedValue(fakeClient(ATTACKER, tables));
+
+    const result = await saveDeckAction({
+      deckId: "d-loose",
+      name: "Attacker's deck",
+      cards: [
+        { card_name: "A", card_set: "Pi", quantity: 3, zone: "main" },
+        { card_name: "B", card_set: "Pi", quantity: 2 } as any,
+        { card_name: "C", card_set: "Pi", quantity: 4, zone: "reserve" },
+        { card_name: "D", card_set: "Pi", quantity: 5, zone: "maybeboard" },
+      ],
+    });
+
+    expect(result.success).toBe(true);
+    expect(tables.decks.find((d) => d.id === "d-loose")!.card_count).toBe(5);
+  });
+});
+
 describe("duplicating a deck", () => {
   it("does not file the copy of another user's public deck into their folder", async () => {
     const tables = seed();

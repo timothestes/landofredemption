@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { loadMyDeckListAction } from "../../actions";
+import { takeDeckListLoad } from "../deckListEarlyLoad";
 import type { DeckListItem } from "../builderConfig";
 import {
   Dialog,
@@ -15,24 +15,6 @@ import { MyDeckList } from "@/components/ui/MyDeckList";
 // Helper function to normalize deck format display
 function formatDeckType(format?: string): string {
   return getFormatDef(format).id;
-}
-
-// The builder asks for the list as its menu opens, so it is usually back by
-// the time a row in that menu opens this dialog. An old answer is not reused.
-const EARLY_LOAD_FRESH_MS = 30_000;
-let earlyLoad: { at: number; result: ReturnType<typeof loadMyDeckListAction> } | null = null;
-
-export function startDeckListLoad() {
-  const result = loadMyDeckListAction();
-  // The dialog reports a failure when it reads the result; nothing else listens.
-  result.catch(() => {});
-  earlyLoad = { at: Date.now(), result };
-}
-
-function deckListLoad() {
-  return earlyLoad && Date.now() - earlyLoad.at < EARLY_LOAD_FRESH_MS
-    ? earlyLoad.result
-    : loadMyDeckListAction();
 }
 
 interface LoadDeckModalProps {
@@ -72,7 +54,7 @@ export default function LoadDeckModal({
           );
           setDecks(sorted);
         } else {
-          const result = await deckListLoad();
+          const result = await takeDeckListLoad();
           if (result.success && result.decks) {
             const sorted = [...result.decks].sort((a, b) =>
               new Date(b.updated_at ?? 0).getTime() - new Date(a.updated_at ?? 0).getTime()

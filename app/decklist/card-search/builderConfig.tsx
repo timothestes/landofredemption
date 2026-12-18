@@ -30,8 +30,8 @@ export interface RenderThumbOpts {
   onClick?: () => void;
 }
 
-/** Minimal deck summary the Load Deck modal renders. `DeckData` (public) and
- *  the Forge's mapped `ForgeDeckSummary` both satisfy it. */
+/** Minimal deck summary the Load Deck modal renders. `MyDeckListEntry` (public)
+ *  and the Forge's mapped `ForgeDeckSummary` both satisfy it. */
 export type DeckListItem = {
   id: string;
   name: string;
