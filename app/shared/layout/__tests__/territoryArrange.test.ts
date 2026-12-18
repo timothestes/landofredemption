@@ -176,6 +176,28 @@ describe('arrangeTerritory', () => {
       expect(r.positions.book.x + W + 2 * 18).toBeLessThanOrEqual(r.positions.d1.x - 6 + 0.001);
     });
 
+    it('gives a face-down card with something attached its own spot beside the pile, inside the edge', () => {
+      const r = arrangeTerritory([
+        card('art', 'Artifact'),
+        card('d1', 'Hero', { isFaceDown: true, attachedBehind: 1 }),
+        card('d2', 'GE', { isFaceDown: true }),
+      ], zone(), W, H);
+      expect(r.positions.art.x).toBeCloseTo(892);
+      expect(r.positions.d2.x).toBeCloseTo(877);
+      expect(r.positions.d1.x + W).toBeLessThanOrEqual(877 - 6 + 1e-9);
+    });
+
+    it('decides two block rows or one by Territory height alone, not by what Fortresses hold', () => {
+      // 170 tall with 109-tall cards: two rows for a plain Fortress, and still
+      // two with an Artifact on it.
+      const z = zone(1185, 170);
+      const plain = arrangeTerritory([card('f', 'Fortress'), card('a', 'Artifact')], z, 78, 109);
+      const holding = arrangeTerritory([card('f', 'Fortress', { attachedInFront: 1 }), card('a', 'Artifact')], z, 78, 109);
+      expect(plain.positions.a.y).toBeGreaterThan(plain.positions.f.y);
+      expect(holding.positions.a.y).toBeGreaterThan(holding.positions.f.y);
+      expect(holding.positions.a.x).toBeCloseTo(plain.positions.a.x);
+    });
+
     it('gives the face-down pile its own spot when every face-up Artifact has cards on it', () => {
       const r = arrangeTerritory([
         card('book', 'Artifact', { attachedInFront: 2 }),

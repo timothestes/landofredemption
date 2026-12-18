@@ -12,8 +12,9 @@ import { EQUIP_OFFSET_RATIO } from '@/app/goldfish/utils/equipLayout';
  * its left), and the Artifact pile flush right on the row below, in the same
  * spot whether there is a Fortress or not. Face-up Artifacts, Covenants and
  * Curses each get a spot: the newest one without cards on it tops the pile,
- * the others go to its left in the order played. Every face-down card goes in
- * the pile under the top, in the order it came, each peeking out sideways just
+ * the others go to its left in the order played (so does a face-down card
+ * still holding something). Every other face-down card goes in the pile under
+ * the top, in the order it came, each peeking out sideways just
  * enough to count and hover (REG: inactive Artifacts are face down under the
  * active one); with no face-up Artifact the newest face-down card is the top.
  * Face-down cards are never sorted by type, so where they land tells the
@@ -167,8 +168,11 @@ export function arrangeTerritory(
   const arts = section('art');
   const plainArts = arts.filter(c => !hasAttached(c));
   const pileTop = plainArts[plainArts.length - 1];
-  const besidePile = arts.filter(c => c !== pileTop).map(single);
-  const pileCards = [...section('facedown'), ...(pileTop ? [pileTop] : [])];
+  const faceDown = section('facedown');
+  // A face-down card still holding something (a flipped warrior keeps its
+  // weapon) needs its footprint, so it sits beside the pile, not in it.
+  const besidePile = [...arts.filter(c => c !== pileTop), ...faceDown.filter(hasAttached)].map(single);
+  const pileCards = [...faceDown.filter(c => !hasAttached(c)), ...(pileTop ? [pileTop] : [])];
   const pileUnits = pileCards.length > 0 ? [pile(pileCards)] : [];
   const fortUnits = section('fort').map(single);
 
@@ -201,7 +205,9 @@ export function arrangeTerritory(
 
   // Fortress row on top, pile row under it at a fixed step (the Fortress row's
   // height, or a card's with no Fortress), pulled up as far as Territory needs.
-  // One row when the Fortress row would then show under a fifth of a card.
+  // One row when, with bare cards, the Fortress row would then show under a
+  // fifth of a card: Territory's height alone decides, so attaching a card
+  // never flips the block between the two.
   // Paint order inside the block: Fortresses, the Artifacts beside the pile,
   // then the pile (face-down cards, then its top), each in the order played.
   const nPile = pileUnits.length;
@@ -214,7 +220,9 @@ export function arrangeTerritory(
     twoRowBand.top,
     Math.min(twoRowBand.top + heightOf(fortRow) + CARD_GAP, twoRowBand.bottom - heightOf(pileRow)),
   );
-  const twoRows = pileRowTop - twoRowBand.top - above(fortRow) - below(fortRow) >= cardHeight * MIN_ROW_STRIP_RATIO;
+  const bare = band(cardHeight);
+  const twoRows =
+    Math.min(bare.top + cardHeight + CARD_GAP, bare.bottom - cardHeight) - bare.top >= cardHeight * MIN_ROW_STRIP_RATIO;
 
   /** Block rows in paint order, each with its top. */
   let blockRows: { slots: Slot[]; top: number }[];

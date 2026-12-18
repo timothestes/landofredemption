@@ -62,9 +62,18 @@ Pressing Organize again after playing more cards reshuffles the table:
   height (they no longer run full width below it). The column is at most half
   of Territory's width; a Fortress or Artifact row wider than that overlaps
   sideways toward the corner, the corner card staying put.
-- Two block rows or one is decided by Territory's height alone (the
-  Fortress row must keep a fifth of a card showing above the pile), never by
-  how many characters there are, so the block never jumps between the two.
+- Two block rows or one is decided by Territory's height alone (with bare
+  cards, the Fortress row must keep a fifth of a card showing above the pile),
+  never by how many characters there are or what a Fortress holds, so the
+  block never jumps between the two.
+- A face-down card still holding something (a flipped warrior keeps its
+  weapon) sits beside the pile, not in it, so its footprint fits.
+- Known, not fixed: a weapon taken off its warrior keeps its old place in the
+  order (online `detach_card` keeps its zoneIndex), so the next Organize puts
+  it near the front of its row rather than at the end. Fixing it needs a
+  module change.
+- On a phone, each face-down card added widens the pile by 15% of a card, so
+  the Fortresses to its left shift by that much.
 - Inside the pile, face-down cards keep play order, newest just under the top
   card; the pile grows to the left. With several face-up Artifacts the newest
   plain one tops the pile (as today) and the others sit to its left in play
