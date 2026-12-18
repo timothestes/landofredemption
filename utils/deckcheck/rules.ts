@@ -1,6 +1,7 @@
 import { ResolvedCard, DeckCheckIssue, CardGroup } from "./types";
 import { FormatDef, isParagonLegal, matchesBanListEntry } from "@/lib/formats";
 import { lostSoulCountMessage } from "./lostSoulMessage";
+import { hasSpecialAbilityText } from "./specialAbility";
 
 // ---------------------------------------------------------------------------
 // Helper predicates
@@ -27,7 +28,7 @@ export function isHopperLostSoul(card: ResolvedCard): boolean {
 }
 
 export function hasSpecialAbility(card: ResolvedCard): boolean {
-  return card.specialAbility.trim().length > 0;
+  return hasSpecialAbilityText(card.specialAbility);
 }
 
 export function isMultiBrigade(card: ResolvedCard): boolean {

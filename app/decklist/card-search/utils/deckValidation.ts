@@ -3,6 +3,7 @@ import { Card } from "../utils";
 import { getParagonByName, ParagonData } from "../data/paragons";
 import { getFormatDef, normalizeFormat } from "@/lib/formats";
 import { lostSoulCountMessage } from "@/utils/deckcheck/lostSoulMessage";
+import { hasSpecialAbilityText } from "@/utils/deckcheck/specialAbility";
 
 export interface ValidationIssue {
   type: "error" | "warning" | "info";
@@ -540,8 +541,7 @@ export function validateDeck(deck: Deck): DeckValidation {
         if (dc.zone === 'maybeboard') return false;
         if (!isLostSoul(dc.card)) return false;
         // Allow multiples of Lost Souls with no special ability
-        const hasSpecialAbility = dc.card.specialAbility && dc.card.specialAbility.trim() !== '';
-        return hasSpecialAbility;
+        return hasSpecialAbilityText(dc.card.specialAbility);
       })
       .reduce((acc, dc) => {
         const key = `${dc.card.name}-${dc.card.set}`;
@@ -575,8 +575,7 @@ export function validateDeck(deck: Deck): DeckValidation {
         if (dc.zone === 'maybeboard') return false;
         if (!isLostSoul(dc.card)) return false;
         // Allow unlimited copies of Lost Souls with no special ability
-        const hasSpecialAbility = dc.card.specialAbility && dc.card.specialAbility.trim() !== '';
-        return hasSpecialAbility;
+        return hasSpecialAbilityText(dc.card.specialAbility);
       })
       .reduce((acc, dc) => {
         const key = `${dc.card.name}-${dc.card.set}`;
