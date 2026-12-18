@@ -7,6 +7,7 @@
 import type { CardData } from '@/lib/cards/lookup';
 import type { ScanDetection } from './schema';
 import { getScanIndex, type ScanIdentity } from './stemIndex';
+import { printedAbility } from './printedAbility';
 import { cueFor as tableCueFor, creditAgrees, normalizeCaption, normalizeCredit, type PrintingCue } from './cues';
 import {
   brigadeAgrees, cardKey, cornerCode, editionLetter, isAB, isLegacyRare, isPromo, isUrPlus,
@@ -107,9 +108,9 @@ function scoreIdentity(id: ScanIdentity, det: ScanDetection): Scored {
 
   const words = normalizeAbility(det.abilityStart).split(' ').filter(Boolean);
   const six = words.slice(0, 6).join(' '), four = words.slice(0, 4).join(' ');
-  if (words.length >= 6 && id.cards.some(c => normalizeAbility(c.specialAbility).includes(six))) add(0.75, 'ability6');
-  else if (words.length >= 3 && id.cards.some(c => normalizeAbility(c.specialAbility).includes(four))) add(0.5, 'ability');
-  else if (!words.length && id.cards.every(c => !normalizeAbility(c.specialAbility))) add(0.5, 'vanilla');
+  if (words.length >= 6 && id.cards.some(c => normalizeAbility(printedAbility(c)).includes(six))) add(0.75, 'ability6');
+  else if (words.length >= 3 && id.cards.some(c => normalizeAbility(printedAbility(c)).includes(four))) add(0.5, 'ability');
+  else if (!words.length && id.cards.every(c => !normalizeAbility(printedAbility(c)))) add(0.5, 'vanilla');
 
   if (id.cards.some(c => typeAgrees(det.type, c))) add(0.25, 'type');
 
@@ -220,7 +221,7 @@ function filterEditionLetter(cards: CardData[], det: ScanDetection): Step {
 function filterAbilityTail(cards: CardData[], det: ScanDetection): Step {
   const tail = normalizeAbility(det.abilityEnd).split(' ').filter(Boolean).slice(-3).join(' ');
   if (tail.split(' ').length < 2) return { cards };
-  const hits = cards.filter(c => normalizeAbility(c.specialAbility).endsWith(tail));
+  const hits = cards.filter(c => normalizeAbility(printedAbility(c)).endsWith(tail));
   if (onlySplitsAbTwins(hits, cards.filter(c => !hits.includes(c)))) return { cards };
   return narrow(cards, hits, 'ability_end');
 }

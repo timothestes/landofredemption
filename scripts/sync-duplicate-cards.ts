@@ -22,7 +22,7 @@ config({ path: join(__dirname, "..", ".env.local") });
 
 const DRY_RUN = process.argv.includes("--dry-run");
 
-const PDF_PATH = join(__dirname, "..", "ORDIR_PDF_7.1.0.pdf");
+const PDF_PATH = join(__dirname, "..", "ORDIR_PDF_8.0.0.pdf");
 
 // --- Types ---
 
@@ -45,6 +45,12 @@ const MANUAL_MAPPINGS: Record<string, string> = {
   // ORDIR "Death & Hades (Wa) or Death (RJ)": "Death (RJ)" is the character side
   // of the RoJ Fourth Seal dual
   "Death": "Fourth Seal, Death (RoJ)",
+  // ORDIR 8.0 "Conquer (RJ) or Conquer, the White Rider (ET)", and the same for
+  // War and Famine: the RJ names are the character sides of the RoJ Seal duals
+  // (also hand-grouped as source 'manual' by migration 135)
+  "Conquer": "First Seal, Conquer (RoJ)",
+  "War": "Second Seal, War (RoJ)",
+  "Famine": "Third Seal, Famine (RoJ)",
   // Lowercase + comma difference
   "James, son of Zebedee": "James Son of Zebedee",
   // Comma vs parens: ORDIR "the Despairing" vs carddata "(The Despairing)"

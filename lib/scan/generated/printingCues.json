@@ -134,6 +134,16 @@
   "year": null,
   "caption": null
  },
+ "Abigail (1st Print - K)|K1P|K29-1P-Abigail": {
+  "illustrator": "Illus. J.J. Tissot",
+  "year": null,
+  "caption": null
+ },
+ "Abigail [K]|K|K29-Abigail": {
+  "illustrator": "Illus. J.J. Tissot",
+  "year": "2023",
+  "caption": null
+ },
  "Abihu ( C)|2E|Abihu_(C)": {
   "illustrator": "Illus. Tom Simonton",
   "year": null,
@@ -177,6 +187,16 @@
  "Abraham (CoW)|CoW|Abraham_(CoW)": {
   "illustrator": "Illus. Guy Rowe",
   "year": null,
+  "caption": null
+ },
+ "Abusive Taskmaster (1st Print - K)|K1P|K36-1P-Abusive-Taskmaster": {
+  "illustrator": "Illus. Neville Dear",
+  "year": null,
+  "caption": null
+ },
+ "Abusive Taskmaster [K]|K|K36-Abusive-Taskmaster": {
+  "illustrator": "Illus. Neville Dear",
+  "year": "2023",
   "caption": null
  },
  "Adino (L)|Main|Adino_(UL)": {
@@ -272,6 +292,16 @@
  "Alpha and Omega|EoT|Alpha_and_Omega_(EoT)": {
   "illustrator": "Illus. NASA",
   "year": "2026",
+  "caption": null
+ },
+ "Altar of Burnt Offering (1st Print - L)|L1P|L4-1P-Altar-of-Burnt-Offering": {
+  "illustrator": "Illus. © Jeff Preston/goodsalt.com",
+  "year": null,
+  "caption": null
+ },
+ "Altar of Burnt Offering [L]|L|L4-Altar-of-Burnt-Offering": {
+  "illustrator": "Illus. © Jeff Preston/goodsalt.com",
+  "year": "2023",
   "caption": null
  },
  "Altar of Incense (E)|3E|Altar_of_Incense_(E)": {
@@ -1254,6 +1284,11 @@
   "year": null,
   "caption": "2020 National Tournament Special Promo"
  },
+ "Captain of the Host (Ki)|Ki|Captain_of_the_Host_(Ki)": {
+  "illustrator": "Illus. © AOCOM, Inc.",
+  "year": null,
+  "caption": null
+ },
  "Captain of the Host (PoC)|PoC|054-Captain-of-the-Host-R": {
   "illustrator": "Illus. © Backyard Entertainment",
   "year": null,
@@ -1262,6 +1297,11 @@
  "Captain of the Host (Roots)|RR|110-Captain-of-the-Host": {
   "illustrator": "Illus. © Backyard Entertainment",
   "year": "2023",
+  "caption": null
+ },
+ "Captain of the Host (Wa)|War|Captain_of_the_Host_(Wa)": {
+  "illustrator": "Illus.© AOCOM, Inc.",
+  "year": null,
   "caption": null
  },
  "Captain of the Host [II]|II|81_Captain-of-the-Host-UR": {
@@ -1904,6 +1944,16 @@
   "year": null,
   "caption": null
  },
+ "David's Harp (1st Print - K)|K1P|K4-1P-Davids-Harp": {
+  "illustrator": "Illus. Doug Gray",
+  "year": null,
+  "caption": null
+ },
+ "David's Harp [K]|K|K4-Davids-Harp": {
+  "illustrator": "Illus. Doug Gray",
+  "year": "2023",
+  "caption": null
+ },
  "David's Harp|Ki|David's_Harp_(Ki)": {
   "illustrator": "Illus. Doug Gray",
   "year": null,
@@ -2326,6 +2376,16 @@
  },
  "Egyptian Chariots [K]|K|K56-Egyptian-Chariots": {
   "illustrator": "Illus. © lookandlearn.com",
+  "year": "2023",
+  "caption": null
+ },
+ "Egyptian Horsemen (1st Print - K)|K1P|K37-1P-Egyptian-Horsemen": {
+  "illustrator": "Illus. © Jeff Preston/goodsalt.com",
+  "year": null,
+  "caption": null
+ },
+ "Egyptian Horsemen [K]|K|K37-Egyptian-Horsemen": {
+  "illustrator": "Illus. © Jeff Preston/goodsalt.com",
   "year": "2023",
   "caption": null
  },
@@ -3564,6 +3624,11 @@
   "year": null,
   "caption": null
  },
+ "Grapes of Wrath|TxP|Grapes_of_Wrath_(TxP)": {
+  "illustrator": "Illus. © Jeff Preston/GoodSalt.com",
+  "year": null,
+  "caption": null
+ },
  "Great Multitude (RoJ AB)|RoJ (AB)|RoJ_AB_N53-Great-Multitude-R": {
   "illustrator": "Illus. Artist Unknown",
   "year": null,
@@ -3674,6 +3739,11 @@
   "year": null,
   "caption": null
  },
+ "Hannah (1st Print - K)|K1P|K21-1P-Hannah": {
+  "illustrator": "Illus. Solomon Alexander Hart",
+  "year": null,
+  "caption": null
+ },
  "Hannah (L)|Main|Hannah_(UL)": {
   "illustrator": "Illus. Scott Sava",
   "year": null,
@@ -3682,6 +3752,11 @@
  "Hannah (UL)|Main UL|Hannah_(UL)": {
   "illustrator": "Illus. Scott Sava",
   "year": null,
+  "caption": null
+ },
+ "Hannah [K]|K|K21-Hannah": {
+  "illustrator": "Illus. Solomon Alexander Hart",
+  "year": "2023",
   "caption": null
  },
  "Hard-Hearted Religious Leaders (L)|Main|Hard-hearted_Relgious_Leaders_(UL)": {
@@ -3859,12 +3934,22 @@
   "year": "2023",
   "caption": "Special Promo"
  },
+ "Holy Grail|War|Holy_Grail_(Wa)": {
+  "illustrator": "Illus. Doug Gray",
+  "year": null,
+  "caption": null
+ },
  "Holy of Holies (D)|2E|Holy_of_Holies_(DU)": {
   "illustrator": "Illus. Doug Gray",
   "year": null,
   "caption": null
  },
  "Holy of Holies (DU)|2ER|Holy_of_Holies_(DL)": {
+  "illustrator": "Illus. Doug Gray",
+  "year": null,
+  "caption": null
+ },
+ "Holy of Holies (Pi)|Pri|Holy_of_Holies_(Pi)": {
   "illustrator": "Illus. Doug Gray",
   "year": null,
   "caption": null
@@ -4002,6 +4087,16 @@
  "Ishbibenob’s Spear [RR2]|RR2|377-Ishbibenobs-Spear": {
   "illustrator": "Illus. Doug Gray",
   "year": "2026",
+  "caption": null
+ },
+ "Ithamar, Son of Aaron (1st Print - L)|L1P|L21-1P-Ithamar": {
+  "illustrator": "Illus. J.J. Tissot",
+  "year": null,
+  "caption": null
+ },
+ "Ithamar, Son of Aaron [L]|L|L21-Ithamar": {
+  "illustrator": "Illus. J.J. Tissot",
+  "year": "2023",
   "caption": null
  },
  "Jaazaniah (L)|Main|Jaazaniah_(UL)": {
@@ -4314,9 +4409,19 @@
   "year": null,
   "caption": null
  },
+ "King Achish (1st Print - L)|L1P|L42-1P-King-Achish": {
+  "illustrator": "Illus. Jim Padget",
+  "year": null,
+  "caption": null
+ },
  "King Achish (CoW AB)|CoW (AB)|CoW_AB_N104-King-Achish": {
   "illustrator": "Illus. Jim Padgett",
   "year": null,
+  "caption": null
+ },
+ "King Achish [L]|L|L42-King-Achish": {
+  "illustrator": "Illus. Jim Padgett",
+  "year": "2023",
   "caption": null
  },
  "King Achish|CoW|King_Achish_(CoW)": {
@@ -5574,6 +5679,11 @@
   "year": "2025",
   "caption": "Special Promo"
  },
+ "Mayhem|TxP|Mayhem_(TxP)": {
+  "illustrator": "Illus. © Pacific Press/GoodSalt.com",
+  "year": null,
+  "caption": null
+ },
  "Measured Mien [T2C AB]|T2C (AB)|027-Measured-Mien-R-AB": {
   "illustrator": "Illus. Washington Allston",
   "year": "2026",
@@ -6424,6 +6534,16 @@
   "year": "2023",
   "caption": null
  },
+ "Philistine Raiders (1st Print - L)|L1P|L37-1P-Philistine-Raiders": {
+  "illustrator": "Illus. Artist Unknown",
+  "year": null,
+  "caption": null
+ },
+ "Philistine Raiders [L]|L|L37-Philistine-Raiders": {
+  "illustrator": "Illus. Artist Unknown",
+  "year": "2023",
+  "caption": null
+ },
  "Philosophy (Roots)|RR|032-Philosophy": {
   "illustrator": "Illus. Artist Unknown",
   "year": "2023",
@@ -6587,6 +6707,16 @@
  "Pride Laid Low|T2C|037-Pride-Laid-Low-R": {
   "illustrator": "Illus. Gustave Courbet",
   "year": "2025",
+  "caption": null
+ },
+ "Priestly Breastplate ( C)|2E|Priestly_Breastplate_(CU)": {
+  "illustrator": "Illus. Doug Gray",
+  "year": null,
+  "caption": null
+ },
+ "Priestly Breastplate (Pi)|Pri|Priestly_Breastplate_(Pi)": {
+  "illustrator": "Illus. Doug Gray",
+  "year": null,
   "caption": null
  },
  "Priests of Christ (RoJ AB)|RoJ (AB)|RoJ_AB_N46-Priests-of-Christ": {
@@ -7354,6 +7484,11 @@
   "year": null,
   "caption": null
  },
+ "Siege (Roots)|RR|169-Siege": {
+  "illustrator": "Illus. © Cahaba Productions",
+  "year": "2023",
+  "caption": null
+ },
  "Siege (Wa)|War|Siege_(Wa)": {
   "illustrator": "Illus. © Eternal Studios, Inc.",
   "year": null,
@@ -7467,6 +7602,16 @@
  "Snare (UL)|Main UL|Snare_(UL)": {
   "illustrator": "Illus. John Corbitt",
   "year": null,
+  "caption": null
+ },
+ "Soldiers at Aphek (1st Print - L)|L1P|L36-1P-Soldiers-at-Aphek": {
+  "illustrator": "Illus. Charles Le Brun",
+  "year": null,
+  "caption": null
+ },
+ "Soldiers at Aphek [L]|L|L36-Soldiers-at-Aphek": {
+  "illustrator": "Illus. Charles Le Brun",
+  "year": "2023",
   "caption": null
  },
  "Soldiers of Zobah (CoW AB)|CoW (AB)|CoW_AB_N122-Soldiers-of-Zobah": {
@@ -8424,9 +8569,19 @@
   "year": "2025",
   "caption": null
  },
+ "The Murdering Pharaoh (1st Print - K)|K1P|K42-1P-The-Murdering-Pharaoh": {
+  "illustrator": "Illus. Victor Orsel",
+  "year": null,
+  "caption": null
+ },
  "The Murdering Pharaoh (CoW AB)|CoW (AB)|CoW_AB_N114-The-Murdering-Pharaoh": {
   "illustrator": "Illus. Victor Orsel",
   "year": null,
+  "caption": null
+ },
+ "The Murdering Pharaoh [K]|K|K42-The-Murdering-Pharaoh": {
+  "illustrator": "Illus. Victor Orsel",
+  "year": "2023",
   "caption": null
  },
  "The Murdering Pharaoh|CoW|The_Murdering_Pharaoh_(CoW)": {
@@ -8574,6 +8729,16 @@
   "year": null,
   "caption": null
  },
+ "The Second Seal (Roots)|RR|124-The-Second-Seal": {
+  "illustrator": "Illus. © Jamison Services, Inc.",
+  "year": "2023",
+  "caption": null
+ },
+ "The Second Seal|War|The_Second_Seal_(Wa)": {
+  "illustrator": "Illus. © Jamison Services, Inc.",
+  "year": null,
+  "caption": null
+ },
  "The Serpent (2021 Promo)|Pmo-P2|The-Serpent-Nats": {
   "illustrator": "Illus. Artist Unknown",
   "year": null,
@@ -8701,6 +8866,16 @@
  },
  "The Woman with Child (RoJ)|RoJ|85-The-Woman-with-Child": {
   "illustrator": "Illus. José de Ibarra",
+  "year": null,
+  "caption": null
+ },
+ "The god of this World [RR2]|RR2|422-The-god-of-this-World": {
+  "illustrator": "Illus. William Blake",
+  "year": "2026",
+  "caption": null
+ },
+ "The god of this World|TEC|The_god_of_this_World": {
+  "illustrator": "Illus. William Blake",
   "year": null,
   "caption": null
  },
@@ -8896,6 +9071,16 @@
  },
  "Two Bears|RoA|Two_Bears_(RA)": {
   "illustrator": "Illus. © Pacific Press/GoodSalt.com",
+  "year": null,
+  "caption": null
+ },
+ "Unholy Writ (GoC)|GoC|LR68-Unholy-Writ": {
+  "illustrator": "Illus. Doug Gray",
+  "year": null,
+  "caption": null
+ },
+ "Unholy Writ|Ap|Unholy_Writ_(Ap)": {
+  "illustrator": "Illus. Doug Gray",
   "year": null,
   "caption": null
  },

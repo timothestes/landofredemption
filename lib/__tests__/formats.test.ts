@@ -38,8 +38,8 @@ describe('FORMATS registry', () => {
     expect(FORMATS.Limited.reserveMax).toBe(10);
     expect(FORMATS.Unlimited.pool).toBe('all');
   });
-  it('carries a ban list per category, per DBR 2.0', () => {
-    expect(FORMATS.Limited.banList.length).toBe(7);
+  it('carries a ban list per category, per DBR 2.1', () => {
+    expect(FORMATS.Limited.banList.length).toBe(6);
     // "In Unlimited play, all cards are legal" — except Daniel, both printings.
     expect(FORMATS.Unlimited.banList.map((e) => e.name)).toEqual([
       'Daniel (CoW)',
@@ -57,7 +57,6 @@ describe('FORMATS registry', () => {
       'Burial [Fundraiser]',
       'Daniel (CoW AB)',
       'Daniel (CoW)',
-      'Endless Treasures (Banned)',
       'High Places (LoC)',
       'Mourn and Weep',
       'The Foretelling Angel (PC)',
@@ -134,6 +133,7 @@ describe('isBannedInFormat', () => {
     ['Burial (GoC)', { Limited: false, Unlimited: false, Teams: true, T2: false, Paragon: false }],
     ['High Places (LoC)', { Limited: false, Unlimited: false, Teams: true, T2: false, Paragon: false }],
     ['Ephesian Widow', { Limited: false, Unlimited: false, Teams: false, T2: false, Paragon: false }],
+    ['Endless Treasures (Banned)', { Limited: false, Unlimited: false, Teams: false, T2: false, Paragon: false }],
   ] as const)('%s', (name, expected) => {
     for (const id of FORMAT_IDS) {
       expect(isBannedInFormat(cardRow(name), id), `${name} in ${id}`).toBe(expected[id]);
@@ -193,6 +193,18 @@ describe('DBR 2.0 bans that the legality flag does not cover', () => {
     expect(widow!.legality).toBe('Rotation');
     for (const id of FORMAT_IDS) {
       expect(FORMATS[id].banList.some((e) => matchesBanListEntry(widow!, e))).toBe(false);
+    }
+  });
+
+  it('leaves the Endless Treasures with the draw ability unbanned and in the Limited pool (DBR 2.1)', () => {
+    const treasures = CARDS.find((c) => c.name === 'Endless Treasures (Banned)');
+    expect(treasures).toBeDefined();
+    // The Errata List strips its "or draw 2", so DBR 2.1 dropped the ban; a
+    // catalog override clears the upstream Banned flag that kept it out of the pool.
+    expect(treasures!.legality).toBe('Rotation');
+    expect(treasures!.specialAbility).not.toMatch(/draw 2/);
+    for (const id of FORMAT_IDS) {
+      expect(FORMATS[id].banList.some((e) => matchesBanListEntry(treasures!, e))).toBe(false);
     }
   });
 
