@@ -78,10 +78,73 @@ dragging the temple left its Artifact behind (reported by a player 2026-12-15).
   cards, as character slots already did. Face-down Artifacts tuck under an
   Artifact that has nothing on it.
 
+## Enhancements placed on a card (added 2026-12-17)
+
+Territory-class Enhancements that say "Place on …" (45 titles: the Fruits of
+the Spirit, the Armor of God, Image of Jealousy, Examining the Scriptures…)
+attach the same way. Tim asked for these, and for the ones that go on an
+opponent's card, on 2026-12-17.
+
+- Drop one on the kind of card it names and it attaches, tucked behind that
+  card like a weapon. In Territory, in the battle, or on a Lost Soul in Land of
+  Bondage (Goldfish: Territory only).
+- No limit: a Hero can wear all six Armor pieces, and a weapon and an Artifact
+  besides.
+- What is checked: the kind of card (character, Lost Soul, Artifact, Fortress),
+  and the name when the card gives one (Abraham, Isaiah, Solomon's Temple).
+  Brigade, testament, alignment, "your", king, magician and the like are left
+  to the players. The table doesn't track a conversion or a gained brigade, so
+  checking them would refuse a legal play (Coming of the Spirit gives clay,
+  then a Fruit goes on).
+- On an opponent's card (Image of Jealousy, Destructive Sin, Overlooked
+  Ordinances) it moves to their side with that card. Either player can take it
+  off: by dragging it away, or the holder with the unlink button. It goes back
+  to its real owner's piles, like any card that changed sides.
+- A card taken across the table from Territory to Territory brings what is on
+  it (Nicolaitan's Teaching: "Place on that Hero: Take Hero to your territory").
+- Dragging one off its card unattaches it, as with an Artifact.
+- Other "Place on" Enhancements, the ones without Territory class, are played
+  in battle and are not attached.
+- In a Forge playtest game the server can't read a card's words, so the limit
+  and the kind of card are checked by the table alone.
+- Battle totals. An Enhancement's numbers are for the character that used it
+  (REG, Use), and a placed card that follows its card into battle was not
+  played (REG, Temporary Control). So one that came in on its card from
+  Territory adds nothing; one played during the battle adds its numbers for
+  the player who played it, even when it sits on the other side's Hero.
+
+How: `placedOnWhat`, `goesOnAsPlaced` and `attachKind` in `attachRules.ts`;
+`attach_card` moves the card to the holder's side; `gameCardIsPlaced` and
+`placedHostsFor` in `equipClass.ts` decide the drop on both canvases;
+`placedCardForTotals` in `battleMath.ts` for the totals.
+
+## A card that leaves takes what is on it (added 2026-12-18)
+
+Tim, 2026-12-18: "if a hero with a weapon is discarded, that weapon should also
+be discarded". Before this, only a capture from Territory did that; any other
+way out left the weapon or placed card lying on the table, unattached.
+
+- A card that leaves the table (discarded, banished, rescued, back to a hand,
+  deck or Reserve) or is captured to a Land of Bondage, from Territory or from
+  battle, sends what is on it to the discard pile: its weapon, the Enhancements
+  placed on it, the Artifacts it holds, and whatever is on those.
+- Each goes to its real owner's pile, so an Enhancement an opponent placed goes
+  back to them.
+- A Site stays when its Lost Soul is rescued, unattached: the soul was in it.
+- The same when the card and what is on it move as one group. The table sends
+  a dragged Hero with what is on it as one batch, so a Hero dragged to the hand
+  goes to the hand and its weapon to the discard pile. A Hero and its weapon
+  picked by hand as a pair behave the same way; the table can't tell the two
+  apart.
+- Into or out of battle, and across to the other Territory, nothing changes:
+  what is on the card comes along.
+
+How: `moveDiscardsWhatIsOnIt` and `cardsDiscardedWith` in `playField.ts`, used
+by the server's `discardWhatWasOn` (every reducer that takes a card off the
+table) and by the Goldfish reducer's helper of the same name.
+
 ## Later, not in this change
 
-- Enhancements that say "Place on…" (about 90 titles): same look, but they are
-  often played in battle and need their own rule for when they attach.
 - Fortresses that hold characters or Enhancements (29 titles): most hold
   several, so they need their own look.
 - Sites that hold an Artifact (Golgotha, Damascus, Chorazin) while they are in

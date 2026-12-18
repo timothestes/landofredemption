@@ -66,7 +66,7 @@ import { useCardEnterPlayPrompt } from '@/app/shared/hooks/useCardEnterPlayPromp
 import { CardChoicePromptContainer } from '@/app/shared/components/CardChoicePrompt';
 import { useRevealTick } from '@/app/shared/hooks/useRevealTick';
 import { attachedChain, fanOf, fanPaintOrder, GAME_CARD_LINK, groupAttached, hitTestWarrior, placeFan, restackFans } from '../utils/equipLayout';
-import { artifactHostsFor, gameCardIsArtifact, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, isOnAsArtifact } from '../utils/equipClass';
+import { artifactHostsFor, attachKindOn, gameCardIsArtifact, gameCardIsPlaced, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, placedHostsFor } from '../utils/equipClass';
 import { findCard } from '@/lib/cards/lookup';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
 import { countRedeemedSouls, deckCardFilter, getEffectiveAbilities, isDanielCard, isLostSoulCard, isHeroCard, simplifyLostSoulName, type CardAbility } from '@/lib/cards/cardAbilities';
@@ -1192,12 +1192,14 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         });
       }
 
-      // Attach: an Artifact dropped on a card that can hold it, or a weapon
-      // dropped on a warrior, in territory.
+      // Attach: an Artifact dropped on a card that can hold it, an Enhancement
+      // that says "Place on …" dropped on the kind of card it names, or a
+      // weapon dropped on a warrior, in territory.
       // Runs only for single-card drags (group drags are intentional batch moves).
       const isGroupDragForEquip = selectedIds.has(card.instanceId) && selectedIds.size > 1;
       if (!isGroupDragForEquip) {
-        if (gameCardIsArtifact(card)) {
+        const isPlaced = gameCardIsPlaced(card);
+        if (gameCardIsArtifact(card) || isPlaced) {
           const dropCenterX = e.target.x() + cardWidth / 2;
           const dropCenterY = e.target.y() + cardHeight / 2;
           if (findZoneAtPosition(dropCenterX, dropCenterY) === 'territory') {
@@ -1207,7 +1209,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
               return derived ? { ...c, posX: derived.x, posY: derived.y } : c;
             });
             const hit = hitTestWarrior(
-              dropCenterX, dropCenterY, cardWidth, cardHeight, artifactHostsFor(card, drawn), card.instanceId,
+              dropCenterX, dropCenterY, cardWidth, cardHeight,
+              isPlaced ? placedHostsFor(card, drawn) : artifactHostsFor(card, drawn), card.instanceId,
             );
             const start = card.zone === 'territory' && dragStartPosition?.instanceId === card.instanceId
               ? dragStartPosition
@@ -1415,9 +1418,10 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
           }
         }
         const host = state.zones.territory.find(c => c.instanceId === card.equippedTo);
-        if (multiSelectFollowerIds === null && targetZone === 'territory' && host && isOnAsArtifact(card, host)) {
-          // An attached Artifact set down away from its host comes off it, like
-          // the unlink button. What is attached to the Artifact stays on it.
+        if (multiSelectFollowerIds === null && targetZone === 'territory' && host && attachKindOn(card, host) !== 'weapon') {
+          // An attached Artifact or placed Enhancement set down away from its
+          // host comes off it, like the unlink button. What is attached to the
+          // Artifact stays on it.
           detachCard(card.instanceId, dropX, dropY);
         } else if (isGroupDrag) {
           // For free-form zones, preserve each card's drop position
@@ -3025,7 +3029,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             // so the HTML button aligns over the rendered Konva cards.
             const seam = virtualToScreen(derived.seamX, derived.seamY, scale, offsetX, offsetY);
             const warrior = state.zones.territory.find(c => c.instanceId === weapon.equippedTo);
-            const verb = gameCardIsArtifact(weapon) ? 'Detach' : 'Unequip';
+            const verb = warrior && attachKindOn(weapon, warrior) === 'weapon' ? 'Unequip' : 'Detach';
             return (
               <button
                 key={weapon.instanceId}

@@ -118,7 +118,7 @@ import { TouchControls } from '@/app/play/components/TouchControls';
 import { BoardBrowseSheet, type BoardBrowseEntry } from './BoardBrowseSheet';
 import { CardReaderOverlay } from './CardReaderOverlay';
 import { attachedChain, fanPaintOrder, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, placeFan, restackFans, type AttachLink } from '@/app/goldfish/utils/equipLayout';
-import { artifactHostsFor, gameCardIsArtifact, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon } from '@/app/goldfish/utils/equipClass';
+import { artifactHostsFor, attachKindOn, gameCardIsArtifact, gameCardIsPlaced, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, placedHostsFor } from '@/app/goldfish/utils/equipClass';
 import { attachesAsArtifact, isArtifactKind } from '@/spacetimedb/src/attachRules';
 import { findCard, isSite } from '@/lib/cards/lookup';
 import { isStarAbilityText } from '@/lib/cards/starCards';
@@ -144,6 +144,7 @@ import { makeReverseAction, makeBatchReverseAction, reverseIsSafe } from '../hoo
 import {
   battleSideOf,
   sideTotals,
+  placedCardForTotals,
   computeInitiative,
   parseAlignmentStats,
   siteAttachedSoulIds,
@@ -5083,6 +5084,71 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         }
       }
 
+      // Place: a Territory-class Enhancement that says "Place on …" dropped on
+      // the kind of card it names (attachRules.ts), on either side of the
+      // table: in a Territory, in the battle, or in a Land of Bondage. It
+      // attaches, and on an opponent's card it sits on their side with it.
+      // Only my own card, wherever it is now; the server checks the same.
+      if (
+        !isMultiSelectDrag &&
+        !lessonGateRef.current &&
+        (targetZone === 'territory' || targetZone === 'battle' || targetZone === 'land-of-bondage') &&
+        hit.owner !== 'shared' &&
+        (card.ownerId === 'player1' ||
+          (!!gameState.myPlayer && sourceInstance?.originalOwnerId === gameState.myPlayer.id)) &&
+        gameCardIsPlaced(card)
+      ) {
+        const dropOwner = hit.owner;
+        /** One side's cards in the zone, each at the top-left of where it shows
+         *  on this screen. An opponent's card is drawn turned around, anchored
+         *  at its bottom-right. A card attached to another is at its host's
+         *  spot, which it overlaps. */
+        const asDrawn = (owner: 'my' | 'opponent'): GameCard[] => {
+          const rows = (owner === 'my' ? myCards : opponentCards)[targetZone] ?? [];
+          const zones = owner === 'my' ? myZones : opponentZones;
+          const adapt = (c: CardInstance) =>
+            cardInstanceToGameCard(c, counters.get(c.id) ?? [], owner === 'my' ? 'player1' : 'player2', forgeResolver);
+          if (targetZone === 'land-of-bondage') {
+            const lobZone = zones[targetZone];
+            if (!lobZone) return [];
+            const lobHosts = splitLobCards(byZoneIndex(rows)).hosts;
+            const slots = calculateAutoArrangePositions(lobHosts.length, lobZone, lobCard.cardWidth, lobCard.cardHeight);
+            return lobHosts.map((c, i) => ({ ...adapt(c), posX: slots[i]?.x, posY: slots[i]?.y }));
+          }
+          const rect = targetZone === 'battle' ? battleBandRect : zones[targetZone];
+          if (!rect) return [];
+          const size =
+            targetZone === 'battle' ? { cardWidth, cardHeight } : owner === 'my' ? myTerritoryCard : oppTerritoryCard;
+          return rows.map((c) => {
+            const adapted = adapt(c);
+            if (adapted.posX === undefined || adapted.posY === undefined) return adapted;
+            const { x, y } = toScreenPos(adapted.posX, adapted.posY, rect, owner);
+            return owner === 'my'
+              ? { ...adapted, posX: x, posY: Math.min(y, rect.y + rect.height - size.cardHeight) }
+              : { ...adapted, posX: x - size.cardWidth, posY: Math.max(y, rect.y + size.cardHeight) - size.cardHeight };
+          });
+        };
+        // The battle is one band holding both players' cards.
+        const drawn = targetZone === 'battle' ? [...asDrawn('my'), ...asDrawn('opponent')] : asDrawn(dropOwner);
+        const hostSize =
+          targetZone === 'battle'
+            ? { cardWidth, cardHeight }
+            : targetZone === 'land-of-bondage'
+            ? lobCard
+            : dropOwner === 'my'
+            ? myTerritoryCard
+            : oppTerritoryCard;
+        const hitHost = hitTestWarrior(
+          center.x, center.y, hostSize.cardWidth, hostSize.cardHeight, placedHostsFor(card, drawn), card.instanceId,
+        );
+        if (hitHost) {
+          const execute = () => gameState.attachCard(cardId, BigInt(hitHost.instanceId));
+          if (!checkReserveProtection(sourceZone ?? undefined, targetZone, execute)) execute();
+          snapBack();
+          return;
+        }
+      }
+
       // Equip: if a weapon is dropped on a warrior in the local player's
       // territory OR on a warrior already in the battle band, attach instead
       // of moving. Gated to single-card drags (group drags are intentional
@@ -5341,12 +5407,19 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         const hostInstance = sourceInstance?.equippedToInstanceId
           ? findAnyCardById(String(sourceInstance.equippedToInstanceId))
           : undefined;
+        // So does a placed Enhancement, and my own one that sits on an
+        // opponent's card is still mine to take off.
+        const kindOnHost =
+          sourceInstance && hostInstance
+            ? attachKindOn(card, { cardName: hostInstance.cardName, type: hostInstance.cardType })
+            : 'weapon';
         const comesOff =
           !isMultiSelectDrag &&
-          card.ownerId === 'player1' &&
-          !!sourceInstance &&
-          !!hostInstance &&
-          attachesAsArtifact(sourceInstance, hostInstance);
+          (card.ownerId === 'player1'
+            ? kindOnHost !== 'weapon'
+            : kindOnHost === 'placed' &&
+              !!gameState.myPlayer &&
+              sourceInstance?.originalOwnerId === gameState.myPlayer.id);
         if (isGroupDrag) {
           // Followers are already at drop positions from handleCardDragMove; confirm positions
           if (followerOffsets) {
@@ -7493,8 +7566,20 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     };
 
     const battleLikes = battleCardEntries.map((e) => e.like);
-    const myTotals = mySeatStr ? sideTotals(battleLikes, mySeatStr as BattleSeat) : { str: 0, tgh: 0, hasUnknown: false };
-    const oppTotals = oppSeatStr ? sideTotals(battleLikes, oppSeatStr as BattleSeat) : { str: 0, tgh: 0, hasUnknown: false };
+    // The cards whose numbers count. An Enhancement placed on a card is not
+    // just another card on that card's side: see placedCardForTotals.
+    const entryById = new Map(battleCardEntries.map((e) => [e.row.id, e]));
+    const asGameCard = (e: BattleCardEntry) =>
+      cardInstanceToGameCard(e.row, [], e.owner === 'my' ? 'player1' : 'player2', forgeResolver);
+    const numberLikes = battleCardEntries.flatMap((e) => {
+      const host = e.row.equippedToInstanceId ? entryById.get(e.row.equippedToInstanceId) : undefined;
+      if (!host || attachKindOn(asGameCard(e), asGameCard(host)) !== 'placed') return [e.like];
+      const playedBy = (e.row.originalOwnerId || e.row.ownerId) === gameState.myPlayer?.id ? mySeatStr : oppSeatStr;
+      const counted = playedBy ? placedCardForTotals(e.like, playedBy as BattleSeat) : null;
+      return counted ? [counted] : [];
+    });
+    const myTotals = mySeatStr ? sideTotals(numberLikes, mySeatStr as BattleSeat) : { str: 0, tgh: 0, hasUnknown: false };
+    const oppTotals = oppSeatStr ? sideTotals(numberLikes, oppSeatStr as BattleSeat) : { str: 0, tgh: 0, hasUnknown: false };
 
     // No ⚔ prefixes anywhere in this chrome: Konva canvas text gets no emoji
     // fallback, so U+2694 rendered as a bare "×"-looking glyph (PR #197 UX
@@ -7511,7 +7596,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     // that state), which also keeps reconnecting players and spectators
     // oriented.
     const initiative = computeInitiative(
-      battleLikes,
+      numberLikes,
       attackerSeat as BattleSeat,
       (gameState.lastBattlePlayBySeat || '') as BattleSeat | '',
     );
@@ -7716,6 +7801,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     gameStatus,
     mpLayout,
     battleCardEntries,
+    forgeResolver,
     stakesLostSoulCount,
     normalizedFormat,
     gameState.battleState,

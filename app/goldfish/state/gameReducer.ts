@@ -22,6 +22,7 @@ import {
 } from '@/lib/cards/cardAbilities';
 import { findCard } from '@/lib/cards/lookup';
 import { isArtifactKind } from '@/spacetimedb/src/attachRules';
+import { cardsDiscardedWith, isSiteType, moveDiscardsWhatIsOnIt } from '@/spacetimedb/src/playField';
 import { isOnAsArtifact } from '../utils/equipClass';
 import { CARD_WIDTH, CARD_HEIGHT } from '../layout/zoneLayout';
 import { computeEquipOffset } from '../utils/equipLayout';
@@ -50,16 +51,38 @@ function cloneZones(zones: GameState['zones']): GameState['zones'] {
   return cloned;
 }
 
-/** A card put on top or bottom of the deck has left play: drop its own equip
- *  link and unlink anything attached to it, which stays where it is. Without
- *  this a weapon in territory keeps pointing at a warrior in the deck — hidden,
- *  then back on the warrior when it comes out. Mutates the cloned zones. */
-function unlinkLeavingCard(zones: GameState['zones'], card: GameCard): void {
-  card.equippedTo = undefined;
+/** Cards that have left the table, or been captured, take what was on them to
+ *  the discard pile: a weapon, placed Enhancements, the Artifacts a holder
+ *  held, and whatever was on those (cardsDiscardedWith, shared with the
+ *  multiplayer server). Their own links go too, so nothing keeps pointing at a
+ *  card in the deck. Mutates the cloned zones. */
+function discardWhatWasOn(zones: GameState['zones'], leaving: GameCard[]): void {
+  const leavingIds = new Set(leaving.map(c => c.instanceId));
+  for (const card of leaving) card.equippedTo = undefined;
+  const onThem = new Set(
+    cardsDiscardedWith(Object.values(zones).flat(), leavingIds, c => ({
+      id: c.instanceId,
+      hostId: c.equippedTo,
+      cardType: c.type,
+    })),
+  );
   for (const key of Object.keys(zones) as ZoneId[]) {
+    zones[key] = zones[key].filter(c => !onThem.has(c));
     for (const c of zones[key]) {
-      if (c.equippedTo === card.instanceId) c.equippedTo = undefined;
+      if (c.equippedTo && leavingIds.has(c.equippedTo)) c.equippedTo = undefined;
     }
+  }
+  for (const c of onThem) {
+    zones.discard.push({
+      ...c,
+      zone: 'discard',
+      equippedTo: undefined,
+      posX: undefined,
+      posY: undefined,
+      counters: [],
+      notes: '',
+      outlineColor: undefined,
+    });
   }
 }
 
@@ -1046,11 +1069,13 @@ function reduceGame(state: GameState, action: GameAction): GameState {
         result.card.posX = undefined;
         result.card.posY = undefined;
       }
-      // Auto-detach on exit from territory. Clear this mover's equippedTo
-      // (if any). For cards that pointed at this mover: normally just unlink,
-      // but if the destination is Land of Bondage, auto-discard them (a warrior
-      // going to LOB takes its weapons down with it).
-      if (toZone !== 'territory') {
+      // Auto-detach on exit from territory. A card that leaves the table, or
+      // goes to the Land of Bondage, takes what is on it to the discard pile.
+      // Otherwise clear this mover's equippedTo (if any) and unlink the cards
+      // that pointed at it.
+      if (moveDiscardsWhatIsOnIt(result.fromZone, toZone)) {
+        discardWhatWasOn(zones, [result.card]);
+      } else if (toZone !== 'territory') {
         if (result.card.equippedTo) {
           result.card.equippedTo = undefined;
         }
@@ -1058,24 +1083,7 @@ function reduceGame(state: GameState, action: GameAction): GameState {
           for (let i = 0; i < zones[zoneId].length; i++) {
             const other = zones[zoneId][i];
             if (other.equippedTo !== cardInstanceId) continue;
-            if (toZone === 'land-of-bondage') {
-              const leavingPlay =
-                zoneId === 'territory' || zoneId === 'land-of-bondage';
-              zones[zoneId].splice(i, 1);
-              i--;
-              zones.discard.push({
-                ...other,
-                zone: 'discard',
-                equippedTo: undefined,
-                posX: undefined,
-                posY: undefined,
-                counters: leavingPlay ? [] : other.counters,
-                notes: leavingPlay ? '' : other.notes,
-                outlineColor: leavingPlay ? undefined : other.outlineColor,
-              });
-            } else {
-              zones[zoneId][i] = { ...other, equippedTo: undefined };
-            }
+            zones[zoneId][i] = { ...other, equippedTo: undefined };
           }
         }
       }
@@ -1180,7 +1188,7 @@ function reduceGame(state: GameState, action: GameAction): GameState {
         result.card.notes = '';
         result.card.outlineColor = undefined;
       }
-      unlinkLeavingCard(zones, result.card);
+      discardWhatWasOn(zones, [result.card]);
       zones.deck.unshift(result.card);
       return { ...state, zones, history };
     }
@@ -1198,7 +1206,7 @@ function reduceGame(state: GameState, action: GameAction): GameState {
         result.card.notes = '';
         result.card.outlineColor = undefined;
       }
-      unlinkLeavingCard(zones, result.card);
+      discardWhatWasOn(zones, [result.card]);
       zones.deck.push(result.card);
       return { ...state, zones, history };
     }
@@ -1377,9 +1385,10 @@ function reduceGame(state: GameState, action: GameAction): GameState {
       if (!cardInstanceIds || !toZone) return state;
 
       const movedIds = new Set(cardInstanceIds);
-      // Pre-compute per-card final destination. Weapons whose attached warrior
-      // is also in this batch and going to LOB get redirected to discard — a
-      // warrior heading to LOB takes its weapons down with it.
+      // Pre-compute per-card final destination. A card attached to another
+      // card in this batch is redirected to discard when the batch takes that
+      // card off the table or to the LOB: a warrior takes its weapons down
+      // with it, even when both were dragged together.
       const finalZoneById = new Map<string, ZoneId>();
       for (const id of cardInstanceIds) {
         let cardObj: GameCard | undefined;
@@ -1389,13 +1398,15 @@ function reduceGame(state: GameState, action: GameAction): GameState {
         }
         if (!cardObj) continue;
         const redirected =
-          toZone === 'land-of-bondage' &&
+          moveDiscardsWhatIsOnIt(cardObj.zone, toZone) &&
           !!cardObj.equippedTo &&
-          movedIds.has(cardObj.equippedTo);
+          movedIds.has(cardObj.equippedTo) &&
+          !isSiteType(cardObj.type);
         finalZoneById.set(id, redirected ? 'discard' : toZone);
       }
 
       let anyRescue = false;
+      const tookTheirCardsToDiscard: GameCard[] = [];
       for (const instanceId of cardInstanceIds) {
         const result = findAndRemoveCard(zones, instanceId);
         if (!result) continue;
@@ -1455,44 +1466,27 @@ function reduceGame(state: GameState, action: GameAction): GameState {
         result.card.posX = finalZone === 'territory' ? pos?.posX : undefined;
         result.card.posY = finalZone === 'territory' ? pos?.posY : undefined;
         // Leaving territory — always unlink (batch grouping doesn't preserve
-        // the attach the way it used to). If destination is LOB, any weapon
-        // pointing at this mover that's NOT already in the batch auto-discards.
+        // the attach the way it used to). A mover that leaves the table or
+        // goes to the LOB takes what is on it to the discard pile: a card in
+        // the batch by finalZoneById, any other after the loop.
         if (finalZone !== 'territory') {
           if (result.card.equippedTo) {
             result.card.equippedTo = undefined;
           }
+          const discardsWhatIsOnIt = moveDiscardsWhatIsOnIt(result.fromZone, finalZone);
+          if (discardsWhatIsOnIt) tookTheirCardsToDiscard.push(result.card);
           for (const zoneId of Object.keys(zones) as ZoneId[]) {
             for (let i = 0; i < zones[zoneId].length; i++) {
               const other = zones[zoneId][i];
               if (other.equippedTo !== instanceId) continue;
-              if (movedIds.has(other.instanceId)) {
-                // Batch-member weapon — finalZoneById already routes it.
-                zones[zoneId][i] = { ...other, equippedTo: undefined };
-                continue;
-              }
-              if (finalZone === 'land-of-bondage') {
-                const leavingPlay =
-                  zoneId === 'territory' || zoneId === 'land-of-bondage';
-                zones[zoneId].splice(i, 1);
-                i--;
-                zones.discard.push({
-                  ...other,
-                  zone: 'discard',
-                  equippedTo: undefined,
-                  posX: undefined,
-                  posY: undefined,
-                  counters: leavingPlay ? [] : other.counters,
-                  notes: leavingPlay ? '' : other.notes,
-                  outlineColor: leavingPlay ? undefined : other.outlineColor,
-                });
-              } else {
-                zones[zoneId][i] = { ...other, equippedTo: undefined };
-              }
+              if (discardsWhatIsOnIt && !movedIds.has(other.instanceId)) continue;
+              zones[zoneId][i] = { ...other, equippedTo: undefined };
             }
           }
         }
         zones[finalZone].push(result.card);
       }
+      discardWhatWasOn(zones, tookTheirCardsToDiscard);
       let finalZones = zones;
       if (state.format === 'Paragon' && anyRescue) {
         finalZones = refillSoulDeck(zones);

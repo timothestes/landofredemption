@@ -7,6 +7,7 @@ import {
   siteAttachedSoulIds,
   parseMeekStats,
   parseAlignmentStats,
+  placedCardForTotals,
   type BattleCardLike,
 } from '../battleMath';
 import { CARDS } from '@/lib/cards/lookup';
@@ -160,6 +161,24 @@ describe('sideTotals', () => {
     ];
     const result = computeInitiative(cards, '1', '');
     expect(result).toEqual({ kind: 'initiative', seat: '0', reason: 'losing' });
+  });
+});
+
+describe('placedCardForTotals', () => {
+  // Image of Jealousy (1/3), seat 0's card, sitting on seat 1's Hero: the row
+  // is on seat 1's side of the band.
+  const onTheirHero = (originZone: string) =>
+    mkCard({ ownerSeat: '1', cardType: 'EE', strength: '1', toughness: '3', originZone });
+
+  it('one that came in on its card from a Territory counts for nobody', () => {
+    expect(placedCardForTotals(onTheirHero('territory'), '0')).toBeNull();
+  });
+
+  it('one played during the battle counts for the player who played it, not the card it sits on', () => {
+    const counted = placedCardForTotals(onTheirHero('hand'), '0')!;
+    const cards = [mkCard({ ownerSeat: '1', strength: '6', toughness: '6' }), counted];
+    expect(sideTotals(cards, '0')).toMatchObject({ str: 1, tgh: 3 });
+    expect(sideTotals(cards, '1')).toMatchObject({ str: 6, tgh: 6 });
   });
 });
 

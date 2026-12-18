@@ -103,14 +103,33 @@ describe('DETACH_CARD', () => {
 });
 
 describe('auto-detach', () => {
-  it('clears equippedTo on the weapon when the warrior leaves territory', () => {
-    const weapon = makeCard({ instanceId: 'w1', equippedTo: 'h1' });
-    const warrior = makeCard({ instanceId: 'h1' });
-    const next = gameReducer(makeState([weapon, warrior]), act('MOVE_CARD', {
-      cardInstanceId: 'h1', toZone: 'discard' as ZoneId,
+  // A Hero that is discarded takes its weapon and the Enhancements placed on
+  // it to the discard pile. The same when it leaves the table any other way.
+  for (const toZone of ['discard', 'banish', 'hand', 'reserve'] as ZoneId[]) {
+    it(`discards the weapon and the placed cards when the warrior goes to ${toZone}`, () => {
+      const weapon = makeCard({ instanceId: 'w1', type: 'GE', equippedTo: 'h1', notes: 'n' });
+      const placed = makeCard({ instanceId: 'p1', type: 'GE', equippedTo: 'h1' });
+      const loose = makeCard({ instanceId: 'x1', type: 'GE' });
+      const warrior = makeCard({ instanceId: 'h1' });
+      const next = gameReducer(makeState([weapon, placed, loose, warrior]), act('MOVE_CARD', {
+        cardInstanceId: 'h1', toZone,
+      }));
+      expect(next.zones.territory.map(c => c.instanceId)).toEqual(['x1']);
+      const discarded = next.zones.discard.filter(c => c.instanceId !== 'h1');
+      expect(discarded.map(c => c.instanceId)).toEqual(['w1', 'p1']);
+      expect(discarded.every(c => c.equippedTo === undefined && c.zone === 'discard' && c.notes === '')).toBe(true);
+    });
+  }
+
+  it('discards the Covenant on a Book when the temple under the Book is discarded', () => {
+    const temple = makeCard({ instanceId: 't1', type: 'Fortress' });
+    const book = makeCard({ instanceId: 'b1', type: 'Artifact', equippedTo: 't1' });
+    const covenant = makeCard({ instanceId: 'c1', type: 'Covenant', equippedTo: 'b1' });
+    const next = gameReducer(makeState([temple, book, covenant]), act('MOVE_CARD', {
+      cardInstanceId: 't1', toZone: 'discard' as ZoneId,
     }));
-    const outWeapon = next.zones.territory.find(c => c.instanceId === 'w1');
-    expect(outWeapon?.equippedTo).toBeUndefined();
+    expect(next.zones.territory).toEqual([]);
+    expect(next.zones.discard.map(c => c.instanceId).sort()).toEqual(['b1', 'c1', 't1']);
   });
 
   it('clears equippedTo on the weapon when the weapon itself leaves territory', () => {
@@ -126,12 +145,13 @@ describe('auto-detach', () => {
   // The bug: the weapon stayed linked to a hero in the deck, so it was hidden
   // and came back with the hero when the hero was searched out.
   for (const type of ['MOVE_TO_TOP_OF_DECK', 'MOVE_TO_BOTTOM_OF_DECK'] as const) {
-    it(`${type}: unlinks the weapon left in territory when its warrior goes to the deck`, () => {
+    it(`${type}: discards the weapon when its warrior goes to the deck`, () => {
       const weapon = makeCard({ instanceId: 'w1', equippedTo: 'h1' });
       const warrior = makeCard({ instanceId: 'h1' });
       const next = gameReducer(makeState([weapon, warrior]), act(type, { cardInstanceId: 'h1' }));
       expect(next.zones.deck.find(c => c.instanceId === 'h1')).toBeTruthy();
-      expect(next.zones.territory.find(c => c.instanceId === 'w1')?.equippedTo).toBeUndefined();
+      expect(next.zones.territory).toEqual([]);
+      expect(next.zones.discard.find(c => c.instanceId === 'w1')?.equippedTo).toBeUndefined();
     });
 
     it(`${type}: clears the weapon's own link when it goes to the deck`, () => {
@@ -163,15 +183,39 @@ describe('auto-detach', () => {
     expect(outWeapon?.equippedTo).toBeUndefined();
   });
 
-  it('clears weapon equippedTo when warrior alone is batch-moved out of territory', () => {
+  it('discards the weapon when the warrior alone is batch-moved to the hand', () => {
     const weapon = makeCard({ instanceId: 'w1', equippedTo: 'h1' });
     const warrior = makeCard({ instanceId: 'h1' });
     const next = gameReducer(makeState([weapon, warrior]), act('MOVE_CARDS_BATCH', {
       cardInstanceIds: ['h1'],
-      toZone: 'discard' as ZoneId,
+      toZone: 'hand' as ZoneId,
     }));
-    const outWeapon = next.zones.territory.find(c => c.instanceId === 'w1');
-    expect(outWeapon?.equippedTo).toBeUndefined();
+    expect(next.zones.hand.map(c => c.instanceId)).toEqual(['h1']);
+    expect(next.zones.territory).toEqual([]);
+    expect(next.zones.discard.find(c => c.instanceId === 'w1')?.equippedTo).toBeUndefined();
+  });
+
+  // A dragged warrior and what is on it arrive as one batch.
+  it('discards the weapon when the pair is batch-moved to the hand', () => {
+    const weapon = makeCard({ instanceId: 'w1', equippedTo: 'h1' });
+    const warrior = makeCard({ instanceId: 'h1' });
+    const next = gameReducer(makeState([weapon, warrior]), act('MOVE_CARDS_BATCH', {
+      cardInstanceIds: ['h1', 'w1'],
+      toZone: 'hand' as ZoneId,
+    }));
+    expect(next.zones.hand.map(c => c.instanceId)).toEqual(['h1']);
+    expect(next.zones.discard.map(c => c.instanceId)).toEqual(['w1']);
+    expect(next.zones.discard[0].equippedTo).toBeUndefined();
+  });
+
+  it('moves two cards that are not attached to each other where they are sent', () => {
+    const weapon = makeCard({ instanceId: 'w1', equippedTo: 'other' });
+    const warrior = makeCard({ instanceId: 'h1' });
+    const next = gameReducer(makeState([weapon, warrior]), act('MOVE_CARDS_BATCH', {
+      cardInstanceIds: ['h1', 'w1'],
+      toZone: 'hand' as ZoneId,
+    }));
+    expect(next.zones.hand.map(c => c.instanceId)).toEqual(['h1', 'w1']);
   });
 
   it('clears weapon equippedTo when weapon alone is batch-moved out of territory', () => {

@@ -19,13 +19,51 @@ export function isLeavingPlayField(fromZone: string, toZone: string): boolean {
   return isOnFieldZone(fromZone) && !isOnFieldZone(toZone);
 }
 
+// True when a card's move sends what is on it to the discard pile: the card
+// leaves the table (discarded, banished, rescued, back to a hand, deck or
+// Reserve), or is captured to a Land of Bondage.
+export function moveDiscardsWhatIsOnIt(fromZone: string, toZone: string): boolean {
+  if (!isOnFieldZone(fromZone)) return false;
+  return !isOnFieldZone(toZone) || (toZone === 'land-of-bondage' && fromZone !== 'land-of-bondage');
+}
+
+// A Site is attached to the Lost Soul in it, but it is not "on" the soul: it
+// stays when the soul leaves.
+export function isSiteType(cardType: string): boolean {
+  return /site|city/i.test(cardType ?? '');
+}
+
+// The cards that go to the discard pile with `hostIds`: what is on them (a
+// weapon, placed Enhancements, the Artifacts a holder holds) and whatever is on
+// those. Never one of `hostIds` itself, which is already going somewhere, and
+// never a Site. `read` says where a card's id, host and type are, because the
+// server and the solo table name them differently.
+export function cardsDiscardedWith<Id, T>(
+  cards: readonly T[],
+  hostIds: ReadonlySet<Id>,
+  read: (card: T) => { id: Id; hostId: Id | undefined; cardType: string },
+): T[] {
+  const gone = new Set(hostIds);
+  const discarded: T[] = [];
+  for (let found = true; found; ) {
+    found = false;
+    for (const card of cards) {
+      const { id, hostId, cardType } = read(card);
+      if (hostId === undefined || gone.has(id) || !gone.has(hostId) || isSiteType(cardType)) continue;
+      gone.add(id);
+      discarded.push(card);
+      found = true;
+    }
+  }
+  return discarded;
+}
+
 // The cards whose equip link must be cleared when `leavingIds` leave play. A
 // card off the field can't carry or wear an accessory, so both directions go:
 // each leaving card's own link, and the link of every card attached to a
-// leaving card (that accessory stays where it is, just unlinked). Without this
-// a weapon left in Territory keeps pointing at a hero in the deck — the client
-// only draws a weapon beside its host, so it vanishes, then reappears when the
-// hero is searched back out.
+// leaving card. Without this a Site left in a Land of Bondage keeps pointing at
+// a soul in the deck — the client only draws an attached card beside its host,
+// so it vanishes, then reappears when the soul is searched back out.
 export function equipLinksToClear<T extends { id: bigint; equippedToInstanceId: bigint }>(
   cards: readonly T[],
   leavingIds: ReadonlySet<bigint>,

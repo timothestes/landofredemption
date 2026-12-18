@@ -183,6 +183,84 @@ export function artifactLimit(host: AttachRuleCard, artifact: AttachRuleCard): n
   return saysItGoesOn(artifact, host) ? 1 : 0;
 }
 
+// ---- Enhancements placed on a card ----
+//
+// "Place on your clay or purple Hero: …" (Faithfulness), "Place on a Lost Soul
+// or a human Evil Character" (Examining the Scriptures). The card stays on the
+// one it was placed on, tucked behind it like a weapon, and any number can be on
+// one card. The canvases offer this for Territory-class Enhancements only.
+
+export function isEnhancement(cardType: string): boolean {
+  return (cardType ?? '').split('/').some((part) => /^(ge|ee)$|enhancement/i.test(part.trim()));
+}
+
+function isLostSoul(card: Pick<AttachRuleCard, 'cardName' | 'cardType'>): boolean {
+  return /^(ls|token_ls)$|lost soul/i.test((card.cardType ?? '').trim()) || /lost soul/i.test(card.cardName ?? '');
+}
+
+const PLACED_ON = /\bplaced? (?:(?:this card|this enhancement|this|it) )?on ([^:.]+)/;
+
+/** What a card says it is placed on, in lower case: "your clay or purple hero",
+ *  "an artifact", "isaiah". Null when it isn't placed on a card. */
+export function placedOnWhat(specialAbility: string): string | null {
+  // "N.T." and "O.T." would end the phrase at their first full stop.
+  const text = normalize(specialAbility).replace(/\b([no])\.t\./g, '$1t');
+  return text.match(PLACED_ON)?.[1].trim() ?? null;
+}
+
+const PLACED_ON_TEMPLE = new RegExp(`${TEMPLE_NAME.source}(?! artifact)`);
+
+/** True when `host` is what `target` (from placedOnWhat) describes. Only the
+ *  kind of card is checked, and its name when the words give one. Brigade,
+ *  testament, alignment and "your" are left to the players: the table doesn't
+ *  track a conversion or a brigade a card has gained, so checking them would
+ *  refuse a legal play. */
+function placedTargetCovers(target: string, host: Pick<AttachRuleCard, 'cardName' | 'cardType'>): boolean {
+  const hostTitle = title(host.cardName);
+  // No "a" or "your": the card is named, as in "Place on Abraham". The whole
+  // name, so not Abraham's Servant.
+  if (!/^(a|an|any|your|that|another|opponent's) /.test(target)) {
+    const name = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${name}\\b(?!')`).test(hostTitle);
+  }
+  const temple = target.match(PLACED_ON_TEMPLE)?.[1];
+  if (temple) return /fortress/i.test(host.cardType ?? '') && hostTitle.includes(temple);
+
+  if (/\blost souls?\b/.test(target) && isLostSoul(host)) return true;
+  if (/\bartifact\b/.test(target) && isArtifactKind(host.cardType)) return true;
+  if (/\bfortress\b/.test(target) && /fortress/i.test(host.cardType ?? '')) return true;
+  // Whatever else it says describes a character: "your magician", "a Herod",
+  // "a character of opposite alignment".
+  const rest = target
+    .replace(/\b(lost souls?|artifact|(good |evil )?fortress)\b/g, '')
+    .replace(/\b(a|an|any|your|that|another|opponent's|or)\b/g, '');
+  return /[a-z]/.test(rest) && isCharacter(host.cardType);
+}
+
+/** A card as the placed rule reads it. */
+export type PlacedRuleCard = Pick<AttachRuleCard, 'cardType'> & { specialAbility: string };
+
+/** True when `card` is an Enhancement that says "Place on …" and `host` is the
+ *  kind of card it names. */
+export function goesOnAsPlaced(card: PlacedRuleCard, host: Pick<AttachRuleCard, 'cardName' | 'cardType'>): boolean {
+  if (!isEnhancement(card.cardType)) return false;
+  const target = placedOnWhat(card.specialAbility);
+  return target !== null && placedTargetCovers(target, host);
+}
+
+/** How `card` is on `host`. A host has room for one weapon (or Site), the
+ *  Artifacts it holds, and any number of placed Enhancements, each counted on
+ *  its own. */
+export type AttachKind = 'artifact' | 'placed' | 'weapon';
+
+export function attachKind(
+  card: PlacedRuleCard & Pick<AttachRuleCard, 'cardName'>,
+  host: Pick<AttachRuleCard, 'cardName' | 'cardType'>,
+): AttachKind {
+  if (attachesAsArtifact(card, host)) return 'artifact';
+  return goesOnAsPlaced(card, host) ? 'placed' : 'weapon';
+}
+
 /** Where an Artifact that was `steps` deep in front of `host` sits once it comes
  *  off: about where it was drawn, down and to the right. Positions are stored as
  *  fractions of the zone and the server doesn't know the card size, so this is a

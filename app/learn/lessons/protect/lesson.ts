@@ -1520,8 +1520,9 @@ export const protectLesson: Lesson = {
       notThisCard: [{ card: sword, line: 'Discard the Charioteers, and their Sword goes with them.', preview: sword }],
     },
     {
-      // The table leaves a weapon lying in the battle when its warrior is
-      // moved to a discard pile, so the script takes it after him.
+      // The table sends a weapon to the discard pile with its warrior, so the
+      // Sword is there already and the runner skips this move (isApplied). It
+      // stays for a table that is a version behind and leaves the Sword lying.
       id: 't5-sword',
       kind: 'opponent',
       route: { branch: 't5-hero', id: 'purple' },
