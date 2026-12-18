@@ -264,6 +264,14 @@
       "note": "REL 1.1.0 special ability errata"
     },
     {
+      "name": "Antiochus IV Epiphanes",
+      "set": "RoA",
+      "fields": {
+        "identifier": "O.T. Greek King, Fought Earthly Battle"
+      },
+      "note": "REL 1.1.0 identifier errata: Antiochus IV Epiphanes (FF) Syrian removed; no FF printing exists, RoA is the only one printed Syrian, and ORDIR 8.0 lists him as (RA, T2C) under Greeks, not Syrians"
+    },
+    {
       "name": "Antipas, the Witness",
       "set": "EoT",
       "fields": {
@@ -2889,6 +2897,14 @@
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
     },
     {
+      "name": "Shobach",
+      "set": "Pmo-P1",
+      "fields": {
+        "identifier": "Syrian Commander, Fought Earthly Battle"
+      },
+      "note": "REL 1.1.0 identifier errata: Shobach (P) King removed"
+    },
+    {
       "name": "Siege (Ki)",
       "set": "Ki",
       "fields": {
@@ -3376,9 +3392,10 @@
       "name": "The False Prophet [EoT]",
       "set": "EoT",
       "fields": {
-        "artist": "Luca Signorelli"
+        "artist": "Luca Signorelli",
+        "identifier": "Heretic, Magician, False Prophet"
       },
-      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30; REL 1.1.0 identifier errata: The False Prophet (EC, RJ, ET) Prophet -> False Prophet"
     },
     {
       "name": "The Fifth Trumpet [EoT]",

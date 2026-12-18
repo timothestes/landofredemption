@@ -7,7 +7,7 @@
 import type { CardData } from '@/lib/cards/lookup';
 import type { ScanDetection } from './schema';
 import { getScanIndex, type ScanIdentity } from './stemIndex';
-import { printedAbility } from './printedAbility';
+import { printedAbility } from '@/lib/cards/printedAbility';
 import { cueFor as tableCueFor, creditAgrees, normalizeCaption, normalizeCredit, type PrintingCue } from './cues';
 import {
   brigadeAgrees, cardKey, cornerCode, editionLetter, isAB, isLegacyRare, isPromo, isUrPlus,

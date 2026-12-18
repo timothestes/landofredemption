@@ -41,6 +41,18 @@
  */
 
 import { CARDS, findCard, type CardData } from './lookup';
+import { printedAbility } from './printedAbility';
+
+/**
+ * The texts a printing is matched on: its catalog text and, when errata
+ * replaced that, its printed text — so errata applied to one print run never
+ * splits it from a reprint that still matches what was printed.
+ */
+function abilityTexts(card: CardData): string[] {
+  const catalog = normalizeText(card.specialAbility);
+  const printed = normalizeText(printedAbility(card));
+  return printed === catalog ? [catalog] : [catalog, printed];
+}
 
 const TRAILING_GROUP = /\s*(\([^()]*\)|\[[^\[\]]*\])\s*$/;
 const TRAILING_NICKNAME = /\s*"[^"]*"\s*$/;
@@ -157,11 +169,12 @@ function buildIndex(): IdentityIndex {
     // printings together despite their differing verses.
     const byAbility = new Map<string, string[]>();
     for (const card of cards) {
-      const ability = normalizeText(card.specialAbility);
-      if (!ability) continue;
-      const names = byAbility.get(ability);
-      if (names) names.push(card.name);
-      else byAbility.set(ability, [card.name]);
+      for (const ability of abilityTexts(card)) {
+        if (!ability) continue;
+        const names = byAbility.get(ability);
+        if (names) names.push(card.name);
+        else byAbility.set(ability, [card.name]);
+      }
     }
     for (const names of byAbility.values()) {
       for (let i = 1; i < names.length; i += 1) union(names[0], names[i]);
@@ -180,12 +193,9 @@ function buildIndex(): IdentityIndex {
     for (const bucket of byReference.values()) {
       for (let i = 0; i < bucket.length; i += 1) {
         for (let j = i + 1; j < bucket.length; j += 1) {
-          const a = normalizeText(bucket[i].specialAbility);
-          const b = normalizeText(bucket[j].specialAbility);
-          const bothVanilla = !a && !b;
-          if (bothVanilla || tokenOverlap(a, b) >= ERRATA_SIMILARITY) {
-            union(bucket[i].name, bucket[j].name);
-          }
+          const alike = abilityTexts(bucket[i]).some(a => abilityTexts(bucket[j]).some(b =>
+            (!a && !b) || tokenOverlap(a, b) >= ERRATA_SIMILARITY));
+          if (alike) union(bucket[i].name, bucket[j].name);
         }
       }
     }

@@ -3,7 +3,7 @@ import { osa, type MatchResult } from './match';
 import type { Box, DeckGroup, DeckOutput, DeckRead } from './deckSchema';
 import type { ScanDetection } from './schema';
 import { getScanIndex, type ScanIdentity } from './stemIndex';
-import { printedAbility } from './printedAbility';
+import { printedAbility } from '@/lib/cards/printedAbility';
 import { cardKey, isAB, normalizeTitle } from './vocab';
 
 export type DeckRowKind = 'matched' | 'which' | 'read_as' | 'not_found' | 'unread' | 'lost_soul';

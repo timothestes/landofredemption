@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { CARDS } from '@/lib/cards/lookup';
-import { matchDetection } from '../match';
-import type { ScanDetection } from '../schema';
+import { matchDetection } from '@/lib/scan/match';
+import type { ScanDetection } from '@/lib/scan/schema';
 import { printedAbility } from '../printedAbility';
+import { cardIdentityKey } from '../cardIdentity';
 import printed from '../printedAbilities.json';
 
 const det = (p: Partial<ScanDetection>): ScanDetection => ({ title: null, reference: null, nickname: null, abilityStart: null, abilityEnd: null, type: 'unknown', brigade: null, strength: null, toughness: null, identifier: null, printNumber: null, rarityCode: null, promoText: null, illustrator: null, copyrightYear: null, grid: { row: 1, col: 1 }, orientation: 'upright', confidence: 'high', ...p });
@@ -34,5 +35,12 @@ describe('printedAbility', () => {
     expect(banned.specialAbility).toBe(errata.specialAbility);
     expect(matchDetection(det({ title: 'Endless Treasures', abilityEnd: 'from discard pile or draw 2.' }), {}).chosen?.set).toBe('PoC [Ban]');
     expect(matchDetection(det({ title: 'Endless Treasures', abilityEnd: 'an evil weapon from discard pile.' }), {}).chosen?.set).toBe('PoC');
+  });
+
+  it('keeps a printing with errata grouped with its reprints, by either text', () => {
+    // Errata on the Limited print only: the printed text still matches the Unlimited reprint.
+    expect(cardIdentityKey(card('Compassion of Jeremiah (L)', 'Main'))).toBe(cardIdentityKey(card('Compassion of Jeremiah (UL)', 'Main UL')));
+    // Errata made the K 1st print read like the 2nd print.
+    expect(cardIdentityKey(card('Hannah (1st Print - K)', 'K1P'))).toBe(cardIdentityKey(card('Hannah [K]', 'K')));
   });
 });

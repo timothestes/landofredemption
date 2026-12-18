@@ -12,7 +12,7 @@ import abMap from '@/lib/cards/generated/abMap.json';
 import {
   cardKey, isLostSoul, nicknameOf, normalizeAbility, normalizeTitle, refsOf, SPELLING_VARIANT_STEMS,
 } from './vocab';
-import { printedAbility } from './printedAbility';
+import { printedAbility } from '@/lib/cards/printedAbility';
 
 export interface ScanIdentity {
   key: string;
