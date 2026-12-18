@@ -137,7 +137,7 @@ describe('band-and-negate lesson: the whole script', () => {
           });
           expect(namesIn(model, 'hand', LEARNER).slice(-3)).toEqual(['Strength', 'Tall Egyptian', 'Eli']);
           // Both territories are in rows: Heroes on top, the blockers under them.
-          expect(namesIn(model, 'territory', LEARNER)).toEqual(['Samson', 'Deborah the Judge', 'Egyptian Charioteers', 'Egyptian Archer']);
+          expect(namesIn(model, 'territory', LEARNER)).toEqual(['Samson', 'Deborah the Judge', 'Egyptian Archer', 'Egyptian Charioteers']);
           expect(namesIn(model, 'territory', OPPONENT)).toEqual(['Joab', 'Hushai']);
           expect([...territoryRowProblems(model, LEARNER), ...territoryRowProblems(model, OPPONENT)]).toEqual([]);
         }

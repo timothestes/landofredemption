@@ -7121,17 +7121,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     const territory = ((owner === 'my' ? myCards : opponentCards)['territory'] ?? [])
       .filter((c) => dominants || !c.cardType.toLowerCase().includes('dominant'));
     if (!zone || territory.length === 0) return null;
-    const { hosts, attached } = groupAttached(territory, ROW_LINK);
+    // zoneIndex order is the order the cards came in, which the layout keeps.
+    const { hosts, attached } = groupRows(territory);
     const inputs = hosts.map((c) => ({
       id: String(c.id),
       name: c.cardName,
       type: c.cardType,
-      brigade: c.brigade,
-      alignment: c.alignment,
-      strength: c.strength,
-      toughness: c.toughness,
-      reference: c.reference,
       isFaceDown: c.isFlipped,
+      isToken: c.isToken,
       attachedBehind: attached.get(String(c.id))?.behind.length ?? 0,
       attachedInFront: attached.get(String(c.id))?.inFront.length ?? 0,
     }));
