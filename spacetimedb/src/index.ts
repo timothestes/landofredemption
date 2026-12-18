@@ -4,7 +4,7 @@ import { DisconnectTimeout, setDisconnectTimeoutReducer, ChooseFirstTimeout, set
 import { t, SenderError } from 'spacetimedb/server';
 import { ScheduleAt, Timestamp } from 'spacetimedb';
 import { makeSeed, seededShuffle, seededDiceRoll, xorshift64, generateGameCode } from './utils';
-import { isLeavingPlayField, isOnFieldZone, equipLinksToClear } from './playField';
+import { isLeavingPlayField, isOnFieldZone, equipLinksToClear, moveDiscardsWhatIsOnIt, cardsDiscardedWith } from './playField';
 import { attachKind, attachesAsArtifact, holdCount, isArtifactKind, isEnhancement, peekPosition, type AttachKind } from './attachRules';
 import { makeFreeSpotAllocator, bandRowSlots, BAND_ROW_Y } from './battlePlacement';
 import { resolveDestinationOwnerId, resolveHomeOwnerId, resolveTrueHomeOwnerId, type OwnerRouting } from './cardOwnership';
@@ -315,18 +315,58 @@ function clearCountersIfLeavingPlay(ctx: any, cardId: bigint, fromZone: string, 
 }
 
 // ---------------------------------------------------------------------------
-// Helper: unlinkCardsLeavingPlay
-// For reducers that send cards straight to a deck (top, bottom, shuffle,
-// exchange): clears each leaving card's own equip link and unlinks anything
-// attached to it, in place — the same unlink move_card's cascade does. Call it
-// AFTER the movers' own row updates so a stale `...card` spread can't write a
-// link back. See equipLinksToClear.
+// Helper: discardWhatWasOn
+// For cards that have just left the table or been captured: what was on them
+// (a weapon, placed Enhancements, the Artifacts a holder held, and whatever was
+// on those) goes to the discard pile. A discard pile is always the card's true
+// owner's, so an Enhancement an opponent placed goes back to them. Then clears
+// the links that are left: each leaving card's own, and a Site's to its soul
+// (the Site stays where it is). Call it AFTER the movers' own row updates and
+// after any compaction fed a stale read, so a stale `...card` spread can't
+// write a card back. See cardsDiscardedWith and equipLinksToClear.
 // ---------------------------------------------------------------------------
-function unlinkCardsLeavingPlay(ctx: any, gameId: bigint, leavingIds: Iterable<bigint>) {
+function discardWhatWasOn(ctx: any, gameId: bigint, leavingIds: Iterable<bigint>) {
+  const leaving = new Set(leavingIds);
   const gameCards = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)];
-  for (const c of equipLinksToClear(gameCards, new Set(leavingIds))) {
+  const nextDiscardIndex = new Map<bigint, bigint>();
+  const lobOwners = new Set<bigint>();
+  const onThem = cardsDiscardedWith(gameCards, leaving, (c: any) => ({
+    id: c.id,
+    hostId: c.equippedToInstanceId === 0n ? undefined : c.equippedToInstanceId,
+    cardType: c.cardType,
+  }));
+  for (const c of onThem) {
+    const ownerId = resolveTrueHomeOwnerId(c);
+    if (!nextDiscardIndex.has(ownerId)) {
+      let maxIdx = -1n;
+      for (const d of gameCards) {
+        if (d.ownerId === ownerId && d.zone === 'discard' && d.zoneIndex > maxIdx) maxIdx = d.zoneIndex;
+      }
+      nextDiscardIndex.set(ownerId, maxIdx + 1n);
+    }
+    const zoneIndex = nextDiscardIndex.get(ownerId)!;
+    nextDiscardIndex.set(ownerId, zoneIndex + 1n);
+    if (c.zone === 'land-of-bondage') lobOwners.add(c.ownerId);
+    clearCountersIfLeavingPlay(ctx, c.id, c.zone, 'discard');
+    ctx.db.CardInstance.id.update({
+      ...c,
+      zone: 'discard',
+      zoneIndex,
+      posX: '',
+      posY: '',
+      ownerId,
+      equippedToInstanceId: 0n,
+      revealExpiresAt: undefined,
+      revealStartedAt: undefined,
+      ...leavePlayFieldOverrides(c, c.zone, 'discard'),
+    });
+  }
+  const discardedIds = new Set(onThem.map((c: any) => c.id));
+  for (const c of equipLinksToClear(gameCards, leaving)) {
+    if (discardedIds.has(c.id)) continue;
     ctx.db.CardInstance.id.update({ ...c, equippedToInstanceId: 0n });
   }
+  for (const ownerId of lobOwners) compactLobIndices(ctx, gameId, ownerId);
 }
 
 // ---------------------------------------------------------------------------
@@ -4296,7 +4336,7 @@ export const move_card = spacetimedb.reducer(
       if (fromZone === 'land-of-bondage') compactLobIndices(ctx, gameId, card.ownerId, gameCards, cardInstanceId);
       // After the compaction (it writes rows from the stale `gameCards` read):
       // a weapon on a deleted token hero would otherwise stay hidden for good.
-      unlinkCardsLeavingPlay(ctx, gameId, [cardInstanceId]);
+      discardWhatWasOn(ctx, gameId, [cardInstanceId]);
       logAction(
         ctx, gameId, player.id, 'MOVE_CARD',
         JSON.stringify({
@@ -4458,10 +4498,12 @@ export const move_card = spacetimedb.reducer(
     // Auto-unlink cascade: when the mover leaves its current zone, clear its
     // own equippedTo and cascade to any accessories pointing at it.
     //
-    // Redemption rule: a warrior going from Territory to LOB drags its weapons
-    // to Discard. All other host-leaves-zone cases (soul rescued from LOB,
-    // same-zone reposition, etc.) just unlink accessories in place.
+    // Redemption rule: a card that leaves the table, or is captured to a Land
+    // of Bondage, takes what is on it to Discard (discardWhatWasOn, below the
+    // compaction). Into or out of battle, or across to the other Territory,
+    // what is on it comes along. Anything else unlinks in place.
     const leavingZone = toZone !== fromZone || resolvedOwnerId !== card.ownerId;
+    const discardsWhatIsOnIt = leavingZone && moveDiscardsWhatIsOnIt(fromZone, toZone);
     const clearEquippedOnMover = leavingZone && card.equippedToInstanceId !== 0n;
 
     // Cards landing in a hand via an identity-revealing move (cross-player
@@ -4498,9 +4540,7 @@ export const move_card = spacetimedb.reducer(
       ...battleEntryUpdates,
     });
 
-    if (leavingZone) {
-      const sendAccessoriesToDiscard =
-        fromZone === 'territory' && toZone === 'land-of-bondage';
+    if (leavingZone && !discardsWhatIsOnIt) {
       // Host entering Battle — the attached accessory follows it into the
       // band with the attachment intact (spec §7 rule 1), instead of being
       // unlinked and stranded behind in its old zone. Mirrors writeBattleEntryMove's
@@ -4520,31 +4560,7 @@ export const move_card = spacetimedb.reducer(
         (c: any) => c.equippedToInstanceId === cardInstanceId
       );
       for (const accessory of attachedAccessories) {
-        if (sendAccessoriesToDiscard) {
-          // Warrior dragged to LOB — weapons go to Discard. A discard pile is
-          // always the card's true owner's: an Enhancement an opponent placed
-          // on this card goes back to them.
-          const discardOwnerId = resolveTrueHomeOwnerId(accessory);
-          let maxDiscardIdx = -1n;
-          for (const c of ctx.db.CardInstance.card_instance_game_id.filter(gameId)) {
-            if (c.ownerId === discardOwnerId && c.zone === 'discard' && c.zoneIndex > maxDiscardIdx) {
-              maxDiscardIdx = c.zoneIndex;
-            }
-          }
-          clearCountersIfLeavingPlay(ctx, accessory.id, accessory.zone, 'discard');
-          ctx.db.CardInstance.id.update({
-            ...accessory,
-            zone: 'discard',
-            zoneIndex: maxDiscardIdx + 1n,
-            posX: '',
-            posY: '',
-            ownerId: discardOwnerId,
-            equippedToInstanceId: 0n,
-            revealExpiresAt: undefined,
-      revealStartedAt: undefined,
-            ...leavePlayFieldOverrides(accessory, accessory.zone, 'discard'),
-          });
-        } else if (sendAccessoriesToBattle) {
+        if (sendAccessoriesToBattle) {
           const accessoryBattleUpdates: any = {};
           stampBattleEntry(ctx, gameId, accessory, accessoryBattleUpdates);
           let accMaxIdx = -1n;
@@ -4621,6 +4637,9 @@ export const move_card = spacetimedb.reducer(
       }
     }
 
+    // After the compaction: it writes rows from the stale `gameCards` read.
+    if (discardsWhatIsOnIt) discardWhatWasOn(ctx, gameId, [cardInstanceId]);
+
     // Paragon: refill the shared LoB only when a soul-origin card is rescued
     // into a land-of-redemption. Drag-back, soul-deck round-trips, and other
     // destinations leave the LoB short and do not refill.
@@ -4661,7 +4680,7 @@ function deleteTokenWithCounters(ctx: any, card: any): void {
   }
   ctx.db.CardInstance.id.delete(card.id);
   // A weapon on a deleted token hero would otherwise stay hidden for good.
-  unlinkCardsLeavingPlay(ctx, card.gameId, [card.id]);
+  discardWhatWasOn(ctx, card.gameId, [card.id]);
 }
 
 // ---------------------------------------------------------------------------
@@ -4752,9 +4771,9 @@ export const move_cards_batch = spacetimedb.reducer(
     };
 
     // Accessory cascade pre-pass: redirect accessories-whose-host-is-in-the-batch
-    // to Discard only for the warrior→LOB case (host in Territory, batch going
-    // to LOB). All other cross-zone scenarios let the accessory travel with
-    // the batch (or unlink in place, handled below).
+    // to Discard only for the capture case (host in Territory or battle, batch
+    // going to LOB). All other cross-zone scenarios let the accessory travel
+    // with the batch: cards a player picked together go where they are sent.
     //
     // We also capture each mover's original zone here so the post-pass cascade
     // can distinguish "actually left zone" from "same-zone reposition".
@@ -4767,8 +4786,8 @@ export const move_cards_batch = spacetimedb.reducer(
       originalZoneById.set(idStr, c.zone);
       originalOwnerById.set(idStr, c.ownerId);
       const redirected =
-        c.zone === 'territory' &&
         toZone === 'land-of-bondage' &&
+        moveDiscardsWhatIsOnIt(c.zone, toZone) &&
         c.equippedToInstanceId !== 0n &&
         batchIdSet.has(c.equippedToInstanceId);
       finalZoneById.set(idStr, redirected ? 'discard' : toZone);
@@ -5101,9 +5120,10 @@ export const move_cards_batch = spacetimedb.reducer(
     }
 
     // Accessory cascade post-pass: for each mover that actually changed zone,
-    // cascade to non-batch accessories pointing at it. Warriors going
-    // Territory → LOB drag their weapons to Discard; all other host-leaves-zone
-    // cases (soul rescued from LOB, etc.) just unlink in place.
+    // cascade to non-batch accessories pointing at it. A mover that left the
+    // table or was captured takes them to Discard (discardWhatWasOn, after the
+    // loop); any other host-leaves-zone case just unlinks in place.
+    const tookTheirCardsToDiscard: bigint[] = [];
     for (const idStr of ids) {
       const moverId = BigInt(idStr);
       const moverFinalZone = finalZoneById.get(idStr) ?? toZone;
@@ -5119,39 +5139,18 @@ export const move_cards_batch = spacetimedb.reducer(
         originalOwner !== undefined &&
         postMover.ownerId !== originalOwner;
       if (moverFinalZone === originalZone && !ownerChanged) continue;
-      const sendToDiscard =
-        originalZone === 'territory' && moverFinalZone === 'land-of-bondage';
+      if (moveDiscardsWhatIsOnIt(originalZone, moverFinalZone)) {
+        tookTheirCardsToDiscard.push(moverId);
+        continue;
+      }
       const nonBatchAccessories = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
         (c: any) => c.equippedToInstanceId === moverId && !batchIdSet.has(c.id)
       );
       for (const accessory of nonBatchAccessories) {
-        if (sendToDiscard) {
-          // Its true owner's discard pile, as in move_card.
-          const discardOwnerId = resolveTrueHomeOwnerId(accessory);
-          let maxDiscardIdx = -1n;
-          for (const c of ctx.db.CardInstance.card_instance_game_id.filter(gameId)) {
-            if (c.ownerId === discardOwnerId && c.zone === 'discard' && c.zoneIndex > maxDiscardIdx) {
-              maxDiscardIdx = c.zoneIndex;
-            }
-          }
-          clearCountersIfLeavingPlay(ctx, accessory.id, accessory.zone, 'discard');
-          ctx.db.CardInstance.id.update({
-            ...accessory,
-            zone: 'discard',
-            zoneIndex: maxDiscardIdx + 1n,
-            posX: '',
-            posY: '',
-            ownerId: discardOwnerId,
-            equippedToInstanceId: 0n,
-            revealExpiresAt: undefined,
-      revealStartedAt: undefined,
-            ...leavePlayFieldOverrides(accessory, accessory.zone, 'discard'),
-          });
-        } else {
-          ctx.db.CardInstance.id.update({ ...accessory, equippedToInstanceId: 0n });
-        }
+        ctx.db.CardInstance.id.update({ ...accessory, equippedToInstanceId: 0n });
       }
     }
+    discardWhatWasOn(ctx, gameId, tookTheirCardsToDiscard);
 
     // Only log if cards actually changed zones (not just repositioned within the same zone)
     if (movedCards.length > 0 || redirectedLostSouls.length > 0) {
@@ -5689,7 +5688,7 @@ function drawAndTopdeckSelfImpl(
     compactLobIndices(ctx, gameId, source.ownerId, gameCards, source.id);
   }
   // After the compaction: it writes rows from the stale `gameCards` read.
-  unlinkCardsLeavingPlay(ctx, gameId, [source.id]);
+  discardWhatWasOn(ctx, gameId, [source.id]);
 
   // Draw 1 from top of own main deck into hand, respecting HAND_LIMIT.
   const handCards = gameCards.filter((c: any) => c.ownerId === player.id && c.zone === 'hand');
@@ -5766,15 +5765,11 @@ function discardSelfAndDrawImpl(
     isFlipped: false,
     equippedToInstanceId: 0n,
   });
-  // Anything attached to the source stays where it is, just unlinked.
-  for (const c of gameCards) {
-    if (c.equippedToInstanceId === source.id) {
-      ctx.db.CardInstance.id.update({ ...c, equippedToInstanceId: 0n });
-    }
-  }
   if (fromZone === 'land-of-bondage') {
     compactLobIndices(ctx, gameId, source.ownerId, gameCards, source.id);
   }
+  // After the compaction: it writes rows from the stale `gameCards` read.
+  discardWhatWasOn(ctx, gameId, [source.id]);
 
   const result = drawCardsForPlayer(ctx, game, player, ability.count);
 
@@ -6830,12 +6825,8 @@ function moveLostSoulToLor(
     ...leavePlayFieldOverrides(card, fromZone, 'land-of-redemption'),
   });
 
-  // Defensive cascade: any accessories still pointing at this soul lose their link.
-  for (const accessory of ctx.db.CardInstance.card_instance_game_id.filter(gameId)) {
-    if (accessory.equippedToInstanceId === card.id) {
-      ctx.db.CardInstance.id.update({ ...accessory, equippedToInstanceId: 0n });
-    }
-  }
+  // An Enhancement placed on this soul is discarded; its Site stays, unlinked.
+  discardWhatWasOn(ctx, gameId, [card.id]);
 
   if (fromZone === 'land-of-bondage') {
     compactLobIndices(ctx, gameId, sourceOwnerId);
@@ -7391,7 +7382,7 @@ export const shuffle_card_into_deck = spacetimedb.reducer(
       revealStartedAt: undefined,
       ...leavePlayFieldOverrides(card, fromZone, 'deck'),
     });
-    unlinkCardsLeavingPlay(ctx, gameId, [card.id]);
+    discardWhatWasOn(ctx, gameId, [card.id]);
 
     // Now shuffle the deck owner's entire deck (same logic as shuffle_deck)
     const game = ctx.db.Game.id.find(gameId);
@@ -8609,7 +8600,7 @@ export const exchange_cards = spacetimedb.reducer(
         ...leavePlayFieldOverrides(card, fromZone, 'deck'),
       });
     }
-    unlinkCardsLeavingPlay(ctx, gameId, ids.map((s) => BigInt(s)));
+    discardWhatWasOn(ctx, gameId, ids.map((s) => BigInt(s)));
 
     // Shuffle every deck that received a card (acting player's deck always,
     // plus any opponent decks when taken cards are exchanged back).
@@ -8764,7 +8755,7 @@ export const exchange_from_deck = spacetimedb.reducer(
         compactLobIndices(ctx, gameId, fromOwner);
       }
     }
-    unlinkCardsLeavingPlay(ctx, gameId, exchangeIds.map((s) => BigInt(s)));
+    discardWhatWasOn(ctx, gameId, exchangeIds.map((s) => BigInt(s)));
 
     // Step 3: Shuffle every deck that received a card — player's deck (it lost
     // replacements) plus any opponent decks (they received taken cards back).
@@ -8848,7 +8839,7 @@ export const move_card_to_top_of_deck = spacetimedb.reducer(
       revealStartedAt: undefined,
       ...leavePlayFieldOverrides(updatedCard, fromZone, 'deck'),
     });
-    unlinkCardsLeavingPlay(ctx, gameId, [cardInstanceId]);
+    discardWhatWasOn(ctx, gameId, [cardInstanceId]);
 
     // Compact hand indices if card left hand
     if (fromZone === 'hand') {
@@ -8925,7 +8916,7 @@ export const move_card_to_bottom_of_deck = spacetimedb.reducer(
       revealStartedAt: undefined,
       ...leavePlayFieldOverrides(card, fromZone, 'deck'),
     });
-    unlinkCardsLeavingPlay(ctx, gameId, [cardInstanceId]);
+    discardWhatWasOn(ctx, gameId, [cardInstanceId]);
 
     // Compact hand indices if card left hand
     if (fromZone === 'hand') {

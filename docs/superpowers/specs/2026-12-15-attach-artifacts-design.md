@@ -118,6 +118,29 @@ How: `placedOnWhat`, `goesOnAsPlaced` and `attachKind` in `attachRules.ts`;
 `placedHostsFor` in `equipClass.ts` decide the drop on both canvases;
 `placedCardForTotals` in `battleMath.ts` for the totals.
 
+## A card that leaves takes what is on it (added 2026-12-18)
+
+Tim, 2026-12-18: "if a hero with a weapon is discarded, that weapon should also
+be discarded". Before this, only a capture from Territory did that; any other
+way out left the weapon or placed card lying on the table, unattached.
+
+- A card that leaves the table (discarded, banished, rescued, back to a hand,
+  deck or Reserve) or is captured to a Land of Bondage, from Territory or from
+  battle, sends what is on it to the discard pile: its weapon, the Enhancements
+  placed on it, the Artifacts it holds, and whatever is on those.
+- Each goes to its real owner's pile, so an Enhancement an opponent placed goes
+  back to them.
+- A Site stays when its Lost Soul is rescued, unattached: the soul was in it.
+- Cards picked together and moved together go where they are sent: a Hero and
+  its weapon selected as a pair and dragged to the hand both go to the hand.
+  Capture is the exception, as before: the weapon is discarded.
+- Into or out of battle, and across to the other Territory, nothing changes:
+  what is on the card comes along.
+
+How: `moveDiscardsWhatIsOnIt` and `cardsDiscardedWith` in `playField.ts`, used
+by the server's `discardWhatWasOn` (every reducer that takes a card off the
+table) and by the Goldfish reducer's helper of the same name.
+
 ## Later, not in this change
 
 - Fortresses that hold characters or Enhancements (29 titles): most hold
