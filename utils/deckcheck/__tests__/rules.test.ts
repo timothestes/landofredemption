@@ -278,6 +278,26 @@ describe("Helper predicates", () => {
         false
       );
     });
+
+    it("returns false when the text only says the card has no special ability", () => {
+      expect(
+        hasSpecialAbility(makeCard({ specialAbility: "Meek (has no special ability)" }))
+      ).toBe(false);
+      expect(
+        hasSpecialAbility(makeCard({ specialAbility: "(has no special ability)" }))
+      ).toBe(false);
+    });
+
+    it("returns true when an ability mentions cards with no special ability", () => {
+      expect(
+        hasSpecialAbility(
+          makeCard({
+            specialAbility:
+              "Protect your Heroes with no special ability from capture, conversion, and removal from the game.",
+          })
+        )
+      ).toBe(true);
+    });
   });
 
   describe("isMultiBrigade", () => {
@@ -1032,6 +1052,17 @@ describe("Rule: checkLostSoulAbilityLimit (t1-quantity-ls-ability)", () => {
     expect(issues).toHaveLength(1);
     expect(issues[0].rule).toBe("t1-quantity-ls-ability");
     expect(issues[0].message).toContain("you have 2");
+  });
+
+  it('passes for 7 copies of Lost Soul "Meek", whose text says it has no special ability', () => {
+    const card = makeLostSoul({
+      name: 'Lost Soul "Meek" [Revelation 3:17]',
+      specialAbility: "Meek (has no special ability)",
+      reference: "Revelation 3:17",
+      quantity: 7,
+    });
+    expect(checkLostSoulAbilityLimit([card], [], [])).toHaveLength(0);
+    expect(checkLostSoulAbilityLimit([card], [], [], 1, "t2-ls-ability")).toHaveLength(0);
   });
 
   it("fails for same-reference LS from different sets (Distressed example)", () => {
