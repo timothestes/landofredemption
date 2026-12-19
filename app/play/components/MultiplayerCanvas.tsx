@@ -8,6 +8,8 @@ import KonvaLib from 'konva';
 import { useGameState, useSpectatorGameState } from '../hooks/useGameState';
 import { useDeckShuffleTicks } from '../hooks/useDeckShuffleTicks';
 import { SOUL_DECK } from '../lib/deckShuffleSignal';
+import { isTerritoryClassEnhancement, playedTerritoryClassEnhancement } from '../lib/territoryClassPlayed';
+import { TerritoryClassPlayedBadge } from './TerritoryClassPlayedBadge';
 import { useSpacetimeDB } from 'spacetimedb/react';
 import { useSpreadHand } from '../contexts/SpreadHandContext';
 import {
@@ -140,7 +142,7 @@ import { useLostSoulCinematicSetting } from '@/app/shared/hooks/useLostSoulCinem
 import { LostSoulCinematic } from '@/app/shared/components/LostSoulCinematic';
 import { useCardEnterPlayPrompt } from '@/app/shared/hooks/useCardEnterPlayPrompt';
 import { cardInstanceToGameCard } from '../utils/cardAdapter';
-import { resolveCardImageUrl, resolveBattleRowFields, resolveForgeCardName, type ForgeResolverMap } from '../utils/forgeResolver';
+import { forgeCardIdFromImgFile, resolveCardImageUrl, resolveBattleRowFields, resolveForgeCardName, type ForgeResolverMap } from '../utils/forgeResolver';
 import type { UndoStack, Captured } from '../hooks/useUndoStack';
 import { makeReverseAction, makeBatchReverseAction, reverseIsSafe } from '../hooks/useUndoStack';
 import {
@@ -693,6 +695,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   const safeScale = Math.max(scale, 0.01);
   const fs = (virtualSize: number) => Math.max(virtualSize, MIN_TEXT_PX / safeScale);
   const fsGrowth = (virtualSize: number) => fs(virtualSize) / virtualSize;
+  // Height of the label band along the top of each Territory, in virtual px.
+  const territoryLabelBandH = Math.max(20, fs(11) + 9);
 
   // ---- Connection (for spectator-management reducer calls) ----
   const spacetimeCtx = useSpacetimeDB() as any;
@@ -2045,6 +2049,41 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       (a) => a.playerId === opponentPlayer.id && a.actionType === 'END_TURN',
     );
   }, [gameState]);
+
+  // Which Territories show "TC played": the player whose turn it is, once the
+  // move log shows them playing a territory class Enhancement this turn.
+  const {
+    game: tcGame, myPlayer: tcMyPlayer, opponentPlayer: tcOpponentPlayer, gameActions: tcActions,
+    myCards: tcMyCards, opponentCards: tcOpponentCards,
+  } = gameState;
+  const territoryClassPlayed = useMemo(() => {
+    if (!tcGame || tcGame.status !== 'playing') return { my: false, opponent: false };
+    // The log names a card by name and image only. Two printings can share a
+    // name and differ in class (A New Creation), so the set comes from the
+    // card's row in this game.
+    const setOf = new Map<string, string>();
+    for (const zones of [tcMyCards, tcOpponentCards]) {
+      for (const rows of Object.values(zones)) {
+        for (const row of rows) setOf.set(`${row.cardName}|${row.cardImgFile}`, row.cardSet);
+      }
+    }
+    const isPlayable = (name: string, img: string) => {
+      // A Forge card's name is blank in the log; its type and class come from
+      // the viewer's grant, and without one it never counts.
+      const forgeId = forgeCardIdFromImgFile(img);
+      if (forgeId) {
+        const entry = forgeResolver?.get(forgeId);
+        return !!entry && isTerritoryClassEnhancement(entry.typeDisplay, entry.cardClass);
+      }
+      const card = findCard(name, setOf.get(`${name}|${img}`), img);
+      return isTerritoryClassEnhancement(card?.type, card?.class);
+    };
+    const playedBy = (player: typeof tcMyPlayer) =>
+      !!player &&
+      player.seat === tcGame.currentTurn &&
+      playedTerritoryClassEnhancement(tcActions, player.id, isPlayable);
+    return { my: playedBy(tcMyPlayer), opponent: playedBy(tcOpponentPlayer) };
+  }, [tcGame, tcMyPlayer, tcOpponentPlayer, tcActions, tcMyCards, tcOpponentCards, forgeResolver]);
 
   // Allow ESC to dismiss the reserve protection dialog.
   useEffect(() => {
@@ -9838,7 +9877,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               const bgFill = isOpponent ? 'rgba(16, 20, 30, 0.85)' : 'rgba(30, 22, 16, 0.85)';
               const badgeW = Math.max(24, Math.round(labelFs * 2.2));
               const badgeH = labelFs + 3;
-              const bandH = Math.max(20, labelFs + 9);
+              const bandH = territoryLabelBandH;
               const fullLabelWidth = measureLabelWidth(labelText, labelFs, 1);
               // Band clamps to the zone; the label truncates before the badge does.
               const maxLabelWidth = Math.max(10, zone.width - badgeW - 22);
@@ -11201,6 +11240,24 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
           />
         );
       })()}
+
+      {/* "TC played" under each Territory's label, once the player whose turn it
+          is has played their territory class Enhancement for the turn. Not in
+          a lesson: nothing there explains it. */}
+      {!isLesson && !lessonGate && (['my', 'opponent'] as const).map((owner) => {
+        const zone = (owner === 'my' ? myZones : opponentZones)['territory'];
+        if (!zone || !territoryClassPlayed[owner]) return null;
+        const anchor = virtualToScreen(zone.x + zone.width, zone.y + territoryLabelBandH, scale, offsetX, offsetY);
+        return (
+          <TerritoryClassPlayedBadge
+            key={owner}
+            x={anchor.x}
+            y={anchor.y}
+            isTouch={isTouch}
+            opponent={owner === 'opponent'}
+          />
+        );
+      })}
 
       {/* ================================================================
           Detach ("unlink") icons at each weapon/warrior seam.
