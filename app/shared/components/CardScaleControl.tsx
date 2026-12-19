@@ -472,7 +472,7 @@ export function CardScaleControl({
                 onClick={onToggleAutoOrganize}
                 data-testid="toggle-auto-organize"
                 aria-pressed={!!isAutoOrganizeOn}
-                title="Keep your Territory organized by itself as cards come and go. Enhancements and Dominants stay where you put them."
+                title="Keep your Territory organized by itself as cards come and go. An Enhancement or Dominant played on a card stays on it."
                 style={{
                   display: 'flex',
                   alignItems: 'center',

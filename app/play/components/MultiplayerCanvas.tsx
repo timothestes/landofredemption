@@ -19,7 +19,7 @@ import { arrangeTerritory } from '@/app/shared/layout/territoryArrange';
 import { OrganizeTerritoryButton } from '@/app/shared/components/OrganizeTerritoryButton';
 import { useBlockOpponentOrganizeSetting } from '@/app/shared/hooks/useBlockOpponentOrganizeSetting';
 import { useAutoOrganizeSetting } from '@/app/shared/hooks/useAutoOrganizeSetting';
-import { makeAutoOrganizer, staysWherePut } from '@/app/play/utils/autoOrganize';
+import { arrangeAround, makeAutoOrganizer } from '@/app/play/utils/autoOrganize';
 import { calculateHandPositions, HAND_TOOLBAR_RESERVE } from '../layout/multiplayerHandLayout';
 import { calculateAutoArrangePositions } from '../layout/multiplayerAutoArrange';
 import { territoryCardFitScale } from '../layout/territoryCardFit';
@@ -7195,7 +7195,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // fitTerritoryCard shrinks it the same way it shrinks any spread placed
   // before the band opened. A lesson has no button: it asks for the same layout
   // through getTerritoryLayout, without the Dominants.
-  const layOutTerritory = useCallback((owner: 'my' | 'opponent', dominants: boolean, passing = true): TerritoryLayout | null => {
+  // Auto Organize asks with `keepOnCards`: an Enhancement or Dominant lying on
+  // another card stays on it (arrangeAround).
+  const layOutTerritory = useCallback((owner: 'my' | 'opponent', dominants: boolean, keepOnCards = false): TerritoryLayout | null => {
     const squeezed = (owner === 'my' ? myZones : opponentZones)['territory'];
     const zone = squeezed && idleTerritoryHeights
       ? { ...squeezed, height: idleTerritoryHeights[owner] }
@@ -7205,19 +7207,21 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     if (!zone || territory.length === 0) return null;
     // zoneIndex order is the order the cards came in, which the layout keeps.
     const { hosts, attached } = groupRows(territory);
-    // Auto Organize (`passing` false) lays out around loose Enhancements and
-    // Dominants, which stay where they were put.
-    const staying = passing ? [] : hosts.filter((c) => staysWherePut({ type: c.cardType, isFaceDown: c.isFlipped }));
-    const inputs = hosts.filter((c) => !staying.includes(c)).map((c) => ({
-      id: String(c.id),
-      name: c.cardName,
-      type: c.cardType,
-      isFaceDown: c.isFlipped,
-      isToken: c.isToken,
-      attachedBehind: attached.get(String(c.id))?.behind.length ?? 0,
-      attachedInFront: attached.get(String(c.id))?.inFront.length ?? 0,
-    }));
-    const { orderedIds, positions } = arrangeTerritory(inputs, zone, cardWidth, cardHeight);
+    const inputs = hosts.map((c) => {
+      const lies = c.posX && c.posY ? toScreenPos(parseFloat(c.posX), parseFloat(c.posY), zone, 'my') : null;
+      return {
+        id: String(c.id),
+        name: c.cardName,
+        type: c.cardType,
+        isFaceDown: c.isFlipped,
+        isToken: c.isToken,
+        attachedBehind: attached.get(String(c.id))?.behind.length ?? 0,
+        attachedInFront: attached.get(String(c.id))?.inFront.length ?? 0,
+        x: lies ? lies.x : null,
+        y: lies ? lies.y : null,
+      };
+    });
+    const { orderedIds, positions } = (keepOnCards ? arrangeAround : arrangeTerritory)(inputs, zone, cardWidth, cardHeight);
     const dbPositions: Record<string, { posX: string; posY: string }> = {};
     for (const id of orderedIds) {
       // Positions are stored in the owner's frame, so theirs is laid out and
@@ -7225,16 +7229,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       const db = toDbPos(positions[id].x, positions[id].y, zone, 'my', { cardWidth, cardHeight });
       dbPositions[id] = { posX: String(db.x), posY: String(db.y) };
     }
-    // The cards that stay keep their places and are painted last, in the order
-    // they came: an Enhancement played on a character must not end up under it
-    // when the cards around it are laid out again.
-    const stayingIds: string[] = [];
-    for (const c of staying) {
-      if (!c.posX || !c.posY) continue;
-      stayingIds.push(String(c.id));
-      dbPositions[String(c.id)] = { posX: c.posX, posY: c.posY };
-    }
-    return { orderedIds: [...orderedIds, ...stayingIds], positions: dbPositions };
+    return { orderedIds, positions: dbPositions };
   }, [myZones, opponentZones, myCards, opponentCards, idleTerritoryHeights, cardWidth, cardHeight]);
   layOutTerritoryRef.current = layOutTerritory;
   const handleOrganizeTerritory = useCallback((owner: 'my' | 'opponent') => {
@@ -7250,8 +7245,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   // My Territory keeps itself in Organize order: once the table has been still
   // for a moment, a Territory that is not laid out as the button would lay it
   // out is sent that layout (app/play/utils/autoOrganize.ts), battle or no
-  // battle. Never under a card being dragged, and loose Enhancements and
-  // Dominants are left where they were put. It goes through
+  // battle. Never under a card being dragged, and an Enhancement or Dominant
+  // lying on another card stays on it. It goes through
   // organize_my_territory, not the batch move the button uses: nobody pressed
   // anything, so a layout worked out a moment before one of its cards left
   // Territory must not pull that card back.
@@ -7267,7 +7262,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         posY: c.posY ? parseFloat(c.posY) : null,
         zoneIndex: Number(c.zoneIndex),
       }));
-      const layout = autoOrganizer(layOutTerritory('my', true, false), places);
+      const layout = autoOrganizer(layOutTerritory('my', true, true), places);
       if (layout) organizeMyTerritory(JSON.stringify(layout.orderedIds), JSON.stringify(layout.positions));
     }, AUTO_ORGANIZE_SETTLE_MS);
     return () => clearTimeout(timer);
