@@ -20,7 +20,10 @@ export interface DueLayout {
 }
 
 /** Whether a seat's Territory lies, and is painted, as `layout` says. */
-function isLaidOut(layout: TerritoryLayout, inTerritory: Map<string, TableSnapshot['cards'][number]>): boolean {
+export function isLaidOut(
+  layout: TerritoryLayout,
+  inTerritory: Map<string, Pick<TableSnapshot['cards'][number], 'posX' | 'posY' | 'zoneIndex'>>,
+): boolean {
   let below = -Infinity;
   for (const id of layout.orderedIds) {
     const card = inTerritory.get(id);

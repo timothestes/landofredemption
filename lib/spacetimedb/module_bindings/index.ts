@@ -81,6 +81,7 @@ import MoveCardsBatchReducer from "./move_cards_batch_reducer";
 import MoveOpponentCardReducer from "./move_opponent_card_reducer";
 import OpponentKeepOneShuffleDrawReducer from "./opponent_keep_one_shuffle_draw_reducer";
 import OpponentShuffleAndDrawReducer from "./opponent_shuffle_and_draw_reducer";
+import OrganizeMyTerritoryReducer from "./organize_my_territory_reducer";
 import OrganizeOpponentTerritoryReducer from "./organize_opponent_territory_reducer";
 import PassInitiativeReducer from "./pass_initiative_reducer";
 import PregameAcknowledgeFirstReducer from "./pregame_acknowledge_first_reducer";
@@ -557,6 +558,7 @@ const reducersSchema = __reducers(
   __reducerSchema("move_opponent_card", MoveOpponentCardReducer),
   __reducerSchema("opponent_keep_one_shuffle_draw", OpponentKeepOneShuffleDrawReducer),
   __reducerSchema("opponent_shuffle_and_draw", OpponentShuffleAndDrawReducer),
+  __reducerSchema("organize_my_territory", OrganizeMyTerritoryReducer),
   __reducerSchema("organize_opponent_territory", OrganizeOpponentTerritoryReducer),
   __reducerSchema("pass_initiative", PassInitiativeReducer),
   __reducerSchema("pregame_acknowledge_first", PregameAcknowledgeFirstReducer),
