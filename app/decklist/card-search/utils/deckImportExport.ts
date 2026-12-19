@@ -1,13 +1,16 @@
 import { Card } from "../utils";
 import { Deck, DeckCard, DeckZone, ImportResult } from "../types/deck";
 import { compareCardsByType } from "@/lib/cards/defaultSort";
+import { RENAMED_CARDS } from "@/lib/cards/renamedCards";
 
 /**
- * Normalize card name for comparison by replacing various apostrophe types with standard apostrophe
+ * Normalize card name for comparison by replacing various apostrophe types with standard apostrophe,
+ * and an old spelling (as Lackey still has it) with the corrected name
  */
 function normalizeCardName(name: string): string {
   // Replace curly/smart apostrophes and other variants with standard apostrophe
-  return name.replace(/[\u2018\u2019\u201B\u2032]/g, "'");
+  const n = name.replace(/[\u2018\u2019\u201B\u2032]/g, "'");
+  return RENAMED_CARDS[n] ?? n;
 }
 
 /**

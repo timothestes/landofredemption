@@ -27,6 +27,9 @@ const { applyCardArtists } = require('./lib/applyCardArtists');
 const cardArtistsPath = path.join(__dirname, 'data/card-artists-sheet.json');
 const printingCuesPath = path.join(__dirname, '../lib/scan/generated/printingCues.json');
 
+// Names we've corrected, keyed by carddata.txt's spelling (lib/cards/renamedCards.ts).
+const RENAMED_CARDS = require('../lib/cards/renamedCards.json');
+
 const raw = fs.readFileSync(txtPath, 'utf-8');
 const lines = raw.split('\n');
 
@@ -38,8 +41,9 @@ const cards = [];
 for (const line of dataLines) {
   const cols = line.split('\t');
 
-  const name = (cols[0] || '').trim();
-  if (!name) continue;
+  const upstreamName = (cols[0] || '').trim();
+  if (!upstreamName) continue;
+  const name = RENAMED_CARDS[upstreamName] ?? upstreamName;
 
   cards.push({
     name,

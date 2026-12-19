@@ -1,5 +1,6 @@
 // Lazy-loaded with the Lost Soul sheet: it pulls the whole card catalog.
 import { CARDS } from '@/lib/cards/lookup';
+import { printedAbility } from '@/lib/cards/printedAbility';
 
 export interface LostSoulOption {
   key: string;
@@ -62,7 +63,8 @@ function everyOption(): LostSoulOption[] {
       detail: [nickname ? verse : '', setName].filter(Boolean).join(' · '),
       // Without the "Lost Soul" every name starts with: "so" or "ul" would match the whole list.
       text: ` ${[c.name.replace(/^Lost Souls?\s*/, ''), verse, c.reference, c.set, c.officialSet].join(' ').toLowerCase()}`,
-      ability: c.specialAbility.toLowerCase(),
+      // A player types what the card in hand says: the printed text, not the errata.
+      ability: printedAbility(c).toLowerCase(),
       special: /1st print|\bAB\b|alternate|promo|fundraiser|\b\d{4}\b/i.test(`${c.name} ${c.officialSet}`),
     };
   });

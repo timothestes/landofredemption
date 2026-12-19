@@ -38,9 +38,9 @@ const LOR_UPLOADS =
 
 export const DOCS = {
   reg: `${LOR_UPLOADS}/2026/11/REG_PDF_11.1.0.pdf`,
-  ordir: `${LOR_UPLOADS}/2026/11/ORDIR_PDF_7.1.0.pdf`,
-  errataList: `${LOR_UPLOADS}/2026/11/REL_PDF_1.0.0.pdf`,
-  deckBuildingRules: `${LOR_UPLOADS}/2026/08/Deck_Building_Rules_2.0.pdf`,
+  ordir: `${LOR_UPLOADS}/2026/12/ORDIR_PDF_8.0.0.pdf`,
+  errataList: `${LOR_UPLOADS}/2026/12/REL_PDF_1.1.0.pdf`,
+  deckBuildingRules: `${LOR_UPLOADS}/2026/12/Deck_Building_Rules_2.1.pdf`,
   paragonRules: `${LOR_UPLOADS}/2026/07/Redemption-Paragon-Format-Rules.pdf`,
   paragonCards: `${LOR_UPLOADS}/2025/11/Paragon-Format-Paragons-v1.pdf`,
   paragonLostSoulsColor: `${LOR_UPLOADS}/2025/11/Paragon-Format-Lost-Souls-Color-v1.pdf`,
@@ -98,8 +98,8 @@ export const RESOURCE_SECTIONS: ResourceSection[] = [
         label: "ORDIR (Dictionary)",
         description:
           "The Official Redemption Dictionary of Identifiers and References — set abbreviations, duplicate cards, and the glossary of terms.",
-        version: "v7.1.0",
-        published: "November 11, 2026",
+        version: "v8.0.0",
+        published: "December 14, 2026",
         icon: FaBookOpen,
       },
       {
@@ -107,8 +107,8 @@ export const RESOURCE_SECTIONS: ResourceSection[] = [
         label: "Errata List",
         description:
           "The Redemption Errata List — every card whose name, class, identifier, reference, or special ability has been corrected, plus how to read older wording.",
-        version: "v1.0.0",
-        published: "November 11, 2026",
+        version: "v1.1.0",
+        published: "December 14, 2026",
         icon: FaBookOpen,
       },
       {
@@ -116,8 +116,8 @@ export const RESOURCE_SECTIONS: ResourceSection[] = [
         label: "Deck Building Rules",
         description:
           "Deck construction and format-specific rules — deck size, Lost Soul counts, reserve, and card limits.",
-        version: "v2.0.0",
-        published: "August 13, 2026",
+        version: "v2.1.0",
+        published: "December 14, 2026",
         icon: TbCardsFilled,
       },
       {

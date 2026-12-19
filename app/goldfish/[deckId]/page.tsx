@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { loadPublicDeckAction } from '../../decklist/actions';
 import { findCard } from '@/lib/cards/lookup';
+import { RENAMED_CARDS } from '@/lib/cards/renamedCards';
 import { createClient } from '@/utils/supabase/server';
 import { loadForgeDeckGoldfish } from '@/app/forge/lib/playDecks';
 import GoldfishClient from './client';
@@ -53,7 +54,7 @@ export default async function GoldfishPage({
         const enriched = findCard(c.card_name, c.card_set || undefined, imgFile);
 
         return {
-          card_name: c.card_name,
+          card_name: RENAMED_CARDS[c.card_name] ?? c.card_name,
           card_set: c.card_set || '',
           card_img_file: c.card_img_file || '',
           card_type: enriched?.type || '',

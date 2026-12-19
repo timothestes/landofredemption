@@ -1,6 +1,79 @@
 {
   "overrides": [
     {
+      "name": "A Child is Born",
+      "set": "Pmo-P1",
+      "fields": {
+        "specialAbility": "Discard all demons in play. Cannot be negated."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "A New Beginning",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "If making a rescue attempt, banish this card to shuffle all cards in play, hands and set-aside areas. If no Heroes are in battle, end the battle, each player must draw 8, and end your turn. If you do, you may begin a new turn."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Abigail (1st Print - K)",
+      "set": "K1P",
+      "fields": {
+        "specialAbility": "You may take a good I Samuel Enhancement from deck."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Abigail (Wo)",
+      "set": "Wom",
+      "fields": {
+        "specialAbility": "While this card is in the Field of Battle, increase all Heroes 0/6."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Abram/Abraham",
+      "set": "Pat",
+      "fields": {
+        "identifier": "Begins as Abram.",
+        "specialAbility": "Abram: If Abram makes a successful rescue, convert him to Abraham. / Abraham: Negate Lost Souls."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Abusive Taskmaster (1st Print - K)",
+      "set": "K1P",
+      "fields": {
+        "specialAbility": "Negate a Hero. You may topdeck an evil card from Reserve."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Adino's Spear (Ki)",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "Protect Hero from evil gold."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Adino's Spear (Wa)",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Protect Hero from evil gold."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Admiral",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "Cards may target Evil Characters in Kingdoms of the World regardless of its protect ability this turn. You may release your demon from an evil Fortress in play or set-aside area and Admiral may band to that demon."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Alpha and Omega [148]",
       "set": "EoT",
       "fields": {
@@ -31,6 +104,14 @@
         "identifier": "Idol, False Religious Practice"
       },
       "note": "REL 1.0.0 identifier errata: Idol definition now includes this card"
+    },
+    {
+      "name": "Altar of Burnt Offering (1st Print - L)",
+      "set": "L1P",
+      "fields": {
+        "specialAbility": "If an opponent uses a good or evil draw ability, you may draw 1."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Altar of Burnt Offering [L]",
@@ -65,6 +146,14 @@
       "note": "Herod's Temple Artifact identifier tag"
     },
     {
+      "name": "Ambush",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "Set aside a male Hero from hand face down for 1 turn. On return, Hero gains the ability \"Site access. If Hero is blocked or the battle ends, turn Hero face up. Limit once.\""
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Andrew, First Called / Andrew, Fisher of Men (GoC)",
       "set": "GoC",
       "fields": {
@@ -72,6 +161,30 @@
         "specialAbility": "TOP: You may reveal a good Dominant from hand to negate characters (except disciples). You may convert this card to meek to negate Enhancements. BOTTOM: Meek"
       },
       "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
+    },
+    {
+      "name": "Angel at the Tomb (Pi)",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "If you have not rescued a Lost Soul with Son of God this game, shuffle Son of God from discard pile. Cannot be negated."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Angel at the Tomb (Wa)",
+      "set": "War",
+      "fields": {
+        "specialAbility": "If you have not rescued a Lost Soul with Son of God this game, shuffle Son of God from discard pile."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Angel of Deliverance (Ap)",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Site access. Negate and discard all cards placed on a Site. If Hero rescues a Lost Soul, you may release or rescue a captured Hero from a Site instead."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Angel of Might",
@@ -90,12 +203,89 @@
       "note": "REL 1.0.0 identifier errata: Prophet removed"
     },
     {
+      "name": "Angel with the Secret Name (Wa)",
+      "set": "War",
+      "fields": {
+        "identifier": "Strength and toughness are each equal to the # of silver Heroes in play.",
+        "specialAbility": ""
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Angry Mob",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Select a random player. Discard a random Hero in that player's territory or set-aside area."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Annas the Elder (GoC)",
+      "set": "GoC",
+      "fields": {
+        "specialAbility": "If blocking, you may underdeck a Lost Soul (or 2 meek Lost Souls). May band to a unique Sadducee. If opponent has used a search ability this turn, your Sadducees cannot be negated in battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Answered Prayer (Ki)",
+      "set": "Ki",
+      "fields": {
+        "strength": "",
+        "toughness": "",
+        "specialAbility": "Increase a Hero 7/0, 6/1, 5/2, 4/3, 3/4, 2/5, 1/6, or 0/7."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Answered Prayer (Wa)",
+      "set": "War",
+      "fields": {
+        "strength": "",
+        "toughness": "",
+        "specialAbility": "Increase a Hero 7/0, 6/1, 5/2, 4/3, 3/4, 2/5, 1/6, or 0/7."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Antidote (L)",
+      "set": "Main",
+      "fields": {
+        "specialAbility": "Negate poisons. Protect characters from poisons. Heal all poisoned characters."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Antidote (UL)",
+      "set": "Main UL",
+      "fields": {
+        "specialAbility": "Negate poisons. Protect characters from poisons. Heal all poisoned characters."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Antiochus IV Epiphanes",
+      "set": "RoA",
+      "fields": {
+        "identifier": "O.T. Greek King, Fought Earthly Battle"
+      },
+      "note": "REL 1.1.0 identifier errata: Antiochus IV Epiphanes (FF) Syrian removed; no FF printing exists, RoA is the only one printed Syrian, and ORDIR 8.0 lists him as (RA, T2C) under Greeks, not Syrians"
+    },
+    {
       "name": "Antipas, the Witness",
       "set": "EoT",
       "fields": {
         "artist": "Jusepe De Ribera"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Archers of Kedar",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "You may discard a Hero in a territory. If you do, discard this card after battle. May band to an evil warrior."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Ark of the Covenant (Ki)",
@@ -120,6 +310,38 @@
         "artist": "Circle of Pietro Da Cortona"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Arrest in Gethsemane",
+      "set": "Di",
+      "fields": {
+        "specialAbility": "Place in a territory for 3 turns: Protect Judas Iscariot and Sadducees from withdraw abilities. Protect Lost Souls from rescue (except by human Heroes)."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Arrogance",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "If you play an evil Enhancement by an ability on this card, you may play an evil Enhancement. You may play an evil Enhancement."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Asherah Pole",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "While a character is blocking an O.T. Hero, evil Enhancements cannot be negated. If Gideon, King Asa, King Hezekiah, or King Josiah enters battle, discard this card."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Assyria's Tribute",
+      "set": "FoOF",
+      "fields": {
+        "specialAbility": "While you are blocking with an Assyrian, negate Enhancements and Heroes. Cannot be negated by a card in battle. Limit twice per game."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Avenged Servants",
@@ -186,6 +408,15 @@
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
     },
     {
+      "name": "Banks of the Nile/Pharaoh's Court",
+      "set": "RoA",
+      "fields": {
+        "identifier": "Begins as Banks of the Nile.",
+        "specialAbility": "Banks of the Nile: If a Hero rescues a Lost Soul from here, convert this card to Pharaoh's Court. / Pharaoh's Court: While occupied, prevent withdraw abilities on opponent's good O.T. cards."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Bartholomew",
       "set": "Di",
       "fields": {
@@ -197,9 +428,26 @@
       "name": "Beast's Mark",
       "set": "EoT",
       "fields": {
-        "artist": "Willem Dermoyen"
+        "artist": "Willem Dermoyen",
+        "identifier": "Curse, Idol"
       },
-      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30; ORDIR 8.0.0: Idol definition now lists this card"
+    },
+    {
+      "name": "Besieged",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "Band abilities used by evil humans cannot be negated by good cards or Artifacts. While 3 or more evil humans are in battle, you may discard this card to discard an O.T. Fortress."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Besieging the City",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "Restrict opponent from making a rescue attempt and drawing cards (except by their opponents' special abilities) during their next turn."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Beware of Abominations",
@@ -226,12 +474,52 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Brass Serpent (L)",
+      "set": "Main",
+      "fields": {
+        "specialAbility": "Negate poisons. Protect characters from poisons. Heal all poisoned characters."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Brass Serpent (UL)",
+      "set": "Main UL",
+      "fields": {
+        "specialAbility": "Negate poisons. Protect characters from poisons. Heal all poisoned characters."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Brass Serpent",
       "set": "PoC",
       "fields": {
         "identifier": "Idol"
       },
       "note": "REL 1.0.0 identifier errata: Idol definition now includes this card"
+    },
+    {
+      "name": "Bravery of David (1st Print - K)",
+      "set": "K1P",
+      "fields": {
+        "specialAbility": "You may topdeck a good I Samuel Enhancement from deck or Reserve."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Bravery of Priscilla (Wo)",
+      "set": "Wom",
+      "fields": {
+        "specialAbility": "Interrupt the battle. Protect all Heroes not in the Field of Battle from harm this turn."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Brother's Reunion",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "Protect Hero from evil gold. Play Goshen from deck."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Burning the Weeds",
@@ -258,12 +546,93 @@
       "note": "REL 1.0.0 identifier errata: Prophet removed"
     },
     {
+      "name": "Cain (CoW AB)",
+      "set": "CoW (AB)",
+      "fields": {
+        "specialAbility": "If Cain is targeted by an opponent's special ability, that player must discard a card from hand or a card they control in battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Cain (CoW)",
+      "set": "CoW",
+      "fields": {
+        "specialAbility": "If Cain is targeted by an opponent's special ability, that player must discard a card from hand or a card they control in battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Canaan",
+      "set": "RoA",
+      "fields": {
+        "specialAbility": "Protect Canaanites in territory from convert abilities. At any time, you may discard this card and give a black Canaanite to opponent's territory to capture a Hero in that territory."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Captain of the Host (Ki)",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "Negate all special abilities (except band abilities) on Enhancements (except weapons) and other characters."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Captain of the Host (Roots)",
       "set": "RR",
       "fields": {
         "identifier": "Angel"
       },
       "note": "Not a prophet"
+    },
+    {
+      "name": "Captain of the Host (Wa)",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Negate all special abilities (except band abilities) on Enhancements and other characters."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Carcasses (PoC)",
+      "set": "PoC",
+      "fields": {
+        "specialAbility": "EE: Discard a human. Cannot be interrupted if it is a multi-brigade or dual icon card. ART: Take an animal from Reserve or banish a human from a discard pile."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Carcasses",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "While an evil warrior is in battle, discard abilities on evil Enhancements cannot be negated. May be used for two rounds."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Chamber of Angels",
+      "set": "AW",
+      "fields": {
+        "identifier": "Plays to Set-Aside, Holds any # of angels",
+        "specialAbility": "If your angel is discarded, hold it here instead: After 2 turns, topdeck that angel."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Children of Light (RoJ AB)",
+      "set": "RoJ (AB)",
+      "fields": {
+        "specialAbility": "Protect good Enhancements on this Hero from opponents. Cannot be negated by a good card."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Children of Light (RoJ)",
+      "set": "RoJ",
+      "fields": {
+        "specialAbility": "Protect good Enhancements on this Hero from opponents. Cannot be negated by a good card."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Church of Thessalonica",
@@ -274,6 +643,38 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "City of Refuge",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "If your human is banished, hold it here instead. Protect contents from other cards. If a high priest is discarded from play, release characters held here to territory."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Coming of the Spirit",
+      "set": "TEC",
+      "fields": {
+        "specialAbility": "Take The Holy Spirit from deck or discard pile. Place on your disciple: It gains clay. Cannot be negated."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Compassion of Jeremiah (L)",
+      "set": "Main",
+      "fields": {
+        "specialAbility": "Withdraw all crimson characters."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Confusion",
+      "set": "Prp",
+      "fields": {
+        "specialAbility": "You may discard a card from an opponent's deck."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Conquer, the White Rider",
       "set": "EoT",
       "fields": {
@@ -282,12 +683,44 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Counsel of Abigail (Wo)",
+      "set": "Wom",
+      "fields": {
+        "specialAbility": "You may interrupt the last Enhancement played in battle and prevent or redirect it."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Covenant of Eden",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "Protect characters from banish abilities."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Covenant of Noah",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "If played (or at any time), you may discard this card to negate an evil Enhancement."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Covenant of Prayer [EoT]",
       "set": "EoT",
       "fields": {
         "artist": "Nelly Watertor"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Cross Beams of the Cross",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "While a Hero is attacking, paralyze all demons."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Crushing Carnivores",
@@ -304,6 +737,62 @@
         "identifier": "Magician, Human, False Prophet"
       },
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
+    },
+    {
+      "name": "Dangerous Road",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "Protect evil cards on this Site from Dragon Raid."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Dangerous Way",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "Protect evil cards on this Site from Dragon Raid."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "David's Harp (1st Print - K)",
+      "set": "K1P",
+      "fields": {
+        "specialAbility": "If an opponent uses a good or evil draw ability, you may draw 1."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "David's Harp",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "If your rescuing Hero is discarded, you may topdeck it instead. Limit once per battle. Prevent Evil Spirit."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "David's Harp",
+      "set": "War",
+      "fields": {
+        "specialAbility": "If your rescuing Hero is discarded, you may topdeck it instead. Limit once per battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "David's Prayer (1st Print - K)",
+      "set": "K1P",
+      "fields": {
+        "specialAbility": "You may play a Lost Soul and an Evil Character from an opponent's deck."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "David's Tent",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "If your Hero defeats an Evil Character equipped with a weapon, take that weapon and hold it here. Each upkeep, you may convert a weapon held here to any good brigade and equip it to a Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Death, the Ashen Rider",
@@ -330,12 +819,36 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Defiant",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "Place on a demon: Negate Three Nails. Protect demon from withdraw abilities."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Defrauders",
       "set": "TPC",
       "fields": {
         "identifier": "Generic, Heretic"
       },
       "note": "REL 1.0.0 identifier errata: False Prophet removed"
+    },
+    {
+      "name": "Delilah (L)",
+      "set": "Main",
+      "fields": {
+        "specialAbility": "Withdraw Samson."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Delilah (UL)",
+      "set": "Main UL",
+      "fields": {
+        "specialAbility": "Withdraw Samson."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Depraved Minds",
@@ -346,12 +859,44 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Desolate City",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "Protect evil cards on this Site from Dragon Raid."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Destruction of Creatures",
       "set": "EoT",
       "fields": {
         "artist": "Cornelis de Vos"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Displeased Philistines",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "Restrict each opponent from searching their draw pile and drawing cards (except by their opponents' special abilities) during their next turn."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Divisions in the Church",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Withdraw all N.T. Heroes. Paralyze all N.T. Heroes this turn. Opponent may present an O.T. Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Doomed Conspirators",
+      "set": "TPC",
+      "fields": {
+        "specialAbility": "If blocking, take a Curse from deck. If a missionary is defeated, shuffle any number of Lost Souls. After battle, if no missionary was defeated, discard this Evil Character. May band to a mob."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Dragon's Power",
@@ -368,6 +913,30 @@
         "artist": "Cahaba Productions"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Egyptian Horsemen (1st Print - K)",
+      "set": "K1P",
+      "fields": {
+        "specialAbility": "You may draw 2 or take an evil Exodus card from Reserve."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Egyptian Spear (1st Print - K)",
+      "set": "K1P",
+      "fields": {
+        "specialAbility": "You may discard this card to discard a Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Eleazar's Sword",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "Protect your Heroes from evil male Philistines."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Elizabeth (GoC)",
@@ -410,12 +979,53 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Endless Treasures (Banned)",
+      "set": "PoC [Ban]",
+      "fields": {
+        "legality": "Rotation",
+        "specialAbility": "You may underdeck this card to take or activate an idol or Curse from deck or Reserve. If you do, you may take an evil weapon from discard pile."
+      },
+      "note": "REL 1.1.0 special ability errata (no draw 2); Deck Building Rules 2.1.0 takes it off the ban lists, so it is Rotation-legal"
+    },
+    {
+      "name": "Endurance of Job",
+      "set": "TPC",
+      "fields": {
+        "specialAbility": "Opponent must underdeck an evil card from hand or territory. If used by Job, opponent must underdeck X evil cards from hand and/or territory instead."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Enoch",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "Protect Enoch from discard abilities."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Every Man's Sword",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "While a player has no Lost Souls in territory, restrict all players from attacking that player."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Evil Authority",
       "set": "EoT",
       "fields": {
         "artist": "Matthias Gerung"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Evil Strength (EC)",
+      "set": "TEC",
+      "fields": {
+        "specialAbility": "Interrupt the battle and underdeck your human to underdeck a Lost Soul of matching testament."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Exiled",
@@ -426,6 +1036,14 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Faith of David",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "Protect all Heroes from evil giants and evil warriors this turn. You may play an Enhancement."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Faithful Witness [EoT]",
       "set": "EoT",
       "fields": {
@@ -434,12 +1052,36 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Falling Away",
+      "set": "Wom",
+      "fields": {
+        "specialAbility": "Take a Redeemed Soul from a Land of Redemption to your Land of Bondage."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "False Leaders (PoC)",
       "set": "PoC",
       "fields": {
         "identifier": "Generic, Priest, False Prophet"
       },
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
+    },
+    {
+      "name": "False Peace (PoC)",
+      "set": "PoC",
+      "fields": {
+        "specialAbility": "If used by a false prophet (or if played in battle), take an O.T. card (except a Dominant) from deck or Reserve. If used by a blocking false prophet, you may reserve this card."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "False Peace",
+      "set": "Prp",
+      "fields": {
+        "specialAbility": "You may take a card from deck."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "False Prophets (PoC)",
@@ -498,6 +1140,15 @@
       "note": "REL 1.0.0 identifier errata: Plague removed"
     },
     {
+      "name": "Fishing Boat",
+      "set": "Di",
+      "fields": {
+        "identifier": "Plays to Set-Aside, Holds up to 12 disciples, X = # of your Heroes held here",
+        "specialAbility": "Each upkeep, you may underdeck a Hero from here. If you do, draw X or disciples have Site access."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Fixated Fiends",
       "set": "EoT",
       "fields": {
@@ -506,12 +1157,28 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Flee from Enemies",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "While an evil warrior is in battle, negate good band abilities."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Flesh Feeders",
       "set": "EoT",
       "fields": {
         "artist": "Bruno Liljefors"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Fortify Site (Ki)",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "Place an Evil Character from hand face down on an occupied Site: During a rescue attempt at that Site, a blocking Evil Character may band to the face-down character."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Four Horsemen [EoT]",
@@ -530,6 +1197,14 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Gabriel (Wa)",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Discard an evil Enhancement from opponent's deck."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Gate Guardians",
       "set": "EoT",
       "fields": {
@@ -538,12 +1213,54 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Gentleness (EC)",
+      "set": "TEC",
+      "fields": {
+        "specialAbility": "Place on your clay or red Hero: While Hero is in battle, protect N.T. humans from discard abilities and negate play abilities."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Gifts for Esau",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "If blocking Jacob, protect Evil Characters from the strength of good cards."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Gifts of the Magi",
+      "set": "3E",
+      "fields": {
+        "specialAbility": "If an opponent draws due to a special ability on a character or Enhancement, you may draw an equal number."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Given Authority",
       "set": "EoT",
       "fields": {
         "artist": "Jean-Leon Gerome"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Go Into Captivity",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "While your evil warrior is in battle, you may discard this card to capture a Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "God's Provision",
+      "set": "Ap",
+      "fields": {
+        "strength": "",
+        "toughness": "",
+        "specialAbility": "Hero has first strike. Increase Hero's strength to match Evil Character's strength. Increase Hero's toughness to match Evil Character's toughness."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Golden Censer [EoT]",
@@ -562,6 +1279,54 @@
       "note": "Herod's Temple Artifact identifier tag"
     },
     {
+      "name": "Golgotha (Di)",
+      "set": "Di",
+      "fields": {
+        "specialAbility": "Once per turn, during battle, you may place an evil Enhancement from hand or discard pile on Golgotha: Protect N.T. characters matching a brigade on that Enhancement from withdraw abilities. At the end of each turn, return that Enhancement to its previous location."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Goliath's Spear (1st Print - L)",
+      "set": "L1P",
+      "fields": {
+        "specialAbility": "You may discard this card to discard a Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Goshen ( C)",
+      "set": "2ER",
+      "fields": {
+        "specialAbility": "Holds up to 3 Heroes. Protect contents from other cards."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Goshen (Wa)",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Holds up to 3 Heroes. Protect contents from other cards."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Goshen",
+      "set": "Pmo-P1",
+      "fields": {
+        "specialAbility": "Protect contents from other cards. If your Genesis or Exodus Hero is decreased to a toughness of 0 or less, you may hold it here instead."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Grapes of Wrath",
+      "set": "TxP",
+      "fields": {
+        "specialAbility": "Discard an evil card in battle to shuffle all characters in battle. If the active player was rescuing this battle (and does not have a Hero in battle and Redeemed Soul advantage over every player), that player may end the battle to begin a new battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Great Feast",
       "set": "EoT",
       "fields": {
@@ -576,6 +1341,14 @@
         "artist": "Herri met de Bles"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Hannah (1st Print - K)",
+      "set": "K1P",
+      "fields": {
+        "specialAbility": "You may look at opponent's hand. You may withdraw this Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Hateful Birds",
@@ -594,6 +1367,47 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Helmet of Salvation (Wa)",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Negate Confusion."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Helping Pharaoh's Daughter",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "Pharaoh's Daughter may band to Jochebed or Miriam."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Herod's Praetorium",
+      "set": "TPC",
+      "fields": {
+        "identifier": "Holds any # of captured humans",
+        "specialAbility": "While you control a Herod, negate withdraw abilities. Protect your Herods from opponents' band abilities. While a N.T. Hero is in battle, withdraw abilities used by your Herod cannot be negated."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Highway",
+      "set": "Prp",
+      "fields": {
+        "specialAbility": "You may withdraw a Hero in battle. If no Heroes remain in battle, you may bounce all other good Enhancements played on that Hero this battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Holy Grail",
+      "set": "War",
+      "fields": {
+        "specialAbility": "At any time, you may convert an evil human in a territory to a Hero. Limit once per round and twice per game."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Holy Hearts",
       "set": "EoT",
       "fields": {
@@ -605,17 +1419,27 @@
       "name": "Holy of Holies (D)",
       "set": "2E",
       "fields": {
-        "identifier": "Herod's Temple Artifact"
+        "identifier": "Herod's Temple Artifact",
+        "specialAbility": "Prevent interrupt, prevent and negate abilities on characters. Cannot be negated."
       },
-      "note": "Herod's Temple Artifact identifier tag"
+      "note": "Herod's Temple Artifact identifier tag; REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Holy of Holies (DU)",
+      "set": "2ER",
+      "fields": {
+        "specialAbility": "Prevent interrupt, prevent and negate abilities on characters. Cannot be negated."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Holy of Holies (Pi)",
       "set": "Pri",
       "fields": {
-        "identifier": "Tabernacle Artifact, Temple Artifact, Herod's Temple Artifact"
+        "identifier": "Tabernacle Artifact, Temple Artifact, Herod's Temple Artifact",
+        "specialAbility": "Prevent all interrupt, prevent and negate abilities on characters. Cannot be negated by a card in battle."
       },
-      "note": "Herod's Temple Artifact identifier tag"
+      "note": "Herod's Temple Artifact identifier tag; REL 1.1.0 special ability errata"
     },
     {
       "name": "Holy of Holies (Roots)",
@@ -626,6 +1450,62 @@
       "note": "Herod's Temple Artifact identifier tag"
     },
     {
+      "name": "Honey from a Lion (CoW AB)",
+      "set": "CoW (AB)",
+      "fields": {
+        "specialAbility": "If attacked and an animal is in discard pile, look at the top 6 cards of deck: Take an evil card. Underdeck the rest. Limit once per turn."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Honey from a Lion (CoW)",
+      "set": "CoW",
+      "fields": {
+        "specialAbility": "If attacked and an animal is in discard pile, look at the top 6 cards of deck: Take an evil card. Underdeck the rest. Limit once per turn."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Hormah",
+      "set": "FoOF",
+      "fields": {
+        "specialAbility": "If your evil human is discarded, you may underdeck this Site to underdeck its contents."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Hostile Environment",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "Protect evil cards on this Site from Dragon Raid."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Household Idols",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Prevent good band abilities. Withdraw all Heroes with a band ability."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "I am Redemption",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "Release captured Heroes you own. Cannot be negated by an evil card."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Idolatry",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Discard a Dragon Raid Site or New Jerusalem Site."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Image of the Beast [EoT]",
       "set": "EoT",
       "fields": {
@@ -634,12 +1514,37 @@
       "note": "End of Times Legacy reprint L2: released as Common on 2026-11-30; older sets record Legacy reprints as Legacy Rare (Tim, 2026-11-30)"
     },
     {
+      "name": "Interceding for Battle",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "Set aside Aaron, Moses or Hur: Prevent protect abilities on Evil Characters blocking your Heroes."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Invisible Beings",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "Set aside a silver Hero from hand face down for 1 turn. On return, Hero gains the ability, \"Negate Lost Souls. If Hero is blocked or the battle ends, turn Hero face up. Limit once.\""
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Ithamar, Son of Aaron (1st Print - L)",
       "set": "L1P",
       "fields": {
-        "identifier": "House of Ithamar, Tabernacle Priest"
+        "identifier": "House of Ithamar, Tabernacle Priest",
+        "specialAbility": "You may look at opponent's hand. You may withdraw this Hero."
       },
-      "note": "REL 1.0.0 identifier errata: Tabernacle High Priest is now Tabernacle Priest"
+      "note": "REL 1.0.0 identifier errata: Tabernacle High Priest is now Tabernacle Priest; REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Jacob's New Name",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "Set aside Jacob for 1 turn. On return, increase Jacob 3/3 and Jacob gains \"First strike.\""
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Jahaziel, Son of Zechariah (Roots)",
@@ -650,6 +1555,14 @@
       "note": "REL 1.0.0 identifier errata: Prophet removed"
     },
     {
+      "name": "Jairus' Daughter (Wo)",
+      "set": "Wom",
+      "fields": {
+        "specialAbility": "If Hero is discarded, heal her and increase her 2/2. Limit once."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "James, the Fisherman / James, Son of Thunder (GoC)",
       "set": "GoC",
       "fields": {
@@ -657,6 +1570,14 @@
         "specialAbility": "STAR: Play Fishing Boat from Reserve. TOP: While you control a meek disciple, negate neutral cards. You may convert this card to meek to band to a disciple. BOTTOM: Meek"
       },
       "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
+    },
+    {
+      "name": "Jealousy",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Discard a Dragon Raid Site or New Jerusalem Site."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Jeremiah, the Weeper [T2C AB]",
@@ -673,6 +1594,23 @@
         "specialAbility": "Paralyze Evil Characters with strength 5 or less this turn. While alone, reveal Reserve: May use green Enhancements from Reserve."
       },
       "note": "Errata"
+    },
+    {
+      "name": "Jethro's Wisdom",
+      "set": "Pat",
+      "fields": {
+        "identifier": "Toughness is equal to the combined toughness of all O.T. male human Heroes in your territory.",
+        "specialAbility": ""
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Joab (Promo)",
+      "set": "Pmo-P1",
+      "fields": {
+        "specialAbility": "May band to a I or II Samuel red Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Joanna, the Generous / Joanna, Wife of Chuza (GoC)",
@@ -745,9 +1683,10 @@
       "name": "Joshua, the Faithful (1st Print - L)",
       "set": "L1P",
       "fields": {
-        "identifier": "Judge"
+        "identifier": "Judge",
+        "specialAbility": "You may take a good Exodus Enhancement from deck."
       },
-      "note": "REL 1.0.0 identifier errata: Prophet removed"
+      "note": "REL 1.0.0 identifier errata: Prophet removed; REL 1.1.0 special ability errata"
     },
     {
       "name": "Joshua, the Faithful [L]",
@@ -758,12 +1697,37 @@
       "note": "REL 1.0.0 identifier errata: Prophet removed"
     },
     {
+      "name": "Joshua",
+      "set": "Pmo-P1",
+      "fields": {
+        "specialAbility": "If a rescue attempt or a battle challenge is successful, take a single-brigade unoccupied Site from opponent to territory."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Journey to Egypt",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "Set aside Hero for 1 turn. On return, Hero gains \"Site access. Withdraw Egyptians.\""
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Justice Seekers",
       "set": "EoT",
       "fields": {
         "artist": "Giuseppe Cesari"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Kerith Ravine",
+      "set": "Ki",
+      "fields": {
+        "identifier": "Plays to Set-Aside",
+        "specialAbility": "Holds an O.T. human Hero. Protect contents from harm. If you set-aside your O.T. human Hero, you may hold it here."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Killed by Animals",
@@ -774,6 +1738,22 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Kindness (L)",
+      "set": "Main",
+      "fields": {
+        "specialAbility": "Withdraw all crimson characters."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "King Achish (1st Print - L)",
+      "set": "L1P",
+      "fields": {
+        "specialAbility": "You may take an evil O.T. card from Reserve."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "King Ahaz (Ki)",
       "set": "Ki",
       "fields": {
@@ -782,12 +1762,69 @@
       "note": "REL 1.0.0 identifier errata: Israelite King is now King of Judah"
     },
     {
+      "name": "King Balak",
+      "set": "FoM",
+      "fields": {
+        "specialAbility": "You may take Balaam from deck (or Reserve if another Moabite is in play). While a Curse is active, negate O.T. Heroes. If Balaam blocks, protect O.T. Lost Souls from rescue this turn."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "King Jehu",
+      "set": "Ki",
+      "fields": {
+        "identifier": "Israelite King, Strength is equal to the # of Evil Characters in play.",
+        "specialAbility": "Discard King Joram, King Ahaziah (Judean King), Jezebel or Prophets of Baal."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "King Saul (Purple) (Ki)",
       "set": "Ki",
       "fields": {
         "identifier": "Israelite King"
       },
       "note": "REL 1.0.0 identifier errata: Prophet removed"
+    },
+    {
+      "name": "King's Sword ( C)",
+      "set": "2E",
+      "fields": {
+        "specialAbility": "Prevent protect abilities on characters."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Kingdoms of the World (D)",
+      "set": "2ER",
+      "fields": {
+        "specialAbility": "Holds up to 3 Evil Characters. Protect contents from other cards."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Kingdoms of the World (Pi)",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "Protect Evil Characters here from other cards."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Kingdoms of the World (Wa)",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Holds up to 3 Evil Characters. Protect contents from other cards."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Lacking Sleep",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Disease a Hero: If that Hero is blocked, the blocking player may play an Enhancement. Each upkeep, decrease Hero 1/1 unless the toughness of the Hero is 1."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Lampstand of the Sanctuary",
@@ -806,6 +1843,14 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Lay Down Your Life (Ap)",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "If your Hero is discarded by a special ability, you may discard that Hero instead to add a Hero of a matching brigade to that Hero in your territory to battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Lazarus, the Called / Lazarus of Bethany (GoC)",
       "set": "GoC",
       "fields": {
@@ -813,6 +1858,23 @@
         "specialAbility": "STAR: Resurrect a Gospel human Hero. TOP: You may convert a Bethany Hero to meek to negate evil cards. You may draw X. May band to Mary of Bethany. BOTTOM: Meek"
       },
       "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
+    },
+    {
+      "name": "Legion (Ap)",
+      "set": "Ap",
+      "fields": {
+        "identifier": "May use 4 copies per 50 cards in deck",
+        "specialAbility": "If Son of God is played, discard all copies of Legion. May band to Legion."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Leprosy",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Place on a Hero. While placed on a Hero, each upkeep, decrease the Hero 0/2. If this card decreases the Hero to have 0 or less toughness, select that Hero and place this card on another Hero in that territory instead to discard the selected Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Letters to Thessalonica",
@@ -837,6 +1899,14 @@
         "artist": "Tobias Verhaecht"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Lost Soul \"Dread\" [Exodus 15:16] [1st Print - K]",
+      "set": "K1P",
+      "fields": {
+        "specialAbility": "If put in play, you may exchange a card from hand with an evil Egyptian from deck."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Lost Soul \"Forsaken\" [Hebrews 10:25 - EoT]",
@@ -879,6 +1949,14 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Lost Soul \"Outcry\" [I Samuel 5:12] [1st Print - L]",
+      "set": "L1P",
+      "fields": {
+        "specialAbility": "If put in play, you may exchange a card from hand with an evil Philistine from deck."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Lost Soul \"Tormented\" [Revelation 9:5]",
       "set": "EoT",
       "fields": {
@@ -887,12 +1965,77 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Lost Soul II Chronicles 28:13 (Hopper)",
+      "set": "Ki",
+      "fields": {
+        "identifier": "Does not count as a Lost Soul for deck building rules.",
+        "specialAbility": "If drawn, give this Lost Soul to an opponent."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Lost Souls (Three Liner)",
+      "set": "Main UL [Ban]",
+      "fields": {
+        "specialAbility": "If rescued by a player, this Lost Soul remains in play instead, and protect this Lost Soul from rescue by other players. Limit once. While in a Land of Redemption, it counts as 2 Redeemed Souls. Cannot be negated."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Lost Souls (Two Liner)",
+      "set": "Main [Ban]",
+      "fields": {
+        "specialAbility": "If rescued by a player, this Lost Soul remains in play instead and select that player. Limit once. While in a player's Land of Redemption, this card counts as 1 Redeemed Soul for that player and 1 Redeemed Soul for the selected player. If removed from a Land of Redemption, the removing player may select the player whose Land of Redemption this card was in to void the previous selection. Cannot be negated."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Love at First Sight (LoC)",
+      "set": "LoC",
+      "fields": {
+        "specialAbility": "If used by a meek Hero, a player must shuffle their hand to draw 8. Cannot be negated."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Luke",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "You may heal a Hero or protect a Hero (except Luke) from discard abilities."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Madness",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "While opponent's Hero is in battle, you may convert this card to an orange brigade Evil Character and add it to battle. Cannot be interrupted."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Maintained Testimony",
       "set": "EoT",
       "fields": {
         "artist": "Fra Angelico"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Make Bricks! (1st Print - K)",
+      "set": "K1P",
+      "fields": {
+        "specialAbility": "You may topdeck an evil card from Reserve or underdeck a Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Manna",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "Protect your Heroes from Hunger and Without Food for the rest of the game."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Mark of the Beast (RoJ AB)",
@@ -979,6 +2122,30 @@
       "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
+      "name": "Masquerading",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "Place on a demon: Negate Three Nails. Protect demon from withdraw abilities."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Mattan, Priiest of Baal (LoC)",
+      "set": "LoC",
+      "fields": {
+        "identifier": "Priest"
+      },
+      "note": "REL 1.1.0 identifier errata: Prophet removed"
+    },
+    {
+      "name": "Mayhem",
+      "set": "TxP",
+      "fields": {
+        "specialAbility": "Each player must shuffle their hand, or 6 cards at random from hand. Each player who does must draw 6."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Meddling Mage",
       "set": "EoT",
       "fields": {
@@ -1003,6 +2170,38 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Miraculous Handkerchiefs",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Protect Heroes in territory and set-aside area from discard abilities. Protect all characters from abilities on Enhancements and the ongoing abilities of poisons and diseases."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Momentum Change",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "If an Evil Character is defeated and no Evil Characters remain in battle, bounce all other evil Enhancements played on that Evil Character this battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Moses Kills Egyptian (1st Print - K)",
+      "set": "K1P",
+      "fields": {
+        "specialAbility": "Negate a good Enhancement or bounce a Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Moshe (1st Print - L)",
+      "set": "L1P",
+      "fields": {
+        "specialAbility": "You may play a Lost Soul and an Evil Character from an opponent's deck."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Myriads of Worshipers",
       "set": "EoT",
       "fields": {
@@ -1019,6 +2218,46 @@
       "note": "Negated was mispelled"
     },
     {
+      "name": "Nabal (Pi)",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "Protect this card from convert abilities. If opposed by David or Abigail, withdraw this card."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "New Jerusalem (Promo)",
+      "set": "Pmo-P2",
+      "fields": {
+        "specialAbility": "If the last Dominant played this phase was Son of God, rescue a Lost Soul."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "New Jerusalem (Wa)",
+      "set": "War",
+      "fields": {
+        "specialAbility": "If the last Dominant played this phase was Son of God, rescue a Lost Soul."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "New Tongues",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Set aside a male Hero for 1 turn. On return, that Hero gains the ability \"Negate the Jeremiah 7:18 (\"Female Only\") Lost.\""
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Nicanor (EC)",
+      "set": "TEC",
+      "fields": {
+        "specialAbility": "While you control another deacon (or Widows' Tables), if an opponent draws because of their special ability (except another Nicanor), each player draws 1 instead. Cannot be interrupted."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Nicodemus (Di)",
       "set": "Di",
       "fields": {
@@ -1027,12 +2266,28 @@
       "note": "REL 1.0.0 identifier errata: Pharisee removed"
     },
     {
+      "name": "No Blacksmiths in Israel (1st Print - L)",
+      "set": "L1P",
+      "fields": {
+        "specialAbility": "You may topdeck an evil card from Reserve or underdeck a Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "No More Pain",
       "set": "EoT",
       "fields": {
         "artist": "Jozef Mehoffer"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Noah",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "If Noah's Sons is in play, Noah may copy Noah's Sons' special ability until end of battle and you may increase Noah's strength by the strength of Noah's Sons until end of battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "One of Seven (RoJ AB)",
@@ -1051,6 +2306,14 @@
       "note": "REL 1.0.0 identifier errata: Prophet removed"
     },
     {
+      "name": "Onesimus (PC)",
+      "set": "TPC",
+      "fields": {
+        "specialAbility": "If your Colossae Hero is captured, release it after 2 turns. While your Philemon is in the Field of Battle, protect Colossae Heroes in territory and Lost Souls from opponents."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Out of the Mouths",
       "set": "EoT",
       "fields": {
@@ -1059,12 +2322,52 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Outburst of Anger",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Bounce a Hero. Opponent may present a Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Overflowing Love",
       "set": "EoT",
       "fields": {
         "artist": "Elisabeth Vigee Le Brun"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Overtaken",
+      "set": "FoM",
+      "fields": {
+        "specialAbility": "EE: Underdeck a card with \"negated\" in the special ability. Curse: If a Hero with \"negated\" in the special ability enters battle, your evil humans cannot be negated in that battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Parmenas (EC)",
+      "set": "TEC",
+      "fields": {
+        "specialAbility": "You may discard a clay Enhancement from hand (or hold it on Widows' Tables) to negate and bounce an evil card."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Partners with Demons (EC)",
+      "set": "TEC",
+      "fields": {
+        "specialAbility": "If used by a human, it must band to a demon. If used by a demon, discard a card in your territory to negate and discard a card in opponent's territory (except Lost Soul cards)."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Patience (EC)",
+      "set": "TEC",
+      "fields": {
+        "specialAbility": "Place on your clay or green Hero: At the end of your turn, if you did not use a draw or search ability, play a Lost Soul or a Hero from a deck."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Paul (Promo)",
@@ -1083,12 +2386,183 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Paul's Books and Parchments (PC)",
+      "set": "TPC",
+      "fields": {
+        "specialAbility": "While your clay Hero is opposed, you may discard this card. If you do, your clay Hero must band to a clay Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Peace (EC)",
+      "set": "TEC",
+      "fields": {
+        "specialAbility": "Place on your clay or blue Hero: While Hero is alone, toss all Enhancements. Cannot be interrupted."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Pergamum",
+      "set": "FoOF",
+      "fields": {
+        "specialAbility": "While occupied, restrict players from putting Dragon Raid in battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Peter, Son of Jonah",
       "set": "EoT",
       "fields": {
         "artist": "El Greco"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Peter's Mother-In-law",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Protect Hero from poisons and diseases."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Philip’s Daughters [RR2]",
+      "set": "RR2",
+      "fields": {
+        "specialAbility": "Each player must select a card from hand and shuffle the rest to draw X. Regardless of protect abilities. Cannot be negated."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Philistine Raiders (1st Print - L)",
+      "set": "L1P",
+      "fields": {
+        "specialAbility": "You may draw 2 or take an evil I Samuel card from Reserve."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Piety of Mary",
+      "set": "Wom",
+      "fields": {
+        "specialAbility": "Negate idols."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Pillar of Fire (G)",
+      "set": "10A",
+      "fields": {
+        "specialAbility": "Protect Hero from black and evil gold."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Pitch and Gopher Wood (CoW AB)",
+      "set": "CoW (AB)",
+      "fields": {
+        "specialAbility": "Play Noah's Ark from deck or resurrect Noah's Ark. Protect your Noah's Ark and its contents from shuffle abilities and opponents' cards."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Pitch and Gopher Wood",
+      "set": "CoW",
+      "fields": {
+        "specialAbility": "Play Noah's Ark from deck or resurrect Noah's Ark. Protect your Noah's Ark and its contents from shuffle abilities and opponents' cards."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Place of Temptation",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "Protect evil cards on this Site from Dragon Raid."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Plague of Blood",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "Discard all Kingdoms of the World. If one or more Evil Characters are discarded with Kingdoms of the World, release them regardless of its protect abilities instead."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Poison of Dragons (Pi)",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "Place on a Hero: Each upkeep, decrease Hero 0/3. If this card decreases the Hero to have 0 or less toughness, capture the Hero to its owner instead."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Potter's Field (Ki)",
+      "set": "Ki",
+      "fields": {
+        "identifier": "Plays to Set-Aside",
+        "specialAbility": "If your Hero is discarded, hold it here instead."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Potter's Field (Wa)",
+      "set": "War",
+      "fields": {
+        "identifier": "Plays to Set-Aside",
+        "specialAbility": "If your Hero is discarded, hold it here instead."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Power of the Spirit (GoC)",
+      "set": "GoC",
+      "fields": {
+        "specialAbility": "STAR: Reveal hand: If there is no Hero, play a meek clay Hero from deck. / GE: Negate an evil or neutral card, or if used by a meek Hero, you may discard up to X evil and/or neutral cards."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Priestly Breastplate ( C)",
+      "set": "2E",
+      "fields": {
+        "specialAbility": "Prevent withdraw abilities on characters and Enhancements."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Priestly Breastplate (Pi)",
+      "set": "Pri",
+      "fields": {
+        "identifier": "May be activated on a good high priest",
+        "specialAbility": "Negate withdraw abilities on characters and Enhancements."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Primary Objective",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "If rescuing and you have 7 or more cards in hand, discard your hand and select a Lost Soul in opponent's Land of Bondage. Opponent may discard their hand. If they do not, rescue the selected Lost Soul. Continue the battle as a battle challenge."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Prince of Persia (Pr)",
+      "set": "Prp",
+      "fields": {
+        "specialAbility": "Protect this card from Angel of the Lord unless Daniel is in the Field of Battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Prison (EC)",
+      "set": "TEC",
+      "fields": {
+        "specialAbility": "While occupied, if you control a Sadducee, negate protect abilities on Heroes. Capture abilities used by your evil Sadducees cannot be negated."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Profane Daughters",
@@ -1123,12 +2597,52 @@
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
     },
     {
+      "name": "Protection of Angels (Wa)",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Protect Heroes in territory from harm this turn."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Provisions in the Desert (1st Print - L)",
+      "set": "L1P",
+      "fields": {
+        "specialAbility": "You may topdeck a good Exodus Enhancement from deck or Reserve."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Provisions",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "Set aside a Hero for 2 turns. On return, you may draw 2, and Hero gains the ability \"If making a rescue attempt, you may choose an Evil Character to block. Limit once.\""
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Queen of Sheba",
+      "set": "Wom",
+      "fields": {
+        "specialAbility": "Protect this card from Lies, Vain Philosophy, Confusion and False Prophecy. Negate those cards."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Quirinius",
       "set": "J",
       "fields": {
         "identifier": "Roman Governor"
       },
       "note": "REL 1.0.0 identifier errata: Syrian removed"
+    },
+    {
+      "name": "Raiders' Camp",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "If your evil human captures a Hero, hold it here. While occupied, if opponent's Hero rescues a Lost Soul, release each captured Hero from here to its owner's territory instead. If opponent wins a battle challenge, release each captured Hero from here to its owner's territory."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Reaping Ravagers",
@@ -1163,12 +2677,52 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Resurrection (Pi)",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "Interrupt a Fortress in territory or set-aside area. Select a Hero in that Fortress. Release it, bounce it, or a Hero in battle may band to it."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Resurrection (Wa)",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Select a Hero in your Potter's Field. Release it, bounce it, or a Hero in battle may band to it."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Resurrection of Martyrs (RoJ AB)",
+      "set": "RoJ (AB)",
+      "fields": {
+        "specialAbility": "Place in territory: You may discard this card to resurrect any number of martyrs. If at least 1 martyr was resurrected by this card, negate and banish an evil Enhancement."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Resurrection of Martyrs (RoJ)",
+      "set": "RoJ",
+      "fields": {
+        "specialAbility": "Place in territory: You may discard this card to resurrect any number of martyrs. If at least 1 martyr was resurrected by this card, negate and banish an evil Enhancement."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Resurrection of Martyrs [EoT]",
       "set": "EoT",
       "fields": {
         "artist": "Gustave Dore"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Resurrection Revealer (GoC)",
+      "set": "GoC",
+      "fields": {
+        "identifier": "Angel, Generic, Gospel, Empty Tomb"
+      },
+      "note": "REL 1.1.0 identifier errata: Prophet removed"
     },
     {
       "name": "Retribution for Rebellion",
@@ -1195,6 +2749,31 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Roman Spearmen",
+      "set": "TPC",
+      "fields": {
+        "specialAbility": "While alone, toss all Enhancements played in battle. Cannot be interrupted."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Saint of Virtue (Ki)",
+      "set": "Ki",
+      "fields": {
+        "identifier": "Choose to be male or female when put in play.",
+        "specialAbility": "If Saint of Virtue uses an Ephesians 6 Enhancement, you may place it on Saint of Virtue: If Saint of Virtue enters battle, activate the Enhancement's special ability, strength and toughness. Limit one of those Enhancements on Saint of Virtue."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Saint Patrick (GoC)",
+      "set": "GoC",
+      "fields": {
+        "identifier": "Missionary, Priest"
+      },
+      "note": "REL 1.1.0 identifier errata: Prophet removed"
+    },
+    {
       "name": "Salome the Sorrowful / Salome, Spice Bringer (GoC)",
       "set": "GoC",
       "fields": {
@@ -1202,6 +2781,31 @@
         "specialAbility": "TOP: If blocked from hand, protect Lost Souls and this card from evil cards. Good Enhancements are regardless of protect abilities if you convert this card to meek. BOTTOM: Meek"
       },
       "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
+    },
+    {
+      "name": "Saul's Javelin (Wa)",
+      "set": "War",
+      "fields": {
+        "specialAbility": "While David is in the Field of Battle, decrease this card to 0/0."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Saul's Spear (Ki)",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "While opposing a Hero, decrease the strength of this card to 0."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Saul/Paul",
+      "set": "Ap",
+      "fields": {
+        "identifier": "Begins as Saul. If Saul is converted, convert Saul to Paul instead.",
+        "specialAbility": "Paul: Protect this card from poison abilities. Enhancement used by this card cannot be negated."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Saved by Faith",
@@ -1218,6 +2822,31 @@
         "artist": "William Blake"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Search ( C)",
+      "set": "2E",
+      "fields": {
+        "specialAbility": "You may take a card from deck."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Seeds of Rebellion",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "Place on a Hero: Disease Hero. Each upkeep, decrease Hero 0/2. If this card decreases the Hero to have 0 or less toughness, banish the Hero instead."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Self",
+      "set": "Pmo-P1",
+      "fields": {
+        "identifier": "Generic. Select an opponent's Hero when put in play. Strength and toughness are equal to the selected Hero's strength and toughness. Copy the reference and all identifiers (except unique) of the selected Hero.",
+        "specialAbility": "While in play, if the selected Hero is not in play, decrease this character to 0/0."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Servant Angel [EoT]",
@@ -1244,6 +2873,14 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Shammah (Ki)",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "Protect this card from evil male Philistines."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Sheep & Goats",
       "set": "EoT",
       "fields": {
@@ -1260,12 +2897,61 @@
       "note": "REL 1.0.0 identifier errata: Prophet is now False Prophet"
     },
     {
+      "name": "Shobach",
+      "set": "Pmo-P1",
+      "fields": {
+        "identifier": "Syrian Commander, Fought Earthly Battle"
+      },
+      "note": "REL 1.1.0 identifier errata: Shobach (P) King removed"
+    },
+    {
+      "name": "Siege (Ki)",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "Character must band to all Evil Characters in your territory. Opponent must add all Heroes in their territory to battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Siege (Wa)",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Character must band to all Evil Characters in your territory. Opponent must add all Heroes in their territory to battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Silas, Faithful Brother",
       "set": "EoT",
       "fields": {
         "artist": "Martin Bernat"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Silly Women",
+      "set": "Wom",
+      "fields": {
+        "identifier": "Strength and toughness are each equal to the # of Evil Characters in play.",
+        "specialAbility": ""
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Simeon (Di)",
+      "set": "Di",
+      "fields": {
+        "identifier": ""
+      },
+      "note": "REL 1.1.0 identifier errata: Prophet removed"
+    },
+    {
+      "name": "Simeon, the Devout (GoC)",
+      "set": "GoC",
+      "fields": {
+        "identifier": "Gospel, Nativity"
+      },
+      "note": "REL 1.1.0 identifier errata: Prophet removed"
     },
     {
       "name": "Simon Peter / Peter, the Rock (GoC)",
@@ -1277,6 +2963,15 @@
       "note": "Two-sided Hero, as printed: TOP:/BOTTOM: Meek markers like the other meek Heroes (bottom: Meek, has no special ability); brigade written top (bottom)"
     },
     {
+      "name": "Sin in the Camp (Pi)",
+      "set": "Pri",
+      "fields": {
+        "identifier": "Limit one per territory.",
+        "specialAbility": "Place in a player's territory: During that player's upkeep, they must underdeck a card from hand. At any time, that player may underdeck a good Dominant from hand to discard this card."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Sinful Semiosis",
       "set": "EoT",
       "fields": {
@@ -1285,12 +2980,52 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Sisera",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "If blocking gold or red brigade, Enhancements cannot be negated."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Sling (Ki)",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "If used by a warrior, you may increase and decrease this card to 4/0, 2/2, 1/3 or 0/4 this turn."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Soldiers at Aphek (1st Print - L)",
+      "set": "L1P",
+      "fields": {
+        "specialAbility": "Negate a Hero. You may topdeck an evil card from Reserve."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Sound the Trumpet",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "Discard Kingdoms of the World or a single-brigade Site. If one or more Evil Characters are discarded with Kingdoms of the World, release them regardless of its protect ability instead."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Sower [EoT]",
       "set": "EoT",
       "fields": {
         "artist": "Vincent van Gogh"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Sowing the Seed",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Place on an evil human. While placed on an evil human, each upkeep, decrease the evil human 2/2. If this card decreases the evil human to have 0 or less toughness, convert it to green instead, return its strength and toughness to face value, and place this card on an evil human in that territory."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Spirit of False Wisdom",
@@ -1309,6 +3044,30 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Steadfastness of Peter ( C)",
+      "set": "2E",
+      "fields": {
+        "specialAbility": "Protect Hero from poisons and diseases."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Stillness (B)",
+      "set": "1EU",
+      "fields": {
+        "specialAbility": "You may withdraw a Hero in battle. If no Heroes remain in battle, you may bounce all other good Enhancements played on that Hero this battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Stillness (Promo)",
+      "set": "Pmo-P1",
+      "fields": {
+        "specialAbility": "You may withdraw a Hero in battle. If no Heroes remain in battle, you may bounce all other good Enhancements played on that Hero this battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Sting from a Scorpion",
       "set": "EoT",
       "fields": {
@@ -1317,12 +3076,45 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Stolen Blessing - Special Ability",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "Restrict selected opponent from drawing (except by their opponents' special abilities) during their next draw phase."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Stone Cut without Hands",
+      "set": "Prp",
+      "fields": {
+        "specialAbility": "Protect your Heroes from Great Image."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Storehouse",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "During discard phase, you may hold any number of Enhancements from hand here. Each upkeep, you may bounce an Enhancement held here."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Stumbling Block",
       "set": "EoT",
       "fields": {
-        "artist": "Philip De Vere"
+        "artist": "Philip De Vere",
+        "identifier": "Idol"
       },
-      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30; ORDIR 8.0.0: Idol definition now lists this card"
+    },
+    {
+      "name": "Submissiveness of Mary (L)",
+      "set": "Main",
+      "fields": {
+        "specialAbility": "Withdraw all pale green characters."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Summer is Near",
@@ -1339,6 +3131,14 @@
         "artist": "Benjamin West"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Syntyche (PC)",
+      "set": "TPC",
+      "fields": {
+        "specialAbility": "You may resurrect a Philippi Hero or play a Philippi Hero from deck. Increase that Hero 1/1. May band to Euodia. Euodia and Syntyche cannot be prevented."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Table of Showbread",
@@ -1365,6 +3165,14 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Taunting the Lord (1st Print - L)",
+      "set": "L1P",
+      "fields": {
+        "specialAbility": "Negate a good Enhancement or bounce a Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Temple Veil (GoC)",
       "set": "GoC",
       "fields": {
@@ -1379,6 +3187,14 @@
         "identifier": "Herod's Temple Artifact"
       },
       "note": "Herod's Temple Artifact identifier tag"
+    },
+    {
+      "name": "Tested by Fire",
+      "set": "PoC",
+      "fields": {
+        "specialAbility": "If used by Elijah, interrupt the battle. Discard all Evil Characters in battle. Cannot be negated if opposed by a magician, priest or false prophet."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "The Accuser",
@@ -1451,6 +3267,14 @@
         "identifier": "Tabernacle Artifact, Temple Artifact, Herod's Temple Artifact"
       },
       "note": "Herod's Temple Artifact identifier tag"
+    },
+    {
+      "name": "The Darkness",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "Each preparation phase, you may hold an Evil Character face down from hand here. While occupied, if an opponent begins a rescue attempt and uses a choose opponent ability or is unblocked, you may reveal the Evil Character here. If you do, the blocking player may add it to battle. If they do not, it remains here face down."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "The Days of Noah",
@@ -1568,9 +3392,10 @@
       "name": "The False Prophet [EoT]",
       "set": "EoT",
       "fields": {
-        "artist": "Luca Signorelli"
+        "artist": "Luca Signorelli",
+        "identifier": "Heretic, Magician, False Prophet"
       },
-      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30; REL 1.1.0 identifier errata: The False Prophet (EC, RJ, ET) Prophet -> False Prophet"
     },
     {
       "name": "The Fifth Trumpet [EoT]",
@@ -1597,6 +3422,14 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "The First Seal",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Protect Hero from evil humans. Cannot be interrupted."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "The First Trumpet [EoT]",
       "set": "EoT",
       "fields": {
@@ -1613,12 +3446,44 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "The Garden Tomb",
+      "set": "RoA",
+      "fields": {
+        "specialAbility": "While opponent has a Redeemed Soul, if Salome, Mary Magdalene, Joanna, Peter, John, or Mary the Mother of James enter battle, withdraw all Evil Characters (except those of a brigade with at least 2 Evil Characters in play)."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "The Gates of Hell",
+      "set": "TxP",
+      "fields": {
+        "specialAbility": "At any time, you may discard the bottom card of deck. If it is an orange demon, play it instead. During battle, you may discard this card to add your demon to battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "The god of this World",
+      "set": "TEC",
+      "fields": {
+        "specialAbility": "Protect Evil Characters from convert abilities. If an opponent draws because of their special ability, they draw 1 less instead."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "The Golden Altar [EoT]",
       "set": "EoT",
       "fields": {
         "artist": "NASA"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Golden Censer",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Discard Kingdoms of the World. If one or more Evil Characters are discarded with Kingdoms of the World, release them regardless of its protect ability instead."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "The Golden Lampstand [RR2]",
@@ -1643,6 +3508,14 @@
         "artist": "John William Waterhouse"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Holy Spirit",
+      "set": "TEC",
+      "fields": {
+        "specialAbility": "Place in territory: If your N.T. Hero enters battle, you may take a Fruit of the Spirit from deck or discard pile."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "The Lawless One",
@@ -1693,6 +3566,23 @@
       "note": "REL 1.0.0 identifier errata: Prophet removed"
     },
     {
+      "name": "The Murdering Pharaoh (1st Print - K)",
+      "set": "K1P",
+      "fields": {
+        "specialAbility": "You may take an evil O.T. card from Reserve."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "The Name of the Lord",
+      "set": "AW",
+      "fields": {
+        "identifier": "Plays to Set-Aside, Holds any # of Heroes",
+        "specialAbility": "Protect this card from discard abilities and contents from other cards. If you have initiative, you may interrupt the battle and hold a Hero in battle here. If you rescue a Lost Soul, release a Hero from here to territory."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "The Patient Peers",
       "set": "EoT",
       "fields": {
@@ -1715,6 +3605,14 @@
         "artist": "Emile Bernard"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Rabshakeh Attacks",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "Discard all Heroes in battle (except 1). Cannot be negated if used by an Assyrian."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "The Returning Dog",
@@ -1741,6 +3639,14 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "The Second Coming [Fundraiser - Serialized]",
+      "set": "Fund",
+      "fields": {
+        "specialAbility": "Take a good Dominant from deck or discard pile."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "The Second Creature",
       "set": "EoT",
       "fields": {
@@ -1749,12 +3655,36 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "The Second Seal",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Character must band to all Heroes in your territory. Opponent must add all Evil Characters in their territory to battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "The Second Trumpet [EoT]",
       "set": "EoT",
       "fields": {
         "artist": "Jean Bondol"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Seven Trumpets (RoJ AB)",
+      "set": "RoJ (AB)",
+      "fields": {
+        "specialAbility": "While your Hero has initiative, you may discard this card. If you do, Hero may band to a Revelation angel."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "The Seven Trumpets (RoJ)",
+      "set": "RoJ",
+      "fields": {
+        "specialAbility": "While your Hero has initiative, you may discard this card. If you do, Hero may band to a Revelation angel."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "The Seventh Trumpet [EoT]",
@@ -1768,9 +3698,10 @@
       "name": "The Silver Trumpets",
       "set": "Pri",
       "fields": {
-        "identifier": "Priestly Artifact"
+        "identifier": "Priestly Artifact",
+        "specialAbility": "While your rescuing priest has initiative, it may band to an O.T. human Hero in territory, or you may interrupt the battle and bounce your Heroes in battle. May be used twice."
       },
-      "note": "REL 1.0.0 identifier errata: Tabernacle Artifact is now Priestly Artifact"
+      "note": "REL 1.0.0 identifier errata: Tabernacle Artifact is now Priestly Artifact; REL 1.1.0 special ability errata"
     },
     {
       "name": "The Sky Shutter",
@@ -1789,6 +3720,16 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "The Testimony",
+      "set": "Ki",
+      "fields": {
+        "strength": "",
+        "toughness": "",
+        "specialAbility": "Increase a Hero 7/0, 6/1, 5/2, 4/3, 3/4, 2/5, 1/6, or 0/7."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "The Third Creature",
       "set": "EoT",
       "fields": {
@@ -1803,6 +3744,14 @@
         "artist": "Jean Bondol"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "The Trap of the Devil",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "While the total strength of good cards in battle is 14 or greater, your evil cards cannot be prevented by good cards."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "The Virtuous Votary",
@@ -1845,6 +3794,22 @@
       "note": "REL 1.0.0 identifier errata: Prophet removed"
     },
     {
+      "name": "Three Nails",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "While a Hero is attacking, paralyze all demons."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Timothy (Ap)",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "If Timothy wins a battle, increase him 3/3. Limit once. If Timothy attacks, has not won a battle and 2 or more Heroes with strength 7 or greater are in territory, withdraw Timothy."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Tree of Life",
       "set": "EoT",
       "fields": {
@@ -1859,6 +3824,30 @@
         "artist": "Juan De Roelas"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Trust",
+      "set": "Pat",
+      "fields": {
+        "specialAbility": "You may withdraw a Hero in battle. If no Heroes remain in battle, you may bounce all other good Enhancements played on that Hero this battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Unfaithful Priests",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "Banish up to 2 cards from a discard pile. Prevent all feasts and offerings."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Unholy Writ",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "During battle, you may discard this card to capture a human Hero in battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Unknown Nation (PoC)",
@@ -1880,9 +3869,10 @@
       "name": "Unknown Nation",
       "set": "Pri",
       "fields": {
-        "identifier": "Idol"
+        "identifier": "Idol",
+        "specialAbility": "While opponent's Hero is in battle, you may discard this card to add an evil human from deck to battle."
       },
-      "note": "REL 1.0.0 identifier errata: Idol definition now includes this card"
+      "note": "REL 1.0.0 identifier errata: Idol definition now includes this card; REL 1.1.0 special ability errata"
     },
     {
       "name": "Unmerciful Mage",
@@ -1904,9 +3894,34 @@
       "name": "Unrighteous Reward",
       "set": "EoT",
       "fields": {
-        "artist": "Gerard Hoet"
+        "artist": "Gerard Hoet",
+        "identifier": "Idol, Unity: Evil Characters (Share a brigade)"
       },
-      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+      "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30; ORDIR 8.0.0: Idol definition now lists this card"
+    },
+    {
+      "name": "Unsuccessful",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "If played (or at any time), you may discard this card to negate the last good Enhancement played in battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Uproar in Jerusalem",
+      "set": "TPC",
+      "fields": {
+        "specialAbility": "Withdraw a Hero. If a Roman warrior is in play, you may capture that Hero."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Vengeance of Eternal Fire",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Discard Kingdoms of the World and 2 Sites in a territory. Discard all Evil Characters placed on Sites."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Voodooist of Death",
@@ -1949,6 +3964,22 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Wall of Fire",
+      "set": "Prp",
+      "fields": {
+        "specialAbility": "If used by a rescuing Hero, withdraw all black and pale green Evil Characters in battle."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Wall of Water",
+      "set": "War",
+      "fields": {
+        "specialAbility": "Interrupt the battle. Protect all Heroes not in the Field of Battle from harm this turn."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "War in Heaven [EoT]",
       "set": "EoT",
       "fields": {
@@ -1973,12 +4004,37 @@
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
     },
     {
+      "name": "Weakness",
+      "set": "AW",
+      "fields": {
+        "specialAbility": "Place in a player's territory: If a Hero with decreased toughness controlled by that player is blocked, the blocking player may play an Enhancement."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Weapon of Light",
+      "set": "AW",
+      "fields": {
+        "identifier": "Toughness is equal to the # of Evil Characters in an opponent's territory.",
+        "specialAbility": ""
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Wild Dogs [EoT]",
       "set": "EoT",
       "fields": {
         "artist": "Eugene Girardet"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Wilderness of Sinai",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "Protect evil cards on this Site from Dragon Raid."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Windows of Narrow Light (LoC)",
@@ -1997,6 +4053,22 @@
       "note": "Herod's Temple Artifact identifier tag"
     },
     {
+      "name": "Without Food",
+      "set": "Ap",
+      "fields": {
+        "specialAbility": "Disease a Hero: If that Hero is blocked, the blocking player may play an Enhancement. Each upkeep, decrease Hero 1/1 unless the toughness of the Hero is 1."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Woman of Wisdom",
+      "set": "Ki",
+      "fields": {
+        "specialAbility": "Discard Sheba. If one or more Heroes in battle are discarded (except by this card), you may withdraw them instead. Opponent may discard one of them instead."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
       "name": "Word of the Lord",
       "set": "EoT",
       "fields": {
@@ -2011,6 +4083,14 @@
         "artist": "Juan Antonio Ribera"
       },
       "note": "End of Times artist, read off the printed card (Illus. line); released with no credit on 2026-11-30"
+    },
+    {
+      "name": "Worldly Wisdom",
+      "set": "TEC",
+      "fields": {
+        "specialAbility": "Negate a Site or Artifact. If used by a character with \"Scholars\" or \"Philosophers\" in the title, take an evil or neutral card from deck."
+      },
+      "note": "REL 1.1.0 special ability errata"
     },
     {
       "name": "Worthy Walkers",
@@ -2035,6 +4115,22 @@
         "identifier": "Herod's Temple priest"
       },
       "note": "REL 1.0.0 identifier errata: Prophet removed"
+    },
+    {
+      "name": "Zeresh",
+      "set": "Pri",
+      "fields": {
+        "specialAbility": "Protect Zeresh and Haman from convert abilities. Zeresh may band to Haman. If you do, look at the top 6 cards of deck: Take an evil card and topdeck the rest in any order."
+      },
+      "note": "REL 1.1.0 special ability errata"
+    },
+    {
+      "name": "Zipporah",
+      "set": "IR",
+      "fields": {
+        "specialAbility": "Opponent may discard an evil card from Reserve. If they do not, they must discard the top card of deck. May band to Moses. Cannot be interrupted."
+      },
+      "note": "REL 1.1.0 special ability errata"
     }
   ],
   "aliases": [

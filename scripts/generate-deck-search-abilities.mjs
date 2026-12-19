@@ -553,6 +553,13 @@ const EXTRA = {
   // hand with X from deck": the window takes X; the hand card goes back by hand.
   'Lost Soul "Dread" [Exodus 15:16 - K]': [{ kind: 'search_deck', label: 'an evil Egyptian', match: [{ alignments: ['evil'], traits: ['egyptian'], types: ['character'] }] }],
   'Lost Soul "Outcry" [I Samuel 5:12 - L]': [{ kind: 'search_deck', label: 'an evil Philistine', match: [{ alignments: ['evil'], traits: ['philistine'], types: ['character'] }] }],
+  // The 1st prints carry the same wording since the Errata List (REL 1.1.0).
+  'Lost Soul "Dread" [Exodus 15:16] [1st Print - K]': [{ kind: 'search_deck', label: 'an evil Egyptian', match: [{ alignments: ['evil'], traits: ['egyptian'], types: ['character'] }] }],
+  'Lost Soul "Outcry" [I Samuel 5:12] [1st Print - L]': [{ kind: 'search_deck', label: 'an evil Philistine', match: [{ alignments: ['evil'], traits: ['philistine'], types: ['character'] }] }],
+  // "Play Noah's Ark from deck or resurrect Noah's Ark" (REL 1.1.0): the scan
+  // reads the deck half; resurrect is the discard half.
+  'Pitch and Gopher Wood': [{ kind: 'search_discard', label: "Noah's Ark", match: [{ names: ["Noah's Ark"] }] }],
+  'Pitch and Gopher Wood (CoW AB)': [{ kind: 'search_discard', label: "Noah's Ark", match: [{ names: ["Noah's Ark"] }] }],
   // "…of matching brigade": the brigade depends on the hand card, so the player picks.
   'Lost Soul "Galileans" [Luke 13:2]': [{ kind: 'search_deck', label: 'an evil N.T. card of matching brigade', match: [{ alignments: ['evil'], testament: 'NT' }] }],
   // "Search a deck or discard pile for a Lost Soul and put it in play" — your deck.

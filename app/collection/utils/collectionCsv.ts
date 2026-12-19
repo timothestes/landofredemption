@@ -1,5 +1,6 @@
 import type { Card } from "../../decklist/card-search/utils";
 import { parseDeckText } from "../../decklist/card-search/utils/deckImportExport";
+import { RENAMED_CARDS } from "@/lib/cards/renamedCards";
 
 export interface CollectionCsvRow {
   card: Card;
@@ -12,9 +13,10 @@ export interface CsvImportResult {
   warnings: string[];
 }
 
-/** Normalize apostrophe variants so smart quotes match standard ones. */
+/** Normalize apostrophe variants so smart quotes match standard ones, and an old spelling to the corrected name. */
 function normalizeCardName(name: string): string {
-  return name.replace(/[‘’‛′]/g, "'");
+  const n = name.replace(/[‘’‛′]/g, "'");
+  return RENAMED_CARDS[n] ?? n;
 }
 
 /** RFC-4180 style parser: handles quoted fields, escaped quotes, commas and newlines in fields. */

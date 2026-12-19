@@ -12,6 +12,7 @@ import abMap from '@/lib/cards/generated/abMap.json';
 import {
   cardKey, isLostSoul, nicknameOf, normalizeAbility, normalizeTitle, refsOf, SPELLING_VARIANT_STEMS,
 } from './vocab';
+import { printedAbility } from '@/lib/cards/printedAbility';
 
 export interface ScanIdentity {
   key: string;
@@ -107,7 +108,7 @@ function build(): ScanIndex {
       const A = ids[i].cards, B = ids[j].cards;
       if (!shareRef(A, B)) continue;
       if (isLostSoul(A[0]) && nicknameOf(A[0]) !== nicknameOf(B[0])) continue;
-      const abA = normalizeAbility(A[0].specialAbility), abB = normalizeAbility(B[0].specialAbility);
+      const abA = normalizeAbility(printedAbility(A[0])), abB = normalizeAbility(printedAbility(B[0]));
       if ((!abA && !abB) || abA === abB || tokenOverlap(abA, abB) >= JACCARD_MIN) union(ids[i].key, ids[j].key, true);
     }
   }

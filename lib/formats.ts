@@ -29,8 +29,8 @@ export interface FormatDef {
 // Limited/T2 pool test; Paragon's excluded sets cover the rest. banList adds
 // explicit, print-specific bans on top of that (see BannedCardDef).
 //
-// Ban lists follow Deck Construction & Format Specific Rules 2.0 (published
-// 8/13/2026), which replaced 1.3's single global list with one per category.
+// Ban lists follow Deck Construction & Format Specific Rules 2.1 (published
+// 12/14/2026). 2.0 (8/13/2026) replaced 1.3's single global list with one per category.
 // Two things that changed here:
 //
 //   - Unlimited and T2 are no longer empty. "In Unlimited play, all cards are
@@ -59,10 +59,11 @@ const IMITATE_LOST_SOUL: BannedCardDef[] = [
   { name: 'Lost Soul "Imitate" [III John 1:11]  [AB - RoJ]', set: 'RoJ (AB)', note: 'Lost Soul "Imitate" (Revelation of John, AB)' },
 ];
 
-// Type 1 Limited ban list.
+// Type 1 Limited ban list. DBR 2.1 (12/14/2026) dropped Endless Treasures
+// with the draw ability from all three Limited lists: the Errata List strips
+// its "or draw 2", so it plays like the errata printing.
 const LIMITED_BAN_LIST: BannedCardDef[] = [
   ...DANIEL_COW,
-  { name: 'Endless Treasures (Banned)', set: 'PoC [Ban]', note: 'Endless Treasures with the draw ability (Prophecies of Christ) — the errata printing stays legal' },
   ...IMITATE_LOST_SOUL,
   { name: 'Mourn and Weep', set: 'PoC [Ban]', note: 'Mourn and Weep (Prophecies of Christ)' },
   { name: 'The Foretelling Angel (PC)', set: 'TPC', note: 'The Foretelling Angel (Persecuted Church)' },
