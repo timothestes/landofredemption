@@ -10,9 +10,11 @@
 --
 -- Safe whatever ran in between: the price sync (/api/cron/sync-prices, 06:00
 -- and 18:00 UTC) writes this card's price and mapping under the new key, so an
--- old-key row is dropped when its new-key row already exists; and a deck or
--- collection that already holds the new spelling in the same slot gets the old
--- row's quantity added to it.
+-- old-key row is dropped when its new-key row already exists. A deck that
+-- already holds the new spelling in the same slot gets the old row's quantity
+-- added (the builder showed both as one card); a collection keeps the larger
+-- count (until this runs the grid shows the card as not owned, so a user may
+-- have re-entered it).
 --
 -- Prod at writing: 41 deck_cards, 6 collection_cards, 1 card_prices,
 -- 1 card_price_mappings; no row held the new spelling, and none of these
@@ -42,7 +44,7 @@ FROM deck_cards o
 WHERE o.card_name = 'Nehemiah, the Viligant (Promo)'
   AND n.card_name = 'Nehemiah, the Vigilant (Promo)'
   AND n.deck_id = o.deck_id
-  AND n.card_set IS NOT DISTINCT FROM o.card_set
+  AND n.card_set = o.card_set
   AND n.zone IS NOT DISTINCT FROM o.zone;
 DELETE FROM deck_cards o
 WHERE o.card_name = 'Nehemiah, the Viligant (Promo)'
@@ -50,7 +52,7 @@ WHERE o.card_name = 'Nehemiah, the Viligant (Promo)'
     SELECT 1 FROM deck_cards n
     WHERE n.card_name = 'Nehemiah, the Vigilant (Promo)'
       AND n.deck_id = o.deck_id
-      AND n.card_set IS NOT DISTINCT FROM o.card_set
+      AND n.card_set = o.card_set
       AND n.zone IS NOT DISTINCT FROM o.zone
   );
 UPDATE deck_cards
@@ -59,7 +61,7 @@ WHERE card_name = 'Nehemiah, the Viligant (Promo)';
 
 -- Collections: UNIQUE (user_id, card_name, card_set, card_img_file).
 UPDATE collection_cards n
-SET quantity = n.quantity + o.quantity
+SET quantity = GREATEST(n.quantity, o.quantity)
 FROM collection_cards o
 WHERE o.card_name = 'Nehemiah, the Viligant (Promo)'
   AND n.card_name = 'Nehemiah, the Vigilant (Promo)'
