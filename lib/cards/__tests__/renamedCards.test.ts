@@ -4,6 +4,9 @@ import { RENAMED_CARDS } from '../renamedCards';
 import { parseDeckText } from '@/app/decklist/card-search/utils/deckImportExport';
 import type { Card } from '@/app/decklist/card-search/utils';
 import { buildNormalizedCardMap } from '@/lib/decksheets/resolve';
+import { CARD_BY_FULL_KEY } from '@/app/decklist/card-search/data/cardIndex';
+import { parseCollectionFile } from '@/app/collection/utils/collectionCsv';
+import { deckToGameData } from '@/app/play/lib/deckToGameData';
 
 const OLD = 'Nehemiah, the Viligant (Promo)';
 const NOW = 'Nehemiah, the Vigilant (Promo)';
@@ -33,5 +36,23 @@ describe('renamed cards', () => {
 
   it('the decklist sheet generator finds the old spelling too', () => {
     expect(buildNormalizedCardMap().get(OLD)?.name).toBe(NOW);
+  });
+
+  it('the deck builder index loads a saved row with the old spelling as the corrected card', () => {
+    const card = findCard(NOW)!;
+    expect(CARD_BY_FULL_KEY.get(`${OLD}|${card.set}|${card.imgFile}`)?.name).toBe(NOW);
+  });
+
+  it('a collection CSV exported before the fix imports again', () => {
+    const card = CARD_BY_FULL_KEY.get(`${NOW}|${findCard(NOW)!.set}|${findCard(NOW)!.imgFile}`)!;
+    const { rows, errors } = parseCollectionFile(`Quantity,Name\n2,"${OLD}"`, [card]);
+    expect(errors).toEqual([]);
+    expect(rows.map(r => [r.card.name, r.quantity])).toEqual([[NOW, 2]]);
+  });
+
+  it('Play and Goldfish get the corrected name, which abilities are keyed by', () => {
+    const card = findCard(NOW)!;
+    const [game] = deckToGameData([{ card_name: OLD, card_set: card.set, card_img_file: card.imgFile, quantity: 1, zone: 'main' }]);
+    expect(game.cardName).toBe(NOW);
   });
 });

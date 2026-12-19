@@ -1,6 +1,7 @@
 // SERVER-ONLY. Imports lib/cards/lookup (the full card catalog); never import
 // this from a client component, or the catalog lands in the client bundle.
 import { findCard } from '@/lib/cards/lookup';
+import { RENAMED_CARDS } from '@/lib/cards/renamedCards';
 import type { GameCardData } from '../actions';
 
 export interface DeckCardRow {
@@ -21,7 +22,8 @@ export function deckToGameData(cards: DeckCardRow[]): GameCardData[] {
 
     for (let i = 0; i < quantity; i++) {
       deckData.push({
-        cardName: card.card_name || '',
+        // A row saved before a name fix keeps the old spelling; abilities are keyed by the new one.
+        cardName: RENAMED_CARDS[card.card_name] ?? card.card_name ?? '',
         cardSet: card.card_set || '',
         cardImgFile: card.card_img_file || '',
         cardType: enriched?.type || '',

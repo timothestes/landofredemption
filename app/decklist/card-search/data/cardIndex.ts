@@ -7,6 +7,7 @@
  */
 
 import { CARDS } from "@/lib/cards/lookup";
+import { RENAMED_CARDS } from "@/lib/cards/renamedCards";
 import { Card, normalizeBrigadeField } from "../utils";
 import { deriveTestamentAndGospel } from "./testament";
 
@@ -62,6 +63,12 @@ export const CARD_BY_FULL_KEY: ReadonlyMap<string, Card> = (() => {
   const map = new Map<string, Card>();
   for (const card of ALL_CARDS) {
     map.set(`${card.name}|${card.set}|${card.imgFile}`, card);
+  }
+  // A saved row may still carry a name we've since corrected.
+  const renamedTo = new Map(Object.entries(RENAMED_CARDS).map(([old, now]) => [now, old]));
+  for (const card of ALL_CARDS) {
+    const old = renamedTo.get(card.name);
+    if (old) map.set(`${old}|${card.set}|${card.imgFile}`, card);
   }
   return map;
 })();
