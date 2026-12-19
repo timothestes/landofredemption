@@ -30,6 +30,7 @@ import ForgeCardPreview from "@/app/forge/components/ForgeCardPreview";
 import ForgeShareDeckModal from "@/app/forge/components/ForgeShareDeckModal";
 import CardEnlargeModal from "@/components/ui/CardEnlargeModal";
 import { getFormatDef } from "@/lib/formats";
+import { paragonImageUrl } from "@/lib/paragons";
 
 function formatDeckType(format: string): string {
   return getFormatDef(format).id;
@@ -239,7 +240,7 @@ export default function DeckViewClient({ deck, granted }: { deck: ForgeDeckView;
         <CardEnlargeModal onClose={() => setEnlarged(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={`/paragons/Paragon ${deck.paragon}.png`}
+            src={paragonImageUrl(deck.paragon)}
             alt={deck.paragon ?? "Paragon"}
             className="w-full rounded-lg shadow-2xl"
           />
@@ -328,7 +329,7 @@ export default function DeckViewClient({ deck, granted }: { deck: ForgeDeckView;
         <div className="mt-6 max-w-[180px]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={`/paragons/Paragon ${deck.paragon}.png`}
+            src={paragonImageUrl(deck.paragon)}
             alt={deck.paragon}
             className="w-full cursor-pointer rounded-lg shadow-md transition-all hover:shadow-xl"
             onClick={() => setEnlarged("paragon")}

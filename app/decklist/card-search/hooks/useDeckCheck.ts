@@ -14,7 +14,7 @@ export function useDeckCheck(deck: Deck, enabled: boolean = true) {
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const runDeckCheck = useCallback(
-    async (cards: DeckCheckCard[], reserve: DeckCheckCard[], format: string) => {
+    async (cards: DeckCheckCard[], reserve: DeckCheckCard[], format: string, paragon: string | null) => {
       // Cancel any in-flight request
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
@@ -29,7 +29,7 @@ export function useDeckCheck(deck: Deck, enabled: boolean = true) {
         const res = await fetch("/api/deckcheck", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cards, reserve, format }),
+          body: JSON.stringify({ cards, reserve, format, paragon }),
           signal: controller.signal,
         });
 
@@ -89,9 +89,10 @@ export function useDeckCheck(deck: Deck, enabled: boolean = true) {
     }
 
     const format = deck.format ?? "Type 1";
+    const paragon = deck.paragon ?? null;
 
     debounceTimerRef.current = setTimeout(() => {
-      runDeckCheck(mainCards, reserveCards, format);
+      runDeckCheck(mainCards, reserveCards, format, paragon);
     }, DEBOUNCE_MS);
 
     return () => {
@@ -100,7 +101,7 @@ export function useDeckCheck(deck: Deck, enabled: boolean = true) {
         debounceTimerRef.current = null;
       }
     };
-  }, [deck.cards, deck.format, enabled, runDeckCheck]);
+  }, [deck.cards, deck.format, deck.paragon, enabled, runDeckCheck]);
 
   // Cleanup on unmount: cancel pending timer and in-flight request
   useEffect(() => {

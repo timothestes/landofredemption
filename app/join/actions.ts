@@ -381,14 +381,16 @@ export async function updateMySubmissionAction(rawCode: string, cards: unknown):
   if (!cleaned) return { success: false, error: "join_failed" };
   const format = normalizeTournamentFormat(t.deck_format);
   // No format: nothing to check against, so the edit is saved without a verdict.
-  const verdict = format === null || format === "Other" ? null : await checkSnapshotCards(cleaned, format);
+  const before = sub.deck_snapshot as DeckSnapshot;
+  const verdict =
+    format === null || format === "Other" ? null : await checkSnapshotCards(cleaned, format, before?.paragon);
   if (verdict && (verdict.isLegal === false || verdict.hasUnresolvedCards === true))
     return { success: false, error: "deck_illegal", issues: verdict.issues };
 
-  const before = sub.deck_snapshot as DeckSnapshot;
   const snapshot: DeckSnapshot = {
     deckName: before?.deckName ?? "Deck",
     deckFormat: before?.deckFormat ?? "",
+    paragon: before?.paragon,
     cards: cleaned,
   };
   // The join function again, as a resubmit: it locks the event row, so an edit cannot land after the host starts.

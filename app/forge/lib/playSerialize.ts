@@ -4,7 +4,7 @@
 // relaxation (2026-07-04) so server-side lost-soul auto-routing works.
 // Public entries get the same enrichment loadDeckForGame uses.
 import { findCard } from "@/lib/cards/lookup";
-import { getParagonByName } from "@/app/decklist/card-search/data/paragons";
+import { getParagonByName } from "@/lib/paragons";
 import { forgeProxyUrl } from "@/app/play/utils/forgeResolver";
 import type { ForgeDeckEntry } from "./deckTypes";
 import type { GameCardData } from "@/app/play/actions";

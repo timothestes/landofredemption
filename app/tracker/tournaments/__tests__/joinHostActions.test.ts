@@ -454,7 +454,7 @@ describe("getJoinStatsAction", () => {
 // private decklist back via the submission snapshot.
 
 describe("attachDeckToParticipantAction — no-format path", () => {
-  function setupNoFormatHost(deck: { name: string; user_id: string; visibility: string }) {
+  function setupNoFormatHost(deck: { name: string; user_id: string; visibility: string; paragon?: string }) {
     mockGetUser.mockResolvedValue({ data: { user: { id: "host1" } } });
 
     const tournamentDecklists = makeNode();
@@ -515,6 +515,20 @@ describe("attachDeckToParticipantAction — no-format path", () => {
     expect(r).toEqual({ success: true });
     expect(deckCards.select).toHaveBeenCalledTimes(1);
     expect(submissions.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the deck's Paragon, for a format chosen later", async () => {
+    const { deckCards, submissions } = setupNoFormatHost({
+      name: "Moses Deck",
+      user_id: "host1",
+      visibility: "private",
+      paragon: "Moses",
+    });
+    deckCards._resp = { data: [], error: null };
+
+    await attachDeckToParticipantAction("t1", "p1", "own-deck-1");
+
+    expect(submissions.upsert.mock.calls[0][0].deck_snapshot.paragon).toBe("Moses");
   });
 
   it("a public deck owned by someone else is still snapshotted", async () => {
@@ -934,6 +948,7 @@ describe("recheckAllSubmissionsAction", () => {
           deck_snapshot: {
             deckName: "D2",
             deckFormat: "Limited",
+            paragon: "Moses",
             cards: [{ name: "Card C", set: "TPC", imgFile: null, quantity: 50, zone: "main" }],
           },
         },
@@ -953,8 +968,11 @@ describe("recheckAllSubmissionsAction", () => {
       1,
       [{ name: "Card A", set: "TPC", quantity: 40, imgFile: undefined }],
       [{ name: "Card B", set: "TPC", quantity: 10, imgFile: undefined }],
-      "Limited"
+      "Limited",
+      undefined
     );
+    // A list that carries its Paragon is re-checked against it.
+    expect(mockCheckDeck.mock.calls[1][3]).toBe("Moses");
     expect(submissions.update).toHaveBeenNthCalledWith(1, {
       is_legal: false,
       deckcheck_issues: [{ type: "error", rule: "x", message: "now illegal" }],
@@ -1007,7 +1025,7 @@ describe("updateSubmissionAsHostAction", () => {
 
     // Saved even though it fails the check: the host's list is recorded, not gated.
     expect(r).toEqual({ success: true, isLegal: false, issues });
-    expect(mockCheckSnapshotCards).toHaveBeenCalledWith(CARDS, "Limited");
+    expect(mockCheckSnapshotCards).toHaveBeenCalledWith(CARDS, "Limited", undefined);
     expect(submissions.eq).toHaveBeenCalledWith("tournament_id", "t1");
     expect(submissions.eq).toHaveBeenCalledWith("participant_id", "p1");
     expect(submissions.update).toHaveBeenCalledWith(
@@ -1142,6 +1160,7 @@ describe("publishTournamentDecklistsAction — snapshot-first", () => {
           deck_snapshot: {
             deckName: "Timmy's Submitted Deck",
             deckFormat: "Limited",
+            paragon: "Moses",
             cards: [
               { name: "Snapshot Card", set: "TPC", imgFile: "snap.jpg", quantity: 3, zone: "main" },
               // Reserve cards must not reach card_count — without one here the
@@ -1186,6 +1205,8 @@ describe("publishTournamentDecklistsAction — snapshot-first", () => {
       expect.objectContaining({
         user_id: REDEMPTIONCCG_USER_ID,
         name: "Timmy - 1st Place - Spring Open",
+        // Without it the copy of a legal Paragon deck fails the deck check.
+        paragon: "Moses",
         // Main only — the 7 reserve cards in the snapshot don't count.
         card_count: 3,
         is_legal: true,

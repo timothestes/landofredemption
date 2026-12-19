@@ -1,4 +1,5 @@
 import type { ParagonEntry } from '../types/paragonEntry';
+import { paragonImageUrl } from '@/lib/paragons';
 
 interface ParagonEntriesInput {
   players: Array<{
@@ -16,7 +17,7 @@ export function buildParagonEntries(input: ParagonEntriesInput): ParagonEntry[] 
       playerId: p.id,
       displayName: p.isSelf ? 'You' : p.displayName,
       paragonName: p.paragonName!,
-      imageUrl: `/paragons/Paragon ${p.paragonName}.png`,
+      imageUrl: paragonImageUrl(p.paragonName),
       isSelf: p.isSelf,
     }));
 }

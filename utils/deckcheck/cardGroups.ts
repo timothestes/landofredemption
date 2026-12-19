@@ -75,8 +75,17 @@ export function cardTitle(name: string): string {
   return stripSetSuffix(name).split(" / ")[0].trim();
 }
 
+/**
+ * What a promo's name can still carry once its set is off: the art ("Son of God
+ * [Tomb]"), a nickname ('Son of God "Manger"') or the year ("Son of God (2019)").
+ * "(I/J+)" is a set the suffix rule misses. Other round brackets stay, since
+ * "Bow and Arrow (Gold)" and "(Gray)" are two cards.
+ */
+const PRINTING_NOTE = /\s+(?:\[[^\]]+\]|"[^"]+"|\(\d{4}\)|\(I\/J\+\))\s*$/;
+
 export function sameNameKey(name: string): string {
   return cardTitle(name)
+    .replace(PRINTING_NOTE, "")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
@@ -107,6 +116,31 @@ function nameMatchIcons(card: ResolvedCard): string[] {
     .split("/")
     .map((part) => part.trim())
     .filter(Boolean);
+}
+
+/** Sets that print another set's cards again in the same art. */
+const REPRINT_OF: Record<string, string> = {
+  K1P: "K",
+  L1P: "L",
+  "T2C (AB)": "T2C",
+  "RoJ (AB)": "RoJ",
+  "CoW (AB)": "CoW",
+};
+
+/**
+ * A key two printings of a character share when one is the 1st print or the
+ * alternate border of the other, else null. The art is the same, so this holds
+ * for a generic character too. Only the set's own tag comes off the name:
+ * "Cherubim [Blake] [T2C AB]" matches "Cherubim [Blake]", not "[Unknown]".
+ */
+function reprintKey(card: ResolvedCard): string | null {
+  if (!/hero|evil character/i.test(card.type)) return null;
+  const name = card.name
+    .replace(/\s*[[(](?:1st Print - )?(?:K|L|T2C|RoJ|CoW)(?: AB)?[\])]\s*$/, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  return `print:${name}|${REPRINT_OF[card.set] ?? card.set}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -277,7 +311,9 @@ function groupsOf(card: ResolvedCard): { groupId: number; canonicalName: string 
  * - they share a duplicate_card_groups group, or
  * - they have the same full name, or
  * - they are not characters or Lost Souls and have the same name under the
- *   REG's Name rule (sameNameKey) and share a card icon.
+ *   REG's Name rule (sameNameKey) and share a card icon, or
+ * - they are characters, and one is the 1st print or alternate border of the
+ *   other (reprintKey).
  *
  * A card in several groups (The Four Living Creatures, in a group with each
  * Creature) is counted in each of them; the groups stay separate, so two
@@ -290,7 +326,7 @@ function groupsOf(card: ResolvedCard): { groupId: number; canonicalName: string 
  */
 export function buildCardGroups(allCards: ResolvedCard[]): CardGroup[] {
   // Union-find over bucket keys: "id:<groupId>", "name:<full name>",
-  // "same:<name key>|<icon>".
+  // "same:<name key>|<icon>", "print:<name>|<set>".
   const parent = new Map<string, string>();
   const find = (k: string): string => {
     let root = k;
@@ -333,6 +369,12 @@ export function buildCardGroups(allCards: ResolvedCard[]): CardGroup[] {
   for (const card of allCards) {
     const buckets = bucketsOf(card);
     buckets.forEach(add);
+    // A card in several groups would join them all through this one key.
+    const reprint = buckets.length === 1 ? reprintKey(card) : null;
+    if (reprint) {
+      add(reprint);
+      union(buckets[0], reprint);
+    }
     const nameKey = sameNameKey(card.name);
     const icons = nameMatchIcons(card);
     if (!nameKey || icons.length === 0) continue;

@@ -6,6 +6,7 @@ import { BookOpen } from "lucide-react";
 import { getCardImageUrlOrNull } from "@/app/shared/utils/cardImageUrl";
 import { getFormatDef } from "@/lib/formats";
 import { cn } from "@/lib/utils";
+import { paragonImageUrl } from "@/lib/paragons";
 
 export interface DeckCoverFields {
   format?: string | null;
@@ -53,7 +54,7 @@ export function DeckCovers({ deck }: { deck: DeckCoverFields }) {
     >
       {shownParagon ? (
         <Image
-          src={`/paragons/Paragon ${shownParagon}.png`}
+          src={paragonImageUrl(shownParagon)}
           alt=""
           width={PARAGON_WIDTH}
           height={HEIGHT}

@@ -2,9 +2,6 @@
 
 # Variables
 PROJECT_NAME = redemption-tournament-tracker
-PARAGON_CSV_URL = https://docs.google.com/spreadsheets/d/e/2PACX-1vSGru8yp-5e84cRUuEghnUasXtf2Ep_MfZ4XAYHC81VTfCw9PdkRL1VblX1U_PVl8HuWG3f_4XL6PdO/pub?output=csv
-PARAGON_CSV_PATH = app/decklist/card-search/data/paragons.csv
-PARAGON_TS_PATH = app/decklist/card-search/data/paragons.ts
 CARD_DATA_URL = https://raw.githubusercontent.com/jalstad/RedemptionLackeyCCG/master/RedemptionQuick/sets/carddata.txt
 CARD_DATA_TXT_PATH = scripts/data/carddata.txt
 CARD_DATA_TS_PATH = lib/cards/generated/cardData.ts
@@ -27,10 +24,6 @@ help:
 	@echo "Maintenance:"
 	@echo "  make clean          - Remove node_modules and lock files"
 	@echo "  make fresh          - Clean and reinstall"
-	@echo ""
-	@echo "Paragon Data:"
-	@echo "  make update-paragons - Download latest Paragon data and regenerate TypeScript"
-	@echo "  make paragons        - Alias for update-paragons"
 	@echo ""
 	@echo "Card Data:"
 	@echo "  make update-cards    - Download latest card data and regenerate TypeScript"
@@ -88,18 +81,6 @@ clean:
 # Initialize a fresh project (clean and setup)
 fresh: clean setup
 
-# Paragon data management
-update-paragons:
-	@echo "📥 Downloading latest Paragon data from Google Sheets..."
-	@curl -sL "$(PARAGON_CSV_URL)" > $(PARAGON_CSV_PATH)
-	@echo "✅ Downloaded to $(PARAGON_CSV_PATH)"
-	@echo "🔄 Generating TypeScript data..."
-	@node scripts/parse-paragons.js
-	@echo "✅ Paragon data updated successfully!"
-	@echo "📊 Generated $(PARAGON_TS_PATH)"
-
-# Check Paragon data (download and generate)
-paragons: update-paragons
 
 # Card data management
 update-cards:
@@ -165,4 +146,4 @@ BABOONY_TIM_DIR ?= tmp/baboony_tim
 learn-mascot:
 	@node scripts/learn/convert-baboony-tim.mjs "$(BABOONY_TIM_DIR)"
 
-.PHONY: all install run dev dev-windows build start stop setup clean fresh update-paragons paragons update-cards cards update-scan-cues pull-forge-releases pull-card-overrides pull-card-artists forge-frames forge-fonts forge-font-metrics pull-beginnings learn-mascot
+.PHONY: all install run dev dev-windows build start stop setup clean fresh update-cards cards update-scan-cues pull-forge-releases pull-card-overrides pull-card-artists forge-frames forge-fonts forge-font-metrics pull-beginnings learn-mascot

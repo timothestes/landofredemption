@@ -187,7 +187,7 @@ export async function saveDeckAction(params: SaveDeckParams) {
           .filter(c => c.zone === 'reserve')
           .map(c => ({ name: c.card_name, set: c.card_set || "", quantity: c.quantity }));
 
-        deckCheckResult = await checkDeck(mainCards, reserveCards, params.format);
+        deckCheckResult = await checkDeck(mainCards, reserveCards, params.format, params.paragon ?? null);
 
         await supabase
           .from("decks")
@@ -274,7 +274,7 @@ export async function saveDeckAction(params: SaveDeckParams) {
           .filter(c => c.zone === 'reserve')
           .map(c => ({ name: c.card_name, set: c.card_set || "", quantity: c.quantity }));
 
-        deckCheckResult = await checkDeck(mainCards, reserveCards, params.format);
+        deckCheckResult = await checkDeck(mainCards, reserveCards, params.format, params.paragon ?? null);
 
         await supabase
           .from("decks")
@@ -2371,6 +2371,8 @@ export async function createDeckFromScanAction(input: {
   /**
    * A tournament's format, when the deck is being read to enter that event: the deck is checked against it
    * first and saved only if it is legal there, under that format, so a failed check leaves nothing behind.
+   * Except in Paragon: a photo doesn't show the Paragon, so the deck is saved without one and the join asks the
+   * player to choose it in the deck builder.
    */
   eventFormat?: FormatId;
 }): Promise<CreateDeckFromScanResult> {

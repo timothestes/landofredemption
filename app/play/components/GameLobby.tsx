@@ -18,6 +18,7 @@ import UsernameModal from '@/app/decklist/my-decks/UsernameModal';
 import { loadDeckForGame, getInviteGameInfo } from '../actions';
 import type { InviteGameInfo } from '../actions';
 import type { DeckOption } from './DeckPickerCard';
+import { paragonImageUrl } from "@/lib/paragons";
 
 /** Survives the /play → /play/[code] → /play bounce a failed join causes.
  *  Deliberately sessionStorage: scoped to this tab's visit, not a preference. */
@@ -304,7 +305,7 @@ export function GameLobby({ decks, userId, displayName: initialDisplayName, hasU
             {isParagon ? (
               <div className="h-32 overflow-hidden">
                 <img
-                  src={`/paragons/Paragon ${selectedDeck.paragon}.png`}
+                  src={paragonImageUrl(selectedDeck.paragon)}
                   alt={selectedDeck.paragon!}
                   className="w-full h-full object-cover object-top"
                   onError={(e) => {

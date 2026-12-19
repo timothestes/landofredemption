@@ -1,10 +1,11 @@
 import type { BracketEntry } from '@/lib/bracket/types';
 import { getCardImageUrlOrNull } from '@/app/shared/utils/cardImageUrl';
 import { cn } from '@/lib/utils';
+import { paragonImageUrl } from "@/lib/paragons";
 
 /** The cover image for an entry: the paragon for Paragon decks, else preview card 1. */
 export function deckCoverUrl(entry: BracketEntry): string | null {
-  if (entry.paragon) return `/paragons/Paragon ${entry.paragon}.png`;
+  if (entry.paragon) return paragonImageUrl(entry.paragon);
   return getCardImageUrlOrNull(entry.previewCard1);
 }
 

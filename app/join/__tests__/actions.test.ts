@@ -587,7 +587,7 @@ describe("the player's own submitted list", () => {
     mockAdminImpl = admin;
     const edited = [{ ...CARDS[0], quantity: 49 }, { name: "Card B", set: "TPC", imgFile: "b", quantity: 1, zone: "main" }];
     expect(await updateMySubmissionAction(VALID_CODE, edited)).toEqual({ success: true });
-    expect(mockCheckSnapshotCards).toHaveBeenCalledWith(edited, "Limited");
+    expect(mockCheckSnapshotCards).toHaveBeenCalledWith(edited, "Limited", undefined);
     const args = admin.rpc.mock.calls[0][1];
     expect(admin.rpc.mock.calls[0][0]).toBe("tournament_qr_join");
     expect(args).toMatchObject({ p_code: VALID_CODE, p_user_id: "u1", p_display_name: null, p_deck_id: "d1", p_resubmit: true, p_is_legal: true, p_issues: null });

@@ -46,6 +46,14 @@ describe("official R.A.I.D. decks", () => {
     }
   );
 
+  // 25 cards with Lost Souls: nothing like a Paragon deck, and that format's rules make no exception.
+  it("is not exempt in Paragon", async () => {
+    const result = await checkDeck(submission(0), [], "Paragon", "Moses");
+
+    expect(result.valid).toBe(false);
+    expect(result.issues.map((i) => i.rule)).toContain("paragon-deck-size");
+  });
+
   it("stays exempt when the caller omits set codes (raw decklist paste)", async () => {
     const cards = submission(0).map((c) => ({ ...c, set: "" }));
     const result = await checkDeck(cards, [], "Limited");

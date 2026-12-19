@@ -14,6 +14,8 @@ export interface DeckSnapshotCard {
 export interface DeckSnapshot {
   deckName: string;
   deckFormat: string;
+  /** The deck's chosen Paragon, null for none. Absent on lists saved before December 2026. */
+  paragon?: string | null;
   cards: DeckSnapshotCard[];
 }
 
@@ -57,7 +59,8 @@ export function cleanSnapshotCards(input: unknown): DeckSnapshotCard[] | null {
 /** The deck check's verdict on a card list, in the shape a submission stores. */
 export async function checkSnapshotCards(
   cards: DeckSnapshotCard[],
-  tournamentFormat: FormatId
+  tournamentFormat: FormatId,
+  paragon: string | null | undefined
 ): Promise<{ isLegal: boolean; issues: DeckCheckIssue[]; hasUnresolvedCards: boolean }> {
   const toCheckCard = (c: DeckSnapshotCard): DeckCheckCard => ({
     name: c.name,
@@ -68,7 +71,8 @@ export async function checkSnapshotCards(
   const result = await checkDeck(
     cards.filter((c) => c.zone === "main").map(toCheckCard),
     cards.filter((c) => c.zone === "reserve").map(toCheckCard),
-    tournamentFormat
+    tournamentFormat,
+    paragon
   );
   return {
     isLegal: result.valid,
@@ -105,7 +109,7 @@ export async function buildDeckSubmission(
 ): Promise<SubmissionBuild> {
   const { data: deck, error } = await admin
     .from("decks")
-    .select("id, user_id, name, format, visibility")
+    .select("id, user_id, name, format, paragon, visibility")
     .eq("id", deckId)
     .single();
   if (error || !deck) return { success: false, error: "deck_not_found" };
@@ -130,7 +134,7 @@ export async function buildDeckSubmission(
   const main = (rows ?? []).filter((r) => r.zone === "main").map(toCheckCard);
   const reserve = (rows ?? []).filter((r) => r.zone === "reserve").map(toCheckCard);
 
-  const result = tournamentFormat === null ? null : await checkDeck(main, reserve, tournamentFormat);
+  const result = tournamentFormat === null ? null : await checkDeck(main, reserve, tournamentFormat, deck.paragon ?? null);
 
   return {
     success: true,
@@ -139,6 +143,7 @@ export async function buildDeckSubmission(
       // Provenance: the deck's DECLARED format. The validation format is
       // implied by the tournament + is_legal; don't overwrite the record.
       deckFormat: deck.format ?? "",
+      paragon: deck.paragon ?? null,
       cards: (rows ?? []).map((r) => ({
         name: r.card_name,
         set: r.card_set,

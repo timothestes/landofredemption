@@ -18,6 +18,7 @@ import {
   parseCardCount, rangeFromDraft, draftFromRange, cardCountLabel, EMPTY_RANGE,
   CardCountRange, CardCountDraft, CardCountMode,
 } from "./cardCountFilter";
+import { paragonImageUrl } from "@/lib/paragons";
 
 interface DeckTag { id: string; name: string; color: string; }
 
@@ -983,7 +984,7 @@ export function DeckCard({ deck, currentUserId, onUsernameClick }: { deck: Publi
         {/* Card preview */}
         {formatDeckType(deck.format) === "Paragon" && deck.paragon ? (
           <div className="h-36 overflow-hidden">
-            <Image src={`/paragons/Paragon ${deck.paragon}.png`} alt={deck.paragon} width={400} height={560} className="w-full h-full object-cover object-top group-hover:brightness-90 transition-[filter]" />
+            <Image src={paragonImageUrl(deck.paragon)} alt={deck.paragon} width={400} height={560} className="w-full h-full object-cover object-top group-hover:brightness-90 transition-[filter]" />
           </div>
         ) : hasPreview ? (
           <div className="relative h-36 overflow-hidden">

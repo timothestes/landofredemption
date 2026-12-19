@@ -1,6 +1,6 @@
 "use client";
 
-import { getParagonByName, ParagonData } from "../data/paragons";
+import { getParagonByName } from "@/lib/paragons";
 import { ParagonBrigadeStats } from "../utils/deckValidation";
 
 interface ParagonRequirementsProps {
@@ -10,52 +10,27 @@ interface ParagonRequirementsProps {
 
 export default function ParagonRequirements({ paragonName, stats }: ParagonRequirementsProps) {
   const paragon = getParagonByName(paragonName);
-  
+
   if (!paragon) return null;
 
-  const requirements = [
-    {
-      label: paragon.goodBrigade,
-      required: paragon.primaryGood,
-      current: stats?.primaryGood || 0,
-      color: "blue",
-      description: `${paragon.primaryGood} good-aligned cards with ${paragon.goodBrigade} brigade`,
-    },
-    {
-      label: "Other Good",
-      required: paragon.otherGood,
-      current: stats?.otherGood || 0,
-      color: "green",
-      description: `${paragon.otherGood} good-aligned cards from any brigade except ${paragon.goodBrigade}`,
-    },
-    {
-      label: "Neutral",
-      required: paragon.neutral,
-      current: stats?.neutral || 0,
-      color: "gray",
-      description: `${paragon.neutral} neutral-aligned cards`,
-    },
-    {
-      label: paragon.evilBrigade,
-      required: paragon.primaryEvil,
-      current: stats?.primaryEvil || 0,
-      color: "red",
-      description: `${paragon.primaryEvil} evil-aligned cards with ${paragon.evilBrigade} brigade`,
-    },
-    {
-      label: "Other Evil",
-      required: paragon.otherEvil,
-      current: stats?.otherEvil || 0,
-      color: "orange",
-      description: `${paragon.otherEvil} evil-aligned cards from any brigade except ${paragon.evilBrigade}`,
-    },
+  const dominants = stats?.dominants || 0;
+  const tiles = [
+    ...paragon.requirements.map((req, index) => {
+      const count = stats?.counts[index] || 0;
+      return {
+        label: req.brigades.join(" or "),
+        count,
+        goal: req.min,
+        isMet: count >= req.min,
+        description: `At least ${req.min} ${req.brigades.join(" or ")} cards, Reserve included`,
+      };
+    }),
     {
       label: "Doms",
-      required: 7,
-      current: stats?.dominants || 0,
-      color: "purple",
+      count: dominants,
+      goal: 7,
+      isMet: dominants <= 7,
       description: "Maximum 7 Dominants allowed in Paragon format",
-      isMax: true,
     },
   ];
 
@@ -68,48 +43,40 @@ export default function ParagonRequirements({ paragonName, stats }: ParagonRequi
         </span>
       </div>
 
-      <div className="grid grid-cols-6 gap-1.5 md:gap-2">
-        {requirements.map((req, index) => {
-          const isMet = req.isMax ? req.current <= req.required : req.current === req.required;
-          const isOver = req.current > req.required;
-
-          return (
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(50px,1fr))] gap-1.5">
+        {tiles.map((tile, index) => (
+          <div
+            key={index}
+            className="group relative"
+            title={tile.description}
+          >
             <div
-              key={index}
-              className="group relative"
-              title={req.description}
+              className={`h-full flex flex-col text-center px-0.5 py-1.5 rounded border transition-all ${
+                tile.isMet
+                  ? 'bg-green-100 dark:bg-green-900/30 border-green-500 dark:border-green-600'
+                  : 'bg-red-100 dark:bg-red-900/30 border-red-500 dark:border-red-600'
+              }`}
             >
-              <div
-                className={`text-center px-1 py-1.5 md:p-2 rounded border transition-all ${
-                  isMet
-                    ? 'bg-green-100 dark:bg-green-900/30 border-green-500 dark:border-green-600'
-                    : isOver
-                    ? 'bg-yellow-100 dark:bg-yellow-900/30 border-yellow-500 dark:border-yellow-600'
-                    : 'bg-red-100 dark:bg-red-900/30 border-red-500 dark:border-red-600'
-                }`}
-              >
-                <div className="text-[10px] md:text-xs font-medium text-foreground truncate">
-                  {req.label}
-                </div>
-                <div className={`text-sm md:text-lg font-bold ${
-                  isMet
-                    ? 'text-green-700 dark:text-green-300'
-                    : isOver
-                    ? 'text-yellow-700 dark:text-yellow-300'
-                    : 'text-red-700 dark:text-red-300'
-                }`}>
-                  {req.current}/{req.required}
-                </div>
+              {/* Wraps rather than truncates, so both brigades of a pair can be read in a narrow panel. */}
+              <div className="flex-1 flex items-center justify-center text-[10px] md:text-[11px] leading-tight font-medium text-foreground">
+                {tile.label}
               </div>
-
-              {/* Tooltip on hover */}
-              <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-foreground text-background text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-10 whitespace-nowrap">
-                {req.description}
-                <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-foreground"></div>
+              <div className={`text-sm md:text-base font-bold ${
+                tile.isMet
+                  ? 'text-green-700 dark:text-green-300'
+                  : 'text-red-700 dark:text-red-300'
+              }`}>
+                {tile.count}/{tile.goal}
               </div>
             </div>
-          );
-        })}
+
+            {/* Tooltip on hover */}
+            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-foreground text-background text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-10 whitespace-nowrap">
+              {tile.description}
+              <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-foreground"></div>
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Note - hidden on mobile (shown inline next to paragon image instead) */}

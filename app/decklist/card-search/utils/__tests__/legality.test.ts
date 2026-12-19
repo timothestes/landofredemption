@@ -1,74 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { DeckCheckIssue, DeckCheckResult } from "@/utils/deckcheck/types";
-import type { DeckValidation, ValidationIssue } from "../deckValidation";
+import type { DeckCheckIssue } from "@/utils/deckcheck/types";
 import {
   PARAGON_RULE_CATEGORIES,
   T1_RULE_CATEGORIES,
   T2_RULE_CATEGORIES,
   groupErrors,
   ruleCategoriesFor,
-  withClientParagonIssues,
 } from "../legality";
-
-function server(issues: DeckCheckIssue[], format = "Paragon"): DeckCheckResult {
-  return {
-    valid: !issues.some((i) => i.type === "error"),
-    format,
-    issues,
-    stats: { mainDeckSize: 40, reserveSize: 0, totalCards: 40, lostSoulCount: 0, requiredLostSouls: 0, dominantCount: 0, siteCityCount: 0 },
-  };
-}
-
-function client(issues: ValidationIssue[]): DeckValidation {
-  return {
-    isValid: !issues.some((i) => i.type === "error"),
-    issues,
-    stats: { totalCards: 40, mainDeckSize: 40, reserveSize: 0, lostSoulCount: 0, requiredLostSouls: 0, dominantCount: 0 },
-  };
-}
-
-const brigadeIssue: ValidationIssue = {
-  type: "error",
-  category: "paragon",
-  rule: "paragon-brigades",
-  message: "Abraham requires exactly 5 Red evil cards (currently: 0)",
-};
-const noLostSouls: ValidationIssue = {
-  type: "error",
-  category: "souls",
-  rule: "paragon-no-lost-souls",
-  message: "Paragon format does not allow Lost Souls: found 5 Lost Soul(s)",
-};
-const sizeIssue: ValidationIssue = { type: "error", category: "size", message: "Main deck is too small: 39 cards" };
-
-describe("withClientParagonIssues", () => {
-  it("makes a server-legal Paragon deck illegal when the builder's Paragon checks fail", () => {
-    const merged = withClientParagonIssues(server([]), client([brigadeIssue, noLostSouls]), "Paragon");
-    expect(merged?.valid).toBe(false);
-    expect(merged?.issues.map((i) => i.rule)).toEqual(["paragon-brigades", "paragon-no-lost-souls"]);
-  });
-
-  it("adds only the Paragon-only checks, not the client's size or reserve issues the server already makes", () => {
-    const sizeFromServer: DeckCheckIssue = { type: "error", rule: "paragon-deck-size", message: "Main deck has 39 cards — Paragon requires exactly 40." };
-    const merged = withClientParagonIssues(server([sizeFromServer]), client([sizeIssue, brigadeIssue]), "Paragon");
-    expect(merged?.issues.map((i) => i.rule)).toEqual(["paragon-deck-size", "paragon-brigades"]);
-  });
-
-  it("keeps a legal Paragon deck legal", () => {
-    const s = server([]);
-    expect(withClientParagonIssues(s, client([]), "Paragon")).toBe(s);
-  });
-
-  it("leaves other formats alone", () => {
-    const s = server([], "Type 1");
-    expect(withClientParagonIssues(s, client([brigadeIssue]), "Type 1")).toBe(s);
-    expect(withClientParagonIssues(s, client([brigadeIssue]), "T2")).toBe(s);
-  });
-
-  it("returns null while there is no server answer", () => {
-    expect(withClientParagonIssues(null, client([brigadeIssue]), "Paragon")).toBeNull();
-  });
-});
 
 describe("groupErrors", () => {
   it("lists an error whose rule is in no category under Other, so the count matches the list", () => {
@@ -83,9 +21,10 @@ describe("groupErrors", () => {
     expect(listed).toBe(issues.filter((i) => i.type === "error").length);
   });
 
-  it("shows paragon-deck-size under Deck Structure and the Paragon checks under their own groups", () => {
+  it("shows the Paragon sizes under Deck Structure and the Paragon checks under their own groups", () => {
     const issues: DeckCheckIssue[] = [
       { type: "error", rule: "paragon-deck-size", message: "size" },
+      { type: "error", rule: "paragon-reserve-size", message: "reserve" },
       { type: "error", rule: "paragon-brigades", message: "brigades" },
       { type: "error", rule: "paragon-choice", message: "choose" },
       { type: "error", rule: "paragon-no-lost-souls", message: "souls" },

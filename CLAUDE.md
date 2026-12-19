@@ -39,7 +39,6 @@ Long compound Bash commands raise a permission prompt every time, even in auto a
 ```bash
 npm run dev              # Dev server at localhost:3000
 npm run build            # Production build
-make update-paragons     # Download latest Paragon CSV and regenerate TypeScript
 make update-cards        # Download latest carddata.txt and regenerate TypeScript
 ```
 
@@ -50,7 +49,7 @@ make update-cards        # Download latest carddata.txt and regenerate TypeScrip
 | DB schema | `prompt_context/context.md` |
 | Pairing algorithm | `prompt_context/algorithm.md` + `utils/tournament/pairingUtilsV2.ts` |
 | Deck rules | `prompt_context/redemption_deck_rules.md` |
-| Paragon format | `prompt_context/paragon_format.md` |
+| Paragon format | `prompt_context/paragon_format.md` + `lib/paragons.ts` (the 70 Paragons and their brigade minimums, kept by hand) |
 | Deck validation | `app/decklist/card-search/utils/deckValidation.ts` |
 | Deck state | `app/decklist/card-search/hooks/useDeckState.ts` |
 | Card data access | `lib/cards/lookup.ts` — canonical `CARDS` / `findCard` / `CardData`. Backed by generated `lib/cards/generated/cardData.ts`; regen with `make update-cards`. |
