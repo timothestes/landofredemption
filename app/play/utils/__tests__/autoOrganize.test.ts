@@ -1,6 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import type { TerritoryLayout } from '@/app/play/lesson/lessonCanvasHandle';
-import { makeAutoOrganizer, type TerritoryCardPlace } from '../autoOrganize';
+import { makeAutoOrganizer, staysWherePut, type TerritoryCardPlace } from '../autoOrganize';
+
+describe('the cards auto organize leaves where they were put', () => {
+  const faceUp = (type: string) => staysWherePut({ type, isFaceDown: false });
+
+  it('are loose Enhancements and Dominants', () => {
+    expect(faceUp('GE')).toBe(true);
+    expect(faceUp('EE')).toBe(true);
+    expect(faceUp('GE/EE')).toBe(true);
+    expect(faceUp('Dominant')).toBe(true);
+  });
+
+  it('are not the cards that live in Territory', () => {
+    for (const type of ['Hero', 'Evil Character', 'Hero/GE', 'Artifact', 'Covenant', 'Curse', 'Fortress', 'Site', 'City', 'LS']) {
+      expect(faceUp(type), type).toBe(false);
+    }
+  });
+
+  it('are never face down: those all go in the pile, whatever they are', () => {
+    expect(staysWherePut({ type: 'GE', isFaceDown: true })).toBe(false);
+    expect(staysWherePut({ type: 'Dominant', isFaceDown: true })).toBe(false);
+  });
+});
 
 /** Organize order for these two cards: A left of B, A painted first. */
 const LAYOUT: TerritoryLayout = {

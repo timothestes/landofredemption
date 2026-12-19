@@ -5,10 +5,29 @@
 // As in a lesson (app/learn/runner/territoryTidy.ts), the rule looks at the
 // table, not at what just happened: a Territory that is not in Organize order
 // is put in it. A card played, one that left, one dragged aside and a resized
-// window are all the same case.
+// window are all the same case. Unlike a lesson it does not wait for a battle
+// to end, and it leaves loose Enhancements and Dominants alone (staysWherePut).
 
 import type { TerritoryLayout } from '@/app/play/lesson/lessonCanvasHandle';
 import { isLaidOut } from '@/app/learn/runner/territoryTidy';
+import { territorySection } from '@/app/shared/layout/territoryArrange';
+import { isEnhancement } from '@/spacetimedb/src/attachRules';
+
+/**
+ * Whether Auto Organize leaves a card lying where it was put: a face-up
+ * Enhancement or Dominant standing on its own. Those are in Territory only
+ * until they have done their work, and where one lies says something: a
+ * Territory-class Enhancement is played on a character, and both players need
+ * to see which until it resolves. The Organize button still gathers them. A
+ * face-down one goes in the pile with every other face-down card, so the pile
+ * tells the opponent nothing about what is in it.
+ */
+export function staysWherePut(card: { type: string; isFaceDown: boolean }): boolean {
+  return (
+    territorySection(card.type, card.isFaceDown) === 'other' &&
+    (isEnhancement(card.type) || /dominant/i.test(card.type))
+  );
+}
 
 /** A card in my Territory, as the table has it. */
 export interface TerritoryCardPlace {

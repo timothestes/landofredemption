@@ -15,9 +15,18 @@ behaviour below is my reading of that; none of it was reviewed before building.
   order is put in it. So a card dragged to another spot inside Territory does
   not stay there. It goes to the end of its row, because dragging a card makes
   it the newest one.
-- Nothing moves while a card is being dragged, or while the battle band is open
-  (the whole Battle Phase). The Territory is laid out once the battle is over,
-  as in a lesson.
+- Nothing moves while a card is being dragged.
+- It works during the Battle Phase too (changed 2026-12-19 after Tim asked why
+  not; the first build waited for the battle to end, as a lesson does, and
+  there was no good reason to).
+- A loose, face-up Enhancement or Dominant stays where it was put (added
+  2026-12-19, Tim: a Territory-class Enhancement is played on a character until
+  it resolves, so it must not be moved away at once). The cards around it are
+  laid out as if it were not there, and it is kept painted on top of them. The
+  Organize button still gathers it into the row, and Auto Organize then leaves
+  it there. It does not follow the character if that character is moved. A
+  face-down one goes in the pile like any face-down card, so the pile says
+  nothing about what is in it.
 - Only my Territory, and only from my screen. The opponent's Territory is
   theirs to switch on. Not for spectators; lessons already do this themselves.
 - Nothing is written to the game log. The Organize button stays.
@@ -32,6 +41,16 @@ behaviour below is my reading of that; none of it was reviewed before building.
 - **Do it on the server, inside every move.** The layout depends on the screen
   (zone shape, card size), which the server does not know.
 
+For Enhancements played on a character:
+
+- **Leave loose Enhancements and Dominants where they are put (chosen).** No
+  new rules about what attaches to what, and nothing to time.
+- **Attach any Enhancement dropped on a character until it is discarded.** It
+  would follow the character, but it changes the table for everyone, not only
+  with Auto Organize on, and needs a server rule. A possible follow-up.
+- **Move it after a delay, or at the next phase.** There is no signal for "it
+  has resolved", so any delay is a guess.
+
 ## How
 
 - `useAutoOrganizeSetting` (localStorage `play-auto-organize`). The server is
@@ -42,6 +61,9 @@ behaviour below is my reading of that; none of it was reviewed before building.
   gives up on a layout sent three times within five seconds (the same seat open
   in a second window of another shape would otherwise trade layouts for ever).
 - `MultiplayerCanvas` asks it 200 ms after the table last changed.
+- `staysWherePut` in the same file says which cards are left alone. The canvas
+  takes them out of the layout and adds them back at the end with their own
+  positions, so the server paints them last.
 - New reducer `organize_my_territory`. The button's `move_cards_batch` moves
   whatever ids it is given into Territory; an automatic layout worked out a
   moment before a card was discarded would pull that card back. The new reducer
