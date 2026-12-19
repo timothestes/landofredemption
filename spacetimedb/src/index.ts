@@ -9245,35 +9245,73 @@ export const organize_opponent_territory = spacetimedb.reducer(
       throw new SenderError('Your opponent has blocked Organize');
     }
 
-    const ids: string[] = JSON.parse(cardInstanceIds);
-    const posMap: Record<string, { posX: string; posY: string }> = JSON.parse(positions);
-
-    let zoneIndex = 0n;
-    for (const c of ctx.db.CardInstance.card_instance_game_id.filter(gameId)) {
-      if (c.ownerId === opponent.id && c.zone === 'territory' && c.zoneIndex >= zoneIndex) {
-        zoneIndex = c.zoneIndex + 1n;
-      }
-    }
-
-    let moved = 0;
-    for (const id of ids) {
-      const card = ctx.db.CardInstance.id.find(BigInt(id));
-      const pos = posMap[id];
-      // A card that left Territory since the click is simply skipped.
-      if (!card || !pos || card.gameId !== gameId || card.ownerId !== opponent.id) continue;
-      if (card.zone !== 'territory' || card.equippedToInstanceId !== 0n) continue;
-      ctx.db.CardInstance.id.update({
-        ...card,
-        posX: String(pos.posX),
-        posY: String(pos.posY),
-        zoneIndex: zoneIndex++,
-      });
-      moved++;
-    }
-
-    if (moved > 0) {
+    if (layOutTerritoryCards(ctx, gameId, opponent.id, cardInstanceIds, positions) > 0) {
       logAction(ctx, gameId, player.id, 'ORGANIZE_OPPONENT_TERRITORY', '', game.turnNumber, game.currentPhase);
     }
+  }
+);
+
+// ---------------------------------------------------------------------------
+// Helper: layOutTerritoryCards — repositions one player's free Territory cards
+// (never zone, owner or attachments), painted in the order sent. Returns how
+// many it moved.
+// ---------------------------------------------------------------------------
+function layOutTerritoryCards(
+  ctx: any,
+  gameId: bigint,
+  ownerId: bigint,
+  cardInstanceIds: string, // JSON array of ids, bottom-most first
+  positions: string,       // JSON { id: { posX, posY } }, owner-local
+): number {
+  const ids: string[] = JSON.parse(cardInstanceIds);
+  const posMap: Record<string, { posX: string; posY: string }> = JSON.parse(positions);
+
+  let zoneIndex = 0n;
+  for (const c of ctx.db.CardInstance.card_instance_game_id.filter(gameId)) {
+    if (c.ownerId === ownerId && c.zone === 'territory' && c.zoneIndex >= zoneIndex) {
+      zoneIndex = c.zoneIndex + 1n;
+    }
+  }
+
+  let moved = 0;
+  for (const id of ids) {
+    const card = ctx.db.CardInstance.id.find(BigInt(id));
+    const pos = posMap[id];
+    // A card that left Territory since the layout was worked out is simply skipped.
+    if (!card || !pos || card.gameId !== gameId || card.ownerId !== ownerId) continue;
+    if (card.zone !== 'territory' || card.equippedToInstanceId !== 0n) continue;
+    ctx.db.CardInstance.id.update({
+      ...card,
+      posX: String(pos.posX),
+      posY: String(pos.posY),
+      zoneIndex: zoneIndex++,
+    });
+    moved++;
+  }
+  return moved;
+}
+
+// ---------------------------------------------------------------------------
+// Reducer: organize_my_territory
+// Auto Organize: the client keeps its own Territory laid out by itself. Unlike
+// move_cards_batch, a card that has left Territory by the time this runs stays
+// where it went, so a layout worked out a moment too early cannot pull it
+// back. Nothing is logged.
+// ---------------------------------------------------------------------------
+export const organize_my_territory = spacetimedb.reducer(
+  {
+    gameId: t.u64(),
+    cardInstanceIds: t.string(), // JSON array of ids, bottom-most first
+    positions: t.string(),       // JSON { id: { posX, posY } }, owner-local
+  },
+  (ctx, { gameId, cardInstanceIds, positions }) => {
+    const game = ctx.db.Game.id.find(gameId);
+    if (!game) throw new SenderError('Game not found');
+    if (game.status !== 'playing') throw new SenderError('Game is not in playing state');
+
+    // In a solo game this is the seat in hand, the one the client calls mine.
+    const player = findPlayerBySender(ctx, gameId);
+    layOutTerritoryCards(ctx, gameId, player.id, cardInstanceIds, positions);
   }
 );
 

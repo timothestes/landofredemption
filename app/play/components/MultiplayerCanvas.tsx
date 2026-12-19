@@ -18,6 +18,8 @@ import { toScreenPos, toDbPos, cardCenter, adjustAnchorForRotationChange } from 
 import { arrangeTerritory } from '@/app/shared/layout/territoryArrange';
 import { OrganizeTerritoryButton } from '@/app/shared/components/OrganizeTerritoryButton';
 import { useBlockOpponentOrganizeSetting } from '@/app/shared/hooks/useBlockOpponentOrganizeSetting';
+import { useAutoOrganizeSetting } from '@/app/shared/hooks/useAutoOrganizeSetting';
+import { makeAutoOrganizer } from '@/app/play/utils/autoOrganize';
 import { calculateHandPositions, HAND_TOOLBAR_RESERVE } from '../layout/multiplayerHandLayout';
 import { calculateAutoArrangePositions } from '../layout/multiplayerAutoArrange';
 import { territoryCardFitScale } from '../layout/territoryCardFit';
@@ -214,6 +216,11 @@ const BAND_CLOSE_FADE_MS = 200;
 const BATTLE_GUIDANCE_CUE_OPACITY_MIN = 0.35;
 const BATTLE_GUIDANCE_CUE_OPACITY_MAX = 0.6;
 const BATTLE_GUIDANCE_CUE_PULSE_DURATION = 0.8;
+
+/** Auto Organize: how long the table must be still before my Territory is
+ *  laid out (ms). One layout then covers a whole burst of changes, such as a
+ *  window being resized or several cards landing together. */
+const AUTO_ORGANIZE_SETTLE_MS = 200;
 
 // Phase Stops: display labels for the gated phase in the hold prompt ('end'
 // is phrased as "before you end your turn" instead).
@@ -1160,6 +1167,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       isSpectator || isLesson ? undefined : gameState.myPlayer?.id,
       gameState.setPlayerOption,
     );
+  // Gear-menu setting: my Territory keeps itself organized.
+  const { enabled: autoOrganizeEnabled, toggle: toggleAutoOrganize } = useAutoOrganizeSetting();
 
   // Four-tier card dimensions (scaled)
   const rawMain = mpLayout?.mainCard ?? { cardWidth: 0, cardHeight: 0 };
@@ -7225,6 +7234,35 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     else gameState.organizeOpponentTerritory(ids, positions);
   }, [layOutTerritory, gameState]);
 
+  // ---- Auto Organize (gear menu, off by default) ----
+  // My Territory keeps itself in Organize order: once the table has been still
+  // for a moment, a Territory that is not laid out as the button would lay it
+  // out is sent that layout (app/play/utils/autoOrganize.ts). Never under a
+  // card being dragged, and never while the battle band is open: as in a
+  // lesson, its cards are laid out once they are home. It goes through
+  // organize_my_territory, not the batch move the button uses: nobody pressed
+  // anything, so a layout worked out a moment before one of its cards left
+  // Territory must not pull that card back.
+  const autoOrganizer = useMemo(() => makeAutoOrganizer(), []);
+  const organizeMyTerritory = gameState.organizeMyTerritory;
+  useEffect(() => {
+    if (!autoOrganizeEnabled || isSpectator || isLesson || lessonGate || gameStatus !== 'playing') return;
+    if (battleActive || rawBattleActive) return;
+    const timer = setTimeout(() => {
+      if (isDraggingRef.current) return;
+      const places = (myCards['territory'] ?? []).map((c) => ({
+        id: String(c.id),
+        posX: c.posX ? parseFloat(c.posX) : null,
+        posY: c.posY ? parseFloat(c.posY) : null,
+        zoneIndex: Number(c.zoneIndex),
+      }));
+      const layout = autoOrganizer(layOutTerritory('my', true), places);
+      if (layout) organizeMyTerritory(JSON.stringify(layout.orderedIds), JSON.stringify(layout.positions));
+    }, AUTO_ORGANIZE_SETTLE_MS);
+    return () => clearTimeout(timer);
+    // isCardDraggingUi: looked at again once a drag is over.
+  }, [autoOrganizeEnabled, isSpectator, isLesson, lessonGate, gameStatus, battleActive, rawBattleActive, isCardDraggingUi, layOutTerritory, myCards, autoOrganizer, organizeMyTerritory]);
+
   // Opponent accessory offsets are mirror-flipped (opponent zones render
   // rotated 180° from the local player's perspective). Seams aren't tracked
   // for the opponent since detach is local-player-only.
@@ -11231,6 +11269,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         onToggleSoulCinematic={toggleSoulCinematic}
         isOpponentOrganizeBlocked={opponentOrganizeBlocked}
         onToggleOpponentOrganize={isSpectator || isLesson || isSolo ? undefined : toggleOpponentOrganize}
+        isAutoOrganizeOn={autoOrganizeEnabled}
+        onToggleAutoOrganize={isSpectator || isLesson ? undefined : toggleAutoOrganize}
       />
 
       {/* ================================================================

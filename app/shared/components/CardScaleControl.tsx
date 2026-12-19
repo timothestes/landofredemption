@@ -38,6 +38,10 @@ interface CardScaleControlProps {
   isOpponentOrganizeBlocked?: boolean;
   /** Toggle that block (multiplayer only). */
   onToggleOpponentOrganize?: () => void;
+  /** Whether my Territory keeps itself organized as cards come and go. */
+  isAutoOrganizeOn?: boolean;
+  /** Toggle Auto Organize (multiplayer only). */
+  onToggleAutoOrganize?: () => void;
 }
 
 export function CardScaleControl({
@@ -62,6 +66,8 @@ export function CardScaleControl({
   isDeckSpread,
   isOpponentOrganizeBlocked,
   onToggleOpponentOrganize,
+  isAutoOrganizeOn,
+  onToggleAutoOrganize,
 }: CardScaleControlProps) {
   const [open, setOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -450,6 +456,50 @@ export function CardScaleControl({
               >
                 {isSoulCinematicEnabled ? <Link size={14} /> : <Unlink size={14} />}
                 {isSoulCinematicEnabled ? 'Soul Cinematic On' : 'Soul Cinematic Off'}
+              </button>
+            </>
+          )}
+
+          {/* Auto Organize toggle — multiplayer only */}
+          {onToggleAutoOrganize && (
+            <>
+              <div style={{
+                height: 1,
+                background: 'var(--gf-border, #3d2e1f)',
+                margin: '4px 0',
+              }} />
+              <button
+                onClick={onToggleAutoOrganize}
+                data-testid="toggle-auto-organize"
+                aria-pressed={!!isAutoOrganizeOn}
+                title="Keep your Territory organized by itself as cards come and go. Waits for a battle to end."
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  width: '100%',
+                  padding: '6px 4px',
+                  background: 'transparent',
+                  border: 'none',
+                  borderRadius: 4,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  color: 'var(--gf-text, #e8d5a3)',
+                  fontFamily: 'var(--font-cinzel), Georgia, serif',
+                  fontSize: 11,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  transition: 'background 0.15s',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = 'var(--gf-hover, #2a1f12)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'transparent';
+                }}
+              >
+                <LayoutGrid size={14} />
+                {isAutoOrganizeOn ? 'Auto Organize On' : 'Auto Organize Off'}
               </button>
             </>
           )}
