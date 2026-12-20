@@ -20,6 +20,7 @@ import {
   toggleSetVisibilityAction,
   type Spoiler,
 } from "./actions";
+import ForgeSpoilerPicker from "./ForgeSpoilerPicker";
 
 /* ------------------------------------------------------------------ */
 /*  Image upload drop zone                                             */
@@ -570,9 +571,11 @@ export default function AdminSpoilersPage() {
           <Badge variant="secondary">{spoilers.length} total</Badge>
         </div>
 
+        <ForgeSpoilerPicker onSpoiled={reload} />
+
         {/* Upload zone */}
         <div className="mb-8 border border-border rounded-lg p-5 bg-card">
-          <h2 className="text-base font-semibold mb-3">Add Spoilers</h2>
+          <h2 className="text-base font-semibold mb-3">Upload images</h2>
 
           {/* Default set name for new uploads */}
           <div className="mb-3">
