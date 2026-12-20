@@ -789,40 +789,62 @@ describe("sortCardsDefault — printed card numbers", () => {
     expect(names(sortCardsDefault(cards))).toEqual(["Zealous Hero", "Zither", "Angel's Dominant"]);
   });
 
-  it("leaves a Legacy L-number where the set's rules put it, not at the end", () => {
+  it("leaves End of Times' Legacy L-numbers where its rules put them, not at the end", () => {
     const cards = [
-      inSet("NEW", "2", { name: "Zealous Hero", type: "Hero", brigade: "Blue", alignment: "Good" }),
-      inSet("NEW", "L1", { name: "Ark", type: "Artifact" }),
-      inSet("NEW", "1", { name: "Angel's Dominant", type: "Dominant", alignment: "Good" }),
+      inSet("EoT", "2", { name: "Zealous Hero", type: "Hero", brigade: "Blue", alignment: "Good" }),
+      inSet("EoT", "L1", { name: "Ark", type: "Artifact" }),
+      inSet("EoT", "1", { name: "Angel's Dominant", type: "Dominant", alignment: "Good" }),
     ];
     expect(names(sortCardsDefault(cards))).toEqual(["Angel's Dominant", "Ark", "Zealous Hero"]);
   });
 
-  it("keeps cards of other sets, and a set's unnumbered cards, where the default puts them", () => {
+  it("lists an older set's lettered runs after its plain numbers, each in order", () => {
+    // Gospel of Christ prints its Legacy Rares LR55-LR72; a starter deck prints L1-L56.
+    const cards = [
+      inSet("GoC", "LR56", { name: "Gates of Hell", type: "Evil Character", brigade: "Black", alignment: "Evil" }),
+      inSet("GoC", "2", { name: "Harvest Time", type: "Hero", brigade: "Blue", alignment: "Good" }),
+      inSet("GoC", "LR55", { name: "Angel of Warning", type: "Hero", brigade: "Silver", alignment: "Good" }),
+      inSet("GoC", "1", { name: "Crowd's Choice", type: "Dominant", alignment: "Good" }),
+    ];
+    expect(names(sortCardsDefault(cards))).toEqual(["Crowd's Choice", "Harvest Time", "Angel of Warning", "Gates of Hell"]);
+    const starter = [
+      inSet("L", "L10", { name: "Ten", type: "Artifact" }),
+      inSet("L", "L9", { name: "Nine", type: "Hero", brigade: "Blue", alignment: "Good" }),
+    ];
+    expect(names(sortCardsDefault(starter))).toEqual(["Nine", "Ten"]);
+  });
+
+  it("keeps a set's unnumbered cards where the default puts them", () => {
     const cards = [
       inSet("NEW", "2", { name: "Alpha Dominant", type: "Dominant", alignment: "Good" }),
-      inSet("OLD", "", { name: "Christian Martyr", type: "Dominant", alignment: "Good" }),
       inSet("NEW", "1", { name: "Book", type: "Artifact" }),
       inSet("NEW", "", { name: "Unnumbered Hero", type: "Hero", brigade: "Blue", alignment: "Good" }),
     ];
-    const byDefault = [...cards].sort(compareCardsDefault);
     const sorted = sortCardsDefault(cards);
-    sorted.forEach((c, i) => {
-      if (c.number === "") expect(c).toBe(byDefault[i]);
-    });
-    expect(names(sorted.filter((c) => c.number !== ""))).toEqual(["Book", "Alpha Dominant"]);
+    expect(names(sorted)).toEqual(["Book", "Alpha Dominant", "Unnumbered Hero"]);
   });
 
-  it("never interleaves two sets' numbers", () => {
+  it("in a list of several sets, keeps every set but End of Times in the default order", () => {
+    // Persecuted Church prints Holy Grail as card 86, after its Evil cards:
+    // dealt by number here it would take an Evil Character's slot.
     const cards = [
-      inSet("B", "1", { name: "B one", type: "Hero", brigade: "Blue", alignment: "Good" }),
-      inSet("A", "2", { name: "A two", type: "Dominant", alignment: "Good" }),
-      inSet("A", "1", { name: "A one", type: "Hero", brigade: "Blue", alignment: "Good" }),
-      inSet("B", "2", { name: "B two", type: "Dominant", alignment: "Good" }),
+      inSet("TPC", "86", { name: "Holy Grail", type: "Artifact" }),
+      inSet("TPC", "57", { name: "The Egyptian Rebel", type: "Evil Character", brigade: "Gold", alignment: "Evil" }),
+      inSet("OLD", "", { name: "Christian Martyr", type: "Dominant", alignment: "Good" }),
     ];
-    const sorted = sortCardsDefault(cards);
-    expect(names(sorted.filter((c) => c.set === "A"))).toEqual(["A one", "A two"]);
-    expect(names(sorted.filter((c) => c.set === "B"))).toEqual(["B one", "B two"]);
+    expect(sortCardsDefault(cards)).toEqual([...cards].sort(compareCardsDefault));
+  });
+
+  it("treats a set's reprint codes as one set when the list names it", () => {
+    // Persecuted Church's banned Ephesian Widow has set code "TPC [Ban]".
+    const pc = (set: string, number: string, name: string, type: string) =>
+      ({ ...inSet(set, number, { name, type, brigade: "Clay", alignment: "Good" }), officialSet: "Persecuted Church" });
+    const cards = [
+      pc("TPC", "37", "Paul's Nephew", "Hero"),
+      pc("TPC [Ban]", "35", "Ephesian Widow", "Hero"),
+      pc("TPC", "36", "James, Leader in Jerusalem", "Hero"),
+    ];
+    expect(names(sortCardsDefault(cards))).toEqual(["Ephesian Widow", "James, Leader in Jerusalem", "Paul's Nephew"]);
   });
 
   it("lets End of Times' numbers win over its hand-written rules", () => {

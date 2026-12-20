@@ -5,8 +5,10 @@ import { setYear, type CardSet } from "./sets";
 /**
  * A set's card list as plain text: a numbered name per line, in the deck
  * builder's default order, one section per printing (a set's Alternate Border
- * or 1st Print cards get their own). A card's printed number is used where it
- * has one (End of Times), its place in the list otherwise.
+ * or 1st Print cards get their own). A section whose cards print numbers is
+ * listed by them, its few cards that print none (Roots' Lost Soul token) last
+ * with a dash: their place in the list is not a card number. A section with no
+ * printed numbers is numbered by place.
  *
  * Catalog names carry tags that tell reprints apart across sets ("Isaiah's
  * Call [T2C]", "Glory of the Lord (Ki)"). Inside one set's list the set's own
@@ -17,9 +19,13 @@ import { setYear, type CardSet } from "./sets";
 export function setCardList(set: CardSet): string {
   const year = setYear(set);
   const sections = set.officialSets.map((officialSet) => {
-    const cards = sortCardsDefault(CARDS.filter((c) => c.officialSet === officialSet));
+    const sorted = sortCardsDefault(CARDS.filter((c) => c.officialSet === officialSet));
+    const printed = sorted.some((c) => c.number);
+    const cards = printed ? [...sorted.filter((c) => c.number), ...sorted.filter((c) => !c.number)] : sorted;
     const names = shortNames(cards);
-    const lines = cards.map((c, i) => `${c.number || i + 1}. ${names[i]}`);
+    const lines = cards.map((c, i) =>
+      printed && !c.number ? `- ${names[i]}` : `${c.number || i + 1}. ${names[i]}`,
+    );
     const count = `${cards.length} ${cards.length === 1 ? "card" : "cards"}`;
     const heading = set.officialSets.length === 1 ? count : `${officialSet} — ${count}`;
     return [heading, ...lines].join("\n");
