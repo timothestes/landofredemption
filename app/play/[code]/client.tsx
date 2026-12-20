@@ -1553,11 +1553,15 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   // Start the next bracket game (this match's next game, or the next ready
   // match) and move the table to its code.
   const launchingBracketGameRef = useRef(false);
+  // Drives the overlay's "Starting…" state. Cleared only on failure: on success
+  // the new code remounts this page (keyed by code), which resets it.
+  const [startingBracketGame, setStartingBracketGame] = useState(false);
   // Resolves true once the table is moving to the new code, false on failure
   // (an `ok: false` or a thrown network error, both toasted).
   const launchBracketGame = async (matchId: string, mode: 'solo' | 'online'): Promise<boolean> => {
     if (!bracket || !gameParams || launchingBracketGameRef.current) return false;
     launchingBracketGameRef.current = true;
+    setStartingBracketGame(true);
     try {
       let started: Awaited<ReturnType<typeof startBracketGameAction>>;
       try {
@@ -1566,6 +1570,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
         started = { ok: false, error: 'Could not start the game. Check your connection and try again.' };
       }
       if (started.ok === false) {
+        setStartingBracketGame(false);
         showGameToast(started.error);
         return false;
       }
@@ -2253,6 +2258,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
           winnerName: seatDeckName(bracket, bracketWinnerSeat),
         }}
         series={bracketOutcome ?? 'pending'}
+        starting={startingBracketGame}
         onRetry={() => recordBracketResultRef.current()}
         onPlayNext={() => void launchBracketGame(bracket.matchId, bracket.mode)}
         onBack={() => router.push(

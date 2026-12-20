@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, MoreHorizontal, Swords, X } from 'lucide-react';
+import { ChevronRight, Loader2, MoreHorizontal, Swords, X } from 'lucide-react';
 import type { BracketGame } from '@/lib/bracket/types';
 import { Button } from '@/components/ui/button';
 import {
@@ -68,8 +68,10 @@ export function MatchBlock(props: MatchCallbacks & {
   canReset?: boolean;
   /** Bracket page only: with both decks seated, a row links to the matchup preview. */
   bracketId?: string;
+  /** Bracket page only: the match whose game is being started. Every Play button waits on it. */
+  startingMatchId?: string | null;
 }) {
-  const { view, isOwner, highlight, writeInSlot, canReset, bracketId } = props;
+  const { view, isOwner, highlight, writeInSlot, canReset, bracketId, startingMatchId } = props;
   const { match, state, series } = view;
   const previewHref = bracketId && view.a && view.b && !match.isBye
     ? `/brackets/${bracketId}/matchup/${match.id}`
@@ -165,9 +167,13 @@ export function MatchBlock(props: MatchCallbacks & {
     if (!view.canPlay) {
       primary = <span className="flex-1 text-sm text-muted-foreground">Deck no longer available</span>;
     } else if (state === 'ready' && props.onPlay) {
+      const starting = startingMatchId === match.id;
       primary = (
-        <Button className="min-h-11 flex-1" onClick={() => props.onPlay!(match.id)}>
-          {bestOfOne ? 'Play' : `Play game ${series.nextGameNumber}`}
+        <Button className="min-h-11 flex-1" disabled={!!startingMatchId} onClick={() => props.onPlay!(match.id)}>
+          {starting && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+          {starting
+            ? (bestOfOne ? 'Starting…' : `Starting game ${series.nextGameNumber}…`)
+            : (bestOfOne ? 'Play' : `Play game ${series.nextGameNumber}`)}
         </Button>
       );
     } else if (state === 'live' && props.onResume && game) {
