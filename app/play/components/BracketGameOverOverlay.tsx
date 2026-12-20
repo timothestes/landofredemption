@@ -1,5 +1,6 @@
 'use client';
 
+import { Loader2 } from 'lucide-react';
 import { useToastKeyboardNav, toastFocusShadow } from '@/app/shared/components/toastKeyboardNav';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
@@ -17,6 +18,8 @@ export type BracketSeriesOutcome = BracketRecordData | 'pending' | 'failed';
 interface Option {
   label: string;
   onClick: () => void;
+  /** Starts a game: it shows the spinner while `starting`. */
+  starts?: boolean;
 }
 
 function Pips({ wins, needed }: { wins: number; needed: number }) {
@@ -48,6 +51,7 @@ export default function BracketGameOverOverlay({
   onPlayNext,
   onBack,
   onNextMatch,
+  starting,
 }: {
   bracket: BracketGameParams;
   result: { winnerSeat: 0 | 1; winnerName: string };
@@ -56,6 +60,8 @@ export default function BracketGameOverOverlay({
   onPlayNext: () => void;
   onBack: () => void;
   onNextMatch: (matchId: string) => void;
+  /** The next game is being started: every option waits until the table moves. */
+  starting: boolean;
 }) {
   const isTouch = useInputMode() === 'touch';
   const { isLoupeVisible } = useCardPreview();
@@ -70,7 +76,8 @@ export default function BracketGameOverOverlay({
     options.push({ label: 'Retry', onClick: onRetry });
     options.push({ label: 'Back to bracket', onClick: onBack });
   } else if (!series.decided) {
-    options.push({ label: `Play game ${series.series.nextGameNumber}`, onClick: onPlayNext });
+    const n = series.series.nextGameNumber;
+    options.push({ label: starting ? `Starting game ${n}…` : `Play game ${n}`, onClick: onPlayNext, starts: true });
     options.push({ label: 'Back to bracket', onClick: onBack });
   } else {
     const winner = series.series.winner === 'b' ? bracket.deckBName : bracket.deckAName;
@@ -80,7 +87,11 @@ export default function BracketGameOverOverlay({
     options.push({ label: 'Back to bracket', onClick: onBack });
     const next = series.nextReadyMatch;
     if (next) {
-      options.push({ label: `Next match: ${next.deckAName} vs ${next.deckBName}`, onClick: () => onNextMatch(next.id) });
+      options.push({
+        label: starting ? 'Starting next match…' : `Next match: ${next.deckAName} vs ${next.deckBName}`,
+        onClick: () => onNextMatch(next.id),
+        starts: true,
+      });
     }
   }
 
@@ -88,7 +99,7 @@ export default function BracketGameOverOverlay({
     count: options.length,
     defaultIndex: 0,
     priority: 2,
-    onSelect: (i) => options[i]?.onClick(),
+    onSelect: (i) => { if (!starting) options[i]?.onClick(); },
     // Blocking surface: Escape does nothing rather than navigate away.
     onCancel: () => {},
   });
@@ -169,6 +180,7 @@ export default function BracketGameOverOverlay({
             <button
               key={o.label}
               type="button"
+              disabled={starting}
               onClick={o.onClick}
               onMouseEnter={() => setFocusedIndex(i)}
               style={{
@@ -184,12 +196,18 @@ export default function BracketGameOverOverlay({
                 fontWeight: 700,
                 letterSpacing: '0.08em',
                 textTransform: 'uppercase',
-                cursor: 'pointer',
+                cursor: starting ? 'default' : 'pointer',
+                opacity: starting && !o.starts ? 0.5 : 1,
                 boxShadow: focusedIndex === i ? toastFocusShadow('rgba(var(--gf-accent-rgb), 0.85)', 'rgba(var(--gf-accent-rgb), 0.4)') : 'none',
-                transition: 'background 0.14s, box-shadow 0.14s, color 0.14s, border-color 0.14s',
+                transition: 'background 0.14s, box-shadow 0.14s, color 0.14s, border-color 0.14s, opacity 0.14s',
               }}
             >
-              {o.label}
+              {starting && o.starts ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <Loader2 size={14} className="animate-spin" aria-hidden />
+                  {o.label}
+                </span>
+              ) : o.label}
             </button>
           ))}
         </div>

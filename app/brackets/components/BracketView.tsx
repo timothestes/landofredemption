@@ -46,8 +46,10 @@ export function BracketView(props: MatchCallbacks & {
   champion?: React.ReactNode;
   /** Set on the bracket page so seated matches link to their matchup preview. */
   bracketId?: string;
+  /** The match whose game is being started (see MatchBlock). */
+  startingMatchId?: string | null;
 }) {
-  const { views, shape, isOwner, decidedMatchId, canReset, champion, bracketId, ...callbacks } = props;
+  const { views, shape, isOwner, decidedMatchId, canReset, champion, bracketId, startingMatchId, ...callbacks } = props;
   const { winners, losers, final } = views;
 
   const decided = [...winners.flat(), ...losers.flat(), ...(final ? [final] : [])]
@@ -71,6 +73,7 @@ export function BracketView(props: MatchCallbacks & {
       writeInSlot={fedSide(view.match)}
       canReset={canReset?.(view.match.id) ?? false}
       bracketId={bracketId}
+      startingMatchId={startingMatchId}
       {...callbacks}
     />
   );

@@ -58,7 +58,8 @@ export function BracketClient({ data, isOwner, viewer, searchParams }: {
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Set from the click until the play table takes over (cleared only on failure).
+  const [startingMatchId, setStartingMatchId] = useState<string | null>(null);
   // A hand-recorded result waits here until the refreshed data arrives, so the
   // write-in plays against the new rows rather than the old ones.
   const pendingDecided = useRef<string | null>(null);
@@ -113,13 +114,20 @@ export function BracketClient({ data, isOwner, viewer, searchParams }: {
     returnTo: `/brackets/${bracket.id}`,
   });
 
+  const startGame = async (matchId: string, mode: 'solo' | 'online') => {
+    setStartingMatchId(matchId);
+    const res = await startBracketGameAction(matchId, mode).catch(() => ({
+      ok: false as const, error: 'Could not start the game. Check your connection and try again.',
+    }));
+    if (res.ok === false) { setStartingMatchId(null); fail(res.error); return null; }
+    return res.data;
+  };
+
   const onPlay = async (matchId: string) => {
     const view = viewById.get(matchId);
-    if (!viewer || !view || busy) return;
-    setBusy(true);
-    const res = await startBracketGameAction(matchId, 'solo');
-    if (res.ok === false) { setBusy(false); fail(res.error); return; }
-    const g = res.data;
+    if (!viewer || !view || startingMatchId) return;
+    const g = await startGame(matchId, 'solo');
+    if (!g) return;
     writeSoloGameParams(g.code, {
       deckAId: g.deckAId,
       deckBId: g.deckBId,
@@ -134,11 +142,9 @@ export function BracketClient({ data, isOwner, viewer, searchParams }: {
 
   const onPlayOnline = async (matchId: string) => {
     const view = viewById.get(matchId);
-    if (!viewer || !view || busy) return;
-    setBusy(true);
-    const res = await startBracketGameAction(matchId, 'online');
-    if (res.ok === false) { setBusy(false); fail(res.error); return; }
-    const g = res.data;
+    if (!viewer || !view || startingMatchId) return;
+    const g = await startGame(matchId, 'online');
+    if (!g) return;
     writeHostGameParams(g.code, {
       deckAId: g.deckAId,
       deckAName: g.deckAName,
@@ -322,6 +328,7 @@ export function BracketClient({ data, isOwner, viewer, searchParams }: {
         decidedMatchId={decidedMatchId}
         champion={championPanel}
         bracketId={bracket.id}
+        startingMatchId={startingMatchId}
         canReset={matchId => resetMatchAllowed(matches, games, matchId)}
         {...(isOwner ? { onPlay, onPlayOnline, onResume, onRecord: setRecordMatchId, onAbandon, onReset } : {})}
       />
