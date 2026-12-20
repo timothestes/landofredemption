@@ -80,6 +80,25 @@ describe('an Enhancement or Dominant that is not on a card', () => {
     expect(arrangeAround(cards, DESK.zone, DESK.w, DESK.h)).toEqual(arrangeTerritory(cards, DESK.zone, DESK.w, DESK.h));
   });
 
+  it('keeps a Dominant in one spot as cards come and go, Fortress and Artifacts beside it', () => {
+    // Desktop online: Territory about 1.5 cards tall.
+    const table = { zone: { x: 0, y: 0, width: 1185, height: 170 }, w: 78, h: 109 };
+    let cards = settle([
+      lying('temple', 'Fortress', 600, 40), lying('woes', 'Dominant', 300, 40), lying('ark', 'Artifact', 700, 60),
+    ], table).cards;
+    const spot = { x: at(cards, 'woes').x, y: at(cards, 'woes').y };
+    const arrivals = [
+      lying('samson', 'Hero', 100, 40), lying('goliath', 'Evil Character', 200, 60), lying('speech', 'GE', 400, 60),
+      lying('gideon', 'Hero', 150, 30), lying('hidden', 'GE', 500, 50, true), lying('pharaoh', 'Evil Character', 250, 50),
+    ];
+    for (const card of arrivals) {
+      cards = settle([...cards, card], table).cards;
+      expect(at(cards, 'woes')).toMatchObject(spot);
+    }
+    cards = settle(cards.filter((c) => c.id !== 'samson' && c.id !== 'goliath'), table).cards;
+    expect(at(cards, 'woes')).toMatchObject(spot);
+  });
+
   it('gets a place when it only touches a card', () => {
     const cards = [lying('samson', 'Hero', 300, 200), lying('speech', 'GE', 300 + DESK.w - 10, 200)];
     expect(arrangeAround(cards, DESK.zone, DESK.w, DESK.h)).toEqual(arrangeTerritory(cards, DESK.zone, DESK.w, DESK.h));
