@@ -9,7 +9,9 @@ import { EQUIP_OFFSET_RATIO } from '@/app/goldfish/utils/equipLayout';
  * The block has fixed spots, so pressing Organize again after more cards come
  * in never moves it: the Fortresses, Cities and Sites along the top from the
  * top-right corner (the first one played keeps the corner, later ones go to
- * its left), and the Artifact pile flush right on the row below, in the same
+ * its left), then the Dominants to their left in the order played (a "Place in
+ * territory" Dominant stays all game, so characters coming and going never
+ * move it), and the Artifact pile flush right on the row below, in the same
  * spot whether there is a Fortress or not. Face-up Artifacts, Covenants and
  * Curses each get a spot: the newest one without cards on it tops the pile,
  * the others go to its left in the order played (so does a face-down card
@@ -20,11 +22,11 @@ import { EQUIP_OFFSET_RATIO } from '@/app/goldfish/utils/equipLayout';
  * Face-down cards are never sorted by type, so where they land tells the
  * opponent nothing. The block is a column at most half of Territory wide; a
  * row wider than that overlaps toward the corner, which stays put. Whether it
- * takes two rows or one (pile in the corner, Fortresses to its left) depends
+ * takes two rows or one (pile in the corner, Fortresses then Dominants to its left) depends
  * on Territory's height alone, never on how many characters there are.
  *
  * Left of the block, from the top: Heroes, then Evil Characters (each starts
- * its own row), then everything else (enhancements, Dominants…), which may
+ * its own row), then everything else (Enhancements, Lost Souls…), which may
  * share the row before it. Heroes go along the top and Evil Characters along
  * the bottom: room to spare goes above the Evil Character row, so with no
  * Heroes it still sits on the bottom edge. Inside each, cards keep the order they came in, so
@@ -79,7 +81,7 @@ export interface TerritoryArrangement {
   positions: Record<string, { x: number; y: number }>;
 }
 
-export type TerritorySection = 'hero' | 'evil' | 'other' | 'fort' | 'art' | 'facedown';
+export type TerritorySection = 'hero' | 'evil' | 'other' | 'fort' | 'art' | 'dominant' | 'facedown';
 
 /** Clears the zone label strip along the top of Territory. */
 const TOP_PAD = 24;
@@ -103,6 +105,7 @@ export function territorySection(type: string, isFaceDown: boolean): TerritorySe
   if (t.includes('evil character')) return 'evil';
   if (t.includes('fortress') || t.includes('site') || t.includes('city')) return 'fort';
   if (t.includes('artifact') || t.includes('covenant') || t.includes('curse')) return 'art';
+  if (t.includes('dominant')) return 'dominant';
   return 'other';
 }
 
@@ -177,6 +180,7 @@ export function arrangeTerritory(
   const pileCards = [...faceDown.filter(c => !hasAttached(c)), ...(pileTop ? [pileTop] : [])];
   const pileUnits = pileCards.length > 0 ? [pile(pileCards)] : [];
   const fortUnits = section('fort').map(single);
+  const dominantUnits = section('dominant').map(single);
 
   const blockLimit = right - (right - left) * MAX_BLOCK_RATIO;
   /** Runs of units leftward from the right edge, the first at the corner and a
@@ -210,11 +214,12 @@ export function arrangeTerritory(
   // One row when, with bare cards, the Fortress row would then show under a
   // fifth of a card: Territory's height alone decides, so attaching a card
   // never flips the block between the two.
-  // Paint order inside the block: Fortresses, the Artifacts beside the pile,
-  // then the pile (face-down cards, then its top), each in the order played.
+  // Paint order inside the block: Fortresses, Dominants, the Artifacts beside
+  // the pile, then the pile (face-down cards, then its top), each in the order
+  // played.
   const nPile = pileUnits.length;
   const nArts = nPile + besidePile.length;
-  const fortRow = fromCorner([fortUnits]).flat();
+  const fortRow = fromCorner([fortUnits, dominantUnits]).flat();
   const pileRowUnits = fromCorner([[...pileUnits, ...besidePile]]);
   const pileRow = [...pileRowUnits.slice(nPile), ...pileRowUnits.slice(0, nPile)].flat();
   const twoRowBand = band(Math.max(heightOf(fortRow), heightOf(pileRow)));
@@ -231,7 +236,7 @@ export function arrangeTerritory(
   if (twoRows) {
     blockRows = [{ slots: fortRow, top: twoRowBand.top }, { slots: pileRow, top: pileRowTop }];
   } else {
-    const placed = fromCorner([[...pileUnits, ...besidePile], fortUnits]);
+    const placed = fromCorner([[...pileUnits, ...besidePile], fortUnits, dominantUnits]);
     const slots = [...placed.slice(nArts), ...placed.slice(nPile, nArts), ...placed.slice(0, nPile)].flat();
     blockRows = [{ slots, top: band(heightOf(slots)).top }];
   }

@@ -39,8 +39,11 @@ describe('territorySection', () => {
   it('sorts Artifacts, Covenants and Curses together', () => {
     for (const t of ['Artifact', 'Covenant', 'Curse', 'Dominant/Artifact/Curse']) expect(territorySection(t, false)).toBe('art');
   });
+  it('puts Dominants on their own', () => {
+    expect(territorySection('Dominant', false)).toBe('dominant');
+  });
   it('puts everything else together', () => {
-    for (const t of ['GE', 'EE', 'GE/EE', 'Dominant', 'Lost Soul', '']) expect(territorySection(t, false)).toBe('other');
+    for (const t of ['GE', 'EE', 'GE/EE', 'Lost Soul', '']) expect(territorySection(t, false)).toBe('other');
   });
   it('puts a face-down card in the Artifact pile whatever its type', () => {
     expect(territorySection('Hero', true)).toBe('facedown');
@@ -84,6 +87,39 @@ describe('arrangeTerritory', () => {
         const heroes = Array.from({ length: n }, (_, i) => card(`h${i}`, 'Hero'));
         const r = arrangeTerritory([...heroes, ...block], zone(), W, H);
         for (const id of ['f', 'a', 'd']) expect(r.positions[id]).toEqual(alone.positions[id]);
+      }
+    });
+
+    it('puts Dominants left of the Fortresses on the top row, in the order played', () => {
+      const r = arrangeTerritory(
+        [card('d1', 'Dominant'), card('f', 'Fortress'), card('d2', 'Dominant'), card('h', 'Hero')],
+        zone(), W, H,
+      );
+      expect(r.positions.f).toEqual({ x: 892, y: 24 });
+      expect(r.positions.d1).toEqual({ x: 892 - 40 - W, y: 24 });
+      expect(r.positions.d2).toEqual({ x: 892 - 40 - W - 6 - W, y: 24 });
+      expect(r.positions.h).toEqual({ x: 8, y: 24 });
+    });
+
+    it('gives the corner to a Dominant with no Fortress, Artifacts in their spot below', () => {
+      const r = arrangeTerritory([card('d', 'Dominant'), card('a', 'Artifact')], zone(), W, H);
+      expect(r.positions.d).toEqual({ x: 892, y: 24 });
+      expect(r.positions.a).toEqual({ x: 892, y: 170 });
+    });
+
+    it('never moves a Dominant as characters, Enhancements and Artifacts come in', () => {
+      const block = [card('f', 'Fortress'), card('dom', 'Dominant')];
+      const alone = arrangeTerritory(block, zone(), W, H);
+      const more = [
+        [card('h1', 'Hero')],
+        [card('e1', 'Evil Character'), card('g1', 'GE')],
+        [card('h1', 'Hero'), card('h2', 'Hero'), card('e1', 'Evil Character'), card('g1', 'GE'), card('g2', 'EE')],
+        [card('a1', 'Artifact'), card('a2', 'Covenant'), card('fd', 'GE', { isFaceDown: true })],
+        Array.from({ length: 30 }, (_, i) => card(`h${i}`, i % 2 ? 'Hero' : 'Evil Character')),
+      ];
+      for (const extra of more) {
+        const r = arrangeTerritory([...extra.slice(0, 1), ...block, ...extra.slice(1)], zone(), W, H);
+        expect(r.positions.dom).toEqual(alone.positions.dom);
       }
     });
 
@@ -232,8 +268,9 @@ describe('arrangeTerritory', () => {
         card('h1', 'Hero'), token('t1', 'Follower'), card('e1', 'Evil Character'),
         card('a1', 'Artifact'), card('fd1', 'GE', { isFaceDown: true }), card('f1', 'Fortress'),
         token('t2', 'Follower'), card('a2', 'Covenant'), card('book', 'Artifact', { attachedInFront: 1 }),
-        card('fd2', 'Hero', { isFaceDown: true }), card('f2', 'Site'), card('g1', 'GE'),
+        card('fd2', 'Hero', { isFaceDown: true }), card('f2', 'Site'), card('g1', 'GE'), card('dom1', 'Dominant'),
         token('t3', 'Follower', { attachedBehind: 1 }), token('t4', 'Follower'), card('h2', 'Hero', { attachedBehind: 1 }),
+        card('dom2', 'Dominant'),
       ];
       for (const z of [zone(), zone(800, 150), zone(450, 300)]) {
         const { first, second } = twice(cards, z);
@@ -296,6 +333,17 @@ describe('arrangeTerritory', () => {
       const xs = r.orderedIds.map(id => r.positions[id].x);
       for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
       expect(r.positions.h9.x + W).toBeCloseTo(r.positions.f.x - 40);
+    });
+
+    it('puts Dominants left of the Fortresses in the one row', () => {
+      const r = arrangeTerritory(
+        [card('h', 'Hero'), card('dom', 'Dominant'), card('a', 'Artifact'), card('f', 'Fortress')],
+        zone(800, 150), W, H,
+      );
+      expect(r.orderedIds).toEqual(['h', 'f', 'dom', 'a']);
+      expect(r.positions.f.x).toBeCloseTo(792 - W - 40 - W);
+      expect(r.positions.dom.x).toBeCloseTo(792 - W - 40 - W - 40 - W);
+      expect(r.positions.dom.y).toBe(r.positions.a.y);
     });
 
     it('keeps the pile in the corner when the first Fortress arrives', () => {
