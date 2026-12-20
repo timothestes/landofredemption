@@ -6,6 +6,7 @@ import { ScheduleAt, Timestamp } from 'spacetimedb';
 import { makeSeed, seededShuffle, seededDiceRoll, xorshift64, generateGameCode } from './utils';
 import { isLeavingPlayField, isOnFieldZone, equipLinksToClear, moveDiscardsWhatIsOnIt, cardsDiscardedWith, isSiteType } from './playField';
 import { attachKind, attachesAsArtifact, holdCount, isArtifactKind, isEnhancement, peekPosition, type AttachKind } from './attachRules';
+import { artifactsItTurnsDown, convertsToArtifact } from './activeArtifact';
 import { makeFreeSpotAllocator, bandRowSlots, BAND_ROW_Y } from './battlePlacement';
 import { resolveDestinationOwnerId, resolveHomeOwnerId, resolveTrueHomeOwnerId, type OwnerRouting } from './cardOwnership';
 import { planResetRoute } from './boardReset';
@@ -3440,14 +3441,16 @@ export const end_turn = spacetimedb.reducer(
 //      the stamped origin position when they entered from Territory,
 //      otherwise a free Territory spot. Hand/reserve/discard-origin
 //      survivors never go back to a hidden zone per REG.
-//   4. Enhancements (exact 'GE'/'EE' segment on cardType, split on '/' and
-//      trimmed — there is no literal "Enhancement" type) and Dominants
-//      (exact 'Dominant' segment) -> owner's Discard, unless the "keep in
-//      play" heuristic matches: `specialAbility` contains "place" wording
-//      that ISN'T "in place of" / "take the place of" -> a free Territory
-//      spot, and the card's name is recorded for the BATTLE_END log. A
-//      Dominant played from hand must never return there.
-//   5. Everything else — Artifacts, Curses, Fortresses, unknown
+//   4. A card that converts to an Artifact (activeArtifact.ts) -> a free
+//      Territory spot, recorded as kept; it goes active once there.
+//      Enhancements (exact 'GE'/'EE'/'Covenant'/'Curse' segment on cardType,
+//      split on '/' and trimmed — there is no literal "Enhancement" type) and
+//      Dominants (exact 'Dominant' segment) -> owner's Discard, unless the
+//      "keep in play" heuristic matches: `specialAbility` contains "place"
+//      wording that ISN'T "in place of" / "take the place of" -> a free
+//      Territory spot, and the card's name is recorded for the BATTLE_END
+//      log. A card played from hand must never return there.
+//   5. Everything else — Artifacts, Fortresses, unknown
 //      types, and Forge cards (whose specialAbility is blanked on the public
 //      row, so the rule-4 keep heuristic can never match them) -> the card's
 //      stamped origin zone/position when set and isn't 'battle' itself,
@@ -3501,8 +3504,9 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
     c.cardType === 'LS' || c.cardType === 'TOKEN_LS' || c.cardName.toLowerCase().includes('lost soul');
   const isPlaceKeep = (sa: string): boolean =>
     /\bplace\b/i.test(sa) && !/\bin (the )?place of\b/i.test(sa) && !/take the place of/i.test(sa);
+  // Covenants and Curses are played like Enhancements, so they go the same way.
   const enhSegment = (ct: string): boolean =>
-    ct.split('/').map((s: string) => s.trim()).some((s: string) => s === 'GE' || s === 'EE');
+    ct.split('/').map((s: string) => s.trim()).some((s: string) => s === 'GE' || s === 'EE' || s === 'Covenant' || s === 'Curse');
   const domSegment = (ct: string): boolean =>
     ct.split('/').map((s: string) => s.trim()).some((s: string) => s === 'Dominant');
 
@@ -3579,6 +3583,13 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
       const spot = nextFreeSpot(c.ownerId);
       return { toZone: 'territory', posX: spot.posX, posY: spot.posY, toOwnerId: c.ownerId };
     }
+    // A card that converts to an Artifact (Beast's Mark, Covenant of Time)
+    // stays in play as one, wherever it was played from; it goes active below.
+    if (convertsToArtifact(c.specialAbility)) {
+      keptNames.push(c.cardName);
+      const spot = nextFreeSpot(c.ownerId);
+      return { toZone: 'territory', posX: spot.posX, posY: spot.posY, toOwnerId: c.ownerId };
+    }
     if (enhSegment(c.cardType) || domSegment(c.cardType)) {
       if (isPlaceKeep(c.specialAbility)) {
         keptNames.push(c.cardName);
@@ -3587,7 +3598,7 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
       }
       return { toZone: 'discard', posX: '', posY: '', toOwnerId: c.ownerId };
     }
-    // Rule 5: Artifacts/Curses/Fortresses/unknown/Forge-blanked —
+    // Rule 5: Artifacts/Fortresses/unknown/Forge-blanked —
     // origin if set and not 'battle' itself (defensive; stampBattleEntry
     // never stamps a card already in battle, so this shouldn't occur), else
     // a free Territory spot. Never discard.
@@ -3676,6 +3687,8 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
     JSON.stringify({ kept: keptNames }),
     game.turnNumber, game.currentPhase,
   );
+
+  for (const c of inBattle) turnDownTheActiveArtifact(ctx, gameId, c.id);
 
   const g2 = ctx.db.Game.id.find(gameId);
   if (g2) {
@@ -4640,6 +4653,8 @@ export const move_card = spacetimedb.reducer(
     // After the compaction: it writes rows from the stale `gameCards` read.
     if (discardsWhatIsOnIt) discardWhatWasOn(ctx, gameId, [cardInstanceId]);
 
+    if (toZone === 'territory' && fromZone !== 'territory') turnDownTheActiveArtifact(ctx, gameId, cardInstanceId);
+
     // Paragon: refill the shared LoB only when a soul-origin card is rescued
     // into a land-of-redemption. Drag-back, soul-deck round-trips, and other
     // destinations leave the LoB short and do not refill.
@@ -5161,6 +5176,12 @@ export const move_cards_batch = spacetimedb.reducer(
     // Only log if cards actually changed zones (not just repositioned within the same zone)
     if (movedCards.length > 0 || redirectedLostSouls.length > 0) {
       logAction(ctx, gameId, player.id, 'MOVE_CARDS_BATCH', JSON.stringify({ count: movedCards.length, toZone, cards: movedCards, redirectedLostSouls, targetOwnerId: targetOwnerId || '', fromSource: fromSource || '', sourceOwnerId: sourceOwnerId !== null ? sourceOwnerId.toString() : '' }), game.turnNumber, game.currentPhase);
+    }
+
+    for (const [idStr, finalZone] of finalZoneById) {
+      if (finalZone === 'territory' && originalZoneById.get(idStr) !== 'territory') {
+        turnDownTheActiveArtifact(ctx, gameId, BigInt(idStr));
+      }
     }
 
     // Compact hand indices for any owners whose hand had cards removed
@@ -8281,6 +8302,78 @@ export const unmeek_card = spacetimedb.reducer(
 );
 
 // ---------------------------------------------------------------------------
+// Helper: turnOver
+// Flips one card over and returns whether it is now face down.
+// ---------------------------------------------------------------------------
+function turnOver(ctx: any, gameId: bigint, card: any): boolean {
+  const cardInstanceId = card.id;
+  const newFlipped = !card.isFlipped;
+  // Flipping a card face-down turns it into a generic face-down card: drop any
+  // player-added text and clear all counters. Flipping back face-up just
+  // reveals the card — nothing to restore.
+  if (newFlipped) {
+    for (const counter of [...ctx.db.CardCounter.card_counter_card_instance_id.filter(cardInstanceId)]) {
+      ctx.db.CardCounter.id.delete(counter.id);
+    }
+  }
+  // An Artifact turned face down is no longer active, so it comes off the card
+  // it was on, and whatever was on it comes off too. Each stays about where it
+  // was drawn.
+  // Attached cards are drawn from the card at the bottom of the stack, so that
+  // is where the spot comes from; their own stored positions go stale.
+  const host = card.equippedToInstanceId !== 0n ? ctx.db.CardInstance.id.find(card.equippedToInstanceId) : null;
+  const deactivated = newFlipped && isArtifactKind(card.cardType) && (!host || attachesAsArtifact(card, host));
+  let bottom: any = card;
+  let depth = 0;
+  while (bottom.equippedToInstanceId !== 0n && depth < 10) {
+    const next = ctx.db.CardInstance.id.find(bottom.equippedToInstanceId);
+    if (!next) break;
+    bottom = next;
+    depth++;
+  }
+  ctx.db.CardInstance.id.update({
+    ...card,
+    isFlipped: newFlipped,
+    notes: newFlipped ? '' : card.notes,
+    ...(deactivated && host ? { equippedToInstanceId: 0n, ...peekPosition(bottom, depth) } : {}),
+  });
+  if (deactivated) {
+    const onIt = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
+      (c: any) => c.equippedToInstanceId === cardInstanceId
+    );
+    onIt.forEach((c: any, i: number) => {
+      ctx.db.CardInstance.id.update({
+        ...c,
+        equippedToInstanceId: 0n,
+        ...peekPosition(bottom, depth + i + 1),
+      });
+    });
+  }
+  return newFlipped;
+}
+
+// ---------------------------------------------------------------------------
+// Helper: turnDownTheActiveArtifact
+// Call after a card arrives in a Territory from another zone. If it converts
+// to an Artifact (Beast's Mark, Covenant of Time) and landed face up, it is
+// now the active Artifact, so the one active there goes face down
+// (activeArtifact.ts). Logged as the card's owner turning it face down, as if
+// done from the card's menu.
+// ---------------------------------------------------------------------------
+function turnDownTheActiveArtifact(ctx: any, gameId: bigint, cardInstanceId: bigint): void {
+  const card = ctx.db.CardInstance.id.find(cardInstanceId);
+  if (!card || card.zone !== 'territory' || card.isFlipped || !convertsToArtifact(card.specialAbility)) return;
+  const game = ctx.db.Game.id.find(gameId);
+  if (!game) return;
+  for (const was of artifactsItTurnsDown(card, [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)])) {
+    const active = ctx.db.CardInstance.id.find(was.id);
+    if (!active || active.isFlipped) continue;
+    turnOver(ctx, gameId, active);
+    logAction(ctx, gameId, card.ownerId, 'FLIP', JSON.stringify({ cardInstanceId: active.id.toString(), isFlipped: true }), game.turnNumber, game.currentPhase);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Reducer: flip_card
 // ---------------------------------------------------------------------------
 export const flip_card = spacetimedb.reducer(
@@ -8295,48 +8388,7 @@ export const flip_card = spacetimedb.reducer(
     if (!card) throw new SenderError('Card not found');
     if (card.gameId !== gameId) throw new SenderError('Card not in this game');
 
-    const newFlipped = !card.isFlipped;
-    // Flipping a card face-down turns it into a generic face-down card: drop any
-    // player-added text and clear all counters. Flipping back face-up just
-    // reveals the card — nothing to restore.
-    if (newFlipped) {
-      for (const counter of [...ctx.db.CardCounter.card_counter_card_instance_id.filter(cardInstanceId)]) {
-        ctx.db.CardCounter.id.delete(counter.id);
-      }
-    }
-    // An Artifact turned face down is no longer active, so it comes off the card
-    // it was on, and whatever was on it comes off too. Each stays about where it
-    // was drawn.
-    // Attached cards are drawn from the card at the bottom of the stack, so that
-    // is where the spot comes from; their own stored positions go stale.
-    const host = card.equippedToInstanceId !== 0n ? ctx.db.CardInstance.id.find(card.equippedToInstanceId) : null;
-    const deactivated = newFlipped && isArtifactKind(card.cardType) && (!host || attachesAsArtifact(card, host));
-    let bottom: any = card;
-    let depth = 0;
-    while (bottom.equippedToInstanceId !== 0n && depth < 10) {
-      const next = ctx.db.CardInstance.id.find(bottom.equippedToInstanceId);
-      if (!next) break;
-      bottom = next;
-      depth++;
-    }
-    ctx.db.CardInstance.id.update({
-      ...card,
-      isFlipped: newFlipped,
-      notes: newFlipped ? '' : card.notes,
-      ...(deactivated && host ? { equippedToInstanceId: 0n, ...peekPosition(bottom, depth) } : {}),
-    });
-    if (deactivated) {
-      const onIt = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
-        (c: any) => c.equippedToInstanceId === cardInstanceId
-      );
-      onIt.forEach((c: any, i: number) => {
-        ctx.db.CardInstance.id.update({
-          ...c,
-          equippedToInstanceId: 0n,
-          ...peekPosition(bottom, depth + i + 1),
-        });
-      });
-    }
+    const newFlipped = turnOver(ctx, gameId, card);
 
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');

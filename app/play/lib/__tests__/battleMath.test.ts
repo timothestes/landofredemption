@@ -497,7 +497,35 @@ describe('summarizeAutoReturn', () => {
     expect(summarizeAutoReturn(cards).toDiscard).toBe(1);
   });
 
-  it('everything else (Artifact/Curse/Fortress/unknown type) routes to toTerritory', () => {
+  it('a Covenant or Curse played from hand routes to toDiscard, never back to hand', () => {
+    const cards = [
+      mkCard({ cardType: 'Covenant', originZone: 'hand', specialAbility: 'Protect Heroes from Evil Characters.', cardName: 'Some Covenant' }),
+      mkCard({ cardType: 'Curse', originZone: 'hand', specialAbility: 'Discard a Hero.', cardName: 'Some Curse' }),
+    ];
+    const summary = summarizeAutoReturn(cards);
+    expect(summary.toDiscard).toBe(2);
+    expect(summary.toOrigin).toBe(0);
+  });
+
+  it('a Covenant or Curse whose specialAbility matches the "place" keep heuristic is kept in territory', () => {
+    const cards = [mkCard({ cardType: 'Curse', originZone: 'hand', specialAbility: 'Place this card on a Hero.', cardName: 'Placed Curse' })];
+    const summary = summarizeAutoReturn(cards);
+    expect(summary.toTerritory).toBe(1);
+    expect(summary.keptInPlay).toEqual(['Placed Curse']);
+  });
+
+  it('a card that converts to an Artifact is kept in territory, whatever its type', () => {
+    const cards = [
+      mkCard({ cardType: 'Dominant/Artifact/Curse', originZone: 'hand', specialAbility: 'D: Add a Revelation Evil Character to battle. Convert this card to an Artifact.', cardName: "Beast's Mark" }),
+      mkCard({ cardType: 'Covenant', originZone: 'hand', specialAbility: 'GE: Take a good card from Reserve. Convert this card to an Artifact.', cardName: 'Covenant of Time' }),
+    ];
+    const summary = summarizeAutoReturn(cards);
+    expect(summary.toTerritory).toBe(2);
+    expect(summary.toDiscard).toBe(0);
+    expect(summary.keptInPlay).toEqual(["Beast's Mark", 'Covenant of Time']);
+  });
+
+  it('everything else (Artifact/Fortress/unknown type) routes to toTerritory', () => {
     const cards = [
       mkCard({ cardType: 'Artifact' }),
       mkCard({ cardType: 'Fortress' }),
