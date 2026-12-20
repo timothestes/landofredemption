@@ -25,6 +25,8 @@ const { applyCardOverrides } = require('./lib/applyCardOverrides');
 const { applyCardAliases } = require('./lib/applyCardAliases');
 const { applyCardArtists } = require('./lib/applyCardArtists');
 const cardArtistsPath = path.join(__dirname, 'data/card-artists-sheet.json');
+const { applyCardNumbers } = require('./lib/applyCardNumbers');
+const cardNumbersPath = path.join(__dirname, 'data/card-numbers.json');
 const printingCuesPath = path.join(__dirname, '../lib/scan/generated/printingCues.json');
 
 // Names we've corrected, keyed by carddata.txt's spelling (lib/cards/renamedCards.ts).
@@ -183,6 +185,29 @@ if (fs.existsSync(forgeReleasedPath)) {
       `${stats.scan + stats.scanOverride} from scans (${stats.scanOverride} overruling the sheet), ` +
       `${stats.none} unknown`
   );
+}
+
+// ---- Printed card numbers --------------------------------------------------
+// Upstream carddata.txt has no card numbers. scripts/data/card-numbers.json
+// holds the ones printed on the cards of older sets (read off the card
+// images); a forge-released row brings its own. Runs BEFORE the card overrides
+// so a number fixed in /admin/catalog wins.
+{
+  let data = { numbers: {} };
+  if (fs.existsSync(cardNumbersPath)) {
+    try {
+      data = JSON.parse(fs.readFileSync(cardNumbersPath, 'utf-8'));
+    } catch (e) {
+      console.error(`❌ Failed to read ${cardNumbersPath}: ${e.message}`);
+      process.exit(1);
+    }
+  }
+  const { applied, errors } = applyCardNumbers(cards, data);
+  if (errors.length > 0) {
+    console.error(`❌ card-numbers.json failed validation:\n` + errors.map((e) => `   - ${e}`).join('\n'));
+    process.exit(1);
+  }
+  console.log(`🔢 ${applied} printed card numbers applied`);
 }
 
 // ---- Card-override overlay (catalog admin editor) --------------------------

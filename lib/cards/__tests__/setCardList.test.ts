@@ -7,12 +7,13 @@ const listOf = (slug: string) => setCardList(setBySlug(slug)!);
 // Counts come from the catalog, so a card released into a set later doesn't
 // turn these red.
 const countIn = (officialSet: string) => CARDS.filter((c) => c.officialSet === officialSet).length;
-// "12. Name" or "L1. Name"
-const ENTRY = /^([0-9A-Z]+)\. (.+)$/;
+// "12. Name", "L1. Name", or "- Name" for a card that prints no number in a
+// set that prints them.
+const ENTRY = /^(?:([0-9A-Z]+)\.|-) (.+)$/;
 const entries = (text: string) =>
   text.split("\n").flatMap((line) => {
     const m = line.match(ENTRY);
-    return m ? [{ number: m[1], name: m[2] }] : [];
+    return m ? [{ number: m[1] ?? "", name: m[2] }] : [];
   });
 
 describe("setCardList", () => {
@@ -26,10 +27,34 @@ describe("setCardList", () => {
   });
 
   it("numbers a set without printed numbers 1 to N", () => {
-    const list = entries(listOf("roots-2"));
-    expect(list).toHaveLength(countIn("Roots 2"));
+    const list = entries(listOf("kings"));
+    expect(list).toHaveLength(countIn("Kings"));
     expect(list.map((e) => e.number)).toEqual(list.map((_, i) => String(i + 1)));
-    expect(list.some((e) => e.name.endsWith("[RR2]"))).toBe(false);
+  });
+
+  it("lists Persecuted Church by the numbers printed on its cards", () => {
+    const text = listOf("persecuted-church");
+    expect(text.startsWith("Persecuted Church (2015)\n\n93 cards\n1. Letter to the Philippians\n")).toBe(true);
+    expect(text).toContain("35. Ephesian Widow\n36. James, Leader in Jerusalem\n37. Paul's Nephew\n");
+    expect(text).toContain("86. Holy Grail\n");
+    expect(text.endsWith("93. Hymenaeus\n")).toBe(true);
+    expect(entries(text).map((e) => e.number)).toEqual(Array.from({ length: 93 }, (_, i) => String(i + 1)));
+  });
+
+  it("puts a card that prints no number last in its set's list, without one", () => {
+    const list = entries(listOf("roots"));
+    expect(list).toHaveLength(countIn("Roots"));
+    expect(list.at(-2)!.number).toBe("224");
+    expect(list.at(-1)).toEqual({ number: "", name: 'Lost Soul Token "Lost Souls" [Proverbs 2:16-17]' });
+  });
+
+  it("lists a set's Legacy Rares after its main run, and continues Roots into Roots 2", () => {
+    const goc = entries(listOf("gospel-of-christ"));
+    expect(goc.findIndex((e) => e.number === "LR55")).toBe(goc.findIndex((e) => e.number === "258") + 1);
+    const roots2 = entries(listOf("roots-2"));
+    expect(roots2[0].number).toBe("225");
+    expect(roots2.at(-1)!.number).toBe("448");
+    expect(roots2.some((e) => e.name.endsWith("[RR2]"))).toBe(false);
   });
 
   it("drops the set from a verse tag but keeps the verse", () => {
