@@ -13,11 +13,13 @@ import {
 import { Laptop, Moon, Palette, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
-import { setCustomPanelOpen } from "../lib/theme/customThemeStore";
+import { setCustomPanelOpen, useCustomPanelOpen } from "../lib/theme/customThemeStore";
 
 const ThemeSwitcher = () => {
   const [mounted, setMounted] = useState(false);
   const { theme, setTheme } = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const panelShown = useCustomPanelOpen() && theme === "custom";
   // The colour panel opens once the menu has closed: until then the menu holds
   // the focus, and the panel needs it for Escape to work.
   const panelNext = useRef(false);
@@ -38,7 +40,14 @@ const ThemeSwitcher = () => {
   };
 
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      open={menuOpen}
+      onOpenChange={(open) => {
+        // While the colour panel is up, the icon closes it instead of opening the menu over it.
+        if (open && panelShown) setCustomPanelOpen(false);
+        else setMenuOpen(open);
+      }}
+    >
       <DropdownMenuTrigger asChild>
         <Button
           aria-label="Change theme"
