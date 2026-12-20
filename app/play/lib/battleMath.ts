@@ -305,13 +305,19 @@ function isPlaceKeep(specialAbility: string): boolean {
   );
 }
 
-// Mirrors the server's enhSegment: exact 'GE'/'EE' segment on cardType,
-// split on '/' and trimmed — there is no literal "Enhancement" type.
+// Mirrors the server's enhSegment: exact 'GE'/'EE'/'Covenant'/'Curse' segment
+// on cardType, split on '/' and trimmed — there is no literal "Enhancement"
+// type, and Covenants and Curses are played like Enhancements.
 function isEnhancementSegment(cardType: string): boolean {
   return cardType
     .split('/')
     .map((s) => s.trim())
-    .some((s) => s === 'GE' || s === 'EE');
+    .some((s) => s === 'GE' || s === 'EE' || s === 'Covenant' || s === 'Curse');
+}
+
+// Mirrors spacetimedb/src/activeArtifact.ts's convertsToArtifact.
+function convertsToArtifact(specialAbility: string): boolean {
+  return /convert this card to an artifact/i.test(specialAbility ?? '');
 }
 
 // Mirrors the server's domSegment: Dominants are discarded after use like
@@ -329,11 +335,12 @@ function isDominantSegment(cardType: string): boolean {
  * dialog. Not a rules engine — just a count-and-name summary of where each
  * card in `cards` (everything currently in the battle band) would land:
  * equipped accessories stay attached (weaponsAttached), Lost Souls go to
- * the Land of Bondage, characters go to territory, and GE/EE enhancements
- * and Dominants go to discard unless their specialAbility matches the
- * "place" keep heuristic, in which case they stay in territory and their
- * name is recorded in keptInPlay. The catch-all "everything else" bucket
- * (Artifacts/Curses/Fortresses/unknown/Forge-blanked types)
+ * the Land of Bondage, characters go to territory, a card that converts to
+ * an Artifact stays in territory (keptInPlay), and GE/EE enhancements,
+ * Covenants, Curses and Dominants go to discard unless their specialAbility
+ * matches the "place" keep heuristic, in which case they stay in territory
+ * and their name is recorded in keptInPlay. The catch-all "everything else"
+ * bucket (Artifacts/Fortresses/unknown/Forge-blanked types)
  * mirrors the server's runBattleAutoReturn rule 5: it returns to the
  * card's stamped originZone when one is set and isn't 'territory' (counted
  * in toOrigin), otherwise it lands in territory like today (toTerritory).
@@ -356,6 +363,11 @@ export function summarizeAutoReturn(cards: BattleCardLike[]): AutoReturnSummary 
       continue;
     }
     if (isCharacterType(c.cardType)) {
+      toTerritory++;
+      continue;
+    }
+    if (convertsToArtifact(c.specialAbility)) {
+      keptInPlay.push(c.cardName);
       toTerritory++;
       continue;
     }

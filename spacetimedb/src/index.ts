@@ -3441,14 +3441,16 @@ export const end_turn = spacetimedb.reducer(
 //      the stamped origin position when they entered from Territory,
 //      otherwise a free Territory spot. Hand/reserve/discard-origin
 //      survivors never go back to a hidden zone per REG.
-//   4. Enhancements (exact 'GE'/'EE' segment on cardType, split on '/' and
-//      trimmed — there is no literal "Enhancement" type) and Dominants
-//      (exact 'Dominant' segment) -> owner's Discard, unless the "keep in
-//      play" heuristic matches: `specialAbility` contains "place" wording
-//      that ISN'T "in place of" / "take the place of" -> a free Territory
-//      spot, and the card's name is recorded for the BATTLE_END log. A
-//      Dominant played from hand must never return there.
-//   5. Everything else — Artifacts, Curses, Fortresses, unknown
+//   4. A card that converts to an Artifact (activeArtifact.ts) -> a free
+//      Territory spot, recorded as kept; it goes active once there.
+//      Enhancements (exact 'GE'/'EE'/'Covenant'/'Curse' segment on cardType,
+//      split on '/' and trimmed — there is no literal "Enhancement" type) and
+//      Dominants (exact 'Dominant' segment) -> owner's Discard, unless the
+//      "keep in play" heuristic matches: `specialAbility` contains "place"
+//      wording that ISN'T "in place of" / "take the place of" -> a free
+//      Territory spot, and the card's name is recorded for the BATTLE_END
+//      log. A card played from hand must never return there.
+//   5. Everything else — Artifacts, Fortresses, unknown
 //      types, and Forge cards (whose specialAbility is blanked on the public
 //      row, so the rule-4 keep heuristic can never match them) -> the card's
 //      stamped origin zone/position when set and isn't 'battle' itself,
@@ -3502,8 +3504,9 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
     c.cardType === 'LS' || c.cardType === 'TOKEN_LS' || c.cardName.toLowerCase().includes('lost soul');
   const isPlaceKeep = (sa: string): boolean =>
     /\bplace\b/i.test(sa) && !/\bin (the )?place of\b/i.test(sa) && !/take the place of/i.test(sa);
+  // Covenants and Curses are played like Enhancements, so they go the same way.
   const enhSegment = (ct: string): boolean =>
-    ct.split('/').map((s: string) => s.trim()).some((s: string) => s === 'GE' || s === 'EE');
+    ct.split('/').map((s: string) => s.trim()).some((s: string) => s === 'GE' || s === 'EE' || s === 'Covenant' || s === 'Curse');
   const domSegment = (ct: string): boolean =>
     ct.split('/').map((s: string) => s.trim()).some((s: string) => s === 'Dominant');
 
@@ -3595,7 +3598,7 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
       }
       return { toZone: 'discard', posX: '', posY: '', toOwnerId: c.ownerId };
     }
-    // Rule 5: Artifacts/Curses/Fortresses/unknown/Forge-blanked —
+    // Rule 5: Artifacts/Fortresses/unknown/Forge-blanked —
     // origin if set and not 'battle' itself (defensive; stampBattleEntry
     // never stamps a card already in battle, so this shouldn't occur), else
     // a free Territory spot. Never discard.
