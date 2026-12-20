@@ -306,15 +306,34 @@ describe('arrangeTerritory', () => {
   });
 
   describe('rows on the left', () => {
-    it('gives Heroes and Evil Characters their own rows', () => {
+    it('puts Heroes along the top and Evil Characters along the bottom', () => {
       const r = arrangeTerritory([card('e', 'Evil Character'), card('h', 'Hero')], zone(), W, H);
       expect(r.positions.h).toEqual({ x: 8, y: 24 });
-      expect(r.positions.e).toEqual({ x: 8, y: 170 });
+      expect(r.positions.e).toEqual({ x: 8, y: 600 - 8 - H });
+    });
+
+    it('keeps Evil Characters along the bottom with no Heroes', () => {
+      const r = arrangeTerritory([card('e', 'Evil Character')], zone(), W, H);
+      expect(r.positions.e).toEqual({ x: 8, y: 600 - 8 - H });
+    });
+
+    it('leaves everything else at the top with no characters', () => {
+      const r = arrangeTerritory([card('g', 'GE')], zone(), W, H);
+      expect(r.positions.g).toEqual({ x: 8, y: 24 });
     });
 
     it('lets everything else share the Evil Character row when it fits', () => {
       const r = arrangeTerritory([card('h', 'Hero'), card('e', 'Evil Character'), card('g', 'GE')], zone(), W, H);
-      expect(r.positions.g).toEqual({ x: 148, y: 170 });
+      expect(r.positions.g).toEqual({ x: 148, y: 600 - 8 - H });
+    });
+
+    it('moves every row from the first Evil Character row down to the bottom together', () => {
+      const evils = Array.from({ length: 6 }, (_, i) => card(`e${i}`, 'Evil Character'));
+      const r = arrangeTerritory([card('h', 'Hero'), ...evils], zone(450), W, H);
+      // A 450-wide row holds 4 cards: the last 2 wrap to a row of their own.
+      expect(r.positions.h.y).toBe(24);
+      expect(r.positions.e0.y).toBe(600 - 8 - H - (H + 6));
+      expect(r.positions.e5.y).toBe(600 - 8 - H);
     });
 
     it('lays one group edge to edge below the label strip', () => {

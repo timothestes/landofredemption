@@ -25,7 +25,9 @@ import { EQUIP_OFFSET_RATIO } from '@/app/goldfish/utils/equipLayout';
  *
  * Left of the block, from the top: Heroes, then Evil Characters (each starts
  * its own row), then everything else (enhancements, Dominants…), which may
- * share the row before it. Inside each, cards keep the order they came in, so
+ * share the row before it. Heroes go along the top and Evil Characters along
+ * the bottom: room to spare goes above the Evil Character row, so with no
+ * Heroes it still sits on the bottom edge. Inside each, cards keep the order they came in, so
  * a new card goes at the end of its row and nothing already there moves.
  * Tokens with the same name share one pile at the first one's place, laid like
  * the Artifact pile; a token with a card attached keeps its own spot. Cards
@@ -309,6 +311,14 @@ export function arrangeTerritory(
       tops.push(rowTop);
       rowTop += (heights[r] + CARD_GAP) * factor;
     });
+    // Room to spare goes above the Evil Characters: their row, and any after
+    // it, move down together as far as all of them stay inside, so they sit on
+    // the bottom edge, Heroes or not.
+    const evilRow = rows.findIndex(row => territorySection(row[0].card.type, row[0].card.isFaceDown) === 'evil');
+    if (evilRow >= 0) {
+      const spare = Math.min(...rows.slice(evilRow).map((_, i) => bottom - tops[evilRow + i] - heights[evilRow + i]));
+      if (spare > 0) for (let r = evilRow; r < rows.length; r++) tops[r] += spare;
+    }
     // How much of each row's cards the next row leaves showing: the next
     // row's attached cards start at its top, so they cover this row's offset too.
     // A card in front starts lower than its host, so it is the first covered.
