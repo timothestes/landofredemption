@@ -2,8 +2,10 @@
 
 // Spoil cards straight from a Forge set: copy each card's finished image from the private
 // Forge store into the public spoiler-images/ folder and add a spoilers row for it.
-// Needs the Spoilers admin permission AND Forge elder access; every read runs under the
-// caller's own RLS, so the picker shows only sets they can already see in the Forge.
+// Needs the Spoilers admin permission AND elder rights on the set (is_forge_set_elder:
+// a superadmin, a listed elder of a private set, or any elder on a non-private set). A
+// playtester grant on a set isn't enough: spoiling publishes its cards. Every read runs
+// under the caller's own RLS on top of that.
 
 import { put, del } from "@vercel/blob";
 import sharp from "sharp";
@@ -42,6 +44,7 @@ export interface SpoilResult {
 const MAX_BATCH = 20;
 const CHUNK = 100;
 const NO_ACCESS = "Spoiling from the Forge needs the Spoilers permission and Forge elder access.";
+const NOT_SET_ELDER = "Forge set not found, or you aren't one of its elders.";
 
 type Ctx = NonNullable<Awaited<ReturnType<typeof requireElder>>>;
 type Supabase = Ctx["supabase"];
@@ -157,8 +160,20 @@ async function spoiledIds(supabase: Supabase, forgeCardIds: string[]): Promise<S
   return new Set(pages.flatMap(({ data }) => (data ?? []).map((r: any) => r.forge_card_id as string)));
 }
 
+/** Elder of this set (or Forge superadmin). Spoiling publishes a set's cards, so seeing a
+ *  set as a playtester isn't enough. */
+async function isSetElder(supabase: Supabase, setId: string): Promise<boolean> {
+  const { data } = await supabase.rpc("is_forge_set_elder", { p_set_id: setId });
+  return data === true;
+}
+
+/** The set, or null when the caller can't see it or isn't one of its elders. */
 async function loadSet(supabase: Supabase, setId: string) {
-  const { data } = await supabase.from("forge_sets").select("id, name, slug").eq("id", setId).maybeSingle();
+  const [{ data }, elder] = await Promise.all([
+    supabase.from("forge_sets").select("id, name, slug").eq("id", setId).maybeSingle(),
+    isSetElder(supabase, setId),
+  ]);
+  if (!elder) return null;
   return data as { id: string; name: string; slug: string | null } | null;
 }
 
@@ -187,9 +202,12 @@ export async function loadForgeSpoilerSetsAction(): Promise<{ sets: ForgeSpoiler
   const officialName = new Map<string, string>();
   for (const r of (releases ?? []) as any[]) if (r.official_set) officialName.set(r.set_id, r.official_set);
 
+  const withImages = (sets ?? []).filter((s: any) => (counts.get(s.id) ?? 0) > 0);
+  const elderOf = await Promise.all(withImages.map((s: any) => isSetElder(supabase, s.id)));
+
   return {
-    sets: (sets ?? [])
-      .filter((s: any) => (counts.get(s.id) ?? 0) > 0)
+    sets: withImages
+      .filter((_: any, i: number) => elderOf[i])
       .map((s: any) => ({
         id: s.id,
         name: s.name,
@@ -207,7 +225,7 @@ export async function loadForgeSpoilerCardsAction(
   const { supabase } = ctx;
 
   const set = await loadSet(supabase, setId);
-  if (!set) return { cards: [], error: "Forge set not found" };
+  if (!set) return { cards: [], error: NOT_SET_ELDER };
 
   const cards = await fetchAllRows<CardRow>((from, to) =>
     supabase
@@ -266,7 +284,7 @@ export async function spoilForgeCardsAction(input: {
   const { supabase, user } = ctx;
 
   const set = await loadSet(supabase, input.setId);
-  if (!set) return { results: [], error: "Forge set not found" };
+  if (!set) return { results: [], error: NOT_SET_ELDER };
 
   const { data: cards } = await supabase
     .from("forge_cards")
