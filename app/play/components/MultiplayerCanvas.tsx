@@ -87,6 +87,7 @@ import { CountPromptDialog } from '@/app/shared/components/CountPromptDialog';
 import { ResurrectHeroesModal } from '@/app/shared/components/ResurrectHeroesModal';
 import { KeepOneModal } from '@/app/shared/components/KeepOneModal';
 import { ReserveEnhancementModal, isReserveEnhancement } from '@/app/shared/components/ReserveEnhancementModal';
+import { ReserveExchangeModal } from '@/app/shared/components/ReserveExchangeModal';
 import { isHeroCard, hasReferenceBook } from '@/lib/cards/cardAbilities';
 import { ModalGameProvider, type ModalGameContextValue } from '@/app/shared/contexts/ModalGameContext';
 import { DeckSearchModal } from '@/app/shared/components/DeckSearchModal';
@@ -1815,6 +1816,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   const [countPrompt, setCountPrompt] = useState<CountPromptRequest | null>(null);
   const [resurrectReq, setResurrectReq] = useState<{ sourceInstanceId: string; abilityIndex: number; only?: ResurrectOnly } | null>(null);
   const [reserveEnhReq, setReserveEnhReq] = useState<{ sourceInstanceId: string; abilityIndex: number } | null>(null);
+  const [reserveExchangeReq, setReserveExchangeReq] = useState<{ sourceInstanceId: string; abilityIndex: number } | null>(null);
   // Philip's Daughters. The caster's picker carries the source card; the
   // responder's carries the request id it has to answer. Only one is ever set.
   // `draw` is the caster's menu choice (false = "Draw prevented" item) and
@@ -2874,6 +2876,22 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         execute();
         return;
       }
+      if (ability?.type === 'discard_self_shuffle_reserve' && isMyFirstTurn && hasOpponent) {
+        // Concealed Riches empties your Reserve: same Turn 1 reminder as a drag.
+        setPendingReserveMove({
+          kind: 'single',
+          execute: () => gameState.executeCardAbility(sourceInstanceId, abilityIndex),
+          message: (
+            <>
+              Cards typically cannot leave the reserve on{' '}
+              <strong style={{ color: 'var(--gf-text-bright, #e8d5a3)' }}>Turn 1</strong>.
+              {' '}Shuffle your reserve into your deck anyway?
+            </>
+          ),
+          confirmLabel: 'Shuffle Anyway',
+        });
+        return;
+      }
       gameState.executeCardAbility(sourceInstanceId, abilityIndex);
     },
     randomHandToZone: (count, toZone, deckPosition) =>
@@ -2950,6 +2968,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     beginCountPrompt: (req) => setCountPrompt(req),
     beginResurrectPrompt: (sourceInstanceId, abilityIndex, only) => setResurrectReq({ sourceInstanceId, abilityIndex, only }),
     beginReserveEnhancementPrompt: (sourceInstanceId, abilityIndex) => setReserveEnhReq({ sourceInstanceId, abilityIndex }),
+    beginReserveExchangePrompt: (sourceInstanceId, abilityIndex) => setReserveExchangeReq({ sourceInstanceId, abilityIndex }),
     beginKeepOnePrompt: (sourceInstanceId, _abilityIndex, opts) =>
       setKeepOneReq({ mode: 'caster', sourceInstanceId, draw: opts?.draw ?? true }),
     undoKeepOneShuffleDraw: () => gameState.undoKeepOneShuffleDraw(),
@@ -12977,6 +12996,45 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             onStartDrag={modalStartDrag}
             didDragRef={modalDidDragRef}
             isDragActive={modalDrag.isDragging}
+          />
+        );
+      })()}
+
+      {reserveExchangeReq && (() => {
+        const { sourceInstanceId, abilityIndex } = reserveExchangeReq;
+        const source = findAnyCardById(sourceInstanceId);
+        const myZones = modalGameValue.zones as Record<string, GameCard[]>;
+        const myDiscard = myZones['discard'] ?? [];
+        // X counts the discard pile with this card in it: your own copy lands
+        // there before the swap (an opponent's goes to their pile).
+        const goesToMyDiscard = !!findMyCardById(sourceInstanceId) && source?.zone !== 'discard';
+        return (
+          <ReserveExchangeModal
+            hand={myZones['hand'] ?? []}
+            reserve={myZones['reserve'] ?? []}
+            limit={myDiscard.length + (goesToMyDiscard ? 1 : 0)}
+            sourceCardName={source?.cardName}
+            onConfirm={(handIds, reserveIds) => {
+              setReserveExchangeReq(null);
+              const execute = () => gameState.exchangeHandWithReserve(sourceInstanceId, abilityIndex, handIds, reserveIds);
+              if (isMyFirstTurn && hasOpponent) {
+                setPendingReserveMove({
+                  kind: 'single',
+                  execute,
+                  message: (
+                    <>
+                      Cards typically cannot leave the reserve on{' '}
+                      <strong style={{ color: 'var(--gf-text-bright, #e8d5a3)' }}>Turn 1</strong>.
+                      {' '}Exchange anyway?
+                    </>
+                  ),
+                  confirmLabel: 'Exchange Anyway',
+                });
+                return;
+              }
+              execute();
+            }}
+            onCancel={() => setReserveExchangeReq(null)}
           />
         );
       })()}

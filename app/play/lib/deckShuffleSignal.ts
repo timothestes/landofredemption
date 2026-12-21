@@ -30,6 +30,7 @@ export function shuffledDecks(action: LoggedAction, seatIds: string[]): string[]
     case 'SHUFFLE_AND_DRAW':
     case 'KEEP_ONE_SHUFFLE_DRAW':
     case 'UNDO_KEEP_ONE_SHUFFLE_DRAW':
+    case 'DISCARD_SELF_SHUFFLE_RESERVE':
       return [actor];
     case 'EXCHANGE': {
       // Each exchanged card goes back to its owner's deck, which is then

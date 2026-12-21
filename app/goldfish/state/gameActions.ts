@@ -151,6 +151,14 @@ export const actions = {
     return createAction('RESURRECT_HEROES', { cardInstanceIds });
   },
 
+  exchangeHandWithReserve(sourceInstanceId: string, handIds: string[], reserveIds: string[]): GameAction {
+    return createAction('EXCHANGE_HAND_WITH_RESERVE', {
+      cardInstanceId: sourceInstanceId,
+      cardInstanceIds: handIds,
+      reserveInstanceIds: reserveIds,
+    });
+  },
+
   keepOneShuffleDraw(keepInstanceId: string, draw: boolean = true): GameAction {
     return createAction('KEEP_ONE_SHUFFLE_DRAW', { keepInstanceId, ...(draw ? {} : { skipDraw: true }) });
   },

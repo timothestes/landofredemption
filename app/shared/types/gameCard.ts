@@ -145,6 +145,7 @@ export type ActionType =
   | 'REVEAL_CARD_IN_HAND'
   | 'RESURRECT_HEROES'
   | 'KEEP_ONE_SHUFFLE_DRAW'
+  | 'EXCHANGE_HAND_WITH_RESERVE'
   | 'SET_CARD_OUTLINE'
   | 'IMITATE_LOST_SOUL'
   | 'STOP_IMITATING_LOST_SOUL'
@@ -180,6 +181,9 @@ export interface GameAction {
     /** KEEP_ONE_SHUFFLE_DRAW: true = shuffle the rest but draw nothing (the
      *  draw half was prevented). */
     skipDraw?: boolean;
+    /** EXCHANGE_HAND_WITH_RESERVE: the Reserve cards going to hand (the hand
+     *  cards going to Reserve ride in cardInstanceIds). */
+    reserveInstanceIds?: string[];
   };
 }
 

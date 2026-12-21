@@ -713,6 +713,105 @@ describe('EXECUTE_CARD_ABILITY — discard_self_and_draw (Four-Drachma Coin)', (
   });
 });
 
+describe('Concealed Riches (GoC)', () => {
+  const riches = (overrides: Partial<GameCard> = {}) => makeCard({
+    instanceId: 'riches', cardName: 'Concealed Riches (GoC)', type: 'Artifact', zone: 'territory', posX: 300, posY: 200, ...overrides,
+  });
+  const inZone = (id: string, zone: GameCard['zone'], overrides: Partial<GameCard> = {}) =>
+    makeCard({ instanceId: id, cardName: `Card ${id}`, type: 'Hero', zone, isFlipped: zone === 'deck', ...overrides });
+  const exchange = (handIds: string[], reserveIds: string[]) =>
+    gameActions.exchangeHandWithReserve('riches', handIds, reserveIds);
+
+  it('registers its two choices', () => {
+    expect(getEffectiveAbilities({ cardName: 'Concealed Riches (GoC)' })).toEqual([
+      { type: 'discard_self_shuffle_reserve' },
+      { type: 'discard_self_exchange_hand_with_reserve' },
+    ]);
+  });
+
+  it('shuffle: discards it and shuffles the whole Reserve into deck, face down', () => {
+    const state = makeState([riches(), inZone('r1', 'reserve'), inZone('r2', 'reserve'), inZone('d1', 'deck')]);
+
+    const next = gameReducer(state, act('riches', 0));
+
+    expect(next.zones.territory).toHaveLength(0);
+    expect(next.zones.discard.map(c => c.instanceId)).toEqual(['riches']);
+    expect(next.zones.reserve).toHaveLength(0);
+    expect(next.zones.deck.map(c => c.instanceId).sort()).toEqual(['d1', 'r1', 'r2']);
+    expect(next.zones.deck.every(c => c.zone === 'deck' && c.isFlipped)).toBe(true);
+    expect(next.deckShuffles).toBe(1);
+    expect(next.history).toHaveLength(1);
+  });
+
+  it('shuffle: with an empty Reserve it still discards the card', () => {
+    const state = makeState([riches(), inZone('d1', 'deck')]);
+
+    const next = gameReducer(state, act('riches', 0));
+
+    expect(next.zones.discard.map(c => c.instanceId)).toEqual(['riches']);
+    expect(next.zones.deck.map(c => c.instanceId)).toEqual(['d1']);
+  });
+
+  it('exchange: the menu item itself moves nothing (the picker does)', () => {
+    const state = makeState([riches(), inZone('h1', 'hand'), inZone('r1', 'reserve')]);
+
+    expect(gameReducer(state, act('riches', 1))).toBe(state);
+  });
+
+  it('exchange: discards it and swaps the picked cards, in one undo step', () => {
+    const state = makeState([
+      riches(),
+      inZone('h1', 'hand'), inZone('h2', 'hand'), inZone('h3', 'hand'),
+      inZone('r1', 'reserve'), inZone('r2', 'reserve'),
+      inZone('x1', 'discard'),
+    ]);
+
+    const next = gameReducer(state, exchange(['h1', 'h3'], ['r2', 'r1']));
+
+    expect(next.zones.discard.map(c => c.instanceId)).toEqual(['x1', 'riches']);
+    expect(next.zones.hand.map(c => c.instanceId)).toEqual(['h2', 'r2', 'r1']);
+    expect(next.zones.hand.every(c => c.zone === 'hand' && !c.isFlipped)).toBe(true);
+    expect(next.zones.reserve.map(c => c.instanceId)).toEqual(['h1', 'h3']);
+    expect(next.zones.reserve.every(c => c.zone === 'reserve')).toBe(true);
+    expect(next.history).toHaveLength(1);
+    expect(next.history[0].zones.territory.map(c => c.instanceId)).toEqual(['riches']);
+  });
+
+  it('exchange: X counts the discard pile with this card in it', () => {
+    // Empty discard pile: X = 1 (Concealed Riches itself).
+    const base = [riches(), inZone('h1', 'hand'), inZone('h2', 'hand'), inZone('r1', 'reserve'), inZone('r2', 'reserve')];
+
+    expect(gameReducer(makeState(base), exchange(['h1'], ['r1'])).zones.reserve.map(c => c.instanceId)).toEqual(['r2', 'h1']);
+    const tooMany = makeState(base);
+    expect(gameReducer(tooMany, exchange(['h1', 'h2'], ['r1', 'r2']))).toBe(tooMany);
+  });
+
+  it('exchange: refuses unequal picks, an empty pick, and cards from the wrong zone', () => {
+    const state = makeState([
+      riches(), inZone('h1', 'hand'), inZone('h2', 'hand'), inZone('r1', 'reserve'),
+      inZone('x1', 'discard'), inZone('x2', 'discard'),
+    ]);
+
+    expect(gameReducer(state, exchange(['h1', 'h2'], ['r1']))).toBe(state);
+    expect(gameReducer(state, exchange([], []))).toBe(state);
+    expect(gameReducer(state, exchange(['r1'], ['h1']))).toBe(state);
+  });
+
+  it('exchange: a Lost Soul in hand cannot go to Reserve', () => {
+    const state = makeState([
+      riches(), inZone('ls', 'hand', { type: 'Lost Soul', cardName: 'Lost Soul Romans 3:23' }), inZone('r1', 'reserve'),
+    ]);
+
+    expect(gameReducer(state, exchange(['ls'], ['r1']))).toBe(state);
+  });
+
+  it('exchange: does nothing once the card has left play', () => {
+    const state = makeState([riches({ zone: 'hand' }), inZone('h1', 'hand'), inZone('r1', 'reserve')]);
+
+    expect(gameReducer(state, exchange(['h1'], ['r1']))).toBe(state);
+  });
+});
+
 describe("KEEP_ONE_SHUFFLE_DRAW (Philip's Daughters)", () => {
   // Deck cards are distinct from hand cards so we can tell a redrawn card from
   // a card that never left the hand.

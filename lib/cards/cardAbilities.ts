@@ -103,6 +103,14 @@ export type CardAbility = AbilityBase & (
   // owner's discard pile, then the activator draws N through the normal draw
   // path (Lost Souls auto-route when that option is on; hand limit applies).
   | { type: 'discard_self_and_draw'; count: number }
+  // Concealed Riches: "You may discard this card. If you do, shuffle all cards
+  // from Reserve or exchange up to X cards from hand with an equal number of
+  // cards from Reserve" (X = cards in your discard pile). One menu item per
+  // choice. Both discard the source first, so it counts toward X. The shuffle
+  // runs through execute_card_ability; the exchange opens a hand/Reserve
+  // picker and runs through the exchange_hand_with_reserve reducer.
+  | { type: 'discard_self_shuffle_reserve' }
+  | { type: 'discard_self_exchange_hand_with_reserve' }
   // `only` is for "resurrect all of YOUR angels": the picker lists just the
   // activator's discard pile, narrowed to `match`.
   | { type: 'resurrect_heroes'; only?: { target: string; match: DeckCardMatch[] } }
@@ -228,6 +236,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Lost Soul "Covet" [Deuteronomy 5:21]':                [{ type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage', exchange: true }],
   'Four-Drachma Coin':                                   [{ type: 'discard_self_and_draw', count: 4 }],
   'Four-Drachma Coin (GoC)':                             [{ type: 'discard_self_and_draw', count: 4 }],
+  'Concealed Riches (GoC)':                              [{ type: 'discard_self_shuffle_reserve' }, { type: 'discard_self_exchange_hand_with_reserve' }],
   'Lost Soul "Lost Souls" [Proverbs 2:16-17]':           [{ type: 'spawn_token', tokenName: 'Lost Souls Token' }],
   // "This card counts as two Lost Souls. It must be rescued twice." Turning
   // the card sideways in the Land of Bondage marks the first rescue; once in
@@ -1380,6 +1389,10 @@ export function abilityLabel(a: CardAbility): string {
       return 'Draw 1 and topdeck this Lost Soul';
     case 'discard_self_and_draw':
       return `Discard this card to draw ${a.count}`;
+    case 'discard_self_shuffle_reserve':
+      return 'Discard this card to shuffle Reserve into deck';
+    case 'discard_self_exchange_hand_with_reserve':
+      return 'Discard this card to exchange hand with Reserve…';
     case 'resurrect_heroes':
       return a.only ? `Resurrect your ${a.only.target}…` : 'Resurrect Heroes…';
     case 'draw_brigades': {

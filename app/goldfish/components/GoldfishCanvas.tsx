@@ -73,6 +73,7 @@ import { countRedeemedSouls, deckCardFilter, getEffectiveAbilities, isDanielCard
 import { ResurrectHeroesModal } from '@/app/shared/components/ResurrectHeroesModal';
 import { KeepOneModal } from '@/app/shared/components/KeepOneModal';
 import { ReserveEnhancementModal, isReserveEnhancement } from '@/app/shared/components/ReserveEnhancementModal';
+import { ReserveExchangeModal } from '@/app/shared/components/ReserveExchangeModal';
 import { Link2Off } from 'lucide-react';
 
 import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
@@ -272,6 +273,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   const [resurrectReq, setResurrectReq] = useState<{ sourceInstanceId: string; abilityIndex: number; only?: ResurrectOnly } | null>(null);
   const [keepOneReq, setKeepOneReq] = useState<{ sourceInstanceId: string; abilityIndex: number; draw: boolean } | null>(null);
   const [reserveEnhReq, setReserveEnhReq] = useState<{ sourceInstanceId: string; abilityIndex: number } | null>(null);
+  const [reserveExchangeSourceId, setReserveExchangeSourceId] = useState<string | null>(null);
   // The search_deck ability that opened Search Deck (Abraham, Joseph, the
   // Dreamer) — narrows the window to the cards it can take. Null when the
   // player opened the search from the deck menu.
@@ -441,6 +443,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
     beginResurrectPrompt: (sourceInstanceId, abilityIndex, only) => setResurrectReq({ sourceInstanceId, abilityIndex, only }),
     beginKeepOnePrompt: (sourceInstanceId, abilityIndex, opts) => setKeepOneReq({ sourceInstanceId, abilityIndex, draw: opts?.draw ?? true }),
     beginReserveEnhancementPrompt: (sourceInstanceId, abilityIndex) => setReserveEnhReq({ sourceInstanceId, abilityIndex }),
+    beginReserveExchangePrompt: (sourceInstanceId) => setReserveExchangeSourceId(sourceInstanceId),
   }), [moveCard, moveCardsBatch, flipCard, revealCardInHand, meekCard, unmeekCard, addCounter, removeCounter, shuffleCardIntoDeck, shuffleDeck, addNote, drawCard, drawMultiple, moveCardToTopOfDeck, moveCardToBottomOfDeck, removeOpponentToken, executeCardAbility, openOwnDeckPeek, state.zones, dispatch]);
 
   // Bridge goldfish game state into the shared ModalGameContext for shared modal components
@@ -3840,6 +3843,26 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             onStartDrag={modalStartDrag}
             didDragRef={modalDidDragRef}
             isDragActive={modalDrag.isDragging}
+          />
+        );
+      })()}
+
+      {reserveExchangeSourceId && (() => {
+        const source = [...Object.values(state.zones).flat()].find(c => c.instanceId === reserveExchangeSourceId);
+        const myDiscard = state.zones.discard.filter(c => c.ownerId === 'player1');
+        // X counts the discard pile with this card in it.
+        const limit = myDiscard.length + (source && source.zone !== 'discard' ? 1 : 0);
+        return (
+          <ReserveExchangeModal
+            hand={state.zones.hand}
+            reserve={state.zones.reserve.filter(c => c.ownerId === 'player1')}
+            limit={limit}
+            sourceCardName={source?.cardName}
+            onConfirm={(handIds, reserveIds) => {
+              dispatch(gameActionCreators.exchangeHandWithReserve(reserveExchangeSourceId, handIds, reserveIds));
+              setReserveExchangeSourceId(null);
+            }}
+            onCancel={() => setReserveExchangeSourceId(null)}
           />
         );
       })()}

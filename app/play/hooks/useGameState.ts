@@ -175,6 +175,8 @@ export interface GameState {
   imitateLostSoul: (sourceInstanceId: string, targetInstanceId: string) => void;
   stopImitatingLostSoul: (sourceInstanceId: string) => void;
   resurrectHeroes: (sourceInstanceId: string, abilityIndex: number, selectedInstanceIds: string[]) => void;
+  /** Concealed Riches: discard it, then swap the picked hand cards with the picked Reserve cards. */
+  exchangeHandWithReserve: (sourceInstanceId: string, abilityIndex: number, handIds: string[], reserveIds: string[]) => void;
   surrenderLostSoul: (cardInstanceId: bigint) => void;
   rescueLostSoul: (cardInstanceId: bigint) => void;
   resignGame: () => void;
@@ -964,6 +966,19 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     [conn, gameId],
   );
 
+  const exchangeHandWithReserve = useCallback(
+    (sourceInstanceId: string, abilityIndex: number, handIds: string[], reserveIds: string[]) => {
+      conn?.reducers.exchangeHandWithReserve({
+        gameId,
+        cardInstanceId: BigInt(sourceInstanceId),
+        abilityIndex: BigInt(abilityIndex),
+        handIdsJson: JSON.stringify(handIds),
+        reserveIdsJson: JSON.stringify(reserveIds),
+      });
+    },
+    [conn, gameId],
+  );
+
   const stopImitatingLostSoul = useCallback(
     (sourceInstanceId: string) => {
       conn?.reducers.stopImitatingLostSoul({
@@ -1273,6 +1288,7 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     imitateLostSoul,
     stopImitatingLostSoul,
     resurrectHeroes,
+    exchangeHandWithReserve,
     surrenderLostSoul,
     rescueLostSoul,
     resignGame,
@@ -1657,6 +1673,7 @@ export function useSpectatorGameState(gameId: bigint | null, forgeResolver?: For
     executeCardAbilityWithCount: useCallback((_sourceInstanceId: string, _abilityIndex: number, _count: number) => {}, []),
     imitateLostSoul: useCallback((_sourceInstanceId: string, _targetInstanceId: string) => {}, []),
     resurrectHeroes: useCallback((_sourceInstanceId: string, _abilityIndex: number, _selectedInstanceIds: string[]) => {}, []),
+    exchangeHandWithReserve: useCallback((_sourceInstanceId: string, _abilityIndex: number, _handIds: string[], _reserveIds: string[]) => {}, []),
     stopImitatingLostSoul: noopString,
     surrenderLostSoul: noopBigint,
     rescueLostSoul: noopBigint,

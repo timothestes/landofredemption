@@ -57,6 +57,7 @@ import EndTurnReducer from "./end_turn_reducer";
 import EnterBattleReducer from "./enter_battle_reducer";
 import ExchangeCardsReducer from "./exchange_cards_reducer";
 import ExchangeFromDeckReducer from "./exchange_from_deck_reducer";
+import ExchangeHandWithReserveReducer from "./exchange_hand_with_reserve_reducer";
 import ExecuteCardAbilityReducer from "./execute_card_ability_reducer";
 import ExecuteCardAbilityWithCountReducer from "./execute_card_ability_with_count_reducer";
 import FlipCardReducer from "./flip_card_reducer";
@@ -534,6 +535,7 @@ const reducersSchema = __reducers(
   __reducerSchema("enter_battle", EnterBattleReducer),
   __reducerSchema("exchange_cards", ExchangeCardsReducer),
   __reducerSchema("exchange_from_deck", ExchangeFromDeckReducer),
+  __reducerSchema("exchange_hand_with_reserve", ExchangeHandWithReserveReducer),
   __reducerSchema("execute_card_ability", ExecuteCardAbilityReducer),
   __reducerSchema("execute_card_ability_with_count", ExecuteCardAbilityWithCountReducer),
   __reducerSchema("flip_card", FlipCardReducer),

@@ -24,7 +24,7 @@ describe('shuffledDecks', () => {
   });
 
   it("names the actor's deck for the effects that reshuffle it", () => {
-    for (const type of ['SHUFFLE_AND_DRAW', 'KEEP_ONE_SHUFFLE_DRAW', 'UNDO_KEEP_ONE_SHUFFLE_DRAW']) {
+    for (const type of ['SHUFFLE_AND_DRAW', 'KEEP_ONE_SHUFFLE_DRAW', 'UNDO_KEEP_ONE_SHUFFLE_DRAW', 'DISCARD_SELF_SHUFFLE_RESERVE']) {
       expect(shuffledDecks(action(9, type, { shuffled: 2, drawn: 2 }), SEATS)).toEqual(['9']);
     }
   });

@@ -5769,6 +5769,29 @@ function discardSelfAndDrawImpl(
   const game = ctx.db.Game.id.find(gameId);
   if (!game) throw new SenderError('Game not found');
 
+  discardAbilitySource(ctx, source, gameId);
+
+  const result = drawCardsForPlayer(ctx, game, player, ability.count);
+
+  logAction(
+    ctx, gameId, player.id, 'DISCARD_SELF_AND_DRAW',
+    JSON.stringify({
+      sourceCardName: source.cardName,
+      sourceCardImgFile: source.cardImgFile,
+      count: result.drawn,
+      cards: result.cards,
+    }),
+    game.turnNumber, game.currentPhase,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Helper: discardAbilitySource
+// "Discard this card" as the cost of an ability (Four-Drachma Coin, Concealed
+// Riches). Sends the source to the top of its true owner's discard pile, with
+// the same field clearing as a manual drag to discard.
+// ---------------------------------------------------------------------------
+function discardAbilitySource(ctx: any, source: any, gameId: bigint) {
   const fromZone = source.zone;
   const gameCards = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)];
   const discardOwnerId = resolveTrueHomeOwnerId(source);
@@ -5797,20 +5820,202 @@ function discardSelfAndDrawImpl(
   }
   // After the compaction: it writes rows from the stale `gameCards` read.
   discardWhatWasOn(ctx, gameId, [source.id]);
+}
 
-  const result = drawCardsForPlayer(ctx, game, player, ability.count);
+// ---------------------------------------------------------------------------
+// Helper: discardSelfShuffleReserveImpl
+// Concealed Riches, first choice: discard it, then shuffle every card in the
+// activator's Reserve into its owner's deck (face down) and reshuffle each
+// deck that took a card. The activator's deck is always reshuffled.
+// ---------------------------------------------------------------------------
+function discardSelfShuffleReserveImpl(ctx: any, source: any, player: any, gameId: bigint) {
+  const game = ctx.db.Game.id.find(gameId);
+  if (!game) throw new SenderError('Game not found');
+
+  discardAbilitySource(ctx, source, gameId);
+
+  const reserveCards = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
+    (c: any) => c.ownerId === player.id && c.zone === 'reserve'
+  );
+  const deckOwners = new Set<bigint>([player.id]);
+  for (const card of reserveCards) {
+    const deckOwnerId = resolveTrueHomeOwnerId(card);
+    deckOwners.add(deckOwnerId);
+    ctx.db.CardInstance.id.update({
+      ...card,
+      zone: 'deck',
+      zoneIndex: 0n,
+      ownerId: deckOwnerId,
+      posX: '',
+      posY: '',
+      isFlipped: true,
+      revealExpiresAt: undefined,
+      revealStartedAt: undefined,
+    });
+  }
+
+  let rngCounter = game.rngCounter;
+  for (const deckOwnerId of deckOwners) {
+    rngCounter += 1n;
+    const deckCards = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
+      (c: any) => c.ownerId === deckOwnerId && c.zone === 'deck'
+    );
+    const indices = deckCards.map((_: any, idx: number) => idx);
+    seededShuffle(indices, makeSeed(ctx.timestamp.microsSinceUnixEpoch, gameId, deckOwnerId, rngCounter));
+    for (let i = 0; i < deckCards.length; i++) {
+      ctx.db.CardInstance.id.update({ ...deckCards[i], zoneIndex: BigInt(indices[i]) });
+    }
+  }
+  const latestGame = ctx.db.Game.id.find(gameId);
+  if (latestGame) ctx.db.Game.id.update({ ...latestGame, rngCounter });
 
   logAction(
-    ctx, gameId, player.id, 'DISCARD_SELF_AND_DRAW',
+    ctx, gameId, player.id, 'DISCARD_SELF_SHUFFLE_RESERVE',
     JSON.stringify({
       sourceCardName: source.cardName,
       sourceCardImgFile: source.cardImgFile,
-      count: result.drawn,
-      cards: result.cards,
+      count: reserveCards.length,
     }),
     game.turnNumber, game.currentPhase,
   );
 }
+
+// ---------------------------------------------------------------------------
+// Reducer: exchange_hand_with_reserve
+// Concealed Riches, second choice: discard it, then exchange up to X cards
+// from hand with the same number of cards from Reserve, X being the cards in
+// the activator's discard pile once the source is in it. The client picks the
+// cards in a hand/Reserve picker. What goes from hand to Reserve stays hidden
+// (the log names it to the activator only). What comes from Reserve to hand is
+// public: the log names it to everyone and it shows face up in the hand for a
+// moment, as a card dragged from Reserve to hand does.
+// ---------------------------------------------------------------------------
+export const exchange_hand_with_reserve = spacetimedb.reducer(
+  {
+    gameId: t.u64(),
+    cardInstanceId: t.u64(),
+    abilityIndex: t.u64(),
+    handIdsJson: t.string(),
+    reserveIdsJson: t.string(),
+  },
+  (ctx, { gameId, cardInstanceId, abilityIndex, handIdsJson, reserveIdsJson }) => {
+    const player = findPlayerBySender(ctx, gameId, { cardId: cardInstanceId });
+    const game = ctx.db.Game.id.find(gameId);
+    if (!game) throw new SenderError('Game not found');
+
+    const source = ctx.db.CardInstance.id.find(cardInstanceId);
+    if (!source) throw new SenderError('Card not found');
+    if (source.gameId !== gameId) throw new SenderError('Card not in this game');
+    // Ownership intentionally not enforced — see execute_card_ability.
+    const ability = getEffectiveAbilities(source)[Number(abilityIndex)];
+    if (!ability) throw new SenderError('No such ability');
+    if (ability.type !== 'discard_self_exchange_hand_with_reserve') {
+      throw new SenderError('Ability is not an exchange with Reserve');
+    }
+    if (!(ability.sourceZones ?? ABILITY_SOURCE_ZONES).includes(source.zone)) {
+      throw new SenderError('Source card must be in play');
+    }
+
+    let handIds: string[];
+    let reserveIds: string[];
+    try {
+      handIds = JSON.parse(handIdsJson);
+      reserveIds = JSON.parse(reserveIdsJson);
+    } catch {
+      throw new SenderError('Invalid selection');
+    }
+    if (!Array.isArray(handIds) || !Array.isArray(reserveIds)) throw new SenderError('Invalid selection');
+    if (handIds.length === 0) throw new SenderError('Pick at least one card from hand');
+    if (handIds.length !== reserveIds.length) {
+      throw new SenderError('Pick the same number of cards from hand and Reserve');
+    }
+    if (new Set(handIds).size !== handIds.length || new Set(reserveIds).size !== reserveIds.length) {
+      throw new SenderError('A card was picked twice');
+    }
+
+    const fromHand: any[] = [];
+    for (const idStr of handIds) {
+      const card = ctx.db.CardInstance.id.find(BigInt(idStr));
+      if (!card || card.gameId !== gameId) throw new SenderError('Card not found: ' + idStr);
+      if (card.ownerId !== player.id || card.zone !== 'hand') throw new SenderError('That card is not in your hand');
+      // A Lost Soul can't be put in Reserve (move_card would send it to the
+      // Land of Bondage instead), so it can't be exchanged into it.
+      if (card.cardType === 'LS' || card.cardName.toLowerCase().includes('lost soul')) {
+        throw new SenderError('A Lost Soul cannot go to Reserve');
+      }
+      fromHand.push(card);
+    }
+    const fromReserve: any[] = [];
+    for (const idStr of reserveIds) {
+      const card = ctx.db.CardInstance.id.find(BigInt(idStr));
+      if (!card || card.gameId !== gameId) throw new SenderError('Card not found: ' + idStr);
+      if (card.ownerId !== player.id || card.zone !== 'reserve') throw new SenderError('That card is not in your Reserve');
+      fromReserve.push(card);
+    }
+
+    discardAbilitySource(ctx, source, gameId);
+
+    const afterDiscard = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)];
+    const limit = afterDiscard.filter((c: any) => c.ownerId === player.id && c.zone === 'discard').length;
+    if (handIds.length > limit) {
+      throw new SenderError(`You can exchange up to ${limit} card${limit === 1 ? '' : 's'} (cards in your discard pile)`);
+    }
+
+    // Hand → Reserve, stacked on top of what is there.
+    let nextReserveIdx = 0n;
+    for (const c of afterDiscard) {
+      if (c.ownerId === player.id && c.zone === 'reserve' && c.zoneIndex >= nextReserveIdx) {
+        nextReserveIdx = c.zoneIndex + 1n;
+      }
+    }
+    for (const card of fromHand) {
+      ctx.db.CardInstance.id.update({
+        ...card,
+        zone: 'reserve',
+        zoneIndex: nextReserveIdx,
+        posX: '',
+        posY: '',
+        revealExpiresAt: undefined,
+        revealStartedAt: undefined,
+      });
+      nextReserveIdx += 1n;
+    }
+    compactHandIndices(ctx, gameId, player.id);
+
+    // Reserve → the end of the hand, shown to the opponent for a moment.
+    let nextHandIdx = BigInt(
+      [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
+        (c: any) => c.ownerId === player.id && c.zone === 'hand'
+      ).length
+    );
+    const revealExpiresAt = new Timestamp(ctx.timestamp.microsSinceUnixEpoch + AUTO_REVEAL_HAND_MICROS);
+    for (const card of fromReserve) {
+      ctx.db.CardInstance.id.update({
+        ...card,
+        zone: 'hand',
+        zoneIndex: nextHandIdx,
+        posX: '',
+        posY: '',
+        isFlipped: false,
+        revealExpiresAt,
+        revealStartedAt: ctx.timestamp,
+      });
+      nextHandIdx += 1n;
+    }
+
+    logAction(
+      ctx, gameId, player.id, 'EXCHANGE_HAND_WITH_RESERVE',
+      JSON.stringify({
+        sourceCardName: source.cardName,
+        sourceCardImgFile: source.cardImgFile,
+        count: handIds.length,
+        gave: fromHand.map((c: any) => ({ name: c.cardName, img: c.cardImgFile })),
+        took: fromReserve.map((c: any) => ({ name: c.cardName, img: c.cardImgFile })),
+      }),
+      game.turnNumber, game.currentPhase,
+    );
+  },
+);
 
 // ---------------------------------------------------------------------------
 // Helper: reserveTopOfDeckImpl
@@ -6506,6 +6711,10 @@ export const execute_card_ability = spacetimedb.reducer(
         return drawAndTopdeckSelfImpl(ctx, source, player, gameId);
       case 'discard_self_and_draw':
         return discardSelfAndDrawImpl(ctx, source, ability, player, gameId);
+      case 'discard_self_shuffle_reserve':
+        return discardSelfShuffleReserveImpl(ctx, source, player, gameId);
+      case 'discard_self_exchange_hand_with_reserve':
+        throw new SenderError('discard_self_exchange_hand_with_reserve is dispatched via exchange_hand_with_reserve');
       case 'draw_brigades':
         throw new SenderError('draw_brigades is dispatched via matthew_draw_brigades, not this reducer');
       case 'toggle_top_deck_reveal': {

@@ -843,6 +843,93 @@ function discardSelfAndDrawInState(
   return { ...drawn, history };
 }
 
+// Concealed Riches, first choice: discard it, then shuffle your whole Reserve
+// into your deck. One undo step.
+function discardSelfShuffleReserveInState(
+  state: GameState,
+  source: GameCard,
+  history: GameState[],
+): GameState {
+  const base = { id: '', playerId: 'player1' as const, timestamp: 0 };
+  const discarded = reduceGame(
+    { ...state, history: [] },
+    { ...base, type: 'MOVE_CARD', payload: { cardInstanceId: source.instanceId, toZone: 'discard' } },
+  );
+  const zones = cloneZones(discarded.zones);
+  const shuffledIn = zones.reserve.filter(c => c.ownerId === 'player1').map(c => ({
+    ...c,
+    zone: 'deck' as ZoneId,
+    isFlipped: true,
+    posX: undefined,
+    posY: undefined,
+    revealUntil: undefined,
+    revealDurationMs: undefined,
+  }));
+  zones.reserve = zones.reserve.filter(c => c.ownerId !== 'player1');
+  zones.deck = shuffleArray([...zones.deck, ...shuffledIn]);
+  return { ...discarded, zones, history, deckShuffles: (discarded.deckShuffles ?? 0) + 1 };
+}
+
+// Concealed Riches, second choice: discard it, then swap the picked hand cards
+// with as many picked Reserve cards, up to X = cards in the discard pile with
+// this card in it. Returns the original state when the pick doesn't hold.
+function exchangeHandWithReserveInState(
+  state: GameState,
+  sourceInstanceId: string,
+  handIds: string[],
+  reserveIds: string[],
+  history: GameState[],
+): GameState {
+  // Phase 1 — validate.
+  const source = Object.values(state.zones).flat().find(c => c.instanceId === sourceInstanceId);
+  if (!source || !DEFAULT_ABILITY_SOURCE_ZONES.includes(source.zone)) return state;
+  if (!getEffectiveAbilities(source).some(a => a.type === 'discard_self_exchange_hand_with_reserve')) return state;
+  if (handIds.length === 0 || handIds.length !== reserveIds.length) return state;
+  const handSet = new Set(handIds);
+  const reserveSet = new Set(reserveIds);
+  if (handSet.size !== handIds.length || reserveSet.size !== reserveIds.length) return state;
+  // In pick order, as the multiplayer reducer does.
+  const fromHand = handIds.map(id => state.zones.hand.find(c => c.instanceId === id));
+  const fromReserve = reserveIds.map(id => state.zones.reserve.find(c => c.instanceId === id));
+  if (fromHand.some(c => !c || isLostSoul(c)) || fromReserve.some(c => !c)) return state;
+
+  // Phase 2 — discard the source, then check X with it in the pile.
+  const base = { id: '', playerId: 'player1' as const, timestamp: 0 };
+  const discarded = reduceGame(
+    { ...state, history: [] },
+    { ...base, type: 'MOVE_CARD', payload: { cardInstanceId: source.instanceId, toZone: 'discard' } },
+  );
+  const limit = discarded.zones.discard.filter(c => c.ownerId === 'player1').length;
+  if (handIds.length > limit) return state;
+
+  // Phase 3 — swap.
+  const zones = cloneZones(discarded.zones);
+  zones.hand = [
+    ...zones.hand.filter(c => !handSet.has(c.instanceId)),
+    ...(fromReserve as GameCard[]).map(c => ({
+      ...c,
+      zone: 'hand' as ZoneId,
+      isFlipped: false,
+      posX: undefined,
+      posY: undefined,
+      revealUntil: undefined,
+      revealDurationMs: undefined,
+    })),
+  ];
+  zones.reserve = [
+    ...zones.reserve.filter(c => !reserveSet.has(c.instanceId)),
+    ...(fromHand as GameCard[]).map(c => ({
+      ...c,
+      zone: 'reserve' as ZoneId,
+      posX: undefined,
+      posY: undefined,
+      revealUntil: undefined,
+      revealDurationMs: undefined,
+    })),
+  ];
+  return { ...discarded, zones, history };
+}
+
 function underdeckTopOfDeckInState(
   state: GameState,
   _source: GameCard,
@@ -1774,6 +1861,12 @@ function reduceGame(state: GameState, action: GameAction): GameState {
           return drawAndTopdeckSelfInState(state, source, history);
         case 'discard_self_and_draw':
           return discardSelfAndDrawInState(state, source, ability, history);
+        case 'discard_self_shuffle_reserve':
+          return discardSelfShuffleReserveInState(state, source, history);
+        case 'discard_self_exchange_hand_with_reserve':
+          // Interactive picker — dispatched via the dedicated
+          // EXCHANGE_HAND_WITH_RESERVE action which carries the picks. No-op here.
+          return state;
         case 'resurrect_heroes':
           // Interactive picker — dispatched via the dedicated RESURRECT_HEROES
           // action which carries the selected card ids. No-op here.
@@ -1833,6 +1926,12 @@ function reduceGame(state: GameState, action: GameAction): GameState {
       const { cardInstanceIds } = action.payload;
       if (!Array.isArray(cardInstanceIds) || cardInstanceIds.length === 0) return state;
       return resurrectHeroesInState(state, cardInstanceIds, history);
+    }
+
+    case 'EXCHANGE_HAND_WITH_RESERVE': {
+      const { cardInstanceId, cardInstanceIds, reserveInstanceIds } = action.payload;
+      if (!cardInstanceId || !Array.isArray(cardInstanceIds) || !Array.isArray(reserveInstanceIds)) return state;
+      return exchangeHandWithReserveInState(state, cardInstanceId, cardInstanceIds, reserveInstanceIds, history);
     }
 
     case 'KEEP_ONE_SHUFFLE_DRAW': {

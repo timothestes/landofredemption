@@ -570,6 +570,8 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
                     actions.beginResurrectPrompt?.(card.instanceId, index, ability.only);
                   } else if (ability.type === 'take_enhancement_from_reserve') {
                     actions.beginReserveEnhancementPrompt?.(card.instanceId, index);
+                  } else if (ability.type === 'discard_self_exchange_hand_with_reserve') {
+                    actions.beginReserveExchangePrompt?.(card.instanceId, index);
                   } else {
                     actions.executeCardAbility?.(card.instanceId, index);
                   }
