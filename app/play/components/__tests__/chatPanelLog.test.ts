@@ -171,3 +171,26 @@ describe('formatActionType — who chose to go first', () => {
     expect(out).toBe('takes the first turn');
   });
 });
+
+describe('formatActionType — Concealed Riches exchange', () => {
+  const payload = JSON.stringify({
+    sourceCardName: 'Concealed Riches (GoC)',
+    sourceCardImgFile: '008-Concealed-Riches-R',
+    count: 1,
+    gave: [{ name: 'Angel at Shur (Wa)', img: 'a' }],
+    took: [{ name: 'Angel Food (L)', img: 'b' }],
+  });
+
+  it('names what came from Reserve to the opponent, never what went in from hand', () => {
+    const out = asText(formatActionType('EXCHANGE_HAND_WITH_RESERVE', payload, {}, '1', '2')).replace(/\s+/g, ' ');
+    expect(out).toContain('took Angel Food (L)');
+    expect(out).not.toContain('Angel at Shur');
+    expect(out).not.toContain('only visible to you');
+  });
+
+  it('shows the actor both sides', () => {
+    const out = asText(formatActionType('EXCHANGE_HAND_WITH_RESERVE', payload, {}, '1', '1')).replace(/\s+/g, ' ');
+    expect(out).toContain('gave Angel at Shur (Wa)');
+    expect(out).toContain('took Angel Food (L)');
+  });
+});

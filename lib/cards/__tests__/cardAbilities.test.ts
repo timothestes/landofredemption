@@ -368,6 +368,16 @@ describe('resurrect_heroes registration', () => {
   });
 });
 
+describe('Concealed Riches (GoC)', () => {
+  it('offers one menu item per choice on the card', () => {
+    const abilities = CARD_ABILITIES['Concealed Riches (GoC)'];
+    expect(abilities.map(abilityLabel)).toEqual([
+      'Discard this card to shuffle Reserve into deck',
+      'Discard this card to exchange hand with Reserve…',
+    ]);
+  });
+});
+
 describe('take_enhancement_from_reserve registration', () => {
   it('every reserve-pulling Storehouse printing takes an O.T. Enhancement', () => {
     for (const name of ['Storehouse (Promo)', 'Storehouse [IR]', 'Storehouse [Fundraiser]']) {

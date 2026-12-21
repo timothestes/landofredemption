@@ -110,6 +110,10 @@ export interface GameActions {
   // player's qualifying Reserve Enhancements in ReserveEnhancementModal and
   // moves the confirmed pick to hand with moveCard.
   beginReserveEnhancementPrompt?(sourceInstanceId: string, abilityIndex: number): void;
+  // Concealed Riches (`discard_self_exchange_hand_with_reserve`). The canvas
+  // shows ReserveExchangeModal over the local player's hand and Reserve; on
+  // confirm it discards the card and swaps the picked cards in one step.
+  beginReserveExchangePrompt?(sourceInstanceId: string, abilityIndex: number): void;
   resurrectHeroes?(sourceInstanceId: string, abilityIndex: number, selectedInstanceIds: string[]): void;
 
   // Philip's Daughters (`all_players_keep_one_shuffle_draw`). CardContextMenu

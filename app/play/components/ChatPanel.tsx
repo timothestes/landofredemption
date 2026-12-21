@@ -529,6 +529,45 @@ export function formatActionType(actionType: string, payload?: string, playerNam
       return <>discarded {sourceNode} and {drewText}</>;
     } catch { /* fall through */ }
   }
+  // Concealed Riches, shuffle choice.
+  if (actionType === 'DISCARD_SELF_SHUFFLE_RESERVE' && payload) {
+    try {
+      const data = JSON.parse(payload);
+      const count = Number(data.count ?? 0);
+      const sourceNode = <HoverableCard name={data.sourceCardName ?? 'a card'} img={data.sourceCardImgFile ?? ''} />;
+      return <>discarded {sourceNode} and shuffled {count} card{count === 1 ? '' : 's'} from Reserve into deck</>;
+    } catch { /* fall through */ }
+  }
+  // Concealed Riches, exchange choice. Hand and Reserve are hidden, so only
+  // the player who made the swap sees which cards moved.
+  if (actionType === 'EXCHANGE_HAND_WITH_RESERVE' && payload) {
+    try {
+      const data = JSON.parse(payload);
+      const count = Number(data.count ?? 0);
+      const isViewer = actorPlayerId && viewerPlayerId && actorPlayerId === viewerPlayerId;
+      const sourceNode = <HoverableCard name={data.sourceCardName ?? 'a card'} img={data.sourceCardImgFile ?? ''} />;
+      const text = <>discarded {sourceNode} and exchanged {count} card{count === 1 ? '' : 's'} from hand with Reserve</>;
+      // What came out of Reserve is public; what went in from hand is the actor's alone.
+      const took = Array.isArray(data.took) && data.took.length > 0 ? data.took : null;
+      const gave = isViewer && Array.isArray(data.gave) && data.gave.length > 0 ? data.gave : null;
+      if (!took && !gave) return text;
+      return (
+        <>
+          {text}:{' '}
+          {gave && (
+            <>
+              gave <CardNameList cards={gave} />
+              <span style={{ fontSize: 'calc(9px * var(--chat-fs, 1))', fontStyle: 'italic', color: 'rgba(var(--gf-text-bright-rgb), 0.35)', marginLeft: 4 }}>
+                (only visible to you)
+              </span>
+              {took && ', '}
+            </>
+          )}
+          {took && <>took <CardNameList cards={took} /></>}
+        </>
+      );
+    } catch { /* fall through */ }
+  }
   if ((actionType === 'MEEK' || actionType === 'MEEK_CARD') && payload) {
     try {
       const data = JSON.parse(payload);
