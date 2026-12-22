@@ -235,3 +235,20 @@ describe('isTerritoryClassEnhancement', () => {
     expect(isTerritoryClassEnhancement('EE/Evil Character', 'Territory')).toBe(false);
   });
 });
+
+describe('Undo', () => {
+  const undo = (of: LoggedAction, at: number) =>
+    logged(ME, 'UNDO', { undone: [{ actionType: of.actionType, payload: of.payload }], reshuffled: [] }, { at });
+
+  it('takes the play back, however late', () => {
+    const play = batch(ME, ['Make Bricks'], 'hand', 'territory');
+    expect(played([play, undo(play, 60)])).toBe(false);
+  });
+
+  it('leaves an earlier play standing, and is not a play itself', () => {
+    const play = batch(ME, ['Make Bricks'], 'hand', 'territory');
+    const other = move(ME, 'Abel', 'hand', 'territory', { at: 5 });
+    expect(played([play, other, undo(other, 60)])).toBe(true);
+    expect(played([undo(play, 1)])).toBe(false);
+  });
+});

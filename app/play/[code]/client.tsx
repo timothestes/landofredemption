@@ -33,6 +33,7 @@ import { convertToGoldfishDeck, type GameCardData } from '../utils/convertToGold
 import PregameScreen, { PregameCeremonyOverlay, OpponentJoinedToast } from '../components/PregameScreen';
 import { ImageLoadingGate } from '../components/ImageLoadingGate';
 import { DebugOverlay } from '../components/DebugOverlay';
+import { undoToastText } from '../components/ChatPanel';
 import { useMultiplayerImagePreloader } from '@/app/play/hooks/useMultiplayerImagePreloader';
 import { buildPrioritizedImageUrls, buildCriticalImageUrls } from '@/app/play/lib/multiplayerImageUrls';
 import { DeckPickerModal } from '../components/DeckPickerModal';
@@ -41,8 +42,6 @@ import { getRandomLoadingMessage } from '@/app/shared/constants/loadingMessages'
 import { LoadingMessageText } from '@/app/shared/components/LoadingMessageText';
 import { ArrowLeft } from 'lucide-react';
 import { loadDeckForGame } from '../actions';
-import { useUndoStack } from '../hooks/useUndoStack';
-import { shouldClearUndoStack } from '../hooks/undoStackCore';
 import { useGameTimer } from '../hooks/useGameTimer';
 import { useChatScale } from '@/app/shared/hooks/useChatScale';
 import { normalizeDeckFormat } from '@/lib/deck-format';
@@ -269,8 +268,6 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   const { isLoupeVisible, toggleLoupe, previewCard, isPreviewFlipped } = useCardPreview();
   const { isSpreadHand, toggleSpreadHand } = useSpreadHand();
 
-  // Client-side undo stack for multiplayer reverse actions
-  const undoStack = useUndoStack();
 
   // Chat/log font scale — shared between ChatPanel and the gear-menu slider
   const {
@@ -873,40 +870,29 @@ function GameInner({ code, isConnected }: GameInnerProps) {
     }
   }, [isLoupeVisible]);
 
-  // Undo handler — runs the top reverse and maps the result to a toast.
+  // Undo — the server keeps the history and answers through undoStatus, so the
+  // toast says what happened and not what was asked for.
+  const { undoStatus, undoLastAction } = gameState;
+  const undoDepth = undoStatus?.depth ?? 0;
   const handleUndo = useCallback(() => {
-    const r = undoStack.undo();
-    switch (r.status) {
-      case 'applied': showGameToast(`Undo: ${r.description}`); break;
-      case 'empty':   showGameToast('Nothing to undo'); break;
-      case 'refused': showGameToast("Nothing left to undo on the board"); break;
-      case 'threw':
-        console.warn('Undo threw', r.error);
-        showGameToast("Couldn't undo — the action can't be reversed");
-        break;
-    }
-  }, [undoStack]);
+    if (undoDepth === 0) showGameToast('Nothing to undo');
+    else undoLastAction();
+  }, [undoDepth, undoLastAction]);
 
-  // Clear the undo stack when the LOCAL player's turn ends (isMyTurn true→false),
-  // not on every turnNumber change (that fires for both players and on reconnect
-  // snapshots). Gate on a present, playing game so a reconnect that momentarily
-  // drops `game` to undefined can't synthesize a false true→false edge.
-  const prevIsMyTurnRef = useRef<boolean | undefined>(undefined);
+  const undoAnswersSeenRef = useRef<number | null>(null);
   useEffect(() => {
-    const hasGame = !!gameState.game;
-    const isMyTurn = gameState.isMyTurn;
-    if (lifecycle === 'playing' && hasGame && shouldClearUndoStack(prevIsMyTurnRef.current, isMyTurn)) {
-      undoStack.clear();
+    if (!undoStatus) return;
+    const seen = undoAnswersSeenRef.current;
+    undoAnswersSeenRef.current = undoStatus.answers;
+    // The first row can be history (a refresh), unless nothing was answered yet.
+    if (seen === null || undoStatus.answers === seen) return;
+    if (undoStatus.refusal) {
+      showGameToast(`Couldn't undo: ${undoStatus.refusal}`);
+      return;
     }
-    if (lifecycle === 'playing' && hasGame) prevIsMyTurnRef.current = isMyTurn;
-  }, [gameState.isMyTurn, gameState.game, lifecycle, undoStack]);
-
-  // Clear undo stack when leaving the playing state
-  useEffect(() => {
-    if (lifecycle !== 'playing') {
-      undoStack.clear();
-    }
-  }, [lifecycle, undoStack]);
+    const entry = gameState.gameActions.find((a) => a.id === undoStatus.undoActionId);
+    showGameToast(entry ? undoToastText(entry.payload) : 'Undone');
+  }, [undoStatus, gameState.gameActions]);
 
   // Keyboard shortcuts — active only during a live game.
   const hotkeysActions = useMemo<GameActions>(() => ({
@@ -2144,7 +2130,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
           </div>
           <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
             {gameId !== null && (
-              <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} undoStack={undoStack} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
+              <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
             )}
             <PregameCeremonyOverlay gameState={gameState} />
             {justJoinedToast && <OpponentJoinedToast name={justJoinedToast} />}
@@ -2205,7 +2191,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
           </div>
           <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
             {gameId !== null && (
-              <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} undoStack={undoStack} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
+              <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
             )}
             <ImageLoadingGate open={!imagesGateOpen} progress={imageLoadProgress} />
             <GameToastContainer />
@@ -2309,7 +2295,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
               />
             </div>
             <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
-              <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} undoStack={undoStack} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
+              <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
               {/* Bottom toolbar — stays active for draw/shuffle, end turn disabled */}
               <GameToolbar
                 actions={{
@@ -2342,7 +2328,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
                 onRollDice={() => gameState.rollDice(BigInt(20))}
                 onShowToast={showGameToast}
                 onUndo={handleUndo}
-                undoCount={undoStack.count}
+                undoCount={undoStatus?.depth}
                 onEndTurn={() => {}}
               />
               <GameToastContainer />
@@ -2624,7 +2610,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
             // Lesson: no load-deck item in the gear menu and no undo stack; the
             // gate makes the table default-deny, and the handle tells the lesson
             // layer where cards and zones are.
-            <MultiplayerCanvas gameId={gameId} onLoadDeck={isLesson ? undefined : () => setShowReloadDeckPicker(true)} undoStack={isLesson ? undefined : undoStack} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} lessonGate={activeLessonGate} onLessonHandle={isLesson ? setLessonCanvas : undefined} />
+            <MultiplayerCanvas gameId={gameId} onLoadDeck={isLesson ? undefined : () => setShowReloadDeckPicker(true)} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} lessonGate={activeLessonGate} onLessonHandle={isLesson ? setLessonCanvas : undefined} />
           )}
           <ImageLoadingGate open={!imagesGateOpen} progress={imageLoadProgress} />
           {/* Quick action toolbar — floating above hand area */}
@@ -2659,7 +2645,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
             onRollDice={() => gameState.rollDice(BigInt(20))}
             onShowToast={showGameToast}
             onUndo={handleUndo}
-            undoCount={undoStack.count}
+            undoCount={undoStatus?.depth}
             onEndTurn={requestEndTurn}
             // In a lesson the learner's own seat asks, and the script answers.
             onRequestPriority={() =>

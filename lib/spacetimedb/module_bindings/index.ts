@@ -144,6 +144,7 @@ import ToggleRevealHandReducer from "./toggle_reveal_hand_reducer";
 import ToggleRevealReserveReducer from "./toggle_reveal_reserve_reducer";
 import UndoGameEndReducer from "./undo_game_end_reducer";
 import UndoKeepOneShuffleDrawReducer from "./undo_keep_one_shuffle_draw_reducer";
+import UndoLastActionReducer from "./undo_last_action_reducer";
 import UnmeekCardReducer from "./unmeek_card_reducer";
 import UpdateCardPositionReducer from "./update_card_position_reducer";
 import UpdateLobbyMessageReducer from "./update_lobby_message_reducer";
@@ -175,6 +176,7 @@ import SpectatorHandRequestRow from "./spectator_hand_request_table";
 import SpectatorHandRequestExpiryRow from "./spectator_hand_request_expiry_table";
 import StopHoldTimeoutRow from "./stop_hold_timeout_table";
 import TurnStopRow from "./turn_stop_table";
+import UndoStatusRow from "./undo_status_table";
 import ZoneSearchRequestRow from "./zone_search_request_table";
 
 /** Type-only namespace exports for generated type groups. */
@@ -494,6 +496,20 @@ const tablesSchema = __schema({
       { name: 'turn_stop_game_id_key', constraint: 'unique', columns: ['gameId'] },
     ],
   }, TurnStopRow),
+  undoStatus: __table({
+    name: 'undo_status',
+    indexes: [
+      { accessor: 'undo_status_game_id', name: 'undo_status_game_id_idx_btree', algorithm: 'btree', columns: [
+        'gameId',
+      ] },
+      { accessor: 'id', name: 'undo_status_id_idx_btree', algorithm: 'btree', columns: [
+        'id',
+      ] },
+    ],
+    constraints: [
+      { name: 'undo_status_id_key', constraint: 'unique', columns: ['id'] },
+    ],
+  }, UndoStatusRow),
   zoneSearchRequest: __table({
     name: 'zone_search_request',
     indexes: [
@@ -622,6 +638,7 @@ const reducersSchema = __reducers(
   __reducerSchema("toggle_reveal_reserve", ToggleRevealReserveReducer),
   __reducerSchema("undo_game_end", UndoGameEndReducer),
   __reducerSchema("undo_keep_one_shuffle_draw", UndoKeepOneShuffleDrawReducer),
+  __reducerSchema("undo_last_action", UndoLastActionReducer),
   __reducerSchema("unmeek_card", UnmeekCardReducer),
   __reducerSchema("update_card_position", UpdateCardPositionReducer),
   __reducerSchema("update_lobby_message", UpdateLobbyMessageReducer),
@@ -680,6 +697,8 @@ type __SchemaWithTableAccessorAliases = Omit<typeof tablesSchema.schemaType, "ta
     readonly "StopHoldTimeout": Omit<typeof tablesSchema.schemaType.tables["stopHoldTimeout"], "accessorName"> & { readonly accessorName: "StopHoldTimeout" };
     /** @deprecated Use `turnStop` instead. This alias will be removed in the next major version. */
     readonly "TurnStop": Omit<typeof tablesSchema.schemaType.tables["turnStop"], "accessorName"> & { readonly accessorName: "TurnStop" };
+    /** @deprecated Use `undoStatus` instead. This alias will be removed in the next major version. */
+    readonly "UndoStatus": Omit<typeof tablesSchema.schemaType.tables["undoStatus"], "accessorName"> & { readonly accessorName: "UndoStatus" };
     /** @deprecated Use `zoneSearchRequest` instead. This alias will be removed in the next major version. */
     readonly "ZoneSearchRequest": Omit<typeof tablesSchema.schemaType.tables["zoneSearchRequest"], "accessorName"> & { readonly accessorName: "ZoneSearchRequest" };
   };
@@ -723,6 +742,7 @@ const tableAccessorAliases = {
   "SpectatorHandRequestExpiry": "spectatorHandRequestExpiry",
   "StopHoldTimeout": "stopHoldTimeout",
   "TurnStop": "turnStop",
+  "UndoStatus": "undoStatus",
   "ZoneSearchRequest": "zoneSearchRequest",
 } as const;
 
@@ -790,6 +810,8 @@ export type DbView = __DbViewBase & {
   readonly "StopHoldTimeout": __DbViewBase["stopHoldTimeout"];
   /** @deprecated Use `turnStop` instead. This alias will be removed in the next major version. */
   readonly "TurnStop": __DbViewBase["turnStop"];
+  /** @deprecated Use `undoStatus` instead. This alias will be removed in the next major version. */
+  readonly "UndoStatus": __DbViewBase["undoStatus"];
   /** @deprecated Use `zoneSearchRequest` instead. This alias will be removed in the next major version. */
   readonly "ZoneSearchRequest": __DbViewBase["zoneSearchRequest"];
 };
@@ -842,6 +864,8 @@ export type Tables = __TablesBase & {
   readonly "StopHoldTimeout": __TablesBase["stopHoldTimeout"];
   /** @deprecated Use `turnStop` instead. This alias will be removed in the next major version. */
   readonly "TurnStop": __TablesBase["turnStop"];
+  /** @deprecated Use `undoStatus` instead. This alias will be removed in the next major version. */
+  readonly "UndoStatus": __TablesBase["undoStatus"];
   /** @deprecated Use `zoneSearchRequest` instead. This alias will be removed in the next major version. */
   readonly "ZoneSearchRequest": __TablesBase["zoneSearchRequest"];
 };

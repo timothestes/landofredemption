@@ -88,7 +88,7 @@ import { ResurrectHeroesModal } from '@/app/shared/components/ResurrectHeroesMod
 import { KeepOneModal } from '@/app/shared/components/KeepOneModal';
 import { ReserveEnhancementModal, isReserveEnhancement } from '@/app/shared/components/ReserveEnhancementModal';
 import { ReserveExchangeModal } from '@/app/shared/components/ReserveExchangeModal';
-import { isHeroCard, hasReferenceBook } from '@/lib/cards/cardAbilities';
+import { isHeroCard } from '@/lib/cards/cardAbilities';
 import { ModalGameProvider, type ModalGameContextValue } from '@/app/shared/contexts/ModalGameContext';
 import { DeckSearchModal } from '@/app/shared/components/DeckSearchModal';
 import { DeckPeekModal } from '@/app/shared/components/DeckPeekModal';
@@ -124,7 +124,7 @@ import { BoardBrowseSheet, type BoardBrowseEntry } from './BoardBrowseSheet';
 import { CardReaderOverlay } from './CardReaderOverlay';
 import { attachedChain, fanPaintOrder, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, placeFan, restackFans, type AttachLink } from '@/app/goldfish/utils/equipLayout';
 import { artifactHostsFor, attachKindOn, gameCardIsArtifact, gameCardIsPlaced, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, placedHostsFor } from '@/app/goldfish/utils/equipClass';
-import { attachesAsArtifact, isArtifactKind } from '@/spacetimedb/src/attachRules';
+import { attachesAsArtifact } from '@/spacetimedb/src/attachRules';
 import { findCard, isSite } from '@/lib/cards/lookup';
 import { isStarAbilityText } from '@/lib/cards/starCards';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
@@ -144,8 +144,6 @@ import { LostSoulCinematic } from '@/app/shared/components/LostSoulCinematic';
 import { useCardEnterPlayPrompt } from '@/app/shared/hooks/useCardEnterPlayPrompt';
 import { cardInstanceToGameCard } from '../utils/cardAdapter';
 import { forgeCardIdFromImgFile, resolveCardImageUrl, resolveBattleRowFields, resolveForgeCardName, type ForgeResolverMap } from '../utils/forgeResolver';
-import type { UndoStack, Captured } from '../hooks/useUndoStack';
-import { makeReverseAction, makeBatchReverseAction, reverseIsSafe } from '../hooks/useUndoStack';
 import {
   battleSideOf,
   sideTotals,
@@ -577,8 +575,6 @@ const GameCardNode = React.memo(function GatedGameCardNode(props: GameCardNodePr
 interface MultiplayerCanvasProps {
   gameId: bigint;
   onLoadDeck?: () => void;
-  /** Client-side undo stack for recording reverse actions */
-  undoStack?: UndoStack;
   /** Called when any search/browse modal opens or closes. `true` = at least one modal is open. */
   onSearchModalChange?: (isOpen: boolean) => void;
   /** Whether the game timer is visible (passed through to CardScaleControl). */
@@ -641,7 +637,7 @@ function isSoulChooserSeat(mySeat: string, opponentSeat: string, attackerSeat: s
   return mySeat === chooserSeat;
 }
 
-export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSearchModalChange, isTimerVisible, onToggleTimer, getImage, chatScale, setChatScale, resetChatScale, minChatScale, maxChatScale, chatStep, viewerKind = 'player', forgeResolver, compactLayout, lessonGate, onLessonHandle }: MultiplayerCanvasProps) {
+export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalChange, isTimerVisible, onToggleTimer, getImage, chatScale, setChatScale, resetChatScale, minChatScale, maxChatScale, chatStep, viewerKind = 'player', forgeResolver, compactLayout, lessonGate, onLessonHandle }: MultiplayerCanvasProps) {
   const { setPreviewCard, isLoupeVisible, isPreviewFlipped } = useCardPreview();
   // Spectators may NEVER drag cards — even visually. Every `isDraggable` site
   // ANDs against this flag.
@@ -768,8 +764,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     sharedCards,
     counters,
     adaptedCardsById,
-    moveCard: rawMoveCard,
-    moveCardsBatch: rawMoveCardsBatch,
+    moveCard,
+    moveCardsBatch,
     updateCardPosition,
     incomingSearchRequest,
     approvedSearchRequest,
@@ -820,33 +816,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     [adaptedCardsById, counters, forgeResolver],
   );
 
-  // Undo-aware wrappers for moveCard / moveCardsBatch used in drag handlers.
-  const findCardForUndo = useCallback((id: string) => {
-    for (const cards of Object.values(myCards)) {
-      const found = cards.find(c => String(c.id) === id);
-      if (found) return found;
-    }
-    for (const cards of Object.values(opponentCards)) {
-      const found = cards.find(c => String(c.id) === id);
-      if (found) return found;
-    }
-    return undefined;
-  }, [myCards, opponentCards]);
-
-  // Live lookup + move dispatcher bound into the undo guard. `lookupForUndo`
-  // reports a card's CURRENT zone/owner (or undefined if it's gone) so the
-  // guard can refuse a reverse whose target has since moved or been deleted.
-  const lookupForUndo = useCallback((id: string) => {
-    const c = findCardForUndo(id);
-    return c ? { zone: c.zone, ownerId: String(c.ownerId) } : undefined;
-  }, [findCardForUndo]);
-
-  const undoMove = useCallback(
-    (id: string, toZone: string, posX?: string, posY?: string, ownerId?: string) =>
-      rawMoveCard(BigInt(id), toZone, undefined, posX, posY, ownerId),
-    [rawMoveCard],
-  );
-
   // Warm up the imitate-souls art cache once an Imitate Lost Soul exists
   // anywhere on either side. Avoids a ~1s placeholder flash when the player
   // triggers the swap. preloadImitateSouls is idempotent.
@@ -857,91 +826,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       preloadImitateSouls();
     }
   }, [myCards, opponentCards]);
-
-  const moveCard: typeof rawMoveCard = useCallback(
-    (cardInstanceId, toZone, zoneIndex, posX, posY, targetOwnerId) => {
-      if (undoStack) {
-        const card = findCardForUndo(String(cardInstanceId));
-        // Same zone on the other side (your Land of Bondage to theirs) is a move too.
-        const ownerChanges = !!targetOwnerId && targetOwnerId !== String(card?.ownerId);
-        if (card && (card.zone !== toZone || ownerChanges)) {
-          const captured: Captured = {
-            cardId: String(cardInstanceId),
-            fromZone: card.zone,
-            prevOwnerId: String(card.ownerId),
-            posX: card.posX,
-            posY: card.posY,
-          };
-          undoStack.push({
-            description: `Moved ${card.cardName || 'card'} to ${toZone}`,
-            reverseAction: makeReverseAction({ captured, lookup: lookupForUndo, move: undoMove }),
-          });
-        }
-      }
-      rawMoveCard(cardInstanceId, toZone, zoneIndex, posX, posY, targetOwnerId);
-    },
-    [rawMoveCard, undoStack, findCardForUndo, lookupForUndo, undoMove],
-  );
-
-  const moveCardsBatch: typeof rawMoveCardsBatch = useCallback(
-    (cardInstanceIds, toZone, positions, targetOwnerId, fromSource) => {
-      if (undoStack) {
-        const ids: string[] = JSON.parse(cardInstanceIds);
-        const captured = ids.flatMap((id): Array<{ captured: Captured; name?: string }> => {
-          const card = findCardForUndo(id);
-          if (!card || card.zone === toZone) return [];
-          return [{
-            name: card.cardName,
-            captured: {
-              cardId: id,
-              fromZone: card.zone,
-              prevOwnerId: String(card.ownerId),
-              posX: card.posX,
-              posY: card.posY,
-            },
-          }];
-        });
-        if (captured.length > 0) {
-          const desc = captured.length === 1
-            ? `Moved ${captured[0].name || 'card'} to ${toZone}`
-            : `Moved ${captured.length} cards to ${toZone}`;
-          undoStack.push({
-            description: desc,
-            reverseAction: makeBatchReverseAction({
-              items: captured.map(c => c.captured),
-              lookup: lookupForUndo,
-              move: undoMove,
-            }),
-          });
-        }
-      }
-      rawMoveCardsBatch(cardInstanceIds, toZone, positions, targetOwnerId, fromSource);
-    },
-    [rawMoveCardsBatch, undoStack, findCardForUndo, lookupForUndo, undoMove],
-  );
-
-  // Push an undo entry for an opponent-card move. Captures the card's current
-  // zone/position/owner BEFORE the forward action runs, so undo can restore it
-  // even after the search request is closed.
-  const recordOpponentCardUndo = useCallback((cardId: string | bigint, toZone: string) => {
-    if (!undoStack) return;
-    const idStr = String(cardId);
-    const card = findCardForUndo(idStr);
-    if (!card) return;
-    if (card.zone === toZone) return; // no-op move, nothing to undo
-    const prevOwnerId = String(card.ownerId ?? '');
-    const captured: Captured = {
-      cardId: idStr,
-      fromZone: card.zone,
-      prevOwnerId,
-      posX: card.posX ?? '',
-      posY: card.posY ?? '',
-    };
-    undoStack.push({
-      description: `Moved ${card.cardName || 'card'} back to ${card.zone}`,
-      reverseAction: makeReverseAction({ captured, lookup: lookupForUndo, move: undoMove }),
-    });
-  }, [undoStack, findCardForUndo, lookupForUndo, undoMove]);
 
   // ---- Layout ----
   // Normalize the raw game.format string (e.g. "Paragon Type 1", "Type 2") to
@@ -1828,10 +1712,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     | { mode: 'responder'; requestId: string; draw: boolean; sourceCardName?: string; forOtherSeat?: boolean }
     | null
   >(null);
-  // Live view of the server-held Philip's Daughters snapshot, read inside the
-  // undo-stack reverse closure (which outlives the render that pushed it).
-  const keepOneUndoRef = useRef('');
-  keepOneUndoRef.current = gameState.myPlayer?.keepOneUndo ?? '';
   // Responder picker closes itself if the caster undoes their half (which
   // withdraws the request row) before this side has answered.
   useEffect(() => {
@@ -2303,29 +2183,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
   };
 
   // ---- Multiplayer GameActions adapter ----
-  // Wraps moveCard/moveCardsBatch with Turn 1 reserve protection and undo tracking.
+  // Wraps moveCard/moveCardsBatch with Turn 1 reserve protection.
   const multiplayerActions: GameActions = useMemo(() => ({
     moveCard: (cardId, toZone, posX, posY) => {
       const card = findMyCardById(cardId);
       const fromZone = card?.zone;
       const execute = () => {
-        // Record undo entry before executing. This path never reassigns
-        // ownership (no targetOwnerId on the forward move), so the post-move
-        // owner equals the pre-move owner.
-        if (undoStack && card && fromZone && fromZone !== toZone) {
-          const ownerId = String(card.ownerId);
-          const captured: Captured = {
-            cardId,
-            fromZone,
-            prevOwnerId: ownerId,
-            posX: card.posX,
-            posY: card.posY,
-          };
-          undoStack.push({
-            description: `Moved ${card.cardName || 'card'} to ${toZone}`,
-            reverseAction: makeReverseAction({ captured, lookup: lookupForUndo, move: undoMove }),
-          });
-        }
         gameState.moveCard(BigInt(cardId), toZone, undefined, posX, posY);
       };
       if (checkReserveProtection(fromZone, toZone, execute)) return;
@@ -2333,152 +2196,30 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     },
     moveCardsBatch: (cardIds, toZone) => {
       const execute = () => {
-        // Record undo entry: reverse each card back to its original zone + owner.
-        // Guard per card; restore only the cards still where this batch left them.
-        if (undoStack && cardIds.length > 0) {
-          const captured = cardIds.flatMap((id): Array<{ captured: Captured; name?: string }> => {
-            const card = findMyCardById(id);
-            if (!card || card.zone === toZone) return [];
-            const ownerId = String(card.ownerId);
-            return [{
-              name: card.cardName,
-              captured: {
-                cardId: id,
-                fromZone: card.zone,
-                prevOwnerId: ownerId,
-                posX: card.posX,
-                posY: card.posY,
-              },
-            }];
-          });
-          if (captured.length > 0) {
-            const desc = captured.length === 1
-              ? `Moved ${captured[0].name || 'card'} to ${toZone}`
-              : `Moved ${captured.length} cards to ${toZone}`;
-            undoStack.push({
-              description: desc,
-              reverseAction: makeBatchReverseAction({
-                items: captured.map(c => c.captured),
-                lookup: lookupForUndo,
-                move: undoMove,
-              }),
-            });
-          }
-        }
         gameState.moveCardsBatch(JSON.stringify(cardIds), toZone);
       };
       if (checkReserveBatchProtection(cardIds, toZone, execute)) return;
       execute();
     },
     flipCard: (cardId) => {
-      // Flip is a toggle — reverse is just flip again. Turning an Artifact face
-      // down also takes it off its host, and takes off what is on it, so those
-      // links go back too.
-      if (undoStack) {
-        const card = findMyCardById(cardId);
-        const links: [bigint, bigint][] = [];
-        if (card && !card.isFlipped && isArtifactKind(card.cardType)) {
-          if (card.equippedToInstanceId !== 0n) links.push([card.id, card.equippedToInstanceId]);
-          for (const c of byZoneIndex(myCards[card.zone] ?? [])) {
-            if (c.equippedToInstanceId === card.id) links.push([c.id, card.id]);
-          }
-        }
-        undoStack.push({
-          description: `Flipped ${card?.cardName || 'card'}`,
-          reverseAction: () => {
-            // Read the board as it is now, not as it was at the flip: the cards
-            // may have moved since, or the Artifact been attached again, which
-            // already turned it back and leaves nothing to undo.
-            const now = findAnyCardByIdRef.current(cardId);
-            if (!now) return false; // card gone → refuse
-            if (now.isFlipped === card?.isFlipped) return true;
-            gameState.flipCard(BigInt(cardId));
-            for (const [id, hostId] of links) {
-              const still = [id, hostId].every((x) => findAnyCardByIdRef.current(String(x))?.zone === card?.zone);
-              if (still) gameState.attachCard(id, hostId);
-            }
-            return true;
-          },
-        });
-      }
       gameState.flipCard(BigInt(cardId));
     },
     revealCardInHand: (cardId) => {
-      // Re-clicking already resets the timer — undo entry would add more
-      // confusion than value, so skip it.
       gameState.revealCardInHand(BigInt(cardId));
     },
     meekCard: (cardId) => {
-      if (undoStack) {
-        const card = findMyCardById(cardId);
-        undoStack.push({
-          description: `Set ${card?.cardName || 'card'} meek`,
-          reverseAction: () => {
-            if (!lookupForUndo(cardId)) return false;
-            gameState.unmeekCard(BigInt(cardId));
-            return true;
-          },
-        });
-      }
       gameState.meekCard(BigInt(cardId));
     },
     unmeekCard: (cardId) => {
-      if (undoStack) {
-        const card = findMyCardById(cardId);
-        undoStack.push({
-          description: `Removed meek from ${card?.cardName || 'card'}`,
-          reverseAction: () => {
-            if (!lookupForUndo(cardId)) return false;
-            gameState.meekCard(BigInt(cardId));
-            return true;
-          },
-        });
-      }
       gameState.unmeekCard(BigInt(cardId));
     },
     addCounter: (cardId, color) => {
-      if (undoStack) {
-        const card = findMyCardById(cardId);
-        undoStack.push({
-          description: `Added ${color} counter to ${card?.cardName || 'card'}`,
-          reverseAction: () => {
-            if (!lookupForUndo(cardId)) return false;
-            gameState.removeCounter(BigInt(cardId), color);
-            return true;
-          },
-        });
-      }
       gameState.addCounter(BigInt(cardId), color);
     },
     removeCounter: (cardId, color) => {
-      if (undoStack) {
-        const card = findMyCardById(cardId);
-        undoStack.push({
-          description: `Removed ${color} counter from ${card?.cardName || 'card'}`,
-          reverseAction: () => {
-            if (!lookupForUndo(cardId)) return false;
-            gameState.addCounter(BigInt(cardId), color);
-            return true;
-          },
-        });
-      }
       gameState.removeCounter(BigInt(cardId), color);
     },
     shuffleCardIntoDeck: (cardId) => {
-      if (undoStack) {
-        const card = findMyCardById(cardId);
-        if (card && card.zone !== 'deck') {
-          const ownerId = String(card.ownerId);
-          const captured: Captured = {
-            cardId, fromZone: card.zone, prevOwnerId: ownerId,
-            posX: card.posX, posY: card.posY,
-          };
-          undoStack.push({
-            description: `Shuffled ${card.cardName || 'card'} into deck`,
-            reverseAction: makeReverseAction({ captured, lookup: lookupForUndo, move: undoMove }),
-          });
-        }
-      }
       gameState.shuffleCardIntoDeck(BigInt(cardId));
     },
     shuffleDeck: () => gameState.shuffleDeck(),
@@ -2487,49 +2228,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     drawCard: () => gameState.drawCard(),
     drawMultiple: (count) => gameState.drawMultiple(BigInt(count)),
     moveCardToTopOfDeck: (cardId) => {
-      if (undoStack) {
-        const card = findMyCardById(cardId);
-        if (card && card.zone !== 'deck') {
-          const ownerId = String(card.ownerId);
-          const captured: Captured = {
-            cardId, fromZone: card.zone, prevOwnerId: ownerId,
-            posX: card.posX, posY: card.posY,
-          };
-          undoStack.push({
-            description: `Moved ${card.cardName || 'card'} to top of deck`,
-            reverseAction: makeReverseAction({ captured, lookup: lookupForUndo, move: undoMove }),
-          });
-        }
-      }
       gameState.moveCardToTopOfDeck(BigInt(cardId));
     },
     moveCardToBottomOfDeck: (cardId) => {
-      if (undoStack) {
-        const card = findMyCardById(cardId);
-        if (card) {
-          // The card ends up in the deck either way, so the guard checks it is
-          // still in 'deck'. When it was already in the deck (e.g. dragged out
-          // of a peek/look modal), the reverse sends it back to the top — the
-          // position that matches where the user was peeking.
-          const fromZone = card.zone;
-          const ownerId = String(card.ownerId);
-          const captured: Captured = {
-            cardId, fromZone, prevOwnerId: ownerId,
-            posX: card.posX, posY: card.posY,
-          };
-          const reverseAction = fromZone === 'deck'
-            ? () => {
-                if (!reverseIsSafe(lookupForUndo(cardId))) return false;
-                gameState.moveCardToTopOfDeck(BigInt(cardId));
-                return true;
-              }
-            : makeReverseAction({ captured, lookup: lookupForUndo, move: undoMove });
-          undoStack.push({
-            description: `Moved ${card.cardName || 'card'} to bottom of deck`,
-            reverseAction,
-          });
-        }
-      }
       gameState.moveCardToBottomOfDeck(BigInt(cardId));
     },
     spawnLostSoul: (testament, posX, posY) =>
@@ -2698,119 +2399,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         );
         return;
       }
-      if (ability?.type === 'play_all_lost_souls') {
-        // Capture pre-move state so undo can restore each Lost Soul to its
-        // original zone + owner. Mirrors playAllLostSoulsImpl in the server:
-        // per-player, prefer soul-deck (Paragon mode) when non-empty, else
-        // main deck.
-        if (undoStack) {
-          const isLs = (c: { cardType: string; cardName: string }) =>
-            c.cardType === 'LS'
-            || c.cardType === 'Lost Soul'
-            || c.cardName.toLowerCase().includes('lost soul');
-          const reverseEntries: Array<{
-            id: bigint;
-            zone: string;
-            ownerId: string;
-            posX: string;
-            posY: string;
-          }> = [];
-          for (const playerCards of [myCards, opponentCards]) {
-            const soulDeck = playerCards['soul-deck'] ?? [];
-            const sourceCards = soulDeck.length > 0
-              ? soulDeck
-              : (playerCards['deck'] ?? []);
-            for (const c of sourceCards) {
-              if (!isLs(c)) continue;
-              reverseEntries.push({
-                id: c.id,
-                zone: c.zone,
-                ownerId: String(c.ownerId),
-                posX: c.posX,
-                posY: c.posY,
-              });
-            }
-          }
-          if (reverseEntries.length > 0) {
-            const sourceName = source?.cardName ?? 'card';
-            undoStack.push({
-              description: `Played all Lost Souls via ${sourceName}`,
-              reverseAction: () => {
-                // Guard per soul: only restore souls still sitting in
-                // land-of-bondage under the same owner (i.e. still where
-                // play_all_lost_souls left them). Refuse entirely if none are.
-                const safe = reverseEntries.filter(e =>
-                  reverseIsSafe(lookupForUndo(String(e.id))),
-                );
-                if (safe.length === 0) return false;
-                // Group by (ownerId, zone) so each affected deck gets exactly
-                // one shuffle. shuffle_card_into_deck routes by
-                // originalOwnerId — works for opponent cards without consent —
-                // and also reshuffles that owner's whole deck. So for each
-                // 'deck' group: moveCard the first N-1 souls back, then use
-                // shuffleCardIntoDeck on the final one as the single shuffle
-                // trigger. soul-deck groups can't auto-shuffle (no per-player
-                // soul-deck shuffle reducer exists), so just moveCard them.
-                const groups = new Map<string, typeof reverseEntries>();
-                for (const e of safe) {
-                  const key = `${e.ownerId}:${e.zone}`;
-                  const list = groups.get(key) ?? [];
-                  list.push(e);
-                  groups.set(key, list);
-                }
-                for (const list of groups.values()) {
-                  if (list[0].zone === 'deck') {
-                    for (let i = 0; i < list.length - 1; i++) {
-                      const e = list[i];
-                      gameState.moveCard(e.id, e.zone, undefined, e.posX, e.posY, e.ownerId);
-                    }
-                    gameState.shuffleCardIntoDeck(list[list.length - 1].id);
-                  } else {
-                    for (const e of list) {
-                      gameState.moveCard(e.id, e.zone, undefined, e.posX, e.posY, e.ownerId);
-                    }
-                  }
-                }
-                return true;
-              },
-            });
-          }
-        }
-        gameState.executeCardAbility(sourceInstanceId, abilityIndex);
-        return;
-      }
-      if (ability?.type === 'band_heroes_from_deck') {
-        // Capture the Heroes the server is about to pull so undo can put them
-        // back. Same predicate as bandHeroesFromDeckImpl, over MY deck — the
-        // effect always follows the activator, and the activator is us.
-        if (undoStack) {
-          const ids = (myCards['deck'] ?? [])
-            .filter(c => isHeroCard(c) && hasReferenceBook(c.reference, ability.referenceBook))
-            .map(c => c.id);
-          if (ids.length > 0) {
-            const sourceName = source?.cardName ?? 'card';
-            undoStack.push({
-              description: `Banded ${ids.length} ${ability.referenceBook} Heroes via ${sourceName}`,
-              reverseAction: () => {
-                // Guard per Hero: skip any that has since been deleted. All
-                // share one owner and one destination, so — as in the
-                // play_all_lost_souls reverse above — move all but the last
-                // with moveCard and let shuffleCardIntoDeck handle the final
-                // one, which reshuffles the deck exactly once.
-                const safe = ids.filter(id => reverseIsSafe(lookupForUndo(String(id))));
-                if (safe.length === 0) return false;
-                for (let i = 0; i < safe.length - 1; i++) {
-                  gameState.moveCard(safe[i], 'deck');
-                }
-                gameState.shuffleCardIntoDeck(safe[safe.length - 1]);
-                return true;
-              },
-            });
-          }
-        }
-        gameState.executeCardAbility(sourceInstanceId, abilityIndex);
-        return;
-      }
       if (ability?.type === 'reserve_opponent_deck') {
         // Same opponent-consent flow as discard_opponent_deck. On approve
         // dispatches `reserve_deck_*` → moveOpponentDeckCardsToZone(..., 'reserve').
@@ -2972,7 +2560,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
     beginKeepOnePrompt: (sourceInstanceId, _abilityIndex, opts) =>
       setKeepOneReq({ mode: 'caster', sourceInstanceId, draw: opts?.draw ?? true }),
     undoKeepOneShuffleDraw: () => gameState.undoKeepOneShuffleDraw(),
-  }), [gameState, findAnyCardById, findMyCardById, checkReserveProtection, checkReserveBatchProtection, undoStack, opponentHandRevealed, opponentHandBrigadeCounts, isMyFirstTurn, isOpponentFirstTurn, hasOpponent]);
+  }), [gameState, findAnyCardById, findMyCardById, checkReserveProtection, checkReserveBatchProtection, opponentHandRevealed, opponentHandBrigadeCounts, isMyFirstTurn, isOpponentFirstTurn, hasOpponent]);
 
   // ---- ModalGameProvider value (for shared deck modals) ----
   const modalGameValue = useMemo<ModalGameContextValue>(() => ({
@@ -3009,101 +2597,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         }
       },
       moveCardToTopOfDeck: (id) => {
-        if (undoStack) {
-          const card = findMyCardById(id);
-          if (card && card.zone !== 'deck') {
-            const ownerId = String(card.ownerId);
-            const captured: Captured = {
-              cardId: id, fromZone: card.zone, prevOwnerId: ownerId,
-              posX: card.posX, posY: card.posY,
-            };
-            undoStack.push({
-              description: `Moved ${card.cardName || 'card'} to top of deck`,
-              reverseAction: makeReverseAction({ captured, lookup: lookupForUndo, move: undoMove }),
-            });
-          }
-        }
         gameState.moveCardToTopOfDeck(BigInt(id));
       },
       moveCardToBottomOfDeck: (id) => {
-        if (undoStack) {
-          const card = findMyCardById(id);
-          if (card) {
-            const fromZone = card.zone;
-            const ownerId = String(card.ownerId);
-            const captured: Captured = {
-              cardId: id, fromZone, prevOwnerId: ownerId,
-              posX: card.posX, posY: card.posY,
-            };
-            const reverseAction = fromZone === 'deck'
-              ? () => {
-                  if (!reverseIsSafe(lookupForUndo(id))) return false;
-                  gameState.moveCardToTopOfDeck(BigInt(id));
-                  return true;
-                }
-              : makeReverseAction({ captured, lookup: lookupForUndo, move: undoMove });
-            undoStack.push({
-              description: `Moved ${card.cardName || 'card'} to bottom of deck`,
-              reverseAction,
-            });
-          }
-        }
         gameState.moveCardToBottomOfDeck(BigInt(id));
       },
       shuffleDeck: () => gameState.shuffleDeck(),
       shuffleCardIntoDeck: (id) => {
-        if (undoStack) {
-          const card = findMyCardById(id);
-          if (card && card.zone !== 'deck') {
-            const ownerId = String(card.ownerId);
-            const captured: Captured = {
-              cardId: id, fromZone: card.zone, prevOwnerId: ownerId,
-              posX: card.posX, posY: card.posY,
-            };
-            undoStack.push({
-              description: `Shuffled ${card.cardName || 'card'} into deck`,
-              reverseAction: makeReverseAction({ captured, lookup: lookupForUndo, move: undoMove }),
-            });
-          }
-        }
         gameState.shuffleCardIntoDeck(BigInt(id));
       },
       exchangeFromDeck: (exchangeCardIds, replacementMoves) => {
-        // Capture pre-exchange state so undo can restore each card. We only
-        // undo the atomic deck exchange path — exchangeCards uses random draws
-        // and isn't cleanly reversible.
-        if (undoStack && exchangeCardIds.length > 0) {
-          const originals = exchangeCardIds.map(id => {
-            const card = findMyCardById(id);
-            return card ? { id, zone: card.zone, posX: card.posX, posY: card.posY, ownerId: String(card.ownerId), name: card.cardName } : null;
-          }).filter((o): o is NonNullable<typeof o> => o !== null);
-          const replacementIds = replacementMoves.map(m => m.cardId);
-          if (originals.length > 0) {
-            const desc = originals.length === 1
-              ? `Exchanged ${originals[0].name || 'card'}`
-              : `Exchanged ${originals.length} cards`;
-            undoStack.push({
-              description: desc,
-              reverseAction: () => {
-                // Best-effort: put surviving replacements back onto the deck
-                // (top), then send each exchange card still sitting in the deck
-                // back to its source zone with its original owner.
-                let any = false;
-                for (const rid of replacementIds) {
-                  if (!lookupForUndo(rid)) continue;
-                  gameState.moveCardToTopOfDeck(BigInt(rid));
-                  any = true;
-                }
-                for (const o of originals) {
-                  if (!reverseIsSafe(lookupForUndo(o.id))) continue;
-                  gameState.moveCard(BigInt(o.id), o.zone, undefined, o.posX, o.posY, o.ownerId);
-                  any = true;
-                }
-                return any;
-              },
-            });
-          }
-        }
         gameState.exchangeFromDeck(
           JSON.stringify(exchangeCardIds),
           JSON.stringify(replacementMoves),
@@ -3112,7 +2615,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       logDeckSearchNoShuffle: ({ topCount, bottomCount }) =>
         gameState.logDeckSearchNoShuffle(topCount, bottomCount),
     },
-  }), [myCards, counters, gameState, findMyCardById, checkReserveProtection, checkReserveBatchProtection, undoStack, forgeResolver, lessonMySeat]);
+  }), [myCards, counters, gameState, findMyCardById, checkReserveProtection, checkReserveBatchProtection, forgeResolver, lessonMySeat]);
 
   // ---- ModalGameProvider value for opponent deck modals (peek/search operate on opponent cards) ----
   const opponentModalGameValue = useMemo<ModalGameContextValue>(() => ({
@@ -3342,40 +2845,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
         ? String(opponentId)
         : undefined;
     if (ids.length === 0) return;
-    // Undo: send the cards back to the opponent's deck. move_card_to_top_of_deck,
-    // move_card_to_bottom_of_deck and shuffle_card_into_deck all route by the
-    // card's originalOwnerId and none of them gate on ownership, so the reverse
-    // lands in the opponent's deck without a second consent round-trip.
-    // 'top'/'bottom' restore the exact original order; 'random' had no
-    // meaningful order to restore, so those cards get reshuffled in instead.
-    if (undoStack) {
-      const verb = targetZone === 'hand' ? 'Drew' : targetZone === 'reserve' ? 'Reserved' : 'Discarded';
-      undoStack.push({
-        description: `${verb} ${ids.length} card${ids.length === 1 ? '' : 's'} from opponent's deck`,
-        reverseAction: () => {
-          // filter preserves order, so safe[0] is still the card that sat
-          // closest to the top (or, for 'bottom', furthest from the bottom).
-          const safe = ids.filter(id => reverseIsSafe(lookupForUndo(id)));
-          if (safe.length === 0) return false;
-          if (position === 'top') {
-            // Each topdeck unshifts, so walk backwards to leave safe[0] on top.
-            for (let i = safe.length - 1; i >= 0; i--) gameState.moveCardToTopOfDeck(BigInt(safe[i]));
-          } else if (position === 'bottom') {
-            // Each call takes the new bottom slot, so forward order rebuilds
-            // the original tail with safe[last] bottom-most again.
-            for (const id of safe) gameState.moveCardToBottomOfDeck(BigInt(id));
-          } else {
-            // Topdeck all but one, then let the final shuffleCardIntoDeck act
-            // as the single reshuffle for the whole deck.
-            for (let i = 0; i < safe.length - 1; i++) gameState.moveCardToTopOfDeck(BigInt(safe[i]));
-            gameState.shuffleCardIntoDeck(BigInt(safe[safe.length - 1]));
-          }
-          return true;
-        },
-      });
-    }
     gameState.moveCardsBatch(JSON.stringify(ids), targetZone, undefined, targetOwnerId, fromSource);
-  }, [opponentCards, gameState, undoStack, lookupForUndo]);
+  }, [opponentCards, gameState]);
 
   // ---- Shared Soul Deck handlers (Paragon). Pick N card IDs from the shared
   //      soul-deck by position, then reveal (→ shared LoB) or look (private). ----
@@ -3933,7 +3404,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               ? (gameState.opponentPlayer ? String(gameState.opponentPlayer.id) : '')
               : (gameState.myPlayer ? String(gameState.myPlayer.id) : ''))
             : (gameState.myPlayer ? String(gameState.myPlayer.id) : '');
-          recordOpponentCardUndo(id, String(toZone));
           moveOpponentCard(
             BigInt(approvedSearchRequest.id),
             BigInt(id),
@@ -3980,7 +3450,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                 : (gameState.myPlayer ? String(gameState.myPlayer.id) : '');
               for (const id of ids) {
                 const p = positions[id];
-                recordOpponentCardUndo(id, String(toZone));
                 if (!p) {
                   moveOpponentCard(BigInt(approvedSearchRequest.id), BigInt(id), String(toZone), undefined, undefined, newOwnerId);
                   continue;
@@ -3992,7 +3461,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             }
           }
           for (const id of ids) {
-            recordOpponentCardUndo(id, String(toZone));
             moveOpponentCard(BigInt(approvedSearchRequest.id), BigInt(id), String(toZone));
           }
         };
@@ -4961,7 +4429,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
       // row's live zone right now, inside dragend itself, independent of
       // what triggered it. Row gone, or zone no longer the drag-start
       // zone → the server moved the card mid-drag; its position wins.
-      // Dispatch NOTHING (no moveCard, no undo entry) and don't touch the
+      // Dispatch NOTHING (no moveCard) and don't touch the
       // node — react-konva has already destroyed/remounted it in the new
       // zone, and destroying a live node here is the ghost-card class.
       //
@@ -12225,7 +11693,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               target: search.target,
               label: search.exchange ? 'Take to your Land of Bondage' : 'Play to their Land of Bondage',
               onPlace: (cardId) => {
-                recordOpponentCardUndo(cardId, search.to);
                 if (!search.exchange) {
                   moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
                   return;
@@ -12243,7 +11710,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             onMoveCard={(cardId, action) => {
               const reqId = BigInt(approvedSearchRequest.id);
               const destZone = action === 'discard' ? 'discard' : action === 'banish' ? 'banish' : 'deck';
-              recordOpponentCardUndo(cardId, destZone);
               if (action === 'discard') {
                 moveOpponentCard(reqId, BigInt(cardId), 'discard');
               } else if (action === 'banish') {
@@ -12261,7 +11727,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
               const reqId = BigInt(approvedSearchRequest.id);
               for (const cardId of cardIds) {
                 const destZone = action === 'discard' ? 'discard' : action === 'banish' ? 'banish' : 'deck';
-                recordOpponentCardUndo(cardId, destZone);
                 if (action === 'discard') {
                   moveOpponentCard(reqId, BigInt(cardId), 'discard');
                 } else if (action === 'banish') {
@@ -12407,7 +11872,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
                 // Only if it's still where the ability fires from (hand or in play).
                 const src = findMyCardById(id);
                 if (!src || !['hand', 'territory', 'land-of-bondage', 'land-of-redemption', 'battle'].includes(src.zone)) return;
-                // Through the modal actions so the move lands on the undo stack.
+                // Through the modal actions for the Turn 1 reserve reminder.
                 modalGameValue.actions.moveCardToBottomOfDeck(id);
               },
             } : undefined}
@@ -12987,8 +12452,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             sourceCardName={source?.cardName}
             kindLabel={testament === 'OT' ? 'O.T. Enhancement' : 'Enhancement'}
             onConfirm={(id) => {
-              // Through the wrapped moveCard so undo + the Turn 1 reserve
-              // reminder apply exactly as they do for a manual drag.
+              // Through the wrapped moveCard so the Turn 1 reserve reminder
+              // applies exactly as it does for a manual drag.
               multiplayerActions.moveCard(id, 'hand');
               setReserveEnhReq(null);
             }}
@@ -13056,21 +12521,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, undoStack, onSea
             isResponding={keepOneReq.mode === 'responder'}
             sourceCardName={keepOneReq.mode === 'responder' ? keepOneReq.sourceCardName : undefined}
             onConfirm={(keepInstanceId) => {
-              // Ctrl+Z path. Pushed BEFORE the forward action like every other
-              // entry; the reverse reads the live snapshot, so an undo fired
-              // before the server has written it simply refuses. Not for the
-              // other seat's half in solo — that snapshot isn't the active
-              // seat's.
-              if (undoStack && keepInstanceId && !forOtherSeat) {
-                undoStack.push({
-                  description: 'Philip’s Daughters (your hand and deck restored)',
-                  reverseAction: () => {
-                    if (keepOneUndoRef.current === '') return false;
-                    gameState.undoKeepOneShuffleDraw();
-                    return true;
-                  },
-                });
-              }
               // An empty hand confirms with '' — skip the caster's reducer
               // (nothing to shuffle) but still answer the responder request so
               // it doesn't sit open forever.

@@ -38,6 +38,7 @@ import { pickSoloRow, type SeatHint } from './soloSeat';
 import { rematchRequestOutcome, pregameSinceMicros } from './rematchFlow';
 import { landsFaceDownInLesson, lessonInputError, lessonPriorityError, writtenOrderZoneIndices, seatInHandAfterFlip, ownsLessonGame, lessonGamesOwnedBy } from './lessonGame';
 import { deleteGameRows } from './gameRows';
+import { decodeChange, encodeChange, isDeckOrderOnly, isEmptyChange, planUndo, tookFromDeck, recordingDb, type LoggedAction, type UndoChange } from './undoJournal';
 
 // Auto-reveal duration for cards that land in a hand via a move whose log
 // payload reveals the card identity (cross-player moves, face-up moves, etc.).
@@ -161,6 +162,209 @@ function logAction(
     phase,
     timestamp: ctx.timestamp,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Undo
+//
+// `undoable` goes round the body of every reducer that changes the board. It
+// notes each write the body makes (undoJournal.ts) and stores them as one
+// UndoEntry for the sender; undo_last_action puts them back. A reducer needs
+// no undo code of its own, so a new one only has to be wrapped.
+//
+// Left out on purpose: shuffles (a shuffled deck is never un-shuffled),
+// reveals (what was seen was seen), nudging a card within its zone and
+// re-ordering a hand. The test in undoCoverage.test.ts lists them, and fails
+// for a new reducer that is neither wrapped nor listed.
+// ---------------------------------------------------------------------------
+const MAX_UNDO_STEPS = 20;
+// Calls from one click reach the server in one burst; nobody clicks this fast.
+const UNDO_SAME_CLICK_MICROS = 75_000n;
+
+function undoable<C extends { db: any; sender: any; timestamp: any; connectionId: any }, A extends { gameId: bigint }>(
+  reducer: string,
+  body: (ctx: C, args: A) => void,
+): (ctx: C, args: A) => void {
+  return (ctx, args) => {
+    const before = ctx.db.Game.id.find(args.gameId);
+    // The pre-game has its own flow, and a lesson its own script.
+    if (!before || before.status !== 'playing' || before.pregamePhase !== '' || lessonGameRow(ctx, args.gameId)) {
+      body(ctx, args);
+      return;
+    }
+    const { db, finish } = recordingDb(ctx.db);
+    // The SDK's context keeps private fields, so it cannot be inherited from.
+    // Reducers here use only these four.
+    body({ db, sender: ctx.sender, timestamp: ctx.timestamp, connectionId: ctx.connectionId } as unknown as C, args);
+    const { change, logged } = finish();
+    if (isEmptyChange(change)) return;
+    // A shuffle and nothing else: there is no taking that back.
+    if (isDeckOrderOnly(change) && ctx.db.Game.id.find(args.gameId)?.rngCounter !== before.rngCounter) return;
+    storeUndoEntry(ctx, args.gameId, reducer, change, logged, before.rngCounter);
+  };
+}
+
+/** The sender's own entries, oldest first. */
+function undoEntriesOf(ctx: any, gameId: bigint): any[] {
+  const me = ctx.sender.toHexString();
+  return [...ctx.db.UndoEntry.undo_entry_game_id.filter(gameId)]
+    .filter((e: any) => e.identity.toHexString() === me)
+    .sort((a: any, b: any) => (a.id < b.id ? -1 : 1));
+}
+
+function storeUndoEntry(ctx: any, gameId: bigint, reducer: string, change: UndoChange, logged: LoggedAction | null, rngBefore: bigint) {
+  const mine = undoEntriesOf(ctx, gameId);
+  const atMicros = ctx.timestamp.microsSinceUnixEpoch;
+  const last = mine[mine.length - 1];
+  // Looking at a deck ends by putting the rest back (Tartaros: take one, the
+  // rest to the bottom). On its own that step would look like Undo did
+  // nothing, so it goes with the card that was taken.
+  const putsTheRestBack = (reducer === 'move_card_to_top_of_deck' || reducer === 'move_card_to_bottom_of_deck')
+    && !!last && (last.reducer === 'move_card' || last.reducer === 'move_cards_batch')
+    && isDeckOrderOnly(change) && tookFromDeck(decodeChange(last.change))
+    // Unless the deck was opened again since: that is a new look.
+    && ![...ctx.db.GameAction.game_action_game_id.filter(gameId)].some(
+      (a: any) => a.id > last.actionId && (a.actionType === 'LOOK_AT_TOP' || a.actionType === 'SEARCH_OWN_DECK'));
+  const sameClick = !!last && (atMicros - last.atMicros < UNDO_SAME_CLICK_MICROS || putsTheRestBack);
+  const row = ctx.db.UndoEntry.insert({
+    id: 0n,
+    gameId,
+    identity: ctx.sender,
+    playerId: logged?.playerId ?? findPlayerBySender(ctx, gameId).id,
+    reducer,
+    groupId: sameClick ? last.groupId : 0n,
+    actionId: logged?.id ?? 0n,
+    rngBefore,
+    atMicros,
+    change: encodeChange(change),
+  });
+  if (!sameClick) ctx.db.UndoEntry.id.update({ ...row, groupId: row.id });
+
+  const groups = [...new Set<bigint>(mine.map((e) => e.groupId))];
+  if (!sameClick) groups.push(row.id);
+  if (groups.length > MAX_UNDO_STEPS) {
+    const oldest = groups.shift();
+    for (const e of mine) if (e.groupId === oldest) ctx.db.UndoEntry.id.delete(e.id);
+  }
+  setUndoStatus(ctx, gameId, { depth: groups.length });
+}
+
+function setUndoStatus(ctx: any, gameId: bigint, answer: { depth: number; refusal?: string; undoActionId?: bigint }) {
+  const me = ctx.sender.toHexString();
+  const row = [...ctx.db.UndoStatus.undo_status_game_id.filter(gameId)].find((s: any) => s.identity.toHexString() === me)
+    ?? ctx.db.UndoStatus.insert({ id: 0n, gameId, identity: ctx.sender, depth: 0, answers: 0, refusal: '', undoActionId: 0n });
+  const answered = answer.refusal !== undefined;
+  if (!answered && row.depth === answer.depth) return;
+  ctx.db.UndoStatus.id.update({ ...row, ...answer, answers: row.answers + (answered ? 1 : 0) });
+}
+
+/** Both players' histories: the turn has passed, or the cards are new ones. */
+function clearUndoHistory(ctx: any, gameId: bigint) {
+  for (const e of [...ctx.db.UndoEntry.undo_entry_game_id.filter(gameId)]) ctx.db.UndoEntry.id.delete(e.id);
+  for (const s of [...ctx.db.UndoStatus.undo_status_game_id.filter(gameId)]) {
+    if (s.depth !== 0) ctx.db.UndoStatus.id.update({ ...s, depth: 0 });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Reducer: undo_last_action
+// Takes back the sender's last action this turn, whole or not at all. When the
+// board has moved on so that it cannot be taken back, the step is dropped (the
+// one below may still be fine) and UndoStatus.refusal says why. That is a
+// commit and not a throw, because a throw would roll the drop back too.
+// ---------------------------------------------------------------------------
+export const undo_last_action = spacetimedb.reducer(
+  { gameId: t.u64() },
+  (ctx, { gameId }) => {
+    const game = ctx.db.Game.id.find(gameId);
+    if (!game) throw new SenderError('Game not found');
+    if (game.status !== 'playing') throw new SenderError('Game is not in progress');
+    findPlayerBySender(ctx, gameId); // throws for a spectator
+
+    const mine = undoEntriesOf(ctx, gameId);
+    if (mine.length === 0) throw new SenderError('Nothing to undo');
+    const groupId = mine[mine.length - 1].groupId;
+    const group = mine.filter((e) => e.groupId === groupId); // oldest first
+    const depth = new Set(mine.map((e) => e.groupId)).size - 1;
+    const steps = [...group].reverse().map((e) => ({
+      change: decodeChange(e.change),
+      shuffledSince: e.rngBefore !== game.rngCounter,
+    }));
+    if (steps.some((s) => s.change.game)) assertTurnNotHeld(ctx, gameId);
+
+    const cards: any[] = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)];
+    const plan = planUndo({
+      cards,
+      counters: countersUndoNeeds(ctx, cards, steps.map((s) => s.change)),
+      players: [...ctx.db.Player.player_game_id.filter(gameId)],
+      game,
+    }, steps);
+    for (const e of group) ctx.db.UndoEntry.id.delete(e.id);
+    if (!plan.ok) {
+      setUndoStatus(ctx, gameId, { depth, refusal: plan.reason });
+      return;
+    }
+
+    for (const id of plan.counters.remove) ctx.db.CardCounter.id.delete(id);
+    for (const id of plan.cards.remove) ctx.db.CardInstance.id.delete(id);
+    // Rows keep the id they had: auto-increment only fills in a 0.
+    for (const row of plan.cards.insert) ctx.db.CardInstance.insert(row as any);
+    for (const row of plan.cards.update) ctx.db.CardInstance.id.update(row as any);
+    for (const row of plan.counters.insert) ctx.db.CardCounter.insert(row as any);
+    for (const row of plan.counters.update) ctx.db.CardCounter.id.update(row as any);
+    for (const row of plan.players) ctx.db.Player.id.update(row as any);
+
+    let rngCounter = game.rngCounter;
+    for (const deck of plan.reshuffle) {
+      rngCounter += 1n;
+      const deckCards = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
+        (c: any) => c.ownerId === deck.ownerId && c.zone === deck.zone
+      );
+      const indices = deckCards.map((_: any, i: number) => i);
+      seededShuffle(indices, makeSeed(ctx.timestamp.microsSinceUnixEpoch, gameId, deck.ownerId, rngCounter));
+      deckCards.forEach((c: any, i: number) => ctx.db.CardInstance.id.update({ ...c, zoneIndex: BigInt(indices[i]) }));
+    }
+    const newGame: any = { ...game, ...(plan.game ?? {}), rngCounter };
+    if (plan.game || rngCounter !== game.rngCounter) ctx.db.Game.id.update(newGame);
+
+    for (const { change } of steps) {
+      for (const id of change.requests) ctx.db.ZoneSearchRequest.id.delete(BigInt(id));
+    }
+
+    const undone = group
+      .map((e) => ctx.db.GameAction.id.find(e.actionId))
+      .filter((a: any) => !!a)
+      .map((a: any) => ({ actionType: a.actionType, payload: a.payload }));
+    const entry = ctx.db.GameAction.insert({
+      id: 0n,
+      gameId,
+      playerId: group[0].playerId,
+      actionType: 'UNDO',
+      payload: JSON.stringify({
+        undone,
+        reshuffled: plan.reshuffle.map((d) => (d.zone === 'soul-deck' ? 'soul-deck' : d.ownerId.toString())),
+      }),
+      turnNumber: game.turnNumber,
+      phase: newGame.currentPhase,
+      timestamp: ctx.timestamp,
+    });
+    setUndoStatus(ctx, gameId, { depth, refusal: '', undoActionId: entry.id });
+  }
+);
+
+/** Counters on the cards an undo touches, and any it names. CardCounter has no
+ *  gameId, so reading them all would mean one lookup for every card. */
+function countersUndoNeeds(ctx: any, cards: any[], changes: UndoChange[]): any[] {
+  const ids = new Set(changes.flatMap((c) => [
+    ...c.cards.map((ch) => ch.id),
+    ...c.counters.flatMap((ch) => {
+      const cardId = (ch.b ?? ch.a)?.cardInstanceId ?? ctx.db.CardCounter.id.find(BigInt(ch.id))?.cardInstanceId;
+      return cardId === undefined ? [] : [cardId.toString()];
+    }),
+  ]));
+  return cards
+    .filter((c) => ids.has(c.id.toString()))
+    .flatMap((c) => [...ctx.db.CardCounter.card_counter_card_instance_id.filter(c.id)]);
 }
 
 // ---------------------------------------------------------------------------
@@ -1989,6 +2193,7 @@ function startRematch(ctx: any, game: any, player: any, deckId: string, deckData
   ctx.db.Game.id.update(updates);
 
   // ---- Reset the game in-place ----
+  clearUndoHistory(ctx, gameId);
 
   // 1. Delete all existing cards and counters
   for (const card of [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)]) {
@@ -3319,8 +3524,9 @@ function performTurnFlip(ctx: any, gameId: bigint, actingPlayer: any): void {
     ctx.db.SoloGame.gameId.update({ ...solo, activeSeat: seatInHandAfterFlip(nextSeat, learnerSeat) });
   }
 
-  // Philip's Daughters undo is a same-turn affair, like the client undo stack.
+  // Undo is a same-turn affair, Philip's Daughters' own included.
   clearKeepOneUndo(ctx, gameId);
+  clearUndoHistory(ctx, gameId);
 
   // Find the new active player
   let newActivePlayer: any = null;
@@ -3352,7 +3558,7 @@ export const set_phase = spacetimedb.reducer(
     gameId: t.u64(),
     phase: t.string(),
   },
-  (ctx, { gameId, phase }) => {
+  undoable('set_phase', (ctx, { gameId, phase }) => {
     let game = ctx.db.Game.id.find(gameId);
     const player = findPlayerBySender(ctx, gameId, game ? { seat: game.currentTurn } : undefined);
     if (!game) throw new SenderError('Game not found');
@@ -3379,7 +3585,7 @@ export const set_phase = spacetimedb.reducer(
     // and completes the jump otherwise.
     assertTurnNotHeld(ctx, gameId);
     resumeMovement(ctx, gameId, player, phase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -3711,7 +3917,7 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
 // ---------------------------------------------------------------------------
 export const end_battle = spacetimedb.reducer(
   { gameId: t.u64() },
-  (ctx, { gameId }) => {
+  undoable('end_battle', (ctx, { gameId }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in playing state');
@@ -3736,7 +3942,7 @@ export const end_battle = spacetimedb.reducer(
         resumeMovement(ctx, gameId, player, 'discard');
       }
     }
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -3843,7 +4049,7 @@ export const enter_battle = spacetimedb.reducer(
     posX: t.string(),
     posY: t.string(),
   },
-  (ctx, { gameId, cardInstanceId, posX, posY }) => {
+  undoable('enter_battle', (ctx, { gameId, cardInstanceId, posX, posY }) => {
     const player = findPlayerBySender(ctx, gameId, { cardId: cardInstanceId });
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
@@ -3914,7 +4120,7 @@ export const enter_battle = spacetimedb.reducer(
       JSON.stringify({ cardInstanceId: cardInstanceId.toString(), cardName: card.cardName, cardImgFile: card.cardImgFile, from: fromZone }),
       game.turnNumber, game.currentPhase,
     );
-  },
+  }),
 );
 
 // ---------------------------------------------------------------------------
@@ -4058,7 +4264,7 @@ function battleStakesLobLostSouls(ctx: any, gameId: bigint, format: 'T1' | 'T2' 
 // ---------------------------------------------------------------------------
 export const resolve_battle = spacetimedb.reducer(
   { gameId: t.u64() },
-  (ctx, { gameId }) => {
+  undoable('resolve_battle', (ctx, { gameId }) => {
     const game = ctx.db.Game.id.find(gameId);
     const player = findPlayerBySender(ctx, gameId, game ? { seat: game.currentTurn } : undefined);
     assertTurnNotHeld(ctx, gameId);
@@ -4088,7 +4294,7 @@ export const resolve_battle = spacetimedb.reducer(
     } else {
       runBattleAutoReturn(ctx, gameId, player.id);
     }
-  },
+  }),
 );
 
 // ---------------------------------------------------------------------------
@@ -4106,7 +4312,7 @@ export const surrender_soul = spacetimedb.reducer(
     gameId: t.u64(),
     cardInstanceId: t.u64(),
   },
-  (ctx, { gameId, cardInstanceId }) => {
+  undoable('surrender_soul', (ctx, { gameId, cardInstanceId }) => {
     const game = ctx.db.Game.id.find(gameId);
     // Solo: act as the seat that chooses the soul — the defender in T1, the
     // attacker otherwise (the format check below).
@@ -4187,7 +4393,7 @@ export const surrender_soul = spacetimedb.reducer(
         logAction(ctx, gameId, player.id, 'SET_PHASE', JSON.stringify({ phase: 'discard' }), latestGame.turnNumber, 'discard');
       }
     }
-  },
+  }),
 );
 
 // ===========================================================================
@@ -4201,7 +4407,7 @@ export const draw_card = spacetimedb.reducer(
   {
     gameId: t.u64(),
   },
-  (ctx, { gameId }) => {
+  undoable('draw_card', (ctx, { gameId }) => {
     const player = findPlayerBySender(ctx, gameId);
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
@@ -4209,7 +4415,7 @@ export const draw_card = spacetimedb.reducer(
     drawCardsForPlayer(ctx, game, player, 1);
 
     logAction(ctx, gameId, player.id, 'DRAW', '', game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -4220,7 +4426,7 @@ export const draw_multiple = spacetimedb.reducer(
     gameId: t.u64(),
     count: t.u64(),
   },
-  (ctx, { gameId, count }) => {
+  undoable('draw_multiple', (ctx, { gameId, count }) => {
     const player = findPlayerBySender(ctx, gameId);
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
@@ -4232,7 +4438,7 @@ export const draw_multiple = spacetimedb.reducer(
     if (result.drawn > 0) {
       logAction(ctx, gameId, player.id, 'DRAW_MULTIPLE', JSON.stringify({ count: result.drawn.toString(), cards: result.cards }), game.turnNumber, game.currentPhase);
     }
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -4249,7 +4455,7 @@ export const matthew_draw_brigades = spacetimedb.reducer(
     cardInstanceId: t.u64(),
     brigadeCount: t.u64(),
   },
-  (ctx, { gameId, cardInstanceId, brigadeCount }) => {
+  undoable('matthew_draw_brigades', (ctx, { gameId, cardInstanceId, brigadeCount }) => {
     const player = findPlayerBySender(ctx, gameId, { cardId: cardInstanceId });
     const source = ctx.db.CardInstance.id.find(cardInstanceId);
     if (!source) throw new SenderError('Card not found');
@@ -4290,7 +4496,7 @@ export const matthew_draw_brigades = spacetimedb.reducer(
       game.turnNumber,
       game.currentPhase,
     );
-  },
+  }),
 );
 
 // ---------------------------------------------------------------------------
@@ -4306,7 +4512,7 @@ export const move_card = spacetimedb.reducer(
     posY: t.string(),
     targetOwnerId: t.string(),
   },
-  (ctx, { gameId, cardInstanceId, toZone, zoneIndex, posX, posY, targetOwnerId }) => {
+  undoable('move_card', (ctx, { gameId, cardInstanceId, toZone, zoneIndex, posX, posY, targetOwnerId }) => {
     const player = findPlayerBySender(ctx, gameId);
 
     const card = ctx.db.CardInstance.id.find(cardInstanceId);
@@ -4677,7 +4883,7 @@ export const move_card = spacetimedb.reducer(
     if (toZone === 'land-of-redemption') {
       checkAndApplyWin(ctx, gameId);
     }
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -4710,7 +4916,7 @@ export const move_cards_batch = spacetimedb.reducer(
     targetOwnerId: t.string(),
     fromSource: t.string(),
   },
-  (ctx, { gameId, cardInstanceIds, toZone, positions, targetOwnerId, fromSource }) => {
+  undoable('move_cards_batch', (ctx, { gameId, cardInstanceIds, toZone, positions, targetOwnerId, fromSource }) => {
     const player = findPlayerBySender(ctx, gameId);
 
     const ids: string[] = JSON.parse(cardInstanceIds);
@@ -5205,7 +5411,7 @@ export const move_cards_batch = spacetimedb.reducer(
     if (anyLeftLor && undoRescueWin(ctx, gameId, player, 'soul_removed')) {
       checkAndApplyWin(ctx, gameId);
     }
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -5898,7 +6104,7 @@ export const exchange_hand_with_reserve = spacetimedb.reducer(
     handIdsJson: t.string(),
     reserveIdsJson: t.string(),
   },
-  (ctx, { gameId, cardInstanceId, abilityIndex, handIdsJson, reserveIdsJson }) => {
+  undoable('exchange_hand_with_reserve', (ctx, { gameId, cardInstanceId, abilityIndex, handIdsJson, reserveIdsJson }) => {
     const player = findPlayerBySender(ctx, gameId, { cardId: cardInstanceId });
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
@@ -6014,7 +6220,7 @@ export const exchange_hand_with_reserve = spacetimedb.reducer(
       }),
       game.turnNumber, game.currentPhase,
     );
-  },
+  }),
 );
 
 // ---------------------------------------------------------------------------
@@ -6571,7 +6777,7 @@ export const execute_card_ability = spacetimedb.reducer(
     cardInstanceId: t.u64(),
     abilityIndex: t.u64(),
   },
-  (ctx, { gameId, cardInstanceId, abilityIndex }) => {
+  undoable('execute_card_ability', (ctx, { gameId, cardInstanceId, abilityIndex }) => {
     // Phase 1 — validate.
     const player = findPlayerBySender(ctx, gameId, { cardId: cardInstanceId });
 
@@ -6741,7 +6947,7 @@ export const execute_card_ability = spacetimedb.reducer(
       case 'custom':
         throw new SenderError('Custom abilities are dispatched by the client, not this reducer');
     }
-  },
+  }),
 );
 
 // ---------------------------------------------------------------------------
@@ -6759,7 +6965,7 @@ export const execute_card_ability_with_count = spacetimedb.reducer(
     abilityIndex: t.u64(),
     chosenCount: t.u64(),
   },
-  (ctx, { gameId, cardInstanceId, abilityIndex, chosenCount }) => {
+  undoable('execute_card_ability_with_count', (ctx, { gameId, cardInstanceId, abilityIndex, chosenCount }) => {
     const player = findPlayerBySender(ctx, gameId, { cardId: cardInstanceId });
 
     const source = ctx.db.CardInstance.id.find(cardInstanceId);
@@ -6790,7 +6996,7 @@ export const execute_card_ability_with_count = spacetimedb.reducer(
       player,
       gameId,
     );
-  },
+  }),
 );
 
 // ---------------------------------------------------------------------------
@@ -6810,7 +7016,7 @@ export const resurrect_heroes = spacetimedb.reducer(
     abilityIndex: t.u64(),
     selectedIdsJson: t.string(),
   },
-  (ctx, { gameId, cardInstanceId, abilityIndex, selectedIdsJson }) => {
+  undoable('resurrect_heroes', (ctx, { gameId, cardInstanceId, abilityIndex, selectedIdsJson }) => {
     const player = findPlayerBySender(ctx, gameId, { cardId: cardInstanceId });
 
     const source = ctx.db.CardInstance.id.find(cardInstanceId);
@@ -6898,7 +7104,7 @@ export const resurrect_heroes = spacetimedb.reducer(
         game.turnNumber, game.currentPhase,
       );
     }
-  },
+  }),
 );
 
 // ---------------------------------------------------------------------------
@@ -6916,7 +7122,7 @@ export const imitate_lost_soul = spacetimedb.reducer(
     sourceInstanceId: t.u64(),
     targetInstanceId: t.u64(),
   },
-  (ctx, { gameId, sourceInstanceId, targetInstanceId }) => {
+  undoable('imitate_lost_soul', (ctx, { gameId, sourceInstanceId, targetInstanceId }) => {
     const player = findPlayerBySender(ctx, gameId, { cardId: sourceInstanceId });
 
     const source = ctx.db.CardInstance.id.find(sourceInstanceId);
@@ -6974,7 +7180,7 @@ export const imitate_lost_soul = spacetimedb.reducer(
         game.currentPhase,
       );
     }
-  },
+  }),
 );
 
 // ---------------------------------------------------------------------------
@@ -6986,7 +7192,7 @@ export const imitate_lost_soul = spacetimedb.reducer(
 // ---------------------------------------------------------------------------
 export const stop_imitating_lost_soul = spacetimedb.reducer(
   { gameId: t.u64(), sourceInstanceId: t.u64() },
-  (ctx, { gameId, sourceInstanceId }) => {
+  undoable('stop_imitating_lost_soul', (ctx, { gameId, sourceInstanceId }) => {
     const player = findPlayerBySender(ctx, gameId, { cardId: sourceInstanceId });
 
     const source = ctx.db.CardInstance.id.find(sourceInstanceId);
@@ -7016,7 +7222,7 @@ export const stop_imitating_lost_soul = spacetimedb.reducer(
         game.currentPhase,
       );
     }
-  },
+  }),
 );
 
 // ---------------------------------------------------------------------------
@@ -7093,7 +7299,7 @@ export const surrender_lost_soul = spacetimedb.reducer(
     gameId: t.u64(),
     cardInstanceId: t.u64(),
   },
-  (ctx, { gameId, cardInstanceId }) => {
+  undoable('surrender_lost_soul', (ctx, { gameId, cardInstanceId }) => {
     const player = findPlayerBySender(ctx, gameId, { cardId: cardInstanceId });
 
     const card = ctx.db.CardInstance.id.find(cardInstanceId);
@@ -7132,7 +7338,7 @@ export const surrender_lost_soul = spacetimedb.reducer(
       }),
       game.turnNumber, game.currentPhase,
     );
-  },
+  }),
 );
 
 // ---------------------------------------------------------------------------
@@ -7146,7 +7352,7 @@ export const rescue_lost_soul = spacetimedb.reducer(
     gameId: t.u64(),
     cardInstanceId: t.u64(),
   },
-  (ctx, { gameId, cardInstanceId }) => {
+  undoable('rescue_lost_soul', (ctx, { gameId, cardInstanceId }) => {
     const card = ctx.db.CardInstance.id.find(cardInstanceId);
     // Solo: rescue as the seat opposite the soul's owner (shared soul: no hint).
     const soulOwner = card && card.ownerId !== 0n ? ctx.db.Player.id.find(card.ownerId) : undefined;
@@ -7184,7 +7390,7 @@ export const rescue_lost_soul = spacetimedb.reducer(
       }),
       game.turnNumber, game.currentPhase,
     );
-  },
+  }),
 );
 
 // ---------------------------------------------------------------------------
@@ -7208,7 +7414,7 @@ export const attach_card = spacetimedb.reducer(
     weaponInstanceId: t.u64(),
     warriorInstanceId: t.u64(),
   },
-  (ctx, { gameId, weaponInstanceId, warriorInstanceId }) => {
+  undoable('attach_card', (ctx, { gameId, weaponInstanceId, warriorInstanceId }) => {
     const player = findPlayerBySender(ctx, gameId, { cardId: weaponInstanceId });
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
@@ -7403,7 +7609,7 @@ export const attach_card = spacetimedb.reducer(
         game.currentPhase
       );
     }
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -7419,7 +7625,7 @@ export const detach_card = spacetimedb.reducer(
     posX: t.string(),
     posY: t.string(),
   },
-  (ctx, { gameId, weaponInstanceId, posX, posY }) => {
+  undoable('detach_card', (ctx, { gameId, weaponInstanceId, posX, posY }) => {
     const player = findPlayerBySender(ctx, gameId, { cardId: weaponInstanceId });
 
     const weapon = ctx.db.CardInstance.id.find(weaponInstanceId);
@@ -7437,7 +7643,7 @@ export const detach_card = spacetimedb.reducer(
       posX: posX || weapon.posX,
       posY: posY || weapon.posY,
     });
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -7584,7 +7790,7 @@ export const shuffle_card_into_deck = spacetimedb.reducer(
     gameId: t.u64(),
     cardInstanceId: t.u64(),
   },
-  (ctx, { gameId, cardInstanceId }) => {
+  undoable('shuffle_card_into_deck', (ctx, { gameId, cardInstanceId }) => {
     const player = findPlayerBySender(ctx, gameId);
 
     const card = ctx.db.CardInstance.id.find(cardInstanceId);
@@ -7661,7 +7867,7 @@ export const shuffle_card_into_deck = spacetimedb.reducer(
     const logName = hideIdentity ? 'a face-down card' : card.cardName;
     const logImg = hideIdentity ? '' : card.cardImgFile;
     logAction(ctx, gameId, player.id, 'SHUFFLE_INTO_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), cardName: logName, cardImgFile: logImg, deckOwnerId: deckOwnerId.toString() }), game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -7674,7 +7880,7 @@ export const random_hand_to_zone = spacetimedb.reducer(
     toZone: t.string(),
     deckPosition: t.string(),
   },
-  (ctx, { gameId, count, toZone, deckPosition }) => {
+  undoable('random_hand_to_zone', (ctx, { gameId, count, toZone, deckPosition }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in progress');
@@ -7762,7 +7968,7 @@ export const random_hand_to_zone = spacetimedb.reducer(
     logAction(ctx, gameId, player.id, 'RANDOM_HAND_TO_ZONE',
       JSON.stringify({ cards: movedCards, destination: destLabel, count: actualCount }),
       game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -7779,7 +7985,7 @@ export const random_opponent_hand_to_zone = spacetimedb.reducer(
     toZone: t.string(),
     deckPosition: t.string(),
   },
-  (ctx, { gameId, requestId, count, toZone, deckPosition }) => {
+  undoable('random_opponent_hand_to_zone', (ctx, { gameId, requestId, count, toZone, deckPosition }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in progress');
@@ -7868,7 +8074,7 @@ export const random_opponent_hand_to_zone = spacetimedb.reducer(
     logAction(ctx, gameId, player.id, 'RANDOM_OPPONENT_HAND_TO_ZONE',
       JSON.stringify({ destination: destLabel, count: actualCount, targetPlayerId: targetId.toString() }),
       game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -7884,7 +8090,7 @@ export const opponent_shuffle_and_draw = spacetimedb.reducer(
     shuffleCount: t.u64(),
     drawCount: t.u64(),
   },
-  (ctx, { gameId, requestId, shuffleCount, drawCount }) => {
+  undoable('opponent_shuffle_and_draw', (ctx, { gameId, requestId, shuffleCount, drawCount }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in progress');
@@ -7901,7 +8107,7 @@ export const opponent_shuffle_and_draw = spacetimedb.reducer(
     if (!target) throw new SenderError('Target player not found');
 
     shuffleAndDrawForPlayerImpl(ctx, gameId, target, Number(shuffleCount), Number(drawCount));
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -7923,7 +8129,7 @@ export const keep_one_shuffle_draw = spacetimedb.reducer(
     // false = shuffle only; the caster's draw is prevented.
     draw: t.bool(),
   },
-  (ctx, { gameId, sourceInstanceId, keepInstanceId, draw }) => {
+  undoable('keep_one_shuffle_draw', (ctx, { gameId, sourceInstanceId, keepInstanceId, draw }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in progress');
@@ -7968,7 +8174,7 @@ export const keep_one_shuffle_draw = spacetimedb.reducer(
         actionParams: JSON.stringify({ draw }),
       });
     }
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -7986,7 +8192,7 @@ export const opponent_keep_one_shuffle_draw = spacetimedb.reducer(
     // decides for their own half — prevent effects are usually one-sided.
     draw: t.bool(),
   },
-  (ctx, { gameId, requestId, keepInstanceId, draw }) => {
+  undoable('opponent_keep_one_shuffle_draw', (ctx, { gameId, requestId, keepInstanceId, draw }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in progress');
@@ -8002,7 +8208,7 @@ export const opponent_keep_one_shuffle_draw = spacetimedb.reducer(
     shuffleAndDrawForPlayerImpl(ctx, gameId, player, 0, 0, keepInstanceId, draw);
 
     ctx.db.ZoneSearchRequest.id.delete(requestId);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -8087,6 +8293,13 @@ export const undo_keep_one_shuffle_draw = spacetimedb.reducer(
     const latestPlayer = ctx.db.Player.id.find(player.id);
     if (latestPlayer) ctx.db.Player.id.update({ ...latestPlayer, keepOneUndo: '' });
 
+    // The general Undo has nothing left to take back here.
+    const spent = undoEntriesOf(ctx, gameId).filter(
+      (e) => e.playerId === player.id && e.reducer.includes('keep_one_shuffle_draw')
+    );
+    for (const e of spent) ctx.db.UndoEntry.id.delete(e.id);
+    setUndoStatus(ctx, gameId, { depth: new Set(undoEntriesOf(ctx, gameId).map((e) => e.groupId)).size });
+
     logAction(
       ctx, gameId, player.id, 'UNDO_KEEP_ONE_SHUFFLE_DRAW',
       JSON.stringify({ shuffled: snapshot.shuffled, drawn: snapshot.drawn }),
@@ -8112,7 +8325,7 @@ export const three_nails_reset_execute = spacetimedb.reducer(
     gameId: t.u64(),
     requestId: t.u64(),
   },
-  (ctx, { gameId, requestId }) => {
+  undoable('three_nails_reset_execute', (ctx, { gameId, requestId }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in progress');
@@ -8253,7 +8466,7 @@ export const three_nails_reset_execute = spacetimedb.reducer(
     if (beginNewTurn && finalGame && finalGame.currentPhase !== 'draw') {
       applyPhaseTransition(ctx, gameId, player.id, 'draw');
     }
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -8270,7 +8483,7 @@ export const discard_reserve_characters_execute = spacetimedb.reducer(
     gameId: t.u64(),
     requestId: t.u64(),
   },
-  (ctx, { gameId, requestId }) => {
+  undoable('discard_reserve_characters_execute', (ctx, { gameId, requestId }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in progress');
@@ -8314,7 +8527,7 @@ export const discard_reserve_characters_execute = spacetimedb.reducer(
       ctx, source, { type: 'discard_characters_from_reserve', target: 'opponent' }, player, gameId,
     );
     // Leave request cleanup to complete_zone_search (client responsibility).
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -8327,7 +8540,7 @@ export const random_reserve_to_zone = spacetimedb.reducer(
     toZone: t.string(),
     deckPosition: t.string(),
   },
-  (ctx, { gameId, count, toZone, deckPosition }) => {
+  undoable('random_reserve_to_zone', (ctx, { gameId, count, toZone, deckPosition }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in progress');
@@ -8410,7 +8623,7 @@ export const random_reserve_to_zone = spacetimedb.reducer(
     logAction(ctx, gameId, player.id, 'RANDOM_RESERVE_TO_ZONE',
       JSON.stringify({ cards: movedNames, destination: destLabel, count: actualCount }),
       game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -8434,6 +8647,9 @@ export const reload_deck = spacetimedb.reducer(
     try { JSON.parse(deckData); } catch {
       throw new SenderError('Invalid deck data');
     }
+
+    // The history names cards that are about to go.
+    clearUndoHistory(ctx, gameId);
 
     // 1. Delete all card instances and counters for this player
     for (const card of [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)]) {
@@ -8466,7 +8682,7 @@ export const meek_card = spacetimedb.reducer(
     gameId: t.u64(),
     cardInstanceId: t.u64(),
   },
-  (ctx, { gameId, cardInstanceId }) => {
+  undoable('meek_card', (ctx, { gameId, cardInstanceId }) => {
     const player = findPlayerBySender(ctx, gameId);
 
     const card = ctx.db.CardInstance.id.find(cardInstanceId);
@@ -8481,7 +8697,7 @@ export const meek_card = spacetimedb.reducer(
     if (!game) throw new SenderError('Game not found');
 
     logAction(ctx, gameId, player.id, 'MEEK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), cardName: card.cardName, cardImgFile: card.cardImgFile }), game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -8492,7 +8708,7 @@ export const unmeek_card = spacetimedb.reducer(
     gameId: t.u64(),
     cardInstanceId: t.u64(),
   },
-  (ctx, { gameId, cardInstanceId }) => {
+  undoable('unmeek_card', (ctx, { gameId, cardInstanceId }) => {
     const player = findPlayerBySender(ctx, gameId);
 
     const card = ctx.db.CardInstance.id.find(cardInstanceId);
@@ -8507,7 +8723,7 @@ export const unmeek_card = spacetimedb.reducer(
     if (!game) throw new SenderError('Game not found');
 
     logAction(ctx, gameId, player.id, 'UNMEEK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), cardName: card.cardName, cardImgFile: card.cardImgFile }), game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -8590,7 +8806,7 @@ export const flip_card = spacetimedb.reducer(
     gameId: t.u64(),
     cardInstanceId: t.u64(),
   },
-  (ctx, { gameId, cardInstanceId }) => {
+  undoable('flip_card', (ctx, { gameId, cardInstanceId }) => {
     const player = findPlayerBySender(ctx, gameId);
 
     const card = ctx.db.CardInstance.id.find(cardInstanceId);
@@ -8609,7 +8825,7 @@ export const flip_card = spacetimedb.reducer(
       flipPayload.cardImgFile = card.cardImgFile;
     }
     logAction(ctx, gameId, player.id, 'FLIP', JSON.stringify(flipPayload), game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -8694,7 +8910,7 @@ export const add_counter = spacetimedb.reducer(
     cardInstanceId: t.u64(),
     color: t.string(),
   },
-  (ctx, { gameId, cardInstanceId, color }) => {
+  undoable('add_counter', (ctx, { gameId, cardInstanceId, color }) => {
     const player = findPlayerBySender(ctx, gameId);
 
     const card = ctx.db.CardInstance.id.find(cardInstanceId);
@@ -8725,7 +8941,7 @@ export const add_counter = spacetimedb.reducer(
     if (!game) throw new SenderError('Game not found');
 
     logAction(ctx, gameId, player.id, 'ADD_COUNTER', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), color, cardName: card.cardName, cardImgFile: card.cardImgFile }), game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -8737,7 +8953,7 @@ export const remove_counter = spacetimedb.reducer(
     cardInstanceId: t.u64(),
     color: t.string(),
   },
-  (ctx, { gameId, cardInstanceId, color }) => {
+  undoable('remove_counter', (ctx, { gameId, cardInstanceId, color }) => {
     const player = findPlayerBySender(ctx, gameId);
 
     const card = ctx.db.CardInstance.id.find(cardInstanceId);
@@ -8764,7 +8980,7 @@ export const remove_counter = spacetimedb.reducer(
     if (!game) throw new SenderError('Game not found');
 
     logAction(ctx, gameId, player.id, 'REMOVE_COUNTER', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), color, cardName: card.cardName, cardImgFile: card.cardImgFile }), game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -8776,7 +8992,7 @@ export const set_note = spacetimedb.reducer(
     cardInstanceId: t.u64(),
     text: t.string(),
   },
-  (ctx, { gameId, cardInstanceId, text }) => {
+  undoable('set_note', (ctx, { gameId, cardInstanceId, text }) => {
     const player = findPlayerBySender(ctx, gameId);
 
     const trimmed = text.trim();
@@ -8812,7 +9028,7 @@ export const set_note = spacetimedb.reducer(
       game.turnNumber,
       game.currentPhase,
     );
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -8823,7 +9039,7 @@ export const exchange_cards = spacetimedb.reducer(
     gameId: t.u64(),
     cardInstanceIds: t.string(),
   },
-  (ctx, { gameId, cardInstanceIds }) => {
+  undoable('exchange_cards', (ctx, { gameId, cardInstanceIds }) => {
     const player = findPlayerBySender(ctx, gameId);
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
@@ -8899,7 +9115,7 @@ export const exchange_cards = spacetimedb.reducer(
     }
 
     logAction(ctx, gameId, player.id, 'EXCHANGE', JSON.stringify({ count: ids.length, cards: exchangedCards }), game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -8913,7 +9129,7 @@ export const exchange_from_deck = spacetimedb.reducer(
     exchangeCardIds: t.string(),   // JSON array of card instance IDs being sent to deck
     replacementMoves: t.string(),  // JSON array of { cardId: string, toZone: string, posX: string, posY: string }
   },
-  (ctx, { gameId, exchangeCardIds, replacementMoves }) => {
+  undoable('exchange_from_deck', (ctx, { gameId, exchangeCardIds, replacementMoves }) => {
     const moves: { cardId: string; toZone: string; posX: string; posY: string }[] = JSON.parse(replacementMoves);
     // Solo: act as the owner of the replacement cards (always the actor's own deck).
     const player = findPlayerBySender(ctx, gameId, moves.length > 0 ? { cardId: BigInt(moves[0].cardId) } : undefined);
@@ -9046,7 +9262,7 @@ export const exchange_from_deck = spacetimedb.reducer(
     ctx.db.Game.id.update({ ...game, rngCounter });
 
     logAction(ctx, gameId, player.id, 'EXCHANGE', JSON.stringify({ count: exchangeIds.length, cards: exchangedCards, received: receivedCards }), game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -9057,7 +9273,7 @@ export const move_card_to_top_of_deck = spacetimedb.reducer(
     gameId: t.u64(),
     cardInstanceId: t.u64(),
   },
-  (ctx, { gameId, cardInstanceId }) => {
+  undoable('move_card_to_top_of_deck', (ctx, { gameId, cardInstanceId }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in playing state');
@@ -9123,7 +9339,7 @@ export const move_card_to_top_of_deck = spacetimedb.reducer(
     const topLogName = hideIdentity ? 'a face-down card' : card.cardName;
     const topLogImg = hideIdentity ? '' : card.cardImgFile;
     logAction(ctx, gameId, player.id, 'MOVE_TO_TOP_OF_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), cardName: topLogName, cardImgFile: topLogImg, targetOwnerId: homeOwnerId.toString() }), game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -9134,7 +9350,7 @@ export const move_card_to_bottom_of_deck = spacetimedb.reducer(
     gameId: t.u64(),
     cardInstanceId: t.u64(),
   },
-  (ctx, { gameId, cardInstanceId }) => {
+  undoable('move_card_to_bottom_of_deck', (ctx, { gameId, cardInstanceId }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in playing state');
@@ -9200,7 +9416,7 @@ export const move_card_to_bottom_of_deck = spacetimedb.reducer(
     const bottomLogName = hideIdentity ? 'a face-down card' : card.cardName;
     const bottomLogImg = hideIdentity ? '' : card.cardImgFile;
     logAction(ctx, gameId, player.id, 'MOVE_TO_BOTTOM_OF_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), cardName: bottomLogName, cardImgFile: bottomLogImg, targetOwnerId: homeOwnerId.toString() }), game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -9214,7 +9430,7 @@ export const spawn_lost_soul = spacetimedb.reducer(
     posY: t.string(),
     targetPlayerId: t.string(), // "" = self, otherwise player ID to spawn in their LOB
   },
-  (ctx, { gameId, testament, posX, posY, targetPlayerId }) => {
+  undoable('spawn_lost_soul', (ctx, { gameId, testament, posX, posY, targetPlayerId }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in playing state');
@@ -9284,7 +9500,7 @@ export const spawn_lost_soul = spacetimedb.reducer(
     });
 
     logAction(ctx, gameId, player.id, 'SPAWN_LOST_SOUL', JSON.stringify({ testament }), game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -9295,7 +9511,7 @@ export const remove_token = spacetimedb.reducer(
     gameId: t.u64(),
     cardInstanceId: t.u64(),
   },
-  (ctx, { gameId, cardInstanceId }) => {
+  undoable('remove_token', (ctx, { gameId, cardInstanceId }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
 
@@ -9309,7 +9525,7 @@ export const remove_token = spacetimedb.reducer(
     ctx.db.CardInstance.id.delete(cardInstanceId);
 
     logAction(ctx, gameId, player.id, 'REMOVE_TOKEN', JSON.stringify({ cardInstanceId: cardInstanceId.toString() }), game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ===========================================================================
@@ -9336,6 +9552,10 @@ export const roll_dice = spacetimedb.reducer(
     const rollData = JSON.stringify({ result, sides: Number(sides), rollerId: player.id.toString() });
 
     ctx.db.Game.id.update({ ...game, rngCounter: newRngCounter, lastDiceRoll: rollData });
+    // A die is not a shuffle: keep undo from taking it for one.
+    for (const e of [...ctx.db.UndoEntry.undo_entry_game_id.filter(gameId)]) {
+      ctx.db.UndoEntry.id.update({ ...e, rngBefore: e.rngBefore + 1n });
+    }
 
     logAction(ctx, gameId, player.id, 'ROLL_DICE', rollData, game.turnNumber, game.currentPhase);
   }
@@ -9493,7 +9713,7 @@ export const organize_opponent_territory = spacetimedb.reducer(
     cardInstanceIds: t.string(), // JSON array of ids, bottom-most first
     positions: t.string(),       // JSON { id: { posX, posY } }, owner-local
   },
-  (ctx, { gameId, cardInstanceIds, positions }) => {
+  undoable('organize_opponent_territory', (ctx, { gameId, cardInstanceIds, positions }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in playing state');
@@ -9509,7 +9729,7 @@ export const organize_opponent_territory = spacetimedb.reducer(
     if (layOutTerritoryCards(ctx, gameId, opponent.id, cardInstanceIds, positions) > 0) {
       logAction(ctx, gameId, player.id, 'ORGANIZE_OPPONENT_TERRITORY', '', game.turnNumber, game.currentPhase);
     }
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -9565,7 +9785,7 @@ export const organize_my_territory = spacetimedb.reducer(
     cardInstanceIds: t.string(), // JSON array of ids, bottom-most first
     positions: t.string(),       // JSON { id: { posX, posY } }, owner-local
   },
-  (ctx, { gameId, cardInstanceIds, positions }) => {
+  undoable('organize_my_territory', (ctx, { gameId, cardInstanceIds, positions }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in playing state');
@@ -9573,7 +9793,7 @@ export const organize_my_territory = spacetimedb.reducer(
     // In a solo game this is the seat in hand, the one the client calls mine.
     const player = findPlayerBySender(ctx, gameId);
     layOutTerritoryCards(ctx, gameId, player.id, cardInstanceIds, positions);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------
@@ -10128,7 +10348,7 @@ export const move_opponent_card = spacetimedb.reducer(
     posY: t.string(),
     newOwnerId: t.string(),
   },
-  (ctx, { gameId, requestId, cardInstanceId, toZone, posX, posY, newOwnerId }) => {
+  undoable('move_opponent_card', (ctx, { gameId, requestId, cardInstanceId, toZone, posX, posY, newOwnerId }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
 
@@ -10229,7 +10449,7 @@ export const move_opponent_card = spacetimedb.reducer(
         cardOwnerId: card.ownerId.toString(),
       }),
       game.turnNumber, game.currentPhase);
-  }
+  })
 );
 
 // ---------------------------------------------------------------------------

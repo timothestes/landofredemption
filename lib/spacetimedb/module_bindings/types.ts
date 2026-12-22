@@ -289,6 +289,31 @@ export const TurnStop = __t.object("TurnStop", {
 });
 export type TurnStop = __Infer<typeof TurnStop>;
 
+export const UndoEntry = __t.object("UndoEntry", {
+  id: __t.u64(),
+  gameId: __t.u64(),
+  identity: __t.identity(),
+  playerId: __t.u64(),
+  reducer: __t.string(),
+  groupId: __t.u64(),
+  actionId: __t.u64(),
+  rngBefore: __t.u64(),
+  atMicros: __t.u64(),
+  change: __t.string(),
+});
+export type UndoEntry = __Infer<typeof UndoEntry>;
+
+export const UndoStatus = __t.object("UndoStatus", {
+  id: __t.u64(),
+  gameId: __t.u64(),
+  identity: __t.identity(),
+  depth: __t.u32(),
+  answers: __t.u32(),
+  refusal: __t.string(),
+  undoActionId: __t.u64(),
+});
+export type UndoStatus = __Infer<typeof UndoStatus>;
+
 export const ZoneSearchRequest = __t.object("ZoneSearchRequest", {
   id: __t.u64(),
   gameId: __t.u64(),
