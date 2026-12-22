@@ -41,6 +41,13 @@ export function deleteGameRows(db: any, gameId: bigint): void {
     db.Player.id.delete(player.id);
   }
 
+  for (const entry of [...db.UndoEntry.undo_entry_game_id.filter(gameId)]) {
+    db.UndoEntry.id.delete(entry.id);
+  }
+  for (const status of [...db.UndoStatus.undo_status_game_id.filter(gameId)]) {
+    db.UndoStatus.id.delete(status.id);
+  }
+
   // Timers that would otherwise fire for a game that is gone.
   for (const timeout of [...db.ChooseFirstTimeout.choose_first_timeout_game_id.filter(gameId)]) {
     db.ChooseFirstTimeout.scheduledId.delete(timeout.scheduledId);

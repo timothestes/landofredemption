@@ -51,6 +51,18 @@ interface LoggedMove {
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
+/** The entries an Undo took back; none for any other entry. */
+function undoneBy(action: LoggedAction): LoggedAction[] {
+  if (action.actionType !== 'UNDO') return [];
+  try {
+    const { undone } = JSON.parse(action.payload);
+    if (!Array.isArray(undone)) return [];
+    return undone.map((u) => ({ ...action, actionType: text(u?.actionType), payload: text(u?.payload) }));
+  } catch {
+    return [];
+  }
+}
+
 /** The card moves one log entry records. A drag of the player's own cards is
  *  logged as a batch, even for one card; a drop onto another card is logged as
  *  a single move. */
@@ -89,6 +101,7 @@ function movesIn(action: LoggedAction): LoggedMove[] {
  * - A card that returns to hand within TAKE_BACK_MS, in the phase it was put
  *   down in, does not count. Later than that it was played: an ability that
  *   returns it to hand does not give the play back.
+ * - A play taken back with Undo does not count, however late.
  *
  * `actions` must be oldest first. `isPlayable` says whether the card a log
  * entry names is a territory class Enhancement.
@@ -108,6 +121,11 @@ export function playedTerritoryClassEnhancement(
     const action = actions[n];
     if (action.playerId !== playerId) continue;
     const at = action.timestamp.microsSinceUnixEpoch;
+    for (const move of undoneBy(action).flatMap(movesIn)) {
+      if (move.from !== 'hand' || move.to !== 'territory') continue;
+      const i = plays.map((play) => play.name === move.name && play.img === move.img).lastIndexOf(true);
+      if (i !== -1) plays.splice(i, 1);
+    }
     for (const move of movesIn(action)) {
       if (move.from === 'hand' && move.to === 'territory') {
         if (action.phase !== 'battle' && isPlayable(move.name, move.img)) {

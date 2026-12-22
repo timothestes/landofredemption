@@ -349,6 +349,26 @@ function CardNameList({ cards }: { cards: { name: string; img: string }[] }) {
   );
 }
 
+function parseUndo(payload: string): { undone: { actionType: string; payload: string }[]; reshuffled: string[] } {
+  try {
+    const data = JSON.parse(payload);
+    return {
+      undone: Array.isArray(data.undone) ? data.undone : [],
+      reshuffled: Array.isArray(data.reshuffled) ? data.reshuffled : [],
+    };
+  } catch {
+    return { undone: [], reshuffled: [] };
+  }
+}
+
+/** The toast after an Undo, from its log entry: what was taken back, first. */
+export function undoToastText(payload: string): string {
+  const { undone } = parseUndo(payload);
+  if (undone.length === 0) return 'Undone';
+  const first = nodeToText(formatActionType(undone[0].actionType, undone[0].payload)).replace(/\s+/g, ' ').trim();
+  return `Undid: ${first}${undone.length > 1 ? ` and ${undone.length - 1} more` : ''}`;
+}
+
 export function formatActionType(actionType: string, payload?: string, playerNames?: Record<string, string>, actorPlayerId?: string, viewerPlayerId?: string): ReactNode {
   if (actionType.endsWith('_REPEAT') && payload) {
     try {
@@ -656,6 +676,23 @@ export function formatActionType(actionType: string, payload?: string, playerNam
       const drawn = Number(data.drawn ?? 0);
       return `undid Philip’s Daughters — ${shuffled} card${shuffled === 1 ? '' : 's'} back in hand, ${drawn} drawn card${drawn === 1 ? '' : 's'} back in deck, deck shuffled`;
     } catch { /* fall through */ }
+  }
+  if (actionType === 'UNDO' && payload) {
+    const { undone, reshuffled } = parseUndo(payload);
+    if (undone.length === 0) return 'took back their last action';
+    return (
+      <>
+        took back:{' '}
+        {undone.slice(0, 3).map((u, i) => (
+          <span key={i}>
+            {i > 0 && '; '}
+            {formatActionType(u.actionType, u.payload, playerNames, actorPlayerId, viewerPlayerId)}
+          </span>
+        ))}
+        {undone.length > 3 && ` and ${undone.length - 3} more`}
+        {reshuffled.length > 0 && ' (deck shuffled again)'}
+      </>
+    );
   }
   if (actionType === 'DRAW_BOTTOM_OF_DECK' && payload) {
     try {

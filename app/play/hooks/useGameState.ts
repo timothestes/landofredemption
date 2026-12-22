@@ -16,6 +16,7 @@ import type {
   ForgeGame,
   PregameState,
   PregameStar,
+  UndoStatus,
 } from '@/lib/spacetimedb/module_bindings/types';
 import type { GameCard } from '@/app/goldfish/types';
 import { useStableAdaptedCards } from '../utils/cardAdapter';
@@ -38,6 +39,7 @@ type EmoteRow = Emote;
 type ForgeGameRow = ForgeGame;
 type PregameStateRow = PregameState;
 type PregameStarRow = PregameStar;
+type UndoStatusRow = UndoStatus;
 
 // ---------------------------------------------------------------------------
 // Phase Stops (spec §5.4): setPhase/endTurn/endBattle/resolveBattle/
@@ -147,6 +149,11 @@ export interface GameState {
   opponentKeepOneShuffleDraw: (requestId: bigint, keepInstanceId: bigint, draw: boolean) => void;
   /** Take back the local player's own half of Philip's Daughters. */
   undoKeepOneShuffleDraw: () => void;
+  /** Take back my last action this turn. The server keeps the history. */
+  undoLastAction: () => void;
+  /** How many steps I can take back, and how the last Undo went. Null until
+   *  I have done something. */
+  undoStatus: UndoStatusRow | null;
   threeNailsResetExecute: (requestId: bigint) => void;
   discardReserveCharactersExecute: (requestId: bigint) => void;
   meekCard: (cardInstanceId: bigint) => void;
@@ -325,6 +332,10 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
   const [stopHoldTimeoutRows] = useTable(
     tables.StopHoldTimeout.where((r) => r.gameId.eq(gameId)),
   ) as [any[], boolean];
+  const [undoStatusRows] = useTable(
+    tables.UndoStatus.where((r) => r.gameId.eq(gameId)),
+  ) as [UndoStatusRow[], boolean];
+  const undoStatus = undoStatusRows.find((r) => r.identity.toHexString() === identityHex) ?? null;
 
   // useTable returns [rows, subscribeApplied] where subscribeApplied=true means data is ready
   // Only require core tables (game, player, cards) — chat/actions/spectators can load async
@@ -710,6 +721,10 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     // The server's refusal text ("Can't undo … a card the effect moved has
     // since left its place") is the user-facing explanation — toast it.
     conn?.reducers.undoKeepOneShuffleDraw({ gameId }).catch(toastReducerError);
+  }, [conn, gameId]);
+
+  const undoLastAction = useCallback(() => {
+    conn?.reducers.undoLastAction({ gameId }).catch(toastReducerError);
   }, [conn, gameId]);
 
   const threeNailsResetExecute = useCallback(
@@ -1257,6 +1272,8 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     keepOneShuffleDraw,
     opponentKeepOneShuffleDraw,
     undoKeepOneShuffleDraw,
+    undoLastAction,
+    undoStatus,
     threeNailsResetExecute,
     discardReserveCharactersExecute,
     reloadDeck,
@@ -1634,6 +1651,8 @@ export function useSpectatorGameState(gameId: bigint | null, forgeResolver?: For
     keepOneShuffleDraw: useCallback((_sourceInstanceId: bigint, _keepInstanceId: bigint, _draw: boolean) => {}, []),
     opponentKeepOneShuffleDraw: useCallback((_requestId: bigint, _keepInstanceId: bigint, _draw: boolean) => {}, []),
     undoKeepOneShuffleDraw: noop,
+    undoLastAction: noop,
+    undoStatus: null,
     threeNailsResetExecute: noopBigint,
     discardReserveCharactersExecute: noopBigint,
     meekCard: noopBigint,

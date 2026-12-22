@@ -144,3 +144,10 @@ describe('readShuffles', () => {
     expect(readShuffles([...log], second.seenId, SEATS).decks).toEqual([]);
   });
 });
+
+describe('Undo', () => {
+  it('names the decks it had to shuffle again, and only those', () => {
+    expect(shuffledDecks(action(7, 'UNDO', { undone: [], reshuffled: ['7', SOUL_DECK] }), SEATS)).toEqual(['7', SOUL_DECK]);
+    expect(shuffledDecks(action(7, 'UNDO', { undone: [{ actionType: 'SHUFFLE', payload: '' }], reshuffled: [] }), SEATS)).toEqual([]);
+  });
+});

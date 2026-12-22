@@ -96,12 +96,7 @@ export function useGameHotkeys(config: GameHotkeysConfig) {
       // Shift+Cmd+Z (browser redo) is also swallowed — there is no redo feature.
       if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
         e.preventDefault();
-        if (e.repeat) return; // ignore held-key autorepeat → exactly one undo
-        if (!shouldRunUndo({ mode, isMyTurn, repeat: e.repeat })) {
-          showGameToast("Wait for your turn");
-          return;
-        }
-        onUndo?.();
+        if (shouldRunUndo({ repeat: e.repeat })) onUndo?.();
         return;
       }
 

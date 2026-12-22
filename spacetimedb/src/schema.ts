@@ -689,6 +689,64 @@ export const LessonGame = table(
 );
 
 // ---------------------------------------------------------------------------
+// 24. UndoEntry — what one action changed, so the player can take it back
+//     (undoJournal.ts). Private: only undo_last_action reads it. Kept per
+//     identity, not per Player row, so a solo player has one history across
+//     both seats. Cleared at the turn flip.
+// ---------------------------------------------------------------------------
+export const UndoEntry = table(
+  {
+    name: 'undo_entry',
+    indexes: [
+      { accessor: 'undo_entry_game_id', algorithm: 'btree' as const, columns: ['gameId'] },
+    ],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    gameId: t.u64(),
+    identity: t.identity(),
+    playerId: t.u64(),
+    reducer: t.string(),
+    // Entries with the same groupId are taken back together: one click that
+    // the client sends as several calls (an exchange, a search that attaches).
+    groupId: t.u64(),
+    // The GameAction row the action logged first; 0n when it logged none.
+    actionId: t.u64(),
+    // Game.rngCounter just before the action. If it has moved, a deck may have
+    // been shuffled, so old deck places must not come back.
+    rngBefore: t.u64(),
+    atMicros: t.u64(),
+    change: t.string(),           // JSON UndoChange
+  }
+);
+
+// ---------------------------------------------------------------------------
+// 25. UndoStatus — the part of a player's undo history the client shows: how
+//     many steps there are, and how the last press of Undo went.
+// ---------------------------------------------------------------------------
+export const UndoStatus = table(
+  {
+    name: 'undo_status',
+    public: true,
+    indexes: [
+      { accessor: 'undo_status_game_id', algorithm: 'btree' as const, columns: ['gameId'] },
+    ],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    gameId: t.u64(),
+    identity: t.identity(),
+    depth: t.u32(),
+    // Goes up by one each time Undo is answered.
+    answers: t.u32(),
+    // '' = the last Undo worked, otherwise why it did not.
+    refusal: t.string(),
+    // The UNDO log entry of the last Undo that worked; 0n when there is none.
+    undoActionId: t.u64(),
+  }
+);
+
+// ---------------------------------------------------------------------------
 // Schema export
 // ---------------------------------------------------------------------------
 const spacetimedb = schema({
@@ -718,6 +776,8 @@ const spacetimedb = schema({
   StopHoldTimeout,
   SoloGame,
   LessonGame,
+  UndoEntry,
+  UndoStatus,
 });
 
 export default spacetimedb;

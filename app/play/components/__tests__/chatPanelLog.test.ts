@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { formatActionType, nodeToText } from '../ChatPanel';
+import { formatActionType, nodeToText, undoToastText } from '../ChatPanel';
 
 /**
  * Guards on the two pure pieces of the game log.
@@ -192,5 +192,28 @@ describe('formatActionType — Concealed Riches exchange', () => {
     const out = asText(formatActionType('EXCHANGE_HAND_WITH_RESERVE', payload, {}, '1', '1')).replace(/\s+/g, ' ');
     expect(out).toContain('gave Angel at Shur (Wa)');
     expect(out).toContain('took Angel Food (L)');
+  });
+});
+
+describe('Undo', () => {
+  const move = (cardName: string) => ({
+    actionType: 'MOVE_CARD',
+    payload: JSON.stringify({ from: 'deck', to: 'hand', cardName, cardImgFile: '' }),
+  });
+
+  it('says what was taken back, in the words of the entry it took back', () => {
+    const payload = JSON.stringify({ undone: [move('Abel')], reshuffled: ['7'] });
+    const log = asText(formatActionType('UNDO', payload));
+    expect(log).toContain('took back:');
+    expect(log).toContain('Abel');
+    expect(log).toContain('deck shuffled again');
+    expect(undoToastText(payload)).toMatch(/^Undid: .*Abel/);
+  });
+
+  it('shortens a long list, and copes with an action that logged nothing', () => {
+    const payload = JSON.stringify({ undone: ['A', 'B', 'C', 'D', 'E'].map(move), reshuffled: [] });
+    expect(asText(formatActionType('UNDO', payload))).toContain('and 2 more');
+    expect(undoToastText(payload)).toMatch(/^Undid: .*A.* and 4 more$/);
+    expect(undoToastText(JSON.stringify({ undone: [], reshuffled: [] }))).toBe('Undone');
   });
 });
