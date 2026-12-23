@@ -47,6 +47,7 @@ import { GameToastContainer, showGameToast } from './GameToast';
 import { DiceRollOverlay } from './DiceRollOverlay';
 import { useCardPreview } from '../state/CardPreviewContext';
 import { useLobArrivalEffect } from '@/app/shared/hooks/useLobArrivalEffect';
+import { useFoilEntrance } from '@/app/shared/hooks/useFoilEntrance';
 import { useLostSoulDeals } from '@/app/shared/hooks/useLostSoulDeals';
 import { LostSoulDealLayer, type SoulDeal } from '@/app/shared/components/LostSoulDealLayer';
 import { computeDealFlight } from '@/app/shared/utils/lostSoulDeal';
@@ -139,6 +140,12 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
 
   // ---- Card sound effects (joke easter-egg, once per game) ----
   useCardSounds(state.zones['territory'] ?? [], state.sessionId);
+
+  const territoryCards = useMemo(
+    () => state.zones.territory.map((c) => ({ id: c.instanceId, cardImgFile: c.cardImgFile, isFlipped: c.isFlipped })),
+    [state.zones.territory],
+  );
+  const enteringFoils = useFoilEntrance(territoryCards, state.sessionId, false);
 
   // ---- Lost Soul cinematic — gear-menu setting (persisted) + its batch queue ----
   const { enabled: soulCinematicEnabled, toggle: toggleSoulCinematic } = useLostSoulCinematicSetting();
@@ -2617,6 +2624,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
                           cardWidth={cardWidth}
                           cardHeight={cardHeight}
                           image={getImage(w.cardImgFile)}
+                          foilEntering={enteringFoils.has(w.instanceId)}
                           {...(getTargetingProps(w) ?? {})}
                           isSelected={selectedIds.has(w.instanceId)}
                           hoverProgress={hoveredInstanceId === w.instanceId ? hoverProgress : 0}
@@ -2646,6 +2654,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
                         cardWidth={cardWidth}
                         cardHeight={cardHeight}
                         image={getImage(card.cardImgFile)}
+                        foilEntering={enteringFoils.has(card.instanceId)}
                         {...(getTargetingProps(card) ?? {})}
                         isSelected={selectedIds.has(card.instanceId)}
                         hoverProgress={hoveredInstanceId === card.instanceId ? hoverProgress : 0}

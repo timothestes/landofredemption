@@ -41,6 +41,12 @@ export function withFoils<
   return cards.flatMap((card) => (card.hasFoil ? [card, foilOf(card)] : [card]));
 }
 
+/** A deck card's image file as a game holds it: the mark is what makes a card look
+ *  foil there, so a card printed only in foil gets it too. */
+export function gameImgFile(imgFile: string, card: { foilOnly?: boolean } | undefined): string {
+  return card?.foilOnly && !isFoil(imgFile) ? `${imgFile}${FOIL_MARK}` : imgFile;
+}
+
 /** " · Foil" after a foil's set name, '' for a regular card. */
 export function foilSuffix(imgFile: string): string {
   return isFoil(imgFile) ? " · Foil" : "";

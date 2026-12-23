@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { loadPublicDeckAction } from '../../decklist/actions';
+import { gameImgFile } from '@/lib/cards/foil';
 import { findCard } from '@/lib/cards/lookup';
 import { RENAMED_CARDS } from '@/lib/cards/renamedCards';
 import { createClient } from '@/utils/supabase/server';
@@ -56,7 +57,7 @@ export default async function GoldfishPage({
         return {
           card_name: RENAMED_CARDS[c.card_name] ?? c.card_name,
           card_set: c.card_set || '',
-          card_img_file: c.card_img_file || '',
+          card_img_file: gameImgFile(c.card_img_file || '', enriched),
           card_type: enriched?.type || '',
           card_brigade: enriched?.brigade || '',
           card_strength: enriched?.strength || '',
