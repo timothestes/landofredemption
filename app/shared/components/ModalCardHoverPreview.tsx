@@ -2,11 +2,13 @@
 
 import { useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { FoilSheen } from './FoilSheen';
 import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 
 interface HoverState {
   imageUrl: string;
+  imgFile: string;
   cardName: string;
   x: number;
   y: number;
@@ -89,7 +91,7 @@ export function useModalCardHover(delay = 400, options?: ModalCardHoverOptions) 
       setHoverProgress(1);
       const imageUrl = getCardImageUrl(imgFile);
       if (imageUrl) {
-        setHover({ imageUrl, cardName, x, y });
+        setHover({ imageUrl, imgFile, cardName, x, y });
       }
     }, delay);
   }, [delay, startAnimation, stopAnimation, isTouchInput]);
@@ -168,6 +170,7 @@ export function ModalCardHoverPreview({ hover }: { hover: HoverState | null }) {
             borderRadius: 6,
           }}
         />
+        <FoilSheen imgFile={hover.imgFile} />
       </motion.div>
     </AnimatePresence>
   );

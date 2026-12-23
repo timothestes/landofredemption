@@ -21,7 +21,7 @@ export const FIELD_LABELS: Record<string, string> = {
   territorySide: "Territory class icon", identifiers: "Identifiers",
   specialAbility: "Special ability", reference: "Reference", legality: "Legality",
   rarity: "Rarity", scripture: "Scripture", artistCredit: "Artist", cardFrame: "Card frame",
-  number: "Card number",
+  number: "Card number", hasFoil: "Foil version",
 };
 
 // The real editing surface (StudioEditor name + rawText + the Full art box, CardDetailsFields
@@ -31,7 +31,7 @@ export const FIELD_LABELS: Record<string, string> = {
 export const DIFF_FIELDS: (keyof DesignCard)[] = [
   "name", "rawText", "cardType", "alignment", "brigades", "strength", "toughness",
   "class", "icons", "warriorSide", "weaponSide", "territorySide", "identifiers", "reference",
-  "scripture", "rarity", "artistCredit", "number", "cardFrame",
+  "scripture", "rarity", "artistCredit", "number", "hasFoil", "cardFrame",
 ];
 
 // Fields a comment may anchor a suggestion to. Must mirror the SQL allowlist
@@ -100,6 +100,7 @@ const NUMBER_FIELDS = new Set(["strength", "toughness"]);
 export function displayValue(v: unknown): string | null {
   if (v === undefined || v === null || v === "") return null;
   if (Array.isArray(v)) return v.length ? v.join(", ") : null;
+  if (v === true) return "Yes";
   return String(v);
 }
 

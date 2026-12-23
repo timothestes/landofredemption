@@ -58,6 +58,8 @@ async function fetchOverlayRows(supabase) {
         artist: c.artist ?? '',
         // The printed card number (migration 132); '' before it is applied.
         number: c.number ?? '',
+        // The Studio's foil checkbox (migration 144); written only when ticked.
+        ...(c.has_foil === true ? { hasFoil: true } : {}),
         // … plus tags for absorption tracking (stripped at codegen):
         releaseId: c.release_id,
         setCode: c.set_code,

@@ -22,6 +22,8 @@ export interface Card {
   artist?: string;
   /** Printed card number ('' when unknown); absent on placeholder and Forge rows. */
   number?: string;
+  /** Also printed in foil; see lib/cards/foil.ts. */
+  hasFoil?: boolean;
   testament: string;
   isGospel: boolean;
 }
