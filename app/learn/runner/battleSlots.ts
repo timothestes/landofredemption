@@ -44,6 +44,8 @@ const ENHANCEMENT_SHIFT = 1 / 3;
 const LAST_SLOT_MAX_X = 0.93;
 /** A card's width when the table has not said (the layout is not known yet). */
 const DEFAULT_CARD_REL_W = 0.08;
+/** Its height, likewise. */
+const DEFAULT_CARD_REL_H = 0.65;
 /** A card counts as stacked when it hides more than half of another. */
 const STACKED_AT = 0.5;
 /** Two positions this close are the same place (positions are sent to four places). */
@@ -54,6 +56,15 @@ const widthOf = (cardRelW: number) => (cardRelW > 0 ? cardRelW : DEFAULT_CARD_RE
 const maxXOf = (width: number) => Math.min(LAST_SLOT_MAX_X, 1 - width);
 // Positions travel to the game server as strings; four places is under a pixel.
 const round = (x: number) => Math.round(x * 10_000) / 10_000;
+
+/**
+ * The same place seen from the other seat: each seat's coordinates run the
+ * other way, across the zone and down it. A Hero borrowed by a band lies on
+ * the other seat's half, but its position stays in its owner's coordinates.
+ */
+export function acrossTheTable(pos: TablePos, cardRelW: number, cardRelH: number): TablePos {
+  return { x: round(1 - pos.x - widthOf(cardRelW)), y: round(1 - pos.y - (cardRelH > 0 ? cardRelH : DEFAULT_CARD_REL_H)) };
+}
 
 /** A card on one side of the battle that has a place of its own (not a weapon attached to a warrior). */
 export interface BattleRowCard {

@@ -132,7 +132,7 @@ class Stop extends Error {}
 
 describe('lesson runner: before the deal', () => {
   it('waits, with nothing allowed', () => {
-    const empty: TableSnapshot = { cards: [], turnSeat: 0, phase: 'draw', battleState: '', battleCardRelW: 0 };
+    const empty: TableSnapshot = { cards: [], turnSeat: 0, phase: 'draw', battleState: '', battleCardRelW: 0, battleCardRelH: 0 };
     const out = runLesson(mini, startProgress(), empty);
     expect(out.status).toBe('loading');
     expect(out.tutor).toBeNull();

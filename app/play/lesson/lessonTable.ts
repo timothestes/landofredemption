@@ -52,6 +52,8 @@ export interface LessonTableSnapshot {
   /** A card's width as a fraction of the battle zone's width, the value the
    *  table gives `battleSideOf`. 0 when the layout is not known. */
   battleCardRelW: number;
+  /** A card's height as a fraction of the battle zone's height. 0 when the layout is not known. */
+  battleCardRelH: number;
 }
 
 interface CardRowLike {
@@ -94,9 +96,10 @@ const toPos = (value: string): number | null => {
 /**
  * Build the snapshot from a `useGameState` result. Returns null until the
  * game and both seats have arrived. Pass `battleCardRelW` from the canvas
- * handle (`getBattleCardRelWidth()`) when the reader needs battle sides.
+ * handle (`getBattleCardRelWidth()`) when the reader needs battle sides, and
+ * `battleCardRelH` too when it places cards there.
  */
-export function readLessonTable(state: TableStateLike, battleCardRelW = 0): LessonTableSnapshot | null {
+export function readLessonTable(state: TableStateLike, battleCardRelW = 0, battleCardRelH = 0): LessonTableSnapshot | null {
   const { game, myPlayer, opponentPlayer } = state;
   if (!game || !myPlayer || !opponentPlayer) return null;
 
@@ -147,5 +150,6 @@ export function readLessonTable(state: TableStateLike, battleCardRelW = 0): Less
     phase: game.currentPhase,
     battleState,
     battleCardRelW,
+    battleCardRelH,
   };
 }

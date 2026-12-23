@@ -96,7 +96,8 @@ export type DriverAction =
 
 /** Puts a card back where the lesson expects it. */
 export type RepairAction =
-  | { type: 'returnCard'; cardId: string; toZone: string; toSeat: Seat; at: TablePos | null }
+  /** `across`: `at` is on the other seat's half of the battle on purpose (a Hero borrowed by a band). */
+  | { type: 'returnCard'; cardId: string; toZone: string; toSeat: Seat; at: TablePos | null; across?: true }
   | { type: 'toTopOfDeck'; cardId: string };
 
 export interface DriverFailure {
@@ -207,7 +208,7 @@ export function planRepair(repair: RepairAction): ReducerCall[] {
   // Free-form zones always get a position; piles have none.
   const at =
     repair.toZone === 'battle'
-      ? onOwnHalf(repair.at ?? BATTLE_CHARACTER_SPOT)
+      ? repair.across && repair.at ? repair.at : onOwnHalf(repair.at ?? BATTLE_CHARACTER_SPOT)
       : repair.toZone === 'territory'
         ? (repair.at ?? TERRITORY_SPOT)
         : null;

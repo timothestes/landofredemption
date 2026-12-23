@@ -603,7 +603,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   const [denied, setDenied] = useState<LessonDenied[]>([]);
   const clearDenied = useCallback(() => setDenied([]), []);
 
-  const table = readLessonTable(gameState, canvas?.getBattleCardRelWidth() ?? 0);
+  const table = readLessonTable(gameState, canvas?.getBattleCardRelWidth() ?? 0, canvas?.getBattleCardRelHeight() ?? 0);
   // Both Territories lay themselves out as Organize would (there is no button
   // in a lesson), and never under a card the learner is holding.
   const cardHeldRef = useRef(false);

@@ -12,7 +12,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { foilOf, isFoil, stripFoil } from "@/lib/cards/foil";
+import { FoilSheen } from "@/app/shared/components/FoilSheen";
+import { foilOf, foilSuffix, isFoil, stripFoil, withFoils } from "@/lib/cards/foil";
 import { useCollectionState, cardFullKey } from "./hooks/useCollectionState";
 import { downloadCollectionTxt, downloadPricedCsv } from "./utils/collectionCsv";
 import ImportCsvModal from "./components/ImportCsvModal";
@@ -38,6 +39,8 @@ const ALIGNMENT_OPTIONS = ["Good", "Evil", "Neutral"];
 // these for token generation.)
 const EXCLUDED_OFFICIAL_SETS = new Set(["Prophecies of Christ Token"]);
 const COLLECTION_CARDS = ALL_CARDS.filter((c) => !EXCLUDED_OFFICIAL_SETS.has(c.officialSet));
+/** What the grid shows: a foil is its own tile, right after the regular card. */
+const GRID_CARDS = withFoils(COLLECTION_CARDS);
 
 // Tournament format filter, mirrored from the deck builder's legality logic.
 type FormatMode = "Limited" | "Unlimited" | "Scrolls" | "Banned" | "Paragon";
@@ -85,15 +88,15 @@ function matchesTypeFilter(cardType: string, filter: string): boolean {
   return cardType.includes(filter);
 }
 
-/** Regular and foil copies together. */
-function ownedCopies(quantities: Map<string, number>, card: Card): number {
-  const regular = quantities.get(cardFullKey(card)) || 0;
-  return card.hasFoil ? regular + (quantities.get(cardFullKey(foilOf(card))) || 0) : regular;
+/** Copies of this exact printing. */
+function copiesOf(quantities: Map<string, number>, card: Card): number {
+  return quantities.get(cardFullKey(card)) || 0;
 }
 
-/** A foil counts as owning the card. */
+/** Owning the foil counts as owning the regular card, but not the other way round. */
 function ownsCard(quantities: Map<string, number>, card: Card): boolean {
-  return ownedCopies(quantities, card) > 0;
+  if (copiesOf(quantities, card) > 0) return true;
+  return !isFoil(card.imgFile) && !!card.hasFoil && copiesOf(quantities, foilOf(card)) > 0;
 }
 
 export default function CollectionClient({
@@ -212,8 +215,8 @@ export default function CollectionClient({
 
   const filteredCards = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return COLLECTION_CARDS.filter((card) => {
-      if (ownershipFilter === "owned" && !ownsCard(quantities, card)) return false;
+    return GRID_CARDS.filter((card) => {
+      if (ownershipFilter === "owned" && copiesOf(quantities, card) === 0) return false;
       if (ownershipFilter === "unowned" && ownsCard(quantities, card)) return false;
       if (!matchesFormat(card, formatMode)) return false;
       if (!matchesTypeFilter(card.type, typeFilter)) return false;
@@ -248,8 +251,8 @@ export default function CollectionClient({
         case "brigade":
           return a.brigade.localeCompare(b.brigade) || a.name.localeCompare(b.name);
         case "quantity": {
-          const aQty = ownedCopies(quantities, a);
-          const bQty = ownedCopies(quantities, b);
+          const aQty = copiesOf(quantities, a);
+          const bQty = copiesOf(quantities, b);
           return bQty - aQty || a.name.localeCompare(b.name);
         }
         case "price": {
@@ -275,8 +278,13 @@ export default function CollectionClient({
   }
 
   // "Mark N owned" acts on every filtered result, not just the 60 rendered.
+  // It adds regular copies only; a foil is always added by hand.
   const unownedShown = useMemo(
-    () => filteredCards.filter((c) => !ownsCard(quantities, c)),
+    () => filteredCards.filter((c) => !isFoil(c.imgFile) && !ownsCard(quantities, c)),
+    [filteredCards, quantities],
+  );
+  const ownedShownCount = useMemo(
+    () => filteredCards.filter((c) => copiesOf(quantities, c) > 0).length,
     [filteredCards, quantities],
   );
 
@@ -786,9 +794,9 @@ export default function CollectionClient({
         <p className="text-xs text-muted-foreground">
           {isLoading
             ? "Loading your collection…"
-            : filteredCards.length === COLLECTION_CARDS.length
+            : filteredCards.length === GRID_CARDS.length
               ? `${filteredCards.length.toLocaleString()} cards`
-              : `${filteredCards.length.toLocaleString()} of ${COLLECTION_CARDS.length.toLocaleString()} cards`}
+              : `${filteredCards.length.toLocaleString()} of ${GRID_CARDS.length.toLocaleString()} cards`}
         </p>
         {!isLoading && unownedShown.length > 0 && (
           <button
@@ -821,9 +829,7 @@ export default function CollectionClient({
       {showCards && (
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
         {visibleCards.map((card, i) => {
-          const qty = quantities.get(cardFullKey(card)) || 0;
-          const foil = card.hasFoil ? foilOf(card) : null;
-          const foilQty = foil ? quantities.get(cardFullKey(foil)) || 0 : 0;
+          const qty = copiesOf(quantities, card);
           return (
             <React.Fragment key={card.dataLine}>
             {i === 0 && justCards.length > 0 && (
@@ -834,7 +840,7 @@ export default function CollectionClient({
             )}
             <div
               className={`rounded-lg border p-1.5 flex flex-col gap-1.5 ${
-                qty + foilQty > 0 ? "border-primary/60" : "border-border"
+                qty > 0 ? "border-primary/60" : "border-border"
               }`}
             >
               <div className="relative cursor-pointer" onClick={() => setModalCard(card)}>
@@ -843,15 +849,14 @@ export default function CollectionClient({
                   alt={card.name}
                   sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 16vw"
                 />
+                <CardSheen imgFile={card.imgFile} />
                 <TradeBadges
-                  want={!!(tradeList.getItem("want", card) || (foil && tradeList.getItem("want", foil)))}
-                  have={!!(tradeList.getItem("have", card) || (foil && tradeList.getItem("have", foil)))}
+                  want={!!tradeList.getItem("want", card)}
+                  have={!!tradeList.getItem("have", card)}
                 />
-                {qty + foilQty > 0 && (
+                {qty > 0 && (
                   <span className="absolute bottom-1 right-1 bg-emerald-500/90 backdrop-blur-sm text-white px-1.5 py-0.5 rounded font-bold text-xs shadow-lg ring-1 ring-black/20">
-                    {qty > 0 && `×${qty}`}
-                    {qty > 0 && foilQty > 0 && " · "}
-                    {foilQty > 0 && `Foil ×${foilQty}`}
+                    ×{qty}
                   </span>
                 )}
               </div>
@@ -861,6 +866,7 @@ export default function CollectionClient({
                 </p>
                 <div className="flex items-baseline justify-between gap-1">
                   <p className="text-[10px] text-muted-foreground truncate">
+                    {isFoil(card.imgFile) && <span className="font-semibold text-foreground">Foil · </span>}
                     {card.officialSet || card.set}
                   </p>
                   {showPrices && (
@@ -874,24 +880,6 @@ export default function CollectionClient({
                 </div>
               </div>
               <QuantityControl card={card} quantity={qty} onSet={setQuantity} onAdjust={adjustQuantity} />
-              {foil && (
-                <div className="border-t border-border/60 pt-1.5">
-                  {(foilQty > 0 || showPrices) && (
-                    <div className="mb-1 flex items-baseline justify-between gap-1 px-0.5 text-[10px]">
-                      <span className="font-medium">Foil</span>
-                      {showPrices && (
-                        <span className="tabular-nums text-green-600 dark:text-green-400">
-                          {(() => {
-                            const info = getPrice(cardFullKey(foil));
-                            return info ? `$${info.price.toFixed(2)}` : "—";
-                          })()}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  <QuantityControl card={foil} quantity={foilQty} onSet={setQuantity} onAdjust={adjustQuantity} foil />
-                </div>
-              )}
             </div>
             </React.Fragment>
           );
@@ -916,12 +904,16 @@ export default function CollectionClient({
             className="w-full max-w-sm max-h-full overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <CardImage imgFile={modalCard.imgFile} alt={modalCard.name} sizes="384px" priority />
+            <div className="relative">
+              <CardImage imgFile={modalCard.imgFile} alt={modalCard.name} sizes="384px" priority />
+              <CardSheen imgFile={modalCard.imgFile} />
+            </div>
             <div className="mt-2 flex items-center justify-between gap-2 bg-background border border-border rounded-lg px-3 py-2">
               <div className="min-w-0">
                 <p className="text-sm font-medium truncate">{modalCard.name}</p>
                 <p className="text-xs text-muted-foreground truncate">
                   {modalCard.officialSet || modalCard.set}
+                  {foilSuffix(modalCard.imgFile)}
                   {showPrices && (() => {
                     const info = getPrice(cardFullKey(modalCard));
                     return info ? (
@@ -930,27 +922,9 @@ export default function CollectionClient({
                   })()}
                 </p>
               </div>
-              <ModalStepper card={modalCard} quantity={quantities.get(cardFullKey(modalCard)) || 0} onAdjust={adjustQuantity} />
+              <ModalStepper card={modalCard} quantity={copiesOf(quantities, modalCard)} onAdjust={adjustQuantity} />
             </div>
             <TradeButtons card={modalCard} tradeList={tradeList} />
-            {modalCard.hasFoil && (() => {
-              const foil = foilOf(modalCard);
-              const info = showPrices ? getPrice(cardFullKey(foil)) : null;
-              return (
-                <>
-                  <div className="mt-2 flex items-center justify-between gap-2 bg-background border border-border rounded-lg px-3 py-2">
-                    <p className="text-sm font-medium">
-                      Foil
-                      {info && (
-                        <span className="text-xs font-normal text-green-600 dark:text-green-400"> · ${info.price.toFixed(2)}</span>
-                      )}
-                    </p>
-                    <ModalStepper card={foil} quantity={quantities.get(cardFullKey(foil)) || 0} onAdjust={adjustQuantity} foil />
-                  </div>
-                  <TradeButtons card={foil} tradeList={tradeList} foil />
-                </>
-              );
-            })()}
           </div>
         </div>
       )}
@@ -1036,8 +1010,8 @@ export default function CollectionClient({
             </h2>
             <p className="text-sm text-muted-foreground mb-3">
               Adds 1 copy of each card shown that you don&apos;t own yet.
-              {filteredCards.length > unownedShown.length &&
-                ` The ${(filteredCards.length - unownedShown.length).toLocaleString()} you already own stay as they are.`}
+              {ownedShownCount > 0 &&
+                ` The ${ownedShownCount.toLocaleString()} you already own stay as they are.`}
             </p>
             <p className="text-sm mb-4">
               <span className="text-muted-foreground">{formatMode} · </span>
@@ -1096,20 +1070,27 @@ function TradeBadges({ want, have }: { want: boolean; have: boolean }) {
   );
 }
 
+/** FoilSheen over a CardImage, whose box is slightly wider than the card art in it. */
+function CardSheen({ imgFile }: { imgFile: string }) {
+  return (
+    <div className="pointer-events-none absolute inset-x-[1.2%] inset-y-0">
+      <FoilSheen imgFile={imgFile} />
+    </div>
+  );
+}
+
 function QuantityControl({
   card,
   quantity,
   onSet,
   onAdjust,
-  foil = false,
 }: {
   card: Card;
   quantity: number;
   onSet: (card: Card, quantity: number) => void;
   onAdjust: (card: Card, delta: number) => void;
-  foil?: boolean;
 }) {
-  const label = foil ? `foil ${card.name}` : card.name;
+  const label = isFoil(card.imgFile) ? `foil ${card.name}` : card.name;
   if (quantity === 0) {
     return (
       <button
@@ -1117,7 +1098,7 @@ function QuantityControl({
         aria-label={`Add ${label}`}
         className="w-full py-1.5 text-sm text-muted-foreground rounded-md border border-transparent hover:border-border hover:bg-muted hover:text-foreground transition-colors"
       >
-        {foil ? "+ Add foil" : "+ Add"}
+        + Add
       </button>
     );
   }
@@ -1135,7 +1116,7 @@ function QuantityControl({
         min={0}
         value={quantity}
         onChange={(e) => onSet(card, parseInt(e.target.value, 10) || 0)}
-        className="w-12 text-center text-sm rounded-md border border-border bg-background [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+        className="w-12 px-1 py-1.5 text-center text-sm rounded-md border border-border bg-background [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
         aria-label={`${label} quantity`}
       />
       <button
@@ -1153,14 +1134,12 @@ function ModalStepper({
   card,
   quantity,
   onAdjust,
-  foil = false,
 }: {
   card: Card;
   quantity: number;
   onAdjust: (card: Card, delta: number) => void;
-  foil?: boolean;
 }) {
-  const label = foil ? `foil ${card.name}` : card.name;
+  const label = isFoil(card.imgFile) ? `foil ${card.name}` : card.name;
   return (
     <div className="flex items-center gap-1.5 shrink-0">
       <button
@@ -1186,11 +1165,9 @@ function ModalStepper({
 function TradeButtons({
   card,
   tradeList,
-  foil = false,
 }: {
   card: Card;
   tradeList: ReturnType<typeof useTradeListState>;
-  foil?: boolean;
 }) {
   return (
     <div className="mt-2 grid grid-cols-2 gap-2">
@@ -1209,7 +1186,6 @@ function TradeButtons({
           >
             {listed ? "✓ " : "+ "}
             {kind === "want" ? "Want" : "Have"}
-            {foil && " foil"}
           </button>
         );
       })}
