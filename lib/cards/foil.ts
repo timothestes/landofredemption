@@ -4,8 +4,8 @@
  * A foil is stored as its own printing: the card's name and set, with FOIL_MARK
  * on the end of the image file. Collections, trade lists, the trade log and
  * card_prices all key a printing by `name|set|imgFile`, so a foil gets its own
- * count, trade entries and price in each of them. sanitizeImgFile drops the
- * mark, so a foil shows the regular card's image.
+ * count, trade entries and price in each of them. getCardImageUrl gives a
+ * marked file its own picture, the regular card's art with the foil look in it.
  *
  * A deck does the same: a foil and a regular copy are two entries that count as
  * one card for deck limits and legality. The foil entries look foil in games.
@@ -39,6 +39,12 @@ export function withFoils<
   T extends { name: string; set: string; imgFile: string; dataLine: string; hasFoil?: boolean },
 >(cards: T[]): T[] {
   return cards.flatMap((card) => (card.hasFoil ? [card, foilOf(card)] : [card]));
+}
+
+/** A deck card's image file as a game holds it: the mark is what makes a card look
+ *  foil there, so a card printed only in foil gets it too. */
+export function gameImgFile(imgFile: string, card: { foilOnly?: boolean } | undefined): string {
+  return card?.foilOnly && !isFoil(imgFile) ? `${imgFile}${FOIL_MARK}` : imgFile;
 }
 
 /** " · Foil" after a foil's set name, '' for a regular card. */

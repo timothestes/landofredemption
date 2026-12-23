@@ -12,7 +12,7 @@ import { useIsAdmin } from "../../../hooks/useIsAdmin";
 import type { Card } from "../card-search/utils";
 import { GoldfishButton } from "../../goldfish/components/GoldfishButton";
 import { sanitizeImgFile, getCardImageUrl as getImageUrl } from '../../shared/utils/cardImageUrl';
-import { FoilSheen } from '../../shared/components/FoilSheen';
+import { FoilBadge } from '../../shared/components/FoilBadge';
 import { foilSuffix } from '@/lib/cards/foil';
 import { useCardPrices } from "../card-search/hooks/useCardPrices";
 import { useCollectionState } from "../../collection/hooks/useCollectionState";
@@ -1777,7 +1777,7 @@ export default function PublicDeckClient({ deck, descriptionRefs, isOwner, isLog
                     alt={hoveredCard.name}
                     className="w-full h-full object-contain"
                   />
-                  <FoilSheen imgFile={hoveredCard.imgFile} />
+                  <FoilBadge imgFile={hoveredCard.imgFile} />
                 </div>
                 <p className="mt-2 text-sm font-semibold text-foreground">{hoveredCard.name}</p>
                 <p className="text-xs text-muted-foreground">
@@ -1892,7 +1892,7 @@ function StackedTile({
           className="w-full h-full object-contain"
           loading="eager"
         />
-        <FoilSheen imgFile={card.card_img_file || ""} />
+        <FoilBadge imgFile={card.card_img_file || ""} />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/0 to-black/0 opacity-0 group-hover:opacity-100 transition-opacity flex items-end">
           <div className="w-full p-1.5 text-white">
             <p className="text-xs font-semibold leading-tight truncate">{card.card_name}</p>

@@ -3,6 +3,7 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { GameCard } from '../types';
 import { getCardImageUrl } from '../../shared/utils/cardImageUrl';
+import { FoilBadge } from '../../shared/components/FoilBadge';
 import { useCardPreview } from '../state/CardPreviewContext';
 
 interface CardHoverPreviewProps {
@@ -65,6 +66,7 @@ export function CardHoverPreview({ card, anchorX, anchorY }: CardHoverPreviewPro
             transform: card.isMeek && !isPreviewFlipped ? 'rotate(180deg)' : undefined,
           }}
         />
+        <FoilBadge imgFile={card.cardImgFile} />
       </motion.div>
     </AnimatePresence>
   );

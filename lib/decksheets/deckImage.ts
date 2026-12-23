@@ -51,6 +51,7 @@
 import sharp from "sharp";
 import type { OverlayOptions } from "sharp";
 import { getCardImageUrl } from "@/app/shared/utils/cardImageUrl";
+import { stripFoil } from "@/lib/cards/foil";
 import { sheetSort } from "./sheetSort";
 import { renderSealPng } from "./seal";
 import { renderSvgToPng } from "./svgText";
@@ -93,7 +94,7 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Pr
 
 /** Blob fetch for one card's art; null on any miss. Shared with the tier-list renderer. */
 export async function fetchCardImageBuffer(imgFile: string): Promise<Buffer | null> {
-  const url = getCardImageUrl(imgFile);
+  const url = getCardImageUrl(stripFoil(imgFile));
   if (!url) return null;
   const res = await fetch(url);
   if (!res.ok) {

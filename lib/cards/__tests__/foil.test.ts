@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import { CARDS } from "../lookup";
 import { foilOf, isFoil, stripFoil, foilSuffix, withFoils } from "../foil";
 import { sortCardsDefault } from "../defaultSort";
-import { getCardImageUrl } from "@/app/shared/utils/cardImageUrl";
 import { ALL_CARDS } from "@/app/decklist/card-search/data/cardIndex";
 
 const promisedLand = ALL_CARDS.find((c) => c.name === "Promised Land [II]")!;
@@ -29,10 +28,6 @@ describe("foil printings", () => {
   it("lists a foil right after its regular card", () => {
     const rahab = ALL_CARDS.find((c) => c.name === "Rahab, the Promised")!;
     expect(withFoils([promisedLand, rahab])).toEqual([promisedLand, foilOf(promisedLand), rahab]);
-  });
-
-  it("shows the regular card's image", () => {
-    expect(getCardImageUrl(foilOf(promisedLand).imgFile)).toBe(getCardImageUrl(promisedLand.imgFile));
   });
 });
 

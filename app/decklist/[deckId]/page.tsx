@@ -8,6 +8,7 @@ import { enrichDeckCards } from "./enrichDeckCards";
 import { resolveDeckDescriptionRefs } from "../lib/descriptionRefs";
 import { CARD_BY_FULL_KEY } from "../card-search/data/cardIndex";
 import { getCardImageUrlOrNull } from "../../shared/utils/cardImageUrl";
+import { stripFoil } from "@/lib/cards/foil";
 import { flattenCardMentions } from "@/app/articles/lib/markdown";
 
 interface PageProps {
@@ -42,7 +43,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   // Pick an OG image: use stored preview card, fall back to first card
   const previewImg = deck.preview_card_1 || mainCards[0]?.card_img_file;
-  const ogImage = getCardImageUrlOrNull(previewImg) ?? undefined;
+  const ogImage = getCardImageUrlOrNull(previewImg && stripFoil(previewImg)) ?? undefined;
 
   // Unlisted decks are viewable by link but must not be indexed by search
   // engines. Public decks remain indexable.

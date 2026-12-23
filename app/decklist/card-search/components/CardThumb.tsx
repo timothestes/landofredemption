@@ -3,7 +3,7 @@
 import React from "react";
 import type { Card } from "../utils";
 import { useBuilderConfig } from "../builderConfig";
-import { FoilSheen } from "@/app/shared/components/FoilSheen";
+import { FoilBadge } from "@/app/shared/components/FoilBadge";
 
 /**
  * Renders a card's image through the builder's `resolveCardImage` seam.
@@ -44,7 +44,7 @@ export const CardThumb = React.forwardRef<HTMLImageElement, CardThumbProps>(
     return (
       <>
         <img ref={ref} src={r.url} {...imgProps} />
-        <FoilSheen imgFile={card.imgFile} />
+        <FoilBadge imgFile={card.imgFile} />
       </>
     );
   },

@@ -100,6 +100,14 @@ describe("buildForgePlayDeck", () => {
   });
 });
 
+describe("foil-only public cards in a Forge deck", () => {
+  it("are foil online and in goldfish", () => {
+    const entries: ForgeDeckEntry[] = [{ source: "public", name: "Buckler [Fundraiser]", set: "Fund", zone: "main", qty: 1 } as ForgeDeckEntry];
+    expect(buildForgePlayDeck(entries, () => undefined).deckData[0].cardImgFile).toBe("Buckler-WM#foil");
+    expect(buildForgeGoldfishCards(entries, () => undefined)[0].card_img_file).toBe("Buckler-WM#foil");
+  });
+});
+
 describe("sanitizeParagon", () => {
   it("passes a real paragon through and blanks everything else", () => {
     expect(sanitizeParagon(null)).toBe("");
