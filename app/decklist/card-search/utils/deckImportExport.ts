@@ -1,6 +1,7 @@
 import { Card } from "../utils";
 import { Deck, DeckCard, DeckZone, ImportResult } from "../types/deck";
 import { compareCardsByType } from "@/lib/cards/defaultSort";
+import { isFoil } from "@/lib/cards/foil";
 import { RENAMED_CARDS } from "@/lib/cards/renamedCards";
 
 /**
@@ -90,8 +91,10 @@ const AUTO_TOKEN_NAMES_NORMALIZED: Set<string> = (() => {
  */
 export function parseDeckText(
   text: string,
-  allCards: Card[]
+  cardPool: Card[]
 ): ImportResult {
+  // Deck text names cards, not foils, so an import is always the regular copy.
+  const allCards = cardPool.filter((c) => !isFoil(c.imgFile));
   const lines = text.trim().split("\n");
   const deckCards: DeckCard[] = [];
   const errors: string[] = [];

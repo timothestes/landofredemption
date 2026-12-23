@@ -7,6 +7,7 @@ import { findGroup, normalize, stripSetSuffix } from '@/lib/duplicateCards';
 import type { DuplicateGroupIndex } from '@/lib/duplicateCards';
 import { normalizeAbility } from '@/lib/pricing/budgetPricing';
 import type { CardRow } from '@/lib/pricing/types';
+import { isFoil, stripFoil } from '@/lib/cards/foil';
 
 // ---------------------------------------------------------------------------
 // Module-level cache (1-hour TTL)
@@ -334,6 +335,8 @@ export async function POST(request: NextRequest) {
     // while carddata and card_price_mappings use "...|017-Lost-Soul-Hopper".
     for (const card of cards) {
       card.card_key = card.card_key.replace(/\.jpe?g$/i, '');
+      // The cheapest version of a foil is the cheapest version of its card.
+      if (useBudget) card.card_key = stripFoil(card.card_key);
     }
 
     const cardKeys = cards.map(c => String(c.card_key).slice(0, 200));
@@ -395,6 +398,23 @@ export async function POST(request: NextRequest) {
       cardLookup.set(mapping.card_key, {
         shopify_product_id: product.id,
         shopify_title: product.raw_json?.title || '',
+        cached_variant_id: String(variant.id),
+        price: parseFloat(product.price) || 0,
+      });
+    }
+
+    // A foil has no mapping of its own: its listing is the handle on its card_prices row (foilPriceRows).
+    for (const key of cardKeys.filter(isFoil)) {
+      const { data: price } = await supabase
+        .from('card_prices').select('shopify_handle').eq('card_key', key).maybeSingle();
+      if (!price?.shopify_handle) continue;
+      const { data: product } = await supabase
+        .from('shopify_products').select('id, price, raw_json').eq('handle', price.shopify_handle).maybeSingle();
+      const variant = product?.raw_json?.variants?.[0];
+      if (!variant?.id) continue;
+      cardLookup.set(key, {
+        shopify_product_id: product.id,
+        shopify_title: product.raw_json.title || '',
         cached_variant_id: String(variant.id),
         price: parseFloat(product.price) || 0,
       });

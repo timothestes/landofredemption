@@ -6,6 +6,8 @@ import { CardThumb } from "./CardThumb";
 import { useCardPrices } from "../hooks/useCardPrices";
 import { isForgeCard } from "@/app/forge/lib/deckAdapter";
 import { DeckSelectionContext, selectionKey } from "./DeckSelectionContext";
+import { isSameCopy, type CardRef } from "../utils/zoneMoves";
+import { isFoil } from "@/lib/cards/foil";
 
 /**
  * Wrapper that makes a deck-card row draggable. The activation distance on
@@ -71,14 +73,14 @@ function DraggableRow({
 
 interface DeckCardListProps {
   cards: DeckCard[];
-  onIncrement: (cardName: string, cardSet: string, zone: DeckZone) => void;
-  onDecrement: (cardName: string, cardSet: string, zone: DeckZone) => void;
-  onRemove: (cardName: string, cardSet: string, zone: DeckZone) => void;
+  onIncrement: (card: CardRef, zone: DeckZone) => void;
+  onDecrement: (card: CardRef, zone: DeckZone) => void;
+  onRemove: (card: CardRef, zone: DeckZone) => void;
   /** Optional: Show only cards in a specific zone */
   filterZone?: DeckZone;
   onViewCard?: (card: Card) => void;
   /** Move a card between zones. Today the move button only swaps main↔reserve. */
-  onMoveCard?: (cardName: string, cardSet: string, fromZone: DeckZone, toZone: DeckZone) => void;
+  onMoveCard?: (card: CardRef, fromZone: DeckZone, toZone: DeckZone) => void;
   showTypeIcons?: boolean;
   viewLayout?: 'grid' | 'list';
   disableHoverPreview?: boolean;
@@ -133,8 +135,7 @@ export default function DeckCardList({
     
     // Check if the previewed card still exists in the cards array
     const cardStillExists = cards.some(
-      dc => dc.card.name === previewCard.card.name && 
-            dc.card.set === previewCard.card.set
+      dc => isSameCopy(dc.card, previewCard.card)
     );
     
     // If the card was removed, clear the preview
@@ -215,7 +216,7 @@ export default function DeckCardList({
       <ZoneDroppable filterZone={filterZone} viewLayout="grid">
         {filteredCards.map((deckCard) => {
           const { card, quantity, zone } = deckCard;
-          const cardKey = `${card.name}-${card.set}-${zone}`;
+          const cardKey = selectionKey(zone, card);
           const isReserve = zone === 'reserve';
 
           return (
@@ -281,7 +282,7 @@ export default function DeckCardList({
                         onClick={(e) => {
                           e.stopPropagation();
                           setOpenMenuCard(null);
-                          onMoveCard(card.name, card.set, zone, 'main');
+                          onMoveCard(card, zone, 'main');
                         }}
                         className="w-8 h-8 hover:scale-110 bg-card/95 backdrop-blur rounded-md shadow-lg border border-border flex items-center justify-center text-foreground transition-all"
                         title="Move to main deck"
@@ -300,7 +301,7 @@ export default function DeckCardList({
                         onClick={(e) => {
                           e.stopPropagation();
                           setOpenMenuCard(null);
-                          onMoveCard(card.name, card.set, zone, 'reserve');
+                          onMoveCard(card, zone, 'reserve');
                         }}
                         className="w-8 h-8 hover:scale-110 bg-card/95 backdrop-blur rounded-md shadow-lg border border-border flex items-center justify-center text-foreground transition-all"
                         title="Move to reserve"
@@ -318,7 +319,7 @@ export default function DeckCardList({
                       onClick={(e) => {
                         e.stopPropagation();
                         setOpenMenuCard(null);
-                        onDecrement(card.name, card.set, zone);
+                        onDecrement(card, zone);
                       }}
                       className="w-8 h-8 hover:scale-110 bg-card/95 backdrop-blur rounded-md shadow-lg border border-border flex items-center justify-center text-foreground transition-all"
                       title="Remove one copy"
@@ -333,7 +334,7 @@ export default function DeckCardList({
                       onClick={(e) => {
                         e.stopPropagation();
                         setOpenMenuCard(null);
-                        onRemove(card.name, card.set, zone);
+                        onRemove(card, zone);
                       }}
                       className="w-8 h-8 hover:scale-110 bg-card/95 backdrop-blur rounded-md shadow-lg border border-border flex items-center justify-center text-red-600 dark:text-red-400 transition-all"
                       title="Remove all copies"
@@ -370,7 +371,7 @@ export default function DeckCardList({
                       onClick={(e) => {
                         e.stopPropagation();
                         setOpenMenuCard(null);
-                        onMoveCard(card.name, card.set, zone, isReserve ? 'main' : 'reserve');
+                        onMoveCard(card, zone, isReserve ? 'main' : 'reserve');
                       }}
                       className="w-8 h-8 hover:scale-110 bg-card/95 backdrop-blur rounded-md shadow-lg border border-border flex items-center justify-center text-foreground transition-all"
                       title={isReserve ? "Move to main deck" : "Move to reserve"}
@@ -394,7 +395,7 @@ export default function DeckCardList({
                     onClick={(e) => {
                       e.stopPropagation();
                       setOpenMenuCard(null);
-                      onRemove(card.name, card.set, zone);
+                      onRemove(card, zone);
                     }}
                     className="w-8 h-8 hover:scale-110 bg-card/95 backdrop-blur rounded-md shadow-lg border border-border flex items-center justify-center text-red-600 dark:text-red-400 transition-all"
                     title="Remove all copies"
@@ -410,7 +411,7 @@ export default function DeckCardList({
                       onClick={(e) => {
                         e.stopPropagation();
                         setOpenMenuCard(null);
-                        onMoveCard(card.name, card.set, zone, 'maybeboard');
+                        onMoveCard(card, zone, 'maybeboard');
                       }}
                       className="w-8 h-8 hover:scale-110 bg-card/95 backdrop-blur rounded-md shadow-lg border border-border flex items-center justify-center text-violet-600 dark:text-violet-400 transition-all"
                       title="Move to maybeboard"
@@ -435,7 +436,7 @@ export default function DeckCardList({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        onDecrement(card.name, card.set, zone);
+                        onDecrement(card, zone);
                       }}
                       className="w-14 h-14 max-w-full max-h-full flex items-center justify-center rounded-lg bg-black/30 hover:bg-black/50 backdrop-blur-md text-white transition-all font-bold text-3xl border border-white/20 opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto"
                       aria-label="Decrease quantity"
@@ -449,7 +450,7 @@ export default function DeckCardList({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        onIncrement(card.name, card.set, zone);
+                        onIncrement(card, zone);
                       }}
                       className="w-14 h-14 max-w-full max-h-full flex items-center justify-center rounded-lg bg-black/30 hover:bg-black/50 backdrop-blur-md text-white transition-all font-bold text-3xl border border-white/20 opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto"
                       aria-label="Increase quantity"
@@ -528,7 +529,7 @@ export default function DeckCardList({
     <ZoneDroppable filterZone={filterZone} viewLayout="list">
       {filteredCards.map((deckCard) => {
         const { card, quantity, zone } = deckCard;
-        const cardKey = `${card.name}-${card.set}-${zone}`;
+        const cardKey = selectionKey(zone, card);
         const isReserve = zone === 'reserve';
         
         // Determine icon path for dominants, fortresses, and enhancements based on alignment/type
@@ -845,7 +846,7 @@ export default function DeckCardList({
             <div className="flex items-center gap-0.5 flex-shrink-0">
               {/* Decrement Button (always visible) */}
               <button
-                onClick={() => onDecrement(card.name, card.set, zone)}
+                onClick={() => onDecrement(card, zone)}
                 className="w-7 h-7 flex items-center justify-center rounded bg-muted hover:bg-muted/70 text-foreground transition-colors font-semibold text-base"
                 aria-label="Decrease quantity"
                 title="Decrease quantity"
@@ -860,7 +861,7 @@ export default function DeckCardList({
 
               {/* Increment Button (always visible) */}
               <button
-                onClick={() => onIncrement(card.name, card.set, zone)}
+                onClick={() => onIncrement(card, zone)}
                 className="w-7 h-7 flex items-center justify-center rounded bg-muted hover:bg-muted/70 text-foreground transition-colors font-semibold text-base"
                 aria-label="Increase quantity"
                 title="Increase quantity"
@@ -885,6 +886,8 @@ export default function DeckCardList({
                 {card.name}
               </div>
             </div>
+
+            {isFoil(card.imgFile) && <span className="text-xs text-muted-foreground flex-shrink-0">Foil</span>}
 
             {/* Price */}
             {(() => {
@@ -916,7 +919,7 @@ export default function DeckCardList({
               {/* Move Card Button (between main deck and reserve) */}
               {onMoveCard && filterZone !== undefined && filterZone !== 'maybeboard' && (
                 <button
-                  onClick={() => onMoveCard(card.name, card.set, zone, isReserve ? 'main' : 'reserve')}
+                  onClick={() => onMoveCard(card, zone, isReserve ? 'main' : 'reserve')}
                   className="w-8 h-6 flex items-center justify-center rounded bg-muted hover:bg-muted/70 text-foreground transition-colors text-xs font-bold"
                   aria-label={isReserve ? "Move to main deck" : "Move to reserve"}
                   title={isReserve ? "Move to main deck" : "Move to reserve"}
@@ -928,7 +931,7 @@ export default function DeckCardList({
               {/* Move to Maybeboard Button */}
               {onMoveCard && filterZone !== undefined && filterZone !== 'maybeboard' && (
                 <button
-                  onClick={() => onMoveCard(card.name, card.set, zone, 'maybeboard')}
+                  onClick={() => onMoveCard(card, zone, 'maybeboard')}
                   className="w-6 h-6 flex items-center justify-center rounded bg-violet-100 hover:bg-violet-200 dark:bg-violet-900/40 dark:hover:bg-violet-900/60 text-violet-700 dark:text-violet-300 transition-colors"
                   aria-label="Move to maybeboard"
                   title="Move to maybeboard"
@@ -943,7 +946,7 @@ export default function DeckCardList({
               {onMoveCard && filterZone === 'maybeboard' && (
                 <>
                   <button
-                    onClick={() => onMoveCard(card.name, card.set, zone, 'main')}
+                    onClick={() => onMoveCard(card, zone, 'main')}
                     className="w-8 h-6 flex items-center justify-center rounded bg-muted hover:bg-muted/70 text-foreground transition-colors text-xs font-bold"
                     aria-label="Move to main deck"
                     title="Move to main deck"
@@ -951,7 +954,7 @@ export default function DeckCardList({
                     {"<<"}
                   </button>
                   <button
-                    onClick={() => onMoveCard(card.name, card.set, zone, 'reserve')}
+                    onClick={() => onMoveCard(card, zone, 'reserve')}
                     className="w-8 h-6 flex items-center justify-center rounded bg-muted hover:bg-muted/70 text-foreground transition-colors text-xs font-bold"
                     aria-label="Move to reserve"
                     title="Move to reserve"
@@ -963,7 +966,7 @@ export default function DeckCardList({
 
               {/* Remove Button */}
               <button
-                onClick={() => onRemove(card.name, card.set, zone)}
+                onClick={() => onRemove(card, zone)}
                 className="w-6 h-6 flex items-center justify-center rounded bg-red-500 hover:bg-red-600 text-white transition-colors"
                 aria-label="Remove card"
                 title="Remove card from deck"

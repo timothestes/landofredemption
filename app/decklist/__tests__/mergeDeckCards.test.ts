@@ -40,6 +40,16 @@ describe("mergeDeckCardRows", () => {
     ]);
   });
 
+  it("keeps a foil and a regular copy of one card apart", () => {
+    const row = { card_name: "Promised Land [II]", card_set: "II", quantity: 1, zone: "main" as const };
+    const rows = mergeDeckCardRows([
+      { ...row, card_img_file: "PL" },
+      { ...row, card_img_file: "PL#foil" },
+      { ...row, card_img_file: "PL#foil" },
+    ]);
+    expect(rows.map((r) => [r.card_img_file, r.quantity])).toEqual([["PL", 1], ["PL#foil", 2]]);
+  });
+
   it("does not change the rows it was given", () => {
     const input = [
       { card_name: "Delivered", card_set: "PoC", quantity: 1, zone: "main" as const },

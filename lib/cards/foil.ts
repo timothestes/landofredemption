@@ -7,6 +7,9 @@
  * count, trade entries and price in each of them. sanitizeImgFile drops the
  * mark, so a foil shows the regular card's image.
  *
+ * A deck does the same: a foil and a regular copy are two entries that count as
+ * one card for deck limits and legality. The foil entries look foil in games.
+ *
  * Which cards came in foil: `CardData.hasFoil`, from scripts/data/foil-cards.json
  * or the Forge's "Has a foil version" checkbox, frozen when a set is released.
  */
@@ -26,6 +29,13 @@ export function stripFoil(imgFileOrKey: string): string {
 export function foilOf<T extends { name: string; set: string; imgFile: string; dataLine: string }>(card: T): T {
   const imgFile = `${card.imgFile}${FOIL_MARK}`;
   return { ...card, imgFile, dataLine: `${card.name}|${card.set}|${imgFile}` };
+}
+
+/** The list with each card's foil printing, where it has one, right after it. */
+export function withFoils<
+  T extends { name: string; set: string; imgFile: string; dataLine: string; hasFoil?: boolean },
+>(cards: T[]): T[] {
+  return cards.flatMap((card) => (card.hasFoil ? [card, foilOf(card)] : [card]));
 }
 
 /** " · Foil" after a foil's set name, '' for a regular card. */

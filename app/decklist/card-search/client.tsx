@@ -44,6 +44,8 @@ import { useCardPrices } from "./hooks/useCardPrices";
 import { useHoverPreview } from "./hooks/useHoverPreview";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
+import { isFoil } from "@/lib/cards/foil";
+import { isSameCopy } from "./utils/zoneMoves";
 
 const supabase = createClient();
 
@@ -2654,9 +2656,9 @@ export default function CardSearchClient({
           {/* Sort + count bar */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 sm:gap-4 mt-2 sm:mt-4">
             {visibleCards.map((c, cardIndex) => {
-              const quantityInDeck = getCardQuantity(c.name, c.set, 'main');
-              const quantityInReserve = getCardQuantity(c.name, c.set, 'reserve');
-              const quantityInMaybeboard = getCardQuantity(c.name, c.set, 'maybeboard');
+              const quantityInDeck = getCardQuantity(c, 'main');
+              const quantityInReserve = getCardQuantity(c, 'reserve');
+              const quantityInMaybeboard = getCardQuantity(c, 'maybeboard');
               const quantityInCollection = collectionAvailable && showCollection
                 ? collectionQuantities.get(c.dataLine) || 0
                 : 0;
@@ -2678,7 +2680,7 @@ export default function CardSearchClient({
                     // is unaffected (HTML5 drag only fires after press+move).
                     e.dataTransfer.setData(
                       "application/x-redemption-card",
-                      JSON.stringify({ name: c.name, set: c.set }),
+                      JSON.stringify({ name: c.name, set: c.set, imgFile: c.imgFile }),
                     );
                     e.dataTransfer.effectAllowed = "copy";
                     // Intentionally NOT calling setDragImage — every browser
@@ -2773,8 +2775,8 @@ export default function CardSearchClient({
                         key="remove"
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (quantityInDeck > 0) removeCard(c.name, c.set, 'main');
-                          if (quantityInReserve > 0) removeCard(c.name, c.set, 'reserve');
+                          if (quantityInDeck > 0) removeCard(c, 'main');
+                          if (quantityInReserve > 0) removeCard(c, 'reserve');
                           setOpenSearchMenuCard(null);
                         }}
                         className="w-10 h-10 hover:scale-110 bg-card rounded-lg shadow-xl border border-border flex items-center justify-center text-red-600 dark:text-red-400 transition-all"
@@ -2834,10 +2836,10 @@ export default function CardSearchClient({
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              removeCard(c.name, c.set, activeDeckTab === "reserve" ? 'reserve' : activeDeckTab === "maybe" ? 'maybeboard' : 'main');
+                              removeCard(c, activeDeckTab === "reserve" ? 'reserve' : activeDeckTab === "maybe" ? 'maybeboard' : 'main');
                             }}
                             className="flex w-11 h-11 md:w-9 md:h-9 items-center justify-center rounded-lg bg-black/50 md:bg-black/30 md:hover:bg-black/50 backdrop-blur-md text-white transition-all font-bold text-2xl md:text-xl border border-white/20 md:opacity-0 md:group-hover:opacity-100 md:pointer-events-none md:group-hover:pointer-events-auto"
-                            aria-label="Remove card"
+                            aria-label={isFoil(c.imgFile) ? `Remove foil ${c.name}` : "Remove card"}
                             title="Remove card from deck"
                           >
                             −
@@ -2848,7 +2850,7 @@ export default function CardSearchClient({
                               addCard(c, activeDeckTab === "reserve" ? 'reserve' : activeDeckTab === "maybe" ? 'maybeboard' : 'main');
                             }}
                             className="flex w-11 h-11 md:w-9 md:h-9 items-center justify-center rounded-lg bg-black/50 md:bg-black/30 md:hover:bg-black/50 backdrop-blur-md text-white transition-all font-bold text-2xl md:text-xl border border-white/20 md:opacity-0 md:group-hover:opacity-100 md:pointer-events-none md:group-hover:pointer-events-auto"
-                            aria-label="Add card"
+                            aria-label={isFoil(c.imgFile) ? `Add foil ${c.name}` : "Add card"}
                             title="Add card to deck"
                           >
                             +
@@ -2913,7 +2915,7 @@ export default function CardSearchClient({
                     const priceInfo = getPrice(priceKey);
                     return (
                       <p className="h-4 text-xs sm:text-xs text-center text-muted-foreground font-medium">
-                        {priceInfo ? `$${priceInfo.price.toFixed(2)}` : null}
+                        {[isFoil(c.imgFile) && 'Foil', priceInfo && `$${priceInfo.price.toFixed(2)}`].filter(Boolean).join(' · ')}
                       </p>
                     );
                   })()}
@@ -3106,16 +3108,14 @@ export default function CardSearchClient({
             onParagonChange={setDeckParagon}
             onDeckVisibilityChange={setDeckVisibility}
             onSaveDeck={saveDeckToCloud}
-            onAddCard={(cardName, cardSet, zone) => {
+            onAddCard={(ref, zone) => {
               // Find the card in the cards array
-              const card = cards.find(c => c.name === cardName && c.set === cardSet);
+              const card = cards.find(c => isSameCopy(c, ref));
               if (card) {
                 addCard(card, zone);
               }
             }}
-            onRemoveCard={(cardName, cardSet, zone) => {
-              removeCard(cardName, cardSet, zone);
-            }}
+            onRemoveCard={removeCard}
             onMoveCards={moveCards}
             onExport={handleExportDeck}
             onDownload={handleDownloadDeck}
@@ -3215,15 +3215,13 @@ export default function CardSearchClient({
               onParagonChange={setDeckParagon}
               onDeckVisibilityChange={setDeckVisibility}
               onSaveDeck={saveDeckToCloud}
-              onAddCard={(cardName, cardSet, zone) => {
-                const card = cards.find(c => c.name === cardName && c.set === cardSet);
+              onAddCard={(ref, zone) => {
+                const card = cards.find(c => isSameCopy(c, ref));
                 if (card) {
                   addCard(card, zone);
                 }
               }}
-              onRemoveCard={(cardName, cardSet, zone) => {
-                removeCard(cardName, cardSet, zone);
-              }}
+              onRemoveCard={removeCard}
               onMoveCards={moveCards}
               onExport={handleExportDeck}
               onDownload={handleDownloadDeck}

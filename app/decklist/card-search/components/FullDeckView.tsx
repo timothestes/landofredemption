@@ -12,6 +12,7 @@ import { useIsAdmin } from "../../../../hooks/useIsAdmin";
 import { useCardPrices } from "../hooks/useCardPrices";
 import { compareCardsByType, compareTypeGroups } from "@/lib/cards/defaultSort";
 import { groupDeckCardsBySet, sortDeckCardsBySet } from "../utils/setGroups";
+import { foilSuffix } from "@/lib/cards/foil";
 
 function getTagContrastColor(hex: string): string {
   const r = parseInt(hex.slice(1, 3), 16);
@@ -639,7 +640,7 @@ export default function FullDeckView({ deck, onViewCard, isAuthenticated = false
                             <div className="flex flex-wrap gap-2 items-start">
                               {cards.flatMap((deckCard) =>
                                 Array.from({ length: viewMode === 'stacked' ? deckCard.quantity : 1 }, (_, i) => (
-                                  <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-m-${i}`}>
+                                  <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-${deckCard.card.imgFile}-m-${i}`}>
                                     {renderCompactCard(deckCard, i, false, viewMode === 'stacked')}
                                   </React.Fragment>
                                 ))
@@ -669,7 +670,7 @@ export default function FullDeckView({ deck, onViewCard, isAuthenticated = false
                               <div className="flex flex-col gap-2 items-center">
                                 {column.cards.flatMap((deckCard) =>
                                   Array.from({ length: viewMode === 'stacked' ? deckCard.quantity : 1 }, (_, i) => (
-                                    <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-${i}`}>
+                                    <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-${deckCard.card.imgFile}-${i}`}>
                                       {renderCompactCard(deckCard, i, viewMode === 'stacked', viewMode === 'stacked')}
                                     </React.Fragment>
                                   ))
@@ -693,7 +694,7 @@ export default function FullDeckView({ deck, onViewCard, isAuthenticated = false
                           <div className="flex flex-wrap gap-2 items-start">
                             {sortCards(reserveCards).flatMap((deckCard) =>
                               Array.from({ length: viewMode === 'stacked' ? deckCard.quantity : 1 }, (_, i) => (
-                                <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-reserve-m-${i}`}>
+                                <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-${deckCard.card.imgFile}-reserve-m-${i}`}>
                                   {renderCompactCard(deckCard, i, false, viewMode === 'stacked')}
                                 </React.Fragment>
                               ))
@@ -709,7 +710,7 @@ export default function FullDeckView({ deck, onViewCard, isAuthenticated = false
                           <div className="flex flex-col gap-2 items-center">
                             {sortCards(reserveCards).flatMap((deckCard) =>
                               Array.from({ length: viewMode === 'stacked' ? deckCard.quantity : 1 }, (_, i) => (
-                                <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-reserve-${i}`}>
+                                <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-${deckCard.card.imgFile}-reserve-${i}`}>
                                   {renderCompactCard(deckCard, i, viewMode === 'stacked', viewMode === 'stacked')}
                                 </React.Fragment>
                               ))
@@ -737,7 +738,7 @@ export default function FullDeckView({ deck, onViewCard, isAuthenticated = false
                           <div className="flex flex-wrap gap-2 items-start">
                             {sortCards(maybeboardCards).flatMap((deckCard) =>
                               Array.from({ length: viewMode === 'stacked' ? deckCard.quantity : 1 }, (_, i) => (
-                                <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-maybeboard-m-${i}`}>
+                                <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-${deckCard.card.imgFile}-maybeboard-m-${i}`}>
                                   {renderCompactCard(deckCard, i, false, viewMode === 'stacked')}
                                 </React.Fragment>
                               ))
@@ -759,7 +760,7 @@ export default function FullDeckView({ deck, onViewCard, isAuthenticated = false
                           <div className="flex flex-col gap-2 items-center">
                             {sortCards(maybeboardCards).flatMap((deckCard) =>
                               Array.from({ length: viewMode === 'stacked' ? deckCard.quantity : 1 }, (_, i) => (
-                                <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-maybeboard-${i}`}>
+                                <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-${deckCard.card.imgFile}-maybeboard-${i}`}>
                                   {renderCompactCard(deckCard, i, viewMode === 'stacked', viewMode === 'stacked')}
                                 </React.Fragment>
                               ))
@@ -790,7 +791,7 @@ export default function FullDeckView({ deck, onViewCard, isAuthenticated = false
                         
                         <div className={`flex flex-wrap gap-2 items-start ${viewMode === 'stacked' ? 'mt-8' : ''}`}>
                           {cards.map((deckCard, index) => (
-                            <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}`}>
+                            <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-${deckCard.card.imgFile}`}>
                               {renderCompactCard(deckCard, index, false)}
                             </React.Fragment>
                           ))}
@@ -821,7 +822,7 @@ export default function FullDeckView({ deck, onViewCard, isAuthenticated = false
 
                     <div className={`flex flex-wrap gap-2 items-start ${viewMode === 'stacked' ? 'mt-8' : ''}`}>
                       {cards.map((deckCard, index) => (
-                        <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-reserve`}>
+                        <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-${deckCard.card.imgFile}-reserve`}>
                           {renderCompactCard(deckCard, index, false)}
                         </React.Fragment>
                       ))}
@@ -851,7 +852,7 @@ export default function FullDeckView({ deck, onViewCard, isAuthenticated = false
                   <div key={groupName} className="mb-8">
                     <div className={`flex flex-wrap gap-2 items-start ${viewMode === 'stacked' ? 'mt-8' : ''}`}>
                       {cards.map((deckCard, index) => (
-                        <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-maybeboard`}>
+                        <React.Fragment key={`${deckCard.card.name}-${deckCard.card.set}-${deckCard.card.imgFile}-maybeboard`}>
                           {renderCompactCard(deckCard, index, false)}
                         </React.Fragment>
                       ))}
@@ -869,7 +870,7 @@ export default function FullDeckView({ deck, onViewCard, isAuthenticated = false
             <div className="sticky top-12">
               {hoveredCard ? (
                 <div className="transition-opacity duration-150">
-                  <div className="aspect-[2.5/3.5] rounded-lg overflow-hidden shadow-lg bg-muted">
+                  <div className="relative aspect-[2.5/3.5] rounded-lg overflow-hidden shadow-lg bg-muted">
                     <CardThumb
                       card={hoveredCard}
                       alt={hoveredCard.name}
@@ -878,7 +879,7 @@ export default function FullDeckView({ deck, onViewCard, isAuthenticated = false
                   </div>
                   <p className="mt-2 text-sm font-semibold text-foreground">{hoveredCard.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {hoveredCard.set}{hoveredCard.type ? ` · ${hoveredCard.type}` : ''}
+                    {hoveredCard.set}{foilSuffix(hoveredCard.imgFile)}{hoveredCard.type ? ` · ${hoveredCard.type}` : ''}
                     {(() => {
                       const priceKey = `${hoveredCard.name}|${hoveredCard.set}|${hoveredCard.imgFile}`;
                       const priceInfo = getPrice(priceKey);

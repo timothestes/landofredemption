@@ -3,6 +3,8 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { Card } from "./utils";
 import { ALL_CARDS } from "./data/cardIndex";
+import { FoilSheen } from "@/app/shared/components/FoilSheen";
+import { withFoils } from "@/lib/cards/foil";
 import { getPublicImageUrl } from "./hooks/useCardImageUrl";
 import CardImage from "./components/CardImage";
 // Type-only — keeps this module free of any server-action runtime import, so it
@@ -125,7 +127,7 @@ export interface DeckBuilderFeatures {
  * See docs/superpowers/plans/2026-06-26-forge-deckbuilder-unification.md
  */
 export interface DeckBuilderConfig {
-  /** Card pool the builder searches and renders. Public: ALL_CARDS. Forge: [...forgeCards, ...ALL_CARDS]. */
+  /** Card pool the builder searches and renders. Public: ALL_CARDS plus foils. Forge (its decks can't store a foil): [...forgeCards, ...ALL_CARDS]. */
   pool: Card[];
   /** Resolve a card's art to a URL (public) or an opaque composite element (Forge). */
   resolveCardImage: (card: Card) => CardImageResolution;
@@ -156,7 +158,7 @@ export interface DeckBuilderConfig {
 
 /** Public default: the builder behaves exactly as it does today. */
 export const PUBLIC_BUILDER_CONFIG: DeckBuilderConfig = {
-  pool: ALL_CARDS,
+  pool: withFoils(ALL_CARDS),
   resolveCardImage: (card) => ({ kind: "url", url: getPublicImageUrl(card.imgFile) }),
   renderThumb: (card, opts) => {
     // Guard so the next/image path is structurally unreachable for an `element`
@@ -164,14 +166,20 @@ export const PUBLIC_BUILDER_CONFIG: DeckBuilderConfig = {
     const r = PUBLIC_BUILDER_CONFIG.resolveCardImage(card);
     if (r.kind === "element") return r.node;
     return (
-      <CardImage
-        imgFile={card.imgFile}
-        alt={opts.alt}
-        className={opts.className}
-        sizes={opts.sizes}
-        priority={opts.priority}
-        onClick={opts.onClick}
-      />
+      <div className="relative">
+        <CardImage
+          imgFile={card.imgFile}
+          alt={opts.alt}
+          className={opts.className}
+          sizes={opts.sizes}
+          priority={opts.priority}
+          onClick={opts.onClick}
+        />
+        {/* CardImage's box is slightly wider than the card art in it. */}
+        <div className="pointer-events-none absolute inset-x-[1.2%] inset-y-0">
+          <FoilSheen imgFile={card.imgFile} />
+        </div>
+      </div>
     );
   },
   // persistence omitted → useDeckState uses the public `decks`-table default.

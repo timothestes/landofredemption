@@ -69,7 +69,7 @@ import type { BudgetCard } from '@/lib/pricing/budgetPricing';
 import { useExternalDropTarget, useIsExternalDragActive, useNearMissDropTarget, combineRefs, type SearchDragPayload } from '../hooks/useExternalDropTarget';
 import { useLassoSelect } from '../hooks/useLassoSelect';
 import { DeckSelectionContext, selectionKey, type DeckSelection } from './DeckSelectionContext';
-import { countCopies, describeZoneMoves, invertZoneMoves, stackMoves, zoneLabel, type ZoneMove } from '../utils/zoneMoves';
+import { countCopies, describeZoneMoves, invertZoneMoves, findEntry, stackMoves, zoneLabel, type CardRef, type ZoneMove } from '../utils/zoneMoves';
 import BrigadeBar from '@/components/decks/BrigadeBar';
 
 function getTagContrastColor(hex: string): string {
@@ -154,9 +154,9 @@ interface DeckBuilderPanelProps {
   /** Callback to save deck to cloud */
   onSaveDeck?: () => Promise<{ success: boolean; error?: string }>;
   /** Callback to add a card */
-  onAddCard: (cardName: string, cardSet: string, zone: DeckZone) => void;
+  onAddCard: (card: CardRef, zone: DeckZone) => void;
   /** Callback to remove a card */
-  onRemoveCard: (cardName: string, cardSet: string, zone: DeckZone) => void;
+  onRemoveCard: (card: CardRef, zone: DeckZone) => void;
   /** Apply a batch of zone moves in one update (multi-select move/remove and its undo) */
   onMoveCards: (moves: ZoneMove[]) => void;
   /** Callback to export deck (copy to clipboard) */
@@ -870,7 +870,7 @@ export default function DeckBuilderPanel({
   const isNearMiss = useNearMissDropTarget(
     panelRootRef,
     !isExpanded && activeZone
-      ? (payload) => onAddCard(payload.name, payload.set, activeZone)
+      ? (payload) => onAddCard(payload, activeZone)
       : undefined,
   );
 
@@ -938,15 +938,11 @@ export default function DeckBuilderPanel({
   const dragBatchCopies = dragBatch ? countCopies(dragBatch) : 0;
 
   // Handle moving card between zones
-  const handleMoveCard =(cardName: string, cardSet: string, fromZone: DeckZone, toZone: DeckZone) => {
-    const deckCard = deck.cards.find(
-      (dc) => dc.card.name === cardName && dc.card.set === cardSet && dc.zone === fromZone
-    );
-
-    if (deckCard) {
+  const handleMoveCard =(card: CardRef, fromZone: DeckZone, toZone: DeckZone) => {
+    if (findEntry(deck.cards, card, fromZone) >= 0) {
       // Move one copy from current zone to target zone
-      onRemoveCard(cardName, cardSet, fromZone);
-      onAddCard(cardName, cardSet, toZone);
+      onRemoveCard(card, fromZone);
+      onAddCard(card, toZone);
     }
   };
 
@@ -971,7 +967,7 @@ export default function DeckBuilderPanel({
         const rect = panelRootRef.current?.getBoundingClientRect();
         if (rect && lastPointerXRef.current < rect.left) {
           if (dragBatch) runBatch(stackMoves(dragBatch, null));
-          else onRemoveCard(card.name, card.set, fromZone);
+          else onRemoveCard(card, fromZone);
         }
         return;
       }
@@ -987,7 +983,7 @@ export default function DeckBuilderPanel({
       }
       if (!toZone || toZone === fromZone) return; // same-zone drop: silent no-op
       if (dragBatch) runBatch(stackMoves(dragBatch, toZone));
-      else handleMoveCard(card.name, card.set, fromZone, toZone);
+      else handleMoveCard(card, fromZone, toZone);
     },
     // handleMoveCard is a stable closure over deck/onRemoveCard/onAddCard
     // captured each render; we don't memoize it, so this callback re-creates
@@ -2085,7 +2081,7 @@ export default function DeckBuilderPanel({
           id="tab:main"
           zone="main"
           onExternalDrop={(payload) => {
-            onAddCard(payload.name, payload.set, "main");
+            onAddCard(payload, "main");
             switchTab("main");
           }}
           className={(isOver) =>
@@ -2111,7 +2107,7 @@ export default function DeckBuilderPanel({
           id="tab:reserve"
           zone="reserve"
           onExternalDrop={(payload) => {
-            onAddCard(payload.name, payload.set, "reserve");
+            onAddCard(payload, "reserve");
             switchTab("reserve");
           }}
           className={(isOver) =>
@@ -2137,7 +2133,7 @@ export default function DeckBuilderPanel({
           id="tab:maybe"
           zone="maybeboard"
           onExternalDrop={(payload) => {
-            onAddCard(payload.name, payload.set, "maybeboard");
+            onAddCard(payload, "maybeboard");
             switchTab("maybe");
           }}
           className={(isOver) =>
@@ -2856,7 +2852,7 @@ export default function DeckBuilderPanel({
           <Droppable
             id="zone:main"
             zone="main"
-            onExternalDrop={(payload) => onAddCard(payload.name, payload.set, "main")}
+            onExternalDrop={(payload) => onAddCard(payload, "main")}
             className={(isOver) =>
               `space-y-4 rounded transition-colors flex-1 min-h-[240px] ${
                 isDragging ? "md:border-2 md:border-dashed md:border-border/40 md:-m-0.5" : ""
@@ -2898,16 +2894,14 @@ export default function DeckBuilderPanel({
                   </div>
                   <DeckCardList
                     cards={cards}
-                    onIncrement={(name, set, zone) => onAddCard(name, set, zone)}
-                    onDecrement={(name, set, zone) => onRemoveCard(name, set, zone)}
-                    onRemove={(name, set, zone) => {
+                    onIncrement={onAddCard}
+                    onDecrement={onRemoveCard}
+                    onRemove={(card, zone) => {
                       // Remove all copies
-                      const card = deck.cards.find(
-                        (dc) => dc.card.name === name && dc.card.set === set && dc.zone === zone
-                      );
-                      if (card) {
-                        for (let i = 0; i < card.quantity; i++) {
-                          onRemoveCard(name, set, zone);
+                      const entry = deck.cards[findEntry(deck.cards, card, zone)];
+                      if (entry) {
+                        for (let i = 0; i < entry.quantity; i++) {
+                          onRemoveCard(card, zone);
                         }
                       }
                     }}
@@ -2977,7 +2971,7 @@ export default function DeckBuilderPanel({
           <Droppable
             id="zone:reserve"
             zone="reserve"
-            onExternalDrop={(payload) => onAddCard(payload.name, payload.set, "reserve")}
+            onExternalDrop={(payload) => onAddCard(payload, "reserve")}
             className={(isOver) =>
               `space-y-4 rounded transition-colors flex-1 min-h-[240px] ${
                 isDragging ? "md:border-2 md:border-dashed md:border-border/40 md:-m-0.5" : ""
@@ -3019,16 +3013,14 @@ export default function DeckBuilderPanel({
                   </div>
                   <DeckCardList
                     cards={cards}
-                    onIncrement={(name, set, zone) => onAddCard(name, set, zone)}
-                    onDecrement={(name, set, zone) => onRemoveCard(name, set, zone)}
-                    onRemove={(name, set, zone) => {
+                    onIncrement={onAddCard}
+                    onDecrement={onRemoveCard}
+                    onRemove={(card, zone) => {
                       // Remove all copies
-                      const card = deck.cards.find(
-                        (dc) => dc.card.name === name && dc.card.set === set && dc.zone === zone
-                      );
-                      if (card) {
-                        for (let i = 0; i < card.quantity; i++) {
-                          onRemoveCard(name, set, zone);
+                      const entry = deck.cards[findEntry(deck.cards, card, zone)];
+                      if (entry) {
+                        for (let i = 0; i < entry.quantity; i++) {
+                          onRemoveCard(card, zone);
                         }
                       }
                     }}
@@ -3060,7 +3052,7 @@ export default function DeckBuilderPanel({
           <Droppable
             id="zone:maybeboard"
             zone="maybeboard"
-            onExternalDrop={(payload) => onAddCard(payload.name, payload.set, "maybeboard")}
+            onExternalDrop={(payload) => onAddCard(payload, "maybeboard")}
             className={(isOver) =>
               `space-y-4 rounded transition-colors flex-1 min-h-[240px] ${
                 isDragging ? "md:border-2 md:border-dashed md:border-border/40 md:-m-0.5" : ""
@@ -3102,15 +3094,13 @@ export default function DeckBuilderPanel({
                   </div>
                   <DeckCardList
                     cards={cards}
-                    onIncrement={(name, set, zone) => onAddCard(name, set, zone)}
-                    onDecrement={(name, set, zone) => onRemoveCard(name, set, zone)}
-                    onRemove={(name, set, zone) => {
-                      const card = deck.cards.find(
-                        (dc) => dc.card.name === name && dc.card.set === set && dc.zone === zone
-                      );
-                      if (card) {
-                        for (let i = 0; i < card.quantity; i++) {
-                          onRemoveCard(name, set, zone);
+                    onIncrement={onAddCard}
+                    onDecrement={onRemoveCard}
+                    onRemove={(card, zone) => {
+                      const entry = deck.cards[findEntry(deck.cards, card, zone)];
+                      if (entry) {
+                        for (let i = 0; i < entry.quantity; i++) {
+                          onRemoveCard(card, zone);
                         }
                       }
                     }}

@@ -4,7 +4,8 @@ import { Deck, DeckCard, DeckStats, DeckZone, DeckVisibility } from "../types/de
 import { saveDeckAction, loadDeckByIdAction, DeckCardData } from "../../actions";
 import { ALL_CARDS, CARD_BY_FULL_KEY } from "../data/cardIndex";
 import { buildReplacedHalf, type ReplaceAlignment } from "../utils/replaceHalf";
-import { applyZoneMoves, type ZoneMove } from "../utils/zoneMoves";
+import { applyZoneMoves, findEntry, type CardRef, type ZoneMove } from "../utils/zoneMoves";
+import { foilOf, foilSuffix, isFoil } from "@/lib/cards/foil";
 import type { DeckBuilderPersistence } from "../builderConfig";
 import { pickCovers } from "../../pickCovers";
 import { deckHasContent, openDraftTab, writeDraft, writeDraftSnapshot, type DraftTab } from "../utils/deckDrafts";
@@ -20,7 +21,7 @@ const DEFAULT_PERSISTENCE: DeckBuilderPersistence = {
 // Drives the "Unsaved Changes" indicator and skips no-op saves.
 export function snapshotDeck(d: Deck): string {
   const sortedCards = d.cards
-    .map((c) => `${c.card.name}|${c.card.set}|${c.quantity}|${c.zone}`)
+    .map((c) => `${c.card.name}|${c.card.set}${foilSuffix(c.card.imgFile ?? "")}|${c.quantity}|${c.zone}`)
     .sort()
     .join("§");
   return JSON.stringify({
@@ -396,12 +397,7 @@ export function useDeckState(
    */
   const addCard = useCallback((card: Card, zone: DeckZone = 'main') => {
     setDeck((prevDeck) => {
-      const existingCardIndex = prevDeck.cards.findIndex(
-        (dc) =>
-          dc.card.name === card.name &&
-          dc.card.set === card.set &&
-          dc.zone === zone
-      );
+      const existingCardIndex = findEntry(prevDeck.cards, card, zone);
 
       let newCards: DeckCard[];
 
@@ -438,14 +434,9 @@ export function useDeckState(
    * Remove a card from the deck or decrease its quantity
    */
   const removeCard = useCallback(
-    (cardName: string, cardSet: string, zone: DeckZone = 'main') => {
+    (card: CardRef, zone: DeckZone = 'main') => {
       setDeck((prevDeck) => {
-        const existingCardIndex = prevDeck.cards.findIndex(
-          (dc) =>
-            dc.card.name === cardName &&
-            dc.card.set === cardSet &&
-            dc.zone === zone
-        );
+        const existingCardIndex = findEntry(prevDeck.cards, card, zone);
 
         if (existingCardIndex < 0) {
           return prevDeck; // Card not found
@@ -494,8 +485,7 @@ export function useDeckState(
    */
   const updateQuantity = useCallback(
     (
-      cardName: string,
-      cardSet: string,
+      card: CardRef,
       quantity: number,
       zone: DeckZone = 'main'
     ) => {
@@ -505,12 +495,7 @@ export function useDeckState(
       }
 
       setDeck((prevDeck) => {
-        const existingCardIndex = prevDeck.cards.findIndex(
-          (dc) =>
-            dc.card.name === cardName &&
-            dc.card.set === cardSet &&
-            dc.zone === zone
-        );
+        const existingCardIndex = findEntry(prevDeck.cards, card, zone);
 
         if (existingCardIndex < 0) {
           return prevDeck; // Card not found
@@ -655,14 +640,8 @@ export function useDeckState(
    * Get quantity of a specific card in the deck
    */
   const getCardQuantity = useCallback(
-    (cardName: string, cardSet: string, zone: DeckZone = 'main'): number => {
-      const deckCard = deck.cards.find(
-        (dc) =>
-          dc.card.name === cardName &&
-          dc.card.set === cardSet &&
-          dc.zone === zone
-      );
-      return deckCard?.quantity || 0;
+    (card: CardRef, zone: DeckZone = 'main'): number => {
+      return deck.cards[findEntry(deck.cards, card, zone)]?.quantity || 0;
     },
     [deck.cards]
   );
@@ -836,7 +815,7 @@ function dbCardToDeckCard(
 
   if (fullCard) {
     return {
-      card: fullCard,
+      card: isFoil(dbCard.card_img_file ?? "") ? foilOf(fullCard) : fullCard,
       quantity: dbCard.quantity,
       zone: dbCard.zone as DeckZone,
     };

@@ -1,6 +1,7 @@
 import type { DeckCardData } from "../actions";
 import type { Card } from "../card-search/utils";
 import { sanitizeImgFile } from "@/app/shared/utils/cardImageUrl";
+import { foilOf, isFoil } from "@/lib/cards/foil";
 
 /** A deck row joined to its catalog record, ready to render. */
 export interface EnrichedCard extends DeckCardData {
@@ -28,7 +29,8 @@ export function enrichDeckCards(
 ): EnrichedCard[] {
   return cards.map((card) => {
     const key = `${card.card_name}|${card.card_set}|${sanitizeImgFile(card.card_img_file || "")}`;
-    const fullCard = lookup.get(key) || null;
+    const found = lookup.get(key) || null;
+    const fullCard = found && isFoil(card.card_img_file || "") ? foilOf(found) : found;
     return {
       ...card,
       type: fullCard?.type || "",
