@@ -275,3 +275,31 @@ export function tradeListText(username: string | null, items: DisplayTradeItem[]
     .join("\n")
     .trim();
 }
+
+/** Haves only, each with its YTG price and a total, for selling. `priceOf` takes a name|set|imgFile key. */
+export function sellListText(
+  username: string | null,
+  items: DisplayTradeItem[],
+  url: string | null,
+  priceOf: (key: string) => number | null
+): string {
+  const haves = sortTradeItems(items.filter((i) => i.kind === "have"));
+  let total = 0;
+  let unpriced = 0;
+  const lines = haves.map((i) => {
+    const price = priceOf(`${i.cardName}|${i.cardSet}|${i.cardImgFile}`);
+    if (price === null) unpriced += i.quantity;
+    else total += price * i.quantity;
+    const cost = price === null ? "no price" : `$${price.toFixed(2)}${i.quantity > 1 ? " each" : ""}`;
+    return `${i.quantity}x ${i.cardName} (${i.setName}${foilSuffix(i.cardImgFile)}): ${cost}${i.note ? ` — ${i.note}` : ""}`;
+  });
+  return [
+    username ? `${username}'s cards for sale` : "Cards for sale",
+    ...(url ? [url] : []),
+    "Prices are Your Turn Games retail.",
+    "",
+    ...lines,
+    "",
+    `Total: $${total.toFixed(2)}${unpriced > 0 ? ` (${unpriced} without a price)` : ""}`,
+  ].join("\n");
+}

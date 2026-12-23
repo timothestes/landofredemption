@@ -6,9 +6,15 @@ import { categorizeRarity, type Card } from "../decklist/card-search/utils";
 import { GOOD_BRIGADES, EVIL_BRIGADES } from "../decklist/card-search/constants";
 import CardImage from "../decklist/card-search/components/CardImage";
 import { useCardPrices } from "../decklist/card-search/hooks/useCardPrices";
-import { foilOf, stripFoil } from "@/lib/cards/foil";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { foilOf, isFoil, stripFoil } from "@/lib/cards/foil";
 import { useCollectionState, cardFullKey } from "./hooks/useCollectionState";
-import { downloadCollectionTxt } from "./utils/collectionCsv";
+import { downloadCollectionTxt, downloadPricedCsv } from "./utils/collectionCsv";
 import ImportCsvModal from "./components/ImportCsvModal";
 import TradeListPanel from "./components/TradeListPanel";
 import TradeLogPanel from "./components/TradeLogPanel";
@@ -175,7 +181,8 @@ export default function CollectionClient({
     return () => document.removeEventListener("mousedown", onClick);
   }, [showSettingsMenu]);
 
-  const { getPrice } = useCardPrices();
+  const { getPrice, prices } = useCardPrices();
+  const pricesLoaded = Object.keys(prices).length > 0;
 
   const resetFilters = () => {
     setSearch("");
@@ -339,9 +346,9 @@ export default function CollectionClient({
   const ownedEntries = useMemo(() => {
     const entries: { card: Card; quantity: number }[] = [];
     for (const [key, quantity] of quantities) {
-      const card = CARD_BY_FULL_KEY.get(key);
+      const card = CARD_BY_FULL_KEY.get(stripFoil(key));
       if (card) {
-        entries.push({ card, quantity });
+        entries.push({ card: isFoil(key) ? foilOf(card) : card, quantity });
       } else {
         // Card no longer in the catalog — preserve it on export anyway
         const [name, set, imgFile] = key.split("|");
@@ -350,6 +357,9 @@ export default function CollectionClient({
     }
     return entries;
   }, [quantities]);
+
+  const exportWithPrices = () =>
+    downloadPricedCsv(ownedEntries, (card) => getPrice(cardFullKey(card))?.price ?? null);
 
   // Cards from a scan session (?added=) lead the grid; the rest follow unchanged.
   const justCards = useMemo(
@@ -468,13 +478,22 @@ export default function CollectionClient({
           >
             Import
           </button>
-          <button
-            onClick={() => downloadCollectionTxt(ownedEntries)}
-            disabled={ownedEntries.length === 0}
-            className={`px-3 py-1.5 text-sm border border-border rounded-lg hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed ${canScan ? "hidden sm:inline-flex" : ""}`}
-          >
-            Export
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              disabled={ownedEntries.length === 0}
+              className={`px-3 py-1.5 text-sm border border-border rounded-lg hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed ${canScan ? "hidden sm:inline-flex" : ""}`}
+            >
+              Export
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="min-h-11 sm:min-h-0" onSelect={() => downloadCollectionTxt(ownedEntries)}>
+                Card list (.txt)
+              </DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11 sm:min-h-0" disabled={!pricesLoaded} onSelect={exportWithPrices}>
+                With YTG prices (.csv)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {/* Settings: gear hides the destructive Clear behind a menu */}
           <div className="relative" ref={settingsRef}>
             <button
@@ -521,6 +540,16 @@ export default function CollectionClient({
                       className="w-full min-h-11 px-3 text-left text-sm hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Export
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowSettingsMenu(false);
+                        exportWithPrices();
+                      }}
+                      disabled={ownedEntries.length === 0 || !pricesLoaded}
+                      className="w-full min-h-11 px-3 text-left text-sm hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      Export with prices
                     </button>
                   </div>
                 )}
@@ -570,6 +599,7 @@ export default function CollectionClient({
         <TradeListPanel
           tradeList={tradeList}
           quantities={quantities}
+          getPrice={pricesLoaded ? getPrice : null}
           onBrowseCards={() => setView("cards")}
         />
       )}
