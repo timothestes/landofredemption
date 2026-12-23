@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { FOIL_ENTRANCE_SECONDS } from '../components/FoilOverlay';
+import { FOIL_ENTRANCE_SECONDS } from '../components/FoilGlow';
 import { takeNewFoils } from './foilEntranceCore';
 
 /**

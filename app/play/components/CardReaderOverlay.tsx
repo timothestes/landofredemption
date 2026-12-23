@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { GameCard } from '@/app/shared/types/gameCard';
 import { isFoil } from '@/lib/cards/foil';
-import { FoilSheen } from '@/app/shared/components/FoilSheen';
+import { FoilBadge } from '@/app/shared/components/FoilBadge';
 import { CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/cardImageUrl';
 
 interface CardReaderOverlayProps {
@@ -100,7 +100,7 @@ export function CardReaderOverlay({ card, imageUrl, onClose }: CardReaderOverlay
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={imageUrl} alt={card.cardName} style={{ display: 'block', width: '100%', height: '100%' }} />
-          <FoilSheen imgFile={card.cardImgFile} />
+          <FoilBadge imgFile={card.cardImgFile} />
         </div>
       ) : imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element

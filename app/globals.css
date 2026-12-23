@@ -286,21 +286,7 @@ button:focus-visible,
   background: linear-gradient(120deg, transparent 30%, hsl(222 50% 14% / 0.5) 44%, rgb(255 255 255 / 0.6) 50%, hsl(222 50% 14% / 0.5) 56%, transparent 70%);
 }
 
-/* A foil card outside the board: rainbow bands that never move, and a "Foil" badge
-   in the gap on the card's bottom line. Hard light, because screen vanishes on pale
-   art. The bands start past the brigade icon, whose color matters. Board cards draw
-   the same bands in canvas (FoilOverlay.tsx). */
-.foil-sheen {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-  mix-blend-mode: hard-light;
-  background: linear-gradient(121deg,
-    transparent 20%, rgb(255 70 110 / 0.36) 25%, rgb(255 190 60 / 0.36) 30%, rgb(90 240 150 / 0.36) 35%, rgb(70 180 255 / 0.36) 40%, rgb(180 110 255 / 0.36) 45%, transparent 50%,
-    transparent 60%, rgb(255 70 110 / 0.36) 65%, rgb(255 190 60 / 0.36) 70%, rgb(90 240 150 / 0.36) 75%, rgb(70 180 255 / 0.36) 80%, rgb(180 110 255 / 0.36) 85%, transparent 90%);
-}
+/* The "Foil" badge, in the gap on the card's bottom line. */
 .foil-badge {
   position: absolute;
   inset: 0;

@@ -5,7 +5,7 @@
  * getCardImageUrl() that were scattered across the codebase.
  */
 
-import { stripFoil } from "@/lib/cards/foil";
+import { isFoil, stripFoil } from "@/lib/cards/foil";
 import imgVersions from "@/lib/cards/generated/imgVersions.json";
 
 const BLOB_BASE_URL = process.env.NEXT_PUBLIC_BLOB_BASE_URL || '';
@@ -32,9 +32,24 @@ export function sanitizeImgFile(f: string): string {
   return stripFoil(f).replace(/\//g, "_").replace(/\.jpe?g$/i, "");
 }
 
+/** Raise when lib/cards/foilLook.ts changes: foil pictures are cached for a year. */
+const FOIL_LOOK = 1;
+
+function cardArtUrl(imgFile: string): string {
+  const sanitized = sanitizeImgFile(imgFile);
+  if (isFoil(imgFile)) {
+    const v = IMG_VERSIONS[sanitized];
+    return `/api/foil/${encodeURIComponent(sanitized)}.jpg?look=${FOIL_LOOK}${v ? `&v=${v}` : ""}`;
+  }
+  return `${BLOB_BASE_URL}/card-images/${sanitized}.jpg${versionSuffix(sanitized)}`;
+}
+
 /**
  * Build the full Vercel Blob URL for a card image.
  *
+ * - A foil copy (`#foil`) gets its own picture, with the foil look already in it,
+ *   from app/api/foil. That address is site-relative: server code that fetches the
+ *   image, or puts it in a page's metadata, must pass stripFoil(imgFile).
  * - Paths that already start with `/` are returned as-is (local assets).
  * - Empty strings return `''`.
  */
@@ -42,8 +57,7 @@ export function getCardImageUrl(imgFile: string): string {
   if (!imgFile) return '';
   if (imgFile.startsWith('forge:')) return ''; // opaque Forge ref — resolved via the forge resolver, never the public CDN
   if (imgFile.startsWith('/')) return imgFile;
-  const sanitized = sanitizeImgFile(imgFile);
-  return `${BLOB_BASE_URL}/card-images/${sanitized}.jpg${versionSuffix(sanitized)}`;
+  return cardArtUrl(imgFile);
 }
 
 /**
@@ -56,6 +70,5 @@ export function getCardImageUrlOrNull(imgFile: string | null | undefined): strin
   if (imgFile.startsWith('forge:')) return null;
   if (imgFile.startsWith('/')) return imgFile; // local assets & same-origin proxy URLs
   if (!BLOB_BASE_URL) return null;
-  const sanitized = sanitizeImgFile(imgFile);
-  return `${BLOB_BASE_URL}/card-images/${sanitized}.jpg${versionSuffix(sanitized)}`;
+  return cardArtUrl(imgFile);
 }

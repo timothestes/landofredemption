@@ -3,6 +3,7 @@
 // field stays '' except cardType, a deliberate user-approved metadata
 // relaxation (2026-07-04) so server-side lost-soul auto-routing works.
 // Public entries get the same enrichment loadDeckForGame uses.
+import { gameImgFile } from "@/lib/cards/foil";
 import { findCard } from "@/lib/cards/lookup";
 import { getParagonByName } from "@/lib/paragons";
 import { forgeProxyUrl } from "@/app/play/utils/forgeResolver";
@@ -39,7 +40,7 @@ export function buildForgePlayDeck(
       for (let i = 0; i < e.qty; i++) {
         deckData.push({
           cardName: e.name, cardSet: e.set,
-          cardImgFile: enriched?.imgFile || "",
+          cardImgFile: gameImgFile(enriched?.imgFile || "", enriched),
           cardType: enriched?.type || "", brigade: enriched?.brigade || "",
           strength: enriched?.strength || "", toughness: enriched?.toughness || "",
           alignment: enriched?.alignment || "", identifier: enriched?.identifier || "",
@@ -83,7 +84,7 @@ export function buildForgeGoldfishCards(
       cards.push({
         card_name: e.name,
         card_set: e.set,
-        card_img_file: enriched?.imgFile || "",
+        card_img_file: gameImgFile(enriched?.imgFile || "", enriched),
         card_type: enriched?.type || "",
         card_brigade: enriched?.brigade || "",
         card_strength: enriched?.strength || "",

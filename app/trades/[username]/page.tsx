@@ -5,6 +5,7 @@ import { loadPublicTradeListAction, loadVisitorMatchDataAction } from "../action
 import { splitTradeItems, totalCopies } from "../lib/tradeList";
 import { withCardInfo } from "../lib/cardInfo";
 import { getCardImageUrlOrNull } from "../../shared/utils/cardImageUrl";
+import { stripFoil } from "@/lib/cards/foil";
 import TradeListView from "./client";
 
 interface PageProps {
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const description = `${totalCopies(priorityWants) + totalCopies(wants)} wanted · ${totalCopies(haves)} for trade`;
   // Link-preview card: the top priority Want, else the first Want, else the first Have.
   const lead = priorityWants[0] ?? wants[0] ?? haves[0];
-  const image = getCardImageUrlOrNull(lead?.cardImgFile) ?? undefined;
+  const image = getCardImageUrlOrNull(lead && stripFoil(lead.cardImgFile)) ?? undefined;
   const title = `${result.username}'s Redemption trade list`;
 
   return {

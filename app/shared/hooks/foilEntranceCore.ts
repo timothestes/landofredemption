@@ -5,7 +5,7 @@ import { isFoil } from '@/lib/cards/foil';
  * are added to `seen`. A foil placed face down counts once it is turned up.
  */
 export function takeNewFoils(
-  territoryCards: ReadonlyArray<{ id: bigint; cardImgFile: string; isFlipped: boolean }>,
+  territoryCards: ReadonlyArray<{ id: bigint | string; cardImgFile: string; isFlipped: boolean }>,
   seen: Set<string>,
 ): string[] {
   const fresh = territoryCards

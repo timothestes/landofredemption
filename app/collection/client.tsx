@@ -14,7 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FoilSheen } from "@/app/shared/components/FoilSheen";
+import { FoilBadge } from "@/app/shared/components/FoilBadge";
 import { foilOf, foilSuffix, isFoil, stripFoil, withFoils } from "@/lib/cards/foil";
 import { useCollectionState, cardFullKey } from "./hooks/useCollectionState";
 import { downloadCollectionTxt, downloadPricedCsv } from "./utils/collectionCsv";
@@ -1076,11 +1076,11 @@ function TradeBadges({ want, have }: { want: boolean; have: boolean }) {
   );
 }
 
-/** FoilSheen over a CardImage, whose box is slightly wider than the card art in it. */
+/** FoilBadge over a CardImage, whose box is slightly wider than the card art in it. */
 function CardSheen({ imgFile }: { imgFile: string }) {
   return (
     <div className="pointer-events-none absolute inset-x-[1.2%] inset-y-0">
-      <FoilSheen imgFile={imgFile} />
+      <FoilBadge imgFile={imgFile} />
     </div>
   );
 }
