@@ -36,10 +36,12 @@ export function useCollectionState({ enabled = true }: { enabled?: boolean } = {
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const latestQtyRef = useRef<Map<string, { card: Card; quantity: number }>>(new Map());
 
-  const reload = useCallback(async () => {
+  /** `isStale` drops a load that finishes after a newer one has been shown. */
+  const load = useCallback(async (isStale: () => boolean) => {
     setIsLoading(true);
     try {
       const result = await loadCollectionAction();
+      if (isStale()) return;
       if (result.success) {
         const map = new Map<string, number>();
         for (const row of result.cards) {
@@ -54,11 +56,12 @@ export function useCollectionState({ enabled = true }: { enabled?: boolean } = {
     } catch {
       // Aborted (e.g. by a concurrent client navigation) or network error.
       // The watchdog effect below will retry while still enabled.
-      setSyncError("Failed to load collection");
+      if (!isStale()) setSyncError("Failed to load collection");
     } finally {
       setIsLoading(false);
     }
   }, []);
+  const reload = useCallback(() => load(() => false), [load]);
 
   // Load on enable, then keep retrying until the collection is actually
   // available. In the deck builder, the first load races with the deck's
@@ -72,7 +75,7 @@ export function useCollectionState({ enabled = true }: { enabled?: boolean } = {
     const run = () => {
       if (cancelled) return;
       attempts++;
-      reload();
+      load(() => cancelled);
     };
     run();
     const interval = setInterval(() => {
@@ -86,7 +89,7 @@ export function useCollectionState({ enabled = true }: { enabled?: boolean } = {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [enabled, isAvailable, reload]);
+  }, [enabled, isAvailable, load]);
 
   useEffect(() => {
     const timers = timersRef.current;
@@ -115,6 +118,9 @@ export function useCollectionState({ enabled = true }: { enabled?: boolean } = {
 
   const setQuantity = useCallback(
     (card: Card, quantity: number) => {
+      // Until the real counts are in, any count would be worked out from zero
+      // and saved over the true one.
+      if (!isAvailable) return;
       const clamped = Math.max(0, Math.min(9999, Math.floor(quantity) || 0));
       const key = cardFullKey(card);
 
@@ -136,7 +142,7 @@ export function useCollectionState({ enabled = true }: { enabled?: boolean } = {
         }, PERSIST_DEBOUNCE_MS)
       );
     },
-    [persistCard]
+    [isAvailable, persistCard]
   );
 
   const adjustQuantity = useCallback(

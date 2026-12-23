@@ -111,6 +111,7 @@ export default function CollectionClient({
   const {
     quantities,
     isLoading,
+    isAvailable,
     isSaving,
     syncError,
     setQuantity,
@@ -879,7 +880,7 @@ export default function CollectionClient({
                   )}
                 </div>
               </div>
-              <QuantityControl card={card} quantity={qty} onSet={setQuantity} onAdjust={adjustQuantity} />
+              <QuantityControl card={card} quantity={qty} onSet={setQuantity} onAdjust={adjustQuantity} disabled={!isAvailable} />
             </div>
             </React.Fragment>
           );
@@ -922,7 +923,7 @@ export default function CollectionClient({
                   })()}
                 </p>
               </div>
-              <ModalStepper card={modalCard} quantity={copiesOf(quantities, modalCard)} onAdjust={adjustQuantity} />
+              <ModalStepper card={modalCard} quantity={copiesOf(quantities, modalCard)} onAdjust={adjustQuantity} disabled={!isAvailable} />
             </div>
             <TradeButtons card={modalCard} tradeList={tradeList} />
           </div>
@@ -1084,19 +1085,23 @@ function QuantityControl({
   quantity,
   onSet,
   onAdjust,
+  disabled,
 }: {
   card: Card;
   quantity: number;
   onSet: (card: Card, quantity: number) => void;
   onAdjust: (card: Card, delta: number) => void;
+  /** The real counts haven't loaded. */
+  disabled: boolean;
 }) {
   const label = isFoil(card.imgFile) ? `foil ${card.name}` : card.name;
   if (quantity === 0) {
     return (
       <button
         onClick={() => onSet(card, 1)}
+        disabled={disabled}
         aria-label={`Add ${label}`}
-        className="w-full py-1.5 text-sm text-muted-foreground rounded-md border border-transparent hover:border-border hover:bg-muted hover:text-foreground transition-colors"
+        className="w-full py-1.5 text-sm text-muted-foreground rounded-md border border-transparent hover:border-border hover:bg-muted hover:text-foreground transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
       >
         + Add
       </button>
@@ -1134,10 +1139,13 @@ function ModalStepper({
   card,
   quantity,
   onAdjust,
+  disabled,
 }: {
   card: Card;
   quantity: number;
   onAdjust: (card: Card, delta: number) => void;
+  /** The real counts haven't loaded. */
+  disabled: boolean;
 }) {
   const label = isFoil(card.imgFile) ? `foil ${card.name}` : card.name;
   return (
@@ -1145,7 +1153,8 @@ function ModalStepper({
       <button
         onClick={() => onAdjust(card, -1)}
         aria-label={`Remove one ${label}`}
-        className="w-9 h-9 text-base border border-border rounded-md hover:bg-muted"
+        disabled={disabled}
+        className="w-9 h-9 text-base border border-border rounded-md hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
       >
         −
       </button>
@@ -1153,7 +1162,8 @@ function ModalStepper({
       <button
         onClick={() => onAdjust(card, 1)}
         aria-label={`Add one ${label}`}
-        className="w-9 h-9 text-base border border-border rounded-md hover:bg-muted"
+        disabled={disabled}
+        className="w-9 h-9 text-base border border-border rounded-md hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
       >
         +
       </button>
@@ -1178,7 +1188,8 @@ function TradeButtons({
             key={kind}
             onClick={() => tradeList.toggleCard(kind, card)}
             aria-pressed={listed}
-            className={`min-h-11 rounded-lg border text-sm font-medium transition-colors ${
+            disabled={!tradeList.isAvailable}
+            className={`min-h-11 rounded-lg border text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
               listed
                 ? "bg-foreground text-background border-foreground"
                 : "bg-background border-border hover:bg-muted"
