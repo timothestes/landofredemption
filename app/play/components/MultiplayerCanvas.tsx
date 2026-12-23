@@ -17,7 +17,7 @@ import {
   type ZoneRect,
 } from '../layout/multiplayerLayout';
 import { toScreenPos, toDbPos, cardCenter, adjustAnchorForRotationChange } from '../utils/coordinateTransforms';
-import { placeBattleCard } from '../utils/battleCardPlacement';
+import { battleFacing, placeBattleCard } from '../utils/battleCardPlacement';
 import { arrangeTerritory } from '@/app/shared/layout/territoryArrange';
 import { OrganizeTerritoryButton } from '@/app/shared/components/OrganizeTerritoryButton';
 import { useBlockOpponentOrganizeSetting } from '@/app/shared/hooks/useBlockOpponentOrganizeSetting';
@@ -3120,6 +3120,26 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
     [mpLayout, myZones, opponentZones, myHandRect, opponentHandRect, normalizedFormat, battleActive],
   );
 
+  // Which zone a dragged card is over: the one under the middle of the card.
+  // In a lesson, when the gate has no use for that one, the zone under the
+  // pointer counts instead. On a phone the opponent's Territory is a thin strip
+  // during a battle, and a card held near its edge has its middle outside it.
+  const dropZoneAt = useCallback(
+    (cardId: string, center: { x: number; y: number }, stage: Konva.Stage | null) => {
+      const hit = findZoneAtPosition(center.x, center.y);
+      const gate = lessonGateRef.current;
+      if (!gate) return hit;
+      const allowed = (h: typeof hit) =>
+        !!h && gateAllowsMove(gate, cardId, h.zone, lessonSeatOfOwner(h.owner));
+      const pos = allowed(hit) ? null : stage?.getPointerPosition();
+      if (!pos) return hit;
+      const v = screenToVirtual(pos.x, pos.y, scale, offsetX, offsetY);
+      const underPointer = findZoneAtPosition(v.x, v.y);
+      return allowed(underPointer) ? underPointer : hit;
+    },
+    [findZoneAtPosition, lessonSeatOfOwner, scale, offsetX, offsetY],
+  );
+
   // Dragging the Soul Deck's top card: capture the top soul's ID at
   // drag-start, hit-test the drop point at drag-end, move the top soul into
   // the shared LoB if dropped there. The dragged group always snaps back to
@@ -4227,7 +4247,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
       // the bottom-right corner, so compute center accordingly.
       const rot = (node as Konva.Group).rotation?.() ?? 0;
       const center = cardCenter(x, y, dragW, dragH, rot);
-      const hit = findZoneAtPosition(center.x, center.y);
+      const hit = dropZoneAt(draggedCardIdRef.current ?? '', center, node.getStage());
       const zoneKey = hit ? `${hit.owner}:${hit.zone}` : null;
 
       // Only trigger re-render when hovered zone changes
@@ -4252,7 +4272,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
         dragGhostLayerRef.current?.batchDraw();
       }
     },
-    [findZoneAtPosition, cardWidth, cardHeight],
+    [dropZoneAt, cardWidth, cardHeight],
   );
 
   const handleCardDragEnd = useCallback(
@@ -4457,7 +4477,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
       // Use the actual dragged card dimensions, not the territory default.
       const dropRot = (node as Konva.Group).rotation?.() ?? 0;
       const center = cardCenter(dropX, dropY, dragW, dragH, dropRot);
-      const hit = findZoneAtPosition(center.x, center.y);
+      const hit = dropZoneAt(card.instanceId, center, node.getStage());
 
       const isMultiSelectDrag = selectedIds.has(card.instanceId) && selectedIds.size > 1;
       // A lesson moves only the warrior: its gate names him and not the weapon
@@ -5097,7 +5117,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
       // (same class as the LOB pile-drop guard further down). New plays are
       // not meaningful mid-resolution — snap everything back instead. The
       // closed-band proxy path is untouched (battleState '' → enter_battle).
-      if (targetZone === 'battle' && !battleNeedsEnter && gameState.game?.battleState !== 'active') {
+      // The server also refuses to open a battle with someone else's card, so
+      // that one snaps back too, with the reason. (In a solo game both seats
+      // are this player's.)
+      const opensWithTheirCard =
+        battleNeedsEnter && !isSolo && sourceInstance?.ownerId !== gameState.myPlayer?.id;
+      if (opensWithTheirCard) showGameToast('Send one of your own cards into battle first');
+      if (
+        opensWithTheirCard ||
+        (targetZone === 'battle' && !battleNeedsEnter && gameState.game?.battleState !== 'active')
+      ) {
         if (followerOffsets && originalPos) {
           for (const [id, offset] of followerOffsets) {
             const fNode = cardNodeRefs.current.get(id);
@@ -5400,7 +5429,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
       }
     },
     [
-      findZoneAtPosition,
+      dropZoneAt,
       findAnyCardById,
       checkReserveProtection,
       moveCard,
@@ -8725,7 +8754,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
 
           {/* ================================================================
               Cards in the Field of Battle band — one clip Group over the full
-              band with two owner groups inside: my cards (rot 0, 'my' mirror)
+              band: my cards (rot 0, 'my' mirror)
               and opponent-owned cards (rot 180, 'opponent' mirror, bottom-right
               anchor) — the same conventions as the territory groups. Mirroring
               is by CARD owner, so each player's cards render on their own half
@@ -8788,16 +8817,21 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
               cards: CardInstance[],
               render: (card: CardInstance, overridePos?: { x: number; y: number; rotation: 0 | 180 }) => React.ReactNode,
               derivedPositions: Map<string, { x: number; y: number; rotation: 0 | 180 }>,
+              only: (host: CardInstance) => boolean = () => true,
             ) => {
               const sorted = [...cards].sort((a, b) => Number(a.zoneIndex) - Number(b.zoneIndex));
               const { hosts: unequipped, attached } = groupAttached(sorted, ROW_LINK);
-              return unequipped.flatMap((card) => {
+              return unequipped.filter(only).flatMap((card) => {
                 const fan = attached.get(String(card.id));
                 return fan
                   ? fanPaintOrder(fan).map((c) => render(c, c === card ? undefined : derivedPositions.get(String(c.id))))
                   : [render(card)];
               });
             };
+            // The opponent's character fighting on my side is drawn first, so
+            // the Enhancements I play on it lie on top of it.
+            const isBorrowed = (c: CardInstance) =>
+              battleFacing(c, 'opponent', rawMain.cardWidth / (band.width || 1)) === 'my';
             return (
               <Group
                 key="battle-band-cards"
@@ -8806,12 +8840,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
                 clipWidth={band.width}
                 clipHeight={band.height}
               >
-                <Group key="battle-my">
-                  {buildBattleNodes(myBattle, renderBattleCard('my'), myBattleDerivedWeaponPositions)}
-                </Group>
-                <Group key="battle-opp">
-                  {buildBattleNodes(oppBattle, renderBattleCard('opponent'), opponentBattleDerivedWeaponPositions)}
-                </Group>
+                {/* One list, so a card that changes sides is only reordered. */}
+                {[
+                  ...buildBattleNodes(oppBattle, renderBattleCard('opponent'), opponentBattleDerivedWeaponPositions, isBorrowed),
+                  ...buildBattleNodes(myBattle, renderBattleCard('my'), myBattleDerivedWeaponPositions),
+                  ...buildBattleNodes(oppBattle, renderBattleCard('opponent'), opponentBattleDerivedWeaponPositions, (c) => !isBorrowed(c)),
+                ]}
               </Group>
             );
           })()}
