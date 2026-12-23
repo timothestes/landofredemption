@@ -1,6 +1,6 @@
 # Learn to Play: the course roadmap
 
-The plan for every lesson after the first two, agreed with Tim (site owner) on 2026-11-28. Use it to pick and scope the next lesson. The outline is live on `/learn`: `COURSE` in `app/learn/lessons/registry.ts` lists all 13 places, and only the written ones can be played. A lesson's own handoff or design spec overrides this page once it exists.
+The plan for every lesson after the first two, agreed with Tim (site owner) on 2026-11-28. Use it to pick and scope the next lesson. The outline is live on `/learn`: `COURSE` in `app/learn/lessons/registry.ts` lists all 14 places, and only the written ones can be played. A lesson's own handoff or design spec overrides this page once it exists.
 
 ## The shape
 
@@ -8,7 +8,7 @@ The plan for every lesson after the first two, agreed with Tim (site owner) on 2
 |---|---|---|
 | Beginner | 1 to 5 | Whole games, heavily scripted: every learner step allows exactly one move. Four Lost Souls, finished with Son of God (Tim, 2026-11-27: "for consistency sake ... should be to 4 again and we should use son of god to finish"). Lesson 6, the first Intermediate lesson, still plays to four; from lesson 7 it is five (next row). |
 | Intermediate | 6 to 8 | Whole games with the guardrails loosening (Tim, 2026-11-27: "As more lessons are done, we'll turn off the guardrails more and more"). The learner chooses between moves; BaboonyTim reacts. From lesson 7 a game goes to five Lost Souls and finishes with Son of God, then New Jerusalem (Tim, 2026-12-08: "I don't need previous lessons to go to 5, I just meant this one and the ones following it"). |
-| Advanced | 9 to 13 | Short drills, not whole games (Tim, 2026-11-28). One battle or one situation, a few minutes each. |
+| Advanced | 9 to 14 | Short drills, not whole games (Tim, 2026-11-28). One battle or one situation, a few minutes each. |
 
 **Removal that isn't discard** (bounce, topdeck, underdeck, capture, convert, banish) has no lesson of its own. Tim, 2026-11-28: "I think I'll introduce Removal that isn't discard throughout other lessons." The "Removal" line under each lesson below says where each kind first appears.
 
@@ -26,13 +26,14 @@ The plan for every lesson after the first two, agreed with Tim (site owner) on 2
 | 6 | Protect | Intermediate | Built (`protect/`) |
 | 7 | Fortresses, Artifacts and the Reserve | Intermediate | Built (`fortresses/`) |
 | 8 | Picking your fight | Intermediate | Built (`pickingYourFight/`) |
-| 9 | Mass banding | Advanced drill | Planned |
-| 10 | Star abilities | Advanced drill | Planned |
-| 11 | Toss | Advanced drill | Planned |
-| 12 | Sites | Advanced drill | Planned |
-| 13 | Building a deck | Advanced | Planned; not a table lesson |
+| 9 | First strike and paralyze | Advanced drill | Built (`firstStrike/`) |
+| 10 | Mass banding | Advanced drill | Planned |
+| 11 | Star abilities | Advanced drill | Planned |
+| 12 | Toss | Advanced drill | Planned |
+| 13 | Sites | Advanced drill | Planned |
+| 14 | Building a deck | Advanced | Planned; not a table lesson |
 
-Every lesson from 3 to 12 now has its cards in the set. The last gaps (ability Lost Souls, star, mass banding, toss, Sites, protect from a kind of card, withdraw on a blocker) were filled by a fifth batch of 13 cards on 2026-11-28 (`scripts/learn/beginnings/cards.json`, commit 721cc19e, seeded into the Forge). None of the batch-five cards is in `cardNames.ts` yet, so `make pull-beginnings` does not fetch them until a lesson names them.
+Every lesson from 3 to 13 now has its cards in the set. The last gaps (ability Lost Souls, star, mass banding, toss, Sites, protect from a kind of card, withdraw on a blocker) were filled by a fifth batch of 13 cards on 2026-11-28 (`scripts/learn/beginnings/cards.json`, commit 721cc19e, seeded into the Forge). None of the batch-five cards is in `cardNames.ts` yet, so `make pull-beginnings` does not fetch them until a lesson names them.
 
 ## The lessons
 
@@ -89,25 +90,31 @@ Cards, as built:
 - Learner: Boaz (new: gold and purple, 6 / 6, no ability), Jephthah, Ehud (choose an Evil Character to block), Barak (may band to opponent's Hero); Strength, Royal Parade, Hands Held Up (white, played on the borrowed Caleb); Pharaoh's Butler with Egyptian Spears (withdraw) and No Straw! (topdeck); Son of God and New Jerusalem.
 - Opponent: Philistine Charioteers with No Blacksmiths in Israel; Philistine Governors, Egyptian Guards (withdraw all gold Heroes in battle), Goliath; Caleb, Aaron, Moses and plain White Heroes.
 Removal: **withdraw** and **topdeck**.
-Not in this lesson: first strike and paralyze (Shamgar's Oxgoad, Elhanan), a drill of their own, not yet placed in the course; King Achish, for lesson 9; "Good cards don't harm your Heroes" on the table.
+Not in this lesson: first strike and paralyze (Shamgar's Oxgoad, Elhanan), a drill of their own, lesson 9; King Achish, for lesson 10; "Good cards don't harm your Heroes" on the table.
 
-### 9. Mass banding (Advanced drill)
+### 9. First strike and paralyze (Advanced drill)
+Teaches: paralyzing a character to keep it out of battle, and first strike when both sides would fall.
+Built 2026-12-23 to its own design (`2026-12-23-learn-lesson-9-design.md`, approved by Tim). The first lesson that begins mid-game, two souls each. Three turns, ends 4 to 2. Choices: whom Elhanan paralyzes (Pharaoh's Horsemen are a trap the table takes back), and which enhancement saves Gideon.
+Cards, as built: Elhanan, Gideon, Shamgar's Oxgoad (first strike), Samson's Strength; Goliath, Pharaoh's Horsemen, Christian Martyr.
+Not in this lesson: first strike on both sides or on an Evil Character, healing, a paralyze with a time limit.
+
+### 10. Mass banding (Advanced drill)
 One battle: a band of three or more against a single blocker, then the answers.
 Cards: As One Man (gold GE: Hero may band to up to 3 Judges), Muster at Aphek (black EE: Philistine may band to up to 3 Philistines); Gideon, Gideon's 300. Answers already in the set: The Twelve-Fingered Giant (negate band abilities), King Achish (withdraw all but one Hero).
 
-### 10. Star abilities (Advanced drill)
+### 11. Star abilities (Advanced drill)
 What a STAR ability is and when it can be used. REG 11.1 p.122-123: a star card drawn by game rule (the opening hand, or the draw 3 at the start of a turn) may be revealed to use its star ability, after Lost Souls are replaced and before Lost Soul abilities from that draw. Read the full entry before scripting.
 Cards: Jair (gold Hero, STAR: Draw 1), The Spoilers (black EE, STAR: discard the top card of opponent's deck). Both carry `icons: ["Star"]`; the Forge renderer draws no star symbol, so the "STAR:" prefix is the visible cue.
 
-### 11. Toss (Advanced drill)
+### 12. Toss (Advanced drill)
 What tossing an enhancement does to a battle (REG 11.1 p.85; "next Enhancement" toss effects are ongoing). Read the entry before scripting.
 Cards: Turned Against Themselves (gold GE: toss the next evil Enhancement played this battle).
 
-### 12. Sites (Advanced drill)
+### 13. Sites (Advanced drill)
 Lost Souls kept in a Site, and how a Hero gets access to rescue them (REG 11.1 glossary p.121-122, Site Access p.81, Preparation Phase p.117).
-Cards: Gaza (gold Site), Ziklag (purple Site), Jonathan's Armorbearer (purple Hero with access to all Sites).
+Cards: Gaza (gold Site), Ziklag (purple Site), Jonathan's Armorbearer (purple Hero with access to all Sites; archived in the Forge as of 2026-12-23, so check it first).
 
-### 13. Building a deck (Advanced)
+### 14. Building a deck (Advanced)
 Putting together a first deck to play other people. Not a table game: it hands off to the deck builder (`/decklist/card-search`) and the Deck Building Rules (`DOCS.deckBuildingRules` in `lib/resources.ts`). Beginnings cards are not in the card catalog, so this lesson has to use real cards or starter decks. Shape still open.
 
 ## Concepts to be sure to cover
@@ -118,11 +125,11 @@ Asked for by Tim on 2026-12-04. Check this list when scoping a lesson.
 |---|---|
 | Hand advantage | Lesson 7, turn 1. Card: Help for David. |
 | Banish | Not placed in a lesson yet. Removal that isn't discard, so it goes inside another lesson. The set has no card that banishes (checked 2026-12-04). |
-| Toss | Lesson 11. Card: Turned Against Themselves. |
+| Toss | Lesson 12. Card: Turned Against Themselves. |
 
 ## Cards the set still lacks after batch five
 
-From the survey on 2026-11-28, not yet asked for: Curses and Covenants, heal, a card that looks at or discards from the opponent's hand. None is needed by lessons 3 to 13 as planned. Territory-class Enhancements were already there (Dedication of Samuel, Make Bricks, Bringing Fear).
+From the survey on 2026-11-28, not yet asked for: Curses and Covenants, heal, a card that looks at or discards from the opponent's hand. None is needed by lessons 3 to 14 as planned. Territory-class Enhancements were already there (Dedication of Samuel, Make Bricks, Bringing Fear).
 
 To check with Tim:
 - ~~Sling, David's Staff and Five Smooth Stones carry the Warrior class where a Weapon might be meant.~~ Answered by Tim, 2026-12-09: Five Smooth Stones is a weapon and stays on a warrior. On an enhancement, class "Warrior" in the Forge row means weapon. Lesson 7 does this since PR #832. Lesson 6 still discards Five Smooth Stones and Sling after its last battle (the lesson ends there); not changed.
@@ -132,4 +139,4 @@ To check with Tim:
 ## What the table needs before the later levels
 
 - **Intermediate (6 to 8):** a step that accepts any of several moves and branches on the choice. Built for lesson 6: `branch` steps whose routes rejoin the script, `rewind` steps for a trap, `allOf` / `not` / `battleWinning` expectations, and `learnerRunsPhases` (see `app/learn/lessons/types.ts`).
-- **Advanced drills (9 to 12):** starting a lesson from a board already set up mid-game, instead of a shuffle and a deal.
+- **Advanced drills (9 to 13):** starting a lesson from a board already set up mid-game. Built for lesson 9: `Lesson.start` names the dealt cards that begin in a territory or a Land of Redemption, and the phase. Still to add when a drill needs it: cards starting in a discard pile, a Site or with a note.

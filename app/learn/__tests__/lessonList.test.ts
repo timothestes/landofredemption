@@ -36,7 +36,7 @@ describe('the lesson list', () => {
   // The outline the site owner set on 2026-11-28 (roadmap in
   // docs/superpowers/specs/2026-11-28-learn-roadmap.md).
   it('lists the whole course: every place written or planned, beginner first, Building a deck last', () => {
-    expect(COURSE).toHaveLength(13);
+    expect(COURSE).toHaveLength(14);
     const numbers = [...LESSON_LIST.map((l) => l.number), ...PLANNED_LIST.map((l) => l.number)].sort((a, b) => a - b);
     expect(numbers).toEqual(COURSE.map((_, i) => i + 1));
     const order = { beginner: 0, intermediate: 1, advanced: 2 };

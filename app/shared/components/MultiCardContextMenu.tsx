@@ -269,6 +269,15 @@ export function MultiCardContextMenu({ selectedIds, x, y, actions, onClose, onCl
           >
             Mark All &ldquo;Negated&rdquo;
           </button>
+          <button
+            style={itemStyle}
+            onClick={() => doAction(() => {
+              for (const id of selectedIds) actions.setNote(id, 'Paralyzed');
+            })}
+            {...hoverHandlers}
+          >
+            Mark All &ldquo;Paralyzed&rdquo;
+          </button>
           {/* Captures ids at click time — the popover outlives the menu and any
               selection clearing (same pattern as Exchange with Deck). */}
           <button

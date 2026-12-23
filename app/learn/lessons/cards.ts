@@ -235,6 +235,11 @@ export const NO_STRAW = card(N.NO_STRAW);
 // The opponent's: the trap among the blockers to choose from.
 export const EGYPTIAN_GUARDS = card(N.EGYPTIAN_GUARDS);
 
+// --- Added for the ninth lesson: first strike and paralyze --------------------
+
+// A gold weapon: "Hero has first strike."
+export const SHAMGARS_OXGOAD = card(N.SHAMGARS_OXGOAD);
+
 /** Every teaching card in the generated file, whichever lessons use it, once each. One image per entry. */
 export const ALL_LESSON_CARDS: LessonCard[] = [...BY_KEY.values()];
 

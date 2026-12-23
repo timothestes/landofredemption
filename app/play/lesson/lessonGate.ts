@@ -72,11 +72,11 @@ export interface LessonGate {
    *  passed straight through; an unknown name simply enables nothing. */
   controls: readonly string[];
   /** Cards whose menu (right-click, or press and hold on touch) may be
-   *  opened, and the items that work in it ('bottom-of-deck', 'top-of-deck', 'negated',
+   *  opened, and the items that work in it ('bottom-of-deck', 'top-of-deck', 'negated', 'paralyzed',
    *  'ability', 'rescue', 'flip'); every other item is shown dimmed and does nothing. A menu on
    *  any other card is closed again. An item's effect still has to pass the
    *  gate: a 'bottom-of-deck' item comes with a move to the deck in `moves`, a
-   *  'negated' one with its note in `notes`, and an 'ability' one with the
+   *  'negated' or 'paralyzed' one with its note in `notes`, and an 'ability' one with the
    *  moves the ability makes. A 'rescue' one needs no move: the step's own
    *  move to the Land of Redemption is what tells the stray-card repair the
    *  soul belongs there. A 'flip' one needs nothing else: its `flipCard` call

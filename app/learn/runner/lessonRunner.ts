@@ -52,6 +52,7 @@ import type {
   Phase,
   SayStep,
   Seat,
+  StartingBoard,
   Step,
   TableCard,
   TableRequest,
@@ -264,7 +265,7 @@ export interface LessonGate {
   controls: LessonControl[];
   /** Cards whose menu may be opened, and the items that work there. */
   menus: Array<{ cardId: string; items: LessonMenuItem[] }>;
-  /** Notes the learner may write on a card (the menu's "Negated"). */
+  /** Notes the learner may write on a card (the menu's "Negated" and "Paralyzed"). */
   notes: Array<{ cardId: string; text: string }>;
   /** The souls the soul chooser may give up. Absent: any. */
   souls?: string[];
@@ -1053,6 +1054,29 @@ type Evaluation = { kind: 'advance'; progress: LessonProgress } | { kind: 'settl
 
 const advance = (progress: LessonProgress): Evaluation => ({ kind: 'advance', progress });
 
+/** What is still to be done to put a mid-game board on the table, or null once it is there. */
+function startMove(start: StartingBoard, table: TableSnapshot, cards: CardIndex): NextMove | null {
+  const repairs = start.cards.flatMap(({ card, to }): RepairAction[] => {
+    const c = cards.get(refKey(card.seat, card.name));
+    if (!c || (c.zone === to.zone && c.ownerSeat === to.seat)) return [];
+    return [{ type: 'returnCard', cardId: c.id, toZone: to.zone, toSeat: to.seat, at: null }];
+  });
+  if (repairs.length > 0) return { kind: 'repair', repairs, silent: true };
+  return table.phase === start.phase ? null : { kind: 'setPhase', action: { type: 'setPhase', phase: start.phase } };
+}
+
+/** What is wrong with a lesson's starting board, in words: a card that is not dealt would leave the decks out of step. */
+export function startingBoardProblems(lesson: Lesson): string[] {
+  const left = scriptAt(lesson, 0).decks;
+  return (lesson.start?.cards ?? []).flatMap(({ card, to }) => {
+    const def = lesson.seats[card.seat].deck.find((c) => c.name === card.name);
+    if (!def) return [`${card.name} is not in seat ${card.seat}'s deck`];
+    if (left[card.seat].includes(def)) return [`${card.name} is not dealt`];
+    if ((to.zone === 'land-of-redemption') !== (def.type === 'Lost Soul')) return [`${card.name} cannot start in ${to.zone}`];
+    return [];
+  });
+}
+
 function setPhaseMove(lesson: Lesson, step: Step, table: TableSnapshot): NextMove | null {
   if (!step.phase || table.phase === step.phase) return null;
   // The learner moves their own phase bar.
@@ -1097,6 +1121,7 @@ function buildGate(lesson: Lesson, step: DoStep, cards: CardIndex): LessonGate {
     if (existing) existing.items.push(m.item);
     else menus.push({ cardId: c.id, items: [m.item] });
     if (m.item === 'negated') notes.push({ cardId: c.id, text: 'Negated' });
+    if (m.item === 'paralyzed') notes.push({ cardId: c.id, text: 'Paralyzed' });
     // The moves the ability makes: the table sends them once its request to
     // the far seat comes back approved (at once, in a lesson).
     for (const ref of m.item === 'ability' ? (m.discards ?? []) : []) {
@@ -1244,6 +1269,14 @@ function evaluate(lesson: Lesson, progress: LessonProgress, table: TableSnapshot
 
   const dealt = lesson.seats.every((s, seat) => seatCards(s).every((c) => cards.has(refKey(seat as Seat, c.name))));
   if (!dealt) return settled({ status: 'loading' });
+
+  // A lesson that begins mid-game: its board first, with nothing said. Only
+  // before the first step has begun (its baseline is taken once this is done),
+  // so a reload part-way through carries on, and one later never comes back.
+  if (lesson.start && progress.stepIndex === 0 && !progress.baseline) {
+    const next = startMove(lesson.start, table, cards);
+    if (next) return settled({ status: 'loading', next });
+  }
 
   const step = lesson.steps[progress.stepIndex];
   if (!step) return settled({ status: 'complete' });

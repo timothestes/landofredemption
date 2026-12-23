@@ -2100,6 +2100,26 @@
     "number": ""
   },
   {
+    "key": "shamgars-oxgoad",
+    "name": "Shamgar's Oxgoad",
+    "set": "Lesson",
+    "imgFile": "/learn/cards/shamgars-oxgoad.jpg",
+    "officialSet": "Beginnings",
+    "type": "GE",
+    "brigade": "Good Gold",
+    "strength": "6",
+    "toughness": "0",
+    "class": "Weapon",
+    "identifier": "",
+    "specialAbility": "Hero has first strike.",
+    "rarity": "",
+    "reference": "Judges 3:31",
+    "alignment": "Good",
+    "legality": "Rotation",
+    "artist": "Youth Life Creations, Inc.",
+    "number": ""
+  },
+  {
     "key": "shields-of-gold",
     "name": "Shields of Gold",
     "set": "Lesson",

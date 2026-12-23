@@ -1101,8 +1101,22 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
     };
   }
 
+  // A lesson that begins mid-game puts its board out before the first line
+  // (see startMove): the table is covered until Tim has something to say.
+  const settingUp = !!lesson.start && !manual && !drawn && ((out?.progress ?? resumeFrom)?.stepIndex ?? 0) === 0;
+
   return (
     <>
+      {settingUp && (
+        <div
+          data-testid="lesson-setting-up"
+          role="status"
+          className="absolute inset-0 z-40 flex items-center justify-center"
+          style={{ background: 'rgb(var(--gf-deep-rgb))', color: 'var(--gf-text)' }}
+        >
+          Setting up the table…
+        </div>
+      )}
       {/* The chooser's sheet already dims the table and stands alone on it. A
           card ringed inside a window is ringed above it, dimming only the window. */}
       {showTutor && (!chooserSheet || ringsInWindow) && (

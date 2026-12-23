@@ -44,4 +44,4 @@ New to the lessons: Boaz (new in Beginnings, good gold and purple, 6 / 6, no abi
 
 ## Not in this lesson
 
-First strike and paralyze (Shamgar's Oxgoad, Elhanan): a drill of their own, later. King Achish: lesson 9, against mass banding.
+First strike and paralyze (Shamgar's Oxgoad, Elhanan): a drill of their own, later. King Achish: the mass banding lesson (10), against mass banding.

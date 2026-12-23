@@ -13,6 +13,7 @@ import { toLessonList, toPlannedList, type LessonInfo, type LessonLevel, type Pl
 import { bandAndNegateLesson } from './bandAndNegate/lesson';
 import { dominantsLesson } from './dominants/lesson';
 import { firstBattleLesson } from './firstBattle/lesson';
+import { firstStrikeLesson } from './firstStrike/lesson';
 import { fortressesLesson } from './fortresses/lesson';
 import { interruptAndPreventLesson } from './interruptAndPrevent/lesson';
 import { lostSoulsLesson } from './lostSouls/lesson';
@@ -96,6 +97,13 @@ export const COURSE: ReadonlyArray<LessonEntry | PlannedEntry> = [
     teaches: "Choosing who blocks, sending Heroes out of battle, and borrowing your opponent's Hero",
     minutes: 15,
     level: 'intermediate',
+  },
+  {
+    lesson: firstStrikeLesson,
+    title: 'First strike and paralyze',
+    teaches: 'A short drill: keeping a blocker out of battle, and surviving when both sides would fall',
+    minutes: 5,
+    level: 'advanced',
   },
   { title: 'Mass banding', teaches: 'Three or more characters in one battle, and the answers to it', level: 'advanced' },
   { title: 'Star abilities', teaches: 'Abilities marked STAR, and when you can use them', level: 'advanced' },
