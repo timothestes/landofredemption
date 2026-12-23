@@ -3,7 +3,7 @@
 // out whatever the runner asks for, and otherwise do what a learner following
 // Tim would do.
 
-import type { CardRef, Lesson, LessonControl, ZoneRef } from '../../lessons/types';
+import type { CardRef, Lesson, LessonControl, Seat, ZoneRef } from '../../lessons/types';
 import {
   failLesson,
   findCard,
@@ -15,7 +15,8 @@ import {
   type LessonProgress,
   type RunnerOutput,
 } from '../lessonRunner';
-import { characterUnder, enhancementPlace, freeBattleSlot } from '../battleSlots';
+import { battleSideOf, type BattleSeat } from '@/app/play/lib/battleMath';
+import { acrossTheTable, characterUnder, enhancementPlace, freeBattleSlot } from '../battleSlots';
 import { runOpponentAction, runRepairs, type LessonReducers } from '../opponentDriver';
 import type { ModelCard, TableModel } from '../tableModel';
 import { tidierOn, type Screen } from './tidyTable';
@@ -56,31 +57,42 @@ export interface PlayOptions {
 
 const isCharacter = (c: ModelCard) => c.def.type === 'Hero' || c.def.type === 'Evil Character';
 
+/** The cards fighting on `side`, whoever owns them (a weapon tucked behind its warrior left out). */
+export function battleRow(model: TableModel, side: Seat): ModelCard[] {
+  const cardRelW = model.snapshot().battleCardRelW;
+  return model.cards().filter((c) => c.zone === 'battle' && c.attachedTo === '' && battleSideOf({
+    ownerSeat: String(c.ownerSeat) as BattleSeat, dbX: parseFloat(c.posX), cardRelW,
+    strength: '', toughness: '', brigade: '', cardType: '', specialAbility: '', isFlipped: false, cardName: c.def.name,
+  }) === String(side));
+}
+
 /**
  * Where the test learner lets go of a card in battle. Neatly: exactly where
  * the lesson would put it (battleSlots.ts), so there is nothing to tidy. By
  * hand: a character somewhere beside the ones already there, an enhancement
  * across the character it is played on, and neither at the row's height.
+ * `side` is the half it goes to: across from its owner's for a Hero borrowed
+ * by a band.
  */
-function battleDrop(model: TableModel, card: ModelCard, byHand: boolean): { x: number; y: number } {
-  const row = model
-    .cards()
-    .filter((c) => c.zone === 'battle' && c.ownerSeat === card.ownerSeat && c.id !== card.id && c.attachedTo === '')
-    .map((c) => ({ id: c.id, x: parseFloat(c.posX), y: parseFloat(c.posY), character: isCharacter(c) }));
+function battleDrop(model: TableModel, card: ModelCard, side: Seat, byHand: boolean): { x: number; y: number } {
   const width = model.snapshot().battleCardRelW;
+  const turned = (c: ModelCard, at: { x: number; y: number }) => (c.ownerSeat === side ? at : acrossTheTable(at, width));
+  const row = battleRow(model, side)
+    .filter((c) => c.id !== card.id)
+    .map((c) => ({ id: c.id, ...turned(c, { x: parseFloat(c.posX), y: parseFloat(c.posY) }), character: isCharacter(c) }));
   const host = isCharacter(card) ? null : characterUnder(null, row);
   if (byHand) {
-    return host
+    return turned(card, host
       ? { x: host.x + width * 0.6, y: 0.27 }
-      : { x: Math.min(0.92, 0.63 + 0.1 * row.length), y: 0.31 };
+      : { x: Math.min(0.92, 0.63 + 0.1 * row.length), y: 0.31 });
   }
-  return host ? enhancementPlace(host, row, width) : freeBattleSlot(row.map((c) => c.x), width);
+  return turned(card, host ? enhancementPlace(host, row, width) : freeBattleSlot(row.map((c) => c.x), width));
 }
 
 /** A card dropped on a zone, as the play table's client does it. */
 async function dropCard(model: TableModel, cardId: string, to: ZoneRef, byHand: boolean): Promise<void> {
   if (to.zone === 'battle') {
-    const at = battleDrop(model, model.cards().find((c) => c.id === cardId)!, byHand);
+    const at = battleDrop(model, model.cards().find((c) => c.id === cardId)!, to.seat, byHand);
     // The client opens a closed battle zone with enter_battle, and otherwise moves the card in.
     if (model.snapshot().battleState === '') await model.enterBattle(cardId, String(at.x), String(at.y));
     else await model.moveCard(cardId, 'battle', String(at.x), String(at.y), null);
@@ -133,11 +145,13 @@ async function pressControl(model: TableModel, gate: LessonGate, control: Lesson
  * as a person does, and not exactly on its place.
  */
 export async function learnerActs(model: TableModel, gate: LessonGate, byHand = false): Promise<void> {
-  // The card menu: the "Negated" note, or "Bottom of Deck".
+  // The card menu: the "Negated" note, "Bottom of Deck" or "Top of Deck".
   const note = gate.notes[0];
   if (note) return void (await model.setNote(note.cardId, note.text));
   const underdeck = gate.menus.find((m) => m.items.includes('bottom-of-deck'));
   if (underdeck) return void (await model.moveCardToBottomOfDeck(underdeck.cardId));
+  const topdeck = gate.menus.find((m) => m.items.includes('top-of-deck'));
+  if (topdeck) return void (await model.moveCardToTopOfDeck(topdeck.cardId));
   // "Turn Face-Up" / "Turn Face-Down".
   const flip = gate.menus.find((m) => m.items.includes('flip'));
   if (flip) return void (await model.flipCard(flip.cardId));

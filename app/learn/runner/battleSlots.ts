@@ -55,6 +55,16 @@ const maxXOf = (width: number) => Math.min(LAST_SLOT_MAX_X, 1 - width);
 // Positions travel to the game server as strings; four places is under a pixel.
 const round = (x: number) => Math.round(x * 10_000) / 10_000;
 
+/**
+ * The same place seen from the other seat: each seat's coordinates run the
+ * other way across the zone. A Hero borrowed by a band lies on the other
+ * seat's half, but its position stays in its owner's coordinates. The row's
+ * height is the same from both seats.
+ */
+export function acrossTheTable(pos: TablePos, cardRelW: number): TablePos {
+  return { x: round(1 - pos.x - widthOf(cardRelW)), y: pos.y };
+}
+
 /** A card on one side of the battle that has a place of its own (not a weapon attached to a warrior). */
 export interface BattleRowCard {
   id: string;

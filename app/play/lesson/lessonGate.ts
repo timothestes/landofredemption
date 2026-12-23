@@ -72,7 +72,7 @@ export interface LessonGate {
    *  passed straight through; an unknown name simply enables nothing. */
   controls: readonly string[];
   /** Cards whose menu (right-click, or press and hold on touch) may be
-   *  opened, and the items that work in it ('bottom-of-deck', 'negated',
+   *  opened, and the items that work in it ('bottom-of-deck', 'top-of-deck', 'negated',
    *  'ability', 'rescue', 'flip'); every other item is shown dimmed and does nothing. A menu on
    *  any other card is closed again. An item's effect still has to pass the
    *  gate: a 'bottom-of-deck' item comes with a move to the deck in `moves`, a
@@ -320,10 +320,12 @@ export function judgeGatedCall(
     case 'moveCardToBottomOfDeck':
     case 'shuffleCardIntoDeck': {
       const cardId = String(args[0]);
-      // The card menu's "Bottom of Deck", when the step names it. The card is
-      // not in `moves`, so it cannot be dragged to the deck (where the drop
-      // would offer the top as well): the menu is the only way.
-      if (name === 'moveCardToBottomOfDeck' && gateMenuItems(gate, cardId).includes('bottom-of-deck')) return ALLOW;
+      // The card menu's "Bottom of Deck" or "Top of Deck", when the step names
+      // it. The card is not in `moves`, so it cannot be dragged to the deck
+      // (where the drop would offer the other end as well): the menu is the
+      // only way.
+      const item = name === 'moveCardToBottomOfDeck' ? 'bottom-of-deck' : name === 'moveCardToTopOfDeck' ? 'top-of-deck' : null;
+      if (item && gateMenuItems(gate, cardId).includes(item)) return ALLOW;
       if (!gateAllowsPickup(gate, cardId)) return { allowed: false, denied: { kind: 'card', cardId } };
       const seat = view.findCard(cardId)?.ownerSeat;
       if (gateAllowsMove(gate, cardId, 'deck', seat)) return ALLOW;

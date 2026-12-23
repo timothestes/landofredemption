@@ -59,6 +59,7 @@ import type {
   ZoneRef,
 } from '../lessons/types';
 import {
+  acrossTheTable,
   characterUnder,
   enhancementPlace,
   freeBattleSlot,
@@ -579,6 +580,14 @@ function takenFromDecks(step: Step | undefined): Array<{ seat: Seat; names: Set<
 }
 
 /**
+ * Cards the learner puts on top of their owner's deck during this step, with
+ * Top of Deck in a card menu. The last one named ends up on top.
+ */
+function topdeckedIn(step: Step | undefined): CardRef[] {
+  return step?.kind === 'do' ? (step.allow.menu ?? []).filter((m) => m.item === 'top-of-deck').map((m) => m.card) : [];
+}
+
+/**
  * Cards sent to the bottom of their owner's deck during this step: by the
  * script (`underdeck`), or by the learner choosing Bottom of Deck from a card
  * menu. Each goes under its home seat's deck, in the order the step names them.
@@ -611,6 +620,10 @@ export function scriptAt(lesson: Lesson, stepIndex: number, routes: Record<strin
     for (const ref of underdeckedIn(past)) {
       const card = lesson.seats[ref.seat].deck.find((c) => c.name === ref.name);
       if (card) decks[ref.seat] = [...decks[ref.seat], card];
+    }
+    for (const ref of topdeckedIn(past)) {
+      const card = lesson.seats[ref.seat].deck.find((c) => c.name === ref.name);
+      if (card) decks[ref.seat] = [card, ...decks[ref.seat]];
     }
     if (!endsTurn(past)) continue;
     turnSeat = other(turnSeat);
@@ -732,12 +745,14 @@ function strayCardRepairs(baseline: Baseline, table: TableSnapshot, allowed: All
     if (isWithItsWarrior(c, table)) continue;
     // A closed battle zone takes no cards; the server would redirect the move.
     if (from.zone === 'battle' && table.battleState !== 'active') continue;
+    const across = from.zone === 'battle' && battleSide({ ...c, ownerSeat: from.ownerSeat, posX: from.posX }, table) !== from.ownerSeat;
     repairs.push({
       type: 'returnCard',
       cardId: c.id,
       toZone: from.zone,
       toSeat: from.ownerSeat,
       at: from.posX !== null && from.posY !== null ? { x: from.posX, y: from.posY } : null,
+      ...(across ? { across: true as const } : {}),
     });
   }
   return repairs;
@@ -754,26 +769,37 @@ function isCharacter(lesson: Lesson, card: TableCard): boolean {
 }
 
 /**
- * The other cards on a card's side of the battle. A weapon attached to a
- * warrior is tucked behind him and takes no place of its own.
+ * A place in battle turned from the card owner's coordinates into `side`'s, or
+ * back again. The two differ only for a Hero borrowed by a band, who fights
+ * on the half across from its owner's.
  */
-function battleNeighbours(lesson: Lesson, card: TableCard, table: TableSnapshot): BattleRowCard[] {
-  return table.cards
-    .filter((c) => c.zone === 'battle' && c.ownerSeat === card.ownerSeat && c.id !== card.id && c.posX !== null && !c.attachedTo)
-    .map((c) => ({ id: c.id, x: c.posX as number, y: c.posY ?? 0, character: isCharacter(lesson, c) }));
+function turnedFor(side: Seat, card: TableCard, pos: TablePos, table: TableSnapshot): TablePos {
+  return card.ownerSeat === side ? pos : acrossTheTable(pos, table.battleCardRelW);
 }
 
 /**
- * The card's place on its own side of the battle (see battleSlots.ts). A
- * character takes the next place in the row. Anything else goes on a
- * character: `on` when the script names one, or else the one the card was set
- * down nearest to.
+ * The other cards fighting on `side`, in that side's coordinates. A weapon
+ * attached to a warrior is tucked behind him and takes no place of its own.
  */
-function battlePlaceFor(lesson: Lesson, card: TableCard, table: TableSnapshot, on?: TableCard): TablePos {
+function battleNeighbours(lesson: Lesson, card: TableCard, table: TableSnapshot, side: Seat): BattleRowCard[] {
+  return table.cards
+    .filter((c) => c.zone === 'battle' && battleSide(c, table) === side && c.id !== card.id && c.posX !== null && !c.attachedTo)
+    .map((c) => ({ id: c.id, ...turnedFor(side, c, { x: c.posX as number, y: c.posY ?? 0 }, table), character: isCharacter(lesson, c) }));
+}
+
+/**
+ * The card's place on `side` of the battle (see battleSlots.ts), in that
+ * side's coordinates. A character takes the next place in the row. Anything
+ * else goes on a character: `on` when the script names one, or else the one
+ * the card was set down nearest to.
+ */
+function battlePlaceFor(lesson: Lesson, card: TableCard, table: TableSnapshot, on?: TableCard, side: Seat = card.ownerSeat): TablePos {
   const width = table.battleCardRelW;
-  const others = battleNeighbours(lesson, card, table);
+  const others = battleNeighbours(lesson, card, table, side);
   // Where the card lies now, if it is in battle already.
-  const here = card.zone === 'battle' && card.posX !== null && card.posY !== null ? { x: card.posX, y: card.posY } : null;
+  const here = card.zone === 'battle' && card.posX !== null && card.posY !== null
+    ? turnedFor(side, card, { x: card.posX, y: card.posY }, table)
+    : null;
   if (!isCharacter(lesson, card)) {
     const host = (on && others.find((o) => o.id === on.id)) ?? characterUnder(here ? here.x : null, others);
     return host ? enhancementPlace(host, others, width) : freeBattleSlot(others.map((o) => o.x), width);
@@ -783,18 +809,26 @@ function battlePlaceFor(lesson: Lesson, card: TableCard, table: TableSnapshot, o
   return freeBattleSlot(row.map((o) => o.x), width);
 }
 
+/** A slide to a place on `side` of the battle (`place` in that side's coordinates). */
+function slideTo(side: Seat, card: TableCard, place: TablePos, table: TableSnapshot): RepairAction {
+  return {
+    type: 'returnCard', cardId: card.id, toZone: 'battle', toSeat: card.ownerSeat, at: turnedFor(side, card, place, table),
+    ...(side === card.ownerSeat ? {} : { across: true as const }),
+  };
+}
+
 /**
  * A card the step wants in battle that is there but on the wrong half (the
- * learner dropped it across the middle). It is slid to its place on its
- * owner's half.
+ * learner dropped it across the middle, or a borrowed Hero short of it). It
+ * is slid to its place on the half the step wants.
  */
 export function wrongSideRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, cards: CardIndex): RepairAction[] {
   const repairs: RepairAction[] = [];
   for (const e of step.expect.flatMap(positiveLeaves)) {
     if (e.type !== 'cardInBattle') continue;
     const c = cards.get(refKey(e.card.seat, e.card.name));
-    if (!c || c.zone !== 'battle' || c.ownerSeat !== e.side || battleSide(c, table) === e.side) continue;
-    repairs.push({ type: 'returnCard', cardId: c.id, toZone: 'battle', toSeat: c.ownerSeat, at: battlePlaceFor(lesson, c, table) });
+    if (!c || c.zone !== 'battle' || battleSide(c, table) === e.side) continue;
+    repairs.push(slideTo(e.side, c, battlePlaceFor(lesson, c, table, undefined, e.side), table));
   }
   return repairs;
 }
@@ -817,17 +851,19 @@ export function tidyRepairs(lesson: Lesson, step: DoStep, table: TableSnapshot, 
     const c = named && current.cards.find((x) => x.id === named.id);
     // A weapon attached to its warrior lies where the table tucks it.
     if (!c || c.zone !== 'battle' || c.posX === null || c.posY === null || c.attachedTo) continue;
-    const here = { x: c.posX, y: c.posY };
-    const others = battleNeighbours(lesson, c, current);
+    const here = turnedFor(e.side, c, { x: c.posX, y: c.posY }, current);
+    const others = battleNeighbours(lesson, c, current, e.side);
     const character = isCharacter(lesson, c);
     if (character && isInRow(here)) continue;
-    if (!character && isOnACharacter(here, others, current.battleCardRelW)) continue;
-    const place = battlePlaceFor(lesson, c, current);
+    const on = e.on && cards.get(refKey(e.on.seat, e.on.name));
+    if (!character && isOnACharacter(here, on ? others.filter((o) => o.id === on.id) : others, current.battleCardRelW)) continue;
+    const place = battlePlaceFor(lesson, c, current, on, e.side);
     if (isSamePlace(here, place)) continue;
     // A row with no room left overlaps whatever is done: the card stays put.
     if (character && isStackedInBattle(place.x, others.map((o) => o.x), current.battleCardRelW)) continue;
-    repairs.push({ type: 'returnCard', cardId: c.id, toZone: 'battle', toSeat: c.ownerSeat, at: place });
-    current = { ...current, cards: current.cards.map((x) => (x.id === c.id ? { ...x, posX: place.x, posY: place.y } : x)) };
+    repairs.push(slideTo(e.side, c, place, current));
+    const at = turnedFor(e.side, c, place, current);
+    current = { ...current, cards: current.cards.map((x) => (x.id === c.id ? { ...x, posX: at.x, posY: at.y } : x)) };
   }
   return repairs;
 }
@@ -1028,12 +1064,12 @@ function setPhaseMove(lesson: Lesson, step: Step, table: TableSnapshot): NextMov
 
 /**
  * The moves a step allows, those its menu items make included: "Bottom of
- * Deck" moves the card to its owner's deck. For telling a stray card from an
+ * Deck" and "Top of Deck" move the card to its owner's deck. For telling a stray card from an
  * allowed one; the gate itself opens only the step's own moves.
  */
 function allowedMoves(step: DoStep): AllowedMove[] {
   const fromMenu = (step.allow.menu ?? [])
-    .filter((m) => m.item === 'bottom-of-deck')
+    .filter((m) => m.item === 'bottom-of-deck' || m.item === 'top-of-deck')
     .map((m): AllowedMove => ({ card: m.card, from: m.from, to: { zone: 'deck', seat: m.card.seat } }));
   return [...(step.allow.moves ?? []), ...fromMenu];
 }

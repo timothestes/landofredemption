@@ -127,6 +127,7 @@ const CARD_PARTS: Record<CardPart, string> = {
 
 const MENU_ITEMS: Record<AllowedMenuItem['item'], string> = {
   'bottom-of-deck': 'Bottom of Deck',
+  'top-of-deck': 'Top of Deck',
   negated: 'Negated',
   ability: 'its ability',
   rescue: 'Rescue',

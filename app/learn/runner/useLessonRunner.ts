@@ -23,7 +23,7 @@ import {
   type MissReason,
   type RunnerOutput,
 } from './lessonRunner';
-import { freeBattleSlot } from './battleSlots';
+import { acrossTheTable, freeBattleSlot } from './battleSlots';
 import { runOpponentAction, runRepairs, type LessonReducers } from './opponentDriver';
 import { lingerMs, thinkingPauseMs } from './opponentPacing';
 import { stepAt } from './stepOrder';
@@ -97,11 +97,13 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /** What a learner following Tim would do at a `do` step, as reducer calls. */
 async function actAsLearner(out: RunnerOutput, table: TableSnapshot, lesson: Lesson, reducers: LessonReducers) {
-  // The card menu: the "Negated" note, or "Bottom of Deck".
+  // The card menu: the "Negated" note, "Bottom of Deck" or "Top of Deck".
   const note = out.gate.notes[0];
   if (note) return void (await reducers.setNote(note.cardId, note.text));
   const underdeck = out.gate.menus.find((m) => m.items.includes('bottom-of-deck'));
   if (underdeck) return void (await reducers.moveCardToBottomOfDeck(underdeck.cardId));
+  const topdeck = out.gate.menus.find((m) => m.items.includes('top-of-deck'));
+  if (topdeck) return void (await reducers.moveCardToTopOfDeck(topdeck.cardId));
   // "Turn Face-Up" / "Turn Face-Down": the step's expectation names the state wanted.
   const flip = out.gate.menus.find((m) => m.items.includes('flip'));
   if (flip) return void (await reducers.flipCard(flip.cardId));
@@ -110,8 +112,11 @@ async function actAsLearner(out: RunnerOutput, table: TableSnapshot, lesson: Les
     const to = move.to[0];
     if (to.zone === 'battle') {
       // Beside the cards already there, as a learner would put it.
-      const mine = table.cards.filter((c) => c.zone === 'battle' && c.ownerSeat === lesson.learnerSeat && c.posX !== null);
-      const at = freeBattleSlot(mine.map((c) => c.posX as number), table.battleCardRelW);
+      const there = table.cards.filter((c) => c.zone === 'battle' && c.ownerSeat === to.seat && c.posX !== null);
+      const slot = freeBattleSlot(there.map((c) => c.posX as number), table.battleCardRelW);
+      // Their Hero, borrowed for the learner's side, keeps their coordinates.
+      const borrowed = table.cards.find((c) => c.id === move.cardId)?.ownerSeat !== to.seat;
+      const at = borrowed ? acrossTheTable(slot, table.battleCardRelW) : slot;
       if (table.battleState === '') await reducers.enterBattle(move.cardId, String(at.x), String(at.y));
       else await reducers.moveCard(move.cardId, 'battle', String(at.x), String(at.y), null);
     } else if (to.zone === 'territory') {

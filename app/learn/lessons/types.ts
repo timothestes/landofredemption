@@ -203,8 +203,13 @@ export interface TablePos {
 export type Expectation =
   /** The card is in `zone`, owned by `seat`. */
   | { type: 'cardInZone'; card: CardRef; zone: LessonZone; seat: Seat }
-  /** The card is in battle, fighting on `side`'s half. */
-  | { type: 'cardInBattle'; card: CardRef; side: Seat }
+  /**
+   * The card is in battle, fighting on `side`'s half: its owner's, or the
+   * other one for a Hero borrowed by a band. `on`, for an enhancement: the
+   * character it is for, when several stand there. Dropped nearer another, it
+   * is slid onto that one.
+   */
+  | { type: 'cardInBattle'; card: CardRef; side: Seat; on?: CardRef }
   /** The table is at `phase` or after it. With `only`, a lesson where the
    *  learner runs their phases opens `phase` alone on the bar, not the ones
    *  after it; the step is met just the same once the table is past it. */
@@ -255,7 +260,7 @@ export interface AllowedMove {
 /**
  * An item of a card's menu (right-click, or press and hold on touch) that a
  * step lets the learner choose. `bottom-of-deck`: "Bottom of Deck", the card
- * goes under its owner's deck. `negated`: the "Negated" note. `ability`: the
+ * goes under its owner's deck. `top-of-deck`: "Top of Deck", it goes on top. `negated`: the "Negated" note. `ability`: the
  * card's own ability, the item its entry in lib/cards/cardAbilities.ts puts in
  * the menu; so far only one that discards from the top of a deck (`discards`).
  * `rescue`: the Rescue item of a Lost Soul in the other seat's Land of
@@ -263,7 +268,7 @@ export interface AllowedMove {
  * Face-Up" or "Turn Face-Down", which turns the card over (the table's flip
  * toggles, so a step expects the state it wants with `faceDown`).
  */
-export type LessonMenuItem = 'bottom-of-deck' | 'negated' | 'ability' | 'rescue' | 'flip';
+export type LessonMenuItem = 'bottom-of-deck' | 'top-of-deck' | 'negated' | 'ability' | 'rescue' | 'flip';
 
 /** One card whose menu the learner may open, where it is, and the item they may choose there. */
 export interface AllowedMenuItem {
