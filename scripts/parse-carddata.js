@@ -220,7 +220,7 @@ if (fs.existsSync(forgeReleasedPath)) {
     console.error(`❌ foil-cards.json failed validation:\n` + errors.map((e) => `   - ${e}`).join('\n'));
     process.exit(1);
   }
-  console.log(`✨ ${applied} foil version(s) applied`);
+  console.log(`✨ ${applied} foil card(s) applied`);
 }
 
 // ---- Card-override overlay (catalog admin editor) --------------------------
@@ -500,6 +500,8 @@ export interface CardData {
   artist: string;
   /** Also printed in foil (lib/cards/foil.ts); absent when it wasn't. */
   hasFoil?: boolean;
+  /** Printed only in foil, so it always looks foil in games. */
+  foilOnly?: boolean;
 }
 
 export const CARDS: readonly CardData[] = cardData as readonly CardData[];
