@@ -27,6 +27,8 @@ const { applyCardArtists } = require('./lib/applyCardArtists');
 const cardArtistsPath = path.join(__dirname, 'data/card-artists-sheet.json');
 const { applyCardNumbers } = require('./lib/applyCardNumbers');
 const cardNumbersPath = path.join(__dirname, 'data/card-numbers.json');
+const { applyFoilCards } = require('./lib/applyFoilCards');
+const foilCardsPath = path.join(__dirname, 'data/foil-cards.json');
 const printingCuesPath = path.join(__dirname, '../lib/scan/generated/printingCues.json');
 
 // Names we've corrected, keyed by carddata.txt's spelling (lib/cards/renamedCards.ts).
@@ -133,6 +135,7 @@ if (fs.existsSync(forgeReleasedPath)) {
     for (const r of lingering) {
       const clean = {};
       for (const f of CARD_FIELDS) clean[f] = (r[f] ?? '').toString();
+      if (r.hasFoil === true) clean.hasFoil = true;
       cards.push(clean);
     }
   }
@@ -208,6 +211,16 @@ if (fs.existsSync(forgeReleasedPath)) {
     process.exit(1);
   }
   console.log(`🔢 ${applied} printed card numbers applied`);
+}
+
+// ---- Foil versions ---------------------------------------------------------
+{
+  const { applied, errors } = applyFoilCards(cards, JSON.parse(fs.readFileSync(foilCardsPath, 'utf-8')));
+  if (errors.length > 0) {
+    console.error(`❌ foil-cards.json failed validation:\n` + errors.map((e) => `   - ${e}`).join('\n'));
+    process.exit(1);
+  }
+  console.log(`✨ ${applied} foil version(s) applied`);
 }
 
 // ---- Card-override overlay (catalog admin editor) --------------------------
@@ -485,6 +498,8 @@ export interface CardData {
   number: string;
   /** Illustrator credit, '' when unknown (scripts/lib/applyCardArtists.js). */
   artist: string;
+  /** Also printed in foil (lib/cards/foil.ts); absent when it wasn't. */
+  hasFoil?: boolean;
 }
 
 export const CARDS: readonly CardData[] = cardData as readonly CardData[];

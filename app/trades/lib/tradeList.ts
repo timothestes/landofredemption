@@ -1,6 +1,8 @@
 // Shared trade-list model: used by the editor on /collection, the server
 // actions, and the public /trades/<username> page.
 
+import { foilSuffix } from "@/lib/cards/foil";
+
 export type TradeKind = "want" | "have";
 
 export interface TradeItem {
@@ -258,7 +260,7 @@ export function mergeWants(existing: TradeItem[], incoming: TradeItem[]): TradeI
 export function tradeListText(username: string | null, items: DisplayTradeItem[], url: string | null): string {
   const { priorityWants, wants, haves } = splitTradeItems(items);
   const line = (i: DisplayTradeItem) =>
-    `${i.quantity}x ${i.cardName} (${i.anyVersion ? "any printing" : i.setName})${i.note ? ` — ${i.note}` : ""}`;
+    `${i.quantity}x ${i.cardName} (${i.anyVersion ? "any printing" : `${i.setName}${foilSuffix(i.cardImgFile)}`})${i.note ? ` — ${i.note}` : ""}`;
   const section = (title: string, list: DisplayTradeItem[]) =>
     list.length ? [`${title} (${totalCopies(list)})`, ...list.map(line), ""] : [];
 

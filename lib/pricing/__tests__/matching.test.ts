@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pass2cPromoFallback } from '../matching';
+import { foilPriceRows, pass2cPromoFallback } from '../matching';
 import type { CardRow, ShopifyProductRow } from '../types';
 
 function makeCard(overrides: Partial<CardRow>): CardRow {
@@ -348,5 +348,32 @@ describe('pass2cPromoFallback', () => {
     expect(result).not.toBeNull();
     expect(result!.shopify_product_id).toBe('999');
     expect(result!.match_method).toBe('promo_bracket_match');
+  });
+});
+
+describe('foil listings', () => {
+  const foil = { title: 'Promised Land (Foil) (II)', price: '350.00', handle: 'promised-land-foil-ii' };
+
+  it("prices a foil under its own key, through the regular card's listing", () => {
+    expect(foilPriceRows([
+      { card_key: 'Promised Land [II]|II|19_Promised-Land-UR', title: 'Promised Land (II)' },
+      { card_key: 'Promised Land|Pat|Promised_Land_(Pa)', title: 'Promised Land (Pa)' },
+    ], [foil])).toEqual([{
+      card_key: 'Promised Land [II]|II|19_Promised-Land-UR#foil',
+      price: '350.00', shopify_handle: 'promised-land-foil-ii', shopify_title: 'Promised Land (Foil) (II)',
+    }]);
+  });
+
+  it('skips a foil listed at $0', () => {
+    expect(foilPriceRows([{ card_key: 'k', title: 'Promised Land (II)' }], [{ ...foil, price: '0.00' }])).toEqual([]);
+  });
+
+  it('never falls back to a foil for a promo', () => {
+    const products = [
+      makeProduct({ id: 'foil', title: 'Captain of the Host (Foil) (II)', price: 0 }),
+      makeProduct({ id: 'ki', title: 'Captain of the Host (Ki)', price: 3.5 }),
+    ];
+    const card = makeCard({ name: 'Captain of the Host (2020 Promo)', set_code: 'Pmo-P2' });
+    expect(pass2cPromoFallback(card, 'Promo', buildTitleMap(products), products)?.shopify_product_id).toBe('ki');
   });
 });

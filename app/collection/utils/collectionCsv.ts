@@ -1,5 +1,6 @@
 import type { Card } from "../../decklist/card-search/utils";
 import { parseDeckText } from "../../decklist/card-search/utils/deckImportExport";
+import { foilOf, isFoil } from "@/lib/cards/foil";
 import { RENAMED_CARDS } from "@/lib/cards/renamedCards";
 
 export interface CollectionCsvRow {
@@ -86,9 +87,32 @@ export function parseCollectionFile(text: string, allCards: Card[]): CsvImportRe
       if (existing) existing.quantity += dc.quantity;
       else map.set(key, { card: dc.card, quantity: dc.quantity });
     }
+    splitFoils(text, allCards, map);
     return { rows: Array.from(map.values()), errors: result.errors, warnings: result.warnings };
   }
   return parseCollectionCsv(text, allCards);
+}
+
+/**
+ * The deck parser ignores the image column, which is where our export marks a
+ * foil, so it counts foil lines as regular copies. Move those to their foil.
+ */
+function splitFoils(text: string, allCards: Card[], map: Map<string, CollectionCsvRow>) {
+  for (const line of text.split("\n")) {
+    const [qty, rawName, set, imgFile] = line.split("\t").map((f) => f.trim());
+    if (!imgFile || !isFoil(imgFile)) continue;
+    const name = normalizeCardName(rawName);
+    const card = allCards.find((c) => c.hasFoil && c.name === name && c.set === set);
+    const regular = card && map.get(card.dataLine);
+    const quantity = parseInt(qty, 10);
+    if (!card || !regular || !(quantity > 0)) continue;
+    regular.quantity -= quantity;
+    if (regular.quantity <= 0) map.delete(card.dataLine);
+    const foil = foilOf(card);
+    const existing = map.get(foil.dataLine);
+    if (existing) existing.quantity += quantity;
+    else map.set(foil.dataLine, { card: foil, quantity });
+  }
 }
 
 /**

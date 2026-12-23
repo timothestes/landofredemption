@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import CardImage from "../../decklist/card-search/components/CardImage";
+import { foilSuffix } from "@/lib/cards/foil";
 import UsernameModal from "../../decklist/my-decks/UsernameModal";
 import TradeListToolbar from "../../trades/components/TradeListToolbar";
 import { withCardInfo } from "../../trades/lib/cardInfo";
@@ -315,7 +316,7 @@ function TradeRow({
         <div className="flex flex-wrap items-baseline gap-x-2">
           <p className="text-sm font-medium truncate">{item.cardName}</p>
           <p className="text-xs text-muted-foreground truncate">
-            {item.anyVersion ? "Any printing" : item.setName}
+            {item.anyVersion ? "Any printing" : `${item.setName}${foilSuffix(item.cardImgFile)}`}
             {item.rarity && ` · ${item.rarity}`}
           </p>
         </div>

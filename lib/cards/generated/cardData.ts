@@ -34,6 +34,8 @@ export interface CardData {
   number: string;
   /** Illustrator credit, '' when unknown (scripts/lib/applyCardArtists.js). */
   artist: string;
+  /** Also printed in foil (lib/cards/foil.ts); absent when it wasn't. */
+  hasFoil?: boolean;
 }
 
 export const CARDS: readonly CardData[] = cardData as readonly CardData[];

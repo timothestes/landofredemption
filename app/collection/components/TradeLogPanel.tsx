@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import CardImage from "../../decklist/card-search/components/CardImage";
+import { isFoil } from "@/lib/cards/foil";
 import { tradeSideValue, type TradeLogCard, type TradeLogEntry } from "../../trades/lib/tradeLog";
 import type { useTradeLogState } from "../hooks/useTradeLogState";
 
@@ -161,6 +162,7 @@ function CardList({ title, cards }: { title: string; cards: TradeLogCard[] }) {
                 {c.cardName}
               </p>
               <p className="text-[10px] text-muted-foreground tabular-nums">
+                {isFoil(c.cardImgFile) && "Foil · "}
                 {c.unitPrice != null ? money(c.unitPrice) : "—"}
               </p>
             </li>
