@@ -6,5 +6,11 @@ import { isFoil } from '@/lib/cards/foil';
  * Draws nothing for a regular card. On the board, see FoilOverlay.
  */
 export function FoilSheen({ imgFile }: { imgFile: string }) {
-  return isFoil(imgFile) ? <div className="foil-sheen" aria-hidden /> : null;
+  if (!isFoil(imgFile)) return null;
+  return (
+    <>
+      <div className="foil-sheen" aria-hidden />
+      <div className="foil-badge" aria-hidden />
+    </>
+  );
 }
