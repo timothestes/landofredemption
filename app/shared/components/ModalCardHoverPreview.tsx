@@ -2,7 +2,6 @@
 
 import { useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FoilBadge } from './FoilBadge';
 import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 
@@ -170,7 +169,6 @@ export function ModalCardHoverPreview({ hover }: { hover: HoverState | null }) {
             borderRadius: 6,
           }}
         />
-        <FoilBadge imgFile={hover.imgFile} />
       </motion.div>
     </AnimatePresence>
   );

@@ -909,7 +909,6 @@ export default function CollectionClient({
           >
             <div className="relative">
               <CardImage imgFile={modalCard.imgFile} alt={modalCard.name} sizes="384px" priority />
-              <CardSheen imgFile={modalCard.imgFile} />
             </div>
             <div className="mt-2 flex items-center justify-between gap-2 bg-background border border-border rounded-lg px-3 py-2">
               <div className="min-w-0">

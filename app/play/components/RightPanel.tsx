@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import ChatPanel from '@/app/play/components/ChatPanel';
-import { FoilBadge } from '@/app/shared/components/FoilBadge';
 import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
 
 // ---------------------------------------------------------------------------
@@ -276,7 +275,6 @@ export default function RightPanel({
                     transform: previewCard.isMeek && !isPreviewFlipped ? 'rotate(180deg)' : undefined,
                   }}
                 />
-                <FoilBadge imgFile={previewCard.cardImgFile} />
                 {previewCard.notes && (
                   <div style={{
                     position: 'absolute',

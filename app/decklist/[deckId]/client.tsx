@@ -1777,7 +1777,6 @@ export default function PublicDeckClient({ deck, descriptionRefs, isOwner, isLog
                     alt={hoveredCard.name}
                     className="w-full h-full object-contain"
                   />
-                  <FoilBadge imgFile={hoveredCard.imgFile} />
                 </div>
                 <p className="mt-2 text-sm font-semibold text-foreground">{hoveredCard.name}</p>
                 <p className="text-xs text-muted-foreground">

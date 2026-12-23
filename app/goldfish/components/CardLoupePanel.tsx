@@ -3,7 +3,6 @@
 import { useCardPreview } from '../state/CardPreviewContext';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getCardImageUrl } from '../../shared/utils/cardImageUrl';
-import { FoilBadge } from '../../shared/components/FoilBadge';
 
 const PANEL_WIDTH = 260;
 const COLLAPSED_WIDTH = 36;
@@ -133,7 +132,6 @@ export function CardLoupePanel() {
                     transform: previewCard.isMeek && !isPreviewFlipped ? 'rotate(180deg)' : undefined,
                   }}
                 />
-                <FoilBadge imgFile={previewCard.cardImgFile} />
                 {previewCard.notes && (
                   <div
                     style={{
