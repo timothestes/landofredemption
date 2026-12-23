@@ -76,7 +76,7 @@ export function battleRow(model: TableModel, side: Seat): ModelCard[] {
  */
 function battleDrop(model: TableModel, card: ModelCard, side: Seat, byHand: boolean): { x: number; y: number } {
   const width = model.snapshot().battleCardRelW;
-  const turned = (c: ModelCard, at: { x: number; y: number }) => (c.ownerSeat === side ? at : acrossTheTable(at, width));
+  const turned = (c: ModelCard, at: { x: number; y: number }) => (c.ownerSeat === side ? at : acrossTheTable(at, width, model.snapshot().battleCardRelH));
   const row = battleRow(model, side)
     .filter((c) => c.id !== card.id)
     .map((c) => ({ id: c.id, ...turned(c, { x: parseFloat(c.posX), y: parseFloat(c.posY) }), character: isCharacter(c) }));

@@ -116,7 +116,7 @@ async function actAsLearner(out: RunnerOutput, table: TableSnapshot, lesson: Les
       const slot = freeBattleSlot(there.map((c) => c.posX as number), table.battleCardRelW);
       // Their Hero, borrowed for the learner's side, keeps their coordinates.
       const borrowed = table.cards.find((c) => c.id === move.cardId)?.ownerSeat !== to.seat;
-      const at = borrowed ? acrossTheTable(slot, table.battleCardRelW) : slot;
+      const at = borrowed ? acrossTheTable(slot, table.battleCardRelW, table.battleCardRelH) : slot;
       if (table.battleState === '') await reducers.enterBattle(move.cardId, String(at.x), String(at.y));
       else await reducers.moveCard(move.cardId, 'battle', String(at.x), String(at.y), null);
     } else if (to.zone === 'territory') {

@@ -285,6 +285,7 @@ describe('resolveLineTarget', () => {
     phase: 'draw',
     battleState: '',
     battleCardRelW: 0,
+    battleCardRelH: 0,
   };
 
   it('finds a card by the seat it was dealt to and its name', () => {

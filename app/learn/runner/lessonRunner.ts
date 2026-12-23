@@ -774,7 +774,7 @@ function isCharacter(lesson: Lesson, card: TableCard): boolean {
  * on the half across from its owner's.
  */
 function turnedFor(side: Seat, card: TableCard, pos: TablePos, table: TableSnapshot): TablePos {
-  return card.ownerSeat === side ? pos : acrossTheTable(pos, table.battleCardRelW);
+  return card.ownerSeat === side ? pos : acrossTheTable(pos, table.battleCardRelW, table.battleCardRelH);
 }
 
 /**

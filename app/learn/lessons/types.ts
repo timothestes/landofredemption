@@ -701,4 +701,6 @@ export interface TableSnapshot {
    * the table gives `battleSideOf`. 0 is fine when the layout is not known.
    */
   battleCardRelW: number;
+  /** A card's height as a fraction of the battle zone's height. 0 is fine when the layout is not known. */
+  battleCardRelH: number;
 }

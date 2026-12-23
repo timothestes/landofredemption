@@ -87,7 +87,7 @@ export function battleLayoutProblems(model: TableModel): string[] {
   for (const seat of [0, 1] as const) {
     const side = battleRow(model, seat).map((c) => {
       const at = { x: parseFloat(c.posX), y: parseFloat(c.posY) };
-      return { name: c.def.name, ...(c.ownerSeat === seat ? at : acrossTheTable(at, width)), character: isCharacter(c) };
+      return { name: c.def.name, ...(c.ownerSeat === seat ? at : acrossTheTable(at, width, model.snapshot().battleCardRelH)), character: isCharacter(c) };
     });
     const characters = side.filter((c) => c.character);
     for (const c of characters) {

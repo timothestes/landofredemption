@@ -196,7 +196,7 @@ describe('a card set down in the wrong place', () => {
         if (shown || o.stepId !== 'withdraw' || o.next.kind !== 'wait') return;
         shown = true;
         const width = model.snapshot().battleCardRelW;
-        const host = acrossTheTable({ x: at(model, caleb).posX as number, y: at(model, caleb).posY as number }, width);
+        const host = acrossTheTable({ x: at(model, caleb).posX as number, y: at(model, caleb).posY as number }, width, model.snapshot().battleCardRelH);
         expect(at(model, hands).posX).toBeCloseTo(host.x + width / 3, 3);
       },
     });

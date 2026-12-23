@@ -17,6 +17,7 @@ import {
   type ZoneRect,
 } from '../layout/multiplayerLayout';
 import { toScreenPos, toDbPos, cardCenter, adjustAnchorForRotationChange } from '../utils/coordinateTransforms';
+import { placeBattleCard } from '../utils/battleCardPlacement';
 import { arrangeTerritory } from '@/app/shared/layout/territoryArrange';
 import { OrganizeTerritoryButton } from '@/app/shared/components/OrganizeTerritoryButton';
 import { useBlockOpponentOrganizeSetting } from '@/app/shared/hooks/useBlockOpponentOrganizeSetting';
@@ -4883,9 +4884,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
       // player territory cards render with rotation=0 (anchor at top-left).
       // When crossing between them, offset by card dimensions so the visual
       // position stays consistent.
-      const sourceIsRotated = sourceOwner === 'opponent' && (isFreeFormZone(sourceZone ?? '') || isAutoArrangeZone(sourceZone ?? '') || SIDEBAR_PILE_ZONES.includes(sourceZone as any));
-      // Battle renders by CARD owner (my cards rot 0, opponent-owned rot 180)
-      // — the hit owner is always 'my' and must not drive rotation there.
+      // In the battle a card faces the way of the side it fights for, so the
+      // node itself says which way it was drawn.
+      const sourceIsRotated = sourceZone === 'battle' ? Math.abs(dropRot) > 90 : sourceOwner === 'opponent' && (isFreeFormZone(sourceZone ?? '') || isAutoArrangeZone(sourceZone ?? '') || SIDEBAR_PILE_ZONES.includes(sourceZone as any));
+      // Battle positions are stored from the CARD owner's side (my cards by
+      // the top-left, opponent-owned by the bottom-right), whichever way the
+      // card faces — the hit owner is always 'my' and must not drive this.
       const targetIsRotated =
         targetZone === 'battle'
           ? sourceOwner === 'opponent'
@@ -5007,13 +5011,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
             }
           }
           // Build positions for batch move (normalized 0–1)
-          const leadDb = toDb(dropX, dropY);
+          const leadDb = toDb(adjDropX, adjDropY);
           const positions: Record<string, { posX: string; posY: string }> = {
             [card.instanceId]: { posX: String(leadDb.x), posY: String(leadDb.y) },
           };
           if (followerOffsets) {
             for (const [id, offset] of followerOffsets) {
-              const fDb = toDb(dropX + offset.dx, dropY + offset.dy);
+              const fDb = toDb(adjDropX + offset.dx, adjDropY + offset.dy);
               positions[id] = { posX: String(fDb.x), posY: String(fDb.y) };
             }
           }
@@ -5028,7 +5032,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
           }
           clearSelection();
         } else {
-          const singleDb = toDb(dropX, dropY);
+          const singleDb = toDb(adjDropX, adjDropY);
           if (comesOff) gameState.detachCard(cardId, String(singleDb.x), String(singleDb.y));
           else updateCardPosition(cardId, String(singleDb.x), String(singleDb.y));
         }
@@ -5724,7 +5728,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
   // whoever holds it never has a stale copy.
   const lessonGeometryRef = useRef({
     myZones, opponentZones, myHandRect, opponentHandRect, battleBandRect,
-    scale, offsetX, offsetY, mySeat: lessonMySeat, battleCardRelW: 0,
+    scale, offsetX, offsetY, mySeat: lessonMySeat, battleCardRelW: 0, battleCardRelH: 0,
     showWholeBoard: () => {},
   });
   lessonGeometryRef.current = {
@@ -5732,6 +5736,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
     scale, offsetX, offsetY, mySeat: lessonMySeat,
     // The same value battleCardEntries gives battleSideOf.
     battleCardRelW: battleBandRect && battleBandRect.width > 0 ? rawMain.cardWidth / battleBandRect.width : 0,
+    battleCardRelH: battleBandRect && battleBandRect.height > 0 ? cardHeight / battleBandRect.height : 0,
     // What a double-tap on bare board does when zoomed in.
     showWholeBoard: () => {
       if (!isTouch) return;
@@ -5828,6 +5833,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
         return { x: origin.x + r.x + (r.width - width) / 2, y: origin.y + r.y, width, height: r.height };
       },
       getBattleCardRelWidth: () => lessonGeometryRef.current.battleCardRelW,
+      getBattleCardRelHeight: () => lessonGeometryRef.current.battleCardRelH,
       getTerritoryLayout: (seat) =>
         layOutTerritoryRef.current(seat === lessonGeometryRef.current.mySeat ? 'my' : 'opponent', false),
       showWholeBoard: () => lessonGeometryRef.current.showWholeBoard(),
@@ -6836,47 +6842,34 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
   // findZoneAtPosition). The local map also carries the seam for the unlink
   // icon, and both unequip paths read it to keep the detached weapon where it
   // was peeking out.
-  const myBattleDerivedWeaponPositions = useMemo(() => {
-    const result = new Map<string, { x: number; y: number; seamX: number; seamY: number }>();
-    const battle = myCards['battle'] ?? [];
-    if (!battleBandRect || battle.length === 0) return result;
+  const battleFanPositions = useCallback((battle: CardInstance[] | undefined, owner: 'my' | 'opponent') => {
+    const result = new Map<string, { x: number; y: number; rotation: 0 | 180; seamX: number; seamY: number }>();
+    if (!battleBandRect || !battle || battle.length === 0) return result;
+    const cardRelW = rawMain.cardWidth / (battleBandRect.width || 1);
     for (const fan of groupRows(battle).attached.values()) {
       const { host } = fan;
       if (!host.posX) continue;
-      const { x: hostX, y: rawY } = toScreenPos(parseFloat(host.posX), parseFloat(host.posY), battleBandRect, 'my');
-      // The battle render keeps own cards above the band's bottom edge; follow
-      // the host as drawn.
-      const hostY = Math.min(rawY, battleBandRect.y + battleBandRect.height - cardHeight);
-      const room = {
-        right: battleBandRect.x + battleBandRect.width - hostX - cardWidth,
-        bottom: battleBandRect.y + battleBandRect.height - hostY - cardHeight,
-      };
+      // The host as drawn. Turned around, its fan runs the other way.
+      const { x, y, rotation } = placeBattleCard(host, owner, battleBandRect, { cardWidth, cardHeight }, cardRelW);
+      const dir = rotation === 0 ? 1 : -1;
+      const room = rotation === 0
+        ? {
+            right: battleBandRect.x + battleBandRect.width - x - cardWidth,
+            bottom: battleBandRect.y + battleBandRect.height - y - cardHeight,
+          }
+        : { right: x - cardWidth - battleBandRect.x, bottom: y - cardHeight - battleBandRect.y };
       for (const { card, dx, dy, seamDx, seamDy } of placeFan(fan, cardWidth, cardHeight, room)) {
-        result.set(String(card.id), { x: hostX + dx, y: hostY + dy, seamX: hostX + seamDx, seamY: hostY + seamDy });
+        result.set(String(card.id), {
+          x: x + dir * dx, y: y + dir * dy, rotation, seamX: x + dir * seamDx, seamY: y + dir * seamDy,
+        });
       }
     }
     return result;
-  }, [myCards, battleBandRect, cardWidth, cardHeight]);
-
-  // Opponent battle accessory offsets are mirror-flipped (the opponent's
-  // half of the band renders rotated 180°) — same convention as
-  // `opponentDerivedWeaponPositions` for territory.
-  const opponentBattleDerivedWeaponPositions = useMemo(() => {
-    const result = new Map<string, { x: number; y: number }>();
-    const battle = opponentCards['battle'] ?? [];
-    if (!battleBandRect || battle.length === 0) return result;
-    for (const fan of groupRows(battle).attached.values()) {
-      const { host } = fan;
-      if (!host.posX) continue;
-      const { x: hostX, y: rawY } = toScreenPos(parseFloat(host.posX), parseFloat(host.posY), battleBandRect, 'opponent');
-      const hostY = Math.max(rawY, battleBandRect.y + cardHeight);
-      const room = { right: hostX - cardWidth - battleBandRect.x, bottom: hostY - cardHeight - battleBandRect.y };
-      for (const { card, dx, dy } of placeFan(fan, cardWidth, cardHeight, room)) {
-        result.set(String(card.id), { x: hostX - dx, y: hostY - dy });
-      }
-    }
-    return result;
-  }, [opponentCards, battleBandRect, cardWidth, cardHeight]);
+  }, [battleBandRect, rawMain.cardWidth, cardWidth, cardHeight]);
+  const myBattleDerivedWeaponPositions = useMemo(
+    () => battleFanPositions(myCards['battle'], 'my'), [battleFanPositions, myCards]);
+  const opponentBattleDerivedWeaponPositions = useMemo(
+    () => battleFanPositions(opponentCards['battle'], 'opponent'), [battleFanPositions, opponentCards]);
 
   // ---- FLIP glides: territory + battle-band reflows (Task 15 spec §4) ----
   // Extends the useHandLayoutTween slot-map pattern used above for hand
@@ -6948,43 +6941,19 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
     const m = new Map<string, { x: number; y: number; rotation: number }>();
     const band = mpLayout?.zones.battle;
     if (!band) return m;
-    for (const card of myCards['battle'] ?? []) {
-      if (card.equippedToInstanceId !== 0n) {
-        const derived = myBattleDerivedWeaponPositions.get(String(card.id));
-        if (derived) {
-          m.set(String(card.id), { x: derived.x, y: derived.y, rotation: 0 });
-          continue;
-        }
+    const cardRelW = rawMain.cardWidth / (band.width || 1);
+    for (const [rows, owner, derived] of [
+      [myCards['battle'], 'my', myBattleDerivedWeaponPositions],
+      [opponentCards['battle'], 'opponent', opponentBattleDerivedWeaponPositions],
+    ] as const) {
+      for (const card of rows ?? []) {
+        const { x, y, rotation } = (card.equippedToInstanceId !== 0n ? derived.get(String(card.id)) : undefined)
+          ?? placeBattleCard(card, owner, band, { cardWidth, cardHeight }, cardRelW);
+        m.set(String(card.id), { x, y, rotation });
       }
-      let x: number, y: number;
-      if (card.posX) {
-        ({ x, y } = toScreenPos(parseFloat(card.posX), parseFloat(card.posY), band, 'my'));
-      } else {
-        x = band.x + 20;
-        y = band.y + 24;
-      }
-      y = Math.min(y, band.y + band.height - cardHeight);
-      m.set(String(card.id), { x, y, rotation: 0 });
-    }
-    for (const card of opponentCards['battle'] ?? []) {
-      if (card.equippedToInstanceId !== 0n) {
-        const derived = opponentBattleDerivedWeaponPositions.get(String(card.id));
-        if (derived) {
-          m.set(String(card.id), { x: derived.x, y: derived.y, rotation: 180 });
-          continue;
-        }
-      }
-      const { x: rawX, y: rawY } = toScreenPos(
-        card.posX ? parseFloat(card.posX) : 0,
-        card.posY ? parseFloat(card.posY) : 0,
-        band,
-        'opponent',
-      );
-      const y = Math.max(rawY, band.y + cardHeight);
-      m.set(String(card.id), { x: rawX, y, rotation: 180 });
     }
     return m;
-  }, [myCards, opponentCards, mpLayout, cardHeight, myBattleDerivedWeaponPositions, opponentBattleDerivedWeaponPositions]);
+  }, [myCards, opponentCards, mpLayout, rawMain.cardWidth, cardWidth, cardHeight, myBattleDerivedWeaponPositions, opponentBattleDerivedWeaponPositions]);
   useHandLayoutTween(battleSlots, cardNodeRefs);
 
   // ---- Battle Zone chrome derived state (spec §5/§6, Task 12) ----
@@ -8771,28 +8740,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
             if (myBattle.length === 0 && oppBattle.length === 0) return null;
             const renderBattleCard = (owner: 'my' | 'opponent') => {
               const adaptedOwner = owner === 'my' ? 'player1' : 'player2';
-              return (card: CardInstance, overridePos?: { x: number; y: number }) => {
+              return (card: CardInstance, overridePos?: { x: number; y: number; rotation: 0 | 180 }) => {
                 const gameCard = adaptCard(card, adaptedOwner);
-                let x: number, y: number;
-                if (overridePos) {
-                  x = overridePos.x;
-                  y = overridePos.y;
-                } else if (card.posX) {
-                  ({ x, y } = toScreenPos(parseFloat(card.posX), parseFloat(card.posY), band, owner));
-                } else if (owner === 'my') {
-                  x = band.x + 20;
-                  y = band.y + 24;
-                } else {
-                  ({ x, y } = toScreenPos(0, 0, band, 'opponent'));
-                }
-                // Render-time clamp (spec §2): own cards clamp the bottom edge;
-                // opponent-owned rot-180 anchors are the visual bottom-right, so
-                // keep the anchor a card-height below the band top instead.
-                if (owner === 'my') {
-                  y = Math.min(y, band.y + band.height - cardHeight);
-                } else {
-                  y = Math.max(y, band.y + cardHeight);
-                }
+                // A character faces the way of the side it fights for, so one
+                // banded in from the other player lines up with that side.
+                const { x, y, rotation } = overridePos
+                  ?? placeBattleCard(card, owner, band, { cardWidth, cardHeight }, rawMain.cardWidth / (band.width || 1));
                 return (
                   <GameCardNode
                     key={String(card.id)}
@@ -8800,7 +8753,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
                     isArmed={armedCardId === gameCard.instanceId}
                     x={x}
                     y={y}
-                    rotation={owner === 'my' ? 0 : 180}
+                    rotation={rotation}
                     cardWidth={cardWidth}
                     cardHeight={cardHeight}
                     image={getCardImage(card)}
@@ -8828,8 +8781,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
             // own raw posX/posY.
             const buildBattleNodes = (
               cards: CardInstance[],
-              render: (card: CardInstance, overridePos?: { x: number; y: number }) => React.ReactNode,
-              derivedPositions: Map<string, { x: number; y: number }>,
+              render: (card: CardInstance, overridePos?: { x: number; y: number; rotation: 0 | 180 }) => React.ReactNode,
+              derivedPositions: Map<string, { x: number; y: number; rotation: 0 | 180 }>,
             ) => {
               const sorted = [...cards].sort((a, b) => Number(a.zoneIndex) - Number(b.zoneIndex));
               const { hosts: unequipped, attached } = groupAttached(sorted, ROW_LINK);
@@ -10783,7 +10736,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
                       return;
                     }
                     if (!zone) return;
-                    const db = toDbPos(derived.x, derived.y, zone, 'my', { cardWidth, cardHeight });
+                    const at = adjustAnchorForRotationChange(
+                      derived.x, derived.y, cardWidth, cardHeight, 'rotation' in derived && derived.rotation === 180, false,
+                    );
+                    const db = toDbPos(at.x, at.y, zone, 'my', { cardWidth, cardHeight });
                     gameState.detachCard(accessory.id, String(db.x), String(db.y));
                   }}
                   className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--gf-panel-rgb))] p-1.5 text-[var(--gf-accent)] shadow-md ring-1 ring-[rgba(var(--gf-accent-rgb),0.4)] transition hover:bg-[var(--gf-bg)] hover:ring-[var(--gf-accent)]"
@@ -11039,7 +10995,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
                   // of the Warrior. Leave it where it was peeking out instead.
                   const battleDerived = myBattleDerivedWeaponPositions.get(weaponId);
                   if (battleDerived && battleBandRect) {
-                    const db = toDbPos(battleDerived.x, battleDerived.y, battleBandRect, 'my', { cardWidth, cardHeight });
+                    const at = adjustAnchorForRotationChange(
+                      battleDerived.x, battleDerived.y, cardWidth, cardHeight, battleDerived.rotation === 180, false,
+                    );
+                    const db = toDbPos(at.x, at.y, battleBandRect, 'my', { cardWidth, cardHeight });
                     gameState.detachCard(BigInt(weaponId), String(db.x), String(db.y));
                     return;
                   }
