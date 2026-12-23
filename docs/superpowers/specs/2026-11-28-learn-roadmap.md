@@ -25,7 +25,7 @@ The plan for every lesson after the first two, agreed with Tim (site owner) on 2
 | 5 | Lost Souls | Beginner | Built (`lostSouls/`) |
 | 6 | Protect | Intermediate | Built (`protect/`) |
 | 7 | Fortresses, Artifacts and the Reserve | Intermediate | Built (`fortresses/`) |
-| 8 | Picking your fight | Intermediate | Planned |
+| 8 | Picking your fight | Intermediate | Built (`pickingYourFight/`) |
 | 9 | Mass banding | Advanced drill | Planned |
 | 10 | Star abilities | Advanced drill | Planned |
 | 11 | Toss | Advanced drill | Planned |
@@ -71,7 +71,7 @@ Not in this lesson, and where it went:
 - Wall of Protection: a Fortress, a later lesson (lesson 7 left it out).
 - Negating a protection (Hinds' Feet): it would be a third route through turn 5. A later lesson or a drill (lesson 7 left it out).
 - Five Smooth Stones on a weapon (legal; left out to keep turn 5 to two routes).
-- Harm from a neutral card an opponent controls: a later lesson (lesson 7 left it out). "Good cards don't harm your Heroes" on the table: lesson 8, with Barak.
+- Harm from a neutral card an opponent controls: a later lesson (lesson 7 left it out). "Good cards don't harm your Heroes" on the table: a later lesson (lesson 8 left it out).
 
 ### 7. Fortresses, Artifacts and the Reserve (Intermediate)
 Teaches: the preparation phase, one active Artifact, Fortresses that hold or help characters, and taking cards from the Reserve.
@@ -83,10 +83,13 @@ Removal: **bounce** from the Reserve side (David's Staff: reserve this card to b
 Not in this lesson: Tent of Meeting, Judge's Seat, Potter's Field, Wall of Protection, Pharaoh's Throne Room, David's Harp, Tables of the Law and Philistine Armor Bearer (one Fortress and one Artifact a side was enough to carry the rules); a Fortress that holds characters; harm from a neutral card an opponent controls; negating a protection.
 
 ### 8. Picking your fight (Intermediate)
-Teaches: choosing which character blocks, withdrawing from battle, first strike, paralyze, banding to an opponent's Hero.
-Cards: Ehud, the Benjamite (choose an Evil Character to block); King Achish, Egyptian Spears (withdraw); Egyptian Guards (withdraw all gold Heroes in battle, on a blocker; it said "ignores gold Heroes" until 2026-12-02); Shamgar's Oxgoad (first strike); Elhanan (paralyze); Barak (may band to opponent's Hero).
-Removal: **topdeck** (No Straw!, Lance).
-Also teaches **two-brigade characters** (a player's suggestion, agreed 2026-12-03): a character with two brigades can use enhancements of either. Needs one new gold/purple Hero with no ability in Beginnings (the set has no two-brigade character; Tim picks who). The learner holds Strength (gold) and Royal Parade (purple), and that one Hero uses both; make attacking with it, or with a one-brigade Hero, a choice. The enhancement half (a two-brigade enhancement only has to match one brigade, REG p. 97) is already said at Sword in lesson 3 and Sling in lesson 6.
+Teaches: a character with two brigades, withdrawing from battle, choosing which character blocks, topdeck, banding to an opponent's Hero.
+Built 2026-12-23 to its own design (`2026-12-23-learn-lesson-8-design.md`, approved by Tim). A game to five Lost Souls: three battles, then Son of God and New Jerusalem. Choices: which enhancement goes first on turn 1, blocking or not on turns 2 and 4, Ehud's blocker on turn 3 (with a trap the table takes back), and whose Hero Barak borrows on turn 5. Ends 5 to 0-2 (the opponent's souls depend on the learner's blocks).
+Cards, as built:
+- Learner: Boaz (new: gold and purple, 6 / 6, no ability), Jephthah, Ehud (choose an Evil Character to block), Barak (may band to opponent's Hero); Strength, Royal Parade, Hands Held Up (white, played on the borrowed Caleb); Pharaoh's Butler with Egyptian Spears (withdraw) and No Straw! (topdeck); Son of God and New Jerusalem.
+- Opponent: Philistine Charioteers with No Blacksmiths in Israel; Philistine Governors, Egyptian Guards (withdraw all gold Heroes in battle), Goliath; Caleb, Aaron, Moses and plain White Heroes.
+Removal: **withdraw** and **topdeck**.
+Not in this lesson: first strike and paralyze (Shamgar's Oxgoad, Elhanan), a drill of their own, not yet placed in the course; King Achish, for lesson 9; "Good cards don't harm your Heroes" on the table.
 
 ### 9. Mass banding (Advanced drill)
 One battle: a band of three or more against a single blocker, then the answers.
