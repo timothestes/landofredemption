@@ -6,8 +6,15 @@ import { categorizeRarity, type Card } from "../decklist/card-search/utils";
 import { GOOD_BRIGADES, EVIL_BRIGADES } from "../decklist/card-search/constants";
 import CardImage from "../decklist/card-search/components/CardImage";
 import { useCardPrices } from "../decklist/card-search/hooks/useCardPrices";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { foilOf, isFoil, stripFoil } from "@/lib/cards/foil";
 import { useCollectionState, cardFullKey } from "./hooks/useCollectionState";
-import { downloadCollectionTxt } from "./utils/collectionCsv";
+import { downloadCollectionTxt, downloadPricedCsv } from "./utils/collectionCsv";
 import ImportCsvModal from "./components/ImportCsvModal";
 import TradeListPanel from "./components/TradeListPanel";
 import TradeLogPanel from "./components/TradeLogPanel";
@@ -76,6 +83,17 @@ function matchesTypeFilter(cardType: string, filter: string): boolean {
     return !TYPE_BUCKETS.some((b) => cardType.includes(b.match));
   }
   return cardType.includes(filter);
+}
+
+/** Regular and foil copies together. */
+function ownedCopies(quantities: Map<string, number>, card: Card): number {
+  const regular = quantities.get(cardFullKey(card)) || 0;
+  return card.hasFoil ? regular + (quantities.get(cardFullKey(foilOf(card))) || 0) : regular;
+}
+
+/** A foil counts as owning the card. */
+function ownsCard(quantities: Map<string, number>, card: Card): boolean {
+  return ownedCopies(quantities, card) > 0;
 }
 
 export default function CollectionClient({
@@ -163,7 +181,8 @@ export default function CollectionClient({
     return () => document.removeEventListener("mousedown", onClick);
   }, [showSettingsMenu]);
 
-  const { getPrice } = useCardPrices();
+  const { getPrice, prices } = useCardPrices();
+  const pricesLoaded = Object.keys(prices).length > 0;
 
   const resetFilters = () => {
     setSearch("");
@@ -194,8 +213,8 @@ export default function CollectionClient({
   const filteredCards = useMemo(() => {
     const q = search.trim().toLowerCase();
     return COLLECTION_CARDS.filter((card) => {
-      if (ownershipFilter === "owned" && !quantities.has(cardFullKey(card))) return false;
-      if (ownershipFilter === "unowned" && quantities.has(cardFullKey(card))) return false;
+      if (ownershipFilter === "owned" && !ownsCard(quantities, card)) return false;
+      if (ownershipFilter === "unowned" && ownsCard(quantities, card)) return false;
       if (!matchesFormat(card, formatMode)) return false;
       if (!matchesTypeFilter(card.type, typeFilter)) return false;
       if (alignmentFilter && card.alignment !== alignmentFilter) return false;
@@ -229,8 +248,8 @@ export default function CollectionClient({
         case "brigade":
           return a.brigade.localeCompare(b.brigade) || a.name.localeCompare(b.name);
         case "quantity": {
-          const aQty = quantities.get(cardFullKey(a)) || 0;
-          const bQty = quantities.get(cardFullKey(b)) || 0;
+          const aQty = ownedCopies(quantities, a);
+          const bQty = ownedCopies(quantities, b);
           return bQty - aQty || a.name.localeCompare(b.name);
         }
         case "price": {
@@ -257,7 +276,7 @@ export default function CollectionClient({
 
   // "Mark N owned" acts on every filtered result, not just the 60 rendered.
   const unownedShown = useMemo(
-    () => filteredCards.filter((c) => !quantities.has(cardFullKey(c))),
+    () => filteredCards.filter((c) => !ownsCard(quantities, c)),
     [filteredCards, quantities],
   );
 
@@ -292,7 +311,9 @@ export default function CollectionClient({
   const stats = useMemo(() => {
     let totalCopies = 0;
     for (const qty of quantities.values()) totalCopies += qty;
-    return { uniqueOwned: quantities.size, totalCopies };
+    // A card owned both regular and foil is one card.
+    const uniqueOwned = new Set(Array.from(quantities.keys(), stripFoil)).size;
+    return { uniqueOwned, totalCopies };
   }, [quantities]);
 
   const collectionValue = useMemo(() => {
@@ -313,7 +334,7 @@ export default function CollectionClient({
     for (const card of COLLECTION_CARDS) {
       if (!card.officialSet) continue;
       totals.set(card.officialSet, (totals.get(card.officialSet) || 0) + 1);
-      if (quantities.has(cardFullKey(card))) {
+      if (ownsCard(quantities, card)) {
         owned.set(card.officialSet, (owned.get(card.officialSet) || 0) + 1);
       }
     }
@@ -325,9 +346,9 @@ export default function CollectionClient({
   const ownedEntries = useMemo(() => {
     const entries: { card: Card; quantity: number }[] = [];
     for (const [key, quantity] of quantities) {
-      const card = CARD_BY_FULL_KEY.get(key);
+      const card = CARD_BY_FULL_KEY.get(stripFoil(key));
       if (card) {
-        entries.push({ card, quantity });
+        entries.push({ card: isFoil(key) ? foilOf(card) : card, quantity });
       } else {
         // Card no longer in the catalog — preserve it on export anyway
         const [name, set, imgFile] = key.split("|");
@@ -336,6 +357,9 @@ export default function CollectionClient({
     }
     return entries;
   }, [quantities]);
+
+  const exportWithPrices = () =>
+    downloadPricedCsv(ownedEntries, (card) => getPrice(cardFullKey(card))?.price ?? null);
 
   // Cards from a scan session (?added=) lead the grid; the rest follow unchanged.
   const justCards = useMemo(
@@ -454,13 +478,22 @@ export default function CollectionClient({
           >
             Import
           </button>
-          <button
-            onClick={() => downloadCollectionTxt(ownedEntries)}
-            disabled={ownedEntries.length === 0}
-            className={`px-3 py-1.5 text-sm border border-border rounded-lg hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed ${canScan ? "hidden sm:inline-flex" : ""}`}
-          >
-            Export
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              disabled={ownedEntries.length === 0}
+              className={`px-3 py-1.5 text-sm border border-border rounded-lg hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed ${canScan ? "hidden sm:inline-flex" : ""}`}
+            >
+              Export
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="min-h-11 sm:min-h-0" onSelect={() => downloadCollectionTxt(ownedEntries)}>
+                Card list (.txt)
+              </DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11 sm:min-h-0" disabled={!pricesLoaded} onSelect={exportWithPrices}>
+                With YTG prices (.csv)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {/* Settings: gear hides the destructive Clear behind a menu */}
           <div className="relative" ref={settingsRef}>
             <button
@@ -507,6 +540,16 @@ export default function CollectionClient({
                       className="w-full min-h-11 px-3 text-left text-sm hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Export
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowSettingsMenu(false);
+                        exportWithPrices();
+                      }}
+                      disabled={ownedEntries.length === 0 || !pricesLoaded}
+                      className="w-full min-h-11 px-3 text-left text-sm hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      Export with prices
                     </button>
                   </div>
                 )}
@@ -556,6 +599,7 @@ export default function CollectionClient({
         <TradeListPanel
           tradeList={tradeList}
           quantities={quantities}
+          getPrice={pricesLoaded ? getPrice : null}
           onBrowseCards={() => setView("cards")}
         />
       )}
@@ -778,6 +822,8 @@ export default function CollectionClient({
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
         {visibleCards.map((card, i) => {
           const qty = quantities.get(cardFullKey(card)) || 0;
+          const foil = card.hasFoil ? foilOf(card) : null;
+          const foilQty = foil ? quantities.get(cardFullKey(foil)) || 0 : 0;
           return (
             <React.Fragment key={card.dataLine}>
             {i === 0 && justCards.length > 0 && (
@@ -788,7 +834,7 @@ export default function CollectionClient({
             )}
             <div
               className={`rounded-lg border p-1.5 flex flex-col gap-1.5 ${
-                qty > 0 ? "border-primary/60" : "border-border"
+                qty + foilQty > 0 ? "border-primary/60" : "border-border"
               }`}
             >
               <div className="relative cursor-pointer" onClick={() => setModalCard(card)}>
@@ -798,12 +844,14 @@ export default function CollectionClient({
                   sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 16vw"
                 />
                 <TradeBadges
-                  want={!!tradeList.getItem("want", card)}
-                  have={!!tradeList.getItem("have", card)}
+                  want={!!(tradeList.getItem("want", card) || (foil && tradeList.getItem("want", foil)))}
+                  have={!!(tradeList.getItem("have", card) || (foil && tradeList.getItem("have", foil)))}
                 />
-                {qty > 0 && (
+                {qty + foilQty > 0 && (
                   <span className="absolute bottom-1 right-1 bg-emerald-500/90 backdrop-blur-sm text-white px-1.5 py-0.5 rounded font-bold text-xs shadow-lg ring-1 ring-black/20">
-                    ×{qty}
+                    {qty > 0 && `×${qty}`}
+                    {qty > 0 && foilQty > 0 && " · "}
+                    {foilQty > 0 && `Foil ×${foilQty}`}
                   </span>
                 )}
               </div>
@@ -825,37 +873,23 @@ export default function CollectionClient({
                   )}
                 </div>
               </div>
-              {qty === 0 ? (
-                <button
-                  onClick={() => setQuantity(card, 1)}
-                  className="w-full py-1.5 text-sm text-muted-foreground rounded-md border border-transparent hover:border-border hover:bg-muted hover:text-foreground transition-colors"
-                >
-                  + Add
-                </button>
-              ) : (
-                <div className="flex items-stretch gap-1">
-                  <button
-                    onClick={() => adjustQuantity(card, -1)}
-                    className="flex-1 py-1.5 text-sm border border-border rounded-md hover:bg-muted"
-                    aria-label={`Remove one ${card.name}`}
-                  >
-                    −
-                  </button>
-                  <input
-                    type="number"
-                    min={0}
-                    value={qty}
-                    onChange={(e) => setQuantity(card, parseInt(e.target.value, 10) || 0)}
-                    className="w-12 text-center text-sm rounded-md border border-border bg-background [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                    aria-label={`${card.name} quantity`}
-                  />
-                  <button
-                    onClick={() => adjustQuantity(card, 1)}
-                    className="flex-1 py-1.5 text-sm border border-border rounded-md hover:bg-muted"
-                    aria-label={`Add one ${card.name}`}
-                  >
-                    +
-                  </button>
+              <QuantityControl card={card} quantity={qty} onSet={setQuantity} onAdjust={adjustQuantity} />
+              {foil && (
+                <div className="border-t border-border/60 pt-1.5">
+                  {(foilQty > 0 || showPrices) && (
+                    <div className="mb-1 flex items-baseline justify-between gap-1 px-0.5 text-[10px]">
+                      <span className="font-medium">Foil</span>
+                      {showPrices && (
+                        <span className="tabular-nums text-green-600 dark:text-green-400">
+                          {(() => {
+                            const info = getPrice(cardFullKey(foil));
+                            return info ? `$${info.price.toFixed(2)}` : "—";
+                          })()}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <QuantityControl card={foil} quantity={foilQty} onSet={setQuantity} onAdjust={adjustQuantity} foil />
                 </div>
               )}
             </div>
@@ -879,7 +913,7 @@ export default function CollectionClient({
           onClick={() => setModalCard(null)}
         >
           <div
-            className="w-full max-w-sm"
+            className="w-full max-w-sm max-h-full overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <CardImage imgFile={modalCard.imgFile} alt={modalCard.name} sizes="384px" priority />
@@ -896,45 +930,27 @@ export default function CollectionClient({
                   })()}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  onClick={() => adjustQuantity(modalCard, -1)}
-                  className="w-9 h-9 text-base border border-border rounded-md hover:bg-muted"
-                >
-                  −
-                </button>
-                <span className="w-8 text-center text-sm font-semibold tabular-nums">
-                  {quantities.get(cardFullKey(modalCard)) || 0}
-                </span>
-                <button
-                  onClick={() => adjustQuantity(modalCard, 1)}
-                  className="w-9 h-9 text-base border border-border rounded-md hover:bg-muted"
-                >
-                  +
-                </button>
-              </div>
+              <ModalStepper card={modalCard} quantity={quantities.get(cardFullKey(modalCard)) || 0} onAdjust={adjustQuantity} />
             </div>
-            {/* Trade list: add this exact printing to Wants or Haves */}
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {(["want", "have"] as const).map((kind) => {
-                const listed = !!tradeList.getItem(kind, modalCard);
-                return (
-                  <button
-                    key={kind}
-                    onClick={() => tradeList.toggleCard(kind, modalCard)}
-                    aria-pressed={listed}
-                    className={`min-h-11 rounded-lg border text-sm font-medium transition-colors ${
-                      listed
-                        ? "bg-foreground text-background border-foreground"
-                        : "bg-background border-border hover:bg-muted"
-                    }`}
-                  >
-                    {listed ? "✓ " : "+ "}
-                    {kind === "want" ? "Want" : "Have"}
-                  </button>
-                );
-              })}
-            </div>
+            <TradeButtons card={modalCard} tradeList={tradeList} />
+            {modalCard.hasFoil && (() => {
+              const foil = foilOf(modalCard);
+              const info = showPrices ? getPrice(cardFullKey(foil)) : null;
+              return (
+                <>
+                  <div className="mt-2 flex items-center justify-between gap-2 bg-background border border-border rounded-lg px-3 py-2">
+                    <p className="text-sm font-medium">
+                      Foil
+                      {info && (
+                        <span className="text-xs font-normal text-green-600 dark:text-green-400"> · ${info.price.toFixed(2)}</span>
+                      )}
+                    </p>
+                    <ModalStepper card={foil} quantity={quantities.get(cardFullKey(foil)) || 0} onAdjust={adjustQuantity} foil />
+                  </div>
+                  <TradeButtons card={foil} tradeList={tradeList} foil />
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -1076,6 +1092,127 @@ function TradeBadges({ want, have }: { want: boolean; have: boolean }) {
           Have
         </span>
       )}
+    </div>
+  );
+}
+
+function QuantityControl({
+  card,
+  quantity,
+  onSet,
+  onAdjust,
+  foil = false,
+}: {
+  card: Card;
+  quantity: number;
+  onSet: (card: Card, quantity: number) => void;
+  onAdjust: (card: Card, delta: number) => void;
+  foil?: boolean;
+}) {
+  const label = foil ? `foil ${card.name}` : card.name;
+  if (quantity === 0) {
+    return (
+      <button
+        onClick={() => onSet(card, 1)}
+        aria-label={`Add ${label}`}
+        className="w-full py-1.5 text-sm text-muted-foreground rounded-md border border-transparent hover:border-border hover:bg-muted hover:text-foreground transition-colors"
+      >
+        {foil ? "+ Add foil" : "+ Add"}
+      </button>
+    );
+  }
+  return (
+    <div className="flex items-stretch gap-1">
+      <button
+        onClick={() => onAdjust(card, -1)}
+        className="flex-1 py-1.5 text-sm border border-border rounded-md hover:bg-muted"
+        aria-label={`Remove one ${label}`}
+      >
+        −
+      </button>
+      <input
+        type="number"
+        min={0}
+        value={quantity}
+        onChange={(e) => onSet(card, parseInt(e.target.value, 10) || 0)}
+        className="w-12 text-center text-sm rounded-md border border-border bg-background [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+        aria-label={`${label} quantity`}
+      />
+      <button
+        onClick={() => onAdjust(card, 1)}
+        className="flex-1 py-1.5 text-sm border border-border rounded-md hover:bg-muted"
+        aria-label={`Add one ${label}`}
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
+function ModalStepper({
+  card,
+  quantity,
+  onAdjust,
+  foil = false,
+}: {
+  card: Card;
+  quantity: number;
+  onAdjust: (card: Card, delta: number) => void;
+  foil?: boolean;
+}) {
+  const label = foil ? `foil ${card.name}` : card.name;
+  return (
+    <div className="flex items-center gap-1.5 shrink-0">
+      <button
+        onClick={() => onAdjust(card, -1)}
+        aria-label={`Remove one ${label}`}
+        className="w-9 h-9 text-base border border-border rounded-md hover:bg-muted"
+      >
+        −
+      </button>
+      <span className="w-8 text-center text-sm font-semibold tabular-nums">{quantity}</span>
+      <button
+        onClick={() => onAdjust(card, 1)}
+        aria-label={`Add one ${label}`}
+        className="w-9 h-9 text-base border border-border rounded-md hover:bg-muted"
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
+/** Adds this exact printing to Wants or Haves, or takes it off. */
+function TradeButtons({
+  card,
+  tradeList,
+  foil = false,
+}: {
+  card: Card;
+  tradeList: ReturnType<typeof useTradeListState>;
+  foil?: boolean;
+}) {
+  return (
+    <div className="mt-2 grid grid-cols-2 gap-2">
+      {(["want", "have"] as const).map((kind) => {
+        const listed = !!tradeList.getItem(kind, card);
+        return (
+          <button
+            key={kind}
+            onClick={() => tradeList.toggleCard(kind, card)}
+            aria-pressed={listed}
+            className={`min-h-11 rounded-lg border text-sm font-medium transition-colors ${
+              listed
+                ? "bg-foreground text-background border-foreground"
+                : "bg-background border-border hover:bg-muted"
+            }`}
+          >
+            {listed ? "✓ " : "+ "}
+            {kind === "want" ? "Want" : "Have"}
+            {foil && " foil"}
+          </button>
+        );
+      })}
     </div>
   );
 }

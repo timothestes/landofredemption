@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import CardImage from "../../decklist/card-search/components/CardImage";
 import type { Card } from "../../decklist/card-search/utils";
+import { foilOf, foilSuffix, isFoil } from "@/lib/cards/foil";
 import { cardFullKey } from "../hooks/useCollectionState";
 import type { NewTrade } from "../hooks/useTradeLogState";
 import type { TradeItem } from "../../trades/lib/tradeList";
@@ -251,7 +252,9 @@ function TradeSide({
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (q.length < 2) return [];
-    const matches = allCards.filter((c) => c.name.toLowerCase().includes(q));
+    const matches = allCards
+      .filter((c) => c.name.toLowerCase().includes(q))
+      .flatMap((c) => (c.hasFoil ? [c, foilOf(c)] : [c]));
     // When giving, cards you own come first.
     if (direction === "gave") {
       matches.sort((a, b) => Number(quantities.has(cardFullKey(b))) - Number(quantities.has(cardFullKey(a))));
@@ -297,7 +300,7 @@ function TradeSide({
                     </div>
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm truncate">{card.name}</span>
-                      <span className="block text-xs text-muted-foreground truncate">{card.officialSet || card.set}</span>
+                      <span className="block text-xs text-muted-foreground truncate">{card.officialSet || card.set}{foilSuffix(card.imgFile)}</span>
                     </span>
                     {owned > 0 && <span className="text-xs text-muted-foreground tabular-nums shrink-0">own {owned}</span>}
                   </button>
@@ -319,6 +322,7 @@ function TradeSide({
               <div className="flex-1 min-w-0">
                 <p className="text-sm truncate">{c.cardName}</p>
                 <p className="text-xs text-muted-foreground tabular-nums">
+                  {isFoil(c.cardImgFile) && "Foil · "}
                   {c.unitPrice != null ? `${money(c.unitPrice)} ea` : "No price"}
                 </p>
               </div>
@@ -369,7 +373,7 @@ function ReviewStep({
               return (
                 <li key={key} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <span className="min-w-0 truncate">
-                    {c?.cardName} <span className="text-muted-foreground">· {c?.cardSet}</span>
+                    {c?.cardName} <span className="text-muted-foreground">· {c?.cardSet}{c && foilSuffix(c.cardImgFile)}</span>
                   </span>
                   <span className="tabular-nums shrink-0">
                     <span className={delta > 0 ? "text-primary" : "text-red-600 dark:text-red-400"}>
@@ -399,6 +403,7 @@ function ReviewStep({
                     <span className="text-muted-foreground">
                       · {s.item.kind === "want" ? "Want" : "Have"} {s.item.quantity} →{" "}
                       {s.newQuantity === 0 ? "remove" : s.newQuantity}
+                      {foilSuffix(s.item.cardImgFile)}
                     </span>
                   </span>
                   <span className="text-xs text-muted-foreground shrink-0">{s.reason}</span>

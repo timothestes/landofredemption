@@ -5,6 +5,7 @@
  * getCardImageUrl() that were scattered across the codebase.
  */
 
+import { stripFoil } from "@/lib/cards/foil";
 import imgVersions from "@/lib/cards/generated/imgVersions.json";
 
 const BLOB_BASE_URL = process.env.NEXT_PUBLIC_BLOB_BASE_URL || '';
@@ -24,11 +25,11 @@ function versionSuffix(sanitized: string): string {
   return v ? `?v=${v}` : "";
 }
 
-/** Strip trailing .jpg / .jpeg and map path-breaking slashes, so we can append
+/** Drop the foil mark, strip trailing .jpg / .jpeg and map path-breaking slashes, so we can append
  *  a canonical extension. Slash→underscore matches how the legacy deck-preview
  *  builders (and the blob store's actual filenames) always treated slashes. */
 export function sanitizeImgFile(f: string): string {
-  return f.replace(/\//g, "_").replace(/\.jpe?g$/i, "");
+  return stripFoil(f).replace(/\//g, "_").replace(/\.jpe?g$/i, "");
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { Card } from "../../decklist/card-search/utils";
 import { parseDeckText } from "../../decklist/card-search/utils/deckImportExport";
+import { foilOf, isFoil, stripFoil } from "@/lib/cards/foil";
 import { RENAMED_CARDS } from "@/lib/cards/renamedCards";
 
 export interface CollectionCsvRow {
@@ -86,9 +87,32 @@ export function parseCollectionFile(text: string, allCards: Card[]): CsvImportRe
       if (existing) existing.quantity += dc.quantity;
       else map.set(key, { card: dc.card, quantity: dc.quantity });
     }
+    splitFoils(text, allCards, map);
     return { rows: Array.from(map.values()), errors: result.errors, warnings: result.warnings };
   }
   return parseCollectionCsv(text, allCards);
+}
+
+/**
+ * The deck parser ignores the image column, which is where our export marks a
+ * foil, so it counts foil lines as regular copies. Move those to their foil.
+ */
+function splitFoils(text: string, allCards: Card[], map: Map<string, CollectionCsvRow>) {
+  for (const line of text.split("\n")) {
+    const [qty, rawName, set, imgFile] = line.split("\t").map((f) => f.trim());
+    if (!imgFile || !isFoil(imgFile)) continue;
+    const name = normalizeCardName(rawName);
+    const card = allCards.find((c) => c.hasFoil && c.name === name && c.set === set);
+    const regular = card && map.get(card.dataLine);
+    const quantity = parseInt(qty, 10);
+    if (!card || !regular || !(quantity > 0)) continue;
+    regular.quantity -= quantity;
+    if (regular.quantity <= 0) map.delete(card.dataLine);
+    const foil = foilOf(card);
+    const existing = map.get(foil.dataLine);
+    if (existing) existing.quantity += quantity;
+    else map.set(foil.dataLine, { card: foil, quantity });
+  }
 }
 
 /**
@@ -160,7 +184,7 @@ function parseCollectionCsv(text: string, allCards: Card[]): CsvImportResult {
     const imgFile = imgCol !== -1 ? (cols[imgCol] || "").trim().replace(/\.(jpe?g|png)$/i, "") : "";
 
     let card: Card | undefined;
-    if (set && imgFile) card = byFullKey.get(`${name}|${set}|${imgFile}`);
+    if (set && imgFile) card = byFullKey.get(`${name}|${set}|${stripFoil(imgFile)}`);
     if (!card && set) card = bySetKey.get(`${name}|${set}`) || byOfficialSetKey.get(`${name}|${set}`);
     if (!card) {
       const candidates = byName.get(name);
@@ -180,7 +204,7 @@ function parseCollectionCsv(text: string, allCards: Card[]): CsvImportResult {
       }
     }
 
-    rows.push({ card, quantity });
+    rows.push({ card: card.hasFoil && isFoil(imgFile) ? foilOf(card) : card, quantity });
   }
 
   return { rows, errors, warnings };
@@ -205,13 +229,52 @@ export function generateCollectionTxt(
     .join("\n");
 }
 
+/**
+ * A spreadsheet of the collection with YTG prices, for selling. The header
+ * names are ones parseCollectionCsv reads, so it can be imported again.
+ */
+export function generatePricedCsv(
+  entries: { card: Card; quantity: number }[],
+  priceOf: (card: Card) => number | null
+): string {
+  const field = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const header = ["Quantity", "Name", "Set Name", "Foil", "YTG Price", "Total", "Set Code", "ImgFile"];
+  const rows = [...entries]
+    .sort((a, b) => a.card.name.localeCompare(b.card.name) || a.card.set.localeCompare(b.card.set))
+    .map(({ card, quantity }) => {
+      const price = priceOf(card);
+      return [
+        String(quantity),
+        normalizeCardName(card.name),
+        card.officialSet || card.set,
+        isFoil(card.imgFile) ? "Yes" : "",
+        price === null ? "" : price.toFixed(2),
+        price === null ? "" : (price * quantity).toFixed(2),
+        card.set,
+        card.imgFile,
+      ];
+    });
+  return [header, ...rows].map((r) => r.map(field).join(",")).join("\n");
+}
+
+export function downloadPricedCsv(
+  entries: { card: Card; quantity: number }[],
+  priceOf: (card: Card) => number | null
+) {
+  // The byte order mark makes Excel read accented names correctly.
+  download(`\ufeff${generatePricedCsv(entries, priceOf)}`, "text/csv", "redemption-collection-prices.csv");
+}
+
 export function downloadCollectionTxt(entries: { card: Card; quantity: number }[]) {
-  const txt = generateCollectionTxt(entries);
-  const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+  download(generateCollectionTxt(entries), "text/plain", "redemption-collection.txt");
+}
+
+function download(content: string, type: string, filename: string) {
+  const blob = new Blob([content], { type: `${type};charset=utf-8` });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "redemption-collection.txt";
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

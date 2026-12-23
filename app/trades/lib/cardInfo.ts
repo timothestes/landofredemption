@@ -1,5 +1,6 @@
 import { CARD_BY_FULL_KEY } from "../../decklist/card-search/data/cardIndex";
 import { categorizeRarity } from "../../decklist/card-search/utils";
+import { stripFoil } from "@/lib/cards/foil";
 import type { DisplayTradeItem, TradeItem } from "./tradeList";
 
 /**
@@ -9,7 +10,7 @@ import type { DisplayTradeItem, TradeItem } from "./tradeList";
  */
 export function withCardInfo(items: TradeItem[]): DisplayTradeItem[] {
   return items.map((item) => {
-    const card = CARD_BY_FULL_KEY.get(`${item.cardName}|${item.cardSet}|${item.cardImgFile}`);
+    const card = CARD_BY_FULL_KEY.get(`${item.cardName}|${item.cardSet}|${stripFoil(item.cardImgFile)}`);
     return {
       ...item,
       setName: card?.officialSet || item.cardSet,

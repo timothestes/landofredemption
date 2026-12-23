@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import CardImage from "../../decklist/card-search/components/CardImage";
+import { foilSuffix } from "@/lib/cards/foil";
 import TradeListToolbar from "../components/TradeListToolbar";
 import {
   DEFAULT_TRADE_FILTERS,
@@ -197,7 +198,7 @@ export default function TradeListView({
               </p>
               <p className="text-xs text-muted-foreground">
                 {enlarged.priority && <span className="font-medium text-primary">★ Priority · </span>}
-                {enlarged.anyVersion ? "Any printing" : enlarged.setName}
+                {enlarged.anyVersion ? "Any printing" : `${enlarged.setName}${foilSuffix(enlarged.cardImgFile)}`}
                 {enlarged.rarity && ` · ${enlarged.rarity}`}
               </p>
               {enlarged.note && <p className="text-sm mt-1">{enlarged.note}</p>}
@@ -271,7 +272,7 @@ function TradeGrid({
                 {item.anyVersion ? (
                   <span className="font-medium text-foreground">Any printing</span>
                 ) : (
-                  item.setName
+                  `${item.setName}${foilSuffix(item.cardImgFile)}`
                 )}
               </p>
               {item.note && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{item.note}</p>}

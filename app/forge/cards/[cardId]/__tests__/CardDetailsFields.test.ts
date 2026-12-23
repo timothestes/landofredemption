@@ -122,6 +122,14 @@ describe("CardDetailsFields card number", () => {
   });
 });
 
+describe("CardDetailsFields foil version", () => {
+  it("is ticked only on a card that has one", () => {
+    const box = (html: string) => html.match(/<label[^>]*>(?:(?!<\/label>).)*Has a foil version/s)![0];
+    expect(box(render({ hasFoil: true }))).toContain('aria-checked="true"');
+    expect(box(render({}))).toContain('aria-checked="false"');
+  });
+});
+
 describe("CardDetailsFields icon tiles", () => {
   it("shows each card type's own art, spacing the run-together names", () => {
     const html = render({ cardType: ["EvilCharacter"], alignment: "Evil" });

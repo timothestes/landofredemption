@@ -82,6 +82,11 @@ describe("designCardToCatalogRow", () => {
     expect(Object.values(row)).not.toContain("—");
   });
 
+  it("carries the foil checkbox, and leaves the field out when it isn't ticked", () => {
+    expect(designCardToCatalogRow({ name: "Test Hero", hasFoil: true }, ctx).hasFoil).toBe(true);
+    expect("hasFoil" in designCardToCatalogRow({ name: "Test Hero" }, ctx)).toBe(false);
+  });
+
   it("prefers rawText over a stale legacy specialAbility", () => {
     const row = designCardToCatalogRow(
       { rawText: "Current text.", specialAbility: "Stale text." }, ctx,

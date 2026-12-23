@@ -1,0 +1,15 @@
+{
+  "note": "Cards that were also printed in foil. These are the foil listings at Your Turn Games (Dec 2026), confirmed by Tim. Keyed name|set. Applied by scripts/lib/applyFoilCards.js. A Forge release brings its own, from the Studio's \"Has a foil version\" checkbox.",
+  "cards": [
+    "Promised Land [II]|II",
+    "Abishai, Chief of Thirty|II",
+    "Captain of the Host [II]|II",
+    "The Ancient of Days|T2C",
+    "Michael, the Guardian|T2C",
+    "The Prince of Persia [T2C]|T2C",
+    "Alpha and Omega|EoT",
+    "Alpha and Omega [148]|EoT",
+    "Beast's Mark|EoT",
+    "John, the Exiled|EoT"
+  ]
+}

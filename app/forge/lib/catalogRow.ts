@@ -61,6 +61,8 @@ export function designCardToCatalogRow(card: DesignCard, ctx: LackeyRowContext):
     // Likewise preview only: forge_promote_set stores the approved version's
     // number (migration 132).
     number: (card.number ?? "").trim(),
+    // And the foil checkbox (migration 144).
+    ...(card.hasFoil ? { hasFoil: true } : {}),
   };
 }
 

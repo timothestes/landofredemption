@@ -1,5 +1,6 @@
 /** Card price matching pipeline — passes 1-4 */
 
+import { FOIL_MARK } from '@/lib/cards/foil';
 import { getSupabaseAdmin } from './supabase-admin';
 import { normalize, stripEmbeddedSet, stripShopifySuffixes, parseShopifyTags, UNSOLD_SETS } from './helpers';
 import { normalize as normalizeDup, stripSetSuffix, findGroup } from '@/lib/duplicateCards';
@@ -28,6 +29,9 @@ const ART_VARIANT_PATTERNS = [
   /^Seraphim\s*-\s*/,
   /^Shadow\s*-\s*/,
 ];
+
+/** YTG titles a foil like the regular listing: "Promised Land (Foil) (II)". */
+const FOIL_TITLE = /\s*\(Foil\)/i;
 
 /**
  * Canonical card_key used across card_price_mappings, card_prices, and the
@@ -200,7 +204,7 @@ export function pass0Sku(
   for (const card of cards) {
     const all = bySku.get(cardSkuFromRow(card));
     if (!all || all.length === 0) continue;
-    const nonFoil = all.filter(p => !/\(Foil\)/i.test(p.title));
+    const nonFoil = all.filter(p => !FOIL_TITLE.test(p.title));
     const candidates = all.length > 1 && nonFoil.length === 1 ? nonFoil : all;
     if (candidates.length > 1) {
       const sorted = [...candidates].sort((a, b) => a.id.localeCompare(b.id));
@@ -560,6 +564,8 @@ export function pass2cPromoFallback(
   // Extract card name by stripping everything after the LAST paren group
   const normalizedBase = normalize(baseName);
   const matches = allProducts.filter(p => {
+    // A foil listing is another card's foil, never this promo.
+    if (FOIL_TITLE.test(p.title)) return false;
     const cleanTitle = stripShopifySuffixes(p.title);
     const normTitle = normalize(cleanTitle);
     // Strip all trailing paren groups to get base name
@@ -1026,6 +1032,28 @@ export async function writeResults(results: MatchResult[]): Promise<void> {
 }
 
 /**
+ * card_prices rows for foils. A foil listing has its regular card's title plus
+ * "(Foil)", so it is found through the regular card's mapping and priced under
+ * the foil's own key (lib/cards/foil.ts).
+ */
+export function foilPriceRows(
+  mapped: { card_key: string; title: string }[],
+  foils: { title: string; price: number | string | null; handle: string }[]
+) {
+  const byRegularTitle = new Map(
+    foils
+      .filter(f => FOIL_TITLE.test(f.title) && Number(f.price) > 0)
+      .map(f => [f.title.replace(FOIL_TITLE, ''), f])
+  );
+  return mapped.flatMap(m => {
+    const foil = byRegularTitle.get(m.title);
+    return foil
+      ? [{ card_key: `${m.card_key}${FOIL_MARK}`, price: foil.price, shopify_handle: foil.handle, shopify_title: foil.title }]
+      : [];
+  });
+}
+
+/**
  * Regenerate the card_prices denormalized table from confirmed mappings.
  */
 export async function regenerateCardPrices(): Promise<void> {
@@ -1075,6 +1103,16 @@ export async function regenerateCardPrices(): Promise<void> {
       shopify_title: row.shopify_products.title,
       updated_at: new Date().toISOString(),
     }));
+
+  const { data: foils, error: foilError } = await supabase
+    .from('shopify_products')
+    .select('title, price, handle')
+    .ilike('title', '%(Foil)%');
+  if (foilError) console.error('Error fetching foil listings:', foilError.message);
+  const mapped = allData.map((row: any) => ({ card_key: row.card_key, title: row.shopify_products.title }));
+  for (const foil of foilPriceRows(mapped, foils ?? [])) {
+    rows.push({ ...foil, updated_at: new Date().toISOString() });
+  }
 
   const batchSize = 500;
   for (let i = 0; i < rows.length; i += batchSize) {
