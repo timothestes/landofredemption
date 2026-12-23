@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { ALL_CARDS, CARD_BY_FULL_KEY } from "../decklist/card-search/data/cardIndex";
 import { categorizeRarity, type Card } from "../decklist/card-search/utils";
 import { GOOD_BRIGADES, EVIL_BRIGADES } from "../decklist/card-search/constants";
 import CardImage from "../decklist/card-search/components/CardImage";
 import { useCardPrices } from "../decklist/card-search/hooks/useCardPrices";
+import { generateYTGSearchURL } from "../decklist/card-search/ytgUtils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -185,7 +187,7 @@ export default function CollectionClient({
     return () => document.removeEventListener("mousedown", onClick);
   }, [showSettingsMenu]);
 
-  const { getPrice, prices } = useCardPrices();
+  const { getPrice, getProductUrl, prices } = useCardPrices();
   const pricesLoaded = Object.keys(prices).length > 0;
 
   const resetFilters = () => {
@@ -925,7 +927,10 @@ export default function CollectionClient({
               </div>
               <ModalStepper card={modalCard} quantity={copiesOf(quantities, modalCard)} onAdjust={adjustQuantity} disabled={!isAvailable} />
             </div>
-            <TradeButtons card={modalCard} tradeList={tradeList} />
+            <div className="mt-2 flex gap-2">
+              <TradeButtons card={modalCard} tradeList={tradeList} />
+              <BuyLink card={modalCard} productUrl={getProductUrl(cardFullKey(modalCard))} />
+            </div>
           </div>
         </div>
       )}
@@ -1180,7 +1185,7 @@ function TradeButtons({
   tradeList: ReturnType<typeof useTradeListState>;
 }) {
   return (
-    <div className="mt-2 grid grid-cols-2 gap-2">
+    <div className="grid flex-1 grid-cols-2 gap-2">
       {(["want", "have"] as const).map((kind) => {
         const listed = !!tradeList.getItem(kind, card);
         return (
@@ -1201,5 +1206,37 @@ function TradeButtons({
         );
       })}
     </div>
+  );
+}
+
+/** Opens this exact printing at Your Turn Games, or a search there when it has no known listing. */
+function BuyLink({ card, productUrl }: { card: Card; productUrl: string | null }) {
+  // YTG doesn't sell fundraiser cards.
+  if (card.officialSet === "Fundraiser") return null;
+  const foil = isFoil(card.imgFile);
+  // YTG's set codes differ from our name tags ("[T2C]" is "(TtC)" there), and its search needs every word.
+  const foilSearch = foil ? `${card.name.replace(/\s*\[[^\]]*\]/g, "")} foil` : null;
+  const label = `Buy ${foil ? "foil " : ""}${card.name} at Your Turn Games (opens in a new tab)`;
+  return (
+    <a
+      href={productUrl ?? generateYTGSearchURL(foilSearch ?? card.name)}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={label}
+      title="Buy at Your Turn Games"
+      className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border bg-background px-4 transition-colors hover:bg-muted"
+    >
+      <img
+        src="/sponsors/ytg-light.png"
+        alt=""
+        className="h-6 w-auto object-contain block [.dark_&]:hidden [.custom_&]:hidden"
+      />
+      <img
+        src="/sponsors/ytg-dark.png"
+        alt=""
+        className="h-6 w-auto object-contain hidden [.dark_&]:block [.custom_&]:block"
+      />
+      <ExternalLink className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+    </a>
   );
 }
