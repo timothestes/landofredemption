@@ -1,0 +1,34 @@
+/**
+ * Foil copies.
+ *
+ * A foil is stored as its own printing: the card's name and set, with FOIL_MARK
+ * on the end of the image file. Collections, trade lists, the trade log and
+ * card_prices all key a printing by `name|set|imgFile`, so a foil gets its own
+ * count, trade entries and price in each of them. sanitizeImgFile drops the
+ * mark, so a foil shows the regular card's image.
+ *
+ * Which cards came in foil: `CardData.hasFoil`, from scripts/data/foil-cards.json
+ * or the Forge's "Has a foil version" checkbox, frozen when a set is released.
+ */
+
+export const FOIL_MARK = "#foil";
+
+export function isFoil(imgFile: string): boolean {
+  return imgFile.endsWith(FOIL_MARK);
+}
+
+/** The regular card's image file; also takes a whole `name|set|imgFile` key. */
+export function stripFoil(imgFileOrKey: string): string {
+  return isFoil(imgFileOrKey) ? imgFileOrKey.slice(0, -FOIL_MARK.length) : imgFileOrKey;
+}
+
+/** The foil printing of a card. */
+export function foilOf<T extends { name: string; set: string; imgFile: string; dataLine: string }>(card: T): T {
+  const imgFile = `${card.imgFile}${FOIL_MARK}`;
+  return { ...card, imgFile, dataLine: `${card.name}|${card.set}|${imgFile}` };
+}
+
+/** " · Foil" after a foil's set name, '' for a regular card. */
+export function foilSuffix(imgFile: string): string {
+  return isFoil(imgFile) ? " · Foil" : "";
+}

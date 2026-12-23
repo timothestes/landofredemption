@@ -95909,7 +95909,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "19",
-    "artist": "J.J. Tissot"
+    "artist": "J.J. Tissot",
+    "hasFoil": true
   },
   {
     "name": "Tower of Thebez [II]",
@@ -96745,7 +96746,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "63",
-    "artist": "AI Generated"
+    "artist": "AI Generated",
+    "hasFoil": true
   },
   {
     "name": "Benaiah, Lion Slayer",
@@ -97087,7 +97089,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "81",
-    "artist": "AI Generated"
+    "artist": "AI Generated",
+    "hasFoil": true
   },
   {
     "name": "The Lord's Army",
@@ -98322,7 +98325,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "1",
-    "artist": "AI Generated"
+    "artist": "AI Generated",
+    "hasFoil": true
   },
   {
     "name": "Bound in Battle",
@@ -98835,7 +98839,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "28",
-    "artist": "AI Generated"
+    "artist": "AI Generated",
+    "hasFoil": true
   },
   {
     "name": "Shattered and Scorched",
@@ -99747,7 +99752,8 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "number": "76",
-    "artist": "AI Generated"
+    "artist": "AI Generated",
+    "hasFoil": true
   },
   {
     "name": "Lions in the Den",
@@ -108183,7 +108189,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "1",
-    "artist": "NASA"
+    "artist": "NASA",
+    "hasFoil": true
   },
   {
     "name": "Antipas, the Witness",
@@ -108297,7 +108304,8 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "number": "5",
-    "artist": "Willem Dermoyen"
+    "artist": "Willem Dermoyen",
+    "hasFoil": true
   },
   {
     "name": "Beware of Abominations",
@@ -109057,7 +109065,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "60",
-    "artist": "El Greco"
+    "artist": "El Greco",
+    "hasFoil": true
   },
   {
     "name": "Justice Seekers",
@@ -111052,6 +111061,7 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "148",
-    "artist": "NASA"
+    "artist": "NASA",
+    "hasFoil": true
   }
 ]

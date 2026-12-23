@@ -6,6 +6,7 @@ import {
   toggleMultiBrigade, brigadeLabels, brigadeSides, toggleCardType, iconSide, defaultIconSide,
   type DesignCard, type Brigade, type ClassIconKind, type IconSide,
 } from "@/app/forge/lib/designCard";
+import { Checkbox } from "@/components/ui/checkbox";
 import { isDualAlignment } from "@/app/forge/lib/frameAssets";
 import StatInput from "./StatInput";
 import IdentifiersInput from "./IdentifiersInput";
@@ -181,6 +182,18 @@ export default function CardDetailsFields({
           As printed on the card. L1, L2… for Legacy reprints. Once every card in the set has one, the set is listed in this order.
         </p>
       </div>
+
+      {/* Foil version */}
+      <label className="flex min-h-11 items-start gap-2 sm:min-h-0">
+        <Checkbox className="mt-0.5" checked={!!snapshot.hasFoil}
+          onCheckedChange={(next) => update({ hasFoil: next === true ? true : undefined })} />
+        <span>
+          <span className="block text-sm font-medium">Has a foil version</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            Once the set is released, players can track foil copies of this card separately.
+          </span>
+        </span>
+      </label>
 
       {/* Brigade, split by alignment so the two sets don't read as one 16-wide wrap.
           Each row's Multi tile selects (or clears) that whole set, which is how a

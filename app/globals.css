@@ -285,7 +285,34 @@ button:focus-visible,
 :is(.dark, .custom) .logo-shine::after {
   background: linear-gradient(120deg, transparent 30%, hsl(222 50% 14% / 0.5) 44%, rgb(255 255 255 / 0.6) 50%, hsl(222 50% 14% / 0.5) 56%, transparent 70%);
 }
+
+/* A foil card in the large previews: rainbow bands, with a slow streak
+   of light crossing it. Board cards draw the same look in canvas (FoilOverlay.tsx),
+   a little stronger; here the ability text has to stay readable. */
+@keyframes foil-sheen {
+  60%, to { transform: translateX(100%); }
+}
+.foil-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: linear-gradient(121deg,
+    transparent 8%, rgb(255 70 110 / 0.36) 14%, rgb(255 190 60 / 0.36) 20%, rgb(90 240 150 / 0.36) 26%, rgb(70 180 255 / 0.36) 32%, rgb(180 110 255 / 0.36) 38%, transparent 44%,
+    transparent 56%, rgb(255 70 110 / 0.36) 62%, rgb(255 190 60 / 0.36) 68%, rgb(90 240 150 / 0.36) 74%, rgb(70 180 255 / 0.36) 80%, rgb(180 110 255 / 0.36) 86%, transparent 92%);
+}
+.foil-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 36%, rgb(255 255 255 / 0.45) 50%, transparent 64%);
+  transform: translateX(-100%);
+  animation: foil-sheen 4s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
+  .foil-sheen::after,
   .animate-pill-enter,
   .animate-qty-pop,
   .animate-card-in,

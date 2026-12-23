@@ -153,6 +153,8 @@ export type DesignCard = {
   /** The printed card number, as text: "1", "148", or "L1" for a Legacy reprint. Orders the
    *  set's cards (comparePrintedNumbers) and is carried into a release. */
   number?: string;
+  /** The card is also printed in foil. Carried into a release; unset when it isn't. */
+  hasFoil?: boolean;
 };
 
 /** The `cardFrame` of a full-art card, the way promos print (the U-Aint-Special set): the art

@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import CardImage from "../../decklist/card-search/components/CardImage";
+import { foilSuffix } from "@/lib/cards/foil";
 import UsernameModal from "../../decklist/my-decks/UsernameModal";
 import TradeListToolbar from "../../trades/components/TradeListToolbar";
 import { withCardInfo } from "../../trades/lib/cardInfo";
@@ -10,6 +11,7 @@ import {
   filterTradeItems,
   haveShortfall,
   keyOfItem,
+  sellListText,
   spareHaves,
   splitTradeItems,
   tradeListText,
@@ -25,17 +27,19 @@ interface TradeListPanelProps {
   tradeList: ReturnType<typeof useTradeListState>;
   /** Owned quantities by name|set|imgFile, for the Haves sanity check. */
   quantities: Map<string, number>;
+  /** Null until prices have loaded. */
+  getPrice: ((key: string) => { price: number } | null) | null;
   onBrowseCards: () => void;
 }
 
 const LABEL = "text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground";
 
-export default function TradeListPanel({ tradeList, quantities, onBrowseCards }: TradeListPanelProps) {
+export default function TradeListPanel({ tradeList, quantities, getPrice, onBrowseCards }: TradeListPanelProps) {
   const { items, isLoading, isShared, username, setUsername, putItem, putItems, setShared } = tradeList;
   const [showUsernameModal, setShowUsernameModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [filters, setFilters] = useState<TradeFilters>(DEFAULT_TRADE_FILTERS);
-  const [copiedText, setCopiedText] = useState(false);
+  const [copiedText, setCopiedText] = useState<"list" | "prices" | null>(null);
   const [showSpares, setShowSpares] = useState(false);
   const [keep, setKeep] = useState(1);
   const spares = useMemo(
@@ -66,11 +70,16 @@ export default function TradeListPanel({ tradeList, quantities, onBrowseCards }:
     }
   };
 
-  const copyText = async () => {
+  const copyText = async (which: "list" | "prices") => {
+    const url = isShared ? shareUrl : null;
+    const text =
+      which === "prices"
+        ? sellListText(username, allItems, url, (key) => getPrice?.(key)?.price ?? null)
+        : tradeListText(username, allItems, url);
     try {
-      await navigator.clipboard.writeText(tradeListText(username, allItems, isShared ? shareUrl : null));
-      setCopiedText(true);
-      setTimeout(() => setCopiedText(false), 1500);
+      await navigator.clipboard.writeText(text);
+      setCopiedText(which);
+      setTimeout(() => setCopiedText(null), 1500);
     } catch {
       // Clipboard blocked.
     }
@@ -140,12 +149,20 @@ export default function TradeListPanel({ tradeList, quantities, onBrowseCards }:
           Add my spares to Haves
         </button>
         <button
-          onClick={copyText}
+          onClick={() => copyText("list")}
           disabled={items.size === 0}
           title="Copy a plain-text list to paste into Facebook, Discord, etc."
           className="px-3 py-1.5 text-sm border border-border rounded-lg hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          {copiedText ? "Copied" : "Copy as text"}
+          {copiedText === "list" ? "Copied" : "Copy as text"}
+        </button>
+        <button
+          onClick={() => copyText("prices")}
+          disabled={!getPrice || !allItems.some((i) => i.kind === "have")}
+          title="Copy your Haves with Your Turn Games prices, for selling."
+          className="px-3 py-1.5 text-sm border border-border rounded-lg hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          {copiedText === "prices" ? "Copied" : "Copy Haves with prices"}
         </button>
       </div>
       {showSpares && (
@@ -315,7 +332,7 @@ function TradeRow({
         <div className="flex flex-wrap items-baseline gap-x-2">
           <p className="text-sm font-medium truncate">{item.cardName}</p>
           <p className="text-xs text-muted-foreground truncate">
-            {item.anyVersion ? "Any printing" : item.setName}
+            {item.anyVersion ? "Any printing" : `${item.setName}${foilSuffix(item.cardImgFile)}`}
             {item.rarity && ` · ${item.rarity}`}
           </p>
         </div>

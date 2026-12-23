@@ -19,6 +19,7 @@ import { generateGameCode } from './lib/gameCode';
 import type { BracketGameParams } from './lib/gameParams';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { deckToGameData } from '@/app/play/lib/deckToGameData';
+import { applyOwnedFoils, loadOwnedFoils } from '@/app/play/lib/ownedFoils';
 import type { GameCardData } from '@/app/play/actions';
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -769,7 +770,7 @@ export async function loadBracketSeatDeckAction(gameId: string): Promise<ActionR
         format: (d.data.format as string | null) ?? seat.deck_format,
         paragon: (d.data.paragon as string | null) ?? null,
       },
-      deckData: deckToGameData(c.data ?? []),
+      deckData: applyOwnedFoils(deckToGameData(c.data ?? []), await loadOwnedFoils(supabase, user.id)),
       code: game.code,
       bracket: {
         gameId: game.id,
