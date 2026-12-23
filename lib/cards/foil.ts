@@ -31,6 +31,13 @@ export function foilOf<T extends { name: string; set: string; imgFile: string; d
   return { ...card, imgFile, dataLine: `${card.name}|${card.set}|${imgFile}` };
 }
 
+/** The list with each card's foil printing, where it has one, right after it. */
+export function withFoils<
+  T extends { name: string; set: string; imgFile: string; dataLine: string; hasFoil?: boolean },
+>(cards: T[]): T[] {
+  return cards.flatMap((card) => (card.hasFoil ? [card, foilOf(card)] : [card]));
+}
+
 /** " · Foil" after a foil's set name, '' for a regular card. */
 export function foilSuffix(imgFile: string): string {
   return isFoil(imgFile) ? " · Foil" : "";
