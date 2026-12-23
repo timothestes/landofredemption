@@ -6,17 +6,17 @@ import type Konva from 'konva';
 import KonvaLib from 'konva';
 
 const COLORS = ['255,70,110', '255,190,60', '90,240,150', '70,180,255', '180,110,255'];
-// Two rainbow bands across the card, with clear art before, between and after.
-const BANDS = [0.08, 0.56].flatMap((start) => [
+// Two rainbow bands across the card. They start past the brigade icon, whose color matters.
+const BANDS = [0.26, 0.64].flatMap((start) => [
   start, `rgba(${COLORS[0]},0)`,
-  ...COLORS.flatMap((c, i) => [start + 0.06 + i * 0.06, `rgba(${c},0.25)`]),
-  start + 0.36, `rgba(${COLORS[4]},0)`,
+  ...COLORS.flatMap((c, i) => [start + 0.05 + i * 0.05, `rgba(${c},0.36)`]),
+  start + 0.3, `rgba(${COLORS[4]},0)`,
 ]);
 
 export const FOIL_ENTRANCE_SECONDS = 1.6;
 
 /**
- * The foil look on a board card: faint rainbow bands that stay still. While
+ * The foil look on a board card: rainbow bands that stay still. While
  * `entering`, the bands brighten once and settle back. No border: a card's edge is
  * where the board shows selection and other states. On a large preview, see FoilSheen.
  */
@@ -30,7 +30,7 @@ export function FoilOverlay({ width, height, entering }: { width: number; height
     node.setAttrs({ visible: true, opacity: 0 });
     const glow = new KonvaLib.Animation((frame) => {
       const t = Math.min((frame?.time ?? 0) / (FOIL_ENTRANCE_SECONDS * 1000), 1);
-      node.opacity(Math.sin(Math.PI * Math.sqrt(t)) ** 2);
+      node.opacity(0.5 * Math.sin(Math.PI * Math.sqrt(t)) ** 2);
       if (t === 1) glow.stop();
     }, node.getLayer());
     glow.start();
@@ -46,7 +46,7 @@ export function FoilOverlay({ width, height, entering }: { width: number; height
     cornerRadius: 4,
     listening: false,
     perfectDrawEnabled: false,
-    globalCompositeOperation: 'screen' as const,
+    globalCompositeOperation: 'hard-light' as const, // screen vanishes on pale art
     fillLinearGradientStartPoint: { x: 0, y: 0 },
     fillLinearGradientEndPoint: { x: width, y: height * 0.6 },
     fillLinearGradientColorStops: BANDS,
