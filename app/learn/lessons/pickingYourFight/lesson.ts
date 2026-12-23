@@ -351,7 +351,7 @@ function letThrough(turn: 't2' | 't4', hero: CardRef, after: Bubble): Step[] {
       id: `${turn}-none-soul`,
       kind: 'do',
       route,
-      bubble: tim('sad', `You let ${hero.name} through, so you pick which Lost Soul to give up.`, atControl('soul-chooser'), hero),
+      bubble: tim('sad', `You let ${hero.name} through, so now you give up a Lost Soul.`, atControl('soul-chooser'), hero),
       allow: { controls: ['soul-chooser'] },
       expect: [{ type: 'battle', state: 'none' }],
       notThatOne: SOUL_NOT,
