@@ -26,6 +26,7 @@ const PERSIST_DEBOUNCE_MS = 600;
 export function useTradeListState() {
   const [items, setItems] = useState<Map<string, TradeItem>>(new Map());
   const [isLoading, setIsLoading] = useState(true);
+  const [isAvailable, setIsAvailable] = useState(false);
   const [isShared, setIsShared] = useState(false);
   const [username, setUsername] = useState<string | null>(null);
   const [pendingSaves, setPendingSaves] = useState(0);
@@ -43,6 +44,7 @@ export function useTradeListState() {
         setItems(new Map(result.items.map((i) => [keyOfItem(i), i])));
         setIsShared(result.isShared);
         setUsername(result.username);
+        setIsAvailable(true);
       }
       setIsLoading(false);
     });
@@ -117,6 +119,9 @@ export function useTradeListState() {
   /** Adds the card to Wants/Haves, or removes it if already there. */
   const toggleCard = useCallback(
     (kind: TradeKind, card: Card) => {
+      // Until the list is in, a listed card looks unlisted, and adding it would
+      // overwrite its quantity and note.
+      if (!isAvailable) return;
       const existing = items.get(tradeItemKey(kind, card));
       putItem(
         existing
@@ -133,7 +138,7 @@ export function useTradeListState() {
             }
       );
     },
-    [items, putItem]
+    [isAvailable, items, putItem]
   );
 
   /** Returns `needsUsername` so the caller can prompt for one. */
@@ -147,6 +152,7 @@ export function useTradeListState() {
   return {
     items,
     isLoading,
+    isAvailable,
     isShared,
     username,
     setUsername,
