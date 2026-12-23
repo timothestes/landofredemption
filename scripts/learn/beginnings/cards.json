@@ -1883,5 +1883,15 @@
       "rawText": "Activate an Artifact.",
       "artistCredit": "Artist Unknown"
     }
+  },
+  {
+    "key": "boaz",
+    "source": { "imgFile": "Boaz_(J)", "crop": { "x": 40, "y": 60, "w": 268, "h": 245 }, "whole": { "x": 40, "y": 58, "w": 268, "h": 258 }, "keyline": false },
+    "data": {
+      "name": "Boaz", "cardType": ["Hero"], "alignment": "Good", "brigades": ["GoodGold", "Purple"],
+      "strength": 6, "toughness": 6, "reference": "Ruth 2:1",
+      "scripture": "And Naomi had a kinsman of her husband's, a mighty man of wealth, of the family of Elimelech; and his name was Boaz.",
+      "artistCredit": "Artist Unknown"
+    }
   }
 ]
