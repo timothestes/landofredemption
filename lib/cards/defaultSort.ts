@@ -48,6 +48,8 @@
  * yields section order then alphabetical.
  */
 
+import { isFoil, stripFoil } from "./foil";
+
 export interface SortableCard {
   name: string;
   type: string;
@@ -445,6 +447,8 @@ type CatalogSortableCard = SortableCard & {
   officialSet?: string;
   /** Printed card number ("1", "148", "L1"); '' or absent when unknown. */
   number?: string;
+  /** Tells a foil from its regular card (lib/cards/foil.ts). */
+  imgFile?: string;
 };
 
 function isEndOfTimes(card: CatalogSortableCard): boolean {
@@ -513,8 +517,29 @@ function compareSetPrintRun(a: CatalogSortableCard, b: CatalogSortableCard): num
  * list would push every later card of the set back one position, across
  * section lines, so there it stays where compareCardsDefault puts it. Only a
  * list of one set has an end of set to put it at.
+ *
+ * A foil is left out of all that and goes right after its regular card, when the
+ * list has it. Dealt as a card of its own, the foil of Alpha and Omega (card 1)
+ * would land in End of Times' next position, many cards later.
  */
 export function sortByCardDefault<T>(items: readonly T[], cardOf: (item: T) => CatalogSortableCard): T[] {
+  const printing = (item: T) => {
+    const card = cardOf(item);
+    return `${card.name}|${card.set ?? ""}|${stripFoil(card.imgFile ?? "")}`;
+  };
+  const isFoilItem = (item: T) => isFoil(cardOf(item).imgFile ?? "");
+  const regulars = new Set(items.filter((item) => !isFoilItem(item)).map(printing));
+  const foils = items.filter((item) => isFoilItem(item) && regulars.has(printing(item)));
+  if (foils.length === 0) return sortInPrintOrder(items, cardOf);
+  const aside = new Set(foils);
+  return sortInPrintOrder(items.filter((item) => !aside.has(item)), cardOf).flatMap((item) => {
+    // Each foil once, even if its regular card is in the list twice.
+    const beside = regulars.delete(printing(item)) ? foils.filter((f) => printing(f) === printing(item)) : [];
+    return [item, ...beside];
+  });
+}
+
+function sortInPrintOrder<T>(items: readonly T[], cardOf: (item: T) => CatalogSortableCard): T[] {
   const sorted = [...items].sort((a, b) => compareCardsDefault(cardOf(a), cardOf(b)));
   const oneSet = sorted.every((item) => printRun(cardOf(item)) === printRun(cardOf(sorted[0])));
   const groupOf = (item: T): string | null => {
