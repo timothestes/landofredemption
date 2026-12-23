@@ -6,6 +6,8 @@ import type Konva from 'konva';
 import KonvaLib from 'konva';
 import { GameCard, COUNTER_COLORS } from '../../goldfish/types';
 import { findCard } from '@/lib/cards/lookup';
+import { isFoil } from '@/lib/cards/foil';
+import { FoilOverlay } from './FoilOverlay';
 import {
   LONG_PRESS_MS, LONG_PRESS_MOVE_TOLERANCE, LONG_PRESS_DISMISS_TRAVEL, TOUCH_DRAG_DISTANCE,
 } from '@/app/play/lib/longPressCore';
@@ -563,6 +565,10 @@ export const GameCardNode = memo(function GameCardNode({
           />
         ) : (
           <CardBackShape width={cardWidth} height={cardHeight} />
+        )}
+
+        {showFace && isFoil(card.cardImgFile) && (
+          <FoilOverlay width={cardWidth} height={cardHeight} hovered={!!hoverProgress} />
         )}
 
         {/* Banish-zone dim — subtle grey wash to signal out-of-play state.
