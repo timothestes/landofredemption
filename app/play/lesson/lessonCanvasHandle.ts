@@ -63,6 +63,8 @@ export interface LessonCanvasHandle {
   /** A card's width as a fraction of the battle zone's width: the `cardRelW`
    *  the table gives `battleSideOf`. 0 until the canvas has been laid out. */
   getBattleCardRelWidth: () => number;
+  /** A card's height as drawn, as a fraction of the battle zone's height. 0 until the canvas has been laid out. */
+  getBattleCardRelHeight: () => number;
   /**
    * Where the Organize button would put `seat`'s Territory cards, as things
    * stand now. Dominants are left out: in a lesson one lies there only until

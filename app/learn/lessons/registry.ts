@@ -16,6 +16,7 @@ import { firstBattleLesson } from './firstBattle/lesson';
 import { fortressesLesson } from './fortresses/lesson';
 import { interruptAndPreventLesson } from './interruptAndPrevent/lesson';
 import { lostSoulsLesson } from './lostSouls/lesson';
+import { pickingYourFightLesson } from './pickingYourFight/lesson';
 import { protectLesson } from './protect/lesson';
 import type { Lesson } from './types';
 
@@ -89,7 +90,13 @@ export const COURSE: ReadonlyArray<LessonEntry | PlannedEntry> = [
     minutes: 18,
     level: 'intermediate',
   },
-  { title: 'Picking your fight', teaches: 'Choosing who blocks, withdrawing, first strike and paralyze', level: 'intermediate' },
+  {
+    lesson: pickingYourFightLesson,
+    title: 'Picking your fight',
+    teaches: "Choosing who blocks, sending Heroes out of battle, and borrowing your opponent's Hero",
+    minutes: 15,
+    level: 'intermediate',
+  },
   { title: 'Mass banding', teaches: 'Three or more characters in one battle, and the answers to it', level: 'advanced' },
   { title: 'Star abilities', teaches: 'Abilities marked STAR, and when you can use them', level: 'advanced' },
   { title: 'Toss', teaches: 'What tossing an enhancement does to a battle', level: 'advanced' },

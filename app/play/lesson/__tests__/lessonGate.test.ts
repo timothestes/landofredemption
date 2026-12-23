@@ -264,6 +264,13 @@ describe('card menus and notes', () => {
       .toEqual({ kind: 'card', cardId: '3' });
   });
 
+  it('sends a card to the top of its deck by its own menu item alone', () => {
+    const menuOnly = gate({ menus: [{ cardId: '2', items: ['top-of-deck'] }] });
+    expect(judgeGatedCall(menuOnly, 'moveCardToTopOfDeck', [2n], view()).allowed).toBe(true);
+    expect(judgeGatedCall(menuOnly, 'moveCardToBottomOfDeck', [2n], view()).allowed).toBe(false);
+    expect(judgeGatedCall(menuOnly, 'shuffleCardIntoDeck', [2n], view()).allowed).toBe(false);
+  });
+
   // Cruel Taskmaster's "Discard top 2 cards of opponent's deck": card 4 is
   // he, in battle; 5 and 6 the top of the far seat's deck.
   it("lets a card's own ability ask the far seat, and sends only the cards it names", () => {

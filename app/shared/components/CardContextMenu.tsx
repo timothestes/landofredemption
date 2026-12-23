@@ -72,7 +72,7 @@ interface CardContextMenuProps {
   /** Resolved (forge-aware) art for the header thumbnail. */
   cardImageUrl?: string;
   /** A "Learn to play" lesson: only these items work ('bottom-of-deck' is
-   *  "Bottom of Deck", 'negated' is "Negated", 'ability' is the card's own
+   *  "Bottom of Deck", 'top-of-deck' is "Top of Deck", 'negated' is "Negated", 'ability' is the card's own
    *  ability from the CARD_ABILITIES registry, 'search-reserve' is the
    *  lesson-only "Search Reserve"), each outlined. Every other
    *  item is dimmed and does nothing; the touch sheet's header (read the
@@ -946,6 +946,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
       {actions.moveCardToTopOfDeck && (
         <button
           style={itemStyle}
+          data-lesson-item={lessonItem('top-of-deck')}
           onClick={() => doAction(() => actions.moveCardToTopOfDeck!(card.instanceId))}
           onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
           onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}

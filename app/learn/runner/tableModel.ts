@@ -74,6 +74,8 @@ const NOTE_MAX_CHARS = 40;
 const ATTACH_HOST_ZONES = ['territory', 'land-of-bondage', 'land-of-redemption', 'hand', 'reserve', 'battle'];
 /** A card's width as a fraction of the battle zone's, at the reference layout. */
 const CARD_REL_W = 0.065;
+/** A card's height as a fraction of the battle zone's, at the reference layout. */
+const CARD_REL_H = 0.65;
 
 const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
 
@@ -341,6 +343,7 @@ export function createTableModel(lesson: Lesson): TableModel {
       phase,
       battleState,
       battleCardRelW: CARD_REL_W,
+      battleCardRelH: CARD_REL_H,
     }),
     cards: () => all,
     battleAttackerSeat: () => attackerSeat,

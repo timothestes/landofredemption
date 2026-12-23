@@ -241,7 +241,7 @@ describe('cheersAt, over every lesson', () => {
   // opponent does something to the learner, the step straight after the
   // learner's move.
   it('in lessons 1 to 5, stops a hop only at the opponent acting on the learner', () => {
-    const changed = LESSONS.filter((e) => !['protect', 'fortresses'].includes(e.lesson.id)).map((e) => [e.lesson.id, notAt(e.lesson)] as const);
+    const changed = LESSONS.filter((e) => !['protect', 'fortresses', 'picking-your-fight'].includes(e.lesson.id)).map((e) => [e.lesson.id, notAt(e.lesson)] as const);
     for (const [id, steps] of changed) {
       const l = LESSONS.find((e) => e.lesson.id === id)!.lesson;
       for (const stepId of steps) expect(l.steps.find((s) => s.id === stepId)?.kind, `${id}: ${stepId}`).toBe('opponent');
@@ -285,6 +285,7 @@ describe('resolveLineTarget', () => {
     phase: 'draw',
     battleState: '',
     battleCardRelW: 0,
+    battleCardRelH: 0,
   };
 
   it('finds a card by the seat it was dealt to and its name', () => {

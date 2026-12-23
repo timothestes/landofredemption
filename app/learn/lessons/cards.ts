@@ -224,6 +224,17 @@ export const ALTAR_OF_DAGON = card(N.ALTAR_OF_DAGON);
 export const HAND_ADVANTAGE_ENHANCEMENT = card(N.HAND_ADVANTAGE_ENHANCEMENT);
 export const ACTIVATE_ARTIFACT_ENHANCEMENT = card(N.ACTIVATE_ARTIFACT_ENHANCEMENT);
 
+// --- Added for the eighth lesson: picking your fight --------------------------
+
+// The learner's: a Hero of two brigades, a Judge who chooses his blocker, and
+// two pale green enhancements that send Heroes out of a battle.
+export const BOAZ = card(N.BOAZ);
+export const EHUD = card(N.EHUD);
+export const EGYPTIAN_SPEARS = card(N.EGYPTIAN_SPEARS);
+export const NO_STRAW = card(N.NO_STRAW);
+// The opponent's: the trap among the blockers to choose from.
+export const EGYPTIAN_GUARDS = card(N.EGYPTIAN_GUARDS);
+
 /** Every teaching card in the generated file, whichever lessons use it, once each. One image per entry. */
 export const ALL_LESSON_CARDS: LessonCard[] = [...BY_KEY.values()];
 

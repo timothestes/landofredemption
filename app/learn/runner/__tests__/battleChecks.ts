@@ -20,9 +20,10 @@
 
 import { battleSideOf, computeInitiative, type BattleCardLike, type BattleSeat } from '@/app/play/lib/battleMath';
 import type { Lesson, Seat } from '../../lessons/types';
-import { liesOn } from '../battleSlots';
+import { acrossTheTable, liesOn } from '../battleSlots';
 import type { RunnerOutput } from '../lessonRunner';
 import type { ModelCard, TableModel } from '../tableModel';
+import { battleRow } from './playLesson';
 
 export interface BattleCheckOptions {
   /**
@@ -84,10 +85,10 @@ export function battleLayoutProblems(model: TableModel): string[] {
   const width = model.snapshot().battleCardRelW;
   const problems: string[] = [];
   for (const seat of [0, 1] as const) {
-    const side = model
-      .cards()
-      .filter((c) => c.zone === 'battle' && c.ownerSeat === seat && c.attachedTo === '')
-      .map((c) => ({ name: c.def.name, x: parseFloat(c.posX), y: parseFloat(c.posY), character: isCharacter(c) }));
+    const side = battleRow(model, seat).map((c) => {
+      const at = { x: parseFloat(c.posX), y: parseFloat(c.posY) };
+      return { name: c.def.name, ...(c.ownerSeat === seat ? at : acrossTheTable(at, width, model.snapshot().battleCardRelH)), character: isCharacter(c) };
+    });
     const characters = side.filter((c) => c.character);
     for (const c of characters) {
       if (c.y !== characters[0].y) problems.push(`${c.name} is not level with ${characters[0].name}`);

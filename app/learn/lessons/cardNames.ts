@@ -151,4 +151,12 @@ export const CARD_NAMES = {
   // the second activates an Artifact.
   HAND_ADVANTAGE_ENHANCEMENT: 'Help for David',
   ACTIVATE_ARTIFACT_ENHANCEMENT: 'Dedicated to the Lord',
+
+  // Added for the eighth lesson: choosing the blocker, withdraw and topdeck.
+  // Boaz is gold and purple, the one Hero of two brigades.
+  BOAZ: 'Boaz',
+  EHUD: 'Ehud, the Benjamite',
+  EGYPTIAN_GUARDS: 'Egyptian Guards',
+  EGYPTIAN_SPEARS: 'Egyptian Spears',
+  NO_STRAW: 'No Straw!',
 } as const;
