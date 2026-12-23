@@ -137,6 +137,7 @@ import { useCardScale } from '@/app/shared/hooks/useCardScale';
 import { useCardSounds } from '@/app/shared/hooks/useCardSounds';
 import { CardScaleControl } from '@/app/shared/components/CardScaleControl';
 import { useLobArrivalEffect } from '@/app/shared/hooks/useLobArrivalEffect';
+import { useFoilEntrance } from '@/app/shared/hooks/useFoilEntrance';
 import { useLostSoulDeals } from '@/app/shared/hooks/useLostSoulDeals';
 import { LostSoulDealLayer, type SoulDeal } from '@/app/shared/components/LostSoulDealLayer';
 import { computeDealFlight } from '@/app/shared/utils/lostSoulDeal';
@@ -785,11 +786,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
 
   // ---- Card sound effects (joke easter-egg, once per game; fires on each
   // client independently so both players hear it). ----
-  const territorySoundCards = useMemo(
+  const territoryCards = useMemo(
     () => [...(myCards['territory'] ?? []), ...(opponentCards['territory'] ?? [])],
     [myCards, opponentCards],
   );
-  useCardSounds(territorySoundCards, String(gameId));
+  useCardSounds(territoryCards, String(gameId));
+  const enteringFoils = useFoilEntrance(territoryCards, String(gameId), gameState.isLoading);
 
   // ---- Adapter: get GameCard for a CardInstance ----
   // Looks up the reference-stable adapted card from `useStableAdaptedCards` first
@@ -8603,6 +8605,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
                   x={x}
                   y={y}
                   rotation={0}
+                  foilEntering={enteringFoils.has(String(card.id))}
                   cardWidth={myTerritoryCard.cardWidth}
                   cardHeight={myTerritoryCard.cardHeight}
                   image={getCardImage(card)}
@@ -8680,6 +8683,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
                   x={x}
                   y={y}
                   rotation={180}
+                  foilEntering={enteringFoils.has(String(card.id))}
                   cardWidth={oppTerritoryCard.cardWidth}
                   cardHeight={oppTerritoryCard.cardHeight}
                   image={getCardImage(card)}

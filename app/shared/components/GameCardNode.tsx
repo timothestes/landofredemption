@@ -96,6 +96,8 @@ export interface GameCardNodeProps {
   /** When true, plays a one-shot amber pulse glow: a brief fade-in + bloom,
    *  followed by a longer fade-out. Total duration ~1.8s. */
   lobArrivalGlow?: boolean;
+  /** True while a foil plays its one-time brightening on entering a territory. */
+  foilEntering?: boolean;
   /** When true, suppress the per-card reveal countdown ring. Used when
    *  rendering the local viewer's own hand — the ring is meant for the
    *  receiving party (opponent), not the holder. */
@@ -144,6 +146,7 @@ export const GameCardNode = memo(function GameCardNode({
   isDraggable = true,
   hoverProgress,
   lobArrivalGlow,
+  foilEntering,
   suppressRevealRing,
   nodeRef,
   onDragStart,
@@ -568,7 +571,7 @@ export const GameCardNode = memo(function GameCardNode({
         )}
 
         {showFace && isFoil(card.cardImgFile) && (
-          <FoilOverlay width={cardWidth} height={cardHeight} hovered={!!hoverProgress} />
+          <FoilOverlay width={cardWidth} height={cardHeight} entering={foilEntering} />
         )}
 
         {/* Banish-zone dim — subtle grey wash to signal out-of-play state.
