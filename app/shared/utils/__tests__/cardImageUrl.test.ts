@@ -25,6 +25,10 @@ describe("getCardImageUrl", () => {
   it("strips a stored extension instead of doubling it", () => {
     expect(getCardImageUrl("snap.jpg")).toBe("https://blob.example.com/card-images/snap.jpg");
   });
+  it("gives a foil copy its own picture", () => {
+    expect(getCardImageUrl("Alpha_[EoT]#foil")).toBe("/api/foil/Alpha_%5BEoT%5D.jpg?look=1");
+    expect(getCardImageUrlOrNull("Alpha_[EoT]#foil")).toBe("/api/foil/Alpha_%5BEoT%5D.jpg?look=1");
+  });
   it("passes through leading-slash local assets and blanks forge refs", () => {
     expect(getCardImageUrl("/goldfish/back.png")).toBe("/goldfish/back.png");
     expect(getCardImageUrl("forge:abc")).toBe("");

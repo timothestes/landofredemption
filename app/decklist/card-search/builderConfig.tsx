@@ -3,7 +3,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { Card } from "./utils";
 import { ALL_CARDS } from "./data/cardIndex";
-import { FoilSheen } from "@/app/shared/components/FoilSheen";
+import { FoilBadge } from "@/app/shared/components/FoilBadge";
 import { withFoils } from "@/lib/cards/foil";
 import { getPublicImageUrl } from "./hooks/useCardImageUrl";
 import CardImage from "./components/CardImage";
@@ -177,7 +177,7 @@ export const PUBLIC_BUILDER_CONFIG: DeckBuilderConfig = {
         />
         {/* CardImage's box is slightly wider than the card art in it. */}
         <div className="pointer-events-none absolute inset-x-[1.2%] inset-y-0">
-          <FoilSheen imgFile={card.imgFile} />
+          <FoilBadge imgFile={card.imgFile} />
         </div>
       </div>
     );

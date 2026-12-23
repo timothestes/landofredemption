@@ -122,7 +122,7 @@ import { LONG_PRESS_MS, LONG_PRESS_MOVE_TOLERANCE } from '@/app/play/lib/longPre
 import { DestinationRail } from '@/app/play/components/DestinationRail';
 import { TouchControls } from '@/app/play/components/TouchControls';
 import { BoardBrowseSheet, type BoardBrowseEntry } from './BoardBrowseSheet';
-import { FoilSheen } from '@/app/shared/components/FoilSheen';
+import { FoilBadge } from '@/app/shared/components/FoilBadge';
 import { CardReaderOverlay } from './CardReaderOverlay';
 import { attachedChain, fanPaintOrder, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, placeFan, restackFans, type AttachLink } from '@/app/goldfish/utils/equipLayout';
 import { artifactHostsFor, attachKindOn, gameCardIsArtifact, gameCardIsPlaced, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, placedHostsFor } from '@/app/goldfish/utils/equipClass';
@@ -12305,7 +12305,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
                 transform: hoveredCard.isMeek && !isPreviewFlipped ? 'rotate(180deg)' : undefined,
               }}
             />
-            <FoilSheen imgFile={hoveredCard.cardImgFile} />
+            <FoilBadge imgFile={hoveredCard.cardImgFile} />
             {hoveredCard.notes && (
               <div
                 style={{
