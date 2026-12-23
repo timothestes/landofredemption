@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import ChatPanel from '@/app/play/components/ChatPanel';
+import { FoilSheen } from '@/app/shared/components/FoilSheen';
 import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
 
 // ---------------------------------------------------------------------------
@@ -275,6 +276,7 @@ export default function RightPanel({
                     transform: previewCard.isMeek && !isPreviewFlipped ? 'rotate(180deg)' : undefined,
                   }}
                 />
+                <FoilSheen imgFile={previewCard.cardImgFile} />
                 {previewCard.notes && (
                   <div style={{
                     position: 'absolute',
