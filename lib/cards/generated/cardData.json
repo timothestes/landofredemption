@@ -59114,7 +59114,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Artist Unknown"
+    "artist": "Artist Unknown",
+    "foilOnly": true
   },
   {
     "name": "Musician's Chambers",
@@ -98078,7 +98079,8 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "number": "",
-    "artist": "Jacques-Louis David"
+    "artist": "Jacques-Louis David",
+    "foilOnly": true
   },
   {
     "name": "Two Bears [2024 - Worker]",
@@ -103910,7 +103912,8 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "number": "",
-    "artist": "Artist Unknown"
+    "artist": "Artist Unknown",
+    "foilOnly": true
   },
   {
     "name": "7 Years of Famine [RR2]",

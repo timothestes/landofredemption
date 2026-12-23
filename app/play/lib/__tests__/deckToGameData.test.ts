@@ -15,7 +15,7 @@ describe('foil-only cards in a game', () => {
 
   it('never also have a regular version', () => {
     const only = CARDS.filter((c) => c.foilOnly);
-    expect(only).toHaveLength(35);
+    expect(only).toHaveLength(38);
     expect(only.filter((c) => c.hasFoil)).toEqual([]);
   });
 });
