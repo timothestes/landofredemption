@@ -286,12 +286,8 @@ button:focus-visible,
   background: linear-gradient(120deg, transparent 30%, hsl(222 50% 14% / 0.5) 44%, rgb(255 255 255 / 0.6) 50%, hsl(222 50% 14% / 0.5) 56%, transparent 70%);
 }
 
-/* A foil card outside the board: faint, still rainbow bands. A streak of light
-   crosses once when its tile (.group) is hovered; nothing loops. Board cards draw
-   a stronger version in canvas (FoilOverlay.tsx). */
-@keyframes foil-sheen {
-  to { transform: translateX(100%); }
-}
+/* A foil card outside the board: faint rainbow bands that never move. Board cards
+   draw the same look in canvas (FoilOverlay.tsx). */
 .foil-sheen {
   position: absolute;
   inset: 0;
@@ -303,20 +299,7 @@ button:focus-visible,
     transparent 8%, rgb(255 70 110 / 0.18) 14%, rgb(255 190 60 / 0.18) 20%, rgb(90 240 150 / 0.18) 26%, rgb(70 180 255 / 0.18) 32%, rgb(180 110 255 / 0.18) 38%, transparent 44%,
     transparent 56%, rgb(255 70 110 / 0.18) 62%, rgb(255 190 60 / 0.18) 68%, rgb(90 240 150 / 0.18) 74%, rgb(70 180 255 / 0.18) 80%, rgb(180 110 255 / 0.18) 86%, transparent 92%);
 }
-.foil-sheen::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 36%, rgb(255 255 255 / 0.45) 50%, transparent 64%);
-  transform: translateX(-100%);
-}
-@media (hover: hover) {
-  .group:hover .foil-sheen::after {
-    animation: foil-sheen 0.9s ease-in-out;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .group:hover .foil-sheen::after,
   .animate-pill-enter,
   .animate-qty-pop,
   .animate-card-in,
