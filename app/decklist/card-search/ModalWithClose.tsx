@@ -14,6 +14,7 @@ import { createRuling, updateRuling, deleteRuling } from "../../admin/rulings/ac
 import { DuplicateCards, DuplicateCardsMobile } from "./components/DuplicateCards";
 import { isForgeCard } from "@/app/forge/lib/deckAdapter";
 import type { FormatId } from "@/lib/formats";
+import { isFoil, stripFoil } from "@/lib/cards/foil";
 import { setBrowseHref, setForOfficialSet } from "@/lib/cards/sets";
 import type { Card } from "./utils";
 import type { DeckZone } from "./types/deck";
@@ -39,7 +40,7 @@ function CardImageFrame({ children, align = "center" }: { children: React.ReactN
       className={`flex h-full w-full justify-center ${align === "start" ? "items-start" : "items-center"}`}
       style={{ containerType: "size" }}
     >
-      <div style={{ width: "min(100%, 71.4286cqh)", aspectRatio: "2.5 / 3.5" }}>{children}</div>
+      <div className="relative rounded" style={{ width: "min(100%, 71.4286cqh)", aspectRatio: "2.5 / 3.5" }}>{children}</div>
     </div>
   );
 }
@@ -585,8 +586,8 @@ export default function ModalWithClose({
   /** Called when modal navigation lands on a new index — lets parent extend its rendered window. */
   onNavigateToIndex?: (index: number) => void;
   onAddCard: ((card: Card, zone: DeckZone) => void) | null;
-  onRemoveCard: ((name: string, set: string, zone: DeckZone) => void) | null;
-  getCardQuantity: ((name: string, set: string, zone: DeckZone) => number) | null;
+  onRemoveCard: ((card: Card, zone: DeckZone) => void) | null;
+  getCardQuantity: ((card: Card, zone: DeckZone) => number) | null;
   activeDeckTab?: string;
   /** Current legality filter for duplicate cards. null = show all. */
   legalityFilter?: string | null;
@@ -786,7 +787,7 @@ export default function ModalWithClose({
         if (e.key === "ArrowUp") {
           onAddCard(modalCard, zone);
         } else {
-          onRemoveCard(modalCard.name, modalCard.set, zone);
+          onRemoveCard(modalCard, zone);
         }
       }
     }
@@ -924,8 +925,8 @@ export default function ModalWithClose({
   const isFundraiser = modalCard.set === "Fund" || modalCard.officialSet === "Fundraiser";
 
   // Get quantities for badge display
-  const quantityInDeck = getCardQuantity ? getCardQuantity(modalCard.name, modalCard.set, 'main') : 0;
-  const quantityInReserve = getCardQuantity ? getCardQuantity(modalCard.name, modalCard.set, 'reserve') : 0;
+  const quantityInDeck = getCardQuantity ? getCardQuantity(modalCard, 'main') : 0;
+  const quantityInReserve = getCardQuantity ? getCardQuantity(modalCard, 'reserve') : 0;
 
   // Mobile footer: with deck controls it is always two rows (add/remove buttons, then
   // collection stepper + Shop), so the footer never changes height when the first copy
@@ -955,6 +956,7 @@ export default function ModalWithClose({
               {hasNavigation && (
                 <span className="text-[10px] text-muted-foreground flex-shrink-0">{currentIndex + 1} of {visibleCards.length}</span>
               )}
+              {isFoil(modalCard.imgFile) && <span className="text-[10px] text-muted-foreground flex-shrink-0">Foil</span>}
               {modalCard.officialSet && (
                 <SetNameLink
                   officialSet={modalCard.officialSet}
@@ -1144,8 +1146,8 @@ export default function ModalWithClose({
                     tighter px-2 / gap-1 spacing keeps the three groups on a 360px phone. */}
                 <div className="flex flex-shrink-0">
                   <button
-                    onClick={() => onRemoveCard(modalCard.name, modalCard.set, 'main')}
-                    disabled={getCardQuantity(modalCard.name, modalCard.set, 'main') === 0}
+                    onClick={() => onRemoveCard(modalCard, 'main')}
+                    disabled={getCardQuantity(modalCard, 'main') === 0}
                     aria-label="Remove one from main deck"
                     className="h-10 w-8 flex items-center justify-center rounded-l-lg bg-primary active:bg-primary/90 text-primary-foreground disabled:text-primary-foreground/40"
                   >
@@ -1162,7 +1164,7 @@ export default function ModalWithClose({
                     </svg>
                     Main
                     {(() => {
-                      const qty = getCardQuantity(modalCard.name, modalCard.set, 'main');
+                      const qty = getCardQuantity(modalCard, 'main');
                       return qty > 0 ? (
                         <span className="bg-white/25 px-1.5 rounded text-xs font-bold">{qty}</span>
                       ) : null;
@@ -1172,8 +1174,8 @@ export default function ModalWithClose({
                 {/* Reserve group */}
                 <div className="flex flex-shrink-0">
                   <button
-                    onClick={() => onRemoveCard(modalCard.name, modalCard.set, 'reserve')}
-                    disabled={getCardQuantity(modalCard.name, modalCard.set, 'reserve') === 0}
+                    onClick={() => onRemoveCard(modalCard, 'reserve')}
+                    disabled={getCardQuantity(modalCard, 'reserve') === 0}
                     aria-label="Remove one from reserve"
                     className="h-10 w-8 flex items-center justify-center rounded-l-lg bg-amber-700 active:bg-amber-800 text-white disabled:text-white/40"
                   >
@@ -1190,7 +1192,7 @@ export default function ModalWithClose({
                     </svg>
                     Rsv
                     {(() => {
-                      const qty = getCardQuantity(modalCard.name, modalCard.set, 'reserve');
+                      const qty = getCardQuantity(modalCard, 'reserve');
                       return qty > 0 ? (
                         <span className="bg-white/25 px-1.5 rounded text-xs font-bold">{qty}</span>
                       ) : null;
@@ -1200,8 +1202,8 @@ export default function ModalWithClose({
                 {/* Maybeboard group */}
                 <div className="flex flex-shrink-0">
                   <button
-                    onClick={() => onRemoveCard(modalCard.name, modalCard.set, 'maybeboard')}
-                    disabled={getCardQuantity(modalCard.name, modalCard.set, 'maybeboard') === 0}
+                    onClick={() => onRemoveCard(modalCard, 'maybeboard')}
+                    disabled={getCardQuantity(modalCard, 'maybeboard') === 0}
                     aria-label="Remove one from maybeboard"
                     className="h-10 w-8 flex items-center justify-center rounded-l-lg bg-violet-700 active:bg-violet-800 text-white disabled:text-white/40"
                   >
@@ -1219,7 +1221,7 @@ export default function ModalWithClose({
                     </svg>
                     Mb
                     {(() => {
-                      const qty = getCardQuantity(modalCard.name, modalCard.set, 'maybeboard');
+                      const qty = getCardQuantity(modalCard, 'maybeboard');
                       return qty > 0 ? (
                         <span className="bg-white/25 px-1.5 rounded text-xs font-bold">{qty}</span>
                       ) : null;
@@ -1357,10 +1359,9 @@ export default function ModalWithClose({
           {(() => {
             const cardKey = `${modalCard.name}|${modalCard.set}|${modalCard.imgFile}`;
             const priceInfo = getPrice(cardKey);
-            return priceInfo ? (
-              <div className="text-sm font-medium text-muted-foreground mt-0.5">
-                ${priceInfo.price.toFixed(2)}
-              </div>
+            const line = [isFoil(modalCard.imgFile) && 'Foil', priceInfo && `$${priceInfo.price.toFixed(2)}`].filter(Boolean).join(' · ');
+            return line ? (
+              <div className="text-sm font-medium text-muted-foreground mt-0.5">{line}</div>
             ) : null;
           })()}
         </div>
@@ -1369,7 +1370,7 @@ export default function ModalWithClose({
           <div className="px-4 py-4 flex gap-6 flex-1 overflow-hidden">
             <div className="w-2/5 flex-shrink-0 flex flex-col items-start overflow-hidden">
               <CardThumb
-                card={modalCard}
+                card={{ ...modalCard, imgFile: stripFoil(modalCard.imgFile) }}
                 alt={modalCard.name}
                 className="max-w-full max-h-full object-contain rounded shadow-lg flex-shrink"
               />
@@ -1413,7 +1414,7 @@ export default function ModalWithClose({
                   onDragStart={canDragToDeck ? (e) => {
                     e.dataTransfer.setData(
                       SEARCH_DRAG_MIME,
-                      JSON.stringify({ name: modalCard.name, set: modalCard.set }),
+                      JSON.stringify({ name: modalCard.name, set: modalCard.set, imgFile: modalCard.imgFile }),
                     );
                     e.dataTransfer.effectAllowed = "copy";
                     // Defer close one frame so the browser captures the drag-ghost
@@ -1613,7 +1614,7 @@ export default function ModalWithClose({
                     Add to {activeDeckTab === "reserve" ? "Reserve" : activeDeckTab === "maybe" ? "Maybe" : activeDeckTab === "main" ? "Main" : "Deck"}
                     {(() => {
                       const zone: DeckZone = activeDeckTab === "reserve" ? "reserve" : activeDeckTab === "maybe" ? "maybeboard" : "main";
-                      const quantity = getCardQuantity(modalCard.name, modalCard.set, zone);
+                      const quantity = getCardQuantity(modalCard, zone);
                       return quantity > 0 && (
                         <span className="bg-primary-foreground/20 text-primary-foreground px-2 py-0.5 rounded-md font-bold text-xs">
                           ×{quantity}
@@ -1672,13 +1673,13 @@ export default function ModalWithClose({
                       </svg>
                       Add to Maybeboard
                     </button>
-                    {(getCardQuantity(modalCard.name, modalCard.set, 'main') > 0 || getCardQuantity(modalCard.name, modalCard.set, 'reserve') > 0 || getCardQuantity(modalCard.name, modalCard.set, 'maybeboard') > 0) && (
+                    {(getCardQuantity(modalCard, 'main') > 0 || getCardQuantity(modalCard, 'reserve') > 0 || getCardQuantity(modalCard, 'maybeboard') > 0) && (
                       <>
                         <div className="border-t border-border my-1"></div>
-                        {getCardQuantity(modalCard.name, modalCard.set, 'main') > 0 && (
+                        {getCardQuantity(modalCard, 'main') > 0 && (
                           <button
                             onClick={() => {
-                              onRemoveCard(modalCard.name, modalCard.set, 'main');
+                              onRemoveCard(modalCard, 'main');
                               setShowMenu(false);
                             }}
                             className="w-full px-4 py-2 text-left hover:bg-muted flex items-center gap-2 text-red-600 dark:text-red-400"
@@ -1689,10 +1690,10 @@ export default function ModalWithClose({
                             Remove from Main Deck
                           </button>
                         )}
-                        {getCardQuantity(modalCard.name, modalCard.set, 'reserve') > 0 && (
+                        {getCardQuantity(modalCard, 'reserve') > 0 && (
                           <button
                             onClick={() => {
-                              onRemoveCard(modalCard.name, modalCard.set, 'reserve');
+                              onRemoveCard(modalCard, 'reserve');
                               setShowMenu(false);
                             }}
                             className="w-full px-4 py-2 text-left hover:bg-muted flex items-center gap-2 text-red-600 dark:text-red-400"
@@ -1703,10 +1704,10 @@ export default function ModalWithClose({
                             Remove from Reserve
                           </button>
                         )}
-                        {getCardQuantity(modalCard.name, modalCard.set, 'maybeboard') > 0 && (
+                        {getCardQuantity(modalCard, 'maybeboard') > 0 && (
                           <button
                             onClick={() => {
-                              onRemoveCard(modalCard.name, modalCard.set, 'maybeboard');
+                              onRemoveCard(modalCard, 'maybeboard');
                               setShowMenu(false);
                             }}
                             className="w-full px-4 py-2 text-left hover:bg-muted flex items-center gap-2 text-red-600 dark:text-red-400"

@@ -3,6 +3,7 @@
 import React from "react";
 import type { Card } from "../utils";
 import { useBuilderConfig } from "../builderConfig";
+import { FoilSheen } from "@/app/shared/components/FoilSheen";
 
 /**
  * Renders a card's image through the builder's `resolveCardImage` seam.
@@ -13,6 +14,9 @@ import { useBuilderConfig } from "../builderConfig";
  * straight through. For a Forge card the resolver returns a composite element
  * (e.g. `<ForgeCardPreview>`) which is rendered verbatim, so Forge art never hits
  * a 404'ing `<img src>` or `next/image`.
+ *
+ * A foil card also gets the foil look over the image, so its parent must be a
+ * positioned box of the card's size.
  *
  * Migrating a site is therefore a mechanical swap:
  *   `<img src={getImageUrl(card.imgFile)} {...rest} />`  →  `<CardThumb card={card} {...rest} />`
@@ -37,6 +41,11 @@ export const CardThumb = React.forwardRef<HTMLImageElement, CardThumbProps>(
         </div>
       );
     }
-    return <img ref={ref} src={r.url} {...imgProps} />;
+    return (
+      <>
+        <img ref={ref} src={r.url} {...imgProps} />
+        <FoilSheen imgFile={card.imgFile} />
+      </>
+    );
   },
 );

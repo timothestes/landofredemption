@@ -1,5 +1,6 @@
 import type { DeckCard, DeckZone } from "../types/deck";
 import type { Card } from "../utils";
+import { isFoil } from "@/lib/cards/foil";
 
 /**
  * One step of a batch edit: `quantity` copies of `card` leave `fromZone` and
@@ -23,10 +24,17 @@ export function zoneLabel(zone: DeckZone): string {
   return ZONE_LABELS[zone];
 }
 
-function findEntry(cards: DeckCard[], card: Card, zone: DeckZone): number {
-  return cards.findIndex(
-    (dc) => dc.card.name === card.name && dc.card.set === card.set && dc.zone === zone
-  );
+/** What tells one deck entry's card from another. */
+export type CardRef = Pick<Card, "name" | "set" | "imgFile">;
+
+/** Same printing, and both foil or both regular. */
+export function isSameCopy(a: CardRef, b: CardRef): boolean {
+  return a.name === b.name && a.set === b.set && isFoil(a.imgFile ?? "") === isFoil(b.imgFile ?? "");
+}
+
+/** Index of the card's entry in a zone, or -1. */
+export function findEntry(cards: DeckCard[], card: CardRef, zone: DeckZone): number {
+  return cards.findIndex((dc) => dc.zone === zone && isSameCopy(dc.card, card));
 }
 
 /**

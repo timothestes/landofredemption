@@ -2,7 +2,6 @@
 
 import { createClient } from '@/utils/supabase/server';
 import { deckToGameData } from './lib/deckToGameData';
-import { applyOwnedFoils, loadOwnedFoils } from './lib/ownedFoils';
 import { requireForge } from '@/app/forge/lib/auth';
 import { stdbHttpBase } from '@/app/forge/lib/stdbHttp';
 import { deckFormatFilterFor, deckFamilyFilterFor } from '@/lib/api/cache';
@@ -70,21 +69,18 @@ export async function loadDeckForGame(deckId: string): Promise<LoadDeckResult> {
   }
 
   // Maybeboard rows are excluded — game state only sees main + reserve.
-  const [{ data: cards, error: cardsError }, ownedFoils] = await Promise.all([
-    supabase
-      .from('deck_cards')
-      .select('card_name, card_set, card_img_file, quantity, zone')
-      .eq('deck_id', deckId)
-      .in('zone', ['main', 'reserve']),
-    loadOwnedFoils(supabase, user.id),
-  ]);
+  const { data: cards, error: cardsError } = await supabase
+    .from('deck_cards')
+    .select('card_name, card_set, card_img_file, quantity, zone')
+    .eq('deck_id', deckId)
+    .in('zone', ['main', 'reserve']);
 
   if (cardsError) {
     throw new Error('Failed to load deck cards.');
   }
 
   // Expand quantity > 1 rows into individual card entries
-  const deckData = applyOwnedFoils(deckToGameData(cards || []), ownedFoils);
+  const deckData = deckToGameData(cards || []);
 
   // Stamp last_played_at if this is the user's own deck
   if (ownDeck) {

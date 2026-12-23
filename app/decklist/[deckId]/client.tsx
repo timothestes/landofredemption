@@ -12,6 +12,8 @@ import { useIsAdmin } from "../../../hooks/useIsAdmin";
 import type { Card } from "../card-search/utils";
 import { GoldfishButton } from "../../goldfish/components/GoldfishButton";
 import { sanitizeImgFile, getCardImageUrl as getImageUrl } from '../../shared/utils/cardImageUrl';
+import { FoilSheen } from '../../shared/components/FoilSheen';
+import { foilSuffix } from '@/lib/cards/foil';
 import { useCardPrices } from "../card-search/hooks/useCardPrices";
 import { useCollectionState } from "../../collection/hooks/useCollectionState";
 import type { BuyDeckCard } from "../card-search/components/BuyDeckModal";
@@ -401,7 +403,7 @@ export default function PublicDeckClient({ deck, descriptionRefs, isOwner, isLog
     let hasAnyPrice = false;
     // Maybeboard is a scratchpad — it never counts toward the deck's price.
     for (const card of statCards(enrichedCards)) {
-      const priceKey = `${card.card_name}|${card.card_set}|${sanitizeImgFile(card.card_img_file || "")}`;
+      const priceKey = priceKeyOf(card);
       const priceInfo = getPrice(priceKey);
       if (priceInfo) {
         total += priceInfo.price * card.quantity;
@@ -1769,16 +1771,17 @@ export default function PublicDeckClient({ deck, descriptionRefs, isOwner, isLog
           <div className="sticky top-24">
             {hoveredCard ? (
               <div className="transition-opacity duration-150">
-                <div className="aspect-[2.5/3.5] rounded-lg overflow-hidden shadow-lg bg-muted">
+                <div className="relative aspect-[2.5/3.5] rounded-lg overflow-hidden shadow-lg bg-muted">
                   <img
                     src={getImageUrl(hoveredCard.imgFile)}
                     alt={hoveredCard.name}
                     className="w-full h-full object-contain"
                   />
+                  <FoilSheen imgFile={hoveredCard.imgFile} />
                 </div>
                 <p className="mt-2 text-sm font-semibold text-foreground">{hoveredCard.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {hoveredCard.set}{hoveredCard.type ? ` · ${prettifyTypeName(hoveredCard.type)}` : ''}
+                  {hoveredCard.set}{foilSuffix(hoveredCard.imgFile)}{hoveredCard.type ? ` · ${prettifyTypeName(hoveredCard.type)}` : ''}
                   {(() => {
                     const priceKey = `${hoveredCard.name}|${hoveredCard.set}|${hoveredCard.imgFile}`;
                     const priceInfo = getPrice(priceKey);
@@ -1803,7 +1806,7 @@ export default function PublicDeckClient({ deck, descriptionRefs, isOwner, isLog
         <BuyDeckModal
           cards={buyCards ?? enrichedCards.map(c => ({
             card_name: c.card_name,
-            card_key: `${c.card_name}|${c.card_set}|${sanitizeImgFile(c.card_img_file || "")}`,
+            card_key: priceKeyOf(c),
             quantity: c.quantity,
             zone: c.zone,
           }))}
@@ -1816,7 +1819,7 @@ export default function PublicDeckClient({ deck, descriptionRefs, isOwner, isLog
         <CollectionCheckModal
           cards={enrichedCards.map(c => ({
             card_name: c.card_name,
-            card_key: `${c.card_name}|${c.card_set}|${sanitizeImgFile(c.card_img_file || "")}`,
+            card_key: priceKeyOf(c),
             quantity: c.quantity,
             zone: c.zone,
           }))}
@@ -1889,6 +1892,7 @@ function StackedTile({
           className="w-full h-full object-contain"
           loading="eager"
         />
+        <FoilSheen imgFile={card.card_img_file || ""} />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/0 to-black/0 opacity-0 group-hover:opacity-100 transition-opacity flex items-end">
           <div className="w-full p-1.5 text-white">
             <p className="text-xs font-semibold leading-tight truncate">{card.card_name}</p>
@@ -1897,6 +1901,12 @@ function StackedTile({
       </div>
     </div>
   );
+}
+
+/** The key a deck row is priced under. A foil has its own. */
+function priceKeyOf(card: EnrichedCard): string {
+  return card.fullCard?.dataLine
+    ?? `${card.card_name}|${card.card_set}|${sanitizeImgFile(card.card_img_file || "")}`;
 }
 
 /**

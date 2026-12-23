@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import type { CardRef } from "../utils/zoneMoves";
 
 /**
  * MIME type used to encode card payloads for native HTML5 drag-and-drop from
@@ -43,10 +44,7 @@ export function useIsExternalDragActive(): boolean {
   return active;
 }
 
-export interface SearchDragPayload {
-  name: string;
-  set: string;
-}
+export type SearchDragPayload = CardRef;
 
 function hasOurPayload(e: DragEvent): boolean {
   return !!e.dataTransfer && Array.from(e.dataTransfer.types).includes(SEARCH_DRAG_MIME);
@@ -57,7 +55,7 @@ function readPayload(e: DragEvent): SearchDragPayload | null {
   if (!raw) return null;
   try {
     const payload = JSON.parse(raw) as SearchDragPayload;
-    if (payload && typeof payload.name === "string" && typeof payload.set === "string") {
+    if (payload && typeof payload.name === "string" && typeof payload.set === "string" && typeof payload.imgFile === "string") {
       return payload;
     }
   } catch {

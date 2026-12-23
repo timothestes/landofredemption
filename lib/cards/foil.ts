@@ -7,6 +7,9 @@
  * count, trade entries and price in each of them. sanitizeImgFile drops the
  * mark, so a foil shows the regular card's image.
  *
+ * A deck does the same: a foil and a regular copy are two entries that count as
+ * one card for deck limits and legality. The foil entries look foil in games.
+ *
  * Which cards came in foil: `CardData.hasFoil`, from scripts/data/foil-cards.json
  * or the Forge's "Has a foil version" checkbox, frozen when a set is released.
  *

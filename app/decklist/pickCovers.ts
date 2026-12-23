@@ -1,3 +1,5 @@
+import { stripFoil } from "@/lib/cards/foil";
+
 /** A deck card as the cover pick sees it. No catalog import, so the deck builder can use this client side. */
 export type CoverCandidate = {
   imgFile?: string | null;
@@ -11,8 +13,8 @@ const HERO_TYPES = ["Hero", "HC", "Hero Character"];
 const EVIL_TYPES = ["Evil Character", "EC"];
 
 /**
- * The cards a player can choose a cover from: the main deck and the Reserve, one entry per image,
- * main-deck entries first.
+ * The cards a player can choose a cover from: the main deck and the Reserve, one entry per image
+ * (a foil has its regular card's), main-deck entries first.
  */
 export function coverChoices<T extends { zone: string; quantity: number }>(
   cards: T[],
@@ -22,7 +24,7 @@ export function coverChoices<T extends { zone: string; quantity: number }>(
   return ["main", "reserve"]
     .flatMap((zone) => cards.filter((c) => c.zone === zone && c.quantity > 0))
     .filter((c) => {
-      const file = imgFileOf(c);
+      const file = stripFoil(imgFileOf(c) ?? "");
       if (!file || seen.has(file)) return false;
       seen.add(file);
       return true;
@@ -41,10 +43,11 @@ export function pickCovers(
   cards: CoverCandidate[],
   nameOf: (imgFile: string) => string | undefined = () => undefined,
 ): [string | null, string | null] {
-  const choices = coverChoices(cards, (c) => c.imgFile);
+  const choices = coverChoices(cards, (c) => c.imgFile).map((c) => ({ ...c, imgFile: stripFoil(c.imgFile!) }));
   const main = choices.filter((c) => c.zone === "main");
-  const keep = (file: string | null | undefined) => {
-    if (!file) return null;
+  const keep = (chosenFile: string | null | undefined) => {
+    if (!chosenFile) return null;
+    const file = stripFoil(chosenFile);
     if (choices.some((c) => c.imgFile === file)) return file;
     const name = nameOf(file);
     return (name && choices.find((c) => c.name === name)?.imgFile) || null;

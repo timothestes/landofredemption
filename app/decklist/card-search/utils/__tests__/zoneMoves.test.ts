@@ -43,6 +43,13 @@ describe("applyZoneMoves", () => {
     expect(summary(result)).toEqual(["main:Burial|RoJx1", "reserve:Burial|Pix1"]);
   });
 
+  it("moves a foil without touching the regular copy", () => {
+    const regular: DeckCard = { card: { ...card("Burial"), imgFile: "B" } as Card, quantity: 1, zone: "main" };
+    const foil: DeckCard = { card: { ...card("Burial"), imgFile: "B#foil" } as Card, quantity: 1, zone: "main" };
+    const result = applyZoneMoves([regular, foil], [stack(foil, "reserve")]);
+    expect(result.map((c) => [c.card.imgFile, c.zone])).toEqual([["B", "main"], ["B#foil", "reserve"]]);
+  });
+
   it("removes cards when toZone is null", () => {
     const gone = dc("Burial", 4, "main");
     const result = applyZoneMoves([gone, dc("Lost Soul", 1, "main")], [stack(gone, null)]);
