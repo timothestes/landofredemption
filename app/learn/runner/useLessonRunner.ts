@@ -97,7 +97,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /** What a learner following Tim would do at a `do` step, as reducer calls. */
 async function actAsLearner(out: RunnerOutput, table: TableSnapshot, lesson: Lesson, reducers: LessonReducers) {
-  // The card menu: the "Negated" note, "Bottom of Deck" or "Top of Deck".
+  // The card menu: the "Negated" or "Paralyzed" note, "Bottom of Deck" or "Top of Deck".
   const note = out.gate.notes[0];
   if (note) return void (await reducers.setNote(note.cardId, note.text));
   const underdeck = out.gate.menus.find((m) => m.items.includes('bottom-of-deck'));

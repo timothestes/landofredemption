@@ -260,7 +260,8 @@ export interface AllowedMove {
 /**
  * An item of a card's menu (right-click, or press and hold on touch) that a
  * step lets the learner choose. `bottom-of-deck`: "Bottom of Deck", the card
- * goes under its owner's deck. `top-of-deck`: "Top of Deck", it goes on top. `negated`: the "Negated" note. `ability`: the
+ * goes under its owner's deck. `top-of-deck`: "Top of Deck", it goes on top. `negated`: the "Negated" note.
+ * `paralyzed`: the "Paralyzed" note, a padlock on the card. `ability`: the
  * card's own ability, the item its entry in lib/cards/cardAbilities.ts puts in
  * the menu; so far only one that discards from the top of a deck (`discards`).
  * `rescue`: the Rescue item of a Lost Soul in the other seat's Land of
@@ -268,7 +269,7 @@ export interface AllowedMove {
  * Face-Up" or "Turn Face-Down", which turns the card over (the table's flip
  * toggles, so a step expects the state it wants with `faceDown`).
  */
-export type LessonMenuItem = 'bottom-of-deck' | 'top-of-deck' | 'negated' | 'ability' | 'rescue' | 'flip';
+export type LessonMenuItem = 'bottom-of-deck' | 'top-of-deck' | 'negated' | 'paralyzed' | 'ability' | 'rescue' | 'flip';
 
 /** One card whose menu the learner may open, where it is, and the item they may choose there. */
 export interface AllowedMenuItem {
@@ -589,6 +590,20 @@ export interface LessonSeat {
   reserve?: LessonCard[];
 }
 
+/**
+ * A game already under way when the lesson begins (a drill). The cards named
+ * here are moved from where the deal left them before Tim's first line, with
+ * a cover over the table. They must be among the dealt cards (the opening hand
+ * and the souls drawn on the way to it), so the decks are what is left after
+ * the deal, as in any lesson. A lesson test checks (startingBoardProblems).
+ */
+export interface StartingBoard {
+  /** `to` is a territory, or a Land of Redemption (a soul already rescued by that seat). */
+  cards: Array<{ card: CardRef; to: { zone: 'territory' | 'land-of-redemption'; seat: Seat } }>;
+  /** The phase the first turn has reached. */
+  phase: Phase;
+}
+
 export interface Lesson {
   /** At most 40 characters (a server cap). */
   id: string;
@@ -596,6 +611,8 @@ export interface Lesson {
   firstSeat: Seat;
   /** Indexed by seat. */
   seats: [LessonSeat, LessonSeat];
+  /** The board to begin from, for a lesson that starts mid-game. Absent: the deal, at the Draw Phase. */
+  start?: StartingBoard;
   steps: Step[];
   /** What Tim says when a scripted move is rejected and the lesson has to stop. */
   stopped: Bubble;

@@ -16,6 +16,7 @@ import {
   noteStampWord, noteStampLayout,
   NEGATED_STAMP_TILT, NEGATED_STAMP_CENTRE_Y, NEGATED_STAMP_TRACKING_EM,
 } from '../utils/negatedStamp';
+import { hasParalyzedBadge, paralyzedBadgeLayout } from '../utils/paralyzedBadge';
 
 const IMITATE_LABEL_HEIGHT = 18;
 
@@ -172,6 +173,7 @@ export const GameCardNode = memo(function GameCardNode({
   // Meek (180) and sideways (90) turn the card about its centre; see the inner group.
   const innerRotation = card.isMeek ? 180 : card.isRotated ? 90 : 0;
   const stampWord = noteStampWord(card.notes);
+  const isParalyzed = hasParalyzedBadge(card.notes);
 
   // ---- Long-press -> context menu (touch equivalent of right-click) ----
   const pressRef = useRef<{ x: number; y: number; fired: boolean } | null>(null);
@@ -747,8 +749,34 @@ export const GameCardNode = memo(function GameCardNode({
           );
         })()}
 
+        {/* "Paralyzed": the card is greyed a little and carries a padlock,
+            upright for the viewer like the stamps above. */}
+        {isParalyzed && (() => {
+          const badge = paralyzedBadgeLayout(cardWidth, cardHeight);
+          const r = badge.radius;
+          return (
+            <Group listening={false}>
+              <Rect width={cardWidth} height={cardHeight} fill="rgba(30, 34, 44, 0.42)" cornerRadius={4} perfectDrawEnabled={false} />
+              <Group x={badge.x} y={badge.y} rotation={-rotation - innerRotation}>
+                <Circle radius={r} fill="rgba(12, 14, 20, 0.94)" stroke="#f0d9a8" strokeWidth={1.5} perfectDrawEnabled={false} />
+                {/* The shackle: two legs and the bend over them. */}
+                <Path
+                  data="M -4 0 V -3 A 4 4 0 0 1 4 -3 V 0"
+                  scaleX={r / 14}
+                  scaleY={r / 14}
+                  stroke="#f0d9a8"
+                  strokeWidth={2.4}
+                  perfectDrawEnabled={false}
+                />
+                <Rect x={-r * 0.5} y={-r * 0.08} width={r} height={r * 0.68} cornerRadius={r * 0.12} fill="#f0d9a8" perfectDrawEnabled={false} />
+                <Circle y={r * 0.25} radius={r * 0.12} fill="rgba(12, 14, 20, 0.94)" perfectDrawEnabled={false} />
+              </Group>
+            </Group>
+          );
+        })()}
+
         {/* Note text pill — bottom of card, hidden during drag */}
-        {card.notes && !stampWord && !isDragging && (() => {
+        {card.notes && !stampWord && !isParalyzed && !isDragging && (() => {
           const pillHeight = Math.max(14, cardHeight * 0.1);
           const pillX = cardWidth * 0.06;
           const pillY = cardHeight - pillHeight - cardHeight * 0.04;

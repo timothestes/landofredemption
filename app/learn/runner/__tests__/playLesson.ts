@@ -145,7 +145,7 @@ async function pressControl(model: TableModel, gate: LessonGate, control: Lesson
  * as a person does, and not exactly on its place.
  */
 export async function learnerActs(model: TableModel, gate: LessonGate, byHand = false): Promise<void> {
-  // The card menu: the "Negated" note, "Bottom of Deck" or "Top of Deck".
+  // The card menu: the "Negated" or "Paralyzed" note, "Bottom of Deck" or "Top of Deck".
   const note = gate.notes[0];
   if (note) return void (await model.setNote(note.cardId, note.text));
   const underdeck = gate.menus.find((m) => m.items.includes('bottom-of-deck'));

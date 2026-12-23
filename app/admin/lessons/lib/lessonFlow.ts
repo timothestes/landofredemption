@@ -129,6 +129,7 @@ const MENU_ITEMS: Record<AllowedMenuItem['item'], string> = {
   'bottom-of-deck': 'Bottom of Deck',
   'top-of-deck': 'Top of Deck',
   negated: 'Negated',
+  paralyzed: 'Paralyzed',
   ability: 'its ability',
   rescue: 'Rescue',
   flip: 'Turn Face-Up / Face-Down',

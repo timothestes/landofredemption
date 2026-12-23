@@ -159,4 +159,7 @@ export const CARD_NAMES = {
   EGYPTIAN_GUARDS: 'Egyptian Guards',
   EGYPTIAN_SPEARS: 'Egyptian Spears',
   NO_STRAW: 'No Straw!',
+
+  // Added for the ninth lesson: first strike, on a gold weapon.
+  SHAMGARS_OXGOAD: "Shamgar's Oxgoad",
 } as const;
