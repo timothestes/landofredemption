@@ -3,9 +3,6 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { GameCard } from '@/app/shared/types/gameCard';
-import { isFoil } from '@/lib/cards/foil';
-import { FoilBadge } from '@/app/shared/components/FoilBadge';
-import { CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/cardImageUrl';
 
 interface CardReaderOverlayProps {
   card: GameCard;
@@ -82,27 +79,7 @@ export function CardReaderOverlay({ card, imageUrl, onClose }: CardReaderOverlay
         flexDirection: isPortrait ? 'column' : 'row',
       }}
     >
-      {imageUrl && isFoil(card.cardImgFile) ? (
-        // The sheen needs a box of exactly the card's size, which the plain
-        // <img> below, sized by its own file, does not give.
-        <div
-          onClick={onClose}
-          style={{
-            position: 'relative',
-            aspectRatio: CARD_IMAGE_ASPECT_RATIO,
-            height: `min(${isPortrait ? '64%' : '100%'}, ${MAX_SCAN_HEIGHT}px)`,
-            maxWidth: isPortrait ? '100%' : '55%',
-            borderRadius: 8,
-            overflow: 'hidden',
-            boxShadow: '0 10px 40px rgba(0,0,0,0.7)',
-            flexShrink: 0,
-          }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={imageUrl} alt={card.cardName} style={{ display: 'block', width: '100%', height: '100%' }} />
-          <FoilBadge imgFile={card.cardImgFile} />
-        </div>
-      ) : imageUrl ? (
+      {imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={imageUrl}
