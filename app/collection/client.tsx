@@ -1214,10 +1214,12 @@ function BuyLink({ card, productUrl }: { card: Card; productUrl: string | null }
   // YTG doesn't sell fundraiser cards.
   if (card.officialSet === "Fundraiser") return null;
   const foil = isFoil(card.imgFile);
+  // YTG's set codes differ from our name tags ("[T2C]" is "(TtC)" there), and its search needs every word.
+  const foilSearch = foil ? `${card.name.replace(/\s*\[[^\]]*\]/g, "")} foil` : null;
   const label = `Buy ${foil ? "foil " : ""}${card.name} at Your Turn Games (opens in a new tab)`;
   return (
     <a
-      href={productUrl ?? generateYTGSearchURL(foil ? `${card.name} foil` : card.name)}
+      href={productUrl ?? generateYTGSearchURL(foilSearch ?? card.name)}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={label}
