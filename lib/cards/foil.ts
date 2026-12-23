@@ -9,6 +9,9 @@
  *
  * Which cards came in foil: `CardData.hasFoil`, from scripts/data/foil-cards.json
  * or the Forge's "Has a foil version" checkbox, frozen when a set is released.
+ *
+ * A card printed only in foil (`CardData.foilOnly`, same file) keeps its one plain
+ * key everywhere; it only gets the mark inside a game, for the look.
  */
 
 export const FOIL_MARK = "#foil";
