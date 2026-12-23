@@ -1,5 +1,5 @@
 // SERVER-ONLY (sharp). Makes the picture of a foil copy from the regular card's art.
-import sharp, { type Blend } from 'sharp';
+import sharp from 'sharp';
 
 /**
  * How it is made to look like foil and not like paint on the art:
@@ -7,8 +7,8 @@ import sharp, { type Blend } from 'sharp';
  *   to show, even on white art.
  * - The light is a color dodge, so it comes through light ink and leaves black ink
  *   black, the way foil does under print.
- * - It is one soft patch crossing fine brushed lines, with pale color that drifts
- *   across the card. Not even, saturated stripes.
+ * - It is one soft patch with pale color where it falls off. Not even, saturated
+ *   stripes.
  * - It fades out over the brigade icon, whose color matters, and the ability text.
  */
 const W = 345;
@@ -49,40 +49,52 @@ const amount = (u: number, v: number) =>
   (1 - 0.75 * smooth(0.32, 0.2, u) * smooth(0.2, 0.12, v)) *
   mix(1, 0.3, smooth(0.56, 0.64, v) * smooth(0.99, 0.95, v));
 
-function layer(channels: 3 | 4, pixel: (u: number, v: number, x: number, y: number) => number[]): Buffer {
-  const out = Buffer.alloc(W * H * channels);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const p = pixel(x / W, y / H, x, y);
-      for (let c = 0; c < channels; c++) out[(y * W + x) * channels + c] = Math.round(clamp(p[c]) * 255);
-    }
-  }
-  return out;
+interface Layers {
+  shade: Float32Array;
+  tint: Float32Array;
+  tintAlpha: Float32Array;
+  glow: Float32Array;
 }
 
-const raw = (input: Buffer, channels: 3 | 4, blend: Blend) => ({ input, raw: { width: W, height: H, channels }, blend });
-
-let layers: ReturnType<typeof raw>[] | null = null;
-function foilLayers() {
-  layers ??= [
-    raw(layer(3, (u, v) => {
-      const s = mix(1, mix(0.76, 1, light(along(u, v), 0.3)), amount(u, v));
-      return [s, s, mix(s, 1, 0.1)];
-    }), 3, 'multiply'),
-    raw(layer(4, (u, v) => [...spectrum(along(u, v) * 1.25 + 0.3, 0.6), 0.42 * amount(u, v)]), 4, 'soft-light'),
-    raw(layer(3, (u, v, x, y) => {
+let layers: Layers | null = null;
+function foilLayers(): Layers {
+  if (layers) return layers;
+  const shade = new Float32Array(W * H * 3);
+  const tint = new Float32Array(W * H * 3);
+  const tintAlpha = new Float32Array(W * H);
+  const glow = new Float32Array(W * H * 3);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const [u, v, i] = [x / W, y / H, y * W + x];
       const t = along(u, v);
-      const line = noise((x + y * 0.55) * 0.9, (y - x * 0.55) * 0.03) ** 2;
-      const strength = amount(u, v) * (0.3 + 0.7 * light(t, 0.24)) * (0.09 + 0.56 * line);
-      return spectrum(t * 1.8 - 0.1, 0.55).map((c) => c * strength);
-    }), 3, 'colour-dodge'),
-  ];
+      const k = amount(u, v);
+      const s = mix(1, mix(0.74, 1, light(t, 0.25)), k);
+      shade.set([s, s, mix(s, 1, 0.12)], i * 3);
+      tint.set(spectrum(t * 1.4 + 0.3, 0.6), i * 3);
+      tintAlpha[i] = 0.45 * k * light(t, 0.42);
+      glow.set(spectrum(t * 2.1 - 0.35, 0.6).map((c) => k * (0.13 * light(t, 0.07) + 0.27 * light(t, 0.2) * c)), i * 3);
+    }
+  }
+  layers = { shade, tint, tintAlpha, glow };
   return layers;
 }
 
+// The blend modes as CSS and canvas define them. sharp's own come out visibly weaker.
+function softLight(b: number, s: number): number {
+  if (s <= 0.5) return b - (1 - 2 * s) * b * (1 - b);
+  const d = b <= 0.25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b);
+  return b + (2 * s - 1) * (d - b);
+}
+const colorDodge = (b: number, s: number) => (b === 0 ? 0 : s >= 1 ? 1 : Math.min(1, b / (1 - s)));
+
 /** The foil copy's picture, as a JPEG, from the regular card's image. */
 export async function foilPicture(art: Buffer): Promise<Buffer> {
-  // Normalized first, so the layers always meet plain three-channel sRGB.
-  const base = await sharp(art).resize(W, H, { fit: 'fill' }).removeAlpha().toColourspace('srgb').png().toBuffer();
-  return sharp(base).composite(foilLayers()).flatten().jpeg({ quality: 90 }).toBuffer();
+  const pixels = await sharp(art).resize(W, H, { fit: 'fill' }).removeAlpha().toColourspace('srgb').raw().toBuffer();
+  const { shade, tint, tintAlpha, glow } = foilLayers();
+  for (let i = 0; i < pixels.length; i++) {
+    const shaded = (pixels[i] / 255) * shade[i];
+    const tinted = mix(shaded, softLight(shaded, tint[i]), tintAlpha[Math.floor(i / 3)]);
+    pixels[i] = Math.round(colorDodge(tinted, glow[i]) * 255);
+  }
+  return sharp(pixels, { raw: { width: W, height: H, channels: 3 } }).jpeg({ quality: 90 }).toBuffer();
 }
