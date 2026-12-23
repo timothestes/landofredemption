@@ -4215,7 +4215,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Kevin Carden"
+    "artist": "Kevin Carden",
+    "foilOnly": true
   },
   {
     "name": "Angel of His Presence",
@@ -17173,7 +17174,8 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "number": "",
-    "artist": "Mihaly Munkacsy"
+    "artist": "Mihaly Munkacsy",
+    "foilOnly": true
   },
   {
     "name": "Crown of Thorns",
@@ -35736,7 +35738,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Jamison Services, Inc."
+    "artist": "Jamison Services, Inc.",
+    "foilOnly": true
   },
   {
     "name": "Hate (D)",
@@ -37883,7 +37886,8 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "number": "",
-    "artist": "AI Generated"
+    "artist": "AI Generated",
+    "foilOnly": true
   },
   {
     "name": "Holy Ground",
@@ -46205,7 +46209,8 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "number": "",
-    "artist": "Cahaba Productions"
+    "artist": "Cahaba Productions",
+    "foilOnly": true
   },
   {
     "name": "King of Tyrus (Pi)",
@@ -50157,7 +50162,8 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "number": "",
-    "artist": "Artist Unknown"
+    "artist": "Artist Unknown",
+    "foilOnly": true
   },
   {
     "name": "Lost Soul \"Hopper\" [II Chronicles 28:13 - Fundraiser]",
@@ -50290,7 +50296,8 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "number": "",
-    "artist": "William Adolphe Bouguereau"
+    "artist": "William Adolphe Bouguereau",
+    "foilOnly": true
   },
   {
     "name": "Lost Soul \"Hunter\" [Exodus 11:5 - FoM]",
@@ -57225,7 +57232,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "AI Generated"
+    "artist": "AI Generated",
+    "foilOnly": true
   },
   {
     "name": "Michael, the Archangel (RoJ AB)",
@@ -69879,7 +69887,8 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "number": "",
-    "artist": "Artist Unknown"
+    "artist": "Artist Unknown",
+    "foilOnly": true
   },
   {
     "name": "Reassurance of Jesus (GoC)",
@@ -70278,7 +70287,8 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "number": "",
-    "artist": "AI Generated"
+    "artist": "AI Generated",
+    "foilOnly": true
   },
   {
     "name": "Redeeming Branch",
@@ -77840,7 +77850,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Gustave Dore"
+    "artist": "Gustave Dore",
+    "foilOnly": true
   },
   {
     "name": "Son of God (A)",
@@ -78030,7 +78041,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Gustave Dore"
+    "artist": "Gustave Dore",
+    "foilOnly": true
   },
   {
     "name": "Son of God [Fundraiser - Greek]",
@@ -78087,7 +78099,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Jeff Haynie"
+    "artist": "Jeff Haynie",
+    "foilOnly": true
   },
   {
     "name": "Son of God [K]",
@@ -79094,7 +79107,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Artist Unknown"
+    "artist": "Artist Unknown",
+    "foilOnly": true
   },
   {
     "name": "Steadfastness of Peter ( C)",
@@ -89449,7 +89463,8 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "number": "",
-    "artist": "Thomas Moran"
+    "artist": "Thomas Moran",
+    "foilOnly": true
   },
   {
     "name": "Treachery",
@@ -92033,7 +92048,8 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "number": "",
-    "artist": "Backyard Entertainment"
+    "artist": "Backyard Entertainment",
+    "foilOnly": true
   },
   {
     "name": "War in the Heavens",
@@ -95548,7 +95564,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Cahaba Productions"
+    "artist": "Cahaba Productions",
+    "foilOnly": true
   },
   {
     "name": "Called to Prophesy",
@@ -98021,7 +98038,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Cahaba Productions"
+    "artist": "Cahaba Productions",
+    "foilOnly": true
   },
   {
     "name": "The Gates of Hell [2024 - 2nd Place]",
@@ -98040,7 +98058,8 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "number": "",
-    "artist": "John Martin"
+    "artist": "John Martin",
+    "foilOnly": true
   },
   {
     "name": "Lost Soul \"Prosperity\" [Deuteronomy 30:15] [2024 - 3rd Place]",
@@ -98078,7 +98097,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Gustave Dore"
+    "artist": "Gustave Dore",
+    "foilOnly": true
   },
   {
     "name": "Lost Soul Token OT [2024 - Nationals]",
@@ -98230,7 +98250,8 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "number": "",
-    "artist": "AI Generated"
+    "artist": "AI Generated",
+    "foilOnly": true
   },
   {
     "name": "Twenty Shekels [2025 - 2nd Place]",
@@ -98249,7 +98270,8 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "number": "",
-    "artist": "Gustave Dore"
+    "artist": "Gustave Dore",
+    "foilOnly": true
   },
   {
     "name": "Redemption [2025 - National]",
@@ -98268,7 +98290,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Cahaba Productions"
+    "artist": "Cahaba Productions",
+    "foilOnly": true
   },
   {
     "name": "Benaiah, Lion Slayer [2025 - 1st Place]",
@@ -98287,7 +98310,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "AI Generated"
+    "artist": "AI Generated",
+    "foilOnly": true
   },
   {
     "name": "Lost Soul \"Crowds\" [Luke 5:15] [2025 - Worker]",
@@ -98306,7 +98330,8 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "number": "",
-    "artist": "J.J. Tissot"
+    "artist": "J.J. Tissot",
+    "foilOnly": true
   },
   {
     "name": "The Ancient of Days",
@@ -100874,7 +100899,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Jeff Haynie"
+    "artist": "Jeff Haynie",
+    "foilOnly": true
   },
   {
     "name": "Buckler [Fundraiser]",
@@ -100893,7 +100919,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "AI Generated"
+    "artist": "AI Generated",
+    "foilOnly": true
   },
   {
     "name": "Burial [Fundraiser]",
@@ -100912,7 +100939,8 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "number": "",
-    "artist": "Ben Go"
+    "artist": "Ben Go",
+    "foilOnly": true
   },
   {
     "name": "Mayhem [Fundraiser]",
@@ -100931,7 +100959,8 @@
     "alignment": "Evil",
     "legality": "Rotation",
     "number": "",
-    "artist": "Cornelis Cort"
+    "artist": "Cornelis Cort",
+    "foilOnly": true
   },
   {
     "name": "War in Heaven [Fundraiser]",
@@ -101235,7 +101264,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Artist Unknown"
+    "artist": "Artist Unknown",
+    "foilOnly": true
   },
   {
     "name": "Three Woes [Fundraiser - Serialized]",
@@ -101254,7 +101284,8 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "number": "",
-    "artist": "John Martin"
+    "artist": "John Martin",
+    "foilOnly": true
   },
   {
     "name": "Roaring Lion [2025 - Seasonal]",
@@ -103819,7 +103850,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Wilhelm Ebbinghaus"
+    "artist": "Wilhelm Ebbinghaus",
+    "foilOnly": true
   },
   {
     "name": "Son of God [2026 - 1st Place]",
@@ -103838,7 +103870,8 @@
     "alignment": "Good",
     "legality": "Rotation",
     "number": "",
-    "artist": "Paolo Veronese"
+    "artist": "Paolo Veronese",
+    "foilOnly": true
   },
   {
     "name": "Lost Soul \"Forsaken\" [Hebrews 10:25] [2026 - 2nd Place]",
@@ -103857,7 +103890,8 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "number": "",
-    "artist": "Picasso"
+    "artist": "Picasso",
+    "foilOnly": true
   },
   {
     "name": "Warrior Overtaken [2026 - 3rd Place]",
@@ -108151,7 +108185,8 @@
     "alignment": "Neutral",
     "legality": "Rotation",
     "number": "",
-    "artist": "Louis Joseph Lebrun"
+    "artist": "Louis Joseph Lebrun",
+    "foilOnly": true
   },
   {
     "name": "Might of Angels",

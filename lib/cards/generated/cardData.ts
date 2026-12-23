@@ -36,6 +36,8 @@ export interface CardData {
   artist: string;
   /** Also printed in foil (lib/cards/foil.ts); absent when it wasn't. */
   hasFoil?: boolean;
+  /** Printed only in foil, so it always looks foil in games. */
+  foilOnly?: boolean;
 }
 
 export const CARDS: readonly CardData[] = cardData as readonly CardData[];
