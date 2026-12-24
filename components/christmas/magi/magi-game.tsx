@@ -16,11 +16,13 @@ import { useGameCanvas } from "./use-game-canvas";
 /** The 2026 nativity Son of God promo. */
 const PRIZE = getCardImageUrl(`Son-of-God-Nativity-1st-Place${FOIL_MARK}`);
 /** How far ahead of each new thing they are told of it. */
-const TELL = 400;
+const TELL = 600;
 /** Seconds they are told that they have fewer pushes up, once a man has fallen behind. */
 const TELL_FEWER = 3.5;
 /** Seconds a played card is held up to be seen. */
 const SHOW_PLAYED = 1.8;
+/** Each card's own place in the hand and its number key, whatever else is held. */
+const PLACES: CardKey[] = ["angel", "shield", "magi"];
 const JUMP_KEYS = [" ", "ArrowUp", "w", "W"];
 const DUCK_KEYS = ["ArrowDown", "s", "S"];
 /** They walk to the left, so the stones go that way. */
@@ -30,7 +32,7 @@ const THROW_KEYS = ["ArrowLeft", "a", "A"];
  * The three magi follow the star to Bethlehem: one press jumps, another in the
  * air boosts the front man off a companion, holding down ducks, and each hit
  * leaves a wise man behind, to be met again on a roof further on. Each of these is asked for on its own
- * first, and time slows until it is done. On a touch
+ * first, well before it is wanted. On a touch
  * screen the right half jumps and the left half ducks. Real cards caught on the way go
  * to a hand, and do what they say when played. At the house they lay down their gifts, and a
  * card lies face down, to be turned over. Fills the dialog it is in (StarScene).
@@ -119,7 +121,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const g = game.current;
-      const chosen = g.hand[Number(e.key) - 1];
+      const chosen = g.hand.find((c) => c.card === PLACES[Number(e.key) - 1]);
       if (chosen) playCard(g, chosen.id);
       if (g.phase === "walking" && DUCK_KEYS.includes(e.key)) {
         e.preventDefault();
@@ -222,27 +224,32 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
       {phase === "walking" && hand.length > 0 && (
         <div className="absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col items-center gap-2 [@media(max-height:500px)]:bottom-1.5 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:justify-center [@media(max-height:500px)]:gap-4">
           <div className="flex justify-center gap-2.5">
-            {hand.map(({ id, card, ready }, i) => (
-              <button
-                key={id}
-                type="button"
-                tabIndex={-1}
-                aria-label={`Play ${CARDS[card].name}`}
-                aria-disabled={!ready}
-                onPointerDown={() => playCard(game.current, id)}
-                className={cn(
-                  "relative h-[min(12.5dvh,96px)] min-h-16 touch-none rounded-[4.5%/3.2%] outline outline-2 transition duration-200 animate-in slide-in-from-bottom-8",
-                  ready ? "outline-[#FFE9B8]" : "opacity-45 outline-transparent",
-                )}
-                style={{ aspectRatio: CARD_IMAGE_ASPECT_RATIO }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={CARDS[card].src} alt="" draggable={false} className="h-full w-full rounded-[4.5%/3.2%]" />
-                <kbd className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded bg-[#FFF1C4] font-sans text-xs font-semibold text-[#0A1230] [@media(hover:hover)]:flex">
-                  {i + 1}
-                </kbd>
-              </button>
-            ))}
+            {PLACES.map((card, i) => {
+              const held = hand.find((c) => c.card === card);
+              if (!held) return <span key={card} aria-hidden className="h-[min(12.5dvh,96px)] min-h-16 rounded-[4.5%/3.2%] border border-dashed border-[#E8D9AE]/25" style={{ aspectRatio: CARD_IMAGE_ASPECT_RATIO }} />;
+              const { id, ready } = held;
+              return (
+                <button
+                  key={card}
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={`Play ${CARDS[card].name}`}
+                  aria-disabled={!ready}
+                  onPointerDown={() => playCard(game.current, id)}
+                  className={cn(
+                    "relative h-[min(12.5dvh,96px)] min-h-16 touch-none rounded-[4.5%/3.2%] outline outline-2 transition duration-200 animate-in slide-in-from-bottom-8",
+                    ready ? "outline-[#FFE9B8]" : "opacity-45 outline-transparent",
+                  )}
+                  style={{ aspectRatio: CARD_IMAGE_ASPECT_RATIO }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={CARDS[card].src} alt="" draggable={false} className="h-full w-full rounded-[4.5%/3.2%]" />
+                  <kbd className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded bg-[#FFF1C4] font-sans text-xs font-semibold text-[#0A1230] [@media(hover:hover)]:flex">
+                    {i + 1}
+                  </kbd>
+                </button>
+              );
+            })}
           </div>
           {!everPlayed && <p className="pointer-events-none text-sm text-[#E8D9AE]">{hand.some((c) => c.ready) ? "Play it now" : "Save it for a guard"}</p>}
         </div>

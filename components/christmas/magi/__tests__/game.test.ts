@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, duck, isOverhead, legAt, lesson, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from '../game';
+import { COURSE, HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, duck, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from '../game';
 
 /** A game set down at `dist` with `men` of the three. */
 function gameAt(dist: number, men = 3): Game {
@@ -319,30 +319,22 @@ describe('the three magi game', () => {
       expect(early.hazards.filter((h) => h.x < LESSONS[1].x).every((h) => !isOverhead(h.kind))).toBe(true);
     });
 
-    it('slow time down until it is done, and not again', () => {
-      const pace = (g: Game) => {
-        const from = g.dist;
-        step(g, STEP);
-        return (g.dist - from) / STEP;
-      };
-      const g = gameAt(LESSONS[0].x - 150);
-      expect(lesson(g)).toBe('jump');
-      expect(pace(g)).toBeLessThan(100);
-      press(g);
-      expect(lesson(g)).toBe(null);
-      expect(pace(g)).toBeGreaterThan(200);
-      expect(lesson(gameAt(LESSONS[1].x - 150))).toBe('duck');
-      const again = newGame(0, { ...newGame(1).learned });
-      again.dist = LESSONS[1].x - 150;
-      expect(lesson(again)).toBe(null);
+    it('leave at least two seconds of empty road before each new thing, and never slow down', () => {
+      for (const { x } of LESSONS) {
+        const last = Math.max(0, ...COURSE.map(([at]) => at).filter((at) => at < x));
+        expect((x - last) / LEGS[0].speed, `before ${x}`).toBeGreaterThan(2);
+      }
+      const g = newGame();
+      const from = g.dist;
+      for (let t = 0; t < 3; t += STEP) step(g, STEP);
+      expect(g.dist - from).toBeCloseTo(3 * LEGS[0].speed, -1);
     });
 
-    it('hang one card a single boost up and one two boosts up, and leave them out for those with too few men', () => {
+    it('hang one card a single boost up and one two boosts up, in reach of a player who jumps in good time', () => {
       for (const [i, boosts] of [[3, 1], [4, 2]]) {
         for (const used of [boosts - 1, boosts]) {
-          const g = gameAt(LESSONS[i].x - LESSONS[i].from + 20);
+          const g = gameAt(LESSONS[i].x - [190, 270][i - 3] + 20);
           const hung = g.cards.length;
-          expect(lesson(g)).toBe(LESSONS[i].skill);
           press(g);
           for (let n = 0, t = 0; t < 6 && g.dist < LESSONS[i].x + 40; t += STEP) {
             if (n < used && g.vy <= 0 && g.y > 60) {
@@ -353,7 +345,6 @@ describe('the three magi game', () => {
           }
           expect(g.cards.length).toBe(used === boosts ? hung - 1 : hung);
         }
-        expect(lesson(gameAt(LESSONS[i].x - 100, boosts))).toBe(null);
       }
     });
   });
