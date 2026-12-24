@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { IoClose } from "react-icons/io5";
 import { CARD_IMAGE_ASPECT_RATIO, getCardImageUrl } from "@/app/shared/utils/cardImageUrl";
 import { FOIL_MARK } from "@/lib/cards/foil";
 import { GLOW, GLOW_REACH, createStarFlight } from "./star-flight";
 import StarGlyph, { STAR_HEIGHT, STAR_MIDDLE } from "./star-glyph";
+
+const loadGame = () => import("./magi/magi-game");
+const MagiGame = dynamic(loadGame, { ssr: false });
 
 /** Where the star stands, as a share of the window's height. */
 const STAR_Y = 0.23;
@@ -126,6 +130,7 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
   const star = useRef<HTMLDivElement | null>(null);
   const flight = useRef<ReturnType<typeof createStarFlight> | null>(null);
   const [shown, setShown] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const [card, setCard] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const closing = useRef(false);
@@ -205,7 +210,8 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
       onClose={() => closed.current()}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        if (playing) setPlaying(false);
+        else close();
       }}
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none cursor-default touch-none overflow-hidden border-0 bg-transparent p-0 font-normal text-[#FFF6DC] backdrop:bg-transparent"
     >
@@ -287,6 +293,20 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
           <figcaption className="mt-3 text-sm tracking-wide text-[#E8D9AE]" style={layer(2700)}>
             Luke 2:11
           </figcaption>
+          <button
+            type="button"
+            onClick={(e) => {
+              if (closing.current || card) return;
+              e.stopPropagation();
+              setPlaying(true);
+            }}
+            onPointerEnter={loadGame}
+            onFocus={loadGame}
+            className="pointer-events-auto mt-4 min-h-11 [@media(max-height:500px)]:fixed [@media(max-height:500px)]:bottom-5 [@media(max-height:500px)]:right-5 rounded-md border border-[#E8D9AE]/50 bg-[#0A1230]/70 px-5 text-sm font-medium text-[#FFF1C4] hover:bg-[#1A2657] focus-visible:outline-2 focus-visible:outline-[#E8D9AE]"
+            style={layer(3300)}
+          >
+            Help the wise men follow the star
+          </button>
         </figure>
 
         <p className="pointer-events-none absolute inset-x-0 bottom-[calc(1.6dvh+env(safe-area-inset-bottom))] text-center text-xs text-[#E8D9AE]/70" style={layer(4200)}>
@@ -330,6 +350,7 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
         </button>
       </div>
       <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
+      {playing && <MagiGame onExit={() => setPlaying(false)} />}
     </dialog>
   );
 }
