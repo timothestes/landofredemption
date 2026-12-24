@@ -24,8 +24,8 @@ export const HAZARDS: Record<HazardKind, { w: number; h: number; bottom: number;
   guard: { w: 26, h: 44, bottom: 0, speed: 55 },
   locusts: { w: 64, h: 90, bottom: 30, speed: 70 },
   arch: { w: 70, h: 110, bottom: 30, speed: 0 },
-  lowSpear: { w: 46, h: 6, bottom: 14, speed: 130 },
-  spears: { w: 46, h: 62, bottom: 30, speed: 130 },
+  lowSpear: { w: 46, h: 6, bottom: 14, speed: 105 },
+  spears: { w: 46, h: 62, bottom: 30, speed: 105 },
 };
 export const isOverhead = (kind: HazardKind) => HAZARDS[kind].bottom >= 30;
 /** What a stone knocks away. It stops at a rock, and flies past the rest. */
@@ -34,9 +34,9 @@ const WAKE = 430;
 
 /** Each stretch of the road: where it starts, and how fast they walk it. */
 export const LEGS = [
-  { at: 0, name: 'Out of the east', speed: 300 },
-  { at: 3300, name: 'Past Herod’s guards', speed: 320 },
-  { at: 7100, name: 'Herod himself', speed: 340 },
+  { at: 0, name: 'Out of the east', speed: 265 },
+  { at: 3300, name: 'Past Herod’s guards', speed: 280 },
+  { at: 7100, name: 'Herod himself', speed: 295 },
 ] as const;
 /** Where the last danger is behind them, and where the house stands. */
 export const ROAD_END = 10700;
@@ -66,23 +66,23 @@ const OUT_OF_SIGHT = 900;
 
 /** What stands on the road, or on a roof, in order. */
 const COURSE: [x: number, kind: HazardKind, base?: number][] = [
-  [430, 'rock'], [690, 'thorns'], [1021, 'locusts'], [1160, 'jars'], [1513, 'tumbleweed'], [1671, 'locusts'], [1800, 'rock'], [1844, 'rock'], [2020, 'arch'], [2170, 'thorns'], [2513, 'tumbleweed'], [2661, 'locusts'], [2730, 'arch'], [2880, 'jars'], [3223, 'tumbleweed'], [3361, 'locusts'],
-  [3480, 'rock'], [3733, 'guard'], [4060, 'locusts', 120], [4067, 'locusts'], [4283, 'guard'], [4430, 'jars'], [4713, 'guard'], [4860, 'thorns'], [4960, 'jars', 118], [5127, 'locusts'], [5200, 'rock'], [5427, 'locusts'], [5583, 'guard'], [5735, 'guard', 96], [5857, 'tumbleweed'], [6013, 'guard'], [6053, 'guard'], [6170, 'thorns'], [6417, 'locusts'], [6490, 'rock'], [6500, 'jars', 124], [6773, 'guard'], [6860, 'guard', 70], [6992, 'tumbleweed'], [7162, 'locusts'],
-  [7290, 'rock'], [7500, 'thorns'], [7735, 'arch'],
+  [430, 'rock'], [710, 'thorns'], [1070, 'locusts'], [1230, 'jars'], [1634, 'tumbleweed'], [1850, 'locusts'], [2000, 'rock'], [2260, 'arch'], [2510, 'thorns'], [2904, 'tumbleweed'], [3010, 'jars'], [3340, 'locusts'],
+  [3480, 'rock'], [3791, 'guard'], [4060, 'locusts', 120], [4086, 'locusts'], [4331, 'guard'], [4500, 'jars'], [4791, 'guard'], [4960, 'jars', 118], [5066, 'locusts'], [5220, 'rock'], [5486, 'locusts'], [5711, 'guard'], [5735, 'guard', 96], [6009, 'tumbleweed'], [6201, 'guard'], [6486, 'locusts'], [6500, 'jars', 124], [6610, 'rock'], [6860, 'guard', 70], [6911, 'guard'], [7166, 'locusts'],
+  [7300, 'rock'], [7560, 'thorns'], [7800, 'arch'],
 ];
 /** Where they are when Herod draws back his arm. One low spear is jumped; a volley of three, one over the other, is ducked under. */
 const THROWS: [at: number, volley: boolean][] = [
-  [7590, false], [7825, true], [8040, false], [8245, true], [8445, true], [8665, false], [8870, false], [9070, true], [9285, false], [9485, true], [9680, true], [9895, false], [10095, true], [10290, false],
+  [7590, false], [7850, true], [8100, false], [8345, true], [8600, false], [8850, false], [9090, true], [9350, false], [9595, true], [9830, true], [10080, false],
 ];
 /** Cards hanging in the starlight, to be caught in a jump: how far along, and how high the bottom of the card is. */
 const CARDS_ON_THE_WAY: [x: number, card: CardKey, bottom: number][] = [
-  [1175, 'stones', 100],
-  [2895, 'angel', 100],
+  [1245, 'stones', 100],
+  [3025, 'angel', 100],
   [3490, 'stones', 100],
   [5300, 'stones', 180],
-  [7305, 'stones', 100],
-  [8430, 'shield', 100],
-  [9060, 'magi', 100],
+  [7315, 'stones', 100],
+  [8480, 'shield', 100],
+  [9230, 'magi', 100],
 ];
 export const CARD_HEIGHT = 46;
 /** How long Shield of Faith holds. */

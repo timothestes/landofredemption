@@ -33,7 +33,7 @@ function play(g: Game, lead: number, { ducks = true, until = Infinity } = {}): G
 
 describe('the three magi game', () => {
   // The spread of leads is how early or late a player can be and still get through.
-  it.each([0.24, 0.26, 0.28, 0.3])('can be walked without losing a man, jumping %s s ahead', (lead) => {
+  it.each([0.2, 0.22, 0.24, 0.26, 0.28, 0.3])('can be walked without losing a man, jumping %s s ahead', (lead) => {
     const g = play(newGame(), lead);
     expect(g.fallen).toEqual([]);
     expect(g.phase).toBe('arrived');
