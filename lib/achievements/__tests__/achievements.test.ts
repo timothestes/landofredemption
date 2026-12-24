@@ -1,0 +1,99 @@
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { earn, keptHere } from "../earn";
+import { ACHIEVEMENT_GROUPS, withEarned } from "../list";
+
+/** An account that already has `has`, or none when signed out; `broken` fails every save. */
+function supabase({ has = [] as string[], signedIn = true, broken = false } = {}) {
+  const account = new Set(has);
+  const client = {
+    auth: { getSession: async () => ({ data: { session: signedIn ? { user: { id: "u1" } } : null } }) },
+    from: () => ({
+      upsert: (rows: { user_id: string; achievement: string }[]) => ({
+        select: async () => {
+          if (broken) return { data: null, error: { message: "no such table" } };
+          const added = rows.filter((r) => !account.has(r.achievement));
+          added.forEach((r) => account.add(r.achievement));
+          return { data: added.map(({ achievement }) => ({ achievement })), error: null };
+        },
+      }),
+    }),
+  };
+  return { client: client as unknown as Parameters<typeof earn>[0], account };
+}
+
+beforeEach(() => {
+  const store = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => store.set(k, v),
+    removeItem: (k: string) => store.delete(k),
+  });
+});
+
+describe("earning", () => {
+  it("saves to the account and reports only what is new", async () => {
+    const { client, account } = supabase({ has: ["a"] });
+    expect(await earn(client, ["a", "b"])).toEqual({ fresh: ["b"], saved: true });
+    expect([...account]).toEqual(["a", "b"]);
+    expect(keptHere()).toEqual([]);
+  });
+
+  it("keeps them on the device while signed out, and moves them over later", async () => {
+    const out = supabase({ signedIn: false });
+    expect(await earn(out.client, ["a"])).toEqual({ fresh: ["a"], saved: false });
+    expect(await earn(out.client, ["a", "b"])).toEqual({ fresh: ["b"], saved: false });
+    expect(keptHere()).toEqual(["a", "b"]);
+
+    const { client, account } = supabase();
+    expect((await earn(client, [])).saved).toBe(true);
+    expect([...account]).toEqual(["a", "b"]);
+    expect(keptHere()).toEqual([]);
+  });
+
+  it("loses nothing when a save fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await earn(supabase({ broken: true }).client, ["a"])).toEqual({ fresh: ["a"], saved: false });
+    expect(keptHere()).toEqual(["a"]);
+  });
+});
+
+describe("the list", () => {
+  const keys = ACHIEVEMENT_GROUPS.flatMap((g) => g.achievements.map((a) => a.key));
+  const one = [{ achievement: keys[0], earnedAt: "2026-12-24T20:00:00Z" }];
+
+  it("has no key twice", () => {
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("names every magi achievement in the insert policy", () => {
+    const sql = readFileSync("supabase/migrations/146_player_achievements.sql", "utf8");
+    const allowed = [...sql.matchAll(/'(magi-[a-z-]+)'/g)].map((m) => m[1]);
+    expect(allowed.sort()).toEqual(keys.filter((k) => k.startsWith("magi-")).sort());
+  });
+
+  it("shows other players only what someone has", () => {
+    expect(withEarned(one, true).flatMap((g) => g.achievements.map((a) => a.key))).toEqual([keys[0]]);
+    expect(withEarned([], true)).toEqual([]);
+  });
+
+  it("says nothing of a secret one until it is earned", () => {
+    const camel = { achievement: "magi-camel", earnedAt: null };
+    const [before] = withEarned(one, false);
+    expect(before.achievements.map((a) => a.key)).not.toContain("magi-camel");
+    expect(before.total).toBe(3);
+    const [after] = withEarned([...one, camel], false);
+    expect(after.achievements.map((a) => a.key)).toContain("magi-camel");
+    expect(after.total).toBe(4);
+  });
+
+  it("keeps earned ones, and drops the rest, once a group is closed", () => {
+    const [group] = ACHIEVEMENT_GROUPS;
+    const open = group.open;
+    group.open = false;
+    expect(withEarned(one, false).flatMap((g) => g.achievements.map((a) => a.key))).toEqual([keys[0]]);
+    group.open = true;
+    expect(withEarned(one, false)[0].achievements).toHaveLength(group.achievements.filter((a) => !a.secret).length);
+    group.open = open;
+  });
+});
