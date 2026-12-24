@@ -7,7 +7,7 @@
 import type { Game } from './game';
 import type { Home } from './home';
 
-export type Sound = 'jump' | 'boost' | 'duck' | 'throw' | 'knock' | 'bonk' | 'spear' | 'hit' | 'friend' | 'catch' | 'card' | 'gift' | 'notice' | 'win';
+export type Sound = 'jump' | 'boost' | 'throw' | 'knock' | 'bonk' | 'spear' | 'hit' | 'friend' | 'catch' | 'card' | 'gift' | 'notice' | 'win';
 /** The road, quicker where Herod rides, the house, and the way home by night. */
 export type Mood = 'road' | 'herod' | 'house' | 'night';
 
@@ -149,12 +149,6 @@ function air(ctx: BaseAudioContext, out: AudioNode, path: number[], at: number, 
   source.start(at, Math.random() * 0.2);
   source.stop(at + long);
 }
-/** Cloth as it moves: many tiny brushes of air. */
-const rustle = (ctx: BaseAudioContext, out: AudioNode, at: number, loud: number) =>
-  [0, 0.022, 0.05, 0.068, 0.1, 0.125, 0.16].forEach((later, i) =>
-    air(ctx, out, [2600 + (i % 3) * 900, 1500 + (i % 2) * 700], at + later, 0.05 + (i % 3) * 0.012, loud * (1 - i * 0.1), 0.8),
-  );
-
 /** Several plucked notes, one just after the other. */
 const run = (ctx: BaseAudioContext, out: AudioNode, notes: number[], at: number, apart: number, loud: number, ring = 0.7) =>
   notes.forEach((note, i) => pluck(ctx, out, note, at + i * apart, loud, ring));
@@ -162,10 +156,7 @@ const run = (ctx: BaseAudioContext, out: AudioNode, notes: number[], at: number,
 export function sound(ctx: BaseAudioContext, out: AudioNode, name: Sound, at: number) {
   if (name === 'jump') slide(ctx, out, 'sine', 250, 480, at, 0.16, 0.28);
   else if (name === 'boost') slide(ctx, out, 'sine', 380, 760, at, 0.18, 0.3);
-  else if (name === 'duck') {
-    rustle(ctx, out, at, 0.5);
-    slide(ctx, out, 'sine', 190, 75, at + 0.03, 0.17, 0.3);
-  } else if (name === 'throw') {
+  else if (name === 'throw') {
     air(ctx, out, [450, 1500, 1900, 900], at, 0.3, 0.9, 1.3);
     air(ctx, out, [1500, 4200, 2400], at + 0.02, 0.22, 0.25, 0.7);
   } else if (name === 'spear') whoosh(ctx, out, 2400, 900, at, 0.3, 0.6);
@@ -324,7 +315,6 @@ export function startSound(): () => void {
 const markOf = (g: Game) => ({
   time: g.time,
   grounded: g.grounded,
-  duck: g.duck,
   hand: g.drawn,
   given: g.given.length,
   spears: g.herod?.next ?? 0,
@@ -340,7 +330,6 @@ export function gameSounds(g: Game, was: Mark | null): { mark: Mark; sounds: Sou
   const since = (at: number | null | undefined) => at != null && at > was.time;
   if (g.pushes.some((p) => since(p.at) || p.at === was.time)) sounds.push('boost');
   else if (was.grounded && !g.grounded && g.vy > 200) sounds.push('jump');
-  if (g.duck && !was.duck) sounds.push('duck');
   if (g.flying.length > 0 && g.thrownAt >= was.time) sounds.push('throw');
   if (g.knocked.some((k) => since(k.at))) sounds.push('knock');
   if (g.fallen.some((man) => since(man.at))) sounds.push('hit');

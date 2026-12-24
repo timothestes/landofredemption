@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STEP, STONES, duck, newGame, press, step, throwStone, type Game } from '../game';
+import { STEP, STONES, newGame, press, step, throwStone, type Game } from '../game';
 import { behind, newHome, stepHome, throwAhead } from '../home';
 import { CAROLS, gameSounds, homeSounds, type Sound } from '../sound';
 
@@ -27,8 +27,6 @@ describe('the sound of the magi game', () => {
   it('is heard once for each thing that happens', () => {
     const jumper = quiet();
     expect(heardFrom(jumper, () => press(jumper), 1)).toEqual(['jump']);
-    const ducker = quiet();
-    expect(heardFrom(ducker, () => duck(ducker, true), 0.5)).toEqual(['duck']);
     const thrower = quiet();
     thrower.stones = STONES;
     thrower.hazards = [{ id: 1, kind: 'jars', x: 400, base: 0 }];
