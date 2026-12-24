@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { IoClose } from "react-icons/io5";
 import StarGlyph from "./star-glyph";
+
+const loadGame = () => import("./magi/magi-game");
+const MagiGame = dynamic(loadGame, { ssr: false });
 
 /** The star's middle, as a share of its own height (see StarGlyph) and of the window's. */
 const GLYPH_MIDDLE = 4 / 9;
@@ -111,6 +115,7 @@ export default function StarScene({ origin, onClosed }: { origin: () => DOMRect 
   const dialog = useRef<HTMLDialogElement | null>(null);
   const star = useRef<HTMLDivElement | null>(null);
   const [shown, setShown] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const closing = useRef(false);
   const closed = useRef(onClosed);
   closed.current = onClosed;
@@ -186,7 +191,8 @@ export default function StarScene({ origin, onClosed }: { origin: () => DOMRect 
       onClose={() => closed.current()}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        if (playing) setPlaying(false);
+        else close();
       }}
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none cursor-default touch-none overflow-hidden border-0 bg-transparent p-0 font-normal text-[#FFF6DC] backdrop:bg-transparent"
     >
@@ -254,6 +260,19 @@ export default function StarScene({ origin, onClosed }: { origin: () => DOMRect 
         <figcaption className="mt-3 text-sm tracking-wide text-[#E8D9AE]" style={layer(2700)}>
           Luke 2:11
         </figcaption>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setPlaying(true);
+          }}
+          onPointerEnter={loadGame}
+          onFocus={loadGame}
+          className="mt-5 min-h-11 rounded-md border border-[#E8D9AE]/50 bg-[#0A1230]/70 px-5 text-sm font-medium text-[#FFF1C4] hover:bg-[#1A2657] focus-visible:outline-2 focus-visible:outline-[#E8D9AE]"
+          style={layer(3300)}
+        >
+          Follow the star with the wise men
+        </button>
       </figure>
 
       <button
@@ -264,6 +283,8 @@ export default function StarScene({ origin, onClosed }: { origin: () => DOMRect 
       >
         <IoClose size={24} />
       </button>
+
+      {playing && <MagiGame onExit={() => setPlaying(false)} />}
     </dialog>
   );
 }
