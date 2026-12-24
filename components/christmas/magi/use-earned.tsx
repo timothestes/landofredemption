@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { earn } from "@/lib/achievements/earn";
+import { earn, earnedBefore } from "@/lib/achievements/earn";
 import { ACHIEVEMENT_GROUPS, type Achievement } from "@/lib/achievements/list";
 import { createClient } from "@/utils/supabase/client";
 
@@ -8,22 +8,26 @@ const ALL = ACHIEVEMENT_GROUPS.flatMap((group) => group.achievements);
 
 /** Records achievements as the game earns them, and gives what there is to show of the new ones. */
 export function useEarned() {
+  /** What there is nothing new to say about. */
   const told = useRef(new Set<string>());
   const [fresh, setFresh] = useState<Achievement[]>([]);
   const [showing, setShowing] = useState<Achievement[]>([]);
   const [saved, setSaved] = useState(true);
+
+  // Asked for as the game opens, so that a notice need not wait for the network.
+  useEffect(() => {
+    void earnedBefore(createClient()).then((keys) => keys.forEach((k) => told.current.add(k)));
+  }, []);
 
   /** Can be called with the same ones on every frame. */
   const tell = useCallback((keys: string[]) => {
     const untold = keys.filter((k) => !told.current.has(k));
     if (untold.length === 0) return;
     untold.forEach((k) => told.current.add(k));
-    void earn(createClient(), untold).then((result) => {
-      const news = ALL.filter((a) => result.fresh.includes(a.key));
-      setSaved(result.saved);
-      setFresh((was) => [...was, ...news]);
-      setShowing((was) => [...was, ...news]);
-    });
+    const news = ALL.filter((a) => untold.includes(a.key));
+    setFresh((was) => [...was, ...news]);
+    setShowing((was) => [...was, ...news]);
+    void earn(createClient(), untold).then(setSaved);
   }, []);
 
   useEffect(() => {
