@@ -5,6 +5,9 @@ import { ART_SIZE, HEAD_ART } from './baboonyTimGaze';
 const LEAN = 'translate(-17 0) rotate(-8 500 340)';
 const LEANING_HEAD_LEFT = 172.5;
 
+/** Worn lopsided: slid round his head to one side. */
+const LOPSIDED = 'rotate(15 500 325)';
+
 const BRIM = 'M 350 207 Q 500 128 650 207';
 const LINE = 7;
 
@@ -33,7 +36,7 @@ export default function BaboonyTimSantaHat({ variant, leaning, flip }: { variant
         transform: flip ? 'scaleX(-1)' : undefined,
       }}
     >
-      <g transform={leaning ? LEAN : undefined} stroke="#000" strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round">
+      <g transform={leaning ? `${LEAN} ${LOPSIDED}` : LOPSIDED} stroke="#000" strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round">
         <path d="M 366 190 C 372 70 440 -22 540 -22 C 650 -22 716 50 730 140 C 700 98 664 84 628 88 C 640 120 642 150 636 190 Z" fill="#C8262C" />
         <path d="M 628 88 C 612 66 590 52 562 46" fill="none" />
         <circle cx={732} cy={152} r={35} fill="#fff" />
