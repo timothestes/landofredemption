@@ -38,6 +38,12 @@ const THROW_KEYS = ["ArrowLeft", "a", "A"];
  * card lies face down, to be turned over. Fills the dialog it is in (StarScene).
  */
 export default function MagiGame({ onExit }: { onExit: () => void }) {
+  // Playing again after the walk home starts everything over, from the first step in the desert.
+  const [round, setRound] = useState(0);
+  return <Round key={round} onExit={onExit} onAgain={() => setRound(round + 1)} />;
+}
+
+function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const game = useRef<Game>(newGame());
   const [phase, setPhase] = useState<Game["phase"]>("walking");
@@ -183,7 +189,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
             ? "Jump over one spear. Duck under three."
             : null;
 
-  if (goingHome) return <MagiHome onExit={onExit} />;
+  if (goingHome) return <MagiHome onExit={onExit} onAgain={onAgain} />;
 
   return (
     <div className="absolute inset-0 select-none bg-[#040817] [--ring:46_100%_88%] duration-500 animate-in fade-in" onClick={(e) => e.stopPropagation()}>
