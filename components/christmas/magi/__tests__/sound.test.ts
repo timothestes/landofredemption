@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STEP, STONES, newGame, press, step, throwStone, type Game } from '../game';
-import { behind, newHome, stepHome, throwAhead } from '../home';
+import { CAMEL_X, THROW, behind, newHome, stepHome, throwAhead } from '../home';
 import { CAROLS, gameSounds, homeSounds, type Sound } from '../sound';
 
 /** Everything heard while `act` is done and `seconds` go by. */
@@ -80,5 +80,11 @@ describe('the sound of the magi game', () => {
     h.way = 1;
     go(1.5);
     expect(all.slice(2)).toEqual(['notice', 'hit']);
+
+    all.length = 0;
+    Object.assign(h, { phase: 'walking', dist: CAMEL_X - THROW, way: 0, stones: 1, guards: [] });
+    throwAhead(h);
+    go(3);
+    expect(all).toEqual(['throw', 'camel', 'spit']);
   });
 });

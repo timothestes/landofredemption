@@ -5,9 +5,9 @@
  * short sound for each thing that happens.
  */
 import type { Game } from './game';
-import type { Home } from './home';
+import { SPITS, type Home } from './home';
 
-export type Sound = 'jump' | 'boost' | 'throw' | 'knock' | 'bonk' | 'spear' | 'hit' | 'lost' | 'friend' | 'catch' | 'card' | 'gift' | 'notice' | 'win';
+export type Sound = 'jump' | 'boost' | 'throw' | 'knock' | 'bonk' | 'spear' | 'hit' | 'lost' | 'friend' | 'catch' | 'card' | 'gift' | 'notice' | 'camel' | 'spit' | 'win';
 /** The road, quicker where Herod rides, the house, and the way home by night. */
 export type Mood = 'road' | 'herod' | 'house' | 'night';
 
@@ -154,7 +154,7 @@ const run = (ctx: BaseAudioContext, out: AudioNode, notes: number[], at: number,
   notes.forEach((note, i) => pluck(ctx, out, note, at + i * apart, loud, ring));
 
 /** How much of each sound is let through, so that none stands far over the music, and those at the house stay under the carol. */
-const SHARE: Partial<Record<Sound, number>> = { throw: 0.5, spear: 0.35, bonk: 0.6, hit: 0.6, lost: 0.6, notice: 0.7, friend: 0.5, catch: 0.5, card: 0.5, gift: 0.22, win: 0.25 };
+const SHARE: Partial<Record<Sound, number>> = { throw: 0.5, spear: 0.35, bonk: 0.6, hit: 0.6, lost: 0.6, notice: 0.7, camel: 0.8, spit: 0.22, friend: 0.5, catch: 0.5, card: 0.5, gift: 0.22, win: 0.25 };
 
 export function sound(ctx: BaseAudioContext, to: AudioNode, name: Sound, at: number) {
   const out = ctx.createGain();
@@ -181,6 +181,18 @@ export function sound(ctx: BaseAudioContext, to: AudioNode, name: Sound, at: num
     air(ctx, out, [600, 220], at, 0.12, 0.7);
     if (name === 'hit') run(ctx, out, [CS4 - 1, B3], at + 0.13, 0.17, 0.34, 0.6);
     else run(ctx, out, [E, D, CS4 - 1, B3], at + 0.2, 0.3, 0.34, 1.1);
+  } else if (name === 'camel') {
+    // A thud on its side, and a long complaint.
+    slide(ctx, out, 'sine', 170, 65, at, 0.13, 0.5);
+    for (const [from, to, after, long] of [[150, 205, 0.12, 0.3], [205, 98, 0.36, 0.7]]) {
+      slide(ctx, out, 'sawtooth', from, to, at + after, long, 0.2);
+      slide(ctx, out, 'triangle', from * 2.04, to * 1.97, at + after, long, 0.2);
+    }
+  } else if (name === 'spit') {
+    // It leaves, and it lands.
+    air(ctx, out, [900, 3200, 1500], at, 0.16, 1.1, 0.8);
+    air(ctx, out, [1300, 420], at + 0.35, 0.14, 1.1, 1.2);
+    slide(ctx, out, 'sine', 420, 130, at + 0.35, 0.1, 0.4);
   } else if (name === 'notice') run(ctx, out, [B, 14], at, 0.07, 0.22, 0.25);
   else if (name === 'friend') run(ctx, out, [G, B, D5, 15], at, 0.08, 0.26);
   else if (name === 'catch') run(ctx, out, [12, 19], at, 0.07, 0.24, 0.6);
@@ -369,7 +381,8 @@ export function homeSounds(h: Home, was: HomeMark | null): { mark: HomeMark; sou
   const sounds: Sound[] = [];
   if (!was || h.time < was.time) return { mark, sounds };
   if (h.flying && h.flying.at >= was.time) sounds.push('throw');
-  if (h.fell && h.fell.at > was.time) sounds.push(h.fell.hit ? 'bonk' : 'knock');
+  if (h.fell && h.fell.at > was.time) sounds.push(h.fell.hit ? 'bonk' : h.camel === h.fell.at ? 'camel' : 'knock');
+  if (h.camel !== null && h.camel + SPITS > was.time && h.camel + SPITS <= h.time) sounds.push('spit');
   if (h.stones > was.stones) sounds.push('catch');
   if (h.freed !== null && h.freed > was.time) sounds.push('friend');
   if (mark.noticed && !was.noticed) sounds.push('notice');

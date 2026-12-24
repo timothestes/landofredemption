@@ -190,8 +190,8 @@ function middle(ctx: Ctx, v: View, dist: number) {
   }
 }
 
-/** A camel facing right, or the shape of one far off in a single colour. */
-export function camel(ctx: Ctx, far?: string) {
+/** A camel facing right, or the shape of one far off in a single colour. When it is cross, it narrows its eye. */
+export function camel(ctx: Ctx, far?: string, cross = false) {
   ctx.strokeStyle = far ?? '#8A6242';
   ctx.lineWidth = 4;
   ctx.lineCap = 'round';
@@ -210,6 +210,7 @@ export function camel(ctx: Ctx, far?: string) {
   path(ctx, 'M -14 -60 H 14 L 10 -28 H -9 Z', '#A3262E');
   ctx.restore();
   circle(ctx, 40, -57, 1.1, '#1A1020');
+  if (cross) line(ctx, 'M 36.6 -60 L 42.4 -57.6', '#4A2D1C', 1.8);
 }
 
 const DUSK_SAND: Colours = ['#C48A58', '#9A6248', '#5A3440', '#241527'];
@@ -323,12 +324,27 @@ export function gift(ctx: Ctx, kind: Gift) {
   }
 }
 
+/** What each of them wears on his head, where it sits when he stands at the origin. */
+export function hat(ctx: Ctx, kind: Gift) {
+  if (kind === 'gold') {
+    path(ctx, 'M -5 -38 C -4 -47 9 -48 10 -39 C 6 -41 0 -41 -5 -38 Z', '#A3262E');
+    path(ctx, 'M -5 -38 C 0 -42 6 -42 10.4 -39 L 10.4 -42 C 6 -45 -1 -45 -5.4 -41 Z', '#FFD25E');
+    circle(ctx, 4, -43, 1.5, '#fff');
+  } else if (kind === 'frankincense') {
+    path(ctx, 'M -4.6 -38 C -5 -46 1 -53 7 -50 C 5 -47 8 -44 9.6 -39 C 5 -41 0 -41 -4.6 -38 Z', '#2BA398');
+    path(ctx, 'M -5 -37 C 0 -41 6 -41 10 -38.6 L 9.8 -41.4 C 5 -43.6 0 -43.4 -5 -40 Z', '#F4EBD3');
+  } else {
+    path(ctx, 'M -5 -36 C -9 -46 0 -50 5 -48 C 11 -47 12 -42 10 -39 C 5 -41 0 -40 -5 -36 Z', '#F1E9FA');
+    path(ctx, 'M -4 -40 C 1 -45 6 -46 10.6 -43 C 6 -43 1 -42 -4 -40 Z M -5 -38 C -11 -34 -11 -28 -9 -24 C -7 -28 -5 -32 -3 -36 Z', '#C7B3E6');
+  }
+}
+
 /**
  * A wise man walking right, his feet at the origin. `stride` turns his legs, 0
  * stands him still. `air`, from 0 to 1, has his cloak fly and his feet apart. `crouch`, from 0 to 1, bends his knees and brings his head
  * down over his gift.
  */
-export function wiseMan(ctx: Ctx, kind: Gift, stride: number, air: number, hands: 'full' | 'empty' = 'full', crouch = 0) {
+export function wiseMan(ctx: Ctx, kind: Gift, stride: number, air: number, hands: 'full' | 'empty' = 'full', crouch = 0, bare = false) {
   const { robe, cloak } = ROBES[kind];
   const step = stride === 0 ? 3.5 : Math.sin(stride) * 5;
   const swing = step + (5 - step) * air;
@@ -363,17 +379,7 @@ export function wiseMan(ctx: Ctx, kind: Gift, stride: number, air: number, hands
   const beard = kind === 'gold' ? '#EDE8DC' : kind === 'frankincense' ? '#4B2E1E' : '#17120F';
   path(ctx, 'M -2 -35 C 1 -33 6 -34 9.4 -36 C 10 -31 8 -26 4 -25 C 0 -27 -2 -31 -2 -35 Z', beard);
   circle(ctx, 6.4, -37.6, 0.95, '#1A1020');
-  if (kind === 'gold') {
-    path(ctx, 'M -5 -38 C -4 -47 9 -48 10 -39 C 6 -41 0 -41 -5 -38 Z', '#A3262E');
-    path(ctx, 'M -5 -38 C 0 -42 6 -42 10.4 -39 L 10.4 -42 C 6 -45 -1 -45 -5.4 -41 Z', '#FFD25E');
-    circle(ctx, 4, -43, 1.5, '#fff');
-  } else if (kind === 'frankincense') {
-    path(ctx, 'M -4.6 -38 C -5 -46 1 -53 7 -50 C 5 -47 8 -44 9.6 -39 C 5 -41 0 -41 -4.6 -38 Z', '#2BA398');
-    path(ctx, 'M -5 -37 C 0 -41 6 -41 10 -38.6 L 9.8 -41.4 C 5 -43.6 0 -43.4 -5 -40 Z', '#F4EBD3');
-  } else {
-    path(ctx, 'M -5 -36 C -9 -46 0 -50 5 -48 C 11 -47 12 -42 10 -39 C 5 -41 0 -40 -5 -36 Z', '#F1E9FA');
-    path(ctx, 'M -4 -40 C 1 -45 6 -46 10.6 -43 C 6 -43 1 -42 -4 -40 Z M -5 -38 C -11 -34 -11 -28 -9 -24 C -7 -28 -5 -32 -3 -36 Z', '#C7B3E6');
-  }
+  if (!bare) hat(ctx, kind);
   ctx.restore();
   ctx.translate(crouch * 7.5, crouch * 12);
   line(ctx, 'M 1 -26 C 4 -21 8 -20 12 -21', cloak, 5);
