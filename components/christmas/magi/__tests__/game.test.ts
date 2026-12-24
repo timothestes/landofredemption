@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COURSE, HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, duck, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from '../game';
+import { COURSE, HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, duck, hopOf, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from '../game';
 
 /** A game set down at `dist` with `men` of the three. */
 function gameAt(dist: number, men = 3): Game {
@@ -347,5 +347,43 @@ describe('the three magi game', () => {
         }
       }
     });
+  });
+
+  it('lets them hop at the house, for as long as jump is held, and lay their gifts down all the same', () => {
+    const g = play(newGame(2), 0.26);
+    expect(g.phase).toBe('arrived');
+    const tops = () => {
+      const highest = [0, 0, 0];
+      let hops = 0;
+      for (let t = 0; t < 1.6; t += STEP) {
+        const was = hopOf(g, 0);
+        step(g, STEP);
+        if (was === 0 && hopOf(g, 0) > 0) hops += 1;
+        highest.forEach((y, i) => (highest[i] = Math.max(y, hopOf(g, i))));
+      }
+      return { highest, hops };
+    };
+    press(g);
+    const held = tops();
+    expect(held.hops).toBeGreaterThanOrEqual(3);
+    for (const y of held.highest) expect(y).toBeGreaterThan(30);
+    release(g);
+    tops();
+    expect(tops()).toEqual({ highest: [0, 0, 0], hops: 0 });
+    press(g);
+    release(g);
+    expect(tops().hops).toBe(1);
+    expect(g.given).toHaveLength(3);
+  });
+
+  it('leaves no one in the air if they jump just as they get to the house', () => {
+    const g = play(newGame(2), 0.26, { until: 14560 });
+    for (let t = 0; t < 7; t += STEP) {
+      if (g.phase === 'walking' && g.grounded) press(g);
+      if (g.phase === 'arrived') release(g);
+      step(g, STEP);
+    }
+    expect(g.phase).toBe('arrived');
+    for (const i of [0, 1, 2]) expect(manAt(g, i).y).toBe(0);
   });
 });

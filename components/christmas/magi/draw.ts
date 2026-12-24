@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, floorUnder, isOverhead, manAt, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
+import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, floorUnder, hopOf, isOverhead, manAt, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
 
 /** Draws the three magi game (see game.ts) on a canvas, in game units with the ground at `ground`. */
 
@@ -574,7 +574,15 @@ const SHADOWS: Partial<Record<HazardKind, number>> = { rock: 20, thorns: 23, jar
 export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Record<CardKey, HTMLImageElement>) {
   const end = nearing(g);
   // At the house the view moves along, to put its door in the middle.
-  const v = { ...view, lead: view.lead + (view.w / 2 - (HOUSE_X - g.dist) - view.lead) * end };
+  // While the card is up over the house the scene glides aside, or down where there is no room, so that they can be seen hopping clear of it.
+  const t = g.phase === 'arrived' && g.given.length === g.men.length ? Math.max(0, Math.min(1, (g.time - g.gaveAt - 1.1) / 0.9)) : 0;
+  const glide = t * t * (3 - 2 * t);
+  const room = view.w > 600 && view.h > 420;
+  const v = {
+    ...view,
+    lead: view.lead + (view.w / 2 - (HOUSE_X - g.dist) - view.lead) * end - (room ? 150 * glide : 0),
+    ground: view.ground + (room ? 0 : (view.h - 22 - view.ground) * glide),
+  };
   const x = (road: number) => v.lead + road - g.dist;
 
   // They come from the east, so the whole picture is turned over: ahead is to the left.
@@ -724,15 +732,17 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     const mx = v.lead - man.slot * SPACING;
     const floor = floorUnder(g.dist - man.slot * SPACING, y);
     shadow(ctx, mx, v.ground - floor, Math.max(5, 13 - (y - floor) * 0.06));
-    // At the house, each kneels when his gift is laid down.
+    const hop = hopOf(g, man.slot);
+    // At the house, each kneels when his gift is laid down, and gets up from it to hop.
     if (g.given.includes(man.gift)) {
-      at(ctx, mx, v.ground, () => {
-        ctx.scale(1, 0.8);
-        wiseMan(ctx, man.gift, 0, 0, 'empty');
-      }, 0.22);
+      const up = Math.min(1, hop / 12);
+      at(ctx, mx, v.ground - hop, () => {
+        ctx.scale(1, 0.8 + 0.2 * up);
+        wiseMan(ctx, man.gift, 0, up, 'empty');
+      }, 0.22 * (1 - up));
       continue;
     }
-    at(ctx, mx, v.ground - y, () => wiseMan(ctx, man.gift, g.phase === 'arrived' ? 0 : g.dist / 9 + GIFTS.indexOf(man.gift) * 1.3, air, 'full', crouch));
+    at(ctx, mx, v.ground - y - hop, () => wiseMan(ctx, man.gift, g.phase === 'arrived' ? 0 : g.dist / 9 + GIFTS.indexOf(man.gift) * 1.3, Math.max(air, Math.min(1, hop / 12)), 'full', crouch));
   }
   ctx.globalAlpha = 1;
   for (const push of g.pushes) {

@@ -45,16 +45,23 @@ const manTall = (crouch: number) => 57 - crouch * 14;
  */
 function hooded(ctx: Ctx, up: number, crouch: number, shut: boolean) {
   const high = hoodTall(crouch) * smooth(Math.min(1, up / OVER));
+  // Nothing of it is seen until it is clear of his feet, and none of it goes under the ground.
+  const seen = Math.min(1, (high - 6) / 10);
+  if (seen <= 0) return;
+  ctx.save();
+  ctx.globalAlpha *= seen;
   const head = 3 + crouch * 5;
+  const side = Math.min(0, 12 - high);
   ctx.beginPath();
   ctx.moveTo(-17, 1);
-  ctx.bezierCurveTo(-16, 12 - high, head - 15, -high, head, -high);
-  ctx.bezierCurveTo(head + 14, -high, 18, 12 - high, 18, 1);
+  ctx.bezierCurveTo(-16, side, head - 15, -high, head, -high);
+  ctx.bezierCurveTo(head + 14, -high, 18, side, 18, 1);
   ctx.fillStyle = '#34407E';
   ctx.fill();
   ctx.strokeStyle = '#141B3E';
   ctx.lineWidth = 1.6;
   ctx.stroke();
+  ctx.restore();
   // Once it is over his head, two eyes look out of the dark.
   const out = Math.max(0, (up - OVER) / (1 - OVER));
   if (out === 0) return;
@@ -123,11 +130,11 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
     shadow(ctx, x(CAMEL_X), v.ground, 28);
     // It starts, looks round at them, and turns back when it has had its say.
     const since = h.camel === null ? Infinity : h.time - h.camel;
-    const turned = smooth(Math.max(0, Math.min(1, (since - 0.35) / 0.3, (CAMEL_FOR + 0.5 - since) / 0.3)));
+    const turned = smooth(Math.max(0, Math.min(1, (since - 0.2) / 0.25, (CAMEL_FOR - since) / 0.25)));
     const start = since < 0.3 ? Math.sin((since / 0.3) * Math.PI) * 7 : 0;
     at(ctx, x(CAMEL_X), v.ground - start, () => {
       ctx.scale(Math.cos(turned * Math.PI) || 0.01, 1);
-      camel(ctx, undefined, since < CAMEL_FOR + 0.5);
+      camel(ctx, undefined, since < CAMEL_FOR);
     });
   }
 
@@ -180,7 +187,7 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
     }
   }
 
-  const hatOff = h.camel !== null && h.time - h.camel > SPLAT && h.time - h.camel < HAT_ON;
+  const hatOff = h.camel !== null && h.time - h.camel > SPLAT && h.time - h.camel < HAT_ON && h.men.length > 0 && h.cover[0].hood === 0;
   [...h.men.entries()].reverse().forEach(([i, gift]) => {
     const mx = v.lead - i * HUDDLE;
     shadow(ctx, mx, v.ground, 13);
@@ -233,8 +240,8 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
   });
 
   // Where a stone would land, brighter where it would hit a guard, or the camel.
-  if (h.phase === 'walking' && h.stones > 0 && !h.flying && !camelCross(h)) {
-    const onHim = hitsCamel(h.dist + h.face * THROW) || h.guards.some((g) => g.out === 0 && Math.abs(g.x - h.dist - h.face * THROW) < HIT);
+  if (h.phase === 'walking' && h.stones > 0 && !h.flying) {
+    const onHim = (hitsCamel(h.dist + h.face * THROW) && !camelCross(h)) || h.guards.some((g) => g.out === 0 && Math.abs(g.x - h.dist - h.face * THROW) < HIT);
     const colour = onHim ? '255 138 106' : '255 214 130';
     ctx.fillStyle = `rgb(${colour} / 0.6)`;
     for (let t = 0.12; t < 0.97; t += 0.085) {
