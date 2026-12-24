@@ -128,7 +128,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
       )}
 
       {phase === "arrived" && (
-        <Panel>
+        <Panel dark={uncovered}>
           <div className="flex flex-col items-center gap-5 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-8">
             <button
               type="button"
@@ -211,10 +211,13 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
 }
 
 /** Words over the game once the walk is over. */
-function Panel({ children }: { children: React.ReactNode }) {
+function Panel({ dark = false, children }: { dark?: boolean; children: React.ReactNode }) {
   return (
     <div
-      className="absolute inset-0 flex flex-col items-center justify-center bg-[#040817]/60 px-6 text-center duration-700 animate-in fade-in"
+      className={cn(
+        "absolute inset-0 flex flex-col items-center justify-center px-6 text-center transition-colors duration-700 animate-in fade-in",
+        dark ? "bg-[#040817]/85" : "bg-[#040817]/65",
+      )}
       style={{ textShadow: "0 1px 12px #040817" }}
     >
       {children}
