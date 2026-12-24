@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, floorUnder, hopOf, isOverhead, manAt, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
+import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, floorUnder, givingAt, isOverhead, manAt, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
 
 /** Draws the three magi game (see game.ts) on a canvas, in game units with the ground at `ground`. */
 
@@ -339,12 +339,31 @@ export function hat(ctx: Ctx, kind: Gift) {
   }
 }
 
+/** What each part of a wise man comes to when he is all the way down: ducking, or on one knee with his head bowed. */
+const DUCKING = {
+  robe: 'M -8 -17 C 0 -23 10 -21 13 -14 L 14 -3 C 6 -1 -6 -1 -12 -3 Z',
+  cloak: 'M -13 -13 C -8 -23 3 -25 9 -20 L 3 -3 L -14 -3 Z',
+  light: 'M 13 -14 L 14 -4',
+  head: { x: 9, y: 17, turn: 0.2 },
+  hands: { x: 7.5, y: 12 },
+  apart: 0,
+};
+const KNEELING: typeof DUCKING = {
+  robe: 'M -5 -21 C 2 -25 13 -20 17 -14 L 16 -3 C 10 -7 0 0 -13 -1 Z',
+  cloak: 'M -6 -22 C -2 -25 3 -24 4 -20 L -3 -2 L -17 -1 Z',
+  light: 'M 17 -13 L 16 -4',
+  head: { x: 2, y: 9.5, turn: 0.4 },
+  hands: { x: 3, y: 8 },
+  /** One foot goes forward and the other back. */
+  apart: 9,
+};
+
 /**
  * A wise man walking right, his feet at the origin. `stride` turns his legs, 0
  * stands him still. `air`, from 0 to 1, has his cloak fly and his feet apart. `crouch`, from 0 to 1, bends his knees and brings his head
- * down over his gift.
+ * down over his gift, or as `down` has it.
  */
-export function wiseMan(ctx: Ctx, kind: Gift, stride: number, air: number, hands: 'full' | 'empty' = 'full', crouch = 0, bare = false) {
+export function wiseMan(ctx: Ctx, kind: Gift, stride: number, air: number, hands: 'full' | 'empty' = 'full', crouch = 0, bare = false, down = DUCKING) {
   const { robe, cloak } = ROBES[kind];
   const step = stride === 0 ? 3.5 : Math.sin(stride) * 5;
   const swing = step + (5 - step) * air;
@@ -352,7 +371,7 @@ export function wiseMan(ctx: Ctx, kind: Gift, stride: number, air: number, hands
   ctx.fillStyle = '#4A2D1C';
   for (const side of [1, -1]) {
     ctx.beginPath();
-    ctx.ellipse(1 + crouch * 2 + swing * side, -2 - (side > 0 ? lift : 0), 4.4, 2.2, 0, 0, TAU);
+    ctx.ellipse(1 + crouch * 2 + (swing + crouch * down.apart) * side, -2 - (side > 0 ? lift : 0), 4.4, 2.2, 0, 0, TAU);
     ctx.fill();
   }
   ctx.save();
@@ -366,14 +385,14 @@ export function wiseMan(ctx: Ctx, kind: Gift, stride: number, air: number, hands
   ctx.quadraticCurveTo(-9 - crouch * 4, -30 + crouch * 8, back, -5 - 6 * air + crouch * 2);
   ctx.lineTo(4, -3);
   ctx.fill();
-  path(ctx, between('M -5 -30 C 2 -33 7 -30 8 -24 L 11 -4 C 4 -2 -4 -2 -8 -4 Z', 'M -8 -17 C 0 -23 10 -21 13 -14 L 14 -3 C 6 -1 -6 -1 -12 -3 Z', crouch), robe);
-  path(ctx, between('M -6 -31 C -1 -33 3 -32 4 -29 L 0 -4 L -9 -4 Z', 'M -13 -13 C -8 -23 3 -25 9 -20 L 3 -3 L -14 -3 Z', crouch), cloak);
+  path(ctx, between('M -5 -30 C 2 -33 7 -30 8 -24 L 11 -4 C 4 -2 -4 -2 -8 -4 Z', down.robe, crouch), robe);
+  path(ctx, between('M -6 -31 C -1 -33 3 -32 4 -29 L 0 -4 L -9 -4 Z', down.cloak, crouch), cloak);
   // The light of the star on him.
-  line(ctx, between('M 8 -25 L 11 -5', 'M 13 -14 L 14 -4', crouch), 'rgb(255 244 205 / 0.8)', 1.2);
+  line(ctx, between('M 8 -25 L 11 -5', down.light, crouch), 'rgb(255 244 205 / 0.8)', 1.2);
   ctx.save();
-  ctx.translate(crouch * 9, crouch * 17);
+  ctx.translate(crouch * down.head.x, crouch * down.head.y);
   ctx.translate(3, -31);
-  ctx.rotate(crouch * 0.2);
+  ctx.rotate(crouch * down.head.turn);
   ctx.translate(-3, 31);
   circle(ctx, 3, -36, 6.4, SKIN);
   const beard = kind === 'gold' ? '#EDE8DC' : kind === 'frankincense' ? '#4B2E1E' : '#17120F';
@@ -381,7 +400,7 @@ export function wiseMan(ctx: Ctx, kind: Gift, stride: number, air: number, hands
   circle(ctx, 6.4, -37.6, 0.95, '#1A1020');
   if (!bare) hat(ctx, kind);
   ctx.restore();
-  ctx.translate(crouch * 7.5, crouch * 12);
+  ctx.translate(crouch * down.hands.x, crouch * down.hands.y);
   line(ctx, 'M 1 -26 C 4 -21 8 -20 12 -21', cloak, 5);
   if (hands === 'full') at(ctx, 16, -26, () => gift(ctx, kind));
   circle(ctx, 12.5, -21, 2.3, SKIN);
@@ -574,7 +593,7 @@ const SHADOWS: Partial<Record<HazardKind, number>> = { rock: 20, thorns: 23, jar
 export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Record<CardKey, HTMLImageElement>) {
   const end = nearing(g);
   // At the house the view moves along, to put its door in the middle.
-  // While the card is up over the house the scene glides aside, or down where there is no room, so that they can be seen hopping clear of it.
+  // While the card is up over the house the scene glides aside, or down where there is no room, so that they can be seen clear of it.
   const t = g.phase === 'arrived' && g.given.length === g.men.length ? Math.max(0, Math.min(1, (g.time - g.gaveAt - 1.1) / 0.9)) : 0;
   const glide = t * t * (3 - 2 * t);
   const room = view.w > 600 && view.h > 420;
@@ -732,17 +751,11 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     const mx = v.lead - man.slot * SPACING;
     const floor = floorUnder(g.dist - man.slot * SPACING, y);
     shadow(ctx, mx, v.ground - floor, Math.max(5, 13 - (y - floor) * 0.06));
-    const hop = hopOf(g, man.slot);
-    // At the house, each kneels when his gift is laid down, and gets up from it to hop.
-    if (g.given.includes(man.gift)) {
-      const up = Math.min(1, hop / 12);
-      at(ctx, mx, v.ground - hop, () => {
-        ctx.scale(1, 0.8 + 0.2 * up);
-        wiseMan(ctx, man.gift, 0, up, 'empty');
-      }, 0.22 * (1 - up));
-      continue;
-    }
-    at(ctx, mx, v.ground - y - hop, () => wiseMan(ctx, man.gift, g.phase === 'arrived' ? 0 : g.dist / 9 + GIFTS.indexOf(man.gift) * 1.3, Math.max(air, Math.min(1, hop / 12)), 'full', crouch));
+    if (g.phase === 'arrived') {
+      // Each goes down on his knee to lay his gift, and they all do when told to.
+      const kneel = Math.max(crouch, givingAt(g, g.men.indexOf(man)) * (1 - air));
+      at(ctx, mx, v.ground - y, () => wiseMan(ctx, man.gift, 0, air, g.given.includes(man.gift) ? 'empty' : 'full', kneel, false, KNEELING));
+    } else at(ctx, mx, v.ground - y, () => wiseMan(ctx, man.gift, g.dist / 9 + GIFTS.indexOf(man.gift) * 1.3, air, 'full', crouch));
   }
   ctx.globalAlpha = 1;
   for (const push of g.pushes) {

@@ -133,13 +133,20 @@ const BOOST = 430;
 const SAFE_FOR = 1.6;
 /** Seconds between one gift and the next at the house. */
 const GIVE_EVERY = 0.6;
-/** At the house they may hop for joy: how long a hop lasts, how high it goes, and how long after one man the next goes up. */
-const HOP = 0.5;
-const HOP_HIGH = 44;
-const HOP_AFTER = 0.09;
+/** At the house each man does as the one before him this long after. */
+const AFTER = 0.09;
+/** Seconds to get down on one knee there, or up again, and how long they stay down for a gift. */
+const KNEEL = 0.22;
+const KNEEL_FOR = 0.6;
 /** The room between one wise man and the next. */
 export const SPACING = 36;
 
+/** How a man is at some moment. `crouch` is how far down he is, ducking on the road or kneeling at the house. */
+interface Pose {
+  y: number;
+  crouch: number;
+  air: number;
+}
 export interface Hazard {
   id: number;
   kind: HazardKind;
@@ -170,7 +177,7 @@ export interface Game {
   held: boolean;
   /** Whether they are told to duck, which they do as soon as they are on their feet. */
   duck: boolean;
-  /** How far down they have bent, from 0 to 1. Only for the look of it: they are safe at once. */
+  /** How far down they have bent, or knelt at the house, from 0 to 1. Only for the look of it: they are safe at once. */
   crouch: number;
   /** The same for being off the ground. */
   air: number;
@@ -186,7 +193,7 @@ export interface Game {
   hazards: Hazard[];
   next: number;
   /** How high the front man was at each point of the road, newest first, for the others to follow. */
-  trail: { dist: number; y: number; crouch: number; air: number }[];
+  trail: ({ dist: number } & Pose)[];
   /** `away`: he has been sent off, until his next throw is near. */
   herod: { ahead: number; windup: number | null; volley: boolean; next: number; away: boolean; crown: boolean } | null;
   /** Stones left to throw, those in the air, and what they knocked away. */
@@ -210,8 +217,8 @@ export interface Game {
   /** The gifts laid down at the house, and when the last one was. */
   given: Gift[];
   gaveAt: number;
-  /** When the front man set off on each hop at the house. */
-  hops: number[];
+  /** How the front man was at the house at each moment, newest first, for the others to follow. */
+  yard: ({ at: number } & Pose)[];
 }
 
 /** They set out with this much open road before them. */
@@ -259,7 +266,7 @@ export function newGame(leg = 0, learned: Game['learned'] = learnedAll(leg > 0))
     struck: null,
     given: [],
     gaveAt: 0,
-    hops: [],
+    yard: [],
   };
 }
 
@@ -267,13 +274,9 @@ export function legAt(dist: number): number {
   return LEGS.findLastIndex((leg) => dist >= leg.at);
 }
 
-/** Jumps, or boosts in mid-air. At the house, they all hop. */
+/** Jumps, or boosts in mid-air, on the road and at the house. */
 export function press(g: Game) {
-  if (g.phase === 'arrived') {
-    g.held = true;
-    g.wanted = BUFFER;
-  }
-  if (g.phase !== 'walking') return;
+  if (g.phase === 'lost') return;
   g.learned.jump = true;
   g.held = true;
   g.duck = false;
@@ -286,19 +289,12 @@ export function press(g: Game) {
     g.vy = BOOST;
   } else g.wanted = BUFFER;
 }
-/** How high the man in place `slot` is on a hop at the house. */
-export function hopOf(g: Game, slot: number): number {
-  return Math.max(0, ...g.hops.map((at) => {
-    const t = (g.time - at - slot * HOP_AFTER) / HOP;
-    return t > 0 && t < 1 ? 4 * HOP_HIGH * t * (1 - t) : 0;
-  }));
-}
 export function release(g: Game) {
   g.held = false;
 }
-/** Ducks for as long as it is held. In the air it brings them down fast. */
+/** Ducks for as long as it is held, or kneels at the house. In the air it brings them down fast. */
 export function duck(g: Game, down: boolean) {
-  g.duck = down && g.phase === 'walking';
+  g.duck = down && g.phase !== 'lost';
   if (!g.duck) return;
   g.wanted = 0;
   if (g.dist > LESSONS[1].x - 600) g.learned.duck = true;
@@ -323,17 +319,28 @@ export function meetingPlace(meeting: number) {
   return { x, y: floorUnder(x, Infinity) };
 }
 
-/** How the man in place `slot` is: as the front man was at that point of the road. */
-export function manAt(g: Game, slot: number): { y: number; crouch: number; air: number } {
-  const there = g.dist - slot * SPACING;
-  const i = g.trail.findIndex((p) => p.dist <= there);
+/** How the man in place `slot` is: as the front man was at that point of the road, or a moment ago at the house. */
+export function manAt(g: Game, slot: number): Pose {
+  const road = poseAt(g.trail, (p) => p.dist, g.dist - slot * SPACING);
+  const yard = poseAt(g.yard, (p) => p.at, g.time - slot * AFTER);
+  const y = Math.max(road.y, yard.y);
+  return { y: y - pushedDown(g, slot, y), crouch: Math.max(road.crouch, yard.crouch), air: Math.max(road.air, yard.air) };
+}
+/** The pose at `there`, between the two nearest of `points`, which are newest first. */
+function poseAt<P extends Pose>(points: P[], place: (p: P) => number, there: number): Pose {
+  const i = points.findIndex((p) => place(p) <= there);
   if (i === -1) return { y: 0, crouch: 0, air: 0 };
-  const from = g.trail[i];
-  const to = g.trail[Math.max(0, i - 1)];
-  const t = to.dist > from.dist ? (there - from.dist) / (to.dist - from.dist) : 0;
-  const mix = (key: 'y' | 'crouch' | 'air') => from[key] + (to[key] - from[key]) * t;
-  const y = mix('y');
-  return { y: y - pushedDown(g, slot, y), crouch: mix('crouch'), air: mix('air') };
+  const from = points[i];
+  const to = points[Math.max(0, i - 1)];
+  const t = place(to) > place(from) ? (there - place(from)) / (place(to) - place(from)) : 0;
+  const mix = (key: keyof Pose) => from[key] + (to[key] - from[key]) * t;
+  return { y: mix('y'), crouch: mix('crouch'), air: mix('air') };
+}
+/** How far down on his knee man number `i` is to lay down his gift, from 0 to 1. He is down as it is laid, then gets up. */
+export function givingAt(g: Game, i: number): number {
+  if (g.phase !== 'arrived') return 0;
+  const since = g.time - g.gaveAt + (g.given.length - 1 - i) * GIVE_EVERY;
+  return Math.max(0, Math.min(1, 1 + since / KNEEL, 1 - (since - KNEEL_FOR) / KNEEL));
 }
 /** Whoever gives a push up sinks under it as he comes by the place, and rises again. */
 function pushedDown(g: Game, slot: number, y: number): number {
@@ -470,52 +477,14 @@ function stonesFly(g: Game, dt: number) {
   g.knocked = g.knocked.filter((k) => g.time - k.at < 1);
 }
 
-/** Moves everything on by `dt`, which should be small (see STEP). */
-export function step(g: Game, dt: number) {
-  g.time += dt;
-  if (g.phase === 'lost') return;
-  if (g.phase === 'arrived') {
-    // They lay their gifts down one after the other.
-    const next = g.men[g.given.length];
-    if (next && g.time - g.gaveAt > GIVE_EVERY) {
-      g.given.push(next.gift);
-      g.gaveAt = g.time;
-    }
-    // Whoever was still coming down from a jump as they stopped lands.
-    for (const p of g.trail) Object.assign(p, { y: Math.max(0, p.y - 260 * dt), air: Math.max(0, p.air - dt / BEND) });
-    // They hop again for as long as jump is held or pressed.
-    g.hops = g.hops.filter((at) => g.time - at < HOP + 2 * HOP_AFTER);
-    if ((g.held || g.wanted > 0) && g.time - (g.hops.at(-1) ?? -HOP) >= HOP) {
-      g.hops.push(g.time);
-      g.wanted = 0;
-    }
-    g.wanted = Math.max(0, g.wanted - dt);
-    return;
-  }
-  g.safe = Math.max(0, g.safe - dt);
-  g.shield = Math.max(0, g.shield - dt);
-
-  if (g.dist < ROAD_END) {
-    const target = LEGS[legAt(g.dist)].speed;
-    g.speed += Math.max(-60 * dt, Math.min(60 * dt, target - g.speed));
-  } else {
-    // They slow to a stop before the house.
-    g.speed = Math.min(g.speed, Math.max(0, (STOP_X - g.dist) * 1.6));
-    if (STOP_X - g.dist < 2 && g.grounded) {
-      g.phase = 'arrived';
-      g.duck = false;
-      g.speed = 0;
-      g.gaveAt = g.time;
-    }
-  }
-  g.dist += g.speed * dt;
-
+/** The front man's jumps, pushes up and landings, and his bending down. */
+function upAndDown(g: Game, dt: number) {
   g.pushes = g.pushes.filter((p) => g.time - p.at < 1);
   g.aloft += dt;
   if (g.grounded && floorUnder(g.dist, g.y) < g.y) g.grounded = false; // Off the end of a roof.
   if (g.grounded) g.aloft = 0;
   if (g.wanted > 0) {
-    if ((g.grounded || (g.vy <= 0 && g.aloft < EDGE)) && g.phase === 'walking') {
+    if (g.grounded || (g.vy <= 0 && g.aloft < EDGE)) {
       g.vy = JUMP;
       g.grounded = false;
       g.aloft = EDGE;
@@ -535,8 +504,48 @@ export function step(g: Game, dt: number) {
   }
   if (g.grounded) g.boosts = Math.max(0, g.men.length - 1);
 
-  g.crouch = Math.max(0, Math.min(1, g.crouch + (g.duck && g.grounded ? dt : -dt) / BEND));
+  g.crouch = Math.max(0, Math.min(1, g.crouch + (g.duck && g.grounded ? dt : -dt) / (g.phase === 'arrived' ? KNEEL : BEND)));
   g.air = Math.max(0, Math.min(1, g.air + (g.grounded ? -dt : dt) / BEND));
+}
+
+/** Moves everything on by `dt`, which should be small (see STEP). */
+export function step(g: Game, dt: number) {
+  g.time += dt;
+  if (g.phase === 'lost') return;
+  if (g.phase === 'arrived') {
+    // They lay their gifts down one after the other.
+    const next = g.men[g.given.length];
+    if (next && g.time - g.gaveAt > GIVE_EVERY) {
+      g.given.push(next.gift);
+      g.gaveAt = g.time;
+    }
+    // Whoever was still coming down from a jump as they stopped lands.
+    for (const p of g.trail) Object.assign(p, { y: Math.max(0, p.y - 260 * dt), crouch: Math.max(0, p.crouch - dt / BEND), air: Math.max(0, p.air - dt / BEND) });
+    // They jump again for as long as it is held, once they are well on their feet.
+    if (g.held && !g.duck && g.grounded && g.air === 0) g.wanted = BUFFER;
+    upAndDown(g, dt);
+    g.yard.unshift({ at: g.time, y: g.y, crouch: g.crouch, air: g.air });
+    while (g.yard.length > 2 && g.yard[g.yard.length - 2].at < g.time - 3 * AFTER) g.yard.pop();
+    return;
+  }
+  g.safe = Math.max(0, g.safe - dt);
+  g.shield = Math.max(0, g.shield - dt);
+
+  if (g.dist < ROAD_END) {
+    const target = LEGS[legAt(g.dist)].speed;
+    g.speed += Math.max(-60 * dt, Math.min(60 * dt, target - g.speed));
+  } else {
+    // They slow to a stop before the house.
+    g.speed = Math.min(g.speed, Math.max(0, (STOP_X - g.dist) * 1.6));
+    if (STOP_X - g.dist < 2 && g.grounded) {
+      g.phase = 'arrived';
+      g.duck = false;
+      g.speed = 0;
+      g.gaveAt = g.time;
+    }
+  }
+  g.dist += g.speed * dt;
+  upAndDown(g, dt);
   g.trail.unshift({ dist: g.dist, y: g.y, crouch: g.crouch, air: g.air });
   // One more than the last man needs, to stand between two.
   while (g.trail.length > 2 && g.trail[g.trail.length - 2].dist < g.dist - 3 * SPACING) g.trail.pop();

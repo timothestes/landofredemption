@@ -7,7 +7,7 @@
 import type { Game } from './game';
 import { SPITS, type Home } from './home';
 
-export type Sound = 'jump' | 'boost' | 'throw' | 'knock' | 'bonk' | 'spear' | 'hit' | 'lost' | 'friend' | 'catch' | 'card' | 'gift' | 'notice' | 'camel' | 'spit' | 'win';
+export type Sound = 'jump' | 'boost' | 'boostTwice' | 'throw' | 'knock' | 'bonk' | 'spear' | 'hit' | 'lost' | 'friend' | 'catch' | 'card' | 'gift' | 'notice' | 'camel' | 'spit' | 'win';
 /** The road, quicker where Herod rides, the house, and the way home by night. */
 export type Mood = 'road' | 'herod' | 'house' | 'night';
 
@@ -162,6 +162,8 @@ export function sound(ctx: BaseAudioContext, to: AudioNode, name: Sound, at: num
   out.connect(to);
   if (name === 'jump') slide(ctx, out, 'sine', 250, 480, at, 0.16, 0.28);
   else if (name === 'boost') slide(ctx, out, 'sine', 380, 760, at, 0.18, 0.3);
+  // The third jump, higher again and just as loud.
+  else if (name === 'boostTwice') slide(ctx, out, 'sine', 480, 960, at, 0.18, 0.26);
   else if (name === 'throw') {
     air(ctx, out, [450, 1500, 1900, 900], at, 0.3, 0.9, 1.3);
     air(ctx, out, [1500, 4200, 2400], at + 0.02, 0.22, 0.25, 0.7);
@@ -360,9 +362,8 @@ export function gameSounds(g: Game, was: Mark | null): { mark: Mark; sounds: Sou
   // The first picture, or a new try.
   if (!was || g.time < was.time) return { mark, sounds };
   const since = (at: number | null | undefined) => at != null && at > was.time;
-  if (g.pushes.some((p) => since(p.at) || p.at === was.time)) sounds.push('boost');
+  if (g.pushes.some((p) => since(p.at) || p.at === was.time)) sounds.push(g.men.length - 1 - g.boosts > 1 ? 'boostTwice' : 'boost');
   else if (was.grounded && !g.grounded && g.vy > 200) sounds.push('jump');
-  if (g.hops.some((at) => since(at))) sounds.push('jump');
   if (g.flying.length > 0 && g.thrownAt >= was.time) sounds.push('throw');
   if (g.knocked.some((k) => since(k.at))) sounds.push('knock');
   if (g.fallen.some((man) => since(man.at))) sounds.push(g.phase === 'lost' ? 'lost' : 'hit');

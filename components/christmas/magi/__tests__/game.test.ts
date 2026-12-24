@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COURSE, HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, duck, hopOf, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from '../game';
+import { COURSE, HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, duck, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from '../game';
 
 /** A game set down at `dist` with `men` of the three. */
 function gameAt(dist: number, men = 3): Game {
@@ -349,31 +349,81 @@ describe('the three magi game', () => {
     });
   });
 
-  it('lets them hop at the house, for as long as jump is held, and lay their gifts down all the same', () => {
-    const g = play(newGame(2), 0.26);
+  /** At the house, with this many men. */
+  const atHouse = (men: number) => {
+    const g = newGame(2);
+    g.men = g.men.slice(0, men);
+    play(g, 0.26);
     expect(g.phase).toBe('arrived');
+    expect(g.men).toHaveLength(men);
+    return g;
+  };
+
+  it('lets them jump at the house, for as long as it is held, and lay their gifts down all the same', () => {
+    const g = atHouse(3);
     const tops = () => {
       const highest = [0, 0, 0];
-      let hops = 0;
-      for (let t = 0; t < 1.6; t += STEP) {
-        const was = hopOf(g, 0);
+      let jumps = 0;
+      for (let t = 0; t < 2.6; t += STEP) {
+        const was = g.grounded;
         step(g, STEP);
-        if (was === 0 && hopOf(g, 0) > 0) hops += 1;
-        highest.forEach((y, i) => (highest[i] = Math.max(y, hopOf(g, i))));
+        if (was && !g.grounded) jumps += 1;
+        highest.forEach((y, i) => (highest[i] = Math.max(y, manAt(g, i).y)));
       }
-      return { highest, hops };
+      return { highest, jumps };
     };
     press(g);
     const held = tops();
-    expect(held.hops).toBeGreaterThanOrEqual(3);
-    for (const y of held.highest) expect(y).toBeGreaterThan(30);
+    expect(held.jumps).toBeGreaterThanOrEqual(3);
+    for (const y of held.highest) expect(y).toBeGreaterThan(60);
     release(g);
     tops();
-    expect(tops()).toEqual({ highest: [0, 0, 0], hops: 0 });
+    expect(tops()).toEqual({ highest: [0, 0, 0], jumps: 0 });
     press(g);
     release(g);
-    expect(tops().hops).toBe(1);
+    expect(tops().jumps).toBe(1);
     expect(g.given).toHaveLength(3);
+  });
+
+  it('gives them as many jumps at the house as there are men, and no more', () => {
+    for (const men of [1, 2, 3]) {
+      const g = atHouse(men);
+      let ups = 0;
+      for (let t = 0; t < 2; t += STEP) {
+        if (t === 0 || (!g.grounded && g.vy <= 0 && g.y > 40)) {
+          const was = g.vy;
+          press(g);
+          step(g, STEP);
+          if (g.vy > was + 100) ups += 1;
+        } else step(g, STEP);
+        if (g.grounded && ups > 0) break;
+      }
+      expect(ups).toBe(men);
+    }
+  });
+
+  it('has them all kneel at the house for as long as duck is held, but not in the air', () => {
+    const g = atHouse(3);
+    const wait = (s: number) => {
+      for (let t = 0; t < s; t += STEP) step(g, STEP);
+    };
+    const down = () => [0, 1, 2].map((i) => manAt(g, i).crouch);
+    wait(3);
+    expect(down()).toEqual([0, 0, 0]);
+    duck(g, true);
+    wait(1);
+    expect(down()).toEqual([1, 1, 1]);
+    press(g);
+    release(g);
+    wait(0.3);
+    expect(g.grounded).toBe(false);
+    expect(g.crouch).toBe(0);
+    wait(1);
+    duck(g, true);
+    wait(1);
+    duck(g, false);
+    wait(1);
+    expect(down()).toEqual([0, 0, 0]);
   });
 
   it('leaves no one in the air if they jump just as they get to the house', () => {

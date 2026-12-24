@@ -35,7 +35,7 @@ const THROW_KEYS = ["ArrowLeft", "a", "A"];
  * air boosts the front man off a companion, holding down ducks, and each hit
  * leaves a wise man behind, to be met again on a roof further on. Each of these is asked for on its own
  * first, well before it is wanted. On a touch
- * screen the right half jumps and the left half ducks. Real cards caught on the way go
+ * screen the right half jumps and the left half ducks, or kneels at the house. Real cards caught on the way go
  * to a hand, and do what they say when played. At the house they lay down their gifts, and a
  * card lies face down, to be turned over. Fills the dialog it is in (StarScene).
  */
@@ -121,8 +121,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
   const crouch = (down: boolean) => duck(game.current, down);
   const toss = () => throwStone(game.current);
   const touched = (e: React.PointerEvent) => {
-    const walking = game.current.phase === "walking";
-    if (walking && e.pointerType !== "mouse" && e.clientX < window.innerWidth / 2) {
+    if (e.pointerType !== "mouse" && e.clientX < window.innerWidth / 2) {
       fingers.current.duck = e.pointerId;
       crouch(true);
     } else {
@@ -136,12 +135,12 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
       const g = game.current;
       const chosen = g.hand.find((c) => c.card === PLACES[Number(e.key) - 1]);
       if (chosen) playCard(g, chosen.id);
-      if (g.phase === "walking" && DUCK_KEYS.includes(e.key)) {
+      if (DUCK_KEYS.includes(e.key) && g.phase !== "lost" && canvas.current) {
         e.preventDefault();
         if (!e.repeat) crouch(true);
       }
       if (THROW_KEYS.includes(e.key) && !e.repeat) toss();
-      // At the house they hop. The space bar then presses no button there; Enter does.
+      // At the house they jump too. The space bar then presses no button there; Enter does.
       if (!JUMP_KEYS.includes(e.key) || g.phase === "lost" || !canvas.current) return;
       e.preventDefault();
       if (!e.repeat) jump();
@@ -206,7 +205,8 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
   if (goingHome) return <MagiHome onExit={onExit} onAgain={onAgain} />;
 
   return (
-    <div className="absolute inset-0 select-none bg-[#040817] [--ring:46_100%_88%] duration-500 animate-in fade-in" onClick={(e) => e.stopPropagation()}>
+    // Clipped, or the glow around the card lets the whole screen slide sideways on a phone.
+    <div className="absolute inset-0 select-none overflow-clip bg-[#040817] [--ring:46_100%_88%] duration-500 animate-in fade-in" onClick={(e) => e.stopPropagation()}>
       <canvas ref={canvas} data-magi className="absolute inset-0 h-full w-full touch-none" onPointerDown={touched} />
       <p className="sr-only" role="status">
         {men === 1 ? "1 wise man left" : `${men} wise men left`}
@@ -314,7 +314,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
             >
               <span
                 aria-hidden
-                className="absolute -inset-[45%] rounded-full transition-opacity duration-1000"
+                className="pointer-events-none absolute -inset-[45%] rounded-full transition-opacity duration-1000"
                 style={{ opacity: uncovered ? 1 : 0.45, background: "radial-gradient(closest-side, rgb(255 236 180 / 0.85), rgb(255 214 150 / 0.3) 55%, transparent)" }}
               />
               <span
