@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IoClose } from "react-icons/io5";
 import { CARD_IMAGE_ASPECT_RATIO, getCardImageUrl } from "@/app/shared/utils/cardImageUrl";
 import { FOIL_MARK } from "@/lib/cards/foil";
-import { createStarFlight } from "./star-flight";
+import { GLOW, GLOW_REACH, createStarFlight } from "./star-flight";
+import StarGlyph, { STAR_HEIGHT, STAR_MIDDLE } from "./star-glyph";
 
 /** Where the star stands, as a share of the window's height. */
 const STAR_Y = 0.23;
@@ -71,79 +72,61 @@ function Bethlehem() {
   );
 }
 
-/** The stable's floor and walls up to its roof: what shows of the painting inside. */
-const INSIDE = "M 720 244 V 124 L 800 80 L 880 124 V 244 Z";
-
-/**
- * The stable, in the middle of the same land, and the ground before it. The
- * star's light falls behind it. Inside is the painting on the nativity Son of
- * God card (public/christmas/nativity-art.webp is that part of the card).
- */
+/** The stable, in the middle of the same land, and the ground before it. The star's light falls behind it. */
 function Stable() {
   return (
     <svg {...LAND_BOX} aria-hidden>
       <defs>
-        <radialGradient id="stable-light" cx="800" cy="200" r="190" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#FFD68A" stopOpacity="0.55" />
-          <stop offset="0.5" stopColor="#F2A64A" stopOpacity="0.16" />
+        <radialGradient id="stable-light" cx="800" cy="222" r="150" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#FFD68A" stopOpacity="0.6" />
+          <stop offset="0.4" stopColor="#F2A64A" stopOpacity="0.2" />
           <stop offset="1" stopColor="#F2A64A" stopOpacity="0" />
         </radialGradient>
-        <radialGradient id="stable-glow" cx="806" cy="164" r="92" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#FFE2A0" stopOpacity="0.75" />
-          <stop offset="1" stopColor="#F2A64A" stopOpacity="0.35" />
+        <radialGradient id="stable-inside" cx="800" cy="222" r="64" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#FFE9B8" />
+          <stop offset="0.45" stopColor="#F6BC62" />
+          <stop offset="1" stopColor="#A65F27" />
         </radialGradient>
-        <radialGradient id="stable-dusk" cx="800" cy="168" r="112" gradientUnits="userSpaceOnUse">
-          <stop offset="0.5" stopColor="#140A0C" stopOpacity="0" />
-          <stop offset="1" stopColor="#140A0C" stopOpacity="0.85" />
-        </radialGradient>
-        <linearGradient id="stable-rafters" x1="0" y1="96" x2="0" y2="128" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#2A1712" />
-          <stop offset="1" stopColor="#2A1712" stopOpacity="0" />
-        </linearGradient>
-        <clipPath id="stable-inside">
-          <path d={INSIDE} />
-        </clipPath>
       </defs>
-      <rect x="600" y="0" width="400" height="310" fill="url(#stable-light)" />
+      <rect x="560" y="80" width="480" height="230" fill="url(#stable-light)" />
 
-      <g clipPath="url(#stable-inside)">
-        <path d={INSIDE} fill="#2A1712" />
-        <image href="/christmas/nativity-art.webp" x="718" y="96" width="164" height="152" preserveAspectRatio="xMidYMid slice" />
-        <path d={INSIDE} fill="url(#stable-rafters)" />
-        <path d={INSIDE} fill="url(#stable-glow)" style={{ mixBlendMode: "soft-light" }} />
-        <path d={INSIDE} fill="url(#stable-dusk)" />
+      <path d="M 744 242 V 182 L 800 152 L 856 182 V 242 Z" fill="url(#stable-inside)" />
+      <g fill="#1A1020">
+        {/* Mary, kneeling. */}
+        <path d="M 767 200 C 773 200 776 205 775 210 C 781 216 786 224 787 230 L 783 231 L 784 242 H 753 C 753 228 757 218 760 211 C 758 204 761 200 767 200 Z" />
+        {/* Joseph, standing with his staff. */}
+        <path d="M 833 187 C 839 187 842 192 841 198 C 846 204 847 222 848 242 H 822 C 822 222 822 206 826 199 C 824 192 827 187 833 187 Z" />
+        <path d="M 819 194 V 242" stroke="#1A1020" strokeWidth="1.8" strokeLinecap="round" />
+        {/* The manger. */}
+        <path d="M 789 225 H 813 L 809 234 H 793 Z" />
+        <path d="M 795 233 L 791 242 M 807 233 L 811 242" stroke="#1A1020" strokeWidth="2.2" strokeLinecap="round" />
       </g>
+      <path d="M 791 225 C 794 219 808 219 811 225 Z" fill="#FFF7E2" />
       {/* The roof and its posts. */}
-      <path d="M 700 131 L 800 76 L 900 131" fill="none" stroke="#070B1D" strokeWidth="9" />
-      <path d="M 720 118 V 246 M 880 118 V 246" stroke="#070B1D" strokeWidth="7" />
+      <path d="M 730 188 L 800 148 L 870 188" fill="none" stroke="#070B1D" strokeWidth="8" strokeLinejoin="miter" />
+      <path d="M 744 180 V 244 M 856 180 V 244" stroke="#070B1D" strokeWidth="6" />
 
       <path d="M -900 262 C -100 236 420 246 800 241 S 1500 240 2500 256 V 320 H -900 Z" fill="#060A1B" />
     </svg>
   );
 }
 
-/** The two promos the scene is painted with. Each comes out of its place in the scene: the star, or the stable. */
-const CARDS = {
-  star: { alt: "Star of Bethlehem, the promo card", src: getCardImageUrl(`FR-Star-of-Bethlehem-foil${FOIL_MARK}`), from: "-50dvh * 0.54" },
-  stable: { alt: "Son of God, the 2026 nativity promo card", src: getCardImageUrl(`Son-of-God-Nativity-1st-Place${FOIL_MARK}`), from: "50dvh * 0.64" },
-};
-type CardKey = keyof typeof CARDS;
+const CARD = getCardImageUrl(`FR-Star-of-Bethlehem-foil${FOIL_MARK}`);
 
 /**
  * What the star over the logo does when it is pressed: the page goes to
  * night, the star rises from its place in the logo (`logoStar`) and stands over the
- * stable in Bethlehem, and Luke 2:11 comes up under it. It arrives as the star
- * painted on the Star of Bethlehem promo (public/christmas/star-art.webp is that
- * art without the card, on black). A press on the star, or on the stable,
- * brings out the promo itself. A press anywhere else, or Escape, puts a card
- * back, and then takes it all back the way it came.
+ * stable in Bethlehem, and Luke 2:11 comes up under it. A press on the star
+ * brings out the Star of Bethlehem promo. A press anywhere else, or Escape,
+ * puts the card back, and then takes it all back the way it came.
  */
 export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGElement; onClosed: () => void }) {
   const dialog = useRef<HTMLDialogElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  const star = useRef<HTMLDivElement | null>(null);
   const flight = useRef<ReturnType<typeof createStarFlight> | null>(null);
   const [shown, setShown] = useState(false);
-  const [card, setCard] = useState<CardKey | null>(null);
+  const [card, setCard] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const closing = useRef(false);
   const closed = useRef(onClosed);
@@ -159,7 +142,7 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
     void el.offsetHeight;
     const frame = requestAnimationFrame(() => setShown(true));
     if (!still()) {
-      flight.current = createStarFlight(canvas.current!, logoStar(), inTheSky);
+      flight.current = createStarFlight(canvas.current!, logoStar(), star.current!, inTheSky);
       flight.current.up();
     }
     // The page behind must not scroll.
@@ -192,7 +175,7 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
   const close = () => {
     if (closing.current) return;
     if (card) {
-      setCard(null);
+      setCard(false);
       return;
     }
     closing.current = true;
@@ -202,10 +185,10 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
     else lifting.current = setTimeout(done, LIFT_MS);
   };
 
-  const bringOut = (key: CardKey) => (e: React.MouseEvent) => {
+  const bringOut = (e: React.MouseEvent) => {
     if (closing.current || card) return;
     e.stopPropagation();
-    setCard(key);
+    setCard(true);
   };
 
   /** Fades a layer in after `delay`. They all go out together, with the box they are in. */
@@ -255,7 +238,7 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
             className="h-full w-full"
             style={{
               clipPath: "polygon(49% 0, 51% 0, 88% 100%, 12% 100%)",
-              background: "linear-gradient(to bottom, rgb(214 214 255 / 0), rgb(206 206 250 / 0.2) 40%, rgb(255 214 150 / 0.34))",
+              background: "linear-gradient(to bottom, rgb(255 240 205 / 0.5), rgb(196 196 240 / 0.16) 45%, rgb(255 214 150 / 0.34))",
             }}
           />
         </div>
@@ -268,29 +251,30 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
           style={{
             ...layer(1100, 1600),
             top: `${STAR_Y * 100}dvh`,
-            background: "radial-gradient(closest-side, rgb(120 145 235 / 0.2), rgb(120 145 235 / 0.1) 50%, transparent)",
+            background: "radial-gradient(closest-side, rgb(255 243 210 / 0.35), rgb(214 200 220 / 0.2) 22%, rgb(120 145 235 / 0.13) 50%, transparent)",
           }}
         />
-        <img
-          src="/christmas/star-art.webp"
-          alt=""
-          draggable={false}
-          className="pointer-events-none absolute left-1/2 w-[92dvh] max-w-none -translate-x-1/2 -translate-y-[32.26%] mix-blend-screen"
-          style={{ ...layer(1250, 1100), top: `${STAR_Y * 100}dvh` }}
-        />
+        {/* The star, where the flight sets it down. */}
+        <div
+          ref={star}
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 h-[clamp(84px,24vmin,190px)]"
+          style={{ ...layer(0, 900), top: `${STAR_Y * 100}dvh` }}
+        >
+          <div
+            className="absolute left-0 top-0 aspect-square -translate-x-1/2 -translate-y-1/2"
+            style={{ height: `${GLOW_REACH * 200}%`, background: `radial-gradient(closest-side, ${GLOW.map(([at, rgb, a]) => `rgb(${rgb} / ${a}) ${at * 100}%`).join(", ")})` }}
+          />
+          <div className="absolute left-0 top-0 h-full" style={{ transform: `translate(-50%, ${(-100 * STAR_MIDDLE) / STAR_HEIGHT}%)` }}>
+            <StarGlyph className="h-full w-auto max-w-none text-[#FFF1C4]" />
+          </div>
+        </div>
         <button
           type="button"
           aria-label="Star of Bethlehem card"
-          onClick={bringOut("star")}
+          onClick={bringOut}
           className="absolute left-1/2 aspect-square w-[clamp(96px,26dvh,240px)] -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-[#E8D9AE]"
           style={{ top: `${STAR_Y * 100}dvh` }}
-        />
-        <button
-          type="button"
-          aria-label="Son of God card"
-          onClick={bringOut("stable")}
-          className="absolute left-1/2 aspect-square h-[21dvh] -translate-x-1/2 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-[#E8D9AE]"
-          style={{ bottom: `calc(${LAND} * 0.19)` }}
         />
 
         <figure
@@ -306,41 +290,35 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
         </figure>
 
         <p className="pointer-events-none absolute inset-x-0 bottom-[calc(1.6dvh+env(safe-area-inset-bottom))] text-center text-xs text-[#E8D9AE]/70" style={layer(4200)}>
-          Touch the star, or the stable.
+          Touch the star.
         </p>
 
-        {/* The rest of the scene dims behind a card. */}
+        {/* The rest of the scene dims behind the card. */}
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-[#040817] transition-opacity duration-500"
           style={{ opacity: card ? 0.72 : 0 }}
         />
-        {(Object.keys(CARDS) as CardKey[]).map((key) => {
-          const out = card === key;
-          return (
-            <img
-              key={key}
-              src={CARDS[key].src}
-              alt={CARDS[key].alt}
-              aria-hidden={!out}
-              draggable={false}
-              data-card-out={out}
-              className="pointer-events-none absolute left-1/2 top-1/2 h-[min(74dvh,120vw,560px)] w-auto max-w-none rounded-[4.5%/3.2%] motion-reduce:!transform-none"
-              style={{
-                aspectRatio: CARD_IMAGE_ASPECT_RATIO,
-                opacity: out ? 1 : 0,
-                // It comes out of the light as light, and cools into a card.
-                filter: out ? "brightness(1) blur(0px)" : "brightness(3.2) blur(6px)",
-                boxShadow: "0 0 70px 8px rgb(255 226 160 / 0.35), 0 18px 50px rgb(0 0 0 / 0.6)",
-                translate: "-50% -50%",
-                transform: out ? "none" : `translateY(calc(${CARDS[key].from})) scale(0.12)`,
-                transition: out
-                  ? "transform 900ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 350ms ease-out, filter 1000ms ease-out"
-                  : "transform 550ms cubic-bezier(0.5, 0, 0.8, 0.4), opacity 250ms ease-in 300ms, filter 500ms ease-in",
-              }}
-            />
-          );
-        })}
+        <img
+          src={CARD}
+          alt="Star of Bethlehem, the promo card"
+          aria-hidden={!card}
+          draggable={false}
+          data-card-out={card}
+          className="pointer-events-none absolute left-1/2 top-1/2 h-[min(74dvh,120vw,560px)] w-auto max-w-none rounded-[4.5%/3.2%] motion-reduce:!transform-none"
+          style={{
+            aspectRatio: CARD_IMAGE_ASPECT_RATIO,
+            opacity: card ? 1 : 0,
+            // It comes out of the light as light, and cools into a card.
+            filter: card ? "brightness(1) blur(0px)" : "brightness(3.2) blur(6px)",
+            boxShadow: "0 0 70px 8px rgb(255 226 160 / 0.35), 0 18px 50px rgb(0 0 0 / 0.6)",
+            translate: "-50% -50%",
+            transform: card ? "none" : "translateY(calc(-50dvh * 0.54)) scale(0.12)",
+            transition: card
+              ? "transform 900ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 350ms ease-out, filter 1000ms ease-out"
+              : "transform 550ms cubic-bezier(0.5, 0, 0.8, 0.4), opacity 250ms ease-in 300ms, filter 500ms ease-in",
+          }}
+        />
 
         <button
           type="button"
