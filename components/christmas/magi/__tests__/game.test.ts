@@ -49,4 +49,15 @@ describe('the three magi game', () => {
       expect(g.men.length).toBe(jump ? 2 : 3);
     }
   });
+
+  it('clears a guard with the quickest of taps', () => {
+    const g = newGame();
+    g.hazards = [{ id: 1, kind: 'guard', x: 70 }];
+    press(g);
+    for (let t = 0; t < 1; t += STEP) {
+      if (t > 0.05) release(g);
+      step(g, STEP);
+    }
+    expect(g.men.length).toBe(3);
+  });
 });

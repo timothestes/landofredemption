@@ -22,9 +22,9 @@ const WAKE = 430;
 
 /** Each stretch of the road: where it starts, and how fast they walk it. */
 export const LEGS = [
-  { at: 0, name: 'Out of the east', speed: 200 },
-  { at: 3300, name: 'Past Herod’s guards', speed: 215 },
-  { at: 7100, name: 'Herod himself', speed: 230 },
+  { at: 0, name: 'Out of the east', speed: 245 },
+  { at: 3300, name: 'Past Herod’s guards', speed: 250 },
+  { at: 7100, name: 'Herod himself', speed: 255 },
 ] as const;
 /** Where the last danger is behind them, and where the house stands. */
 export const ROAD_END = 10700;
@@ -33,7 +33,7 @@ const STOP_X = HOUSE_X - 62;
 
 /** What stands on the road, in order. */
 const COURSE: [x: number, kind: HazardKind][] = [
-  [700, 'rock'], [1130, 'thorns'], [1500, 'rock'], [1850, 'jars'], [2170, 'thorns'], [2480, 'rock'], [2760, 'rock'], [3080, 'thorns'],
+  [430, 'rock'], [760, 'thorns'], [1070, 'rock'], [1400, 'jars'], [1690, 'rock'], [1960, 'thorns'], [2290, 'jars'], [2560, 'rock'], [2830, 'rock'], [3130, 'thorns'],
   [3800, 'guard'], [4270, 'guard'], [4620, 'jars'], [5010, 'guard'], [5310, 'guard'], [5680, 'thorns'], [6050, 'guard'], [6082, 'guard'], [6480, 'rock'], [6810, 'guard'],
 ];
 /** Where they are when Herod draws back his arm. A high spear flies over anyone who keeps his feet on the ground. */
@@ -49,7 +49,7 @@ const WINDUP = 0.55;
 const GRAVITY = 1500;
 const JUMP = 520;
 /** Letting go early cuts the rise to this. */
-const CUT = 210;
+const CUT = 290;
 /** A press this long before landing still counts. */
 const BUFFER = 0.13;
 const SAFE_FOR = 1.6;
