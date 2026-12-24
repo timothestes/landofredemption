@@ -5,7 +5,7 @@ import type { IconType } from "react-icons";
 import { HiMenu, HiDocumentText, HiUserAdd, HiShieldCheck, HiGlobeAlt, HiSparkles, HiCalendar, HiCollection, HiChartBar, HiKey, HiClipboardList, HiShoppingCart, HiPencilAlt, HiNewspaper, HiViewList, HiViewGrid, HiAcademicCap } from "react-icons/hi";
 import { GiCrossedSwords, GiAnvil } from "react-icons/gi";
 import { IoClose } from "react-icons/io5";
-import { FaTrophy, FaBookOpen, FaMedal } from "react-icons/fa6";
+import { FaTrophy, FaBookOpen } from "react-icons/fa6";
 import { TbCardsFilled, TbSearch } from "react-icons/tb";
 import Image from "next/image";
 import Link from "next/link";
@@ -595,12 +595,11 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
                 <Link
                   href="/achievements"
                   title={`${user.email}: your achievements`}
-                  aria-label="Your achievements"
-                  className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                  aria-label={`${user.email}: your achievements`}
+                  className="flex min-h-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  <FaMedal aria-hidden className="h-4 w-4 shrink-0" />
                   {/* Short of room below 2xl, where an admin's row is already full. */}
-                  <span className="hidden max-w-32 truncate xl:inline 2xl:max-w-none">{user.email}</span>
+                  <span className="max-w-24 truncate xl:max-w-32 2xl:max-w-none">{user.email}</span>
                 </Link>
                 <form action={signOutAction}>
                   <Button type="submit" variant="outline" size="sm">
@@ -965,14 +964,11 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
                   <Link
                     href="/achievements"
                     onClick={closeMobileMenu}
-                    className="flex min-h-11 items-center gap-3 rounded-md px-3 text-base font-medium text-muted-foreground transition-colors hover:bg-muted"
+                    aria-label={`${user.email}: your achievements`}
+                    className="flex min-h-11 items-center rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-muted"
                   >
-                    <FaMedal aria-hidden className="h-5 w-5" />
-                    Achievements
+                    <span className="truncate">{user.email}</span>
                   </Link>
-                  <div className="px-3 text-sm text-muted-foreground">
-                    {user.email}
-                  </div>
                   <form
                     action={signOutAction}
                     className="px-3"
