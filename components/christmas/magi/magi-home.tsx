@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IoClose } from "react-icons/io5";
 import { drawHome } from "./draw-home";
-import { HEAPS, WALLS, newHome, stepHome, throwAhead, type Home } from "./home";
+import { HEAPS, WALLS, camelCross, newHome, stepHome, throwAhead, type Home } from "./home";
 import { MAIN, Panel, QUIET, SoundButton, StoneButton } from "./panel";
 import { homeSounds, play, setMood } from "./sound";
 import { useGameCanvas } from "./use-game-canvas";
@@ -15,6 +15,7 @@ const THROW_KEYS = [" ", "Enter", "ArrowUp"];
 /** What to tell the player just now: each new thing as it comes up. */
 function hintFor(h: Home, touch: boolean): string | null {
   if (h.phase !== "walking") return null;
+  if (camelCross(h)) return "The camel didn't like that";
   if (h.dist < 60) return touch ? "Hold the right side to walk" : "Hold the right arrow to walk";
   if (!h.hid) return "Get behind the wall so the guard can't see you";
   if (h.wall === 0) return "Wait until he turns around, then go to the next wall";

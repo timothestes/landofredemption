@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STEP } from '../game';
-import { CAUGHT_FOR, GUARDS, HEAPS, HOME_STONES, HOME_X, HUDDLE, OUT, POSTS, REACH, THROW, WALLS, behind, newHome, seenBy, stepHome, throwAhead, type Home } from '../home';
+import { CAMEL_FOR, CAMEL_X, CAUGHT_FOR, GUARDS, HEAPS, HOME_STONES, HOME_X, HUDDLE, OUT, POSTS, REACH, THROW, WALLS, behind, newHome, seenBy, stepHome, throwAhead, type Home } from '../home';
 
 const wait = (h: Home, seconds: number) => {
   for (let t = 0; t < seconds; t += STEP) stepHome(h, STEP);
@@ -275,5 +275,24 @@ describe('the walk home', () => {
         expect(there, `from wall ${i}, try ${n}`).not.toBe(null);
       }
     });
+  });
+
+  it('has the camel take a stone badly, with no harm done', () => {
+    // It can be reached unseen from the last wall.
+    const h = sneak(newHome(WALLS.length - 1), CAMEL_X - THROW)!;
+    h.way = 1;
+    throwAhead(h);
+    wait(h, 0.8);
+    expect(h.camel).not.toBe(null);
+    const { dist } = h;
+    // They stand for it, and a guard with his light on them does not catch them for it.
+    h.guards = [{ ...newHome().guards[0], x: dist - 100, face: 1, to: 'b', still: 99 }];
+    wait(h, CAMEL_FOR - 0.2);
+    expect(h.dist).toBe(dist);
+    wait(h, 0.8);
+    expect(h.dist).toBeGreaterThan(dist);
+    wait(h, 2);
+    expect(h).toMatchObject({ phase: 'home', caught: null });
+    expect(h.men.length).toBe(3);
   });
 });
