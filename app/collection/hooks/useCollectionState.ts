@@ -91,13 +91,6 @@ export function useCollectionState({ enabled = true }: { enabled?: boolean } = {
     };
   }, [enabled, isAvailable, load]);
 
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => {
-      for (const timer of timers.values()) clearTimeout(timer);
-    };
-  }, []);
-
   const persistCard = useCallback(async (key: string) => {
     const pending = latestQtyRef.current.get(key);
     if (!pending) return;
@@ -115,6 +108,36 @@ export function useCollectionState({ enabled = true }: { enabled?: boolean } = {
       setSyncError(result.error || "Failed to save change");
     }
   }, []);
+
+  // Leaving inside the debounce saves what is waiting instead of dropping it.
+  // A link unmounts the page, so the normal save still works. A refresh or a
+  // closed tab cancels server actions, so that goes out as a beacon.
+  useEffect(() => {
+    const timers = timersRef.current;
+    const latest = latestQtyRef.current;
+    const stopTimers = () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    };
+    const onPageHide = () => {
+      if (latest.size === 0) return;
+      stopTimers();
+      const cards = [...latest.values()].map(({ card, quantity }) => ({
+        name: card.name,
+        set: card.set,
+        imgFile: card.imgFile,
+        quantity,
+      }));
+      latest.clear();
+      navigator.sendBeacon("/api/collection/save", JSON.stringify({ cards }));
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      stopTimers();
+      for (const key of [...latest.keys()]) persistCard(key);
+    };
+  }, [persistCard]);
 
   const setQuantity = useCallback(
     (card: Card, quantity: number) => {
