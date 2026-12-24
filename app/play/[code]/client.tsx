@@ -280,7 +280,6 @@ function GameInner({ code, isConnected }: GameInnerProps) {
     STEP: CHAT_STEP,
   } = useChatScale();
 
-  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
 
   // Phase 1: Subscribe to game table filtered by code so we can discover the
   // numeric gameId. This avoids sequential scans on unfiltered SELECT * queries.
@@ -1341,17 +1340,6 @@ function GameInner({ code, isConnected }: GameInnerProps) {
     }
   }, [gameState.game, lifecycle]);
 
-  // Pause/resume based on search modal state
-  useEffect(() => {
-    if (lifecycle !== 'playing') return;
-    if (isSearchModalOpen) {
-      gameTimer.pause();
-    } else {
-      gameTimer.resume();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSearchModalOpen, lifecycle]);
-
   // Clean up waiting-status games when the user navigates away (component unmount).
   // We intentionally do NOT use beforeunload — it fires on page refresh, which
   // would kill the game immediately. Instead, the server's 30-second disconnect
@@ -2112,7 +2100,6 @@ function GameInner({ code, isConnected }: GameInnerProps) {
               myScore={gameState.soulsRescued.me}
               opponentScore={gameState.soulsRescued.opponent}
               timerDisplay={gameTimer.formatted}
-              timerPaused={isSearchModalOpen}
               timerVisible={gameTimer.isTimerVisible}
               onRequestPause={handleRequestPause}
               onRequestResume={handleRequestResume}
@@ -2121,7 +2108,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
           </div>
           <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
             {gameId !== null && (
-              <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
+              <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
             )}
             <PregameCeremonyOverlay gameState={gameState} />
             {justJoinedToast && <OpponentJoinedToast name={justJoinedToast} />}
@@ -2173,7 +2160,6 @@ function GameInner({ code, isConnected }: GameInnerProps) {
               myScore={gameState.soulsRescued.me}
               opponentScore={gameState.soulsRescued.opponent}
               timerDisplay={gameTimer.formatted}
-              timerPaused={isSearchModalOpen}
               timerVisible={gameTimer.isTimerVisible}
               onRequestPause={handleRequestPause}
               onRequestResume={handleRequestResume}
@@ -2182,7 +2168,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
           </div>
           <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
             {gameId !== null && (
-              <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
+              <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
             )}
             <ImageLoadingGate open={!imagesGateOpen} progress={imageLoadProgress} />
             <GameToastContainer />
@@ -2278,7 +2264,6 @@ function GameInner({ code, isConnected }: GameInnerProps) {
                 myScore={gameState.soulsRescued.me}
                 opponentScore={gameState.soulsRescued.opponent}
                 timerDisplay={gameTimer.formatted}
-                timerPaused={isSearchModalOpen}
                 timerVisible={gameTimer.isTimerVisible}
                 onRequestPause={handleRequestPause}
                 onRequestResume={handleRequestResume}
@@ -2286,7 +2271,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
               />
             </div>
             <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
-              <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
+              <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
               {/* Bottom toolbar — stays active for draw/shuffle, end turn disabled */}
               <GameToolbar
                 actions={{
@@ -2473,7 +2458,6 @@ function GameInner({ code, isConnected }: GameInnerProps) {
               myScore={gameState.soulsRescued.me}
               opponentScore={gameState.soulsRescued.opponent}
               timerDisplay={gameTimer.formatted}
-              timerPaused={isSearchModalOpen}
               timerVisible={gameTimer.isTimerVisible}
               onRequestPause={handleRequestPause}
               onRequestResume={handleRequestResume}
@@ -2584,7 +2568,6 @@ function GameInner({ code, isConnected }: GameInnerProps) {
             disconnectTimeoutFired={gameState.disconnectTimeoutFired}
             onClaimVictory={gameState.claimTimeoutVictory}
             timerDisplay={gameTimer.formatted}
-            timerPaused={isSearchModalOpen}
             timerVisible={gameTimer.isTimerVisible}
             onRequestPause={handleRequestPause}
             onRequestResume={handleRequestResume}
@@ -2601,7 +2584,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
             // Lesson: no load-deck item in the gear menu and no undo stack; the
             // gate makes the table default-deny, and the handle tells the lesson
             // layer where cards and zones are.
-            <MultiplayerCanvas gameId={gameId} onLoadDeck={isLesson ? undefined : () => setShowReloadDeckPicker(true)} onSearchModalChange={setIsSearchModalOpen} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} lessonGate={activeLessonGate} onLessonHandle={isLesson ? setLessonCanvas : undefined} />
+            <MultiplayerCanvas gameId={gameId} onLoadDeck={isLesson ? undefined : () => setShowReloadDeckPicker(true)} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} lessonGate={activeLessonGate} onLessonHandle={isLesson ? setLessonCanvas : undefined} />
           )}
           <ImageLoadingGate open={!imagesGateOpen} progress={imageLoadProgress} />
           {/* Quick action toolbar — floating above hand area */}
