@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HAZARDS, LEGS, ROOFS, STEP, STONES, duck, isOverhead, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from '../game';
+import { HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, duck, isOverhead, legAt, lesson, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from '../game';
 
 /** A game set down at `dist` with `men` of the three. */
 function gameAt(dist: number, men = 3): Game {
@@ -279,9 +279,43 @@ describe('the three magi game', () => {
     });
   });
 
-  it('lays down one gift for each press at the house', () => {
+  it('lays the gifts down by themselves at the house, one after the other', () => {
     const g = play(newGame(2), 0.26);
-    for (let i = 0; i < 5; i++) press(g);
+    expect(g.given).toEqual([]);
+    const counts = new Set<number>();
+    for (let t = 0; t < 3; t += STEP) {
+      step(g, STEP);
+      counts.add(g.given.length);
+    }
+    expect([...counts]).toEqual([0, 1, 2, 3]);
     expect(g.given).toEqual(['gold', 'frankincense', 'myrrh']);
+  });
+
+  describe('lessons', () => {
+    it('ask for one new thing at a time, each with nothing else near', () => {
+      const g = play(newGame(), 0.26, { until: LESSONS[2].x - 100 });
+      expect(g.stones).toBe(STONES);
+      expect(LESSONS.map((l) => l.skill)).toEqual(['jump', 'duck', 'throw']);
+      const early = play(newGame(), 0.26, { until: LESSONS[1].x - 500 });
+      expect(early.hazards.filter((h) => h.x < LESSONS[1].x).every((h) => !isOverhead(h.kind))).toBe(true);
+    });
+
+    it('slow time down until it is done, and not again', () => {
+      const pace = (g: Game) => {
+        const from = g.dist;
+        step(g, STEP);
+        return (g.dist - from) / STEP;
+      };
+      const g = gameAt(LESSONS[0].x - 150);
+      expect(lesson(g)).toBe('jump');
+      expect(pace(g)).toBeLessThan(100);
+      press(g);
+      expect(lesson(g)).toBe(null);
+      expect(pace(g)).toBeGreaterThan(200);
+      expect(lesson(gameAt(LESSONS[1].x - 150))).toBe('duck');
+      const again = newGame(0, { jump: true, duck: true, throw: true });
+      again.dist = LESSONS[1].x - 150;
+      expect(lesson(again)).toBe(null);
+    });
   });
 });

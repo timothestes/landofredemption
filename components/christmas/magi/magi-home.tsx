@@ -54,7 +54,7 @@ export default function MagiHome({ onExit }: { onExit: () => void }) {
   }, []);
 
   return (
-    <div className="absolute inset-0 select-none bg-[#040817] duration-700 animate-in fade-in" onClick={(e) => e.stopPropagation()}>
+    <div className="absolute inset-0 select-none bg-[#040817] [--ring:46_100%_88%] duration-700 animate-in fade-in" onClick={(e) => e.stopPropagation()}>
       <canvas ref={canvas} data-magi-home className="absolute inset-0 h-full w-full touch-none" onPointerDown={hide} />
 
       {!done && (

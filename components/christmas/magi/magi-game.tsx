@@ -7,16 +7,17 @@ import { FOIL_MARK } from "@/lib/cards/foil";
 import { cn } from "@/lib/utils";
 import { CARDS } from "./cards";
 import { draw } from "./draw";
-import { LEGS, canPlay, duck, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Gift } from "./game";
+import { LEGS, LESSONS, canPlay, duck, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from "./game";
 import MagiHome from "./magi-home";
 import { MAIN, Panel, QUIET } from "./panel";
 import { useGameCanvas } from "./use-game-canvas";
 
 /** The 2026 nativity Son of God promo. */
 const PRIZE = getCardImageUrl(`Son-of-God-Nativity-1st-Place${FOIL_MARK}`);
-/** How far along they are told to duck, before the first locusts, and of the boost, before the first tents. */
-const TEACH_DUCK = 560;
-const TEACH_BOOST = 2900;
+/** How far along they are told of each new thing: ducking, throwing, and the boost among the tents. */
+const TEACH_DUCK = LESSONS[1].x - 330;
+const TEACH_THROW = LESSONS[2].x - 420;
+const TEACH_BOOST = 5000;
 /** Seconds a played card is held up to be seen. */
 const SHOW_PLAYED = 1.8;
 const JUMP_KEYS = [" ", "ArrowUp", "w", "W"];
@@ -27,10 +28,11 @@ const THROW_KEYS = ["ArrowLeft", "a", "A"];
 /**
  * The three magi follow the star to Bethlehem: one press jumps, another in the
  * air boosts the front man off a companion, holding down ducks, and each hit
- * leaves a wise man behind, to be met again on a roof further on. On a touch
+ * leaves a wise man behind, to be met again on a roof further on. Each of these is asked for on its own
+ * first, and time slows until it is done. On a touch
  * screen the right half jumps and the left half ducks. Real cards caught on the way go
- * to a hand, and do what they say when played. At the house a card lies face down, to be turned
- * over. Fills the dialog it is in (StarScene).
+ * to a hand, and do what they say when played. At the house they lay down their gifts, and a
+ * card lies face down, to be turned over. Fills the dialog it is in (StarScene).
  */
 export default function MagiGame({ onExit }: { onExit: () => void }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -38,12 +40,10 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   const [phase, setPhase] = useState<Game["phase"]>("walking");
   const [leg, setLeg] = useState(0);
   const [men, setMen] = useState(3);
-  const [jumped, setJumped] = useState(false);
   const [boosted, setBoosted] = useState(false);
-  const [ducked, setDucked] = useState(false);
-  const [teachDuck, setTeachDuck] = useState(false);
+  const [learned, setLearned] = useState<Game["learned"]>(game.current.learned);
+  const [teach, setTeach] = useState<"duck" | "throw" | null>(null);
   const [stones, setStones] = useState(0);
-  const [thrown, setThrown] = useState(false);
   const [touch, setTouch] = useState(false);
   /** The finger that is holding a jump, and the one holding a duck. */
   const fingers = useRef<{ jump: number | null; duck: number | null }>({ jump: null, duck: null });
@@ -51,7 +51,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   const [hand, setHand] = useState<{ id: number; card: CardKey; ready: boolean }[]>([]);
   const [played, setPlayed] = useState<Game["played"]>(null);
   const [everPlayed, setEverPlayed] = useState(false);
-  const [toGive, setToGive] = useState<Gift | null>(null);
+  const [herod, setHerod] = useState(false);
   const [goingHome, setGoingHome] = useState(false);
   const [allGiven, setAllGiven] = useState(false);
   const [uncovered, setUncovered] = useState(false);
@@ -70,7 +70,8 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
       setPhase(g.phase);
       setLeg(legAt(g.dist));
       setMen(g.men.length);
-      setTeachDuck(g.dist > TEACH_DUCK);
+      setLearned((was) => (was.jump === g.learned.jump && was.duck === g.learned.duck && was.throw === g.learned.throw ? was : { ...g.learned }));
+      setTeach(g.dist > TEACH_THROW ? "throw" : g.dist > TEACH_DUCK ? "duck" : null);
       setStones(g.stones);
       setClimbing(g.dist > TEACH_BOOST && g.dist < LEGS[2].at);
       if (g.push) setBoosted(true);
@@ -81,7 +82,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
       });
       setPlayed(g.played && g.time - g.played.at < SHOW_PLAYED ? g.played : null);
       if (g.played) setEverPlayed(true);
-      setToGive(g.phase === "arrived" ? (g.men[g.given.length]?.gift ?? null) : null);
+      setHerod(g.herod !== null && g.herod.next < 4);
       setAllGiven(g.phase === "arrived" && g.given.length === g.men.length && g.time - g.gaveAt > 1.1);
       for (const key of Object.keys(CARDS) as CardKey[]) {
         if (pictures.current[key]) continue;
@@ -92,20 +93,9 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
     },
   );
 
-  const jump = () => {
-    if (game.current.phase === "lost") return;
-    press(game.current);
-    if (game.current.phase === "walking") setJumped(true);
-  };
-
-  const crouch = (down: boolean) => {
-    duck(game.current, down);
-    if (down && game.current.dist > TEACH_DUCK) setDucked(true);
-  };
-  const toss = () => {
-    if (game.current.stones > 0) setThrown(true);
-    throwStone(game.current);
-  };
+  const jump = () => press(game.current);
+  const crouch = (down: boolean) => duck(game.current, down);
+  const toss = () => throwStone(game.current);
   const touched = (e: React.PointerEvent) => {
     const walking = game.current.phase === "walking";
     if (walking && e.pointerType !== "mouse" && e.clientX < window.innerWidth / 2) {
@@ -127,8 +117,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
         if (!e.repeat) crouch(true);
       }
       if (THROW_KEYS.includes(e.key) && !e.repeat) toss();
-      const giving = g.phase === "arrived" && g.given.length < g.men.length;
-      if (!JUMP_KEYS.includes(e.key) || (g.phase !== "walking" && !giving)) return;
+      if (!JUMP_KEYS.includes(e.key) || g.phase !== "walking") return;
       e.preventDefault();
       if (!e.repeat) jump();
     };
@@ -156,31 +145,30 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   }, []);
 
   const start = (from: number) => {
-    game.current = newGame(from);
+    game.current = newGame(from, game.current.learned);
     setPhase("walking");
     setUncovered(false);
   };
 
-  const hint = !jumped
-    ? touch
-      ? "Tap the right side to jump"
-      : "Press space to jump"
-    : teachDuck && !ducked
-      ? touch
-        ? "Hold the left side to duck"
-        : "Hold the down arrow to duck"
-      : stones > 0 && !thrown
-        ? touch
-          ? "Tap the stone to throw one"
-          : "Press the left arrow to throw a stone"
-        : climbing && !boosted && men > 1
-          ? `${touch ? "Tap" : "Press"} again in the air for a boost from a friend`
-          : null;
+  const say = (withTouch: string, withKeys: string) => (touch ? withTouch : withKeys);
+  const hint = played
+    ? null
+    : !learned.jump
+      ? say("Tap the right side to jump", "Press space to jump")
+      : teach === "duck" && !learned.duck
+        ? say("Hold the left side to duck", "Hold the down arrow to duck")
+        : teach === "throw" && !learned.throw && stones > 0
+          ? say("Tap the stone to throw one", "Press the left arrow to throw a stone")
+          : climbing && !boosted && men > 1
+            ? say("Tap again in the air for a boost from a friend", "Press space again in the air for a boost from a friend")
+            : herod
+              ? "Jump one spear. Duck under three."
+              : null;
 
   if (goingHome) return <MagiHome onExit={onExit} />;
 
   return (
-    <div className="absolute inset-0 select-none bg-[#040817] duration-500 animate-in fade-in" onClick={(e) => e.stopPropagation()}>
+    <div className="absolute inset-0 select-none bg-[#040817] [--ring:46_100%_88%] duration-500 animate-in fade-in" onClick={(e) => e.stopPropagation()}>
       <canvas ref={canvas} data-magi className="absolute inset-0 h-full w-full touch-none" onPointerDown={touched} />
       <p className="sr-only" role="status">
         {men === 1 ? "1 wise man left" : `${men} wise men left`}
@@ -188,7 +176,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
 
       {phase === "walking" && (
         <div className="pointer-events-none absolute inset-x-0 top-[44%] px-6 [@media(max-height:500px)]:top-[12%] text-center" style={{ textShadow: "0 1px 12px #040817" }}>
-          <p key={leg} hidden={played !== null} className="magi-title font-cinzel text-2xl sm:text-3xl">
+          <p key={leg} className={cn("magi-title font-cinzel text-2xl sm:text-3xl", played && "invisible")}>
             {LEGS[leg].name}
           </p>
           {hint && (
@@ -255,12 +243,6 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
           <span aria-hidden className="h-6 w-7 rounded-[50%_50%_46%_54%/58%_52%_48%_42%] bg-[#FFF1C4] shadow-[inset_-5px_-5px_0_#C79A8A]" />
           <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#FFF1C4] text-sm font-semibold text-[#0A1230]">{stones}</span>
         </button>
-      )}
-
-      {toGive && (
-        <p className="pointer-events-none absolute inset-x-0 top-[12%] px-6 text-center font-cinzel text-xl sm:text-2xl" style={{ textShadow: "0 1px 12px #040817" }}>
-          Tap to lay down the {toGive}
-        </p>
       )}
 
       {phase === "lost" && (
@@ -336,7 +318,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
                 <h2 className="font-cinzel text-xl sm:text-2xl">
                   {men === 3 ? "All three wise men made it" : men === 2 ? "Two wise men made it" : "One wise man made it"}
                 </h2>
-                <p className="mt-2 text-base text-[#E8D9AE]">Tap the card to uncover it</p>
+                <p className="mt-2 text-base text-[#E8D9AE]">{say("Tap", "Click")} the card to uncover it</p>
               </div>
             )}
           </div>
