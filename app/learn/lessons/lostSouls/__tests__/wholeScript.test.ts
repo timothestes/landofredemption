@@ -282,7 +282,7 @@ describe('Lost Souls lesson: the whole script', () => {
     const give = await reachedAt('give-soul');
     expect(give.out.gate.souls).toEqual([at(give.model, mine(PRISONER)).id]);
     const triedMight = runLesson(lesson, noteMiss(give.out.progress, at(give.model, mine(NOT_BY_MIGHT)).id), give.model.snapshot());
-    expect(triedMight.tutor!.text).toBe("Caleb's strength 8 is 7 or more, so he cannot take Not by Might. Give up Prisoner.");
+    expect(triedMight.tutor!.text).toBe("Caleb's strength 8 is 7 or more, so he can't take Not by Might. Give up Prisoner.");
 
     const take = await reachedAt('take-soul-4');
     // Either token left will do, and Hardened is not offered.
@@ -291,7 +291,7 @@ describe('Lost Souls lesson: the whole script', () => {
     const hardened = at(take.model, theirs(HARDENED)).id;
     expect(offered).not.toContain(hardened);
     const triedHardened = runLesson(lesson, noteMiss(take.out.progress, hardened), take.model.snapshot());
-    expect(triedHardened.tutor!.text).toBe('Hardened cannot be negated, so Son of God cannot take it. Take one of their tokens.');
+    expect(triedHardened.tutor!.text).toBe("Hardened can't be negated, so Son of God can't take it. Take one of their tokens.");
   });
 
   it('still finishes when the learner draws a stray card before every step', async () => {

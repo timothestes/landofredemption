@@ -528,34 +528,34 @@ describe('interrupt-and-prevent lesson: BaboonyTim\'s lines', () => {
   // link between a negate made ahead of time and a prevent (the site owner,
   // 2026-11-28).
   it('teach prevent, interrupt, and what each "cannot be" guards against', () => {
-    expect(text('read-prevent')).toMatch(/To prevent is to stop an ability before it starts/);
+    expect(text('read-prevent')).toMatch(/Preventing means stopping an ability before it starts/);
     expect(text('prevented-stays')).toMatch(/its numbers still count/);
-    expect(text('dagger-paused')).toMatch(/To interrupt is to pause/);
+    expect(text('dagger-paused')).toMatch(/Interrupting means pausing/);
     expect(text('interrupt-lesson')).toMatch(/An interrupt is only a pause/);
     // A paused enhancement whose character leaves battle never comes back (the
     // site owner, 2026-11-28: discard their hero, not the Stones).
-    expect(text('read-target')).toMatch(/A paused enhancement cannot come back once no character in battle can use it/);
-    expect(text('asahel-gone')).toMatch(/left battle in the pause, so the Stones played on him can never come back/);
+    expect(text('read-target')).toMatch(/A paused enhancement can't come back if there's no character in battle who can use it/);
+    expect(text('asahel-gone')).toMatch(/left battle during the pause, so the Stones played on him can't come back/);
     // Cannot be prevented: nothing played before it.
     expect(text('read-cbp')).toMatch(/no prevent played before it can stop it/);
     // Cannot be interrupted: nothing played after it, and a negate on it fails.
     expect(text('read-cbi')).toMatch(/no interrupt or negate played after him/);
-    expect(text('no-negate')).toMatch(/a negate played after Jonathan could not touch him/);
-    expect(text('negate-ahead')).toMatch(/had Raiders said cannot be prevented, the Jawbone could not have stopped it/);
-    expect(text('negate-ahead')).toMatch(/Cannot be interrupted would not help\. The Jawbone came before Raiders went into battle, not after/);
+    expect(text('no-negate')).toMatch(/a negate played after Jonathan couldn't stop him/);
+    expect(text('negate-ahead')).toMatch(/if Raiders said "Cannot be prevented", the Jawbone couldn't have stopped it/);
+    expect(text('negate-ahead')).toMatch(/"Cannot be interrupted" wouldn't have helped them\. The Jawbone came before Raiders went into battle, not after/);
     // Cannot be negated: every Dominant.
-    expect(text('why-dominant')).toMatch(/Every Dominant cannot be negated/);
+    expect(text('why-dominant')).toMatch(/Dominants can't be negated/);
     // A negate made before an ability starts works as a prevent.
     expect(text('negate-ahead')).toMatch(/A negate made before an ability starts works just like a prevent/);
     // Bounce, and the hand it goes to.
-    expect(text('read-bounce')).toMatch(/To bounce a card is to send it back to its owner's hand/);
-    expect(text('bounce-not-discard')).toMatch(/Bounced is not discarded/);
+    expect(text('read-bounce')).toMatch(/Bouncing a card means sending it back to its owner's hand/);
+    expect(text('bounce-not-discard')).toMatch(/A bounced card isn't discarded/);
     // Special Initiative, named in the second lesson, used here.
     for (const id of ['their-chance', 'dagger-aims', 'your-chance', 'sword-aims', 'read-bounce']) expect(text(id), id).toMatch(/Special Initiative/);
     // It comes before the card it would save goes, and takes an enhancement.
     expect(ids.indexOf('their-chance')).toBeLessThan(ids.indexOf('underdeck'));
     expect(ids.indexOf('sword-aims')).toBeLessThan(ids.indexOf('discard-asahel'));
-    expect(text('their-chance')).toMatch(/one chance to play an enhancement that interrupts or negates. A Dominant cannot be played then/);
+    expect(text('their-chance')).toMatch(/one chance to play an enhancement that interrupts or negates. A Dominant can't be played then/);
     expect(text('your-chance')).toMatch(/one chance to play an enhancement that interrupts or negates/);
   });
 
@@ -566,7 +566,7 @@ describe('interrupt-and-prevent lesson: BaboonyTim\'s lines', () => {
       'opp-prepares-6', 'read-equip', 'opp-attacks-6', 'opp-bands-6', 'numbers-6', 'no-negate', 'concede-6', 'give-soul', 'opp-has-soul', 'opp-ends-6',
     ]);
     expect(text('numbers-6')).toMatch(/Prevent Evil Characters means any Evil Character .* that blocks has its ability stopped before it starts/);
-    expect(text('no-negate')).toMatch(/Blocking would only lose a card/);
+    expect(text('no-negate')).toMatch(/Blocking would only lose you a card/);
   });
 
   // His turn 7: a weapon that negates an evil card goes on Samson, he attacks,
@@ -576,13 +576,13 @@ describe('interrupt-and-prevent lesson: BaboonyTim\'s lines', () => {
     expect(ids.slice(ids.indexOf('place-samson'), ids.indexOf('numbers-7'))).toEqual([
       'place-samson', 'read-jawbone', 'give-jawbone', 'equip-jawbone', 'attack-7', 'jawbone-ability', 'negate-raiders', 'opp-blocks-7', 'negate-ahead',
     ]);
-    expect(text('equip-jawbone')).toMatch(/Giving him a weapon does not use it: its ability happens when he enters battle/);
+    expect(text('equip-jawbone')).toMatch(/Giving him a weapon doesn't use it: its ability happens when he enters battle/);
   });
 
   it('say the target at the start, name a moment from the last lesson, and end on "Good game"', () => {
     const opening = text('welcome');
-    expect(opening).toContain('the first to rescue four Lost Souls wins');
-    expect(opening).toContain('Last time a negate undid your band');
+    expect(opening).toContain('the first person to rescue 4 Lost Souls wins');
+    expect(opening).toContain('Last lesson taught about banding and negating');
     expect(text('outro')).toMatch(/Good game!$/);
     expect(text('outro')).toMatch(/Dominants/);
   });
@@ -594,7 +594,7 @@ describe('interrupt-and-prevent lesson: BaboonyTim\'s lines', () => {
     expect(text('soul-1')).toMatch(/One rescued, three to go/);
     expect(text('soul-2')).toMatch(/Two rescued, two to go/);
     expect(text('why-dominant')).toMatch(/Three souls rescued, and one to go/);
-    expect(text('why-dominant')).toContain('Under its picture it says: Rescue a Lost Soul.');
+    expect(text('why-dominant')).toContain('Its special ability says: Rescue a Lost Soul.');
     const take = lesson.steps.find((s) => s.id === 'take-soul')!;
     if (take.kind !== 'do') throw new Error('take-soul is a do step');
     expect(take.expect).toEqual([{ type: 'souls', seat: 0, count: 4 }]);

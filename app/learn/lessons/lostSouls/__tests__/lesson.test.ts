@@ -317,7 +317,7 @@ describe('Lost Souls lesson: the steps', () => {
     const give = step('give-soul');
     if (give.kind !== 'do') throw new Error('a do step');
     expect(give.allow).toEqual({ controls: ['soul-chooser'], souls: [{ seat: 0, name: soul('Prisoner') }] });
-    expect(give.notThisCard).toEqual([{ card: { seat: 0, name: soul('Not by Might') }, line: "Caleb's strength 8 is 7 or more, so he cannot take Not by Might. Give up Prisoner." }]);
+    expect(give.notThisCard).toEqual([{ card: { seat: 0, name: soul('Not by Might') }, line: "Caleb's strength 8 is 7 or more, so he can't take Not by Might. Give up Prisoner." }]);
     expect(give.expect).toEqual([{ type: 'cardInZone', card: { seat: 0, name: soul('Prisoner') }, zone: 'land-of-redemption', seat: 1 }]);
   });
 
@@ -337,7 +337,7 @@ describe('Lost Souls lesson: the steps', () => {
     const end = step('no-rescue-4');
     if (end.kind !== 'opponent') throw new Error('an opponent step');
     expect(end.actions).toEqual([{ type: 'concedeBattle', as: 'attacker' }]);
-    expect(text('no-rescue-4')).toMatch(/He rescues nobody/);
+    expect(text('no-rescue-4')).toMatch(/He can't rescue anybody/);
   });
 
   // Every lesson ends with Son of God (the site owner, 2026-11-27).
@@ -347,7 +347,7 @@ describe('Lost Souls lesson: the steps', () => {
     if (take.kind !== 'do') throw new Error('a do step');
     expect(take.expect).toEqual([{ type: 'souls', seat: 0, count: 4 }]);
     for (const m of take.allow.moves ?? []) expect(isToken(m.card), m.card.name).toBe(true);
-    expect(take.notThisCard).toEqual([{ card: { seat: 1, name: soul('Hardened') }, line: 'Hardened cannot be negated, so Son of God cannot take it. Take one of their tokens.' }]);
+    expect(take.notThisCard).toEqual([{ card: { seat: 1, name: soul('Hardened') }, line: "Hardened can't be negated, so Son of God can't take it. Take one of their tokens." }]);
     expect(text('soul-1')).toMatch(/One rescued, three to go/);
     expect(text('soul-3')).toMatch(/Two rescued, two to go/);
     expect(text('soul-5')).toMatch(/Three rescued, one to go/);
@@ -401,7 +401,7 @@ describe("Lost Souls lesson: Tim's review", () => {
   });
 
   it('end turn 3 without telling the learner what they hold', () => {
-    expect(text('end-turn-3')).toBe('Choose End Turn.');
+    expect(text('end-turn-3')).toBe("That's everything for this turn. Choose End Turn.");
   });
 
   // Tim: "remind them that we can play heroes and evil characters in discard?
@@ -411,7 +411,7 @@ describe("Lost Souls lesson: Tim's review", () => {
     const say = step('discard-phase-3');
     expect(say.phase).toBe('discard');
     expect(text('discard-phase-3')).toBe(
-      'This is your Discard Phase. You may put Heroes and Evil Characters from your hand into your territory. ' +
+      'This is your Discard Phase. You can put Heroes and Evil Characters from your hand into your territory. ' +
       'You can end your turn with at most eight cards in hand. Putting characters in your territory brings that number down.',
     );
     const down = step('characters-down-3');
@@ -587,20 +587,20 @@ describe('Lost Souls lesson: BaboonyTim\'s lines', () => {
   // What the lesson is for (the course roadmap; the plan signed off for the
   // site owner on 2026-11-30).
   it('teach bringing souls out, protected souls, capture and tokens', () => {
-    expect(text('empty')).toMatch(/Their Land of Bondage is empty. A battle now would rescue nobody/);
-    expect(text('empty')).toContain('Under his picture it says: Play a lost soul from opponent’s deck.');
+    expect(text('empty')).toMatch(/Their Land of Bondage is empty. If you attacked now, there would be nobody to rescue/);
+    expect(text('empty')).toContain('His special ability says: Play a lost soul from opponent’s deck.');
     // The search from his menu, and the shuffle it ends with (REG 11.1 p. 76).
     expect(text('samuel-ability')).toBe("His ability happens as he enters battle. Open his card menu and choose Play a Lost Soul from opponent's deck.");
     expect(text('find-soul')).toBe('Alone is protected from a lone Hero, and Samuel is alone. Pick Lost Boy, then choose Play to their Land of Bondage.');
-    expect(text('search-rule')).toContain('Looking through a deck is a search, so their deck was shuffled when the window closed.');
-    expect(text('search-rule')).toMatch(/Now there is a soul, so Samuel can rescue it/);
+    expect(text('search-rule')).toContain("Looking through a deck is called searching, and a deck is shuffled after it's searched. So their deck was just shuffled.");
+    expect(text('search-rule')).toMatch(/Now there's a Lost Soul for Samuel to rescue/);
     // Tim, 2026-11-30.
-    expect(text('numbers-1')).toContain('In a stalemate, no soul is rescued. They played last, so the initiative is yours.');
+    expect(text('numbers-1')).toContain("In a stalemate, nobody is rescued. It's your initiative because they played the last card.");
     expect(text('read-not-by-might')).toMatch(/you choose which Lost Soul to give up/);
-    expect(text('read-not-by-might')).toMatch(/Caleb's strength is 8, so he cannot take Not by Might/);
+    expect(text('read-not-by-might')).toMatch(/Caleb's strength is 8, so he can't take Not by Might/);
     // Hungry: replaced in the draw, its ability after the three (p. 103).
     expect(text('turn-3')).toMatch(/went to your Land of Bondage and was replaced/);
-    expect(text('turn-3')).toMatch(/after the draw. Under its picture it says: If put in play, you may draw 1/);
+    expect(text('turn-3')).toMatch(/after the draw. It says: If put in play, you may draw 1/);
     expect(text('read-alone')).toMatch(/Two Heroes together can rescue it/);
     // Son of God could take Alone, and is kept (the reviewer's ask). Its words
     // are read here, where it is first named: this lesson's printing negates.
@@ -609,15 +609,15 @@ describe('Lost Souls lesson: BaboonyTim\'s lines', () => {
     expect(text('read-capture')).toMatch(/your smallest Hero in play/);
     expect(text('captured')).toMatch(/A captured person in your Land of Bondage counts as a Lost Soul/);
     expect(text('captured')).toMatch(/until the end of this turn, all your Lost Souls are protected/);
-    expect(text('plan-5')).toContain("Son of God would negate Hardened's protection first, but Hardened cannot be negated.");
-    expect(text('read-harvest')).toMatch(/gives them three souls too. But you can win this turn/);
+    expect(text('plan-5')).toContain("Son of God would normally negate Hardened's protection first, but Hardened can't be negated.");
+    expect(text('read-harvest')).toMatch(/gives your opponent three more Lost Souls to rescue too. But you can win this turn/);
     expect(text('soul-5')).toMatch(/keep Hardened, because no Dominant can take it/);
   });
 
   it('say the target at the start, name the last lesson, and end on "Good game"', () => {
     const opening = text('welcome');
-    expect(opening).toContain('the first to rescue four Lost Souls wins');
-    expect(opening).toContain('Last time, Dominants');
+    expect(opening).toContain('the first person to rescue 4 Lost Souls wins');
+    expect(opening).toContain('Last lesson taught about Dominants');
     expect(text('outro')).toMatch(/Good game!$/);
     expect(text('outro')).toMatch(/Protect/);
   });

@@ -266,9 +266,9 @@ const THEIR_DOMINANT_SPOT = { x: 0.6, y: 0.3 };
 const THEIR_ONE_CHANCE = 'Special Initiative: Opponent';
 const ONE_CHANCE = 'Special Initiative: You';
 
-const END_TURN_NOT = ['Nothing else to do this turn. Choose End Turn.', 'End Turn hands the game over to your opponent. Choose it now.'];
-const winNot = (why: string) => ['Not that. Choose Win Battle, beside the battle zone.', `${why}, so the battle is yours. Choose Win Battle.`];
-const THEY_END_TURN = 'Your opponent has nothing more to do, so they end their turn.';
+const END_TURN_NOT = ["There's nothing else to do this turn. Choose End Turn.", "End Turn starts your opponent's turn. Choose it now."];
+const winNot = (why: string) => ['Not that one. Choose Win Battle, next to the battle zone.', `${why}, so you won the battle! Choose Win Battle.`];
+const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
 // Asking for priority is about a Dominant: enhancements in battle go by the
 // initiative (Action Priority, REG 11.1 p. 90), as Ruthless does on turn 4.
 const PRIORITY_NOT = (dominant: string) => [
@@ -290,7 +290,7 @@ export const dominantsLesson: Lesson = {
     { displayName: 'Opponent', deck: OPPONENT_DECK, handSize: 8 },
   ],
 
-  stopped: tim('sad', 'Something went wrong. Restart the lesson and we will try again.'),
+  stopped: tim('sad', "Something went wrong. Restart the lesson and we'll try again."),
 
   // The toolbar's Priority button, taught on turns 2 and 4.
   tableButtons: ['priority'],
@@ -302,8 +302,8 @@ export const dominantsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', "Welcome back! It's me, BaboonyTim."),
-        tim('happy', 'Last time a negate stopped a card before it started. Today: Dominants, the cards no negate can stop.'),
-        tim('happy', 'As before, the first to rescue four Lost Souls wins.'),
+        tim('happy', "Last lesson taught about prevent and interrupt. Today we'll learn about Dominants, the cards that no negate can stop!"),
+        tim('happy', 'Just like before, the first person to rescue 4 Lost Souls wins.'),
       ],
     },
 
@@ -312,27 +312,27 @@ export const dominantsLesson: Lesson = {
       id: 'attack-1',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'Jacob makes the first rescue attempt. Put him into battle, straight from your hand.', atCard(jacob)),
+      bubble: tim('question', "Let's attack! Put Jacob into battle, straight from your hand.", atCard(jacob)),
       allow: { moves: [{ card: jacob, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: jacob, side: LEARNER }],
       notThatOne: [
         'Not quite. Jacob makes the rescue attempt, so put him into battle.',
         'Take Jacob from your hand and put him in the battle zone.',
-        'Try again. Jacob, from your hand into battle.',
+        'Try again. Move Jacob from your hand into battle.',
       ],
     },
     {
       id: 'opp-blocks-1',
       kind: 'opponent',
-      bubble: tim('surprised', "They block with Esau, Jacob's brother, from their hand! He is 12 / 12.", undefined, esau),
+      bubble: tim('surprised', "They block with Esau, Jacob's brother, from their hand! He's 12 / 12.", undefined, esau),
       actions: [{ type: 'block', character: esau }],
     },
     {
       id: 'numbers-1',
       kind: 'say',
       bubbles: [
-        tim('sad', "Esau's 12 beats Jacob's toughness of 10, and Jacob's 10 cannot beat 12.", atTotals, esau),
-        tim('happy', 'You are losing, so the initiative is yours.', atBanner),
+        tim('sad', "Esau's strength 12 beats Jacob's toughness 10, and Jacob's strength 10 can't beat Esau's toughness 12.", atTotals, esau),
+        tim('happy', "You're losing, so it's your initiative. That means you can play an enhancement.", atBanner),
       ],
     },
     {
@@ -344,15 +344,15 @@ export const dominantsLesson: Lesson = {
       notThatOne: [
         "Not quite. Play Jacob's Ladder, into battle with Jacob.",
         "Take Jacob's Ladder from your hand and put it into battle, next to Jacob.",
-        "Try again. Jacob's Ladder, from your hand into battle.",
+        "Try again. Move Jacob's Ladder from your hand into battle.",
       ],
     },
     {
       id: 'numbers-ladder',
       kind: 'say',
       bubbles: [
-        tim('happy', "Jacob is 14 / 14. His 14 beats Esau's toughness of 12, and Esau's 12 cannot beat 14.", atTotals, jacob),
-        tim('happy', 'Esau is losing, so the initiative is theirs.', atBanner, esau),
+        tim('happy', "Jacob is 14 / 14 now. His strength 14 beats Esau's toughness 12, and Esau's strength 12 can't beat Jacob's toughness 14.", atTotals, jacob),
+        tim('happy', "Esau is losing, so it's their initiative.", atBanner, esau),
       ],
     },
     {
@@ -365,35 +365,35 @@ export const dominantsLesson: Lesson = {
       id: 'numbers-anger',
       kind: 'say',
       bubbles: [
-        tim('sad', "Esau's 15 beats Jacob's toughness of 14, and Jacob's 14 cannot beat 15.", atTotals, esau),
-        tim('happy', 'You are losing again, so the initiative is yours.', atBanner),
+        tim('sad', "Esau's strength 15 beats Jacob's toughness 14, and Jacob's strength 14 can't beat Esau's toughness 15.", atTotals, esau),
+        tim('happy', "You're losing again, so it's your initiative.", atBanner),
       ],
     },
     {
       id: 'read-dominant',
       kind: 'say',
       bubbles: [
-        tim('happy', `A Dominant ${LAMB} is not played on a character. You play it from your hand, it does what it says, and it is discarded.`),
-        tim('happy', `Pillar of Fire is a good Dominant ${LAMB}. Under its picture it says: Underdeck an evil card (except a character).`, undefined, myPillar),
+        tim('happy', `A Dominant ${LAMB} isn't played on a character. You play it from your hand, it does what it says, and then it's discarded.`),
+        tim('happy', `Pillar of Fire is a good Dominant ${LAMB}. Its special ability says: Underdeck an evil card (except a character).`, undefined, myPillar),
       ],
     },
     {
       id: 'why-pillar',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Underdeck takes it away, numbers and all. And a Dominant cannot be negated, so nothing can undo it.', atCard(myPillar)),
+        tim('happy', "Underdecking a card takes away its numbers too. And a Dominant can't be negated, so nothing can undo it!", atCard(myPillar)),
       ],
     },
     {
       id: 'play-pillar',
       kind: 'do',
-      bubble: tim('question', 'Play Pillar of Fire: put it in your territory.', atCard(myPillar)),
+      bubble: tim('question', "Let's play Pillar of Fire! Put it in your territory.", atCard(myPillar)),
       allow: { moves: [{ card: myPillar, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: myPillar, zone: 'territory', seat: LEARNER }],
       notThatOne: [
         'Not quite. Play Pillar of Fire by putting it in your territory.',
         'Take Pillar of Fire from your hand and put it in your territory.',
-        'Try again. Pillar of Fire, from your hand into your territory.',
+        'Try again. Move Pillar of Fire from your hand into your territory.',
       ],
     },
     {
@@ -413,32 +413,32 @@ export const dominantsLesson: Lesson = {
         "Try again. Esau's Anger: card menu, then Bottom of Deck.",
       ],
       notThisCard: [
-        { card: esau, line: "Pillar of Fire cannot take a character. Open the card menu of Esau's Anger and choose Bottom of Deck." },
+        { card: esau, line: "Pillar of Fire can't take a character. Open the card menu of Esau's Anger and choose Bottom of Deck." },
       ],
     },
     {
       id: 'discard-pillar',
       kind: 'do',
-      bubble: tim('question', 'Dominants are discarded once they are played. Put Pillar of Fire in your discard pile.', atCard(myPillar)),
+      bubble: tim('question', "Dominants are discarded once they're played. Put Pillar of Fire in your discard pile.", atCard(myPillar)),
       allow: { moves: [{ card: myPillar, from: myTerritory, to: myDiscard }] },
       expect: [{ type: 'cardInZone', card: myPillar, zone: 'discard', seat: LEARNER }],
       notThatOne: [
-        'Not quite. Pillar of Fire has done its work, so put it in your discard pile.',
+        'Not quite. Pillar of Fire has been played, so put it in your discard pile.',
         'Take Pillar of Fire from your territory and put it in your discard pile.',
-        'Try again. Pillar of Fire, from your territory to your discard pile.',
+        'Try again. Move Pillar of Fire from your territory to your discard pile.',
       ],
     },
     {
       id: 'numbers-pillar',
       kind: 'say',
       bubbles: [
-        tim('happy', "Esau is back to 12 / 12. Jacob's 14 beats 12, and Esau's 12 cannot beat 14.", atTotals, esau),
+        tim('happy', "Esau is back to 12 / 12. Jacob's strength 14 beats toughness 12, and Esau's strength 12 can't beat toughness 14.", atTotals, esau),
       ],
     },
     {
       id: 'win-1',
       kind: 'do',
-      bubble: tim('question', 'They have the initiative, but nothing to play. Choose Win Battle.', atControl('win-battle'), esau),
+      bubble: tim('question', "It's their initiative, but they don't have anything to play. They lose the battle, so choose Win Battle!", atControl('win-battle'), esau),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: winNot('Jacob beats Esau'),
@@ -458,7 +458,7 @@ export const dominantsLesson: Lesson = {
       id: 'hold-son-of-god',
       kind: 'say',
       bubbles: [
-        tim('happy', 'You hold another good Dominant, Son of God. Under its picture it says: Rescue a Lost Soul.', atCard(sonOfGod)),
+        tim('happy', 'You have another good Dominant, Son of God. Its special ability says: Rescue a Lost Soul.', atCard(sonOfGod)),
         tim('happy', 'You could play it now. But it cannot be negated and works at any time, so many keep it for the winning soul,', atCard(sonOfGod)),
         tim('happy', 'or if they need to get down to the 8 card hand size limit.', atCard(sonOfGod)),
       ],
@@ -466,7 +466,7 @@ export const dominantsLesson: Lesson = {
     {
       id: 'end-turn-1',
       kind: 'do',
-      bubble: tim('question', 'Hold it, then. That is all for this turn: choose End Turn.', atControl('end-turn')),
+      bubble: tim('question', "Let's hold on to it for now. That's everything for this turn, so choose End Turn.", atControl('end-turn')),
       allow: { controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
       notThatOne: END_TURN_NOT,
@@ -477,7 +477,7 @@ export const dominantsLesson: Lesson = {
       id: 'opp-prepares-2',
       kind: 'opponent',
       phase: 'preparation',
-      bubble: tim('happy', 'Your opponent draws three cards and puts Laban in their territory. He is 6 / 12.', undefined, laban),
+      bubble: tim('happy', "Your opponent draws three cards and puts Laban in their territory. He's 6 / 12.", undefined, laban),
       actions: [{ type: 'playToTerritory', card: laban }],
       waitForNext: 'after',
     },
@@ -485,14 +485,14 @@ export const dominantsLesson: Lesson = {
       id: 'opp-attacks-2',
       kind: 'opponent',
       phase: 'battle',
-      bubble: tim('surprised', 'Joshua attacks from their hand. He is 8 / 8.', undefined, joshua),
+      bubble: tim('surprised', "Joshua attacks from their hand, and he's 8 / 8. Watch out!", undefined, joshua),
       actions: [{ type: 'attack', hero: joshua }],
     },
     {
       id: 'no-block-2',
       kind: 'say',
       bubbles: [
-        tim('sad', "Your only Evil Character in hand is Pharaoh's Butler, 1 / 2. He cannot stop Joshua.", atCard(butler)),
+        tim('sad', "The only Evil Character in your hand is Pharaoh's Butler, and he's only 1 / 2. He can't stop Joshua.", atCard(butler)),
         // The site owner's line, 2026-11-28.
         tim('happy', "But you have an evil Dominant that could stop him cold. Dominants can be played on your opponent's turn too.", atCard(myMartyr)),
       ],
@@ -501,7 +501,7 @@ export const dominantsLesson: Lesson = {
       id: 'read-martyr',
       kind: 'say',
       bubbles: [
-        tim('happy', `Christian Martyr is an evil Dominant ${REAPER}. Under its picture it says: Discard a Hero.`, undefined, myMartyr),
+        tim('happy', `Christian Martyr is an evil Dominant ${REAPER}. Its special ability says: Discard a Hero.`, undefined, myMartyr),
         tim('happy', 'Good or evil, either player can play any Dominant.', atCard(myMartyr)),
       ],
     },
@@ -512,7 +512,7 @@ export const dominantsLesson: Lesson = {
       id: 'priority-2',
       kind: 'say',
       bubbles: [
-        tim('happy', 'It is their turn, so they get the first chance to play a Dominant. This is called Action Priority.', atZone('hand', OPPONENT)),
+        tim('happy', "It's their turn, so they get the first chance to play a Dominant. This is called Action Priority.", atZone('hand', OPPONENT)),
       ],
     },
     {
@@ -522,7 +522,7 @@ export const dominantsLesson: Lesson = {
       id: 'ask-priority-2',
       kind: 'do',
       bubble: {
-        ...tim('question', 'To play a Dominant on their turn, ask for priority first. Choose Priority.', atControl('priority'), myMartyr),
+        ...tim('question', 'To play a Dominant on their turn, you need to ask for priority first. Choose Priority.', atControl('priority'), myMartyr),
         hint: 'game-actions',
       },
       allow: { controls: ['priority'] },
@@ -534,19 +534,19 @@ export const dominantsLesson: Lesson = {
       // pass, which on the table is granting the ask.
       id: 'opp-passes-2',
       kind: 'opponent',
-      bubble: tim('happy', 'They pass, and grant you priority. Now you may play yours.', undefined, myMartyr),
+      bubble: tim('happy', 'They pass and grant you priority. Now you can play your Dominant!', undefined, myMartyr),
       actions: [{ type: 'grantPriority' }],
     },
     {
       id: 'play-martyr',
       kind: 'do',
-      bubble: tim('question', 'Play Christian Martyr: put it in your territory.', atCard(myMartyr)),
+      bubble: tim('question', "Let's play Christian Martyr! Put it in your territory.", atCard(myMartyr)),
       allow: { moves: [{ card: myMartyr, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: myMartyr, zone: 'territory', seat: LEARNER }],
       notThatOne: [
         'Not quite. Play Christian Martyr by putting it in your territory.',
         'Take Christian Martyr from your hand and put it in your territory.',
-        'Try again. Christian Martyr, from your hand into your territory.',
+        'Try again. Move Christian Martyr from your hand into your territory.',
       ],
     },
     {
@@ -556,8 +556,8 @@ export const dominantsLesson: Lesson = {
       kind: 'say',
       banner: THEIR_ONE_CHANCE,
       bubbles: [
-        tim('happy', 'You aim it at Joshua. That would leave them nobody in battle, so they have Special Initiative.', atBanner, joshua),
-        tim('happy', "But it can't save Joshua. Special Initiative allows only an enhancement, and nothing can interrupt or negate a Dominant.", atBanner, joshua),
+        tim('happy', 'You choose Joshua. That would leave them with nobody in battle, so they get Special Initiative.', atBanner, joshua),
+        tim('happy', "But it can't save Joshua. Special Initiative only allows enhancements, and nothing can interrupt or negate a Dominant.", atBanner, joshua),
       ],
     },
     {
@@ -577,19 +577,19 @@ export const dominantsLesson: Lesson = {
       notThatOne: [
         "Not quite. Put Joshua in your opponent's discard pile.",
         "A discarded card goes to its owner's pile. Put Joshua in your opponent's.",
-        "Try again. Joshua, from the battle to your opponent's discard pile.",
+        "Try again. Move Joshua from the battle to your opponent's discard pile.",
       ],
     },
     {
       id: 'discard-martyr',
       kind: 'do',
-      bubble: tim('question', 'Christian Martyr has done its work. Put it in your discard pile, as every Dominant goes.', atCard(myMartyr)),
+      bubble: tim('question', 'Christian Martyr has been played. Put it in your discard pile, just like every other Dominant.', atCard(myMartyr)),
       allow: { moves: [{ card: myMartyr, from: myTerritory, to: myDiscard }] },
       expect: [{ type: 'cardInZone', card: myMartyr, zone: 'discard', seat: LEARNER }],
       notThatOne: [
-        'Not quite. Christian Martyr has done its work, so put it in your discard pile.',
+        'Not quite. Christian Martyr has been played, so put it in your discard pile.',
         'Take Christian Martyr from your territory and put it in your discard pile.',
-        'Try again. Christian Martyr, from your territory to your discard pile.',
+        'Try again. Move Christian Martyr from your territory to your discard pile.',
       ],
     },
     {
@@ -633,21 +633,21 @@ export const dominantsLesson: Lesson = {
       notThatOne: [
         'Not quite. Jacob makes the rescue attempt, so put him into battle.',
         'Jacob is in your territory. Take him from there and put him into battle.',
-        'Try again. Jacob, from your territory into battle.',
+        'Try again. Move Jacob from your territory into battle.',
       ],
     },
     {
       id: 'opp-blocks-3',
       kind: 'opponent',
-      bubble: tim('surprised', 'They block with Laban, from their territory. He is 6 / 12.', undefined, laban),
+      bubble: tim('surprised', "They block with Laban, from their territory. He's 6 / 12.", undefined, laban),
       actions: [{ type: 'block', character: laban }],
     },
     {
       id: 'stalemate-3',
       kind: 'say',
       bubbles: [
-        tim('sad', "Jacob's 10 cannot beat Laban's 12, and Laban's 6 cannot beat 10. It is a stalemate: nobody is rescued.", atTotals, laban),
-        tim('happy', 'They played last, so the initiative is yours, though a Dominant needs none.', atBanner),
+        tim('sad', "Jacob's strength 10 can't beat Laban's toughness 12, and Laban's strength 6 can't beat toughness 10. It's a stalemate!", atTotals, laban),
+        tim('happy', "It's your initiative because they played the last card. But you don't need initiative to play a Dominant!", atBanner),
       ],
     },
     {
@@ -660,13 +660,13 @@ export const dominantsLesson: Lesson = {
     {
       id: 'play-angel',
       kind: 'do',
-      bubble: tim('question', 'Play Angel of the Lord: put it in your territory.', atCard(angel)),
+      bubble: tim('question', "Let's play Angel of the Lord! Put it in your territory.", atCard(angel)),
       allow: { moves: [{ card: angel, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: angel, zone: 'territory', seat: LEARNER }],
       notThatOne: [
         'Not quite. Play Angel of the Lord by putting it in your territory.',
         'Take Angel of the Lord from your hand and put it in your territory.',
-        'Try again. Angel of the Lord, from your hand into your territory.',
+        'Try again. Move Angel of the Lord from your hand into your territory.',
       ],
     },
     {
@@ -674,7 +674,7 @@ export const dominantsLesson: Lesson = {
       kind: 'say',
       banner: THEIR_ONE_CHANCE,
       bubbles: [
-        tim('happy', 'You aim it at Laban. They have Special Initiative again, and again it cannot answer a Dominant.', atBanner, laban),
+        tim('happy', "You choose Laban. They get Special Initiative again, but it still can't stop a Dominant.", atBanner, laban),
       ],
     },
     {
@@ -692,14 +692,14 @@ export const dominantsLesson: Lesson = {
       notThatOne: [
         "Not quite. Put Laban in your opponent's discard pile.",
         "A discarded card goes to its owner's pile. Put Laban in your opponent's.",
-        "Try again. Laban, from the battle to your opponent's discard pile.",
+        "Try again. Move Laban from the battle to your opponent's discard pile.",
       ],
     },
     {
       id: 'angel-discarded',
       kind: 'opponent',
       abilityEffect: true,
-      bubble: tim('happy', 'Angel of the Lord has done its work, so it goes to your discard pile.', undefined, angel),
+      bubble: tim('happy', 'Angel of the Lord has been played, so it goes to your discard pile.', undefined, angel),
       actions: [{ type: 'moveCard', card: angel, to: myDiscard }],
     },
     {
@@ -713,7 +713,7 @@ export const dominantsLesson: Lesson = {
     {
       id: 'grant-priority-3',
       kind: 'do',
-      bubble: tim('question', 'You are keeping your Dominants for later, so choose Grant.', atControl('grant-priority')),
+      bubble: tim('question', "You're keeping your Dominants for later, so choose Grant.", atControl('grant-priority')),
       allow: { controls: ['grant-priority'] },
       expect: [{ type: 'request', zone: 'action-priority', from: OPPONENT, state: 'approved' }],
       // A Deny is refused and lands here. The learner holds Son of God and
@@ -729,7 +729,7 @@ export const dominantsLesson: Lesson = {
       // closes its ask (the line, which shows the card, waits for the play).
       id: 'opp-plays-martyr',
       kind: 'opponent',
-      bubble: tim('surprised', 'Then they play Christian Martyr, on your turn! Under its picture it says: Discard a Hero.', undefined, theirMartyr),
+      bubble: tim('surprised', 'Then they play Christian Martyr, on your turn! Its special ability says: Discard a Hero.', undefined, theirMartyr),
       actions: [{ type: 'playToTerritory', card: theirMartyr, at: THEIR_DOMINANT_SPOT }, { type: 'closePriority' }],
       waitForNext: 'after',
     },
@@ -738,8 +738,8 @@ export const dominantsLesson: Lesson = {
       kind: 'say',
       banner: ONE_CHANCE,
       bubbles: [
-        tim('sad', 'They aim it at Jacob. That would leave you nobody in battle, so you have Special Initiative.', atBanner, jacob),
-        tim('sad', "But it can't save Jacob. Special Initiative allows only an enhancement, and nothing can interrupt or negate a Dominant.", atBanner, jacob),
+        tim('sad', 'They choose Jacob. That would leave you with nobody in battle, so you get Special Initiative.', atBanner, jacob),
+        tim('sad', "But it can't save Jacob. Special Initiative only allows enhancements, and nothing can interrupt or negate a Dominant.", atBanner, jacob),
       ],
     },
     {
@@ -758,25 +758,25 @@ export const dominantsLesson: Lesson = {
       id: 'they-held',
       kind: 'say',
       bubbles: [
-        tim('happy', 'They kept Christian Martyr until their blocker was gone. A Dominant held for the right moment is hard to beat.', undefined, theirMartyr),
-        tim('sad', 'Jacob is gone, and so is your battle: only one is allowed a turn.', undefined, jacob),
+        tim('happy', 'Notice how they held Christian Martyr until their blocker was gone. Playing a Dominant at the right time is really powerful!', undefined, theirMartyr),
+        tim('sad', "Jacob is gone, and you can't attack again. Usually only one battle is allowed each turn.", undefined, jacob),
       ],
     },
     {
       id: 'end-battle-3',
       kind: 'do',
-      bubble: tim('question', 'Nobody is left in the battle, so it ends with no winner. Choose End Battle.', atControl('end-battle')),
+      bubble: tim('question', "There's nobody left in the battle, so it ends without a winner. Choose End Battle.", atControl('end-battle')),
       allow: { controls: ['end-battle'] },
       expect: [{ type: 'battle', state: 'none' }],
       notThatOne: [
-        'Not that. Choose End Battle, beside the battle zone.',
+        'Not that one. Choose End Battle, next to the battle zone.',
         'Nobody is left to win this battle. Choose End Battle.',
       ],
     },
     {
       id: 'end-turn-3',
       kind: 'do',
-      bubble: tim('question', 'Choose End Turn.', atControl('end-turn')),
+      bubble: tim('question', "That's everything for this turn. Choose End Turn.", atControl('end-turn')),
       allow: { controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
       notThatOne: END_TURN_NOT,
@@ -787,26 +787,26 @@ export const dominantsLesson: Lesson = {
       id: 'opp-attacks-4',
       kind: 'opponent',
       phase: 'battle',
-      bubble: tim('happy', 'Your opponent draws three cards, and Caleb attacks from their hand. He is 8 / 8.', undefined, caleb),
+      bubble: tim('happy', "Your opponent draws three cards, and Caleb attacks from their hand. He's 8 / 8.", undefined, caleb),
       actions: [{ type: 'attack', hero: caleb }],
     },
     {
       id: 'read-block-4',
       kind: 'say',
       bubbles: [
-        tim('happy', "Tall Egyptian is 9 / 9. His 9 beats Caleb's toughness of 8, and Caleb's 8 cannot beat 9.", atCard(tallEgyptian)),
+        tim('happy', "Tall Egyptian is 9 / 9. His strength 9 beats Caleb's toughness 8, and Caleb's strength 8 can't beat toughness 9.", atCard(tallEgyptian)),
       ],
     },
     {
       id: 'block-4',
       kind: 'do',
-      bubble: tim('question', 'Block with Tall Egyptian, straight from your hand.', atCard(tallEgyptian)),
+      bubble: tim('question', "Let's block with Tall Egyptian! Put him into battle, straight from your hand.", atCard(tallEgyptian)),
       allow: { moves: [{ card: tallEgyptian, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: tallEgyptian, side: LEARNER }],
       notThatOne: [
         'Not quite. The blocker is Tall Egyptian, so put that card into battle.',
         'Take Tall Egyptian from your hand and put him in the battle zone.',
-        'Try again. Tall Egyptian, from your hand into battle.',
+        'Try again. Move Tall Egyptian from your hand into battle.',
       ],
     },
     {
@@ -819,8 +819,8 @@ export const dominantsLesson: Lesson = {
       id: 'numbers-4',
       kind: 'say',
       bubbles: [
-        tim('sad', "Caleb's 11 beats Tall Egyptian's toughness of 9, and Tall Egyptian's 9 cannot beat 11.", atTotals, caleb),
-        tim('happy', 'You are losing, so the initiative is yours.', atBanner),
+        tim('sad', "Caleb's strength 11 beats Tall Egyptian's toughness 9, and Tall Egyptian's strength 9 can't beat Caleb's toughness 11.", atTotals, caleb),
+        tim('happy', "You're losing, so it's your initiative. That means you can play an enhancement.", atBanner),
       ],
     },
     {
@@ -832,15 +832,15 @@ export const dominantsLesson: Lesson = {
       notThatOne: [
         'Not quite. Play Ruthless, into battle with Tall Egyptian.',
         'Take Ruthless from your hand and put it into battle, next to Tall Egyptian.',
-        'Try again. Ruthless, from your hand into battle.',
+        'Try again. Move Ruthless from your hand into battle.',
       ],
     },
     {
       id: 'numbers-ruthless',
       kind: 'say',
       bubbles: [
-        tim('happy', "Tall Egyptian is 12 / 12. His 12 beats Caleb's toughness of 11, and Caleb's 11 cannot beat 12.", atTotals, tallEgyptian),
-        tim('happy', 'Caleb is losing, so the initiative is theirs.', atBanner, caleb),
+        tim('happy', "Tall Egyptian is 12 / 12 now. His strength 12 beats Caleb's toughness 11, and Caleb's strength 11 can't beat toughness 12.", atTotals, tallEgyptian),
+        tim('happy', "Caleb is losing, so it's their initiative.", atBanner, caleb),
       ],
     },
     {
@@ -856,7 +856,7 @@ export const dominantsLesson: Lesson = {
       // the deck by then, where the preview never looks.
       id: 'pillar-underdecks',
       kind: 'opponent',
-      bubble: tim('sad', 'They put Ruthless on the bottom of your deck, numbers and all. Then Pillar of Fire is discarded.', undefined, theirPillar),
+      bubble: tim('sad', 'They put Ruthless on the bottom of your deck, so you lose its numbers too. Then Pillar of Fire is discarded.', undefined, theirPillar),
       actions: [
         { type: 'underdeck', card: ruthless },
         { type: 'discard', card: theirPillar },
@@ -866,8 +866,8 @@ export const dominantsLesson: Lesson = {
       id: 'numbers-4b',
       kind: 'say',
       bubbles: [
-        tim('sad', "Tall Egyptian is back to 9 / 9, and Caleb's 11 beats him.", atTotals, tallEgyptian),
-        tim('sad', 'The initiative is yours, but you hold no enhancement that helps. You cannot win this battle now.', atBanner),
+        tim('sad', "Tall Egyptian is back to 9 / 9, and Caleb's strength 11 beats his toughness 9.", atTotals, tallEgyptian),
+        tim('sad', "It's your initiative, but you don't have any enhancements that can help. You can't win this battle now.", atBanner),
       ],
     },
     {
@@ -877,7 +877,7 @@ export const dominantsLesson: Lesson = {
       id: 'read-burial',
       kind: 'say',
       bubbles: [
-        tim('happy', `But Burial is an evil Dominant ${REAPER}. Under its picture it says: Underdeck any number of Lost Souls.`, undefined, burial),
+        tim('happy', `But Burial is an evil Dominant ${REAPER}. Its special ability says: Underdeck any number of Lost Souls.`, undefined, burial),
         tim('happy', 'If you are able to put your own Lost Souls under your deck, Caleb will have no soul to rescue if he wins.', atZone('land-of-bondage', LEARNER), burial),
       ],
     },
@@ -885,7 +885,7 @@ export const dominantsLesson: Lesson = {
       id: 'priority-4',
       kind: 'say',
       bubbles: [
-        tim('happy', 'It is their turn, so they get the first chance to play a Dominant, even though the initiative is yours.', atZone('hand', OPPONENT)),
+        tim('happy', "It's their turn, so they get the first chance to play a Dominant, even though it's your initiative.", atZone('hand', OPPONENT)),
       ],
     },
     {
@@ -902,19 +902,19 @@ export const dominantsLesson: Lesson = {
     {
       id: 'opp-passes-4',
       kind: 'opponent',
-      bubble: tim('happy', 'They have no Dominant left, so they grant you priority. Now you may play yours.', undefined, burial),
+      bubble: tim('happy', "They don't have any Dominants left, so they grant you priority. Now you can play yours!", undefined, burial),
       actions: [{ type: 'grantPriority' }],
     },
     {
       id: 'play-burial',
       kind: 'do',
-      bubble: tim('question', 'Play Burial: put it in your territory.', atCard(burial)),
+      bubble: tim('question', "Let's play Burial! Put it in your territory.", atCard(burial)),
       allow: { moves: [{ card: burial, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: burial, zone: 'territory', seat: LEARNER }],
       notThatOne: [
         'Not quite. Play Burial by putting it in your territory.',
         'Take Burial from your hand and put it in your territory.',
-        'Try again. Burial, from your hand into your territory.',
+        'Try again. Move Burial from your hand into your territory.',
       ],
     },
     {
@@ -951,7 +951,7 @@ export const dominantsLesson: Lesson = {
       id: 'burial-discarded',
       kind: 'opponent',
       abilityEffect: true,
-      bubble: tim('happy', 'Your Land of Bondage is empty. Burial has done its work, so it goes to your discard pile.', undefined, burial),
+      bubble: tim('happy', 'Your Land of Bondage is empty. Burial has been played, so it goes to your discard pile.', undefined, burial),
       actions: [{ type: 'moveCard', card: burial, to: myDiscard }],
     },
     {
@@ -963,23 +963,23 @@ export const dominantsLesson: Lesson = {
       notThatOne: [
         'Not quite. Take Tall Egyptian out of the battle and put him in your discard pile.',
         "A defeated character goes to its owner's discard pile. Put Tall Egyptian in yours.",
-        'Try again. Tall Egyptian, from the battle to your discard pile.',
+        'Try again. Move Tall Egyptian from the battle to your discard pile.',
       ],
     },
     {
       // With no soul at stake, Battle Lost ends the battle (resolve_battle).
       id: 'concede-4',
       kind: 'do',
-      bubble: tim('question', 'Caleb won. Choose Battle Lost.', atControl('battle-lost'), caleb),
+      bubble: tim('question', 'Caleb won this one. Choose Battle Lost.', atControl('battle-lost'), caleb),
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'none' }],
-      notThatOne: ['Not that. Choose Battle Lost, beside the battle zone.', 'Caleb won this battle. Choose Battle Lost.'],
+      notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Caleb won this battle. Choose Battle Lost.'],
     },
     {
       id: 'no-rescue-4',
       kind: 'opponent',
       abilityEffect: true,
-      bubble: tim('happy', 'Caleb won the battle, but your Land of Bondage is empty, so he rescues nobody.', atZone('land-of-bondage', LEARNER), caleb),
+      bubble: tim('happy', "Caleb won the battle, but your Land of Bondage is empty. There's nobody for him to rescue!", atZone('land-of-bondage', LEARNER), caleb),
       actions: [],
     },
     {
@@ -1003,7 +1003,7 @@ export const dominantsLesson: Lesson = {
       id: 'plan-5',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Holding Son of God pays off: with New Jerusalem after it, it rescues two souls.', undefined, sonOfGod),
+        tim('happy', 'Holding Son of God pays off! If you play New Jerusalem right after it, you rescue two Lost Souls instead of one.', undefined, sonOfGod),
         tim('happy', 'You need three more to win this game. Son of God and New Jerusalem make up two. So we will now just need to win another battle.', undefined, sonOfGod),
       ],
     },
@@ -1011,7 +1011,7 @@ export const dominantsLesson: Lesson = {
       id: 'read-abraham',
       kind: 'say',
       bubbles: [
-        tim('happy', 'The battle comes first. Abraham is 8 / 8, and he makes the rescue attempt.', atCard(abraham)),
+        tim('happy', "Let's start with the battle. Abraham is 8 / 8, so let's attack with him!", atCard(abraham)),
       ],
     },
     {
@@ -1024,19 +1024,19 @@ export const dominantsLesson: Lesson = {
       notThatOne: [
         'Not quite. Abraham makes the rescue attempt, so put him into battle.',
         'Take Abraham from your hand and put him in the battle zone.',
-        'Try again. Abraham, from your hand into battle.',
+        'Try again. Move Abraham from your hand into battle.',
       ],
     },
     {
       id: 'opp-no-block-5',
       kind: 'opponent',
-      bubble: tim('happy', 'Their Evil Characters in hand are too small to stop Abraham, so they do not block.', undefined, abraham),
+      bubble: tim('happy', "The Evil Characters in their hand are too small to stop Abraham, so they don't block.", undefined, abraham),
       actions: [],
     },
     {
       id: 'win-5',
       kind: 'do',
-      bubble: tim('question', 'Nobody blocks Abraham. Choose Win Battle.', atControl('win-battle'), abraham),
+      bubble: tim('question', 'Nobody blocks Abraham, so you win the battle! Choose Win Battle.', atControl('win-battle'), abraham),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: winNot('Nobody blocks Abraham'),
@@ -1054,19 +1054,19 @@ export const dominantsLesson: Lesson = {
       kind: 'say',
       phase: 'discard',
       bubbles: [
-        tim('happy', 'Your battle is over, and this is your Discard Phase. A Dominant works in any phase, even this one.', atCard(sonOfGod)),
+        tim('happy', "The battle is over, and now it's your Discard Phase. A Dominant can be played in any phase, even this one!", atCard(sonOfGod)),
       ],
     },
     {
       id: 'play-son-of-god',
       kind: 'do',
-      bubble: tim('question', 'Play Son of God: put it in your territory.', atCard(sonOfGod)),
+      bubble: tim('question', "Let's play Son of God! Put it in your territory.", atCard(sonOfGod)),
       allow: { moves: [{ card: sonOfGod, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: sonOfGod, zone: 'territory', seat: LEARNER }],
       notThatOne: [
         'Not quite. Play Son of God by putting it in your territory.',
         'Take Son of God from your hand and put it in your territory.',
-        'Try again. Son of God, from your hand into your territory.',
+        'Try again. Move Son of God from your hand into your territory.',
       ],
     },
     {
@@ -1093,19 +1093,19 @@ export const dominantsLesson: Lesson = {
       id: 'son-of-god-discarded',
       kind: 'opponent',
       abilityEffect: true,
-      bubble: tim('happy', 'Three rescued! Son of God has done its work, so it goes to your discard pile.', undefined, sonOfGod),
+      bubble: tim('happy', 'Three rescued! Son of God has been played, so it goes to your discard pile.', undefined, sonOfGod),
       actions: [{ type: 'moveCard', card: sonOfGod, to: myDiscard }],
     },
     {
       id: 'play-new-jerusalem',
       kind: 'do',
-      bubble: tim('question', 'Now play New Jerusalem: put it in your territory.', atCard(newJerusalem)),
+      bubble: tim('question', "Now let's play New Jerusalem! Put it in your territory.", atCard(newJerusalem)),
       allow: { moves: [{ card: newJerusalem, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: newJerusalem, zone: 'territory', seat: LEARNER }],
       notThatOne: [
         'Not quite. Play New Jerusalem by putting it in your territory.',
         'Take New Jerusalem from your hand and put it in your territory.',
-        'Try again. New Jerusalem, from your hand into your territory.',
+        'Try again. Move New Jerusalem from your hand into your territory.',
       ],
     },
     {
@@ -1113,7 +1113,7 @@ export const dominantsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'New Jerusalem copies Son of God, on top of your discard pile: Rescue a Lost Soul.', atZone('discard', LEARNER), sonOfGod),
-        tim('happy', 'Order matters: a copy needs a good Dominant played before it in the same phase.', undefined, newJerusalem),
+        tim('happy', 'The order matters! New Jerusalem needs a good Dominant to be played before it in the same phase.', undefined, newJerusalem),
       ],
     },
     {
@@ -1145,7 +1145,7 @@ export const dominantsLesson: Lesson = {
       id: 'outro',
       kind: 'say',
       bubbles: [
-        tim('happy', 'That is the game! Once a Dominant is played, no prevent, interrupt or negate can stop it.', atZone('land-of-redemption', LEARNER)),
+        tim('happy', "That's the game! Once a Dominant is played, no prevent, interrupt or negate can stop it.", atZone('land-of-redemption', LEARNER)),
         tim('happy', 'Next lesson is all about Lost Souls. Good game!'),
       ],
     },

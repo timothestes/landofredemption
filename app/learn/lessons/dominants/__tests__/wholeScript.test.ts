@@ -316,7 +316,7 @@ describe('dominants lesson: the whole script', () => {
     expect(out.gate.menus).toEqual([{ cardId: anger.id, items: ['bottom-of-deck'] }]);
     expect(out.tutor!.hint).toBe('card-menu');
     const tried = runLesson(lesson, noteMiss(out.progress, at(model, theirs('Esau')).id), model.snapshot());
-    expect(tried.tutor!.text).toMatch(/^Pillar of Fire cannot take a character/);
+    expect(tried.tutor!.text).toMatch(/^Pillar of Fire can't take a character/);
   });
 
   it('still finishes when the learner draws a stray card before every step', async () => {

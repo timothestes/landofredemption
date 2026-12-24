@@ -320,9 +320,9 @@ describe('first-battle lesson: Tim\'s lines', () => {
     expect(closeUps).toEqual([
       ['whole', "Let's take a closer look at a card. This is Tola.", tola],
       ['icon', `The cross ${LINE_ICONS.hero.char} means he's a Hero.`, tola],
-      ['numbers', '6 is his strength, how hard he hits. 4 is his toughness, how much he can take.', tola],
-      ['brigade', 'The colour of this box is his brigade. Tola is gold.', tola],
-      ['ability', 'This is his special ability. His lets you draw 2 cards.', tola],
+      ['numbers', '6 is his strength, which is how hard he hits. 4 is his toughness, which is how much he can take.', tola],
+      ['brigade', "The color of this box is his brigade. Tola's brigade is gold.", tola],
+      ['ability', "This is his special ability. Tola's lets you draw 2 cards.", tola],
       ['verse', 'And this is the Bible verse he comes from.', tola],
     ]);
     expect(lesson.steps.indexOf(step)).toBeLessThan(lesson.steps.findIndex((s) => s.kind === 'do'));

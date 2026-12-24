@@ -907,7 +907,7 @@ describe('Protect lesson: a catch or a trap made again', () => {
       expect(heard(springs[1])).toEqual(heard(springs[0]));
       expect(shown(springs[0])).toEqual(key === 'catch' ? CATCH : trapSteps('joab'));
       if (key === 'trap') {
-        expect(heard(springs[0])).toContain("Let's take that back. Your Hero comes back: choose again.");
+        expect(heard(springs[0])).toContain("Let's take that back. Your Hero returns to the battle, and you can choose again.");
         expect(checks.byAbility).toEqual(['Joab', 'Joab']);
       }
 

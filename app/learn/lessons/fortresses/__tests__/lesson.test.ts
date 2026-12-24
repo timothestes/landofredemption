@@ -932,14 +932,14 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t1-hands')).toBe("Before you play anything, count the hands: they hold seven cards, and you hold five at most. That's called hand advantage, and right now it's theirs. Now read Help for David: If your opponent has hand advantage, draw 1. They do, so you'll draw.");
     expect(text('t2-ark')).toBe("Your Ark is still face up, and it prevents every character's ability in battle. Yours too.");
     expect(text('t2-fortress')).toBe(`They just played an evil Fortress ${LINE_ICONS.evilFortress.char}. Let's take a look at it! They played it after the battle. A Fortress can go down in Preparation or in Discard.`);
-    expect(text('t3-storehouse')).toBe("Storehouse's turn: at the start of your Upkeep, you search your Reserve for a good card. Look at their Outpost first. It can bring a Philistine out of their Reserve in the middle of a battle. You can't see their Reserve. So take something that can remove a character.");
+    expect(text('t3-storehouse')).toBe("Storehouse triggers at the start of your Upkeep. It lets you search your Reserve for a good card! But first, let's look at their Outpost. It can bring a Philistine out of their Reserve in the middle of a battle. You can't see their Reserve. So take something that can remove a character.");
     // Tim's words (12/09), in place of a line about the hands catching up.
     expect(text('t3-upkeep-triggers')).toBe('Upkeep triggers can be very powerful, but also easy to forget. It takes some time to remember them consistently!');
-    expect(text('t3-fleece')).toBe('Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down under your Ark.');
-    expect(text('t3-why')).toBe("Philistine Governors, a 2 / 4, can't stop your Hero. Why would they block with that?");
-    expect(text('t3-initiative')).toBe("You're winning, so they have initiative. That's what their Outpost was waiting for.");
+    expect(text('t3-fleece')).toBe('Wool Fleece is another Artifact, but only one can be face up at a time. Put it in your territory, face down under your Ark.');
+    expect(text('t3-why')).toBe("Philistine Governors are only 2 / 4, so they can't stop your Hero. Why would they block with that?");
+    expect(text('t3-initiative')).toBe("You're winning, so it's their initiative. That's exactly what their Outpost was waiting for!");
     expect(text('t3-outpost')).toBe('They discarded the Outpost, and Goliath came out of their Reserve.');
-    expect(text('t3-staff-bounce')).toBe('Putting the Staff in your Reserve is its cost. Now Goliath goes back to their hand.');
+    expect(text('t3-staff-bounce')).toBe('Putting the Staff in your Reserve is the cost of using it. Now Goliath goes back to their hand!');
     expect(text('t3-staff-cost')).toBe("Goliath's back in their hand. But your Staff is back in your Reserve, and Storehouse can find it again next turn.");
     // The Stones are a weapon: a warrior keeps them, Hushai doesn't (Tim, 12/09).
     expect(text('t3-stones-kept-joab')).toBe(`Goliath's gone for good. Joab's a warrior ${WARRIOR}, so he took Five Smooth Stones home with him.`);
@@ -947,25 +947,25 @@ describe("Fortresses lesson: BaboonyTim's lines", () => {
     expect(text('t3-stones-lost')).toBe(`Goliath's gone for good. So are your Stones: Hushai isn't a warrior ${WARRIOR}, so he can't keep a weapon ${WEAPON}.`);
     expect(text('t5-stones-again')).toBe("Your Hero carried Five Smooth Stones into battle, so its ability happens again. But nobody's blocked yet, so there's no evil card in battle to discard.");
     expect(text('t4-stays')).toBe("Moses can't beat Prison Keepers, and your opponent can see them waiting in your territory. So they don't attack this turn.");
-    expect(text('t4-altar')).toBe("That's an Artifact of theirs: Altar of Dagon. Turned face up, it takes a black card from their Reserve.");
+    expect(text('t4-altar')).toBe("That's their Artifact, Altar of Dagon. When it's turned face up, it takes a black card from their Reserve.");
     // Turn 4's Moses comes only after turn 2's, so its could-have-blocked line says it as a second time.
     expect(text('t2-archelaus-keepers')).toBe("Prison Keepers' toughness 12 could have blocked Moses' strength 10.");
     expect(text('t2-none-keepers')).toBe(text('t2-archelaus-keepers'));
     expect(text('t4-archelaus-keepers')).toBe("Prison Keepers could've blocked Moses this time too: his strength 10 can't beat toughness 12.");
     expect(text('t4-none-keepers')).toBe(text('t4-archelaus-keepers'));
-    expect(text('t4-shown')).toBe('They have to show you what they take. Read him: he negates enhancements.');
-    expect(text('t5-start')).toContain("New Jerusalem copies the last good Dominant you played this phase. Right after Son of God, that's a second soul.");
-    expect(text('t5-search-after-staff')).toBe("Goliath's in their hand, and now Ishbibenob too. What will you take?");
+    expect(text('t4-shown')).toBe('They have to show you the card they take. Watch out, he negates enhancements!');
+    expect(text('t5-start')).toContain('New Jerusalem copies the last good Dominant you played this phase. Play it right after Son of God to rescue two!');
+    expect(text('t5-search-after-staff')).toBe('They have Goliath in their hand, and now Ishbibenob too. Which card will you take?');
     expect(text('t5-search-after-stones')).toBe("They took Ishbibenob. What's left in your Reserve that can remove a blocker?");
-    expect(text('t5-plan')).toBe("You need three more souls: this battle, Son of God and New Jerusalem. Their Land of Bondage holds two. Wool Fleece could bring out a third. But turn it face up now and your Ark goes face down. And Ishbibenob negates enhancements unless your Ark prevents him. Dedicated to the Lord activates an Artifact mid-battle. So which one do you want face up when they block?");
-    expect(text('t5-lahmi')).toBe('Lahmi takes a weapon from their deck. Your Ark prevented that.');
+    expect(text('t5-plan')).toBe('You need three more Lost Souls: this battle, Son of God and New Jerusalem. But their Land of Bondage only has two. Wool Fleece can bring out a third. But if you turn it face up now, your Ark goes face down. And without your Ark to prevent him, Ishbibenob would negate your enhancements. Dedicated to the Lord can activate an Artifact during battle. So which one do you want face up when they block?');
+    expect(text('t5-lahmi')).toBe('Lahmi has a special ability: he takes a weapon from their deck. But it was prevented by your Ark.');
     // The order's reason, on the main path and not only in the refusals.
     expect(text('t5-dedicated')).toBe("Play Dedicated to the Lord on your Hero now, while you're losing. Once you're winning, you can't play an enhancement.");
-    expect(text('t5-kept-back')).toBe("They kept Ishbibenob back. With your Ark up, his ability would've been prevented. Their blocker's in, and they can't change it. Your Ark has done its job.");
+    expect(text('t5-kept-back')).toBe("Notice how they didn't block with Ishbibenob. With your Ark up, his special ability would've been prevented. They've chosen their blocker, and they can't change it now. You don't need your Ark anymore!");
     expect(text('t5-ark-down')).toBe('Only one Artifact is active at a time, so the Ark went face down.');
     expect(text('t5-fleece-soul')).toBe('Wool Fleece says: Play a Lost Soul from a deck. One comes out of their deck, into their Land of Bondage.');
-    expect(text('t5-three')).toBe('Three souls over there: one for this battle, one for Son of God, one for New Jerusalem.');
-    expect(text('outro')).toContain('Next lesson: Picking your fight.');
+    expect(text('t5-three')).toBe('Now they have three Lost Souls: one for this battle, one for Son of God, and one for New Jerusalem!');
+    expect(text('outro')).toContain("Next lesson, we'll learn about picking your fight.");
   });
 
   it('give the refusals the spec asks for, each where it can come up', () => {
