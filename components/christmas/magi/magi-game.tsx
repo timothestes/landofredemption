@@ -10,7 +10,7 @@ import { CARDS } from "./cards";
 import { draw } from "./draw";
 import { LEGS, LESSONS, ROAD_END, canPlay, duck, herodInSight, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
 import MagiHome from "./magi-home";
-import { MAIN, Panel, QUIET, SoundButton, StoneButton } from "./panel";
+import { MAIN, Panel, QUIET, Settled, SoundButton, StoneButton } from "./panel";
 import { gameSounds, play, setHooves, setMood, startSound } from "./sound";
 import { EarnedLine, EarnedNotice, useEarned } from "./use-earned";
 import { useGameCanvas } from "./use-game-canvas";
@@ -214,11 +214,11 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
 
       {phase === "walking" && (
         <div className="pointer-events-none absolute inset-x-0 top-[44%] px-6 [@media(max-height:500px)]:top-[12%] text-center" style={{ textShadow: "0 1px 12px #040817" }}>
-          <p key={leg} className={cn("magi-title font-cinzel text-2xl sm:text-3xl", played && "invisible")}>
+          <p key={leg} className={cn("magi-title text-balance font-cinzel text-2xl sm:text-3xl", played && "invisible")}>
             {LEGS[leg].name}
           </p>
           {hint && (
-            <p key={hint} className="mt-3 text-base text-[#E8D9AE] duration-500 animate-in fade-in">
+            <p key={hint} className="mt-3 text-balance text-base text-[#E8D9AE] duration-500 animate-in fade-in">
               {hint}
             </p>
           )}
@@ -282,15 +282,17 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
         <Panel>
           <h2 className="font-cinzel text-2xl sm:text-3xl">Game over</h2>
           <p className="mt-2 text-base text-[#E8D9AE]">You lost all three wise men.</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <button type="button" autoFocus className={MAIN} onClick={() => start(leg)}>
-              Try again
-            </button>
-            <button type="button" className={QUIET} onClick={onExit}>
-              Quit
-            </button>
-          </div>
-          <EarnedLine {...earned} />
+          <Settled>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button type="button" autoFocus className={MAIN} onClick={() => start(leg)}>
+                Try again
+              </button>
+              <button type="button" className={QUIET} onClick={onExit}>
+                Quit
+              </button>
+            </div>
+            <EarnedLine {...earned} />
+          </Settled>
         </Panel>
       )}
 
@@ -307,7 +309,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
                 play("win");
               }}
               className={cn(
-                "relative h-[min(50dvh,400px)] shrink-0 rounded-[4.5%] [perspective:1200px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FFF1C4] [@media(max-height:500px)]:h-[78dvh]",
+                "relative h-[min(50dvh,400px,calc(100dvh-22rem))] shrink-0 rounded-[4.5%] [perspective:1200px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FFF1C4] [@media(max-width:340px)]:h-[calc(100dvh-25rem)] [@media(max-height:500px)]:h-[78dvh]",
                 !uncovered && "magi-waiting",
               )}
               style={{ aspectRatio: CARD_IMAGE_ASPECT_RATIO }}
@@ -333,12 +335,12 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
               </span>
             </button>
             {uncovered ? (
-              <div className="max-w-md delay-700 duration-1000 animate-in fade-in fill-mode-both">
+              <Settled after={1200} className="max-w-md delay-700 duration-1000 animate-in fade-in fill-mode-both">
                 <blockquote className="text-balance font-cinzel text-base leading-snug sm:text-lg">
                   When they had opened their treasures, they presented unto him gifts; gold, and frankincense, and myrrh.
                 </blockquote>
                 <p className="mt-2 text-sm text-[#E8D9AE]">Matthew 2:11</p>
-                <div className="mt-4 flex flex-wrap justify-center gap-3">
+                <div className="mt-4 flex flex-wrap justify-center gap-2 sm:gap-3">
                   <button type="button" className={MAIN} onClick={() => setGoingHome(true)}>
                     Take them home
                   </button>
@@ -350,10 +352,10 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
                   </button>
                 </div>
                 <EarnedLine {...earned} />
-              </div>
+              </Settled>
             ) : (
               <div>
-                <h2 className="font-cinzel text-xl sm:text-2xl">
+                <h2 className="text-balance font-cinzel text-xl sm:text-2xl">
                   {men === 3 ? "All three wise men made it!" : men === 2 ? "Two wise men made it!" : "One wise man made it!"}
                 </h2>
                 <p className="mt-2 text-base text-[#E8D9AE]">{say("Tap", "Click")} the card to flip it over</p>
@@ -363,7 +365,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
         </Panel>
       )}
 
-      <EarnedNotice {...earned} />
+      <EarnedNotice {...earned} end={phase !== "walking"} panel={phase === "lost" || allGiven} />
       <SoundButton />
       <button
         type="button"
