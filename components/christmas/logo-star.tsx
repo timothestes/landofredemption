@@ -1,0 +1,61 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { CHRISTMAS } from "@/lib/christmas";
+import { cn } from "@/lib/utils";
+import StarGlyph from "./star-glyph";
+
+const loadScene = () => import("./star-scene");
+const StarScene = dynamic(loadScene, { ssr: false });
+
+/**
+ * The Christmas star in the gap of the wordmark, over "TION" (see
+ * lib/christmas.ts). It glints now and then, and a press sends it up into a
+ * night sky over Bethlehem (StarScene). Put it beside the logo's link, in a
+ * `relative` box the size of the logo: inside the link it could not be a button.
+ */
+export default function LogoStar({ className }: { className?: string }) {
+  const button = useRef<HTMLButtonElement | null>(null);
+  const glint = useRef<HTMLSpanElement | null>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const move = glint.current?.animate(
+      [
+        { transform: "scale(1)", offset: 0 },
+        { transform: "scale(1)", offset: 0.88 },
+        { transform: "scale(1.22)", offset: 0.94, easing: "ease-in-out" },
+        { transform: "scale(1)", offset: 1 },
+      ],
+      { duration: 7000, iterations: Infinity, easing: "ease-in-out" },
+    );
+    return () => move?.cancel();
+  }, []);
+
+  if (!CHRISTMAS) return null;
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        aria-label="The star of Bethlehem"
+        onClick={() => setOpen(true)}
+        onPointerEnter={loadScene}
+        onFocus={loadScene}
+        className={cn(
+          "absolute bottom-1/2 left-[69%] right-0 flex h-8 items-end justify-center rounded-md text-[#C4840C] transition-transform duration-300 hover:scale-110 focus-visible:outline-2 focus-visible:outline-ring dark:text-[#F8DC8C]",
+          open && "opacity-0",
+          className,
+        )}
+      >
+        <span ref={glint} className="block h-[90%]">
+          <StarGlyph className="h-full w-auto" />
+        </span>
+      </button>
+      {open && <StarScene origin={() => button.current?.querySelector("svg")?.getBoundingClientRect() ?? null} onClosed={() => setOpen(false)} />}
+    </>
+  );
+}
