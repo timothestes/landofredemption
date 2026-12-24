@@ -5,7 +5,6 @@ import { createAnonClient } from "@/utils/supabase/anon";
 import { resolveLegacyWpParams } from "@/lib/wp/legacyParams";
 import TopNav from "@/components/top-nav";
 import SiteFooter from "@/components/site-footer";
-import LogoStar from "@/components/christmas/logo-star";
 import { loadPublishedPosts } from "@/app/articles/lib/queries";
 import PostCard from "@/app/articles/components/PostCard";
 
@@ -87,7 +86,7 @@ export default async function Index(props: {
           <h1 className="sr-only">
             Land of Redemption – Redemption CCG Strategy, Deck Building, and Tournaments
           </h1>
-          <div className="relative max-w-[56%] sm:max-w-md">
+          <div aria-hidden className="relative max-w-[56%] sm:max-w-md">
             <img
               src="/brand/lor-wordmark-dark.webp"
               alt=""
@@ -102,8 +101,7 @@ export default async function Index(props: {
               height={122}
               className="hidden h-auto w-full dark:block"
             />
-            <span aria-hidden className="logo-shine" />
-            <LogoStar className="h-[90%]" />
+            <span className="logo-shine" />
           </div>
           <p className="mt-10 max-w-lg text-muted-foreground sm:mt-5 sm:text-lg">
             Strategy, deck building, and tournaments for Redemption — the collectible card

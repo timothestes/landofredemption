@@ -17,7 +17,6 @@ import { getUserSafe } from "../utils/supabase/getUserSafe";
 import { signOutAction } from "../app/actions";
 import { useIsAdmin } from "../hooks/useIsAdmin";
 import { ResourcesMenu } from "./resources-menu";
-import LogoStar from "./christmas/logo-star";
 // Hidden until Nationals 2026 registration reopens next year — see commented nav link below.
 // import { NATIONALS_CONFIG } from "../app/config/nationals";
 
@@ -180,31 +179,28 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
       <div className="max-w-full mx-auto px-4">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
-          <div className="relative flex-shrink-0">
-            <Link href="/" className="block">
-              <div className="cursor-pointer" style={{ width: 120, height: 32 }}>
-                <Image
-                  src="/brand/lor-wordmark-dark.webp"
-                  alt="Land of Redemption"
-                  width={118}
-                  height={32}
-                  style={{ width: "auto", height: "auto", maxHeight: "32px" }}
-                  className="dark:hidden [.custom_&]:hidden"
-                  priority
-                />
-                <Image
-                  src="/brand/lor-wordmark.webp"
-                  alt="Land of Redemption"
-                  width={118}
-                  height={32}
-                  style={{ width: "auto", height: "auto", maxHeight: "32px" }}
-                  className="hidden dark:block [.custom_&]:block"
-                  priority
-                />
-              </div>
-            </Link>
-            <LogoStar />
-          </div>
+          <Link href="/" className="flex-shrink-0">
+            <div className="cursor-pointer" style={{ width: 120, height: 32 }}>
+              <Image
+                src="/brand/lor-wordmark-dark.webp"
+                alt="Land of Redemption"
+                width={118}
+                height={32}
+                style={{ width: "auto", height: "auto", maxHeight: "32px" }}
+                className="dark:hidden [.custom_&]:hidden"
+                priority
+              />
+              <Image
+                src="/brand/lor-wordmark.webp"
+                alt="Land of Redemption"
+                width={118}
+                height={32}
+                style={{ width: "auto", height: "auto", maxHeight: "32px" }}
+                className="hidden dark:block [.custom_&]:block"
+                priority
+              />
+            </div>
+          </Link>
 
           {/* Desktop Navigation - Center */}
           <div className="hidden lg:flex lg:items-center lg:space-x-1 flex-1 justify-center">
