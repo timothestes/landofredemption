@@ -5,13 +5,16 @@ import { IoClose } from "react-icons/io5";
 import { CARD_IMAGE_ASPECT_RATIO, getCardImageUrl } from "@/app/shared/utils/cardImageUrl";
 import { FOIL_MARK } from "@/lib/cards/foil";
 import { cn } from "@/lib/utils";
+import { CARDS } from "./cards";
 import { draw, fit } from "./draw";
-import { LEGS, STEP, legAt, newGame, press, release, step, type Game } from "./game";
+import { LEGS, STEP, canPlay, legAt, newGame, playCard, press, release, step, type CardKey, type Game, type Gift } from "./game";
 
 /** The 2026 nativity Son of God promo. */
 const PRIZE = getCardImageUrl(`Son-of-God-Nativity-1st-Place${FOIL_MARK}`);
 /** How far along they are told of the boost: before the first roofs, with the first jumps behind them. */
 const TEACH_BOOST = 1500;
+/** Seconds a played card is held up to be seen. */
+const SHOW_PLAYED = 1.8;
 const JUMP_KEYS = [" ", "ArrowUp", "w", "W"];
 
 const PANEL_BUTTON =
@@ -22,7 +25,8 @@ const QUIET = cn(PANEL_BUTTON, "border border-[#E8D9AE]/50 bg-[#0A1230]/70 text-
 /**
  * The three magi follow the star to Bethlehem: one press jumps, another in the
  * air boosts the front man off a companion, and each hit leaves a wise man
- * behind, to be met again on a roof further on. At the house a card lies face down, to be turned
+ * behind, to be met again on a roof further on. Real cards caught on the way go
+ * to a hand, and do what they say when played. At the house a card lies face down, to be turned
  * over. Fills the dialog it is in (StarScene).
  */
 export default function MagiGame({ onExit }: { onExit: () => void }) {
@@ -34,10 +38,20 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   const [jumped, setJumped] = useState(false);
   const [boosted, setBoosted] = useState(false);
   const [climbing, setClimbing] = useState(false);
+  const [hand, setHand] = useState<{ id: number; card: CardKey; ready: boolean }[]>([]);
+  const [played, setPlayed] = useState<Game["played"]>(null);
+  const [everPlayed, setEverPlayed] = useState(false);
+  const [toGive, setToGive] = useState<Gift | null>(null);
+  const [allGiven, setAllGiven] = useState(false);
   const [uncovered, setUncovered] = useState(false);
 
   useEffect(() => {
     new Image().src = PRIZE;
+    const pictures = {} as Record<CardKey, HTMLImageElement>;
+    for (const key of Object.keys(CARDS) as CardKey[]) {
+      pictures[key] = new Image();
+      pictures[key].src = CARDS[key].src;
+    }
     const el = canvas.current;
     const ctx = el?.getContext("2d");
     if (!el || !ctx) return;
@@ -56,6 +70,15 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
       setMen(g.men.length);
       setClimbing(g.dist > TEACH_BOOST && g.dist < LEGS[2].at);
       if (g.push) setBoosted(true);
+      // The same array while nothing in it has changed, so React has nothing to do.
+      setHand((was) => {
+        const now = g.hand.map((c) => ({ ...c, ready: canPlay(g, c.card) }));
+        return was.length === now.length && was.every((c, i) => c.id === now[i].id && c.ready === now[i].ready) ? was : now;
+      });
+      setPlayed(g.played && g.time - g.played.at < SHOW_PLAYED ? g.played : null);
+      if (g.played) setEverPlayed(true);
+      setToGive(g.phase === "arrived" ? (g.men[g.given.length]?.gift ?? null) : null);
+      setAllGiven(g.phase === "arrived" && g.given.length === g.men.length && g.time - g.gaveAt > 1.1);
 
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const { clientWidth, clientHeight } = el;
@@ -65,7 +88,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
       }
       const view = fit(clientWidth, clientHeight);
       ctx.setTransform(ratio * view.scale, 0, 0, ratio * view.scale, 0, 0);
-      draw(ctx, g, view, still);
+      draw(ctx, g, view, still, pictures);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -73,14 +96,18 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   }, []);
 
   const jump = () => {
-    if (game.current.phase !== "walking") return;
+    if (game.current.phase === "lost") return;
     press(game.current);
-    setJumped(true);
+    if (game.current.phase === "walking") setJumped(true);
   };
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (!JUMP_KEYS.includes(e.key) || game.current.phase !== "walking") return;
+      const g = game.current;
+      const chosen = g.hand[Number(e.key) - 1];
+      if (chosen) playCard(g, chosen.id);
+      const giving = g.phase === "arrived" && g.given.length < g.men.length;
+      if (!JUMP_KEYS.includes(e.key) || (g.phase !== "walking" && !giving)) return;
       e.preventDefault();
       if (!e.repeat) jump();
     };
@@ -112,7 +139,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
 
       {phase === "walking" && (
         <div className="pointer-events-none absolute inset-x-0 top-[44%] px-6 [@media(max-height:500px)]:top-[12%] text-center" style={{ textShadow: "0 1px 12px #040817" }}>
-          <p key={leg} className="magi-title font-cinzel text-2xl sm:text-3xl">
+          <p key={leg} hidden={played !== null} className="magi-title font-cinzel text-2xl sm:text-3xl">
             {LEGS[leg].name}
           </p>
           {!jumped && <p className="mt-3 text-base text-[#E8D9AE]">Tap or press space to jump</p>}
@@ -120,6 +147,57 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
             <p className="mt-3 text-base text-[#E8D9AE] duration-500 animate-in fade-in">Tap again in the air for a boost from a friend</p>
           )}
         </div>
+      )}
+
+      {phase === "walking" && played && (
+        <div
+          key={played.at}
+          className="pointer-events-none absolute inset-x-0 top-[9%] flex flex-col items-center gap-3 px-6 text-center duration-300 animate-in fade-in zoom-in-75 [@media(max-height:500px)]:top-2 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:justify-center"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={CARDS[played.card].src}
+            alt={CARDS[played.card].name}
+            className="h-[min(27dvh,230px)] rounded-[4.5%/3.2%] shadow-[0_0_50px_6px_rgb(255_226_160/0.4)]"
+            style={{ aspectRatio: CARD_IMAGE_ASPECT_RATIO }}
+          />
+          <p className="max-w-64 rounded-md bg-[#040817]/75 px-3 py-1.5 text-sm text-[#FFF1C4]">{CARDS[played.card].says}</p>
+        </div>
+      )}
+
+      {phase === "walking" && hand.length > 0 && (
+        <div className="absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col items-center gap-2 [@media(max-height:500px)]:bottom-1.5 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:justify-center [@media(max-height:500px)]:gap-4">
+          <div className="flex justify-center gap-2.5">
+            {hand.map(({ id, card, ready }, i) => (
+              <button
+                key={id}
+                type="button"
+                tabIndex={-1}
+                aria-label={`Play ${CARDS[card].name}`}
+                aria-disabled={!ready}
+                onPointerDown={() => playCard(game.current, id)}
+                className={cn(
+                  "relative h-[min(12.5dvh,96px)] min-h-16 touch-none rounded-[4.5%/3.2%] outline outline-2 transition duration-200 animate-in slide-in-from-bottom-8",
+                  ready ? "outline-[#FFE9B8]" : "opacity-45 outline-transparent",
+                )}
+                style={{ aspectRatio: CARD_IMAGE_ASPECT_RATIO }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={CARDS[card].src} alt="" draggable={false} className="h-full w-full rounded-[4.5%/3.2%]" />
+                <kbd className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded bg-[#FFF1C4] font-sans text-xs font-semibold text-[#0A1230] [@media(hover:hover)]:flex">
+                  {i + 1}
+                </kbd>
+              </button>
+            ))}
+          </div>
+          {!everPlayed && <p className="pointer-events-none text-sm text-[#E8D9AE]">{hand.some((c) => c.ready) ? "Play it now" : "Save it for a guard"}</p>}
+        </div>
+      )}
+
+      {toGive && (
+        <p className="pointer-events-none absolute inset-x-0 top-[12%] px-6 text-center font-cinzel text-xl sm:text-2xl" style={{ textShadow: "0 1px 12px #040817" }}>
+          Tap to lay down the {toGive}
+        </p>
       )}
 
       {phase === "lost" && (
@@ -137,7 +215,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
         </Panel>
       )}
 
-      {phase === "arrived" && (
+      {allGiven && (
         <Panel dark={uncovered}>
           <div className="flex flex-col items-center gap-5 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-8">
             <button

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HAZARDS, LEGS, ROOFS, STEP, legAt, newGame, press, release, step, type Game } from '../game';
+import { HAZARDS, LEGS, ROOFS, STEP, legAt, newGame, playCard, press, release, step, type CardKey, type Game } from '../game';
 
 /** A game set down at `dist` with `men` of the three. */
 function gameAt(dist: number, men = 3): Game {
@@ -132,5 +132,90 @@ describe('the three magi game', () => {
     }
     expect(g.men.length).toBe(2);
     expect(Math.max(...climbed)).toBe(176);
+  });
+
+  describe('cards', () => {
+    /** A game with one card in hand and the road cleared. */
+    function holding(card: CardKey, dist = 0, men = 3) {
+      const g = gameAt(dist, men);
+      g.next = Infinity;
+      g.cards = [];
+      g.hand = [{ id: 0, card }];
+      return g;
+    }
+    const run = (g: Game, seconds: number) => {
+      for (let t = 0; t < seconds; t += STEP) step(g, STEP);
+    };
+
+    it('are caught by a held jump, and missed from the road', () => {
+      for (const jump of [false, true]) {
+        const g = gameAt(0);
+        g.next = Infinity;
+        g.cards = [{ x: 85, bottom: 100, card: 'angel' }];
+        if (jump) press(g);
+        run(g, 0.7);
+        expect(g.hand.map((c) => c.card)).toEqual(jump ? ['angel'] : []);
+      }
+    });
+
+    it('Angel of the Lord discards the nearest guard, and stays in hand with no one to discard', () => {
+      const g = holding('angel');
+      playCard(g, 0);
+      expect(g.hand.length).toBe(1);
+      g.hazards = [400, 200].map((x, id) => ({ id, kind: 'guard' as const, x, base: 0 }));
+      playCard(g, 0);
+      expect(g.hazards.map((h) => h.x)).toEqual([400]);
+      expect(g.hand).toEqual([]);
+    });
+
+    it('Angel of the Lord sends Herod off for three throws, and he comes back', () => {
+      const g = holding('angel', LEGS[2].at + 300);
+      run(g, 1.6);
+      const { next } = g.herod!;
+      playCard(g, 0);
+      expect(g.herod!.next).toBe(next + 3);
+      run(g, 1.5);
+      expect(g.herod!.ahead).toBeGreaterThan(700);
+      g.shield = 99;
+      let thrown = false;
+      for (let t = 0; t < 8; t += STEP) {
+        step(g, STEP);
+        thrown ||= g.hazards.length > 0;
+      }
+      expect(thrown).toBe(true);
+    });
+
+    it('Shield of Faith stops spears, but not rocks', () => {
+      for (const kind of ['lowSpear', 'guard', 'rock'] as const) {
+        const g = holding('shield');
+        playCard(g, 0);
+        g.hazards = [{ id: 1, kind, x: 80, base: 0 }];
+        run(g, 1);
+        expect(g.men.length).toBe(kind === 'rock' ? 2 : 3);
+      }
+    });
+
+    it('The Magi brings back a man who fell behind', () => {
+      const g = holding('magi', 0, 2);
+      playCard(g, 0);
+      expect(g.hand.length).toBe(1);
+      g.fallen = [{ gift: 'myrrh', x: 0, y: 0, at: 0, meeting: null }];
+      playCard(g, 0);
+      expect(g.men.map((m) => m.gift)).toEqual(['gold', 'frankincense', 'myrrh']);
+    });
+
+    it('Star of Bethlehem draws a card for each wise man', () => {
+      for (const men of [1, 2, 3]) {
+        const g = holding('star', 0, men);
+        playCard(g, 0);
+        expect(g.hand.length).toBe(men);
+      }
+    });
+  });
+
+  it('lays down one gift for each press at the house', () => {
+    const g = play(newGame(2), 0.26);
+    for (let i = 0; i < 5; i++) press(g);
+    expect(g.given).toEqual(['gold', 'frankincense', 'myrrh']);
   });
 });

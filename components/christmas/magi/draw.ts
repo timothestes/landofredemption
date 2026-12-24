@@ -1,4 +1,4 @@
-import { GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, floorUnder, heightAt, meetingPlace, type Game, type Gift, type HazardKind } from './game';
+import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, floorUnder, heightAt, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
 
 /** Draws the three magi game (see game.ts) on a canvas, in game units with the ground at `ground`. */
 
@@ -263,7 +263,7 @@ export function gift(ctx: Ctx, kind: Gift) {
 }
 
 /** A wise man walking right, his feet at the origin. `stride` turns his legs. */
-export function wiseMan(ctx: Ctx, kind: Gift, stride: number, inAir: boolean) {
+export function wiseMan(ctx: Ctx, kind: Gift, stride: number, inAir: boolean, hands: 'full' | 'empty' = 'full') {
   const { robe, cloak } = ROBES[kind];
   const swing = inAir ? 5 : Math.sin(stride) * 5;
   const lift = inAir ? 0 : Math.abs(Math.cos(stride)) * 1.6;
@@ -304,7 +304,7 @@ export function wiseMan(ctx: Ctx, kind: Gift, stride: number, inAir: boolean) {
   }
   line(ctx, 'M 1 -26 C 4 -21 8 -20 12 -21', cloak, 5);
   circle(ctx, 13, -21, 2.2, SKIN);
-  at(ctx, 16, -26, () => gift(ctx, kind));
+  if (hands === 'full') at(ctx, 16, -26, () => gift(ctx, kind));
   ctx.restore();
 }
 
@@ -446,7 +446,7 @@ function nearing(g: Game) {
   return t * t * (3 - 2 * t);
 }
 
-export function draw(ctx: Ctx, g: Game, view: View, still: boolean) {
+export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Record<CardKey, HTMLImageElement>) {
   const end = nearing(g);
   // At the house the view moves along, to put its door in the middle.
   const v = { ...view, lead: view.lead + (view.w / 2 - (HOUSE_X - g.dist) - view.lead) * end };
@@ -522,10 +522,38 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean) {
     const { bottom } = HAZARDS[h.kind];
     at(ctx, hx, v.ground - h.base - (bottom ? bottom + 3 : 0), () => hazard(ctx, h.kind, g.time, h.base === 0 && h.x - g.dist < 430));
   }
+  for (const { x: cx, bottom, card } of g.cards) {
+    const hx = x(cx);
+    if (hx < -40 || hx > v.w + 40) continue;
+    const middle = v.ground - bottom - CARD_HEIGHT / 2 + (still ? 0 : Math.sin(g.time * 2.6 + cx) * 3);
+    const width = CARD_HEIGHT * 0.697;
+    glow(ctx, hx, middle, 62, '255 236 180', 0.9);
+    ctx.fillStyle = '#FFF1C4';
+    ctx.beginPath();
+    ctx.roundRect(hx - width / 2 - 1.5, middle - CARD_HEIGHT / 2 - 1.5, width + 3, CARD_HEIGHT + 3, 3);
+    ctx.fill();
+    const picture = pictures[card];
+    if (picture.complete && picture.naturalWidth) ctx.drawImage(picture, hx - width / 2, middle - CARD_HEIGHT / 2, width, CARD_HEIGHT);
+  }
   if (g.herod) {
     const { ahead, windup, high } = g.herod;
     const hx = x(g.dist + ahead);
     if (hx < v.w + 80) at(ctx, hx, v.ground, () => herod(ctx, g.time, windup === null ? 0 : 1 - windup / 0.55, high));
+  }
+
+  // Angel of the Lord: a shaft of light where the enemy stood.
+  const strike = g.struck ? (g.time - g.struck.at) / 0.8 : 1;
+  if (g.struck && strike < 1) {
+    const sx = x(g.struck.x);
+    const foot = v.ground - g.struck.y;
+    const wide = 34 * (1 - strike) + 4;
+    const shaft = ctx.createLinearGradient(sx - wide, 0, sx + wide, 0);
+    shaft.addColorStop(0, 'rgb(255 244 205 / 0)');
+    shaft.addColorStop(0.5, `rgb(255 250 228 / ${1 - strike})`);
+    shaft.addColorStop(1, 'rgb(255 244 205 / 0)');
+    ctx.fillStyle = shaft;
+    ctx.fillRect(sx - wide, 0, wide * 2, foot);
+    glow(ctx, sx, foot - 20, 110, '255 246 215', 1 - strike);
   }
 
   // The last man first, so the one in front is on top. They blink while nothing can touch them.
@@ -547,6 +575,14 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean) {
       y += (Math.max(0, g.push.y - 42) - y) * there;
       inAir = true;
     }
+    // At the house, each kneels when his gift is laid down.
+    if (g.given.includes(man.gift)) {
+      at(ctx, mx, v.ground, () => {
+        ctx.scale(1, 0.8);
+        wiseMan(ctx, man.gift, 0, false, 'empty');
+      }, 0.22);
+      continue;
+    }
     at(ctx, mx, v.ground - y, () => wiseMan(ctx, man.gift, g.phase === 'arrived' ? 0 : g.dist / 9 + GIFTS.indexOf(man.gift) * 1.3, inAir));
   }
   ctx.globalAlpha = 1;
@@ -556,6 +592,22 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean) {
     ctx.beginPath();
     ctx.ellipse(x(g.push.x), v.ground - g.push.y, 8 + 26 * pushed, 3 + 7 * pushed, 0, 0, TAU);
     ctx.stroke();
+  }
+  g.given.forEach((kind, i) => {
+    const gx = x(HOUSE_X) - 16 + i * 17;
+    glow(ctx, gx, v.ground - 7, 26, '255 236 180', 0.8);
+    at(ctx, gx, v.ground - 7, () => gift(ctx, kind));
+  });
+  if (g.shield > 0 && (g.shield > 1.5 || Math.floor(g.shield * 8) % 2 === 0)) {
+    for (const { slot } of g.men) {
+      ctx.beginPath();
+      ctx.arc(v.lead - slot * SPACING + 2, v.ground - heightAt(g, slot) - 23, 29, 0, TAU);
+      ctx.fillStyle = 'rgb(255 196 90 / 0.16)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgb(255 222 150 / 0.9)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
   }
   const met = g.met === null ? 1 : (g.time - g.met) / 0.9;
   if (met < 1) glow(ctx, v.lead - SPACING / 2, v.ground - g.y - 24, 60 + 80 * met, '255 240 200', 0.9 * (1 - met));
