@@ -52,6 +52,12 @@ describe('the sound of the magi game', () => {
     press(g);
     step(g, STEP);
     expect(gameSounds(g, mark).sounds).toEqual(['boost']);
+    // The third jump has a sound of its own.
+    for (let t = 0; t < 0.1; t += STEP) step(g, STEP);
+    ({ mark } = gameSounds(g, mark));
+    press(g);
+    step(g, STEP);
+    expect(gameSounds(g, mark).sounds).toEqual(['boostTwice']);
 
     const herod = newGame(2);
     herod.next = Infinity;
