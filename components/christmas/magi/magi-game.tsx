@@ -5,12 +5,14 @@ import { IoClose } from "react-icons/io5";
 import { CARD_IMAGE_ASPECT_RATIO, getCardImageUrl } from "@/app/shared/utils/cardImageUrl";
 import { FOIL_MARK } from "@/lib/cards/foil";
 import { cn } from "@/lib/utils";
+import { earnedOnRoad } from "./achievements";
 import { CARDS } from "./cards";
 import { draw } from "./draw";
 import { LEGS, LESSONS, ROAD_END, canPlay, duck, herodInSight, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
 import MagiHome from "./magi-home";
 import { MAIN, Panel, QUIET, SoundButton, StoneButton } from "./panel";
 import { gameSounds, play, setHooves, setMood, startSound } from "./sound";
+import { EarnedLine, EarnedNotice, useEarned } from "./use-earned";
 import { useGameCanvas } from "./use-game-canvas";
 
 /** The 2026 nativity Son of God promo. */
@@ -64,6 +66,10 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
   const [allGiven, setAllGiven] = useState(false);
   const [uncovered, setUncovered] = useState(false);
 
+  /** Whether this walk began in the desert. */
+  const whole = useRef(true);
+  const earned = useEarned();
+
   const heard = useRef<ReturnType<typeof gameSounds>["mark"] | null>(null);
   // It plays on through the walk home.
   useEffect(() => startSound(), []);
@@ -84,6 +90,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
       sounds.forEach(play);
       setMood(g.dist >= ROAD_END ? "house" : legAt(g.dist) === 2 && g.phase === "walking" ? "herod" : "road");
       setHooves(g.phase === "walking" && herodInSight(g));
+      earned.tell(earnedOnRoad(g, whole.current));
       setPhase(g.phase);
       setLeg(legAt(g.dist));
       setMen(g.men.length);
@@ -163,6 +170,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
 
   const start = (from: number) => {
     game.current = newGame(from, game.current.learned);
+    whole.current = from === 0;
     setPhase("walking");
     setUncovered(false);
   };
@@ -277,6 +285,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
               Quit
             </button>
           </div>
+          <EarnedLine {...earned} />
         </Panel>
       )}
 
@@ -335,6 +344,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
                     Done
                   </button>
                 </div>
+                <EarnedLine {...earned} />
               </div>
             ) : (
               <div>
@@ -348,6 +358,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
         </Panel>
       )}
 
+      <EarnedNotice {...earned} />
       <SoundButton />
       <button
         type="button"

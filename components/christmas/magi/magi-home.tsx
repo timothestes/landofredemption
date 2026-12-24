@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { IoClose } from "react-icons/io5";
+import { earnedOnWayHome } from "./achievements";
 import { drawHome } from "./draw-home";
 import { HEAPS, WALLS, newHome, stepHome, throwAhead, type Home } from "./home";
 import { MAIN, Panel, QUIET, SoundButton, StoneButton } from "./panel";
 import { homeSounds, play, setMood } from "./sound";
+import { EarnedLine, EarnedNotice, useEarned } from "./use-earned";
 import { useGameCanvas } from "./use-game-canvas";
 
 const LEFT_KEYS = ["ArrowLeft", "a", "A"];
@@ -41,6 +43,10 @@ export default function MagiHome({ onExit, onAgain }: { onExit: () => void; onAg
   /** What is held down, by key or by finger, latest last, and the way each goes. */
   const held = useRef(new Map<string, -1 | 1>());
 
+  /** Whether this walk began at the house. */
+  const whole = useRef(true);
+  const earned = useEarned();
+
   const heard = useRef<ReturnType<typeof homeSounds>["mark"] | null>(null);
 
   useEffect(() => {
@@ -59,6 +65,7 @@ export default function MagiHome({ onExit, onAgain }: { onExit: () => void; onAg
       const { mark, sounds } = homeSounds(h, heard.current);
       heard.current = mark;
       sounds.forEach(play);
+      earned.tell(earnedOnWayHome(h, whole.current));
       setPhase(h.phase);
       setMen(h.men.length);
       setStones(h.stones);
@@ -97,6 +104,7 @@ export default function MagiHome({ onExit, onAgain }: { onExit: () => void; onAg
   }, []);
 
   const retry = () => {
+    whole.current = home.current.wall < 0;
     home.current = newHome(home.current.wall);
   };
 
@@ -171,9 +179,11 @@ export default function MagiHome({ onExit, onAgain }: { onExit: () => void; onAg
               Play again
             </button>
           </div>
+          <EarnedLine {...earned} />
         </Panel>
       )}
 
+      <EarnedNotice {...earned} />
       <SoundButton />
       <button
         type="button"
