@@ -196,7 +196,7 @@ const ACTION_TYPE_LABELS: Record<string, string> = {
   // formatActionType; these are the parse-failure fallbacks.
   WIN: 'won the game',
   TIMEOUT: 'won on the clock',
-  DISCONNECT_TIMEOUT_WARNING: 'disconnected — forfeit countdown started',
+  DISCONNECT_TIMEOUT_WARNING: 'has been gone for 5 minutes — the win can be claimed',
   // Pause / resume — a paused game is the most confusing state to walk into
   // with no explanation of who paused it.
   PAUSE_REQUESTED: 'asked to pause the game',
