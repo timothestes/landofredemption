@@ -20,7 +20,9 @@ export default function LogoStar({ className }: { className?: string }) {
   const glint = useRef<HTMLSpanElement | null>(null);
   const [open, setOpen] = useState(false);
 
+  // Still while the star is away: it comes back to a place that does not move.
   useEffect(() => {
+    if (open) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const move = glint.current?.animate(
       [
@@ -32,7 +34,7 @@ export default function LogoStar({ className }: { className?: string }) {
       { duration: 7000, iterations: Infinity, easing: "ease-in-out" },
     );
     return () => move?.cancel();
-  }, []);
+  }, [open]);
 
   if (!CHRISTMAS) return null;
 
@@ -46,16 +48,16 @@ export default function LogoStar({ className }: { className?: string }) {
         onPointerEnter={loadScene}
         onFocus={loadScene}
         className={cn(
-          "absolute bottom-1/2 left-[69%] right-0 flex h-8 items-end justify-center rounded-md text-[#C4840C] transition-transform duration-300 hover:scale-110 focus-visible:outline-2 focus-visible:outline-ring dark:text-[#F8DC8C]",
-          open && "opacity-0",
+          "absolute bottom-1/2 left-[69%] right-0 flex h-8 items-end justify-center rounded-md text-[#FFD25E] transition-transform duration-300 hover:scale-110 focus-visible:outline-2 focus-visible:outline-ring dark:text-[#FFF1C4]",
           className,
         )}
       >
         <span ref={glint} className="block h-[90%]">
-          <StarGlyph className="h-full w-auto" />
+          {/* The cream of the star in the night sky. A white page would swallow it: there it is a deeper gold, with an edge. */}
+          <StarGlyph className="h-full w-auto overflow-visible stroke-[#B5790A] dark:stroke-none" />
         </span>
       </button>
-      {open && <StarScene origin={() => button.current?.querySelector("svg")?.getBoundingClientRect() ?? null} onClosed={() => setOpen(false)} />}
+      {open && <StarScene logoStar={() => button.current!.querySelector("svg")!} onClosed={() => setOpen(false)} />}
     </>
   );
 }
