@@ -153,7 +153,13 @@ function air(ctx: BaseAudioContext, out: AudioNode, path: number[], at: number, 
 const run = (ctx: BaseAudioContext, out: AudioNode, notes: number[], at: number, apart: number, loud: number, ring = 0.7) =>
   notes.forEach((note, i) => pluck(ctx, out, note, at + i * apart, loud, ring));
 
-export function sound(ctx: BaseAudioContext, out: AudioNode, name: Sound, at: number) {
+/** How much of each sound is let through, so that none stands far over the music, and those at the house stay under the carol. */
+const SHARE: Partial<Record<Sound, number>> = { throw: 0.5, spear: 0.35, bonk: 0.6, hit: 0.5, notice: 0.7, friend: 0.5, catch: 0.5, card: 0.5, gift: 0.22, win: 0.25 };
+
+export function sound(ctx: BaseAudioContext, to: AudioNode, name: Sound, at: number) {
+  const out = ctx.createGain();
+  out.gain.value = SHARE[name] ?? 1;
+  out.connect(to);
   if (name === 'jump') slide(ctx, out, 'sine', 250, 480, at, 0.16, 0.28);
   else if (name === 'boost') slide(ctx, out, 'sine', 380, 760, at, 0.18, 0.3);
   else if (name === 'throw') {
@@ -241,13 +247,19 @@ export function startSound(): () => void {
   const ctx = new AudioContext();
   const all = ctx.createGain();
   all.gain.value = isMuted() ? 0 : 1;
-  // Keeps many sounds at once from crackling.
-  all.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
+  // Keeps many sounds at once from crackling. It acts only on the loudest moments, or each effect would push the music down.
+  const limit = ctx.createDynamicsCompressor();
+  limit.threshold.value = -5;
+  limit.knee.value = 0;
+  limit.ratio.value = 20;
+  limit.attack.value = 0.002;
+  limit.release.value = 0.08;
+  all.connect(limit).connect(ctx.destination);
   const effects = ctx.createGain();
-  effects.gain.value = 0.55;
+  effects.gain.value = 1;
   effects.connect(all);
   const music = ctx.createGain();
-  music.gain.value = 0.42;
+  music.gain.value = 0.8;
   music.connect(all);
   const echo = ctx.createDelay(1);
   echo.delayTime.value = 0.31;
@@ -273,6 +285,8 @@ export function startSound(): () => void {
       carol = carolOf(mood);
       voice.gain.setTargetAtTime(0, ctx.currentTime, FADE / 4);
       voice = ctx.createGain();
+      // The one at the house comes forward.
+      voice.gain.value = carol === 'child' ? 1.5 : 1;
       voice.connect(music);
       next = ctx.currentTime + FADE;
       n = 0;

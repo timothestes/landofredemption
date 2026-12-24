@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IoClose } from "react-icons/io5";
 import { drawHome } from "./draw-home";
-import { GUARDS, HEAPS, WALLS, newHome, stepHome, throwAhead, type Home } from "./home";
+import { HEAPS, WALLS, newHome, stepHome, throwAhead, type Home } from "./home";
 import { MAIN, Panel, QUIET, SoundButton, StoneButton } from "./panel";
 import { homeSounds, play, setMood } from "./sound";
 import { useGameCanvas } from "./use-game-canvas";
@@ -20,10 +20,10 @@ function hintFor(h: Home, touch: boolean): string | null {
   if (h.wall === 0) return "Wait until he turns around, then go to the next wall";
   if (!h.threw && h.stones === 0) return h.dist > HEAPS[0] - 330 ? "Pick up some stones from the pile" : null;
   if (!h.threw && h.dist > WALLS[2].from) return `This guard won't move. ${touch ? "Tap the stone" : "Press space"} to throw one past him`;
-  if (h.fell?.hit && h.time - h.fell.at < 2.2) return "You knocked him out! Go before he wakes up";
+  if (h.fell?.hit && h.time - h.fell.at < 2.2) return h.guards.filter((g) => g.out > 0).length > 1 ? "You knocked them out! Go before they wake up" : "You knocked him out! Go before he wakes up";
   if (h.fell && h.time - h.fell.at < 2.2 && h.guards.some((g) => g.heard !== null)) return "He heard it! Move while he's looking";
-  // He stands in the way, and nothing is left to throw at him.
-  if (h.stones === 0 && GUARDS.some(({ a, b }, i) => a === b && a > h.dist && a - h.dist < 420 && h.guards[i].out === 0 && h.guards[i].x === a)) return "Go back to the pile for more stones";
+  if (h.found !== null && h.time - h.found < 2.2) return "You found two more stones!";
+  if (h.threw && h.stones === 0 && !h.flying) return h.search > 0 ? "Looking for more stones..." : "Out of stones! Wait behind a wall to find more";
   if (h.tied.some(({ x }) => x > h.dist && x - h.dist < 420)) return "There's your friend! Reach him to untie him";
   if (h.threw && !h.struck && h.stones > 0) return "Hit a guard with a stone to knock him out";
   return null;

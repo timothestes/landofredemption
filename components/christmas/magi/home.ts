@@ -37,7 +37,7 @@ export const GUARDS: { a: number; b: number }[] = [
 ];
 /** Where those who were caught are tied up. */
 export const POSTS = [2100, 2820, 3560];
-/** Heaps of stones by the road. They never run out, so no one is left stuck behind a wall without one. */
+/** Heaps of stones by the road. They never run out. */
 export const HEAPS = [1000, 2780];
 export const HOME_X = 4560;
 /** The most they can carry: no more than the guards between one heap and the next, so that after one miss, or one thrown to lure, some must be sneaked past. */
@@ -58,8 +58,15 @@ const LOOK = 2.8;
 export const THROW = 300;
 export const FLIGHT = 0.7;
 const HEARS = 220;
+/** Once they have thrown their last, they find this many stones after so many seconds behind a wall, so that no one is ever stuck there. */
+export const FOUND = 2;
+export const SEARCH = 4;
 /** How near to a guard a stone must land to hit him, and the seconds he is then out cold. */
 export const HIT = 24;
+/** Guards this near to where a stone hits one of them go down with him. */
+const BUNCH = 50;
+/** The room between guards who have come to look at the same stone. */
+const APART = 22;
 export const OUT = 6;
 /** Seconds from being caught until the others are back at the last wall. */
 export const CAUGHT_FOR = 1.6;
@@ -91,6 +98,9 @@ export interface Home {
   freed: number | null;
   guards: Guard[];
   stones: number;
+  /** Seconds they have been looking for stones behind a wall, and when they last found some. */
+  search: number;
+  found: number | null;
   flying: { from: number; to: number; at: number } | null;
   /** Where the last stone fell, when, and whether it hit a guard. */
   fell: { x: number; at: number; hit: boolean } | null;
@@ -126,6 +136,8 @@ export function newHome(wall = -1): Home {
     freed: null,
     guards: GUARDS.map(({ a, b }) => ({ x: b, face: -1, to: 'a', still: 0, heard: null, out: 0 })),
     stones: wall >= 0 && WALLS[wall].from > HEAPS[0] ? HOME_STONES : 0,
+    search: 0,
+    found: null,
     flying: null,
     fell: null,
     noticed: 0,
@@ -213,14 +225,18 @@ export function stepHome(h: Home, dt: number) {
   if (h.flying && h.time - h.flying.at >= FLIGHT) {
     const { to } = h.flying;
     h.flying = null;
-    const hit = h.guards.find((guard) => guard.out === 0 && Math.abs(guard.x - to) < HIT);
-    h.fell = { x: to, at: h.time, hit: hit !== undefined };
-    // The others near by hear it, and come to look.
-    for (const guard of h.guards) if (Math.abs(guard.x - to) < HEARS && guard.out === 0) Object.assign(guard, { heard: to, still: 0 });
+    const near = (guard: Guard, reach: number) => guard.out === 0 && Math.abs(guard.x - to) < reach;
+    const hit = h.guards.some((guard) => near(guard, HIT));
+    h.fell = { x: to, at: h.time, hit };
     if (hit) {
-      Object.assign(hit, { heard: null, out: OUT });
       h.struck = true;
+      for (const guard of h.guards) if (near(guard, BUNCH)) Object.assign(guard, { heard: null, out: OUT });
     }
+    // The others near by hear it and come to look, side by side.
+    h.guards
+      .filter((guard) => near(guard, HEARS))
+      .sort((a, b) => Math.abs(a.x - to) - Math.abs(b.x - to))
+      .forEach((guard, i) => Object.assign(guard, { heard: to + (guard.x < to ? -i : i) * APART, still: 0 }));
   }
 
   if (h.way !== 0) {
@@ -240,6 +256,11 @@ export function stepHome(h: Home, dt: number) {
   h.crouch += ((h.low ? 0.85 : hidden ? 0.55 : 0) - h.crouch) * (1 - Math.exp(-dt / 0.08));
   const covering = hidden && h.way === 0;
   h.cloak = Math.max(0, Math.min(1, h.cloak + (covering ? dt / 0.6 : -dt / 0.25)));
+  h.search = h.threw && hidden && h.stones === 0 && !h.flying ? h.search + dt : 0;
+  if (h.search >= SEARCH) {
+    h.stones = FOUND;
+    h.found = h.time;
+  }
   if (hidden) {
     h.wall = Math.max(h.wall, WALLS.findIndex(({ from, to }) => h.dist > from && h.dist < to));
     h.hid = true;

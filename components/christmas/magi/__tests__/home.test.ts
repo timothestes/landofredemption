@@ -86,6 +86,7 @@ describe('the walk home', () => {
     expect(guard()).toMatchObject({ x: behind(2) + THROW, face: 1 });
     wait(h, 6);
     expect(guard()).toMatchObject({ x: post, face: -1 });
+    h.stones = 0;
     throwAhead(h);
     expect(h.flying).toBe(null);
   });
@@ -189,5 +190,47 @@ describe('the walk home', () => {
     const between = (from: number, to: number) => GUARDS.filter(({ a }) => a > from && a < to).length;
     expect(between(HEAPS[0], HEAPS[1])).toBeGreaterThanOrEqual(HOME_STONES);
     expect(between(HEAPS[1], HOME_X)).toBeGreaterThanOrEqual(HOME_STONES);
+  });
+
+  it('knocks out every guard in a bunch with one stone', () => {
+    const h = newHome(2);
+    const at = h.dist + THROW;
+    const guard = (x: number) => ({ x, face: -1 as const, to: 'a' as const, still: 99, heard: null, out: 0 });
+    h.guards = [guard(at + 5), guard(at + 40), guard(at + 150)];
+    throwAhead(h);
+    wait(h, 0.75);
+    expect(h.guards.map((g) => g.out > 0)).toEqual([true, true, false]);
+    // The third comes to look.
+    expect(h.guards[2].heard).not.toBe(null);
+  });
+
+  it('never leaves them stuck: from any wall with no stones, wherever the guards are, there is a way on', () => {
+    let seed = 7;
+    const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    WALLS.forEach((_, i) => {
+      for (let n = 0; n < 20; n++) {
+        const h = newHome(i);
+        h.stones = 0;
+        h.guards.forEach((g, k) => {
+          const { a, b } = GUARDS[k];
+          g.x = a + (b - a) * chance();
+          g.to = chance() < 0.5 ? 'a' : 'b';
+        });
+        wait(h, 0.1);
+        let there: Home | null = null;
+        for (let tries = 0; tries < 4 && !there; tries++) {
+          there = sneak(h, stops[i + 1], 5);
+          if (there) break;
+          // One stone draws them together, and the next knocks out the bunch.
+          wait(h, 5);
+          throwAhead(h);
+          there = sneak(h, stops[i + 1], 3);
+          if (there) break;
+          wait(h, 2);
+          throwAhead(h);
+        }
+        expect(there, `from wall ${i}, try ${n}`).not.toBe(null);
+      }
+    });
   });
 });
