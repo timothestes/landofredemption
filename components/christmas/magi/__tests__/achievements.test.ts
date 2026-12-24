@@ -1,28 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { earnedOnRoad, earnedOnWayHome } from "../achievements";
 import { LEGS, newGame, step, throwStone, STEP } from "../game";
-import { HOME_X, newHome, stepHome } from "../home";
+import { HOME_X, newHome, stepHome, throwAhead } from "../home";
 
 const arrived = () => Object.assign(newGame(), { dist: 14900, phase: "arrived" as const });
 
 describe("on the road", () => {
-  it("gives nothing before the first rock is behind them", () => {
+  it("gives No one left behind only for a whole walk with all three, none of them lost on the way", () => {
     expect(earnedOnRoad(newGame(), true)).toEqual([]);
-    expect(earnedOnRoad(Object.assign(newGame(), { dist: 1300 }), true)).toEqual(["magi-set-out"]);
-  });
-
-  it("gives the rest of the arrival ones only for what was done", () => {
-    expect(earnedOnRoad(arrived(), true)).toEqual(["magi-set-out", "magi-house", "magi-all-three", "magi-unharmed"]);
+    expect(earnedOnRoad(arrived(), true)).toEqual(["magi-unharmed"]);
     // Tried again from a later leg.
-    expect(earnedOnRoad(arrived(), false)).not.toContain("magi-unharmed");
+    expect(earnedOnRoad(arrived(), false)).toEqual([]);
     // One fell behind, and was met again.
-    const met = earnedOnRoad(Object.assign(arrived(), { met: 40 }), true);
-    expect(met).toContain("magi-reunited");
-    expect(met).toContain("magi-all-three");
-    expect(met).not.toContain("magi-unharmed");
+    expect(earnedOnRoad(Object.assign(arrived(), { met: 40 }), true)).toEqual([]);
     const two = arrived();
     two.men.pop();
-    expect(earnedOnRoad(two, true)).toEqual(["magi-set-out", "magi-house"]);
+    expect(earnedOnRoad(two, true)).toEqual([]);
   });
 
   it("gives the crown when a stone takes it off Herod", () => {
@@ -45,6 +38,17 @@ describe("on the way home", () => {
     expect(earnedOnWayHome(newHome(), true)).toEqual([]);
   });
 
+  it("gives the camel one when a stone hits it, before they are home", () => {
+    const h = Object.assign(newHome(), { dist: HOME_X - 400, stones: 99, guards: [] });
+    for (let i = 0; i < 40 && h.camel === null; i++) {
+      h.dist += 10;
+      throwAhead(h);
+      for (let t = 0; t < 1; t += STEP) stepHome(h, STEP);
+    }
+    expect(h.phase).toBe("walking");
+    expect(earnedOnWayHome(h, false)).toEqual(["magi-camel"]);
+  });
+
   it("gives Unseen only for a whole walk without being caught", () => {
     const home = () => {
       const h = newHome();
@@ -52,8 +56,8 @@ describe("on the way home", () => {
       stepHome(h, STEP);
       return h;
     };
-    expect(earnedOnWayHome(home(), true)).toEqual(["magi-home", "magi-unseen"]);
-    expect(earnedOnWayHome(home(), false)).toEqual(["magi-home"]);
-    expect(earnedOnWayHome(Object.assign(home(), { caught: { at: 3, gift: "gold" as const } }), true)).toEqual(["magi-home"]);
+    expect(earnedOnWayHome(home(), true)).toEqual(["magi-unseen"]);
+    expect(earnedOnWayHome(home(), false)).toEqual([]);
+    expect(earnedOnWayHome(Object.assign(home(), { caught: { at: 3, gift: "gold" as const } }), true)).toEqual([]);
   });
 });

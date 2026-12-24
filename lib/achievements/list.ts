@@ -1,5 +1,5 @@
 import type { IconType } from "react-icons";
-import { GiCrown, GiFootsteps, GiHood, GiHouse, GiPolarStar, GiPresent, GiShakingHands, GiThreeFriends } from "react-icons/gi";
+import { GiCamel, GiCrown, GiFootsteps, GiHood } from "react-icons/gi";
 import { CHRISTMAS } from "@/lib/christmas";
 
 export interface Achievement {
@@ -30,14 +30,10 @@ export const ACHIEVEMENT_GROUPS: AchievementGroup[] = [
     where: "Press the star on the Land of Redemption logo, then follow it with the wise men.",
     open: CHRISTMAS,
     achievements: [
-      { key: "magi-set-out", name: "Follow the star", how: "Set out for Bethlehem with the wise men", icon: GiPolarStar },
-      { key: "magi-reunited", name: "Reunited", how: "Bring back a wise man who fell behind", icon: GiShakingHands },
       { key: "magi-crown", name: "Uncrowned", how: "Knock off Herod’s crown with a stone", icon: GiCrown },
-      { key: "magi-house", name: "Gold, frankincense and myrrh", how: "Reach the house in Bethlehem", icon: GiPresent },
-      { key: "magi-all-three", name: "All three gifts", how: "Reach the house with all three wise men", icon: GiThreeFriends },
       { key: "magi-unharmed", name: "No one left behind", how: "Go from the desert to the house without losing a wise man", icon: GiFootsteps },
-      { key: "magi-home", name: "Another way", how: "Sneak the wise men back home", icon: GiHouse },
       { key: "magi-unseen", name: "Unseen", how: "Get all the way home without being caught", icon: GiHood },
+      { key: "magi-camel", name: "The last straw", how: "Hit the camel with a stone", icon: GiCamel },
     ],
   },
 ];

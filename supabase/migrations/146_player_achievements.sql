@@ -26,11 +26,7 @@ create policy "player_achievements_claim" on public.player_achievements
   for insert to authenticated
   with check (
     (select auth.uid()) = user_id
-    and achievement in (
-      'magi-set-out', 'magi-reunited', 'magi-crown', 'magi-house',
-      'magi-all-three', 'magi-unharmed', 'magi-home', 'magi-unseen',
-      'magi-camel'
-    )
+    and achievement in ('magi-crown', 'magi-unharmed', 'magi-unseen', 'magi-camel')
   );
 
 -- No update or delete, and the date is always the database's.

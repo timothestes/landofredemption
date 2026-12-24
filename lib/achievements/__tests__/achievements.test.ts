@@ -69,7 +69,7 @@ describe("the list", () => {
   it("names every magi achievement in the insert policy", () => {
     const sql = readFileSync("supabase/migrations/146_player_achievements.sql", "utf8");
     const allowed = [...sql.matchAll(/'(magi-[a-z-]+)'/g)].map((m) => m[1]);
-    expect(allowed).toEqual(expect.arrayContaining(keys.filter((k) => k.startsWith("magi-"))));
+    expect(allowed.sort()).toEqual(keys.filter((k) => k.startsWith("magi-")).sort());
   });
 
   it("shows other players only what someone has", () => {
