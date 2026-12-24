@@ -20,8 +20,8 @@ export default function MyAchievements({ saved, signedIn, username }: { saved: E
     const kept = keptHere();
     setHere(kept);
     if (!signedIn || kept.length === 0) return;
-    void earn(createClient(), []).then((result) => {
-      if (result.saved) router.refresh();
+    void earn(createClient(), []).then((saved) => {
+      if (saved) router.refresh();
     });
   }, [signedIn, router]);
 

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { earn, keptHere } from "../earn";
+import { earn, earnedBefore, keptHere } from "../earn";
 import { ACHIEVEMENT_GROUPS, withEarned } from "../list";
 
 /** An account that already has `has`, or none when signed out; `broken` fails every save. */
@@ -9,14 +9,12 @@ function supabase({ has = [] as string[], signedIn = true, broken = false } = {}
   const client = {
     auth: { getSession: async () => ({ data: { session: signedIn ? { user: { id: "u1" } } : null } }) },
     from: () => ({
-      upsert: (rows: { user_id: string; achievement: string }[]) => ({
-        select: async () => {
-          if (broken) return { data: null, error: { message: "no such table" } };
-          const added = rows.filter((r) => !account.has(r.achievement));
-          added.forEach((r) => account.add(r.achievement));
-          return { data: added.map(({ achievement }) => ({ achievement })), error: null };
-        },
-      }),
+      upsert: async (rows: { user_id: string; achievement: string }[]) => {
+        if (broken) return { error: { message: "no such table" } };
+        rows.forEach((r) => account.add(r.achievement));
+        return { error: null };
+      },
+      select: () => ({ eq: async () => ({ data: broken ? null : [...account].map((achievement) => ({ achievement })) }) }),
     }),
   };
   return { client: client as unknown as Parameters<typeof earn>[0], account };
@@ -32,29 +30,36 @@ beforeEach(() => {
 });
 
 describe("earning", () => {
-  it("saves to the account and reports only what is new", async () => {
+  it("saves to the account", async () => {
     const { client, account } = supabase({ has: ["a"] });
-    expect(await earn(client, ["a", "b"])).toEqual({ fresh: ["b"], saved: true });
+    expect(await earn(client, ["a", "b"])).toBe(true);
     expect([...account]).toEqual(["a", "b"]);
     expect(keptHere()).toEqual([]);
   });
 
   it("keeps them on the device while signed out, and moves them over later", async () => {
     const out = supabase({ signedIn: false });
-    expect(await earn(out.client, ["a"])).toEqual({ fresh: ["a"], saved: false });
-    expect(await earn(out.client, ["a", "b"])).toEqual({ fresh: ["b"], saved: false });
+    expect(await earn(out.client, ["a"])).toBe(false);
+    expect(await earn(out.client, ["a", "b"])).toBe(false);
     expect(keptHere()).toEqual(["a", "b"]);
+    expect(await earnedBefore(out.client)).toEqual(["a", "b"]);
 
     const { client, account } = supabase();
-    expect((await earn(client, [])).saved).toBe(true);
+    expect(await earn(client, [])).toBe(true);
     expect([...account]).toEqual(["a", "b"]);
     expect(keptHere()).toEqual([]);
   });
 
   it("loses nothing when a save fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await earn(supabase({ broken: true }).client, ["a"])).toEqual({ fresh: ["a"], saved: false });
+    expect(await earn(supabase({ broken: true }).client, ["a"])).toBe(false);
     expect(keptHere()).toEqual(["a"]);
+  });
+
+  it("knows what is on the account and what is still on the device", async () => {
+    await earn(supabase({ signedIn: false }).client, ["a"]);
+    expect(await earnedBefore(supabase({ has: ["b"] }).client)).toEqual(["a", "b"]);
+    expect(await earnedBefore(supabase({ has: ["b"], broken: true }).client)).toEqual(["a"]);
   });
 });
 

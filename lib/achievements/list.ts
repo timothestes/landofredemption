@@ -33,7 +33,7 @@ export const ACHIEVEMENT_GROUPS: AchievementGroup[] = [
     open: CHRISTMAS,
     achievements: [
       { key: "magi-crown", name: "Uncrowned", how: "Knock off Herod’s crown with a stone", icon: GiCrown },
-      { key: "magi-unharmed", name: "No man left behind", how: "Go from the desert to the house without losing a wise man", icon: GiFootsteps },
+      { key: "magi-unharmed", name: "No man left behind", how: "Reach the house without a single wise man getting hit", icon: GiFootsteps },
       { key: "magi-unseen", name: "Unseen", how: "Get all the way home without being caught", icon: GiHood },
       { key: "magi-camel", name: "The last straw", how: "Hit the camel with a stone", icon: GiCamel, secret: true },
     ],
