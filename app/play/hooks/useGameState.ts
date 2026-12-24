@@ -225,6 +225,7 @@ export interface GameState {
   requestOpponentAction: (action: string, actionParams?: string) => void;
   approveZoneSearch: (requestId: bigint) => void;
   denyZoneSearch: (requestId: bigint) => void;
+  cancelZoneSearch: (requestId: bigint) => void;
   completeZoneSearch: (requestId: bigint, shuffled?: boolean) => void;
   moveOpponentCard: (requestId: bigint, cardInstanceId: bigint, toZone: string, posX?: string, posY?: string, newOwnerId?: string) => void;
   shuffleOpponentDeck: (requestId: bigint) => void;
@@ -1118,11 +1119,21 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     [conn, gameId],
   );
 
+  // The server holds one unanswered request per player and refuses a second.
+  const refuseSecondRequest = useCallback(() => {
+    const waiting = !isSolo && zoneSearchRequests.some(
+      (r: any) => r.requesterId === myPlayer?.id && r.status === 'pending',
+    );
+    if (waiting) showGameToast('You already have a request waiting');
+    return waiting;
+  }, [isSolo, zoneSearchRequests, myPlayer?.id]);
+
   const requestZoneSearch = useCallback(
     (zone: string) => {
+      if (refuseSecondRequest()) return;
       conn?.reducers.requestZoneSearch({ gameId, zone });
     },
-    [conn, gameId],
+    [conn, gameId, refuseSecondRequest],
   );
 
   // A lesson seat asks the other for Action Priority; it stays pending for the
@@ -1149,9 +1160,10 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
 
   const requestOpponentAction = useCallback(
     (action: string, actionParams: string = '') => {
+      if (refuseSecondRequest()) return;
       conn?.reducers.requestOpponentAction({ gameId, action, actionParams });
     },
-    [conn, gameId],
+    [conn, gameId, refuseSecondRequest],
   );
 
   const approveZoneSearch = useCallback(
@@ -1164,6 +1176,13 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
   const denyZoneSearch = useCallback(
     (requestId: bigint) => {
       conn?.reducers.denyZoneSearch({ gameId, requestId });
+    },
+    [conn, gameId],
+  );
+
+  const cancelZoneSearch = useCallback(
+    (requestId: bigint) => {
+      conn?.reducers.cancelZoneSearch({ gameId, requestId });
     },
     [conn, gameId],
   );
@@ -1348,6 +1367,7 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     requestOpponentAction,
     approveZoneSearch,
     denyZoneSearch,
+    cancelZoneSearch,
     completeZoneSearch,
     moveOpponentCard,
     shuffleOpponentDeck,
@@ -1732,6 +1752,7 @@ export function useSpectatorGameState(gameId: bigint | null, forgeResolver?: For
     requestOpponentAction: useCallback((_action: string, _actionParams?: string) => {}, []),
     approveZoneSearch: noopBigint,
     denyZoneSearch: noopBigint,
+    cancelZoneSearch: noopBigint,
     completeZoneSearch: useCallback((_requestId: bigint, _shuffled?: boolean) => {}, []),
     moveOpponentCard: useCallback((_requestId: bigint, _cardInstanceId: bigint, _toZone: string, _posX?: string, _posY?: string, _newOwnerId?: string) => {}, []),
     shuffleOpponentDeck: noopBigint,

@@ -200,6 +200,7 @@ const ACTION_TYPE_LABELS: Record<string, string> = {
   // Pause / resume — a paused game is the most confusing state to walk into
   // with no explanation of who paused it.
   PAUSE_REQUESTED: 'asked to pause the game',
+  CANCEL_ZONE_SEARCH: 'withdrew their request',
   PAUSE_ACCEPTED: 'agreed to pause',
   PAUSE_DECLINED: 'declined the pause',
   PAUSE_REQUEST_CANCELLED: 'withdrew the pause request',

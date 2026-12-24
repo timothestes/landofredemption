@@ -278,8 +278,6 @@ interface TurnIndicatorProps {
   onClaimVictory?: () => void;
   /** Formatted timer string (e.g. "12:34" or "1:23:45"). */
   timerDisplay?: string;
-  /** Whether the timer is currently paused (deck search open). */
-  timerPaused?: boolean;
   /** Whether to show the timer at all (controlled by gear menu toggle). */
   timerVisible?: boolean;
   /** Whether a rematch request has been sent and we're waiting for the opponent. */
@@ -347,7 +345,6 @@ export default function TurnIndicator({
   disconnectTimeoutFired = false,
   onClaimVictory,
   timerDisplay,
-  timerPaused = false,
   timerVisible = true,
   rematchPending = false,
   onCancelRematch,
@@ -809,7 +806,7 @@ export default function TurnIndicator({
             isServerPaused ? 'Game is paused' :
             isMyRequest && pauseRequestType === 'pause' ? 'Waiting for opponent to accept pause' :
             isMyRequest && pauseRequestType === 'resume' ? 'Waiting for opponent to accept resume' :
-            timerPaused ? 'Timer paused (searching)' : 'Elapsed game time'
+            'Elapsed game time'
           }
           style={{
             display: 'inline-flex',
@@ -819,7 +816,7 @@ export default function TurnIndicator({
             fontSize: FZ.body,
             fontVariantNumeric: 'tabular-nums',
             letterSpacing: '0.04em',
-            color: (isServerPaused || timerPaused) ? 'rgba(var(--gf-text-bright-rgb), 0.25)' : 'rgba(var(--gf-text-bright-rgb), 0.45)',
+            color: isServerPaused ? 'rgba(var(--gf-text-bright-rgb), 0.25)' : 'rgba(var(--gf-text-bright-rgb), 0.45)',
             fontStyle: isServerPaused ? 'italic' : 'normal',
             flexShrink: 0,
             transition: 'color 0.3s',
