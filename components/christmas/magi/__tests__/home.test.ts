@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STEP } from '../game';
-import { CAMEL_FOR, CAMEL_X, CAUGHT_FOR, GUARDS, HEAPS, HOME_STONES, HOME_X, HUDDLE, OUT, POSTS, REACH, THROW, WALLS, behind, newHome, seenBy, stepHome, throwAhead, type Home } from '../home';
+import { CAMEL_X, CAUGHT_FOR, GUARDS, HEAPS, HOME_STONES, HOME_X, HUDDLE, OUT, POSTS, REACH, THROW, WALLS, behind, newHome, seenBy, stepHome, throwAhead, type Home } from '../home';
 
 const wait = (h: Home, seconds: number) => {
   for (let t = 0; t < seconds; t += STEP) stepHome(h, STEP);
@@ -277,22 +277,45 @@ describe('the walk home', () => {
     });
   });
 
-  it('has the camel take a stone badly, with no harm done', () => {
-    // It can be reached unseen from the last wall.
-    const h = sneak(newHome(WALLS.length - 1), CAMEL_X - THROW)!;
+  it('has the camel take a stone badly without a moment of difference to the walk', () => {
+    // The same walk with and without the stone, wherever it is thrown from, whatever the last guard is up to, and whether they walk on, wait or turn back.
+    for (const from of [CAMEL_X - THROW - 40, CAMEL_X - THROW, CAMEL_X - THROW + 40]) {
+      for (const way of [1, 0, -1] as const) {
+        for (const [x, face, to] of [[4290, -1, 'a'], [4200, 1, 'b'], [4060, 1, 'b'], [4000, -1, 'a']] as const) {
+          const plain = newHome(WALLS.length - 1);
+          Object.assign(plain, { dist: from, way, stones: 1, cover: newHome().cover });
+          Object.assign(plain.guards[plain.guards.length - 1], { x, face, to });
+          const hit = structuredClone(plain);
+          throwAhead(hit);
+          let landed = false;
+          for (let t = 0; t < 5; t += STEP) {
+            stepHome(plain, STEP);
+            stepHome(hit, STEP);
+            landed ||= hit.camel !== null;
+            const { dist, phase, noticed, men, guards } = plain;
+            expect(hit, `thrown from ${from}, way ${way}, guard at ${x}`).toMatchObject({ dist, phase, noticed, men, guards });
+          }
+          expect(landed || plain.caught !== null).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('leaves no hood halfway when a man is caught coming out from a wall, nor on one who is set free', () => {
+    const h = newHome(1);
+    h.guards = [{ ...h.guards[0], x: WALLS[1].to + 60, face: -1, still: 99 }];
     h.way = 1;
-    throwAhead(h);
-    wait(h, 0.8);
-    expect(h.camel).not.toBe(null);
-    const { dist } = h;
-    // They stand for it, and a guard with his light on them does not catch them for it.
-    h.guards = [{ ...newHome().guards[0], x: dist - 100, face: 1, to: 'b', still: 99 }];
-    wait(h, CAMEL_FOR - 0.2);
-    expect(h.dist).toBe(dist);
-    wait(h, 0.8);
-    expect(h.dist).toBeGreaterThan(dist);
-    wait(h, 2);
-    expect(h).toMatchObject({ phase: 'home', caught: null });
-    expect(h.men.length).toBe(3);
+    while (h.phase === 'walking') stepHome(h, STEP);
+    wait(h, 0.5);
+    for (const man of h.cover) expect(man.hood % 1).toBe(0);
+
+    // The two who are left are behind the wall again. The third has none until he is hidden himself.
+    wait(h, CAUGHT_FOR);
+    expect(h.cover.map((man) => man.hood)).toEqual([1, 1, 0]);
+    h.guards = [];
+    h.dist = h.tied[0].x - 23;
+    h.way = 1;
+    while (h.men.length < 3) stepHome(h, STEP);
+    expect(h.cover[2].hood).toBe(0);
   });
 });
