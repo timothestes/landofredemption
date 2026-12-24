@@ -10,7 +10,7 @@ import { useGameCanvas } from "./use-game-canvas";
 
 const LEFT_KEYS = ["ArrowLeft", "a", "A"];
 const RIGHT_KEYS = ["ArrowRight", "d", "D"];
-const THROW_KEYS = [" ", "Enter"];
+const THROW_KEYS = [" ", "Enter", "ArrowUp"];
 
 /** What to tell the player just now: each new thing as it comes up. */
 function hintFor(h: Home, touch: boolean): string | null {
@@ -19,7 +19,7 @@ function hintFor(h: Home, touch: boolean): string | null {
   if (!h.hid) return "Get behind the wall so the guard can't see you";
   if (h.wall === 0) return "Wait until he turns around, then go to the next wall";
   if (!h.threw && h.stones === 0) return h.dist > HEAPS[0] - 330 ? "Pick up some stones from the pile" : null;
-  if (!h.threw && h.dist > WALLS[2].from) return `This guard won't move. ${touch ? "Tap the stone" : "Press space"} to throw one past him`;
+  if (!h.threw && h.dist > WALLS[2].from) return `This guard won't move. ${touch ? "Tap the stone" : "Press the up arrow or space"} to throw one past him`;
   if (h.fell?.hit && h.time - h.fell.at < 2.2) return h.guards.filter((g) => g.out > 0).length > 1 ? "You knocked them out! Go before they wake up" : "You knocked him out! Go before he wakes up";
   if (h.fell && h.time - h.fell.at < 2.2 && h.guards.some((g) => g.heard !== null)) return "He heard it! Move while he's looking";
   if (h.found !== null && h.time - h.found < 2.2) return "You found two more stones!";
@@ -30,7 +30,7 @@ function hintFor(h: Home, touch: boolean): string | null {
 }
 
 /** What comes after the prize: warned in a dream, the wise men sneak home past the guards, by way of walls to hide behind and stones to throw. */
-export default function MagiHome({ onExit }: { onExit: () => void }) {
+export default function MagiHome({ onExit, onAgain }: { onExit: () => void; onAgain: () => void }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const home = useRef(newHome());
   const [phase, setPhase] = useState<Home["phase"]>("walking");
@@ -96,8 +96,8 @@ export default function MagiHome({ onExit }: { onExit: () => void }) {
     };
   }, []);
 
-  const start = (wall: number) => {
-    home.current = newHome(wall);
+  const retry = () => {
+    home.current = newHome(home.current.wall);
   };
 
   return (
@@ -144,7 +144,7 @@ export default function MagiHome({ onExit }: { onExit: () => void }) {
           <h2 className="font-cinzel text-2xl sm:text-3xl">Game over</h2>
           <p className="mt-2 text-base text-[#E8D9AE]">The guards caught all three wise men.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <button type="button" autoFocus className={MAIN} onClick={() => start(home.current.wall)}>
+            <button type="button" autoFocus className={MAIN} onClick={retry}>
               Try again
             </button>
             <button type="button" className={QUIET} onClick={onExit}>
@@ -167,7 +167,7 @@ export default function MagiHome({ onExit }: { onExit: () => void }) {
             <button type="button" autoFocus className={MAIN} onClick={onExit}>
               Done
             </button>
-            <button type="button" className={QUIET} onClick={() => start(-1)}>
+            <button type="button" className={QUIET} onClick={onAgain}>
               Play again
             </button>
           </div>
