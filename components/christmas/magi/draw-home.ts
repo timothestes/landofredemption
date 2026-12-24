@@ -1,6 +1,5 @@
 import { BUTTE, BUTTE_LIT, PALM, at, camel, circle, dunes, glow, guard, house, line, noise, path, sand, shadow, sky, wiseMan, type Colours, type Ctx, type View } from './draw';
-import { GIFTS } from './game';
-import { GUARDS, HOME_X, HUDDLE, LIGHT, SEEN_FOR, guardAt, type Home } from './home';
+import { CAUGHT_FOR, FLIGHT, HEAPS, HOME_X, HUDDLE, NOTICE, REACH, THROW, WALLS, type Home } from './home';
 
 /** Draws the walk home (see home.ts), to the right: back into the east, where the morning is. */
 
@@ -13,17 +12,24 @@ function blend(from: string, to: string, t: number) {
 const NIGHT_SAND: Colours = ['#6A4E60', '#4C374E', '#2E2140', '#130E24'];
 const DAY_SAND: Colours = ['#D49A64', '#A86E50', '#5E3844', '#2A1A2C'];
 
-/** A wise man under his dark cloak: a low mound with two eyes. `up` is how far he has it over him. */
-function cloaked(ctx: Ctx, up: number, time: number, n: number) {
-  ctx.save();
-  ctx.scale(1, 0.35 + 0.65 * up);
-  path(ctx, 'M -17 1 C -18 -14 -11 -31 2 -31 C 13 -31 17 -14 17 1 Z', '#141B3E');
-  line(ctx, 'M 14 -8 C 12 -20 8 -27 2 -28', 'rgb(214 180 200 / 0.55)', 1.4);
-  ctx.restore();
-  // They blink, each in his own time.
-  if (up > 0.8 && (time + n * 0.9) % 2.7 > 0.14) {
-    circle(ctx, 5, -19, 1.5, '#FFF1C4');
-    circle(ctx, 11, -19, 1.5, '#FFF1C4');
+/** A broken wall, high enough to hide behind. Its left end is on the road at the origin. */
+function wall(ctx: Ctx, width: number, n: number, stone: string, lit: string, gap: string) {
+  const rows = 4;
+  const high = 11;
+  for (let row = 0; row < rows; row++) {
+    for (let x = row % 2 ? -8 : 0, i = 0; x < width; x += 26, i++) {
+      const from = Math.max(0, x);
+      const to = Math.min(width, x + 26);
+      // A few stones are gone from the top.
+      if (to - from < 5 || (row === rows - 1 && noise(n * 11 + i) > 0.62)) continue;
+      ctx.fillStyle = noise(n * 7 + row * 5 + i) > 0.6 ? lit : stone;
+      ctx.beginPath();
+      ctx.roundRect(from, -(row + 1) * high + 3, to - from, high, 2.5);
+      ctx.fill();
+      ctx.strokeStyle = gap;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    }
   }
 }
 
@@ -53,7 +59,7 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
   dunes(ctx, v, h.dist * 0.08 + 900, 120, 230, near('#241C46', '#5A3050'), near('#3A2C5C', '#A05A56'));
   ctx.fillStyle = far;
   ctx.fillRect(0, v.ground - 15, v.w, 16);
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 22; i++) {
     const sx = v.lead + i * 96 + noise(i + 300) * 50 - 120 - h.dist * 0.3;
     if (sx < -140 || sx > v.w + 140) continue;
     if (i < 5) house(ctx, sx, v.ground - 8, 38 + noise(i + 70) * 18, 26 + noise(i + 50) * 26, far, noise(i + 41) > 0.3);
@@ -80,79 +86,147 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
     at(ctx, x(HOME_X) + 64, v.ground, () => camel(ctx));
   }
 
-  // The light of each lantern on the road, and the beam that throws it.
   const nearSide = v.ground + 12;
-  GUARDS.forEach((_, i) => {
-    const { x: gx, light } = guardAt(i, h.time);
-    if (x(gx) < -160 || x(gx) > v.w + 160) return;
-    const spots = h.seen > 0 && h.by === i ? '255 120 90' : '255 214 130';
-    const beam = ctx.createLinearGradient(0, v.ground - 34, 0, nearSide);
-    beam.addColorStop(0, `rgb(${spots} / 0.5)`);
-    beam.addColorStop(1, `rgb(${spots} / 0.16)`);
+  const seen = (there: number, margin = 80) => x(there) > -margin && x(there) < v.w + margin;
+
+  // How far each guard sees: the light of his lantern along the road.
+  h.guards.forEach((g, i) => {
+    if (!seen(g.x, REACH + 40)) return;
+    const alarm = h.by === i && (h.noticed > 0 || h.phase === 'caught');
+    const colour = alarm ? '255 120 90' : '255 214 130';
+    const from = x(g.x) + g.face * 20;
+    const to = x(g.x) + g.face * REACH;
+    const beam = ctx.createLinearGradient(from, 0, to, 0);
+    beam.addColorStop(0, `rgb(${colour} / 0.55)`);
+    beam.addColorStop(1, `rgb(${colour} / 0.2)`);
     ctx.fillStyle = beam;
     ctx.beginPath();
-    ctx.moveTo(x((gx + light) / 2), v.ground - 30);
-    ctx.lineTo(x(light) - LIGHT, nearSide);
-    ctx.lineTo(x(light) + LIGHT, nearSide);
-    ctx.fill();
-    ctx.fillStyle = `rgb(${spots} / 0.4)`;
-    ctx.beginPath();
-    ctx.ellipse(x(light), nearSide, LIGHT, 7, 0, 0, Math.PI * 2);
+    ctx.moveTo(from, v.ground - 32);
+    ctx.lineTo(to, v.ground - 26);
+    ctx.quadraticCurveTo(to + g.face * 9, v.ground - 6, to, nearSide + 2);
+    ctx.lineTo(x(g.x), nearSide + 2);
     ctx.fill();
   });
 
-  GIFTS.forEach((_, i) => {
-    const kind = GIFTS[2 - i];
-    const mx = v.lead - (2 - i) * HUDDLE;
-    shadow(ctx, mx, v.ground, 13);
-    at(ctx, mx, v.ground, () => {
-      if (h.cloak < 0.6) wiseMan(ctx, kind, h.done || h.seen > 0 ? 0 : h.dist / 7 + i * 1.3, false, 'empty');
-      if (h.cloak > 0.05) cloaked(ctx, h.cloak, h.time, i);
+  for (const heap of HEAPS) {
+    if (!seen(heap)) continue;
+    glow(ctx, x(heap), v.ground - 6, 44, '255 236 180', 0.6);
+    for (const [dx, dy] of [[-9, -3], [0, -3], [9, -3], [-4.5, -10], [4.5, -10], [0, -17]]) circle(ctx, x(heap) + dx, v.ground + dy, 5, dy === -17 ? '#FFF1C4' : '#E4C9A6');
+  }
+
+  // Those who were caught, each tied to a post.
+  for (const { gift, x: post } of h.tied) {
+    if (!seen(post)) continue;
+    glow(ctx, x(post), v.ground - 24, 70, '255 240 200', 0.6);
+    shadow(ctx, x(post), v.ground, 13);
+    ctx.fillStyle = '#5A3A2A';
+    ctx.fillRect(x(post) - 9, v.ground - 58, 5, 58);
+    at(ctx, x(post), v.ground, () => {
+      ctx.scale(-1, 1);
+      wiseMan(ctx, gift, 0, 0, 'empty');
     });
-  });
-
-  // The guards walk on the near side of the road, before the wise men.
-  GUARDS.forEach((_, i) => {
-    const { x: gx, way, light } = guardAt(i, h.time);
-    if (x(gx) < -60 || x(gx) > v.w + 60) return;
-    const saw = h.seen > 0 && h.by === i;
-    const lampX = x((gx + light) / 2);
-    const lamp = () => {
-      ctx.strokeStyle = '#B4262F';
-      ctx.lineWidth = 4.5;
-      ctx.lineCap = 'round';
+    ctx.strokeStyle = '#E0B070';
+    ctx.lineWidth = 2;
+    for (const dy of [14, 18, 22]) {
       ctx.beginPath();
-      ctx.moveTo(x(gx), nearSide - 31);
-      ctx.lineTo(lampX, v.ground - 39);
+      ctx.moveTo(x(post) - 11, v.ground - dy);
+      ctx.quadraticCurveTo(x(post), v.ground - dy + 4, x(post) + 9, v.ground - dy);
       ctx.stroke();
-      circle(ctx, lampX, v.ground - 39, 2.4, '#C98F62');
-      glow(ctx, lampX, v.ground - 28, 30, '255 214 130', 0.9);
-      at(ctx, lampX, v.ground - 28, () => {
-        path(ctx, 'M -4 -5 H 4 L 5 6 H -5 Z', '#FFE9B0');
-        line(ctx, 'M -4 -5 H 4 M -5 6 H 5 M 0 -5 V -10', '#7D5A28', 1.8);
-      });
-    };
-    shadow(ctx, x(gx), nearSide, 14);
-    // As he turns about, the lantern swings round behind him.
-    if (Math.abs(way) < 0.35) lamp();
-    at(ctx, x(gx), nearSide, () => {
-      ctx.scale(way > 0 ? -1.08 : 1.08, 1.08);
-      guard(ctx, saw ? 0 : gx / 7, false);
+    }
+  }
+
+  [...h.men.entries()].reverse().forEach(([i, gift]) => {
+    const mx = v.lead - i * HUDDLE;
+    shadow(ctx, mx, v.ground, 13);
+    const walks = h.phase === 'walking' && h.way !== 0;
+    at(ctx, mx, v.ground, () => {
+      ctx.scale(h.face, 1);
+      wiseMan(ctx, gift, walks ? h.dist / 7 + i * 1.3 : 0, 0, 'empty', h.crouch * 0.75);
     });
-    if (Math.abs(way) >= 0.35) lamp();
-    if (saw) {
-      at(ctx, x(gx), nearSide - 76 - (still ? 0 : Math.sin(((SEEN_FOR - h.seen) / SEEN_FOR) * Math.PI) * 8), () => {
+  });
+  const freed = h.freed === null ? 1 : (h.time - h.freed) / 0.9;
+  if (freed < 1) glow(ctx, v.lead - HUDDLE, v.ground - 24, 60 + 80 * freed, '255 240 200', 0.9 * (1 - freed));
+
+  // The walls stand before them.
+  WALLS.forEach(({ from, to }, i) => {
+    if (x(to) < -10 || x(from) > v.w + 10) return;
+    shadow(ctx, (x(from) + x(to)) / 2, v.ground + 2, (to - from) / 2 + 6);
+    at(ctx, x(from), v.ground + 2, () => wall(ctx, to - from, i, near('#6B5270', '#A86A58'), near('#7E6280', '#C98660'), near('#33243F', '#5A3440')));
+  });
+
+  // Where a stone would land.
+  if (h.phase === 'walking' && h.stones > 0 && !h.flying) {
+    ctx.fillStyle = 'rgb(255 214 130 / 0.6)';
+    for (let t = 0.12; t < 0.97; t += 0.085) {
+      ctx.beginPath();
+      ctx.arc(x(h.dist + h.face * THROW * t), v.ground - 30 * (1 - t) - 4 * 95 * t * (1 - t), 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgb(255 214 130 / 0.9)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(x(h.dist + h.face * THROW), v.ground + 4, 13, 4, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  if (h.flying) {
+    const t = Math.min(1, (h.time - h.flying.at) / FLIGHT);
+    circle(ctx, x(h.flying.from + (h.flying.to - h.flying.from) * t), v.ground - 30 * (1 - t) - 4 * 95 * t * (1 - t), 4.2, '#FFF1C4');
+  }
+  const rang = h.fell ? (h.time - h.fell.at) / 0.9 : 1;
+  if (h.fell && rang < 1) {
+    ctx.strokeStyle = `rgb(255 241 196 / ${1 - rang})`;
+    ctx.lineWidth = 2;
+    for (const wide of [20, 44]) {
+      ctx.beginPath();
+      ctx.ellipse(x(h.fell.x), v.ground + 4, 8 + wide * rang, 3 + wide * 0.28 * rang, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // The guards walk on the near side of the road.
+  h.guards.forEach((g, i) => {
+    if (!seen(g.x)) return;
+    const gx = x(g.x);
+    shadow(ctx, gx, nearSide, 14);
+    at(ctx, gx, nearSide, () => {
+      ctx.scale(g.face * -1.08, 1.08);
+      guard(ctx, g.still > 0 || h.phase === 'caught' ? 0 : g.x / 7, false);
+    });
+    const lampX = gx + g.face * 20;
+    ctx.strokeStyle = '#B4262F';
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(gx, nearSide - 31);
+    ctx.lineTo(lampX, v.ground - 39);
+    ctx.stroke();
+    circle(ctx, lampX, v.ground - 39, 2.4, '#C98F62');
+    glow(ctx, lampX, v.ground - 28, 30, '255 214 130', 0.9);
+    at(ctx, lampX, v.ground - 28, () => {
+      path(ctx, 'M -4 -5 H 4 L 5 6 H -5 Z', '#FFE9B0');
+      line(ctx, 'M -4 -5 H 4 M -5 6 H 5 M 0 -5 V -10', '#7D5A28', 1.8);
+    });
+    const alarm = h.by === i && (h.noticed > 0 || h.phase === 'caught');
+    if (alarm) {
+      const size = 0.7 + 0.5 * Math.min(1, h.noticed / NOTICE);
+      at(ctx, gx, nearSide - 72, () => {
+        ctx.scale(size, size);
         path(ctx, 'M -3.4 -20 H 3.4 L 2 -5 H -2 Z', '#FF8A6A');
         circle(ctx, 0, 0, 3, '#FF8A6A');
       });
+    } else if (g.heard !== null) {
+      at(ctx, gx, nearSide - 72, () => {
+        line(ctx, 'M -5 -15 C -5 -23 6 -23 5.5 -15 C 5 -10 0 -10 0 -5', '#FFF1C4', 3);
+        circle(ctx, 0, 1, 2.1, '#FFF1C4');
+      });
     }
   });
-  // Dark for a moment while they slip back to the last quiet spot.
-  if (h.seen > 0 && h.seen < 0.45) {
-    ctx.fillStyle = `rgb(4 8 23 / ${1 - h.seen / 0.45})`;
-    ctx.fillRect(0, 0, v.w, v.h);
-  } else if (h.calm > 0.75) {
-    ctx.fillStyle = `rgb(4 8 23 / ${(h.calm - 0.75) / 0.45})`;
+
+  // Dark for a moment while the others slip back to the last wall.
+  const since = h.caught ? h.time - h.caught.at : Infinity;
+  const dark = h.phase === 'caught' ? (since - CAUGHT_FOR + 0.4) / 0.4 : h.phase === 'walking' ? 1 - (since - CAUGHT_FOR) / 0.4 : 0;
+  if (dark > 0) {
+    ctx.fillStyle = `rgb(4 8 23 / ${Math.min(1, dark)})`;
     ctx.fillRect(0, 0, v.w, v.h);
   }
 }

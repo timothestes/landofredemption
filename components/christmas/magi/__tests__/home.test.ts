@@ -1,48 +1,145 @@
 import { describe, expect, it } from 'vitest';
-import { STEP } from '../game';
-import { HOME_X, litBy, newHome, stepHome } from '../home';
+import { STEP, STONES } from '../game';
+import { CAUGHT_FOR, GUARDS, HEAPS, HOME_X, POSTS, THROW, WALLS, behind, newHome, stepHome, throwAhead, type Home } from '../home';
 
-/** Walks home hiding whenever a light would be on them within `warning` seconds, walking or standing. */
-function walk(warning: number) {
-  const h = newHome();
-  let caught = 0;
-  while (!h.done && h.time < 120) {
-    h.held = [0, 0.25, 0.5, 0.75, 1].some((k) => {
-      const t = warning * k;
-      return litBy(h.dist, h.time + t) !== -1 || litBy(h.dist + 150 * t, h.time + t) !== -1;
-    });
-    const was = h.seen;
+const wait = (h: Home, seconds: number) => {
+  for (let t = 0; t < seconds; t += STEP) stepHome(h, STEP);
+  return h;
+};
+
+/** Walks straight to `to`, and gives the walk as it is then, or null if a guard saw anything of it. */
+function walk(from: Home, to: number): Home | null {
+  const h = structuredClone(from);
+  h.way = to > h.dist ? 1 : -1;
+  while ((to - h.dist) * h.way > 0 && h.phase === 'walking') {
     stepHome(h, STEP);
-    if (h.seen > was) caught += 1;
+    if (h.noticed > 0) return null;
   }
-  return { ...h, caught };
+  h.way = 0;
+  return h;
 }
 
+/** Waits behind the wall for a moment to go on to `to`, and goes. */
+function sneak(from: Home, to: number, patience = 14): Home | null {
+  const h = structuredClone(from);
+  for (let t = 0; t < patience; t += 0.2) {
+    const there = walk(h, to);
+    if (there) return there;
+    wait(h, 0.2);
+  }
+  return null;
+}
+
+/** The guards who do not walk a round. */
+const STANDING = GUARDS.filter(({ a, b }) => a === b);
+const stops = [...WALLS.map((_, i) => behind(i)), HOME_X];
+
 describe('the walk home', () => {
-  it.each([0.3, 0.45, 0.6])('can be made unseen by hiding %s s before the light', (warning) => {
-    const h = walk(warning);
-    expect(h.caught).toBe(0);
-    expect(h.dist).toBeGreaterThanOrEqual(HOME_X);
-    expect(h.time).toBeLessThan(60);
-  });
-
-  it('sends them back when they are seen, and never past where they were', () => {
-    const h = newHome();
-    let furthest = 0;
-    while (h.seen === 0) {
-      stepHome(h, STEP);
-      furthest = h.dist;
+  it('can be walked unseen from wall to wall, with a stone wherever a guard stands still', () => {
+    let h: Home = newHome();
+    let thrown = 0;
+    for (const to of stops) {
+      let there = sneak(h, to);
+      if (!there) {
+        throwAhead(h);
+        thrown += 1;
+        there = sneak(h, to);
+      }
+      expect(there, `on the way to ${to}`).not.toBe(null);
+      h = there!;
     }
-    while (h.seen > 0) stepHome(h, STEP);
-    expect(h.dist).toBeLessThan(furthest);
-    for (let t = 0; t < 1; t += STEP) stepHome(h, STEP);
-    expect(h.seen).toBe(0);
+    expect(h.phase).toBe('home');
+    expect(h.men.length).toBe(3);
+    expect(thrown).toBe(STANDING.length);
   });
 
-  it('keeps hidden men still and safe', () => {
-    const h = { ...newHome(), dist: 620, cloak: 1, held: true };
-    for (let t = 0; t < 12; t += STEP) stepHome(h, STEP);
-    expect(h.dist).toBe(620);
-    expect(h.seen).toBe(0);
+  it('has a heap of stones before each guard who stands still, with nothing in between that needs one', () => {
+    STANDING.forEach(({ a }, i) => {
+      expect(HEAPS[i]).toBeLessThan(a);
+      expect(HEAPS[i]).toBeGreaterThan(i ? STANDING[i - 1].a : 0);
+    });
+    const h = newHome();
+    h.dist = HEAPS[0] - 30;
+    h.guards = [];
+    h.way = 1;
+    wait(h, 0.4);
+    expect(h.stones).toBe(STONES);
+  });
+
+  it('hides men behind a wall from a guard who walks right past', () => {
+    const h = newHome();
+    h.dist = behind(0);
+    wait(h, 20);
+    expect(h.noticed).toBe(0);
+    expect(h.men.length).toBe(3);
+  });
+
+  it('draws a guard to where a stone falls, and lets him go back', () => {
+    const h = newHome(2);
+    h.stones = 1;
+    const post = STANDING[0].a;
+    const guard = () => h.guards[GUARDS.indexOf(STANDING[0])];
+    wait(h, 0.1);
+    expect(guard()).toMatchObject({ x: post, face: -1 });
+    throwAhead(h);
+    wait(h, 3);
+    expect(guard()).toMatchObject({ x: behind(2) + THROW, face: 1 });
+    wait(h, 6);
+    expect(guard()).toMatchObject({ x: post, face: -1 });
+    throwAhead(h);
+    expect(h.flying).toBe(null);
+  });
+
+  /** Walks out into the light after the first stone heap. */
+  function getCaught(h: Home) {
+    h.way = 1;
+    while (h.phase === 'walking') stepHome(h, STEP);
+    return h;
+  }
+
+  it('costs a wise man to be caught, puts the others back behind the last wall, and ties him up further on', () => {
+    const h = getCaught(newHome(2));
+    expect(h.men).toEqual(['frankincense', 'myrrh']);
+    expect(h.tied).toEqual([{ gift: 'gold', x: POSTS[0] }]);
+    wait(h, CAUGHT_FOR + 0.1);
+    expect(h.phase).toBe('walking');
+    expect(h.dist).toBe(behind(2));
+  });
+
+  it('sets a man free when they reach him', () => {
+    const h = getCaught(newHome(2));
+    wait(h, CAUGHT_FOR + 0.1);
+    h.guards = [];
+    h.dist = POSTS[0] - 40;
+    h.way = 1;
+    wait(h, 0.5);
+    expect(h.men).toEqual(['frankincense', 'myrrh', 'gold']);
+    expect(h.tied).toEqual([]);
+  });
+
+  it('is lost with the third man, and starts again from the last wall with all three', () => {
+    const h = newHome(2);
+    for (let i = 0; i < 3; i++) {
+      getCaught(h);
+      wait(h, CAUGHT_FOR + 0.1);
+    }
+    expect(h.phase).toBe('lost');
+    const again = newHome(h.wall);
+    expect(again.dist).toBe(behind(2));
+    expect(again.men.length).toBe(3);
+    expect(again.stones).toBe(STONES);
+  });
+
+  it('can be gone on with from any wall', () => {
+    WALLS.forEach((_, i) => {
+      const h = newHome(i);
+      const to = stops[i + 1];
+      const plain = sneak(h, to);
+      if (!plain) {
+        expect(h.stones).toBe(STONES);
+        throwAhead(h);
+      }
+      expect(plain ?? sneak(h, to), `from wall ${i}`).not.toBe(null);
+    });
   });
 });

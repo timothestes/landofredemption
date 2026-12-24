@@ -1,86 +1,228 @@
 /**
  * The rules of the walk home: "being warned of God in a dream that they should
  * not return to Herod, they departed into their own country another way"
- * (Matthew 2:12). They walk by themselves. Holding makes them stop and hide
- * under dark cloaks while a guard's lantern goes by. To be seen costs only the
- * way back to the last quiet spot. Units as in game.ts.
+ * (Matthew 2:12). The player steers them past Herod's guards: behind a wall no
+ * one sees them, and a stone draws a guard to where it lands. Whoever is caught
+ * is tied up further on, and can be set free on the way past. Units as in game.ts.
  */
+import { GIFTS, STONES, type Gift } from './game';
 
-/** They keep closer together than on the way there. */
-export const HUDDLE = 26;
-
-/** Each walks to and fro about `x`, `reach` either way, once every `period` seconds. */
-export const GUARDS = [
-  { x: 620, reach: 190, period: 7.4, from: 0 },
-  { x: 1090, reach: 210, period: 7, from: 2 },
-  { x: 1580, reach: 220, period: 6.6, from: 4 },
-  { x: 2060, reach: 210, period: 6.2, from: 1 },
-  { x: 2560, reach: 230, period: 6.4, from: 3 },
+/** The room between one man and the next. They keep closer together than on the way there. */
+export const HUDDLE = 24;
+export const WALLS: { from: number; to: number }[] = [
+  { from: 330, to: 460 },
+  { from: 660, to: 790 },
+  { from: 1140, to: 1270 },
+  { from: 1450, to: 1580 },
+  { from: 1860, to: 1990 },
+  { from: 2210, to: 2340 },
+  { from: 2560, to: 2690 },
+  { from: 2960, to: 3090 },
+  { from: 3280, to: 3410 },
+  { from: 3640, to: 3770 },
+  { from: 3990, to: 4120 },
 ];
-export const HOME_X = 3150;
-const SPEED = 150;
-/** Half the width of a lantern's light, and how far before him he holds it. */
-export const LIGHT = 48;
-const HELD_OUT = 44;
-/** Seconds for the cloaks to go up or down. */
-const CLOAK = 0.22;
-export const SEEN_FOR = 1.3;
+/** Some walk to and fro between `a` and `b`, and some stand at `a`, looking back along the road. */
+export const GUARDS: { a: number; b: number }[] = [
+  { a: 300, b: 900 },
+  { a: 1400, b: 1400 },
+  { a: 1760, b: 2200 },
+  { a: 2360, b: 2760 },
+  { a: 3210, b: 3210 },
+  { a: 3590, b: 3810 },
+  { a: 3960, b: 4290 },
+];
+/** Where those who were caught are tied up. */
+export const POSTS = [2100, 2820, 3560];
+/** Heaps of stones by the road. They never run out, so no one is left stuck behind a wall without one. */
+export const HEAPS = [1000, 2780];
+export const HOME_X = 4560;
 
+const SPEED = 135;
+/** How far a guard's light reaches before him. */
+export const REACH = 170;
+/** Closer than this he notices them even behind his back. */
+const NEAR = 15;
+/** Seconds in the light before they are caught. */
+export const NOTICE = 0.28;
+const PATROL = 78;
+const HURRY = 105;
+/** Seconds a guard stands at the end of his round, and seconds he looks about where a stone fell. */
+const TURN = 1.3;
+const LOOK = 2.8;
+export const THROW = 300;
+export const FLIGHT = 0.7;
+const HEARS = 220;
+/** Seconds from being caught until the others are back at the last wall. */
+export const CAUGHT_FOR = 1.6;
+
+export interface Guard {
+  x: number;
+  /** 1 looks to the right, -1 to the left. */
+  face: 1 | -1;
+  /** Which end of his round he is making for. */
+  to: 'a' | 'b';
+  /** Seconds left of standing still. */
+  still: number;
+  /** Where he heard a stone fall, until he has had a look. */
+  heard: number | null;
+}
 export interface Home {
+  phase: 'walking' | 'caught' | 'home' | 'lost';
   time: number;
+  /** Where the front man is. */
   dist: number;
-  held: boolean;
-  /** 0 out in the open, 1 hidden. */
-  cloak: number;
-  /** Seconds left of having been seen, before they are back at a quiet spot. */
-  seen: number;
-  /** Seconds in which no one looks their way, once they are back at a quiet spot. */
-  calm: number;
-  /** The guard who saw them. */
+  /** Which way the player has them go. */
+  way: -1 | 0 | 1;
+  face: 1 | -1;
+  men: Gift[];
+  tied: { gift: Gift; x: number }[];
+  /** When a man was last set free. */
+  freed: number | null;
+  guards: Guard[];
+  stones: number;
+  flying: { from: number; to: number; at: number } | null;
+  /** Where the last stone fell, and when. */
+  fell: { x: number; at: number } | null;
+  /** Seconds they have been in the light, and which guard sees them. */
+  noticed: number;
   by: number;
-  done: boolean;
+  /** When someone was caught, and who. */
+  caught: { at: number; gift: Gift } | null;
+  /** The last wall they reached. */
+  wall: number;
+  /** How far down they are bent, from 0 to 1, as they are when all are behind a wall. */
+  crouch: number;
+  /** What the player has done at least once. */
+  hid: boolean;
+  threw: boolean;
 }
 
-export const newHome = (): Home => ({ time: 0, dist: 0, held: false, cloak: 0, seen: 0, calm: 0, by: 0, done: false });
-
-/** Where a guard is, which way he walks (from -1 to 1), and the middle of his light. */
-export function guardAt(i: number, time: number) {
-  const { x, reach, period, from } = GUARDS[i];
-  const turn = (time / period) * Math.PI * 2 + from;
-  const way = Math.cos(turn);
-  const at = x + reach * Math.sin(turn);
-  return { x: at, way, light: at + way * HELD_OUT };
+/** `wall` is where to set out from after all three were caught: that wall, or the start for -1. */
+export function newHome(wall = -1): Home {
+  return {
+    phase: 'walking',
+    time: 0,
+    dist: wall < 0 ? 0 : behind(wall),
+    way: 0,
+    face: 1,
+    men: [...GIFTS],
+    tied: [],
+    freed: null,
+    guards: GUARDS.map(({ a, b }) => ({ x: b, face: -1, to: 'a', still: 0, heard: null })),
+    stones: wall >= 0 && WALLS[wall].from > HEAPS[0] ? STONES : 0,
+    flying: null,
+    fell: null,
+    noticed: 0,
+    by: -1,
+    caught: null,
+    wall,
+    crouch: 0,
+    hid: wall >= 0,
+    threw: wall >= 0 && WALLS[wall].from > HEAPS[0],
+  };
 }
 
-/** The first guard whose light is on any of the three, or -1. */
-export function litBy(dist: number, time: number): number {
-  return GUARDS.findIndex((_, i) => {
-    const { light } = guardAt(i, time);
-    return light > dist - 2 * HUDDLE - LIGHT && light < dist + LIGHT;
-  });
+/** Where the front man stands when all of them are behind a wall. */
+export const behind = (wall: number) => (WALLS[wall].from + WALLS[wall].to) / 2 + HUDDLE;
+export const isHidden = (x: number) => WALLS.some(({ from, to }) => x > from + 6 && x < to - 6);
+
+/** Throws a stone the way they are facing. */
+export function throwAhead(h: Home) {
+  if (h.phase !== 'walking' || h.stones === 0 || h.flying) return;
+  h.stones -= 1;
+  h.threw = true;
+  h.flying = { from: h.dist, to: h.dist + h.face * THROW, at: h.time };
 }
 
-export function stepHome(h: Home, dt: number) {
-  h.time += dt;
-  if (h.done) return;
-  if (h.seen > 0) {
-    h.seen -= dt;
-    if (h.seen <= 0) {
-      h.seen = 0;
-      h.calm = 1.2;
-      const { x, reach } = GUARDS[h.by];
-      // Clear of this guard's furthest light.
-      h.dist = Math.max(0, Math.min(h.dist, x - reach - HELD_OUT - LIGHT - 20));
-    }
+/** The first guard who can see any of them, or -1. */
+export function seenBy(h: Home): number {
+  const open = h.men.map((_, i) => h.dist - i * HUDDLE).filter((x) => !isHidden(x));
+  return h.guards.findIndex((guard) =>
+    open.some((x) => {
+      const before = (x - guard.x) * guard.face;
+      return Math.abs(x - guard.x) < NEAR || (before > 0 && before < REACH);
+    }),
+  );
+}
+
+function guardWalks(guard: Guard, { a, b }: { a: number; b: number }, dt: number) {
+  if (guard.still > 0) {
+    guard.still -= dt;
+    if (guard.still > 0) return;
+    if (guard.heard !== null) guard.heard = null;
+    else guard.to = guard.to === 'a' ? 'b' : 'a';
+  }
+  const goal = guard.heard ?? (guard.to === 'a' ? a : b);
+  const way = goal - guard.x;
+  const pace = (guard.heard === null ? PATROL : HURRY) * dt;
+  if (Math.abs(way) > pace) {
+    guard.face = way > 0 ? 1 : -1;
+    guard.x += guard.face * pace;
     return;
   }
-  h.calm = Math.max(0, h.calm - dt);
-  h.cloak = Math.max(0, Math.min(1, h.cloak + (h.held ? dt : -dt) / CLOAK));
-  if (h.cloak < 0.3) h.dist += SPEED * dt;
-  const by = litBy(h.dist, h.time);
-  if (by !== -1 && h.cloak < 0.6 && h.calm === 0) {
-    h.seen = SEEN_FOR;
-    h.by = by;
+  guard.x = goal;
+  if (guard.heard !== null) guard.still = LOOK;
+  else if (a !== b) guard.still = TURN;
+  else guard.face = -1;
+}
+
+/** Moves everything on by `dt`, which should be small (see STEP in game.ts). */
+export function stepHome(h: Home, dt: number) {
+  h.time += dt;
+  if (h.phase === 'home' || h.phase === 'lost') return;
+  if (h.phase === 'caught') {
+    if (h.time - h.caught!.at < CAUGHT_FOR) return;
+    if (h.men.length === 0) {
+      h.phase = 'lost';
+      return;
+    }
+    h.phase = 'walking';
+    h.dist = h.wall < 0 ? 0 : behind(h.wall);
+    h.face = 1;
+    h.noticed = 0;
+    h.guards = newHome().guards;
+    return;
   }
-  if (h.dist >= HOME_X) h.done = true;
+
+  h.guards.forEach((guard, i) => guardWalks(guard, GUARDS[i], dt));
+  if (h.flying && h.time - h.flying.at >= FLIGHT) {
+    const { to } = h.flying;
+    h.flying = null;
+    h.fell = { x: to, at: h.time };
+    for (const guard of h.guards) if (Math.abs(guard.x - to) < HEARS) Object.assign(guard, { heard: to, still: 0 });
+  }
+
+  if (h.way !== 0) {
+    h.face = h.way;
+    h.dist = Math.max(0, h.dist + h.way * SPEED * dt);
+  }
+  if (HEAPS.some((x) => Math.abs(x - h.dist) < 20)) h.stones = STONES;
+  h.tied = h.tied.filter(({ gift, x }) => {
+    if (Math.abs(x - h.dist) > 22) return true;
+    h.men.push(gift);
+    h.freed = h.time;
+    return false;
+  });
+  const hidden = h.men.every((_, i) => isHidden(h.dist - i * HUDDLE));
+  h.crouch = Math.max(0, Math.min(1, h.crouch + (hidden ? dt : -dt) / 0.15));
+  if (hidden) {
+    h.wall = Math.max(h.wall, WALLS.findIndex(({ from, to }) => h.dist > from && h.dist < to));
+    h.hid = true;
+  }
+
+  const by = seenBy(h);
+  h.noticed = by === -1 ? Math.max(0, h.noticed - dt) : h.noticed + dt;
+  if (by !== -1) h.by = by;
+  if (h.noticed >= NOTICE) {
+    const gift = h.men.shift()!;
+    // He is taken on ahead, to the next post that has no one at it.
+    const post = POSTS.find((x) => x > h.dist + 60 && !h.tied.some((man) => man.x === x));
+    if (post !== undefined) h.tied.push({ gift, x: post });
+    h.caught = { at: h.time, gift };
+    h.phase = 'caught';
+    h.way = 0;
+    h.flying = null;
+  }
+  if (h.dist >= HOME_X) h.phase = 'home';
 }

@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, crouchAt, floorUnder, heightAt, isOverhead, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
+import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, floorUnder, isOverhead, manAt, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
 
 /** Draws the three magi game (see game.ts) on a canvas, in game units with the ground at `ground`. */
 
@@ -320,13 +320,14 @@ export function gift(ctx: Ctx, kind: Gift) {
 
 /**
  * A wise man walking right, his feet at the origin. `stride` turns his legs, 0
- * stands him still. `crouch`, from 0 to 1, bends his knees and brings his head
+ * stands him still. `air`, from 0 to 1, has his cloak fly and his feet apart. `crouch`, from 0 to 1, bends his knees and brings his head
  * down over his gift.
  */
-export function wiseMan(ctx: Ctx, kind: Gift, stride: number, inAir: boolean, hands: 'full' | 'empty' = 'full', crouch = 0) {
+export function wiseMan(ctx: Ctx, kind: Gift, stride: number, air: number, hands: 'full' | 'empty' = 'full', crouch = 0) {
   const { robe, cloak } = ROBES[kind];
-  const swing = inAir ? 5 : stride === 0 ? 3.5 : Math.sin(stride) * 5;
-  const lift = inAir ? 0 : Math.abs(Math.cos(stride)) * 1.6;
+  const step = stride === 0 ? 3.5 : Math.sin(stride) * 5;
+  const swing = step + (5 - step) * air;
+  const lift = Math.abs(Math.cos(stride)) * 1.6 * (1 - air);
   ctx.fillStyle = '#4A2D1C';
   for (const side of [1, -1]) {
     ctx.beginPath();
@@ -336,11 +337,12 @@ export function wiseMan(ctx: Ctx, kind: Gift, stride: number, inAir: boolean, ha
   ctx.save();
   ctx.translate(0, -lift);
   // His cloak blows out behind him, more in the air.
-  const back = -13 - (inAir ? 7 : Math.sin(stride + 1) * 2) - crouch * 6;
+  const wave = Math.sin(stride + 1) * 2;
+  const back = -13 - wave - (7 - wave) * air - crouch * 6;
   ctx.fillStyle = cloak;
   ctx.beginPath();
   ctx.moveTo(3 + crouch * 3, -31 + crouch * 11);
-  ctx.quadraticCurveTo(-9 - crouch * 4, -30 + crouch * 8, back, -5 - (inAir ? 6 : 0) + crouch * 2);
+  ctx.quadraticCurveTo(-9 - crouch * 4, -30 + crouch * 8, back, -5 - 6 * air + crouch * 2);
   ctx.lineTo(4, -3);
   ctx.fill();
   path(ctx, between('M -5 -30 C 2 -33 7 -30 8 -24 L 11 -4 C 4 -2 -4 -2 -8 -4 Z', 'M -8 -17 C 0 -23 10 -21 13 -14 L 14 -3 C 6 -1 -6 -1 -12 -3 Z', crouch), robe);
@@ -614,7 +616,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     const my = v.ground - man.y;
     if (mx > -60) {
       const t = Math.min(1, (g.time - man.at) / 0.35);
-      at(ctx, mx - 8, my + 2 * t, () => wiseMan(ctx, man.gift, 0, false), -1.25 * t);
+      at(ctx, mx - 8, my + 2 * t, () => wiseMan(ctx, man.gift, 0, 0), -1.25 * t);
       const puff = Math.min(1, (g.time - man.at) / 0.7);
       for (let i = 0; i < 6; i++) circle(ctx, mx - 30 + i * 11, my - 4 - noise(i) * 16 * puff, 4 + 9 * puff, `rgb(226 178 130 / ${0.35 * (1 - puff)})`);
     }
@@ -627,7 +629,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
         glow(ctx, px, v.ground - place.y - 24, 80, '255 240 200', 0.75);
         at(ctx, px, v.ground - place.y - hop, () => {
           ctx.scale(-1, 1);
-          wiseMan(ctx, man.gift, 0, false);
+          wiseMan(ctx, man.gift, 0, 0);
         });
       }
     }
@@ -706,36 +708,29 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
 
   // The last man first, so the one in front is on top. They blink while nothing can touch them.
   if (g.phase !== 'lost' && g.safe > 0 && Math.floor(g.safe * 9) % 2 === 1) ctx.globalAlpha = 0.45;
-  const pushed = g.push ? (g.time - g.push.at) / 0.34 : 1;
-  for (const [i, man] of [...g.men.entries()].reverse()) {
-    let y = heightAt(g, man.slot);
-    let mx = v.lead - man.slot * SPACING;
+  for (const man of [...g.men].reverse()) {
+    const { y, crouch, air } = manAt(g, man.slot);
+    const mx = v.lead - man.slot * SPACING;
     const floor = floorUnder(g.dist - man.slot * SPACING, y);
-    let inAir = y > floor + 1;
     shadow(ctx, mx, v.ground - floor, Math.max(5, 13 - (y - floor) * 0.06));
-    // The one who gives the push is under the front man's feet for a moment, then drops back into line.
-    if (g.push && i === g.push.slot && pushed < 1) {
-      const there = (1 - pushed) ** 2;
-      mx += (x(g.push.x) - mx) * there;
-      y += (Math.max(0, g.push.y - 42) - y) * there;
-      inAir = true;
-    }
     // At the house, each kneels when his gift is laid down.
     if (g.given.includes(man.gift)) {
       at(ctx, mx, v.ground, () => {
         ctx.scale(1, 0.8);
-        wiseMan(ctx, man.gift, 0, false, 'empty');
+        wiseMan(ctx, man.gift, 0, 0, 'empty');
       }, 0.22);
       continue;
     }
-    at(ctx, mx, v.ground - y, () => wiseMan(ctx, man.gift, g.phase === 'arrived' ? 0 : g.dist / 9 + GIFTS.indexOf(man.gift) * 1.3, inAir, 'full', crouchAt(g, man.slot)));
+    at(ctx, mx, v.ground - y, () => wiseMan(ctx, man.gift, g.phase === 'arrived' ? 0 : g.dist / 9 + GIFTS.indexOf(man.gift) * 1.3, air, 'full', crouch));
   }
   ctx.globalAlpha = 1;
-  if (g.push && pushed < 1) {
-    ctx.strokeStyle = `rgb(255 241 196 / ${0.8 * (1 - pushed)})`;
+  for (const push of g.pushes) {
+    const t = (g.time - push.at) / 0.34;
+    if (t >= 1) continue;
+    ctx.strokeStyle = `rgb(255 241 196 / ${0.8 * (1 - t)})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(x(g.push.x), v.ground - g.push.y, 8 + 26 * pushed, 3 + 7 * pushed, 0, 0, TAU);
+    ctx.ellipse(x(push.x), v.ground - push.y, 8 + 26 * t, 3 + 7 * t, 0, 0, TAU);
     ctx.stroke();
   }
   g.given.forEach((kind, i) => {
@@ -746,7 +741,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
   if (g.shield > 0 && (g.shield > 1.5 || Math.floor(g.shield * 8) % 2 === 0)) {
     for (const { slot } of g.men) {
       ctx.beginPath();
-      ctx.arc(v.lead - slot * SPACING + 2, v.ground - heightAt(g, slot) - 23, 29, 0, TAU);
+      ctx.arc(v.lead - slot * SPACING + 2, v.ground - manAt(g, slot).y - 23, 29, 0, TAU);
       ctx.fillStyle = 'rgb(255 196 90 / 0.16)';
       ctx.fill();
       ctx.strokeStyle = 'rgb(255 222 150 / 0.9)';

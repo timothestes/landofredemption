@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, duck, isOverhead, legAt, lesson, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from '../game';
+import { HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, duck, isOverhead, legAt, lesson, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from '../game';
 
 /** A game set down at `dist` with `men` of the three. */
 function gameAt(dist: number, men = 3): Game {
@@ -144,6 +144,25 @@ describe('the three magi game', () => {
     expect(top).toBeGreaterThan(height - 10);
     expect(top).toBeLessThan(height);
     expect(g.boosts).toBe(men - 1);
+  });
+
+  it('moves every man smoothly through a triple jump, at any screen rate', () => {
+    for (const rate of [60, 90, 120, 144]) {
+      const g = newGame(1);
+      Object.assign(g, { next: Infinity, dist: 100, cards: [] });
+      press(g);
+      const before: number[] = [0, 0, 0];
+      for (let t = 0; t < 1.8; t += 1 / rate) {
+        if (g.vy <= 0 && g.y > 60 && g.boosts > 0) press(g);
+        for (let left = 1 / rate; left > 0; left -= STEP) step(g, Math.min(left, STEP));
+        g.men.forEach(({ slot }, i) => {
+          const { y } = manAt(g, slot);
+          // No faster than the leap itself, with a little for the sinking under a push.
+          expect(Math.abs(y - before[i])).toBeLessThan(960 / rate);
+          before[i] = y;
+        });
+      }
+    }
   });
 
   it('lands on a roof from above, passes under it from below, and falls off its end', () => {

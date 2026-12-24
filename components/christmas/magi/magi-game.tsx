@@ -9,7 +9,7 @@ import { CARDS } from "./cards";
 import { draw } from "./draw";
 import { LEGS, LESSONS, canPlay, duck, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
 import MagiHome from "./magi-home";
-import { MAIN, Panel, QUIET } from "./panel";
+import { MAIN, Panel, QUIET, StoneButton } from "./panel";
 import { useGameCanvas } from "./use-game-canvas";
 
 /** The 2026 nativity Son of God promo. */
@@ -239,16 +239,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
       )}
 
       {phase === "walking" && stones > 0 && (
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={`Throw a stone, ${stones} left`}
-          onPointerDown={toss}
-          className="absolute bottom-20 right-3 flex h-16 w-16 touch-none items-center justify-center rounded-full border border-[#FFE9B8]/70 bg-[#1E1440]/80 active:scale-95 [@media(max-height:500px)]:bottom-2"
-        >
-          <span aria-hidden className="h-6 w-7 rounded-[50%_50%_46%_54%/58%_52%_48%_42%] bg-[#FFF1C4] shadow-[inset_-5px_-5px_0_#C79A8A]" />
-          <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#FFF1C4] text-sm font-semibold text-[#0A1230]">{stones}</span>
-        </button>
+        <StoneButton stones={stones} onThrow={toss} />
       )}
 
       {phase === "lost" && (
