@@ -1792,28 +1792,18 @@ function GameInner({ code, isConnected }: GameInnerProps) {
 
   // Determine if we're in a ceremony phase (rolling/choosing/revealing) where
   // the game board should be visible behind the overlay.
-  // Once the local player has acknowledged during 'revealing', dismiss the overlay
-  // immediately instead of waiting for the server round-trip from the other player.
+  // The overlay stays up through all of 'revealing', even after the local player
+  // has acknowledged: the two acks are seconds apart, so dismissing on our own
+  // ack closed the window for one player well before the other. Both now close
+  // when the server starts the game.
   const pregamePhase = gameState.game?.pregamePhase;
-  const myAckedRevealing = (() => {
-    if (pregamePhase !== 'revealing' || !gameState.game || !gameState.myPlayer) return false;
-    const isSeat0 = gameState.myPlayer.seat.toString() === '0';
-    return isSeat0 ? gameState.game.pregameReady0 : gameState.game.pregameReady1;
-  })();
   const isCeremonyPhase = lifecycle === 'pregame' &&
-    (pregamePhase === 'rolling' || pregamePhase === 'choosing' || (pregamePhase === 'revealing' && !myAckedRevealing));
+    (pregamePhase === 'rolling' || pregamePhase === 'choosing' || pregamePhase === 'revealing');
 
-  // After the local player acknowledges during 'revealing', the ceremony overlay
-  // is dismissed but the server hasn't transitioned game.status to 'playing' yet
-  // (waiting for the opponent's ack). Show the game board without any overlay
-  // during this brief gap to avoid flashing the lobby/dice screen.
-  // Also covers the one-frame window where the server has already transitioned
+  // Covers the one-frame window where the server has already transitioned
   // to 'playing' (both acks received) but the lifecycle useEffect hasn't fired
   // yet — without this, the PregameScreen (with TopNav) briefly renders.
-  const isAwaitingGameStart = lifecycle === 'pregame' && (
-    (myAckedRevealing && pregamePhase === 'revealing') ||
-    gameState.game?.status === 'playing'
-  );
+  const isAwaitingGameStart = lifecycle === 'pregame' && gameState.game?.status === 'playing';
 
   // REG Pre-Game Phase steps 2 and 3. These run with status === 'playing', so
   // they render through the playing branch below (which mounts GameToolbar —
