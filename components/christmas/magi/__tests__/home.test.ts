@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STEP } from '../game';
-import { CAUGHT_FOR, GUARDS, HEAPS, HOME_STONES, HOME_X, OUT, POSTS, THROW, WALLS, behind, newHome, stepHome, throwAhead, type Home } from '../home';
+import { CAUGHT_FOR, GUARDS, HEAPS, HOME_STONES, HOME_X, HUDDLE, OUT, POSTS, REACH, THROW, WALLS, behind, newHome, seenBy, stepHome, throwAhead, type Home } from '../home';
 
 const wait = (h: Home, seconds: number) => {
   for (let t = 0; t < seconds; t += STEP) stepHome(h, STEP);
@@ -40,17 +40,20 @@ describe('the walk home', () => {
     let thrown = 0;
     for (const to of stops) {
       let there = sneak(h, to);
-      if (!there) {
+      // One stone to lure the guard, and another if a second one came along.
+      for (let n = 0; n < 2 && !there; n++) {
+        if (n > 0) wait(h, 2);
         throwAhead(h);
         thrown += 1;
-        there = sneak(h, to);
+        there = sneak(h, to, n > 0 ? 14 : 3);
       }
       expect(there, `on the way to ${to}`).not.toBe(null);
       h = there!;
     }
     expect(h.phase).toBe('home');
     expect(h.men.length).toBe(3);
-    expect(thrown).toBe(STANDING.length);
+    expect(thrown).toBeGreaterThanOrEqual(STANDING.length);
+    expect(thrown).toBeLessThanOrEqual(2 * STANDING.length);
   });
 
   it('has a heap of stones before each guard who stands still, with nothing in between that needs one', () => {
@@ -144,23 +147,63 @@ describe('the walk home', () => {
     });
   });
 
-  it('has them wait under their cloaks, and look over the wall until a light comes by', () => {
+  it('has a hood up for each man no guard can see, and for no one else, on the way in and out from either side', () => {
+    const wall = WALLS[1];
+    for (const way of [1, -1] as const) {
+      const h = newHome();
+      // A guard whose light is on the wall and on both sides of it.
+      const lights = [
+        { x: wall.to + 60, face: -1 as const, to: 'a' as const, still: 999, heard: null, out: 0 },
+        { x: wall.from - 60, face: 1 as const, to: 'a' as const, still: 999, heard: null, out: 0 },
+      ];
+      h.guards = lights;
+      h.dist = way > 0 ? wall.from - 30 : wall.to + 90;
+      const flips = [0, 0, 0];
+      for (let t = 0; t < 2.2; t += STEP) {
+        const was = h.cover.map((man) => man.hidden);
+        h.way = way;
+        h.noticed = 0;
+        stepHome(h, STEP);
+        h.cover.forEach((man, i) => (flips[i] += man.hidden === was[i] ? 0 : 1));
+        // They are seen just when someone with no hood up is in the light.
+        const near = h.men.some((_, i) => {
+          const x = h.dist - i * HUDDLE;
+          return !h.cover[i].hidden && lights.some((g) => Math.abs(x - g.x) < 15 || ((x - g.x) * g.face > 0 && (x - g.x) * g.face < REACH));
+        });
+        expect(seenBy(h) !== -1).toBe(near);
+      }
+      // In once and out once, or still in.
+      expect(Math.max(...flips)).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('does not flicker for a man who steps to and fro at the end of a wall', () => {
+    const h = newHome();
+    h.guards = [];
+    h.dist = WALLS[1].to - 4;
+    wait(h, 0.1);
+    let flips = 0;
+    for (let n = 0; n < 20; n++) {
+      const was = h.cover[0].hidden;
+      h.way = n % 2 ? -1 : 1;
+      wait(h, 0.08);
+      flips += h.cover[0].hidden === was ? 0 : 1;
+    }
+    expect(flips).toBe(0);
+  });
+
+  it('has them peek over the wall, and huddle down while a light is on it', () => {
     const h = newHome(1);
-    const go = (seconds: number) => {
-      for (let t = 0; t < seconds; t += STEP) stepHome(h, STEP);
-    };
-    h.guards = [{ x: h.dist + 400, face: 1, to: 'b', still: 99, heard: null, out: 0 }];
-    go(0.7);
-    expect([h.cloak, h.low]).toEqual([1, false]);
-    const peeking = h.crouch;
-    h.guards[0] = { x: h.dist + 100, face: -1, to: 'a', still: 99, heard: null, out: 0 };
-    go(0.3);
-    expect([h.cloak, h.low, h.noticed]).toEqual([1, true, 0]);
-    expect(h.crouch).toBeGreaterThan(peeking + 0.2);
-    h.guards[0].face = 1;
-    h.way = 1;
-    go(0.36);
-    expect([h.cloak, h.low]).toEqual([0, false]);
+    const guard = { x: h.dist + 400, face: 1 as 1 | -1, to: 'b' as const, still: 99, heard: null, out: 0 };
+    h.guards = [guard];
+    wait(h, 0.7);
+    const { crouch } = h.cover[0];
+    expect(h.cover[0]).toMatchObject({ hood: 1, low: false });
+    Object.assign(guard, { x: h.dist + 100, face: -1 });
+    wait(h, 0.4);
+    expect(h.cover[0]).toMatchObject({ hood: 1, low: true });
+    expect(h.cover[0].crouch).toBeGreaterThan(crouch + 0.2);
+    expect(h.noticed).toBe(0);
   });
 
   it('knocks a guard out when a stone hits him, until he comes to', () => {

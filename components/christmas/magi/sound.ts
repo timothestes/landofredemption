@@ -7,7 +7,7 @@
 import type { Game } from './game';
 import type { Home } from './home';
 
-export type Sound = 'jump' | 'boost' | 'throw' | 'knock' | 'bonk' | 'spear' | 'hit' | 'friend' | 'catch' | 'card' | 'gift' | 'notice' | 'win';
+export type Sound = 'jump' | 'boost' | 'throw' | 'knock' | 'bonk' | 'spear' | 'hit' | 'lost' | 'friend' | 'catch' | 'card' | 'gift' | 'notice' | 'win';
 /** The road, quicker where Herod rides, the house, and the way home by night. */
 export type Mood = 'road' | 'herod' | 'house' | 'night';
 
@@ -154,7 +154,7 @@ const run = (ctx: BaseAudioContext, out: AudioNode, notes: number[], at: number,
   notes.forEach((note, i) => pluck(ctx, out, note, at + i * apart, loud, ring));
 
 /** How much of each sound is let through, so that none stands far over the music, and those at the house stay under the carol. */
-const SHARE: Partial<Record<Sound, number>> = { throw: 0.5, spear: 0.35, bonk: 0.6, hit: 0.5, notice: 0.7, friend: 0.5, catch: 0.5, card: 0.5, gift: 0.22, win: 0.25 };
+const SHARE: Partial<Record<Sound, number>> = { throw: 0.5, spear: 0.35, bonk: 0.6, hit: 0.6, lost: 0.6, notice: 0.7, friend: 0.5, catch: 0.5, card: 0.5, gift: 0.22, win: 0.25 };
 
 export function sound(ctx: BaseAudioContext, to: AudioNode, name: Sound, at: number) {
   const out = ctx.createGain();
@@ -175,12 +175,18 @@ export function sound(ctx: BaseAudioContext, to: AudioNode, name: Sound, at: num
   } else if (name === 'bonk') {
     slide(ctx, out, 'triangle', 900, 170, at, 0.14, 0.6);
     run(ctx, out, [19, 24, 19, 24], at + 0.12, 0.09, 0.14, 0.4);
+  } else if (name === 'hit' || name === 'lost') {
+    // A dull thud, then low notes that sink: two for a man, and four, slower, for the last of them.
+    slide(ctx, out, 'sine', 150, 48, at, 0.2, 0.6);
+    air(ctx, out, [600, 220], at, 0.12, 0.7);
+    if (name === 'hit') run(ctx, out, [CS4 - 1, B3], at + 0.13, 0.17, 0.34, 0.6);
+    else run(ctx, out, [E, D, CS4 - 1, B3], at + 0.2, 0.3, 0.34, 1.1);
   } else if (name === 'notice') run(ctx, out, [B, 14], at, 0.07, 0.22, 0.25);
   else if (name === 'friend') run(ctx, out, [G, B, D5, 15], at, 0.08, 0.26);
   else if (name === 'catch') run(ctx, out, [12, 19], at, 0.07, 0.24, 0.6);
   else if (name === 'card') run(ctx, out, [E, G, B, 12, 15], at, 0.055, 0.24, 1);
   else if (name === 'gift') run(ctx, out, [15, 22], at, 0.09, 0.2, 1.2);
-  else run(ctx, out, [GM[0], GM[1], G, B, D5, 15, 22], at, 0.09, 0.26, 1.8);
+  else if (name === 'win') run(ctx, out, [GM[0], GM[1], G, B, D5, 15, 22], at, 0.09, 0.26, 1.8);
 }
 
 /** Schedules one bar of the carol, with Herod's horse on `hooves`, and gives how long it lasts. */
@@ -346,7 +352,7 @@ export function gameSounds(g: Game, was: Mark | null): { mark: Mark; sounds: Sou
   else if (was.grounded && !g.grounded && g.vy > 200) sounds.push('jump');
   if (g.flying.length > 0 && g.thrownAt >= was.time) sounds.push('throw');
   if (g.knocked.some((k) => since(k.at))) sounds.push('knock');
-  if (g.fallen.some((man) => since(man.at))) sounds.push('hit');
+  if (g.fallen.some((man) => since(man.at))) sounds.push(g.phase === 'lost' ? 'lost' : 'hit');
   if (since(g.met)) sounds.push('friend');
   if (g.drawn > was.hand) sounds.push('catch');
   if (g.played && g.played.at >= was.time) sounds.push('card');
@@ -368,6 +374,7 @@ export function homeSounds(h: Home, was: HomeMark | null): { mark: HomeMark; sou
   if (h.freed !== null && h.freed > was.time) sounds.push('friend');
   if (mark.noticed && !was.noticed) sounds.push('notice');
   if (h.phase === 'caught' && was.phase !== 'caught') sounds.push('hit');
+  if (h.phase === 'lost' && was.phase !== 'lost') sounds.push('lost');
   if (h.phase === 'home' && was.phase !== 'home') sounds.push('win');
   return { mark, sounds };
 }

@@ -49,7 +49,7 @@ export const REACH = 170;
 /** Closer than this he notices them even behind his back. */
 const NEAR = 15;
 /** Seconds in the light before they are caught. */
-export const NOTICE = 0.28;
+export const NOTICE = 0.35;
 const PATROL = 78;
 const HURRY = 105;
 /** Seconds a guard stands at the end of his round, and seconds he looks about where a stone fell. */
@@ -84,6 +84,16 @@ export interface Guard {
   /** Seconds left of being out cold. */
   out: number;
 }
+/** How a man is behind a wall. His hood is up when no guard can see him, and only then. */
+export interface Cover {
+  hidden: boolean;
+  /** How far his hood is up, from 0 to 1. */
+  hood: number;
+  /** How far down he is bent, from 0 to 1. */
+  crouch: number;
+  /** Whether a guard's light is on the wall before him. */
+  low: boolean;
+}
 export interface Home {
   phase: 'walking' | 'caught' | 'home' | 'lost';
   time: number;
@@ -111,12 +121,8 @@ export interface Home {
   caught: { at: number; gift: Gift } | null;
   /** The last wall they reached. */
   wall: number;
-  /** How far down they are bent, from 0 to 1: somewhat behind a wall, and low while a light is on it. */
-  crouch: number;
-  /** How far their dark cloaks are over them, from 0 to 1, as they are while they wait behind a wall. */
-  cloak: number;
-  /** Whether a guard's light is on the wall they are behind. Otherwise they peek over it. */
-  low: boolean;
+  /** Each man by his place in the line, front first. */
+  cover: Cover[];
   /** What the player has done at least once. */
   hid: boolean;
   threw: boolean;
@@ -144,9 +150,7 @@ export function newHome(wall = -1): Home {
     by: -1,
     caught: null,
     wall,
-    crouch: 0,
-    cloak: 0,
-    low: false,
+    cover: GIFTS.map(() => ({ hidden: wall >= 0, hood: wall >= 0 ? 1 : 0, crouch: wall >= 0 ? PEEK : 0, low: false })),
     hid: wall >= 0,
     threw: wall >= 0 && WALLS[wall].from > HEAPS[0],
     struck: false,
@@ -155,7 +159,13 @@ export function newHome(wall = -1): Home {
 
 /** Where the front man stands when all of them are behind a wall. */
 export const behind = (wall: number) => (WALLS[wall].from + WALLS[wall].to) / 2 + HUDDLE;
-export const isHidden = (x: number) => WALLS.some(({ from, to }) => x > from + 6 && x < to - 6);
+/** How far past the end of a wall a man may stand and still be hidden: a little as he comes, and more as he goes, so that it never flickers. */
+const COMING = 0;
+const GOING = 8;
+const isHidden = (x: number, was: boolean) => WALLS.some(({ from, to }) => x > from - (was ? GOING : COMING) && x < to + (was ? GOING : COMING));
+/** How far they bend behind a wall, and how far with a light on it. */
+const PEEK = 0.55;
+const HUDDLED = 0.85;
 
 /** Throws a stone the way they are facing. */
 export function throwAhead(h: Home) {
@@ -176,7 +186,7 @@ function lit(h: Home, places: number[]): number {
 }
 const places = (h: Home) => h.men.map((_, i) => h.dist - i * HUDDLE);
 /** The first guard who can see any of them, or -1. */
-export const seenBy = (h: Home) => lit(h, places(h).filter((x) => !isHidden(x)));
+export const seenBy = (h: Home) => lit(h, places(h).filter((_, i) => !h.cover[i].hidden));
 
 function guardWalks(guard: Guard, { a, b }: { a: number; b: number }, dt: number) {
   if (guard.out > 0) {
@@ -218,6 +228,7 @@ export function stepHome(h: Home, dt: number) {
     h.face = 1;
     h.noticed = 0;
     h.guards = newHome().guards;
+    h.cover = newHome(h.wall).cover;
     return;
   }
 
@@ -250,12 +261,15 @@ export function stepHome(h: Home, dt: number) {
     h.freed = h.time;
     return false;
   });
-  const hidden = h.men.every((_, i) => isHidden(h.dist - i * HUDDLE));
-  h.low = hidden && lit(h, places(h)) !== -1;
-  // It slows as it gets there, and can turn back at any point without a jolt.
-  h.crouch += ((h.low ? 0.85 : hidden ? 0.55 : 0) - h.crouch) * (1 - Math.exp(-dt / 0.08));
-  const covering = hidden && h.way === 0;
-  h.cloak = Math.max(0, Math.min(1, h.cloak + (covering ? dt / 0.6 : -dt / 0.25)));
+  places(h).forEach((x, i) => {
+    const man = h.cover[i];
+    man.hidden = isHidden(x, man.hidden);
+    man.low = man.hidden && lit(h, [x]) !== -1;
+    man.hood = Math.max(0, Math.min(1, man.hood + (man.hidden ? dt / 0.32 : -dt / 0.2)));
+    // He stays bent until his hood is off. It slows as it gets there, and can turn back at any point without a jolt.
+    man.crouch += ((man.low ? HUDDLED : man.hidden || man.hood > 0.3 ? PEEK : 0) - man.crouch) * (1 - Math.exp(-dt / 0.08));
+  });
+  const hidden = h.men.every((_, i) => h.cover[i].hidden);
   h.search = h.threw && hidden && h.stones === 0 && !h.flying ? h.search + dt : 0;
   if (h.search >= SEARCH) {
     h.stones = FOUND;

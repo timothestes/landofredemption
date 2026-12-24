@@ -1,5 +1,4 @@
 import { BUTTE, BUTTE_LIT, PALM, at, camel, circle, dunes, glow, guard, house, line, noise, path, sand, shadow, sky, wiseMan, type Colours, type Ctx, type View } from './draw';
-import type { Gift } from './game';
 import { CAUGHT_FOR, FLIGHT, HEAPS, HIT, HOME_X, HUDDLE, NOTICE, OUT, REACH, THROW, WALLS, type Home } from './home';
 
 /** Draws the walk home (see home.ts), to the right: back into the east, where the morning is. */
@@ -34,42 +33,36 @@ function wall(ctx: Ctx, width: number, n: number, stone: string, lit: string, ga
   }
 }
 
-/** The cloaks they hide under: their own colours, darker. */
-const HIDING: Record<Gift, [cloth: string, fold: string]> = {
-  gold: ['#7A1F2B', '#A3363F'],
-  frankincense: ['#155651', '#25807A'],
-  myrrh: ['#4A2B73', '#6E4A9E'],
-};
+/** How far a hood is up when the man under it is out of sight, and his eyes begin to show. */
+const OVER = 0.6;
+const smooth = (t: number) => t * t * (3 - 2 * t);
+/** How tall a hood is, and a man with his hat on, when he is bent as far as `crouch`. */
+const hoodTall = (crouch: number) => 44 - crouch * 19;
+const manTall = (crouch: number) => 57 - crouch * 14;
 /**
- * The cloak a wise man pulls up over himself from the ground, as far as `up` (0 to 1),
- * until only his hat and his eyes are out. It goes over the man as he is drawn, bent by `crouch`.
+ * The dark hood a wise man pulls up over himself from the ground, as far as `up` (0 to 1).
+ * He ducks down into it, so it never stands any taller, and then there are only his eyes to be seen.
  */
-function cloaked(ctx: Ctx, gift: Gift, up: number, crouch: number, shut: boolean) {
-  const [cloth, fold] = HIDING[gift];
-  const head = 3 + crouch * 9;
-  const high = (42 - crouch * 17) * up;
+function hooded(ctx: Ctx, up: number, crouch: number, shut: boolean) {
+  const high = hoodTall(crouch) * smooth(Math.min(1, up / OVER));
+  const head = 3 + crouch * 5;
   ctx.beginPath();
-  ctx.moveTo(-18, 1);
-  ctx.bezierCurveTo(-17, -high * 0.55, head - 13, -high, head, -high);
-  ctx.bezierCurveTo(head + 11, -high, 17, -high * 0.6, 18, 1);
-  ctx.fillStyle = cloth;
+  ctx.moveTo(-17, 1);
+  ctx.bezierCurveTo(-16, 12 - high, head - 15, -high, head, -high);
+  ctx.bezierCurveTo(head + 14, -high, 18, 12 - high, 18, 1);
+  ctx.fillStyle = '#34407E';
   ctx.fill();
-  // The hem in his hands, and a fold.
-  ctx.strokeStyle = fold;
+  ctx.strokeStyle = '#141B3E';
   ctx.lineWidth = 1.6;
   ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(-8, 0);
-  ctx.quadraticCurveTo(-7, -high * 0.4, head - 6, -high * 0.72);
-  ctx.stroke();
   // Once it is over his head, two eyes look out of the dark.
-  const out = Math.max(0, (up - 0.75) / 0.25);
+  const out = Math.max(0, (up - OVER) / (1 - OVER));
   if (out === 0) return;
-  at(ctx, head + 3, 9 - high, () => {
+  at(ctx, head + 2, 11 - high, () => {
     ctx.scale(out, out);
-    ctx.fillStyle = '#120E26';
+    ctx.fillStyle = '#0F1430';
     ctx.beginPath();
-    ctx.ellipse(0, 0, 7.4, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 7.5, 6.2, 0, 0, Math.PI * 2);
     ctx.fill();
     for (const ex of [-2.4, 3]) {
       if (shut) line(ctx, `M ${ex - 1.9} -0.4 q 1.9 1.6 3.8 0`, '#FFF1C4', 1.2);
@@ -185,12 +178,16 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
     shadow(ctx, mx, v.ground, 13);
     at(ctx, mx, v.ground, () => {
       ctx.scale(h.face, 1);
-      // The cloaks go over them one after the other.
-      const up = Math.max(0, Math.min(1, h.cloak * 1.6 - i * 0.3));
+      const { hood, crouch, low } = h.cover[i];
       // His feet stay where they were when he stops, so nothing jumps.
-      wiseMan(ctx, gift, h.dist / 7 + i * 1.3, 0, 'empty', h.crouch);
+      if (hood < OVER) {
+        ctx.save();
+        ctx.scale(1, 1 - smooth(hood / OVER) * (1 - hoodTall(crouch) / manTall(crouch)));
+        wiseMan(ctx, gift, h.dist / 7 + i * 1.3, 0, 'empty', crouch);
+        ctx.restore();
+      }
       // They blink, each in his own time.
-      if (up > 0) cloaked(ctx, gift, up * up * (3 - 2 * up), h.crouch, h.low || (h.time + i * 0.9) % 2.7 < 0.14);
+      if (hood > 0) hooded(ctx, hood, crouch, low || (h.time + i * 0.9) % 2.7 < 0.14);
     });
   });
   const freed = h.freed === null ? 1 : (h.time - h.freed) / 0.9;
