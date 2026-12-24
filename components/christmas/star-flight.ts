@@ -3,9 +3,9 @@ import { STAR_EDGE, STAR_HEIGHT, STAR_MIDDLE, STAR_PATHS } from "./star-glyph";
 /**
  * The star's flight between the logo and the night sky, drawn on a canvas over
  * everything, one frame at a time. Drawn and not a scaled element: at every
- * size it is a sharp star, and the frame it lands in is the frame the logo's
- * own star comes back, in the same place, size and colour, so nothing is seen
- * to change hands.
+ * size it is a sharp star. The frame it lands in, at either end, is the frame
+ * the logo's own star or the scene's comes back, in the same place, size and
+ * colour, so nothing is seen to change hands.
  */
 
 export interface Pose {
@@ -20,11 +20,10 @@ type Rgb = [number, number, number];
 const PALE: Rgb = [255, 241, 196];
 
 const UP_MS = 1600;
-/** In the sky it gives way to the painted star, which has begun to show by then. */
-const HAND_OVER_MS = 800;
 const DOWN_MS = 1350;
-/** Going back, it first gathers out of the painted star. */
-const GATHER_MS = 260;
+/** Its glow in the sky: how far it reaches, as a share of the star's height, and its stops (how far out, colour, opacity). */
+export const GLOW_REACH = 0.85;
+export const GLOW: [number, string, number][] = [[0, "255 236 180", 0.75], [0.35, "255 232 170", 0.28], [0.65, "255 232 170", 0.08], [1, "255 232 170", 0]];
 
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
 /** Starts and stops with no speed and no jolt (smootherstep). */
@@ -52,13 +51,12 @@ export function along(sky: Pose, logo: Pose, p: number): Pose {
   };
 }
 
-export function createStarFlight(canvas: HTMLCanvasElement, logo: SVGElement, sky: () => Pose) {
+export function createStarFlight(canvas: HTMLCanvasElement, logo: SVGElement, skyStar: HTMLElement, sky: () => Pose) {
   const ctx = canvas.getContext("2d")!;
   const paths = STAR_PATHS.map((d) => new Path2D(d));
   let frame = 0;
-  /** Where it was last drawn: 0 in the sky, 1 in the logo; and how solid. */
+  /** Where it was last drawn: 0 in the sky, 1 in the logo. */
   let at = 1;
-  let solid = 1;
 
   const clear = () => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -71,7 +69,6 @@ export function createStarFlight(canvas: HTMLCanvasElement, logo: SVGElement, sk
     const height = Math.round(window.innerHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
     clear();
-    if (solid <= 0) return;
     // Measured every time, so it still lands right if the page moves under it.
     const pose = along(sky(), poseOf(logo), at);
     const home = colourOf(logo);
@@ -80,13 +77,11 @@ export function createStarFlight(canvas: HTMLCanvasElement, logo: SVGElement, sk
     ctx.translate(pose.x * ratio, pose.y * ratio);
 
     // Its glow is all gone by the time it is home.
-    const glow = (1 - at) * solid;
+    const glow = 1 - at;
     if (glow > 0) {
-      const reach = pose.height * 0.85 * ratio;
+      const reach = pose.height * GLOW_REACH * ratio;
       const light = ctx.createRadialGradient(0, 0, 0, 0, 0, reach);
-      light.addColorStop(0, `rgb(255 236 180 / ${0.75 * glow})`);
-      light.addColorStop(0.35, `rgb(255 232 170 / ${0.28 * glow})`);
-      light.addColorStop(1, "rgb(255 232 170 / 0)");
+      GLOW.forEach(([out, rgb, a]) => light.addColorStop(out, `rgb(${rgb} / ${a * glow})`));
       ctx.fillStyle = light;
       ctx.fillRect(-reach, -reach, 2 * reach, 2 * reach);
     }
@@ -94,16 +89,15 @@ export function createStarFlight(canvas: HTMLCanvasElement, logo: SVGElement, sk
     ctx.scale(unit, unit);
     const edge = getComputedStyle(logo).stroke;
     if (edge !== "none" && tint > 0) {
-      ctx.globalAlpha = solid * tint;
+      ctx.globalAlpha = tint;
       ctx.strokeStyle = edge;
       ctx.lineWidth = STAR_EDGE;
       ctx.lineJoin = "round";
       paths.forEach((path) => ctx.stroke(path));
     }
-    ctx.globalAlpha = solid;
+    ctx.globalAlpha = 1;
     ctx.fillStyle = `rgb(${r} ${g} ${b})`;
     paths.forEach((path) => ctx.fill(path));
-    ctx.globalAlpha = 1;
   };
 
   /** Calls `step` with the ms since the start, each frame, until it returns false. */
@@ -118,28 +112,33 @@ export function createStarFlight(canvas: HTMLCanvasElement, logo: SVGElement, sk
   };
 
   return {
-    /** From the logo up into the sky, where it fades for the painted star. */
+    /** From the logo up into the sky. */
     up() {
+      skyStar.style.visibility = "hidden";
       run((ms) => {
-        at = 1 - ease(clamp(ms / UP_MS));
-        solid = 1 - ease(clamp((ms - UP_MS + 150) / HAND_OVER_MS));
-        draw();
+        const t = clamp(ms / UP_MS);
+        at = 1 - ease(t);
         logo.style.visibility = "hidden";
-        return ms < UP_MS + HAND_OVER_MS;
-      });
-    },
-    /** Back to the logo from wherever it is, then `landed`. */
-    down(landed: () => void) {
-      const from = { at, solid };
-      run((ms) => {
-        const t = clamp(ms / DOWN_MS);
-        at = from.at + (1 - from.at) * ease(t);
-        solid = from.solid + (1 - from.solid) * ease(clamp(ms / GATHER_MS));
         if (t < 1) {
           draw();
           return true;
         }
-        // One frame: this star goes and the logo's own is there.
+        clear();
+        skyStar.style.visibility = "";
+        return false;
+      });
+    },
+    /** Back to the logo from wherever it is, then `landed`. */
+    down(landed: () => void) {
+      const from = at;
+      run((ms) => {
+        const t = clamp(ms / DOWN_MS);
+        at = from + (1 - from) * ease(t);
+        skyStar.style.visibility = "hidden";
+        if (t < 1) {
+          draw();
+          return true;
+        }
         clear();
         logo.style.visibility = "";
         landed();

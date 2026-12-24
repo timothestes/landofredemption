@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { CHRISTMAS } from '@/lib/christmas';
+import { SNOWBALL, burst, throwSnowball } from './snowballs';
 import { BANANA_SIZE, BANANA_SRC, atRest, dropBanana, dropOnHead, stepBanana, type Banana } from './bananaFall';
 
 /** No more than this many at once: the oldest fades as another falls. */
@@ -10,45 +11,8 @@ const MAX_BANANAS = 16;
 const STAGGER_MS = 160;
 const FADE_MS = 400;
 
-/** At Christmas snowballs fall in place of bananas, and one that hits his head bursts. */
-const ITEM = CHRISTMAS ? { src: '/learn/snowball.svg', size: 0.14 } : { src: BANANA_SRC, size: BANANA_SIZE };
-const BURST_BITS = 11;
-const BURST_MS = 520;
-
-/** A snowball breaking up at `x`,`y` (shares of the layer): bits of snow thrown up and out, falling as they fade. */
-function burst(layer: HTMLElement, x: number, y: number) {
-  const width = layer.clientWidth;
-  for (let i = 0; i < BURST_BITS; i++) {
-    const bit = document.createElement('span');
-    const size = 0.022 + Math.random() * 0.04;
-    Object.assign(bit.style, {
-      position: 'absolute',
-      left: `${(x - size / 2) * 100}%`,
-      top: `${(y - size / 2) * 100}%`,
-      width: `${size * 100}%`,
-      aspectRatio: '1',
-      borderRadius: '46% 54% 38% 62% / 55% 42% 58% 45%',
-      background: i % 3 ? '#fff' : '#DCE9F5',
-      // Seen on a white page too, without the ball's ink line: outlined bits read as bubbles.
-      boxShadow: '0 0 2px 0.5px rgb(110 145 180 / 0.75)',
-      pointerEvents: 'none',
-    });
-    layer.appendChild(bit);
-    // A fan from flat left, over the top, to flat right.
-    const angle = Math.PI * ((i + Math.random()) / BURST_BITS);
-    const reach = (0.12 + Math.random() * 0.14) * width;
-    const dx = -Math.cos(angle) * reach;
-    const dy = -Math.sin(angle) * reach;
-    bit.animate(
-      [
-        { transform: 'translate(0, 0)', opacity: 1, easing: 'cubic-bezier(0.1, 0.7, 0.4, 1)' },
-        { transform: `translate(${dx}px, ${dy}px) rotate(120deg)`, opacity: 1, offset: 0.45, easing: 'ease-in' },
-        { transform: `translate(${dx * 1.3}px, ${dy + 0.2 * width}px) rotate(260deg) scale(0.5)`, opacity: 0 },
-      ],
-      { duration: BURST_MS * (0.8 + Math.random() * 0.4), fill: 'forwards' },
-    ).onfinish = () => bit.remove();
-  }
-}
+/** At Christmas snowballs come in place of bananas, every other one thrown at him from in front, and one that hits him bursts. */
+const ITEM = CHRISTMAS ? SNOWBALL : { src: BANANA_SRC, size: BANANA_SIZE };
 
 interface Live {
   banana: Banana;
@@ -87,7 +51,7 @@ export function useBananas(layer: RefObject<HTMLElement | null>, onBonk: () => v
 
 function makeShower(getLayer: () => HTMLElement | null, onBonk: () => void, getFloor: () => number | undefined) {
   let live: Live[] = [];
-  let due: { at: number; onHead: boolean }[] = [];
+  let due: { at: number; onHead: boolean; thrown: boolean }[] = [];
   let frame = 0;
   let lastAt = 0;
 
@@ -140,7 +104,9 @@ function makeShower(getLayer: () => HTMLElement | null, onBonk: () => void, getF
     const dt = Math.min(1 / 30, (now - lastAt) / 1000);
     lastAt = now;
     while (due.length && due[0].at <= now) {
-      spawn(layer, due.shift()!.onHead);
+      const { onHead, thrown } = due.shift()!;
+      if (thrown) throwSnowball(layer, onBonk, getFloor());
+      else spawn(layer, onHead);
     }
     for (const b of live) {
       if (atRest(b.banana)) continue;
@@ -165,7 +131,7 @@ function makeShower(getLayer: () => HTMLElement | null, onBonk: () => void, getF
   return {
     drop(count: number, firstOnHead = false) {
       const now = performance.now();
-      for (let i = 0; i < count; i++) due.push({ at: now + i * STAGGER_MS, onHead: firstOnHead && i === 0 });
+      for (let i = 0; i < count; i++) due.push({ at: now + i * STAGGER_MS, onHead: firstOnHead && i === 0, thrown: CHRISTMAS && i % 2 === 1 });
       due.sort((a, b) => a.at - b.at);
       if (!frame) {
         lastAt = now;
