@@ -9,7 +9,8 @@ import { CARDS } from "./cards";
 import { draw } from "./draw";
 import { LEGS, LESSONS, canPlay, duck, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
 import MagiHome from "./magi-home";
-import { MAIN, Panel, QUIET, StoneButton } from "./panel";
+import { MAIN, Panel, QUIET, SoundButton, StoneButton } from "./panel";
+import { gameSounds, play, setMood, startSound } from "./sound";
 import { useGameCanvas } from "./use-game-canvas";
 
 /** The 2026 nativity Son of God promo. */
@@ -55,6 +56,10 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   const [allGiven, setAllGiven] = useState(false);
   const [uncovered, setUncovered] = useState(false);
 
+  const heard = useRef<ReturnType<typeof gameSounds>["mark"] | null>(null);
+  // It plays on through the walk home.
+  useEffect(() => startSound(), []);
+
   const pictures = useRef({} as Record<CardKey, HTMLImageElement>);
   useEffect(() => {
     new Image().src = PRIZE;
@@ -66,6 +71,10 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
     (dt) => step(game.current, dt),
     (ctx, view, still) => {
       const g = game.current;
+      const { mark, sounds } = gameSounds(g, heard.current);
+      heard.current = mark;
+      sounds.forEach(play);
+      setMood(legAt(g.dist) === 2 && g.phase === "walking" ? "herod" : "road");
       setPhase(g.phase);
       setLeg(legAt(g.dist));
       setMen(g.men.length);
@@ -265,7 +274,10 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
               autoFocus
               disabled={uncovered}
               aria-label={uncovered ? "Son of God, 2026 nativity promo" : "Uncover the card"}
-              onClick={() => setUncovered(true)}
+              onClick={() => {
+                setUncovered(true);
+                play("win");
+              }}
               className={cn(
                 "relative h-[min(50dvh,400px)] shrink-0 rounded-[4.5%] [perspective:1200px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FFF1C4] [@media(max-height:500px)]:h-[78dvh]",
                 !uncovered && "magi-waiting",
@@ -322,6 +334,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
         </Panel>
       )}
 
+      <SoundButton />
       <button
         type="button"
         aria-label="Quit"

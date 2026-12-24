@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { IoClose } from "react-icons/io5";
 import { drawHome } from "./draw-home";
 import { HEAPS, WALLS, newHome, stepHome, throwAhead, type Home } from "./home";
-import { MAIN, Panel, QUIET, StoneButton } from "./panel";
+import { MAIN, Panel, QUIET, SoundButton, StoneButton } from "./panel";
+import { homeSounds, play, setMood } from "./sound";
 import { useGameCanvas } from "./use-game-canvas";
 
 const LEFT_KEYS = ["ArrowLeft", "a", "A"];
@@ -36,7 +37,10 @@ export default function MagiHome({ onExit }: { onExit: () => void }) {
   /** What is held down, by key or by finger, latest last, and the way each goes. */
   const held = useRef(new Map<string, -1 | 1>());
 
+  const heard = useRef<ReturnType<typeof homeSounds>["mark"] | null>(null);
+
   useEffect(() => {
+    setMood("night");
     touch.current = window.matchMedia("(hover: none)").matches;
   }, []);
 
@@ -48,6 +52,9 @@ export default function MagiHome({ onExit }: { onExit: () => void }) {
     },
     (ctx, view, still) => {
       const h = home.current;
+      const { mark, sounds } = homeSounds(h, heard.current);
+      heard.current = mark;
+      sounds.forEach(play);
       setPhase(h.phase);
       setMen(h.men.length);
       setStones(h.stones);
@@ -163,6 +170,7 @@ export default function MagiHome({ onExit }: { onExit: () => void }) {
         </Panel>
       )}
 
+      <SoundButton />
       <button
         type="button"
         aria-label="Quit"

@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
+import { IoVolumeHigh, IoVolumeMute } from "react-icons/io5";
 import { cn } from "@/lib/utils";
+import { isMuted, setMuted } from "./sound";
 
 const PANEL_BUTTON =
   "min-h-11 rounded-md px-5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E8D9AE]";
@@ -32,6 +35,37 @@ export function StoneButton({ stones, onThrow }: { stones: number; onThrow: () =
     >
       <span aria-hidden className="h-6 w-7 rounded-[50%_50%_46%_54%/58%_52%_48%_42%] bg-[#FFF1C4] shadow-[inset_-5px_-5px_0_#C79A8A]" />
       <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#FFF1C4] text-sm font-semibold text-[#0A1230]">{stones}</span>
+    </button>
+  );
+}
+
+/** Turns the sound off and on, as the M key does. Beside the button that quits. */
+export function SoundButton() {
+  const [muted, setMutedHere] = useState(isMuted);
+  const toggle = () => {
+    setMuted(!isMuted());
+    setMutedHere(isMuted());
+  };
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "m" && !e.repeat && !e.metaKey && !e.ctrlKey) toggle();
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, []);
+  return (
+    <button
+      type="button"
+      aria-label={muted ? "Turn sound on" : "Turn sound off"}
+      title={muted ? "Turn sound on (M)" : "Turn sound off (M)"}
+      onClick={(e) => {
+        toggle();
+        // So that the space bar goes back to the game.
+        e.currentTarget.blur();
+      }}
+      className="absolute right-14 top-3 flex h-11 w-11 items-center justify-center rounded-md text-[#E8D9AE] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#E8D9AE]"
+    >
+      {muted ? <IoVolumeMute size={22} /> : <IoVolumeHigh size={22} />}
     </button>
   );
 }

@@ -142,4 +142,21 @@ describe('the walk home', () => {
       expect(plain ?? sneak(h, to), `from wall ${i}`).not.toBe(null);
     });
   });
+
+  it('has them wait under their cloaks, and look over the wall until a light comes by', () => {
+    const h = newHome(1);
+    const go = (seconds: number) => {
+      for (let t = 0; t < seconds; t += STEP) stepHome(h, STEP);
+    };
+    h.guards = [{ x: h.dist + 400, face: 1, to: 'b', still: 99, heard: null }];
+    go(0.5);
+    expect([h.cloak, h.low]).toEqual([1, 0]);
+    h.guards[0] = { x: h.dist + 100, face: -1, to: 'a', still: 99, heard: null };
+    go(0.3);
+    expect([h.cloak, h.low, h.noticed]).toEqual([1, 1, 0]);
+    h.guards[0].face = 1;
+    h.way = 1;
+    go(0.36);
+    expect([h.cloak, h.low]).toEqual([0, 0]);
+  });
 });

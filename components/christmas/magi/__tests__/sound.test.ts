@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { STEP, STONES, duck, newGame, press, step, throwStone, type Game } from '../game';
+import { behind, newHome, stepHome, throwAhead } from '../home';
+import { CHORDS, TUNE, gameSounds, homeSounds, type Sound } from '../sound';
+
+/** Everything heard while `act` is done and `seconds` go by. */
+function heardFrom(g: Game, act: () => void, seconds: number): Sound[] {
+  let { mark } = gameSounds(g, null);
+  const all: Sound[] = [];
+  act();
+  for (let t = 0; t < seconds; t += 2 * STEP) {
+    step(g, STEP);
+    step(g, STEP);
+    const now = gameSounds(g, mark);
+    mark = now.mark;
+    all.push(...now.sounds);
+  }
+  return all;
+}
+const quiet = () => Object.assign(newGame(1), { next: Infinity, cards: [] as Game['cards'], dist: 100 });
+
+describe('the sound of the magi game', () => {
+  it('has a chord for every bar of the carol', () => {
+    expect(TUNE.reduce((sum, [, eighths]) => sum + eighths, 0)).toBe(CHORDS.length * 3);
+  });
+
+  it('is heard once for each thing that happens', () => {
+    const jumper = quiet();
+    expect(heardFrom(jumper, () => press(jumper), 1)).toEqual(['jump']);
+    const ducker = quiet();
+    expect(heardFrom(ducker, () => duck(ducker, true), 0.5)).toEqual(['duck']);
+    const thrower = quiet();
+    thrower.stones = STONES;
+    thrower.hazards = [{ id: 1, kind: 'jars', x: 400, base: 0 }];
+    expect(heardFrom(thrower, () => throwStone(thrower), 0.6)).toEqual(['throw', 'knock']);
+    const hit = quiet();
+    hit.hazards = [{ id: 1, kind: 'rock', x: 150, base: 0 }];
+    expect(heardFrom(hit, () => {}, 0.6)).toEqual(['hit']);
+    const caught = quiet();
+    caught.cards = [{ x: 130, bottom: 0, card: 'angel' }];
+    expect(heardFrom(caught, () => {}, 0.6)).toEqual(['catch']);
+  });
+
+  it('is heard for a boost, and for each spear', () => {
+    const g = quiet();
+    let { mark } = gameSounds(g, null);
+    press(g);
+    for (let t = 0; t < 0.3; t += STEP) step(g, STEP);
+    ({ mark } = gameSounds(g, mark));
+    press(g);
+    step(g, STEP);
+    expect(gameSounds(g, mark).sounds).toEqual(['boost']);
+
+    const herod = newGame(2);
+    herod.next = Infinity;
+    herod.cards = [];
+    herod.safe = 99;
+    expect(heardFrom(herod, () => {}, 3)).toContain('spear');
+  });
+
+  it('is heard on the walk home', () => {
+    const h = newHome(2);
+    let { mark } = homeSounds(h, null);
+    const all: Sound[] = [];
+    const go = (seconds: number) => {
+      for (let t = 0; t < seconds; t += STEP) {
+        stepHome(h, STEP);
+        const now = homeSounds(h, mark);
+        mark = now.mark;
+        all.push(...now.sounds);
+      }
+    };
+    throwAhead(h);
+    go(1);
+    expect(all).toEqual(['throw', 'knock']);
+    go(9);
+    h.dist = behind(2);
+    h.way = 1;
+    go(1.5);
+    expect(all.slice(2)).toEqual(['notice', 'hit']);
+  });
+});

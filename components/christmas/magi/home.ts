@@ -93,6 +93,10 @@ export interface Home {
   wall: number;
   /** How far down they are bent, from 0 to 1, as they are when all are behind a wall. */
   crouch: number;
+  /** How far their dark cloaks are over them, from 0 to 1, as they are while they wait behind a wall. */
+  cloak: number;
+  /** How far they are down out of a guard's light, from 0 to 1. Otherwise they peek over the wall. */
+  low: number;
   /** What the player has done at least once. */
   hid: boolean;
   threw: boolean;
@@ -118,6 +122,8 @@ export function newHome(wall = -1): Home {
     caught: null,
     wall,
     crouch: 0,
+    cloak: 0,
+    low: 0,
     hid: wall >= 0,
     threw: wall >= 0 && WALLS[wall].from > HEAPS[0],
   };
@@ -135,16 +141,18 @@ export function throwAhead(h: Home) {
   h.flying = { from: h.dist, to: h.dist + h.face * THROW, at: h.time };
 }
 
-/** The first guard who can see any of them, or -1. */
-export function seenBy(h: Home): number {
-  const open = h.men.map((_, i) => h.dist - i * HUDDLE).filter((x) => !isHidden(x));
+/** The first guard whose light falls on any of these places, or -1. */
+function lit(h: Home, places: number[]): number {
   return h.guards.findIndex((guard) =>
-    open.some((x) => {
+    places.some((x) => {
       const before = (x - guard.x) * guard.face;
       return Math.abs(x - guard.x) < NEAR || (before > 0 && before < REACH);
     }),
   );
 }
+const places = (h: Home) => h.men.map((_, i) => h.dist - i * HUDDLE);
+/** The first guard who can see any of them, or -1. */
+export const seenBy = (h: Home) => lit(h, places(h).filter((x) => !isHidden(x)));
 
 function guardWalks(guard: Guard, { a, b }: { a: number; b: number }, dt: number) {
   if (guard.still > 0) {
@@ -205,7 +213,10 @@ export function stepHome(h: Home, dt: number) {
     return false;
   });
   const hidden = h.men.every((_, i) => isHidden(h.dist - i * HUDDLE));
-  h.crouch = Math.max(0, Math.min(1, h.crouch + (hidden ? dt : -dt) / 0.15));
+  const ease = (from: number, up: boolean, seconds: number) => Math.max(0, Math.min(1, from + (up ? dt : -dt) / seconds));
+  h.crouch = ease(h.crouch, hidden, 0.15);
+  h.cloak = ease(h.cloak, hidden && h.way === 0, 0.35);
+  h.low = ease(h.low, lit(h, places(h)) !== -1, 0.18);
   if (hidden) {
     h.wall = Math.max(h.wall, WALLS.findIndex(({ from, to }) => h.dist > from && h.dist < to));
     h.hid = true;

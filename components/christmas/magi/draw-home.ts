@@ -33,6 +33,33 @@ function wall(ctx: Ctx, width: number, n: number, stone: string, lit: string, ga
   }
 }
 
+/**
+ * A wise man under his dark cloak: a mound with two eyes that look over the wall.
+ * `up` is how far he has it over him, and `low` how far he is down behind the wall.
+ */
+function cloaked(ctx: Ctx, up: number, low: number, time: number, n: number) {
+  const high = (25 + 32 * (1 - low)) * (0.55 + 0.45 * up);
+  ctx.beginPath();
+  ctx.moveTo(-14, 1);
+  ctx.bezierCurveTo(-13, 14 - high, -13, -high, 1, -high);
+  ctx.bezierCurveTo(13, -high, 14, 14 - high, 14, 1);
+  ctx.fillStyle = '#34407E';
+  ctx.fill();
+  ctx.strokeStyle = '#141B3E';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  // The dark under the hood.
+  ctx.fillStyle = '#0F1430';
+  ctx.beginPath();
+  ctx.ellipse(5, 12 - high, 7.5, 6.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // They blink, each in his own time.
+  if (up > 0.8 && (time + n * 0.9) % 2.7 > 0.14) {
+    circle(ctx, 2.6, 12 - high, 1.8, '#FFF1C4');
+    circle(ctx, 8, 12 - high, 1.8, '#FFF1C4');
+  }
+}
+
 function tent(ctx: Ctx, cloth: string) {
   path(ctx, 'M 0 -62 C 14 -34 34 -12 52 0 H -52 C -34 -12 -14 -34 0 -62 Z', cloth);
   path(ctx, 'M 0 -62 C 4 -34 8 -12 13 0 H -13 C -8 -12 -4 -34 0 -62 Z', '#FFD58A');
@@ -141,7 +168,10 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
     const walks = h.phase === 'walking' && h.way !== 0;
     at(ctx, mx, v.ground, () => {
       ctx.scale(h.face, 1);
-      wiseMan(ctx, gift, walks ? h.dist / 7 + i * 1.3 : 0, 0, 'empty', h.crouch * 0.75);
+      // The cloaks go over them one after the other.
+      const up = Math.max(0, Math.min(1, h.cloak * 1.8 - i * 0.4));
+      if (up < 0.6) wiseMan(ctx, gift, walks ? h.dist / 7 + i * 1.3 : 0, 0, 'empty', h.crouch * 0.75);
+      if (up > 0.05) cloaked(ctx, up, h.low, h.time, i);
     });
   });
   const freed = h.freed === null ? 1 : (h.time - h.freed) / 0.9;
