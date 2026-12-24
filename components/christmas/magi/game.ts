@@ -123,6 +123,8 @@ const DIVE = 3200;
 /** How tall the front man is, on his feet and ducking. */
 const TALL = 40;
 const LOW = 24;
+/** Seconds to bend down, or to straighten up again. */
+const BEND = 0.11;
 /** A press this long before landing still counts. */
 const BUFFER = 0.13;
 /** A jump still counts as one off the roof this long after its edge. */
@@ -165,6 +167,8 @@ export interface Game {
   held: boolean;
   /** Whether they are told to duck, which they do as soon as they are on their feet. */
   duck: boolean;
+  /** How far down they have bent, from 0 to 1. Only for the look of it: they are safe at once. */
+  crouch: number;
   /** Seconds left in which a press still makes them jump. */
   wanted: number;
   men: Man[];
@@ -177,7 +181,7 @@ export interface Game {
   hazards: Hazard[];
   next: number;
   /** How high the front man was at each point of the road, newest first, for the others to follow. */
-  trail: { dist: number; y: number; duck: boolean }[];
+  trail: { dist: number; y: number; crouch: number }[];
   /** `away`: he has been sent off, until his next throw is near. */
   herod: { ahead: number; windup: number | null; volley: boolean; next: number; away: boolean; crown: boolean } | null;
   /** Stones left to throw, those in the air, and what they knocked away. */
@@ -222,6 +226,7 @@ export function newGame(leg = 0, learned: Game['learned'] = { jump: leg > 0, duc
     push: null,
     held: false,
     duck: false,
+    crouch: 0,
     wanted: 0,
     men: GIFTS.map((gift, slot) => ({ gift, slot })),
     fallen: [],
@@ -298,8 +303,8 @@ export function meetingPlace(meeting: number) {
 export function heightAt(g: Game, slot: number): number {
   return trailAt(g, slot)?.y ?? 0;
 }
-export function ducksAt(g: Game, slot: number): boolean {
-  return trailAt(g, slot)?.duck ?? false;
+export function crouchAt(g: Game, slot: number): number {
+  return trailAt(g, slot)?.crouch ?? 0;
 }
 function trailAt(g: Game, slot: number) {
   const there = g.dist - slot * SPACING;
@@ -495,7 +500,8 @@ export function step(g: Game, dt: number) {
   }
   if (g.grounded) g.boosts = Math.max(0, g.men.length - 1);
 
-  g.trail.unshift({ dist: g.dist, y: g.y, duck: g.duck && g.grounded });
+  g.crouch = Math.max(0, Math.min(1, g.crouch + (g.duck && g.grounded ? dt : -dt) / BEND));
+  g.trail.unshift({ dist: g.dist, y: g.y, crouch: g.crouch });
   if (g.trail.length > 80) g.trail.length = 80;
   g.men.forEach((man, i) => {
     man.slot += Math.max(-3 * dt, Math.min(3 * dt, i - man.slot));

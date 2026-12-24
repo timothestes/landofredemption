@@ -80,7 +80,7 @@ describe('the three magi game', () => {
     duck(g, true);
     for (let t = 0; t < 0.22; t += STEP) step(g, STEP);
     expect(g.grounded).toBe(true);
-    expect(g.trail[0].duck).toBe(true);
+    expect(g.trail[0].crouch).toBeGreaterThan(0);
   });
 
   describe('stones', () => {

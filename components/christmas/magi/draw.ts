@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, ducksAt, floorUnder, heightAt, isOverhead, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
+import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, crouchAt, floorUnder, heightAt, isOverhead, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
 
 /** Draws the three magi game (see game.ts) on a canvas, in game units with the ground at `ground`. */
 
@@ -35,6 +35,13 @@ function shape(d: string) {
   let p = shapes.get(d);
   if (!p) shapes.set(d, (p = new Path2D(d)));
   return p;
+}
+/** A shape part of the way from one to another that is drawn with the same commands. */
+function between(from: string, to: string, t: number) {
+  const step = Math.round(t * 8) / 8;
+  const ends = to.match(/-?[\d.]+/g)!;
+  let i = 0;
+  return from.replace(/-?[\d.]+/g, (n) => String(Number(n) + (Number(ends[i++]) - Number(n)) * step));
 }
 export function line(ctx: Ctx, d: string, stroke: string, width: number) {
   ctx.strokeStyle = stroke;
@@ -311,39 +318,40 @@ export function gift(ctx: Ctx, kind: Gift) {
   }
 }
 
-/** A wise man walking right, his feet at the origin. `stride` turns his legs, 0 stands him still, and `low` has him bent double. */
-export function wiseMan(ctx: Ctx, kind: Gift, stride: number, inAir: boolean, hands: 'full' | 'empty' = 'full', low = false) {
+/**
+ * A wise man walking right, his feet at the origin. `stride` turns his legs, 0
+ * stands him still. `crouch`, from 0 to 1, bends his knees and brings his head
+ * down over his gift, with a hand on his hat.
+ */
+export function wiseMan(ctx: Ctx, kind: Gift, stride: number, inAir: boolean, hands: 'full' | 'empty' = 'full', crouch = 0) {
   const { robe, cloak } = ROBES[kind];
   const swing = inAir ? 5 : stride === 0 ? 3.5 : Math.sin(stride) * 5;
   const lift = inAir ? 0 : Math.abs(Math.cos(stride)) * 1.6;
   ctx.fillStyle = '#4A2D1C';
   for (const side of [1, -1]) {
     ctx.beginPath();
-    ctx.ellipse(1 + swing * side, -2 - (side > 0 ? lift : 0), 4.4, 2.2, 0, 0, TAU);
+    ctx.ellipse(1 + crouch * 2 + swing * side, -2 - (side > 0 ? lift : 0), 4.4, 2.2, 0, 0, TAU);
     ctx.fill();
   }
   ctx.save();
   ctx.translate(0, -lift);
-  if (low) {
-    ctx.save();
-    ctx.scale(1.2, 0.5);
-  }
   // His cloak blows out behind him, more in the air.
-  const back = -13 - (inAir ? 7 : Math.sin(stride + 1) * 2);
+  const back = -13 - (inAir ? 7 : Math.sin(stride + 1) * 2) - crouch * 6;
   ctx.fillStyle = cloak;
   ctx.beginPath();
-  ctx.moveTo(3, -31);
-  ctx.quadraticCurveTo(-9, -30, back, -5 - (inAir ? 6 : 0));
+  ctx.moveTo(3 + crouch * 3, -31 + crouch * 11);
+  ctx.quadraticCurveTo(-9 - crouch * 4, -30 + crouch * 8, back, -5 - (inAir ? 6 : 0) + crouch * 2);
   ctx.lineTo(4, -3);
   ctx.fill();
-  path(ctx, 'M -5 -30 C 2 -33 7 -30 8 -24 L 11 -4 C 4 -2 -4 -2 -8 -4 Z', robe);
-  path(ctx, 'M -6 -31 C -1 -33 3 -32 4 -29 L 0 -4 L -9 -4 Z', cloak);
+  path(ctx, between('M -5 -30 C 2 -33 7 -30 8 -24 L 11 -4 C 4 -2 -4 -2 -8 -4 Z', 'M -8 -17 C 0 -23 10 -21 13 -14 L 14 -3 C 6 -1 -6 -1 -12 -3 Z', crouch), robe);
+  path(ctx, between('M -6 -31 C -1 -33 3 -32 4 -29 L 0 -4 L -9 -4 Z', 'M -13 -13 C -8 -23 3 -25 9 -20 L 3 -3 L -14 -3 Z', crouch), cloak);
   // The light of the star on him.
-  line(ctx, 'M 8 -25 L 11 -5', 'rgb(255 244 205 / 0.8)', 1.2);
-  if (low) {
-    ctx.restore();
-    ctx.translate(9, 20);
-  }
+  line(ctx, between('M 8 -25 L 11 -5', 'M 13 -14 L 14 -4', crouch), 'rgb(255 244 205 / 0.8)', 1.2);
+  ctx.save();
+  ctx.translate(crouch * 9, crouch * 17);
+  ctx.translate(3, -31);
+  ctx.rotate(crouch * 0.2);
+  ctx.translate(-3, 31);
   circle(ctx, 3, -36, 6.4, SKIN);
   const beard = kind === 'gold' ? '#EDE8DC' : kind === 'frankincense' ? '#4B2E1E' : '#17120F';
   path(ctx, 'M -2 -35 C 1 -33 6 -34 9.4 -36 C 10 -31 8 -26 4 -25 C 0 -27 -2 -31 -2 -35 Z', beard);
@@ -359,7 +367,12 @@ export function wiseMan(ctx: Ctx, kind: Gift, stride: number, inAir: boolean, ha
     path(ctx, 'M -5 -36 C -9 -46 0 -50 5 -48 C 11 -47 12 -42 10 -39 C 5 -41 0 -40 -5 -36 Z', '#F1E9FA');
     path(ctx, 'M -4 -40 C 1 -45 6 -46 10.6 -43 C 6 -43 1 -42 -4 -40 Z M -5 -38 C -11 -34 -11 -28 -9 -24 C -7 -28 -5 -32 -3 -36 Z', '#C7B3E6');
   }
-  if (low) ctx.translate(-2, -6);
+  ctx.restore();
+  if (crouch > 0.6) {
+    line(ctx, 'M 1 -16 C -4 -22 -1 -31 9 -30.5', cloak, 4.4);
+    circle(ctx, 11, -30.5, 2.2, SKIN);
+  }
+  ctx.translate(crouch * 6, crouch * 11);
   line(ctx, 'M 1 -26 C 4 -21 8 -20 12 -21', cloak, 5);
   circle(ctx, 13, -21, 2.2, SKIN);
   if (hands === 'full') at(ctx, 16, -26, () => gift(ctx, kind));
@@ -719,13 +732,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
       }, 0.22);
       continue;
     }
-    if (ducksAt(g, man.slot)) {
-      at(ctx, mx, v.ground - y, () => {
-        wiseMan(ctx, man.gift, g.dist / 9 + i * 1.3, false, 'full', true);
-      });
-      continue;
-    }
-    at(ctx, mx, v.ground - y, () => wiseMan(ctx, man.gift, g.phase === 'arrived' ? 0 : g.dist / 9 + GIFTS.indexOf(man.gift) * 1.3, inAir));
+    at(ctx, mx, v.ground - y, () => wiseMan(ctx, man.gift, g.phase === 'arrived' ? 0 : g.dist / 9 + GIFTS.indexOf(man.gift) * 1.3, inAir, 'full', crouchAt(g, man.slot)));
   }
   ctx.globalAlpha = 1;
   if (g.push && pushed < 1) {
