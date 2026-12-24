@@ -9,14 +9,15 @@ export const MAIN = cn(PANEL_BUTTON, "bg-[#FFF1C4] text-[#0A1230] hover:bg-white
 export const QUIET = cn(PANEL_BUTTON, "border border-[#E8D9AE]/50 bg-[#0A1230]/70 text-[#FFF1C4] hover:bg-[#1A2657]");
 
 /** Words over the game once the walk is over. */
-export function Panel({ dark = false, children }: { dark?: boolean; children: React.ReactNode }) {
+export function Panel({ dark = false, onPointerDown, children }: { dark?: boolean; onPointerDown?: React.PointerEventHandler; children: React.ReactNode }) {
   return (
     <div
       className={cn(
         "absolute inset-0 flex flex-col items-center justify-center px-6 text-center transition-colors duration-700 animate-in fade-in",
-        dark ? "bg-[#040817]/85" : "bg-[#040817]/65",
+        dark ? "bg-[#040817]/75" : "bg-[#040817]/65",
       )}
       style={{ textShadow: "0 1px 12px #040817" }}
+      onPointerDown={onPointerDown}
     >
       {children}
     </div>

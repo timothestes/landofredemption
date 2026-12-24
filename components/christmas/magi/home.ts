@@ -71,11 +71,11 @@ export const OUT = 6;
 /** The camel that waits by their tents. It takes a stone badly: it looks round at them, spits, and knocks a hat off. */
 export const CAMEL_X = HOME_X + 64;
 export const hitsCamel = (x: number) => Math.abs(x - CAMEL_X) < 45;
-/** Seconds after the stone when it spits, when that lands, when the hat is back on his head, and when they can go on. */
-export const SPITS = 1.3;
-export const SPLAT = 1.65;
-export const HAT_ON = 2.65;
-export const CAMEL_FOR = 3;
+/** Seconds after the stone when it spits, when that lands, when the hat is back on his head, and when it has had its say. */
+export const SPITS = 0.7;
+export const SPLAT = 1;
+export const HAT_ON = 1.9;
+export const CAMEL_FOR = 2.4;
 /** Seconds from being caught until the others are back at the last wall. */
 export const CAUGHT_FOR = 1.6;
 
@@ -160,7 +160,7 @@ export function newHome(wall = -1): Home {
     by: -1,
     caught: null,
     wall,
-    cover: GIFTS.map(() => ({ hidden: wall >= 0, hood: wall >= 0 ? 1 : 0, crouch: wall >= 0 ? PEEK : 0, low: false })),
+    cover: GIFTS.map(() => (wall >= 0 ? { hidden: true, hood: 1, crouch: PEEK, low: false } : inTheOpen())),
     camel: null,
     hid: wall >= 0,
     threw: wall >= 0 && WALLS[wall].from > HEAPS[0],
@@ -178,12 +178,12 @@ const isHidden = (x: number, was: boolean) => WALLS.some(({ from, to }) => x > f
 const PEEK = 0.55;
 const HUDDLED = 0.85;
 
-/** Whether they stand and take what the camel thinks of them. */
+/** Whether the camel is still telling them what it thinks of them. It is only for show: the walk goes on all the while. */
 export const camelCross = (h: Home) => h.camel !== null && h.time - h.camel < CAMEL_FOR;
 
 /** Throws a stone the way they are facing. */
 export function throwAhead(h: Home) {
-  if (h.phase !== 'walking' || h.stones === 0 || h.flying || camelCross(h)) return;
+  if (h.phase !== 'walking' || h.stones === 0 || h.flying) return;
   h.stones -= 1;
   h.threw = true;
   h.flying = { from: h.dist, to: h.dist + h.face * THROW, at: h.time };
@@ -227,11 +227,27 @@ function guardWalks(guard: Guard, { a, b }: { a: number; b: number }, dt: number
   else guard.face = -1;
 }
 
+const inTheOpen = (): Cover => ({ hidden: false, hood: 0, crouch: 0, low: false });
+/** Puts each man's hood up or down, for where he is. */
+function takeCover(h: Home, dt: number) {
+  places(h).forEach((x, i) => {
+    const man = h.cover[i];
+    man.hidden = isHidden(x, man.hidden);
+    man.low = man.hidden && lit(h, [x]) !== -1;
+    man.hood = Math.max(0, Math.min(1, man.hood + (man.hidden ? dt / 0.32 : -dt / 0.2)));
+    // He stays bent until his hood is off. It slows as it gets there, and can turn back at any point without a jolt.
+    man.crouch += ((man.low ? HUDDLED : man.hidden || man.hood > 0.3 ? PEEK : 0) - man.crouch) * (1 - Math.exp(-dt / 0.08));
+  });
+  // Whoever comes back to an empty place has no hood on.
+  for (let i = h.men.length; i < h.cover.length; i++) h.cover[i] = inTheOpen();
+}
+
 /** Moves everything on by `dt`, which should be small (see STEP in game.ts). */
 export function stepHome(h: Home, dt: number) {
   h.time += dt;
   if (h.phase === 'home' || h.phase === 'lost') return;
   if (h.phase === 'caught') {
+    takeCover(h, dt);
     if (h.time - h.caught!.at < CAUGHT_FOR) return;
     if (h.men.length === 0) {
       h.phase = 'lost';
@@ -257,7 +273,7 @@ export function stepHome(h: Home, dt: number) {
       h.struck = true;
       for (const guard of h.guards) if (near(guard, BUNCH)) Object.assign(guard, { heard: null, out: OUT });
     }
-    if (hitsCamel(to)) h.camel = h.time;
+    if (hitsCamel(to) && !camelCross(h)) h.camel = h.time;
     // The others near by hear it and come to look, side by side.
     h.guards
       .filter((guard) => near(guard, HEARS))
@@ -265,11 +281,6 @@ export function stepHome(h: Home, dt: number) {
       .forEach((guard, i) => Object.assign(guard, { heard: to + (guard.x < to ? -i : i) * APART, still: 0 }));
   }
 
-  if (camelCross(h)) {
-    // No guard sees them meanwhile, nor for a second after.
-    h.noticed = -1;
-    return;
-  }
   if (h.way !== 0) {
     h.face = h.way;
     h.dist = Math.max(0, h.dist + h.way * SPEED * dt);
@@ -281,14 +292,7 @@ export function stepHome(h: Home, dt: number) {
     h.freed = h.time;
     return false;
   });
-  places(h).forEach((x, i) => {
-    const man = h.cover[i];
-    man.hidden = isHidden(x, man.hidden);
-    man.low = man.hidden && lit(h, [x]) !== -1;
-    man.hood = Math.max(0, Math.min(1, man.hood + (man.hidden ? dt / 0.32 : -dt / 0.2)));
-    // He stays bent until his hood is off. It slows as it gets there, and can turn back at any point without a jolt.
-    man.crouch += ((man.low ? HUDDLED : man.hidden || man.hood > 0.3 ? PEEK : 0) - man.crouch) * (1 - Math.exp(-dt / 0.08));
-  });
+  takeCover(h, dt);
   const hidden = h.men.every((_, i) => h.cover[i].hidden);
   h.search = h.threw && hidden && h.stones === 0 && !h.flying ? h.search + dt : 0;
   if (h.search >= SEARCH) {

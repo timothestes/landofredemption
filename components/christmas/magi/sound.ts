@@ -362,6 +362,7 @@ export function gameSounds(g: Game, was: Mark | null): { mark: Mark; sounds: Sou
   const since = (at: number | null | undefined) => at != null && at > was.time;
   if (g.pushes.some((p) => since(p.at) || p.at === was.time)) sounds.push('boost');
   else if (was.grounded && !g.grounded && g.vy > 200) sounds.push('jump');
+  if (g.hops.some((at) => since(at))) sounds.push('jump');
   if (g.flying.length > 0 && g.thrownAt >= was.time) sounds.push('throw');
   if (g.knocked.some((k) => since(k.at))) sounds.push('knock');
   if (g.fallen.some((man) => since(man.at))) sounds.push(g.phase === 'lost' ? 'lost' : 'hit');

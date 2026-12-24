@@ -134,11 +134,17 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
         if (!e.repeat) crouch(true);
       }
       if (THROW_KEYS.includes(e.key) && !e.repeat) toss();
-      if (!JUMP_KEYS.includes(e.key) || g.phase !== "walking") return;
+      // At the house they hop. The space bar then presses no button there; Enter does.
+      if (!JUMP_KEYS.includes(e.key) || g.phase === "lost" || !canvas.current) return;
       e.preventDefault();
       if (!e.repeat) jump();
     };
-    const up = (e: KeyboardEvent) => (DUCK_KEYS.includes(e.key) ? crouch(false) : JUMP_KEYS.includes(e.key) && release(game.current));
+    const up = (e: KeyboardEvent) => {
+      if (DUCK_KEYS.includes(e.key)) crouch(false);
+      if (!JUMP_KEYS.includes(e.key)) return;
+      release(game.current);
+      if (game.current.phase === "arrived" && canvas.current) e.preventDefault();
+    };
     const lifted = (e: PointerEvent) => {
       if (e.pointerId === fingers.current.duck) {
         fingers.current.duck = null;
@@ -214,7 +220,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
       {phase === "walking" && played && (
         <div
           key={played.at}
-          className="pointer-events-none absolute inset-x-0 top-[9%] flex flex-col items-center gap-3 px-6 text-center duration-300 animate-in fade-in zoom-in-75 [@media(max-height:500px)]:top-2 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:justify-center"
+          className="pointer-events-none absolute inset-x-0 top-[9%] flex justify-center duration-300 animate-in fade-in zoom-in-75 [@media(max-height:500px)]:top-2"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -223,7 +229,6 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
             className="h-[min(27dvh,230px)] rounded-[4.5%/3.2%] shadow-[0_0_50px_6px_rgb(255_226_160/0.4)]"
             style={{ aspectRatio: CARD_IMAGE_ASPECT_RATIO }}
           />
-          <p className="max-w-64 rounded-md bg-[#040817]/75 px-3 py-1.5 text-sm text-[#FFF1C4]">{CARDS[played.card].says}</p>
         </div>
       )}
 
@@ -281,7 +286,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
       )}
 
       {allGiven && (
-        <Panel dark={uncovered}>
+        <Panel dark={uncovered} onPointerDown={(e) => !(e.target as Element).closest("button") && touched(e)}>
           <div className="flex flex-col items-center gap-5 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-8">
             <button
               type="button"

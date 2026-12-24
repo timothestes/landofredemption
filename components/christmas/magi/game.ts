@@ -133,6 +133,10 @@ const BOOST = 430;
 const SAFE_FOR = 1.6;
 /** Seconds between one gift and the next at the house. */
 const GIVE_EVERY = 0.6;
+/** At the house they may hop for joy: how long a hop lasts, how high it goes, and how long after one man the next goes up. */
+const HOP = 0.5;
+const HOP_HIGH = 44;
+const HOP_AFTER = 0.09;
 /** The room between one wise man and the next. */
 export const SPACING = 36;
 
@@ -206,6 +210,8 @@ export interface Game {
   /** The gifts laid down at the house, and when the last one was. */
   given: Gift[];
   gaveAt: number;
+  /** When the front man set off on each hop at the house. */
+  hops: number[];
 }
 
 /** They set out with this much open road before them. */
@@ -253,6 +259,7 @@ export function newGame(leg = 0, learned: Game['learned'] = learnedAll(leg > 0))
     struck: null,
     given: [],
     gaveAt: 0,
+    hops: [],
   };
 }
 
@@ -260,8 +267,12 @@ export function legAt(dist: number): number {
   return LEGS.findLastIndex((leg) => dist >= leg.at);
 }
 
-/** Jumps, or boosts in mid-air. */
+/** Jumps, or boosts in mid-air. At the house, they all hop. */
 export function press(g: Game) {
+  if (g.phase === 'arrived') {
+    g.held = true;
+    g.wanted = BUFFER;
+  }
   if (g.phase !== 'walking') return;
   g.learned.jump = true;
   g.held = true;
@@ -274,6 +285,13 @@ export function press(g: Game) {
     g.learned.boost = true;
     g.vy = BOOST;
   } else g.wanted = BUFFER;
+}
+/** How high the man in place `slot` is on a hop at the house. */
+export function hopOf(g: Game, slot: number): number {
+  return Math.max(0, ...g.hops.map((at) => {
+    const t = (g.time - at - slot * HOP_AFTER) / HOP;
+    return t > 0 && t < 1 ? 4 * HOP_HIGH * t * (1 - t) : 0;
+  }));
 }
 export function release(g: Game) {
   g.held = false;
@@ -463,6 +481,15 @@ export function step(g: Game, dt: number) {
       g.given.push(next.gift);
       g.gaveAt = g.time;
     }
+    // Whoever was still coming down from a jump as they stopped lands.
+    for (const p of g.trail) Object.assign(p, { y: Math.max(0, p.y - 260 * dt), air: Math.max(0, p.air - dt / BEND) });
+    // They hop again for as long as jump is held or pressed.
+    g.hops = g.hops.filter((at) => g.time - at < HOP + 2 * HOP_AFTER);
+    if ((g.held || g.wanted > 0) && g.time - (g.hops.at(-1) ?? -HOP) >= HOP) {
+      g.hops.push(g.time);
+      g.wanted = 0;
+    }
+    g.wanted = Math.max(0, g.wanted - dt);
     return;
   }
   g.safe = Math.max(0, g.safe - dt);
@@ -474,7 +501,7 @@ export function step(g: Game, dt: number) {
   } else {
     // They slow to a stop before the house.
     g.speed = Math.min(g.speed, Math.max(0, (STOP_X - g.dist) * 1.6));
-    if (STOP_X - g.dist < 2) {
+    if (STOP_X - g.dist < 2 && g.grounded) {
       g.phase = 'arrived';
       g.duck = false;
       g.speed = 0;
