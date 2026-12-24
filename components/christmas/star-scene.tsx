@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import { IoClose } from "react-icons/io5";
 import { CARD_IMAGE_ASPECT_RATIO, getCardImageUrl } from "@/app/shared/utils/cardImageUrl";
 import { FOIL_MARK } from "@/lib/cards/foil";
@@ -9,7 +8,6 @@ import { GLOW, GLOW_REACH, createStarFlight } from "./star-flight";
 import StarGlyph, { STAR_HEIGHT, STAR_MIDDLE } from "./star-glyph";
 
 const loadGame = () => import("./magi/magi-game");
-const MagiGame = dynamic(loadGame, { ssr: false });
 
 /** Where the star stands, as a share of the window's height. */
 const STAR_Y = 0.23;
@@ -17,6 +15,9 @@ const STAR_Y = 0.23;
 const LAND = "34dvh";
 /** The night lifts while the star flies home, and is gone before it lands. */
 const LIFT_MS = 1000;
+/** Until the verse has come up, a press anywhere, or a key, has the rest of the scene come up this many times as fast. */
+const OPENING_MS = 3900;
+const HURRY = 10;
 
 /** The star in the sky. */
 const inTheSky = () => ({
@@ -120,7 +121,8 @@ const CARD = getCardImageUrl(`FR-Star-of-Bethlehem-foil${FOIL_MARK}`);
 /**
  * What the star over the logo does when it is pressed: the page goes to
  * night, the star rises from its place in the logo (`logoStar`) and stands over the
- * stable in Bethlehem, and Luke 2:11 comes up under it. A press on the star
+ * stable in Bethlehem, and Luke 2:11 comes up under it. The way into the game is
+ * there almost at once, and a press or a key hurries the rest. A press on the star
  * brings out the Star of Bethlehem promo. A press anywhere else, or Escape,
  * puts the card back, and then takes it all back the way it came.
  */
@@ -131,6 +133,8 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
   const flight = useRef<ReturnType<typeof createStarFlight> | null>(null);
   const [shown, setShown] = useState(false);
   const [playing, setPlaying] = useState(false);
+  /** Held here and not in next/dynamic, which would show it a third of a second after the press even when it has come. */
+  const [Game, setGame] = useState<Awaited<ReturnType<typeof loadGame>>["default"] | null>(null);
   const [card, setCard] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const closing = useRef(false);
@@ -183,6 +187,26 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
     return () => twinkles.forEach((t) => t.cancel());
   }, []);
 
+  const opening = useRef(true);
+  const hurry = () => {
+    opening.current = false;
+    flight.current?.hurry(HURRY);
+    // The layers still to fade in. A new delay in their style would not reach a transition that has begun.
+    for (const fade of dialog.current?.getAnimations({ subtree: true }) ?? []) if (fade instanceof CSSTransition) fade.updatePlaybackRate(HURRY);
+  };
+  useEffect(() => {
+    // So that the game opens at once when it is asked for.
+    void loadGame().then((game) => setGame(() => game.default));
+    const opened = setTimeout(() => (opening.current = false), OPENING_MS);
+    // Escape closes the scene, and a key on a button presses it.
+    const down = (e: KeyboardEvent) => opening.current && !["Escape", "Enter", " "].includes(e.key) && hurry();
+    window.addEventListener("keydown", down);
+    return () => {
+      clearTimeout(opened);
+      window.removeEventListener("keydown", down);
+    };
+  }, []);
+
   const lifting = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(lifting.current), []);
   const close = () => {
@@ -199,7 +223,8 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
   };
 
   const bringOut = (e: React.MouseEvent) => {
-    if (closing.current || card) return;
+    // While the scene comes up this hurries it, like a press anywhere else.
+    if (closing.current || card || opening.current) return;
     e.stopPropagation();
     setCard(true);
   };
@@ -214,7 +239,7 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
     <dialog
       ref={dialog}
       aria-label="The star of Bethlehem"
-      onClick={close}
+      onClick={() => (opening.current ? hurry() : close())}
       onClose={() => closed.current()}
       onCancel={(e) => {
         e.preventDefault();
@@ -308,10 +333,8 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
               e.stopPropagation();
               setPlaying(true);
             }}
-            onPointerEnter={loadGame}
-            onFocus={loadGame}
             className="pointer-events-auto mt-4 min-h-11 [@media(max-height:500px)]:fixed [@media(max-height:500px)]:bottom-5 [@media(max-height:500px)]:right-5 rounded-md border border-[#E8D9AE]/50 bg-[#0A1230]/70 px-5 text-sm font-medium text-[#FFF1C4] hover:bg-[#1A2657] focus-visible:outline-2 focus-visible:outline-[#E8D9AE]"
-            style={layer(3300)}
+            style={layer(250, 350)}
           >
             Help the wise men follow the star
           </button>
@@ -351,14 +374,18 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
         <button
           type="button"
           aria-label="Close"
+          onClick={(e) => {
+            e.stopPropagation();
+            close();
+          }}
           className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-md text-[#E8D9AE] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#E8D9AE]"
-          style={layer(1200)}
+          style={layer(250, 350)}
         >
           <IoClose size={24} />
         </button>
       </div>
       <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
-      {playing && <MagiGame onExit={() => setPlaying(false)} />}
+      {playing && Game && <Game onExit={() => setPlaying(false)} />}
     </dialog>
   );
 }
