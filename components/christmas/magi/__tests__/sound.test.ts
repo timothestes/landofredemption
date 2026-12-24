@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STEP, STONES, duck, newGame, press, step, throwStone, type Game } from '../game';
 import { behind, newHome, stepHome, throwAhead } from '../home';
-import { CHORDS, TUNE, gameSounds, homeSounds, type Sound } from '../sound';
+import { CAROLS, gameSounds, homeSounds, type Sound } from '../sound';
 
 /** Everything heard while `act` is done and `seconds` go by. */
 function heardFrom(g: Game, act: () => void, seconds: number): Sound[] {
@@ -20,8 +20,8 @@ function heardFrom(g: Game, act: () => void, seconds: number): Sound[] {
 const quiet = () => Object.assign(newGame(1), { next: Infinity, cards: [] as Game['cards'], dist: 100 });
 
 describe('the sound of the magi game', () => {
-  it('has a chord for every bar of the carol', () => {
-    expect(TUNE.reduce((sum, [, eighths]) => sum + eighths, 0)).toBe(CHORDS.length * 3);
+  it.each(Object.entries(CAROLS))('has a chord for every bar of the carol: %s', (_, { tune, chords }) => {
+    expect(tune.reduce((sum, [, eighths]) => sum + eighths, 0)).toBe(chords.length * 3);
   });
 
   it('is heard once for each thing that happens', () => {

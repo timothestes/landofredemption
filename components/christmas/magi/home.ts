@@ -27,9 +27,11 @@ export const WALLS: { from: number; to: number }[] = [
 export const GUARDS: { a: number; b: number }[] = [
   { a: 300, b: 900 },
   { a: 1400, b: 1400 },
+  { a: 1650, b: 1950 },
   { a: 1760, b: 2200 },
   { a: 2360, b: 2760 },
   { a: 3210, b: 3210 },
+  { a: 3310, b: 3710 },
   { a: 3590, b: 3810 },
   { a: 3960, b: 4290 },
 ];
@@ -38,8 +40,8 @@ export const POSTS = [2100, 2820, 3560];
 /** Heaps of stones by the road. They never run out, so no one is left stuck behind a wall without one. */
 export const HEAPS = [1000, 2780];
 export const HOME_X = 4560;
-/** The most they can carry: fewer than the guards between one heap and the next, so that some must still be sneaked past. */
-export const HOME_STONES = 2;
+/** The most they can carry: no more than the guards between one heap and the next, so that after one miss, or one thrown to lure, some must be sneaked past. */
+export const HOME_STONES = 4;
 
 const SPEED = 135;
 /** How far a guard's light reaches before him. */
@@ -99,12 +101,12 @@ export interface Home {
   caught: { at: number; gift: Gift } | null;
   /** The last wall they reached. */
   wall: number;
-  /** How far down they are bent, from 0 to 1, as they are when all are behind a wall. */
+  /** How far down they are bent, from 0 to 1: somewhat behind a wall, and low while a light is on it. */
   crouch: number;
   /** How far their dark cloaks are over them, from 0 to 1, as they are while they wait behind a wall. */
   cloak: number;
-  /** How far they are down out of a guard's light, from 0 to 1. Otherwise they peek over the wall. */
-  low: number;
+  /** Whether a guard's light is on the wall they are behind. Otherwise they peek over it. */
+  low: boolean;
   /** What the player has done at least once. */
   hid: boolean;
   threw: boolean;
@@ -132,7 +134,7 @@ export function newHome(wall = -1): Home {
     wall,
     crouch: 0,
     cloak: 0,
-    low: 0,
+    low: false,
     hid: wall >= 0,
     threw: wall >= 0 && WALLS[wall].from > HEAPS[0],
     struck: false,
@@ -233,10 +235,11 @@ export function stepHome(h: Home, dt: number) {
     return false;
   });
   const hidden = h.men.every((_, i) => isHidden(h.dist - i * HUDDLE));
-  const ease = (from: number, up: boolean, seconds: number) => Math.max(0, Math.min(1, from + (up ? dt : -dt) / seconds));
-  h.crouch = ease(h.crouch, hidden, 0.15);
-  h.cloak = ease(h.cloak, hidden && h.way === 0, 0.35);
-  h.low = ease(h.low, lit(h, places(h)) !== -1, 0.18);
+  h.low = hidden && lit(h, places(h)) !== -1;
+  // It slows as it gets there, and can turn back at any point without a jolt.
+  h.crouch += ((h.low ? 0.85 : hidden ? 0.55 : 0) - h.crouch) * (1 - Math.exp(-dt / 0.08));
+  const covering = hidden && h.way === 0;
+  h.cloak = Math.max(0, Math.min(1, h.cloak + (covering ? dt / 0.6 : -dt / 0.25)));
   if (hidden) {
     h.wall = Math.max(h.wall, WALLS.findIndex(({ from, to }) => h.dist > from && h.dist < to));
     h.hid = true;

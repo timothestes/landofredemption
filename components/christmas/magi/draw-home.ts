@@ -1,4 +1,5 @@
 import { BUTTE, BUTTE_LIT, PALM, at, camel, circle, dunes, glow, guard, house, line, noise, path, sand, shadow, sky, wiseMan, type Colours, type Ctx, type View } from './draw';
+import type { Gift } from './game';
 import { CAUGHT_FOR, FLIGHT, HEAPS, HIT, HOME_X, HUDDLE, NOTICE, OUT, REACH, THROW, WALLS, type Home } from './home';
 
 /** Draws the walk home (see home.ts), to the right: back into the east, where the morning is. */
@@ -18,7 +19,8 @@ function wall(ctx: Ctx, width: number, n: number, stone: string, lit: string, ga
   const high = 10;
   for (let row = 0; row < rows; row++) {
     for (let x = row % 2 ? -8 : 0, i = 0; x < width; x += 26, i++) {
-      const from = Math.max(0, x);
+      // The far end's top stone is short, so as not to cover the front man's eyes.
+      const from = Math.max(0, x) + (row === rows - 1 && x + 26 >= width ? 7 : 0);
       const to = Math.min(width, x + 26);
       if (to - from < 5 || (row === rows - 1 && from > 0 && to < width)) continue;
       ctx.fillStyle = noise(n * 7 + row * 5 + i) > 0.6 ? lit : stone;
@@ -32,33 +34,48 @@ function wall(ctx: Ctx, width: number, n: number, stone: string, lit: string, ga
   }
 }
 
+/** The cloaks they hide under: their own colours, darker. */
+const HIDING: Record<Gift, [cloth: string, fold: string]> = {
+  gold: ['#7A1F2B', '#A3363F'],
+  frankincense: ['#155651', '#25807A'],
+  myrrh: ['#4A2B73', '#6E4A9E'],
+};
 /**
- * A wise man under his dark cloak: a mound with two eyes that look about.
- * `up` is how far he has it over him, and `low` how far he is huddled down, with his eyes shut.
+ * The cloak a wise man pulls up over himself from the ground, as far as `up` (0 to 1),
+ * until only his hat and his eyes are out. It goes over the man as he is drawn, bent by `crouch`.
  */
-function cloaked(ctx: Ctx, up: number, low: number, time: number, n: number) {
-  const high = (38 + 18 * (1 - low)) * (0.55 + 0.45 * up);
+function cloaked(ctx: Ctx, gift: Gift, up: number, crouch: number, shut: boolean) {
+  const [cloth, fold] = HIDING[gift];
+  const head = 3 + crouch * 9;
+  const high = (42 - crouch * 17) * up;
   ctx.beginPath();
-  ctx.moveTo(-14, 1);
-  ctx.bezierCurveTo(-13, 14 - high, -13, -high, 1, -high);
-  ctx.bezierCurveTo(13, -high, 14, 14 - high, 14, 1);
-  ctx.fillStyle = '#34407E';
+  ctx.moveTo(-18, 1);
+  ctx.bezierCurveTo(-17, -high * 0.55, head - 13, -high, head, -high);
+  ctx.bezierCurveTo(head + 11, -high, 17, -high * 0.6, 18, 1);
+  ctx.fillStyle = cloth;
   ctx.fill();
-  ctx.strokeStyle = '#141B3E';
+  // The hem in his hands, and a fold.
+  ctx.strokeStyle = fold;
   ctx.lineWidth = 1.6;
   ctx.stroke();
-  // The dark under the hood.
-  ctx.fillStyle = '#0F1430';
   ctx.beginPath();
-  ctx.ellipse(5, 12 - high, 7.5, 6.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  if (up <= 0.8) return;
-  // They blink, each in his own time.
-  const shut = low > 0.5 || (time + n * 0.9) % 2.7 < 0.14;
-  for (const ex of [2.6, 8]) {
-    if (shut) line(ctx, `M ${ex - 1.9} ${12 - high} q 1.9 1.6 3.8 0`, '#FFF1C4', 1.2);
-    else circle(ctx, ex, 12 - high, 1.8, '#FFF1C4');
-  }
+  ctx.moveTo(-8, 0);
+  ctx.quadraticCurveTo(-7, -high * 0.4, head - 6, -high * 0.72);
+  ctx.stroke();
+  // Once it is over his head, two eyes look out of the dark.
+  const out = Math.max(0, (up - 0.75) / 0.25);
+  if (out === 0) return;
+  at(ctx, head + 3, 9 - high, () => {
+    ctx.scale(out, out);
+    ctx.fillStyle = '#120E26';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 7.4, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (const ex of [-2.4, 3]) {
+      if (shut) line(ctx, `M ${ex - 1.9} -0.4 q 1.9 1.6 3.8 0`, '#FFF1C4', 1.2);
+      else circle(ctx, ex, 0, 1.8, '#FFF1C4');
+    }
+  });
 }
 
 function tent(ctx: Ctx, cloth: string) {
@@ -166,13 +183,14 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
   [...h.men.entries()].reverse().forEach(([i, gift]) => {
     const mx = v.lead - i * HUDDLE;
     shadow(ctx, mx, v.ground, 13);
-    const walks = h.phase === 'walking' && h.way !== 0;
     at(ctx, mx, v.ground, () => {
       ctx.scale(h.face, 1);
       // The cloaks go over them one after the other.
-      const up = Math.max(0, Math.min(1, h.cloak * 1.8 - i * 0.4));
-      if (up < 0.6) wiseMan(ctx, gift, walks ? h.dist / 7 + i * 1.3 : 0, 0, 'empty', h.crouch * 0.75);
-      if (up > 0.05) cloaked(ctx, up, h.low, h.time, i);
+      const up = Math.max(0, Math.min(1, h.cloak * 1.6 - i * 0.3));
+      // His feet stay where they were when he stops, so nothing jumps.
+      wiseMan(ctx, gift, h.dist / 7 + i * 1.3, 0, 'empty', h.crouch);
+      // They blink, each in his own time.
+      if (up > 0) cloaked(ctx, gift, up * up * (3 - 2 * up), h.crouch, h.low || (h.time + i * 0.9) % 2.7 < 0.14);
     });
   });
   const freed = h.freed === null ? 1 : (h.time - h.freed) / 0.9;

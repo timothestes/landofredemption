@@ -1,23 +1,24 @@
 /**
  * The sound of the magi game, all of it made here in Web Audio with no files:
- * "We Three Kings" (John Henry Hopkins Jr., 1857) plucked softly, and a short
- * sound for each thing that happens.
+ * "We Three Kings" (John Henry Hopkins Jr., 1857) plucked softly on the road,
+ * "What Child Is This" (to Greensleeves, from the 1500s) at the house, and a
+ * short sound for each thing that happens.
  */
 import type { Game } from './game';
 import type { Home } from './home';
 
 export type Sound = 'jump' | 'boost' | 'duck' | 'throw' | 'knock' | 'bonk' | 'spear' | 'hit' | 'friend' | 'catch' | 'card' | 'gift' | 'notice' | 'win';
-/** The road, with a drum under it once Herod is there, and the way home by night. */
-export type Mood = 'road' | 'herod' | 'night';
+/** The road, quicker where Herod rides, the house, and the way home by night. */
+export type Mood = 'road' | 'herod' | 'house' | 'night';
 
-/* ---- The carol ---- */
+/* ---- The carols ---- */
 
 /** Notes as semitones over E4, with their length in eighths, three to a bar. */
-const [D, E, FS, G, A, B, C, D5] = [-2, 0, 2, 3, 5, 7, 8, 10];
+const [B3, CS4, D, DS, E, FS, G, A, B, C, CS, D5] = [-5, -3, -2, -1, 0, 2, 3, 5, 7, 8, 9, 10];
 type Line = [note: number, eighths: number][];
 const KINGS: Line = [[B, 2], [A, 1], [G, 2], [E, 1], [FS, 1], [G, 1], [FS, 1], [E, 3]];
 const STAR: Line = [[G, 2], [G, 1], [G, 2], [D, 1], [G, 2], [E, 1], [G, 3]];
-export const TUNE: Line = [
+const THREE_KINGS: Line = [
   ...KINGS,
   ...KINGS,
   [G, 2], [G, 1], [A, 2], [A, 1], [B, 2], [B, 1], [D5, 1], [C, 1], [B, 1],
@@ -35,7 +36,7 @@ const GM = [-9, -2, 3];
 const DM = [-14, -7, -2];
 const CM = [-16, -9, -4];
 const AM = [-19, -7, -4];
-export const CHORDS = [
+const THREE_KINGS_CHORDS = [
   EM, EM, B7, EM, EM, EM, B7, EM,
   GM, DM, GM, GM, AM, B7, EM, EM,
   DM, DM,
@@ -43,6 +44,34 @@ export const CHORDS = [
   GM, DM, AM, DM,
   GM, GM, CM, GM,
 ];
+
+const WHAT_CHILD: Line = [[G, 2], [A, 1], [B, 1.5], [CS, 0.5], [B, 1], [A, 2], [FS, 1], [D, 1.5], [E, 0.5], [FS, 1]];
+const LAID_TO_REST: Line = [[G, 2], [E, 1], [E, 1.5], [DS, 0.5], [E, 1], [FS, 2], [DS, 1]];
+const SLEEPING: Line = [[G, 1.5], [FS, 0.5], [E, 1], [DS, 1.5], [CS4, 0.5], [DS, 1]];
+const THIS_IS: Line = [[D5, 3], [D5, 1.5], [CS, 0.5], [B, 1], [A, 2], [FS, 1], [D, 1.5], [E, 0.5], [FS, 1]];
+
+/** Each carol with the chord of each of its bars. */
+export const CAROLS: Record<'kings' | 'child', { tune: Line; chords: number[][] }> = {
+  kings: { tune: THREE_KINGS, chords: THREE_KINGS_CHORDS },
+  child: {
+    // It starts on the last note of the bar before, so the first bar here is the end of the last line.
+    tune: [
+      [E, 2], [E, 1],
+      ...WHAT_CHILD, ...LAID_TO_REST, [B3, 2], [E, 1],
+      ...WHAT_CHILD, ...SLEEPING, [E, 6],
+      ...THIS_IS, ...LAID_TO_REST, [B3, 3],
+      ...THIS_IS, ...SLEEPING, [E, 3],
+    ],
+    chords: [
+      EM,
+      EM, EM, DM, DM, EM, EM, B7, B7,
+      EM, EM, DM, DM, EM, B7, EM, EM,
+      GM, GM, DM, DM, EM, EM, B7, B7,
+      GM, GM, DM, DM, EM, B7, EM,
+    ],
+  },
+};
+const carolOf = (mood: Mood) => (mood === 'house' ? 'child' : 'kings');
 
 const hertz = (semitones: number) => 329.63 * 2 ** (semitones / 12);
 
@@ -78,8 +107,7 @@ function slide(ctx: BaseAudioContext, out: AudioNode, type: OscillatorType, from
 }
 
 const hisses = new WeakMap<BaseAudioContext, AudioBuffer>();
-/** A breath of noise about one pitch, sliding to another. */
-function whoosh(ctx: BaseAudioContext, out: AudioNode, from: number, to: number, at: number, long: number, loud: number) {
+function hissOf(ctx: BaseAudioContext): AudioBuffer {
   let hiss = hisses.get(ctx);
   if (!hiss) {
     hiss = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate);
@@ -87,8 +115,12 @@ function whoosh(ctx: BaseAudioContext, out: AudioNode, from: number, to: number,
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
     hisses.set(ctx, hiss);
   }
+  return hiss;
+}
+/** A breath of noise about one pitch, sliding to another. */
+function whoosh(ctx: BaseAudioContext, out: AudioNode, from: number, to: number, at: number, long: number, loud: number) {
   const source = ctx.createBufferSource();
-  source.buffer = hiss;
+  source.buffer = hissOf(ctx);
   const band = ctx.createBiquadFilter();
   band.type = 'bandpass';
   band.Q.value = 1.4;
@@ -103,6 +135,26 @@ function whoosh(ctx: BaseAudioContext, out: AudioNode, from: number, to: number,
   source.stop(at + long);
 }
 
+/** A swell of air that passes through the pitches in `path`. */
+function air(ctx: BaseAudioContext, out: AudioNode, path: number[], at: number, long: number, loud: number, narrow = 1) {
+  const source = ctx.createBufferSource();
+  source.buffer = hissOf(ctx);
+  const band = ctx.createBiquadFilter();
+  band.type = 'bandpass';
+  band.Q.value = narrow;
+  band.frequency.setValueCurveAtTime(Float32Array.from(path), at, long);
+  const gain = ctx.createGain();
+  gain.gain.setValueCurveAtTime(Float32Array.from({ length: 33 }, (_, i) => loud * Math.sin(Math.PI * (i / 32) ** 0.7) ** 2), at, long);
+  source.connect(band).connect(gain).connect(out);
+  source.start(at, Math.random() * 0.2);
+  source.stop(at + long);
+}
+/** Cloth as it moves: many tiny brushes of air. */
+const rustle = (ctx: BaseAudioContext, out: AudioNode, at: number, loud: number) =>
+  [0, 0.022, 0.05, 0.068, 0.1, 0.125, 0.16].forEach((later, i) =>
+    air(ctx, out, [2600 + (i % 3) * 900, 1500 + (i % 2) * 700], at + later, 0.05 + (i % 3) * 0.012, loud * (1 - i * 0.1), 0.8),
+  );
+
 /** Several plucked notes, one just after the other. */
 const run = (ctx: BaseAudioContext, out: AudioNode, notes: number[], at: number, apart: number, loud: number, ring = 0.7) =>
   notes.forEach((note, i) => pluck(ctx, out, note, at + i * apart, loud, ring));
@@ -110,15 +162,19 @@ const run = (ctx: BaseAudioContext, out: AudioNode, notes: number[], at: number,
 export function sound(ctx: BaseAudioContext, out: AudioNode, name: Sound, at: number) {
   if (name === 'jump') slide(ctx, out, 'sine', 250, 480, at, 0.16, 0.28);
   else if (name === 'boost') slide(ctx, out, 'sine', 380, 760, at, 0.18, 0.3);
-  else if (name === 'duck') whoosh(ctx, out, 700, 260, at, 0.18, 1);
-  else if (name === 'throw') whoosh(ctx, out, 700, 2000, at, 0.2, 0.9);
-  else if (name === 'spear') whoosh(ctx, out, 2400, 900, at, 0.3, 0.6);
+  else if (name === 'duck') {
+    rustle(ctx, out, at, 0.5);
+    slide(ctx, out, 'sine', 190, 75, at + 0.03, 0.17, 0.3);
+  } else if (name === 'throw') {
+    air(ctx, out, [450, 1500, 1900, 900], at, 0.3, 0.9, 1.3);
+    air(ctx, out, [1500, 4200, 2400], at + 0.02, 0.22, 0.25, 0.7);
+  } else if (name === 'spear') whoosh(ctx, out, 2400, 900, at, 0.3, 0.6);
   else if (name === 'knock') {
-    slide(ctx, out, 'triangle', 620, 240, at, 0.09, 0.5);
-    whoosh(ctx, out, 1800, 700, at, 0.1, 0.35);
-  } else if (name === 'hit') {
-    slide(ctx, out, 'triangle', 300, 85, at, 0.4, 0.5);
-    whoosh(ctx, out, 600, 180, at, 0.25, 0.5);
+    // A clink, and a thud under it.
+    slide(ctx, out, 'sine', 2150, 2050, at, 0.09, 0.13);
+    slide(ctx, out, 'sine', 3240, 3100, at, 0.06, 0.07);
+    slide(ctx, out, 'sine', 170, 65, at, 0.13, 0.42);
+    air(ctx, out, [1600, 700], at, 0.06, 0.4);
   } else if (name === 'bonk') {
     slide(ctx, out, 'triangle', 900, 170, at, 0.14, 0.6);
     run(ctx, out, [19, 24, 19, 24], at + 0.12, 0.09, 0.14, 0.4);
@@ -130,31 +186,35 @@ export function sound(ctx: BaseAudioContext, out: AudioNode, name: Sound, at: nu
   else run(ctx, out, [GM[0], GM[1], G, B, D5, 15, 22], at, 0.09, 0.26, 1.8);
 }
 
-/** Schedules one bar of the carol, and gives how long it lasts. */
-export function bar(ctx: BaseAudioContext, out: AudioNode, n: number, at: number, mood: Mood): number {
-  const eighth = mood === 'night' ? 0.31 : mood === 'herod' ? 0.225 : 0.25;
+/** Schedules one bar of the carol, with Herod's horse on `hooves`, and gives how long it lasts. */
+export function bar(ctx: BaseAudioContext, out: AudioNode, hooves: AudioNode, n: number, at: number, mood: Mood): number {
+  const { tune, chords } = CAROLS[carolOf(mood)];
+  const eighth = { road: 0.25, herod: 0.225, house: 0.3, night: 0.31 }[mood];
   const down = mood === 'night' ? 12 : 0;
-  const which = n % CHORDS.length;
+  const which = n % chords.length;
   let when = 0;
-  for (const [note, eighths] of TUNE) {
+  for (const [note, eighths] of tune) {
     if (when >= which * 3 && when < which * 3 + 3) pluck(ctx, out, note - down + 12, at + (when - which * 3) * eighth, 0.2, 0.5 + eighths * eighth);
     when += eighths;
   }
-  const [bass, mid, high] = CHORDS[which];
+  const [bass, mid, high] = chords[which];
   pluck(ctx, out, bass, at, 0.2, 1.1);
   if (mood !== 'night') {
     pluck(ctx, out, mid, at + eighth, 0.09, 0.6);
     pluck(ctx, out, high, at + 2 * eighth, 0.09, 0.6);
   }
-  if (mood === 'herod') for (const beat of [0, 2]) slide(ctx, out, 'sine', 110, 46, at + beat * eighth, 0.2, beat ? 0.3 : 0.55);
+  if (mood === 'herod') for (const beat of [0, 2]) slide(ctx, hooves, 'sine', 110, 46, at + beat * eighth, 0.2, beat ? 0.3 : 0.55);
   return 3 * eighth;
 }
 
 /* ---- Playing it ---- */
 
 const MUTED = 'magi-muted';
-let playing: { ctx: AudioContext; all: GainNode; effects: GainNode; stop: () => void } | null = null;
+let playing: { ctx: AudioContext; all: GainNode; effects: GainNode; hooves: GainNode; stop: () => void } | null = null;
 let mood: Mood = 'road';
+let riding = false;
+/** Seconds for one carol to fade before the next. */
+const FADE = 1.4;
 
 export function isMuted(): boolean {
   try {
@@ -173,6 +233,12 @@ export function setMuted(muted: boolean) {
 }
 export function setMood(next: Mood) {
   mood = next;
+}
+/** Herod's horse is heard only while he rides before them, and falls silent at once. */
+export function setHooves(on: boolean) {
+  if (!playing || on === riding) return;
+  riding = on;
+  playing.hooves.gain.setTargetAtTime(on ? 1 : 0, playing.ctx.currentTime, on ? 0.15 : 0.06);
 }
 export function play(name: Sound) {
   if (playing?.ctx.state === 'running') sound(playing.ctx, playing.effects, name, playing.ctx.currentTime);
@@ -199,14 +265,31 @@ export function startSound(): () => void {
   music.connect(echo).connect(fades).connect(echo);
   fades.connect(all);
 
+  const hooves = ctx.createGain();
+  hooves.gain.value = 0;
+  hooves.connect(music);
+
+  mood = 'road';
+  riding = false;
+  let carol = carolOf(mood);
+  let voice = ctx.createGain();
+  voice.connect(music);
   let next = ctx.currentTime + 0.4;
   let n = 0;
   const timer = window.setInterval(() => {
     if (ctx.state !== 'running') return;
+    if (carolOf(mood) !== carol) {
+      carol = carolOf(mood);
+      voice.gain.setTargetAtTime(0, ctx.currentTime, FADE / 4);
+      voice = ctx.createGain();
+      voice.connect(music);
+      next = ctx.currentTime + FADE;
+      n = 0;
+    }
     // After a pause there is nothing to catch up on.
     next = Math.max(next, ctx.currentTime + 0.05);
     while (next < ctx.currentTime + 0.6) {
-      next += bar(ctx, music, n, next, mood);
+      next += bar(ctx, voice, hooves, n, next, mood);
       n += 1;
     }
   }, 150);
@@ -218,11 +301,11 @@ export function startSound(): () => void {
   window.addEventListener('pointerdown', wake);
   window.addEventListener('keydown', wake);
   document.addEventListener('visibilitychange', seen);
-  mood = 'road';
   playing = {
     ctx,
     all,
     effects,
+    hooves,
     stop: () => {
       window.clearInterval(timer);
       window.removeEventListener('pointerdown', wake);

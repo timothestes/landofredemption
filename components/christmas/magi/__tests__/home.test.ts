@@ -149,15 +149,17 @@ describe('the walk home', () => {
       for (let t = 0; t < seconds; t += STEP) stepHome(h, STEP);
     };
     h.guards = [{ x: h.dist + 400, face: 1, to: 'b', still: 99, heard: null, out: 0 }];
-    go(0.5);
-    expect([h.cloak, h.low]).toEqual([1, 0]);
+    go(0.7);
+    expect([h.cloak, h.low]).toEqual([1, false]);
+    const peeking = h.crouch;
     h.guards[0] = { x: h.dist + 100, face: -1, to: 'a', still: 99, heard: null, out: 0 };
     go(0.3);
-    expect([h.cloak, h.low, h.noticed]).toEqual([1, 1, 0]);
+    expect([h.cloak, h.low, h.noticed]).toEqual([1, true, 0]);
+    expect(h.crouch).toBeGreaterThan(peeking + 0.2);
     h.guards[0].face = 1;
     h.way = 1;
     go(0.36);
-    expect([h.cloak, h.low]).toEqual([0, 0]);
+    expect([h.cloak, h.low]).toEqual([0, false]);
   });
 
   it('knocks a guard out when a stone hits him, until he comes to', () => {
@@ -183,9 +185,9 @@ describe('the walk home', () => {
     expect(h.noticed).toBeGreaterThan(0);
   });
 
-  it('never gives them a stone for every guard', () => {
+  it('never gives them more stones than there are guards', () => {
     const between = (from: number, to: number) => GUARDS.filter(({ a }) => a > from && a < to).length;
-    expect(between(HEAPS[0], HEAPS[1])).toBeGreaterThan(HOME_STONES);
-    expect(between(HEAPS[1], HOME_X)).toBeGreaterThan(HOME_STONES);
+    expect(between(HEAPS[0], HEAPS[1])).toBeGreaterThanOrEqual(HOME_STONES);
+    expect(between(HEAPS[1], HOME_X)).toBeGreaterThanOrEqual(HOME_STONES);
   });
 });

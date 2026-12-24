@@ -363,7 +363,8 @@ function rejoin(g: Game, man: Game['fallen'][number]) {
 function guardAhead(g: Game) {
   return g.hazards.filter((h) => h.kind === 'guard' && h.x > g.dist - 10 && h.x < g.dist + 480).sort((a, b) => a.x - b.x)[0];
 }
-const herodInSight = (g: Game) => g.herod !== null && !g.herod.away && g.herod.ahead < 480;
+/** Whether Herod is riding before them. He is not once he has fled, or has thrown his last. */
+export const herodInSight = (g: Game) => g.herod !== null && !g.herod.away && g.herod.ahead < 480;
 
 /** Whether a card would do anything just now. */
 export function canPlay(g: Game, card: CardKey): boolean {

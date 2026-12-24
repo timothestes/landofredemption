@@ -7,10 +7,10 @@ import { FOIL_MARK } from "@/lib/cards/foil";
 import { cn } from "@/lib/utils";
 import { CARDS } from "./cards";
 import { draw } from "./draw";
-import { LEGS, LESSONS, canPlay, duck, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
+import { LEGS, LESSONS, ROAD_END, canPlay, duck, herodInSight, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
 import MagiHome from "./magi-home";
 import { MAIN, Panel, QUIET, SoundButton, StoneButton } from "./panel";
-import { gameSounds, play, setMood, startSound } from "./sound";
+import { gameSounds, play, setHooves, setMood, startSound } from "./sound";
 import { useGameCanvas } from "./use-game-canvas";
 
 /** The 2026 nativity Son of God promo. */
@@ -74,7 +74,8 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
       const { mark, sounds } = gameSounds(g, heard.current);
       heard.current = mark;
       sounds.forEach(play);
-      setMood(legAt(g.dist) === 2 && g.phase === "walking" ? "herod" : "road");
+      setMood(g.dist >= ROAD_END ? "house" : legAt(g.dist) === 2 && g.phase === "walking" ? "herod" : "road");
+      setHooves(g.phase === "walking" && herodInSight(g));
       setPhase(g.phase);
       setLeg(legAt(g.dist));
       setMen(g.men.length);
