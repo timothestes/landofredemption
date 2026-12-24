@@ -1,11 +1,8 @@
-import { PALM, at, circle, glow, guard, hills, house, line, noise, path, road, sky, wiseMan, type Ctx, type View } from './draw';
+import { PALM, at, camel, circle, glow, guard, hills, house, line, noise, path, road, sky, wiseMan, type Ctx, type View } from './draw';
 import { GIFTS } from './game';
 import { GUARDS, HOME_X, HUDDLE, LIGHT, SEEN_FOR, guardAt, type Home } from './home';
 
-/**
- * Draws the walk home (see home.ts). They set out to the right in game units,
- * and the whole picture is turned over, so that they go back the way they came.
- */
+/** Draws the walk home (see home.ts), to the right: back into the east, where the morning is. */
 
 /** A wise man under his dark cloak: a low mound with two eyes. `up` is how far he has it over him. */
 function cloaked(ctx: Ctx, up: number, time: number, n: number) {
@@ -27,29 +24,10 @@ function tent(ctx: Ctx, cloth: string) {
   line(ctx, 'M 0 -62 C 14 -34 34 -12 52 0 M 0 -62 C -14 -34 -34 -12 -52 0', 'rgb(255 244 205 / 0.6)', 1.4);
 }
 
-function camel(ctx: Ctx) {
-  ctx.strokeStyle = '#8A6242';
-  ctx.lineWidth = 4;
-  ctx.lineCap = 'round';
-  for (const x of [-17, -11, 12, 18]) {
-    ctx.beginPath();
-    ctx.moveTo(x, -26);
-    ctx.lineTo(x, -1);
-    ctx.stroke();
-  }
-  path(ctx, 'M -23 -27 C -24 -40 -12 -39 -8 -46 C -3 -55 5 -54 8 -45 C 12 -38 20 -40 24 -34 C 30 -34 31 -48 33 -56 C 35 -62 46 -61 48 -56 C 48 -52 42 -52 39 -52 C 38 -38 36 -26 22 -23 C 8 -20 -16 -20 -23 -27 Z', '#A87A52');
-  path(ctx, 'M -12 -41 C -6 -50 8 -50 13 -41 L 10 -28 H -9 Z', '#A3262E');
-  circle(ctx, 40, -57, 1.1, '#1A1020');
-}
-
 export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
   const v = view;
   const x = (there: number) => v.lead + there - h.dist;
   const dawn = Math.min(1, h.dist / HOME_X) ** 1.6;
-
-  ctx.save();
-  ctx.translate(v.w, 0);
-  ctx.scale(-1, 1);
 
   sky(ctx, v, h.time, still);
   // Morning comes up over their own country.
@@ -140,8 +118,6 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
       });
     }
   });
-  ctx.restore();
-
   // Dark for a moment while they slip back to the last quiet spot.
   if (h.seen > 0 && h.seen < 0.45) {
     ctx.fillStyle = `rgb(4 8 23 / ${1 - h.seen / 0.45})`;

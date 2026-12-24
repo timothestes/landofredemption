@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HAZARDS, LEGS, ROOFS, STEP, legAt, newGame, playCard, press, release, step, type CardKey, type Game } from '../game';
+import { HAZARDS, LEGS, ROOFS, STEP, STONES, duck, isOverhead, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from '../game';
 
 /** A game set down at `dist` with `men` of the three. */
 function gameAt(dist: number, men = 3): Game {
@@ -10,15 +10,21 @@ function gameAt(dist: number, men = 3): Game {
   return g;
 }
 
-/** Plays by a simple rule, with single jumps alone: when a danger at their own height is `lead` seconds away, jump and hold. */
-function play(g: Game, lead: number, seconds = 90): Game {
-  for (let t = 0; t < seconds && g.phase === 'walking'; t += STEP) {
-    const due = g.hazards.some((h) => {
-      if (h.kind === 'highSpear' || Math.abs(h.base - g.y) > 20) return false;
-      const away = (h.x - g.dist) / (g.speed + (h.base ? 0 : HAZARDS[h.kind].speed));
-      return away > 0 && away < lead;
-    });
-    if (due && g.grounded) press(g);
+/** Plays by a simple rule, with single jumps and ducks alone: when a danger at their own height is `lead` seconds away, jump it or duck under it. */
+function play(g: Game, lead: number, { ducks = true, until = Infinity } = {}): Game {
+  for (let t = 0; t < 90 && g.phase === 'walking' && g.dist < until; t += STEP) {
+    let jump = false;
+    let low = false;
+    for (const h of g.hazards) {
+      if (h.base > 0 ? Math.abs(h.base - g.y) > 4 : g.y > 90) continue;
+      const { w, speed } = HAZARDS[h.kind];
+      const closing = g.speed + (h.base ? 0 : speed);
+      const away = (h.x - g.dist) / closing;
+      if (isOverhead(h.kind) && ducks) low ||= away < lead && away > -(w / 2 + 8) / closing;
+      else if (away > 0 && away < lead) jump = jump || g.y - h.base < 20;
+    }
+    if (low !== g.duck) duck(g, low);
+    if (jump && !low && g.grounded) press(g);
     else if (g.vy <= 0) release(g);
     step(g, STEP);
   }
@@ -27,10 +33,15 @@ function play(g: Game, lead: number, seconds = 90): Game {
 
 describe('the three magi game', () => {
   // The spread of leads is how early or late a player can be and still get through.
-  it.each([0.2, 0.22, 0.24, 0.26, 0.28, 0.3])('can be walked without losing a man, jumping %s s ahead', (lead) => {
+  it.each([0.24, 0.26, 0.28, 0.3])('can be walked without losing a man, jumping %s s ahead', (lead) => {
     const g = play(newGame(), lead);
     expect(g.fallen).toEqual([]);
     expect(g.phase).toBe('arrived');
+  });
+
+  it.each([0, 1, 2])('cannot be walked without ducking, on stretch %i', (leg) => {
+    const g = play(newGame(leg), 0.26, { ducks: false, until: LEGS[leg + 1]?.at });
+    expect(g.fallen.length).toBeGreaterThan(0);
   });
 
   it.each(LEGS.map((leg) => leg.at))('can be walked by one man alone from %i', (at) => {
@@ -48,19 +59,69 @@ describe('the three magi game', () => {
     expect(g.fallen.map((f) => f.gift)).toEqual(['gold', 'frankincense', 'myrrh']);
   });
 
-  it('lets a high spear pass over men who stay on the ground, and catches one who jumps', () => {
-    for (const jump of [false, true]) {
+  it.each(['locusts', 'arch', 'spears'] as const)('%s catch men who stand or jump, and miss those who duck', (kind) => {
+    for (const how of ['stand', 'jump', 'duck']) {
       const g = newGame();
-      g.hazards = [{ id: 1, kind: 'highSpear', x: 100, base: 0 }];
-      if (jump) press(g);
+      g.next = Infinity;
+      g.hazards = [{ id: 1, kind, x: 130, base: 0 }];
+      if (how === 'jump') press(g);
+      if (how === 'duck') duck(g, true);
       for (let t = 0; t < 0.8; t += STEP) step(g, STEP);
-      expect(g.men.length).toBe(jump ? 2 : 3);
+      expect(g.men.length).toBe(how === 'duck' ? 3 : 2);
     }
+  });
+
+  it('comes down at once when told to duck in the air, and ducks on landing', () => {
+    const g = newGame();
+    g.next = Infinity;
+    press(g);
+    for (let t = 0; t < 0.3; t += STEP) step(g, STEP);
+    expect(g.y).toBeGreaterThan(80);
+    duck(g, true);
+    for (let t = 0; t < 0.22; t += STEP) step(g, STEP);
+    expect(g.grounded).toBe(true);
+    expect(g.trail[0].duck).toBe(true);
+  });
+
+  describe('stones', () => {
+    /** Throws one stone at what stands ahead, and gives the game a moment later. */
+    function thrownAt(kind: Game['hazards'][number]['kind']) {
+      const g = newGame();
+      g.next = Infinity;
+      g.stones = 1;
+      g.hazards = [{ id: 1, kind, x: 260, base: 0 }];
+      throwStone(g);
+      for (let t = 0; t < 0.5; t += STEP) step(g, STEP);
+      return g;
+    }
+    it.each(['jars', 'tumbleweed', 'guard', 'lowSpear', 'spears'] as const)('knock %s away', (kind) => {
+      expect(thrownAt(kind).hazards).toEqual([]);
+    });
+    it.each(['rock', 'thorns', 'locusts', 'arch'] as const)('do nothing to %s', (kind) => {
+      expect(thrownAt(kind).hazards.length).toBe(1);
+    });
+    it('run out', () => {
+      const g = thrownAt('rock');
+      throwStone(g);
+      expect(g.stones).toBe(0);
+      expect(g.flying).toEqual([]);
+    });
+    it('spoil the throw of Herod, and take his crown off', () => {
+      const g = newGame(2);
+      g.next = Infinity;
+      g.safe = 99;
+      g.stones = STONES;
+      while (!g.herod?.windup || g.herod.ahead > 300) step(g, STEP);
+      throwStone(g);
+      for (let t = 0; t < 0.7; t += STEP) step(g, STEP);
+      expect(g.herod.crown).toBe(false);
+      expect(g.hazards).toEqual([]);
+    });
   });
 
   it('clears a guard with the quickest of taps', () => {
     const g = newGame();
-    g.hazards = [{ id: 1, kind: 'guard', x: 70, base: 0 }];
+    g.hazards = [{ id: 1, kind: 'guard', x: 80, base: 0 }];
     press(g);
     for (let t = 0; t < 1; t += STEP) {
       if (t > 0.05) release(g);
@@ -71,6 +132,7 @@ describe('the three magi game', () => {
 
   it.each([[1, 95], [2, 155], [3, 215]])('%i men can climb about %i high in one go', (men, height) => {
     const g = gameAt(0, men);
+    g.next = Infinity;
     let top = 0;
     press(g);
     for (let t = 0; t < 1.6; t += STEP) {
@@ -120,12 +182,15 @@ describe('the three magi game', () => {
     const g = gameAt(LEGS[1].at - 20, 1);
     g.fallen = [{ gift: 'myrrh', x: 0, y: 0, at: 0, meeting: null }];
     const climbed = new Set<number>();
-    while (g.dist < LEGS[2].at) {
+    while (g.dist < LEGS[2].at && g.phase === 'walking') {
       const next = ROOFS.find((r) => r.from > g.dist);
       const edge = ROOFS.find((r) => g.y === r.top && g.dist > r.from && g.dist < r.to);
       const leap = edge ? edge.to - g.dist < 25 : next && next === ROOFS[0] && next.from - g.dist < 60;
-      const danger = g.hazards.some((h) => Math.abs(h.base - g.y) <= 20 && h.x > g.dist && (h.x - g.dist) / g.speed < lead);
-      if (g.grounded && (leap || danger)) press(g);
+      const near = g.hazards.filter((h) => Math.abs(h.base - g.y) <= 20 && (h.x - g.dist) / g.speed < lead);
+      const danger = near.some((h) => !isOverhead(h.kind) && h.x > g.dist);
+      const low = near.some((h) => isOverhead(h.kind) && h.x > g.dist - 45);
+      if (low !== g.duck) duck(g, low);
+      if (!low && g.grounded && (leap || danger)) press(g);
       else if (g.vy <= 0) release(g);
       step(g, STEP);
       if (g.grounded && g.y > 0) climbed.add(g.y);
@@ -168,14 +233,14 @@ describe('the three magi game', () => {
       expect(g.hand).toEqual([]);
     });
 
-    it('Angel of the Lord sends Herod off for three throws, and he comes back', () => {
+    it('Angel of the Lord sends Herod off for four throws, and he comes back', () => {
       const g = holding('angel', LEGS[2].at + 300);
       run(g, 1.6);
       const { next } = g.herod!;
       playCard(g, 0);
-      expect(g.herod!.next).toBe(next + 3);
-      run(g, 1.5);
-      expect(g.herod!.ahead).toBeGreaterThan(700);
+      expect(g.herod!.next).toBe(next + 4);
+      run(g, 0.9);
+      expect(g.herod!.ahead).toBeGreaterThan(600);
       g.shield = 99;
       let thrown = false;
       for (let t = 0; t < 8; t += STEP) {
@@ -204,12 +269,13 @@ describe('the three magi game', () => {
       expect(g.men.map((m) => m.gift)).toEqual(['gold', 'frankincense', 'myrrh']);
     });
 
-    it('Star of Bethlehem draws a card for each wise man', () => {
-      for (const men of [1, 2, 3]) {
-        const g = holding('star', 0, men);
-        playCard(g, 0);
-        expect(g.hand.length).toBe(men);
-      }
+    it('Five Smooth Stones gives five to throw as soon as it is caught', () => {
+      const g = holding('shield');
+      g.cards = [{ x: 10, bottom: 0, card: 'stones' }];
+      run(g, 0.1);
+      expect(g.stones).toBe(STONES);
+      expect(g.hand.length).toBe(1);
+      expect(g.played?.card).toBe('stones');
     });
   });
 

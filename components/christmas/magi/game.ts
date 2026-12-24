@@ -8,26 +8,35 @@ export type Gift = 'gold' | 'frankincense' | 'myrrh';
 export const GIFTS: Gift[] = ['gold', 'frankincense', 'myrrh'];
 
 /** The real cards that can be caught and played. What they are and say is in cards.ts. */
-export type CardKey = 'angel' | 'shield' | 'magi' | 'star';
+export type CardKey = 'stones' | 'angel' | 'shield' | 'magi';
 
-export type HazardKind = 'rock' | 'thorns' | 'jars' | 'guard' | 'lowSpear' | 'highSpear';
+export type HazardKind = 'rock' | 'thorns' | 'jars' | 'tumbleweed' | 'guard' | 'locusts' | 'arch' | 'lowSpear' | 'spears';
 
-/** `bottom` is how far off the ground it is, `speed` how fast it comes at them once it is within WAKE. */
+/**
+ * `bottom` is how far off the ground it is, `speed` how fast it comes at them
+ * once it is within WAKE. What hangs at 30 is too tall for a jump: they duck under it.
+ */
 export const HAZARDS: Record<HazardKind, { w: number; h: number; bottom: number; speed: number }> = {
   rock: { w: 28, h: 20, bottom: 0, speed: 0 },
   thorns: { w: 40, h: 24, bottom: 0, speed: 0 },
   jars: { w: 30, h: 30, bottom: 0, speed: 0 },
+  tumbleweed: { w: 28, h: 26, bottom: 0, speed: 120 },
   guard: { w: 26, h: 44, bottom: 0, speed: 55 },
-  lowSpear: { w: 46, h: 6, bottom: 14, speed: 80 },
-  highSpear: { w: 46, h: 6, bottom: 88, speed: 80 },
+  locusts: { w: 64, h: 90, bottom: 30, speed: 70 },
+  arch: { w: 70, h: 110, bottom: 30, speed: 0 },
+  lowSpear: { w: 46, h: 6, bottom: 14, speed: 130 },
+  spears: { w: 46, h: 62, bottom: 30, speed: 130 },
 };
+export const isOverhead = (kind: HazardKind) => HAZARDS[kind].bottom >= 30;
+/** What a stone knocks away. It stops at a rock, and flies past the rest. */
+const KNOCKED: HazardKind[] = ['jars', 'tumbleweed', 'guard', 'lowSpear', 'spears'];
 const WAKE = 430;
 
 /** Each stretch of the road: where it starts, and how fast they walk it. */
 export const LEGS = [
-  { at: 0, name: 'Out of the east', speed: 245 },
-  { at: 3300, name: 'Past Herod’s guards', speed: 250 },
-  { at: 7100, name: 'Herod himself', speed: 255 },
+  { at: 0, name: 'Out of the east', speed: 300 },
+  { at: 3300, name: 'Past Herod’s guards', speed: 320 },
+  { at: 7100, name: 'Herod himself', speed: 340 },
 ] as const;
 /** Where the last danger is behind them, and where the house stands. */
 export const ROAD_END = 10700;
@@ -35,7 +44,7 @@ export const HOUSE_X = ROAD_END + 420;
 const STOP_X = HOUSE_X - 62;
 
 /**
- * Roofs and awnings over the road: they pass under them, land on them from
+ * Tents and rock shelves over the road: they pass under them, land on them from
  * above, and walk off the end. Each step up can be made with a single jump, so
  * a wise man left alone can still climb.
  */
@@ -57,26 +66,34 @@ const OUT_OF_SIGHT = 900;
 
 /** What stands on the road, or on a roof, in order. */
 const COURSE: [x: number, kind: HazardKind, base?: number][] = [
-  [430, 'rock'], [760, 'thorns'], [1070, 'rock'], [1400, 'jars'], [1690, 'rock'], [1960, 'thorns'], [2290, 'jars'], [2560, 'rock'], [2830, 'rock'], [3130, 'thorns'],
-  [3800, 'guard'], [4270, 'guard'], [4620, 'jars'], [4960, 'jars', 118], [5010, 'guard'], [5420, 'guard'], [5660, 'guard', 96], [5680, 'thorns'],
-  [6050, 'guard'], [6082, 'guard'], [6480, 'rock'], [6810, 'guard'], [6915, 'guard', 70],
+  [430, 'rock'], [690, 'thorns'], [1021, 'locusts'], [1160, 'jars'], [1513, 'tumbleweed'], [1671, 'locusts'], [1800, 'rock'], [1844, 'rock'], [2020, 'arch'], [2170, 'thorns'], [2513, 'tumbleweed'], [2661, 'locusts'], [2730, 'arch'], [2880, 'jars'], [3223, 'tumbleweed'], [3361, 'locusts'],
+  [3480, 'rock'], [3733, 'guard'], [4060, 'locusts', 120], [4067, 'locusts'], [4283, 'guard'], [4430, 'jars'], [4713, 'guard'], [4860, 'thorns'], [4960, 'jars', 118], [5127, 'locusts'], [5200, 'rock'], [5427, 'locusts'], [5583, 'guard'], [5735, 'guard', 96], [5857, 'tumbleweed'], [6013, 'guard'], [6053, 'guard'], [6170, 'thorns'], [6417, 'locusts'], [6490, 'rock'], [6500, 'jars', 124], [6773, 'guard'], [6860, 'guard', 70], [6992, 'tumbleweed'], [7162, 'locusts'],
+  [7290, 'rock'], [7500, 'thorns'], [7735, 'arch'],
 ];
-/** Where they are when Herod draws back his arm. A high spear flies over anyone who keeps his feet on the ground. */
-const THROWS: [at: number, high: boolean][] = [
-  [7560, false], [7980, false], [8350, true], [8680, false], [8980, false], [9280, true], [9540, false], [9820, true], [10060, false], [10290, false],
+/** Where they are when Herod draws back his arm. One low spear is jumped; a volley of three, one over the other, is ducked under. */
+const THROWS: [at: number, volley: boolean][] = [
+  [7590, false], [7825, true], [8040, false], [8245, true], [8445, true], [8665, false], [8870, false], [9070, true], [9285, false], [9485, true], [9680, true], [9895, false], [10095, true], [10290, false],
 ];
 /** Cards hanging in the starlight, to be caught in a jump: how far along, and how high the bottom of the card is. */
 const CARDS_ON_THE_WAY: [x: number, card: CardKey, bottom: number][] = [
-  [1960, 'angel', 100],
-  [5300, 'star', 180],
-  [7400, 'shield', 100],
-  [8530, 'magi', 100],
+  [1175, 'stones', 100],
+  [2895, 'angel', 100],
+  [3490, 'stones', 100],
+  [5300, 'stones', 180],
+  [7305, 'stones', 100],
+  [8430, 'shield', 100],
+  [9060, 'magi', 100],
 ];
 export const CARD_HEIGHT = 46;
 /** How long Shield of Faith holds. */
-export const SHIELD_FOR = 7;
+export const SHIELD_FOR = 3;
+/** The stones in Five Smooth Stones. */
+export const STONES = 5;
+const STONE_SPEED = 620;
+/** Seconds between one stone and the next. */
+const THROW_AGAIN = 0.3;
 /** The throws Herod misses when Angel of the Lord sends him off. */
-const THROWS_MISSED = 3;
+const THROWS_MISSED = 4;
 const HEROD_COMES = 7200;
 const HEROD_GOES = 10480;
 /** How far ahead of them he rides, and how long he takes to throw. */
@@ -87,6 +104,11 @@ const GRAVITY = 1500;
 const JUMP = 520;
 /** Letting go early cuts the rise to this. */
 const CUT = 290;
+/** How much harder they come down when told to duck in the air. */
+const DIVE = 3200;
+/** How tall the front man is, on his feet and ducking. */
+const TALL = 40;
+const LOW = 24;
 /** A press this long before landing still counts. */
 const BUFFER = 0.13;
 /** A jump still counts as one off the roof this long after its edge. */
@@ -125,6 +147,8 @@ export interface Game {
   /** The last push: who gave it (his place in the line), where and when. */
   push: { slot: number; x: number; y: number; at: number } | null;
   held: boolean;
+  /** Whether they are told to duck, which they do as soon as they are on their feet. */
+  duck: boolean;
   /** Seconds left in which a press still makes them jump. */
   wanted: number;
   men: Man[];
@@ -137,9 +161,14 @@ export interface Game {
   hazards: Hazard[];
   next: number;
   /** How high the front man was at each point of the road, newest first, for the others to follow. */
-  trail: { dist: number; y: number }[];
+  trail: { dist: number; y: number; duck: boolean }[];
   /** `away`: he has been sent off, until his next throw is near. */
-  herod: { ahead: number; windup: number | null; high: boolean; next: number; away: boolean } | null;
+  herod: { ahead: number; windup: number | null; volley: boolean; next: number; away: boolean; crown: boolean } | null;
+  /** Stones left to throw, those in the air, and what they knocked away. */
+  stones: number;
+  thrownAt: number;
+  flying: { x: number; y: number; vy: number }[];
+  knocked: { what: HazardKind | 'crown'; x: number; y: number; at: number }[];
   /** Cards still hanging on the road ahead. */
   cards: { x: number; bottom: number; card: CardKey }[];
   /** Cards in hand, oldest first. */
@@ -156,6 +185,9 @@ export interface Game {
   gaveAt: number;
 }
 
+/** They set out with this much open road before them. */
+const CLEAR = 300;
+
 /** A new walk from the start of a leg, with all three men. */
 export function newGame(leg = 0): Game {
   const dist = LEGS[leg].at;
@@ -171,15 +203,20 @@ export function newGame(leg = 0): Game {
     boosts: 2,
     push: null,
     held: false,
+    duck: false,
     wanted: 0,
     men: GIFTS.map((gift, slot) => ({ gift, slot })),
     fallen: [],
     met: null,
     safe: 0,
     hazards: [],
-    next: COURSE.findIndex(([x]) => x > dist) === -1 ? COURSE.length : COURSE.findIndex(([x]) => x > dist),
+    next: COURSE.filter(([x]) => x < dist + CLEAR).length,
     trail: [],
     herod: null,
+    stones: 0,
+    thrownAt: -1,
+    flying: [],
+    knocked: [],
     cards: CARDS_ON_THE_WAY.filter(([x]) => x > dist).map(([x, card, bottom]) => ({ x, card, bottom })),
     hand: [],
     drawn: 0,
@@ -206,6 +243,7 @@ export function press(g: Game) {
     return;
   }
   g.held = true;
+  g.duck = false;
   const landing = g.vy < 0 && g.y - floorUnder(g.dist, g.y) < 24;
   if (g.boosts > 0 && !g.grounded && g.aloft > EDGE && !landing) {
     g.push = { slot: g.boosts, x: g.dist, y: g.y, at: g.time };
@@ -215,6 +253,19 @@ export function press(g: Game) {
 }
 export function release(g: Game) {
   g.held = false;
+}
+/** Ducks for as long as it is held. In the air it brings them down fast. */
+export function duck(g: Game, down: boolean) {
+  g.duck = down && g.phase === 'walking';
+  if (g.duck) g.wanted = 0;
+}
+
+/** Throws a stone up ahead. */
+export function throwStone(g: Game) {
+  if (g.phase !== 'walking' || g.stones === 0 || g.time - g.thrownAt < THROW_AGAIN) return;
+  g.stones -= 1;
+  g.thrownAt = g.time;
+  g.flying.push({ x: g.dist + 14, y: g.y + (g.duck ? 16 : 24), vy: 20 });
 }
 
 /** The roof they would land on at `x` coming down from `y`, or the road. */
@@ -229,21 +280,36 @@ export function meetingPlace(meeting: number) {
 
 /** How high the man in place `slot` is: as high as the front man was at that point of the road. */
 export function heightAt(g: Game, slot: number): number {
+  return trailAt(g, slot)?.y ?? 0;
+}
+export function ducksAt(g: Game, slot: number): boolean {
+  return trailAt(g, slot)?.duck ?? false;
+}
+function trailAt(g: Game, slot: number) {
   const there = g.dist - slot * SPACING;
-  return (g.trail.find((p) => p.dist <= there) ?? { y: 0 }).y;
+  return g.trail.find((p) => p.dist <= there);
 }
 
 function touches(g: Game, { kind, x, base }: Hazard): boolean {
   const { w, h } = HAZARDS[kind];
-  if (g.shield > 0 && (kind === 'guard' || kind === 'lowSpear' || kind === 'highSpear')) return false;
+  if (g.shield > 0 && (kind === 'guard' || kind === 'lowSpear' || kind === 'spears')) return false;
   const bottom = base + HAZARDS[kind].bottom;
   // What stands on a roof is out of reach of a jump under it.
   if (base > 0 && g.y < base - 4) return false;
+  // Nor can what is on the road reach through a roof.
+  if (base === 0 && floorUnder(x, g.y) > 0) return false;
+  const tall = g.duck && g.grounded ? LOW : TALL;
   // A little is forgiven at every edge.
-  return Math.abs(x - g.dist) < w / 2 + 5 && g.y < bottom + h - 4 && g.y + 40 > bottom + 2;
+  return Math.abs(x - g.dist) < w / 2 + 5 && g.y < bottom + h - 4 && g.y + tall > bottom + 2;
 }
 
+/** A card is caught. The five stones are ready to throw at once; the others wait in the hand. */
 function toHand(g: Game, card: CardKey) {
+  if (card === 'stones') {
+    g.stones = STONES;
+    g.played = { card, at: g.time };
+    return;
+  }
   g.hand.push({ id: g.drawn, card });
   g.drawn += 1;
 }
@@ -286,13 +352,12 @@ export function playCard(g: Game, id: number) {
     }
   } else if (held.card === 'shield') g.shield = SHIELD_FOR;
   else if (held.card === 'magi') rejoin(g, g.fallen[0]);
-  else (['angel', 'shield', 'magi'] as const).slice(0, g.men.length).forEach((card) => toHand(g, card));
 }
 
 function herodRides(g: Game, dt: number) {
   if (!g.herod) {
     if (g.dist < HEROD_COMES || g.dist >= HEROD_GOES) return;
-    g.herod = { ahead: 900, windup: null, high: false, next: 0, away: false };
+    g.herod = { ahead: 900, windup: null, volley: false, next: 0, away: false, crown: true };
   }
   const herod = g.herod;
   if (g.dist >= HEROD_GOES) {
@@ -314,13 +379,42 @@ function herodRides(g: Game, dt: number) {
     herod.windup -= dt;
     if (herod.windup <= 0) {
       herod.windup = null;
-      g.hazards.push({ id: 1000 + herod.next, kind: herod.high ? 'highSpear' : 'lowSpear', x: g.dist + herod.ahead - 20, base: 0 });
+      g.hazards.push({ id: 1000 + herod.next, kind: herod.volley ? 'spears' : 'lowSpear', x: g.dist + herod.ahead - 20, base: 0 });
     }
   } else if (herod.next < THROWS.length && g.dist >= THROWS[herod.next][0]) {
     herod.windup = WINDUP;
-    herod.high = THROWS[herod.next][1];
+    herod.volley = THROWS[herod.next][1];
     herod.next += 1;
   }
+}
+
+/** What the stones in the air hit. One that hits Herod spoils his throw, and the first takes his crown off. */
+function stonesFly(g: Game, dt: number) {
+  g.flying = g.flying.filter((stone) => {
+    stone.x += (g.speed + STONE_SPEED) * dt;
+    stone.vy -= 120 * dt;
+    stone.y += stone.vy * dt;
+    if (stone.y < 0 || stone.x > g.dist + 560) return false;
+    const hit = g.hazards.find((h) => {
+      if (h.kind !== 'rock' && !KNOCKED.includes(h.kind)) return false;
+      const { w, h: tall, bottom } = HAZARDS[h.kind];
+      return Math.abs(stone.x - h.x) < w / 2 + 6 && stone.y > h.base + bottom - 12 && stone.y < h.base + bottom + tall + 10;
+    });
+    if (hit) {
+      if (hit.kind !== 'rock') {
+        g.hazards = g.hazards.filter((h) => h !== hit);
+        g.knocked.push({ what: hit.kind, x: hit.x, y: hit.base + HAZARDS[hit.kind].bottom, at: g.time });
+      }
+      return false;
+    }
+    if (g.herod && !g.herod.away && Math.abs(stone.x - g.dist - g.herod.ahead) < 20 && stone.y < 90) {
+      if (g.herod.crown) g.knocked.push({ what: 'crown', x: stone.x, y: 78, at: g.time });
+      Object.assign(g.herod, { crown: false, windup: null, ahead: g.herod.ahead + 70 });
+      return false;
+    }
+    return true;
+  });
+  g.knocked = g.knocked.filter((k) => g.time - k.at < 1);
 }
 
 /** Moves everything on by `dt`, which should be small (see STEP). */
@@ -338,6 +432,7 @@ export function step(g: Game, dt: number) {
     g.speed = Math.min(g.speed, Math.max(0, (STOP_X - g.dist) * 1.6));
     if (STOP_X - g.dist < 2) {
       g.phase = 'arrived';
+      g.duck = false;
       g.speed = 0;
     }
   }
@@ -356,7 +451,7 @@ export function step(g: Game, dt: number) {
   }
   if (!g.grounded) {
     if (!g.held && g.vy > CUT) g.vy = CUT;
-    g.vy -= GRAVITY * dt;
+    g.vy -= (GRAVITY + (g.duck ? DIVE : 0)) * dt;
     const floor = floorUnder(g.dist, g.y);
     g.y += g.vy * dt;
     if (g.vy <= 0 && g.y <= floor) {
@@ -367,7 +462,7 @@ export function step(g: Game, dt: number) {
   }
   if (g.grounded) g.boosts = Math.max(0, g.men.length - 1);
 
-  g.trail.unshift({ dist: g.dist, y: g.y });
+  g.trail.unshift({ dist: g.dist, y: g.y, duck: g.duck && g.grounded });
   if (g.trail.length > 80) g.trail.length = 80;
   g.men.forEach((man, i) => {
     man.slot += Math.max(-3 * dt, Math.min(3 * dt, i - man.slot));
@@ -381,6 +476,7 @@ export function step(g: Game, dt: number) {
   herodRides(g, dt);
   for (const h of g.hazards) if (h.base === 0 && h.x - g.dist < WAKE) h.x -= HAZARDS[h.kind].speed * dt;
   g.hazards = g.hazards.filter((h) => h.x > g.dist - 700);
+  stonesFly(g, dt);
 
   for (const man of g.fallen) {
     if (man.meeting === null) {

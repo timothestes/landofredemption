@@ -7,23 +7,28 @@ import { FOIL_MARK } from "@/lib/cards/foil";
 import { cn } from "@/lib/utils";
 import { CARDS } from "./cards";
 import { draw } from "./draw";
-import { LEGS, canPlay, legAt, newGame, playCard, press, release, step, type CardKey, type Game, type Gift } from "./game";
+import { LEGS, canPlay, duck, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Gift } from "./game";
 import MagiHome from "./magi-home";
 import { MAIN, Panel, QUIET } from "./panel";
 import { useGameCanvas } from "./use-game-canvas";
 
 /** The 2026 nativity Son of God promo. */
 const PRIZE = getCardImageUrl(`Son-of-God-Nativity-1st-Place${FOIL_MARK}`);
-/** How far along they are told of the boost: before the first roofs, with the first jumps behind them. */
-const TEACH_BOOST = 1500;
+/** How far along they are told to duck, before the first locusts, and of the boost, before the first tents. */
+const TEACH_DUCK = 560;
+const TEACH_BOOST = 2900;
 /** Seconds a played card is held up to be seen. */
 const SHOW_PLAYED = 1.8;
 const JUMP_KEYS = [" ", "ArrowUp", "w", "W"];
+const DUCK_KEYS = ["ArrowDown", "s", "S"];
+/** They walk to the left, so the stones go that way. */
+const THROW_KEYS = ["ArrowLeft", "a", "A"];
 
 /**
  * The three magi follow the star to Bethlehem: one press jumps, another in the
- * air boosts the front man off a companion, and each hit leaves a wise man
- * behind, to be met again on a roof further on. Real cards caught on the way go
+ * air boosts the front man off a companion, holding down ducks, and each hit
+ * leaves a wise man behind, to be met again on a roof further on. On a touch
+ * screen the right half jumps and the left half ducks. Real cards caught on the way go
  * to a hand, and do what they say when played. At the house a card lies face down, to be turned
  * over. Fills the dialog it is in (StarScene).
  */
@@ -35,6 +40,13 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   const [men, setMen] = useState(3);
   const [jumped, setJumped] = useState(false);
   const [boosted, setBoosted] = useState(false);
+  const [ducked, setDucked] = useState(false);
+  const [teachDuck, setTeachDuck] = useState(false);
+  const [stones, setStones] = useState(0);
+  const [thrown, setThrown] = useState(false);
+  const [touch, setTouch] = useState(false);
+  /** The finger that is holding a jump, and the one holding a duck. */
+  const fingers = useRef<{ jump: number | null; duck: number | null }>({ jump: null, duck: null });
   const [climbing, setClimbing] = useState(false);
   const [hand, setHand] = useState<{ id: number; card: CardKey; ready: boolean }[]>([]);
   const [played, setPlayed] = useState<Game["played"]>(null);
@@ -47,6 +59,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   const pictures = useRef({} as Record<CardKey, HTMLImageElement>);
   useEffect(() => {
     new Image().src = PRIZE;
+    setTouch(window.matchMedia("(hover: none)").matches);
   }, []);
 
   useGameCanvas(
@@ -57,6 +70,8 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
       setPhase(g.phase);
       setLeg(legAt(g.dist));
       setMen(g.men.length);
+      setTeachDuck(g.dist > TEACH_DUCK);
+      setStones(g.stones);
       setClimbing(g.dist > TEACH_BOOST && g.dist < LEGS[2].at);
       if (g.push) setBoosted(true);
       // The same array while nothing in it has changed, so React has nothing to do.
@@ -83,26 +98,60 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
     if (game.current.phase === "walking") setJumped(true);
   };
 
+  const crouch = (down: boolean) => {
+    duck(game.current, down);
+    if (down && game.current.dist > TEACH_DUCK) setDucked(true);
+  };
+  const toss = () => {
+    if (game.current.stones > 0) setThrown(true);
+    throwStone(game.current);
+  };
+  const touched = (e: React.PointerEvent) => {
+    const walking = game.current.phase === "walking";
+    if (walking && e.pointerType !== "mouse" && e.clientX < window.innerWidth / 2) {
+      fingers.current.duck = e.pointerId;
+      crouch(true);
+    } else {
+      fingers.current.jump = e.pointerId;
+      jump();
+    }
+  };
+
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const g = game.current;
       const chosen = g.hand[Number(e.key) - 1];
       if (chosen) playCard(g, chosen.id);
+      if (g.phase === "walking" && DUCK_KEYS.includes(e.key)) {
+        e.preventDefault();
+        if (!e.repeat) crouch(true);
+      }
+      if (THROW_KEYS.includes(e.key) && !e.repeat) toss();
       const giving = g.phase === "arrived" && g.given.length < g.men.length;
       if (!JUMP_KEYS.includes(e.key) || (g.phase !== "walking" && !giving)) return;
       e.preventDefault();
       if (!e.repeat) jump();
     };
-    const up = () => release(game.current);
+    const up = (e: KeyboardEvent) => (DUCK_KEYS.includes(e.key) ? crouch(false) : JUMP_KEYS.includes(e.key) && release(game.current));
+    const lifted = (e: PointerEvent) => {
+      if (e.pointerId === fingers.current.duck) {
+        fingers.current.duck = null;
+        crouch(false);
+      }
+      if (e.pointerId === fingers.current.jump) {
+        fingers.current.jump = null;
+        release(game.current);
+      }
+    };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
+    window.addEventListener("pointerup", lifted);
+    window.addEventListener("pointercancel", lifted);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("pointerup", lifted);
+      window.removeEventListener("pointercancel", lifted);
     };
   }, []);
 
@@ -112,11 +161,27 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
     setUncovered(false);
   };
 
+  const hint = !jumped
+    ? touch
+      ? "Tap the right side to jump"
+      : "Press space to jump"
+    : teachDuck && !ducked
+      ? touch
+        ? "Hold the left side to duck"
+        : "Hold the down arrow to duck"
+      : stones > 0 && !thrown
+        ? touch
+          ? "Tap the stone to throw one"
+          : "Press the left arrow to throw a stone"
+        : climbing && !boosted && men > 1
+          ? `${touch ? "Tap" : "Press"} again in the air for a boost from a friend`
+          : null;
+
   if (goingHome) return <MagiHome onExit={onExit} />;
 
   return (
     <div className="absolute inset-0 select-none bg-[#040817] duration-500 animate-in fade-in" onClick={(e) => e.stopPropagation()}>
-      <canvas ref={canvas} data-magi className="absolute inset-0 h-full w-full touch-none" onPointerDown={jump} />
+      <canvas ref={canvas} data-magi className="absolute inset-0 h-full w-full touch-none" onPointerDown={touched} />
       <p className="sr-only" role="status">
         {men === 1 ? "1 wise man left" : `${men} wise men left`}
       </p>
@@ -126,9 +191,10 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
           <p key={leg} hidden={played !== null} className="magi-title font-cinzel text-2xl sm:text-3xl">
             {LEGS[leg].name}
           </p>
-          {!jumped && <p className="mt-3 text-base text-[#E8D9AE]">Tap or press space to jump</p>}
-          {climbing && !boosted && men > 1 && (
-            <p className="mt-3 text-base text-[#E8D9AE] duration-500 animate-in fade-in">Tap again in the air for a boost from a friend</p>
+          {hint && (
+            <p key={hint} className="mt-3 text-base text-[#E8D9AE] duration-500 animate-in fade-in">
+              {hint}
+            </p>
           )}
         </div>
       )}
@@ -176,6 +242,19 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
           </div>
           {!everPlayed && <p className="pointer-events-none text-sm text-[#E8D9AE]">{hand.some((c) => c.ready) ? "Play it now" : "Save it for a guard"}</p>}
         </div>
+      )}
+
+      {phase === "walking" && stones > 0 && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={`Throw a stone, ${stones} left`}
+          onPointerDown={toss}
+          className="absolute bottom-20 right-3 flex h-16 w-16 touch-none items-center justify-center rounded-full border border-[#FFE9B8]/70 bg-[#1E1440]/80 active:scale-95 [@media(max-height:500px)]:bottom-2"
+        >
+          <span aria-hidden className="h-6 w-7 rounded-[50%_50%_46%_54%/58%_52%_48%_42%] bg-[#FFF1C4] shadow-[inset_-5px_-5px_0_#C79A8A]" />
+          <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#FFF1C4] text-sm font-semibold text-[#0A1230]">{stones}</span>
+        </button>
       )}
 
       {toGive && (

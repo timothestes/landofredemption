@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, floorUnder, heightAt, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
+import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, ducksAt, floorUnder, heightAt, isOverhead, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
 
 /** Draws the three magi game (see game.ts) on a canvas, in game units with the ground at `ground`. */
 
@@ -16,7 +16,7 @@ export function fit(width: number, height: number): View & { scale: number } {
   const scale = Math.min(Math.max(width / 490, 0.6), 1.6, height / 400);
   const w = width / scale;
   const h = height / scale;
-  return { scale, w, h, ground: h * 0.8, lead: Math.max(150, w * 0.28) };
+  return { scale, w, h, ground: h * 0.8, lead: Math.max(120, w * 0.25) };
 }
 
 const TAU = Math.PI * 2;
@@ -72,12 +72,14 @@ export function at(ctx: Ctx, x: number, y: number, draw: () => void, turn = 0) {
 
 const STAR = 'M 0 -40 C 1.6 -11 5 -5 29 0 C 5 5 1.6 12 0 50 C -1.6 12 -5 5 -29 0 C -5 -5 -1.6 -11 0 -40 Z M 14 -14 Q 5 0 14 14 Q 0 5 -14 14 Q -5 0 -14 -14 Q 0 -5 14 -14 Z';
 
-export function sky(ctx: Ctx, v: View, time: number, still: boolean) {
+type Colours = [string, string, string, string];
+const NIGHT: Colours = ['#040817', '#0A1230', '#1A2657', '#33407A'];
+/** The last of the sunset, over the desert. */
+const DUSK: Colours = ['#080920', '#1E1440', '#5E2C50', '#C4654A'];
+
+export function sky(ctx: Ctx, v: View, time: number, still: boolean, colours = NIGHT) {
   const g = ctx.createLinearGradient(0, 0, 0, v.ground);
-  g.addColorStop(0, '#040817');
-  g.addColorStop(0.5, '#0A1230');
-  g.addColorStop(0.85, '#1A2657');
-  g.addColorStop(1, '#33407A');
+  [0, 0.5, 0.85, 1].forEach((stop, i) => g.addColorStop(stop, colours[i]));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, v.w, v.h);
   ctx.fillStyle = '#fff';
@@ -119,58 +121,112 @@ export function house(ctx: Ctx, x: number, y: number, w: number, h: number, fill
 
 export const PALM = 'M -2 0 C 0 -22 2 -40 8 -58 L 11 -57 C 6 -38 5 -20 4 0 Z M 9 -58 C 20 -68 32 -64 38 -52 C 28 -58 20 -58 9 -56 Z M 9 -58 C 18 -76 30 -78 40 -72 C 28 -70 20 -66 9 -56 Z M 9 -58 C -2 -70 -16 -68 -22 -56 C -12 -60 -2 -60 9 -56 Z M 9 -58 C 4 -76 -8 -80 -18 -76 C -6 -72 2 -68 9 -56 Z M 9 -58 C 10 -66 16 -50 12 -42 Z';
 
+/** A row of dunes, the last light on one side of each. */
+function dunes(ctx: Ctx, v: View, shift: number, height: number, size: number, shade: string, light: string) {
+  const { ground } = v;
+  const first = Math.floor(shift / size) - 1;
+  for (let i = first; (i - 1) * size - shift < v.w; i++) {
+    const x = i * size - shift;
+    const w = size * (1.5 + noise(i + size) * 0.7);
+    const h = height * (0.55 + noise(i * 3 + size) * 0.6);
+    const peak = x + w * (0.42 + noise(i + 11) * 0.16);
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, ground + 2);
+    ctx.quadraticCurveTo(x + w * 0.24, ground - h * 0.25, peak, ground - h);
+    ctx.quadraticCurveTo(peak + w * 0.2, ground - h * 0.42, x + w + 30, ground + 2);
+    ctx.fill();
+    ctx.fillStyle = light;
+    ctx.beginPath();
+    ctx.moveTo(peak, ground - h);
+    ctx.quadraticCurveTo(peak + w * 0.2, ground - h * 0.42, x + w + 30, ground + 2);
+    ctx.lineTo(peak + w * 0.02, ground + 2);
+    ctx.bezierCurveTo(peak + w * 0.12, ground - h * 0.4, peak - w * 0.1, ground - h * 0.55, peak, ground - h);
+    ctx.fill();
+  }
+}
+
 /** How much slower than the road the middle distance goes by. */
 const FAR = 0.3;
+const BUTTE = 'M -70 6 L -58 -40 L -50 -42 L -46 -92 L -20 -96 L -16 -88 L 12 -90 L 18 -100 L 44 -97 L 48 -46 L 60 -42 L 72 6 Z';
+const BUTTE_LIT = 'M 18 -100 L 44 -97 L 48 -46 L 60 -42 L 72 6 H 40 L 30 -44 L 20 -50 Z';
 
-/** What they pass in the middle distance: palms, then Jerusalem, then the villages on the way to Bethlehem. */
+/** What they pass in the middle distance: palms, standing rocks, other caravans, and at last the houses of Bethlehem. */
 function middle(ctx: Ctx, v: View, dist: number) {
   const x = (m: number) => v.lead + m - dist * FAR;
-  const seen = (sx: number) => sx > -120 && sx < v.w + 120;
-  const y = v.ground - 20;
-  const [, city, road] = LEGS.map((leg) => leg.at * FAR);
+  const seen = (sx: number) => sx > -140 && sx < v.w + 140;
+  const y = v.ground - 14;
+  const village = HOUSE_X * FAR - 420;
 
-  for (let i = 0; i < 9; i++) {
-    const sx = x(i * 118 + noise(i) * 60 - 100);
-    if (!seen(sx)) continue;
-    at(ctx, sx, y, () => {
-      const k = 0.8 + noise(i + 30) * 0.6;
-      ctx.scale(noise(i + 60) > 0.5 ? k : -k, k);
-      path(ctx, PALM, '#111A40');
-    });
-  }
-
-  for (let i = 0; i < 28; i++) {
-    const sx = x(city + 60 + i * 37);
-    if (seen(sx)) house(ctx, sx, y - 26, 34, 34 + noise(i + 5) * 48, '#18214B', noise(i + 9) > 0.45);
-  }
-  // Herod's palace, over the wall.
-  const palace = x(city + 560);
-  if (palace > -260 && palace < v.w + 200) {
-    ctx.fillStyle = '#141C42';
-    ctx.fillRect(palace, y - 118, 190, 118);
-    for (const [px, ph] of [[-16, 168], [70, 190], [166, 158]]) {
-      ctx.fillRect(palace + px, y - ph, 40, ph);
-      for (let j = 0; j < 3; j++) ctx.fillRect(palace + px - 3 + j * 17, y - ph - 8, 12, 10);
-    }
-    ctx.fillStyle = 'rgb(255 150 80 / 0.75)';
-    for (let j = 0; j < 7; j++) {
-      ctx.beginPath();
-      ctx.roundRect(palace + 34 + j * 20, y - 98, 6, 12, 3);
-      ctx.fill();
+  for (let i = 0; x(i * 330) < v.w + 200 && i * 330 < village - 100; i++) {
+    const rocks = x(i * 330 + noise(i) * 90 + 120);
+    if (seen(rocks))
+      at(ctx, rocks, y, () => {
+        const k = 0.75 + noise(i + 30) * 0.7;
+        ctx.scale(k, k);
+        path(ctx, BUTTE, '#4A2444');
+        path(ctx, BUTTE_LIT, '#74384C');
+      });
+    // By turns, a few palms at a well and a string of camels.
+    for (let j = 0; j < 3; j++) {
+      const sx = x(i * 330 - 30 + j * (i % 2 ? 44 : 26) + noise(i + j) * 12);
+      if (!seen(sx)) continue;
+      at(ctx, sx, y, () => {
+        const k = i % 2 ? 0.5 : 0.7 + noise(i * 5 + j) * 0.5;
+        ctx.scale(k, k);
+        if (i % 2) camel(ctx, '#2C1732');
+        else path(ctx, PALM, '#2C1732');
+      });
     }
   }
-  const from = Math.max(x(city + 30), -10);
-  const to = Math.min(x(road - 40), v.w + 10);
-  if (to > from) {
-    ctx.fillStyle = '#0F1738';
-    ctx.fillRect(from, y - 40, to - from, 60);
-    const first = Math.floor((from - x(city + 30)) / 16);
-    for (let j = first; x(city + 30 + j * 16) < to; j++) ctx.fillRect(x(city + 30 + j * 16), y - 47, 9, 8);
+  for (let i = 0; i < 12; i++) {
+    const sx = x(village + i * 58 + noise(i + 90) * 26);
+    if (seen(sx)) house(ctx, sx, y + 6, 38 + noise(i + 70) * 18, 28 + noise(i + 50) * 26, '#2C1732', noise(i + 40) > 0.4);
   }
+}
 
-  for (let i = 0; i < 26; i++) {
-    const sx = x(road + 40 + i * 58 + noise(i + 90) * 26);
-    if (seen(sx)) house(ctx, sx, y + 6, 38 + noise(i + 70) * 18, 28 + noise(i + 50) * 26, '#111A40', noise(i + 40) > 0.4);
+/** A camel facing right, or the shape of one far off in a single colour. */
+export function camel(ctx: Ctx, far?: string) {
+  ctx.strokeStyle = far ?? '#8A6242';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  for (const x of [-17, -11, 12, 18]) {
+    ctx.beginPath();
+    ctx.moveTo(x, -26);
+    ctx.lineTo(x, -1);
+    ctx.stroke();
+  }
+  path(ctx, 'M -23 -27 C -24 -40 -12 -39 -8 -46 C -3 -55 5 -54 8 -45 C 12 -38 20 -40 24 -34 C 30 -34 31 -48 33 -56 C 35 -62 46 -61 48 -56 C 48 -52 42 -52 39 -52 C 38 -38 36 -26 22 -23 C 8 -20 -16 -20 -23 -27 Z', far ?? '#A87A52');
+  if (far) return;
+  path(ctx, 'M -12 -41 C -6 -50 8 -50 13 -41 L 10 -28 H -9 Z', '#A3262E');
+  circle(ctx, 40, -57, 1.1, '#1A1020');
+}
+
+/** Sand, with ripples that show it going by. */
+function sand(ctx: Ctx, v: View, dist: number) {
+  const { ground } = v;
+  const g = ctx.createLinearGradient(0, ground, 0, ground + 110);
+  g.addColorStop(0, '#C48A58');
+  g.addColorStop(0.1, '#9A6248');
+  g.addColorStop(0.5, '#5A3440');
+  g.addColorStop(1, '#241527');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, ground, v.w, v.h - ground);
+  ctx.fillStyle = 'rgb(255 226 170 / 0.55)';
+  ctx.fillRect(0, ground, v.w, 1.4);
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  const first = Math.floor((dist - v.lead) / 46);
+  for (let i = first; i < first + v.w / 46 + 2; i++) {
+    const n = noise(i + 7);
+    const x = v.lead + i * 46 + n * 30 - dist;
+    const y = ground + 9 + noise(i + 3) * 34;
+    const w = 14 + n * 20;
+    ctx.strokeStyle = n > 0.5 ? 'rgb(255 214 160 / 0.26)' : 'rgb(40 16 32 / 0.34)';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.bezierCurveTo(x + w * 0.3, y - 4, x + w * 0.6, y + 3, x + w, y - 1);
+    ctx.stroke();
   }
 }
 
@@ -195,16 +251,22 @@ export function road(ctx: Ctx, v: View, dist: number) {
   }
 }
 
-/** A place to land: an awning on poles if it is low, a house if it is high. Drawn with its near corner on the road at the origin. */
+/** A place to land: a traders' tent on poles if it is low, a shelf of rock if it is high. Drawn with its near corner on the road at the origin. */
 function roof(ctx: Ctx, width: number, top: number, n: number) {
   if (top < 80) {
-    ctx.fillStyle = '#4A3A4E';
+    ctx.fillStyle = '#4E2F33';
     for (let x = 6; x < width; x += (width - 16) / 2) ctx.fillRect(x, -top, 4, top);
-    // The stall's table, and what it sells.
-    ctx.fillStyle = '#2E2747';
-    ctx.fillRect(24, -20, width - 48, 20);
-    for (let x = 36; x < width - 36; x += 17) circle(ctx, x, -22, 5, ['#6B4A3A', '#5E5F3B', '#6E3A42'][Math.floor(noise(x + n) * 3)]);
-    const cloth = n % 2 ? ['#8A3A44', '#C9B48C'] : ['#2F6E72', '#C9B48C'];
+    // Rugs and sacks in its shade.
+    ctx.fillStyle = 'rgb(38 18 40 / 0.55)';
+    ctx.fillRect(10, -top + 10, width - 20, top - 10);
+    for (let x = 40; x < width - 40; x += 34) {
+      ctx.fillStyle = ['#543A3C', '#5C2F3E', '#36454F'][Math.floor(noise(x + n) * 3)];
+      ctx.beginPath();
+      const tall = 13 + noise(x) * 8;
+      ctx.roundRect(x, -tall, 24, tall, [7, 7, 2, 2]);
+      ctx.fill();
+    }
+    const cloth = n % 2 ? ['#8A3A44', '#D9BE8C'] : ['#2F6E72', '#D9BE8C'];
     const stripes = Math.round(width / 20);
     for (let i = 0; i < stripes; i++) {
       ctx.fillStyle = cloth[i % 2];
@@ -214,22 +276,30 @@ function roof(ctx: Ctx, width: number, top: number, n: number) {
     }
   } else {
     const wall = ctx.createLinearGradient(0, -top, 0, 0);
-    wall.addColorStop(0, '#2C3566');
-    wall.addColorStop(1, '#1A2148');
+    wall.addColorStop(0, '#8E4F4C');
+    wall.addColorStop(1, '#4A2740');
     ctx.fillStyle = wall;
-    ctx.fillRect(4, -top, width - 8, top);
-    for (let x = 34, i = 0; x < width - 34; x += 58, i++) {
-      const lit = noise(n * 9 + i) > 0.4;
-      ctx.fillStyle = lit ? 'rgb(255 203 115 / 0.5)' : '#121839';
+    ctx.beginPath();
+    ctx.moveTo(0, -top);
+    ctx.lineTo(width, -top);
+    ctx.lineTo(width - 5, -top + 16);
+    ctx.lineTo(width - 14, -top + 20);
+    ctx.lineTo(width - 9, -top * 0.45);
+    ctx.lineTo(width - 2, 0);
+    ctx.lineTo(2, 0);
+    ctx.lineTo(12, -top * 0.5);
+    ctx.lineTo(8, -top + 22);
+    ctx.lineTo(2, -top + 15);
+    ctx.fill();
+    // The layers of the rock.
+    for (let y = 24, i = 0; y < top - 8; y += 17 + noise(i + n) * 9, i++) {
+      ctx.fillStyle = i % 2 ? 'rgb(255 190 130 / 0.13)' : 'rgb(38 14 38 / 0.24)';
+      const from = 14 + noise(i + n * 5) * width * 0.25;
       ctx.beginPath();
-      ctx.roundRect(x, -top + 28, 13, 20, [6.5, 6.5, 0, 0]);
+      ctx.roundRect(from, -top + y, (width - from - 16) * (0.6 + noise(i + n * 7) * 0.4), 5, 2.5);
       ctx.fill();
     }
-    ctx.fillStyle = '#10163A';
-    ctx.beginPath();
-    ctx.roundRect(width / 2 - 12, -44, 24, 44, [12, 12, 0, 0]);
-    ctx.fill();
-    ctx.fillStyle = '#4A5796';
+    ctx.fillStyle = '#C07C5A';
     ctx.fillRect(0, -top, width, 9);
   }
   // Lit along the top, so it is plain where they can stand.
@@ -342,8 +412,10 @@ function spear(ctx: Ctx) {
   line(ctx, 'M 32 -2 H 50 M 34 2.6 H 44', 'rgb(255 255 255 / 0.3)', 1.2);
 }
 
+const CROWN = 'M -8 5 L -10 -7 L -4.4 -1 L 0 -10 L 4.4 -1 L 10 -7 L 8 6 C 3 3 -3 3 -8 5 Z';
+
 /** Herod the Great, looking back out of his chariot at them. `wind` goes from 0 to 1 as he draws his arm back. */
-function herod(ctx: Ctx, time: number, wind: number, high: boolean) {
+function herod(ctx: Ctx, time: number, wind: number, volley: boolean, crown: boolean) {
   const bounce = Math.sin(time * 17) * 1.2;
   // The horse.
   at(ctx, 76, bounce * 0.8, () => {
@@ -375,11 +447,11 @@ function herod(ctx: Ctx, time: number, wind: number, high: boolean) {
     line(ctx, 'M -9 -66 C -7 -64.6 -5 -64.6 -3 -65.6', '#E9A08A', 1.4);
     circle(ctx, -7.4, -71, 1.2, '#1A1020');
     line(ctx, 'M -11 -75 L -4 -73', '#1C1216', 2);
-    path(ctx, 'M -11 -75 L -13 -87 L -7.4 -81 L -3 -90 L 1.4 -81 L 7 -87 L 5 -74 C 0 -77 -6 -77 -11 -75 Z', '#FFCF52');
-    circle(ctx, -3, -80, 1.7, '#D33A3F');
-    // The arm with the spear: back and down for a low throw, back and up for a high one.
+    if (crown) at(ctx, -3, -80, () => path(ctx, CROWN, '#FFCF52'));
+    else path(ctx, 'M -11 -72 C -12 -80 5 -81 5 -70 C 1 -75 -6 -76 -11 -72 Z', '#1C1216');
+    // The arm with the spear: back and down for one low spear, back and up for a volley of three.
     const hx = 6 + wind * 14;
-    const hy = high ? -72 - wind * 18 : -50 + wind * 4;
+    const hy = volley ? -72 - wind * 18 : -50 + wind * 4;
     ctx.strokeStyle = '#5A2A86';
     ctx.lineWidth = 6;
     ctx.beginPath();
@@ -388,8 +460,9 @@ function herod(ctx: Ctx, time: number, wind: number, high: boolean) {
     ctx.stroke();
     circle(ctx, hx, hy, 3, SKIN);
     if (wind > 0) {
-      glow(ctx, hx - 22, hy, 26, '255 90 80', wind * 0.7);
-      at(ctx, hx, hy, () => spear(ctx), high ? 0.12 : -0.18);
+      glow(ctx, hx - 22, hy, volley ? 40 : 26, '255 90 80', wind * 0.7);
+      at(ctx, hx, hy, () => spear(ctx), volley ? 0.12 : -0.18);
+      if (volley) for (const dy of [-13, 13]) at(ctx, hx + 2, hy + dy, () => spear(ctx), 0.12);
     }
     // The chariot.
     path(ctx, 'M -22 -40 C -8 -36 8 -34 20 -40 L 17 -12 H -17 Z', '#C2323A');
@@ -409,8 +482,8 @@ function herod(ctx: Ctx, time: number, wind: number, high: boolean) {
 
 function hazard(ctx: Ctx, kind: HazardKind, time: number, near: boolean) {
   if (kind === 'rock') {
-    path(ctx, 'M -17 1 L -13 -13 L -3 -21 L 9 -17 L 16 -5 L 17 1 Z', '#6E769F');
-    path(ctx, 'M -3 -21 L 9 -17 L 16 -5 L 17 1 L 6 -6 Z', '#A4ABCE');
+    path(ctx, 'M -17 1 L -13 -13 L -3 -21 L 9 -17 L 16 -5 L 17 1 Z', '#6B5168');
+    path(ctx, 'M -3 -21 L 9 -17 L 16 -5 L 17 1 L 6 -6 Z', '#C79A8A');
   } else if (kind === 'thorns') {
     line(ctx, 'M -20 0 C -14 -22 -2 -24 4 -4 M -10 0 C -4 -28 14 -26 18 0 M -16 0 C -4 -12 8 -14 20 -8 M -18 -8 C -8 -20 6 -18 12 0', '#7F9A5B', 2.6);
     line(ctx, 'M -17 -9 L -22 -13 M -9 -17 L -11 -23 M 0 -14 L 3 -20 M 6 -21 L 8 -27 M 15 -12 L 21 -15 M 13 -5 L 17 -10', '#C3D59A', 1.6);
@@ -421,14 +494,46 @@ function hazard(ctx: Ctx, kind: HazardKind, time: number, near: boolean) {
       path(ctx, jar, '#D58450');
       line(ctx, 'M -7 -17 H 7', '#8E4B26', 2);
     });
+  } else if (kind === 'tumbleweed') {
+    at(ctx, 0, -14 - (near ? Math.abs(Math.sin(time * 9)) * 5 : 0), () => {
+      circle(ctx, 0, 0, 13, 'rgb(74 42 34 / 0.55)');
+      line(ctx, 'M -13 0 C -8 -14 8 -14 13 0 C 8 14 -8 14 -13 0 M 0 -13 C 13 -7 13 7 0 13 C -13 7 -13 -7 0 -13 M -10 -9 C 2 -6 7 2 9 10 M 10 -9 C 2 -4 -6 2 -9 10 M -5 -12 C -3 -2 3 4 12 5', '#E0B070', 1.7);
+    }, near ? -time * 9 : 0);
+  } else if (kind === 'locusts') {
+    // The dark of the swarm, and the locusts whirling in it. The origin is at its foot.
+    const { w, h } = HAZARDS.locusts;
+    glow(ctx, 0, -h / 2, h * 0.72, '20 26 8', 0.9);
+    for (let i = 0; i < 46; i++) {
+      const turn = time * (3 + noise(i) * 4) + i * 2.4;
+      const lx = Math.cos(turn) * (w / 2) * (0.25 + noise(i + 20) * 0.75);
+      const ly = -4 - noise(i + 50) * (h - 8) + Math.sin(turn * 1.3) * 4;
+      ctx.fillStyle = i % 3 ? '#B5C24A' : '#6F7A2C';
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, 4.4, 1.7, Math.sin(turn) * 0.5, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgb(240 245 200 / 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(lx + 1, ly - 2.4 * Math.abs(Math.sin(time * 30 + i)), 3, 1.1, -0.5, 0, TAU);
+      ctx.fill();
+    }
+  } else if (kind === 'arch') {
+    // It leans out from a pillar on the far side of the road. The origin is under its lip.
+    path(ctx, 'M 14 32 L 20 -20 L 46 -20 L 52 32 Z', '#4A2740');
+    path(ctx, 'M -35 -2 L -30 -34 L -12 -62 L 8 -96 L 34 -110 L 58 -92 L 62 -30 L 54 0 L 30 -5 L 6 2 L -16 -4 Z', '#8E4F4C');
+    path(ctx, 'M -30 -34 L -12 -62 L 8 -96 L 34 -110 L 24 -80 L 4 -50 L -14 -28 Z', '#C98660');
+    line(ctx, 'M -20 -20 L 20 -26 L 52 -22 M 2 -52 L 30 -58 L 56 -52', 'rgb(38 14 38 / 0.35)', 3);
+    line(ctx, 'M -35 -2 L -16 -4 L 6 2 L 30 -5 L 54 0', '#FFD9A0', 1.6);
   } else if (kind === 'guard') guard(ctx, near ? time * 11 : 0);
-  else spear(ctx);
+  else {
+    spear(ctx);
+    if (kind === 'spears') for (const up of [26, 52]) at(ctx, 0, -up, () => spear(ctx));
+  }
 }
 
 /** The house at the end of the road, its door full of light. The middle of the doorstep is at the origin. */
 function journeysEnd(ctx: Ctx) {
-  path(ctx, 'M -78 2 V -84 H 46 V -112 H 92 V 2 Z', '#1C2450');
-  path(ctx, 'M -83 -90 H 50 V -82 H -83 Z M 42 -118 H 97 V -110 H 42 Z', '#2B3569');
+  path(ctx, 'M -78 2 V -84 H 46 V -112 H 92 V 2 Z', '#5A3348');
+  path(ctx, 'M -83 -90 H 50 V -82 H -83 Z M 42 -118 H 97 V -110 H 42 Z', '#8A5150');
   path(ctx, 'M -19 1 V -42 C -19 -62 19 -62 19 -42 V 1 Z', '#0A1029');
   const g = ctx.createRadialGradient(0, -20, 2, 0, -20, 46);
   g.addColorStop(0, '#FFF4D0');
@@ -452,10 +557,15 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
   const v = { ...view, lead: view.lead + (view.w / 2 - (HOUSE_X - g.dist) - view.lead) * end };
   const x = (road: number) => v.lead + road - g.dist;
 
-  sky(ctx, v, g.time, still);
-  hills(ctx, v, g.dist * 0.08, 74, 150, '#18214C');
+  // They come from the east, so the whole picture is turned over: ahead is to the left.
+  ctx.save();
+  ctx.translate(v.w, 0);
+  ctx.scale(-1, 1);
+
+  sky(ctx, v, g.time, still, DUSK);
+  dunes(ctx, v, g.dist * 0.08, 120, 230, '#4B2549', '#84414F');
   middle(ctx, v, g.dist);
-  hills(ctx, v, g.dist * 0.55 + 300, 13, 90, '#0D1433');
+  dunes(ctx, v, g.dist * 0.5 + 300, 34, 170, '#3A1D38', '#8A4C4A');
 
   // The star goes before them, and comes to stand over the house.
   const skyX = view.w * 0.76;
@@ -485,7 +595,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     path(ctx, STAR, '#FFF1C4');
   });
 
-  road(ctx, v, g.dist);
+  sand(ctx, v, g.dist);
   ROOFS.forEach(({ from, to, top }, i) => {
     if (x(to) > 0 && x(from) < v.w) at(ctx, x(from), v.ground, () => roof(ctx, to - from, top, i));
   });
@@ -520,7 +630,13 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     const hx = x(h.x);
     if (hx < -60 || hx > v.w + 60) continue;
     const { bottom } = HAZARDS[h.kind];
-    at(ctx, hx, v.ground - h.base - (bottom ? bottom + 3 : 0), () => hazard(ctx, h.kind, g.time, h.base === 0 && h.x - g.dist < 430));
+    if (h.kind === 'locusts') {
+      ctx.fillStyle = 'rgb(20 8 22 / 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(hx, v.ground - h.base + 3, 34, 4, 0, 0, TAU);
+      ctx.fill();
+    }
+    at(ctx, hx, v.ground - h.base - (isOverhead(h.kind) ? bottom : bottom ? bottom + 3 : 0), () => hazard(ctx, h.kind, g.time, h.base === 0 && h.x - g.dist < 430));
   }
   for (const { x: cx, bottom, card } of g.cards) {
     const hx = x(cx);
@@ -533,12 +649,34 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     ctx.roundRect(hx - width / 2 - 1.5, middle - CARD_HEIGHT / 2 - 1.5, width + 3, CARD_HEIGHT + 3, 3);
     ctx.fill();
     const picture = pictures[card];
-    if (picture.complete && picture.naturalWidth) ctx.drawImage(picture, hx - width / 2, middle - CARD_HEIGHT / 2, width, CARD_HEIGHT);
+    if (picture.complete && picture.naturalWidth)
+      at(ctx, hx, middle, () => {
+        ctx.scale(-1, 1);
+        ctx.drawImage(picture, -width / 2, -CARD_HEIGHT / 2, width, CARD_HEIGHT);
+      });
   }
   if (g.herod) {
-    const { ahead, windup, high } = g.herod;
+    const { ahead, windup, volley, crown } = g.herod;
     const hx = x(g.dist + ahead);
-    if (hx < v.w + 80) at(ctx, hx, v.ground, () => herod(ctx, g.time, windup === null ? 0 : 1 - windup / 0.55, high));
+    if (hx < v.w + 80) at(ctx, hx, v.ground, () => herod(ctx, g.time, windup === null ? 0 : 1 - windup / 0.55, volley, crown));
+  }
+
+  for (const stone of g.flying) {
+    const sx = x(stone.x);
+    const sy = v.ground - stone.y;
+    at(ctx, sx, sy, () => line(ctx, 'M -20 1 H -6', 'rgb(255 244 205 / 0.5)', 2));
+    circle(ctx, sx, sy, 4.2, '#FFF1C4');
+  }
+  // What a stone hit goes tumbling off.
+  for (const { what, x: kx, y, at: when } of g.knocked) {
+    const t = g.time - when;
+    ctx.globalAlpha = Math.max(0, 1 - t);
+    at(ctx, x(kx) + 190 * t, v.ground - y - 20 - 260 * t + 620 * t * t, () => {
+      if (what === 'crown') path(ctx, CROWN, '#FFCF52');
+      else at(ctx, 0, 20, () => hazard(ctx, what, g.time, false));
+    }, 7 * t);
+    ctx.globalAlpha = 1;
+    if (t < 0.25) glow(ctx, x(kx), v.ground - y - 22, 40 + 120 * t, '255 244 205', 1 - t * 4);
   }
 
   // Angel of the Lord: a shaft of light where the enemy stood.
@@ -583,6 +721,13 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
       }, 0.22);
       continue;
     }
+    if (ducksAt(g, man.slot)) {
+      at(ctx, mx, v.ground - y, () => {
+        ctx.scale(1.12, 0.56);
+        wiseMan(ctx, man.gift, g.dist / 9 + i * 1.3, false);
+      }, 0.12);
+      continue;
+    }
     at(ctx, mx, v.ground - y, () => wiseMan(ctx, man.gift, g.phase === 'arrived' ? 0 : g.dist / 9 + GIFTS.indexOf(man.gift) * 1.3, inAir));
   }
   ctx.globalAlpha = 1;
@@ -611,6 +756,8 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
   }
   const met = g.met === null ? 1 : (g.time - g.met) / 0.9;
   if (met < 1) glow(ctx, v.lead - SPACING / 2, v.ground - g.y - 24, 60 + 80 * met, '255 240 200', 0.9 * (1 - met));
+
+  ctx.restore();
 
   // The gifts still with them.
   GIFTS.forEach((kind, i) => {
