@@ -5,6 +5,7 @@ import BaboonyTim, { type TimMood } from '@/app/learn/components/BaboonyTim';
 import { ART_SIZE } from '@/app/learn/components/baboonyTimGaze';
 import { usePrefersReducedMotion } from '@/app/learn/components/usePrefersReducedMotion';
 import { useTimTease } from '@/app/learn/components/useTimTease';
+import { CHRISTMAS } from '@/lib/christmas';
 import { cn } from '@/lib/utils';
 import { MAX_LEAN, UNWATCHED, caretX, faceFor, fieldGaze, lookAcross, type Watched } from './authMascotFace';
 
@@ -18,6 +19,8 @@ const RING_PX = 2;
  * alone, which stops at the neck and would have to sit against the ring.
  */
 const WINDOW = { left: 180, top: 50, size: 640 };
+/** The window's cut. At Christmas it is open above its middle, so his santa hat stands out of the ring. */
+const CUT = CHRISTMAS ? 'inset(-50% 0 0 0 round 0 0 50% 50%)' : 'circle(50%)';
 /** His whole drawing, laid so that WINDOW fills the box this is in. Also the box bananas fall in (useTimTease's `layer`). */
 const WHOLE: CSSProperties = {
   position: 'absolute',
@@ -129,7 +132,7 @@ export default function AuthMascot({ idle = 'happy', className }: { idle?: TimMo
         className="absolute inset-0 rounded-full border-border bg-muted"
         style={{ borderWidth: RING_PX }}
       />
-      <span className="absolute" style={{ inset: RING_PX, clipPath: 'circle(50%)' }}>
+      <span className="absolute" style={{ inset: RING_PX, clipPath: CUT }}>
         {/* He leans towards what he reads, about his neck. */}
         <span
           className="transition-transform duration-300 ease-out"

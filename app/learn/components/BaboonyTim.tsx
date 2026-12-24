@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { CHRISTMAS } from '@/lib/christmas';
 import BaboonyTimEyes from './BaboonyTimEyes';
 import BaboonyTimHands from './BaboonyTimHands';
+import BaboonyTimSantaHat from './BaboonyTimSantaHat';
 import BaboonyTimTongue from './BaboonyTimTongue';
 import type { TimCover } from './baboonyTimCover';
 import { eyesFor, pupilOffsets } from './baboonyTimGaze';
@@ -295,6 +297,13 @@ export default function BaboonyTim({
           />
           {eyes && <BaboonyTimEyes eyes={eyes} eased={gaze !== undefined} />}
           {funny && <BaboonyTimTongue variant={variant} />}
+          {CHRISTMAS && (
+            <BaboonyTimSantaHat
+              variant={variant}
+              leaning={mood === 'question' && !holdPointing && !funny}
+              flip={flip && variant === 'body'}
+            />
+          )}
           {cover !== undefined && variant === 'body' && <BaboonyTimHands cover={cover} eased={moving} />}
         </span>
       </span>
