@@ -998,7 +998,7 @@ function RollAndChooseArea({
 }
 
 // ---------------------------------------------------------------------------
-// RevealArea — brief result message, auto-acknowledge after 2.5s
+// RevealArea — result message, shown to both players until the game starts
 // ---------------------------------------------------------------------------
 
 function RevealArea({
@@ -1050,6 +1050,8 @@ function RevealArea({
   // The roll winner holds their ack longer: that hold is the window in which
   // they can change a wrong choice. The server accepts a change only while
   // the reveal is up, and resets both acks so the opponent sees the result.
+  // The opponent acks early but keeps this window, and the same bar, until the
+  // winner's ack starts the game, so it closes for both at once.
   const ackDelayMs = iWonRoll ? REVEAL_CHANGE_WINDOW_MS : REVEAL_AUTO_ACK_MS;
   const acknowledgeFirst = gameState.pregameAcknowledgeFirst;
   useEffect(() => {
@@ -1079,22 +1081,20 @@ function RevealArea({
         {headline}
       </p>
       <p className="mt-2 text-xs text-amber-200/40">
-        {alreadyAcked ? 'Waiting for opponent...' : 'Starting game...'}
+        Starting game...
       </p>
 
       {/* Progress bar */}
-      {!alreadyAcked && (
-        <div className="mt-3">
-          <div className="w-full h-[2px] rounded-sm bg-amber-200/[0.06] overflow-hidden">
-            <motion.div
-              initial={{ width: '100%' }}
-              animate={{ width: '0%' }}
-              transition={{ duration: ackDelayMs / 1000, ease: 'linear' }}
-              className="h-full rounded-sm bg-[#c4955a]/40"
-            />
-          </div>
+      <div className="mt-3">
+        <div className="w-full h-[2px] rounded-sm bg-amber-200/[0.06] overflow-hidden">
+          <motion.div
+            initial={{ width: '100%' }}
+            animate={{ width: '0%' }}
+            transition={{ duration: REVEAL_CHANGE_WINDOW_MS / 1000, ease: 'linear' }}
+            className="h-full rounded-sm bg-[#c4955a]/40"
+          />
         </div>
-      )}
+      </div>
 
       {/* Pinned to the bottom of the reserved height: the space above it,
           where the choice buttons were, stays empty for a stray second tap. */}
