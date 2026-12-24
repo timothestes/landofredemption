@@ -10,6 +10,8 @@ import { LEGS, STEP, legAt, newGame, press, release, step, type Game } from "./g
 
 /** The 2026 nativity Son of God promo. */
 const PRIZE = getCardImageUrl(`Son-of-God-Nativity-1st-Place${FOIL_MARK}`);
+/** How far along they are told of the boost: before the first roofs, with the first jumps behind them. */
+const TEACH_BOOST = 1500;
 const JUMP_KEYS = [" ", "ArrowUp", "w", "W"];
 
 const PANEL_BUTTON =
@@ -18,8 +20,9 @@ const MAIN = cn(PANEL_BUTTON, "bg-[#FFF1C4] text-[#0A1230] hover:bg-white");
 const QUIET = cn(PANEL_BUTTON, "border border-[#E8D9AE]/50 bg-[#0A1230]/70 text-[#FFF1C4] hover:bg-[#1A2657]");
 
 /**
- * The three magi follow the star to Bethlehem: one press jumps, and each hit
- * leaves a wise man behind. At the house a card lies face down, to be turned
+ * The three magi follow the star to Bethlehem: one press jumps, another in the
+ * air boosts the front man off a companion, and each hit leaves a wise man
+ * behind, to be met again on a roof further on. At the house a card lies face down, to be turned
  * over. Fills the dialog it is in (StarScene).
  */
 export default function MagiGame({ onExit }: { onExit: () => void }) {
@@ -29,6 +32,8 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   const [leg, setLeg] = useState(0);
   const [men, setMen] = useState(3);
   const [jumped, setJumped] = useState(false);
+  const [boosted, setBoosted] = useState(false);
+  const [climbing, setClimbing] = useState(false);
   const [uncovered, setUncovered] = useState(false);
 
   useEffect(() => {
@@ -49,6 +54,8 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
       setPhase(g.phase);
       setLeg(legAt(g.dist));
       setMen(g.men.length);
+      setClimbing(g.dist > TEACH_BOOST && g.dist < LEGS[2].at);
+      if (g.push) setBoosted(true);
 
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const { clientWidth, clientHeight } = el;
@@ -104,11 +111,14 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
       </p>
 
       {phase === "walking" && (
-        <div className="pointer-events-none absolute inset-x-0 top-[44%] px-6 text-center" style={{ textShadow: "0 1px 12px #040817" }}>
+        <div className="pointer-events-none absolute inset-x-0 top-[44%] px-6 [@media(max-height:500px)]:top-[12%] text-center" style={{ textShadow: "0 1px 12px #040817" }}>
           <p key={leg} className="magi-title font-cinzel text-2xl sm:text-3xl">
             {LEGS[leg].name}
           </p>
           {!jumped && <p className="mt-3 text-base text-[#E8D9AE]">Tap or press space to jump</p>}
+          {climbing && !boosted && men > 1 && (
+            <p className="mt-3 text-base text-[#E8D9AE] duration-500 animate-in fade-in">Tap again in the air for a boost from a friend</p>
+          )}
         </div>
       )}
 

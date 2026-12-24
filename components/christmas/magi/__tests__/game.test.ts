@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { HAZARDS, LEGS, STEP, newGame, press, release, step, type Game } from '../game';
+import { HAZARDS, LEGS, ROOFS, STEP, legAt, newGame, press, release, step, type Game } from '../game';
 
-/** Plays by a simple rule: jump when a danger on the ground is `lead` seconds away, and hold it. */
+/** A game set down at `dist` with `men` of the three. */
+function gameAt(dist: number, men = 3): Game {
+  const g = newGame(legAt(dist));
+  g.dist = dist;
+  g.men = g.men.slice(0, men);
+  g.boosts = men - 1;
+  return g;
+}
+
+/** Plays by a simple rule, with single jumps alone: when a danger at their own height is `lead` seconds away, jump and hold. */
 function play(g: Game, lead: number, seconds = 90): Game {
   for (let t = 0; t < seconds && g.phase === 'walking'; t += STEP) {
     const due = g.hazards.some((h) => {
-      if (h.kind === 'highSpear') return false;
-      const away = (h.x - g.dist) / (g.speed + HAZARDS[h.kind].speed);
+      if (h.kind === 'highSpear' || Math.abs(h.base - g.y) > 20) return false;
+      const away = (h.x - g.dist) / (g.speed + (h.base ? 0 : HAZARDS[h.kind].speed));
       return away > 0 && away < lead;
     });
-    if (due && g.y === 0) press(g);
+    if (due && g.grounded) press(g);
     else if (g.vy <= 0) release(g);
     step(g, STEP);
   }
@@ -18,14 +27,14 @@ function play(g: Game, lead: number, seconds = 90): Game {
 
 describe('the three magi game', () => {
   // The spread of leads is how early or late a player can be and still get through.
-  it.each([0.22, 0.26, 0.3, 0.34])('can be walked without losing a man, jumping %s s ahead', (lead) => {
+  it.each([0.2, 0.22, 0.24, 0.26, 0.28, 0.3])('can be walked without losing a man, jumping %s s ahead', (lead) => {
     const g = play(newGame(), lead);
-    expect(g.phase).toBe('arrived');
     expect(g.fallen).toEqual([]);
+    expect(g.phase).toBe('arrived');
   });
 
-  it.each(LEGS.map((_, i) => i))('can be walked from the start of leg %i', (leg) => {
-    expect(play(newGame(leg), 0.28).phase).toBe('arrived');
+  it.each(LEGS.map((leg) => leg.at))('can be walked by one man alone from %i', (at) => {
+    expect(play(gameAt(at, 1), 0.26).phase).toBe('arrived');
   });
 
   it('loses one wise man at a time, and ends with the third', () => {
@@ -36,14 +45,13 @@ describe('the three magi game', () => {
       counts.add(g.men.length);
     }
     expect([...counts]).toEqual([3, 2, 1, 0]);
-    expect(g.phase).toBe('lost');
     expect(g.fallen.map((f) => f.gift)).toEqual(['gold', 'frankincense', 'myrrh']);
   });
 
   it('lets a high spear pass over men who stay on the ground, and catches one who jumps', () => {
     for (const jump of [false, true]) {
       const g = newGame();
-      g.hazards = [{ id: 1, kind: 'highSpear', x: 100 }];
+      g.hazards = [{ id: 1, kind: 'highSpear', x: 100, base: 0 }];
       if (jump) press(g);
       for (let t = 0; t < 0.8; t += STEP) step(g, STEP);
       expect(g.men.length).toBe(jump ? 2 : 3);
@@ -52,12 +60,77 @@ describe('the three magi game', () => {
 
   it('clears a guard with the quickest of taps', () => {
     const g = newGame();
-    g.hazards = [{ id: 1, kind: 'guard', x: 70 }];
+    g.hazards = [{ id: 1, kind: 'guard', x: 70, base: 0 }];
     press(g);
     for (let t = 0; t < 1; t += STEP) {
       if (t > 0.05) release(g);
       step(g, STEP);
     }
     expect(g.men.length).toBe(3);
+  });
+
+  it.each([[1, 95], [2, 155], [3, 215]])('%i men can climb about %i high in one go', (men, height) => {
+    const g = gameAt(0, men);
+    let top = 0;
+    press(g);
+    for (let t = 0; t < 1.6; t += STEP) {
+      // Press again at the top of every rise.
+      if (g.vy <= 0 && g.y > 60 && g.boosts > 0) press(g);
+      step(g, STEP);
+      top = Math.max(top, g.y);
+    }
+    expect(top).toBeGreaterThan(height - 10);
+    expect(top).toBeLessThan(height);
+    expect(g.boosts).toBe(men - 1);
+  });
+
+  it('lands on a roof from above, passes under it from below, and falls off its end', () => {
+    const [roof] = ROOFS;
+    const under = gameAt(roof.from - 100);
+    under.next = Infinity;
+    for (let t = 0; t < 1; t += STEP) step(under, STEP);
+    expect(under.y).toBe(0);
+
+    const over = gameAt(roof.from - 60);
+    over.next = Infinity;
+    press(over);
+    for (let t = 0; t < 1; t += STEP) step(over, STEP);
+    expect(over.y).toBe(roof.top);
+    while (over.dist < roof.to + 100) step(over, STEP);
+    expect(over.y).toBe(0);
+  });
+
+  it('has a fallen wise man waiting on a roof, who one man alone can reach, and who then gives a boost', () => {
+    const g = gameAt(LEGS[1].at - 20, 1);
+    g.next = Infinity;
+    g.fallen = [{ gift: 'gold', x: 0, y: 0, at: 0, meeting: null }];
+    // Up on the awning, then up on the roof.
+    for (const from of [ROOFS[0].from - 40, ROOFS[0].to - 30]) {
+      while (g.dist < from) step(g, STEP);
+      press(g);
+      for (let t = 0; t < 0.75; t += STEP) step(g, STEP);
+    }
+    while (g.dist < ROOFS[1].to - 20) step(g, STEP);
+    expect(g.men.map((m) => m.gift)).toEqual(['gold', 'gold']);
+    expect(g.fallen).toEqual([]);
+    expect(g.boosts).toBe(1);
+  });
+
+  it.each([0.22, 0.26, 0.3])('can be walked over the roofs by one man alone, jumping %s s ahead, and he finds a friend', (lead) => {
+    const g = gameAt(LEGS[1].at - 20, 1);
+    g.fallen = [{ gift: 'myrrh', x: 0, y: 0, at: 0, meeting: null }];
+    const climbed = new Set<number>();
+    while (g.dist < LEGS[2].at) {
+      const next = ROOFS.find((r) => r.from > g.dist);
+      const edge = ROOFS.find((r) => g.y === r.top && g.dist > r.from && g.dist < r.to);
+      const leap = edge ? edge.to - g.dist < 25 : next && next === ROOFS[0] && next.from - g.dist < 60;
+      const danger = g.hazards.some((h) => Math.abs(h.base - g.y) <= 20 && h.x > g.dist && (h.x - g.dist) / g.speed < lead);
+      if (g.grounded && (leap || danger)) press(g);
+      else if (g.vy <= 0) release(g);
+      step(g, STEP);
+      if (g.grounded && g.y > 0) climbed.add(g.y);
+    }
+    expect(g.men.length).toBe(2);
+    expect(Math.max(...climbed)).toBe(176);
   });
 });

@@ -1,4 +1,4 @@
-import { GIFTS, HAZARDS, HOUSE_X, LEGS, SPACING, heightAt, type Game, type Gift, type HazardKind } from './game';
+import { GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, floorUnder, heightAt, meetingPlace, type Game, type Gift, type HazardKind } from './game';
 
 /** Draws the three magi game (see game.ts) on a canvas, in game units with the ground at `ground`. */
 
@@ -195,6 +195,48 @@ function road(ctx: Ctx, v: View, dist: number) {
   }
 }
 
+/** A place to land: an awning on poles if it is low, a house if it is high. Drawn with its near corner on the road at the origin. */
+function roof(ctx: Ctx, width: number, top: number, n: number) {
+  if (top < 80) {
+    ctx.fillStyle = '#4A3A4E';
+    for (let x = 6; x < width; x += (width - 16) / 2) ctx.fillRect(x, -top, 4, top);
+    // The stall's table, and what it sells.
+    ctx.fillStyle = '#2E2747';
+    ctx.fillRect(24, -20, width - 48, 20);
+    for (let x = 36; x < width - 36; x += 17) circle(ctx, x, -22, 5, ['#6B4A3A', '#5E5F3B', '#6E3A42'][Math.floor(noise(x + n) * 3)]);
+    const cloth = n % 2 ? ['#8A3A44', '#C9B48C'] : ['#2F6E72', '#C9B48C'];
+    const stripes = Math.round(width / 20);
+    for (let i = 0; i < stripes; i++) {
+      ctx.fillStyle = cloth[i % 2];
+      ctx.beginPath();
+      ctx.roundRect((i * width) / stripes, -top, width / stripes + 0.5, 15, [0, 0, 7, 7]);
+      ctx.fill();
+    }
+  } else {
+    const wall = ctx.createLinearGradient(0, -top, 0, 0);
+    wall.addColorStop(0, '#2C3566');
+    wall.addColorStop(1, '#1A2148');
+    ctx.fillStyle = wall;
+    ctx.fillRect(4, -top, width - 8, top);
+    for (let x = 34, i = 0; x < width - 34; x += 58, i++) {
+      const lit = noise(n * 9 + i) > 0.4;
+      ctx.fillStyle = lit ? 'rgb(255 203 115 / 0.5)' : '#121839';
+      ctx.beginPath();
+      ctx.roundRect(x, -top + 28, 13, 20, [6.5, 6.5, 0, 0]);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#10163A';
+    ctx.beginPath();
+    ctx.roundRect(width / 2 - 12, -44, 24, 44, [12, 12, 0, 0]);
+    ctx.fill();
+    ctx.fillStyle = '#4A5796';
+    ctx.fillRect(0, -top, width, 9);
+  }
+  // Lit along the top, so it is plain where they can stand.
+  ctx.fillStyle = '#FFE9B8';
+  ctx.fillRect(0, -top - 1, width, 2);
+}
+
 /* ---- The people ---- */
 
 const SKIN = '#C98F62';
@@ -221,10 +263,10 @@ export function gift(ctx: Ctx, kind: Gift) {
 }
 
 /** A wise man walking right, his feet at the origin. `stride` turns his legs. */
-export function wiseMan(ctx: Ctx, kind: Gift, stride: number, air: number) {
+export function wiseMan(ctx: Ctx, kind: Gift, stride: number, inAir: boolean) {
   const { robe, cloak } = ROBES[kind];
-  const swing = air > 0 ? 5 : Math.sin(stride) * 5;
-  const lift = air > 0 ? 0 : Math.abs(Math.cos(stride)) * 1.6;
+  const swing = inAir ? 5 : Math.sin(stride) * 5;
+  const lift = inAir ? 0 : Math.abs(Math.cos(stride)) * 1.6;
   ctx.fillStyle = '#4A2D1C';
   for (const side of [1, -1]) {
     ctx.beginPath();
@@ -234,11 +276,11 @@ export function wiseMan(ctx: Ctx, kind: Gift, stride: number, air: number) {
   ctx.save();
   ctx.translate(0, -lift);
   // His cloak blows out behind him, more in the air.
-  const back = -13 - (air > 0 ? 7 : Math.sin(stride + 1) * 2);
+  const back = -13 - (inAir ? 7 : Math.sin(stride + 1) * 2);
   ctx.fillStyle = cloak;
   ctx.beginPath();
   ctx.moveTo(3, -31);
-  ctx.quadraticCurveTo(-9, -30, back, -5 - (air > 0 ? 6 : 0));
+  ctx.quadraticCurveTo(-9, -30, back, -5 - (inAir ? 6 : 0));
   ctx.lineTo(4, -3);
   ctx.fill();
   path(ctx, 'M -5 -30 C 2 -33 7 -30 8 -24 L 11 -4 C 4 -2 -4 -2 -8 -4 Z', robe);
@@ -444,18 +486,32 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean) {
   });
 
   road(ctx, v, g.dist);
+  ROOFS.forEach(({ from, to, top }, i) => {
+    if (x(to) > 0 && x(from) < v.w) at(ctx, x(from), v.ground, () => roof(ctx, to - from, top, i));
+  });
   if (x(HOUSE_X) < v.w + 120) at(ctx, x(HOUSE_X), v.ground, () => journeysEnd(ctx));
 
-  // Anyone who fell behind sits down by the road.
   for (const man of g.fallen) {
+    // Anyone who fell behind sits down where he was.
     const mx = x(man.x);
-    if (mx < -60) continue;
-    const t = Math.min(1, (g.time - man.at) / 0.35);
-    at(ctx, mx - 8, v.ground + 2 * t, () => wiseMan(ctx, man.gift, 0, 0), -1.25 * t);
-    if (t < 1 || g.time - man.at < 0.7) {
-      const puff = (g.time - man.at) / 0.7;
-      for (let i = 0; i < 6; i++) {
-        circle(ctx, mx - 30 + i * 11, v.ground - 4 - noise(i) * 16 * puff, 4 + 9 * puff, `rgb(200 205 235 / ${0.35 * (1 - puff)})`);
+    const my = v.ground - man.y;
+    if (mx > -60) {
+      const t = Math.min(1, (g.time - man.at) / 0.35);
+      at(ctx, mx - 8, my + 2 * t, () => wiseMan(ctx, man.gift, 0, false), -1.25 * t);
+      const puff = Math.min(1, (g.time - man.at) / 0.7);
+      for (let i = 0; i < 6; i++) circle(ctx, mx - 30 + i * 11, my - 4 - noise(i) * 16 * puff, 4 + 9 * puff, `rgb(200 205 235 / ${0.35 * (1 - puff)})`);
+    }
+    // He took another way, and waits on a roof further on, hopping to be seen.
+    if (man.meeting !== null) {
+      const place = meetingPlace(man.meeting);
+      const hop = still ? 0 : Math.abs(Math.sin(g.time * 5)) * 7;
+      const px = x(place.x);
+      if (px > -60 && px < v.w + 120) {
+        glow(ctx, px, v.ground - place.y - 24, 80, '255 240 200', 0.75);
+        at(ctx, px, v.ground - place.y - hop, () => {
+          ctx.scale(-1, 1);
+          wiseMan(ctx, man.gift, 0, false);
+        });
       }
     }
   }
@@ -464,7 +520,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean) {
     const hx = x(h.x);
     if (hx < -60 || hx > v.w + 60) continue;
     const { bottom } = HAZARDS[h.kind];
-    at(ctx, hx, v.ground - (bottom ? bottom + 3 : 0), () => hazard(ctx, h.kind, g.time, h.x - g.dist < 430));
+    at(ctx, hx, v.ground - h.base - (bottom ? bottom + 3 : 0), () => hazard(ctx, h.kind, g.time, h.base === 0 && h.x - g.dist < 430));
   }
   if (g.herod) {
     const { ahead, windup, high } = g.herod;
@@ -474,16 +530,35 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean) {
 
   // The last man first, so the one in front is on top. They blink while nothing can touch them.
   if (g.phase !== 'lost' && g.safe > 0 && Math.floor(g.safe * 9) % 2 === 1) ctx.globalAlpha = 0.45;
-  for (const man of [...g.men].reverse()) {
-    const y = heightAt(g, man.slot);
-    const mx = v.lead - man.slot * SPACING;
+  const pushed = g.push ? (g.time - g.push.at) / 0.34 : 1;
+  for (const [i, man] of [...g.men.entries()].reverse()) {
+    let y = heightAt(g, man.slot);
+    let mx = v.lead - man.slot * SPACING;
+    const floor = floorUnder(g.dist - man.slot * SPACING, y);
+    let inAir = y > floor + 1;
     ctx.fillStyle = 'rgb(3 6 18 / 0.45)';
     ctx.beginPath();
-    ctx.ellipse(mx, v.ground + 2, 13 - y * 0.06, 2.6, 0, 0, TAU);
+    ctx.ellipse(mx, v.ground - floor + 2, Math.max(5, 13 - (y - floor) * 0.06), 2.6, 0, 0, TAU);
     ctx.fill();
-    at(ctx, mx, v.ground - y, () => wiseMan(ctx, man.gift, g.phase === 'arrived' ? 0 : g.dist / 9 + GIFTS.indexOf(man.gift) * 1.3, y));
+    // The one who gives the push is under the front man's feet for a moment, then drops back into line.
+    if (g.push && i === g.push.slot && pushed < 1) {
+      const there = (1 - pushed) ** 2;
+      mx += (x(g.push.x) - mx) * there;
+      y += (Math.max(0, g.push.y - 42) - y) * there;
+      inAir = true;
+    }
+    at(ctx, mx, v.ground - y, () => wiseMan(ctx, man.gift, g.phase === 'arrived' ? 0 : g.dist / 9 + GIFTS.indexOf(man.gift) * 1.3, inAir));
   }
   ctx.globalAlpha = 1;
+  if (g.push && pushed < 1) {
+    ctx.strokeStyle = `rgb(255 241 196 / ${0.8 * (1 - pushed)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(x(g.push.x), v.ground - g.push.y, 8 + 26 * pushed, 3 + 7 * pushed, 0, 0, TAU);
+    ctx.stroke();
+  }
+  const met = g.met === null ? 1 : (g.time - g.met) / 0.9;
+  if (met < 1) glow(ctx, v.lead - SPACING / 2, v.ground - g.y - 24, 60 + 80 * met, '255 240 200', 0.9 * (1 - met));
 
   // The gifts still with them.
   GIFTS.forEach((kind, i) => {
