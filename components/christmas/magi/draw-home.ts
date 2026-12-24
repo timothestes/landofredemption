@@ -33,6 +33,176 @@ function wall(ctx: Ctx, width: number, n: number, stone: string, lit: string, ga
   }
 }
 
+/** A colour between how it looks by night and at daybreak. */
+type Near = (night: string, day: string) => string;
+
+/** A woolly sheep, lying down or up on its feet, looking to the left. It breathes, and now and then lowers its head to graze. */
+function sheep(ctx: Ctx, near: Near, time: number, n: number, standing: boolean) {
+  const breath = Math.sin(time * 1.6 + n * 2) * 0.5;
+  const legs = standing ? 9 : 0;
+  const outline = near('#453A5E', '#8A6A62');
+  const dark = near('#3B2F4C', '#5B4038');
+  if (standing) line(ctx, 'M -9 -10 V 0 M -5 -10 V 0 M 7 -10 V 0 M 11 -10 V 0', dark, 2.6);
+  ctx.fillStyle = near('#B3A6C6', '#F4E6D2');
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  // Its fleece, all in one line of curls.
+  const curls = 11;
+  for (let i = 0; i <= curls; i++) {
+    const a = (i / curls) * Math.PI * 2;
+    const x = Math.cos(a) * 17;
+    const y = Math.sin(a) * (7.4 + breath * 0.5) - 8.4 - legs;
+    if (i === 0) ctx.moveTo(x, y);
+    else {
+      const m = a - Math.PI / curls;
+      ctx.quadraticCurveTo(Math.cos(m) * 23, Math.sin(m) * 11.6 - 8.4 - legs, x, y);
+    }
+  }
+  ctx.fill();
+  ctx.stroke();
+  const graze = standing ? Math.max(0, Math.sin(time * 0.5 + n * 1.7) - 0.55) * 2 : 0;
+  at(ctx, -17, -11 - legs + graze * 9, () => {
+    ctx.fillStyle = dark;
+    ctx.beginPath();
+    ctx.ellipse(-2, 0, 5.6, 4, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    line(ctx, 'M 2 -3 L 6 -4.6', dark, 2.4);
+    circle(ctx, -2.6, -1, 0.9, '#FFF1C4');
+  });
+}
+
+/** A round well with its bucket, and the trough beside it. */
+function well(ctx: Ctx, near: Near, width: number) {
+  const stone = near('#6B5270', '#A86A58');
+  const lit = near('#8A6E8C', '#D09468');
+  const gap = near('#33243F', '#5A3440');
+  const wood = near('#5C4250', '#8A5A3C');
+  // The trough first, long and low, with water in it.
+  ctx.fillStyle = stone;
+  ctx.strokeStyle = gap;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.roundRect(36, -18, width - 38, 21, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = near('#5E86B8', '#9CC4DC');
+  ctx.beginPath();
+  ctx.roundRect(41, -17, width - 48, 3.4, 1.7);
+  ctx.fill();
+  line(ctx, `M 60 -12 V 2 M 84 -12 V 2 M 107 -12 V 2`, gap, 1.1);
+  // The frame over the well, its roller, and the bucket on a rope.
+  line(ctx, 'M 4 -20 V -60 M 35 -20 V -60', wood, 4);
+  line(ctx, 'M -1 -60 H 40', wood, 4.6);
+  line(ctx, 'M 19.5 -58 V -40', near('#B79B86', '#E0B070'), 1.5);
+  path(ctx, 'M 13.5 -40 H 25.5 L 23.5 -30 H 15.5 Z', near('#7D5A58', '#A86E44'));
+  line(ctx, 'M 14 -36.5 H 25', gap, 1.2);
+  ctx.strokeStyle = gap;
+  ctx.lineWidth = 1.3;
+  for (let row = 0; row < 3; row++)
+    for (let i = 0; i < 3; i++) {
+      const from = -4 + i * 15 + (row % 2 ? -5 : 0);
+      const [a, b] = [Math.max(-4, from), Math.min(43, from + 15 + (i === 2 ? 12 : 0))];
+      ctx.fillStyle = (row + i) % 3 === 0 ? lit : stone;
+      ctx.beginPath();
+      ctx.roundRect(a, -(row + 1) * 8 + 3, b - a, 8, 2.4);
+      ctx.fill();
+      ctx.stroke();
+    }
+}
+
+/** A cart with its load at both ends. */
+function cart(ctx: Ctx, near: Near, width: number) {
+  const wood = near('#6E4E52', '#A8714A');
+  const plank = near('#8A6660', '#C98F5C');
+  const gap = near('#33243F', '#5A3440');
+  const sack = near('#8C7A8E', '#D9BC92');
+  // The shade under it, so that no one's feet are seen.
+  ctx.fillStyle = near('#1B1430', '#3A2230');
+  ctx.fillRect(6, -10, width - 12, 12);
+  // Two tied sacks at the back, and a chest at the front.
+  for (const [x, high] of [[17, 13], [7, 17]]) {
+    ctx.fillStyle = sack;
+    ctx.strokeStyle = gap;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(x - 7, -17);
+    ctx.bezierCurveTo(x - 11, -17 - high * 0.6, x - 6, -17 - high, x - 2, -17 - high);
+    ctx.lineTo(x - 4, -21 - high);
+    ctx.lineTo(x + 4, -21 - high);
+    ctx.lineTo(x + 2, -17 - high);
+    ctx.bezierCurveTo(x + 6, -17 - high, x + 11, -17 - high * 0.6, x + 7, -17);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    line(ctx, `M ${x - 3} ${-17 - high} H ${x + 3}`, near('#8E4A4E', '#B4443A'), 2);
+  }
+  path(ctx, `M ${width - 19} -17 V -29 H ${width - 2} V -17 Z`, near('#8E4A4E', '#B4443A'));
+  line(ctx, `M ${width - 19} -24 H ${width - 2}`, near('#C9A25E', '#FFD25E'), 1.8);
+  // The bed, and the pole it is drawn by.
+  line(ctx, `M ${width - 3} -9 L ${width + 13} 0`, wood, 3.4);
+  ctx.fillStyle = plank;
+  ctx.strokeStyle = gap;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.roundRect(0, -18, width, 11, 2);
+  ctx.fill();
+  ctx.stroke();
+  line(ctx, `M 2 -12.5 H ${width - 2}`, gap, 1);
+  for (const x of [27, width - 27]) {
+    circle(ctx, x, -7, 10.5, gap);
+    circle(ctx, x, -7, 8.6, wood);
+    line(ctx, `M ${x - 7} -7 H ${x + 7} M ${x} -14 V 0 M ${x - 5} -12 L ${x + 5} -2 M ${x + 5} -12 L ${x - 5} -2`, plank, 1.6);
+    circle(ctx, x, -7, 2.4, gap);
+  }
+}
+
+/** Baskets in a row, with tall jars at the ends. */
+function baskets(ctx: Ctx, near: Near, width: number) {
+  const gap = near('#33243F', '#5A3440');
+  const weave = [near('#8A6A5E', '#C9925A'), near('#7A5C5C', '#B47C4C')];
+  const full = [near('#8E4A58', '#B8433C'), near('#7E7A5A', '#A9A050'), near('#9A7A50', '#E0A848'), near('#6E5A80', '#7E5A98')];
+  for (const x of [11, width - 11]) {
+    path(ctx, `M ${x - 5} -37 H ${x + 5} L ${x + 4} -31 C ${x + 14} -25 ${x + 13} -8 ${x + 6} 2 H ${x - 6} C ${x - 13} -8 ${x - 14} -25 ${x - 4} -31 Z`, near('#94605A', '#C9714A'));
+    line(ctx, `M ${x - 6} -37 H ${x + 6}`, near('#B98074', '#E8A070'), 2.6);
+    line(ctx, `M ${x - 10.5} -19 H ${x + 10.5} M ${x - 10.5} -15 H ${x + 10.5}`, gap, 1.2);
+  }
+  for (let i = 0; i < 4; i++) {
+    const x = 32 + i * 22;
+    for (const dx of [-6, 0, 6]) circle(ctx, x + dx, -14.5, 3.6, full[i]);
+    ctx.fillStyle = weave[i % 2];
+    ctx.strokeStyle = gap;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(x - 12.5, -14);
+    ctx.lineTo(x + 12.5, -14);
+    ctx.lineTo(x + 10, 2);
+    ctx.lineTo(x - 10, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    line(ctx, `M ${x - 11.5} -9 H ${x + 11.5} M ${x - 10.5} -4 H ${x + 10.5}`, gap, 1);
+    line(ctx, `M ${x - 13} -14 H ${x + 13}`, near('#A8867A', '#E0B070'), 2.4);
+  }
+}
+
+/** What they hide behind, in turn. A plain wall comes first, to be understood at once. All are as wide, and as low in the middle, as a wall. */
+const HIDING = ['wall', 'sheep', 'well', 'cart', 'baskets', 'sheep', 'wall', 'well', 'baskets', 'sheep', 'cart'] as const;
+function hidingPlace(ctx: Ctx, n: number, width: number, near: Near, time: number) {
+  const kind = HIDING[n];
+  if (kind === 'well') well(ctx, near, width);
+  else if (kind === 'cart') cart(ctx, near, width);
+  else if (kind === 'baskets') baskets(ctx, near, width);
+  else if (kind === 'sheep') {
+    // One is up on its feet, and the others lie close together. None reaches past where it is safe to stand.
+    for (const [x, standing, way] of [[18, true, -1], [width - 20, false, -1], [44, false, 1], [88, false, -1], [66, false, 1]] as const)
+      at(ctx, x, 2, () => {
+        ctx.scale(way, 1);
+        sheep(ctx, near, time, n + x, standing);
+      });
+  } else wall(ctx, width, n, near('#6B5270', '#A86A58'), near('#7E6280', '#C98660'), near('#33243F', '#5A3440'));
+}
+
 /** How far a hood is up when the man under it is out of sight, and his eyes begin to show. */
 const OVER = 0.6;
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -232,11 +402,11 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
   const freed = h.freed === null ? 1 : (h.time - h.freed) / 0.9;
   if (freed < 1) glow(ctx, v.lead - HUDDLE, v.ground - 24, 60 + 80 * freed, '255 240 200', 0.9 * (1 - freed));
 
-  // The walls stand before them.
+  // What they hide behind stands before them.
   WALLS.forEach(({ from, to }, i) => {
     if (x(to) < -10 || x(from) > v.w + 10) return;
     shadow(ctx, (x(from) + x(to)) / 2, v.ground + 2, (to - from) / 2 + 6);
-    at(ctx, x(from), v.ground + 2, () => wall(ctx, to - from, i, near('#6B5270', '#A86A58'), near('#7E6280', '#C98660'), near('#33243F', '#5A3440')));
+    at(ctx, x(from), v.ground + 2, () => hidingPlace(ctx, i, to - from, near, still ? 0 : h.time));
   });
 
   // Where a stone would land, brighter where it would hit a guard, or the camel.

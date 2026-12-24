@@ -18,19 +18,19 @@ function hintFor(h: Home, touch: boolean): string | null {
   if (camelCross(h)) return "The camel didn't like that";
   if (h.dist < 60) return touch ? "Hold the right side to walk" : "Hold the right arrow to walk";
   if (!h.hid) return "Get behind the wall so the guard can't see you";
-  if (h.wall === 0) return "Wait until he turns around, then go to the next wall";
+  if (h.wall === 0) return "Wait until he turns around, then go to the next hiding place";
   if (!h.threw && h.stones === 0) return h.dist > HEAPS[0] - 330 ? "Pick up some stones from the pile" : null;
   if (!h.threw && h.dist > WALLS[2].from) return `This guard won't move. ${touch ? "Tap the stone" : "Press the up arrow or space"} to throw one past him`;
   if (h.fell?.hit && h.time - h.fell.at < 2.2) return h.guards.filter((g) => g.out > 0).length > 1 ? "You knocked them out! Go before they wake up" : "You knocked him out! Go before he wakes up";
   if (h.fell && h.time - h.fell.at < 2.2 && h.guards.some((g) => g.heard !== null)) return "He heard it! Move while he's looking";
   if (h.found !== null && h.time - h.found < 2.2) return "You found two more stones!";
-  if (h.threw && h.stones === 0 && !h.flying) return h.search > 0 ? "Looking for more stones..." : "Out of stones! Wait behind a wall to find more";
+  if (h.threw && h.stones === 0 && !h.flying) return h.search > 0 ? "Looking for more stones..." : "Out of stones! Hide and wait to find more";
   if (h.tied.some(({ x }) => x > h.dist && x - h.dist < 420)) return "There's your friend! Reach him to untie him";
   if (h.threw && !h.struck && h.stones > 0) return "Hit a guard with a stone to knock him out";
   return null;
 }
 
-/** What comes after the prize: warned in a dream, the wise men sneak home past the guards, by way of walls to hide behind and stones to throw. */
+/** What comes after the prize: warned in a dream, the wise men sneak home past the guards, by way of things to hide behind and stones to throw. */
 export default function MagiHome({ onExit, onAgain }: { onExit: () => void; onAgain: () => void }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const home = useRef(newHome());
