@@ -1,6 +1,6 @@
 import spacetimedb from './schema';
 export default spacetimedb;
-import { DisconnectTimeout, setDisconnectTimeoutReducer, ChooseFirstTimeout, setChooseFirstTimeoutReducer, RevealTimeout, setRevealTimeoutReducer, CleanupSchedule, setCleanupStaleGamesReducer, SpectatorHandRequestExpiry, setSpectatorHandRequestExpiryReducer, PregameIdleTimeout, setPregameIdleTimeoutReducer, StopHoldTimeout, setStopHoldTimeoutReducer } from './schema';
+import { DisconnectTimeout, setDisconnectTimeoutReducer, ChooseFirstTimeout, setChooseFirstTimeoutReducer, RevealTimeout, setRevealTimeoutReducer, CleanupSchedule, setCleanupStaleGamesReducer, SpectatorHandRequestExpiry, setSpectatorHandRequestExpiryReducer, PregameIdleTimeout, setPregameIdleTimeoutReducer, StopHoldTimeout, setStopHoldTimeoutReducer, HandRevealTimeout, setHandRevealTimeoutReducer } from './schema';
 import { t, SenderError } from 'spacetimedb/server';
 import { ScheduleAt, Timestamp } from 'spacetimedb';
 import { makeSeed, seededShuffle, seededDiceRoll, xorshift64, generateGameCode } from './utils';
@@ -76,6 +76,8 @@ function isStarAbilityText(text: string): boolean {
 // that a thinking player is never cut off, short enough that a departed one
 // cannot hang the game.
 const PREGAME_IDLE_MICROS = 180_000_000n; // 3 minutes
+
+const HAND_REVEAL_MICROS = 30_000_000n; // 30 seconds
 
 // Phase Stops: how long a hold lasts before the server auto-releases it.
 // Liveness backstop (spec §12 — tunable after live play).
@@ -9799,41 +9801,69 @@ export const organize_my_territory = spacetimedb.reducer(
 // ---------------------------------------------------------------------------
 // Reducer: toggle_reveal_hand
 // ---------------------------------------------------------------------------
+function setHandRevealed(ctx: any, player: any, revealed: boolean): void {
+  const gameId = player.gameId;
+  for (const row of [...ctx.db.HandRevealTimeout.hand_reveal_timeout_game_id.filter(gameId)]) {
+    if (row.playerId === player.id) ctx.db.HandRevealTimeout.scheduledId.delete(row.scheduledId);
+  }
+  // Already hidden: nothing to change, and no second "hid their hand" line.
+  if (!revealed && !player.handRevealed) return;
+
+  // Snapshot the current hand when revealing; clear when hiding. Cards drawn
+  // after the reveal are not in the snapshot, so they render face-down.
+  let snapshot = '[]';
+  if (revealed) {
+    const handIds: string[] = [];
+    for (const c of ctx.db.CardInstance.card_instance_game_id.filter(gameId)) {
+      if (c.ownerId === player.id && c.zone === 'hand') {
+        handIds.push(c.id.toString());
+      }
+    }
+    snapshot = JSON.stringify(handIds);
+    ctx.db.HandRevealTimeout.insert({
+      scheduledId: 0n,
+      scheduledAt: ScheduleAt.time(ctx.timestamp.microsSinceUnixEpoch + HAND_REVEAL_MICROS),
+      gameId,
+      playerId: player.id,
+    });
+  }
+
+  ctx.db.Player.id.update({ ...player, handRevealed: revealed, handRevealSnapshot: snapshot });
+
+  const game = ctx.db.Game.id.find(gameId);
+  logAction(
+    ctx,
+    gameId,
+    player.id,
+    revealed ? 'REVEAL_HAND' : 'HIDE_HAND',
+    '',
+    game ? game.currentTurn : 0n,
+    game ? game.currentPhase : 'draw',
+  );
+}
+
 export const toggle_reveal_hand = spacetimedb.reducer(
   {
     gameId: t.u64(),
     revealed: t.bool(),
   },
   (ctx, { gameId, revealed }) => {
-    const player = findPlayerBySender(ctx, gameId);
-
-    // Snapshot the current hand when revealing; clear when hiding. Cards drawn
-    // after the reveal are not in the snapshot, so they render face-down.
-    let snapshot = '[]';
-    if (revealed) {
-      const handIds: string[] = [];
-      for (const c of ctx.db.CardInstance.card_instance_game_id.filter(gameId)) {
-        if (c.ownerId === player.id && c.zone === 'hand') {
-          handIds.push(c.id.toString());
-        }
-      }
-      snapshot = JSON.stringify(handIds);
-    }
-
-    ctx.db.Player.id.update({ ...player, handRevealed: revealed, handRevealSnapshot: snapshot });
-
-    const game = ctx.db.Game.id.find(gameId);
-    logAction(
-      ctx,
-      gameId,
-      player.id,
-      revealed ? 'REVEAL_HAND' : 'HIDE_HAND',
-      '',
-      game ? game.currentTurn : 0n,
-      game ? game.currentPhase : 'draw',
-    );
+    setHandRevealed(ctx, findPlayerBySender(ctx, gameId), revealed);
   }
 );
+
+// ---------------------------------------------------------------------------
+// Scheduled reducer: handle_hand_reveal_timeout
+// ---------------------------------------------------------------------------
+export const handle_hand_reveal_timeout = spacetimedb.reducer(
+  { arg: HandRevealTimeout.rowType },
+  (ctx, { arg }) => {
+    const player = ctx.db.Player.id.find(arg.playerId);
+    if (player) setHandRevealed(ctx, player, false);
+  }
+);
+
+setHandRevealTimeoutReducer(handle_hand_reveal_timeout);
 
 // ---------------------------------------------------------------------------
 // Reducer: toggle_reveal_reserve

@@ -163,6 +163,7 @@ import EmoteRow from "./emote_table";
 import ForgeGameRow from "./forge_game_table";
 import GameRow from "./game_table";
 import GameActionRow from "./game_action_table";
+import HandRevealTimeoutRow from "./hand_reveal_timeout_table";
 import LessonGameRow from "./lesson_game_table";
 import PlayerRow from "./player_table";
 import PregameIdleTimeoutRow from "./pregame_idle_timeout_table";
@@ -323,6 +324,20 @@ const tablesSchema = __schema({
       { name: 'game_action_id_key', constraint: 'unique', columns: ['id'] },
     ],
   }, GameActionRow),
+  handRevealTimeout: __table({
+    name: 'hand_reveal_timeout',
+    indexes: [
+      { accessor: 'hand_reveal_timeout_game_id', name: 'hand_reveal_timeout_game_id_idx_btree', algorithm: 'btree', columns: [
+        'gameId',
+      ] },
+      { accessor: 'scheduledId', name: 'hand_reveal_timeout_scheduled_id_idx_btree', algorithm: 'btree', columns: [
+        'scheduledId',
+      ] },
+    ],
+    constraints: [
+      { name: 'hand_reveal_timeout_scheduled_id_key', constraint: 'unique', columns: ['scheduledId'] },
+    ],
+  }, HandRevealTimeoutRow),
   lessonGame: __table({
     name: 'lesson_game',
     indexes: [
@@ -671,6 +686,8 @@ type __SchemaWithTableAccessorAliases = Omit<typeof tablesSchema.schemaType, "ta
     readonly "Game": Omit<typeof tablesSchema.schemaType.tables["game"], "accessorName"> & { readonly accessorName: "Game" };
     /** @deprecated Use `gameAction` instead. This alias will be removed in the next major version. */
     readonly "GameAction": Omit<typeof tablesSchema.schemaType.tables["gameAction"], "accessorName"> & { readonly accessorName: "GameAction" };
+    /** @deprecated Use `handRevealTimeout` instead. This alias will be removed in the next major version. */
+    readonly "HandRevealTimeout": Omit<typeof tablesSchema.schemaType.tables["handRevealTimeout"], "accessorName"> & { readonly accessorName: "HandRevealTimeout" };
     /** @deprecated Use `lessonGame` instead. This alias will be removed in the next major version. */
     readonly "LessonGame": Omit<typeof tablesSchema.schemaType.tables["lessonGame"], "accessorName"> & { readonly accessorName: "LessonGame" };
     /** @deprecated Use `player` instead. This alias will be removed in the next major version. */
@@ -729,6 +746,7 @@ const tableAccessorAliases = {
   "ForgeGame": "forgeGame",
   "Game": "game",
   "GameAction": "gameAction",
+  "HandRevealTimeout": "handRevealTimeout",
   "LessonGame": "lessonGame",
   "Player": "player",
   "PregameIdleTimeout": "pregameIdleTimeout",
@@ -784,6 +802,8 @@ export type DbView = __DbViewBase & {
   readonly "Game": __DbViewBase["game"];
   /** @deprecated Use `gameAction` instead. This alias will be removed in the next major version. */
   readonly "GameAction": __DbViewBase["gameAction"];
+  /** @deprecated Use `handRevealTimeout` instead. This alias will be removed in the next major version. */
+  readonly "HandRevealTimeout": __DbViewBase["handRevealTimeout"];
   /** @deprecated Use `lessonGame` instead. This alias will be removed in the next major version. */
   readonly "LessonGame": __DbViewBase["lessonGame"];
   /** @deprecated Use `player` instead. This alias will be removed in the next major version. */
@@ -838,6 +858,8 @@ export type Tables = __TablesBase & {
   readonly "Game": __TablesBase["game"];
   /** @deprecated Use `gameAction` instead. This alias will be removed in the next major version. */
   readonly "GameAction": __TablesBase["gameAction"];
+  /** @deprecated Use `handRevealTimeout` instead. This alias will be removed in the next major version. */
+  readonly "HandRevealTimeout": __TablesBase["handRevealTimeout"];
   /** @deprecated Use `lessonGame` instead. This alias will be removed in the next major version. */
   readonly "LessonGame": __TablesBase["lessonGame"];
   /** @deprecated Use `player` instead. This alias will be removed in the next major version. */

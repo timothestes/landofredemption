@@ -17,7 +17,7 @@ const NOT_UNDOABLE: Record<string, string[]> = {
   ],
   'scheduled, connection and admin': [
     'handle_disconnect_timeout', 'handle_choose_first_timeout', 'handle_reveal_timeout', 'handle_pregame_idle_timeout',
-    'handle_stop_hold_timeout', 'cleanup_stale_games', 'expire_spectator_hand_request', 'register_presence',
+    'handle_stop_hold_timeout', 'handle_hand_reveal_timeout', 'cleanup_stale_games', 'expire_spectator_hand_request', 'register_presence',
     'set_forge_server_identity', 'forge_authorize_seat',
   ],
   'asking, answering and talking': [
