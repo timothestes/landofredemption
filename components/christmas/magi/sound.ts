@@ -318,13 +318,16 @@ export function startSound(): () => void {
       n += 1;
     }
   }, 150);
-  // A browser may hold the sound back until the player does something.
+  // A browser may hold the sound back until the player does something. An iPhone also stops it for a call or a locked
+  // screen, and calls that 'interrupted'. It may refuse, and is then asked again at the next touch.
+  const resume = () => void ctx.resume().catch(() => {});
   const wake = () => {
-    if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
+    if (ctx.state !== 'running' && !document.hidden) resume();
   };
-  const seen = () => void (document.hidden ? ctx.suspend() : ctx.resume());
-  window.addEventListener('pointerdown', wake);
-  window.addEventListener('keydown', wake);
+  const seen = () => (document.hidden ? void ctx.suspend() : resume());
+  // For a finger it is lifting it that counts, and not putting it down.
+  const doings = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
+  doings.forEach((doing) => window.addEventListener(doing, wake));
   document.addEventListener('visibilitychange', seen);
   playing = {
     ctx,
@@ -333,8 +336,7 @@ export function startSound(): () => void {
     hooves,
     stop: () => {
       window.clearInterval(timer);
-      window.removeEventListener('pointerdown', wake);
-      window.removeEventListener('keydown', wake);
+      doings.forEach((doing) => window.removeEventListener(doing, wake));
       document.removeEventListener('visibilitychange', seen);
       void ctx.close();
       playing = null;
