@@ -1,5 +1,5 @@
 import { BUTTE, BUTTE_LIT, PALM, at, camel, circle, dunes, glow, guard, house, line, noise, path, sand, shadow, sky, wiseMan, type Colours, type Ctx, type View } from './draw';
-import { CAUGHT_FOR, FLIGHT, HEAPS, HOME_X, HUDDLE, NOTICE, REACH, THROW, WALLS, type Home } from './home';
+import { CAUGHT_FOR, FLIGHT, HEAPS, HIT, HOME_X, HUDDLE, NOTICE, OUT, REACH, THROW, WALLS, type Home } from './home';
 
 /** Draws the walk home (see home.ts), to the right: back into the east, where the morning is. */
 
@@ -12,16 +12,15 @@ function blend(from: string, to: string, t: number) {
 const NIGHT_SAND: Colours = ['#6A4E60', '#4C374E', '#2E2140', '#130E24'];
 const DAY_SAND: Colours = ['#D49A64', '#A86E50', '#5E3844', '#2A1A2C'];
 
-/** A broken wall, high enough to hide behind. Its left end is on the road at the origin. */
+/** A broken wall, low enough that they are seen over it. Only its ends still stand higher. Its left end is on the road at the origin. */
 function wall(ctx: Ctx, width: number, n: number, stone: string, lit: string, gap: string) {
-  const rows = 4;
-  const high = 11;
+  const rows = 3;
+  const high = 10;
   for (let row = 0; row < rows; row++) {
     for (let x = row % 2 ? -8 : 0, i = 0; x < width; x += 26, i++) {
       const from = Math.max(0, x);
       const to = Math.min(width, x + 26);
-      // A few stones are gone from the top.
-      if (to - from < 5 || (row === rows - 1 && noise(n * 11 + i) > 0.62)) continue;
+      if (to - from < 5 || (row === rows - 1 && from > 0 && to < width)) continue;
       ctx.fillStyle = noise(n * 7 + row * 5 + i) > 0.6 ? lit : stone;
       ctx.beginPath();
       ctx.roundRect(from, -(row + 1) * high + 3, to - from, high, 2.5);
@@ -34,11 +33,11 @@ function wall(ctx: Ctx, width: number, n: number, stone: string, lit: string, ga
 }
 
 /**
- * A wise man under his dark cloak: a mound with two eyes that look over the wall.
- * `up` is how far he has it over him, and `low` how far he is down behind the wall.
+ * A wise man under his dark cloak: a mound with two eyes that look about.
+ * `up` is how far he has it over him, and `low` how far he is huddled down, with his eyes shut.
  */
 function cloaked(ctx: Ctx, up: number, low: number, time: number, n: number) {
-  const high = (25 + 32 * (1 - low)) * (0.55 + 0.45 * up);
+  const high = (38 + 18 * (1 - low)) * (0.55 + 0.45 * up);
   ctx.beginPath();
   ctx.moveTo(-14, 1);
   ctx.bezierCurveTo(-13, 14 - high, -13, -high, 1, -high);
@@ -53,10 +52,12 @@ function cloaked(ctx: Ctx, up: number, low: number, time: number, n: number) {
   ctx.beginPath();
   ctx.ellipse(5, 12 - high, 7.5, 6.5, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (up <= 0.8) return;
   // They blink, each in his own time.
-  if (up > 0.8 && (time + n * 0.9) % 2.7 > 0.14) {
-    circle(ctx, 2.6, 12 - high, 1.8, '#FFF1C4');
-    circle(ctx, 8, 12 - high, 1.8, '#FFF1C4');
+  const shut = low > 0.5 || (time + n * 0.9) % 2.7 < 0.14;
+  for (const ex of [2.6, 8]) {
+    if (shut) line(ctx, `M ${ex - 1.9} ${12 - high} q 1.9 1.6 3.8 0`, '#FFF1C4', 1.2);
+    else circle(ctx, ex, 12 - high, 1.8, '#FFF1C4');
   }
 }
 
@@ -118,7 +119,7 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
 
   // How far each guard sees: the light of his lantern along the road.
   h.guards.forEach((g, i) => {
-    if (!seen(g.x, REACH + 40)) return;
+    if (!seen(g.x, REACH + 40) || g.out > 0) return;
     const alarm = h.by === i && (h.noticed > 0 || h.phase === 'caught');
     const colour = alarm ? '255 120 90' : '255 214 130';
     const from = x(g.x) + g.face * 20;
@@ -184,16 +185,18 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
     at(ctx, x(from), v.ground + 2, () => wall(ctx, to - from, i, near('#6B5270', '#A86A58'), near('#7E6280', '#C98660'), near('#33243F', '#5A3440')));
   });
 
-  // Where a stone would land.
+  // Where a stone would land, brighter where it would hit a guard.
   if (h.phase === 'walking' && h.stones > 0 && !h.flying) {
-    ctx.fillStyle = 'rgb(255 214 130 / 0.6)';
+    const onHim = h.guards.some((g) => g.out === 0 && Math.abs(g.x - h.dist - h.face * THROW) < HIT);
+    const colour = onHim ? '255 138 106' : '255 214 130';
+    ctx.fillStyle = `rgb(${colour} / 0.6)`;
     for (let t = 0.12; t < 0.97; t += 0.085) {
       ctx.beginPath();
       ctx.arc(x(h.dist + h.face * THROW * t), v.ground - 30 * (1 - t) - 4 * 95 * t * (1 - t), 2.3, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.strokeStyle = 'rgb(255 214 130 / 0.9)';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = `rgb(${colour} / 0.9)`;
+    ctx.lineWidth = onHim ? 2.6 : 1.6;
     ctx.beginPath();
     ctx.ellipse(x(h.dist + h.face * THROW), v.ground + 4, 13, 4, 0, 0, Math.PI * 2);
     ctx.stroke();
@@ -218,6 +221,23 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
     if (!seen(g.x)) return;
     const gx = x(g.x);
     shadow(ctx, gx, nearSide, 14);
+    if (g.out > 0) {
+      // He goes over backwards, and is up again at the end.
+      const down = Math.min(1, (OUT - g.out) / 0.25, g.out / 0.4);
+      at(ctx, gx, nearSide - 7 * down, () => {
+        ctx.scale(g.face * -1.08, 1.08);
+        ctx.rotate((Math.PI / 2) * down);
+        guard(ctx, 0, false);
+      });
+      const head = gx - g.face * 40 * down;
+      for (let k = 0; k < 3; k++) {
+        const turn = (still ? 0 : h.time * 4) + (k * Math.PI * 2) / 3;
+        at(ctx, head + Math.cos(turn) * 15, nearSide - 26 - 22 * (1 - down) + Math.sin(turn) * 4.5, () =>
+          path(ctx, 'M 0 -5 L 1.4 -1.4 L 5 0 L 1.4 1.4 L 0 5 L -1.4 1.4 L -5 0 L -1.4 -1.4 Z', '#FFE9A0'),
+        );
+      }
+      return;
+    }
     at(ctx, gx, nearSide, () => {
       ctx.scale(g.face * -1.08, 1.08);
       guard(ctx, g.still > 0 || h.phase === 'caught' ? 0 : g.x / 7, false);

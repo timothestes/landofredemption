@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STEP, STONES } from '../game';
-import { CAUGHT_FOR, GUARDS, HEAPS, HOME_X, POSTS, THROW, WALLS, behind, newHome, stepHome, throwAhead, type Home } from '../home';
+import { STEP } from '../game';
+import { CAUGHT_FOR, GUARDS, HEAPS, HOME_STONES, HOME_X, OUT, POSTS, THROW, WALLS, behind, newHome, stepHome, throwAhead, type Home } from '../home';
 
 const wait = (h: Home, seconds: number) => {
   for (let t = 0; t < seconds; t += STEP) stepHome(h, STEP);
@@ -63,7 +63,7 @@ describe('the walk home', () => {
     h.guards = [];
     h.way = 1;
     wait(h, 0.4);
-    expect(h.stones).toBe(STONES);
+    expect(h.stones).toBe(HOME_STONES);
   });
 
   it('hides men behind a wall from a guard who walks right past', () => {
@@ -127,7 +127,7 @@ describe('the walk home', () => {
     const again = newHome(h.wall);
     expect(again.dist).toBe(behind(2));
     expect(again.men.length).toBe(3);
-    expect(again.stones).toBe(STONES);
+    expect(again.stones).toBe(HOME_STONES);
   });
 
   it('can be gone on with from any wall', () => {
@@ -136,7 +136,7 @@ describe('the walk home', () => {
       const to = stops[i + 1];
       const plain = sneak(h, to);
       if (!plain) {
-        expect(h.stones).toBe(STONES);
+        expect(h.stones).toBe(HOME_STONES);
         throwAhead(h);
       }
       expect(plain ?? sneak(h, to), `from wall ${i}`).not.toBe(null);
@@ -148,15 +148,44 @@ describe('the walk home', () => {
     const go = (seconds: number) => {
       for (let t = 0; t < seconds; t += STEP) stepHome(h, STEP);
     };
-    h.guards = [{ x: h.dist + 400, face: 1, to: 'b', still: 99, heard: null }];
+    h.guards = [{ x: h.dist + 400, face: 1, to: 'b', still: 99, heard: null, out: 0 }];
     go(0.5);
     expect([h.cloak, h.low]).toEqual([1, 0]);
-    h.guards[0] = { x: h.dist + 100, face: -1, to: 'a', still: 99, heard: null };
+    h.guards[0] = { x: h.dist + 100, face: -1, to: 'a', still: 99, heard: null, out: 0 };
     go(0.3);
     expect([h.cloak, h.low, h.noticed]).toEqual([1, 1, 0]);
     h.guards[0].face = 1;
     h.way = 1;
     go(0.36);
     expect([h.cloak, h.low]).toEqual([0, 0]);
+  });
+
+  it('knocks a guard out when a stone hits him, until he comes to', () => {
+    const h = newHome(2);
+    const go = (seconds: number) => {
+      for (let t = 0; t < seconds; t += STEP) stepHome(h, STEP);
+    };
+    const g = { x: h.dist + THROW + 10, face: -1 as const, to: 'a' as const, still: 99, heard: null, out: 0 };
+    h.guards = [g];
+    throwAhead(h);
+    go(0.75);
+    expect(h.fell?.hit).toBe(true);
+    expect(g.out).toBeGreaterThan(OUT - 0.2);
+    // They can walk right by him.
+    h.dist = g.x - 60;
+    go(1);
+    expect(h.noticed).toBe(0);
+    h.dist = 0;
+    go(OUT);
+    expect(g.out).toBe(0);
+    h.dist = g.x - 60;
+    go(0.1);
+    expect(h.noticed).toBeGreaterThan(0);
+  });
+
+  it('never gives them a stone for every guard', () => {
+    const between = (from: number, to: number) => GUARDS.filter(({ a }) => a > from && a < to).length;
+    expect(between(HEAPS[0], HEAPS[1])).toBeGreaterThan(HOME_STONES);
+    expect(between(HEAPS[1], HOME_X)).toBeGreaterThan(HOME_STONES);
   });
 });

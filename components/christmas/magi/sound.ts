@@ -6,7 +6,7 @@
 import type { Game } from './game';
 import type { Home } from './home';
 
-export type Sound = 'jump' | 'boost' | 'duck' | 'throw' | 'knock' | 'spear' | 'hit' | 'friend' | 'catch' | 'card' | 'gift' | 'notice' | 'win';
+export type Sound = 'jump' | 'boost' | 'duck' | 'throw' | 'knock' | 'bonk' | 'spear' | 'hit' | 'friend' | 'catch' | 'card' | 'gift' | 'notice' | 'win';
 /** The road, with a drum under it once Herod is there, and the way home by night. */
 export type Mood = 'road' | 'herod' | 'night';
 
@@ -119,6 +119,9 @@ export function sound(ctx: BaseAudioContext, out: AudioNode, name: Sound, at: nu
   } else if (name === 'hit') {
     slide(ctx, out, 'triangle', 300, 85, at, 0.4, 0.5);
     whoosh(ctx, out, 600, 180, at, 0.25, 0.5);
+  } else if (name === 'bonk') {
+    slide(ctx, out, 'triangle', 900, 170, at, 0.14, 0.6);
+    run(ctx, out, [19, 24, 19, 24], at + 0.12, 0.09, 0.14, 0.4);
   } else if (name === 'notice') run(ctx, out, [B, 14], at, 0.07, 0.22, 0.25);
   else if (name === 'friend') run(ctx, out, [G, B, D5, 15], at, 0.08, 0.26);
   else if (name === 'catch') run(ctx, out, [12, 19], at, 0.07, 0.24, 0.6);
@@ -274,7 +277,7 @@ export function homeSounds(h: Home, was: HomeMark | null): { mark: HomeMark; sou
   const sounds: Sound[] = [];
   if (!was || h.time < was.time) return { mark, sounds };
   if (h.flying && h.flying.at >= was.time) sounds.push('throw');
-  if (h.fell && h.fell.at > was.time) sounds.push('knock');
+  if (h.fell && h.fell.at > was.time) sounds.push(h.fell.hit ? 'bonk' : 'knock');
   if (h.stones > was.stones) sounds.push('catch');
   if (h.freed !== null && h.freed > was.time) sounds.push('friend');
   if (mark.noticed && !was.noticed) sounds.push('notice');
