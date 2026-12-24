@@ -15,6 +15,9 @@ export function useGameCanvas(canvas: RefObject<HTMLCanvasElement | null>, step:
     let last = performance.now();
     let owed = 0;
     let next = 0;
+    // Or an iPhone takes a double tap or a long hold as the start of a selection. The pointer events still come.
+    const mine = (e: TouchEvent) => e.preventDefault();
+    el.addEventListener("touchstart", mine, { passive: false });
     const tick = (now: number) => {
       // The canvas has been taken away while its component stays, as when the walk home takes over.
       if (!el.isConnected) return;
@@ -38,6 +41,9 @@ export function useGameCanvas(canvas: RefObject<HTMLCanvasElement | null>, step:
       next = requestAnimationFrame(tick);
     };
     next = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(next);
+    return () => {
+      cancelAnimationFrame(next);
+      el.removeEventListener("touchstart", mine);
+    };
   }, [canvas]);
 }

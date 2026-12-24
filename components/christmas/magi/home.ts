@@ -10,6 +10,7 @@ import { GIFTS, type Gift } from './game';
 
 /** The room between one man and the next. They keep closer together than on the way there. */
 export const HUDDLE = 24;
+/** Whatever they can hide behind: some are walls, and others are drawn as sheep, a well, a cart or baskets (see draw-home.ts). */
 export const WALLS: { from: number; to: number }[] = [
   { from: 330, to: 460 },
   { from: 660, to: 790 },

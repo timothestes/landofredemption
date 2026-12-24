@@ -153,10 +153,18 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
     // The page behind must not scroll.
     const hold = (e: Event) => e.preventDefault();
     el.addEventListener("wheel", hold, { passive: false });
+    // Taps and holds are for the scene and the game. A phone would otherwise select what it can find, down to the page behind.
+    el.addEventListener("contextmenu", hold);
+    const { style } = document.documentElement;
+    const plain = ["user-select", "-webkit-user-select", "-webkit-touch-callout", "-webkit-tap-highlight-color"].map((key) => [key, style.getPropertyValue(key)] as const);
+    for (const [key] of plain) style.setProperty(key, key.endsWith("color") ? "transparent" : "none");
+    window.getSelection()?.removeAllRanges();
     return () => {
       cancelAnimationFrame(frame);
       flight.current?.stop();
       el.removeEventListener("wheel", hold);
+      el.removeEventListener("contextmenu", hold);
+      for (const [key, was] of plain) style.setProperty(key, was);
     };
     // Once, as it opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
