@@ -1827,7 +1827,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
   const [opponentHandMenu, setOpponentHandMenu] = useState<{ x: number; y: number } | null>(null);
   const [reserveMenu, setReserveMenu] = useState<{ x: number; y: number } | null>(null);
   const [opponentReserveMenu, setOpponentReserveMenu] = useState<{ x: number; y: number } | null>(null);
-  const revealAutoHideRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [revealBarShrinking, setRevealBarShrinking] = useState(false);
 
   // Per-card props derived from the active targeting request. Spread onto every
@@ -3754,13 +3753,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
       setRevealBarShrinking(false);
     }
   }, [oppHandRevealed]);
-
-  // Cleanup auto-hide timer on unmount
-  useEffect(() => {
-    return () => {
-      if (revealAutoHideRef.current) clearTimeout(revealAutoHideRef.current);
-    };
-  }, []);
 
   // ---- Peek card IDs for DeckPeekModal ----
   // Snapshot taken at reveal time (stored in peekState.cardIds). Reading from
@@ -11238,17 +11230,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
           isHandRevealed={gameState.myPlayer?.handRevealed ?? false}
           onRevealHand={(revealed) => {
             setHandMenu(null);
-            gameState.revealHand(revealed);
-            if (revealAutoHideRef.current) {
-              clearTimeout(revealAutoHideRef.current);
-              revealAutoHideRef.current = null;
-            }
-            if (revealed) {
-              revealAutoHideRef.current = setTimeout(() => {
-                gameState.revealHand(false);
-                revealAutoHideRef.current = null;
-              }, 30_000);
-            }
+            gameState.revealHand(revealed); // the server hides it again after 30s
           }}
         />
       )}
@@ -11604,13 +11586,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
             onAllow={() => {
               approveZoneSearch(BigInt(incomingSearchRequest.id));
               if (incomingSearchRequest.zone === 'hand-reveal') {
-                gameState.revealHand(true);
-                // Auto-hide hand after 30 seconds
-                if (revealAutoHideRef.current) clearTimeout(revealAutoHideRef.current);
-                revealAutoHideRef.current = setTimeout(() => {
-                  gameState.revealHand(false);
-                  revealAutoHideRef.current = null;
-                }, 30_000);
+                gameState.revealHand(true); // the server hides it again after 30s
               }
               if (incomingSearchRequest.action === 'keep_one_shuffle_draw') {
                 // Philip's Daughters — we approve, then pick our OWN keeper and
