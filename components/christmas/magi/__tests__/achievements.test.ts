@@ -6,7 +6,7 @@ import { HOME_X, newHome, stepHome, throwAhead } from "../home";
 const arrived = () => Object.assign(newGame(), { dist: 14900, phase: "arrived" as const });
 
 describe("on the road", () => {
-  it("gives No one left behind only for a whole walk with all three, none of them lost on the way", () => {
+  it("gives No man left behind only for a whole walk with all three, none of them lost on the way", () => {
     expect(earnedOnRoad(newGame(), true)).toEqual([]);
     expect(earnedOnRoad(arrived(), true)).toEqual(["magi-unharmed"]);
     // Tried again from a later leg.
