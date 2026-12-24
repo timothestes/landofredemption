@@ -6,8 +6,11 @@ import { CARD_IMAGE_ASPECT_RATIO, getCardImageUrl } from "@/app/shared/utils/car
 import { FOIL_MARK } from "@/lib/cards/foil";
 import { cn } from "@/lib/utils";
 import { CARDS } from "./cards";
-import { draw, fit } from "./draw";
-import { LEGS, STEP, canPlay, legAt, newGame, playCard, press, release, step, type CardKey, type Game, type Gift } from "./game";
+import { draw } from "./draw";
+import { LEGS, canPlay, legAt, newGame, playCard, press, release, step, type CardKey, type Game, type Gift } from "./game";
+import MagiHome from "./magi-home";
+import { MAIN, Panel, QUIET } from "./panel";
+import { useGameCanvas } from "./use-game-canvas";
 
 /** The 2026 nativity Son of God promo. */
 const PRIZE = getCardImageUrl(`Son-of-God-Nativity-1st-Place${FOIL_MARK}`);
@@ -16,11 +19,6 @@ const TEACH_BOOST = 1500;
 /** Seconds a played card is held up to be seen. */
 const SHOW_PLAYED = 1.8;
 const JUMP_KEYS = [" ", "ArrowUp", "w", "W"];
-
-const PANEL_BUTTON =
-  "min-h-11 rounded-md px-5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E8D9AE]";
-const MAIN = cn(PANEL_BUTTON, "bg-[#FFF1C4] text-[#0A1230] hover:bg-white");
-const QUIET = cn(PANEL_BUTTON, "border border-[#E8D9AE]/50 bg-[#0A1230]/70 text-[#FFF1C4] hover:bg-[#1A2657]");
 
 /**
  * The three magi follow the star to Bethlehem: one press jumps, another in the
@@ -42,29 +40,20 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   const [played, setPlayed] = useState<Game["played"]>(null);
   const [everPlayed, setEverPlayed] = useState(false);
   const [toGive, setToGive] = useState<Gift | null>(null);
+  const [goingHome, setGoingHome] = useState(false);
   const [allGiven, setAllGiven] = useState(false);
   const [uncovered, setUncovered] = useState(false);
 
+  const pictures = useRef({} as Record<CardKey, HTMLImageElement>);
   useEffect(() => {
     new Image().src = PRIZE;
-    const pictures = {} as Record<CardKey, HTMLImageElement>;
-    for (const key of Object.keys(CARDS) as CardKey[]) {
-      pictures[key] = new Image();
-      pictures[key].src = CARDS[key].src;
-    }
-    const el = canvas.current;
-    const ctx = el?.getContext("2d");
-    if (!el || !ctx) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let last = performance.now();
-    let owed = 0;
-    let frame = 0;
-    const tick = (now: number) => {
+  }, []);
+
+  useGameCanvas(
+    canvas,
+    (dt) => step(game.current, dt),
+    (ctx, view, still) => {
       const g = game.current;
-      // A tab that was away does not come back to a pile of missed time.
-      owed += Math.min((now - last) / 1000, 0.1);
-      last = now;
-      for (; owed >= STEP; owed -= STEP) step(g, STEP);
       setPhase(g.phase);
       setLeg(legAt(g.dist));
       setMen(g.men.length);
@@ -79,21 +68,14 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
       if (g.played) setEverPlayed(true);
       setToGive(g.phase === "arrived" ? (g.men[g.given.length]?.gift ?? null) : null);
       setAllGiven(g.phase === "arrived" && g.given.length === g.men.length && g.time - g.gaveAt > 1.1);
-
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      const { clientWidth, clientHeight } = el;
-      if (el.width !== Math.round(clientWidth * ratio) || el.height !== Math.round(clientHeight * ratio)) {
-        el.width = Math.round(clientWidth * ratio);
-        el.height = Math.round(clientHeight * ratio);
+      for (const key of Object.keys(CARDS) as CardKey[]) {
+        if (pictures.current[key]) continue;
+        pictures.current[key] = new Image();
+        pictures.current[key].src = CARDS[key].src;
       }
-      const view = fit(clientWidth, clientHeight);
-      ctx.setTransform(ratio * view.scale, 0, 0, ratio * view.scale, 0, 0);
-      draw(ctx, g, view, still, pictures);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, []);
+      draw(ctx, g, view, still, pictures.current);
+    },
+  );
 
   const jump = () => {
     if (game.current.phase === "lost") return;
@@ -129,6 +111,8 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
     setPhase("walking");
     setUncovered(false);
   };
+
+  if (goingHome) return <MagiHome onExit={onExit} />;
 
   return (
     <div className="absolute inset-0 select-none bg-[#040817] duration-500 animate-in fade-in" onClick={(e) => e.stopPropagation()}>
@@ -257,11 +241,14 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
                 </blockquote>
                 <p className="mt-2 text-sm text-[#E8D9AE]">Matthew 2:11</p>
                 <div className="mt-4 flex flex-wrap justify-center gap-3">
-                  <button type="button" className={MAIN} onClick={onExit}>
-                    Done
+                  <button type="button" className={MAIN} onClick={() => setGoingHome(true)}>
+                    Take them home
                   </button>
                   <button type="button" className={QUIET} onClick={() => start(0)}>
                     Play again
+                  </button>
+                  <button type="button" className={QUIET} onClick={onExit}>
+                    Done
                   </button>
                 </div>
               </div>
@@ -294,21 +281,6 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
           @keyframes magi-waiting { 0%, 70%, 100% { transform: rotate(0) } 76%, 88% { transform: rotate(-1.6deg) } 82%, 94% { transform: rotate(1.6deg) } }
         }
       `}</style>
-    </div>
-  );
-}
-
-/** Words over the game once the walk is over. */
-function Panel({ dark = false, children }: { dark?: boolean; children: React.ReactNode }) {
-  return (
-    <div
-      className={cn(
-        "absolute inset-0 flex flex-col items-center justify-center px-6 text-center transition-colors duration-700 animate-in fade-in",
-        dark ? "bg-[#040817]/85" : "bg-[#040817]/65",
-      )}
-      style={{ textShadow: "0 1px 12px #040817" }}
-    >
-      {children}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, floorUnder,
 
 /** Draws the three magi game (see game.ts) on a canvas, in game units with the ground at `ground`. */
 
-type Ctx = CanvasRenderingContext2D;
+export type Ctx = CanvasRenderingContext2D;
 export interface View {
   w: number;
   h: number;
@@ -21,12 +21,12 @@ export function fit(width: number, height: number): View & { scale: number } {
 
 const TAU = Math.PI * 2;
 /** The same number from 0 to 1 every time for one `n`. */
-const noise = (n: number) => {
+export const noise = (n: number) => {
   const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
   return v - Math.floor(v);
 };
 
-function path(ctx: Ctx, d: string, fill: string) {
+export function path(ctx: Ctx, d: string, fill: string) {
   ctx.fillStyle = fill;
   ctx.fill(shape(d));
 }
@@ -36,20 +36,20 @@ function shape(d: string) {
   if (!p) shapes.set(d, (p = new Path2D(d)));
   return p;
 }
-function line(ctx: Ctx, d: string, stroke: string, width: number) {
+export function line(ctx: Ctx, d: string, stroke: string, width: number) {
   ctx.strokeStyle = stroke;
   ctx.lineWidth = width;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.stroke(shape(d));
 }
-function circle(ctx: Ctx, x: number, y: number, r: number, fill: string) {
+export function circle(ctx: Ctx, x: number, y: number, r: number, fill: string) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
   ctx.fill();
 }
-function glow(ctx: Ctx, x: number, y: number, r: number, rgb: string, alpha: number) {
+export function glow(ctx: Ctx, x: number, y: number, r: number, rgb: string, alpha: number) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, `rgb(${rgb} / ${alpha})`);
   g.addColorStop(0.2, `rgb(${rgb} / ${alpha * 0.5})`);
@@ -60,7 +60,7 @@ function glow(ctx: Ctx, x: number, y: number, r: number, rgb: string, alpha: num
   ctx.fillRect(x - r, y - r, r * 2, r * 2);
 }
 /** Draws with the origin moved to `x`,`y`. */
-function at(ctx: Ctx, x: number, y: number, draw: () => void, turn = 0) {
+export function at(ctx: Ctx, x: number, y: number, draw: () => void, turn = 0) {
   ctx.save();
   ctx.translate(x, y);
   if (turn) ctx.rotate(turn);
@@ -72,7 +72,7 @@ function at(ctx: Ctx, x: number, y: number, draw: () => void, turn = 0) {
 
 const STAR = 'M 0 -40 C 1.6 -11 5 -5 29 0 C 5 5 1.6 12 0 50 C -1.6 12 -5 5 -29 0 C -5 -5 -1.6 -11 0 -40 Z M 14 -14 Q 5 0 14 14 Q 0 5 -14 14 Q -5 0 -14 -14 Q 0 -5 14 -14 Z';
 
-function sky(ctx: Ctx, v: View, time: number, still: boolean) {
+export function sky(ctx: Ctx, v: View, time: number, still: boolean) {
   const g = ctx.createLinearGradient(0, 0, 0, v.ground);
   g.addColorStop(0, '#040817');
   g.addColorStop(0.5, '#0A1230');
@@ -94,7 +94,7 @@ function sky(ctx: Ctx, v: View, time: number, still: boolean) {
 
 /* ---- The land ---- */
 
-function hills(ctx: Ctx, v: View, shift: number, base: number, size: number, fill: string) {
+export function hills(ctx: Ctx, v: View, shift: number, base: number, size: number, fill: string) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.moveTo(0, v.h);
@@ -106,7 +106,7 @@ function hills(ctx: Ctx, v: View, shift: number, base: number, size: number, fil
   ctx.fill();
 }
 
-function house(ctx: Ctx, x: number, y: number, w: number, h: number, fill: string, lit: boolean) {
+export function house(ctx: Ctx, x: number, y: number, w: number, h: number, fill: string, lit: boolean) {
   ctx.fillStyle = fill;
   ctx.fillRect(x, y - h, w, h + 30);
   ctx.fillRect(x - 2, y - h - 4, w + 4, 6);
@@ -117,7 +117,7 @@ function house(ctx: Ctx, x: number, y: number, w: number, h: number, fill: strin
   ctx.fill();
 }
 
-const PALM = 'M -2 0 C 0 -22 2 -40 8 -58 L 11 -57 C 6 -38 5 -20 4 0 Z M 9 -58 C 20 -68 32 -64 38 -52 C 28 -58 20 -58 9 -56 Z M 9 -58 C 18 -76 30 -78 40 -72 C 28 -70 20 -66 9 -56 Z M 9 -58 C -2 -70 -16 -68 -22 -56 C -12 -60 -2 -60 9 -56 Z M 9 -58 C 4 -76 -8 -80 -18 -76 C -6 -72 2 -68 9 -56 Z M 9 -58 C 10 -66 16 -50 12 -42 Z';
+export const PALM = 'M -2 0 C 0 -22 2 -40 8 -58 L 11 -57 C 6 -38 5 -20 4 0 Z M 9 -58 C 20 -68 32 -64 38 -52 C 28 -58 20 -58 9 -56 Z M 9 -58 C 18 -76 30 -78 40 -72 C 28 -70 20 -66 9 -56 Z M 9 -58 C -2 -70 -16 -68 -22 -56 C -12 -60 -2 -60 9 -56 Z M 9 -58 C 4 -76 -8 -80 -18 -76 C -6 -72 2 -68 9 -56 Z M 9 -58 C 10 -66 16 -50 12 -42 Z';
 
 /** How much slower than the road the middle distance goes by. */
 const FAR = 0.3;
@@ -174,7 +174,7 @@ function middle(ctx: Ctx, v: View, dist: number) {
   }
 }
 
-function road(ctx: Ctx, v: View, dist: number) {
+export function road(ctx: Ctx, v: View, dist: number) {
   const { ground } = v;
   const g = ctx.createLinearGradient(0, ground, 0, ground + 90);
   g.addColorStop(0, '#2A2F55');
@@ -309,7 +309,7 @@ export function wiseMan(ctx: Ctx, kind: Gift, stride: number, inAir: boolean, ha
 }
 
 /** One of Herod's guards, facing left with his spear down. */
-function guard(ctx: Ctx, stride: number) {
+export function guard(ctx: Ctx, stride: number) {
   const swing = Math.sin(stride) * 4;
   ctx.strokeStyle = SKIN;
   ctx.lineWidth = 4;
