@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import { CHRISTMAS } from "@/lib/christmas";
 import { cn } from "@/lib/utils";
 import StarGlyph from "./star-glyph";
 
 const loadScene = () => import("./star-scene");
-const StarScene = dynamic(loadScene, { ssr: false });
 
 /**
  * The Christmas star in the gap of the wordmark, over "TION" (see
@@ -18,7 +16,9 @@ const StarScene = dynamic(loadScene, { ssr: false });
 export default function LogoStar({ className }: { className?: string }) {
   const button = useRef<HTMLButtonElement | null>(null);
   const glint = useRef<HTMLSpanElement | null>(null);
-  const [open, setOpen] = useState(false);
+  /** The scene, while it is open. */
+  const [Scene, setScene] = useState<Awaited<ReturnType<typeof loadScene>>["default"] | null>(null);
+  const open = Scene !== null;
 
   // Still while the star is away: it comes back to a place that does not move.
   useEffect(() => {
@@ -44,7 +44,7 @@ export default function LogoStar({ className }: { className?: string }) {
         ref={button}
         type="button"
         aria-label="The star of Bethlehem"
-        onClick={() => setOpen(true)}
+        onClick={() => void loadScene().then((scene) => setScene(() => scene.default))}
         onPointerEnter={loadScene}
         onFocus={loadScene}
         className={cn(
@@ -57,7 +57,7 @@ export default function LogoStar({ className }: { className?: string }) {
           <StarGlyph className="h-full w-auto overflow-visible stroke-[#B5790A] dark:stroke-none" />
         </span>
       </button>
-      {open && <StarScene logoStar={() => button.current!.querySelector("svg")!} onClosed={() => setOpen(false)} />}
+      {Scene && <Scene logoStar={() => button.current!.querySelector("svg")!} onClosed={() => setScene(null)} />}
     </>
   );
 }

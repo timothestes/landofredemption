@@ -57,6 +57,7 @@ export function createStarFlight(canvas: HTMLCanvasElement, logo: SVGElement, sk
   let frame = 0;
   /** Where it was last drawn: 0 in the sky, 1 in the logo. */
   let at = 1;
+  let rate = 1;
 
   const clear = () => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -100,13 +101,16 @@ export function createStarFlight(canvas: HTMLCanvasElement, logo: SVGElement, sk
     paths.forEach((path) => ctx.fill(path));
   };
 
-  /** Calls `step` with the ms since the start, each frame, until it returns false. */
+  /** Calls `step` with the ms since the start, more of them if hurried, each frame, until it returns false. */
   const run = (step: (ms: number) => boolean) => {
     cancelAnimationFrame(frame);
-    let start: number | undefined;
+    rate = 1;
+    let ms = 0;
+    let last: number | undefined;
     const tick = (now: number) => {
-      start ??= now;
-      if (step(now - start)) frame = requestAnimationFrame(tick);
+      ms += (now - (last ?? now)) * rate;
+      last = now;
+      if (step(ms)) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
   };
@@ -144,6 +148,10 @@ export function createStarFlight(canvas: HTMLCanvasElement, logo: SVGElement, sk
         landed();
         return false;
       });
+    },
+    /** The rest of the way, this many times as fast. */
+    hurry(times: number) {
+      rate = times;
     },
     stop() {
       cancelAnimationFrame(frame);
