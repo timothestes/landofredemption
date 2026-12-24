@@ -1,5 +1,5 @@
-import { BUTTE, BUTTE_LIT, PALM, at, camel, circle, dunes, glow, guard, house, line, noise, path, sand, shadow, sky, wiseMan, type Colours, type Ctx, type View } from './draw';
-import { CAUGHT_FOR, FLIGHT, HEAPS, HIT, HOME_X, HUDDLE, NOTICE, OUT, REACH, THROW, WALLS, type Home } from './home';
+import { BUTTE, BUTTE_LIT, PALM, at, camel, circle, dunes, glow, guard, hat, house, line, noise, path, sand, shadow, sky, wiseMan, type Colours, type Ctx, type View } from './draw';
+import { CAMEL_FOR, CAMEL_X, CAUGHT_FOR, FLIGHT, HAT_ON, HEAPS, HIT, HOME_X, HUDDLE, NOTICE, OUT, REACH, SPITS, SPLAT, THROW, WALLS, camelCross, hitsCamel, type Home } from './home';
 
 /** Draws the walk home (see home.ts), to the right: back into the east, where the morning is. */
 
@@ -120,8 +120,15 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
       shadow(ctx, x(HOME_X) + dx, v.ground, 56);
       at(ctx, x(HOME_X) + dx, v.ground, () => tent(ctx, cloth));
     }
-    shadow(ctx, x(HOME_X) + 64, v.ground, 28);
-    at(ctx, x(HOME_X) + 64, v.ground, () => camel(ctx));
+    shadow(ctx, x(CAMEL_X), v.ground, 28);
+    // It starts, looks round at them, and turns back when it has had its say.
+    const since = h.camel === null ? Infinity : h.time - h.camel;
+    const turned = smooth(Math.max(0, Math.min(1, (since - 0.35) / 0.3, (CAMEL_FOR + 0.5 - since) / 0.3)));
+    const start = since < 0.3 ? Math.sin((since / 0.3) * Math.PI) * 7 : 0;
+    at(ctx, x(CAMEL_X), v.ground - start, () => {
+      ctx.scale(Math.cos(turned * Math.PI) || 0.01, 1);
+      camel(ctx, undefined, since < CAMEL_FOR + 0.5);
+    });
   }
 
   const nearSide = v.ground + 12;
@@ -173,6 +180,7 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
     }
   }
 
+  const hatOff = h.camel !== null && h.time - h.camel > SPLAT && h.time - h.camel < HAT_ON;
   [...h.men.entries()].reverse().forEach(([i, gift]) => {
     const mx = v.lead - i * HUDDLE;
     shadow(ctx, mx, v.ground, 13);
@@ -183,13 +191,37 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
       if (hood < OVER) {
         ctx.save();
         ctx.scale(1, 1 - smooth(hood / OVER) * (1 - hoodTall(crouch) / manTall(crouch)));
-        wiseMan(ctx, gift, h.dist / 7 + i * 1.3, 0, 'empty', crouch);
+        wiseMan(ctx, gift, h.dist / 7 + i * 1.3, 0, 'empty', crouch, i === 0 && hatOff);
         ctx.restore();
       }
       // They blink, each in his own time.
       if (hood > 0) hooded(ctx, hood, crouch, low || (h.time + i * 0.9) % 2.7 < 0.14);
     });
   });
+  if (h.camel !== null) {
+    const since = h.time - h.camel;
+    const [mouth, face] = [{ x: x(CAMEL_X) - 47, y: v.ground - 54 }, { x: v.lead + h.face * 6, y: v.ground - 41 }];
+    if (since > SPITS && since < SPLAT) {
+      const t = (since - SPITS) / (SPLAT - SPITS);
+      for (const [behind, size] of [[0, 4], [0.09, 2.8], [0.17, 1.8]]) {
+        const u = Math.max(0, t - behind);
+        circle(ctx, mouth.x + (face.x - mouth.x) * u, mouth.y + (face.y - mouth.y) * u - 4 * 12 * u * (1 - u), size, '#DDF0C0');
+      }
+    }
+    if (hatOff) {
+      // The hat goes up, turns over once, and comes down where it was.
+      const t = (since - SPLAT) / (HAT_ON - SPLAT);
+      at(ctx, v.lead, v.ground - 4 * 58 * t * (1 - t), () => {
+        ctx.scale(h.face, 1);
+        ctx.translate(3 - 14 * Math.sin(t * Math.PI), -42);
+        ctx.rotate(-t * Math.PI * 2);
+        ctx.translate(-3, 42);
+        hat(ctx, h.men[0]);
+      });
+      const splash = (since - SPLAT) / 0.45;
+      if (splash < 1) for (const [dx, dy] of [[-12, -16], [-4, -22], [6, -20], [13, -10]]) circle(ctx, face.x + dx * splash, face.y + dy * splash + 26 * splash * splash, 2.4 * (1 - splash), '#DDF0C0');
+    }
+  }
   const freed = h.freed === null ? 1 : (h.time - h.freed) / 0.9;
   if (freed < 1) glow(ctx, v.lead - HUDDLE, v.ground - 24, 60 + 80 * freed, '255 240 200', 0.9 * (1 - freed));
 
@@ -200,9 +232,9 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
     at(ctx, x(from), v.ground + 2, () => wall(ctx, to - from, i, near('#6B5270', '#A86A58'), near('#7E6280', '#C98660'), near('#33243F', '#5A3440')));
   });
 
-  // Where a stone would land, brighter where it would hit a guard.
-  if (h.phase === 'walking' && h.stones > 0 && !h.flying) {
-    const onHim = h.guards.some((g) => g.out === 0 && Math.abs(g.x - h.dist - h.face * THROW) < HIT);
+  // Where a stone would land, brighter where it would hit a guard, or the camel.
+  if (h.phase === 'walking' && h.stones > 0 && !h.flying && !camelCross(h)) {
+    const onHim = hitsCamel(h.dist + h.face * THROW) || h.guards.some((g) => g.out === 0 && Math.abs(g.x - h.dist - h.face * THROW) < HIT);
     const colour = onHim ? '255 138 106' : '255 214 130';
     ctx.fillStyle = `rgb(${colour} / 0.6)`;
     for (let t = 0.12; t < 0.97; t += 0.085) {
