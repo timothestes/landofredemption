@@ -295,7 +295,7 @@ describe('the three magi game', () => {
     it('ask for one new thing at a time, each with nothing else near', () => {
       const g = play(newGame(), 0.26, { until: LESSONS[2].x - 100 });
       expect(g.stones).toBe(STONES);
-      expect(LESSONS.map((l) => l.skill)).toEqual(['jump', 'duck', 'throw']);
+      expect(LESSONS.map((l) => l.skill)).toEqual(['jump', 'duck', 'throw', 'boost', 'boostTwice']);
       const early = play(newGame(), 0.26, { until: LESSONS[1].x - 500 });
       expect(early.hazards.filter((h) => h.x < LESSONS[1].x).every((h) => !isOverhead(h.kind))).toBe(true);
     });
@@ -313,9 +313,29 @@ describe('the three magi game', () => {
       expect(lesson(g)).toBe(null);
       expect(pace(g)).toBeGreaterThan(200);
       expect(lesson(gameAt(LESSONS[1].x - 150))).toBe('duck');
-      const again = newGame(0, { jump: true, duck: true, throw: true });
+      const again = newGame(0, { ...newGame(1).learned });
       again.dist = LESSONS[1].x - 150;
       expect(lesson(again)).toBe(null);
+    });
+
+    it('hang one card a single boost up and one two boosts up, and leave them out for those with too few men', () => {
+      for (const [i, boosts] of [[3, 1], [4, 2]]) {
+        for (const used of [boosts - 1, boosts]) {
+          const g = gameAt(LESSONS[i].x - LESSONS[i].from + 20);
+          const hung = g.cards.length;
+          expect(lesson(g)).toBe(LESSONS[i].skill);
+          press(g);
+          for (let n = 0, t = 0; t < 6 && g.dist < LESSONS[i].x + 40; t += STEP) {
+            if (n < used && g.vy <= 0 && g.y > 60) {
+              press(g);
+              n += 1;
+            }
+            step(g, STEP);
+          }
+          expect(g.cards.length).toBe(used === boosts ? hung - 1 : hung);
+        }
+        expect(lesson(gameAt(LESSONS[i].x - 100, boosts))).toBe(null);
+      }
     });
   });
 });

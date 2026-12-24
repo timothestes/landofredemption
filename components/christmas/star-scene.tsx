@@ -305,7 +305,7 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
             className="pointer-events-auto mt-4 min-h-11 [@media(max-height:500px)]:fixed [@media(max-height:500px)]:bottom-5 [@media(max-height:500px)]:right-5 rounded-md border border-[#E8D9AE]/50 bg-[#0A1230]/70 px-5 text-sm font-medium text-[#FFF1C4] hover:bg-[#1A2657] focus-visible:outline-2 focus-visible:outline-[#E8D9AE]"
             style={layer(3300)}
           >
-            Follow the star with the wise men
+            Help the wise men follow the star
           </button>
         </figure>
 

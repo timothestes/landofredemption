@@ -321,7 +321,7 @@ export function gift(ctx: Ctx, kind: Gift) {
 /**
  * A wise man walking right, his feet at the origin. `stride` turns his legs, 0
  * stands him still. `crouch`, from 0 to 1, bends his knees and brings his head
- * down over his gift, with a hand on his hat.
+ * down over his gift.
  */
 export function wiseMan(ctx: Ctx, kind: Gift, stride: number, inAir: boolean, hands: 'full' | 'empty' = 'full', crouch = 0) {
   const { robe, cloak } = ROBES[kind];
@@ -368,14 +368,10 @@ export function wiseMan(ctx: Ctx, kind: Gift, stride: number, inAir: boolean, ha
     path(ctx, 'M -4 -40 C 1 -45 6 -46 10.6 -43 C 6 -43 1 -42 -4 -40 Z M -5 -38 C -11 -34 -11 -28 -9 -24 C -7 -28 -5 -32 -3 -36 Z', '#C7B3E6');
   }
   ctx.restore();
-  if (crouch > 0.6) {
-    line(ctx, 'M 1 -16 C -4 -22 -1 -31 9 -30.5', cloak, 4.4);
-    circle(ctx, 11, -30.5, 2.2, SKIN);
-  }
-  ctx.translate(crouch * 6, crouch * 11);
+  ctx.translate(crouch * 7.5, crouch * 12);
   line(ctx, 'M 1 -26 C 4 -21 8 -20 12 -21', cloak, 5);
-  circle(ctx, 13, -21, 2.2, SKIN);
   if (hands === 'full') at(ctx, 16, -26, () => gift(ctx, kind));
+  circle(ctx, 12.5, -21, 2.3, SKIN);
   ctx.restore();
 }
 

@@ -64,12 +64,12 @@ export default function MagiHome({ onExit }: { onExit: () => void }) {
         >
           {seen ? (
             <p role="status" className="font-cinzel text-2xl sm:text-3xl">
-              Seen!
+              You were seen!
             </p>
           ) : (
             <>
-              <p className="magi-title font-cinzel text-2xl sm:text-3xl">Warned in a dream</p>
-              {!hidden && <p className="mt-3 text-base text-[#E8D9AE]">Hold to hide from the lanterns. Let go to walk.</p>}
+              <p className="magi-title font-cinzel text-2xl sm:text-3xl">Sneak back home</p>
+              {!hidden && <p className="mt-3 text-base text-[#E8D9AE]">Hold to hide from the lanterns. Let go to keep walking.</p>}
             </>
           )}
         </div>
@@ -92,7 +92,7 @@ export default function MagiHome({ onExit }: { onExit: () => void }) {
                 home.current = newHome();
               }}
             >
-              Walk it again
+              Play again
             </button>
           </div>
         </Panel>
@@ -100,7 +100,7 @@ export default function MagiHome({ onExit }: { onExit: () => void }) {
 
       <button
         type="button"
-        aria-label="Leave the game"
+        aria-label="Quit"
         onClick={onExit}
         className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-md text-[#E8D9AE] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#E8D9AE]"
       >

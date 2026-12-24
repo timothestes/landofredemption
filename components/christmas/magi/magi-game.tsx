@@ -7,17 +7,17 @@ import { FOIL_MARK } from "@/lib/cards/foil";
 import { cn } from "@/lib/utils";
 import { CARDS } from "./cards";
 import { draw } from "./draw";
-import { LEGS, LESSONS, canPlay, duck, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from "./game";
+import { LEGS, LESSONS, canPlay, duck, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
 import MagiHome from "./magi-home";
 import { MAIN, Panel, QUIET } from "./panel";
 import { useGameCanvas } from "./use-game-canvas";
 
 /** The 2026 nativity Son of God promo. */
 const PRIZE = getCardImageUrl(`Son-of-God-Nativity-1st-Place${FOIL_MARK}`);
-/** How far along they are told of each new thing: ducking, throwing, and the boost among the tents. */
-const TEACH_DUCK = LESSONS[1].x - 330;
-const TEACH_THROW = LESSONS[2].x - 420;
-const TEACH_BOOST = 5000;
+/** How far ahead of each new thing they are told of it. */
+const TELL = 400;
+/** Seconds they are told that they have fewer pushes up, once a man has fallen behind. */
+const TELL_FEWER = 3.5;
 /** Seconds a played card is held up to be seen. */
 const SHOW_PLAYED = 1.8;
 const JUMP_KEYS = [" ", "ArrowUp", "w", "W"];
@@ -40,14 +40,13 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   const [phase, setPhase] = useState<Game["phase"]>("walking");
   const [leg, setLeg] = useState(0);
   const [men, setMen] = useState(3);
-  const [boosted, setBoosted] = useState(false);
-  const [learned, setLearned] = useState<Game["learned"]>(game.current.learned);
-  const [teach, setTeach] = useState<"duck" | "throw" | null>(null);
+  const [teach, setTeach] = useState<Skill | null>(null);
   const [stones, setStones] = useState(0);
   const [touch, setTouch] = useState(false);
   /** The finger that is holding a jump, and the one holding a duck. */
   const fingers = useRef<{ jump: number | null; duck: number | null }>({ jump: null, duck: null });
-  const [climbing, setClimbing] = useState(false);
+  const [climbed, setClimbed] = useState(false);
+  const [fewer, setFewer] = useState(false);
   const [hand, setHand] = useState<{ id: number; card: CardKey; ready: boolean }[]>([]);
   const [played, setPlayed] = useState<Game["played"]>(null);
   const [everPlayed, setEverPlayed] = useState(false);
@@ -70,11 +69,11 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
       setPhase(g.phase);
       setLeg(legAt(g.dist));
       setMen(g.men.length);
-      setLearned((was) => (was.jump === g.learned.jump && was.duck === g.learned.duck && was.throw === g.learned.throw ? was : { ...g.learned }));
-      setTeach(g.dist > TEACH_THROW ? "throw" : g.dist > TEACH_DUCK ? "duck" : null);
+      const next = LESSONS.find(({ x }) => x > g.dist);
+      setTeach(next && next.x - g.dist < TELL && !g.learned[next.skill] ? next.skill : null);
       setStones(g.stones);
-      setClimbing(g.dist > TEACH_BOOST && g.dist < LEGS[2].at);
-      if (g.push) setBoosted(true);
+      if (g.grounded && g.y > 0) setClimbed(true);
+      setFewer(g.fallen.some((man) => g.time - man.at < TELL_FEWER));
       // The same array while nothing in it has changed, so React has nothing to do.
       setHand((was) => {
         const now = g.hand.map((c) => ({ ...c, ready: canPlay(g, c.card) }));
@@ -151,19 +150,26 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   };
 
   const say = (withTouch: string, withKeys: string) => (touch ? withTouch : withKeys);
+  const lessons: Record<Skill, string | null> = {
+    jump: say("Tap the right side to jump", "Press space to jump"),
+    duck: say("Hold the left side to duck", "Hold the down arrow to duck"),
+    throw: stones > 0 ? say("Tap the stone to throw one", "Press the left arrow to throw a stone") : null,
+    boost: men > 1 ? say("Tap again in mid-air to double jump", "Press space again in mid-air to double jump") : null,
+    boostTwice: men > 2 ? say("Tap twice in mid-air to triple jump", "Press space twice in mid-air to triple jump") : null,
+  };
   const hint = played
     ? null
-    : !learned.jump
-      ? say("Tap the right side to jump", "Press space to jump")
-      : teach === "duck" && !learned.duck
-        ? say("Hold the left side to duck", "Hold the down arrow to duck")
-        : teach === "throw" && !learned.throw && stones > 0
-          ? say("Tap the stone to throw one", "Press the left arrow to throw a stone")
-          : climbing && !boosted && men > 1
-            ? say("Tap again in the air for a boost from a friend", "Press space again in the air for a boost from a friend")
-            : herod
-              ? "Jump one spear. Duck under three."
-              : null;
+    : teach
+      ? lessons[teach]
+      : fewer && men > 0
+        ? men === 2
+          ? "2 wise men left: you can only double jump"
+          : "1 wise man left: no double jump until you find another"
+        : leg === 1 && !climbed
+          ? "Jump on the tents and rocks to get over the guards"
+          : herod
+            ? "Jump over one spear. Duck under three."
+            : null;
 
   if (goingHome) return <MagiHome onExit={onExit} />;
 
@@ -247,14 +253,14 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
 
       {phase === "lost" && (
         <Panel>
-          <h2 className="font-cinzel text-2xl sm:text-3xl">The star is still shining</h2>
-          <p className="mt-2 text-base text-[#E8D9AE]">All three wise men fell behind.</p>
+          <h2 className="font-cinzel text-2xl sm:text-3xl">Game over</h2>
+          <p className="mt-2 text-base text-[#E8D9AE]">You lost all three wise men.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button type="button" autoFocus className={MAIN} onClick={() => start(leg)}>
               Try again
             </button>
             <button type="button" className={QUIET} onClick={onExit}>
-              Stop here
+              Quit
             </button>
           </div>
         </Panel>
@@ -316,9 +322,9 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
             ) : (
               <div>
                 <h2 className="font-cinzel text-xl sm:text-2xl">
-                  {men === 3 ? "All three wise men made it" : men === 2 ? "Two wise men made it" : "One wise man made it"}
+                  {men === 3 ? "All three wise men made it!" : men === 2 ? "Two wise men made it!" : "One wise man made it!"}
                 </h2>
-                <p className="mt-2 text-base text-[#E8D9AE]">{say("Tap", "Click")} the card to uncover it</p>
+                <p className="mt-2 text-base text-[#E8D9AE]">{say("Tap", "Click")} the card to flip it over</p>
               </div>
             )}
           </div>
@@ -327,7 +333,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
 
       <button
         type="button"
-        aria-label="Leave the game"
+        aria-label="Quit"
         onClick={onExit}
         className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-md text-[#E8D9AE] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#E8D9AE]"
       >
