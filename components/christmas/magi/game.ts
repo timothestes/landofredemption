@@ -165,8 +165,8 @@ function herodRides(g: Game, dt: number) {
 
 /** Moves everything on by `dt`, which should be small (see STEP). */
 export function step(g: Game, dt: number) {
-  if (g.phase === 'lost') return;
   g.time += dt;
+  if (g.phase === 'lost') return;
   g.safe = Math.max(0, g.safe - dt);
 
   if (g.dist < ROAD_END) {

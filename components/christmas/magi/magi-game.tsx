@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { IoClose } from "react-icons/io5";
 import { CARD_IMAGE_ASPECT_RATIO, getCardImageUrl } from "@/app/shared/utils/cardImageUrl";
+import { FOIL_MARK } from "@/lib/cards/foil";
 import { cn } from "@/lib/utils";
 import { draw, fit } from "./draw";
 import { LEGS, STEP, legAt, newGame, press, release, step, type Game } from "./game";
 
 /** The 2026 nativity Son of God promo. */
-const PRIZE = getCardImageUrl("Son-of-God-Nativity-1st-Place");
+const PRIZE = getCardImageUrl(`Son-of-God-Nativity-1st-Place${FOIL_MARK}`);
 const JUMP_KEYS = [" ", "ArrowUp", "w", "W"];
 
 const PANEL_BUTTON =
