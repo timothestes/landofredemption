@@ -58,6 +58,9 @@ export function deleteGameRows(db: any, gameId: bigint): void {
   for (const timeout of [...db.PregameIdleTimeout.pregame_idle_timeout_game_id.filter(gameId)]) {
     db.PregameIdleTimeout.scheduledId.delete(timeout.scheduledId);
   }
+  for (const timeout of [...db.HandRevealTimeout.hand_reveal_timeout_game_id.filter(gameId)]) {
+    db.HandRevealTimeout.scheduledId.delete(timeout.scheduledId);
+  }
   for (const timeout of [...db.StopHoldTimeout.stop_hold_timeout_game_id.filter(gameId)]) {
     db.StopHoldTimeout.scheduledId.delete(timeout.scheduledId);
   }

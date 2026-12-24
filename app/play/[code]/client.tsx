@@ -15,6 +15,7 @@ import { useSpacetimeDB } from 'spacetimedb/react';
 import GameOverOverlay, { deriveEndReason } from '@/app/play/components/GameOverOverlay';
 import TurnIndicator from '@/app/play/components/TurnIndicator';
 import PauseConsentToast from '@/app/play/components/PauseConsentToast';
+import OpponentLeftNotice from '@/app/play/components/OpponentLeftNotice';
 import SpectatorHandRequestBanner from '@/app/play/components/SpectatorHandRequestBanner';
 import RightPanel from '@/app/play/components/RightPanel';
 import { CardPreviewProvider, useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
@@ -2669,6 +2670,13 @@ function GameInner({ code, isConnected }: GameInnerProps) {
           />
           <EmoteOverlay emotes={gameState.emotes} myPlayerId={gameState.myPlayer?.id ?? null} />
           <GameToastContainer />
+          {!gameState.isSolo && (
+            <OpponentLeftNotice
+              name={gameState.opponentPlayer?.displayName ?? 'Your opponent'}
+              deadlineMicros={gameState.opponentDisconnectDeadlineMicros}
+              canClaim={gameState.disconnectTimeoutFired}
+            />
+          )}
           {!gameState.isSolo && (
             <PauseConsentToast
               game={gameState.game}

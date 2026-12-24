@@ -747,6 +747,33 @@ export const UndoStatus = table(
 );
 
 // ---------------------------------------------------------------------------
+// HandRevealTimeout (scheduled table) — hides a revealed hand after 30s.
+// The server owns the clock: when the revealing browser owned it, a refresh
+// or a closed tab left the hand face-up for the opponent.
+// ---------------------------------------------------------------------------
+let _handleHandRevealTimeout: any;
+export const setHandRevealTimeoutReducer = (reducer: any) => {
+  _handleHandRevealTimeout = reducer;
+};
+
+export const HandRevealTimeout = table(
+  {
+    name: 'hand_reveal_timeout',
+    public: true,
+    scheduled: () => _handleHandRevealTimeout,
+    indexes: [
+      { accessor: 'hand_reveal_timeout_game_id', algorithm: 'btree' as const, columns: ['gameId'] },
+    ],
+  },
+  {
+    scheduledId: t.u64().primaryKey().autoInc(),
+    scheduledAt: t.scheduleAt(),
+    gameId: t.u64(),
+    playerId: t.u64(),
+  }
+);
+
+// ---------------------------------------------------------------------------
 // Schema export
 // ---------------------------------------------------------------------------
 const spacetimedb = schema({
@@ -778,6 +805,7 @@ const spacetimedb = schema({
   LessonGame,
   UndoEntry,
   UndoStatus,
+  HandRevealTimeout,
 });
 
 export default spacetimedb;

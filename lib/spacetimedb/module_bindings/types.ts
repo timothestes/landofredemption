@@ -168,6 +168,14 @@ export const GameAction = __t.object("GameAction", {
 });
 export type GameAction = __Infer<typeof GameAction>;
 
+export const HandRevealTimeout = __t.object("HandRevealTimeout", {
+  scheduledId: __t.u64(),
+  scheduledAt: __t.scheduleAt(),
+  gameId: __t.u64(),
+  playerId: __t.u64(),
+});
+export type HandRevealTimeout = __Infer<typeof HandRevealTimeout>;
+
 export const LessonGame = __t.object("LessonGame", {
   gameId: __t.u64(),
   learnerSeat: __t.u64(),

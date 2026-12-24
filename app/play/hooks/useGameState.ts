@@ -68,6 +68,8 @@ export interface GameState {
   myPlayer: PlayerRow | undefined;
   opponentPlayer: PlayerRow | undefined;
   opponentConnectionStatus: 'connected' | 'reconnecting' | 'disconnected';
+  /** When a disconnected opponent's wait runs out, else null. */
+  opponentDisconnectDeadlineMicros: bigint | null;
   disconnectTimeoutFired: boolean;
   myCards: Record<string, CardInstanceRow[]>;
   opponentCards: Record<string, CardInstanceRow[]>;
@@ -406,6 +408,12 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     //    Default to 'connected' to avoid false-alarm red dots.
     return disconnectTimeoutFired ? 'disconnected' : 'connected';
   }, [isSolo, opponentPlayer, allDisconnectTimeouts, disconnectTimeoutFired]);
+
+  const opponentDisconnectDeadlineMicros = useMemo(() => {
+    if (opponentConnectionStatus !== 'reconnecting') return null;
+    const sched: any = allDisconnectTimeouts.find((t) => t.playerId === opponentPlayer?.id)?.scheduledAt;
+    return sched?.tag === 'Time' ? (sched.value.microsSinceUnixEpoch as bigint) : null;
+  }, [opponentConnectionStatus, allDisconnectTimeouts, opponentPlayer]);
 
   // Solo: the one human plays every turn. A lesson is the exception: the
   // learner's turn is only the learner's seat's turn.
@@ -1236,6 +1244,7 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     myPlayer,
     opponentPlayer,
     opponentConnectionStatus,
+    opponentDisconnectDeadlineMicros,
     disconnectTimeoutFired,
     myCards,
     opponentCards,
@@ -1606,6 +1615,7 @@ export function useSpectatorGameState(gameId: bigint | null, forgeResolver?: For
     myPlayer,
     opponentPlayer,
     opponentConnectionStatus,
+    opponentDisconnectDeadlineMicros: null,
     disconnectTimeoutFired,
     myCards,
     opponentCards,
