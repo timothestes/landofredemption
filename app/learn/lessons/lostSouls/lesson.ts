@@ -243,9 +243,9 @@ const eli = mine(ELI);
 // their Land of Bondage (lib/cards/cardAbilities.ts: search_opponent_deck).
 const samuelsSearch: AllowedMenuItem = { card: samuel, from: myBattleSide, item: 'ability', search: { card: lostBoy, to: theirBondage } };
 
-const END_TURN_NOT = ['Nothing else to do this turn. Choose End Turn.', 'End Turn hands the game over to your opponent. Choose it now.'];
-const winNot = (why: string) => ['Not that. Choose Win Battle, beside the battle zone.', `${why}, so the battle is yours. Choose Win Battle.`];
-const THEY_END_TURN = 'Your opponent has nothing more to do, so they end their turn.';
+const END_TURN_NOT = ["There's nothing else to do this turn. Choose End Turn.", "End Turn starts your opponent's turn. Choose it now."];
+const winNot = (why: string) => ['Not that one. Choose Win Battle, next to the battle zone.', `${why}, so you won the battle! Choose Win Battle.`];
+const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
 
 // ---------------------------------------------------------------------------
 // The lesson
@@ -260,7 +260,7 @@ export const lostSoulsLesson: Lesson = {
     { displayName: 'Opponent', deck: OPPONENT_DECK, handSize: 8 },
   ],
 
-  stopped: tim('sad', 'Something went wrong. Restart the lesson and we will try again.'),
+  stopped: tim('sad', "Something went wrong. Restart the lesson and we'll try again."),
 
   steps: [
     // --- Start --------------------------------------------------------------
@@ -269,8 +269,8 @@ export const lostSoulsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', "Welcome back! It's me, BaboonyTim."),
-        tim('happy', 'Last time, Dominants. Today: Lost Souls, the ones you rescue and the ones you guard.'),
-        tim('happy', 'As before, the first to rescue four Lost Souls wins.'),
+        tim('happy', "Last lesson taught about Dominants. Today we'll learn about Lost Souls, both the ones you rescue and the ones you defend!"),
+        tim('happy', 'Just like before, the first person to rescue 4 Lost Souls wins.'),
       ],
     },
 
@@ -279,21 +279,21 @@ export const lostSoulsLesson: Lesson = {
       id: 'empty',
       kind: 'say',
       bubbles: [
-        tim('sad', 'Their Land of Bondage is empty. A battle now would rescue nobody.', atZone('land-of-bondage', OPPONENT)),
-        tim('happy', 'Samuel can fix that. Under his picture it says: Play a lost soul from opponent’s deck.', atCard(samuel)),
+        tim('sad', 'Their Land of Bondage is empty. If you attacked now, there would be nobody to rescue.', atZone('land-of-bondage', OPPONENT)),
+        tim('happy', 'But Samuel can fix that! His special ability says: Play a lost soul from opponent’s deck.', atCard(samuel)),
       ],
     },
     {
       id: 'attack-1',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'Samuel attacks. Put him into battle, straight from your hand.', atCard(samuel)),
+      bubble: tim('question', "Let's attack! Put Samuel into battle, straight from your hand.", atCard(samuel)),
       allow: { moves: [{ card: samuel, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: samuel, side: LEARNER }],
       notThatOne: [
         'Not quite. Samuel attacks, so put him into battle.',
         'Take Samuel from your hand and put him in the battle zone.',
-        'Try again. Samuel, from your hand into battle.',
+        'Try again. Move Samuel from your hand into battle.',
       ],
     },
     {
@@ -336,7 +336,7 @@ export const lostSoulsLesson: Lesson = {
       notThatOne: [
         'Not quite. Pick Lost Boy in their deck, then choose Play to their Land of Bondage.',
         'Lost Boy goes in their Land of Bondage. Pick him, then choose Play to their Land of Bondage.',
-        'Try again. Lost Boy, from their deck to their Land of Bondage.',
+        'Try again. Move Lost Boy from their deck to their Land of Bondage.',
       ],
       notThisCard: [
         { card: alone, line: 'Alone is protected from a lone Hero, and Samuel attacks alone. Pick Lost Boy, then choose Play to their Land of Bondage.' },
@@ -350,23 +350,23 @@ export const lostSoulsLesson: Lesson = {
       id: 'search-rule',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Looking through a deck is a search, so their deck was shuffled when the window closed.', atZone('deck', OPPONENT)),
-        tim('happy', 'Now there is a soul, so Samuel can rescue it.', atCard(lostBoy), samuel),
+        tim('happy', "Looking through a deck is called searching, and a deck is shuffled after it's searched. So their deck was just shuffled.", atZone('deck', OPPONENT)),
+        tim('happy', "Now there's a Lost Soul for Samuel to rescue!", atCard(lostBoy), samuel),
       ],
     },
     {
       id: 'opp-blocks-1',
       kind: 'opponent',
-      bubble: tim('surprised', 'They block with Philistine Archer, from their hand. He is 3 / 5.', undefined, archer),
+      bubble: tim('surprised', "They block with Philistine Archer, from their hand. He's 3 / 5.", undefined, archer),
       actions: [{ type: 'block', character: archer }],
     },
     {
       id: 'numbers-1',
       kind: 'say',
       bubbles: [
-        tim('sad', "Samuel's strength 4 cannot beat the Archer's toughness 5, and its strength 3 cannot beat his toughness 4.", atTotals, archer),
+        tim('sad', "Samuel's strength 4 can't beat the Archer's toughness 5, and its strength 3 can't beat his toughness 4.", atTotals, archer),
         // Tim, 2026-11-30.
-        tim('happy', 'In a stalemate, no soul is rescued. They played last, so the initiative is yours.', atBanner),
+        tim('happy', "In a stalemate, nobody is rescued. It's your initiative because they played the last card.", atBanner),
         // Lesson 1 says a brigade is the colour of the top-left box (#773):
         // said once more here, at this lesson's first brigade match.
         tim('happy', "Look at the box in each card's top-left corner. Honey from a Lion and Samuel are both gold.", atCard(samuel), honey),
@@ -381,20 +381,20 @@ export const lostSoulsLesson: Lesson = {
       notThatOne: [
         'Not quite. Play Honey from a Lion, into battle with Samuel.',
         'Take Honey from a Lion from your hand and put it into battle, next to Samuel.',
-        'Try again. Honey from a Lion, from your hand into battle.',
+        'Try again. Move Honey from a Lion from your hand into battle.',
       ],
     },
     {
       id: 'numbers-honey',
       kind: 'say',
       bubbles: [
-        tim('happy', "Samuel and Honey from a Lion add up to 6 / 6. That beats the Archer's toughness 5, and its strength 3 cannot beat 6.", atTotals, samuel),
+        tim('happy', "Samuel and Honey from a Lion add up to 6 / 6. That beats the Archer's toughness 5, and its strength 3 can't beat 6.", atTotals, samuel),
       ],
     },
     {
       id: 'win-1',
       kind: 'do',
-      bubble: tim('question', 'The Archer is losing, and they have nothing to play. Choose Win Battle.', atControl('win-battle'), archer),
+      bubble: tim('question', "The Archer is losing, and they don't have anything to play. They lose the battle, so choose Win Battle!", atControl('win-battle'), archer),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: winNot('Samuel beats the Archer'),
@@ -411,7 +411,7 @@ export const lostSoulsLesson: Lesson = {
     {
       id: 'end-turn-1',
       kind: 'do',
-      bubble: tim('question', 'That is all for this turn. Choose End Turn.', atControl('end-turn')),
+      bubble: tim('question', "That's everything for this turn. Choose End Turn.", atControl('end-turn')),
       allow: { controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
       notThatOne: END_TURN_NOT,
@@ -430,50 +430,50 @@ export const lostSoulsLesson: Lesson = {
       id: 'opp-attacks-2',
       kind: 'opponent',
       phase: 'battle',
-      bubble: tim('surprised', 'Caleb attacks from their hand. He is 8 / 8.', undefined, caleb),
+      bubble: tim('surprised', "Caleb attacks from their hand. He's 8 / 8.", undefined, caleb),
       actions: [{ type: 'attack', hero: caleb }],
     },
     {
       id: 'no-block-2',
       kind: 'say',
       bubbles: [
-        tim('sad', "Your only Evil Character in hand is Pharaoh's Butler. His toughness 2 cannot hold Caleb's strength 8.", atCard(butler)),
-        tim('happy', 'So do not block. Let Caleb through.', undefined, caleb),
+        tim('sad', "The only Evil Character in your hand is Pharaoh's Butler. His toughness 2 can't hold up against Caleb's strength 8.", atCard(butler)),
+        tim('happy', "Blocking wouldn't help, so let's let Caleb through this time.", undefined, caleb),
       ],
     },
     {
       id: 'concede-2',
       kind: 'do',
-      bubble: tim('question', 'Caleb wins. Choose Battle Lost.', atControl('battle-lost'), caleb),
+      bubble: tim('question', 'Caleb won this one. Choose Battle Lost.', atControl('battle-lost'), caleb),
       allow: { controls: ['battle-lost'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
-      notThatOne: ['Not that. Choose Battle Lost, beside the battle zone.', 'Caleb won this battle. Choose Battle Lost.'],
+      notThatOne: ['Not that one. Choose Battle Lost, next to the battle zone.', 'Caleb won this battle. Choose Battle Lost.'],
     },
     {
       id: 'read-not-by-might',
       kind: 'say',
       bubbles: [
         // Pointed at in the chooser, which stands over the table here.
-        tim('happy', 'You lost, so you choose which Lost Soul to give up. One of yours has an ability.', atControl('soul-chooser')),
-        tim('happy', "Under Not by Might's picture it says: Protect this Lost Soul from rescue by Heroes with strength 7 or more.", atWindow(notByMight)),
-        tim('happy', "Caleb's strength is 8, so he cannot take Not by Might. He can take Prisoner.", atWindow(prisoner), notByMight),
+        tim('happy', 'You lost, so you choose which Lost Soul to give up. But notice how one of yours has a special ability!', atControl('soul-chooser')),
+        tim('happy', "Not by Might's special ability says: Protect this Lost Soul from rescue by Heroes with strength 7 or more.", atWindow(notByMight)),
+        tim('happy', "Caleb's strength is 8, so he can't take Not by Might. But he can take Prisoner.", atWindow(prisoner), notByMight),
       ],
     },
     {
       // Tim, 2026-11-30: "we need to highlight prisoner".
       id: 'give-soul',
       kind: 'do',
-      bubble: tim('question', 'Pick Prisoner to give up.', atWindow(prisoner)),
+      bubble: tim('question', "Let's give up Prisoner. Pick that one!", atWindow(prisoner)),
       allow: { controls: ['soul-chooser'], souls: [prisoner] },
       expect: [{ type: 'cardInZone', card: prisoner, zone: 'land-of-redemption', seat: OPPONENT }],
       notThatOne: ['Pick Prisoner, the Lost Soul Caleb can take.', 'Not by Might stays with you. Pick Prisoner.'],
-      notThisCard: [{ card: notByMight, line: "Caleb's strength 8 is 7 or more, so he cannot take Not by Might. Give up Prisoner." }],
+      notThisCard: [{ card: notByMight, line: "Caleb's strength 8 is 7 or more, so he can't take Not by Might. Give up Prisoner." }],
     },
     {
       id: 'opp-has-soul',
       kind: 'opponent',
       abilityEffect: true,
-      bubble: tim('sad', 'Your opponent has a soul now, and Caleb goes home.', atZone('land-of-redemption', OPPONENT), caleb),
+      bubble: tim('sad', 'Your opponent has rescued one Lost Soul now, and Caleb goes back to their territory.', atZone('land-of-redemption', OPPONENT), caleb),
       actions: [],
     },
     {
@@ -490,8 +490,8 @@ export const lostSoulsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(...turn3Draw)), dim: false },
-        tim('happy', 'A Lost Soul came up in your draw too. It went to your Land of Bondage and was replaced.', atCard(hungry)),
-        tim('happy', 'Its ability happens now, after the draw. Under its picture it says: If put in play, you may draw 1.', atCard(hungry)),
+        tim('happy', 'You drew a Lost Soul too. It went to your Land of Bondage and was replaced with another card.', atCard(hungry)),
+        tim('happy', 'Its special ability happens now, after the draw. It says: If put in play, you may draw 1.', atCard(hungry)),
       ],
     },
     {
@@ -504,7 +504,7 @@ export const lostSoulsLesson: Lesson = {
       draws: 1,
       expect: [{ type: 'cardInZone', card: hungryDraw, zone: 'hand', seat: LEARNER }],
       notThatOne: [
-        'Not that. Choose Draw to draw a card: the ring shows you where.',
+        'Not that one. Choose Draw to draw a card: the ring shows you where.',
         'Hungry says you may draw 1. Choose Draw.',
       ],
     },
@@ -512,8 +512,8 @@ export const lostSoulsLesson: Lesson = {
       id: 'read-alone',
       kind: 'say',
       bubbles: [
-        tim('happy', 'Their only Lost Soul is Alone. Under its picture it says: Protect this Lost Soul from rescue by a lone Hero.', atCard(alone)),
-        tim('happy', 'A lone Hero is one by himself in battle. Two Heroes together can rescue it.', atCard(alone)),
+        tim('happy', 'Their only Lost Soul is Alone. Its special ability says: Protect this Lost Soul from rescue by a lone Hero.', atCard(alone)),
+        tim('happy', "A lone Hero is a Hero who's in battle by himself. Two Heroes together can rescue it!", atCard(alone)),
         // This lesson's Son of God is the printing that negates: its words are
         // read here, where it is first named (Tim, 2026-11-30).
         tim('happy', 'Your Son of God says: Negate and rescue a Lost Soul. It could take Alone too, but I\'d keep it for your winning soul or a more strategic time.', undefined, sonOfGod),
@@ -523,32 +523,32 @@ export const lostSoulsLesson: Lesson = {
       id: 'read-band',
       kind: 'say',
       bubbles: [
-        tim('happy', "Gideon's 300 says: May band to Gideon. Once they are in battle, Gideon can join them from your hand.", atCard(gideons300)),
+        tim('happy', "Gideon's 300 says: May band to Gideon. Once they're in battle, Gideon can join them from your hand.", atCard(gideons300)),
       ],
     },
     {
       id: 'attack-3',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', "Gideon's 300 attack. Put them into battle, straight from your hand.", atCard(gideons300)),
+      bubble: tim('question', "Let's attack with Gideon's 300! Put them into battle, straight from your hand.", atCard(gideons300)),
       allow: { moves: [{ card: gideons300, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: gideons300, side: LEARNER }],
       notThatOne: [
         "Not quite. Gideon's 300 attack first, so put them into battle.",
         "Take Gideon's 300 from your hand and put them in the battle zone.",
-        "Try again. Gideon's 300, from your hand into battle.",
+        "Try again. Move Gideon's 300 from your hand into battle.",
       ],
     },
     {
       id: 'band-3',
       kind: 'do',
-      bubble: tim('question', 'Their ability happens now. Bring Gideon in from your hand to join them.', atCard(gideon)),
+      bubble: tim('question', 'Now their special ability happens. Bring Gideon in from your hand to join them!', atCard(gideon)),
       allow: { moves: [{ card: gideon, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: gideon, side: LEARNER }],
       notThatOne: [
         "Not quite. Gideon's 300 band to Gideon, so put Gideon into battle beside them.",
         'Take Gideon from your hand and put him in the battle zone.',
-        'Try again. Gideon, from your hand into battle.',
+        'Try again. Move Gideon from your hand into battle.',
       ],
     },
     {
@@ -561,13 +561,13 @@ export const lostSoulsLesson: Lesson = {
     {
       id: 'opp-no-block-3',
       kind: 'opponent',
-      bubble: tim('happy', 'Nothing they have can stop a band with strength 9 and toughness 9, so they do not block.', undefined, gideon),
+      bubble: tim('happy', "They don't have anything that can stop a band with strength 9 and toughness 9, so they don't block.", undefined, gideon),
       actions: [],
     },
     {
       id: 'win-3',
       kind: 'do',
-      bubble: tim('question', 'Nobody blocks the band. Choose Win Battle.', atControl('win-battle'), gideon),
+      bubble: tim('question', 'Nobody blocks the band, so you win the battle! Choose Win Battle.', atControl('win-battle'), gideon),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: winNot('Nobody blocks the band'),
@@ -575,7 +575,7 @@ export const lostSoulsLesson: Lesson = {
     {
       id: 'soul-3',
       kind: 'opponent',
-      bubble: tim('happy', 'Two Heroes together, so Alone can be rescued. Two rescued, two to go!', atZone('land-of-redemption', LEARNER), alone),
+      bubble: tim('happy', 'You had two Heroes in battle, so Alone could be rescued. Two rescued, two to go!', atZone('land-of-redemption', LEARNER), alone),
       actions: [
         { type: 'chooseSoul', soul: alone },
       ],
@@ -588,7 +588,7 @@ export const lostSoulsLesson: Lesson = {
       kind: 'say',
       phase: 'discard',
       bubbles: [
-        tim('happy', 'This is your Discard Phase. You may put Heroes and Evil Characters from your hand into your territory.', atZone('territory', LEARNER)),
+        tim('happy', 'This is your Discard Phase. You can put Heroes and Evil Characters from your hand into your territory.', atZone('territory', LEARNER)),
         tim('happy', 'You can end your turn with at most eight cards in hand. Putting characters in your territory brings that number down.', atZone('hand', LEARNER)),
       ],
     },
@@ -616,7 +616,7 @@ export const lostSoulsLesson: Lesson = {
       }],
       notThatOne: [
         'Not quite. Put Jephthah or Eli in your territory, or choose Next to keep them in your hand.',
-        'Try again. Jephthah or Eli, from your hand into your territory, or choose Next.',
+        'Try again. Move Jephthah or Eli from your hand into your territory, or choose Next.',
       ],
       notThisCard: [
         { card: butler, line: "Keep Pharaoh's Butler in your hand, where they can't see him coming. Choose Jephthah or Eli, or Next." },
@@ -627,7 +627,7 @@ export const lostSoulsLesson: Lesson = {
     {
       id: 'end-turn-3',
       kind: 'do',
-      bubble: tim('question', 'Choose End Turn.', atControl('end-turn')),
+      bubble: tim('question', "That's everything for this turn. Choose End Turn.", atControl('end-turn')),
       allow: { controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
       notThatOne: END_TURN_NOT,
@@ -651,14 +651,14 @@ export const lostSoulsLesson: Lesson = {
       id: 'opp-attacks-4',
       kind: 'opponent',
       phase: 'battle',
-      bubble: tim('surprised', 'Caleb attacks again, from their territory. He is 8 / 8.', undefined, caleb),
+      bubble: tim('surprised', "Caleb attacks again, from their territory. He's 8 / 8.", undefined, caleb),
       actions: [{ type: 'attack', hero: caleb }],
     },
     {
       id: 'your-souls-4',
       kind: 'say',
       bubbles: [
-        tim('sad', 'He cannot take Not by Might. But he can take Hungry, your other Lost Soul.', atCard(hungry), notByMight),
+        tim('sad', "He can't take Not by Might. But he can take Hungry, your other Lost Soul.", atCard(hungry), notByMight),
       ],
     },
     {
@@ -666,7 +666,7 @@ export const lostSoulsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', `Sold into Egypt is an evil enhancement ${EVIL_ENH}. To play it you need a pale green character in battle.`, undefined, soldIntoEgypt),
-        tim('happy', 'Under its picture it says: Capture your hero to protect Lost Souls from rescue until end of turn.', undefined, soldIntoEgypt),
+        tim('happy', 'Its special ability says: Capture your hero to protect Lost Souls from rescue until end of turn.', undefined, soldIntoEgypt),
         // The top-left box, as said on turn 1.
         tim('happy', "Pharaoh's Butler's box is pale green too.", atCard(butler)),
       ],
@@ -682,32 +682,32 @@ export const lostSoulsLesson: Lesson = {
     {
       id: 'block-4',
       kind: 'do',
-      bubble: tim('question', "Block with Pharaoh's Butler, from your hand. He cannot win, but he lets you play Sold into Egypt.", atCard(butler)),
+      bubble: tim('question', "Let's block with Pharaoh's Butler, from your hand. He can't win, but he lets you play Sold into Egypt!", atCard(butler)),
       allow: { moves: [{ card: butler, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: butler, side: LEARNER }],
       notThatOne: [
         "Not quite. The blocker is Pharaoh's Butler, so put that card into battle.",
         "Take Pharaoh's Butler from your hand and put him in the battle zone.",
-        "Try again. Pharaoh's Butler, from your hand into battle.",
+        "Try again. Move Pharaoh's Butler from your hand into battle.",
       ],
     },
     {
       id: 'play-sold',
       kind: 'do',
-      bubble: tim('question', 'Now play Sold into Egypt: put it into battle with Butler.', atCard(soldIntoEgypt)),
+      bubble: tim('question', "Now let's play Sold into Egypt! Put it into battle with Butler.", atCard(soldIntoEgypt)),
       allow: { moves: [{ card: soldIntoEgypt, from: myHand, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: soldIntoEgypt, side: LEARNER }],
       notThatOne: [
         'Not quite. Play Sold into Egypt, into battle with Butler.',
         'Take Sold into Egypt from your hand and put it into battle, next to Butler.',
-        'Try again. Sold into Egypt, from your hand into battle.',
+        'Try again. Move Sold into Egypt from your hand into battle.',
       ],
     },
     {
       id: 'read-capture',
       kind: 'say',
       bubbles: [
-        tim('happy', "Capture is usually done to you, by an opponent's card. Here you capture your own Hero to save your souls.", undefined, soldIntoEgypt),
+        tim('happy', "Capture is usually done to you by an opponent's card. This time, you're capturing your own Hero to protect your Lost Souls.", undefined, soldIntoEgypt),
         tim('happy', "Choose your smallest Hero in play: Gideon's 300, 3 / 3.", atCard(gideons300)),
       ],
     },
@@ -720,7 +720,7 @@ export const lostSoulsLesson: Lesson = {
       notThatOne: [
         "Not quite. Take Gideon's 300 from your territory and put them in your Land of Bondage.",
         "A captured Hero goes to the Land of Bondage. Put Gideon's 300 in yours.",
-        "Try again. Gideon's 300, from your territory to your Land of Bondage.",
+        "Try again. Move Gideon's 300 from your territory to your Land of Bondage.",
       ],
     },
     {
@@ -740,7 +740,7 @@ export const lostSoulsLesson: Lesson = {
       notThatOne: [
         'Not quite. Take Butler out of the battle and put him in your discard pile.',
         "A defeated character goes to its owner's discard pile. Put Butler in yours.",
-        'Try again. Butler, from the battle to your discard pile.',
+        'Try again. Move Butler from the battle to your discard pile.',
       ],
     },
     {
@@ -749,7 +749,7 @@ export const lostSoulsLesson: Lesson = {
       id: 'no-rescue-4',
       kind: 'opponent',
       abilityEffect: true,
-      bubble: tim('happy', 'Caleb wins, but your souls are protected until end of turn. He rescues nobody.', atZone('land-of-bondage', LEARNER), caleb),
+      bubble: tim('happy', "Caleb wins the battle, but your Lost Souls are protected until the end of the turn. He can't rescue anybody!", atZone('land-of-bondage', LEARNER), caleb),
       actions: [{ type: 'concedeBattle', as: 'attacker' }],
     },
     {
@@ -766,8 +766,8 @@ export const lostSoulsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(...turn5Draw)), dim: false },
-        tim('happy', 'You need two more souls. Their only Lost Soul is Hardened.', atCard(hardened)),
-        tim('sad', 'Under its picture it says: Protect this Lost Soul from rescue by Dominants. Cannot be negated.', atCard(hardened)),
+        tim('happy', 'You need two more Lost Souls to win. The only one they have is Hardened.', atCard(hardened)),
+        tim('sad', 'Its special ability says: Protect this Lost Soul from rescue by Dominants. Cannot be negated.', atCard(hardened)),
       ],
     },
     {
@@ -776,8 +776,8 @@ export const lostSoulsLesson: Lesson = {
       bubbles: [
         // A multi-effect ability goes in order (REG 11.1 p. 12): the negate
         // would come first, but "Cannot be negated" stops it.
-        tim('sad', "Son of God would negate Hardened's protection first, but Hardened cannot be negated.", atCard(hardened), sonOfGod),
-        tim('happy', 'A battle could rescue it, but then Son of God would have nothing left to take.', undefined, sonOfGod),
+        tim('sad', "Son of God would normally negate Hardened's protection first, but Hardened can't be negated.", atCard(hardened), sonOfGod),
+        tim('happy', "You could rescue it in a battle, but then Son of God wouldn't have any Lost Souls left to rescue.", undefined, sonOfGod),
       ],
     },
     {
@@ -785,27 +785,27 @@ export const lostSoulsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', `Harvest Time is a good Dominant ${LAMB}. It says: Create three Lost Soul tokens in each player’s Land of Bondage.`, undefined, harvestTime),
-        tim('happy', 'Harvest Time gives them three souls too. But you can win this turn.', atCard(harvestTime)),
+        tim('happy', 'That gives your opponent three more Lost Souls to rescue too. But you can win this turn!', atCard(harvestTime)),
       ],
     },
     {
       id: 'play-harvest',
       kind: 'do',
       phase: 'preparation',
-      bubble: tim('question', 'Play Harvest Time: put it in your territory.', atCard(harvestTime)),
+      bubble: tim('question', "Let's play Harvest Time! Put it in your territory.", atCard(harvestTime)),
       allow: { moves: [{ card: harvestTime, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: harvestTime, zone: 'territory', seat: LEARNER }],
       notThatOne: [
         'Not quite. Play Harvest Time by putting it in your territory.',
         'Take Harvest Time from your hand and put it in your territory.',
-        'Try again. Harvest Time, from your hand into your territory.',
+        'Try again. Move Harvest Time from your hand into your territory.',
       ],
     },
     {
       id: 'harvest-tokens',
       kind: 'opponent',
       abilityEffect: true,
-      bubble: tim('happy', 'Three tokens in each Land of Bondage. A token is a Lost Soul like any other.', atZone('land-of-bondage', OPPONENT), token(OPPONENT, 1)),
+      bubble: tim('happy', 'Now each player has three tokens in their Land of Bondage. A token counts as a Lost Soul, just like any other.', atZone('land-of-bondage', OPPONENT), token(OPPONENT, 1)),
       actions: [
         // Theirs first: the line, which shows one of them, comes up as the first action lands.
         { type: 'soulTokens', seat: OPPONENT, count: 3 },
@@ -817,25 +817,25 @@ export const lostSoulsLesson: Lesson = {
       id: 'attack-5',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', 'Now a battle. Gideon makes the rescue attempt: put him into battle from your territory.', atCard(gideon)),
+      bubble: tim('question', "Now let's attack! Gideon makes the rescue attempt, so put him into battle from your territory.", atCard(gideon)),
       allow: { moves: [{ card: gideon, from: myTerritory, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: gideon, side: LEARNER }],
       notThatOne: [
         'Not quite. Gideon makes the rescue attempt, so put him into battle.',
         'Gideon is in your territory. Take him from there and put him into battle.',
-        'Try again. Gideon, from your territory into battle.',
+        'Try again. Move Gideon from your territory into battle.',
       ],
     },
     {
       id: 'opp-no-block-5',
       kind: 'opponent',
-      bubble: tim('happy', "Nothing they have can beat Gideon's toughness 6 or hold his strength 6, so they do not block.", undefined, gideon),
+      bubble: tim('happy', "They don't have anyone who can beat Gideon's toughness 6 or survive his strength 6, so they don't block.", undefined, gideon),
       actions: [],
     },
     {
       id: 'win-5',
       kind: 'do',
-      bubble: tim('question', 'Nobody blocks Gideon. Choose Win Battle.', atControl('win-battle'), gideon),
+      bubble: tim('question', 'Nobody blocks Gideon, so you win the battle! Choose Win Battle.', atControl('win-battle'), gideon),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: winNot('Nobody blocks Gideon'),
@@ -853,26 +853,26 @@ export const lostSoulsLesson: Lesson = {
       kind: 'say',
       phase: 'discard',
       bubbles: [
-        tim('happy', 'This is your Discard Phase, and you still hold Son of God. Now is the time.', atCard(sonOfGod)),
+        tim('happy', 'This is your Discard Phase, and you still have Son of God. Now is the perfect time to play it!', atCard(sonOfGod)),
       ],
     },
     {
       id: 'play-son-of-god',
       kind: 'do',
-      bubble: tim('question', 'Play Son of God: put it in your territory.', atCard(sonOfGod)),
+      bubble: tim('question', "Let's play Son of God! Put it in your territory.", atCard(sonOfGod)),
       allow: { moves: [{ card: sonOfGod, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: sonOfGod, zone: 'territory', seat: LEARNER }],
       notThatOne: [
         'Not quite. Play Son of God by putting it in your territory.',
         'Take Son of God from your hand and put it in your territory.',
-        'Try again. Son of God, from your hand into your territory.',
+        'Try again. Move Son of God from your hand into your territory.',
       ],
     },
     {
       // Either of the two tokens left will do: they are the same card.
       id: 'take-soul-4',
       kind: 'do',
-      bubble: tim('question', 'Son of God rescues a Lost Soul with no battle. Put one of their tokens in your Land of Redemption.', atCard(token(OPPONENT, 2))),
+      bubble: tim('question', 'Son of God rescues a Lost Soul without a battle. Put one of their tokens in your Land of Redemption.', atCard(token(OPPONENT, 2))),
       allow: {
         moves: [
           { card: token(OPPONENT, 2), from: theirBondage, to: myRedemption },
@@ -883,15 +883,15 @@ export const lostSoulsLesson: Lesson = {
       notThatOne: [
         "Not quite. Take a token from your opponent's Land of Bondage.",
         'The token goes in your Land of Redemption, with your other three souls.',
-        'Try again. One of their tokens, into your Land of Redemption.',
+        'Try again. Move one of their tokens into your Land of Redemption.',
       ],
-      notThisCard: [{ card: hardened, line: 'Hardened cannot be negated, so Son of God cannot take it. Take one of their tokens.' }],
+      notThisCard: [{ card: hardened, line: "Hardened can't be negated, so Son of God can't take it. Take one of their tokens." }],
     },
     {
       id: 'son-of-god-discarded',
       kind: 'opponent',
       abilityEffect: true,
-      bubble: tim('happy', 'Son of God has done its work, so it goes to your discard pile.', undefined, sonOfGod),
+      bubble: tim('happy', 'Son of God has been played, so it goes to your discard pile.', undefined, sonOfGod),
       actions: [{ type: 'moveCard', card: sonOfGod, to: myDiscard }],
     },
     {
@@ -899,7 +899,7 @@ export const lostSoulsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'That is the game! You brought souls out, kept yours safe, and found a way to rescue four of theirs.', atZone('land-of-redemption', LEARNER)),
-        tim('happy', 'Next lesson: Protect, and the characters that cannot be touched. Good game!'),
+        tim('happy', "Next lesson, we'll learn about Protect, and the characters that can't be touched. Good game!"),
       ],
     },
 

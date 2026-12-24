@@ -359,9 +359,9 @@ const HELD_BY_THE_BIG_ONE = "Prison Keepers could have potentially blocked Caleb
 const HELD_BY_ARCHELAUS = 'Herod Archelaus could have potentially blocked him because Moses was a lone hero and Herod Archelaus is protected from lone heroes.';
 const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
 
-const END_TURN_NOT = ["That's everything for this turn. Choose End Turn.", 'End Turn hands the game to your opponent. Choose it now.'];
+const END_TURN_NOT = ["That's everything for this turn. Choose End Turn.", "End Turn starts your opponent's turn. Choose it now."];
 const SOUL_NOT = ['Pick one of your Lost Souls to give up.', "Any of your Lost Souls will do. They're all worth the same."];
-const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', "The battle's yours. Choose Win Battle."];
+const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', 'You won the battle! Choose Win Battle.'];
 
 // The lines that stay up while the learner runs a turn of their own from
 // turn 3 on: one says what the turn is for, and nothing points at the phase
@@ -371,7 +371,7 @@ const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', "T
 // Tim's words (12/03), for turn 3's phases.
 const TURN_3_GOAL = "These new evil characters should be useful for blocking on their turn! Now let's rescue another soul! Move the phase to battle!";
 // Once a Hero is in battle, on either way.
-const T5_FIND_A_WAY = "You're losing, so it's your move. Find a way to win this battle.";
+const T5_FIND_A_WAY = "You're losing, so it's your initiative. Let's find a way to win this battle!";
 // Tim's words (12/03).
 const TURN_5_GOAL = 'You can potentially win the game this turn: rescue a soul in battle, then Son of God can rescue the last Lost Soul you need to win the game.';
 
@@ -408,8 +408,8 @@ export const protectLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', "Welcome back! It's me, BaboonyTim."),
-        tim('happy', "Last time was Lost Souls. Today it's protect: cards you can't touch, and how to get past them."),
-        tim('happy', "You'll run your own turns now and make more of the calls. First to rescue four Lost Souls wins."),
+        tim('happy', "Last lesson taught about Lost Souls. Today we'll learn about protection: cards you can't touch, and how to get past them!"),
+        tim('happy', "You'll run your own turns now and make more of the decisions. The first person to rescue 4 Lost Souls wins."),
       ],
     },
 
@@ -419,18 +419,18 @@ export const protectLesson: Lesson = {
     {
       id: 't1-upkeep',
       kind: 'do',
-      bubble: tim('question', "It's your turn, and this time you move the phase bar yourself. Go on to Upkeep.", atControl('phase-bar')),
+      bubble: tim('question', "It's your turn, and this time you'll move through the phases yourself. Go on to Upkeep.", atControl('phase-bar')),
       allow: {},
       expect: [{ type: 'phase', phase: 'upkeep' }],
       notThatOne: [
-        "The phase bar's yours now. Go on to Upkeep.",
+        'Try updating the phase. Go on to Upkeep.',
         "There's a soul to rescue first. Move the phase bar on to Upkeep.",
       ],
     },
     {
       id: 't1-preparation',
       kind: 'do',
-      bubble: tim('question', 'Nothing happens in Upkeep today, so go on to Preparation.', atControl('phase-bar')),
+      bubble: tim('question', "Nothing happens in Upkeep this game, so let's go on to Preparation!", atControl('phase-bar')),
       allow: {},
       expect: [{ type: 'phase', phase: 'preparation' }],
       notThatOne: [
@@ -540,7 +540,7 @@ export const protectLesson: Lesson = {
       id: 't1-enhance',
       kind: 'do',
       banner: PROTECTED_BANNER,
-      bubble: tim('question', `Pharaoh's strength 6 beats your Hero's toughness 6, so the initiative is yours. Pick a good enhancement ${GOOD_ENH} to play.`, undefined, pharaoh),
+      bubble: tim('question', `Pharaoh's strength 6 beats your Hero's toughness 6, so it's your initiative. Pick a good enhancement ${GOOD_ENH} to play.`, undefined, pharaoh),
       allow: {
         moves: [
           { card: loyalty, from: myHand, to: myBattleSide },
@@ -605,18 +605,18 @@ export const protectLesson: Lesson = {
       id: 't1-band-numbers',
       kind: 'say',
       bubbles: [
-        tim('happy', "Two Heroes now, so neither one's alone. All your strength counts: 14 against Pharaoh's toughness 6.", atTotals, pharaoh),
+        tim('happy', "You have two Heroes in battle now, so neither one's alone. All your strength counts: 14 against Pharaoh's toughness 6!", atTotals, pharaoh),
       ],
     },
     {
       id: 't1-win',
       kind: 'do',
-      bubble: tim('question', "Pharaoh's strength 6 can't beat your toughness 14, and they pass. Choose Win Battle.", atControl('win-battle'), pharaoh),
+      bubble: tim('question', "Pharaoh's strength 6 can't beat your toughness 14, and they pass. They lose the battle, so choose Win Battle!", atControl('win-battle'), pharaoh),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: [
         'Not that one. Choose Win Battle, next to the battle zone.',
-        "Your band beats Pharaoh, so the battle's yours. Choose Win Battle.",
+        'Your band beats Pharaoh, so you won the battle! Choose Win Battle.',
       ],
     },
     {
@@ -715,12 +715,12 @@ export const protectLesson: Lesson = {
       kind: 'do',
       route: { branch: 't2-block', id: 'big' },
       banner: THEY_PASSED,
-      bubble: tim('question', "They passed, so the initiative comes to you. You've no evil enhancement to play, so choose Your init to pass.", atControl('pass-initiative'), bigBlocker),
+      bubble: tim('question', "They passed, so it's your initiative. You don't have any evil enhancements to play, so choose Your init to pass.", atControl('pass-initiative'), bigBlocker),
       allow: { controls: ['pass-initiative'] },
       expect: [{ type: 'initiativePassed', by: LEARNER }],
       notThatOne: [
         'Choose Your init on the toolbar to pass the initiative back.',
-        "You've nothing to play here, so pass: choose Your init.",
+        "You don't have anything to play here, so let's pass. Choose Your init.",
       ],
       notThisCard: [STRENGTH_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
     },
@@ -832,7 +832,7 @@ export const protectLesson: Lesson = {
       bubble: tim('question', TURN_3_GOAL, undefined, archelaus),
       allow: {},
       expect: [{ type: 'phase', phase: 'battle' }],
-      notThatOne: ['Nothing needs to go down this turn. Go on to Battle.', "There's a soul to rescue first. Move the phase bar on to Battle."],
+      notThatOne: ["You don't need to put anything in your territory this turn. Go on to Battle.", "There's a soul to rescue first. Move the phase bar on to Battle."],
       notThisCard: [
         { card: joab, line: NOT_YET },
         { card: sibbechai, line: NOT_YET },
@@ -929,7 +929,7 @@ export const protectLesson: Lesson = {
       id: 't3-pass',
       kind: 'opponent',
       banner: THEY_PASSED,
-      bubble: tim('happy', 'They pass, so the initiative comes back to you.', atBanner),
+      bubble: tim('happy', "They pass, so it's your initiative again.", atBanner),
       actions: [],
     },
     {
@@ -968,7 +968,7 @@ export const protectLesson: Lesson = {
       id: 't3-win',
       kind: 'do',
       route: { branch: 't3-finish', id: 'parade' },
-      bubble: tim('question', "Their strength 6 can't beat his toughness 9, and they pass. Choose Win Battle.", atControl('win-battle'), egyptianCharioteers),
+      bubble: tim('question', "Their strength 6 can't beat his toughness 9, and they pass. They lose the battle, so choose Win Battle!", atControl('win-battle'), egyptianCharioteers),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: WIN_NOT,
@@ -1007,7 +1007,7 @@ export const protectLesson: Lesson = {
     {
       id: 't3-end-turn',
       kind: 'do',
-      bubble: tim('question', 'Nothing else to do this turn. Choose End Turn.', atControl('end-turn')),
+      bubble: tim('question', "There's nothing else to do this turn. Choose End Turn.", atControl('end-turn')),
       allow: { controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
       notThatOne: END_TURN_NOT,
@@ -1120,12 +1120,12 @@ export const protectLesson: Lesson = {
       kind: 'do',
       route: { branch: 't4-block', id: 'archelaus' },
       banner: THEY_PASSED,
-      bubble: tim('question', "They passed, so the initiative comes to you. You've no evil enhancement to play, so choose Your init to pass.", atControl('pass-initiative'), archelaus),
+      bubble: tim('question', "They passed, so it's your initiative. You don't have any evil enhancements to play, so choose Your init to pass.", atControl('pass-initiative'), archelaus),
       allow: { controls: ['pass-initiative'] },
       expect: [{ type: 'initiativePassed', by: LEARNER }],
       notThatOne: [
         'Choose Your init on the toolbar to pass the initiative back.',
-        "You've nothing to play here, so pass: choose Your init.",
+        "You don't have anything to play here, so let's pass. Choose Your init.",
       ],
       notThisCard: [STRENGTH_ON_A_BLOCKER, NO_GOOD_ENHANCEMENT, KEEP_SON],
     },
@@ -1568,7 +1568,7 @@ export const protectLesson: Lesson = {
       id: 't5-strength-war',
       kind: 'opponent',
       route: { branch: 't5-hero', id: 'gideon' },
-      bubble: tim('surprised', `Gideon's winning, so the initiative is theirs. They play The Ark Is Taken ${EVIL_ENH}.`, atCard(ark), ark),
+      bubble: tim('surprised', `Gideon's winning, so it's their initiative. They play The Ark Is Taken ${EVIL_ENH}.`, atCard(ark), ark),
       actions: [{ type: 'playEnhancement', card: ark, on: philistineCharioteers }],
     },
     {
@@ -1600,7 +1600,7 @@ export const protectLesson: Lesson = {
       id: 't5-strength-pass',
       kind: 'opponent',
       route: { branch: 't5-hero', id: 'gideon' },
-      bubble: tim('happy', "They've no other evil enhancement that matches their black Charioteers, so they've nothing to play.", undefined, philistineCharioteers),
+      bubble: tim('happy', "They don't have any other evil enhancements that match their black Charioteers, so they don't have anything to play.", undefined, philistineCharioteers),
       actions: [],
     },
     {
@@ -1615,7 +1615,7 @@ export const protectLesson: Lesson = {
     {
       id: 't5-win',
       kind: 'do',
-      bubble: tim('question', "The battle's yours. Choose Win Battle.", atControl('win-battle')),
+      bubble: tim('question', 'You won the battle! Choose Win Battle.', atControl('win-battle')),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: ['Not that one. Choose Win Battle, next to the battle zone.', "You're winning this battle. Choose Win Battle."],
@@ -1636,7 +1636,7 @@ export const protectLesson: Lesson = {
       // The soul given up moved the table on to Discard. A Dominant works in any phase.
       id: 't5-son-of-god',
       kind: 'do',
-      bubble: tim('question', 'Now for Son of God: Negate and rescue a Lost Soul. Play it: put it in your territory.', atCard(sonOfGod)),
+      bubble: tim('question', "Now let's play Son of God: Negate and rescue a Lost Soul. Put it in your territory.", atCard(sonOfGod)),
       allow: { moves: [{ card: sonOfGod, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: sonOfGod, zone: 'territory', seat: LEARNER }],
       notThatOne: [
@@ -1674,7 +1674,7 @@ export const protectLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', "That's the game! You've seen protection from both sides: getting past it, and using it yourself.", atZone('land-of-redemption', LEARNER)),
-        tim('happy', 'Next lesson: Fortresses, Artifacts and the Reserve. Good game!'),
+        tim('happy', "Next lesson, we'll learn about Fortresses, Artifacts and the Reserve. Good game!"),
       ],
     },
 
@@ -1724,7 +1724,7 @@ function mutualDestruction(hero: CardRef, key: string): Step[] {
       id: `t3-mutual-win-${key}`,
       kind: 'do',
       route,
-      bubble: tim('question', 'The rescue succeeded even though your Hero was discarded, so the battle is yours. Choose Win Battle.', atControl('win-battle')),
+      bubble: tim('question', 'The rescue succeeded even though your Hero was discarded, so you won the battle! Choose Win Battle.', atControl('win-battle')),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: WIN_NOT,
@@ -1767,7 +1767,7 @@ function royalParadeFirst(hero: CardRef, key: string): Step[] {
       allow: {},
       expect: [{ type: 'anyOf', of: [] }],
       notThatOne: [
-        'You hold no enhancement that interrupts or negates. Choose Next.',
+        "You don't have an enhancement that interrupts or negates. Choose Next.",
         'Special Initiative only lets you play an enhancement that interrupts or negates. Choose Next.',
       ],
       notThisCard: [
@@ -1789,8 +1789,8 @@ function royalParadeFirst(hero: CardRef, key: string): Step[] {
       kind: 'say',
       route,
       bubbles: [
-        tim('sad', "That was harm: an evil card's ability targeting your Hero. Bravery of David first would've protected him.", undefined, bravery),
-        tim('happy', "Let's take that back. Your Hero comes back: choose again."),
+        tim('sad', "That's called harm: an evil card's ability targeting your Hero. Playing Bravery of David first would've protected him.", undefined, bravery),
+        tim('happy', "Let's take that back. Your Hero returns to the battle, and you can choose again."),
       ],
     },
     { id: `t3-take-back-${key}`, kind: 'rewind', route, to: 't3-enhance' },

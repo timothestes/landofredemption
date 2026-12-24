@@ -343,9 +343,9 @@ const inReserve = (then: string) => [abishai, staff, stones, shields].map((card)
 }));
 
 const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
-const END_TURN_NOT = ["That's everything for this turn. Choose End Turn.", 'End Turn hands the game to your opponent. Choose it now.'];
+const END_TURN_NOT = ["That's everything for this turn. Choose End Turn.", "End Turn starts your opponent's turn. Choose it now."];
 const SOUL_NOT = ['Pick one of your Lost Souls to give up.', "Any of your Lost Souls will do. They're all worth the same."];
-const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', "The battle's yours. Choose Win Battle."];
+const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', 'You won the battle! Choose Win Battle.'];
 const TO_BATTLE_NOT = ['Put Heroes in your territory if you like, then go on to Battle.', "When you're ready, move the phase bar on to Battle."];
 const ATTACK = 'Put one of your Heroes into battle to attack.';
 // Where the attacker goes, with a soul at stake in the preview. Pointed at
@@ -435,12 +435,12 @@ function mosesBlocked(turn: 't2' | 't4', within?: Step['route']): Step[] {
       kind: 'do',
       route: on('keepers'),
       banner: THEY_PASSED,
-      bubble: tim('question', "They passed, so the initiative comes to you. You've no evil enhancement to play, so choose Your init to pass.", atControl('pass-initiative'), keepers),
+      bubble: tim('question', "They passed, so it's your initiative. You don't have any evil enhancements to play, so choose Your init to pass.", atControl('pass-initiative'), keepers),
       allow: { controls: ['pass-initiative'] },
       expect: [{ type: 'initiativePassed', by: LEARNER }],
       notThatOne: [
         'Choose Your init on the toolbar to pass the initiative back.',
-        "You've nothing to play here, so pass: choose Your init.",
+        "You don't have anything to play here, so let's pass. Choose Your init.",
       ],
       notThisCard: [{ card: archelaus, line: SECOND_BLOCKER }, KEEP_SON],
     },
@@ -566,7 +566,7 @@ function staffPlayed(turn: 't3' | 't5', route: NonNullable<Step['route']>, play:
       allow: { moves: [{ card: staff, from: myBattleSide, to: myReserve }] },
       expect: [{ type: 'cardInZone', card: staff, zone: 'reserve', seat: LEARNER }],
       notThatOne: [
-        "Put David's Staff in your Reserve, the pile you took it from.",
+        "Put David's Staff in your Reserve, the zone you took it from.",
         "David's Staff is in battle with your Hero. Move it to your Reserve.",
       ],
       notThisCard: refused,
@@ -658,7 +658,7 @@ function searchAgain(after: 'staff' | 'stones'): Step {
     kind: 'do',
     route: { branch: 't3-pick', id: after },
     bubble: both
-      ? tim('question', "Goliath's in their hand, and now Ishbibenob too. What will you take?", atZone('reserve', LEARNER), ishbibenob)
+      ? tim('question', 'They have Goliath in their hand, and now Ishbibenob too. Which card will you take?', atZone('reserve', LEARNER), ishbibenob)
       : tim('question', "They took Ishbibenob. What's left in your Reserve that can remove a blocker?", atZone('reserve', LEARNER), ishbibenob),
     allow: { moves: both ? [taken(staff), taken(stones)] : [taken(staff)] },
     expect: [{ type: 'anyOf', of: [inMyHand(staff), inMyHand(stones)] }],
@@ -749,7 +749,7 @@ export const fortressesLesson: Lesson = {
       bubble: tim('happy', 'You can look through it any time. Have a look by clicking it.', atZone('reserve', LEARNER)),
       allow: {},
       expect: [{ type: 'anyOf', of: [] }],
-      phaseRefusal: 'Your Reserve first: look through it if you like, then choose Next.',
+      phaseRefusal: "Let's look at your Reserve first. When you're done, choose Next.",
       notThatOne: [
         "A card only leaves your Reserve when a card's ability takes it. Look all you like, then choose Next.",
         'Nothing moves yet. Look through your Reserve if you like, then choose Next.',
@@ -1056,13 +1056,13 @@ export const fortressesLesson: Lesson = {
       kind: 'say',
       bubbles: [
         { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(fleece, handsUp, samsons)), dim: false },
-        { ...tim('happy', "One enhancement's white and one's gold. Neither matches your purple Heroes, so they'll wait in your hand.", atCards(handsUp, samsons)), dim: false },
+        { ...tim('happy', "One of the enhancements is white and one is gold. Neither matches your purple Heroes, so you can't use them right now.", atCards(handsUp, samsons)), dim: false },
       ],
     },
     {
       id: 't3-upkeep',
       kind: 'do',
-      bubble: tim('question', 'Go on to Upkeep. This time something happens there.'),
+      bubble: tim('question', "Let's go on to Upkeep. This time there's a trigger to check!"),
       allow: {},
       expect: [{ type: 'phase', phase: 'upkeep', only: true }],
       notThatOne: ['Move the phase bar on to Upkeep.', 'Upkeep comes after Draw. Go on to Upkeep.'],
@@ -1072,8 +1072,8 @@ export const fortressesLesson: Lesson = {
       id: 't3-storehouse',
       kind: 'say',
       bubbles: [
-        tim('happy', "Storehouse's turn: at the start of your Upkeep, you search your Reserve for a good card.", atCard(storehouse)),
-        tim('happy', 'Look at their Outpost first. It can bring a Philistine out of their Reserve in the middle of a battle.', atCard(outpost)),
+        tim('happy', 'Storehouse triggers at the start of your Upkeep. It lets you search your Reserve for a good card!', atCard(storehouse)),
+        tim('happy', "But first, let's look at their Outpost. It can bring a Philistine out of their Reserve in the middle of a battle.", atCard(outpost)),
         tim('question', "You can't see their Reserve. So take something that can remove a character.", atZone('reserve', LEARNER)),
       ],
     },
@@ -1089,7 +1089,7 @@ export const fortressesLesson: Lesson = {
       expect: [{ type: 'anyOf', of: [inMyHand(staff), inMyHand(stones)] }],
       phaseRefusal: SEARCH_FIRST,
       notThatOne: [
-        'Storehouse gives you one good card. Open your Reserve and put one in your hand.',
+        'Storehouse lets you take one good card. Open your Reserve and put one in your hand.',
         'Take a card that can remove a character. Open your Reserve and put it in your hand.',
       ],
       notThisCard: [
@@ -1126,7 +1126,7 @@ export const fortressesLesson: Lesson = {
       // The line says where the card goes and that it lands face down by
       // itself: told to "put it face down by your Ark", Tim (12/09) went for
       // the Ark, and its line there was about turning it over.
-      bubble: tim('question', 'Wool Fleece is another Artifact, and only one can be face up. Put it in your territory: it lands face down under your Ark.', atCard(fleece)),
+      bubble: tim('question', 'Wool Fleece is another Artifact, but only one can be face up at a time. Put it in your territory, face down under your Ark.', atCard(fleece)),
       allow: { moves: [{ card: fleece, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: fleece, zone: 'territory', seat: LEARNER }],
       phaseRefusal: 'Stay in Preparation for now: put Wool Fleece in your territory first.',
@@ -1141,7 +1141,7 @@ export const fortressesLesson: Lesson = {
       // up, or the Ark down, is refused.
       id: 't3-to-battle',
       kind: 'do',
-      bubble: tim('question', 'Heroes in your territory or in your hand, your call again. Then go on to Battle.'),
+      bubble: tim('question', "You can put Characters in your territory, or keep them in your hand. When you're ready, go on to Battle."),
       allow: { moves: down(joab, asahel, hushai, keepers, archelaus) },
       expect: [{ type: 'phase', phase: 'battle' }],
       notThatOne: TO_BATTLE_NOT,
@@ -1183,13 +1183,13 @@ export const fortressesLesson: Lesson = {
     {
       id: 't3-why',
       kind: 'say',
-      bubbles: [tim('question', "Philistine Governors, a 2 / 4, can't stop your Hero. Why would they block with that?", atTotals, governors)],
+      bubbles: [tim('question', "Philistine Governors are only 2 / 4, so they can't stop your Hero. Why would they block with that?", atTotals, governors)],
     },
     {
       // Losing gave them the initiative, and the Outpost needs it.
       id: 't3-initiative',
       kind: 'say',
-      bubbles: [tim('surprised', "You're winning, so they have initiative. That's what their Outpost was waiting for.", atBanner, outpost)],
+      bubbles: [tim('surprised', "You're winning, so it's their initiative. That's exactly what their Outpost was waiting for!", atBanner, outpost)],
     },
     {
       // Goliath and not Ishbibenob: with the Ark up his ability would be
@@ -1207,7 +1207,7 @@ export const fortressesLesson: Lesson = {
       // Their side is 14 / 16 now.
       id: 't3-goliath',
       kind: 'say',
-      bubbles: [tim('sad', "Goliath's a 12 / 12, so now you're losing. Time for the card you took.", atTotals, goliath)],
+      bubbles: [tim('sad', "Goliath is 12 / 12, so now you're losing. Let's use the card you took from your Reserve!", atTotals, goliath)],
     },
     // The Staff: played, put in the Reserve as its cost, and Goliath goes back to their hand.
     ...staffPlayed('t3', { branch: 't3-pick', id: 'staff' }, "David's Staff says: Reserve this card to bounce a card. Play it on your Hero.", [
@@ -1223,7 +1223,7 @@ export const fortressesLesson: Lesson = {
       route: { branch: 't3-pick', id: 'staff' },
       abilityEffect: true,
       leavesBattleByAbility: [goliath],
-      bubble: tim('happy', 'Putting the Staff in your Reserve is its cost. Now Goliath goes back to their hand.', atCard(goliath)),
+      bubble: tim('happy', 'Putting the Staff in your Reserve is the cost of using it. Now Goliath goes back to their hand!', atCard(goliath)),
       actions: [{ type: 'moveCard', card: goliath, to: theirHand }],
     },
     // The Stones: played, and the learner discards Goliath. Aimed at the
@@ -1243,7 +1243,7 @@ export const fortressesLesson: Lesson = {
       // Either way only the Governors are left, and every attacker beats them.
       id: 't3-win',
       kind: 'do',
-      bubble: tim('question', "Only Philistine Governors are left, and they've nothing to play. Choose Win Battle.", atControl('win-battle'), governors),
+      bubble: tim('question', "Only Philistine Governors are left, and they don't have anything to play. They lose the battle, so choose Win Battle!", atControl('win-battle'), governors),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: WIN_NOT,
@@ -1283,7 +1283,7 @@ export const fortressesLesson: Lesson = {
     {
       id: 't3-end-turn',
       kind: 'do',
-      bubble: tim('question', 'Nothing else to do this turn. Choose End Turn.', atControl('end-turn')),
+      bubble: tim('question', "There's nothing else to do this turn. Choose End Turn.", atControl('end-turn')),
       // Any character still in the hand may go down first (Tim, 12/09).
       allow: { moves: down(joab, asahel, hushai, keepers, archelaus), controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
@@ -1309,7 +1309,7 @@ export const fortressesLesson: Lesson = {
       // Down and up in one Preparation, as the learner's Ark on turn 1.
       id: 't4-altar',
       kind: 'opponent',
-      bubble: tim('surprised', "That's an Artifact of theirs: Altar of Dagon. Turned face up, it takes a black card from their Reserve.", atCard(altar)),
+      bubble: tim('surprised', "That's their Artifact, Altar of Dagon. When it's turned face up, it takes a black card from their Reserve.", atCard(altar)),
       actions: [
         { type: 'flip', card: altar, faceDown: false },
         { type: 'moveCard', card: ishbibenob, to: theirHand },
@@ -1319,7 +1319,7 @@ export const fortressesLesson: Lesson = {
       // A card found by a search is shown: the one card in their hand the preview may show.
       id: 't4-shown',
       kind: 'say',
-      bubbles: [tim('happy', 'They have to show you what they take. Read him: he negates enhancements.', undefined, ishbibenob)],
+      bubbles: [tim('happy', 'They have to show you the card they take. Watch out, he negates enhancements!', undefined, ishbibenob)],
     },
     {
       // Prison Keepers in the learner's territory is a block they can see.
@@ -1362,13 +1362,13 @@ export const fortressesLesson: Lesson = {
       kind: 'say',
       bubbles: [
         { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(dedicated, newJerusalem, ladder)), dim: false },
-        { ...tim('happy', "New Jerusalem copies the last good Dominant you played this phase. Right after Son of God, that's a second soul.", atCard(newJerusalem)), dim: false },
+        { ...tim('happy', 'New Jerusalem copies the last good Dominant you played this phase. Play it right after Son of God to rescue two!', atCard(newJerusalem)), dim: false },
       ],
     },
     {
       id: 't5-upkeep',
       kind: 'do',
-      bubble: tim('question', "Go on to Upkeep for Storehouse's search.", undefined, storehouse),
+      bubble: tim('question', "Let's go on to Upkeep. Storehouse can search your Reserve again!", undefined, storehouse),
       allow: {},
       expect: [{ type: 'phase', phase: 'upkeep', only: true }],
       notThatOne: ['Move the phase bar on to Upkeep.', 'Storehouse searches in Upkeep. Go on to Upkeep.'],
@@ -1398,10 +1398,10 @@ export const fortressesLesson: Lesson = {
       id: 't5-plan',
       kind: 'say',
       bubbles: [
-        tim('happy', 'You need three more souls: this battle, Son of God and New Jerusalem. Their Land of Bondage holds two.', atZone('land-of-bondage', OPPONENT), sonOfGod),
-        tim('happy', 'Wool Fleece could bring out a third. But turn it face up now and your Ark goes face down.', atCard(fleece)),
-        tim('sad', 'And Ishbibenob negates enhancements unless your Ark prevents him.', undefined, ishbibenob),
-        tim('question', 'Dedicated to the Lord activates an Artifact mid-battle. So which one do you want face up when they block?', atCard(dedicated), dedicated),
+        tim('happy', 'You need three more Lost Souls: this battle, Son of God and New Jerusalem. But their Land of Bondage only has two.', atZone('land-of-bondage', OPPONENT), sonOfGod),
+        tim('happy', 'Wool Fleece can bring out a third. But if you turn it face up now, your Ark goes face down.', atCard(fleece)),
+        tim('sad', 'And without your Ark to prevent him, Ishbibenob would negate your enhancements.', undefined, ishbibenob),
+        tim('question', 'Dedicated to the Lord can activate an Artifact during battle. So which one do you want face up when they block?', atCard(dedicated), dedicated),
       ],
     },
     {
@@ -1486,7 +1486,7 @@ export const fortressesLesson: Lesson = {
       kind: 'opponent',
       route: { branch: 't3-pick', id: 'stones' },
       abilityEffect: true,
-      bubble: tim('happy', 'Lahmi takes a weapon from their deck. Your Ark prevented that.', atCard(lahmi)),
+      bubble: tim('happy', 'Lahmi has a special ability: he takes a weapon from their deck. But it was prevented by your Ark.', atCard(lahmi)),
       actions: [{ type: 'setNote', card: lahmi, text: PREVENTED }],
     },
     {
@@ -1494,8 +1494,8 @@ export const fortressesLesson: Lesson = {
       id: 't5-kept-back',
       kind: 'say',
       bubbles: [
-        tim('happy', "They kept Ishbibenob back. With your Ark up, his ability would've been prevented.", undefined, ishbibenob),
-        tim('happy', "Their blocker's in, and they can't change it. Your Ark has done its job.", atCard(ark)),
+        tim('happy', "Notice how they didn't block with Ishbibenob. With your Ark up, his special ability would've been prevented.", undefined, ishbibenob),
+        tim('happy', "They've chosen their blocker, and they can't change it now. You don't need your Ark anymore!", atCard(ark)),
       ],
     },
     {
@@ -1560,11 +1560,11 @@ export const fortressesLesson: Lesson = {
     {
       id: 't5-three',
       kind: 'say',
-      bubbles: [tim('happy', 'Three souls over there: one for this battle, one for Son of God, one for New Jerusalem.', atZone('land-of-bondage', OPPONENT), sonOfGod)],
+      bubbles: [tim('happy', 'Now they have three Lost Souls: one for this battle, one for Son of God, and one for New Jerusalem!', atZone('land-of-bondage', OPPONENT), sonOfGod)],
     },
     // The card from the Reserve removes their blocker. It is their last
     // character, so they get Special Initiative first, and hold nothing to play.
-    ...staffPlayed('t5', { branch: 't5-pick', id: 'staff' }, "Now remove him with the card from your Reserve. Play David's Staff on your Hero.", [
+    ...staffPlayed('t5', { branch: 't5-pick', id: 'staff' }, "Now let's remove him with the card from your Reserve! Play David's Staff on your Hero.", [
       ...NO_USE_TURN_5,
       FINISH_SON,
       FINISH_NEW_JERUSALEM,
@@ -1574,7 +1574,7 @@ export const fortressesLesson: Lesson = {
       kind: 'opponent',
       route: { branch: 't5-pick', id: 'staff' },
       banner: THEIR_ONE_CHANCE,
-      bubble: tim('happy', "David's Staff would take their last character out of battle, so they get Special Initiative. They've nothing to play.", atBanner, staff),
+      bubble: tim('happy', "David's Staff would remove their last blocker from battle, so they get Special Initiative. They don't have anything to play.", atBanner, staff),
       actions: [],
     },
     {
@@ -1606,7 +1606,7 @@ export const fortressesLesson: Lesson = {
       actions: [{ type: 'moveCard', card: lahmi, to: theirHand }],
     },
     // The Stones are in the Reserve on turn 5 only after turn 3's Staff, so the blocker is Goliath.
-    stonesPlayed('t5', { branch: 't5-pick', id: 'stones' }, 'Now remove him with the card from your Reserve. Play Five Smooth Stones on your Hero.', [
+    stonesPlayed('t5', { branch: 't5-pick', id: 'stones' }, "Now let's remove him with the card from your Reserve! Play Five Smooth Stones on your Hero.", [
       ...NO_USE_TURN_5,
       FINISH_SON,
       FINISH_NEW_JERUSALEM,
@@ -1617,7 +1617,7 @@ export const fortressesLesson: Lesson = {
       kind: 'opponent',
       route: { branch: 't5-pick', id: 'stones' },
       banner: THEIR_ONE_CHANCE,
-      bubble: tim('happy', "Five Smooth Stones would discard their last character, so they get Special Initiative. They've nothing to play.", atBanner, stones),
+      bubble: tim('happy', "Five Smooth Stones would discard their last character, so they get Special Initiative. They don't have anything to play.", atBanner, stones),
       actions: [],
     },
     goliathDiscarded('t5', { branch: 't5-pick', id: 'stones' }, [FINISH_SON, FINISH_NEW_JERUSALEM]),
@@ -1626,10 +1626,10 @@ export const fortressesLesson: Lesson = {
       // Jerusalem copies a Dominant played in the same phase.
       id: 't5-win',
       kind: 'do',
-      bubble: tim('question', "Nothing's blocking your Hero now. Choose Win Battle.", atControl('win-battle')),
+      bubble: tim('question', "Nothing's blocking your Hero now, so you win the battle! Choose Win Battle.", atControl('win-battle')),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
-      notThatOne: ['Not that one. Choose Win Battle, next to the battle zone.', "Nobody's blocking, so the battle's yours. Choose Win Battle."],
+      notThatOne: ['Not that one. Choose Win Battle, next to the battle zone.', "Nobody's blocking, so you won the battle! Choose Win Battle."],
       notThisCard: [FINISH_SON, FINISH_NEW_JERUSALEM],
     },
     {
@@ -1644,7 +1644,7 @@ export const fortressesLesson: Lesson = {
       // The soul given up moved the table on to Discard: both Dominants are played in that one phase.
       id: 't5-son-of-god',
       kind: 'do',
-      bubble: tim('question', 'Now for Son of God: Negate and rescue a Lost Soul. Play it: put it in your territory.', atCard(sonOfGod)),
+      bubble: tim('question', "Now let's play Son of God: Negate and rescue a Lost Soul. Put it in your territory.", atCard(sonOfGod)),
       allow: { moves: [{ card: sonOfGod, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: sonOfGod, zone: 'territory', seat: LEARNER }],
       notThatOne: [
@@ -1715,8 +1715,8 @@ export const fortressesLesson: Lesson = {
       id: 'outro',
       kind: 'say',
       bubbles: [
-        tim('happy', "That's the game, to five this time! A Fortress, two Artifacts and your Reserve did the work.", atZone('land-of-redemption', LEARNER)),
-        tim('happy', 'Next lesson: Picking your fight. Good game!'),
+        tim('happy', "That's the game, to five this time! A Fortress, two Artifacts and your Reserve helped you win it.", atZone('land-of-redemption', LEARNER)),
+        tim('happy', "Next lesson, we'll learn about picking your fight. Good game!"),
       ],
     },
 

@@ -717,7 +717,7 @@ describe('Protect lesson: branches and rewinds', () => {
       // The learner holds Son of God, which negates: the lines are about
       // enhancements, as Special Initiative is.
       expect(special.notThatOne).toEqual([
-        'You hold no enhancement that interrupts or negates. Choose Next.',
+        "You don't have an enhancement that interrupts or negates. Choose Next.",
         'Special Initiative only lets you play an enhancement that interrupts or negates. Choose Next.',
       ]);
       expect(special.notThisCard?.map((n) => [n.card.name, n.line])).toEqual([
@@ -734,8 +734,8 @@ describe('Protect lesson: branches and rewinds', () => {
       const harm = step(`t3-harm-${key}`);
       if (harm.kind !== 'say') throw new Error('a say step');
       expect(harm.bubbles.map((b) => b.text)).toEqual([
-        "That was harm: an evil card's ability targeting your Hero. Bravery of David first would've protected him.",
-        "Let's take that back. Your Hero comes back: choose again.",
+        "That's called harm: an evil card's ability targeting your Hero. Playing Bravery of David first would've protected him.",
+        "Let's take that back. Your Hero returns to the battle, and you can choose again.",
       ]);
       expect(step(`t3-take-back-${key}`)).toEqual({ id: `t3-take-back-${key}`, kind: 'rewind', route: { branch: 't3-order', id: `royal-parade-first-${key}` }, to: 't3-enhance' });
       // Both Heroes hear the same lines.
@@ -852,17 +852,17 @@ describe('Protect lesson: branches and rewinds', () => {
     const EVIL = LINE_ICONS.evilEnhancement.char;
     const GOOD = LINE_ICONS.goodEnhancement.char;
     expect(text('t5-harm')).toBe("Protected from harm stops most abilities on your cards. But protection from harm doesn't stop dying by the numbers. We can beat them two ways: finding a way around their protection or trying to win a battle by the numbers.");
-    for (const id of ['t5-goal-purple', 't5-goal-gideon']) expect(text(id), id).toBe("You're losing, so it's your move. Find a way to win this battle.");
+    for (const id of ['t5-goal-purple', 't5-goal-gideon']) expect(text(id), id).toBe("You're losing, so it's your initiative. Let's find a way to win this battle!");
     expect(text('t5-stones-war')).toBe(`Five Smooth Stones would discard their last character, so they get Special Initiative. They play The Ark Is Taken ${EVIL}.`);
     expect(text('t5-stones-negated')).toBe('The Ark Is Taken negates Five Smooth Stones and discards it. Their Charioteers stay in battle.');
-    expect(text('t5-strength-war')).toBe(`Gideon's winning, so the initiative is theirs. They play The Ark Is Taken ${EVIL}.`);
+    expect(text('t5-strength-war')).toBe(`Gideon's winning, so it's their initiative. They play The Ark Is Taken ${EVIL}.`);
     expect(text('t5-strength-discarded')).toBe("The Ark Is Taken discards Strength. Gideon's 6 / 6 again, and losing.");
     expect(text('t5-stones-negate')).toBe(`Sling ${GOOD} says: Negate and discard an Evil Enhancement. Play it to negate The Ark Is Taken.`);
     expect(text('t5-stones-back')).toBe('The Ark Is Taken is negated and discarded. Five Smooth Stones comes back, and its discard goes on.');
     expect(text('t5-stones-again')).toBe('Five Smooth Stones is discarding their last character again. Special Initiative again, but they have nothing left.');
     expect(text('t5-strength-back')).toBe('The Ark Is Taken is negated and discarded, so Strength comes back: 14 / 12 against 9 / 10.');
     // Losing, they can't pass (REG p. 111): they've nothing to play.
-    expect(text('t5-strength-pass')).toBe("They've no other evil enhancement that matches their black Charioteers, so they've nothing to play.");
+    expect(text('t5-strength-pass')).toBe("They don't have any other evil enhancements that match their black Charioteers, so they don't have anything to play.");
   });
 
   // Sibbechai's protection is read off his card only when he is the one in
@@ -956,7 +956,7 @@ describe('Protect lesson: branches and rewinds', () => {
     const pass = step('t2-big-pass');
     if (pass.kind !== 'opponent') throw new Error('an opponent step');
     expect(pass.actions).toEqual([]);
-    expect(text('t2-big-yours')).toBe("They passed, so the initiative comes to you. You've no evil enhancement to play, so choose Your init to pass.");
+    expect(text('t2-big-yours')).toBe("They passed, so it's your initiative. You don't have any evil enhancements to play, so choose Your init to pass.");
     const yours = doStep('t2-big-yours');
     expect(yours.allow).toEqual({ controls: ['pass-initiative'] });
     expect(yours.expect).toEqual([{ type: 'initiativePassed', by: LEARNER }]);
@@ -1199,8 +1199,8 @@ describe("Protect lesson: BaboonyTim's lines", () => {
   // What the lesson is for (the course roadmap; the plan the site owner
   // approved on 2026-12-02).
   it('teach protection from lone heroes and giants, and a band to get past it', () => {
-    expect(text('t1-upkeep')).toContain('this time you move the phase bar yourself');
-    expect(text('t1-preparation')).toContain('Nothing happens in Upkeep today');
+    expect(text('t1-upkeep')).toContain("this time you'll move through the phases yourself");
+    expect(text('t1-preparation')).toContain('Nothing happens in Upkeep this game');
     expect(text('t1-territory')).toContain('Heroes can attack from your hand or your territory');
     expect(text('t1-attack')).toContain("let's rescue a soul");
     expect(text('t1-pharaoh')).toContain("The numbers say 6, but against him a lone Hero's strength counts as zero because he's protected from you.");
@@ -1275,16 +1275,16 @@ describe("Protect lesson: BaboonyTim's lines", () => {
     expect(text('t5-start')).toBe('Your turn. These are the three cards you drew. Gideon is gold, like Strength. Sling has two brigades, gold and purple. Matching one is enough, so any of your Heroes can use it.');
     expect(text('t5-numbers')).toContain("Their Charioteers carry an evil weapon, so in battle they're protected from harm.");
     expect(text('t5-numbers')).toContain("Their strength 9 beats your Hero's toughness 6, and his strength 6 can't beat their toughness 10.");
-    expect(text('t5-goal-gideon')).toContain('Find a way to win this battle');
+    expect(text('t5-goal-gideon')).toContain("Let's find a way to win this battle");
     expect(text('t5-soul')).toMatch(/Three rescued, one to go/);
     expect(text('t5-son-of-god')).toContain('Negate and rescue a Lost Soul.');
-    expect(text('outro')).toContain('Next lesson: Fortresses, Artifacts and the Reserve. Good game!');
+    expect(text('outro')).toContain("Next lesson, we'll learn about Fortresses, Artifacts and the Reserve. Good game!");
   });
 
   it('say the target at the start, name the last lesson, and say the learner runs their turns now', () => {
     const opening = text('welcome');
-    expect(opening).toContain('First to rescue four Lost Souls wins');
-    expect(opening).toContain('Last time was Lost Souls');
+    expect(opening).toContain('The first person to rescue 4 Lost Souls wins');
+    expect(opening).toContain('Last lesson taught about Lost Souls');
     expect(opening).toMatch(/run your own turns/);
   });
 });

@@ -237,9 +237,9 @@ const goodCard = (card: CardRef) => ({ card, line: "That's a good enhancement, a
 const each = (line: string, ...cards: CardRef[]) => cards.map((card) => ({ card, line }));
 
 const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
-const END_TURN_NOT = ["That's everything for this turn. Choose End Turn.", 'End Turn hands the game to your opponent. Choose it now.'];
+const END_TURN_NOT = ["That's everything for this turn. Choose End Turn.", "End Turn starts your opponent's turn. Choose it now."];
 const SOUL_NOT = ['Pick one of your Lost Souls to give up.', "Any of your Lost Souls will do. They're all worth the same."];
-const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', "The battle's yours. Choose Win Battle."];
+const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', 'You won the battle! Choose Win Battle.'];
 const TO_BATTLE_NOT = ['Put characters in your territory if you like, then go on to Battle.', "When you're ready, move the phase bar on to Battle."];
 const BLOCK_NOT = [
   "Block with Pharaoh's Butler, or choose Battle Lost.",
@@ -302,8 +302,8 @@ function secondBrigade(first: 'gold' | 'purple'): Step[] {
       kind: 'do',
       route,
       bubble: gold
-        ? tim('question', "It's your move, and Boaz still has his purple brigade. Play Royal Parade on him too.", atCard(parade))
-        : tim('question', "It's your move, and Boaz still has his gold brigade. Play Strength on him too.", atCard(strength)),
+        ? tim('question', "It's your initiative, and Boaz still has his purple brigade. Let's play Royal Parade on him too!", atCard(parade))
+        : tim('question', "It's your initiative, and Boaz still has his gold brigade. Let's play Strength on him too!", atCard(strength)),
       allow: { moves: [played(left)] },
       expect: [inBattle(left)],
       notThatOne: gold
@@ -403,13 +403,13 @@ function borrowed(friend: 'caleb' | 'moses'): Step[] {
       kind: 'do',
       route,
       bubble: isCaleb
-        ? tim('question', "You're 16 / 15 against Goliath's 12 / 12, and they've nothing to play. Choose Win Battle.", atControl('win-battle'), goliath)
-        : tim('question', "You're 15 / 14 against Goliath's 12 / 12, and they've nothing to play. Choose Win Battle.", atControl('win-battle'), goliath),
+        ? tim('question', "You're 16 / 15 against Goliath's 12 / 12, and they don't have anything to play. Choose Win Battle.", atControl('win-battle'), goliath)
+        : tim('question', "You're 15 / 14 against Goliath's 12 / 12, and they don't have anything to play. Choose Win Battle.", atControl('win-battle'), goliath),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: WIN_NOT,
       notThisCard: [
-        ...(isCaleb ? [] : [{ card: handsUp, line: "You're winning already, so the initiative isn't yours. Choose Win Battle." }]),
+        ...(isCaleb ? [] : [{ card: handsUp, line: "You're winning already, so it isn't your initiative. Choose Win Battle." }]),
         FINISH_SON,
         FINISH_NEW_JERUSALEM,
       ],
@@ -497,7 +497,7 @@ export const pickingYourFightLesson: Lesson = {
       bubbles: [
         tim('happy', "Welcome back! It's me, BaboonyTim."),
         tim('happy', "Today is all about picking your fight: who attacks, who blocks, and who shouldn't be in the battle at all."),
-        tim('happy', 'The first to rescue five Lost Souls wins. Good luck!'),
+        tim('happy', 'The first person to rescue 5 Lost Souls wins. Good luck!'),
       ],
     },
 
@@ -514,7 +514,7 @@ export const pickingYourFightLesson: Lesson = {
     {
       id: 't1-to-battle',
       kind: 'do',
-      bubble: tim('question', 'Put your Heroes in your territory, or keep them in your hand. Then go on to Battle.'),
+      bubble: tim('question', "You can put Characters in your territory, or keep them in your hand. When you're ready, go on to Battle."),
       allow: { moves: down(boaz, jephthah) },
       expect: [{ type: 'phase', phase: 'battle' }],
       notThatOne: TO_BATTLE_NOT,
@@ -579,11 +579,11 @@ export const pickingYourFightLesson: Lesson = {
     {
       id: 't1-win',
       kind: 'do',
-      bubble: tim('question', "Boaz is 13 / 13 against 10 / 10, and they've nothing left to play. Choose Win Battle!", atControl('win-battle'), boaz),
+      bubble: tim('question', "Boaz is 13 / 13 against 10 / 10, and they don't have anything left to play. Choose Win Battle!", atControl('win-battle'), boaz),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: WIN_NOT,
-      notThisCard: [{ card: handsUp, line: "You're winning, so the initiative isn't yours. Choose Win Battle." }, KEEP_SON],
+      notThisCard: [{ card: handsUp, line: "You're winning, so it isn't your initiative. Choose Win Battle." }, KEEP_SON],
     },
     {
       id: 't1-soul',
@@ -658,7 +658,7 @@ export const pickingYourFightLesson: Lesson = {
       kind: 'say',
       route: { branch: 't2-block', id: 'butler' },
       banner: THEIR_ONE_CHANCE,
-      bubbles: [tim('happy', "Caleb's their only Hero in battle, so they get Special Initiative first. They've nothing to play.", atBanner, caleb)],
+      bubbles: [tim('happy', "Caleb's their only Hero in battle, so they get Special Initiative first. They don't have anything to play.", atBanner, caleb)],
     },
     {
       id: 't2-withdraw',
@@ -666,7 +666,7 @@ export const pickingYourFightLesson: Lesson = {
       route: { branch: 't2-block', id: 'butler' },
       banner: THEIR_ONE_CHANCE,
       leavesBattleByAbility: [caleb],
-      bubble: tim('question', 'To withdraw is to leave the battle and go home. Put Caleb back in their territory.', atCard(caleb)),
+      bubble: tim('question', 'Withdrawing means leaving the battle and going home. Put Caleb back in their territory.', atCard(caleb)),
       allow: { moves: [{ card: caleb, from: theirBattleSide, to: theirTerritory }] },
       expect: [{ type: 'cardInZone', card: caleb, zone: 'territory', seat: OPPONENT }],
       notThatOne: [
@@ -788,7 +788,7 @@ export const pickingYourFightLesson: Lesson = {
       kind: 'say',
       route: { branch: 't3-blocker', id: 'guards' },
       banner: ONE_CHANCE,
-      bubbles: [tim('sad', "Ehud's gold, and he's your only Hero in battle. You get Special Initiative, but you've no card to stop it.", atBanner, ehud)],
+      bubbles: [tim('sad', "Ehud's gold, and he's your only Hero in battle. You get Special Initiative, but you don't have a card to stop it.", atBanner, ehud)],
     },
     {
       id: 't3-guards-withdraw',
@@ -812,7 +812,7 @@ export const pickingYourFightLesson: Lesson = {
     {
       id: 't3-win',
       kind: 'do',
-      bubble: tim('question', "Great choice! Philistine Governors are only 2 / 4, and they've nothing to play. Choose Win Battle.", atControl('win-battle'), governors),
+      bubble: tim('question', "Great choice! Philistine Governors are only 2 / 4, and they don't have anything to play. Choose Win Battle.", atControl('win-battle'), governors),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: WIN_NOT,
@@ -830,7 +830,7 @@ export const pickingYourFightLesson: Lesson = {
     {
       id: 't3-end-turn',
       kind: 'do',
-      bubble: tim('question', 'Nothing else to do this turn. Choose End Turn.', atControl('end-turn')),
+      bubble: tim('question', "There's nothing else to do this turn. Choose End Turn.", atControl('end-turn')),
       allow: { moves: down(gideon, jephthah, butler), controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
       notThatOne: END_TURN_NOT,
@@ -874,7 +874,7 @@ export const pickingYourFightLesson: Lesson = {
       kind: 'say',
       route: { branch: 't4-block', id: 'butler' },
       banner: THEIR_ONE_CHANCE,
-      bubbles: [tim('happy', "Moses is their only Hero in battle, so they get Special Initiative. They've nothing to play.", atBanner, moses)],
+      bubbles: [tim('happy', "Moses is their only Hero in battle, so they get Special Initiative. They don't have anything to play.", atBanner, moses)],
     },
     {
       id: 't4-topdeck',
@@ -882,7 +882,7 @@ export const pickingYourFightLesson: Lesson = {
       route: { branch: 't4-block', id: 'butler' },
       banner: THEIR_ONE_CHANCE,
       leavesBattleByAbility: [moses],
-      bubble: { ...tim('question', 'To topdeck is to put a card on top of its deck. Open the menu on Moses and choose Top of Deck.', atCard(moses)), hint: 'card-menu' },
+      bubble: { ...tim('question', 'Topdecking means putting a card on top of its deck. Open the menu on Moses and choose Top of Deck.', atCard(moses)), hint: 'card-menu' },
       allow: { menu: [{ card: moses, from: theirBattleSide, item: 'top-of-deck' }] },
       expect: [{ type: 'cardInZone', card: moses, zone: 'deck', seat: OPPONENT }],
       notThatOne: [
@@ -1002,7 +1002,7 @@ export const pickingYourFightLesson: Lesson = {
       // The soul given up moved the table on to Discard: both Dominants are played in that one phase.
       id: 't5-son-of-god',
       kind: 'do',
-      bubble: tim('question', 'Now for Son of God: Negate and rescue a Lost Soul. Play it: put it in your territory.', atCard(sonOfGod)),
+      bubble: tim('question', "Now let's play Son of God: Negate and rescue a Lost Soul. Put it in your territory.", atCard(sonOfGod)),
       allow: { moves: [{ card: sonOfGod, from: myHand, to: myTerritory }] },
       expect: [{ type: 'cardInZone', card: sonOfGod, zone: 'territory', seat: LEARNER }],
       notThatOne: ['Play Son of God by putting it in your territory.', 'Son of God is in your hand. Put it in your territory.'],

@@ -574,7 +574,7 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
       for (const line of linesOf(step)) expect(line, step.id).not.toMatch(/\breach/i);
     }
     const stalemate = lesson.steps.find((s) => s.id === 'stalemate')!;
-    expect(bubblesOf(stalemate)[0].text).toBe("Deborah is 8 / 8 now. The Giant's 6 cannot beat her 8, and her 8 cannot beat his 12.");
+    expect(bubblesOf(stalemate)[0].text).toBe("Deborah is 8 / 8 now. The Giant's strength 6 can't beat her toughness 8, and her strength 8 can't beat his toughness 12.");
   });
 
   // His words for three lines (2026-11-27).
@@ -622,11 +622,11 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
     ]);
     const text = (id: string) => bubblesOf(lesson.steps.find((s) => s.id === id)!).map((b) => b.text).join(' ');
     // The card is read out, word for word, before it is used.
-    expect(text('opp-plays-dominant')).toContain('under its picture it says: Discard an Evil Character.');
+    expect(text('opp-plays-dominant')).toContain('its special ability says: Discard an Evil Character.');
     // What the first lesson taught, now seen from the other side.
     expect(text('dominant-lesson')).toMatch(/a Dominant can be played at any time/);
     expect(text('dominant-lesson')).toMatch(/your opponent has Dominants too/);
-    expect(text('dominant-lesson')).toMatch(/a Hero who is not blocked rescues a Lost Soul/);
+    expect(text('dominant-lesson')).toMatch(/a Hero who isn't blocked rescues a Lost Soul/);
     const actions = (id: string) => {
       const step = lesson.steps.find((s) => s.id === id)!;
       if (step.kind !== 'opponent') throw new Error(`${id} is an opponent step`);
@@ -669,9 +669,9 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
     // The icons are drawn in the lines that teach them.
     const { weapon, warrior, goodEnhancement, evilEnhancement } = LINE_ICONS;
     expect(text('wield-weapon')).toContain(`Ehud's Dagger is a weapon ${weapon.char}, so Samson carries it`);
-    expect(text('weapon-class')).toContain(`this icon ${weapon.char} marks a weapon`);
-    expect(text('weapon-class')).toContain(`Samson has this icon ${warrior.char}, which makes him a warrior`);
-    expect(text('weapon-class')).toMatch(/A warrior may keep one weapon when the battle ends/);
+    expect(text('weapon-class')).toContain(`This icon ${weapon.char} means that it's a weapon`);
+    expect(text('weapon-class')).toContain(`Samson has this icon ${warrior.char}, which means he's a warrior`);
+    expect(text('weapon-class')).toMatch(/A warrior can keep one weapon when the battle ends/);
     expect(text('keep-weapon')).toMatch(/Samson took Ehud's Dagger home with him/);
     expect(text('keep-weapon')).toMatch(/When he next enters battle carrying it, its ability happens again/);
     // So are the enhancement icons, the first time each kind is named.
@@ -686,7 +686,7 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
     expect(text('opp-plays-sword')).toContain(`and a weapon ${weapon.char}`);
     // A warrior keeps one, and which one is the player's choice.
     expect(text('one-weapon')).toContain(`A warrior keeps one weapon ${weapon.char}, and you choose which.`);
-    expect(text('one-weapon')).toContain("Here we keep Ehud's Dagger, so The Sword of Gideon is discarded.");
+    expect(text('one-weapon')).toContain("We'll keep Ehud's Dagger, so The Sword of Gideon is discarded.");
     // The second use comes before any block: nothing between Samson entering and the Giant's discard.
     const ids = lesson.steps.map((s) => s.id);
     expect(ids.slice(ids.indexOf('attack-last'), ids.indexOf('opp-blocks-last') + 1)).toEqual([
@@ -729,8 +729,8 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
     const welcome = lesson.steps[0];
     if (welcome.kind !== 'say') throw new Error('the lesson opens with Tim speaking');
     const opening = welcome.bubbles.map((b) => b.text).join(' ');
-    expect(opening).toContain('the first to rescue four Lost Souls wins');
-    expect(opening).toContain('Last time Samson did all the work');
+    expect(opening).toContain('the first person to rescue 4 Lost Souls wins');
+    expect(opening).toContain('Last lesson, Samson did all the work');
     const outro = lesson.steps[lesson.steps.length - 2];
     if (outro.kind !== 'say') throw new Error('the lesson ends with Tim speaking');
     const last = outro.bubbles[outro.bubbles.length - 1].text;
@@ -750,7 +750,7 @@ describe('band-and-negate lesson: Tim\'s lines', () => {
     expect(text('turn-7')).toMatch(/You drew Son of God again! Hold it in your hand for the right moment/);
     expect(text('why-dominant')).toMatch(/Three souls rescued, and one to go/);
     // Its ability is read out before it is used.
-    expect(text('why-dominant')).toContain('Under its picture it says: Rescue a Lost Soul.');
+    expect(text('why-dominant')).toContain('Its special ability says: Rescue a Lost Soul.');
     expect(text('play-son-of-god')).toMatch(/Play Son of God: put it in your territory/);
     expect(text('take-soul')).toMatch(/Put their Lost Soul in your Land of Redemption/);
     expect(text('discard-dominant')).toMatch(/Put Son of God in your discard pile/);

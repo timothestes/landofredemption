@@ -163,8 +163,8 @@ const HEROES_ATTACK = 'Heroes attack. Evil Characters block.';
 const EVIL_ATTACKING = each(HEROES_ATTACK, ...myEvil);
 const NOT_YET = 'Attacks happen in the Battle Phase, so go on to Battle first.';
 const TO_BATTLE_NOT = ['Go on to Battle.', "When you're ready, move the phase bar on to Battle."];
-const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', "The battle's yours. Choose Win Battle."];
-const END_TURN_NOT = ["That's everything for this turn. Choose End Turn.", 'End Turn hands the game to your opponent. Choose it now.'];
+const WIN_NOT = ['Not that one. Choose Win Battle, next to the battle zone.', 'You won the battle! Choose Win Battle.'];
+const END_TURN_NOT = ["That's everything for this turn. Choose End Turn.", "End Turn starts your opponent's turn. Choose it now."];
 
 const trap = { branch: 't1-target', id: 'horsemen' };
 
@@ -319,7 +319,7 @@ export const firstStrikeLesson: Lesson = {
     {
       id: 't1-end-turn',
       kind: 'do',
-      bubble: tim('question', 'Nothing else to do this turn. Choose End Turn.', atControl('end-turn')),
+      bubble: tim('question', "There's nothing else to do this turn. Choose End Turn.", atControl('end-turn')),
       allow: { moves: down(...myEvil), controls: ['end-turn'] },
       expect: [{ type: 'turn', seat: OPPONENT }],
       notThatOne: END_TURN_NOT,
@@ -354,7 +354,7 @@ export const firstStrikeLesson: Lesson = {
     {
       id: 't2-end',
       kind: 'opponent',
-      bubble: tim('happy', "They've no Hero to attack with, so they end their turn."),
+      bubble: tim('happy', "They don't have a Hero to attack with, so they end their turn."),
       actions: [{ type: 'endTurn' }],
       waitForNext: 'before',
     },
@@ -365,7 +365,7 @@ export const firstStrikeLesson: Lesson = {
       kind: 'say',
       bubbles: [
         { ...tim('happy', 'Your turn. These are the three cards you drew.', atCards(gideon, oxgoad, samsonsStrength)), dim: false },
-        tim('happy', 'Gideon can attack, and you have two enhancements for him.', atCard(gideon)),
+        tim('happy', 'Gideon can attack this turn, and you have two enhancements he can use.', atCard(gideon)),
       ],
     },
     {
@@ -426,7 +426,7 @@ export const firstStrikeLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('sad', "Gideon's strength 6 beats their toughness 6, but their strength 7 beats his toughness 6 too. Both would fall!", atTotals, gideon),
-        tim('happy', "They played last, so it's your initiative. Time to pick an enhancement.", atBanner),
+        tim('happy', "It's your initiative because they played the last card. Let's pick an enhancement!", atBanner),
       ],
     },
     {
@@ -473,11 +473,11 @@ export const firstStrikeLesson: Lesson = {
       id: 't3-win',
       kind: 'do',
       banner: THEY_ARE_LOSING,
-      bubble: tim('question', "It's their initiative, but they've nothing to play. Choose Win Battle!", atControl('win-battle')),
+      bubble: tim('question', "It's their initiative, but they don't have anything to play. Choose Win Battle!", atControl('win-battle')),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
       notThatOne: WIN_NOT,
-      notThisCard: [{ card: samsonsStrength, line: "You're winning, so the initiative isn't yours. Choose Win Battle." }],
+      notThisCard: [{ card: samsonsStrength, line: "You're winning, so it isn't your initiative. Choose Win Battle." }],
     },
     {
       id: 't3-soul',
