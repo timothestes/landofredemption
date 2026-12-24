@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 const LOCALSTORAGE_KEY = 'game-timer-visible';
 
@@ -17,8 +17,8 @@ const LOCALSTORAGE_KEY = 'game-timer-visible';
  * the game is currently paused; `totalPausedMicros` is the accumulated paused
  * duration across the whole game.
  *
- * Local pause/resume (e.g. deck search open) only affects the current session;
- * it resets on navigation. Layered on top of the server pause.
+ * Nothing local stops the clock, so both players and spectators read the same
+ * time.
  */
 export function useGameTimer(
   anchorMicros: bigint | null,
@@ -29,17 +29,13 @@ export function useGameTimer(
      * When false the 1 Hz interval is skipped entirely (the readout is hidden
      * by layout, e.g. the compact touch shell). Elapsed recomputes from the
      * server anchor whenever this flips back on, so no drift accumulates.
-     * pause/resume/isTimerVisible stay live regardless.
+     * isTimerVisible stays live regardless.
      */
     tickEnabled?: boolean;
   },
 ) {
   const tickEnabled = options?.tickEnabled ?? true;
   const [elapsed, setElapsed] = useState(0);
-
-  // Local pause bookkeeping (session-only)
-  const pauseStartRef = useRef<number | null>(null);
-  const totalPausedMsRef = useRef(0);
 
   const [isTimerVisible, setIsTimerVisible] = useState(() => {
     if (typeof window === 'undefined') return true;
@@ -59,23 +55,15 @@ export function useGameTimer(
     if (anchorMicros === null || anchorMicros === 0n) return 0;
     const anchorMs = Number(anchorMicros / 1000n);
     const now = Date.now();
-    const activePauseMs = pauseStartRef.current !== null ? now - pauseStartRef.current : 0;
     const serverTotalPausedMs = Number(totalPausedMicros / 1000n);
     const serverActivePauseMs = pauseStartedAtMicros > 0n
       ? Math.max(0, now - Number(pauseStartedAtMicros / 1000n))
       : 0;
     const elapsedMs =
       now - anchorMs
-      - totalPausedMsRef.current - activePauseMs
       - serverTotalPausedMs - serverActivePauseMs;
     return Math.max(0, Math.floor(elapsedMs / 1000));
   }, [anchorMicros, pauseStartedAtMicros, totalPausedMicros]);
-
-  useEffect(() => {
-    // Reset session pause state when anchor changes (new game / rematch)
-    pauseStartRef.current = null;
-    totalPausedMsRef.current = 0;
-  }, [anchorMicros]);
 
   useEffect(() => {
     if (anchorMicros === null || anchorMicros === 0n) {
@@ -89,22 +77,9 @@ export function useGameTimer(
     return () => clearInterval(interval);
   }, [anchorMicros, computeElapsed, tickEnabled]);
 
-  const pause = useCallback(() => {
-    if (pauseStartRef.current !== null) return;
-    pauseStartRef.current = Date.now();
-  }, []);
-
-  const resume = useCallback(() => {
-    if (pauseStartRef.current === null) return;
-    totalPausedMsRef.current += Date.now() - pauseStartRef.current;
-    pauseStartRef.current = null;
-  }, []);
-
   return {
     elapsed,
     formatted: formatElapsed(elapsed),
-    pause,
-    resume,
     isTimerVisible,
     toggleTimerVisibility,
   };

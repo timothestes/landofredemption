@@ -23,7 +23,7 @@ const NOT_UNDOABLE: Record<string, string[]> = {
   'asking, answering and talking': [
     'request_pause', 'respond_to_pause', 'request_resume', 'respond_to_resume', 'cancel_pause_request',
     'set_turn_stop', 'release_turn_stop', 'send_chat', 'send_emote', 'pass_initiative', 'request_zone_search',
-    'request_lesson_priority', 'request_opponent_action', 'approve_zone_search', 'deny_zone_search',
+    'request_lesson_priority', 'request_opponent_action', 'approve_zone_search', 'deny_zone_search', 'cancel_zone_search',
     'complete_zone_search', 'log_search_deck', 'log_look_at_top', 'log_deck_search_no_shuffle', 'set_player_option',
     'join_as_spectator', 'leave_as_spectator', 'kick_spectator', 'set_share_hand_with_spectators',
     'request_spectator_hand_reveal',

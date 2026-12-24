@@ -53,13 +53,6 @@ export function useTradeListState() {
     };
   }, []);
 
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => {
-      for (const timer of timers.values()) clearTimeout(timer);
-    };
-  }, []);
-
   const persist = useCallback(async (key: string) => {
     const item = latestRef.current.get(key);
     if (!item) return;
@@ -69,6 +62,31 @@ export function useTradeListState() {
     setPendingSaves((n) => n - 1);
     if (!result.success) setSyncError(result.error || "Failed to save change");
   }, []);
+
+  // Leaving inside the debounce saves what is waiting instead of dropping it.
+  // A link unmounts the page, so the normal save still works. A refresh or a
+  // closed tab cancels server actions, so that goes out as a beacon.
+  useEffect(() => {
+    const timers = timersRef.current;
+    const latest = latestRef.current;
+    const stopTimers = () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    };
+    const onPageHide = () => {
+      if (latest.size === 0) return;
+      stopTimers();
+      const trades = [...latest.values()];
+      latest.clear();
+      navigator.sendBeacon("/api/collection/save", JSON.stringify({ trades }));
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      stopTimers();
+      for (const key of [...latest.keys()]) persist(key);
+    };
+  }, [persist]);
 
   /** Writes an item (quantity 0 removes it). */
   const putItem = useCallback(

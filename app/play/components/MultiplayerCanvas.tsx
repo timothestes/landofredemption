@@ -10,6 +10,7 @@ import { useDeckShuffleTicks } from '../hooks/useDeckShuffleTicks';
 import { SOUL_DECK } from '../lib/deckShuffleSignal';
 import { isTerritoryClassEnhancement, playedTerritoryClassEnhancement } from '../lib/territoryClassPlayed';
 import { TerritoryClassPlayedBadge } from './TerritoryClassPlayedBadge';
+import RequestWaitingNotice from './RequestWaitingNotice';
 import { useSpacetimeDB } from 'spacetimedb/react';
 import { useSpreadHand } from '../contexts/SpreadHandContext';
 import {
@@ -578,7 +579,6 @@ interface MultiplayerCanvasProps {
   gameId: bigint;
   onLoadDeck?: () => void;
   /** Called when any search/browse modal opens or closes. `true` = at least one modal is open. */
-  onSearchModalChange?: (isOpen: boolean) => void;
   /** Whether the game timer is visible (passed through to CardScaleControl). */
   isTimerVisible?: boolean;
   /** Toggle timer visibility (passed through to CardScaleControl). */
@@ -639,7 +639,7 @@ function isSoulChooserSeat(mySeat: string, opponentSeat: string, attackerSeat: s
   return mySeat === chooserSeat;
 }
 
-export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalChange, isTimerVisible, onToggleTimer, getImage, chatScale, setChatScale, resetChatScale, minChatScale, maxChatScale, chatStep, viewerKind = 'player', forgeResolver, compactLayout, lessonGate, onLessonHandle }: MultiplayerCanvasProps) {
+export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, onToggleTimer, getImage, chatScale, setChatScale, resetChatScale, minChatScale, maxChatScale, chatStep, viewerKind = 'player', forgeResolver, compactLayout, lessonGate, onLessonHandle }: MultiplayerCanvasProps) {
   const { setPreviewCard, isLoupeVisible, isPreviewFlipped } = useCardPreview();
   // Spectators may NEVER drag cards — even visually. Every `isDraggable` site
   // ANDs against this flag.
@@ -777,6 +777,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
     requestOpponentAction,
     approveZoneSearch,
     denyZoneSearch,
+    cancelZoneSearch,
     completeZoneSearch,
     moveOpponentCard,
     shuffleOpponentDeck,
@@ -1846,40 +1847,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
       },
     };
   }, [targeting]);
-
-  // ---- Report search/browse modal open state to parent (for timer pause) ----
-  useEffect(() => {
-    if (!onSearchModalChange) return;
-    const anyModalOpen = showDeckSearch ||
-      browseMyZone !== null ||
-      browseOpponentZone !== null ||
-      peekState !== null ||
-      exchangeState !== null ||
-      opponentPeekState !== null ||
-      opponentLookState !== null ||
-      browseSoulDeck ||
-      soulDeckLookState !== null ||
-      soulDeckPeekState !== null ||
-      (approvedSearchRequest != null &&
-        !approvedSearchRequest.action &&
-        approvedSearchRequest.zone !== 'hand-reveal' &&
-        approvedSearchRequest.zone !== 'action-priority' &&
-        approvedSearchRequest.zone !== 'initiative');
-    onSearchModalChange(anyModalOpen);
-  }, [
-    onSearchModalChange,
-    showDeckSearch,
-    browseMyZone,
-    browseOpponentZone,
-    peekState,
-    exchangeState,
-    opponentPeekState,
-    opponentLookState,
-    browseSoulDeck,
-    soulDeckLookState,
-    soulDeckPeekState,
-    approvedSearchRequest,
-  ]);
 
   // ---- Turn 1 reserve protection ----
   // On each player's first turn, cards should not leave the reserve zone.
@@ -3511,6 +3478,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
 
   // ---- Track denied search requests for toast notification ----
   const pendingSearchRef = useRef<any>(null);
+  const myPendingRequest = isSolo || isSpectator ? undefined : zoneSearchRequests?.find(
+    (r: any) => r.requesterId === gameState.myPlayer?.id && r.status === 'pending'
+  );
 
   useEffect(() => {
     const myPending = zoneSearchRequests?.find(
@@ -11240,7 +11210,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
           const params = JSON.stringify({ count });
           requestOpponentAction(action, params);
           setOpponentHandMenu(null);
-          if (!isSolo) showGameToast('Waiting for opponent to approve...');
         };
         return (
           <HandContextMenu
@@ -11258,7 +11227,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
             onRevealHand={isSolo ? undefined : () => {
               setOpponentHandMenu(null);
               requestZoneSearch('hand-reveal');
-              if (!isSolo) showGameToast('Asking opponent to reveal hand...');
             }}
           />
         );
@@ -11307,7 +11275,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
             onLookAtReserve={oppReserveRevealed ? () => { setOpponentReserveMenu(null); setBrowseOpponentZone('reserve'); } : undefined}
             onSearchRequest={!oppReserveRevealed ? () => {
               requestZoneSearch('reserve');
-              if (!isSolo) showGameToast('Waiting for opponent to approve...');
               setOpponentReserveMenu(null);
             } : undefined}
             onRandomToDiscard={(count) => { setOpponentReserveMenu(null); randomOppReserveToDiscard(count); }}
@@ -11321,7 +11288,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
           const params = count != null ? JSON.stringify({ count }) : '';
           requestOpponentAction(action, params);
           setOpponentDeckMenu(null);
-          if (!isSolo) showGameToast('Waiting for opponent to approve...');
         };
         return (
           <DeckContextMenu
@@ -11333,7 +11299,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
             onSearchDeck={() => {
               setOpponentDeckMenu(null);
               requestZoneSearch('deck');
-              if (!isSolo) showGameToast('Waiting for opponent to approve...');
             }}
             onShuffleDeck={() => requestAction('shuffle_deck')}
             onLookAtTop={(n) => requestAction('look_deck_top', n)}
@@ -11445,15 +11410,25 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, onSearchModalCha
           zoneName={opponentZoneMenu.zoneName}
           onSearch={() => {
             requestZoneSearch(opponentZoneMenu.zone);
-            if (!isSolo) showGameToast('Waiting for opponent to approve...');
             setOpponentZoneMenu(null);
           }}
           onRevealHand={opponentZoneMenu.zone === 'hand' && !isSolo ? () => {
             requestZoneSearch('hand-reveal');
-            if (!isSolo) showGameToast('Asking opponent to reveal hand...');
             setOpponentZoneMenu(null);
           } : undefined}
           onClose={() => setOpponentZoneMenu(null)}
+        />
+      )}
+
+      {myPendingRequest && (
+        <RequestWaitingNotice
+          name={gameState.opponentPlayer?.displayName ?? 'your opponent'}
+          // Clear of the OpponentLeftNotice, which takes the top spot.
+          top={gameState.opponentConnectionStatus === 'connected' ? 72 : 144}
+          onCancel={() => {
+            pendingSearchRef.current = null; // ours to cancel, so no "Opponent declined"
+            cancelZoneSearch(BigInt(myPendingRequest.id));
+          }}
         />
       )}
 

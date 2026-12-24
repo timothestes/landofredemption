@@ -10278,6 +10278,29 @@ export const deny_zone_search = spacetimedb.reducer(
 );
 
 // ---------------------------------------------------------------------------
+// Reducer: cancel_zone_search
+// The requester takes back a request that has not been answered yet.
+// ---------------------------------------------------------------------------
+export const cancel_zone_search = spacetimedb.reducer(
+  {
+    gameId: t.u64(),
+    requestId: t.u64(),
+  },
+  (ctx, { gameId, requestId }) => {
+    const req = ctx.db.ZoneSearchRequest.id.find(requestId);
+    // The answer can land just before the cancel does: then the answer stands.
+    if (!req || req.gameId !== gameId || req.status !== 'pending') return;
+    const player = findPlayerBySender(ctx, gameId, { playerId: req.requesterId });
+    if (req.requesterId !== player.id) throw new SenderError('Only the requester can cancel');
+
+    ctx.db.ZoneSearchRequest.id.delete(requestId);
+
+    const game = ctx.db.Game.id.find(gameId);
+    logAction(ctx, gameId, player.id, 'CANCEL_ZONE_SEARCH', '', game ? game.turnNumber : 0n, game ? game.currentPhase : 'draw');
+  }
+);
+
+// ---------------------------------------------------------------------------
 // Reducer: complete_zone_search
 // ---------------------------------------------------------------------------
 export const complete_zone_search = spacetimedb.reducer(
