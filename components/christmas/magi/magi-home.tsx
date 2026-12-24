@@ -5,7 +5,7 @@ import { IoClose } from "react-icons/io5";
 import { earnedOnWayHome } from "./achievements";
 import { drawHome } from "./draw-home";
 import { HEAPS, WALLS, camelCross, newHome, stepHome, throwAhead, type Home } from "./home";
-import { MAIN, Panel, QUIET, SoundButton, StoneButton } from "./panel";
+import { MAIN, Panel, QUIET, Settled, SoundButton, StoneButton } from "./panel";
 import { homeSounds, play, setMood } from "./sound";
 import { EarnedLine, EarnedNotice, useEarned } from "./use-earned";
 import { useGameCanvas } from "./use-game-canvas";
@@ -152,39 +152,41 @@ export default function MagiHome({ onExit, onAgain }: { onExit: () => void; onAg
         <Panel>
           <h2 className="font-cinzel text-2xl sm:text-3xl">Game over</h2>
           <p className="mt-2 text-base text-[#E8D9AE]">The guards caught all three wise men.</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Settled className="mt-6 flex flex-wrap justify-center gap-3">
             <button type="button" autoFocus className={MAIN} onClick={retry}>
               Try again
             </button>
             <button type="button" className={QUIET} onClick={onExit}>
               Quit
             </button>
-          </div>
+          </Settled>
         </Panel>
       )}
 
       {phase === "home" && (
         <Panel>
-          <h2 className="font-cinzel text-2xl sm:text-3xl">
+          <h2 className="text-balance font-cinzel text-2xl sm:text-3xl">
             {men === 3 ? "All three wise men got home!" : men === 2 ? "Two wise men got home!" : "One wise man got home!"}
           </h2>
-          <blockquote className="mt-4 max-w-xl text-balance font-cinzel text-base leading-snug sm:text-lg">
+          <blockquote className="mt-4 max-w-xl [@media(max-height:500px)]:mt-2 text-balance font-cinzel text-base leading-snug sm:text-lg">
             And being warned of God in a dream that they should not return to Herod, they departed into their own country another way.
           </blockquote>
           <p className="mt-2 text-sm text-[#E8D9AE]">Matthew 2:12</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <button type="button" autoFocus className={MAIN} onClick={onExit}>
-              Done
-            </button>
-            <button type="button" className={QUIET} onClick={onAgain}>
-              Play again
-            </button>
-          </div>
-          <EarnedLine {...earned} />
+          <Settled>
+            <div className="mt-6 flex flex-wrap justify-center gap-3 [@media(max-height:500px)]:mt-3">
+              <button type="button" autoFocus className={MAIN} onClick={onExit}>
+                Done
+              </button>
+              <button type="button" className={QUIET} onClick={onAgain}>
+                Play again
+              </button>
+            </div>
+            <EarnedLine {...earned} />
+          </Settled>
         </Panel>
       )}
 
-      <EarnedNotice {...earned} />
+      <EarnedNotice {...earned} end={phase === "home"} panel={phase === "home"} />
       <SoundButton />
       <button
         type="button"

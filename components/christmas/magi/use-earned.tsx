@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { earn, earnedBefore } from "@/lib/achievements/earn";
 import { ACHIEVEMENT_GROUPS, type Achievement } from "@/lib/achievements/list";
+import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 
 const SHOWN_FOR = 4500;
@@ -40,10 +41,13 @@ export function useEarned() {
 }
 type Earned = ReturnType<typeof useEarned>;
 
-/** Comes up in the corner when something is earned, under the gifts of the wise men still walking. */
-export function EarnedNotice({ showing }: Pick<Earned, "showing">) {
+/**
+ * Comes up in the corner when something is earned: under the gifts of the wise men while they walk, and clear of the
+ * words at the `end`. On a phone held sideways there is no room beside a `panel`, whose EarnedLine tells of it.
+ */
+export function EarnedNotice({ showing, end, panel }: Pick<Earned, "showing"> & { end: boolean; panel: boolean }) {
   return (
-    <div role="status" className="pointer-events-none absolute left-3 top-16 flex flex-col items-start gap-2">
+    <div role="status" className={cn("pointer-events-none absolute left-3 flex flex-col items-start gap-2", end ? "top-3" : "top-16", panel && "[@media(max-height:500px)]:sr-only")}>
       {showing.map(({ key, name, icon: Icon }) => (
         <p key={key} className="flex items-center gap-3 rounded-md bg-[#FFF1C4] py-2 pl-3 pr-4 text-left text-[#0A1230] duration-300 animate-in fade-in slide-in-from-left-4">
           <Icon aria-hidden className="h-6 w-6 shrink-0" />
@@ -60,9 +64,9 @@ export function EarnedNotice({ showing }: Pick<Earned, "showing">) {
 /** Under the buttons at the end of a walk: where to find what was earned, or how to keep it. */
 export function EarnedLine({ fresh, saved }: Pick<Earned, "fresh" | "saved">) {
   if (fresh.length === 0) return null;
-  const count = fresh.length === 1 ? "1 new achievement" : `${fresh.length} new achievements`;
+  const count = fresh.length === 1 ? `Achievement earned: ${fresh[0].name}` : `${fresh.length} new achievements`;
   return (
-    <p className="mt-4 text-sm text-[#E8D9AE]">
+    <p className="mt-4 text-sm text-[#E8D9AE] [@media(max-height:600px)]:mt-2">
       {count}.{" "}
       {/* A plain link: a whole new page, so the game goes away even when it was opened on that very page. */}
       <a
