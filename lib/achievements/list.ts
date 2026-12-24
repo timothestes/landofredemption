@@ -9,6 +9,8 @@ export interface Achievement {
   /** How it is earned. */
   how: string;
   icon: IconType;
+  /** Nothing on the site speaks of it until it is earned. */
+  secret?: true;
 }
 
 export interface AchievementGroup {
@@ -33,7 +35,7 @@ export const ACHIEVEMENT_GROUPS: AchievementGroup[] = [
       { key: "magi-crown", name: "Uncrowned", how: "Knock off Herod’s crown with a stone", icon: GiCrown },
       { key: "magi-unharmed", name: "No one left behind", how: "Go from the desert to the house without losing a wise man", icon: GiFootsteps },
       { key: "magi-unseen", name: "Unseen", how: "Get all the way home without being caught", icon: GiHood },
-      { key: "magi-camel", name: "The last straw", how: "Hit the camel with a stone", icon: GiCamel },
+      { key: "magi-camel", name: "The last straw", how: "Hit the camel with a stone", icon: GiCamel, secret: true },
     ],
   },
 ];
@@ -49,9 +51,9 @@ export function withEarned(earned: Earned[], onlyEarned: boolean) {
   const byKey = new Map(earned.map((e) => [e.achievement, e]));
   return ACHIEVEMENT_GROUPS.map((group) => ({
     ...group,
-    total: group.achievements.length,
+    total: group.achievements.filter((a) => !a.secret || byKey.has(a.key)).length,
     achievements: group.achievements
       .map((a) => ({ ...a, earned: byKey.get(a.key) ?? null }))
-      .filter((a) => a.earned || (group.open && !onlyEarned)),
+      .filter((a) => a.earned || (group.open && !onlyEarned && !a.secret)),
   })).filter((group) => group.achievements.length > 0);
 }

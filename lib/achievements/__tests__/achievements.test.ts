@@ -77,13 +77,23 @@ describe("the list", () => {
     expect(withEarned([], true)).toEqual([]);
   });
 
+  it("says nothing of a secret one until it is earned", () => {
+    const camel = { achievement: "magi-camel", earnedAt: null };
+    const [before] = withEarned(one, false);
+    expect(before.achievements.map((a) => a.key)).not.toContain("magi-camel");
+    expect(before.total).toBe(3);
+    const [after] = withEarned([...one, camel], false);
+    expect(after.achievements.map((a) => a.key)).toContain("magi-camel");
+    expect(after.total).toBe(4);
+  });
+
   it("keeps earned ones, and drops the rest, once a group is closed", () => {
     const [group] = ACHIEVEMENT_GROUPS;
     const open = group.open;
     group.open = false;
     expect(withEarned(one, false).flatMap((g) => g.achievements.map((a) => a.key))).toEqual([keys[0]]);
     group.open = true;
-    expect(withEarned(one, false)[0].achievements).toHaveLength(group.achievements.length);
+    expect(withEarned(one, false)[0].achievements).toHaveLength(group.achievements.filter((a) => !a.secret).length);
     group.open = open;
   });
 });
