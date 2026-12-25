@@ -1,6 +1,6 @@
 const BEATEN = "magi-beaten";
 
-/** Whether the wise men have been brought all the way home on this device. */
+/** Whether the wise men have ever come to the house on this device. */
 export function hasBeaten(): boolean {
   try {
     return localStorage.getItem(BEATEN) === "1";

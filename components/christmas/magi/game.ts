@@ -1,8 +1,8 @@
 /**
  * The rules of the three magi game, with no drawing in them. Lengths are in
  * game units (a wise man stands about 44 tall) and times in seconds. The road
- * below is the first one, the same for everyone. Those who have come all the way
- * home after it get a new one each time (road.ts).
+ * below is the first one, the same for everyone. Those who have come to the
+ * house on it get a new one each time (road.ts).
  */
 
 export type Gift = 'gold' | 'frankincense' | 'myrrh';

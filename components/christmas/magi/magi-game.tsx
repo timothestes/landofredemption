@@ -6,7 +6,7 @@ import { CARD_IMAGE_ASPECT_RATIO, getCardImageUrl } from "@/app/shared/utils/car
 import { FOIL_MARK } from "@/lib/cards/foil";
 import { cn } from "@/lib/utils";
 import { earnedOnRoad } from "./achievements";
-import { hasBeaten } from "./beaten";
+import { hasBeaten, setBeaten } from "./beaten";
 import { CARDS } from "./cards";
 import { draw } from "./draw";
 import { LEGS, LESSONS, ROAD_END, canPlay, duck, herodInSight, isNew, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
@@ -47,7 +47,7 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   return <Round key={round} onExit={onExit} onAgain={() => setRound(round + 1)} />;
 }
 
-/** From the desert: the first road until they have been all the way home, and then a new one each time. */
+/** From the desert: the first road until they have come to the house, and then a new one each time. */
 const setOut = (learned?: Game["learned"]) => newGame(0, learned, hasBeaten() ? newRoad(Math.random) : undefined);
 
 function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void }) {
@@ -99,6 +99,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
       setHooves(g.phase === "walking" && herodInSight(g));
       earned.tell(earnedOnRoad(g, whole.current));
       setPhase(g.phase);
+      if (g.phase === "arrived") setBeaten();
       setLeg(legAt(g.dist));
       setMen(g.men.length);
       const next = LESSONS.find(({ x }) => x > g.dist);
