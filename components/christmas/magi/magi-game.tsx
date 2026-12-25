@@ -6,11 +6,13 @@ import { CARD_IMAGE_ASPECT_RATIO, getCardImageUrl } from "@/app/shared/utils/car
 import { FOIL_MARK } from "@/lib/cards/foil";
 import { cn } from "@/lib/utils";
 import { earnedOnRoad } from "./achievements";
+import { hasBeaten } from "./beaten";
 import { CARDS } from "./cards";
 import { draw } from "./draw";
-import { LEGS, LESSONS, ROAD_END, canPlay, duck, herodInSight, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
+import { LEGS, LESSONS, ROAD_END, canPlay, duck, herodInSight, isNew, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
 import MagiHome from "./magi-home";
 import { MAIN, Panel, QUIET, Settled, SoundButton, StoneButton } from "./panel";
+import { newRoad } from "./road";
 import { gameSounds, play, setHooves, setMood, startSound } from "./sound";
 import { EarnedLine, EarnedNotice, useEarned } from "./use-earned";
 import { useGameCanvas } from "./use-game-canvas";
@@ -45,9 +47,13 @@ export default function MagiGame({ onExit }: { onExit: () => void }) {
   return <Round key={round} onExit={onExit} onAgain={() => setRound(round + 1)} />;
 }
 
+/** From the desert: the first road until they have been all the way home, and then a new one each time. */
+const setOut = (learned?: Game["learned"]) => newGame(0, learned, hasBeaten() ? newRoad(Math.random) : undefined);
+
 function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
-  const game = useRef<Game>(newGame());
+  const [first] = useState(() => setOut());
+  const game = useRef<Game>(first);
   const [phase, setPhase] = useState<Game["phase"]>("walking");
   const [leg, setLeg] = useState(0);
   const [men, setMen] = useState(3);
@@ -56,6 +62,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
   const [touch, setTouch] = useState(false);
   /** The finger that is holding a jump, and the one holding a duck. */
   const fingers = useRef<{ jump: number | null; duck: number | null }>({ jump: null, duck: null });
+  const [newOne, setNewOne] = useState(false);
   const [climbed, setClimbed] = useState(false);
   const [fewer, setFewer] = useState(false);
   const [hand, setHand] = useState<{ id: number; card: CardKey; ready: boolean }[]>([]);
@@ -96,6 +103,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
       setMen(g.men.length);
       const next = LESSONS.find(({ x }) => x > g.dist);
       setTeach(next && next.x - g.dist < TELL && !g.learned[next.skill] ? next.skill : null);
+      setNewOne(isNew(g.road) && g.dist < TELL);
       setStones(g.stones);
       if (g.grounded && g.y > 0) setClimbed(true);
       setFewer(g.fallen.some((man) => g.time - man.at < TELL_FEWER));
@@ -174,7 +182,8 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
   }, []);
 
   const start = (from: number) => {
-    game.current = newGame(from, game.current.learned);
+    const { learned, road } = game.current;
+    game.current = from === 0 && phase !== "lost" ? setOut(learned) : newGame(from, learned, road);
     whole.current = from === 0;
     setPhase("walking");
     setUncovered(false);
@@ -198,9 +207,11 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
           : "1 wise man left: no double jump until you find another"
         : leg === 1 && !climbed
           ? "Jump on the tents and rocks to get over the guards"
-          : herod
-            ? "Jump over one spear. Duck under three."
-            : null;
+          : newOne
+            ? "The road is different every time now"
+            : herod
+              ? "Jump over one spear. Duck under three."
+              : null;
 
   if (goingHome) return <MagiHome onExit={onExit} onAgain={onAgain} />;
 

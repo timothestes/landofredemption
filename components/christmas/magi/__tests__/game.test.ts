@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { COURSE, HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, duck, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game } from '../game';
+import { COURSE, HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, duck, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Road } from '../game';
+import { newRoad } from '../road';
 
 /** A game set down at `dist` with `men` of the three. */
 function gameAt(dist: number, men = 3): Game {
@@ -29,6 +30,37 @@ function play(g: Game, lead: number, { ducks = true, until = Infinity } = {}): G
     step(g, STEP);
   }
   return g;
+}
+
+/** Walks one man alone over the roofs, jumping and ducking `lead` seconds ahead, with a friend waiting on one of them. Gives the heights he stood at. */
+function climb(g: Game, lead: number): Set<number> {
+  const { roofs } = g.road;
+  g.fallen = [{ gift: 'myrrh', x: 0, y: 0, at: 0, meeting: null }];
+  const climbed = new Set<number>();
+  while (g.dist < LEGS[2].at && g.phase === 'walking') {
+    const next = roofs.find((r) => r.from > g.dist);
+    const edge = roofs.find((r) => g.y === r.top && g.dist > r.from && g.dist < r.to);
+    const leap = edge ? edge.to - g.dist < 25 : next && next.top === 62 && next.from - g.dist < 60;
+    const near = g.hazards.filter((h) => Math.abs(h.base - g.y) <= 20 && (h.x - g.dist) / g.speed < lead);
+    const danger = near.some((h) => !isOverhead(h.kind) && h.x > g.dist);
+    const low = near.some((h) => isOverhead(h.kind) && h.x > g.dist - 45);
+    if (low !== g.duck) duck(g, low);
+    if (!low && g.grounded && (leap || danger)) press(g);
+    else if (g.vy <= 0) release(g);
+    step(g, STEP);
+    if (g.grounded && g.y > 0) climbed.add(g.y);
+  }
+  return climbed;
+}
+
+/** The same chances every time (mulberry32). */
+function seeded(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 describe('the three magi game', () => {
@@ -199,23 +231,51 @@ describe('the three magi game', () => {
 
   it.each([0.22, 0.26, 0.3])('can be walked over the roofs by one man alone, jumping %s s ahead, and he finds a friend', (lead) => {
     const g = gameAt(LEGS[1].at - 20, 1);
-    g.fallen = [{ gift: 'myrrh', x: 0, y: 0, at: 0, meeting: null }];
-    const climbed = new Set<number>();
-    while (g.dist < LEGS[2].at && g.phase === 'walking') {
-      const next = ROOFS.find((r) => r.from > g.dist);
-      const edge = ROOFS.find((r) => g.y === r.top && g.dist > r.from && g.dist < r.to);
-      const leap = edge ? edge.to - g.dist < 25 : next && next === ROOFS[0] && next.from - g.dist < 60;
-      const near = g.hazards.filter((h) => Math.abs(h.base - g.y) <= 20 && (h.x - g.dist) / g.speed < lead);
-      const danger = near.some((h) => !isOverhead(h.kind) && h.x > g.dist);
-      const low = near.some((h) => isOverhead(h.kind) && h.x > g.dist - 45);
-      if (low !== g.duck) duck(g, low);
-      if (!low && g.grounded && (leap || danger)) press(g);
-      else if (g.vy <= 0) release(g);
-      step(g, STEP);
-      if (g.grounded && g.y > 0) climbed.add(g.y);
-    }
+    const climbed = climb(g, lead);
     expect(g.men.length).toBe(2);
     expect(Math.max(...climbed)).toBe(176);
+  });
+
+  describe('a new road', () => {
+    const roads = Array.from({ length: 60 }, (_, seed) => newRoad(seeded(seed)));
+
+    it('is never the same twice, and has all that the first one has', () => {
+      expect(new Set(roads.map((road) => JSON.stringify(road))).size).toBe(roads.length);
+      const kinds = (road: Road) => road.cards.map(([, card]) => card).sort();
+      const first = newGame().road;
+      for (const road of roads) {
+        expect(kinds(road)).toEqual(kinds(first));
+        expect(road.meetings).toHaveLength(first.meetings.length);
+        expect(road.roofs.at(-1)!.to).toBeLessThan(LEGS[2].at);
+        expect(road.course.length).toBeGreaterThan(20);
+      }
+    });
+
+    it('can be walked without losing a man, however early or late they jump', () => {
+      for (const road of roads) {
+        for (const lead of [0.2, 0.25, 0.3]) {
+          const g = play(newGame(0, undefined, road), lead);
+          expect(g.fallen).toEqual([]);
+          expect(g.phase).toBe('arrived');
+        }
+      }
+    });
+
+    it('has a friend on the roofs whom one man alone can reach', () => {
+      for (const road of roads) {
+        const g = newGame(1, undefined, road);
+        g.men = g.men.slice(0, 1);
+        g.boosts = 0;
+        climb(g, 0.26);
+        expect(g.men.length).toBe(2);
+      }
+    });
+
+    it('has no lessons, and is kept when they try again from a later stretch', () => {
+      const g = newGame(0, undefined, roads[0]);
+      expect(Object.values(g.learned)).not.toContain(false);
+      expect(newGame(1, g.learned, g.road).road).toBe(roads[0]);
+    });
   });
 
   describe('cards', () => {

@@ -1,7 +1,8 @@
 /**
  * The rules of the three magi game, with no drawing in them. Lengths are in
- * game units (a wise man stands about 44 tall) and times in seconds. The
- * course is the same on every screen and every try.
+ * game units (a wise man stands about 44 tall) and times in seconds. The road
+ * below is the first one, the same for everyone. Those who have come all the way
+ * home after it get a new one each time (road.ts).
  */
 
 export type Gift = 'gold' | 'frankincense' | 'myrrh';
@@ -30,7 +31,7 @@ export const HAZARDS: Record<HazardKind, { w: number; h: number; bottom: number;
 export const isOverhead = (kind: HazardKind) => HAZARDS[kind].bottom >= 30;
 /** What a stone knocks away. It stops at a rock, and flies past the rest. */
 const KNOCKED: HazardKind[] = ['jars', 'tumbleweed', 'guard', 'lowSpear', 'spears'];
-const WAKE = 430;
+export const WAKE = 430;
 
 /** Each stretch of the road: where it starts, and how fast they walk it. */
 export const LEGS = [
@@ -97,6 +98,16 @@ const CARDS_ON_THE_WAY: [x: number, card: CardKey, bottom: number][] = [
   [12025, 'shield', 100],
   [13270, 'magi', 100],
 ];
+/** Everything on the way that can be different from one road to another. The legs, Herod and the house stay where they are. */
+export interface Road {
+  course: typeof COURSE;
+  roofs: typeof ROOFS;
+  meetings: typeof MEETINGS;
+  throws: typeof THROWS;
+  cards: typeof CARDS_ON_THE_WAY;
+}
+const FIRST_ROAD: Road = { course: COURSE, roofs: ROOFS, meetings: MEETINGS, throws: THROWS, cards: CARDS_ON_THE_WAY };
+export const isNew = (road: Road) => road !== FIRST_ROAD;
 export const CARD_HEIGHT = 46;
 /** How long Shield of Faith holds. */
 export const SHIELD_FOR = 3;
@@ -110,8 +121,8 @@ const THROWS_MISSED = 4;
 const HEROD_COMES = 11000;
 const HEROD_GOES = 14280;
 /** How far ahead of them he rides, and how long he takes to throw. */
-const HEROD_AHEAD = 300;
-const WINDUP = 0.55;
+export const HEROD_AHEAD = 300;
+export const WINDUP = 0.55;
 
 const GRAVITY = 1500;
 const JUMP = 520;
@@ -160,6 +171,7 @@ export interface Man {
   slot: number;
 }
 export interface Game {
+  road: Road;
   phase: 'walking' | 'arrived' | 'lost';
   time: number;
   /** How far the front man has come. */
@@ -226,10 +238,11 @@ const CLEAR = 300;
 
 const learnedAll = (yes: boolean): Game['learned'] => ({ jump: yes, duck: yes, throw: yes, boost: yes, boostTwice: yes });
 
-/** A new walk from the start of a leg, with all three men. */
-export function newGame(leg = 0, learned: Game['learned'] = learnedAll(leg > 0)): Game {
+/** A new walk from the start of a leg, with all three men. On any road but the first there is nothing left to teach them. */
+export function newGame(leg = 0, learned?: Game['learned'], road = FIRST_ROAD): Game {
   const dist = LEGS[leg].at;
   return {
+    road,
     phase: 'walking',
     time: 0,
     dist,
@@ -250,15 +263,15 @@ export function newGame(leg = 0, learned: Game['learned'] = learnedAll(leg > 0))
     met: null,
     safe: 0,
     hazards: [],
-    next: COURSE.filter(([x]) => x < dist + CLEAR).length,
+    next: road.course.filter(([x]) => x < dist + CLEAR).length,
     trail: [],
     herod: null,
     stones: 0,
     thrownAt: -1,
     flying: [],
     knocked: [],
-    learned: { ...learned },
-    cards: CARDS_ON_THE_WAY.filter(([x]) => x > dist).map(([x, card, bottom]) => ({ x, card, bottom })),
+    learned: { ...(isNew(road) ? learnedAll(true) : (learned ?? learnedAll(leg > 0))) },
+    cards: road.cards.filter(([x]) => x > dist).map(([x, card, bottom]) => ({ x, card, bottom })),
     hand: [],
     drawn: 0,
     played: null,
@@ -280,7 +293,7 @@ export function press(g: Game) {
   g.learned.jump = true;
   g.held = true;
   g.duck = false;
-  const landing = g.vy < 0 && g.y - floorUnder(g.dist, g.y) < 24;
+  const landing = g.vy < 0 && g.y - floorUnder(g, g.dist, g.y) < 24;
   if (g.boosts > 0 && !g.grounded && g.aloft > EDGE && !landing) {
     g.pushes.push({ slot: g.boosts, x: g.dist, y: g.y, at: g.time });
     g.boosts -= 1;
@@ -310,13 +323,13 @@ export function throwStone(g: Game) {
 }
 
 /** The roof they would land on at `x` coming down from `y`, or the road. */
-export function floorUnder(x: number, y: number): number {
-  return ROOFS.reduce((floor, { from, to, top }) => (x >= from - 6 && x <= to + 6 && top <= y + 0.01 ? Math.max(floor, top) : floor), 0);
+export function floorUnder({ road }: Game, x: number, y: number): number {
+  return road.roofs.reduce((floor, { from, to, top }) => (x >= from - 6 && x <= to + 6 && top <= y + 0.01 ? Math.max(floor, top) : floor), 0);
 }
 
-export function meetingPlace(meeting: number) {
-  const x = MEETINGS[meeting];
-  return { x, y: floorUnder(x, Infinity) };
+export function meetingPlace(g: Game, meeting: number) {
+  const x = g.road.meetings[meeting];
+  return { x, y: floorUnder(g, x, Infinity) };
 }
 
 /** How the man in place `slot` is: as the front man was at that point of the road, or a moment ago at the house. */
@@ -356,7 +369,7 @@ function touches(g: Game, { kind, x, base }: Hazard): boolean {
   // What stands on a roof is out of reach of a jump under it.
   if (base > 0 && g.y < base - 4) return false;
   // Nor can what is on the road reach through a roof.
-  if (base === 0 && floorUnder(x, g.y) > 0) return false;
+  if (base === 0 && floorUnder(g, x, g.y) > 0) return false;
   const tall = g.duck && g.grounded ? LOW : TALL;
   // A little is forgiven at every edge.
   return Math.abs(x - g.dist) < w / 2 + 5 && g.y < bottom + h - 4 && g.y + tall > bottom + 2;
@@ -420,6 +433,7 @@ function herodRides(g: Game, dt: number) {
     g.herod = { ahead: 900, windup: null, volley: false, next: 0, away: false, crown: true };
   }
   const herod = g.herod;
+  const { throws } = g.road;
   if (g.dist >= HEROD_GOES) {
     herod.windup = null;
     herod.ahead += 420 * dt;
@@ -428,7 +442,7 @@ function herodRides(g: Game, dt: number) {
   }
   if (herod.away) {
     herod.ahead += 420 * dt;
-    if (herod.next < THROWS.length && THROWS[herod.next][0] - g.dist < 420) {
+    if (herod.next < throws.length && throws[herod.next][0] - g.dist < 420) {
       herod.away = false;
       herod.ahead = Math.min(herod.ahead, 900);
     }
@@ -441,9 +455,9 @@ function herodRides(g: Game, dt: number) {
       herod.windup = null;
       g.hazards.push({ id: 1000 + herod.next, kind: herod.volley ? 'spears' : 'lowSpear', x: g.dist + herod.ahead - 20, base: 0 });
     }
-  } else if (herod.next < THROWS.length && g.dist >= THROWS[herod.next][0]) {
+  } else if (herod.next < throws.length && g.dist >= throws[herod.next][0]) {
     herod.windup = WINDUP;
-    herod.volley = THROWS[herod.next][1];
+    herod.volley = throws[herod.next][1];
     herod.next += 1;
   }
 }
@@ -481,7 +495,7 @@ function stonesFly(g: Game, dt: number) {
 function upAndDown(g: Game, dt: number) {
   g.pushes = g.pushes.filter((p) => g.time - p.at < 1);
   g.aloft += dt;
-  if (g.grounded && floorUnder(g.dist, g.y) < g.y) g.grounded = false; // Off the end of a roof.
+  if (g.grounded && floorUnder(g, g.dist, g.y) < g.y) g.grounded = false; // Off the end of a roof.
   if (g.grounded) g.aloft = 0;
   if (g.wanted > 0) {
     if (g.grounded || (g.vy <= 0 && g.aloft < EDGE)) {
@@ -494,7 +508,7 @@ function upAndDown(g: Game, dt: number) {
   if (!g.grounded) {
     if (!g.held && g.vy > CUT) g.vy = CUT;
     g.vy -= (GRAVITY + (g.duck ? DIVE : 0)) * dt;
-    const floor = floorUnder(g.dist, g.y);
+    const floor = floorUnder(g, g.dist, g.y);
     g.y += g.vy * dt;
     if (g.vy <= 0 && g.y <= floor) {
       g.y = floor;
@@ -553,8 +567,9 @@ export function step(g: Game, dt: number) {
     man.slot += Math.max(-3 * dt, Math.min(3 * dt, i - man.slot));
   });
 
-  while (g.next < COURSE.length && COURSE[g.next][0] < g.dist + 1500) {
-    const [x, kind, base = 0] = COURSE[g.next];
+  const { course } = g.road;
+  while (g.next < course.length && course[g.next][0] < g.dist + 1500) {
+    const [x, kind, base = 0] = course[g.next];
     g.hazards.push({ id: g.next, kind, x, base });
     g.next += 1;
   }
@@ -565,10 +580,10 @@ export function step(g: Game, dt: number) {
 
   for (const man of g.fallen) {
     if (man.meeting === null) {
-      const free = MEETINGS.findIndex((x, i) => x > g.dist + OUT_OF_SIGHT && !g.fallen.some((other) => other.meeting === i));
+      const free = g.road.meetings.findIndex((x, i) => x > g.dist + OUT_OF_SIGHT && !g.fallen.some((other) => other.meeting === i));
       if (free !== -1) man.meeting = free;
     } else {
-      const { x, y } = meetingPlace(man.meeting);
+      const { x, y } = meetingPlace(g, man.meeting);
       if (Math.abs(x - g.dist) < 24 && Math.abs(y - g.y) < 34) {
         rejoin(g, man);
       }
@@ -584,7 +599,7 @@ export function step(g: Game, dt: number) {
 
   if (g.safe === 0 && g.phase === 'walking' && g.hazards.some((h) => touches(g, h))) {
     const [man] = g.men.splice(0, 1);
-    g.fallen.push({ gift: man.gift, x: g.dist, y: floorUnder(g.dist, g.y), at: g.time, meeting: null });
+    g.fallen.push({ gift: man.gift, x: g.dist, y: floorUnder(g, g.dist, g.y), at: g.time, meeting: null });
     g.boosts = Math.min(g.boosts, Math.max(0, g.men.length - 1));
     g.safe = SAFE_FOR;
     if (g.men.length === 0) g.phase = 'lost';

@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, floorUnder, givingAt, isOverhead, manAt, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
+import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, SPACING, floorUnder, givingAt, isOverhead, manAt, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
 
 /** Draws the three magi game (see game.ts) on a canvas, in game units with the ground at `ground`. */
 
@@ -643,7 +643,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
   });
 
   sand(ctx, v, g.dist);
-  ROOFS.forEach(({ from, to, top }, i) => {
+  g.road.roofs.forEach(({ from, to, top }, i) => {
     if (x(to) > 0 && x(from) < v.w) at(ctx, x(from), v.ground, () => roof(ctx, to - from, top, i));
   });
   if (x(HOUSE_X) < v.w + 120) at(ctx, x(HOUSE_X), v.ground, () => journeysEnd(ctx));
@@ -660,7 +660,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     }
     // He took another way, and waits on a roof further on, hopping to be seen.
     if (man.meeting !== null) {
-      const place = meetingPlace(man.meeting);
+      const place = meetingPlace(g, man.meeting);
       const hop = still ? 0 : Math.abs(Math.sin(g.time * 5)) * 7;
       const px = x(place.x);
       if (px > -60 && px < v.w + 120) {
@@ -749,7 +749,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
   for (const man of [...g.men].reverse()) {
     const { y, crouch, air } = manAt(g, man.slot);
     const mx = v.lead - man.slot * SPACING;
-    const floor = floorUnder(g.dist - man.slot * SPACING, y);
+    const floor = floorUnder(g, g.dist - man.slot * SPACING, y);
     shadow(ctx, mx, v.ground - floor, Math.max(5, 13 - (y - floor) * 0.06));
     if (g.phase === 'arrived') {
       // Each goes down on his knee to lay his gift, and they all do when told to.

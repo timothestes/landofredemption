@@ -7,6 +7,7 @@ import { drawHome } from "./draw-home";
 import { HEAPS, WALLS, camelCross, newHome, stepHome, throwAhead, type Home } from "./home";
 import { MAIN, Panel, QUIET, Settled, SoundButton, StoneButton } from "./panel";
 import { homeSounds, play, setMood } from "./sound";
+import { setBeaten } from "./beaten";
 import { EarnedLine, EarnedNotice, useEarned } from "./use-earned";
 import { useGameCanvas } from "./use-game-canvas";
 
@@ -68,6 +69,7 @@ export default function MagiHome({ onExit, onAgain }: { onExit: () => void; onAg
       sounds.forEach(play);
       earned.tell(earnedOnWayHome(h, whole.current));
       setPhase(h.phase);
+      if (h.phase === "home") setBeaten();
       setMen(h.men.length);
       setStones(h.stones);
       setHint(hintFor(h, touch.current));
