@@ -72,7 +72,7 @@ describe("the list", () => {
   });
 
   it("names every magi achievement in the insert policy", () => {
-    const sql = readFileSync("supabase/migrations/146_player_achievements.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/147_magi_levels_achievement.sql", "utf8");
     const allowed = [...sql.matchAll(/'(magi-[a-z-]+)'/g)].map((m) => m[1]);
     expect(allowed.sort()).toEqual(keys.filter((k) => k.startsWith("magi-")).sort());
   });
@@ -86,10 +86,10 @@ describe("the list", () => {
     const camel = { achievement: "magi-camel", earnedAt: null };
     const [before] = withEarned(one, false);
     expect(before.achievements.map((a) => a.key)).not.toContain("magi-camel");
-    expect(before.total).toBe(3);
+    expect(before.total).toBe(4);
     const [after] = withEarned([...one, camel], false);
     expect(after.achievements.map((a) => a.key)).toContain("magi-camel");
-    expect(after.total).toBe(4);
+    expect(after.total).toBe(5);
   });
 
   it("keeps earned ones, and drops the rest, once a group is closed", () => {
