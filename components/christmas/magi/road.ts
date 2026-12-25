@@ -94,6 +94,8 @@ export function newRoad(random: () => number, level: number): Road {
   // the roofs: stones and two more. It passes over a good part of the desert, too.
   const [, guards, herod] = LEGS.map((leg) => leg.at);
   const devils = has('devil') ? [between(1500, 1800), between(5400, 5700), between(6000, 6500)] : [];
+  /** What there is where each of them sets the men down, never the same twice on one road. */
+  const under = shuffled<HazardKind>(['thorns', 'chasm', 'guard', 'lion']);
   // What is new here comes early and often. What came in before it is met at least once.
   const wild: HazardKind[] = (['chasm', 'lion', 'robber', 'boulder', 'highBoulder', 'rider'] as const).filter((kind) => has(kind === 'highBoulder' ? 'boulder' : kind));
   const fresh = wild.filter((kind) => NEW_AT[kind === 'highBoulder' ? 'boulder' : (kind as New)] === level);
@@ -121,14 +123,19 @@ export function newRoad(random: () => number, level: number): Road {
       devils.shift();
       before.length = 0;
       meet('devil', x);
-      // It throws them up along a row of single stones, and down onto thorns, unless they push off again or dive. Or they jump
-      // over it and leave the stones.
+      // It throws them up along a row of single stones, and down onto whatever is there, unless they push off again or dive. Or they
+      // jump over it and leave the stones.
       const speed = LEGS[0].speed * pace;
       for (const t of [0.24, 0.43, 0.62]) loose.push([Math.round(x - 20 + speed * t), Math.round(TOSS * t - (GRAVITY / 2) * t * t + 20)]);
-      x += speed * ((2 * TOSS) / GRAVITY) - 20 - landing / 2;
-      meet('thorns', x);
-      meet('thorns', x + landing);
-      x += landing + room(238, 280);
+      x += speed * ((2 * TOSS) / GRAVITY) - 20;
+      const kind = under.shift()!;
+      before.push(kind);
+      if (kind === 'thorns') {
+        meet(kind, x - landing / 2);
+        x += landing / 2;
+      }
+      meet(kind, x);
+      x += room(238, 280) + (kind === 'chasm' ? chasm / 2 : 0);
       continue;
     }
     const kinds: HazardKind[] = ['rock', 'thorns', 'arch'];
