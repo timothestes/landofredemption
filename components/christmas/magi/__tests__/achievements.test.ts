@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { earnedOnRoad, earnedOnWayHome } from "../achievements";
 import { LEGS, newGame, step, throwStone, STEP } from "../game";
 import { HOME_X, newHome, stepHome, throwAhead } from "../home";
+import { LEVELS } from "../road";
 
 const arrived = () => Object.assign(newGame(), { dist: 14900, phase: "arrived" as const });
 
@@ -16,6 +17,15 @@ describe("on the road", () => {
     const two = arrived();
     two.men.pop();
     expect(earnedOnRoad(two, true)).toEqual([]);
+  });
+
+  it("gives the one for every level at the end of the last, tried again or not", () => {
+    const { road } = newGame();
+    const at = (level: number) => Object.assign(newGame(2, undefined, { ...road, level }), { dist: 14900 });
+    const done = (level: number) => earnedOnRoad(Object.assign(at(level), { phase: "arrived" as const }), false);
+    expect(done(LEVELS.length)).toEqual(["magi-levels"]);
+    expect(done(LEVELS.length - 1)).toEqual([]);
+    expect(earnedOnRoad(at(LEVELS.length), false)).toEqual([]);
   });
 
   it("gives the crown when a stone takes it off Herod", () => {
