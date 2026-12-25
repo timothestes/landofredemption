@@ -71,10 +71,14 @@ interface Carol {
   /** How many beats there are in a bar, and how many seconds in a beat. */
   bar: 3 | 4;
   beat: number;
+  /** Seconds to its echo, where that is not one beat. */
+  echo?: number;
+  /** How many times longer the low notes and chords ring, to fill a slower beat. */
+  ring?: number;
 }
 export const CAROLS = {
   /** "We Three Kings" (John Henry Hopkins Jr., 1857). */
-  kings: { tune: THREE_KINGS, chords: THREE_KINGS_CHORDS, bar: 3, beat: 0.25 },
+  kings: { tune: THREE_KINGS, chords: THREE_KINGS_CHORDS, bar: 3, beat: 0.25, echo: 0.31 },
   /** "Good King Wenceslas", to a spring carol printed in 1582. */
   wenceslas: {
     tune: [
@@ -85,6 +89,7 @@ export const CAROLS = {
     chords: [GM, GM, CM, GM, GM, GM, CM, GM, GM, GM, CM, GM, DM, GM, DM, CM, GM],
     bar: 4,
     beat: 0.4,
+    ring: 1.3,
   },
   /** "Joy to the World" (Lowell Mason, 1839), in eighths. */
   joy: {
@@ -97,6 +102,7 @@ export const CAROLS = {
     chords: [DM, DM, DM, DM, GM, A7, DM, DM, DM, DM, DM, DM, DM, A7, A7, DM, DM, A7, DM],
     bar: 4,
     beat: 0.25,
+    ring: 1.25,
   },
   /** "God Rest Ye Merry, Gentlemen", from the 1700s or before. */
   merry: {
@@ -110,6 +116,7 @@ export const CAROLS = {
     chords: [EM, EM, CM, EM, B7, EM, CM, EM, B7, AM, GM, EM, DM, GM, B7, EM, DM, GM, B7],
     bar: 4,
     beat: 0.375,
+    ring: 1.3,
   },
   /** "O Come, O Come, Emmanuel", to a French tune of the 1400s. */
   emmanuel: {
@@ -122,6 +129,7 @@ export const CAROLS = {
     chords: [EM, EM, AM, GM, EM, DM, EM, AM, EM, DM, EM, AM, GM, GM, EM, AM, GM, EM, DM],
     bar: 4,
     beat: 0.48,
+    ring: 1.7,
   },
   /** "Angels We Have Heard on High", to a French tune printed in the 1800s. */
   angels: {
@@ -129,6 +137,7 @@ export const CAROLS = {
     chords: [GM, GM, EM, GM, GM, GM, EM, GM, GM, AM, GM, DM, GM, DM, GM, AM, GM, DM, GM, DM, GM],
     bar: 4,
     beat: 0.4,
+    ring: 1.55,
   },
   child: {
     // It starts on the last note of the bar before, so the first bar here is the end of the last line.
@@ -148,6 +157,7 @@ export const CAROLS = {
     ],
     bar: 3,
     beat: 0.3,
+    echo: 0.31,
   },
 } satisfies Record<string, Carol>;
 export type CarolKey = keyof typeof CAROLS;
@@ -297,10 +307,28 @@ export function sound(ctx: BaseAudioContext, to: AudioNode, name: Sound, at: num
   else if (name === 'win') run(ctx, out, [GM[0], GM[1], G, B, D5, 15, 22], at, 0.09, 0.26, 1.8);
 }
 
+/** Seconds in a beat: quicker with Herod there, and slower by night. */
+const beatOf = (carol: CarolKey, mood: Mood) => CAROLS[carol].beat * (mood === 'herod' ? 0.9 : mood === 'night' ? 1.24 : 1);
+/** Seconds to the echo. */
+export const echoOf = (carol: CarolKey, mood: Mood) => (CAROLS[carol] as Carol).echo ?? beatOf(carol, mood);
+
+/** Where a carol is played: what goes in is heard, and then its echo. */
+export function voiceWith(ctx: BaseAudioContext, to: AudioNode, seconds: number): GainNode {
+  const voice = ctx.createGain();
+  const echo = ctx.createDelay(1);
+  echo.delayTime.value = seconds;
+  const fades = ctx.createGain();
+  fades.gain.value = 0.26;
+  voice.connect(to);
+  voice.connect(echo).connect(fades).connect(echo);
+  fades.connect(to);
+  return voice;
+}
+
 /** Schedules bar `n` of a carol, with Herod's horse on `hooves`, and gives how long it lasts. */
 export function bar(ctx: BaseAudioContext, out: AudioNode, hooves: AudioNode, n: number, at: number, carol: CarolKey, mood: Mood): number {
-  const { tune, chords, bar: beats, beat: usual }: Carol = CAROLS[carol];
-  const beat = usual * (mood === 'herod' ? 0.9 : mood === 'night' ? 1.24 : 1);
+  const { tune, chords, bar: beats, ring = 1 }: Carol = CAROLS[carol];
+  const beat = beatOf(carol, mood);
   const down = mood === 'night' ? 12 : 0;
   const which = n % chords.length;
   let when = -which * beats;
@@ -309,8 +337,8 @@ export function bar(ctx: BaseAudioContext, out: AudioNode, hooves: AudioNode, n:
     when += long;
   }
   const [bass, mid, high] = chords[which];
-  pluck(ctx, out, bass, at, 0.2, 1.1);
-  if (mood !== 'night') [mid, high, mid].slice(0, beats - 1).forEach((note, i) => pluck(ctx, out, note, at + (i + 1) * beat, 0.09, 0.6));
+  pluck(ctx, out, bass, at, 0.2, 1.1 * ring);
+  if (mood !== 'night') [mid, high, mid].slice(0, beats - 1).forEach((note, i) => pluck(ctx, out, note, at + (i + 1) * beat, 0.09, 0.6 * ring));
   if (mood === 'herod') for (let on = 0; on < beats; on += 2) slide(ctx, hooves, 'sine', 110, 46, at + on * beat, 0.2, on ? 0.3 : 0.55);
   return beats * beat;
 }
@@ -378,23 +406,23 @@ export function startSound(first: number): () => void {
   const music = ctx.createGain();
   music.gain.value = 0.8;
   music.connect(all);
-  const echo = ctx.createDelay(1);
-  echo.delayTime.value = 0.31;
-  const fades = ctx.createGain();
-  fades.gain.value = 0.26;
-  music.connect(echo).connect(fades).connect(echo);
-  fades.connect(all);
-
   const hooves = ctx.createGain();
   hooves.gain.value = 0;
-  hooves.connect(music);
 
   mood = 'road';
   level = first;
   riding = false;
   let carol = carolOf();
-  let voice = ctx.createGain();
-  voice.connect(music);
+  let echo = 0;
+  let voice: GainNode;
+  /** Goes on in a new voice. What the last one has begun rings out with its own echo. */
+  const newVoice = () => {
+    echo = echoOf(carol, mood);
+    voice = voiceWith(ctx, music, echo);
+    hooves.disconnect();
+    hooves.connect(voice);
+  };
+  newVoice();
   let next = ctx.currentTime + 0.4;
   let n = 0;
   const timer = window.setInterval(() => {
@@ -402,16 +430,17 @@ export function startSound(first: number): () => void {
     if (carolOf() !== carol) {
       carol = carolOf();
       voice.gain.setTargetAtTime(0, ctx.currentTime, FADE / 4);
-      voice = ctx.createGain();
+      newVoice();
       // The one at the house comes forward.
       voice.gain.value = carol === 'child' ? 1.5 : 1;
-      voice.connect(music);
       next = ctx.currentTime + FADE;
       n = 0;
     }
     // After a pause there is nothing to catch up on.
     next = Math.max(next, ctx.currentTime + 0.05);
     while (next < ctx.currentTime + 0.6) {
+      // The beat is quicker while Herod is there, and the echo keeps to it.
+      if (echoOf(carol, mood) !== echo) newVoice();
       next += bar(ctx, voice, hooves, n, next, carol, mood);
       n += 1;
     }
