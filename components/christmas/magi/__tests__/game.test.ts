@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COURSE, HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, duck, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Road } from '../game';
+import { COURSE, HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, chasmWidth, duck, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Road } from '../game';
 import { HARDEST, newRoad } from '../road';
 
 /** A game set down at `dist` with `men` of the three. */
@@ -17,11 +17,11 @@ function play(g: Game, lead: number, { ducks = true, until = Infinity } = {}): G
     let jump = false;
     let low = false;
     for (const h of g.hazards) {
-      if (h.kind === 'devil') continue;
       if (h.base > 0 ? Math.abs(h.base - g.y) > 4 : g.y > 90) continue;
       const { w, speed } = HAZARDS[h.kind];
       const closing = g.speed + (h.base ? 0 : speed);
-      const away = (h.x - g.dist) / closing;
+      // They leave the ground close to the edge of a chasm.
+      const away = h.kind === 'chasm' ? (h.x - chasmWidth(g.road) / 2 - g.dist) / closing + 0.13 : (h.x - g.dist) / closing;
       if (isOverhead(h.kind) && ducks) low ||= away < lead && away > -(w / 2 + 8) / closing;
       else if (away > 0 && away < lead) jump = jump || g.y - h.base < 20;
     }
@@ -178,12 +178,40 @@ describe('the three magi game', () => {
     expect(g.men.length).toBe(3);
   });
 
-  it('is helped by the shepherd for four stones, and by the camel until it runs off', () => {
+  it('comes down where a robber aims only if he is still there to throw', () => {
+    for (const there of [true, false]) {
+      const g = newGame();
+      g.next = Infinity;
+      const pots = { id: 1, kind: 'fire' as const, x: 700, pace: 0, base: 0, by: 2 };
+      g.hazards = there ? [pots, { id: 2, kind: 'robber', x: 950, pace: 0, base: 0 }] : [pots];
+      while (g.dist < 720 && g.phase === 'walking') step(g, STEP);
+      expect(g.men.length).toBe(there ? 2 : 3);
+    }
+  });
+
+  it('takes a man who walks into a chasm, and sends the others over it', () => {
+    const g = newGame();
+    g.next = Infinity;
+    g.hazards = [{ id: 1, kind: 'chasm', x: 300, pace: 0, base: 0 }];
+    while (g.dist < 500) step(g, STEP);
+    expect([g.men.length, g.fallen[0].pit]).toEqual([2, true]);
+    const jumper = newGame();
+    jumper.next = Infinity;
+    jumper.men = jumper.men.slice(0, 1);
+    jumper.hazards = [{ id: 1, kind: 'chasm', x: 300, pace: 0, base: 0 }];
+    while (jumper.dist < 500) {
+      if (jumper.grounded && jumper.dist > 222) press(jumper);
+      step(jumper, STEP);
+    }
+    expect(jumper.men.length).toBe(1);
+  });
+
+  it('is helped by the shepherd for two stones, and by the camel until it runs off', () => {
     for (const who of ['shepherd', 'camel'] as const) {
       const g = newGame();
       g.next = Infinity;
       g.safe = 99;
-      g.friends = [{ who, x: 60, met: null, stones: 4, slungAt: -1 }];
+      g.friends = [{ who, x: 60, met: null, stones: 2, slungAt: -1 }];
       g.hazards = Array.from({ length: 8 }, (_, id) => ({ id, kind: 'guard' as const, x: 500 + id * 260, pace: 0, base: 0 }));
       const [friend] = g.friends;
       const gone = new Set<number>();
@@ -192,7 +220,7 @@ describe('the three magi game', () => {
         g.knocked.forEach((k) => gone.add(k.at));
       }
       expect(friend.met).not.toBeNull();
-      if (who === 'shepherd') expect(gone.size).toBe(4);
+      if (who === 'shepherd') expect(gone.size).toBe(2);
       else expect(gone.size).toBeGreaterThan(4);
       // They are left behind, or have run off.
       expect(g.friends).toEqual([]);
@@ -292,21 +320,20 @@ describe('the three magi game', () => {
       const kinds = (road: Road) => road.cards.map(([, card]) => card).sort();
       const first = newGame().road;
       for (const road of roads) {
-        // And stones on the clouds.
-        expect(kinds(road)).toEqual([...kinds(first), 'stones'].sort());
+        // Fewer stones than on the first, but every card there is.
+        expect(new Set(kinds(road))).toEqual(new Set(kinds(first)));
+        expect(road.cards.filter(([x]) => road.roofs.some((r) => r.cloud && x > r.from && x < r.to))).toHaveLength(3);
         expect(road.meetings).toHaveLength(first.meetings.length);
         expect(road.roofs.at(-1)!.to).toBeLessThan(LEGS[2].at);
         expect(road.course.length).toBeGreaterThan(20);
+        for (const kind of ['chasm', 'robber', 'trash', 'devil']) expect(road.course.some(([, k]) => k === kind)).toBe(true);
       }
     });
 
-    it('can be walked without losing a man, however early or late they jump', () => {
+    it('can be walked to the house on single jumps alone, if they are well timed', () => {
       for (const road of roads) {
-        for (const lead of [0.2, 0.25, 0.3]) {
-          const g = play(newGame(0, undefined, road), lead);
-          expect(g.fallen).toEqual([]);
-          expect(g.phase).toBe('arrived');
-        }
+        const tries = [0.2, 0.23, 0.26, 0.29].map((lead) => play(newGame(0, undefined, road), lead));
+        expect(tries.some((g) => g.phase === 'arrived')).toBe(true);
       }
     });
 
@@ -315,8 +342,10 @@ describe('the three magi game', () => {
         const g = newGame(1, undefined, road);
         g.men = g.men.slice(0, 1);
         g.boosts = 0;
+        // Whoever fell behind waits at one of the roofs, and is met there.
+        g.safe = 99;
         climb(g, 0.26);
-        expect(g.men.length).toBe(2);
+        expect(g.met).not.toBeNull();
       }
     });
 
@@ -325,7 +354,7 @@ describe('the three magi game', () => {
         const [cloud] = road.roofs.filter((r) => r.cloud);
         for (const men of [2, 3]) {
           const g = newGame(0, undefined, road);
-          Object.assign(g, { dist: cloud.from - 110, next: Infinity, men: g.men.slice(0, men), boosts: men - 1 });
+          Object.assign(g, { dist: cloud.from - 110 * road.pace, next: Infinity, men: g.men.slice(0, men), boosts: men - 1 });
           press(g);
           do {
             step(g, STEP);
@@ -336,10 +365,10 @@ describe('the three magi game', () => {
       }
     });
 
-    it('gets faster with every win, and brings in lions and horsemen', () => {
+    it('gets faster with every win, and brings in horsemen and boulders', () => {
       const at = (level: number) => Array.from({ length: 20 }, (_, seed) => newRoad(seeded(seed), level));
       const has = (level: number, kind: string) => at(level).some((road) => road.course.some(([, k]) => k === kind));
-      expect([has(1, 'lion'), has(2, 'lion'), has(2, 'rider'), has(3, 'rider')]).toEqual([false, true, false, true]);
+      expect([has(1, 'lion'), has(1, 'rider'), has(2, 'rider'), has(1, 'boulder'), has(2, 'boulder')]).toEqual([true, false, true, false, true]);
       for (let level = 2; level <= HARDEST; level++) expect(at(level)[0].pace).toBeGreaterThan(at(level - 1)[0].pace);
       expect(at(HARDEST + 5)[0].pace).toBe(at(HARDEST)[0].pace);
     });

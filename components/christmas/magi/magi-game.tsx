@@ -13,7 +13,7 @@ import { LEGS, LESSONS, ROAD_END, canPlay, duck, herodInSight, isNew, legAt, new
 import MagiHome from "./magi-home";
 import { MAIN, Panel, QUIET, Settled, SoundButton, StoneButton } from "./panel";
 import { HARDEST, newRoad } from "./road";
-import { gameSounds, play, setHooves, setMood, startSound } from "./sound";
+import { gameSounds, play, setHeat, setHooves, setMood, startSound } from "./sound";
 import { EarnedLine, EarnedNotice, useEarned } from "./use-earned";
 import { useGameCanvas } from "./use-game-canvas";
 
@@ -99,6 +99,7 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
       heard.current = mark;
       sounds.forEach(play);
       setMood(g.dist >= ROAD_END ? "house" : legAt(g.dist) === 2 && g.phase === "walking" ? "herod" : "road");
+      setHeat(g.road.level + legAt(g.dist));
       setHooves(g.phase === "walking" && herodInSight(g));
       earned.tell(earnedOnRoad(g, whole.current));
       setPhase(g.phase);
@@ -206,10 +207,14 @@ function Round({ onExit, onAgain }: { onExit: () => void; onAgain: () => void })
     boostTwice: men > 2 ? say("Tap twice in mid-air to triple jump", "Press space twice in mid-air to triple jump") : null,
   };
   const news: Record<New, string | null> = {
-    clouds: men === 3 ? "Triple jump to get up on the clouds" : "It takes all 3 wise men to reach the clouds",
-    devil: "Walk into a dust devil and it will throw you into the air",
-    shepherd: "The shepherd will sling stones for you",
+    clouds: men === 3 ? "Triple jump to the clouds for the cards" : "It takes all 3 wise men to reach the clouds",
+    devil: "A dust devil throws you up to the stones, but mind the landing",
+    shepherd: "The shepherd will knock out two guards for you",
     lion: "Lions leap at you. Duck under them.",
+    robber: "Robbers throw pots of fire. Watch where they land.",
+    chasm: "Jump the chasms",
+    trash: "Watch the windows, and jump what they throw out",
+    boulder: "Watch how the boulders bounce: jump the low ones, walk under the high ones",
     camel: "Stay on the road to find a camel who will clear the way",
     rider: "Jump over the horsemen, or throw a stone",
   };

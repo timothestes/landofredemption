@@ -4,10 +4,10 @@
  * "What Child Is This" (to Greensleeves, from the 1500s) at the house, and a
  * short sound for each thing that happens.
  */
-import type { Game } from './game';
+import { flown, tipped, type Game } from './game';
 import { SPITS, type Home } from './home';
 
-export type Sound = 'jump' | 'boost' | 'boostTwice' | 'toss' | 'throw' | 'knock' | 'bonk' | 'spear' | 'hit' | 'lost' | 'friend' | 'catch' | 'card' | 'gift' | 'notice' | 'camel' | 'spit' | 'win';
+export type Sound = 'jump' | 'boost' | 'boostTwice' | 'toss' | 'throw' | 'lob' | 'crash' | 'splat' | 'knock' | 'bonk' | 'spear' | 'hit' | 'lost' | 'friend' | 'catch' | 'pick' | 'card' | 'gift' | 'notice' | 'camel' | 'spit' | 'win';
 /** The road, quicker where Herod rides, the house, and the way home by night. */
 export type Mood = 'road' | 'herod' | 'house' | 'night';
 
@@ -172,7 +172,15 @@ export function sound(ctx: BaseAudioContext, to: AudioNode, name: Sound, at: num
     air(ctx, out, [450, 1500, 1900, 900], at, 0.3, 0.9, 1.3);
     air(ctx, out, [1500, 4200, 2400], at + 0.02, 0.22, 0.25, 0.7);
   } else if (name === 'spear') whoosh(ctx, out, 2400, 900, at, 0.3, 0.6);
-  else if (name === 'knock') {
+  else if (name === 'lob') whoosh(ctx, out, 500, 1500, at, 0.5, 0.35);
+  else if (name === 'splat') {
+    air(ctx, out, [1500, 500, 260], at, 0.22, 0.6, 0.9);
+    slide(ctx, out, 'sine', 210, 80, at, 0.14, 0.3);
+  } else if (name === 'crash') {
+    // The pot breaks, and the fire catches.
+    slide(ctx, out, 'triangle', 1900, 700, at, 0.07, 0.12);
+    air(ctx, out, [2600, 900, 500], at, 0.4, 0.4, 0.7);
+  } else if (name === 'knock') {
     // A clink, and a thud under it.
     slide(ctx, out, 'sine', 2150, 2050, at, 0.09, 0.13);
     slide(ctx, out, 'sine', 3240, 3100, at, 0.06, 0.07);
@@ -202,19 +210,39 @@ export function sound(ctx: BaseAudioContext, to: AudioNode, name: Sound, at: num
   } else if (name === 'notice') run(ctx, out, [B, 14], at, 0.07, 0.22, 0.25);
   else if (name === 'friend') run(ctx, out, [G, B, D5, 15], at, 0.08, 0.26);
   else if (name === 'catch') run(ctx, out, [12, 19], at, 0.07, 0.24, 0.6);
+  else if (name === 'pick') run(ctx, out, [B, 19], at, 0.05, 0.12, 0.3);
   else if (name === 'card') run(ctx, out, [E, G, B, 12, 15], at, 0.055, 0.24, 1);
   else if (name === 'gift') run(ctx, out, [15, 22], at, 0.09, 0.2, 1.2);
   else if (name === 'win') run(ctx, out, [GM[0], GM[1], G, B, D5, 15, 22], at, 0.09, 0.26, 1.8);
 }
 
-/** Schedules one bar of the carol, with Herod's horse on `hooves`, and gives how long it lasts. */
-export function bar(ctx: BaseAudioContext, out: AudioNode, hooves: AudioNode, n: number, at: number, mood: Mood): number {
+/**
+ * What joins the carol as the road gets harder, a little more with each step of `heat`: a drum, a bass that walks,
+ * a shaker, quick notes over the chord, and the tune again an octave up.
+ */
+function drive(ctx: BaseAudioContext, out: AudioNode, at: number, eighth: number, heat: number, [bass, mid, high]: number[], tune: [note: number, at: number][]) {
+  const drum = (when: number, loud: number) => slide(ctx, out, 'sine', 125, 48, at + when * eighth, 0.22, loud);
+  const loud = Math.min(1, 0.55 + heat * 0.07);
+  drum(0, 0.5 * loud);
+  if (heat >= 2) drum(2, 0.3 * loud);
+  if (heat >= 3) for (const when of [1, 2]) pluck(ctx, out, bass + (when === 1 ? 12 : 7), at + when * eighth, 0.13, 0.4);
+  if (heat >= 4) for (let when = 0; when < 3; when += heat >= 6 ? 0.5 : 1) whoosh(ctx, out, 6200, 5200, at + when * eighth, 0.07, when === 0 ? 0.16 : 0.09);
+  if (heat >= 5) [bass + 12, mid + 12, high + 12, mid + 12, high + 12, mid + 12].forEach((note, i) => pluck(ctx, out, note, at + (i * eighth) / 2, 0.06, 0.25));
+  if (heat >= 6) for (const [note, when] of tune) pluck(ctx, out, note + 24, when, 0.06, 0.4);
+  if (heat >= 7) for (const when of [1, 1.5, 2.5]) drum(when, 0.26 * loud);
+}
+
+/** Schedules one bar of the carol, with Herod's horse on `hooves`, and gives how long it lasts. On the road, `heat` makes it quicker and fuller. */
+export function bar(ctx: BaseAudioContext, out: AudioNode, hooves: AudioNode, n: number, at: number, mood: Mood, heat = 0): number {
   const { tune, chords } = CAROLS[carolOf(mood)];
-  const eighth = { road: 0.25, herod: 0.225, house: 0.3, night: 0.31 }[mood];
+  const driven = heat > 0 && (mood === 'road' || mood === 'herod');
+  const eighth = { road: 0.25, herod: 0.225, house: 0.3, night: 0.31 }[mood] * (driven ? 1 - 0.022 * heat : 1);
   const down = mood === 'night' ? 12 : 0;
   const which = n % chords.length;
   let when = 0;
+  const heard: [note: number, at: number][] = [];
   for (const [note, eighths] of tune) {
+    if (when >= which * 3 && when < which * 3 + 3) heard.push([note, at + (when - which * 3) * eighth]);
     if (when >= which * 3 && when < which * 3 + 3) pluck(ctx, out, note - down + 12, at + (when - which * 3) * eighth, 0.2, 0.5 + eighths * eighth);
     when += eighths;
   }
@@ -224,6 +252,7 @@ export function bar(ctx: BaseAudioContext, out: AudioNode, hooves: AudioNode, n:
     pluck(ctx, out, mid, at + eighth, 0.09, 0.6);
     pluck(ctx, out, high, at + 2 * eighth, 0.09, 0.6);
   }
+  if (driven) drive(ctx, out, at, eighth, heat, chords[which], heard);
   if (mood === 'herod') for (const beat of [0, 2]) slide(ctx, hooves, 'sine', 110, 46, at + beat * eighth, 0.2, beat ? 0.3 : 0.55);
   return 3 * eighth;
 }
@@ -234,6 +263,8 @@ const MUTED = 'magi-muted';
 let playing: { ctx: AudioContext; all: GainNode; effects: GainNode; hooves: GainNode; stop: () => void } | null = null;
 let mood: Mood = 'road';
 let riding = false;
+/** How hard the road is just now, from 0: its level and the stretch of it. */
+let heat = 0;
 /** Seconds for one carol to fade before the next. */
 const FADE = 1.4;
 
@@ -254,6 +285,9 @@ export function setMuted(muted: boolean) {
 }
 export function setMood(next: Mood) {
   mood = next;
+}
+export function setHeat(next: number) {
+  heat = next;
 }
 /** Herod's horse is heard only while he rides before them, and falls silent at once. */
 export function setHooves(on: boolean) {
@@ -318,7 +352,7 @@ export function startSound(): () => void {
     // After a pause there is nothing to catch up on.
     next = Math.max(next, ctx.currentTime + 0.05);
     while (next < ctx.currentTime + 0.6) {
-      next += bar(ctx, voice, hooves, n, next, mood);
+      next += bar(ctx, voice, hooves, n, next, mood, heat);
       n += 1;
     }
   }, 150);
@@ -360,6 +394,10 @@ const markOf = (g: Game) => ({
   spears: g.herod?.next ?? 0,
   windup: g.herod?.windup != null,
   tossed: g.tossed,
+  picked: g.picked,
+  lobbed: g.hazards.filter((h) => h.from !== undefined).map((h) => h.id),
+  tipped: g.hazards.filter((h) => h.kind === 'trash' && tipped(g, h) >= 1).map((h) => h.id),
+  landed: g.hazards.filter((h) => h.from !== undefined && flown(g, h) >= 1).map((h) => h.id),
 });
 type Mark = ReturnType<typeof markOf>;
 
@@ -373,10 +411,14 @@ export function gameSounds(g: Game, was: Mark | null): { mark: Mark; sounds: Sou
   else if (g.tossed && !was.tossed) sounds.push('toss');
   else if (was.grounded && !g.grounded && g.vy > 200) sounds.push('jump');
   if ((g.flying.length > 0 && g.thrownAt >= was.time) || g.friends.some((f) => since(f.slungAt))) sounds.push('throw');
+  if (mark.lobbed.some((id) => !was.lobbed.includes(id))) sounds.push('lob');
+  if (mark.landed.some((id) => !was.landed.includes(id))) sounds.push('crash');
+  if (mark.tipped.some((id) => !was.tipped.includes(id))) sounds.push('splat');
   if (g.knocked.some((k) => since(k.at))) sounds.push('knock');
   if (g.fallen.some((man) => since(man.at))) sounds.push(g.phase === 'lost' ? 'lost' : 'hit');
   if (since(g.met) || g.friends.some((f) => f.who === 'shepherd' && since(f.met))) sounds.push('friend');
   if (g.friends.some((f) => f.who === 'camel' && since(f.met))) sounds.push('camel');
+  if (g.picked > was.picked) sounds.push('pick');
   if (g.drawn > was.hand) sounds.push('catch');
   if (g.played && g.played.at >= was.time) sounds.push('card');
   if (g.given.length > was.given) sounds.push('gift');

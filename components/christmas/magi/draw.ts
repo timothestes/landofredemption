@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, SPACING, floorUnder, givingAt, isOverhead, manAt, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
+import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, SPACING, bounce, chasmWidth, floorUnder, flown, givingAt, isOverhead, manAt, meetingPlace, tipped, type CardKey, type Game, type Gift, type HazardKind } from './game';
 
 /** Draws the three magi game (see game.ts) on a canvas, in game units with the ground at `ground`. */
 
@@ -301,9 +301,9 @@ function roof(ctx: Ctx, width: number, top: number, n: number) {
 
 /** A row of soft heaps, flat enough on top to walk on. The near end of its top is at the origin. */
 function cloud(ctx: Ctx, width: number, time: number, n: number) {
-  glow(ctx, width / 2, 14, width * 0.62, '214 200 255', 0.28);
+  glow(ctx, width / 2, 14, width * 0.6, '150 136 205', 0.16);
   const heaps = Math.round(width / 26);
-  for (const [fill, down, size] of [['#7F6FA8', 15, 19], ['#C9BCE6', 9, 16], ['#FFF6E4', 4, 12]] as const) {
+  for (const [fill, down, size] of [['#3A2F62', 15, 19], ['#54477F', 9, 16], ['#6F619C', 4, 12]] as const) {
     ctx.fillStyle = fill;
     ctx.beginPath();
     for (let i = 0; i <= heaps; i++) {
@@ -314,9 +314,10 @@ function cloud(ctx: Ctx, width: number, time: number, n: number) {
     }
     ctx.fill();
   }
-  ctx.fillStyle = '#FFF9EC';
+  // Lit along the top like the roofs, but softly.
+  ctx.fillStyle = '#A99BCF';
   ctx.beginPath();
-  ctx.roundRect(5, -1, width - 10, 9, 4.5);
+  ctx.roundRect(5, -1, width - 10, 5, 2.5);
   ctx.fill();
 }
 
@@ -503,6 +504,98 @@ function lion(ctx: Ctx, x: number, leaping: boolean) {
   line(ctx, 'M -27 -29.4 L -22.4 -28', '#5A2D14', 1.5);
 }
 
+/** A robber, facing left with a pot of fire over his head, or with his arm down once he has thrown his last. */
+function robber(ctx: Ctx, holds: boolean, time: number) {
+  for (const side of [1, -1]) line(ctx, `M 0 -13 L ${4 * side} -1`, SKIN, 4);
+  path(ctx, 'M 5 -33 C 14 -28 14 -12 11 -4 L 0 -9 Z', '#23303F');
+  path(ctx, 'M -7 -32 C 0 -35 6 -33 7 -28 L 9 -9 H -9 Z', '#3F5468');
+  line(ctx, 'M -9 -19 H 8', '#C08A3E', 2.4);
+  circle(ctx, -1, -38, 6, SKIN);
+  path(ctx, 'M -8 -36 C -10 -48 7 -49 7 -36 L 9 -27 L 1 -30 C 4 -36 2 -41 -8 -40 Z', '#23303F');
+  path(ctx, 'M -8 -36.4 L 2 -36 L 1 -29 C -3 -28 -7 -30 -8 -36.4 Z', '#6E3B34');
+  circle(ctx, -4.4, -38.4, 1.1, '#1A1020');
+  line(ctx, 'M -7 -41 L -2.4 -39.8', '#1A1020', 1.4);
+  if (holds) {
+    line(ctx, 'M 2 -29 L 5 -48', '#3F5468', 4.6);
+    at(ctx, 4, -54, () => firePot(ctx, time));
+  } else line(ctx, 'M 0 -28 L -10 -20', '#3F5468', 4.6);
+}
+/** What is thrown out of a window: slops, bones and peelings. In the air it is all in one lump, and on the road a heap. */
+function trash(ctx: Ctx, heap: boolean) {
+  if (heap) path(ctx, 'M -21 1 C -19 -8 -12 -9 -9 -15 C -4 -22 4 -18 7 -14 C 13 -14 16 -6 21 1 Z', '#5D6B3A');
+  else path(ctx, 'M -11 4 C -14 -6 -4 -12 2 -9 C 11 -10 13 2 7 7 C 0 11 -8 10 -11 4 Z', '#5D6B3A');
+  const y = heap ? 0 : 8;
+  path(ctx, `M -8 ${y - 6} C -4 ${y - 11} 3 ${y - 10} 6 ${y - 6} C 2 ${y - 3} -4 ${y - 3} -8 ${y - 6} Z`, '#8C9A4E');
+  line(ctx, `M -4 ${y - 13} L 5 ${y - 16} M 8 ${y - 5} L 13 ${y - 9}`, '#EDE3CC', 2.6);
+  circle(ctx, -11, y - 4, 2.6, '#C2603A');
+  circle(ctx, 3, y - 9, 2.2, '#D9A23C');
+}
+/** Someone at a lit window with a bucket, which \`tip\` empties, from 0 to 1. The middle of the sill is at the origin. */
+function windowPerson(ctx: Ctx, tip: number) {
+  path(ctx, 'M -19 0 V -26 C -19 -42 19 -42 19 -26 V 0 Z', '#F2B85C');
+  glow(ctx, 0, -16, 44, '255 200 120', 0.45);
+  path(ctx, 'M -9 0 C -9 -17 9 -17 9 0 Z', '#7D4A6A');
+  circle(ctx, 0, -20, 6, SKIN);
+  path(ctx, 'M -7 -17 C -9 -30 9 -30 7 -17 L 5 -21 C 2 -25 -3 -25 -5 -21 Z', '#E9DFC6');
+  circle(ctx, -3, -20, 1, '#1A1020');
+  line(ctx, 'M 0 -10 L -9 -9', '#7D4A6A', 4.4);
+  at(ctx, -13, -9, () => {
+    path(ctx, 'M -6 -6 H 6 L 4.4 7 H -4.4 Z', '#8A6237');
+    line(ctx, 'M -6 -6 H 6 M -5 1 H 5', '#4A2D1C', 1.4);
+  }, -2 * Math.min(1, tip * 3));
+  ctx.fillStyle = '#C07C5A';
+  ctx.fillRect(-23, -1, 46, 5);
+}
+/** A hole in the road, `half` wide to either side, its edges broken. */
+function chasm(ctx: Ctx, half: number, deep: number) {
+  const dark = ctx.createLinearGradient(0, 0, 0, deep);
+  dark.addColorStop(0, '#3A1D38');
+  dark.addColorStop(0.35, '#150A1C');
+  dark.addColorStop(1, '#08040E');
+  ctx.fillStyle = dark;
+  ctx.beginPath();
+  ctx.moveTo(-half, -1);
+  ctx.lineTo(half, -1);
+  ctx.lineTo(half - 7, deep * 0.2);
+  ctx.lineTo(half - 2, deep * 0.42);
+  ctx.lineTo(half - 13, deep * 0.7);
+  ctx.lineTo(half - 9, deep);
+  ctx.lineTo(-half + 12, deep);
+  ctx.lineTo(-half + 6, deep * 0.66);
+  ctx.lineTo(-half + 12, deep * 0.38);
+  ctx.lineTo(-half + 3, deep * 0.16);
+  ctx.fill();
+  // The far wall catches the light of the star, and the lips are lit like the road.
+  ctx.fillStyle = 'rgb(214 154 110 / 0.5)';
+  ctx.beginPath();
+  ctx.moveTo(-half, -1);
+  ctx.lineTo(-half + 3, deep * 0.16);
+  ctx.lineTo(-half + 12, deep * 0.38);
+  ctx.lineTo(-half + 7, deep * 0.36);
+  ctx.lineTo(-half - 3, deep * 0.14);
+  ctx.fill();
+  line(ctx, `M ${-half - 12} 0 H ${-half} L ${-half + 3} ${deep * 0.1} M ${half + 12} 0 H ${half} L ${half - 4} ${deep * 0.1}`, '#FFE2AA', 2.2);
+}
+function flames(ctx: Ctx, time: number, wide: number, tall: number) {
+  for (const [colour, size] of [['#E2502B', 1], ['#FF9D3B', 0.7], ['#FFE59A', 0.38]] as const) {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(-wide * size, 0);
+    for (let i = 0; i < 5; i++) {
+      const x = wide * size * (-0.8 + i * 0.4);
+      const up = tall * size * (0.65 + 0.35 * Math.sin(time * 13 + i * 2.3)) * (1 - Math.abs(i - 2) * 0.2);
+      ctx.quadraticCurveTo(x - wide * size * 0.14, -up * 0.4, x, -up);
+      ctx.quadraticCurveTo(x + wide * size * 0.14, -up * 0.4, x + wide * size * 0.2, -2);
+    }
+    ctx.fill();
+  }
+}
+function firePot(ctx: Ctx, time: number) {
+  glow(ctx, 0, 0, 34, '255 150 60', 0.7);
+  at(ctx, 0, -5, () => flames(ctx, time, 6, 13));
+  path(ctx, 'M -6 -6 H 6 C 9 0 6 7 0 7 C -6 7 -9 0 -6 -6 Z', '#8E4B26');
+}
+
 /** A dust devil, wide at the top and whirling. Its foot is at the origin. */
 function dustDevil(ctx: Ctx, time: number) {
   glow(ctx, 0, -40, 62, '236 190 130', 0.35);
@@ -599,7 +692,7 @@ function herod(ctx: Ctx, time: number, wind: number, volley: boolean, crown: boo
   });
 }
 
-/** `x` is where it is on the road, which turns its legs or rolls it. `out` goes from 0 to 1 as a spear leaves Herod's hand or a lion leaps, and is null for one knocked away. */
+/** `x` is where it is on the road, which turns its legs or rolls it. `out` goes from 0 to 1 as a spear leaves Herod's hand or a lion leaps, is 0 for a robber who has thrown his last, and is null for one knocked away. */
 function hazard(ctx: Ctx, kind: HazardKind, time: number, x: number, out: number | null) {
   if (kind === 'rock') {
     path(ctx, 'M -17 1 L -13 -13 L -3 -21 L 9 -17 L 16 -5 L 17 1 Z', '#7A4248');
@@ -645,6 +738,17 @@ function hazard(ctx: Ctx, kind: HazardKind, time: number, x: number, out: number
     line(ctx, 'M -35 -2 L -16 -4 L 6 2 L 30 -5 L 54 0', '#3A1D38', 3);
   } else if (kind === 'guard') guard(ctx, x / 5);
   else if (kind === 'devil') dustDevil(ctx, time);
+  else if (kind === 'trash') trash(ctx, true);
+  else if (kind === 'robber') robber(ctx, out === null || out > 0, time);
+  else if (kind === 'fire') {
+    glow(ctx, 0, -10, 60, '255 140 60', 0.6);
+    flames(ctx, time, 17, 32);
+  } else if (kind === 'boulder' || kind === 'highBoulder')
+    at(ctx, 0, -14, () => {
+      circle(ctx, 0, 0, 15, '#7A4248');
+      path(ctx, 'M -11 -10 L 0 -15 L 11 -10 L 15 0 L 5 2 L -4 -4 Z', '#D69A6E');
+      line(ctx, 'M -9 4 L -2 8 L 4 5 M 2 -6 L 8 -3', '#4A2740', 1.8);
+    }, -x / 15);
   else if (kind === 'lion') lion(ctx, x, out === null || out > 0);
   else if (kind === 'rider') {
     ctx.save();
@@ -689,7 +793,7 @@ function nearing(g: Game) {
   return t * t * (3 - 2 * t);
 }
 
-const SHADOWS: Partial<Record<HazardKind, number>> = { rock: 20, thorns: 23, jars: 18, tumbleweed: 13, guard: 13, locusts: 34, arch: 38, lion: 24, rider: 34, devil: 16 };
+const SHADOWS: Partial<Record<HazardKind, number>> = { rock: 20, thorns: 23, jars: 18, tumbleweed: 13, guard: 13, locusts: 34, arch: 38, lion: 24, rider: 34, devil: 16, robber: 13, fire: 17, trash: 20, boulder: 15, highBoulder: 15 };
 
 export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Record<CardKey, HTMLImageElement>) {
   const end = nearing(g);
@@ -751,11 +855,23 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
   });
   if (x(HOUSE_X) < v.w + 120) at(ctx, x(HOUSE_X), v.ground, () => journeysEnd(ctx));
 
+  const chasms = g.hazards.filter((h) => h.kind === 'chasm');
+  for (const h of chasms) if (x(h.x) > -90 && x(h.x) < v.w + 90) at(ctx, x(h.x), v.ground, () => chasm(ctx, chasmWidth(g.road) / 2, v.h - v.ground + 4));
+  /** Whatever comes along the road leaps the chasms too. */
+  const leaps = (road: number) => chasms.reduce((up, h) => Math.max(up, 46 * (1 - ((road - h.x) / (chasmWidth(g.road) * 0.72)) ** 2)), 0);
+  for (const h of g.hazards) {
+    if (h.kind !== 'trash' || x(h.x) < -60 || x(h.x) > v.w + 60) continue;
+    const roof = g.road.roofs.find(({ from, to }) => h.x > from && h.x < to);
+    at(ctx, x(h.x) + 13, v.ground - Math.min(118, (roof?.top ?? 114) - 48), () => windowPerson(ctx, tipped(g, h)));
+  }
   for (const man of g.fallen) {
     // Anyone who fell behind sits down where he was.
     const mx = x(man.x);
     const my = v.ground - man.y;
-    if (mx > -60) {
+    const down = g.time - man.at;
+    if (man.pit) {
+      if (down < 0.8) at(ctx, mx, my + 40 * down + 420 * down * down, () => wiseMan(ctx, man.gift, g.time * 30, 1), 3 * down);
+    } else if (mx > -60) {
       const t = Math.min(1, (g.time - man.at) / 0.35);
       at(ctx, mx - 8, my + 2 * t, () => wiseMan(ctx, man.gift, 0, 0), -1.25 * t);
       const puff = Math.min(1, (g.time - man.at) / 0.7);
@@ -778,15 +894,36 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
 
   for (const h of g.hazards) {
     const hx = x(h.x);
-    if (hx < -60 || hx > v.w + 60) continue;
+    if (hx < -60 || (hx > v.w + 60 && h.kind !== 'fire')) continue;
+    if (h.kind === 'chasm') continue;
+    if (h.kind === 'trash' && tipped(g, h) < 1) {
+      const t = tipped(g, h);
+      const roof = g.road.roofs.find(({ from, to }) => h.x > from && h.x < to);
+      const top = Math.min(118, (roof?.top ?? 114) - 48) + 6;
+      if (t > 0) at(ctx, hx, v.ground - 8 - (top - 8) * (1 - t * t), () => trash(ctx, false), 4 * t);
+      continue;
+    }
+    if (h.kind === 'fire' && flown(g, h) < 1) {
+      // Still in the robber's hand, or in the air, with a mark on the ground where it is going to land.
+      const t = flown(g, h);
+      if (h.from === undefined || t <= 0) continue;
+      ctx.strokeStyle = `rgb(255 150 70 / ${0.35 + 0.5 * t})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(hx, v.ground + 2, 26 - 9 * t, 5 - 1.5 * t, 0, 0, TAU);
+      ctx.stroke();
+      at(ctx, x(h.from) + (hx - x(h.from)) * t, v.ground - 54 * (1 - t) - 560 * t * (1 - t), () => firePot(ctx, g.time), -5 * t);
+      continue;
+    }
     const { bottom } = HAZARDS[h.kind];
     const thrown = h.kind === 'lowSpear' || h.kind === 'spears';
     // A spear leaves the height of Herod's hand, and drops to its own.
     const leap = Math.max(0, 1 - ((h.x - g.dist) / 150) ** 2);
-    const out = h.kind === 'lion' ? leap : thrown && g.herod ? Math.min(1, Math.max(0, (g.dist + g.herod.ahead - 20 - h.x) / 60)) : 1;
-    const up = h.kind === 'lion' ? bottom * leap : isOverhead(h.kind) ? bottom : bottom ? bottom + 3 : 0;
-    if (!thrown) shadow(ctx, hx, v.ground - h.base, SHADOWS[h.kind] ?? 0);
-    at(ctx, hx, v.ground - h.base - up - (thrown ? 30 * (1 - out) : 0), () => hazard(ctx, h.kind, g.time, h.x, out));
+    const armed = g.hazards.some((other) => other.by === h.id && other.from === undefined);
+    const out = h.kind === 'lion' ? leap : h.kind === 'robber' ? Number(armed) : thrown && g.herod ? Math.min(1, Math.max(0, (g.dist + g.herod.ahead - 20 - h.x) / 60)) : 1;
+    const up = h.kind === 'boulder' || h.kind === 'highBoulder' ? (still ? bottom : bounce(g, h)) : h.kind === 'lion' ? bottom * leap : isOverhead(h.kind) ? bottom : bottom ? bottom + 3 : 0;
+    if (!thrown && leaps(h.x) === 0) shadow(ctx, hx, v.ground - h.base, SHADOWS[h.kind] ?? 0);
+    at(ctx, hx, v.ground - h.base - up - (thrown ? 30 * (1 - out) : 0) - (h.pace > 0 && !up ? leaps(h.x) : 0), () => hazard(ctx, h.kind, g.time, h.x, out));
   }
   for (const friend of g.friends) {
     const fx = x(friend.x);
@@ -796,11 +933,19 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     const y = walking && friend.who === 'shepherd' ? manAt(g, slot).y : 0;
     if (friend.met === null) glow(ctx, fx, v.ground - 26, 70, '255 240 200', 0.6);
     shadow(ctx, fx, v.ground - floorUnder(g, friend.x, y), friend.who === 'camel' ? 26 : 12);
-    const hop = friend.who === 'camel' && walking && !still ? Math.abs(Math.sin(g.time * 13)) * 6 : 0;
+    const hop = friend.who === 'camel' && walking ? leaps(friend.x) + (still ? 0 : Math.abs(Math.sin(g.time * 13)) * 6) : 0;
     at(ctx, fx, v.ground - y - hop, () => {
       if (friend.who === 'camel') camel(ctx);
       else shepherd(ctx, walking ? friend.x / 9 : 0, Math.max(0, 1 - (g.time - friend.slungAt) / 0.35));
     });
+  }
+  for (const stone of g.loose) {
+    const sx = x(stone.x);
+    if (sx < -30 || sx > v.w + 30) continue;
+    const sy = v.ground - stone.y + (still ? 0 : Math.sin(g.time * 3 + stone.x) * 2);
+    glow(ctx, sx, sy, 24, '255 236 180', 0.8);
+    circle(ctx, sx, sy, 5.4, '#FFF1C4');
+    circle(ctx, sx + 1.6, sy + 1.8, 2.2, '#D9BE8C');
   }
   for (const { x: cx, bottom, card } of g.cards) {
     const hx = x(cx);
