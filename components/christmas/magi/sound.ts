@@ -216,33 +216,84 @@ export function sound(ctx: BaseAudioContext, to: AudioNode, name: Sound, at: num
   else if (name === 'win') run(ctx, out, [GM[0], GM[1], G, B, D5, 15, 22], at, 0.09, 0.26, 1.8);
 }
 
+type Heard = { note: number; at: number; long: number };
+/** The scale of the carol: E minor, with its D raised over B7. */
+const inScale = (note: number, chord: number[]) => [0, 2, 3, 5, 7, 8, chord === B7 ? 11 : 10].includes(((note % 12) + 12) % 12);
+/** The note `steps` up the scale, or down it. */
+export function along(note: number, steps: number, chord: number[]): number {
+  const way = Math.sign(steps);
+  for (let left = Math.abs(steps); left > 0; ) {
+    note += way;
+    if (inScale(note, chord)) left -= 1;
+  }
+  return note;
+}
+/** The note of the chord to sing under the tune, at least a third below it. */
+export const under = (note: number, chord: number[]) => {
+  let low = note - 3;
+  while (!chord.some((c) => (((low - c) % 12) + 12) % 12 === 0)) low -= 1;
+  return low;
+};
+
 /**
- * What joins the carol as the road gets harder, a little more with each step of `heat`: a drum, a bass that walks,
- * a shaker, quick notes over the chord, and the tune again an octave up.
+ * What joins the carol as the road gets harder, one thing with each step of `heat`, and all of it softer than the tune:
+ * a hand drum, grace notes, a second voice under the tune with a walking bass, finger cymbals, quick notes over the chord,
+ * and turns and little runs that lead from line to line.
  */
-function drive(ctx: BaseAudioContext, out: AudioNode, at: number, eighth: number, heat: number, [bass, mid, high]: number[], tune: [note: number, at: number][]) {
-  const drum = (when: number, loud: number) => slide(ctx, out, 'sine', 125, 48, at + when * eighth, 0.22, loud);
-  const loud = Math.min(1, 0.55 + heat * 0.07);
-  drum(0, 0.5 * loud);
-  if (heat >= 2) drum(2, 0.3 * loud);
-  if (heat >= 3) for (const when of [1, 2]) pluck(ctx, out, bass + (when === 1 ? 12 : 7), at + when * eighth, 0.13, 0.4);
-  if (heat >= 4) for (let when = 0; when < 3; when += heat >= 6 ? 0.5 : 1) whoosh(ctx, out, 6200, 5200, at + when * eighth, 0.07, when === 0 ? 0.16 : 0.09);
-  if (heat >= 5) [bass + 12, mid + 12, high + 12, mid + 12, high + 12, mid + 12].forEach((note, i) => pluck(ctx, out, note, at + (i * eighth) / 2, 0.06, 0.25));
-  if (heat >= 6) for (const [note, when] of tune) pluck(ctx, out, note + 24, when, 0.06, 0.4);
-  if (heat >= 7) for (const when of [1, 1.5, 2.5]) drum(when, 0.26 * loud);
+function adorn(ctx: BaseAudioContext, out: AudioNode, n: number, at: number, eighth: number, heat: number, chord: number[], heard: Heard[], next: number) {
+  const [bass, mid, high] = chord;
+  const drum = (when: number, loud: number) => slide(ctx, out, 'sine', 125, 52, at + when * eighth, 0.2, loud);
+  const cymbal = (when: number, loud: number) => {
+    slide(ctx, out, 'sine', 3950, 3930, at + when * eighth, 0.35, loud);
+    slide(ctx, out, 'sine', 5480, 5460, at + when * eighth, 0.22, loud * 0.5);
+  };
+  // The notes that are held are the ones with room for something more.
+  const held = heard.filter((h) => h.long >= 2);
+  drum(0, 0.26 + 0.015 * heat);
+  if (heat >= 2) {
+    drum(2, 0.14);
+    for (const { note, at: when } of held) pluck(ctx, out, along(note, 1, chord) + 12, when - 0.055, 0.07, 0.12);
+  }
+  if (heat >= 3) {
+    for (const { note, at: when, long } of held) pluck(ctx, out, under(note, chord) + 12, when, 0.085, 0.4 + long * eighth);
+    pluck(ctx, out, bass + 7, at + 2 * eighth, 0.11, 0.4);
+  }
+  if (heat >= 4) {
+    if (n % 2 === 0) cymbal(0, 0.035);
+    cymbal(2, 0.018);
+  }
+  if (heat >= 5) [bass, mid, high, mid, high, mid].forEach((note, i) => i > 0 && pluck(ctx, out, note + 12, at + (i * eighth) / 2, 0.042, 0.25));
+  if (heat >= 6) {
+    // A turn on a long note, or a run up or down to the first note of the next line, by turns.
+    const last = heard.at(-1);
+    if (n % 4 === 3 && last && last.at <= at + eighth) {
+      const way = next > last.note ? -1 : 1;
+      [3, 2, 1].forEach((steps, i) => pluck(ctx, out, along(next, way * steps, chord) + 12, at + (1.5 + i / 2) * eighth, 0.09 + i * 0.012, 0.3));
+    } else if (n % 2 === 1 && held[0]) [1, 0, -1, 0].forEach((steps, i) => pluck(ctx, out, along(held[0].note, steps, chord) + 24, held[0].at + (0.5 + i / 3) * eighth, 0.045, 0.2));
+  }
+  if (heat >= 7) {
+    drum(1.5, 0.13);
+    if (n % 4 === 3) for (const when of [2.33, 2.67]) drum(when, 0.15);
+  }
+}
+
+/** The note that is heard as bar `which` begins. */
+function startOf(tune: Line, which: number): number {
+  let when = 0;
+  return tune.find(([, eighths]) => (when += eighths) > which * 3)![0];
 }
 
 /** Schedules one bar of the carol, with Herod's horse on `hooves`, and gives how long it lasts. On the road, `heat` makes it quicker and fuller. */
 export function bar(ctx: BaseAudioContext, out: AudioNode, hooves: AudioNode, n: number, at: number, mood: Mood, heat = 0): number {
   const { tune, chords } = CAROLS[carolOf(mood)];
   const driven = heat > 0 && (mood === 'road' || mood === 'herod');
-  const eighth = { road: 0.25, herod: 0.225, house: 0.3, night: 0.31 }[mood] * (driven ? 1 - 0.022 * heat : 1);
+  const eighth = { road: 0.25, herod: 0.225, house: 0.3, night: 0.31 }[mood] * (driven ? 1 - 0.034 * heat : 1);
   const down = mood === 'night' ? 12 : 0;
   const which = n % chords.length;
   let when = 0;
-  const heard: [note: number, at: number][] = [];
+  const heard: Heard[] = [];
   for (const [note, eighths] of tune) {
-    if (when >= which * 3 && when < which * 3 + 3) heard.push([note, at + (when - which * 3) * eighth]);
+    if (when >= which * 3 && when < which * 3 + 3) heard.push({ note, at: at + (when - which * 3) * eighth, long: eighths });
     if (when >= which * 3 && when < which * 3 + 3) pluck(ctx, out, note - down + 12, at + (when - which * 3) * eighth, 0.2, 0.5 + eighths * eighth);
     when += eighths;
   }
@@ -252,7 +303,7 @@ export function bar(ctx: BaseAudioContext, out: AudioNode, hooves: AudioNode, n:
     pluck(ctx, out, mid, at + eighth, 0.09, 0.6);
     pluck(ctx, out, high, at + 2 * eighth, 0.09, 0.6);
   }
-  if (driven) drive(ctx, out, at, eighth, heat, chords[which], heard);
+  if (driven) adorn(ctx, out, n, at, eighth, heat, chords[which], heard, startOf(tune, (which + 1) % chords.length));
   if (mood === 'herod') for (const beat of [0, 2]) slide(ctx, hooves, 'sine', 110, 46, at + beat * eighth, 0.2, beat ? 0.3 : 0.55);
   return 3 * eighth;
 }
