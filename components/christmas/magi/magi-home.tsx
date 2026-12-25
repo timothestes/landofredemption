@@ -32,8 +32,8 @@ function hintFor(h: Home, touch: boolean): string | null {
   return null;
 }
 
-/** What comes after the prize: warned in a dream, the wise men sneak home past the guards, by way of things to hide behind and stones to throw. */
-export default function MagiHome({ onExit, onAgain }: { onExit: () => void; onAgain: () => void }) {
+/** `next` is the level that playing on goes to, if there is one. What comes after the prize: warned in a dream, the wise men sneak home past the guards, by way of things to hide behind and stones to throw. */
+export default function MagiHome({ next, onExit, onAgain }: { next: number | null; onExit: () => void; onAgain: () => void }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const home = useRef(newHome());
   const [phase, setPhase] = useState<Home["phase"]>("walking");
@@ -174,11 +174,11 @@ export default function MagiHome({ onExit, onAgain }: { onExit: () => void; onAg
           <p className="mt-2 text-sm text-[#E8D9AE]">Matthew 2:12</p>
           <Settled>
             <div className="mt-6 flex flex-wrap justify-center gap-3 [@media(max-height:500px)]:mt-3">
-              <button type="button" autoFocus className={MAIN} onClick={onExit}>
-                Done
+              <button type="button" autoFocus className={MAIN} onClick={onAgain}>
+                {next ? `Go to level ${next}` : "Play again"}
               </button>
-              <button type="button" className={QUIET} onClick={onAgain}>
-                Play again
+              <button type="button" className={QUIET} onClick={onExit}>
+                Done
               </button>
             </div>
             <EarnedLine {...earned} />

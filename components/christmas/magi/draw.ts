@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, ROOFS, SPACING, floorUnder, givingAt, isOverhead, manAt, meetingPlace, type CardKey, type Game, type Gift, type HazardKind } from './game';
+import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, SPACING, bounce, chasmWidth, floorUnder, flown, givingAt, hopping, isGuard, isOverhead, manAt, meetingPlace, tipped, type CardKey, type Game, type Gift, type HazardKind } from './game';
 
 /** Draws the three magi game (see game.ts) on a canvas, in game units with the ground at `ground`. */
 
@@ -299,6 +299,28 @@ function roof(ctx: Ctx, width: number, top: number, n: number) {
   ctx.fillRect(0, -top - 1, width, 2);
 }
 
+/** A row of soft heaps, flat enough on top to walk on. The near end of its top is at the origin. */
+function cloud(ctx: Ctx, width: number, time: number, n: number) {
+  glow(ctx, width / 2, 14, width * 0.6, '150 136 205', 0.16);
+  const heaps = Math.round(width / 26);
+  for (const [fill, down, size] of [['#3A2F62', 15, 19], ['#54477F', 9, 16], ['#6F619C', 4, 12]] as const) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    for (let i = 0; i <= heaps; i++) {
+      const r = size * (0.75 + noise(i + n * 9) * 0.45) * (i === 0 || i === heaps ? 0.7 : 1);
+      const x = Math.min(width - r, Math.max(r, (i * width) / heaps + Math.sin(time * 0.7 + i) * 1.5));
+      ctx.moveTo(x + r, down + r * 0.6);
+      ctx.ellipse(x, Math.max(r * 0.8, down + r * 0.2), r, r * 0.8, 0, 0, TAU);
+    }
+    ctx.fill();
+  }
+  // Lit along the top like the roofs, but softly.
+  ctx.fillStyle = '#A99BCF';
+  ctx.beginPath();
+  ctx.roundRect(5, -1, width - 10, 5, 2.5);
+  ctx.fill();
+}
+
 /* ---- The people ---- */
 
 const SKIN = '#C98F62';
@@ -436,6 +458,163 @@ export function guard(ctx: Ctx, stride: number, armed = true) {
   circle(ctx, -3.6, -21, 2.6, '#E3B765');
 }
 
+/** The shepherd who helps them, walking right with his staff. `sling` goes from 1 to 0 as he lets a stone go. */
+function shepherd(ctx: Ctx, stride: number, sling: number) {
+  const swing = stride === 0 ? 3.5 : Math.sin(stride) * 5;
+  for (const side of [1, -1]) line(ctx, `M 0 -12 L ${(swing * side).toFixed(1)} -1`, SKIN, 3.6);
+  line(ctx, 'M -9 0 L -7 -44 C -7 -53 3 -52 1 -45', '#8A6237', 2.6);
+  path(ctx, 'M -6 -31 C 0 -34 7 -31 8 -24 L 9 -9 C 3 -7 -4 -7 -8 -9 Z', '#8C6A4A');
+  path(ctx, 'M -6 -31 C -1 -33 4 -32 4 -28 L -1 -12 L -9 -11 Z', '#EDE3CC');
+  line(ctx, 'M -7 -19 H 9', '#4A2D1C', 2);
+  circle(ctx, 3, -36, 6.2, SKIN);
+  path(ctx, 'M -1 -34 C 2 -32 6 -33 9 -35 C 9 -30 7 -27 4 -27 C 0 -28 -1 -31 -1 -34 Z', '#3B241A');
+  path(ctx, 'M -5 -30 C -8 -42 0 -46 5 -44 C 9 -43 10 -40 9.4 -38 C 5 -41 0 -39 -1 -30 Z', '#EDE3CC');
+  line(ctx, 'M -3 -40 C 1 -42 6 -42 9.4 -39.6', '#A3262E', 1.8);
+  circle(ctx, 6.4, -37.4, 0.95, '#1A1020');
+  line(ctx, sling > 0 ? 'M 1 -28 L 13 -36' : 'M 1 -28 C 4 -22 7 -21 10 -22', '#8C6A4A', 4.4);
+  if (sling > 0) {
+    ctx.strokeStyle = `rgb(237 227 204 / ${sling})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(13, -36, 13, -2.4, 0.9);
+    ctx.stroke();
+  }
+}
+
+/** A lion running left, its feet at the origin, or stretched out in its leap. */
+function lion(ctx: Ctx, x: number, leaping: boolean) {
+  const run = leaping ? 1 : Math.sin(x / 7);
+  ctx.strokeStyle = '#B9803C';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  for (const [from, side] of [[-12, -1], [-8, -0.6], [13, 1], [17, 0.6]]) {
+    ctx.beginPath();
+    ctx.moveTo(from, -14);
+    ctx.lineTo(from + side * run * 11, leaping ? -8 : -2);
+    ctx.stroke();
+  }
+  line(ctx, 'M 21 -20 C 32 -18 32 -30 38 -32', '#B9803C', 3);
+  circle(ctx, 39, -33, 3.2, '#6E3B1E');
+  path(ctx, 'M -16 -24 C -8 -30 12 -28 21 -24 C 25 -18 21 -11 14 -11 C 4 -9 -8 -10 -15 -13 Z', '#D9A252');
+  path(ctx, 'M -30 -22 C -32 -34 -20 -40 -13 -34 C -5 -32 -5 -18 -11 -13 C -18 -7 -28 -12 -30 -22 Z', '#7A421F');
+  circle(ctx, -22, -24, 7, '#E3B062');
+  path(ctx, 'M -28 -23 C -34 -23 -34 -18 -28 -17 Z', '#F0CE8E');
+  path(ctx, 'M -29 -18 L -24 -14 L -21 -19 Z', '#5A1420');
+  circle(ctx, -24, -26.4, 1.2, '#1A1020');
+  line(ctx, 'M -27 -29.4 L -22.4 -28', '#5A2D14', 1.5);
+}
+
+/** A robber, facing left with a pot of fire over his head, or with his arm down once he has thrown his last. */
+function robber(ctx: Ctx, holds: boolean, time: number) {
+  for (const side of [1, -1]) line(ctx, `M 0 -13 L ${5 * side * Math.sin(time * 13)} -1`, SKIN, 4);
+  path(ctx, 'M 5 -33 C 14 -28 14 -12 11 -4 L 0 -9 Z', '#23303F');
+  path(ctx, 'M -7 -32 C 0 -35 6 -33 7 -28 L 9 -9 H -9 Z', '#3F5468');
+  line(ctx, 'M -9 -19 H 8', '#C08A3E', 2.4);
+  circle(ctx, -1, -38, 6, SKIN);
+  path(ctx, 'M -8 -36 C -10 -48 7 -49 7 -36 L 9 -27 L 1 -30 C 4 -36 2 -41 -8 -40 Z', '#23303F');
+  path(ctx, 'M -8 -36.4 L 2 -36 L 1 -29 C -3 -28 -7 -30 -8 -36.4 Z', '#6E3B34');
+  circle(ctx, -4.4, -38.4, 1.1, '#1A1020');
+  line(ctx, 'M -7 -41 L -2.4 -39.8', '#1A1020', 1.4);
+  if (holds) {
+    line(ctx, 'M 2 -29 L 5 -48', '#3F5468', 4.6);
+    at(ctx, 4, -54, () => firePot(ctx, time));
+  } else line(ctx, 'M 0 -28 L -10 -20', '#3F5468', 4.6);
+}
+/** What is thrown out of a window: slops, bones and peelings. In the air it is all in one lump, and on the road a heap. */
+function trash(ctx: Ctx, heap: boolean) {
+  if (heap) path(ctx, 'M -21 1 C -19 -8 -12 -9 -9 -15 C -4 -22 4 -18 7 -14 C 13 -14 16 -6 21 1 Z', '#5D6B3A');
+  else path(ctx, 'M -11 4 C -14 -6 -4 -12 2 -9 C 11 -10 13 2 7 7 C 0 11 -8 10 -11 4 Z', '#5D6B3A');
+  const y = heap ? 0 : 8;
+  path(ctx, `M -8 ${y - 6} C -4 ${y - 11} 3 ${y - 10} 6 ${y - 6} C 2 ${y - 3} -4 ${y - 3} -8 ${y - 6} Z`, '#8C9A4E');
+  line(ctx, `M -4 ${y - 13} L 5 ${y - 16} M 8 ${y - 5} L 13 ${y - 9}`, '#EDE3CC', 2.6);
+  circle(ctx, -11, y - 4, 2.6, '#C2603A');
+  circle(ctx, 3, y - 9, 2.2, '#D9A23C');
+}
+/** Someone at a lit window with a bucket, which \`tip\` empties, from 0 to 1. The middle of the sill is at the origin. */
+function windowPerson(ctx: Ctx, tip: number) {
+  path(ctx, 'M -19 0 V -26 C -19 -42 19 -42 19 -26 V 0 Z', '#F2B85C');
+  glow(ctx, 0, -16, 44, '255 200 120', 0.45);
+  path(ctx, 'M -9 0 C -9 -17 9 -17 9 0 Z', '#7D4A6A');
+  circle(ctx, 0, -20, 6, SKIN);
+  path(ctx, 'M -7 -17 C -9 -30 9 -30 7 -17 L 5 -21 C 2 -25 -3 -25 -5 -21 Z', '#E9DFC6');
+  circle(ctx, -3, -20, 1, '#1A1020');
+  line(ctx, 'M 0 -10 L -9 -9', '#7D4A6A', 4.4);
+  at(ctx, -13, -9, () => {
+    path(ctx, 'M -6 -6 H 6 L 4.4 7 H -4.4 Z', '#8A6237');
+    line(ctx, 'M -6 -6 H 6 M -5 1 H 5', '#4A2D1C', 1.4);
+  }, -2 * Math.min(1, tip * 3));
+  ctx.fillStyle = '#C07C5A';
+  ctx.fillRect(-23, -1, 46, 5);
+}
+/** A hole in the road, `half` wide to either side, its edges broken. */
+function chasm(ctx: Ctx, half: number, deep: number) {
+  const dark = ctx.createLinearGradient(0, 0, 0, deep);
+  dark.addColorStop(0, '#3A1D38');
+  dark.addColorStop(0.35, '#150A1C');
+  dark.addColorStop(1, '#08040E');
+  ctx.fillStyle = dark;
+  ctx.beginPath();
+  ctx.moveTo(-half, -1);
+  ctx.lineTo(half, -1);
+  ctx.lineTo(half - 7, deep * 0.2);
+  ctx.lineTo(half - 2, deep * 0.42);
+  ctx.lineTo(half - 13, deep * 0.7);
+  ctx.lineTo(half - 9, deep);
+  ctx.lineTo(-half + 12, deep);
+  ctx.lineTo(-half + 6, deep * 0.66);
+  ctx.lineTo(-half + 12, deep * 0.38);
+  ctx.lineTo(-half + 3, deep * 0.16);
+  ctx.fill();
+  // The far wall catches the light of the star, and the lips are lit like the road.
+  ctx.fillStyle = 'rgb(214 154 110 / 0.5)';
+  ctx.beginPath();
+  ctx.moveTo(-half, -1);
+  ctx.lineTo(-half + 3, deep * 0.16);
+  ctx.lineTo(-half + 12, deep * 0.38);
+  ctx.lineTo(-half + 7, deep * 0.36);
+  ctx.lineTo(-half - 3, deep * 0.14);
+  ctx.fill();
+  line(ctx, `M ${-half - 12} 0 H ${-half} L ${-half + 3} ${deep * 0.1} M ${half + 12} 0 H ${half} L ${half - 4} ${deep * 0.1}`, '#FFE2AA', 2.2);
+}
+function flames(ctx: Ctx, time: number, wide: number, tall: number) {
+  for (const [colour, size] of [['#E2502B', 1], ['#FF9D3B', 0.7], ['#FFE59A', 0.38]] as const) {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(-wide * size, 0);
+    for (let i = 0; i < 5; i++) {
+      const x = wide * size * (-0.8 + i * 0.4);
+      const up = tall * size * (0.65 + 0.35 * Math.sin(time * 13 + i * 2.3)) * (1 - Math.abs(i - 2) * 0.2);
+      ctx.quadraticCurveTo(x - wide * size * 0.14, -up * 0.4, x, -up);
+      ctx.quadraticCurveTo(x + wide * size * 0.14, -up * 0.4, x + wide * size * 0.2, -2);
+    }
+    ctx.fill();
+  }
+}
+function firePot(ctx: Ctx, time: number) {
+  glow(ctx, 0, 0, 34, '255 150 60', 0.7);
+  at(ctx, 0, -5, () => flames(ctx, time, 6, 13));
+  path(ctx, 'M -6 -6 H 6 C 9 0 6 7 0 7 C -6 7 -9 0 -6 -6 Z', '#8E4B26');
+}
+
+/** A dust devil, wide at the top and whirling. Its foot is at the origin. */
+function dustDevil(ctx: Ctx, time: number) {
+  glow(ctx, 0, -40, 62, '236 190 130', 0.35);
+  for (let i = 0; i < 15; i++) {
+    const up = i / 14;
+    const wide = 6 + up * 21 + Math.sin(time * 6 + i) * 2;
+    const sway = Math.sin(time * 4 - i * 0.42) * (2 + up * 6);
+    ctx.strokeStyle = `rgb(${i % 3 ? '232 184 126' : '255 226 176'} / ${0.8 - up * 0.45})`;
+    ctx.lineWidth = 5 - up * 1.5;
+    ctx.beginPath();
+    ctx.ellipse(sway, -3 - i * 6.6, wide, 3.4 + up * 2.4, 0, time * 11 + i * 1.3, time * 11 + i * 1.3 + 4.4);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 9; i++) {
+    const turn = time * 9 + i * 2.1;
+    circle(ctx, Math.cos(turn) * (9 + i * 2.2), -6 - ((time * 60 + i * 17) % 92), 1.5, '#FFE9B8');
+  }
+}
+
 function spear(ctx: Ctx, flying = false) {
   line(ctx, 'M -16 0 H 24', '#A87A45', 2.6);
   path(ctx, 'M -14 -4.4 L -27 0 L -14 4.4 Z', '#F2F5FC');
@@ -445,27 +624,29 @@ function spear(ctx: Ctx, flying = false) {
 
 const CROWN = 'M -8 5 L -10 -7 L -4.4 -1 L 0 -10 L 4.4 -1 L 10 -7 L 8 6 C 3 3 -3 3 -8 5 Z';
 
+/** A horse galloping right, its feet at the origin. */
+function horse(ctx: Ctx, gallop: number, coat = '#4B2C3C', legs = '#3A2130') {
+  ctx.strokeStyle = legs;
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  [-18, -11, 18, 25].forEach((x, i) => {
+    const a = Math.sin(gallop + i * 1.7) * 9;
+    ctx.beginPath();
+    ctx.moveTo(x, -26);
+    ctx.quadraticCurveTo(x + a * 0.2 + 3, -14, x + a, -2);
+    ctx.stroke();
+  });
+  path(ctx, 'M -28 -36 C -22 -46 12 -44 22 -44 C 30 -52 36 -64 46 -68 L 47 -73 L 51 -67 C 58 -62 63 -56 64 -51 C 61 -47 56 -48 50 -52 C 44 -46 40 -34 32 -26 C 18 -20 -16 -20 -26 -25 C -30 -28 -30 -33 -28 -36 Z', coat);
+  path(ctx, 'M 22 -44 C 28 -58 36 -68 46 -70 C 40 -60 34 -50 26 -42 Z M -27 -36 C -40 -36 -42 -24 -40 -14 C -34 -20 -32 -28 -26 -30 Z', '#22131C');
+  circle(ctx, 53, -61, 1.3, '#F7E6C2');
+  path(ctx, 'M -10 -44 H 8 L 10 -26 H -12 Z', '#8E1B26');
+}
+
 /** Herod the Great, looking back out of his chariot at them. `wind` goes from 0 to 1 as he draws his arm back. */
 function herod(ctx: Ctx, time: number, wind: number, volley: boolean, crown: boolean) {
   const bounce = Math.sin(time * 17) * 1.2;
   // The horse.
-  at(ctx, 76, bounce * 0.8, () => {
-    const gallop = time * 13;
-    ctx.strokeStyle = '#3A2130';
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
-    [-18, -11, 18, 25].forEach((x, i) => {
-      const a = Math.sin(gallop + i * 1.7) * 9;
-      ctx.beginPath();
-      ctx.moveTo(x, -26);
-      ctx.quadraticCurveTo(x + a * 0.2 + 3, -14, x + a, -2);
-      ctx.stroke();
-    });
-    path(ctx, 'M -28 -36 C -22 -46 12 -44 22 -44 C 30 -52 36 -64 46 -68 L 47 -73 L 51 -67 C 58 -62 63 -56 64 -51 C 61 -47 56 -48 50 -52 C 44 -46 40 -34 32 -26 C 18 -20 -16 -20 -26 -25 C -30 -28 -30 -33 -28 -36 Z', '#4B2C3C');
-    path(ctx, 'M 22 -44 C 28 -58 36 -68 46 -70 C 40 -60 34 -50 26 -42 Z M -27 -36 C -40 -36 -42 -24 -40 -14 C -34 -20 -32 -28 -26 -30 Z', '#22131C');
-    circle(ctx, 53, -61, 1.3, '#F7E6C2');
-    path(ctx, 'M -10 -44 H 8 L 10 -26 H -12 Z', '#8E1B26');
-  });
+  at(ctx, 76, bounce * 0.8, () => horse(ctx, time * 13));
   line(ctx, 'M 12 -20 L 54 -30', '#6B4726', 3);
 
   at(ctx, 0, bounce, () => {
@@ -511,7 +692,7 @@ function herod(ctx: Ctx, time: number, wind: number, volley: boolean, crown: boo
   });
 }
 
-/** `x` is where it is on the road, which turns its legs or rolls it. `out` goes from 0 to 1 as a spear leaves Herod's hand, and is null for one knocked away. */
+/** `x` is where it is on the road, which turns its legs or rolls it. `out` goes from 0 to 1 as a spear leaves Herod's hand or a lion leaps, is 0 for a robber who has thrown his last, and is null for one knocked away. */
 function hazard(ctx: Ctx, kind: HazardKind, time: number, x: number, out: number | null) {
   if (kind === 'rock') {
     path(ctx, 'M -17 1 L -13 -13 L -3 -21 L 9 -17 L 16 -5 L 17 1 Z', '#7A4248');
@@ -555,7 +736,31 @@ function hazard(ctx: Ctx, kind: HazardKind, time: number, x: number, out: number
     path(ctx, 'M 34 -110 L 58 -92 L 62 -30 L 54 0 L 42 -34 L 40 -72 Z', '#C98660');
     line(ctx, 'M -20 -20 L 20 -26 L 52 -22 M 2 -52 L 30 -58 L 56 -52', 'rgb(38 14 38 / 0.35)', 3);
     line(ctx, 'M -35 -2 L -16 -4 L 6 2 L 30 -5 L 54 0', '#3A1D38', 3);
-  } else if (kind === 'guard') guard(ctx, x / 5);
+  } else if (isGuard(kind)) guard(ctx, x / 5);
+  else if (kind === 'devil') dustDevil(ctx, time);
+  else if (kind === 'trash') trash(ctx, true);
+  else if (kind === 'robber') robber(ctx, out === null || out > 0, time);
+  else if (kind === 'fire') {
+    glow(ctx, 0, -10, 60, '255 140 60', 0.6);
+    flames(ctx, time, 17, 32);
+  } else if (kind === 'boulder' || kind === 'highBoulder')
+    at(ctx, 0, -14, () => {
+      circle(ctx, 0, 0, 15, '#C4835F');
+      path(ctx, 'M -11 -10 L 0 -15 L 11 -10 L 15 0 L 5 2 L -4 -4 Z', '#F2C795');
+      line(ctx, 'M -9 4 L -2 8 L 4 5 M 2 -6 L 8 -3', '#4A2740', 1.8);
+    }, -x / 15);
+  else if (kind === 'lion') lion(ctx, x, out === null || out > 0);
+  else if (kind === 'rider') {
+    ctx.save();
+    ctx.scale(-0.78, 0.78);
+    ctx.translate(-14, Math.sin(x / 9) * 1.5);
+    horse(ctx, x / 9, '#B08058', '#94663F');
+    ctx.restore();
+    at(ctx, 9, -27, () => {
+      ctx.scale(0.82, 0.82);
+      guard(ctx, 0);
+    });
+  }
   else {
     const apart = 13 + 13 * (out ?? 1);
     for (const up of kind === 'spears' ? [0, apart, 2 * apart] : [0]) at(ctx, 0, -up, () => spear(ctx, out !== null));
@@ -588,7 +793,7 @@ function nearing(g: Game) {
   return t * t * (3 - 2 * t);
 }
 
-const SHADOWS: Partial<Record<HazardKind, number>> = { rock: 20, thorns: 23, jars: 18, tumbleweed: 13, guard: 13, locusts: 34, arch: 38 };
+const SHADOWS: Partial<Record<HazardKind, number>> = { rock: 20, thorns: 23, jars: 18, tumbleweed: 13, guard: 13, hopGuard: 13, highGuard: 13, locusts: 34, arch: 38, lion: 24, rider: 34, devil: 16, robber: 13, fire: 17, trash: 20, boulder: 15, highBoulder: 15 };
 
 export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Record<CardKey, HTMLImageElement>) {
   const end = nearing(g);
@@ -643,16 +848,30 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
   });
 
   sand(ctx, v, g.dist);
-  ROOFS.forEach(({ from, to, top }, i) => {
-    if (x(to) > 0 && x(from) < v.w) at(ctx, x(from), v.ground, () => roof(ctx, to - from, top, i));
+  g.road.roofs.forEach(({ from, to, top, cloud: soft }, i) => {
+    if (x(to) < 0 || x(from) > v.w) return;
+    if (soft) at(ctx, x(from), v.ground - top, () => cloud(ctx, to - from, still ? 0 : g.time, i));
+    else at(ctx, x(from), v.ground, () => roof(ctx, to - from, top, i));
   });
   if (x(HOUSE_X) < v.w + 120) at(ctx, x(HOUSE_X), v.ground, () => journeysEnd(ctx));
 
+  const chasms = g.hazards.filter((h) => h.kind === 'chasm');
+  for (const h of chasms) if (x(h.x) > -90 && x(h.x) < v.w + 90) at(ctx, x(h.x), v.ground, () => chasm(ctx, chasmWidth(g.road) / 2, v.h - v.ground + 4));
+  /** Whatever comes along the road leaps the chasms too. */
+  const leaps = (road: number) => chasms.reduce((up, h) => Math.max(up, 46 * (1 - ((road - h.x) / (chasmWidth(g.road) * 0.72)) ** 2)), 0);
+  for (const h of g.hazards) {
+    if (h.kind !== 'trash' || x(h.x) < -60 || x(h.x) > v.w + 60) continue;
+    const roof = g.road.roofs.find(({ from, to }) => h.x > from && h.x < to);
+    at(ctx, x(h.x) + 13, v.ground - Math.min(118, (roof?.top ?? 114) - 48), () => windowPerson(ctx, tipped(g, h)));
+  }
   for (const man of g.fallen) {
     // Anyone who fell behind sits down where he was.
     const mx = x(man.x);
     const my = v.ground - man.y;
-    if (mx > -60) {
+    const down = g.time - man.at;
+    if (man.pit) {
+      if (down < 0.8) at(ctx, mx, my + 40 * down + 420 * down * down, () => wiseMan(ctx, man.gift, g.time * 30, 1), 3 * down);
+    } else if (mx > -60) {
       const t = Math.min(1, (g.time - man.at) / 0.35);
       at(ctx, mx - 8, my + 2 * t, () => wiseMan(ctx, man.gift, 0, 0), -1.25 * t);
       const puff = Math.min(1, (g.time - man.at) / 0.7);
@@ -660,7 +879,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     }
     // He took another way, and waits on a roof further on, hopping to be seen.
     if (man.meeting !== null) {
-      const place = meetingPlace(man.meeting);
+      const place = meetingPlace(g, man.meeting);
       const hop = still ? 0 : Math.abs(Math.sin(g.time * 5)) * 7;
       const px = x(place.x);
       if (px > -60 && px < v.w + 120) {
@@ -675,14 +894,63 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
 
   for (const h of g.hazards) {
     const hx = x(h.x);
-    if (hx < -60 || hx > v.w + 60) continue;
+    if (hx < -60 || (hx > v.w + 60 && h.kind !== 'fire')) continue;
+    if (h.kind === 'chasm') continue;
+    if (h.kind === 'trash' && tipped(g, h) < 1) {
+      const t = tipped(g, h);
+      const roof = g.road.roofs.find(({ from, to }) => h.x > from && h.x < to);
+      const top = Math.min(118, (roof?.top ?? 114) - 48) + 6;
+      if (t > 0) at(ctx, hx, v.ground - 8 - (top - 8) * (1 - t * t), () => trash(ctx, false), 4 * t);
+      continue;
+    }
+    if (h.kind === 'fire' && flown(g, h) < 1) {
+      // Still in the robber's hand, or in the air, with a mark on the ground where it is going to land.
+      const t = flown(g, h);
+      if (h.from === undefined || t <= 0) continue;
+      ctx.strokeStyle = `rgb(255 150 70 / ${0.35 + 0.5 * t})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(hx, v.ground + 2, 26 - 9 * t, 5 - 1.5 * t, 0, 0, TAU);
+      ctx.stroke();
+      at(ctx, x(h.from) + (hx - x(h.from)) * t, v.ground - 54 * (1 - t) - 560 * t * (1 - t), () => firePot(ctx, g.time), -5 * t);
+      continue;
+    }
     const { bottom } = HAZARDS[h.kind];
     const thrown = h.kind === 'lowSpear' || h.kind === 'spears';
     // A spear leaves the height of Herod's hand, and drops to its own.
-    const out = thrown && g.herod ? Math.min(1, Math.max(0, (g.dist + g.herod.ahead - 20 - h.x) / 60)) : 1;
-    const up = isOverhead(h.kind) ? bottom : bottom ? bottom + 3 : 0;
-    if (!thrown) shadow(ctx, hx, v.ground - h.base, SHADOWS[h.kind] ?? 0);
-    at(ctx, hx, v.ground - h.base - up - 30 * (1 - out), () => hazard(ctx, h.kind, g.time, h.x, out));
+    const leap = Math.max(0, 1 - ((h.x - g.dist) / 150) ** 2);
+    const armed = g.hazards.some((other) => other.by === h.id && other.from === undefined);
+    const out = h.kind === 'lion' ? leap : h.kind === 'robber' ? Number(armed) : thrown && g.herod ? Math.min(1, Math.max(0, (g.dist + g.herod.ahead - 20 - h.x) / 60)) : 1;
+    const hop = hopping(g, h);
+    const up = isGuard(h.kind) ? hop.up : h.kind === 'boulder' || h.kind === 'highBoulder' ? (still ? bottom : bounce(g, h)) : h.kind === 'lion' ? bottom * leap : isOverhead(h.kind) ? bottom : bottom ? bottom + 3 : 0;
+    if (!thrown && leaps(h.x) === 0) shadow(ctx, hx, v.ground - h.base, SHADOWS[h.kind] ?? 0);
+    at(ctx, hx, v.ground - h.base - up - (thrown ? 30 * (1 - out) : 0) - (h.pace > 0 && !up ? leaps(h.x) : 0), () => {
+      // A guard bends down before he jumps.
+      if (hop.crouch > 0) ctx.scale(1 + 0.12 * hop.crouch, 1 - 0.28 * hop.crouch);
+      hazard(ctx, h.kind, g.time, h.x, out);
+    });
+  }
+  for (const friend of g.friends) {
+    const fx = x(friend.x);
+    if (fx < -60 || fx > v.w + 60) continue;
+    const walking = friend.met !== null && (friend.who === 'camel' || friend.stones > 0);
+    const slot = (g.dist - friend.x) / SPACING;
+    const y = walking && friend.who === 'shepherd' ? manAt(g, slot).y : 0;
+    if (friend.met === null) glow(ctx, fx, v.ground - 26, 70, '255 240 200', 0.6);
+    shadow(ctx, fx, v.ground - floorUnder(g, friend.x, y), friend.who === 'camel' ? 26 : 12);
+    const hop = friend.who === 'camel' && walking ? leaps(friend.x) + (still ? 0 : Math.abs(Math.sin(g.time * 13)) * 6) : 0;
+    at(ctx, fx, v.ground - y - hop, () => {
+      if (friend.who === 'camel') camel(ctx);
+      else shepherd(ctx, walking ? friend.x / 9 : 0, Math.max(0, 1 - (g.time - friend.slungAt) / 0.35));
+    });
+  }
+  for (const stone of g.loose) {
+    const sx = x(stone.x);
+    if (sx < -30 || sx > v.w + 30) continue;
+    const sy = v.ground - stone.y + (still ? 0 : Math.sin(g.time * 3 + stone.x) * 2);
+    glow(ctx, sx, sy, 24, '255 236 180', 0.8);
+    circle(ctx, sx, sy, 5.4, '#FFF1C4');
+    circle(ctx, sx + 1.6, sy + 1.8, 2.2, '#D9BE8C');
   }
   for (const { x: cx, bottom, card } of g.cards) {
     const hx = x(cx);
@@ -708,7 +976,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
       shadow(ctx, hx, v.ground, 24);
       shadow(ctx, hx + 80, v.ground, 40);
     }
-    if (hx < v.w + 80) at(ctx, hx, v.ground, () => herod(ctx, g.time, windup === null ? 0 : 1 - windup / 0.55, volley, crown));
+    if (hx < v.w + 80) at(ctx, hx, v.ground - leaps(g.dist + ahead), () => herod(ctx, g.time, windup === null ? 0 : 1 - windup / 0.55, volley, crown));
   }
 
   for (const stone of g.flying) {
@@ -749,7 +1017,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
   for (const man of [...g.men].reverse()) {
     const { y, crouch, air } = manAt(g, man.slot);
     const mx = v.lead - man.slot * SPACING;
-    const floor = floorUnder(g.dist - man.slot * SPACING, y);
+    const floor = floorUnder(g, g.dist - man.slot * SPACING, y);
     shadow(ctx, mx, v.ground - floor, Math.max(5, 13 - (y - floor) * 0.06));
     if (g.phase === 'arrived') {
       // Each goes down on his knee to lay his gift, and they all do when told to.

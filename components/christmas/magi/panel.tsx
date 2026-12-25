@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { IoVolumeHigh, IoVolumeMute } from "react-icons/io5";
+import { IoLockClosed, IoVolumeHigh, IoVolumeMute } from "react-icons/io5";
 import { cn } from "@/lib/utils";
+import { LEVELS } from "./road";
 import { isMuted, setMuted } from "./sound";
 
 const PANEL_BUTTON =
@@ -32,6 +33,36 @@ export function Settled({ after = 600, className, children }: { after?: number; 
     return () => clearTimeout(timer);
   }, [after]);
   return <div className={cn(className, !settled && "pointer-events-none")}>{children}</div>;
+}
+
+/** All the levels by number and name, to go to any up to `reached`. The rest are still to be opened. */
+export function LevelPicker({ level, reached, onPick, onClose }: { level: number; reached: number; onPick: (level: number) => void; onClose: () => void }) {
+  return (
+    <Panel dark>
+      <h2 className="font-cinzel text-2xl sm:text-3xl">Levels</h2>
+      <ol className="mt-5 grid w-full max-w-md gap-2 [@media(max-height:500px)]:mt-3 [@media(max-height:500px)]:max-w-2xl [@media(max-height:500px)]:grid-cols-2">
+        {LEVELS.map((name, i) => (
+          <li key={name}>
+            <button
+              type="button"
+              disabled={i + 1 > reached}
+              aria-current={i + 1 === level || undefined}
+              onClick={() => onPick(i + 1)}
+              className={cn(i + 1 === level ? MAIN : QUIET, "flex w-full items-center gap-4 text-left disabled:border-[#E8D9AE]/20 disabled:bg-transparent disabled:text-[#E8D9AE]/60")}
+            >
+              <span className="w-4 font-semibold tabular-nums">{i + 1}</span>
+              <span className="grow">{name}</span>
+              {i + 1 > reached && <IoLockClosed role="img" aria-label="Locked" />}
+            </button>
+          </li>
+        ))}
+      </ol>
+      {/* A press that was meant as a jump goes back to the game. */}
+      <button type="button" autoFocus className={cn(QUIET, "mt-5 [@media(max-height:500px)]:mt-3")} onClick={onClose}>
+        Back
+      </button>
+    </Panel>
+  );
 }
 
 /** Throws a stone, and shows how many are left. Below the road, clear of the people on it. */

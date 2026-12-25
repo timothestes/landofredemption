@@ -1,21 +1,23 @@
 /**
  * The sound of the magi game, all of it made here in Web Audio with no files:
- * "We Three Kings" (John Henry Hopkins Jr., 1857) plucked softly on the road,
- * "What Child Is This" (to Greensleeves, from the 1500s) at the house, and a
- * short sound for each thing that happens.
+ * a carol plucked softly on the road, a different one for each level, "What Child
+ * Is This" (to Greensleeves, from the 1500s) at the house, and a short sound for
+ * each thing that happens. All the tunes are old enough to be free for anyone to use.
  */
-import type { Game } from './game';
+import { flown, tipped, type Game } from './game';
 import { SPITS, type Home } from './home';
 
-export type Sound = 'jump' | 'boost' | 'boostTwice' | 'throw' | 'knock' | 'bonk' | 'spear' | 'hit' | 'lost' | 'friend' | 'catch' | 'card' | 'gift' | 'notice' | 'camel' | 'spit' | 'win';
+export type Sound = 'jump' | 'boost' | 'boostTwice' | 'toss' | 'throw' | 'lob' | 'crash' | 'splat' | 'knock' | 'bonk' | 'spear' | 'hit' | 'lost' | 'friend' | 'catch' | 'pick' | 'card' | 'gift' | 'notice' | 'camel' | 'spit' | 'win';
 /** The road, quicker where Herod rides, the house, and the way home by night. */
 export type Mood = 'road' | 'herod' | 'house' | 'night';
 
 /* ---- The carols ---- */
 
-/** Notes as semitones over E4, with their length in eighths, three to a bar. */
-const [B3, CS4, D, DS, E, FS, G, A, B, C, CS, D5] = [-5, -3, -2, -1, 0, 2, 3, 5, 7, 8, 9, 10];
-type Line = [note: number, eighths: number][];
+/** Notes as semitones over E4, with their length in beats. */
+const [B3, CS4, D, DS, E, FS, G, A, B, C, CS, D5, E5] = [-5, -3, -2, -1, 0, 2, 3, 5, 7, 8, 9, 10, 12];
+type Line = [note: number, beats: number][];
+/** Notes of one beat each. */
+const each = (...notes: number[]): Line => notes.map((note) => [note, 1]);
 const KINGS: Line = [[B, 2], [A, 1], [G, 2], [E, 1], [FS, 1], [G, 1], [FS, 1], [E, 3]];
 const STAR: Line = [[G, 2], [G, 1], [G, 2], [D, 1], [G, 2], [E, 1], [G, 3]];
 const THREE_KINGS: Line = [
@@ -36,6 +38,7 @@ const GM = [-9, -2, 3];
 const DM = [-14, -7, -2];
 const CM = [-16, -9, -4];
 const AM = [-19, -7, -4];
+const A7 = [-19, -12, -3];
 const THREE_KINGS_CHORDS = [
   EM, EM, B7, EM, EM, EM, B7, EM,
   GM, DM, GM, GM, AM, B7, EM, EM,
@@ -50,9 +53,83 @@ const LAID_TO_REST: Line = [[G, 2], [E, 1], [E, 1.5], [DS, 0.5], [E, 1], [FS, 2]
 const SLEEPING: Line = [[G, 1.5], [FS, 0.5], [E, 1], [DS, 1.5], [CS4, 0.5], [DS, 1]];
 const THIS_IS: Line = [[D5, 3], [D5, 1.5], [CS, 0.5], [B, 1], [A, 2], [FS, 1], [D, 1.5], [E, 0.5], [FS, 1]];
 
-/** Each carol with the chord of each of its bars. */
-export const CAROLS: Record<'kings' | 'child', { tune: Line; chords: number[][] }> = {
-  kings: { tune: THREE_KINGS, chords: THREE_KINGS_CHORDS },
+/** The other levels' carols that start before the bar have the end of their last line in their first bar here. */
+const WENCESLAS: Line = [...each(G, G, G, A, G, G), [D, 2], ...each(E, D, E, FS), [G, 2], [G, 2]];
+const REST_YE: Line = [...each(E, E, B, B, A, G, FS, E, D, E, FS, G, A), [B, 3]];
+const EMMANUEL: Line = [...each(G, B, B, B, A, C, B, A), [G, 3]];
+const CAPTIVE: Line = [...each(A, B, G, E, G, A, FS, E, D)];
+const ANGELS: Line = [...each(B, B, B, D5), [D5, 1.5], [C, 0.5], [B, 2], ...each(B, A, B, D5), [B, 1.5], [A, 0.5], [G, 2]];
+const GLORIA: Line = [
+  [D5, 2], [E5, 0.5], [D5, 0.5], [C, 0.5], [B, 0.5], [C, 2], [D5, 0.5], [C, 0.5], [B, 0.5], [A, 0.5], [B, 2], [C, 0.5], [B, 0.5], [A, 0.5], [G, 0.5], [A, 1.5], [D, 0.5], [D, 2],
+  ...each(G, A, B, C),
+];
+
+interface Carol {
+  tune: Line;
+  /** The chord of each bar. */
+  chords: number[][];
+  /** How many beats there are in a bar, and how many seconds in a beat. */
+  bar: 3 | 4;
+  beat: number;
+}
+export const CAROLS = {
+  /** "We Three Kings" (John Henry Hopkins Jr., 1857). */
+  kings: { tune: THREE_KINGS, chords: THREE_KINGS_CHORDS, bar: 3, beat: 0.25 },
+  /** "Good King Wenceslas", to a spring carol printed in 1582. */
+  wenceslas: {
+    tune: [
+      ...WENCESLAS, ...WENCESLAS,
+      ...each(D5, C, B, A, B, A), [G, 2], ...each(E, D, E, FS), [G, 2], [G, 2],
+      ...each(D, D, E, FS, G, G), [A, 2], ...each(D5, C, B, A), [G, 2], [C, 2], [G, 4],
+    ],
+    chords: [GM, GM, CM, GM, GM, GM, CM, GM, GM, GM, CM, GM, DM, GM, DM, CM, GM],
+    bar: 4,
+    beat: 0.31,
+  },
+  /** "Joy to the World" (Lowell Mason, 1839), in eighths. */
+  joy: {
+    tune: [
+      [D5, 2], [CS, 1.5], [B, 0.5], [A, 3], [G, 1], [FS, 2], [E, 2], [D, 3], [A, 1], [B, 3], [B, 1], [CS, 3], [CS, 1], [D5, 3], [D5, 1],
+      ...each(D5, CS, B, A), [A, 1.5], [G, 0.5], [FS, 1], [D5, 1],
+      ...each(D5, CS, B, A), [A, 1.5], [G, 0.5], ...each(FS, FS, FS, FS, FS), [FS, 0.5], [G, 0.5], [A, 3], [G, 0.5], [FS, 0.5],
+      ...each(E, E, E), [E, 0.5], [FS, 0.5], [G, 3], [FS, 0.5], [E, 0.5], [D, 1], [D5, 2], [B, 1], [A, 1.5], [G, 0.5], [FS, 1], [G, 1], [FS, 2], [E, 2], [D, 4],
+    ],
+    chords: [DM, DM, DM, DM, GM, A7, DM, DM, DM, DM, DM, DM, DM, A7, A7, DM, DM, A7, DM],
+    bar: 4,
+    beat: 0.2,
+  },
+  /** "God Rest Ye Merry, Gentlemen", from the 1700s or before. */
+  merry: {
+    tune: [
+      [E, 3],
+      ...REST_YE, ...REST_YE,
+      ...each(B, C, A, B, C, D5, E5, B, A, G, E, FS, G), [A, 2],
+      ...each(G, A), [B, 2], ...each(C, B, B, A, G, FS), [E, 2], [G, 0.5], [FS, 0.5], [E, 1], [A, 2],
+      ...each(G, A, B, C, D5, E5, B, A, G, FS),
+    ],
+    chords: [EM, EM, CM, EM, B7, EM, CM, EM, B7, AM, GM, EM, DM, GM, B7, EM, DM, GM, B7],
+    bar: 4,
+    beat: 0.29,
+  },
+  /** "O Come, O Come, Emmanuel", to a French tune of the 1400s. */
+  emmanuel: {
+    tune: [
+      [E, 3], [E, 1],
+      ...EMMANUEL, ...CAPTIVE, [E, 3],
+      ...each(A, A, E, E, FS), [G, 2], ...each(FS, E), [D, 3], ...each(G, A, B, B, B, A, C, B, A), [G, 3],
+      [D5, 1], [D5, 3], [B, 1], [B, 3], [B, 1], ...each(A, C, B, A), [G, 3], ...CAPTIVE,
+    ],
+    chords: [EM, EM, AM, GM, EM, DM, EM, AM, EM, DM, EM, AM, GM, GM, EM, AM, GM, EM, DM],
+    bar: 4,
+    beat: 0.28,
+  },
+  /** "Angels We Have Heard on High", to a French tune printed in the 1800s. */
+  angels: {
+    tune: [...ANGELS, ...ANGELS, ...GLORIA, [B, 2], [A, 2], ...GLORIA, [B, 2], [A, 2], [G, 4]],
+    chords: [GM, GM, EM, GM, GM, GM, EM, GM, GM, AM, GM, DM, GM, DM, GM, AM, GM, DM, GM, DM, GM],
+    bar: 4,
+    beat: 0.26,
+  },
   child: {
     // It starts on the last note of the bar before, so the first bar here is the end of the last line.
     tune: [
@@ -69,9 +146,13 @@ export const CAROLS: Record<'kings' | 'child', { tune: Line; chords: number[][] 
       GM, GM, DM, DM, EM, EM, B7, B7,
       GM, GM, DM, DM, EM, B7, EM,
     ],
+    bar: 3,
+    beat: 0.3,
   },
-};
-const carolOf = (mood: Mood) => (mood === 'house' ? 'child' : 'kings');
+} satisfies Record<string, Carol>;
+export type CarolKey = keyof typeof CAROLS;
+/** The carol of each level's road. */
+export const ON_THE_ROAD: CarolKey[] = ['kings', 'wenceslas', 'joy', 'merry', 'emmanuel', 'angels'];
 
 const hertz = (semitones: number) => 329.63 * 2 ** (semitones / 12);
 
@@ -164,11 +245,23 @@ export function sound(ctx: BaseAudioContext, to: AudioNode, name: Sound, at: num
   else if (name === 'boost') slide(ctx, out, 'sine', 380, 760, at, 0.18, 0.3);
   // The third jump, higher again and just as loud.
   else if (name === 'boostTwice') slide(ctx, out, 'sine', 480, 960, at, 0.18, 0.26);
-  else if (name === 'throw') {
+  else if (name === 'toss') {
+    // The wind takes them up.
+    air(ctx, out, [300, 900, 2200, 1400], at, 0.55, 0.7, 1.2);
+    slide(ctx, out, 'sine', 240, 720, at, 0.34, 0.2);
+  } else if (name === 'throw') {
     air(ctx, out, [450, 1500, 1900, 900], at, 0.3, 0.9, 1.3);
     air(ctx, out, [1500, 4200, 2400], at + 0.02, 0.22, 0.25, 0.7);
   } else if (name === 'spear') whoosh(ctx, out, 2400, 900, at, 0.3, 0.6);
-  else if (name === 'knock') {
+  else if (name === 'lob') whoosh(ctx, out, 500, 1500, at, 0.5, 0.35);
+  else if (name === 'splat') {
+    air(ctx, out, [1500, 500, 260], at, 0.22, 0.6, 0.9);
+    slide(ctx, out, 'sine', 210, 80, at, 0.14, 0.3);
+  } else if (name === 'crash') {
+    // The pot breaks, and the fire catches.
+    slide(ctx, out, 'triangle', 1900, 700, at, 0.07, 0.12);
+    air(ctx, out, [2600, 900, 500], at, 0.4, 0.4, 0.7);
+  } else if (name === 'knock') {
     // A clink, and a thud under it.
     slide(ctx, out, 'sine', 2150, 2050, at, 0.09, 0.13);
     slide(ctx, out, 'sine', 3240, 3100, at, 0.06, 0.07);
@@ -198,30 +291,28 @@ export function sound(ctx: BaseAudioContext, to: AudioNode, name: Sound, at: num
   } else if (name === 'notice') run(ctx, out, [B, 14], at, 0.07, 0.22, 0.25);
   else if (name === 'friend') run(ctx, out, [G, B, D5, 15], at, 0.08, 0.26);
   else if (name === 'catch') run(ctx, out, [12, 19], at, 0.07, 0.24, 0.6);
+  else if (name === 'pick') run(ctx, out, [B, 19], at, 0.05, 0.12, 0.3);
   else if (name === 'card') run(ctx, out, [E, G, B, 12, 15], at, 0.055, 0.24, 1);
   else if (name === 'gift') run(ctx, out, [15, 22], at, 0.09, 0.2, 1.2);
   else if (name === 'win') run(ctx, out, [GM[0], GM[1], G, B, D5, 15, 22], at, 0.09, 0.26, 1.8);
 }
 
-/** Schedules one bar of the carol, with Herod's horse on `hooves`, and gives how long it lasts. */
-export function bar(ctx: BaseAudioContext, out: AudioNode, hooves: AudioNode, n: number, at: number, mood: Mood): number {
-  const { tune, chords } = CAROLS[carolOf(mood)];
-  const eighth = { road: 0.25, herod: 0.225, house: 0.3, night: 0.31 }[mood];
+/** Schedules bar `n` of a carol, with Herod's horse on `hooves`, and gives how long it lasts. */
+export function bar(ctx: BaseAudioContext, out: AudioNode, hooves: AudioNode, n: number, at: number, carol: CarolKey, mood: Mood): number {
+  const { tune, chords, bar: beats, beat: usual }: Carol = CAROLS[carol];
+  const beat = usual * (mood === 'herod' ? 0.9 : mood === 'night' ? 1.24 : 1);
   const down = mood === 'night' ? 12 : 0;
   const which = n % chords.length;
-  let when = 0;
-  for (const [note, eighths] of tune) {
-    if (when >= which * 3 && when < which * 3 + 3) pluck(ctx, out, note - down + 12, at + (when - which * 3) * eighth, 0.2, 0.5 + eighths * eighth);
-    when += eighths;
+  let when = -which * beats;
+  for (const [note, long] of tune) {
+    if (when >= 0 && when < beats) pluck(ctx, out, note - down + 12, at + when * beat, 0.2, 0.5 + long * beat);
+    when += long;
   }
   const [bass, mid, high] = chords[which];
   pluck(ctx, out, bass, at, 0.2, 1.1);
-  if (mood !== 'night') {
-    pluck(ctx, out, mid, at + eighth, 0.09, 0.6);
-    pluck(ctx, out, high, at + 2 * eighth, 0.09, 0.6);
-  }
-  if (mood === 'herod') for (const beat of [0, 2]) slide(ctx, hooves, 'sine', 110, 46, at + beat * eighth, 0.2, beat ? 0.3 : 0.55);
-  return 3 * eighth;
+  if (mood !== 'night') [mid, high, mid].slice(0, beats - 1).forEach((note, i) => pluck(ctx, out, note, at + (i + 1) * beat, 0.09, 0.6));
+  if (mood === 'herod') for (let on = 0; on < beats; on += 2) slide(ctx, hooves, 'sine', 110, 46, at + on * beat, 0.2, on ? 0.3 : 0.55);
+  return beats * beat;
 }
 
 /* ---- Playing it ---- */
@@ -230,6 +321,9 @@ const MUTED = 'magi-muted';
 let playing: { ctx: AudioContext; all: GainNode; effects: GainNode; hooves: GainNode; stop: () => void } | null = null;
 let mood: Mood = 'road';
 let riding = false;
+/** The level whose carol is played on the road. */
+let level = 1;
+const carolOf = (): CarolKey => (mood === 'house' ? 'child' : mood === 'night' ? 'kings' : ON_THE_ROAD[level - 1]);
 /** Seconds for one carol to fade before the next. */
 const FADE = 1.4;
 
@@ -251,6 +345,9 @@ export function setMuted(muted: boolean) {
 export function setMood(next: Mood) {
   mood = next;
 }
+export function setLevel(next: number) {
+  level = next;
+}
 /** Herod's horse is heard only while he rides before them, and falls silent at once. */
 export function setHooves(on: boolean) {
   if (!playing || on === riding) return;
@@ -261,8 +358,8 @@ export function play(name: Sound) {
   if (playing?.ctx.state === 'running') sound(playing.ctx, playing.effects, name, playing.ctx.currentTime);
 }
 
-/** Starts the music, and gives what stops it. */
-export function startSound(): () => void {
+/** Starts the music of a level, and gives what stops it. */
+export function startSound(first: number): () => void {
   if (playing || typeof AudioContext === 'undefined') return () => {};
   const ctx = new AudioContext();
   const all = ctx.createGain();
@@ -293,16 +390,17 @@ export function startSound(): () => void {
   hooves.connect(music);
 
   mood = 'road';
+  level = first;
   riding = false;
-  let carol = carolOf(mood);
+  let carol = carolOf();
   let voice = ctx.createGain();
   voice.connect(music);
   let next = ctx.currentTime + 0.4;
   let n = 0;
   const timer = window.setInterval(() => {
     if (ctx.state !== 'running') return;
-    if (carolOf(mood) !== carol) {
-      carol = carolOf(mood);
+    if (carolOf() !== carol) {
+      carol = carolOf();
       voice.gain.setTargetAtTime(0, ctx.currentTime, FADE / 4);
       voice = ctx.createGain();
       // The one at the house comes forward.
@@ -314,7 +412,7 @@ export function startSound(): () => void {
     // After a pause there is nothing to catch up on.
     next = Math.max(next, ctx.currentTime + 0.05);
     while (next < ctx.currentTime + 0.6) {
-      next += bar(ctx, voice, hooves, n, next, mood);
+      next += bar(ctx, voice, hooves, n, next, carol, mood);
       n += 1;
     }
   }, 150);
@@ -355,6 +453,11 @@ const markOf = (g: Game) => ({
   given: g.given.length,
   spears: g.herod?.next ?? 0,
   windup: g.herod?.windup != null,
+  tossed: g.tossed,
+  picked: g.picked,
+  lobbed: g.hazards.filter((h) => h.from !== undefined).map((h) => h.id),
+  tipped: g.hazards.filter((h) => h.kind === 'trash' && tipped(g, h) >= 1).map((h) => h.id),
+  landed: g.hazards.filter((h) => h.from !== undefined && flown(g, h) >= 1).map((h) => h.id),
 });
 type Mark = ReturnType<typeof markOf>;
 
@@ -365,11 +468,17 @@ export function gameSounds(g: Game, was: Mark | null): { mark: Mark; sounds: Sou
   if (!was || g.time < was.time) return { mark, sounds };
   const since = (at: number | null | undefined) => at != null && at > was.time;
   if (g.pushes.some((p) => since(p.at) || p.at === was.time)) sounds.push(g.men.length - 1 - g.boosts > 1 ? 'boostTwice' : 'boost');
+  else if (g.tossed && !was.tossed) sounds.push('toss');
   else if (was.grounded && !g.grounded && g.vy > 200) sounds.push('jump');
-  if (g.flying.length > 0 && g.thrownAt >= was.time) sounds.push('throw');
+  if ((g.flying.length > 0 && g.thrownAt >= was.time) || g.friends.some((f) => since(f.slungAt))) sounds.push('throw');
+  if (mark.lobbed.some((id) => !was.lobbed.includes(id))) sounds.push('lob');
+  if (mark.landed.some((id) => !was.landed.includes(id))) sounds.push('crash');
+  if (mark.tipped.some((id) => !was.tipped.includes(id))) sounds.push('splat');
   if (g.knocked.some((k) => since(k.at))) sounds.push('knock');
   if (g.fallen.some((man) => since(man.at))) sounds.push(g.phase === 'lost' ? 'lost' : 'hit');
-  if (since(g.met)) sounds.push('friend');
+  if (since(g.met) || g.friends.some((f) => f.who === 'shepherd' && since(f.met))) sounds.push('friend');
+  if (g.friends.some((f) => f.who === 'camel' && since(f.met))) sounds.push('camel');
+  if (g.picked > was.picked) sounds.push('pick');
   if (g.drawn > was.hand) sounds.push('catch');
   if (g.played && g.played.at >= was.time) sounds.push('card');
   if (g.given.length > was.given) sounds.push('gift');
