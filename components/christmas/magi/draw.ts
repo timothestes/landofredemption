@@ -66,6 +66,31 @@ export function glow(ctx: Ctx, x: number, y: number, r: number, rgb: string, alp
   ctx.fillStyle = g;
   ctx.fillRect(x - r, y - r, r * 2, r * 2);
 }
+/** Half the width of the star's beam where it meets the ground. */
+const BEAM = 95;
+let beam: HTMLCanvasElement | null = null;
+/**
+ * The light of the star, from a point at the top to the full width at the bottom, fading to the sides and as it falls.
+ * Made once, dot by dot: a gradient this faint shows steps, and here a little chance in every dot hides them.
+ */
+function starlight(): HTMLCanvasElement {
+  if (beam) return beam;
+  beam = document.createElement('canvas');
+  beam.width = 256;
+  beam.height = 512;
+  const ctx = beam.getContext('2d')!;
+  const dots = ctx.createImageData(beam.width, beam.height);
+  for (let row = 0, i = 0; row < beam.height; row++) {
+    const down = (row + 0.5) / beam.height;
+    for (let col = 0; col < beam.width; col++, i += 4) {
+      const inner = Math.max(0, 1 - Math.abs((col + 0.5) / beam.width - 0.5) / (0.5 * down));
+      const soft = inner * inner * (3 - 2 * inner);
+      dots.data.set([255, 240 - 26 * down, 205 - 55 * down, 255 * soft * (0.55 - 0.33 * down) + Math.random()], i);
+    }
+  }
+  ctx.putImageData(dots, 0, 0);
+  return beam;
+}
 /** What stands on the ground darkens it, `half` to either side. */
 export function shadow(ctx: Ctx, x: number, y: number, half: number) {
   ctx.fillStyle = 'rgb(20 8 22 / 0.42)';
@@ -827,18 +852,9 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
   const beat = still ? 1 : 1 + Math.sin(g.time * 2.2) * 0.04;
   glow(ctx, starX, starY, 170 * beat, '255 240 200', 0.6);
   if (end > 0) {
-    // Beams one inside the other, for a soft edge.
-    const beam = ctx.createLinearGradient(0, starY, 0, v.ground);
-    beam.addColorStop(0, `rgb(255 240 205 / ${0.06 * end})`);
-    beam.addColorStop(1, `rgb(255 214 150 / ${0.022 * end})`);
-    ctx.fillStyle = beam;
-    for (let wide = 24; wide <= 90; wide += 6) {
-      ctx.beginPath();
-      ctx.moveTo(starX, starY);
-      ctx.lineTo(starX + wide, v.ground);
-      ctx.lineTo(starX - wide, v.ground);
-      ctx.fill();
-    }
+    ctx.globalAlpha = end;
+    ctx.drawImage(starlight(), starX - BEAM, starY, BEAM * 2, v.ground - starY);
+    ctx.globalAlpha = 1;
   }
   // There is more sky over a phone held upright, so the star is bigger there.
   const size = beat * Math.min(1.7, Math.max(1, view.ground / 480));

@@ -8,7 +8,7 @@ import { earnedOnRoad } from "./achievements";
 import { beat, beaten } from "./beaten";
 import { CARDS, PRIZES } from "./cards";
 import { draw } from "./draw";
-import { LEGS, LESSONS, ROAD_END, canPlay, duck, herodInSight, isNew, legAt, newAhead, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type New, type Skill } from "./game";
+import { LEGS, LESSONS, ROAD_END, canPlay, duck, herodInSight, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
 import MagiHome from "./magi-home";
 import { LevelPicker, MAIN, Panel, QUIET, Settled, SoundButton, StoneButton } from "./panel";
 import { LEVELS, newRoad } from "./road";
@@ -18,10 +18,6 @@ import { useGameCanvas } from "./use-game-canvas";
 
 /** How far ahead of each new thing they are told of it. */
 const TELL = 600;
-/** The same for what is new on a level, to read while they hurry on. */
-const TELL_NEW = 900;
-/** Seconds they are told that they have fewer pushes up, once a man has fallen behind. */
-const TELL_FEWER = 3.5;
 /** Seconds a played card is held up to be seen. */
 const SHOW_PLAYED = 1.8;
 /** Each card's own place in the hand and its number key, whatever else is held. */
@@ -61,14 +57,11 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
   const [touch, setTouch] = useState(false);
   /** The finger that is holding a jump, and the one holding a duck. */
   const fingers = useRef<{ jump: number | null; duck: number | null }>({ jump: null, duck: null });
-  const [newOne, setNewOne] = useState(false);
-  const [ahead, setAhead] = useState<New | null>(null);
-  const [climbed, setClimbed] = useState(false);
-  const [fewer, setFewer] = useState(false);
   const [hand, setHand] = useState<{ id: number; card: CardKey; ready: boolean }[]>([]);
   const [played, setPlayed] = useState<Game["played"]>(null);
   const [everPlayed, setEverPlayed] = useState(false);
-  const [herod, setHerod] = useState(false);
+  /** They are taught only until they have finished a level. */
+  const [novice] = useState(() => beaten() === 0);
   const [goingHome, setGoingHome] = useState(false);
   const [allGiven, setAllGiven] = useState(false);
   const [uncovered, setUncovered] = useState(false);
@@ -118,12 +111,8 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
       setLeg(legAt(g.dist));
       setMen(g.men.length);
       const next = LESSONS.find(({ x }) => x > g.dist);
-      setTeach(next && next.x - g.dist < TELL && !g.learned[next.skill] ? next.skill : null);
-      setNewOne(isNew(g.road) && g.dist < TELL);
-      setAhead(newAhead(g, TELL_NEW));
+      setTeach(novice && next && next.x - g.dist < TELL && !g.learned[next.skill] ? next.skill : null);
       setStones(g.stones);
-      if (g.grounded && g.y > 0) setClimbed(true);
-      setFewer(g.fallen.some((man) => g.time - man.at < TELL_FEWER));
       // The same array while nothing in it has changed, so React has nothing to do.
       setHand((was) => {
         const now = g.hand.map((c) => ({ ...c, ready: canPlay(g, c.card) }));
@@ -131,7 +120,6 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
       });
       setPlayed(g.played && g.time - g.played.at < SHOW_PLAYED ? g.played : null);
       if (g.played) setEverPlayed(true);
-      setHerod(g.herod !== null && g.herod.next < 4);
       setAllGiven(g.phase === "arrived" && g.given.length === g.men.length && g.time - g.gaveAt > 1.1);
       for (const key of Object.keys(CARDS) as CardKey[]) {
         if (pictures.current[key]) continue;
@@ -236,19 +224,6 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
     boost: men > 1 ? say("Tap again in mid-air to double jump", "Press space again in mid-air to double jump") : null,
     boostTwice: men > 2 ? say("Tap twice in mid-air to triple jump", "Press space twice in mid-air to triple jump") : null,
   };
-  const news: Record<New, string | null> = {
-    clouds: men === 3 ? "Triple jump to the clouds for the cards" : "It takes all 3 wise men to reach the clouds",
-    devil: "A dust devil throws you up to the stones, but mind the landing",
-    shepherd: "The shepherd will knock out three guards for you",
-    highGuard: "Some guards jump. Walk under them, or wait for them to land and jump over.",
-    lion: "Lions leap at you. Duck under them.",
-    robber: "Robbers throw pots of fire. Watch where they land.",
-    chasm: "Jump the chasms",
-    trash: "Watch the windows, and jump what they throw out",
-    boulder: "Jump over the boulders when they're low, and walk under them when they're high",
-    camel: "Stay on the road to find a camel who will clear the way",
-    rider: "Jump over the horsemen, or throw a stone",
-  };
   const next = level < LEVELS.length ? level + 1 : null;
   const card = PRIZES[level - 1];
   const came = men === 3 ? "All three wise men made it!" : men === 2 ? "Two wise men made it!" : "One wise man made it!";
@@ -272,25 +247,7 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
       )}
     </div>
   );
-  const hint = played
-    ? null
-    : teach
-      ? lessons[teach]
-      : fewer && men > 0
-        ? men === 2
-          ? "2 wise men left: you can only double jump"
-          : "1 wise man left: no double jump until you find another"
-        : leg === 1 && !climbed && !isNew(game.current.road)
-          ? "Jump on the tents and rocks to get over the guards"
-          : newOne
-            ? level === 2
-              ? "From here on, the road is different every time"
-              : null
-            : ahead
-              ? news[ahead]
-              : herod
-                ? "Jump over one spear. Duck under three."
-                : null;
+  const hint = teach && !played ? lessons[teach] : null;
 
   if (goingHome) return <MagiHome next={next} onExit={onExit} onAgain={() => onAgain(next ?? level)} />;
 
@@ -305,11 +262,10 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
       {phase === "walking" && !choosing && (
         <div className="pointer-events-none absolute inset-x-0 top-[44%] px-6 [@media(max-height:500px)]:top-[12%] text-center" style={{ textShadow: "0 1px 12px #040817" }}>
           <p key={`${level} ${leg}`} className={cn("magi-title text-balance font-cinzel text-2xl sm:text-3xl", played && "invisible")}>
-            {leg === 0 && <span className="mb-1 block text-base text-[#E8D9AE] sm:text-lg">Level {level}</span>}
             {leg === 0 ? LEVELS[level - 1] : LEGS[leg].name}
           </p>
           {hint && (
-            <p key={hint} className="mt-3 text-balance text-base text-[#E8D9AE] duration-500 animate-in fade-in">
+            <p key={hint} className="mt-3 text-balance text-lg text-[#E8D9AE] duration-500 animate-in fade-in">
               {hint}
             </p>
           )}
@@ -354,14 +310,14 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={CARDS[card].src} alt="" draggable={false} className="h-full w-full rounded-[4.5%/3.2%]" />
-                  <kbd className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded bg-[#FFF1C4] font-sans text-xs font-semibold text-[#0A1230] [@media(hover:hover)]:flex">
+                  <kbd className="absolute -right-1.5 -top-1.5 hidden h-6 w-6 items-center justify-center rounded bg-[#FFF1C4] font-sans text-base font-semibold text-[#0A1230] [@media(hover:hover)]:flex">
                     {i + 1}
                   </kbd>
                 </button>
               );
             })}
           </div>
-          {!everPlayed && <p className="pointer-events-none text-sm text-[#E8D9AE]">{hand.some((c) => c.ready) ? "Play it now" : "Save it for a guard"}</p>}
+          {novice && !everPlayed && hand.some((c) => c.ready) && <p className="pointer-events-none text-lg text-[#E8D9AE]">Play it now</p>}
         </div>
       )}
 
@@ -372,7 +328,6 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
       {phase === "lost" && (
         <Panel>
           <h2 className="font-cinzel text-2xl sm:text-3xl">Game over</h2>
-          <p className="mt-2 text-base text-[#E8D9AE]">You lost all three wise men on level {level}.</p>
           <Settled>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button type="button" autoFocus className={MAIN} onClick={retry}>
@@ -393,7 +348,7 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
       {allGiven && !prize && (
         <Panel onPointerDown={(e) => !(e.target as Element).closest("button") && touched(e)}>
           <h2 className="font-cinzel text-2xl sm:text-3xl">Level {level} complete</h2>
-          <p className="mt-2 text-base text-[#E8D9AE]">{came}</p>
+          <p className="mt-2 text-lg text-[#E8D9AE]">{came}</p>
           <Settled className="mt-6">
             {wayOn}
             <EarnedLine {...earned} />
@@ -442,15 +397,10 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
             {uncovered ? (
               <Settled after={1200} className="max-w-md delay-700 duration-1000 animate-in fade-in fill-mode-both">
                 <h2 className="mb-3 font-cinzel text-xl sm:text-2xl">{next ? `Level ${level} complete` : "You finished every level!"}</h2>
-                {next ? (
-                  <p className="text-base text-[#E8D9AE]">{card.name}</p>
-                ) : (
-                  <>
-                    <blockquote className="text-balance font-cinzel text-base leading-snug sm:text-lg">
-                      When they had opened their treasures, they presented unto him gifts; gold, and frankincense, and myrrh.
-                    </blockquote>
-                    <p className="mt-2 text-sm text-[#E8D9AE]">Matthew 2:11</p>
-                  </>
+                {!next && (
+                  <blockquote className="text-balance font-cinzel text-lg leading-snug">
+                    When they had opened their treasures, they presented unto him gifts; gold, and frankincense, and myrrh. Matthew 2:11
+                  </blockquote>
                 )}
                 <div className="mt-4">{wayOn}</div>
                 <EarnedLine {...earned} />
@@ -458,7 +408,7 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
             ) : (
               <div>
                 <h2 className="text-balance font-cinzel text-xl sm:text-2xl">{came}</h2>
-                <p className="mt-2 text-base text-[#E8D9AE]">{say("Tap", "Click")} the card to flip it over</p>
+                <p className="mt-2 text-lg text-[#E8D9AE]">{say("Tap", "Click")} the card to flip it over</p>
               </div>
             )}
           </div>
@@ -476,7 +426,7 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
             e.currentTarget.blur();
             choose();
           }}
-          className="absolute right-[6.25rem] top-3 h-11 rounded-md px-2 text-sm font-medium text-[#E8D9AE] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#E8D9AE]"
+          className="absolute right-[6.25rem] top-3 h-11 rounded-md px-2 text-base font-medium text-[#E8D9AE] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#E8D9AE]"
         >
           Level {level}
         </button>

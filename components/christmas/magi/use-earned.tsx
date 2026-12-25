@@ -52,8 +52,8 @@ export function EarnedNotice({ showing, end, panel }: Pick<Earned, "showing"> & 
         <p key={key} className="flex items-center gap-3 rounded-md bg-[#FFF1C4] py-2 pl-3 pr-4 text-left text-[#0A1230] duration-300 animate-in fade-in slide-in-from-left-4">
           <Icon aria-hidden className="h-6 w-6 shrink-0" />
           <span>
-            <span className="block text-xs">Achievement earned</span>
-            <span className="block text-sm font-semibold">{name}</span>
+            <span className="block text-sm">Achievement earned</span>
+            <span className="block text-base font-semibold">{name}</span>
           </span>
         </p>
       ))}
@@ -64,16 +64,15 @@ export function EarnedNotice({ showing, end, panel }: Pick<Earned, "showing"> & 
 /** Under the buttons at the end of a walk: where to find what was earned, or how to keep it. */
 export function EarnedLine({ fresh, saved }: Pick<Earned, "fresh" | "saved">) {
   if (fresh.length === 0) return null;
-  const count = fresh.length === 1 ? `Achievement earned: ${fresh[0].name}` : `${fresh.length} new achievements`;
+  const them = fresh.length === 1 ? "achievement" : "achievements";
   return (
-    <p className="mt-4 text-sm text-[#E8D9AE] [@media(max-height:600px)]:mt-2">
-      {count}.{" "}
+    <p className="mt-4 text-base text-[#E8D9AE] [@media(max-height:600px)]:mt-2">
       {/* A plain link: a whole new page, so the game goes away even when it was opened on that very page. */}
       <a
         href={saved ? "/achievements" : "/sign-in?redirectTo=/achievements"}
         className="inline-flex min-h-11 items-center text-[#FFF1C4] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-[#E8D9AE]"
       >
-        {saved ? "See your achievements" : "Sign in to keep them on your profile"}
+        {saved ? `See your new ${them}` : `Sign in to keep your new ${them}`}
       </a>
     </p>
   );
