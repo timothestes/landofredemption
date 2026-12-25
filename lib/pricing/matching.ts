@@ -2,7 +2,7 @@
 
 import { FOIL_MARK } from '@/lib/cards/foil';
 import { getSupabaseAdmin } from './supabase-admin';
-import { normalize, stripEmbeddedSet, stripShopifySuffixes, parseShopifyTags, UNSOLD_SETS } from './helpers';
+import { normalize, pgrestInList, stripEmbeddedSet, stripShopifySuffixes, parseShopifyTags, UNSOLD_SETS } from './helpers';
 import { normalize as normalizeDup, stripSetSuffix, findGroup } from '@/lib/duplicateCards';
 import type { DuplicateGroupIndex, DuplicateGroup, DuplicateSibling } from '@/lib/duplicateCards';
 import { normalizeAbility } from '@/lib/pricing/budgetPricing';
@@ -548,7 +548,9 @@ export function pass2cPromoFallback(
   // Second try: find any Shopify product matching "baseName (Promo)"
   const promoCandidate = `${baseName} (Promo)`;
   const promoProduct = byTitle.get(normalize(promoCandidate));
-  if (promoProduct) {
+  // A listing with a SKU belongs to the card that SKU names. Pass 0 would have
+  // matched this card if it were that one, so it is another year's promo.
+  if (promoProduct && !promoProduct.sku) {
     return {
       card_key: card.card_key,
       card_name: card.name,
@@ -560,7 +562,8 @@ export function pass2cPromoFallback(
     };
   }
 
-  // Second try: find any non-promo version — pick cheapest
+  // Last try: suggest the cheapest other version, for a person to review. It is
+  // a different printing, so its price must not go live as this card's.
   // Extract card name by stripping everything after the LAST paren group
   const normalizedBase = normalize(baseName);
   const matches = allProducts.filter(p => {
@@ -585,7 +588,7 @@ export function pass2cPromoFallback(
       shopify_product_id: cheapest.id,
       confidence: 0.85,
       match_method: 'promo_fallback_cheapest',
-      status: 'auto_matched',
+      status: 'needs_review',
     };
   }
 
@@ -890,7 +893,8 @@ export async function runMatchingPipeline(options?: {
 
     if (match) {
       results.push(match);
-      summary.matched++;
+      if (match.status === 'needs_review') summary.needs_review++;
+      else summary.matched++;
     } else {
       needsFuzzy.push({ card, shopifyAbbrev });
     }
@@ -1124,6 +1128,18 @@ export async function regenerateCardPrices(): Promise<void> {
     if (upsertError) {
       console.error(`Error upserting card_prices batch ${i / batchSize + 1}:`, upsertError.message);
     }
+  }
+
+  // A listing now at $0 is off sale: drop the price saved when it was on sale.
+  const delisted = allData
+    .filter((row: any) => !(parseFloat(row.shopify_products.price) > 0))
+    .map((row: any) => row.card_key as string);
+  for (let i = 0; i < delisted.length; i += 50) {
+    const { error: deleteError } = await supabase
+      .from('card_prices')
+      .delete()
+      .filter('card_key', 'in', pgrestInList(delisted.slice(i, i + 50)));
+    if (deleteError) console.error('Error removing delisted prices:', deleteError.message);
   }
 
   log(`Regenerated card_prices: ${rows.length} rows`);
