@@ -84,7 +84,7 @@ export const CAROLS = {
     ],
     chords: [GM, GM, CM, GM, GM, GM, CM, GM, GM, GM, CM, GM, DM, GM, DM, CM, GM],
     bar: 4,
-    beat: 0.31,
+    beat: 0.4,
   },
   /** "Joy to the World" (Lowell Mason, 1839), in eighths. */
   joy: {
@@ -96,7 +96,7 @@ export const CAROLS = {
     ],
     chords: [DM, DM, DM, DM, GM, A7, DM, DM, DM, DM, DM, DM, DM, A7, A7, DM, DM, A7, DM],
     bar: 4,
-    beat: 0.2,
+    beat: 0.25,
   },
   /** "God Rest Ye Merry, Gentlemen", from the 1700s or before. */
   merry: {
@@ -109,7 +109,7 @@ export const CAROLS = {
     ],
     chords: [EM, EM, CM, EM, B7, EM, CM, EM, B7, AM, GM, EM, DM, GM, B7, EM, DM, GM, B7],
     bar: 4,
-    beat: 0.29,
+    beat: 0.375,
   },
   /** "O Come, O Come, Emmanuel", to a French tune of the 1400s. */
   emmanuel: {
@@ -121,14 +121,14 @@ export const CAROLS = {
     ],
     chords: [EM, EM, AM, GM, EM, DM, EM, AM, EM, DM, EM, AM, GM, GM, EM, AM, GM, EM, DM],
     bar: 4,
-    beat: 0.28,
+    beat: 0.48,
   },
   /** "Angels We Have Heard on High", to a French tune printed in the 1800s. */
   angels: {
     tune: [...ANGELS, ...ANGELS, ...GLORIA, [B, 2], [A, 2], ...GLORIA, [B, 2], [A, 2], [G, 4]],
     chords: [GM, GM, EM, GM, GM, GM, EM, GM, GM, AM, GM, DM, GM, DM, GM, AM, GM, DM, GM, DM, GM],
     bar: 4,
-    beat: 0.26,
+    beat: 0.4,
   },
   child: {
     // It starts on the last note of the bar before, so the first bar here is the end of the last line.
