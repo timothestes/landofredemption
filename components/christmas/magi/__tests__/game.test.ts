@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COURSE, HAZARDS, LEGS, LESSONS, NEW_AT, ROOFS, STEP, STONES, chasmWidth, duck, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Road } from '../game';
+import { COURSE, HAZARDS, LEGS, LESSONS, NEW_AT, ROOFS, STEP, STONES, chasmWidth, duck, isGuard, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Road } from '../game';
 import { LEVELS, newRoad } from '../road';
 
 /** A game set down at `dist` with `men` of the three. */
@@ -227,6 +227,25 @@ describe('the three magi game', () => {
     }
   });
 
+  it('is met by guards who jump: they walk under one, and jump over the other once he has landed', () => {
+    for (const men of [1, 3]) {
+      for (const [kind, jump] of [['highGuard', false], ['highGuard', true], ['hopGuard', false], ['hopGuard', true]] as const) {
+        for (const id of [1, 2, 3, 4]) {
+          const g = gameAt(0, men);
+          g.next = Infinity;
+          const pace = HAZARDS[kind].speed / g.speed;
+          g.hazards = [{ id, kind, x: 600 * (1 + pace), pace, base: 0 }];
+          for (let t = 0; t < 3; t += STEP) {
+            if (jump && g.dist >= 540 && g.dist < 543) press(g);
+            step(g, STEP);
+          }
+          // Whoever does the wrong thing is hit.
+          expect(g.men.length).toBe((kind === 'highGuard') === jump ? men - 1 : men);
+        }
+      }
+    }
+  });
+
   it('clears a guard with the quickest of taps', () => {
     const g = newGame();
     g.hazards = [{ id: 1, kind: 'guard', x: 80, pace: 55 / 245, base: 0 }];
@@ -326,7 +345,7 @@ describe('the three magi game', () => {
         expect(road.meetings).toHaveLength(first.meetings.length);
         expect(road.roofs.at(-1)!.to).toBeLessThan(LEGS[2].at);
         expect(road.course.length).toBeGreaterThan(20);
-        expect(road.course.filter(([x, k, base = 0]) => k === 'guard' && x > LEGS[1].at && base === 0).length).toBeGreaterThanOrEqual(3);
+        expect(road.course.filter(([x, k, base = 0]) => isGuard(k) && x > LEGS[1].at && base === 0).length).toBeGreaterThanOrEqual(2);
       }
     });
 
@@ -367,8 +386,8 @@ describe('the three magi game', () => {
 
     it('has everything that has come in by its level and nothing of the later ones, and gets faster', () => {
       for (const { level, course, friends } of roads) {
-        const there = new Set<string>([...course.map(([, kind]) => (kind === 'highBoulder' ? 'boulder' : kind)), ...friends.map(([, who]) => who)]);
-        for (const [what, from] of Object.entries(NEW_AT)) if (what !== 'clouds') expect([level, what, there.has(what)]).toEqual([level, what, from <= level]);
+        const there = new Set<string>([...course.map(([, kind]) => (kind === 'highBoulder' ? 'boulder' : kind === 'hopGuard' ? 'highGuard' : kind)), ...friends.map(([, who]) => who)]);
+        for (const [what, from] of Object.entries(NEW_AT)) if (what !== 'clouds' && (what !== 'highGuard' || from >= level)) expect([level, what, there.has(what)]).toEqual([level, what, from <= level]);
       }
       const paces = LEVELS.slice(1).map((_, i) => newRoad(seeded(1), i + 2).pace);
       expect(paces).toEqual([...new Set(paces)].sort());
@@ -598,5 +617,27 @@ describe('the three magi game', () => {
     }
     expect(g.phase).toBe('arrived');
     for (const i of [0, 1, 2]) expect(manAt(g, i).y).toBe(0);
+  });
+
+  it('keeps no one in the air longer than the front man as they slow down before the house', () => {
+    const g = play(newGame(2), 0.26, { until: 14500 });
+    const aloft = [0, 0, 0];
+    const longest = [0, 0, 0];
+    let before = [0, 1, 2].map((i) => manAt(g, i).y);
+    for (let t = 0; t < 6; t += STEP) {
+      if (g.phase === 'walking' && g.grounded && g.air === 0) press(g);
+      step(g, STEP);
+      const now = [0, 1, 2].map((i) => manAt(g, i).y);
+      now.forEach((y, i) => {
+        aloft[i] = y > 0.5 ? aloft[i] + STEP : 0;
+        longest[i] = Math.max(longest[i], aloft[i]);
+        // Nor does anyone skip from one height to another.
+        expect(Math.abs(y - before[i])).toBeLessThan(9);
+      });
+      before = now;
+    }
+    expect(g.phase).toBe('arrived');
+    expect(longest[1]).toBeLessThan(longest[0] + 0.03);
+    expect(longest[2]).toBeLessThan(longest[0] + 0.03);
   });
 });

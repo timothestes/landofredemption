@@ -38,6 +38,7 @@ const GM = [-9, -2, 3];
 const DM = [-14, -7, -2];
 const CM = [-16, -9, -4];
 const AM = [-19, -7, -4];
+const A7 = [-19, -12, -3];
 const THREE_KINGS_CHORDS = [
   EM, EM, B7, EM, EM, EM, B7, EM,
   GM, DM, GM, GM, AM, B7, EM, EM,
@@ -54,14 +55,14 @@ const THIS_IS: Line = [[D5, 3], [D5, 1.5], [CS, 0.5], [B, 1], [A, 2], [FS, 1], [
 
 /** The other levels' carols that start before the bar have the end of their last line in their first bar here. */
 const WENCESLAS: Line = [...each(G, G, G, A, G, G), [D, 2], ...each(E, D, E, FS), [G, 2], [G, 2]];
-const DRUMMER: Line = [...each(E, E, B, B, A, B, G), [FS, 0.5], [G, 0.5], ...each(A, FS), [B, 2], [G, 2], [FS, 2]];
 const REST_YE: Line = [...each(E, E, B, B, A, G, FS, E, D, E, FS, G, A), [B, 3]];
 const EMMANUEL: Line = [...each(G, B, B, B, A, C, B, A), [G, 3]];
 const CAPTIVE: Line = [...each(A, B, G, E, G, A, FS, E, D)];
-const BELL: Line = [[G, 1], [FS, 0.5], [G, 0.5], [E, 1]];
-const HIGH_BELL: Line = [[B, 1], [A, 0.5], [B, 0.5], [G, 1]];
-/** The chord of E minor over a bass that steps down. */
-const STEPS_DOWN = [EM, [-14, -5, 0], CM, [-17, -9, -5]];
+const ANGELS: Line = [...each(B, B, B, D5), [D5, 1.5], [C, 0.5], [B, 2], ...each(B, A, B, D5), [B, 1.5], [A, 0.5], [G, 2]];
+const GLORIA: Line = [
+  [D5, 2], [E5, 0.5], [D5, 0.5], [C, 0.5], [B, 0.5], [C, 2], [D5, 0.5], [C, 0.5], [B, 0.5], [A, 0.5], [B, 2], [C, 0.5], [B, 0.5], [A, 0.5], [G, 0.5], [A, 1.5], [D, 0.5], [D, 2],
+  ...each(G, A, B, C),
+];
 
 interface Carol {
   tune: Line;
@@ -85,16 +86,17 @@ export const CAROLS = {
     bar: 4,
     beat: 0.31,
   },
-  /** "Pat-a-Pan" (Bernard de La Monnoye, 1720). */
-  patapan: {
+  /** "Joy to the World" (Lowell Mason, 1839), in eighths. */
+  joy: {
     tune: [
-      ...DRUMMER, ...DRUMMER,
-      ...each(FS, G, FS, DS, E, FS), [G, 2], [E, 0.5], [FS, 0.5], [G, 0.5], [A, 0.5], [B, 2], [A, 0.5], [B, 0.5], [A, 0.5], [G, 0.5], [FS, 2],
-      ...each(FS, G, FS, DS, E, FS, G), [FS, 0.5], [G, 0.5], [A, 1], [G, 0.5], [FS, 0.5], [B, 2], [FS, 2], [E, 6],
+      [D5, 2], [CS, 1.5], [B, 0.5], [A, 3], [G, 1], [FS, 2], [E, 2], [D, 3], [A, 1], [B, 3], [B, 1], [CS, 3], [CS, 1], [D5, 3], [D5, 1],
+      ...each(D5, CS, B, A), [A, 1.5], [G, 0.5], [FS, 1], [D5, 1],
+      ...each(D5, CS, B, A), [A, 1.5], [G, 0.5], ...each(FS, FS, FS, FS, FS), [FS, 0.5], [G, 0.5], [A, 3], [G, 0.5], [FS, 0.5],
+      ...each(E, E, E), [E, 0.5], [FS, 0.5], [G, 3], [FS, 0.5], [E, 0.5], [D, 1], [D5, 2], [B, 1], [A, 1.5], [G, 0.5], [FS, 1], [G, 1], [FS, 2], [E, 2], [D, 4],
     ],
-    chords: [EM, EM, DM, B7, EM, EM, DM, B7, B7, EM, EM, B7, B7, EM, AM, B7, EM],
+    chords: [DM, DM, DM, DM, GM, A7, DM, DM, DM, DM, DM, DM, DM, A7, A7, DM, DM, A7, DM],
     bar: 4,
-    beat: 0.3,
+    beat: 0.2,
   },
   /** "God Rest Ye Merry, Gentlemen", from the 1700s or before. */
   merry: {
@@ -121,18 +123,12 @@ export const CAROLS = {
     bar: 4,
     beat: 0.28,
   },
-  /** "Carol of the Bells" (Mykola Leontovych, 1916). */
-  bells: {
-    tune: [
-      ...Array<Line>(8).fill(BELL).flat(),
-      ...Array<Line>(4).fill(HIGH_BELL).flat(),
-      [E5, 1], [E5, 0.5], [E5, 0.5], [D5, 0.5], [C, 0.5], [B, 1], [B, 0.5], [B, 0.5], [A, 0.5], [G, 0.5],
-      [A, 1], [A, 0.5], [A, 0.5], [B, 0.5], [A, 0.5], [E, 1], [E, 0.5], [E, 0.5], [E, 1],
-      ...Array<Line>(4).fill(BELL).flat(),
-    ],
-    chords: [EM, EM, EM, EM, ...STEPS_DOWN, ...STEPS_DOWN, CM, GM, AM, EM, ...STEPS_DOWN],
-    bar: 3,
-    beat: 0.27,
+  /** "Angels We Have Heard on High", to a French tune printed in the 1800s. */
+  angels: {
+    tune: [...ANGELS, ...ANGELS, ...GLORIA, [B, 2], [A, 2], ...GLORIA, [B, 2], [A, 2], [G, 4]],
+    chords: [GM, GM, EM, GM, GM, GM, EM, GM, GM, AM, GM, DM, GM, DM, GM, AM, GM, DM, GM, DM, GM],
+    bar: 4,
+    beat: 0.26,
   },
   child: {
     // It starts on the last note of the bar before, so the first bar here is the end of the last line.
@@ -156,7 +152,7 @@ export const CAROLS = {
 } satisfies Record<string, Carol>;
 export type CarolKey = keyof typeof CAROLS;
 /** The carol of each level's road. */
-export const ON_THE_ROAD: CarolKey[] = ['kings', 'wenceslas', 'patapan', 'merry', 'emmanuel', 'bells'];
+export const ON_THE_ROAD: CarolKey[] = ['kings', 'wenceslas', 'joy', 'merry', 'emmanuel', 'angels'];
 
 const hertz = (semitones: number) => 329.63 * 2 ** (semitones / 12);
 

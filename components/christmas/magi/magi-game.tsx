@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { IoClose } from "react-icons/io5";
-import { CARD_IMAGE_ASPECT_RATIO, getCardImageUrl } from "@/app/shared/utils/cardImageUrl";
-import { FOIL_MARK } from "@/lib/cards/foil";
+import { CARD_IMAGE_ASPECT_RATIO } from "@/app/shared/utils/cardImageUrl";
 import { cn } from "@/lib/utils";
 import { earnedOnRoad } from "./achievements";
 import { beat, beaten } from "./beaten";
-import { CARDS } from "./cards";
+import { CARDS, PRIZES } from "./cards";
 import { draw } from "./draw";
 import { LEGS, LESSONS, ROAD_END, canPlay, duck, herodInSight, isNew, legAt, newAhead, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type New, type Skill } from "./game";
 import MagiHome from "./magi-home";
@@ -17,8 +16,6 @@ import { gameSounds, play, setHooves, setLevel, setMood, startSound } from "./so
 import { EarnedLine, EarnedNotice, useEarned } from "./use-earned";
 import { useGameCanvas } from "./use-game-canvas";
 
-/** The 2026 nativity Son of God promo. */
-const PRIZE = getCardImageUrl(`Son-of-God-Nativity-1st-Place${FOIL_MARK}`);
 /** How far ahead of each new thing they are told of it. */
 const TELL = 600;
 /** The same for what is new on a level, to read while they hurry on. */
@@ -41,7 +38,7 @@ const THROW_KEYS = ["ArrowLeft", "a", "A"];
  * first, well before it is wanted. On a touch
  * screen the right half jumps and the left half ducks, or kneels at the house. Real cards caught on the way go
  * to a hand, and do what they say when played. At the house they lay down their gifts, and a
- * card lies face down, to be turned over. That opens the next of the LEVELS. Fills the dialog it is in (StarScene).
+ * card lies face down, to be turned over, the first time they finish each of the LEVELS. That opens the next. Fills the dialog it is in (StarScene).
  */
 export default function MagiGame({ onExit }: { onExit: () => void }) {
   // Playing on after the walk home starts everything over, from the first step in the desert.
@@ -75,6 +72,8 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
   const [goingHome, setGoingHome] = useState(false);
   const [allGiven, setAllGiven] = useState(false);
   const [uncovered, setUncovered] = useState(false);
+  /** Whether this level has been finished for the first time, and so has its prize to turn over. */
+  const [prize, setPrize] = useState(false);
   /** The highest level they can go to. */
   const [reached, setReached] = useState(() => Math.max(from, Math.min(beaten() + 1, LEVELS.length)));
   /** The game waits while they look at the levels. */
@@ -92,7 +91,6 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
 
   const pictures = useRef({} as Record<CardKey, HTMLImageElement>);
   useEffect(() => {
-    new Image().src = PRIZE;
     setTouch(window.matchMedia("(hover: none)").matches);
   }, []);
 
@@ -113,6 +111,7 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
       setPhase(g.phase);
       if (g.phase === "arrived" && won.current !== g) {
         won.current = g;
+        setPrize(g.road.level > beaten());
         beat(g.road.level);
         setReached((was) => Math.max(was, Math.min(g.road.level + 1, LEVELS.length)));
       }
@@ -144,8 +143,14 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
   );
 
   useEffect(() => {
-    if (allGiven && game.current.road.level > 1 && game.current.road.level < LEVELS.length) play("win");
-  }, [allGiven]);
+    if (allGiven && !prize) play("win");
+  }, [allGiven, prize]);
+
+  // In the browser before it is turned over.
+  const { level } = game.current.road;
+  useEffect(() => {
+    new Image().src = PRIZES[level - 1].src;
+  }, [level]);
 
   const jump = () => press(game.current);
   const crouch = (down: boolean) => duck(game.current, down);
@@ -235,6 +240,7 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
     clouds: men === 3 ? "Triple jump to the clouds for the cards" : "It takes all 3 wise men to reach the clouds",
     devil: "A dust devil throws you up to the stones, but mind the landing",
     shepherd: "The shepherd will knock out three guards for you",
+    highGuard: "Some guards jump. Walk under them, or wait for them to land and jump over.",
     lion: "Lions leap at you. Duck under them.",
     robber: "Robbers throw pots of fire. Watch where they land.",
     chasm: "Jump the chasms",
@@ -243,10 +249,8 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
     camel: "Stay on the road to find a camel who will clear the way",
     rider: "Jump over the horsemen, or throw a stone",
   };
-  const { level } = game.current.road;
   const next = level < LEVELS.length ? level + 1 : null;
-  /** The prize lies face down at the end of the first level and of the last. The others end with the way on. */
-  const prize = level === 1 || next === null;
+  const card = PRIZES[level - 1];
   const came = men === 3 ? "All three wise men made it!" : men === 2 ? "Two wise men made it!" : "One wise man made it!";
   const wayOn = (
     <div className="flex flex-wrap justify-center gap-2 sm:gap-3">
@@ -404,7 +408,7 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
               type="button"
               autoFocus
               disabled={uncovered}
-              aria-label={uncovered ? "Son of God, 2026 nativity promo" : "Uncover the card"}
+              aria-label={uncovered ? card.name : "Uncover the card"}
               onClick={() => {
                 setUncovered(true);
                 play("win");
@@ -428,7 +432,7 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
                 <img src="/gameplay/cardback.webp" alt="" draggable={false} className="absolute inset-0 h-full w-full rounded-[4.5%] [backface-visibility:hidden]" />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={PRIZE}
+                  src={card.src}
                   alt=""
                   draggable={false}
                   className="absolute inset-0 h-full w-full rounded-[4.5%] [backface-visibility:hidden] [transform:rotateY(180deg)]"
@@ -438,10 +442,16 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
             {uncovered ? (
               <Settled after={1200} className="max-w-md delay-700 duration-1000 animate-in fade-in fill-mode-both">
                 <h2 className="mb-3 font-cinzel text-xl sm:text-2xl">{next ? `Level ${level} complete` : "You finished every level!"}</h2>
-                <blockquote className="text-balance font-cinzel text-base leading-snug sm:text-lg">
-                  When they had opened their treasures, they presented unto him gifts; gold, and frankincense, and myrrh.
-                </blockquote>
-                <p className="mt-2 text-sm text-[#E8D9AE]">Matthew 2:11</p>
+                {next ? (
+                  <p className="text-base text-[#E8D9AE]">{card.name}</p>
+                ) : (
+                  <>
+                    <blockquote className="text-balance font-cinzel text-base leading-snug sm:text-lg">
+                      When they had opened their treasures, they presented unto him gifts; gold, and frankincense, and myrrh.
+                    </blockquote>
+                    <p className="mt-2 text-sm text-[#E8D9AE]">Matthew 2:11</p>
+                  </>
+                )}
                 <div className="mt-4">{wayOn}</div>
                 <EarnedLine {...earned} />
               </Settled>

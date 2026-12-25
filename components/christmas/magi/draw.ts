@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, SPACING, bounce, chasmWidth, floorUnder, flown, givingAt, isOverhead, manAt, meetingPlace, tipped, type CardKey, type Game, type Gift, type HazardKind } from './game';
+import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, SPACING, bounce, chasmWidth, floorUnder, flown, givingAt, hopping, isGuard, isOverhead, manAt, meetingPlace, tipped, type CardKey, type Game, type Gift, type HazardKind } from './game';
 
 /** Draws the three magi game (see game.ts) on a canvas, in game units with the ground at `ground`. */
 
@@ -736,7 +736,7 @@ function hazard(ctx: Ctx, kind: HazardKind, time: number, x: number, out: number
     path(ctx, 'M 34 -110 L 58 -92 L 62 -30 L 54 0 L 42 -34 L 40 -72 Z', '#C98660');
     line(ctx, 'M -20 -20 L 20 -26 L 52 -22 M 2 -52 L 30 -58 L 56 -52', 'rgb(38 14 38 / 0.35)', 3);
     line(ctx, 'M -35 -2 L -16 -4 L 6 2 L 30 -5 L 54 0', '#3A1D38', 3);
-  } else if (kind === 'guard') guard(ctx, x / 5);
+  } else if (isGuard(kind)) guard(ctx, x / 5);
   else if (kind === 'devil') dustDevil(ctx, time);
   else if (kind === 'trash') trash(ctx, true);
   else if (kind === 'robber') robber(ctx, out === null || out > 0, time);
@@ -793,7 +793,7 @@ function nearing(g: Game) {
   return t * t * (3 - 2 * t);
 }
 
-const SHADOWS: Partial<Record<HazardKind, number>> = { rock: 20, thorns: 23, jars: 18, tumbleweed: 13, guard: 13, locusts: 34, arch: 38, lion: 24, rider: 34, devil: 16, robber: 13, fire: 17, trash: 20, boulder: 15, highBoulder: 15 };
+const SHADOWS: Partial<Record<HazardKind, number>> = { rock: 20, thorns: 23, jars: 18, tumbleweed: 13, guard: 13, hopGuard: 13, highGuard: 13, locusts: 34, arch: 38, lion: 24, rider: 34, devil: 16, robber: 13, fire: 17, trash: 20, boulder: 15, highBoulder: 15 };
 
 export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Record<CardKey, HTMLImageElement>) {
   const end = nearing(g);
@@ -921,9 +921,14 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     const leap = Math.max(0, 1 - ((h.x - g.dist) / 150) ** 2);
     const armed = g.hazards.some((other) => other.by === h.id && other.from === undefined);
     const out = h.kind === 'lion' ? leap : h.kind === 'robber' ? Number(armed) : thrown && g.herod ? Math.min(1, Math.max(0, (g.dist + g.herod.ahead - 20 - h.x) / 60)) : 1;
-    const up = h.kind === 'boulder' || h.kind === 'highBoulder' ? (still ? bottom : bounce(g, h)) : h.kind === 'lion' ? bottom * leap : isOverhead(h.kind) ? bottom : bottom ? bottom + 3 : 0;
+    const hop = hopping(g, h);
+    const up = isGuard(h.kind) ? hop.up : h.kind === 'boulder' || h.kind === 'highBoulder' ? (still ? bottom : bounce(g, h)) : h.kind === 'lion' ? bottom * leap : isOverhead(h.kind) ? bottom : bottom ? bottom + 3 : 0;
     if (!thrown && leaps(h.x) === 0) shadow(ctx, hx, v.ground - h.base, SHADOWS[h.kind] ?? 0);
-    at(ctx, hx, v.ground - h.base - up - (thrown ? 30 * (1 - out) : 0) - (h.pace > 0 && !up ? leaps(h.x) : 0), () => hazard(ctx, h.kind, g.time, h.x, out));
+    at(ctx, hx, v.ground - h.base - up - (thrown ? 30 * (1 - out) : 0) - (h.pace > 0 && !up ? leaps(h.x) : 0), () => {
+      // A guard bends down before he jumps.
+      if (hop.crouch > 0) ctx.scale(1 + 0.12 * hop.crouch, 1 - 0.28 * hop.crouch);
+      hazard(ctx, h.kind, g.time, h.x, out);
+    });
   }
   for (const friend of g.friends) {
     const fx = x(friend.x);
@@ -971,7 +976,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
       shadow(ctx, hx, v.ground, 24);
       shadow(ctx, hx + 80, v.ground, 40);
     }
-    if (hx < v.w + 80) at(ctx, hx, v.ground, () => herod(ctx, g.time, windup === null ? 0 : 1 - windup / 0.55, volley, crown));
+    if (hx < v.w + 80) at(ctx, hx, v.ground - leaps(g.dist + ahead), () => herod(ctx, g.time, windup === null ? 0 : 1 - windup / 0.55, volley, crown));
   }
 
   for (const stone of g.flying) {

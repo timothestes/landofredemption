@@ -194,7 +194,10 @@ export function newRoad(random: () => number, level: number): Road {
   /** Under one of the high roofs, which have windows. */
   const inBuilding = (x: number) => roofs.some(({ from, to, top }) => top > 100 && x > from + 60 && x < to - 60);
   // Three guards at least, and two horsemen where there are any.
-  const watch: [x: number, HazardKind][] = [[7400, 'guard'], [8000, 'guard'], [8800, 'guard']];
+  const watch: [x: number, HazardKind][] = [[7300, 'guard'], [7700, 'guard'], [8200, 'guard']];
+  // They jump when they like, and only where there is no low roof over them.
+  const jumpers: HazardKind[] = has('highGuard') ? ['highGuard', 'hopGuard'] : [];
+  const roomToJump = (x: number) => !roofs.some(({ from, to, top }) => top < 100 && from < x + 130 && to > x - 30);
   if (has('rider')) watch.push([7700, 'rider'], [8500, 'rider']);
   watch.sort(([a], [b]) => a - b);
   const start = guards + between(180, 230);
@@ -210,14 +213,19 @@ export function newRoad(random: () => number, level: number): Road {
     }
     const over = isUnder(x);
     const kinds: HazardKind[] = ['rock', 'guard', 'guard', 'guard', 'jars', 'tumbleweed'];
-    if (has('rider')) kinds.push(...Array<HazardKind>(6).fill('rider'));
+    if (roomToJump(x)) kinds.push(...jumpers, ...jumpers, ...jumpers);
+    if (has('rider')) kinds.push(...Array<HazardKind>(3).fill('rider'));
     if (over || x < first - 200) kinds.push('locusts', 'locusts', 'locusts', ...(has('lion') ? (['lion', 'lion'] as const) : []));
     if (x >= herod - 110) break;
-    if (has('robber') && x < herod - 1300) kinds.push('robber', 'robber');
+    if (has('robber') && x > 8000 && x < herod - 1300) kinds.push('robber');
     if (has('boulder')) kinds.push('boulder');
-    if (has('trash') && inBuilding(x)) kinds.push(...Array<HazardKind>(8).fill('trash'));
+    if (has('trash') && inBuilding(x)) kinds.push(...Array<HazardKind>(3).fill('trash'));
     if (![0, 50, 100, 150, 200].some((on) => landingAt(x + on) || inBuilding(x + on))) kinds.push(...Array<HazardKind>(3).fill('chasm'));
-    const must = unseen && kinds.includes('trash') ? 'trash' : due.length === 0 && watch[0]?.[0] <= x && fits(watch[0][1]) ? watch.shift()![1] : null;
+    // The first of the guards who jump is waited for, if there is no room for him yet.
+    const firstJump = jumpers.length === 0 || roomToJump(x) || x > 8300 || course.some(([, k]) => jumpers.includes(k));
+    const turn = watch.findIndex(([from, k]) => from <= x && fits(k) && (k !== 'guard' || firstJump));
+    let must = unseen && kinds.includes('trash') ? 'trash' : due.length === 0 && turn >= 0 ? watch.splice(turn, 1)[0][1] : null;
+    if (must === 'guard' && jumpers.length > 0 && roomToJump(x)) must = pick(jumpers.filter(fits));
     const kind = next(must ? [must] : kinds);
     if (!landingAt(sooner(x)) && (!over || isUnder(sooner(x)))) x = sooner(x);
     if (landingAt(x + pair)) meet(kind, x);
@@ -253,12 +261,42 @@ export function newRoad(random: () => number, level: number): Road {
   const speed = LEGS[2].speed * pace;
   const reach = WINDUP * speed + ((HEROD_AHEAD - 20) * speed) / (speed + HAZARDS.spears.speed);
   const single: number[] = [];
+  /** How often the ground breaks up the jumping and ducking, and whether the last thing they met was one to duck under. */
+  const rough = 0.45 + 0.08 * more;
+  let ducked: boolean | null = null;
+  let even = 0;
   for (x = Math.max(x, 11390 + reach); x < 14250; x += room(238, 256)) {
     const [a, b] = throws.slice(-2).map(([, volley]) => volley);
     const volley = throws.length > 0 && (a === b && a !== undefined ? !b : random() < 0.5);
-    if (throws.length > 0 && volley !== b) x -= 42 * pace;
+    if (ducked !== null && volley !== ducked) x -= 42 * pace;
     throws.push([Math.round(x - reach), volley]);
     if (!volley) single.push(x);
+    ducked = volley;
+    even += 1;
+    // The second single spear has the card over it, and nothing else.
+    const broken = random() < rough || even > 2;
+    if (volley && broken) {
+      // Up from the duck, and straight over something on the road.
+      x += (176 - 4 * more) * pace;
+      meet(pick(['rock', 'thorns']), x);
+      ducked = false;
+      even = 0;
+    } else if (!volley && broken && single.length !== 2) {
+      // One jump for the spear and a chasm under it, or for the spear and a rock behind it.
+      const pit = random() < 0.55;
+      meet(pit ? 'chasm' : 'rock', pit ? x : x + pair);
+      x += pit ? chasm / 2 : pair;
+      even = 0;
+    }
+    // And now and then something between two spears, so that they do not come in step.
+    if (random() < rough / 2 && x < 13900) {
+      const low = !ducked && random() < 0.6;
+      x += room(238, 256) - (low !== ducked ? 42 * pace : 0);
+      if (low) meet('arch', x);
+      else x = meetSome(pick(['rock', 'thorns', 'chasm']), x);
+      ducked = low;
+      even = 0;
+    }
   }
   // The last card hangs over a single spear, to be caught in the same jump.
   cards.push([single[1] + 12, card(), 100]);

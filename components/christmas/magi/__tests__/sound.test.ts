@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STEP, STONES, newGame, press, step, throwStone, type Game } from '../game';
 import { CAMEL_X, THROW, behind, newHome, stepHome, throwAhead } from '../home';
+import { PRIZES } from '../cards';
 import { LEVELS } from '../road';
 import { CAROLS, ON_THE_ROAD, gameSounds, homeSounds, type Sound } from '../sound';
 
@@ -25,8 +26,9 @@ describe('the sound of the magi game', () => {
     expect(tune.reduce((sum, [, beats]) => sum + beats, 0)).toBe(chords.length * bar);
   });
 
-  it('has a carol of its own for every level', () => {
+  it('has a carol of its own, and a prize, for every level', () => {
     expect(new Set(ON_THE_ROAD).size).toBe(LEVELS.length);
+    expect(PRIZES).toHaveLength(LEVELS.length);
   });
 
   it('is heard once for each thing that happens', () => {

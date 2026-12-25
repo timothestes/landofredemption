@@ -11,7 +11,7 @@ export const GIFTS: Gift[] = ['gold', 'frankincense', 'myrrh'];
 /** The real cards that can be caught and played. What they are and say is in cards.ts. */
 export type CardKey = 'stones' | 'angel' | 'shield' | 'magi';
 
-export type HazardKind = 'rock' | 'thorns' | 'jars' | 'tumbleweed' | 'guard' | 'locusts' | 'arch' | 'lion' | 'rider' | 'robber' | 'fire' | 'boulder' | 'highBoulder' | 'chasm' | 'trash' | 'devil' | 'lowSpear' | 'spears';
+export type HazardKind = 'rock' | 'thorns' | 'jars' | 'tumbleweed' | 'guard' | 'hopGuard' | 'highGuard' | 'locusts' | 'arch' | 'lion' | 'rider' | 'robber' | 'fire' | 'boulder' | 'highBoulder' | 'chasm' | 'trash' | 'devil' | 'lowSpear' | 'spears';
 
 /**
  * `bottom` is how far off the ground it is, `speed` how fast it comes at them
@@ -23,6 +23,9 @@ export const HAZARDS: Record<HazardKind, { w: number; h: number; bottom: number;
   jars: { w: 30, h: 30, bottom: 0, speed: 0 },
   tumbleweed: { w: 28, h: 26, bottom: 0, speed: 120 },
   guard: { w: 26, h: 44, bottom: 0, speed: 55 },
+  // Guards who jump. One is back on his feet when he gets to them, and the other is up in the air, and they walk under him.
+  hopGuard: { w: 26, h: 44, bottom: 0, speed: 55 },
+  highGuard: { w: 26, h: 44, bottom: 48, speed: 55 },
   locusts: { w: 64, h: 90, bottom: 30, speed: 70 },
   arch: { w: 70, h: 110, bottom: 30, speed: 0 },
   // It is in the middle of its leap when it gets to them.
@@ -44,9 +47,10 @@ export const HAZARDS: Record<HazardKind, { w: number; h: number; bottom: number;
   lowSpear: { w: 46, h: 6, bottom: 14, speed: 105 },
   spears: { w: 46, h: 62, bottom: 30, speed: 105 },
 };
+export const isGuard = (kind: string) => kind === 'guard' || kind === 'hopGuard' || kind === 'highGuard';
 export const isOverhead = (kind: HazardKind) => HAZARDS[kind].bottom >= 30;
 /** What a stone knocks away. It stops at a rock, and flies past the rest. */
-const KNOCKED: HazardKind[] = ['jars', 'tumbleweed', 'guard', 'lion', 'rider', 'robber', 'lowSpear', 'spears'];
+const KNOCKED: HazardKind[] = ['jars', 'tumbleweed', 'guard', 'hopGuard', 'highGuard', 'lion', 'rider', 'robber', 'lowSpear', 'spears'];
 
 /** Each stretch of the road: where it starts, and how fast they walk it. */
 export const LEGS = [
@@ -177,6 +181,10 @@ const TIPPED = 0.6;
 /** How high a boulder bounces, and how much of the road it covers from one bounce to the next, as they see it. */
 const BOUNCE = 72;
 const BOUNCE_LONG = 190;
+/** How high a guard jumps, how many seconds from his highest to his feet, and how long he crouches before it. */
+const HOP = 54;
+const HOP_HALF = 0.36;
+const HOP_CROUCH = 0.26;
 const SAFE_FOR = 1.6;
 /** The same on the roads for those who have won. */
 const SAFE_FOR_LESS = 1.1;
@@ -265,7 +273,7 @@ export interface Game {
   hazards: Hazard[];
   next: number;
   /** How high the front man was at each point of the road, newest first, for the others to follow. */
-  trail: ({ dist: number } & Pose)[];
+  trail: ({ dist: number; at: number } & Pose)[];
   /** `away`: he has been sent off, until his next throw is near. */
   herod: { ahead: number; windup: number | null; volley: boolean; next: number; away: boolean; crown: boolean } | null;
   /** Stones left to throw, those in the air, and what they knocked away. */
@@ -405,7 +413,9 @@ export function meetingPlace(g: Game, meeting: number) {
 
 /** How the man in place `slot` is: as the front man was at that point of the road, or a moment ago at the house. */
 export function manAt(g: Game, slot: number): Pose {
-  const road = poseAt(g.trail, (p) => p.dist, g.dist - slot * SPACING);
+  // On the last stretch they slow down, and then it is as long after him as it was at full speed: at the same place they would hang in the air.
+  const road =
+    g.dist < ROAD_END ? poseAt(g.trail, (p) => p.dist, g.dist - slot * SPACING) : poseAt(g.trail, (p) => p.at, g.time - (slot * SPACING) / speedAt(g.road, ROAD_END));
   const yard = poseAt(g.yard, (p) => p.at, g.time - slot * AFTER);
   const y = Math.max(road.y, yard.y);
   return { y: y - pushedDown(g, slot, y), crouch: Math.max(road.crouch, yard.crouch), air: Math.max(road.air, yard.air) };
@@ -443,6 +453,29 @@ export function bounce(g: Game, { kind, x }: Hazard): number {
   return BOUNCE * Math.abs(kind === 'boulder' ? Math.sin(turn) : Math.cos(turn));
 }
 
+/** How high a guard is in his jump, and how far down he has crouched before it, from 0 to 1. */
+export function hopping(g: Game, { id, kind, x, pace }: Hazard): { up: number; crouch: number } {
+  if (kind !== 'hopGuard' && kind !== 'highGuard') return { up: 0, crouch: 0 };
+  // Seconds until he gets to them. Some have jumped once already by then, each in his own time.
+  const until = (x - g.dist) / (g.speed * (1 + pace) || 1);
+  const some = Math.abs(Math.sin(id * 7.3));
+  const tops = kind === 'highGuard' ? [0, ...(id % 2 ? [1.1 + 0.5 * some] : [])] : [0.8 + 0.5 * some];
+  let up = 0;
+  let crouch = 0;
+  for (const top of tops) {
+    const before = until - top;
+    up = Math.max(up, HOP * (1 - (before / HOP_HALF) ** 2));
+    const down = (HOP_HALF + HOP_CROUCH - before) / HOP_CROUCH;
+    if (down > 0 && down < 1) crouch = Math.sin((Math.PI / 2) * Math.min(1, down * 1.6));
+  }
+  return { up, crouch };
+}
+/** How far off the ground something is just now. */
+function heightOf(g: Game, h: Hazard): number {
+  if (h.kind === 'boulder' || h.kind === 'highBoulder') return bounce(g, h);
+  return isGuard(h.kind) ? hopping(g, h).up : HAZARDS[h.kind].bottom;
+}
+
 /** They leap further on the faster roads, so the chasms are wider there. */
 export const chasmWidth = ({ pace, level }: Pick<Road, 'pace' | 'level'>) => HAZARDS.chasm.w * pace * (0.9 + 0.05 * Math.max(0, level - 2));
 
@@ -461,8 +494,8 @@ function touches(g: Game, hazard: Hazard): boolean {
   // Over a chasm it is having no ground under them that counts, and nothing is forgiven but the last step.
   if (kind === 'chasm') return g.grounded && g.y === 0 && Math.abs(x - g.dist) < chasmWidth(g.road) / 2 - 6;
   const { w, h } = HAZARDS[kind];
-  if (g.shield > 0 && ['guard', 'rider', 'robber', 'fire', 'lowSpear', 'spears'].includes(kind)) return false;
-  const bottom = base + (kind === 'boulder' || kind === 'highBoulder' ? bounce(g, hazard) : HAZARDS[kind].bottom);
+  if (g.shield > 0 && (isGuard(kind) || ['rider', 'robber', 'fire', 'lowSpear', 'spears'].includes(kind))) return false;
+  const bottom = base + heightOf(g, hazard);
   // What stands on a roof is out of reach of a jump under it.
   if (base > 0 && g.y < base - 4) return false;
   // Nor can what is on the road reach through a roof.
@@ -490,9 +523,10 @@ function rejoin(g: Game, man: Game['fallen'][number]) {
   g.met = g.time;
 }
 
+const isEnemy = (kind: HazardKind) => isGuard(kind) || kind === 'rider' || kind === 'robber';
 /** The nearest guard in sight ahead. */
 function guardAhead(g: Game) {
-  return g.hazards.filter((h) => ['guard', 'rider', 'robber'].includes(h.kind) && h.x > g.dist - 10 && h.x < g.dist + 480).sort((a, b) => a.x - b.x)[0];
+  return g.hazards.filter((h) => isEnemy(h.kind) && h.x > g.dist - 10 && h.x < g.dist + 480).sort((a, b) => a.x - b.x)[0];
 }
 /** Whether Herod is riding before them. He is not once he has fled, or has thrown his last. */
 export const herodInSight = (g: Game) => g.herod !== null && !g.herod.away && g.herod.ahead < 480;
@@ -568,13 +602,14 @@ function stonesFly(g: Game, dt: number) {
     if (stone.y < 0 || stone.x > g.dist + 560) return false;
     const hit = g.hazards.find((h) => {
       if (h.kind !== 'rock' && !KNOCKED.includes(h.kind)) return false;
-      const { w, h: tall, bottom } = HAZARDS[h.kind];
+      const { w, h: tall } = HAZARDS[h.kind];
+      const bottom = heightOf(g, h);
       return Math.abs(stone.x - h.x) < w / 2 + 6 && stone.y > h.base + bottom - 12 && stone.y < h.base + bottom + tall + 10;
     });
     if (hit) {
       if (hit.kind !== 'rock') {
         g.hazards = g.hazards.filter((h) => h !== hit);
-        g.knocked.push({ what: hit.kind, x: hit.x, y: hit.base + HAZARDS[hit.kind].bottom, at: g.time });
+        g.knocked.push({ what: hit.kind, x: hit.x, y: hit.base + heightOf(g, hit), at: g.time });
       }
       return false;
     }
@@ -604,7 +639,7 @@ function friendsHelp(g: Game, dt: number) {
       const place = g.dist - g.men.length * SPACING;
       friend.x = Math.min(place, friend.x + (g.speed + 90) * dt);
       const ahead = g.hazards.filter((h) => h.x > g.dist + 60 && h.x < g.dist + SLINGS_FAR && Math.abs(h.base - g.y) < 20).sort((a, b) => a.x - b.x)[0];
-      if (!ahead || !['guard', 'rider', 'robber'].includes(ahead.kind) || g.time - friend.slungAt < SLING_AGAIN) continue;
+      if (!ahead || !isEnemy(ahead.kind) || g.time - friend.slungAt < SLING_AGAIN) continue;
       friend.stones -= 1;
       friend.slungAt = g.time;
       g.flying.push({ x: g.dist + 14, y: ahead.base + 28, vy: 20 });
@@ -664,8 +699,6 @@ export function step(g: Game, dt: number) {
       g.given.push(next.gift);
       g.gaveAt = g.time;
     }
-    // Whoever was still coming down from a jump as they stopped lands.
-    for (const p of g.trail) Object.assign(p, { y: Math.max(0, p.y - 260 * dt), crouch: Math.max(0, p.crouch - dt / BEND), air: Math.max(0, p.air - dt / BEND) });
     // They jump again for as long as it is held, once they are well on their feet.
     if (g.held && !g.duck && g.grounded && g.air === 0) g.wanted = BUFFER;
     upAndDown(g, dt);
@@ -687,11 +720,14 @@ export function step(g: Game, dt: number) {
       g.duck = false;
       g.speed = 0;
       g.gaveAt = g.time;
+      // The others come to rest after him.
+      g.trail.unshift({ dist: g.dist, at: g.time + BEND, y: 0, crouch: 0, air: 0 });
+      return;
     }
   }
   g.dist += g.speed * dt;
   upAndDown(g, dt);
-  g.trail.unshift({ dist: g.dist, y: g.y, crouch: g.crouch, air: g.air });
+  g.trail.unshift({ dist: g.dist, at: g.time, y: g.y, crouch: g.crouch, air: g.air });
   // One more than the last man needs, for the shepherd.
   while (g.trail.length > 2 && g.trail[g.trail.length - 2].dist < g.dist - 4 * SPACING) g.trail.pop();
   g.men.forEach((man, i) => {
@@ -754,15 +790,15 @@ export function step(g: Game, dt: number) {
 }
 
 /** The level that each new thing comes in at, to stay from then on. They are told of it there. */
-export type New = 'clouds' | 'devil' | Friend['who'] | 'lion' | 'robber' | 'boulder' | 'chasm' | 'trash' | 'rider';
-export const NEW_AT: Record<New, number> = { chasm: 2, clouds: 2, shepherd: 2, lion: 3, devil: 3, robber: 4, boulder: 5, camel: 5, trash: 6, rider: 6 };
+export type New = 'clouds' | 'devil' | Friend['who'] | 'lion' | 'robber' | 'boulder' | 'chasm' | 'trash' | 'rider' | 'highGuard';
+export const NEW_AT: Record<New, number> = { chasm: 2, clouds: 2, shepherd: 2, lion: 3, devil: 3, highGuard: 3, robber: 4, boulder: 5, camel: 5, trash: 6, rider: 6 };
 /** The next thing within `far` that this road has and the ones before it had not. */
 export function newAhead(g: Game, far: number): New | null {
   const { level, course, roofs, friends } = g.road;
   const places: [New, number | undefined][] = [
     ['clouds', roofs.find((r) => r.cloud)?.from],
     ...friends.map(([x, who]): [New, number] => [who, x]),
-    ...(['devil', 'lion', 'robber', 'chasm', 'trash', 'boulder', 'rider'] as const).map((kind): [New, number | undefined] => [kind, course.find((c) => c[1] === (kind === 'robber' ? 'fire' : kind) || (kind === 'boulder' && c[1] === 'highBoulder'))?.[0]]),
+    ...(['devil', 'lion', 'robber', 'chasm', 'trash', 'boulder', 'rider', 'highGuard'] as const).map((kind): [New, number | undefined] => [kind, course.find((c) => c[1] === (kind === 'robber' ? 'fire' : kind) || (kind === 'boulder' && c[1] === 'highBoulder') || (kind === 'highGuard' && c[1] === 'hopGuard'))?.[0]]),
   ];
   const near = places.filter(([what, x]) => NEW_AT[what] === level && x !== undefined && x > g.dist && x < g.dist + far);
   return near.sort((a, b) => a[1]! - b[1]!)[0]?.[0] ?? null;
