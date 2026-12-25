@@ -789,19 +789,7 @@ export function step(g: Game, dt: number) {
   }
 }
 
-/** The level that each new thing comes in at, to stay from then on. They are told of it there. */
+/** The level that each new thing comes in at, to stay from then on. */
 export type New = 'clouds' | 'devil' | Friend['who'] | 'lion' | 'robber' | 'boulder' | 'chasm' | 'trash' | 'rider' | 'highGuard';
 export const NEW_AT: Record<New, number> = { chasm: 2, clouds: 2, shepherd: 2, lion: 3, devil: 3, highGuard: 3, robber: 4, boulder: 5, camel: 5, trash: 6, rider: 6 };
-/** The next thing within `far` that this road has and the ones before it had not. */
-export function newAhead(g: Game, far: number): New | null {
-  const { level, course, roofs, friends } = g.road;
-  const places: [New, number | undefined][] = [
-    ['clouds', roofs.find((r) => r.cloud)?.from],
-    ...friends.map(([x, who]): [New, number] => [who, x]),
-    ...(['devil', 'lion', 'robber', 'chasm', 'trash', 'boulder', 'rider', 'highGuard'] as const).map((kind): [New, number | undefined] => [kind, course.find((c) => c[1] === (kind === 'robber' ? 'fire' : kind) || (kind === 'boulder' && c[1] === 'highBoulder') || (kind === 'highGuard' && c[1] === 'hopGuard'))?.[0]]),
-  ];
-  const near = places.filter(([what, x]) => NEW_AT[what] === level && x !== undefined && x > g.dist && x < g.dist + far);
-  return near.sort((a, b) => a[1]! - b[1]!)[0]?.[0] ?? null;
-}
-
 export const STEP = 1 / 120;

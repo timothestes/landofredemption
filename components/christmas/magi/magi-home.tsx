@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { IoClose } from "react-icons/io5";
 import { earnedOnWayHome } from "./achievements";
 import { drawHome } from "./draw-home";
-import { HEAPS, WALLS, camelCross, newHome, stepHome, throwAhead, type Home } from "./home";
+import { HEAPS, WALLS, newHome, stepHome, throwAhead, type Home } from "./home";
 import { MAIN, Panel, QUIET, Settled, SoundButton, StoneButton } from "./panel";
 import { homeSounds, play, setMood } from "./sound";
 import { EarnedLine, EarnedNotice, useEarned } from "./use-earned";
@@ -14,21 +14,15 @@ const LEFT_KEYS = ["ArrowLeft", "a", "A"];
 const RIGHT_KEYS = ["ArrowRight", "d", "D"];
 const THROW_KEYS = [" ", "Enter", "ArrowUp"];
 
-/** What to tell the player just now: each new thing as it comes up. */
+/** What to tell the player just now: only what the keys do, and how to hide and to find stones. */
 function hintFor(h: Home, touch: boolean): string | null {
   if (h.phase !== "walking") return null;
-  if (camelCross(h)) return "The camel didn't like that";
   if (h.dist < 60) return touch ? "Hold the right side to walk" : "Hold the right arrow to walk";
   if (!h.hid) return "Get behind the wall so the guard can't see you";
   if (h.wall === 0) return "Wait until he turns around, then go to the next hiding place";
   if (!h.threw && h.stones === 0) return h.dist > HEAPS[0] - 330 ? "Pick up some stones from the pile" : null;
   if (!h.threw && h.dist > WALLS[2].from) return `This guard won't move. ${touch ? "Tap the stone" : "Press the up arrow or space"} to throw one past him`;
-  if (h.fell?.hit && h.time - h.fell.at < 2.2) return h.guards.filter((g) => g.out > 0).length > 1 ? "You knocked them out! Go before they wake up" : "You knocked him out! Go before he wakes up";
-  if (h.fell && h.time - h.fell.at < 2.2 && h.guards.some((g) => g.heard !== null)) return "He heard it! Move while he's looking";
-  if (h.found !== null && h.time - h.found < 2.2) return "You found two more stones!";
-  if (h.threw && h.stones === 0 && !h.flying) return h.search > 0 ? "Looking for more stones..." : "Out of stones! Hide and wait to find more";
-  if (h.tied.some(({ x }) => x > h.dist && x - h.dist < 420)) return "There's your friend! Reach him to untie him";
-  if (h.threw && !h.struck && h.stones > 0) return "Hit a guard with a stone to knock him out";
+  if (h.threw && h.stones === 0 && !h.flying) return "Hide and wait to find more stones";
   return null;
 }
 
@@ -129,15 +123,13 @@ export default function MagiHome({ next, onExit, onAgain }: { next: number | nul
           {phase === "caught" ? (
             <>
               <p className="font-cinzel text-2xl sm:text-3xl">Caught!</p>
-              <p className="mt-3 text-base text-[#E8D9AE]">
-                {men === 0 ? "That was your last wise man" : home.current.tied.length > 0 ? "They took him up ahead. Go untie him" : `${men} wise ${men === 1 ? "man" : "men"} left`}
-              </p>
+              {men > 0 && home.current.tied.length > 0 && <p className="mt-3 text-lg text-[#E8D9AE]">Go untie him up ahead</p>}
             </>
           ) : (
             <>
               <p className="magi-title font-cinzel text-2xl sm:text-3xl">Sneak back home</p>
               {hint && (
-                <p key={hint} className="mt-3 text-balance text-base text-[#E8D9AE] duration-500 animate-in fade-in">
+                <p key={hint} className="mt-3 text-balance text-lg text-[#E8D9AE] duration-500 animate-in fade-in">
                   {hint}
                 </p>
               )}
@@ -151,7 +143,6 @@ export default function MagiHome({ next, onExit, onAgain }: { next: number | nul
       {phase === "lost" && (
         <Panel>
           <h2 className="font-cinzel text-2xl sm:text-3xl">Game over</h2>
-          <p className="mt-2 text-base text-[#E8D9AE]">The guards caught all three wise men.</p>
           <Settled className="mt-6 flex flex-wrap justify-center gap-3">
             <button type="button" autoFocus className={MAIN} onClick={retry}>
               Try again
@@ -168,10 +159,9 @@ export default function MagiHome({ next, onExit, onAgain }: { next: number | nul
           <h2 className="text-balance font-cinzel text-2xl sm:text-3xl">
             {men === 3 ? "All three wise men got home!" : men === 2 ? "Two wise men got home!" : "One wise man got home!"}
           </h2>
-          <blockquote className="mt-4 max-w-xl [@media(max-height:500px)]:mt-2 text-balance font-cinzel text-base leading-snug sm:text-lg">
-            And being warned of God in a dream that they should not return to Herod, they departed into their own country another way.
+          <blockquote className="mt-4 max-w-xl [@media(max-height:500px)]:mt-2 text-balance font-cinzel text-lg leading-snug">
+            And being warned of God in a dream that they should not return to Herod, they departed into their own country another way. Matthew 2:12
           </blockquote>
-          <p className="mt-2 text-sm text-[#E8D9AE]">Matthew 2:12</p>
           <Settled>
             <div className="mt-6 flex flex-wrap justify-center gap-3 [@media(max-height:500px)]:mt-3">
               <button type="button" autoFocus className={MAIN} onClick={onAgain}>
