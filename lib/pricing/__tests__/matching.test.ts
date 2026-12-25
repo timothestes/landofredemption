@@ -228,6 +228,22 @@ describe('pass2cPromoFallback', () => {
     // No "Moses (Promo)" in Shopify, so falls to cheapest
     expect(result!.match_method).toBe('promo_fallback_cheapest');
     expect(result!.shopify_product_id).toBe('moses-pr');
+    // Another printing's price: a person has to confirm it
+    expect(result!.status).toBe('needs_review');
+  });
+
+  it('does not take a "(Promo)" listing whose SKU names another card', () => {
+    // "Son of God (Promo)" is the 2022 Easter promo; the 2017 promo got its price
+    const easter = { ...genericSoG, sku: 'Pmo-P3-Son-of-God-Easter' };
+    const card = makeCard({
+      name: 'Son of God (2017 Promo)',
+      set_code: 'Pmo-P2',
+      card_key: 'Son of God (2017 Promo)|Pmo-P2|Son-of-God-2017-P',
+    });
+
+    const result = pass2cPromoFallback(card, 'Promo', buildTitleMap([easter]), [easter]);
+
+    expect(result?.status).not.toBe('auto_matched');
   });
 
   it('should match generic "(Promo)" card when exact Shopify title exists', () => {
