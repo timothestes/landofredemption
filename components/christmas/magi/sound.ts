@@ -1,8 +1,8 @@
 /**
  * The sound of the magi game, all of it made here in Web Audio with no files:
- * "We Three Kings" (John Henry Hopkins Jr., 1857) plucked softly on the road,
- * "What Child Is This" (to Greensleeves, from the 1500s) at the house, and a
- * short sound for each thing that happens.
+ * a carol plucked softly on the road, a different one for each level, "What Child
+ * Is This" (to Greensleeves, from the 1500s) at the house, and a short sound for
+ * each thing that happens. All the tunes are old enough to be free for anyone to use.
  */
 import { flown, tipped, type Game } from './game';
 import { SPITS, type Home } from './home';
@@ -13,9 +13,11 @@ export type Mood = 'road' | 'herod' | 'house' | 'night';
 
 /* ---- The carols ---- */
 
-/** Notes as semitones over E4, with their length in eighths, three to a bar. */
-const [B3, CS4, D, DS, E, FS, G, A, B, C, CS, D5] = [-5, -3, -2, -1, 0, 2, 3, 5, 7, 8, 9, 10];
-type Line = [note: number, eighths: number][];
+/** Notes as semitones over E4, with their length in beats. */
+const [B3, CS4, D, DS, E, FS, G, A, B, C, CS, D5, E5] = [-5, -3, -2, -1, 0, 2, 3, 5, 7, 8, 9, 10, 12];
+type Line = [note: number, beats: number][];
+/** Notes of one beat each. */
+const each = (...notes: number[]): Line => notes.map((note) => [note, 1]);
 const KINGS: Line = [[B, 2], [A, 1], [G, 2], [E, 1], [FS, 1], [G, 1], [FS, 1], [E, 3]];
 const STAR: Line = [[G, 2], [G, 1], [G, 2], [D, 1], [G, 2], [E, 1], [G, 3]];
 const THREE_KINGS: Line = [
@@ -50,9 +52,88 @@ const LAID_TO_REST: Line = [[G, 2], [E, 1], [E, 1.5], [DS, 0.5], [E, 1], [FS, 2]
 const SLEEPING: Line = [[G, 1.5], [FS, 0.5], [E, 1], [DS, 1.5], [CS4, 0.5], [DS, 1]];
 const THIS_IS: Line = [[D5, 3], [D5, 1.5], [CS, 0.5], [B, 1], [A, 2], [FS, 1], [D, 1.5], [E, 0.5], [FS, 1]];
 
-/** Each carol with the chord of each of its bars. */
-export const CAROLS: Record<'kings' | 'child', { tune: Line; chords: number[][] }> = {
-  kings: { tune: THREE_KINGS, chords: THREE_KINGS_CHORDS },
+/** The other levels' carols that start before the bar have the end of their last line in their first bar here. */
+const WENCESLAS: Line = [...each(G, G, G, A, G, G), [D, 2], ...each(E, D, E, FS), [G, 2], [G, 2]];
+const DRUMMER: Line = [...each(E, E, B, B, A, B, G), [FS, 0.5], [G, 0.5], ...each(A, FS), [B, 2], [G, 2], [FS, 2]];
+const REST_YE: Line = [...each(E, E, B, B, A, G, FS, E, D, E, FS, G, A), [B, 3]];
+const EMMANUEL: Line = [...each(G, B, B, B, A, C, B, A), [G, 3]];
+const CAPTIVE: Line = [...each(A, B, G, E, G, A, FS, E, D)];
+const BELL: Line = [[G, 1], [FS, 0.5], [G, 0.5], [E, 1]];
+const HIGH_BELL: Line = [[B, 1], [A, 0.5], [B, 0.5], [G, 1]];
+/** The chord of E minor over a bass that steps down. */
+const STEPS_DOWN = [EM, [-14, -5, 0], CM, [-17, -9, -5]];
+
+interface Carol {
+  tune: Line;
+  /** The chord of each bar. */
+  chords: number[][];
+  /** How many beats there are in a bar, and how many seconds in a beat. */
+  bar: 3 | 4;
+  beat: number;
+}
+export const CAROLS = {
+  /** "We Three Kings" (John Henry Hopkins Jr., 1857). */
+  kings: { tune: THREE_KINGS, chords: THREE_KINGS_CHORDS, bar: 3, beat: 0.25 },
+  /** "Good King Wenceslas", to a spring carol printed in 1582. */
+  wenceslas: {
+    tune: [
+      ...WENCESLAS, ...WENCESLAS,
+      ...each(D5, C, B, A, B, A), [G, 2], ...each(E, D, E, FS), [G, 2], [G, 2],
+      ...each(D, D, E, FS, G, G), [A, 2], ...each(D5, C, B, A), [G, 2], [C, 2], [G, 4],
+    ],
+    chords: [GM, GM, CM, GM, GM, GM, CM, GM, GM, GM, CM, GM, DM, GM, DM, CM, GM],
+    bar: 4,
+    beat: 0.31,
+  },
+  /** "Pat-a-Pan" (Bernard de La Monnoye, 1720). */
+  patapan: {
+    tune: [
+      ...DRUMMER, ...DRUMMER,
+      ...each(FS, G, FS, DS, E, FS), [G, 2], [E, 0.5], [FS, 0.5], [G, 0.5], [A, 0.5], [B, 2], [A, 0.5], [B, 0.5], [A, 0.5], [G, 0.5], [FS, 2],
+      ...each(FS, G, FS, DS, E, FS, G), [FS, 0.5], [G, 0.5], [A, 1], [G, 0.5], [FS, 0.5], [B, 2], [FS, 2], [E, 6],
+    ],
+    chords: [EM, EM, DM, B7, EM, EM, DM, B7, B7, EM, EM, B7, B7, EM, AM, B7, EM],
+    bar: 4,
+    beat: 0.3,
+  },
+  /** "God Rest Ye Merry, Gentlemen", from the 1700s or before. */
+  merry: {
+    tune: [
+      [E, 3],
+      ...REST_YE, ...REST_YE,
+      ...each(B, C, A, B, C, D5, E5, B, A, G, E, FS, G), [A, 2],
+      ...each(G, A), [B, 2], ...each(C, B, B, A, G, FS), [E, 2], [G, 0.5], [FS, 0.5], [E, 1], [A, 2],
+      ...each(G, A, B, C, D5, E5, B, A, G, FS),
+    ],
+    chords: [EM, EM, CM, EM, B7, EM, CM, EM, B7, AM, GM, EM, DM, GM, B7, EM, DM, GM, B7],
+    bar: 4,
+    beat: 0.29,
+  },
+  /** "O Come, O Come, Emmanuel", to a French tune of the 1400s. */
+  emmanuel: {
+    tune: [
+      [E, 3], [E, 1],
+      ...EMMANUEL, ...CAPTIVE, [E, 3],
+      ...each(A, A, E, E, FS), [G, 2], ...each(FS, E), [D, 3], ...each(G, A, B, B, B, A, C, B, A), [G, 3],
+      [D5, 1], [D5, 3], [B, 1], [B, 3], [B, 1], ...each(A, C, B, A), [G, 3], ...CAPTIVE,
+    ],
+    chords: [EM, EM, AM, GM, EM, DM, EM, AM, EM, DM, EM, AM, GM, GM, EM, AM, GM, EM, DM],
+    bar: 4,
+    beat: 0.28,
+  },
+  /** "Carol of the Bells" (Mykola Leontovych, 1916). */
+  bells: {
+    tune: [
+      ...Array<Line>(8).fill(BELL).flat(),
+      ...Array<Line>(4).fill(HIGH_BELL).flat(),
+      [E5, 1], [E5, 0.5], [E5, 0.5], [D5, 0.5], [C, 0.5], [B, 1], [B, 0.5], [B, 0.5], [A, 0.5], [G, 0.5],
+      [A, 1], [A, 0.5], [A, 0.5], [B, 0.5], [A, 0.5], [E, 1], [E, 0.5], [E, 0.5], [E, 1],
+      ...Array<Line>(4).fill(BELL).flat(),
+    ],
+    chords: [EM, EM, EM, EM, ...STEPS_DOWN, ...STEPS_DOWN, CM, GM, AM, EM, ...STEPS_DOWN],
+    bar: 3,
+    beat: 0.27,
+  },
   child: {
     // It starts on the last note of the bar before, so the first bar here is the end of the last line.
     tune: [
@@ -69,9 +150,13 @@ export const CAROLS: Record<'kings' | 'child', { tune: Line; chords: number[][] 
       GM, GM, DM, DM, EM, EM, B7, B7,
       GM, GM, DM, DM, EM, B7, EM,
     ],
+    bar: 3,
+    beat: 0.3,
   },
-};
-const carolOf = (mood: Mood) => (mood === 'house' ? 'child' : 'kings');
+} satisfies Record<string, Carol>;
+export type CarolKey = keyof typeof CAROLS;
+/** The carol of each level's road. */
+export const ON_THE_ROAD: CarolKey[] = ['kings', 'wenceslas', 'patapan', 'merry', 'emmanuel', 'bells'];
 
 const hertz = (semitones: number) => 329.63 * 2 ** (semitones / 12);
 
@@ -216,96 +301,22 @@ export function sound(ctx: BaseAudioContext, to: AudioNode, name: Sound, at: num
   else if (name === 'win') run(ctx, out, [GM[0], GM[1], G, B, D5, 15, 22], at, 0.09, 0.26, 1.8);
 }
 
-type Heard = { note: number; at: number; long: number };
-/** The scale of the carol: E minor, with its D raised over B7. */
-const inScale = (note: number, chord: number[]) => [0, 2, 3, 5, 7, 8, chord === B7 ? 11 : 10].includes(((note % 12) + 12) % 12);
-/** The note `steps` up the scale, or down it. */
-export function along(note: number, steps: number, chord: number[]): number {
-  const way = Math.sign(steps);
-  for (let left = Math.abs(steps); left > 0; ) {
-    note += way;
-    if (inScale(note, chord)) left -= 1;
-  }
-  return note;
-}
-/** The note of the chord to sing under the tune, at least a third below it. */
-export const under = (note: number, chord: number[]) => {
-  let low = note - 3;
-  while (!chord.some((c) => (((low - c) % 12) + 12) % 12 === 0)) low -= 1;
-  return low;
-};
-
-/**
- * What joins the carol as the road gets harder, one thing with each step of `heat`, and all of it softer than the tune:
- * a hand drum, grace notes, a second voice under the tune with a walking bass, finger cymbals, quick notes over the chord,
- * and turns and little runs that lead from line to line.
- */
-function adorn(ctx: BaseAudioContext, out: AudioNode, n: number, at: number, eighth: number, heat: number, chord: number[], heard: Heard[], next: number) {
-  const [bass, mid, high] = chord;
-  const drum = (when: number, loud: number) => slide(ctx, out, 'sine', 125, 52, at + when * eighth, 0.2, loud);
-  const cymbal = (when: number, loud: number) => {
-    slide(ctx, out, 'sine', 3950, 3930, at + when * eighth, 0.35, loud);
-    slide(ctx, out, 'sine', 5480, 5460, at + when * eighth, 0.22, loud * 0.5);
-  };
-  // The notes that are held are the ones with room for something more.
-  const held = heard.filter((h) => h.long >= 2);
-  drum(0, 0.26 + 0.015 * heat);
-  if (heat >= 2) {
-    drum(2, 0.14);
-    for (const { note, at: when } of held) pluck(ctx, out, along(note, 1, chord) + 12, when - 0.055, 0.07, 0.12);
-  }
-  if (heat >= 3) {
-    for (const { note, at: when, long } of held) pluck(ctx, out, under(note, chord) + 12, when, 0.085, 0.4 + long * eighth);
-    pluck(ctx, out, bass + 7, at + 2 * eighth, 0.11, 0.4);
-  }
-  if (heat >= 4) {
-    if (n % 2 === 0) cymbal(0, 0.035);
-    cymbal(2, 0.018);
-  }
-  if (heat >= 5) [bass, mid, high, mid, high, mid].forEach((note, i) => i > 0 && pluck(ctx, out, note + 12, at + (i * eighth) / 2, 0.042, 0.25));
-  if (heat >= 6) {
-    // A turn on a long note, or a run up or down to the first note of the next line, by turns.
-    const last = heard.at(-1);
-    if (n % 4 === 3 && last && last.at <= at + eighth) {
-      const way = next > last.note ? -1 : 1;
-      [3, 2, 1].forEach((steps, i) => pluck(ctx, out, along(next, way * steps, chord) + 12, at + (1.5 + i / 2) * eighth, 0.09 + i * 0.012, 0.3));
-    } else if (n % 2 === 1 && held[0]) [1, 0, -1, 0].forEach((steps, i) => pluck(ctx, out, along(held[0].note, steps, chord) + 24, held[0].at + (0.5 + i / 3) * eighth, 0.045, 0.2));
-  }
-  if (heat >= 7) {
-    drum(1.5, 0.13);
-    if (n % 4 === 3) for (const when of [2.33, 2.67]) drum(when, 0.15);
-  }
-}
-
-/** The note that is heard as bar `which` begins. */
-function startOf(tune: Line, which: number): number {
-  let when = 0;
-  return tune.find(([, eighths]) => (when += eighths) > which * 3)![0];
-}
-
-/** Schedules one bar of the carol, with Herod's horse on `hooves`, and gives how long it lasts. On the road, `heat` makes it quicker and fuller. */
-export function bar(ctx: BaseAudioContext, out: AudioNode, hooves: AudioNode, n: number, at: number, mood: Mood, heat = 0): number {
-  const { tune, chords } = CAROLS[carolOf(mood)];
-  const driven = heat > 0 && (mood === 'road' || mood === 'herod');
-  const eighth = { road: 0.25, herod: 0.225, house: 0.3, night: 0.31 }[mood] * (driven ? 1 - 0.034 * heat : 1);
+/** Schedules bar `n` of a carol, with Herod's horse on `hooves`, and gives how long it lasts. */
+export function bar(ctx: BaseAudioContext, out: AudioNode, hooves: AudioNode, n: number, at: number, carol: CarolKey, mood: Mood): number {
+  const { tune, chords, bar: beats, beat: usual }: Carol = CAROLS[carol];
+  const beat = usual * (mood === 'herod' ? 0.9 : mood === 'night' ? 1.24 : 1);
   const down = mood === 'night' ? 12 : 0;
   const which = n % chords.length;
-  let when = 0;
-  const heard: Heard[] = [];
-  for (const [note, eighths] of tune) {
-    if (when >= which * 3 && when < which * 3 + 3) heard.push({ note, at: at + (when - which * 3) * eighth, long: eighths });
-    if (when >= which * 3 && when < which * 3 + 3) pluck(ctx, out, note - down + 12, at + (when - which * 3) * eighth, 0.2, 0.5 + eighths * eighth);
-    when += eighths;
+  let when = -which * beats;
+  for (const [note, long] of tune) {
+    if (when >= 0 && when < beats) pluck(ctx, out, note - down + 12, at + when * beat, 0.2, 0.5 + long * beat);
+    when += long;
   }
   const [bass, mid, high] = chords[which];
   pluck(ctx, out, bass, at, 0.2, 1.1);
-  if (mood !== 'night') {
-    pluck(ctx, out, mid, at + eighth, 0.09, 0.6);
-    pluck(ctx, out, high, at + 2 * eighth, 0.09, 0.6);
-  }
-  if (driven) adorn(ctx, out, n, at, eighth, heat, chords[which], heard, startOf(tune, (which + 1) % chords.length));
-  if (mood === 'herod') for (const beat of [0, 2]) slide(ctx, hooves, 'sine', 110, 46, at + beat * eighth, 0.2, beat ? 0.3 : 0.55);
-  return 3 * eighth;
+  if (mood !== 'night') [mid, high, mid].slice(0, beats - 1).forEach((note, i) => pluck(ctx, out, note, at + (i + 1) * beat, 0.09, 0.6));
+  if (mood === 'herod') for (let on = 0; on < beats; on += 2) slide(ctx, hooves, 'sine', 110, 46, at + on * beat, 0.2, on ? 0.3 : 0.55);
+  return beats * beat;
 }
 
 /* ---- Playing it ---- */
@@ -314,8 +325,9 @@ const MUTED = 'magi-muted';
 let playing: { ctx: AudioContext; all: GainNode; effects: GainNode; hooves: GainNode; stop: () => void } | null = null;
 let mood: Mood = 'road';
 let riding = false;
-/** How hard the road is just now, from 0: its level and the stretch of it. */
-let heat = 0;
+/** The level whose carol is played on the road. */
+let level = 1;
+const carolOf = (): CarolKey => (mood === 'house' ? 'child' : mood === 'night' ? 'kings' : ON_THE_ROAD[level - 1]);
 /** Seconds for one carol to fade before the next. */
 const FADE = 1.4;
 
@@ -337,8 +349,8 @@ export function setMuted(muted: boolean) {
 export function setMood(next: Mood) {
   mood = next;
 }
-export function setHeat(next: number) {
-  heat = next;
+export function setLevel(next: number) {
+  level = next;
 }
 /** Herod's horse is heard only while he rides before them, and falls silent at once. */
 export function setHooves(on: boolean) {
@@ -350,8 +362,8 @@ export function play(name: Sound) {
   if (playing?.ctx.state === 'running') sound(playing.ctx, playing.effects, name, playing.ctx.currentTime);
 }
 
-/** Starts the music, and gives what stops it. */
-export function startSound(): () => void {
+/** Starts the music of a level, and gives what stops it. */
+export function startSound(first: number): () => void {
   if (playing || typeof AudioContext === 'undefined') return () => {};
   const ctx = new AudioContext();
   const all = ctx.createGain();
@@ -382,16 +394,17 @@ export function startSound(): () => void {
   hooves.connect(music);
 
   mood = 'road';
+  level = first;
   riding = false;
-  let carol = carolOf(mood);
+  let carol = carolOf();
   let voice = ctx.createGain();
   voice.connect(music);
   let next = ctx.currentTime + 0.4;
   let n = 0;
   const timer = window.setInterval(() => {
     if (ctx.state !== 'running') return;
-    if (carolOf(mood) !== carol) {
-      carol = carolOf(mood);
+    if (carolOf() !== carol) {
+      carol = carolOf();
       voice.gain.setTargetAtTime(0, ctx.currentTime, FADE / 4);
       voice = ctx.createGain();
       // The one at the house comes forward.
@@ -403,7 +416,7 @@ export function startSound(): () => void {
     // After a pause there is nothing to catch up on.
     next = Math.max(next, ctx.currentTime + 0.05);
     while (next < ctx.currentTime + 0.6) {
-      next += bar(ctx, voice, hooves, n, next, mood, heat);
+      next += bar(ctx, voice, hooves, n, next, carol, mood);
       n += 1;
     }
   }, 150);

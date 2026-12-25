@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { COURSE, HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, chasmWidth, duck, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Road } from '../game';
-import { HARDEST, newRoad } from '../road';
+import { COURSE, HAZARDS, LEGS, LESSONS, NEW_AT, ROOFS, STEP, STONES, chasmWidth, duck, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Road } from '../game';
+import { LEVELS, newRoad } from '../road';
 
 /** A game set down at `dist` with `men` of the three. */
 function gameAt(dist: number, men = 3): Game {
@@ -313,7 +313,7 @@ describe('the three magi game', () => {
   });
 
   describe('a new road', () => {
-    const roads = Array.from({ length: 60 }, (_, seed) => newRoad(seeded(seed), 1 + (seed % HARDEST)));
+    const roads = Array.from({ length: 60 }, (_, seed) => newRoad(seeded(seed), 2 + (seed % (LEVELS.length - 1))));
 
     it('is never the same twice, and has all that the first one has', () => {
       expect(new Set(roads.map((road) => JSON.stringify(road))).size).toBe(roads.length);
@@ -326,7 +326,7 @@ describe('the three magi game', () => {
         expect(road.meetings).toHaveLength(first.meetings.length);
         expect(road.roofs.at(-1)!.to).toBeLessThan(LEGS[2].at);
         expect(road.course.length).toBeGreaterThan(20);
-        for (const kind of ['chasm', 'robber', 'trash', 'devil']) expect(road.course.some(([, k]) => k === kind)).toBe(true);
+        expect(road.course.filter(([x, k, base = 0]) => k === 'guard' && x > LEGS[1].at && base === 0).length).toBeGreaterThanOrEqual(3);
       }
     });
 
@@ -365,12 +365,13 @@ describe('the three magi game', () => {
       }
     });
 
-    it('gets faster with every win, and brings in horsemen and boulders', () => {
-      const at = (level: number) => Array.from({ length: 20 }, (_, seed) => newRoad(seeded(seed), level));
-      const has = (level: number, kind: string) => at(level).some((road) => road.course.some(([, k]) => k === kind));
-      expect([has(1, 'lion'), has(1, 'rider'), has(2, 'rider'), has(1, 'boulder'), has(2, 'boulder')]).toEqual([true, false, true, false, true]);
-      for (let level = 2; level <= HARDEST; level++) expect(at(level)[0].pace).toBeGreaterThan(at(level - 1)[0].pace);
-      expect(at(HARDEST + 5)[0].pace).toBe(at(HARDEST)[0].pace);
+    it('has everything that has come in by its level and nothing of the later ones, and gets faster', () => {
+      for (const { level, course, friends } of roads) {
+        const there = new Set<string>([...course.map(([, kind]) => (kind === 'highBoulder' ? 'boulder' : kind)), ...friends.map(([, who]) => who)]);
+        for (const [what, from] of Object.entries(NEW_AT)) if (what !== 'clouds') expect([level, what, there.has(what)]).toEqual([level, what, from <= level]);
+      }
+      const paces = LEVELS.slice(1).map((_, i) => newRoad(seeded(1), i + 2).pace);
+      expect(paces).toEqual([...new Set(paces)].sort());
     });
 
     it('has no lessons, and is kept when they try again from a later stretch', () => {

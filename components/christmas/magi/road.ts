@@ -1,25 +1,29 @@
-import { GRAVITY, HAZARDS, HEROD_AHEAD, LEGS, TOSS, WINDUP, chasmWidth, isOverhead, type CardKey, type HazardKind, type Road } from './game';
+import { GRAVITY, HAZARDS, HEROD_AHEAD, LEGS, NEW_AT, TOSS, WINDUP, chasmWidth, isOverhead, type CardKey, type HazardKind, type New, type Road } from './game';
 
-/** The hardest road. */
-export const HARDEST = 6;
+/** The levels by name. The first has the one road they learn on; each of the rest makes a new road every time, and brings in something new (NEW_AT). */
+export const LEVELS = ['The road to Bethlehem', 'Broken ground', 'Lion country', 'Robbers on the road', 'Falling rocks', 'Herod’s horsemen'];
 /** High enough that it takes all three men, and a push from each of the two behind. */
 const CLOUDS = 182;
 
 /**
- * Makes a new road to Bethlehem. Everything is placed by where they meet it,
+ * Makes a new road to Bethlehem for a `level` from the second on. Everything is placed by where they meet it,
  * and not by where it stands before it starts to move, so there is always time
  * to be back on their feet for the next thing. A man alone can walk every road, and
  * can climb the roofs to find a friend: the tests see to it.
  *
- * These are for players who know the game, so even the first `level` is a little harder than the
+ * These are for players who know the game, so even the second level is a little harder than the
  * road they learned on. Each one after it is faster and has less room between one thing and the next.
  */
-export function newRoad(random: () => number, level = 1): Road {
-  const more = Math.min(level, HARDEST) - 1;
+export function newRoad(random: () => number, level: number): Road {
+  // From -1 on the second level to 5 on the last.
+  const more = (level - 2) * 1.5 - 1;
+  const has = (what: New) => NEW_AT[what] <= level;
   const pace = 1.2 + 0.04 * more;
-  const chasm = chasmWidth({ pace, level: more + 1 });
+  const chasm = chasmWidth({ pace, level });
   /** How far apart two things are that they clear in one jump: the faster, the further. */
   const pair = (46 + 5 * more) * pace;
+  /** The same where a dust devil sets them down: wide enough to come down between the two. */
+  const landing = Math.max(pair, 61 * pace);
   /** The room there is between two things, which is a matter of time: they go further in a jump when they walk faster. */
   const room = (low: number, high: number) => (between(low, high - (high - low) * 0.12 * more) * pace) / 1.11;
   /** How much sooner a duck comes after a jump, or a jump after a duck, than two of the same: they need not wait to land and jump again. */
@@ -55,14 +59,17 @@ export function newRoad(random: () => number, level = 1): Road {
   const before: HazardKind[] = [];
   /** What is already on its way: a robber comes after the pots he throws. */
   const due: HazardKind[] = [];
+  const fits = (kind: HazardKind) => {
+    const [a, b] = before.slice(-2);
+    return kind !== b && !(b && isOverhead(a) === isOverhead(b) && isOverhead(kind) === isOverhead(b));
+  };
   const next = (kinds: HazardKind[]) => {
     if (due.length > 0) {
       before.push(due[0]);
       return due.shift()!;
     }
-    const [a, b] = before.slice(-2);
-    const fits = kinds.filter((kind) => kind !== b && !(b && isOverhead(a) === isOverhead(b) && isOverhead(kind) === isOverhead(b)));
-    const kind = pick(fits.length > 0 ? fits : kinds);
+    const fitting = kinds.filter(fits);
+    const kind = pick(fitting.length > 0 ? fitting : kinds);
     if (kind === 'robber') {
       due.push(...(random() < 0.3 + 0.1 * more ? (['fire', 'robber'] as const) : (['robber'] as const)));
       before.push('fire');
@@ -83,13 +90,18 @@ export function newRoad(random: () => number, level = 1): Road {
   const shuffled = <T>(from: T[]) => from.map((one) => [random(), one] as const).sort(([a], [b]) => a - b).map(([, one]) => one);
   const card = () => others.splice(Math.floor(random() * others.length), 1)[0];
 
-  // The desert. Dust devils stand here and there, and one long row of clouds a triple jump up has the only cards there are before
+  // The desert. Dust devils stand here and there from the third level on, and one long row of clouds a triple jump up has the only cards there are before
   // the roofs: stones and two more. It passes over a good part of the desert, too.
   const [, guards, herod] = LEGS.map((leg) => leg.at);
-  const devils = [between(1300, 1800), between(5400, 5700), between(6000, 6500)];
-  // Every road has chasms and a robber in the desert, and boulders from the second on.
-  const musts: [x: number, HazardKind][] = [[between(2000, 2500), 'robber'], [between(2900, 3700), 'chasm'], [between(5000, 5300), 'chasm']];
-  if (level > 1) musts.unshift([between(1850, 1950), random() < 0.5 ? 'boulder' : 'highBoulder']);
+  const devils = has('devil') ? [between(1500, 1800), between(5400, 5700), between(6000, 6500)] : [];
+  // What is new here comes early and often. What came in before it is met at least once.
+  const wild: HazardKind[] = (['chasm', 'lion', 'robber', 'boulder', 'highBoulder', 'rider'] as const).filter((kind) => has(kind === 'highBoulder' ? 'boulder' : kind));
+  const fresh = wild.filter((kind) => NEW_AT[kind === 'highBoulder' ? 'boulder' : (kind as New)] === level);
+  const old = shuffled(wild.filter((kind) => !fresh.includes(kind)));
+  const musts: [x: number, HazardKind][] = [
+    ...[1200, 2100, 3000, 4600].slice(0, fresh.length * 4).map((x, i): [number, HazardKind] => [x, fresh[i % fresh.length]]),
+    ...old.map((kind, i): [number, HazardKind] => [1300 + (3900 * i) / old.length, kind]),
+  ].sort(([a], [b]) => a - b);
   const loose: Road['loose'] = [];
   const clouds: Road['roofs'] = [];
   const hung = shuffled<CardKey>(['stones', card(), card()]);
@@ -113,17 +125,16 @@ export function newRoad(random: () => number, level = 1): Road {
       // over it and leave the stones.
       const speed = LEGS[0].speed * pace;
       for (const t of [0.24, 0.43, 0.62]) loose.push([Math.round(x - 20 + speed * t), Math.round(TOSS * t - (GRAVITY / 2) * t * t + 20)]);
-      x += speed * ((2 * TOSS) / GRAVITY) - 20 - pair / 2;
+      x += speed * ((2 * TOSS) / GRAVITY) - 20 - landing / 2;
       meet('thorns', x);
-      meet('thorns', x + pair);
-      x += pair + room(238, 280);
+      meet('thorns', x + landing);
+      x += landing + room(238, 280);
       continue;
     }
     const kinds: HazardKind[] = ['rock', 'thorns', 'arch'];
-    if (x > 1200) kinds.push('locusts', 'jars', 'tumbleweed', 'lion', 'lion', 'robber', 'robber', 'chasm', 'chasm');
-    if (x > 1200 && level > 1) kinds.push('boulder', 'highBoulder');
+    if (x > 1200) kinds.push('locusts', 'jars', 'tumbleweed', ...wild, ...wild.filter((kind) => kind !== 'rider'), ...fresh, ...fresh);
     // The last robber needs the room for all of it.
-    const must = due.length === 0 && musts[0]?.[0] <= x ? musts.shift()![1] : null;
+    const must = due.length === 0 && musts[0]?.[0] <= x && fits(musts[0][1]) ? musts.shift()![1] : null;
     const kind = next(must ? [must] : x > guards - 1000 ? kinds.filter((k) => k !== 'robber') : kinds);
     x = meetSome(kind, sooner(x));
     // The gaps close up as they go.
@@ -135,7 +146,8 @@ export function newRoad(random: () => number, level = 1): Road {
   const climbs: { top: number; meeting: boolean }[] = [];
   let sizes: number[];
   do sizes = [0, 1, 2].map(() => pick([2, 3, 4]));
-  while (Math.abs(sizes[0] + sizes[1] + sizes[2] - 9) > 1);
+  // Fewer and longer on the faster roads, to have the room for something on them.
+  while (Math.abs(sizes[0] + sizes[1] + sizes[2] - (level > 3 ? 7.5 : 9)) > 1);
   for (const size of sizes) {
     const middle = Math.round(between(114, 120));
     const tops = [62, middle];
@@ -173,22 +185,33 @@ export function newRoad(random: () => number, level = 1): Road {
   const landingAt = (x: number) => roofs.find(({ to, top }) => x > to - 10 && x < to + clear(top));
   const isUnder = (x: number) => roofs.some(({ from, to }) => x > from + 60 && x < to - 60);
   /** Under one of the high roofs, which have windows. */
-  const inBuilding = (x: number) => roofs.some(({ from, to, top }) => top > 100 && x > from + 30 && x < to - 30);
+  const inBuilding = (x: number) => roofs.some(({ from, to, top }) => top > 100 && x > from + 60 && x < to - 60);
+  // Three guards at least, and two horsemen where there are any.
+  const watch: [x: number, HazardKind][] = [[7400, 'guard'], [8000, 'guard'], [8800, 'guard']];
+  if (has('rider')) watch.push([7700, 'rider'], [8500, 'rider']);
+  watch.sort(([a], [b]) => a - b);
   const start = guards + between(180, 230);
   meet('rock', start);
   for (let x = start + between(235, 320); x < herod - 110; x += room(206, 236)) {
     const landing = landingAt(x);
     if (landing) x = landing.to + clear(landing.top);
+    // The first window is made for, if it is not far off.
+    const unseen = has('trash') && !course.some(([, k]) => k === 'trash');
+    if (unseen && due.length === 0 && !inBuilding(x)) {
+      const window = roofs.map(({ from }) => Math.max(from + 61, x)).find((at) => at < x + 300 && inBuilding(at) && !landingAt(at));
+      if (window) x = window;
+    }
     const over = isUnder(x);
     const kinds: HazardKind[] = ['rock', 'guard', 'guard', 'guard', 'jars', 'tumbleweed'];
-    if (level > 1) kinds.push(...Array<HazardKind>(level).fill('rider'));
-    if (over || x < first - 200) kinds.push('locusts', 'locusts', 'locusts', 'lion', 'lion');
+    if (has('rider')) kinds.push(...Array<HazardKind>(6).fill('rider'));
+    if (over || x < first - 200) kinds.push('locusts', 'locusts', 'locusts', ...(has('lion') ? (['lion', 'lion'] as const) : []));
     if (x >= herod - 110) break;
-    if (x < herod - 1300) kinds.push('robber', 'robber');
-    if (level > 1) kinds.push('boulder');
-    if (inBuilding(x)) kinds.push(...Array<HazardKind>(8).fill('trash'));
-    if (![0, 50, 100, 150, 200].some((on) => landingAt(x + on) || inBuilding(x + on))) kinds.push(...Array<HazardKind>(6).fill('chasm'));
-    const kind = next(kinds.includes('trash') && !course.some(([, k]) => k === 'trash') ? ['trash'] : kinds);
+    if (has('robber') && x < herod - 1300) kinds.push('robber', 'robber');
+    if (has('boulder')) kinds.push('boulder');
+    if (has('trash') && inBuilding(x)) kinds.push(...Array<HazardKind>(8).fill('trash'));
+    if (![0, 50, 100, 150, 200].some((on) => landingAt(x + on) || inBuilding(x + on))) kinds.push(...Array<HazardKind>(3).fill('chasm'));
+    const must = unseen && kinds.includes('trash') ? 'trash' : due.length === 0 && watch[0]?.[0] <= x && fits(watch[0][1]) ? watch.shift()![1] : null;
+    const kind = next(must ? [must] : kinds);
     if (!landingAt(sooner(x)) && (!over || isUnder(sooner(x)))) x = sooner(x);
     if (landingAt(x + pair)) meet(kind, x);
     else x = meetSome(kind, x);
@@ -212,10 +235,10 @@ export function newRoad(random: () => number, level = 1): Road {
 
   // Herod. A few more things on the road before he comes, then spear after spear.
   let x = herod + between(170, 220);
-  cards.push([x + 10, 'stones', 100]);
+  if (level < 5) cards.push([x + 10, 'stones', 100]);
   meet(pick(['rock', 'thorns']), x);
   for (x += room(238, 268); x < 11520; x += room(238, 268)) {
-    const kind = next(['rock', 'thorns', 'arch', 'lion', ...(level > 1 ? (['boulder', 'highBoulder'] as const) : [])]);
+    const kind = next(['rock', 'thorns', 'arch', ...(has('lion') ? (['lion'] as const) : []), ...(has('boulder') ? (['boulder', 'highBoulder'] as const) : [])]);
     x = meetSome(kind, sooner(x));
   }
   const throws: Road['throws'] = [];
@@ -234,8 +257,8 @@ export function newRoad(random: () => number, level = 1): Road {
   cards.push([single[1] + 12, card(), 100]);
 
   // The shepherd waits before the first of the guards. The camel is under the roofs, for those who keep to the road.
-  const friends: Road['friends'] = [[guards - 120, 'shepherd']];
-  if (level > 1) friends.push([pick(roofs.slice(2, 6)).to + 100, 'camel']);
+  const friends: Road['friends'] = [[guards + 70, 'shepherd']];
+  if (has('camel')) friends.push([pick(roofs.slice(2, 6)).to + 100, 'camel']);
 
   return { level, friends, loose, pace, course: course.sort(([a], [b]) => a - b), roofs: [...clouds, ...roofs], meetings, throws, cards: cards.map(([at, ...rest]) => [Math.round(at), ...rest]) };
 }

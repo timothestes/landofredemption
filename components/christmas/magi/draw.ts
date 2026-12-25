@@ -506,7 +506,7 @@ function lion(ctx: Ctx, x: number, leaping: boolean) {
 
 /** A robber, facing left with a pot of fire over his head, or with his arm down once he has thrown his last. */
 function robber(ctx: Ctx, holds: boolean, time: number) {
-  for (const side of [1, -1]) line(ctx, `M 0 -13 L ${4 * side} -1`, SKIN, 4);
+  for (const side of [1, -1]) line(ctx, `M 0 -13 L ${5 * side * Math.sin(time * 13)} -1`, SKIN, 4);
   path(ctx, 'M 5 -33 C 14 -28 14 -12 11 -4 L 0 -9 Z', '#23303F');
   path(ctx, 'M -7 -32 C 0 -35 6 -33 7 -28 L 9 -9 H -9 Z', '#3F5468');
   line(ctx, 'M -9 -19 H 8', '#C08A3E', 2.4);
@@ -745,8 +745,8 @@ function hazard(ctx: Ctx, kind: HazardKind, time: number, x: number, out: number
     flames(ctx, time, 17, 32);
   } else if (kind === 'boulder' || kind === 'highBoulder')
     at(ctx, 0, -14, () => {
-      circle(ctx, 0, 0, 15, '#7A4248');
-      path(ctx, 'M -11 -10 L 0 -15 L 11 -10 L 15 0 L 5 2 L -4 -4 Z', '#D69A6E');
+      circle(ctx, 0, 0, 15, '#C4835F');
+      path(ctx, 'M -11 -10 L 0 -15 L 11 -10 L 15 0 L 5 2 L -4 -4 Z', '#F2C795');
       line(ctx, 'M -9 4 L -2 8 L 4 5 M 2 -6 L 8 -3', '#4A2740', 1.8);
     }, -x / 15);
   else if (kind === 'lion') lion(ctx, x, out === null || out > 0);

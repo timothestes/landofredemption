@@ -28,7 +28,8 @@ export const HAZARDS: Record<HazardKind, { w: number; h: number; bottom: number;
   // It is in the middle of its leap when it gets to them.
   lion: { w: 52, h: 34, bottom: 30, speed: 130 },
   rider: { w: 52, h: 50, bottom: 0, speed: 150 },
-  robber: { w: 26, h: 44, bottom: 0, speed: 0 },
+  // He backs away before them, or he would throw from out of sight.
+  robber: { w: 26, h: 44, bottom: 0, speed: -150 },
   // The pot a robber lobs in a high arc, which burns where it lands.
   fire: { w: 28, h: 26, bottom: 0, speed: 0 },
   // A boulder comes bouncing. It is low when it gets to them, or at the top of its bounce, and then they walk under it.
@@ -127,10 +128,10 @@ export interface Road {
   friends: [x: number, who: Friend['who']][];
   /** Single stones in the air, on the way a dust devil throws them. */
   loose: [x: number, y: number][];
-  /** How hard it is: 0 for the first road, then one more for each win. */
+  /** Which level it is the road of, from 1. */
   level: number;
 }
-const FIRST_ROAD: Road = { pace: 1, course: COURSE, roofs: ROOFS, meetings: MEETINGS, throws: THROWS, cards: CARDS_ON_THE_WAY, friends: [], loose: [], level: 0 };
+const FIRST_ROAD: Road = { pace: 1, course: COURSE, roofs: ROOFS, meetings: MEETINGS, throws: THROWS, cards: CARDS_ON_THE_WAY, friends: [], loose: [], level: 1 };
 export const isNew = (road: Road) => road !== FIRST_ROAD;
 export const CARD_HEIGHT = 46;
 /** How long Shield of Faith holds. */
@@ -180,7 +181,7 @@ const SAFE_FOR = 1.6;
 /** The same on the roads for those who have won. */
 const SAFE_FOR_LESS = 1.1;
 /** The stones the shepherd slings for them, at guards and horsemen alone, how far he slings one, and the seconds between two. */
-const SLINGS = 2;
+const SLINGS = 3;
 const SLINGS_FAR = 250;
 const SLING_AGAIN = 0.8;
 /** Seconds the camel runs just ahead of them. */
@@ -443,7 +444,7 @@ export function bounce(g: Game, { kind, x }: Hazard): number {
 }
 
 /** They leap further on the faster roads, so the chasms are wider there. */
-export const chasmWidth = ({ pace, level }: Pick<Road, 'pace' | 'level'>) => HAZARDS.chasm.w * pace * (1 + 0.03 * Math.max(0, level - 1));
+export const chasmWidth = ({ pace, level }: Pick<Road, 'pace' | 'level'>) => HAZARDS.chasm.w * pace * (0.9 + 0.05 * Math.max(0, level - 2));
 
 /** Robbers throw their pots. One who has been knocked away first throws no more. */
 function robbersThrow(g: Game) {
@@ -474,7 +475,7 @@ function touches(g: Game, hazard: Hazard): boolean {
 /** A card is caught. The five stones are ready to throw at once; the others wait in the hand. */
 function toHand(g: Game, card: CardKey) {
   if (card === 'stones') {
-    g.stones = Math.max(g.stones, STONES);
+    g.stones += STONES;
     g.played = { card, at: g.time };
     return;
   }
@@ -609,8 +610,10 @@ function friendsHelp(g: Game, dt: number) {
       g.flying.push({ x: g.dist + 14, y: ahead.base + 28, vy: 20 });
     } else {
       const since = g.time - friend.met;
-      friend.x += (g.speed + (friend.x < g.dist + 190 || since > CAMEL_RUNS ? 230 : 0)) * dt;
-      const kicked = g.hazards.filter((h) => h.base === 0 && Math.abs(h.x - friend.x) < 34 && !['locusts', 'arch', 'devil', 'fire', 'chasm', 'trash'].includes(h.kind));
+      // It keeps out of Herod's way.
+      const off = since > CAMEL_RUNS || g.dist > LEGS[2].at - 200;
+      friend.x += (g.speed + (friend.x < g.dist + 190 || off ? 230 : 0)) * dt;
+      const kicked = g.hazards.filter((h) => h.base === 0 && h.x < LEGS[2].at && Math.abs(h.x - friend.x) < 34 && !['locusts', 'arch', 'devil', 'fire', 'chasm', 'trash'].includes(h.kind));
       g.hazards = g.hazards.filter((h) => !kicked.includes(h));
       g.knocked.push(...kicked.map((h) => ({ what: h.kind, x: h.x, y: 0, at: g.time })));
     }
@@ -750,9 +753,9 @@ export function step(g: Game, dt: number) {
   }
 }
 
-/** What is new on the roads of each level, to be told of as they come to it. */
+/** The level that each new thing comes in at, to stay from then on. They are told of it there. */
 export type New = 'clouds' | 'devil' | Friend['who'] | 'lion' | 'robber' | 'boulder' | 'chasm' | 'trash' | 'rider';
-const NEW_AT: Record<New, number> = { clouds: 1, devil: 1, shepherd: 1, lion: 1, robber: 1, chasm: 1, trash: 1, boulder: 2, camel: 2, rider: 2 };
+export const NEW_AT: Record<New, number> = { chasm: 2, clouds: 2, shepherd: 2, lion: 3, devil: 3, robber: 4, boulder: 5, camel: 5, trash: 6, rider: 6 };
 /** The next thing within `far` that this road has and the ones before it had not. */
 export function newAhead(g: Game, far: number): New | null {
   const { level, course, roofs, friends } = g.road;
