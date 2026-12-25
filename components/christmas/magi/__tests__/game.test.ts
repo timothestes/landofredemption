@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COURSE, HAZARDS, LEGS, LESSONS, ROOFS, STEP, STONES, duck, isOverhead, legAt, manAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Road } from '../game';
-import { newRoad } from '../road';
+import { HARDEST, newRoad } from '../road';
 
 /** A game set down at `dist` with `men` of the three. */
 function gameAt(dist: number, men = 3): Game {
@@ -17,6 +17,7 @@ function play(g: Game, lead: number, { ducks = true, until = Infinity } = {}): G
     let jump = false;
     let low = false;
     for (const h of g.hazards) {
+      if (h.kind === 'devil') continue;
       if (h.base > 0 ? Math.abs(h.base - g.y) > 4 : g.y > 90) continue;
       const { w, speed } = HAZARDS[h.kind];
       const closing = g.speed + (h.base ? 0 : speed);
@@ -95,7 +96,7 @@ describe('the three magi game', () => {
     for (const how of ['stand', 'jump', 'duck']) {
       const g = newGame();
       g.next = Infinity;
-      g.hazards = [{ id: 1, kind, x: 130, base: 0 }];
+      g.hazards = [{ id: 1, kind, x: 130, pace: 0, base: 0 }];
       if (how === 'jump') press(g);
       if (how === 'duck') duck(g, true);
       for (let t = 0; t < 0.8; t += STEP) step(g, STEP);
@@ -121,7 +122,7 @@ describe('the three magi game', () => {
       const g = newGame();
       g.next = Infinity;
       g.stones = 1;
-      g.hazards = [{ id: 1, kind, x: 260, base: 0 }];
+      g.hazards = [{ id: 1, kind, x: 260, pace: 0, base: 0 }];
       throwStone(g);
       for (let t = 0; t < 0.5; t += STEP) step(g, STEP);
       return g;
@@ -151,9 +152,56 @@ describe('the three magi game', () => {
     });
   });
 
+  it('has what moves already moving when it comes into sight, and met where the road says', () => {
+    const g = newGame(1);
+    const at = COURSE.find(([x, kind]) => x > LEGS[1].at && kind === 'guard')![0];
+    const guard = () => g.hazards.find((h) => h.kind === 'guard')!;
+    step(g, STEP);
+    const from = guard().x;
+    step(g, STEP);
+    expect(guard().x).toBeLessThan(from);
+    g.safe = 99;
+    while (guard().x > g.dist) step(g, STEP);
+    expect(Math.abs(g.dist - at)).toBeLessThan(5);
+  });
+
+  it('is thrown up by a dust devil, and loses no one to it', () => {
+    const g = newGame();
+    g.next = Infinity;
+    g.hazards = [{ id: 1, kind: 'devil', x: 100, pace: 0, base: 0 }];
+    let top = 0;
+    for (let t = 0; t < 1.5; t += STEP) {
+      step(g, STEP);
+      top = Math.max(top, g.y);
+    }
+    expect(top).toBeGreaterThan(120);
+    expect(g.men.length).toBe(3);
+  });
+
+  it('is helped by the shepherd for four stones, and by the camel until it runs off', () => {
+    for (const who of ['shepherd', 'camel'] as const) {
+      const g = newGame();
+      g.next = Infinity;
+      g.safe = 99;
+      g.friends = [{ who, x: 60, met: null, stones: 4, slungAt: -1 }];
+      g.hazards = Array.from({ length: 8 }, (_, id) => ({ id, kind: 'guard' as const, x: 500 + id * 260, pace: 0, base: 0 }));
+      const [friend] = g.friends;
+      const gone = new Set<number>();
+      for (let t = 0; t < 14; t += STEP) {
+        step(g, STEP);
+        g.knocked.forEach((k) => gone.add(k.at));
+      }
+      expect(friend.met).not.toBeNull();
+      if (who === 'shepherd') expect(gone.size).toBe(4);
+      else expect(gone.size).toBeGreaterThan(4);
+      // They are left behind, or have run off.
+      expect(g.friends).toEqual([]);
+    }
+  });
+
   it('clears a guard with the quickest of taps', () => {
     const g = newGame();
-    g.hazards = [{ id: 1, kind: 'guard', x: 80, base: 0 }];
+    g.hazards = [{ id: 1, kind: 'guard', x: 80, pace: 55 / 245, base: 0 }];
     press(g);
     for (let t = 0; t < 1; t += STEP) {
       if (t > 0.05) release(g);
@@ -237,14 +285,15 @@ describe('the three magi game', () => {
   });
 
   describe('a new road', () => {
-    const roads = Array.from({ length: 60 }, (_, seed) => newRoad(seeded(seed)));
+    const roads = Array.from({ length: 60 }, (_, seed) => newRoad(seeded(seed), 1 + (seed % HARDEST)));
 
     it('is never the same twice, and has all that the first one has', () => {
       expect(new Set(roads.map((road) => JSON.stringify(road))).size).toBe(roads.length);
       const kinds = (road: Road) => road.cards.map(([, card]) => card).sort();
       const first = newGame().road;
       for (const road of roads) {
-        expect(kinds(road)).toEqual(kinds(first));
+        // And stones on the clouds.
+        expect(kinds(road)).toEqual([...kinds(first), 'stones'].sort());
         expect(road.meetings).toHaveLength(first.meetings.length);
         expect(road.roofs.at(-1)!.to).toBeLessThan(LEGS[2].at);
         expect(road.course.length).toBeGreaterThan(20);
@@ -269,6 +318,30 @@ describe('the three magi game', () => {
         climb(g, 0.26);
         expect(g.men.length).toBe(2);
       }
+    });
+
+    it('has clouds that all three men can climb to, and two cannot', () => {
+      for (const road of roads) {
+        const [cloud] = road.roofs.filter((r) => r.cloud);
+        for (const men of [2, 3]) {
+          const g = newGame(0, undefined, road);
+          Object.assign(g, { dist: cloud.from - 110, next: Infinity, men: g.men.slice(0, men), boosts: men - 1 });
+          press(g);
+          do {
+            step(g, STEP);
+            if (g.vy < 60 && g.boosts > 0) press(g);
+          } while (!g.grounded);
+          expect(g.y).toBe(men === 3 ? cloud.top : 0);
+        }
+      }
+    });
+
+    it('gets faster with every win, and brings in lions and horsemen', () => {
+      const at = (level: number) => Array.from({ length: 20 }, (_, seed) => newRoad(seeded(seed), level));
+      const has = (level: number, kind: string) => at(level).some((road) => road.course.some(([, k]) => k === kind));
+      expect([has(1, 'lion'), has(2, 'lion'), has(2, 'rider'), has(3, 'rider')]).toEqual([false, true, false, true]);
+      for (let level = 2; level <= HARDEST; level++) expect(at(level)[0].pace).toBeGreaterThan(at(level - 1)[0].pace);
+      expect(at(HARDEST + 5)[0].pace).toBe(at(HARDEST)[0].pace);
     });
 
     it('has no lessons, and is kept when they try again from a later stretch', () => {
@@ -306,7 +379,7 @@ describe('the three magi game', () => {
       const g = holding('angel');
       playCard(g, 0);
       expect(g.hand.length).toBe(1);
-      g.hazards = [400, 200].map((x, id) => ({ id, kind: 'guard' as const, x, base: 0 }));
+      g.hazards = [400, 200].map((x, id) => ({ id, kind: 'guard' as const, x, pace: 0, base: 0 }));
       playCard(g, 0);
       expect(g.hazards.map((h) => h.x)).toEqual([400]);
       expect(g.hand).toEqual([]);
@@ -333,7 +406,7 @@ describe('the three magi game', () => {
       for (const kind of ['lowSpear', 'guard', 'rock'] as const) {
         const g = holding('shield');
         playCard(g, 0);
-        g.hazards = [{ id: 1, kind, x: 80, base: 0 }];
+        g.hazards = [{ id: 1, kind, x: 80, pace: 0, base: 0 }];
         run(g, 1);
         expect(g.men.length).toBe(kind === 'rock' ? 2 : 3);
       }

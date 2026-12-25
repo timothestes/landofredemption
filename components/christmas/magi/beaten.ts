@@ -1,16 +1,16 @@
 const BEATEN = "magi-beaten";
 
-/** Whether the wise men have ever come to the house on this device. */
-export function hasBeaten(): boolean {
+/** How many times the wise men have come to the house on this device. */
+export function wins(): number {
   try {
-    return localStorage.getItem(BEATEN) === "1";
+    return Number(localStorage.getItem(BEATEN)) || 0;
   } catch {
-    return false;
+    return 0;
   }
 }
-export function setBeaten() {
+export function addWin() {
   try {
-    localStorage.setItem(BEATEN, "1");
+    localStorage.setItem(BEATEN, String(wins() + 1));
   } catch {
     // Storage is off or full: they get the first road again.
   }

@@ -299,6 +299,27 @@ function roof(ctx: Ctx, width: number, top: number, n: number) {
   ctx.fillRect(0, -top - 1, width, 2);
 }
 
+/** A row of soft heaps, flat enough on top to walk on. The near end of its top is at the origin. */
+function cloud(ctx: Ctx, width: number, time: number, n: number) {
+  glow(ctx, width / 2, 14, width * 0.62, '214 200 255', 0.28);
+  const heaps = Math.round(width / 26);
+  for (const [fill, down, size] of [['#7F6FA8', 15, 19], ['#C9BCE6', 9, 16], ['#FFF6E4', 4, 12]] as const) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    for (let i = 0; i <= heaps; i++) {
+      const r = size * (0.75 + noise(i + n * 9) * 0.45) * (i === 0 || i === heaps ? 0.7 : 1);
+      const x = Math.min(width - r, Math.max(r, (i * width) / heaps + Math.sin(time * 0.7 + i) * 1.5));
+      ctx.moveTo(x + r, down + r * 0.6);
+      ctx.ellipse(x, Math.max(r * 0.8, down + r * 0.2), r, r * 0.8, 0, 0, TAU);
+    }
+    ctx.fill();
+  }
+  ctx.fillStyle = '#FFF9EC';
+  ctx.beginPath();
+  ctx.roundRect(5, -1, width - 10, 9, 4.5);
+  ctx.fill();
+}
+
 /* ---- The people ---- */
 
 const SKIN = '#C98F62';
@@ -436,6 +457,71 @@ export function guard(ctx: Ctx, stride: number, armed = true) {
   circle(ctx, -3.6, -21, 2.6, '#E3B765');
 }
 
+/** The shepherd who helps them, walking right with his staff. `sling` goes from 1 to 0 as he lets a stone go. */
+function shepherd(ctx: Ctx, stride: number, sling: number) {
+  const swing = stride === 0 ? 3.5 : Math.sin(stride) * 5;
+  for (const side of [1, -1]) line(ctx, `M 0 -12 L ${(swing * side).toFixed(1)} -1`, SKIN, 3.6);
+  line(ctx, 'M -9 0 L -7 -44 C -7 -53 3 -52 1 -45', '#8A6237', 2.6);
+  path(ctx, 'M -6 -31 C 0 -34 7 -31 8 -24 L 9 -9 C 3 -7 -4 -7 -8 -9 Z', '#8C6A4A');
+  path(ctx, 'M -6 -31 C -1 -33 4 -32 4 -28 L -1 -12 L -9 -11 Z', '#EDE3CC');
+  line(ctx, 'M -7 -19 H 9', '#4A2D1C', 2);
+  circle(ctx, 3, -36, 6.2, SKIN);
+  path(ctx, 'M -1 -34 C 2 -32 6 -33 9 -35 C 9 -30 7 -27 4 -27 C 0 -28 -1 -31 -1 -34 Z', '#3B241A');
+  path(ctx, 'M -5 -30 C -8 -42 0 -46 5 -44 C 9 -43 10 -40 9.4 -38 C 5 -41 0 -39 -1 -30 Z', '#EDE3CC');
+  line(ctx, 'M -3 -40 C 1 -42 6 -42 9.4 -39.6', '#A3262E', 1.8);
+  circle(ctx, 6.4, -37.4, 0.95, '#1A1020');
+  line(ctx, sling > 0 ? 'M 1 -28 L 13 -36' : 'M 1 -28 C 4 -22 7 -21 10 -22', '#8C6A4A', 4.4);
+  if (sling > 0) {
+    ctx.strokeStyle = `rgb(237 227 204 / ${sling})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(13, -36, 13, -2.4, 0.9);
+    ctx.stroke();
+  }
+}
+
+/** A lion running left, its feet at the origin, or stretched out in its leap. */
+function lion(ctx: Ctx, x: number, leaping: boolean) {
+  const run = leaping ? 1 : Math.sin(x / 7);
+  ctx.strokeStyle = '#B9803C';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  for (const [from, side] of [[-12, -1], [-8, -0.6], [13, 1], [17, 0.6]]) {
+    ctx.beginPath();
+    ctx.moveTo(from, -14);
+    ctx.lineTo(from + side * run * 11, leaping ? -8 : -2);
+    ctx.stroke();
+  }
+  line(ctx, 'M 21 -20 C 32 -18 32 -30 38 -32', '#B9803C', 3);
+  circle(ctx, 39, -33, 3.2, '#6E3B1E');
+  path(ctx, 'M -16 -24 C -8 -30 12 -28 21 -24 C 25 -18 21 -11 14 -11 C 4 -9 -8 -10 -15 -13 Z', '#D9A252');
+  path(ctx, 'M -30 -22 C -32 -34 -20 -40 -13 -34 C -5 -32 -5 -18 -11 -13 C -18 -7 -28 -12 -30 -22 Z', '#7A421F');
+  circle(ctx, -22, -24, 7, '#E3B062');
+  path(ctx, 'M -28 -23 C -34 -23 -34 -18 -28 -17 Z', '#F0CE8E');
+  path(ctx, 'M -29 -18 L -24 -14 L -21 -19 Z', '#5A1420');
+  circle(ctx, -24, -26.4, 1.2, '#1A1020');
+  line(ctx, 'M -27 -29.4 L -22.4 -28', '#5A2D14', 1.5);
+}
+
+/** A dust devil, wide at the top and whirling. Its foot is at the origin. */
+function dustDevil(ctx: Ctx, time: number) {
+  glow(ctx, 0, -40, 62, '236 190 130', 0.35);
+  for (let i = 0; i < 15; i++) {
+    const up = i / 14;
+    const wide = 6 + up * 21 + Math.sin(time * 6 + i) * 2;
+    const sway = Math.sin(time * 4 - i * 0.42) * (2 + up * 6);
+    ctx.strokeStyle = `rgb(${i % 3 ? '232 184 126' : '255 226 176'} / ${0.8 - up * 0.45})`;
+    ctx.lineWidth = 5 - up * 1.5;
+    ctx.beginPath();
+    ctx.ellipse(sway, -3 - i * 6.6, wide, 3.4 + up * 2.4, 0, time * 11 + i * 1.3, time * 11 + i * 1.3 + 4.4);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 9; i++) {
+    const turn = time * 9 + i * 2.1;
+    circle(ctx, Math.cos(turn) * (9 + i * 2.2), -6 - ((time * 60 + i * 17) % 92), 1.5, '#FFE9B8');
+  }
+}
+
 function spear(ctx: Ctx, flying = false) {
   line(ctx, 'M -16 0 H 24', '#A87A45', 2.6);
   path(ctx, 'M -14 -4.4 L -27 0 L -14 4.4 Z', '#F2F5FC');
@@ -445,27 +531,29 @@ function spear(ctx: Ctx, flying = false) {
 
 const CROWN = 'M -8 5 L -10 -7 L -4.4 -1 L 0 -10 L 4.4 -1 L 10 -7 L 8 6 C 3 3 -3 3 -8 5 Z';
 
+/** A horse galloping right, its feet at the origin. */
+function horse(ctx: Ctx, gallop: number, coat = '#4B2C3C', legs = '#3A2130') {
+  ctx.strokeStyle = legs;
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  [-18, -11, 18, 25].forEach((x, i) => {
+    const a = Math.sin(gallop + i * 1.7) * 9;
+    ctx.beginPath();
+    ctx.moveTo(x, -26);
+    ctx.quadraticCurveTo(x + a * 0.2 + 3, -14, x + a, -2);
+    ctx.stroke();
+  });
+  path(ctx, 'M -28 -36 C -22 -46 12 -44 22 -44 C 30 -52 36 -64 46 -68 L 47 -73 L 51 -67 C 58 -62 63 -56 64 -51 C 61 -47 56 -48 50 -52 C 44 -46 40 -34 32 -26 C 18 -20 -16 -20 -26 -25 C -30 -28 -30 -33 -28 -36 Z', coat);
+  path(ctx, 'M 22 -44 C 28 -58 36 -68 46 -70 C 40 -60 34 -50 26 -42 Z M -27 -36 C -40 -36 -42 -24 -40 -14 C -34 -20 -32 -28 -26 -30 Z', '#22131C');
+  circle(ctx, 53, -61, 1.3, '#F7E6C2');
+  path(ctx, 'M -10 -44 H 8 L 10 -26 H -12 Z', '#8E1B26');
+}
+
 /** Herod the Great, looking back out of his chariot at them. `wind` goes from 0 to 1 as he draws his arm back. */
 function herod(ctx: Ctx, time: number, wind: number, volley: boolean, crown: boolean) {
   const bounce = Math.sin(time * 17) * 1.2;
   // The horse.
-  at(ctx, 76, bounce * 0.8, () => {
-    const gallop = time * 13;
-    ctx.strokeStyle = '#3A2130';
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
-    [-18, -11, 18, 25].forEach((x, i) => {
-      const a = Math.sin(gallop + i * 1.7) * 9;
-      ctx.beginPath();
-      ctx.moveTo(x, -26);
-      ctx.quadraticCurveTo(x + a * 0.2 + 3, -14, x + a, -2);
-      ctx.stroke();
-    });
-    path(ctx, 'M -28 -36 C -22 -46 12 -44 22 -44 C 30 -52 36 -64 46 -68 L 47 -73 L 51 -67 C 58 -62 63 -56 64 -51 C 61 -47 56 -48 50 -52 C 44 -46 40 -34 32 -26 C 18 -20 -16 -20 -26 -25 C -30 -28 -30 -33 -28 -36 Z', '#4B2C3C');
-    path(ctx, 'M 22 -44 C 28 -58 36 -68 46 -70 C 40 -60 34 -50 26 -42 Z M -27 -36 C -40 -36 -42 -24 -40 -14 C -34 -20 -32 -28 -26 -30 Z', '#22131C');
-    circle(ctx, 53, -61, 1.3, '#F7E6C2');
-    path(ctx, 'M -10 -44 H 8 L 10 -26 H -12 Z', '#8E1B26');
-  });
+  at(ctx, 76, bounce * 0.8, () => horse(ctx, time * 13));
   line(ctx, 'M 12 -20 L 54 -30', '#6B4726', 3);
 
   at(ctx, 0, bounce, () => {
@@ -511,7 +599,7 @@ function herod(ctx: Ctx, time: number, wind: number, volley: boolean, crown: boo
   });
 }
 
-/** `x` is where it is on the road, which turns its legs or rolls it. `out` goes from 0 to 1 as a spear leaves Herod's hand, and is null for one knocked away. */
+/** `x` is where it is on the road, which turns its legs or rolls it. `out` goes from 0 to 1 as a spear leaves Herod's hand or a lion leaps, and is null for one knocked away. */
 function hazard(ctx: Ctx, kind: HazardKind, time: number, x: number, out: number | null) {
   if (kind === 'rock') {
     path(ctx, 'M -17 1 L -13 -13 L -3 -21 L 9 -17 L 16 -5 L 17 1 Z', '#7A4248');
@@ -556,6 +644,19 @@ function hazard(ctx: Ctx, kind: HazardKind, time: number, x: number, out: number
     line(ctx, 'M -20 -20 L 20 -26 L 52 -22 M 2 -52 L 30 -58 L 56 -52', 'rgb(38 14 38 / 0.35)', 3);
     line(ctx, 'M -35 -2 L -16 -4 L 6 2 L 30 -5 L 54 0', '#3A1D38', 3);
   } else if (kind === 'guard') guard(ctx, x / 5);
+  else if (kind === 'devil') dustDevil(ctx, time);
+  else if (kind === 'lion') lion(ctx, x, out === null || out > 0);
+  else if (kind === 'rider') {
+    ctx.save();
+    ctx.scale(-0.78, 0.78);
+    ctx.translate(-14, Math.sin(x / 9) * 1.5);
+    horse(ctx, x / 9, '#B08058', '#94663F');
+    ctx.restore();
+    at(ctx, 9, -27, () => {
+      ctx.scale(0.82, 0.82);
+      guard(ctx, 0);
+    });
+  }
   else {
     const apart = 13 + 13 * (out ?? 1);
     for (const up of kind === 'spears' ? [0, apart, 2 * apart] : [0]) at(ctx, 0, -up, () => spear(ctx, out !== null));
@@ -588,7 +689,7 @@ function nearing(g: Game) {
   return t * t * (3 - 2 * t);
 }
 
-const SHADOWS: Partial<Record<HazardKind, number>> = { rock: 20, thorns: 23, jars: 18, tumbleweed: 13, guard: 13, locusts: 34, arch: 38 };
+const SHADOWS: Partial<Record<HazardKind, number>> = { rock: 20, thorns: 23, jars: 18, tumbleweed: 13, guard: 13, locusts: 34, arch: 38, lion: 24, rider: 34, devil: 16 };
 
 export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Record<CardKey, HTMLImageElement>) {
   const end = nearing(g);
@@ -643,8 +744,10 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
   });
 
   sand(ctx, v, g.dist);
-  g.road.roofs.forEach(({ from, to, top }, i) => {
-    if (x(to) > 0 && x(from) < v.w) at(ctx, x(from), v.ground, () => roof(ctx, to - from, top, i));
+  g.road.roofs.forEach(({ from, to, top, cloud: soft }, i) => {
+    if (x(to) < 0 || x(from) > v.w) return;
+    if (soft) at(ctx, x(from), v.ground - top, () => cloud(ctx, to - from, still ? 0 : g.time, i));
+    else at(ctx, x(from), v.ground, () => roof(ctx, to - from, top, i));
   });
   if (x(HOUSE_X) < v.w + 120) at(ctx, x(HOUSE_X), v.ground, () => journeysEnd(ctx));
 
@@ -679,10 +782,25 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     const { bottom } = HAZARDS[h.kind];
     const thrown = h.kind === 'lowSpear' || h.kind === 'spears';
     // A spear leaves the height of Herod's hand, and drops to its own.
-    const out = thrown && g.herod ? Math.min(1, Math.max(0, (g.dist + g.herod.ahead - 20 - h.x) / 60)) : 1;
-    const up = isOverhead(h.kind) ? bottom : bottom ? bottom + 3 : 0;
+    const leap = Math.max(0, 1 - ((h.x - g.dist) / 150) ** 2);
+    const out = h.kind === 'lion' ? leap : thrown && g.herod ? Math.min(1, Math.max(0, (g.dist + g.herod.ahead - 20 - h.x) / 60)) : 1;
+    const up = h.kind === 'lion' ? bottom * leap : isOverhead(h.kind) ? bottom : bottom ? bottom + 3 : 0;
     if (!thrown) shadow(ctx, hx, v.ground - h.base, SHADOWS[h.kind] ?? 0);
-    at(ctx, hx, v.ground - h.base - up - 30 * (1 - out), () => hazard(ctx, h.kind, g.time, h.x, out));
+    at(ctx, hx, v.ground - h.base - up - (thrown ? 30 * (1 - out) : 0), () => hazard(ctx, h.kind, g.time, h.x, out));
+  }
+  for (const friend of g.friends) {
+    const fx = x(friend.x);
+    if (fx < -60 || fx > v.w + 60) continue;
+    const walking = friend.met !== null && (friend.who === 'camel' || friend.stones > 0);
+    const slot = (g.dist - friend.x) / SPACING;
+    const y = walking && friend.who === 'shepherd' ? manAt(g, slot).y : 0;
+    if (friend.met === null) glow(ctx, fx, v.ground - 26, 70, '255 240 200', 0.6);
+    shadow(ctx, fx, v.ground - floorUnder(g, friend.x, y), friend.who === 'camel' ? 26 : 12);
+    const hop = friend.who === 'camel' && walking && !still ? Math.abs(Math.sin(g.time * 13)) * 6 : 0;
+    at(ctx, fx, v.ground - y - hop, () => {
+      if (friend.who === 'camel') camel(ctx);
+      else shepherd(ctx, walking ? friend.x / 9 : 0, Math.max(0, 1 - (g.time - friend.slungAt) / 0.35));
+    });
   }
   for (const { x: cx, bottom, card } of g.cards) {
     const hx = x(cx);
