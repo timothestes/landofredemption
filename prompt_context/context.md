@@ -117,6 +117,20 @@ with check (auth.uid() = (select host_id from tournaments where tournaments.id =
 grant select, insert, update, delete on rounds to authenticated;
 ```
 
+## Game records (migration 148)
+
+`game_records` keeps one row per online game: its log, and every card with where
+it was first and last seen. `/api/cron/save-games` copies games off the live
+SpacetimeDB server every 5 minutes (`lib/gameRecords/`), because the server
+deletes a game about a day after it was created. Rematches share a row; split them
+at the `REMATCH_STARTED` action. Forge and lesson games are left out, solo games
+are marked `is_solo`. Service role only.
+
+`game_records_status` is one row the job updates after each run. A `pg_cron` job
+calls `check_game_records()` hourly, which emails (through `pg_net`, with the
+`resend_api_key` Vault secret) when there has been no clean run for an hour, or
+nothing saved for 7 days.
+
 ## Card Scanner (migration 122)
 
 Spec: `docs/superpowers/specs/2026-10-26-card-scanner-design.md`. No client
