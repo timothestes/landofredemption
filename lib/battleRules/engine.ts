@@ -1,0 +1,1002 @@
+/**
+ * The rules for one battle between K and L starter deck cards.
+ *
+ * Pure: no screen, server, clock or Math.random. A battle is a plain object.
+ * `state.decision` says who has to choose and lists every legal move;
+ * `play(state, i)` makes one and returns a new state. An AI, a test or a
+ * screen all drive it the same way.
+ *
+ * Written from the REG (v11.1) and the rules lead's answers in the site's
+ * `discord_ruling_messages` table. How negate works:
+ *  - An ability finishes before anyone can answer it. The exception is special
+ *    initiative: an ability about to take a player's last character out of
+ *    battle waits while that player may play an Enhancement that negates it.
+ *  - Negating a card reverses what its ability did, newest first, for cards
+ *    that are still where the ability put them. It does not reach the
+ *    abilities of characters it banded in.
+ *  - A card negated before it is used never gets to use its ability this phase.
+ *  - Negating a negate brings back whatever that negate reversed.
+ *  - Numbers are never negated.
+ */
+
+import { abilityOf, type Effect, type Filter, type Pile, type RemoveTo } from './abilities';
+import { starterCard, type Align, type CardDef } from './cards';
+
+/** 0 attacks with Heroes, 1 defends with Evil Characters. */
+export type Player = 0 | 1;
+export type Zone = 'hand' | 'territory' | 'battle' | 'deck' | 'reserve' | 'discard' | 'bondage' | 'redeemed';
+
+interface Place {
+  zone: Zone;
+  /** Whose side of the battle, or whose Land of Redemption. The owner's everywhere else. */
+  side: Player;
+  /** Position in the deck (0 is the top) for a card that came off or went into it. */
+  index?: number;
+  /** The deck was searched, so a card going back is shuffled in. */
+  searched?: boolean;
+}
+
+type Change =
+  | { kind: 'move'; card: number; from: Place; to: Place; at: number; band?: boolean }
+  | { kind: 'negate'; card: number };
+
+export interface Card {
+  id: number;
+  name: string;
+  deck: 'K' | 'L';
+  owner: Player;
+  zone: Zone;
+  side: Player;
+  /** Weapon: the character carrying it. */
+  equippedTo?: number;
+  /** When the card last moved, so a reversal can tell whether it is still in place. */
+  movedAt: number;
+  /** Has entered battle this turn. A unique character may do so once. */
+  entered: boolean;
+  /** Its ability has activated and was not prevented. */
+  used: boolean;
+  /** Cards that negated this one. It is negated while any of them is not. */
+  negatedBy: number[];
+  /** What its ability has done, oldest first. */
+  changes: Change[];
+  /** What a negate reversed, and would come back if the negate were negated. */
+  undone: Change[];
+  /** Parts of its ability a negate stopped before they happened. */
+  stopped: Task[];
+}
+
+/** One move out of `options`. `cards` names the cards it is about, for an AI or a screen. */
+export interface Move {
+  label: string;
+  cards: number[];
+  then: Task[];
+}
+
+export interface Decision {
+  player: Player;
+  kind: 'attack' | 'block' | 'dominant' | 'initiative' | 'specialInitiative' | 'choice' | 'surrender';
+  prompt: string;
+  options: Move[];
+}
+
+type Task =
+  | { t: 'activate'; card: number; group?: number }
+  | { t: 'effects'; card: number; effects: Effect[]; target?: number }
+  | { t: 'negate'; card: number; target: number; discard?: true }
+  | { t: 'remove'; card: number; targets: number[] | Filter; to: RemoveTo; asked?: true }
+  /** Characters leaving battle because a band or a discard was reversed or restored. */
+  | { t: 'leave'; card: number; owner: number; changes: Change[]; restoring: boolean; asked?: true }
+  | { t: 'move'; card: number; target: number; to: Place }
+  | { t: 'bandPick'; card: number; what: Filter; left: number; picked: number[]; group?: number }
+  | { t: 'bandIn'; card: number; picked: number[] }
+  | { t: 'exchange'; card: number; out: number; in: number; group?: number }
+  | { t: 'top'; card: number; look: number; take?: number }
+  | { t: 'archerAnswer'; card: number; target: number }
+  | { t: 'draw'; card: number; count: number }
+  | { t: 'enter'; card: number; side: Player }
+  | { t: 'loneAttack' }
+  | { t: 'playEnhancement'; card: number; target?: number }
+  | { t: 'playDominant'; card: number }
+  | { t: 'pass' }
+  | { t: 'noDominant' }
+  | { t: 'noBlock' }
+  | { t: 'log'; line: string }
+  | { t: 'surrender'; card: number };
+
+export interface Outcome {
+  winner: 'attacker' | 'defender' | 'stalemate' | 'mutual destruction';
+  /** The battle itself rescued a Lost Soul (Son of God is separate). */
+  rescued: boolean;
+}
+
+export interface BattleState {
+  cards: Card[];
+  /** Card ids, top first. */
+  decks: [number[], number[]];
+  phase: 'attack' | 'block' | 'fight' | 'ending' | 'done';
+  /** Who still has to be offered a Dominant before play goes on, in order. */
+  dominantOffers: Player[];
+  lastPlay: Player;
+  passes: number;
+  /** Son of God already made this rescue attempt successful, so the battle rescues nothing more. */
+  rescuedByCard: boolean;
+  tasks: Task[];
+  clock: number;
+  random: number;
+  /** Characters whose abilities are activating together (REG, Ability Activation Order). */
+  group: number;
+  decision?: Decision;
+  outcome?: Outcome;
+  log: string[];
+}
+
+export interface SideSetup {
+  hand?: string[];
+  /** Characters, Fortresses and active Artifacts. "Goliath, Fear Bringer + Goliath's Spear" is carrying a weapon. */
+  territory?: string[];
+  /** Top card first. */
+  deck?: string[];
+  reserve?: string[];
+  discard?: string[];
+  /** Lost Souls in this player's Land of Bondage. */
+  bondage?: string[];
+}
+
+/** A deck position past the end: the bottom. (A plain number so a battle survives JSON.) */
+const BOTTOM = 999;
+
+const other = (p: Player): Player => (p === 0 ? 1 : 0);
+export const defOf = (c: Card): CardDef => starterCard(`${c.name}|${c.deck}`);
+const isCharacter = (c: Card) => defOf(c).kind === 'hero' || defOf(c).kind === 'evilCharacter';
+const inPlay = (c: Card) => c.zone === 'battle' || c.zone === 'territory';
+
+export function createBattle(attacker: SideSetup, defender: SideSetup, seed = 1): BattleState {
+  const s: BattleState = {
+    cards: [], decks: [[], []], phase: 'attack', dominantOffers: [], lastPlay: 0, passes: 0, rescuedByCard: false,
+    tasks: [], clock: 0, group: 0, random: seed, log: [],
+  };
+  const add = (owner: Player, name: string, zone: Zone): Card => {
+    const def = starterCard(name);
+    const card: Card = {
+      id: s.cards.length, name: def.name, deck: def.deck, owner, zone, side: owner, movedAt: 0,
+      entered: false, used: false, negatedBy: [], changes: [], undone: [], stopped: [],
+    };
+    s.cards.push(card);
+    if (zone === 'deck') s.decks[owner].push(card.id);
+    return card;
+  };
+  ([attacker, defender] as const).forEach((setup, i) => {
+    const owner = i as Player;
+    for (const zone of ['hand', 'deck', 'reserve', 'discard', 'bondage'] as const) {
+      for (const name of setup[zone] ?? []) add(owner, name, zone);
+    }
+    for (const entry of setup.territory ?? []) {
+      const [name, weapon] = entry.split(' + ');
+      const holder = add(owner, name, 'territory');
+      if (weapon) add(owner, weapon, 'territory').equippedTo = holder.id;
+    }
+  });
+  advance(s);
+  return s;
+}
+
+/** Make the legal move at `index` in `state.decision.options`. The state passed in is not changed. */
+export function play(state: BattleState, index: number): BattleState {
+  const move = state.decision?.options[index];
+  if (!move) throw new Error(`No legal move ${index}`);
+  const s = structuredClone(state);
+  s.decision = undefined;
+  push(s, ...structuredClone(move.then));
+  advance(s);
+  return s;
+}
+
+// ─── Reading the state ──────────────────────────────────────────────
+
+/** Negated right now: some card that negated it is not negated itself. */
+export function isNegated(s: BattleState, id: number): boolean {
+  return s.cards[id].negatedBy.some((n) => !isNegated(s, n));
+}
+
+export function charactersOf(s: BattleState, side: Player): Card[] {
+  return s.cards.filter((c) => c.zone === 'battle' && c.side === side && isCharacter(c));
+}
+
+/** The alignment a card has now. A GE/EE card is good for the attacker and evil for the defender. */
+function alignOf(c: Card): Align {
+  const def = defOf(c);
+  if (def.align !== 'neutral' || !def.goodUse) return def.align;
+  return c.zone === 'battle' ? (c.side === 0 ? 'good' : 'evil') : 'neutral';
+}
+
+function matches(c: Card, f: Filter): boolean {
+  const def = defOf(c);
+  // Outside battle a GE/EE card counts as either alignment.
+  const align = alignOf(c);
+  const eitherWay = align === 'neutral' && def.goodUse && def.evilUse;
+  return (
+    (!f.align || align === f.align || eitherWay) &&
+    (!f.kind || def.kind === f.kind) &&
+    (!f.book || def.book === f.book) &&
+    (!f.oldTestament || def.oldTestament) &&
+    (!f.brigade || def.brigades.includes(f.brigade)) &&
+    (!f.identifier || def.identifiers.includes(f.identifier)) &&
+    (!f.generic || def.generic) &&
+    (!f.warrior || def.warrior) &&
+    (!f.weapon || def.weapon) &&
+    (!f.female || def.female) &&
+    (!f.minStrength || def.good[0] >= f.minStrength)
+  );
+}
+
+/** Pharaoh and Goliath: on while their ability is not negated and one Hero is attacking alone. */
+export function isProtectedFromHeroes(s: BattleState, c: Card): boolean {
+  return (
+    c.zone === 'battle' && !!abilityOf(defOf(c).text)?.protectFromLoneHeroes &&
+    !isNegated(s, c.id) && charactersOf(s, 0).length === 1
+  );
+}
+
+/** Heroes and the Enhancements they use cannot touch a card protected from them. Dominants can. */
+function canTouch(s: BattleState, source: Card, target: Card): boolean {
+  const fromHeroes = source.side === 0 && ['hero', 'enhancement'].includes(defOf(source).kind);
+  return !(fromHeroes && isProtectedFromHeroes(s, target));
+}
+
+export interface Numbers {
+  strength: number;
+  toughness: number;
+}
+
+/** Everything on one side of the battle added up. Negated cards still count. */
+export function numbersOf(s: BattleState, side: Player): Numbers {
+  const total = { strength: 0, toughness: 0 };
+  for (const c of s.cards) {
+    if (c.zone !== 'battle' || c.side !== side) continue;
+    const [strength, toughness] = side === 0 ? defOf(c).good : defOf(c).evil;
+    total.strength += strength;
+    total.toughness += toughness;
+  }
+  return total;
+}
+
+/** Who would be defeated if the battle ended now. */
+export function standing(s: BattleState): { attackerBeaten: boolean; defenderBeaten: boolean; protectedOnly: boolean } {
+  const a = numbersOf(s, 0);
+  const d = numbersOf(s, 1);
+  const shielded = charactersOf(s, 1).some((c) => isProtectedFromHeroes(s, c));
+  const wins = a.strength >= d.toughness;
+  return {
+    attackerBeaten: d.strength >= a.toughness,
+    defenderBeaten: wins && !shielded,
+    // Partial protection: the protected character holds, the others with it do not.
+    protectedOnly: wins && shielded,
+  };
+}
+
+function initiative(s: BattleState): { player: Player; losing: boolean } {
+  const { attackerBeaten, defenderBeaten } = standing(s);
+  if (attackerBeaten !== defenderBeaten) return { player: attackerBeaten ? 0 : 1, losing: true };
+  return { player: other(s.lastPlay), losing: false };
+}
+
+function canUse(s: BattleState, player: Player, c: Card): boolean {
+  const def = defOf(c);
+  return (
+    def.kind === 'enhancement' && (player === 0 ? def.goodUse : def.evilUse) &&
+    charactersOf(s, player).some((ch) => defOf(ch).brigades.some((b) => def.brigades.includes(b)))
+  );
+}
+
+const handOf = (s: BattleState, player: Player) => s.cards.filter((c) => c.zone === 'hand' && c.owner === player);
+
+// ─── Moving cards ───────────────────────────────────────────────────
+
+/** LIFO: the first task given is the first to run. */
+function push(s: BattleState, ...tasks: Task[]) {
+  s.tasks.push(...tasks.reverse());
+}
+
+function nextRandom(s: BattleState): number {
+  s.random = (s.random + 0x6d2b79f5) | 0;
+  let t = Math.imul(s.random ^ (s.random >>> 15), 1 | s.random);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+function shuffle(s: BattleState, player: Player) {
+  const deck = s.decks[player];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRandom(s) * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+}
+
+function moveCard(s: BattleState, id: number, to: Place, band = false): Change {
+  const c = s.cards[id];
+  const from: Place = { zone: c.zone, side: c.side, searched: to.zone !== 'deck' && to.searched };
+  if (c.zone === 'deck') {
+    const deck = s.decks[c.owner];
+    from.index = deck.indexOf(id);
+    deck.splice(from.index, 1);
+    if (from.searched) shuffle(s, c.owner);
+  }
+  c.zone = to.zone;
+  c.side = to.zone === 'battle' || to.zone === 'redeemed' ? to.side : c.owner;
+  c.movedAt = ++s.clock;
+  if (to.zone === 'deck') {
+    const deck = s.decks[c.owner];
+    deck.splice(Math.min(to.index ?? 0, deck.length), 0, id);
+    if (to.searched) shuffle(s, c.owner);
+  }
+  return { kind: 'move', card: id, from, to, at: c.movedAt, band };
+}
+
+type MoveChange = Extract<Change, { kind: 'move' }>;
+
+const stillThere = (s: BattleState, ch: MoveChange) => s.cards[ch.card].movedAt === ch.at;
+
+/** Where reversing a move sends the card. A banded character always goes to territory. */
+function backTo(ch: MoveChange): Place {
+  return ch.band && ch.to.zone === 'battle' ? { zone: 'territory', side: ch.from.side } : ch.from;
+}
+
+function reverse(s: BattleState, ch: MoveChange): Change {
+  const back = moveCard(s, ch.card, backTo(ch), ch.band) as MoveChange;
+  // Reversing the reversal must put the card where the ability had put it.
+  back.from = ch.to;
+  if (ch.band) s.cards[ch.card].entered = ch.to.zone !== 'battle';
+  return back;
+}
+
+function leavesBattle(s: BattleState, ch: MoveChange): boolean {
+  return s.cards[ch.card].zone === 'battle' && isCharacter(s.cards[ch.card]) && backTo(ch).zone !== 'battle';
+}
+
+/** Move a card for an ability, remember it so a negate can reverse it, and take its weapon along. */
+function moveFor(s: BattleState, source: Card, id: number, to: Place, band = false) {
+  source.changes.push(moveCard(s, id, to, band));
+  const carries = s.cards.find((w) => w.equippedTo === id && inPlay(w));
+  if (carries) source.changes.push(moveCard(s, carries.id, to));
+}
+
+// ─── Negating ───────────────────────────────────────────────────────
+
+function negate(s: BattleState, source: Card, target: Card) {
+  say(s, `${source.name} negates ${target.name}.`);
+  source.changes.push({ kind: 'negate', card: target.id });
+  const already = isNegated(s, target.id);
+  target.negatedBy.push(source.id);
+  if (!already) turnOff(s, target, source);
+}
+
+/** `card` has just become negated because of `cause`: take back what it did. */
+function turnOff(s: BattleState, card: Card, cause: Card) {
+  s.tasks = s.tasks.filter((task) => {
+    if (!('card' in task) || task.card !== card.id || task.t === 'activate') return true;
+    if (task.t === 'leave') {
+      // Those characters have not left yet, so the changes are still as they were.
+      const owner = s.cards[task.owner];
+      (task.restoring ? owner.undone : owner.changes).push(...task.changes);
+    } else {
+      card.stopped.push('asked' in task ? { ...task, asked: undefined } : task);
+    }
+    return false;
+  });
+  const leaving: Change[] = [];
+  for (const ch of card.changes.splice(0).reverse()) {
+    if (ch.kind === 'negate') {
+      card.undone.push(ch);
+      if (!isNegated(s, ch.card)) turnOn(s, s.cards[ch.card]);
+    } else if (stillThere(s, ch)) {
+      if (leavesBattle(s, ch)) leaving.unshift(ch);
+      else {
+        card.undone.push(reverse(s, ch));
+        say(s, `  ${describeMove(s, ch.card)}`);
+      }
+    }
+  }
+  if (leaving.length) push(s, { t: 'leave', card: cause.id, owner: card.id, changes: leaving, restoring: false });
+}
+
+/** `card` is no longer negated: what it did comes back, and what was stopped happens after all. */
+function turnOn(s: BattleState, card: Card) {
+  say(s, `  ${card.name} is no longer negated.`);
+  const leaving: Change[] = [];
+  for (const ch of card.undone.splice(0).reverse()) {
+    if (ch.kind === 'negate') {
+      card.changes.push(ch);
+      const target = s.cards[ch.card];
+      const byOthers = target.negatedBy.some((n) => n !== card.id && !isNegated(s, n));
+      if (!byOthers) turnOff(s, target, card);
+    } else if (stillThere(s, ch)) {
+      if (leavesBattle(s, ch)) leaving.push(ch);
+      else {
+        card.changes.push(reverse(s, ch));
+        say(s, `  ${describeMove(s, ch.card)}`);
+      }
+    }
+  }
+  if (leaving.length) push(s, { t: 'leave', card: card.id, owner: card.id, changes: leaving, restoring: true });
+  s.tasks.push(...card.stopped.splice(0));
+}
+
+// ─── Running ────────────────────────────────────────────────────────
+
+function say(s: BattleState, line: string) {
+  s.log.push(line);
+}
+
+const PLACE_WORDS: Record<Zone, string> = {
+  hand: 'hand', territory: 'territory', battle: 'battle', deck: 'deck', reserve: 'Reserve',
+  discard: 'the discard pile', bondage: 'the Land of Bondage', redeemed: 'the Land of Redemption',
+};
+
+function describeMove(s: BattleState, id: number): string {
+  const c = s.cards[id];
+  return `${c.name} goes back to ${PLACE_WORDS[c.zone]}.`;
+}
+
+function ask(s: BattleState, player: Player, kind: Decision['kind'], prompt: string, options: Move[]) {
+  s.decision = { player, kind, prompt, options };
+}
+
+const move = (label: string, cards: number[], ...then: Task[]): Move => ({ label, cards, then });
+
+function advance(s: BattleState) {
+  while (!s.decision && s.phase !== 'done') {
+    const task = s.tasks.pop();
+    if (task) run(s, task);
+    else {
+      discardUnusable(s);
+      nextStep(s);
+    }
+  }
+}
+
+/** An Enhancement stays in battle only while a character there could use it. */
+function discardUnusable(s: BattleState) {
+  for (const c of s.cards) {
+    if (c.zone !== 'battle' || defOf(c).kind !== 'enhancement' || c.equippedTo !== undefined) continue;
+    if (canUse(s, c.side, c)) continue;
+    moveCard(s, c.id, { zone: 'discard', side: c.owner });
+    say(s, `${c.name} is discarded: no character in battle can use it.`);
+  }
+}
+
+function nextStep(s: BattleState) {
+  if (s.phase === 'attack') {
+    const heroes = s.cards.filter((c) => c.owner === 0 && defOf(c).kind === 'hero' && (c.zone === 'hand' || c.zone === 'territory'));
+    if (heroes.length === 0) throw new Error('The attacker has no Hero to attack with');
+    s.phase = 'block';
+    s.dominantOffers = [0, 1];
+    return ask(s, 0, 'attack', 'Attack with a Hero.', heroes.map((h) =>
+      move(`Attack with ${h.name} from ${h.zone}`, [h.id], { t: 'enter', card: h.id, side: 0 }, { t: 'loneAttack' })));
+  }
+  const offered = s.dominantOffers.shift();
+  if (offered !== undefined) return offerDominant(s, offered);
+
+  const attackers = charactersOf(s, 0);
+  const defenders = charactersOf(s, 1);
+  if (s.phase === 'block') {
+    if (attackers.length === 0) {
+      s.phase = 'ending';
+      return;
+    }
+    if (defenders.length) {
+      s.phase = 'fight';
+      return;
+    }
+    const blockers = s.cards.filter((c) => c.owner === 1 && defOf(c).kind === 'evilCharacter' && !c.entered && (c.zone === 'hand' || c.zone === 'territory'));
+    return ask(s, 1, 'block', 'Block with an Evil Character.', [
+      ...blockers.map((b) => move(`Block with ${b.name} from ${b.zone}`, [b.id], { t: 'enter', card: b.id, side: 1 })),
+      move('Do not block', [], { t: 'noBlock' }),
+    ]);
+  }
+  if (s.phase === 'fight' && attackers.length && defenders.length) {
+    const { player, losing } = initiative(s);
+    const plays = handOf(s, player).filter((c) => canUse(s, player, c));
+    return ask(s, player, 'initiative', losing ? 'You are losing: play an Enhancement or let the battle end.' : 'You have initiative: play an Enhancement or pass.', [
+      ...plays.map((c) => move(`Play ${c.name}`, [c.id], { t: 'playEnhancement', card: c.id })),
+      move('Pass', [], { t: 'pass' }),
+    ]);
+  }
+  if (s.phase === 'fight') {
+    // One side is empty. Only a Dominant can carry the battle on; both were just offered one.
+    s.phase = 'ending';
+  }
+  if (attackers.length && defenders.length && s.passes === 0) {
+    s.phase = 'fight';
+    return;
+  }
+  resolve(s);
+}
+
+function offerDominant(s: BattleState, player: Player) {
+  const plays = handOf(s, player).filter((c) => {
+    if (defOf(c).kind !== 'dominant') return false;
+    const first = abilityOf(defOf(c).text)!.effects!;
+    if (first.some((e) => e.do === 'rescue')) return s.cards.some((l) => l.zone === 'bondage' && l.owner !== player);
+    if (alignOf(c) === 'good') return player === 0 && charactersOf(s, 0).some((h) => defOf(h).oldTestament);
+    return player === 1;
+  });
+  if (plays.length === 0) return;
+  ask(s, player, 'dominant', 'You may play a Dominant.', [
+    ...plays.map((c) => move(`Play ${c.name}`, [c.id], { t: 'playDominant', card: c.id })),
+    move('No Dominant now', [], { t: 'noDominant' }),
+  ]);
+}
+
+function run(s: BattleState, task: Task) {
+  switch (task.t) {
+    case 'log': return say(s, task.line);
+    case 'noDominant': return;
+    case 'noBlock':
+      say(s, 'The defender does not block.');
+      s.phase = 'ending';
+      s.dominantOffers = [0, 1];
+      return;
+    case 'pass': {
+      const { player, losing } = initiative(s);
+      say(s, `${who(player)} ${losing ? 'plays nothing' : 'passes'}.`);
+      s.passes++;
+      // Three passes in a row end a stalemate or mutual destruction.
+      if (losing || s.passes === 3) {
+        s.phase = 'ending';
+        s.dominantOffers = [0, 1];
+      } else {
+        s.lastPlay = player;
+      }
+      return;
+    }
+    case 'enter': {
+      const c = s.cards[task.card];
+      say(s, `${who(task.side)} ${task.side === 0 ? 'attacks' : 'blocks'} with ${c.name} from ${c.zone}.`);
+      played(s, task.side);
+      putInBattle(s, task.card, task.side);
+      return activateGroup(s, [task.card]);
+    }
+    case 'loneAttack': return loneAttack(s);
+    case 'playEnhancement': {
+      const c = s.cards[task.card];
+      say(s, `${who(c.owner)} plays ${c.name}.`);
+      played(s, c.owner);
+      c.equippedTo = undefined;
+      moveCard(s, c.id, { zone: 'battle', side: c.owner });
+      return push(s, { t: 'effects', card: c.id, effects: effectsFor(c, task.target), target: task.target });
+    }
+    case 'playDominant': {
+      const c = s.cards[task.card];
+      say(s, `${who(c.owner)} plays ${c.name}.`);
+      s.passes = 0;
+      // Whoever played a Dominant is first in line for the next one.
+      s.dominantOffers = [c.owner, other(c.owner)];
+      moveCard(s, c.id, { zone: 'discard', side: c.owner });
+      return push(s, { t: 'effects', card: c.id, effects: abilityOf(defOf(c).text)!.effects! });
+    }
+    case 'activate':
+      s.group = task.group ?? 0;
+      return activate(s, s.cards[task.card]);
+    case 'effects': return runEffects(s, task);
+    case 'negate': {
+      const source = s.cards[task.card];
+      if (task.discard) push(s, { t: 'remove', card: source.id, targets: [task.target], to: 'discard' });
+      return negate(s, source, s.cards[task.target]);
+    }
+    case 'remove': return remove(s, task);
+    case 'leave': return leave(s, task);
+    case 'move': {
+      const source = s.cards[task.card];
+      moveFor(s, source, task.target, task.to);
+      if (task.to.zone === 'redeemed' && source.owner === 0) s.rescuedByCard = true;
+      if (task.to.zone === 'bondage') push(s, { t: 'activate', card: task.target });
+      return;
+    }
+    case 'bandPick': return bandPick(s, task);
+    case 'bandIn': {
+      const source = s.cards[task.card];
+      say(s, `${source.name} brings in ${task.picked.map((id) => s.cards[id].name).join(', ')}.`);
+      for (const id of task.picked) {
+        moveFor(s, source, id, { zone: 'battle', side: source.side }, true);
+        s.cards[id].entered = true;
+      }
+      // A Dominant that puts characters in battle counts as the last card played there.
+      if (defOf(source).kind === 'dominant') s.lastPlay = source.side;
+      return activateGroup(s, task.picked);
+    }
+    case 'exchange': {
+      if (waitForGroup(s, task)) return;
+      const [source, out, into] = [s.cards[task.card], s.cards[task.out], s.cards[task.in]];
+      say(s, `${out.name} is exchanged with ${into.name}.`);
+      const [there, here]: [Place, Place] = [{ zone: into.zone, side: into.side }, { zone: out.zone, side: out.side }];
+      source.changes.push(moveCard(s, out.id, there), moveCard(s, into.id, { ...here, searched: true }));
+      if (here.zone !== 'battle') return;
+      into.entered = true;
+      return activateGroup(s, [into.id]);
+    }
+    case 'top': return takeTop(s, task);
+    case 'archerAnswer': return archerAnswer(s, task);
+    case 'draw': return draw(s, s.cards[task.card], task.count);
+    case 'surrender': {
+      const soul = s.cards[task.card];
+      say(s, `${soul.name} is rescued.`);
+      // "You" is the player who lost the soul, so the draw comes before it changes hands.
+      if (abilityOf(defOf(soul).text)?.drawIfRescued && !isNegated(s, soul.id)) draw(s, soul, 1);
+      moveCard(s, soul.id, { zone: 'redeemed', side: 0 });
+      s.phase = 'done';
+      return;
+    }
+  }
+}
+
+const who = (p: Player) => (p === 0 ? 'The attacker' : 'The defender');
+
+function played(s: BattleState, player: Player) {
+  s.lastPlay = player;
+  s.passes = 0;
+  s.dominantOffers = [0, 1];
+}
+
+function putInBattle(s: BattleState, id: number, side: Player) {
+  moveCard(s, id, { zone: 'battle', side });
+  s.cards[id].entered = true;
+  const weapon = s.cards.find((w) => w.equippedTo === id && inPlay(w));
+  if (weapon) moveCard(s, weapon.id, { zone: 'battle', side });
+}
+
+/**
+ * Characters that enter together act together: first every ability that does not
+ * bring in a character, then every weapon, then the bands and exchanges.
+ */
+function activateGroup(s: BattleState, ids: number[]) {
+  const group = ++s.clock;
+  const weapons = s.cards.filter((w) => w.equippedTo !== undefined && ids.includes(w.equippedTo) && w.zone === 'battle');
+  push(s, ...[...ids, ...weapons.map((w) => w.id)].map((id): Task => ({ t: 'activate', card: id, group })));
+}
+
+/** Puts a character's band or exchange after the rest of its group. True if it has to wait. */
+function waitForGroup(s: BattleState, task: Extract<Task, { t: 'bandPick' | 'exchange' }>): boolean {
+  if (task.group !== undefined || !isCharacter(s.cards[task.card])) return false;
+  const same = (t: Task) => 'group' in t && t.group === s.group;
+  if (!s.tasks.some((t) => t.t === 'activate' && same(t))) return false;
+  s.tasks.splice(s.tasks.findIndex(same), 0, { ...task, group: s.group });
+  return true;
+}
+
+function activate(s: BattleState, c: Card) {
+  if ((isCharacter(c) || c.equippedTo !== undefined) && c.zone !== 'battle') return;
+  // Back after its band was negated: unless it is generic, it does not get a second use.
+  if (c.used && isCharacter(c) && !defOf(c).generic) return;
+  const ability = abilityOf(defOf(c).text);
+  if (!ability) return;
+  if (isNegated(s, c.id)) return say(s, `${c.name} is negated, so its ability does not happen.`);
+  c.used = true;
+  if (ability.effects) push(s, { t: 'effects', card: c.id, effects: ability.effects });
+}
+
+function loneAttack(s: BattleState) {
+  const heroes = charactersOf(s, 0);
+  if (heroes.length !== 1) return;
+  const fort = s.cards.find((c) => c.owner === 0 && c.zone === 'territory' && abilityOf(defOf(c).text)?.loneAttackDraw === defOf(heroes[0]).book);
+  if (fort && !isNegated(s, fort.id)) push(s, { t: 'effects', card: fort.id, effects: [{ do: 'choose', may: true, options: [{ do: 'draw', count: 1 }] }] });
+}
+
+// ─── Effects ────────────────────────────────────────────────────────
+
+/** Played in special initiative, "negate X or bounce Y" can only be the negate. */
+function effectsFor(c: Card, target?: number): Effect[] {
+  const effects = abilityOf(defOf(c).text)?.effects ?? [];
+  const [first, ...rest] = effects;
+  if (target === undefined || first?.do !== 'choose') return effects;
+  return [first.options.find((e) => e.do === 'negate')!, ...rest];
+}
+
+function negateTargets(s: BattleState, source: Card, what: Filter): Card[] {
+  // Dominants cannot be negated, and a negate cannot negate itself.
+  return s.cards.filter((c) => c.id !== source.id && inPlay(c) && defOf(c).kind !== 'dominant' && matches(c, what));
+}
+
+function removeTargets(s: BattleState, source: Card, what: Filter, where: 'play' | 'territory'): Card[] {
+  return s.cards.filter((c) => (where === 'play' ? inPlay(c) : c.zone === 'territory') && c.id !== source.id && matches(c, what) && canTouch(s, source, c));
+}
+
+function runEffects(s: BattleState, task: Extract<Task, { t: 'effects' }>) {
+  const [effect, ...rest] = task.effects;
+  if (!effect) return;
+  const source = s.cards[task.card];
+  if (rest.length) push(s, { t: 'effects', card: source.id, effects: rest });
+  if (task.target !== undefined && effect.do === 'negate') {
+    return push(s, { t: 'negate', card: source.id, target: task.target, discard: effect.discard });
+  }
+  if (effect.do === 'choose') {
+    const options = effect.options.flatMap((e) => choices(s, source, e));
+    if (options.length === 0) return;
+    if (effect.may) options.push(move('Do nothing', []));
+    else if (options.length === 1) return push(s, ...options[0].then);
+    return ask(s, source.side, 'choice', `${source.name}: ${defOf(source).text}`, options);
+  }
+  const options = choices(s, source, effect);
+  if (options.length === 0) return;
+  if (options.length === 1) return push(s, ...options[0].then);
+  const chooser = effect.do === 'opponentHand' ? other(source.side) : source.side;
+  ask(s, chooser, 'choice', `${source.name}: ${defOf(source).text}`, options);
+}
+
+/** Every way to carry out one effect. Empty when it cannot be done. */
+function choices(s: BattleState, source: Card, e: Effect): Move[] {
+  const me = source.side;
+  const id = source.id;
+  const mine = (c: Card) => c.owner === me;
+  const inPile = (from: Pile[], what: Filter) => s.cards.filter((c) => mine(c) && (from as string[]).includes(c.zone) && defOf(c).kind !== 'lostSoul' && matches(c, what));
+  const deckEnd = (to: 'topdeck' | 'underdeck', owner: Player): Place => ({ zone: 'deck', side: owner, index: to === 'topdeck' ? 0 : BOTTOM });
+
+  switch (e.do) {
+    case 'choose':
+      return e.options.flatMap((o) => choices(s, source, o));
+    case 'negate':
+      return negateTargets(s, source, e.what).map((c) =>
+        move(`Negate ${e.discard ? 'and discard ' : ''}${c.name}${whereNote(c)}`, [c.id], { t: 'negate', card: id, target: c.id, discard: e.discard }));
+    case 'remove':
+      return removeTargets(s, source, e.what, e.where).map((c) =>
+        move(`${REMOVE_WORDS[e.to]} ${c.name}${whereNote(c)}`, [c.id], { t: 'remove', card: id, targets: [c.id], to: e.to }));
+    case 'removeAll':
+      return [move('All', [], { t: 'remove', card: id, targets: e.what, to: e.to })];
+    case 'discardSelfToDiscard':
+      return removeTargets(s, source, e.what, 'play').map((c) =>
+        move(`Discard ${source.name} to discard ${c.name}${whereNote(c)}`, [c.id], { t: 'remove', card: id, targets: [c.id, id], to: 'discard' }));
+    case 'withdrawSelf':
+      return source.zone === 'battle' ? [move(`Withdraw ${source.name}`, [id], { t: 'remove', card: id, targets: [id], to: 'territory' })] : [];
+    case 'draw':
+      return [move(`Draw ${e.count}`, [], { t: 'draw', card: id, count: e.count })];
+    case 'fetch':
+      return inPile(e.from, e.what).map((c) => {
+        const searched = c.zone === 'deck';
+        const to: Place = e.to === 'hand' ? { zone: 'hand', side: me, searched } : deckEnd(e.to, me);
+        const verb = e.to === 'hand' ? 'Take' : e.to === 'topdeck' ? 'Topdeck' : 'Underdeck';
+        return move(`${verb} ${c.name} from ${PLACE_WORDS[c.zone]}`, [c.id], { t: 'log', line: `${source.name}: ${verb.toLowerCase()}s ${c.name} from ${PLACE_WORDS[c.zone]}.` }, { t: 'move', card: id, target: c.id, to });
+      });
+    case 'takeFromTop': {
+      const top = s.decks[me].slice(0, e.look).map((c) => s.cards[c]);
+      if (top.length === 0) return [];
+      return [
+        ...top.filter((c) => defOf(c).kind !== 'lostSoul' && matches(c, e.what)).map((c) => move(`Take ${c.name}`, [c.id], { t: 'top', card: id, look: e.look, take: c.id })),
+        move('Look, and take nothing', [], { t: 'top', card: id, look: e.look }),
+      ];
+    }
+    case 'opponentHand':
+      return handOf(s, other(me)).filter((c) => matches(c, e.what)).map((c) =>
+        move(`${e.to === 'topdeck' ? 'Topdeck' : 'Underdeck'} ${c.name} from hand`, [c.id], { t: 'log', line: `${who(c.owner)} ${e.to}s ${c.name} from hand.` }, { t: 'move', card: id, target: c.id, to: deckEnd(e.to, c.owner) }));
+    case 'band':
+      return bandTargets(s, source, e.what).map((c) =>
+        move(`Band to ${c.name} from ${c.zone}`, [c.id], { t: 'bandPick', card: id, what: e.what, left: e.upTo - 1, picked: [c.id] }));
+    case 'exchangeSelf':
+      return source.zone !== 'battle' ? [] : inPile(e.from, e.what).map((c) =>
+        move(`Exchange with ${c.name} from ${PLACE_WORDS[c.zone]}`, [c.id], { t: 'exchange', card: id, out: id, in: c.id }));
+    case 'exchangeFromHand': {
+      const found = inPile(['deck'], e.what);
+      return handOf(s, me).flatMap((h) => found.map((c) =>
+        move(`Exchange ${h.name} from hand with ${c.name} from deck`, [h.id, c.id], { t: 'exchange', card: id, out: h.id, in: c.id })));
+    }
+    case 'underdeckHandToDraw':
+      return handOf(s, me).map((h) =>
+        move(`Underdeck ${h.name} to draw 1`, [h.id], { t: 'move', card: id, target: h.id, to: deckEnd('underdeck', me) }, { t: 'draw', card: id, count: 1 }));
+    case 'archer':
+      return removeTargets(s, source, { kind: 'hero' }, 'territory').map((c) =>
+        move(`Underdeck ${c.name} in a territory`, [c.id], { t: 'archerAnswer', card: id, target: c.id }));
+    case 'playSoul': {
+      const from: Player[] = e.from === 'opponentDeck' ? [other(me)] : [other(me), me];
+      return from.flatMap((p) => s.decks[p].map((c) => s.cards[c]).filter((c) => defOf(c).kind === 'lostSoul').map((c) =>
+        move(`Play ${c.name} from ${p === me ? 'your' : 'the opponent’s'} deck`, [c.id], { t: 'log', line: `${source.name} puts ${c.name} in play from ${p === 0 ? 'the attacker’s' : 'the defender’s'} deck.` }, { t: 'move', card: id, target: c.id, to: { zone: 'bondage', side: p, searched: true } })));
+    }
+    case 'playEvilCharacter':
+      return s.decks[other(me)].map((c) => s.cards[c]).filter((c) => defOf(c).kind === 'evilCharacter').map((c) =>
+        move(`Play ${c.name} from the opponent’s deck`, [c.id], { t: 'move', card: id, target: c.id, to: { zone: 'territory', side: c.owner, searched: true } }));
+    case 'discardToAdd': {
+      // The cost can be paid even if there is nothing to add. Heroes in battle are not in a territory.
+      return removeTargets(s, source, { kind: 'hero' }, 'territory').flatMap((h) => {
+        const adds = s.cards.filter((c) => matches(c, e.what) && !c.entered && (c.zone === 'territory' || (c.zone === 'hand' && c.owner === me)));
+        const cost: Task[] = [{ t: 'log', line: `${source.name} discards ${h.name} from territory.` }, { t: 'remove', card: id, targets: [h.id], to: 'discard' }];
+        if (adds.length === 0) return [move(`Discard ${h.name} from territory`, [h.id], ...cost)];
+        return adds.map((c) => move(`Discard ${h.name} from territory to add ${c.name} from ${c.zone} to battle`, [h.id, c.id], ...cost, { t: 'enter', card: c.id, side: me }));
+      });
+    }
+    case 'rescue':
+      return s.cards.filter((c) => c.zone === 'bondage' && c.owner !== me).map((c) =>
+        move(`Rescue ${c.name}`, [c.id], { t: 'negate', card: id, target: c.id }, { t: 'log', line: `${c.name} is rescued.` }, { t: 'move', card: id, target: c.id, to: { zone: 'redeemed', side: me } }));
+    case 'look':
+      return [move(`Look at ${e.at}`, [], { t: 'log', line: `${source.name} lets ${me === 0 ? 'the attacker' : 'the defender'} look at ${e.at}.` })];
+  }
+}
+
+const REMOVE_WORDS: Record<RemoveTo, string> = {
+  discard: 'Discard', underdeck: 'Underdeck', hand: 'Bounce', shuffle: 'Shuffle', territory: 'Withdraw',
+};
+const whereNote = (c: Card) => (c.zone === 'territory' ? ' in territory' : '');
+
+// ─── Banding ────────────────────────────────────────────────────────
+
+function bandTargets(s: BattleState, source: Card, what: Filter, picked: number[] = []): Card[] {
+  // A band helps a character already in battle, so there has to be one.
+  if (charactersOf(s, source.side).length === 0) return [];
+  if (isCharacter(source) && source.zone !== 'battle') return [];
+  return s.cards.filter((c) =>
+    matches(c, what) && !picked.includes(c.id) && (!c.entered || defOf(c).generic) &&
+    (c.zone === 'territory' || (c.zone === 'hand' && c.owner === source.side)));
+}
+
+function bandPick(s: BattleState, task: Extract<Task, { t: 'bandPick' }>) {
+  const source = s.cards[task.card];
+  if (waitForGroup(s, task)) return;
+  const more = task.left > 0 ? bandTargets(s, source, task.what, task.picked) : [];
+  const done: Task = { t: 'bandIn', card: source.id, picked: task.picked };
+  if (more.length === 0) return push(s, done);
+  ask(s, source.side, 'choice', `${source.name}: band to another? They act in the order you pick them.`, [
+    ...more.map((c) => move(`Band to ${c.name} from ${c.zone}`, [c.id], { ...task, left: task.left - 1, picked: [...task.picked, c.id] })),
+    move('That is all', [], done),
+  ]);
+}
+
+// ─── Drawing and looking ────────────────────────────────────────────
+
+function draw(s: BattleState, source: Card, count: number) {
+  const me = source.side;
+  const souls: Task[] = [];
+  let drawn = 0;
+  while (drawn < count && s.decks[me].length) {
+    const c = s.cards[s.decks[me][0]];
+    if (defOf(c).kind === 'lostSoul') {
+      // Put in play and replaced by game rule, so negating the draw does not take it back.
+      moveCard(s, c.id, { zone: 'bondage', side: me });
+      say(s, `${who(me)} draws ${c.name}, puts it in play and draws again.`);
+      souls.push({ t: 'activate', card: c.id });
+    } else {
+      source.changes.push(moveCard(s, c.id, { zone: 'hand', side: me }));
+      drawn++;
+    }
+  }
+  say(s, `${who(me)} draws ${drawn} with ${source.name}.`);
+  push(s, ...souls);
+  if (alignOf(source) === 'neutral') return;
+  const watcher = s.cards.find((c) => c.owner !== me && c.zone === 'territory' && abilityOf(defOf(c).text)?.drawsOffOpponentDraw);
+  if (watcher && !isNegated(s, watcher.id)) {
+    push(s, { t: 'effects', card: watcher.id, effects: [{ do: 'choose', may: true, options: [{ do: 'draw', count: 1 }] }] });
+  }
+}
+
+function takeTop(s: BattleState, task: Extract<Task, { t: 'top' }>) {
+  const source = s.cards[task.card];
+  const top = s.decks[source.side].slice(0, task.look);
+  for (const id of top) {
+    const to: Place = id === task.take ? { zone: 'hand', side: source.side } : { zone: 'deck', side: source.side, index: BOTTOM };
+    source.changes.push(moveCard(s, id, to));
+  }
+  say(s, `${source.name}: ${task.take === undefined ? 'takes nothing' : `takes ${s.cards[task.take].name}`} and underdecks the rest.`);
+}
+
+function archerAnswer(s: BattleState, task: Extract<Task, { t: 'archerAnswer' }>) {
+  const [source, hero] = [s.cards[task.card], s.cards[task.target]];
+  const accept: Task = { t: 'remove', card: source.id, targets: [hero.id], to: 'underdeck' };
+  const instead = handOf(s, hero.owner).filter((c) => matches(c, { align: 'good' }));
+  if (instead.length === 0) return push(s, accept);
+  ask(s, hero.owner, 'choice', `${source.name}: underdeck ${hero.name}, or a good card from hand instead.`, [
+    move(`Underdeck ${hero.name}`, [hero.id], accept),
+    ...instead.map((c) => move(`Underdeck ${c.name} from hand instead`, [c.id], { t: 'log', line: `${who(hero.owner)} underdecks ${c.name} from hand instead.` }, { t: 'move', card: source.id, target: c.id, to: { zone: 'deck', side: c.owner, index: BOTTOM } })),
+  ]);
+}
+
+// ─── Taking cards out of battle, and special initiative ─────────────
+
+/** The player who would be left with no character, if that is not whoever is doing it. */
+function emptied(s: BattleState, source: Card, leaving: number[]): Player | undefined {
+  const side = other(source.side);
+  const there = charactersOf(s, side);
+  return there.length > 0 && there.every((c) => leaving.includes(c.id)) ? side : undefined;
+}
+
+/** Offers special initiative if it applies. True when the removal has to wait for the answer. */
+function specialInitiative(s: BattleState, source: Card, leaving: number[], again: Task): boolean {
+  const player = emptied(s, source, leaving);
+  if (player === undefined || defOf(source).kind === 'dominant') return false;
+  const names = leaving.filter((id) => isCharacter(s.cards[id])).map((id) => s.cards[id].name).join(' and ');
+  const answers = handOf(s, player).filter((c) => {
+    if (!canUse(s, player, c)) return false;
+    const [first] = effectsFor(c, source.id);
+    // It has to negate the very card that is doing the removing.
+    return first?.do === 'negate' && matches(source, first.what);
+  });
+  say(s, `${source.name} would leave ${player === 0 ? 'the attacker' : 'the defender'} with no character in battle (${names}).`);
+  if (answers.length === 0) {
+    say(s, `${who(player)} has nothing that can negate it.`);
+    return false;
+  }
+  push(s, again);
+  ask(s, player, 'specialInitiative', `${source.name} is about to remove ${names}. You may negate it.`, [
+    ...answers.map((c) => move(`Play ${c.name} to negate ${source.name}`, [c.id], { t: 'playEnhancement', card: c.id, target: source.id })),
+    move('Do not negate it', []),
+  ]);
+  return true;
+}
+
+function remove(s: BattleState, task: Extract<Task, { t: 'remove' }>) {
+  const source = s.cards[task.card];
+  const targets = (Array.isArray(task.targets)
+    ? task.targets.map((id) => s.cards[id]).filter(inPlay)
+    : s.cards.filter((c) => c.zone === 'battle' && matches(c, task.targets as Filter))
+  ).filter((c) => c.id === source.id || canTouch(s, source, c));
+  const ids = targets.map((c) => c.id);
+  if (!Array.isArray(task.targets) && !task.asked) {
+    for (const c of s.cards) {
+      if (c.zone === 'battle' && matches(c, task.targets) && !canTouch(s, source, c)) say(s, `${c.name} is protected from ${source.name}.`);
+    }
+  }
+  if (!task.asked && specialInitiative(s, source, ids, { ...task, asked: true })) return;
+  for (const c of targets) {
+    // A weapon may already have gone with the character carrying it.
+    if (!inPlay(c)) continue;
+    const to: Place =
+      task.to === 'underdeck' ? { zone: 'deck', side: c.owner, index: BOTTOM }
+        : task.to === 'shuffle' ? { zone: 'deck', side: c.owner, searched: true }
+          : { zone: task.to, side: c.owner };
+    say(s, `${c.name} ${REMOVED_WORDS[task.to]}.`);
+    moveFor(s, source, c.id, to);
+  }
+}
+
+const REMOVED_WORDS: Record<RemoveTo, string> = {
+  discard: 'is discarded', underdeck: 'is underdecked', hand: 'is bounced to hand',
+  shuffle: 'is shuffled into deck', territory: 'is withdrawn to territory',
+};
+
+function leave(s: BattleState, task: Extract<Task, { t: 'leave' }>) {
+  const changes = task.changes.filter((ch): ch is MoveChange => ch.kind === 'move' && stillThere(s, ch));
+  if (!task.asked && specialInitiative(s, s.cards[task.card], changes.map((ch) => ch.card), { ...task, asked: true })) return;
+  const owner = s.cards[task.owner];
+  for (const ch of changes) {
+    (task.restoring ? owner.changes : owner.undone).push(reverse(s, ch));
+    say(s, `  ${describeMove(s, ch.card)}`);
+    const weapon = s.cards.find((w) => w.equippedTo === ch.card && w.zone === 'battle');
+    if (weapon) moveCard(s, weapon.id, { zone: s.cards[ch.card].zone, side: weapon.owner, index: BOTTOM });
+  }
+}
+
+// ─── The end of the battle ──────────────────────────────────────────
+
+function resolve(s: BattleState) {
+  const attackers = charactersOf(s, 0);
+  const defenders = charactersOf(s, 1);
+  let result: Outcome['winner'];
+  let beaten: Card[] = [];
+  if (attackers.length === 0) result = 'defender';
+  else if (defenders.length === 0) result = 'attacker';
+  else {
+    const { attackerBeaten, defenderBeaten, protectedOnly } = standing(s);
+    result = attackerBeaten && defenderBeaten ? 'mutual destruction' : attackerBeaten ? 'defender' : defenderBeaten ? 'attacker' : 'stalemate';
+    if (attackerBeaten) beaten = [...attackers];
+    if (defenderBeaten) beaten = [...beaten, ...defenders];
+    if (protectedOnly) beaten = [...beaten, ...defenders.filter((c) => !isProtectedFromHeroes(s, c))];
+  }
+  const souls = s.cards.filter((c) => c.zone === 'bondage' && c.owner === 1);
+  const rescued = (result === 'attacker' || result === 'mutual destruction') && souls.length > 0 && !s.rescuedByCard;
+  s.outcome = { winner: result, rescued };
+
+  for (const c of beaten) {
+    say(s, `${c.name} is defeated and discarded.`);
+    moveFor(s, c, c.id, { zone: 'discard', side: c.owner });
+  }
+  const survivors = [...charactersOf(s, 0), ...charactersOf(s, 1)];
+  // A warrior without a weapon may keep one that was played.
+  for (const w of s.cards.filter((c) => c.zone === 'battle' && defOf(c).weapon && c.equippedTo === undefined)) {
+    const holder = survivors.find((c) => c.side === w.side && defOf(c).warrior && !s.cards.some((x) => x.equippedTo === c.id && inPlay(x)));
+    if (holder) w.equippedTo = holder.id;
+  }
+  for (const c of s.cards.filter((x) => x.zone === 'battle')) {
+    const home = isCharacter(c) || c.equippedTo !== undefined;
+    moveCard(s, c.id, { zone: home ? 'territory' : 'discard', side: c.owner });
+  }
+  if (!rescued) {
+    s.phase = 'done';
+    return;
+  }
+  if (souls.length === 1) return push(s, { t: 'surrender', card: souls[0].id });
+  ask(s, 1, 'surrender', 'Choose the Lost Soul to give up.', souls.map((c) => move(`Give up ${c.name}`, [c.id], { t: 'surrender', card: c.id })));
+}
