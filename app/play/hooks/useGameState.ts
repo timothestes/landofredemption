@@ -153,6 +153,8 @@ export interface GameState {
   undoKeepOneShuffleDraw: () => void;
   /** Take back my last action this turn. The server keeps the history. */
   undoLastAction: () => void;
+  /** Stamp a card "Negated" and put back what it did: ids of log entries. */
+  negateCard: (cardInstanceId: bigint, actionIds: string[]) => void;
   /** How many steps I can take back, and how the last Undo went. Null until
    *  I have done something. */
   undoStatus: UndoStatusRow | null;
@@ -736,6 +738,10 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     conn?.reducers.undoLastAction({ gameId }).catch(toastReducerError);
   }, [conn, gameId]);
 
+  const negateCard = useCallback((cardInstanceId: bigint, actionIds: string[]) => {
+    conn?.reducers.negateCard({ gameId, cardInstanceId, actionIdsJson: JSON.stringify(actionIds) }).catch(toastReducerError);
+  }, [conn, gameId]);
+
   const threeNailsResetExecute = useCallback(
     (requestId: bigint) => {
       conn?.reducers.threeNailsResetExecute({ gameId, requestId });
@@ -1301,6 +1307,7 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     opponentKeepOneShuffleDraw,
     undoKeepOneShuffleDraw,
     undoLastAction,
+    negateCard,
     undoStatus,
     threeNailsResetExecute,
     discardReserveCharactersExecute,
@@ -1682,6 +1689,7 @@ export function useSpectatorGameState(gameId: bigint | null, forgeResolver?: For
     opponentKeepOneShuffleDraw: useCallback((_requestId: bigint, _keepInstanceId: bigint, _draw: boolean) => {}, []),
     undoKeepOneShuffleDraw: noop,
     undoLastAction: noop,
+    negateCard: noop,
     undoStatus: null,
     threeNailsResetExecute: noopBigint,
     discardReserveCharactersExecute: noopBigint,

@@ -9,6 +9,9 @@
 //
 // A new reducer needs no undo code of its own: wrap it in `undoable` (index.ts).
 
+import { isCharacterCard } from './cardAbilities';
+import { makeFreeSpotAllocator } from './battlePlacement';
+
 type Row = Record<string, any>;
 
 /** One row's change. `b`/`a` hold only the columns that differ; a full row
@@ -215,6 +218,16 @@ export interface UndoStep {
   /** Something random (a shuffle, above all) has happened since just before
    *  this action, so the old deck order must not come back. */
   shuffledSince: boolean;
+  /** UndoEntry.groupId: steps of one click share it. A negate tells an exchange from a band by it. */
+  groupId?: bigint;
+}
+
+/** Undo for a negated card. A card that has moved since stays where it is and
+ *  the rest go back; Undo proper refuses the step instead. */
+export interface NegateUndo {
+  /** The negated card: it stays in play, but comes back if its own ability
+   *  took it out of play. */
+  cardId: string;
 }
 
 export interface DeckRef {
@@ -232,6 +245,8 @@ export type UndoPlan =
       /** Decks a card went back into after a shuffle: shuffle them again, or
        *  the player would know where that card is. */
       reshuffle: DeckRef[];
+      /** Cards a negate left alone because they had moved since. */
+      stayed: number;
     }
   | { ok: false; reason: string };
 
@@ -239,7 +254,7 @@ const refuse = (reason: string): UndoPlan => ({ ok: false, reason });
 const MOVED_ON = 'the cards have moved since';
 
 /** Work out the writes that take `steps` back, newest first. All or nothing. */
-export function planUndo(board: Board, steps: UndoStep[]): UndoPlan {
+export function planUndo(board: Board, steps: UndoStep[], negate?: NegateUndo): UndoPlan {
   const byId = (rows: Row[]) => new Map<string, Row>(rows.map((r) => [r.id.toString(), r]));
   const oldCards = byId(board.cards);
   const oldCounters = byId(board.counters);
@@ -254,13 +269,55 @@ export function planUndo(board: Board, steps: UndoStep[]): UndoPlan {
   const placed = new Set<string>();
   const decks = new Map<string, DeckRef>();
   const pile = (c: Row) => `${c.ownerId}|${c.zone}`;
+  const stayed = new Set<string>();
   const dropCounters = (cardId: bigint) => {
     for (const [k, c] of counters) if (c.cardInstanceId === cardId) counters.delete(k);
   };
 
-  for (const { change, shuffledSince } of steps) {
+  /** A character a negated band brought in leaves for its Territory, with what is on it. */
+  const sendHome = (c: Row, ownerId: bigint) => {
+    const there = [...cards.values()].filter((o) => o.zone === 'territory' && o.ownerId === ownerId);
+    const spot = makeFreeSpotAllocator(there.map((o) => ({ x: parseFloat(o.posX), y: parseFloat(o.posY) }))
+      .filter((o) => !Number.isNaN(o.x) && !Number.isNaN(o.y)))();
+    let zoneIndex = there.reduce((m, o) => (o.zoneIndex > m ? o.zoneIndex : m), -1n);
+    const on = [...cards.values()].filter((o) => o.equippedToInstanceId === c.id && o.zone === 'battle');
+    for (const o of [c, ...on]) {
+      zoneIndex += 1n;
+      placed.add(o.id.toString());
+      cards.set(o.id.toString(), {
+        ...o, ownerId: o === c ? ownerId : o.ownerId, zone: 'territory', zoneIndex,
+        posX: String(spot.x), posY: String(spot.y), originZone: '', originPosX: '', originPosY: '',
+      });
+    }
+  };
+
+  const tookOutOfBattle = (change: UndoChange) => change.cards.some((ch) => ch.b && ch.a && ch.b.zone === 'battle');
+
+  for (const { change, shuffledSince, groupId } of steps) {
+    const drew = change.cards.some((ch) => ch.b && ch.a && DECKS.has(ch.b.zone) && ch.zone === 'hand');
+    const exchanged = steps.some((s) => (s.change === change || (groupId !== undefined && s.groupId === groupId)) && tookOutOfBattle(s.change));
     for (const ch of change.cards) {
       const cur = cards.get(ch.id);
+
+      if (negate) {
+        // It stays in play whatever is put back, unless it left play itself.
+        if (ch.id === negate.cardId && !(ch.b && IN_PLAY.has(ch.b.zone) && !IN_PLAY.has(ch.zone ?? ''))) continue;
+        // A drawn Lost Soul is put in play and replaced by game rule, not by the draw.
+        if (drew && ch.b && ch.a && DECKS.has(ch.b.zone) && ch.zone === 'land-of-bondage') continue;
+        const goesToBattle = ch.b?.zone === 'battle';
+        const movedOn = ch.a
+          ? !!ch.b && (!cur || cur.zone !== ch.zone || cur.ownerId !== ch.ownerId)
+            && !Object.keys(ch.b).every((f) => f === 'zoneIndex')
+          : !!cur;
+        if (movedOn || (goesToBattle && game.battleState === '')) {
+          stayed.add(ch.id);
+          continue;
+        }
+        if (cur && ch.b && ch.a && cur.zone === 'battle' && 'zone' in ch.b && !exchanged && isCharacterCard({ cardType: cur.cardType })) {
+          sendHome(cur, ch.b.ownerId ?? cur.ownerId);
+          continue;
+        }
+      }
 
       if (!ch.b) {
         // The action made this card (a token).
@@ -322,6 +379,8 @@ export function planUndo(board: Board, steps: UndoStep[]): UndoPlan {
         if (!cur && cards.has(ch.b.cardInstanceId.toString())) counters.set(ch.id, ch.b);
       } else if (cur) counters.set(ch.id, { ...cur, ...unchangedSince(cur, ch) });
     }
+    // What a player has turned on, the phase and the battle are not the card's doing.
+    if (negate) continue;
     for (const ch of change.players) {
       const cur = players.get(ch.id);
       if (cur && ch.b) players.set(ch.id, { ...cur, ...unchangedSince(cur, ch) });
@@ -376,6 +435,7 @@ export function planUndo(board: Board, steps: UndoStep[]): UndoPlan {
     players: playerWrites,
     game: gameChanged ? game : null,
     reshuffle: [...decks.values()],
+    stayed: stayed.size,
   };
 }
 

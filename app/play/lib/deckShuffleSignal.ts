@@ -46,7 +46,8 @@ export function shuffledDecks(action: LoggedAction, seatIds: string[]): string[]
       if (received !== undefined || decks.size === 0) decks.add(actor);
       return [...decks];
     }
-    case 'UNDO': {
+    case 'UNDO':
+    case 'NEGATE': {
       // A card went back into a deck that had been shuffled since.
       const { reshuffled } = parsePayload(action.payload);
       return Array.isArray(reshuffled) ? reshuffled.map(String) : [];

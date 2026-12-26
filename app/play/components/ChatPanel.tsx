@@ -104,7 +104,7 @@ export function nodeToText(node: ReactNode): string {
       return props.cards
         .map((c) => (c && typeof c === 'object' && 'name' in c ? String((c as { name?: unknown }).name ?? '') : ''))
         .filter(Boolean)
-        .join(' ');
+        .join(', ');
     }
     // HoverableCard / similar pass the card name as a `name` prop, not children.
     if (typeof props.name === 'string' && !props.children) return props.name;
@@ -219,6 +219,7 @@ const ACTION_TYPE_LABELS: Record<string, string> = {
   SHUFFLE_OPPONENT_DECK: "shuffled their opponent's deck",
   SHUFFLE_SOUL_DECK: 'shuffled the soul deck',
   KEEP_ONE_SHUFFLE_DRAW: 'shuffled a card back and drew',
+  NEGATE: 'negated a card',
   UNDO_KEEP_ONE_SHUFFLE_DRAW: 'undid Philip’s Daughters',
   RANDOM_OPPONENT_HAND_TO_ZONE: "took a card at random from their opponent's hand",
   RANDOM_RESERVE_TO_ZONE: 'moved a card at random out of reserve',
@@ -350,7 +351,9 @@ function CardNameList({ cards }: { cards: { name: string; img: string }[] }) {
   );
 }
 
-function parseUndo(payload: string): { undone: { actionType: string; payload: string }[]; reshuffled: string[] } {
+interface UndoneAction { actionType: string; payload: string; playerId?: string }
+
+function parseUndo(payload: string): { undone: UndoneAction[]; reshuffled: string[] } {
   try {
     const data = JSON.parse(payload);
     return {
@@ -360,6 +363,29 @@ function parseUndo(payload: string): { undone: { actionType: string; payload: st
   } catch {
     return { undone: [], reshuffled: [] };
   }
+}
+
+/** The actions an Undo or a negate took back, each in the words of its own log
+ *  entry. A function, not a component: the log search reads it with nodeToText. */
+function undoneList(
+  undone: UndoneAction[],
+  reshuffled: string[],
+  playerNames?: Record<string, string>,
+  actorPlayerId?: string,
+  viewerPlayerId?: string,
+): ReactNode {
+  return (
+    <>
+      {undone.slice(0, 3).map((u, i) => (
+        <span key={i}>
+          {i > 0 && '; '}
+          {formatActionType(u.actionType, u.payload, playerNames, u.playerId ?? actorPlayerId, viewerPlayerId)}
+        </span>
+      ))}
+      {undone.length > 3 && ` and ${undone.length - 3} more`}
+      {reshuffled.length > 0 && ' (deck shuffled again)'}
+    </>
+  );
 }
 
 /** The toast after an Undo, from its log entry: what was taken back, first. */
@@ -684,16 +710,29 @@ export function formatActionType(actionType: string, payload?: string, playerNam
     return (
       <>
         took back:{' '}
-        {undone.slice(0, 3).map((u, i) => (
-          <span key={i}>
-            {i > 0 && '; '}
-            {formatActionType(u.actionType, u.payload, playerNames, actorPlayerId, viewerPlayerId)}
-          </span>
-        ))}
-        {undone.length > 3 && ` and ${undone.length - 3} more`}
-        {reshuffled.length > 0 && ' (deck shuffled again)'}
+        {undoneList(undone, reshuffled, playerNames, actorPlayerId, viewerPlayerId)}
       </>
     );
+  }
+  if (actionType === 'NEGATE' && payload) {
+    try {
+      const data = JSON.parse(payload);
+      const { undone, reshuffled } = parseUndo(payload);
+      const stayed = Number(data.stayed ?? 0);
+      return (
+        <>
+          negated {data.cardName ? <HoverableCard name={data.cardName} img={data.cardImgFile} /> : 'a card'}
+          {undone.length > 0 && (
+            <>
+              {' '}and took back:{' '}
+              {undoneList(undone, reshuffled, playerNames, actorPlayerId, viewerPlayerId)}
+            </>
+          )}
+          {stayed > 0 && ` — ${stayed} card${stayed === 1 ? ' had moved since and stays' : 's had moved since and stay'}`}
+          {data.nothingBack && ' — nothing went back, because the cards had moved since'}
+        </>
+      );
+    } catch { /* fall through */ }
   }
   if (actionType === 'DRAW_BOTTOM_OF_DECK' && payload) {
     try {

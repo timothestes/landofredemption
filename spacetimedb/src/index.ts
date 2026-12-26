@@ -38,7 +38,8 @@ import { pickSoloRow, type SeatHint } from './soloSeat';
 import { rematchRequestOutcome, pregameSinceMicros } from './rematchFlow';
 import { landsFaceDownInLesson, lessonInputError, lessonPriorityError, writtenOrderZoneIndices, seatInHandAfterFlip, ownsLessonGame, lessonGamesOwnedBy } from './lessonGame';
 import { deleteGameRows } from './gameRows';
-import { decodeChange, encodeChange, isDeckOrderOnly, isEmptyChange, planUndo, tookFromDeck, recordingDb, type LoggedAction, type UndoChange } from './undoJournal';
+import { decodeChange, encodeChange, isDeckOrderOnly, isEmptyChange, planUndo, tookFromDeck, recordingDb, type LoggedAction, type UndoChange, type UndoPlan } from './undoJournal';
+import { negatableActions } from './negate';
 
 // Auto-reveal duration for cards that land in a hand via a move whose log
 // payload reveals the card identity (cross-player moves, face-up moves, etc.).
@@ -268,6 +269,46 @@ function clearUndoHistory(ctx: any, gameId: bigint) {
   }
 }
 
+/** Carry out a plan from planUndo. Returns the Game row as it is after. */
+function applyUndoPlan(ctx: any, game: any, plan: Extract<UndoPlan, { ok: true }>): any {
+  for (const id of plan.counters.remove) ctx.db.CardCounter.id.delete(id);
+  for (const id of plan.cards.remove) ctx.db.CardInstance.id.delete(id);
+  // Rows keep the id they had: auto-increment only fills in a 0.
+  for (const row of plan.cards.insert) ctx.db.CardInstance.insert(row as any);
+  for (const row of plan.cards.update) ctx.db.CardInstance.id.update(row as any);
+  for (const row of plan.counters.insert) ctx.db.CardCounter.insert(row as any);
+  for (const row of plan.counters.update) ctx.db.CardCounter.id.update(row as any);
+  for (const row of plan.players) ctx.db.Player.id.update(row as any);
+
+  let rngCounter = game.rngCounter;
+  for (const deck of plan.reshuffle) {
+    rngCounter += 1n;
+    const deckCards = [...ctx.db.CardInstance.card_instance_game_id.filter(game.id)].filter(
+      (c: any) => c.ownerId === deck.ownerId && c.zone === deck.zone
+    );
+    const indices = deckCards.map((_: any, i: number) => i);
+    seededShuffle(indices, makeSeed(ctx.timestamp.microsSinceUnixEpoch, game.id, deck.ownerId, rngCounter));
+    deckCards.forEach((c: any, i: number) => ctx.db.CardInstance.id.update({ ...c, zoneIndex: BigInt(indices[i]) }));
+  }
+  const newGame: any = { ...game, ...(plan.game ?? {}), rngCounter };
+  if (plan.game || rngCounter !== game.rngCounter) ctx.db.Game.id.update(newGame);
+  return newGame;
+}
+
+/** What undo entries say about themselves in the log: the actions they were, by id and in words.
+ *  `playerId` is who did it, so the log can keep the names of cards they drew from the other player. */
+function undoneActions(ctx: any, entries: any[]): { actionIds: string[]; undone: { actionType: string; payload: string; playerId: string }[] } {
+  const logged = entries.map((e) => ctx.db.GameAction.id.find(e.actionId)).filter((a: any) => !!a);
+  return {
+    actionIds: logged.map((a: any) => a.id.toString()),
+    undone: logged.map((a: any) => ({ actionType: a.actionType, payload: a.payload, playerId: a.playerId.toString() })),
+  };
+}
+
+/** Which decks a plan shuffled again, as the log names them. */
+const reshuffledDecks = (plan: Extract<UndoPlan, { ok: true }>) =>
+  plan.reshuffle.map((d) => (d.zone === 'soul-deck' ? 'soul-deck' : d.ownerId.toString()));
+
 // ---------------------------------------------------------------------------
 // Reducer: undo_last_action
 // Takes back the sender's last action this turn, whole or not at all. When the
@@ -307,44 +348,20 @@ export const undo_last_action = spacetimedb.reducer(
       return;
     }
 
-    for (const id of plan.counters.remove) ctx.db.CardCounter.id.delete(id);
-    for (const id of plan.cards.remove) ctx.db.CardInstance.id.delete(id);
-    // Rows keep the id they had: auto-increment only fills in a 0.
-    for (const row of plan.cards.insert) ctx.db.CardInstance.insert(row as any);
-    for (const row of plan.cards.update) ctx.db.CardInstance.id.update(row as any);
-    for (const row of plan.counters.insert) ctx.db.CardCounter.insert(row as any);
-    for (const row of plan.counters.update) ctx.db.CardCounter.id.update(row as any);
-    for (const row of plan.players) ctx.db.Player.id.update(row as any);
-
-    let rngCounter = game.rngCounter;
-    for (const deck of plan.reshuffle) {
-      rngCounter += 1n;
-      const deckCards = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
-        (c: any) => c.ownerId === deck.ownerId && c.zone === deck.zone
-      );
-      const indices = deckCards.map((_: any, i: number) => i);
-      seededShuffle(indices, makeSeed(ctx.timestamp.microsSinceUnixEpoch, gameId, deck.ownerId, rngCounter));
-      deckCards.forEach((c: any, i: number) => ctx.db.CardInstance.id.update({ ...c, zoneIndex: BigInt(indices[i]) }));
-    }
-    const newGame: any = { ...game, ...(plan.game ?? {}), rngCounter };
-    if (plan.game || rngCounter !== game.rngCounter) ctx.db.Game.id.update(newGame);
+    const newGame = applyUndoPlan(ctx, game, plan);
 
     for (const { change } of steps) {
       for (const id of change.requests) ctx.db.ZoneSearchRequest.id.delete(BigInt(id));
     }
 
-    const undone = group
-      .map((e) => ctx.db.GameAction.id.find(e.actionId))
-      .filter((a: any) => !!a)
-      .map((a: any) => ({ actionType: a.actionType, payload: a.payload }));
     const entry = ctx.db.GameAction.insert({
       id: 0n,
       gameId,
       playerId: group[0].playerId,
       actionType: 'UNDO',
       payload: JSON.stringify({
-        undone,
-        reshuffled: plan.reshuffle.map((d) => (d.zone === 'soul-deck' ? 'soul-deck' : d.ownerId.toString())),
+        ...undoneActions(ctx, group),
+        reshuffled: reshuffledDecks(plan),
       }),
       turnNumber: game.turnNumber,
       phase: newGame.currentPhase,
@@ -352,6 +369,76 @@ export const undo_last_action = spacetimedb.reducer(
     });
     setUndoStatus(ctx, gameId, { depth, refusal: '', undoActionId: entry.id });
   }
+);
+
+// ---------------------------------------------------------------------------
+// Reducer: negate_card
+// Stamps a card "Negated" and puts back what the player says it did: log
+// entries from this phase, picked from negatableActions. Undo's journal does
+// the putting back, for either player's steps. The steps stay in their owner's
+// history, so undoing the negate leaves them as they were; pressing Undo on
+// one that is already back only drops it.
+// ---------------------------------------------------------------------------
+export const negate_card = spacetimedb.reducer(
+  {
+    gameId: t.u64(),
+    cardInstanceId: t.u64(),
+    actionIdsJson: t.string(), // GameAction ids, as strings; [] only stamps
+  },
+  undoable('negate_card', (ctx, { gameId, cardInstanceId, actionIdsJson }) => {
+    const game = ctx.db.Game.id.find(gameId);
+    if (!game) throw new SenderError('Game not found');
+    if (game.status !== 'playing') throw new SenderError('Game is not in progress');
+    const player = findPlayerBySender(ctx, gameId);
+    const card = ctx.db.CardInstance.id.find(cardInstanceId);
+    if (!card || card.gameId !== gameId) throw new SenderError('Card not in this game');
+
+    const picked = new Set<string>(JSON.parse(actionIdsJson));
+    let entries: any[] = [];
+    let plan: UndoPlan | null = null;
+    if (picked.size > 0) {
+      const log = [...ctx.db.GameAction.game_action_game_id.filter(gameId)].sort((a: any, b: any) => (a.id < b.id ? -1 : 1));
+      const allowed = new Set(
+        negatableActions(log as any[], { id: cardInstanceId.toString(), name: card.cardName }, game.battleState !== '')
+          .map((a) => a.id.toString()),
+      );
+      if ([...picked].some((id) => !allowed.has(id))) throw new SenderError('One of those can no longer be put back. Try again.');
+
+      const all = [...ctx.db.UndoEntry.undo_entry_game_id.filter(gameId)] as any[];
+      const groups = new Set(all.filter((e) => picked.has(e.actionId.toString())).map((e) => e.groupId));
+      entries = all.filter((e) => groups.has(e.groupId)).sort((a, b) => (a.id > b.id ? -1 : 1));
+      if (entries.length === 0) throw new SenderError('That was too many moves ago to put back');
+
+      const steps = entries.map((e) => ({ change: decodeChange(e.change), shuffledSince: e.rngBefore !== game.rngCounter, groupId: e.groupId }));
+      const cards: any[] = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)];
+      plan = planUndo({
+        cards,
+        counters: countersUndoNeeds(ctx, cards, steps.map((s) => s.change)),
+        players: [...ctx.db.Player.player_game_id.filter(gameId)],
+        game,
+      }, steps, { cardId: cardInstanceId.toString() });
+      // Every card has moved since: the stamp still goes on, and the log says so.
+      if (plan.ok) applyUndoPlan(ctx, game, plan);
+      else entries = [];
+    }
+
+    const now = ctx.db.CardInstance.id.find(cardInstanceId)!;
+    ctx.db.CardInstance.id.update({ ...now, notes: 'Negated' });
+
+    logAction(
+      ctx, gameId, player.id, 'NEGATE',
+      JSON.stringify({
+        cardInstanceId: cardInstanceId.toString(),
+        // As set_note: a hidden card's name stays out of the log.
+        ...(!now.isFlipped && now.zone !== 'hand' ? { cardName: now.cardName, cardImgFile: now.cardImgFile } : {}),
+        ...undoneActions(ctx, entries),
+        reshuffled: plan?.ok ? reshuffledDecks(plan) : [],
+        stayed: plan?.ok ? plan.stayed : 0,
+        nothingBack: plan !== null && !plan.ok,
+      }),
+      game.turnNumber, game.currentPhase,
+    );
+  })
 );
 
 /** Counters on the cards an undo touches, and any it names. CardCounter has no
