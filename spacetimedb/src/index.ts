@@ -678,6 +678,7 @@ function drawCardsForPlayer(ctx: any, game: any, player: any, count: number): Dr
   let drawn = 0;
   let deckPos = 0; // Pointer into sorted deckCards
   const drawnCards: DrawnCardInfo[] = [];
+  const drawnIds: string[] = [];
 
   for (let i = 0; i < count; i++) {
     if (deckPos >= deckCards.length) break; // No more cards in deck
@@ -720,7 +721,18 @@ function drawCardsForPlayer(ctx: any, game: any, player: any, count: number): Dr
       handCount++;
       drawn++;
       drawnCards.push({ name: topCard.cardName, img: topCard.cardImgFile });
+      drawnIds.push(topCard.id.toString());
     }
+  }
+
+  if (drawnIds.length > 0) {
+    ctx.db.CardDraw.insert({
+      id: 0n,
+      gameId: game.id,
+      playerId: player.id,
+      cards: JSON.stringify(drawnIds),
+      timestamp: ctx.timestamp,
+    });
   }
 
   return { drawn, cards: drawnCards };

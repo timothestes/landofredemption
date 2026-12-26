@@ -19,9 +19,7 @@ export interface RecordedCard {
   img: string;
   token: boolean;
   originalOwner: number;
-  /** Where the card was when we first saw it, and most recently. The first
-   *  sighting is what tells us the deck order and the opening hand: the server
-   *  does not log either. */
+  /** Where the card was when we first saw it, and most recently. */
   first: CardSighting;
   last: CardSighting;
 }
@@ -105,6 +103,7 @@ export function buildRecord(input: {
   game: Row;
   players: Row[];
   actions: Row[];
+  draws: Row[];
   cards: Row[];
   isSolo: boolean;
   savedCards: Record<string, RecordedCard>;
@@ -135,6 +134,11 @@ export function buildRecord(input: {
       rngCounter: game.rng_counter,
       playingStartedAtMicros: game.playing_started_at_micros,
       totalPausedMicros: game.total_paused_micros,
+      // Every draw, opening hands first: the ids are keys of `cards`, and
+      // atMicros matches the log entries of the action that drew.
+      draws: [...input.draws]
+        .sort((a, b) => a.id - b.id)
+        .map((d) => ({ player: d.player_id, cards: JSON.parse(d.cards), atMicros: micros(d.timestamp) })),
     },
     players: players.map((p) => ({ id: p.id, seat: p.seat, deckId: p.deck_id, paragon: p.paragon })),
     cards: mergeCards(savedCards, input.cards, lastActionId),

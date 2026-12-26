@@ -367,8 +367,8 @@ describe('the three magi game', () => {
 
     it('can be walked to the house on single jumps alone, if they are well timed', () => {
       for (const road of roads) {
-        const tries = [0.2, 0.23, 0.26, 0.29].map((lead) => play(newGame(0, undefined, road), lead));
-        expect(tries.some((g) => g.phase === 'arrived')).toBe(true);
+        // Stops at the first walk that arrives: each one plays the whole road.
+        expect([0.2, 0.23, 0.26, 0.29].some((lead) => play(newGame(0, undefined, road), lead).phase === 'arrived')).toBe(true);
       }
     });
 

@@ -85,11 +85,12 @@ async function saveGame(query: StdbQuery, sb: SupabaseClient, game: Row, isSolo:
   if (readError) throw new Error(readError.message);
   if (saved && saved.status === game.status && saved.last_action_id === lastActionId) return false;
 
+  const draws = await query(`SELECT id, player_id, cards, timestamp FROM card_draw WHERE game_id = ${game.id}`);
   const cards = await query(
     `SELECT id, owner_id, original_owner_id, zone, zone_index, is_flipped, is_token, card_name, card_set, card_img_file FROM card_instance WHERE game_id = ${game.id}`,
   );
   const record = {
-    ...buildRecord({ game, players, actions, cards, isSolo, savedCards: saved?.cards ?? {} }),
+    ...buildRecord({ game, players, actions, draws, cards, isSolo, savedCards: saved?.cards ?? {} }),
     saved_at: new Date().toISOString(),
   };
   const write = (row: typeof record) =>

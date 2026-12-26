@@ -119,8 +119,9 @@ grant select, insert, update, delete on rounds to authenticated;
 
 ## Game records (migration 148)
 
-`game_records` keeps one row per online game: its log, and every card with where
-it was first and last seen. `/api/cron/save-games` copies games off the live
+`game_records` keeps one row per online game: its log, every card with where it
+was first and last seen, and in `game.draws` the cards of every opening hand and
+draw (the server's `card_draw` table; missing for games before it existed). `/api/cron/save-games` copies games off the live
 SpacetimeDB server every 5 minutes (`lib/gameRecords/`), because the server
 deletes a game about a day after it was created. Rematches share a row; split them
 at the `REMATCH_STARTED` action. Forge and lesson games are left out, solo games

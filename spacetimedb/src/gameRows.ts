@@ -13,6 +13,9 @@ export function deleteGameRows(db: any, gameId: bigint): void {
   for (const action of [...db.GameAction.game_action_game_id.filter(gameId)]) {
     db.GameAction.id.delete(action.id);
   }
+  for (const draw of [...db.CardDraw.card_draw_game_id.filter(gameId)]) {
+    db.CardDraw.id.delete(draw.id);
+  }
   for (const msg of [...db.ChatMessage.chat_message_game_id.filter(gameId)]) {
     db.ChatMessage.id.delete(msg.id);
   }
