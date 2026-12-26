@@ -229,6 +229,21 @@ describe('battles inside a game', () => {
     expect(soulsRescuedBy(won, 0)).toBe(1);
   });
 
+  it('negate only what a card did in the same phase', () => {
+    const s = choose(
+      turnFor({ hand: ["David's Tent", 'Abigail'], deck: [...DRAWS, 'Bravery of David'] }, { hand: ['Philistine Archer', 'Evade'], bondage: [SOUL_L] }),
+      "Play David's Tent", 'Take Gad',
+    );
+    // The search shuffled the deck, so see what the Fortress draws in the battle.
+    const before = handOf(s, 0).map((c) => c.id);
+    const drew = choose(s, 'Go to battle', 'Attack with Abigail', 'Do nothing', 'Draw 1');
+    const drawn = handOf(drew, 0).find((c) => !before.includes(c.id))!;
+    const negated = choose(drew, 'Block with Philistine Archer', 'Play Evade', "Negate David's Tent");
+    // Gad was taken before the battle, so he stays. The card drawn in this battle goes back.
+    expect(card(negated, "Gad, David's Chosen").zone).toBe('hand');
+    expect(negated.cards[drawn.id].zone).toBe('deck');
+  });
+
   it('forget negates when the phase ends', () => {
     const s = choose(
       turnFor({ hand: ['David, Giant Slayer'], deck: DRAWS }, { territory: ['Goliath, Fear Bringer'], bondage: [SOUL_L] }),
