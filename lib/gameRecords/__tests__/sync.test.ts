@@ -31,6 +31,7 @@ function setup() {
     ],
     game_action: [action(1)],
     card_instance: [card(10), card(11)],
+    card_draw: [],
     forge_game: [], lesson_game: [], solo_game: [],
   };
   let broken = '';
@@ -81,6 +82,19 @@ describe('saveGames', () => {
     await s.run();
     expect(s.rows[0].cards[10].first).toMatchObject({ zone: 'deck', index: 0, afterAction: 1 });
     expect(s.rows[0].cards[10].last).toMatchObject({ zone: 'hand', index: 3, afterAction: 2 });
+  });
+
+  it('keeps what each draw put in a hand, in order', async () => {
+    const s = setup();
+    s.db.card_draw = [
+      { id: 6, player_id: 2, cards: '["11"]', timestamp: [MADE + 1] },
+      { id: 5, player_id: 1, cards: '["10"]', timestamp: [MADE] },
+    ];
+    await s.run();
+    expect(s.rows[0].game.draws).toEqual([
+      { player: 1, cards: ['10'], atMicros: MADE },
+      { player: 2, cards: ['11'], atMicros: MADE + 1 },
+    ]);
   });
 
   it.each(['REMATCH_STARTED', 'RELOAD_DECK'])('keeps the old cards after %s deals new ones', async (type) => {

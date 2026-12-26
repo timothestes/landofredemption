@@ -155,6 +155,7 @@ import * as PingProcedure from "./ping_procedure";
 
 // Import all table schema definitions
 import CardCounterRow from "./card_counter_table";
+import CardDrawRow from "./card_draw_table";
 import CardInstanceRow from "./card_instance_table";
 import ChatMessageRow from "./chat_message_table";
 import ChooseFirstTimeoutRow from "./choose_first_timeout_table";
@@ -199,6 +200,20 @@ const tablesSchema = __schema({
       { name: 'card_counter_id_key', constraint: 'unique', columns: ['id'] },
     ],
   }, CardCounterRow),
+  cardDraw: __table({
+    name: 'card_draw',
+    indexes: [
+      { accessor: 'card_draw_game_id', name: 'card_draw_game_id_idx_btree', algorithm: 'btree', columns: [
+        'gameId',
+      ] },
+      { accessor: 'id', name: 'card_draw_id_idx_btree', algorithm: 'btree', columns: [
+        'id',
+      ] },
+    ],
+    constraints: [
+      { name: 'card_draw_id_key', constraint: 'unique', columns: ['id'] },
+    ],
+  }, CardDrawRow),
   cardInstance: __table({
     name: 'card_instance',
     indexes: [
@@ -670,6 +685,8 @@ type __SchemaWithTableAccessorAliases = Omit<typeof tablesSchema.schemaType, "ta
   tables: typeof tablesSchema.schemaType.tables & {
     /** @deprecated Use `cardCounter` instead. This alias will be removed in the next major version. */
     readonly "CardCounter": Omit<typeof tablesSchema.schemaType.tables["cardCounter"], "accessorName"> & { readonly accessorName: "CardCounter" };
+    /** @deprecated Use `cardDraw` instead. This alias will be removed in the next major version. */
+    readonly "CardDraw": Omit<typeof tablesSchema.schemaType.tables["cardDraw"], "accessorName"> & { readonly accessorName: "CardDraw" };
     /** @deprecated Use `cardInstance` instead. This alias will be removed in the next major version. */
     readonly "CardInstance": Omit<typeof tablesSchema.schemaType.tables["cardInstance"], "accessorName"> & { readonly accessorName: "CardInstance" };
     /** @deprecated Use `chatMessage` instead. This alias will be removed in the next major version. */
@@ -739,6 +756,7 @@ const REMOTE_MODULE = {
 
 const tableAccessorAliases = {
   "CardCounter": "cardCounter",
+  "CardDraw": "cardDraw",
   "CardInstance": "cardInstance",
   "ChatMessage": "chatMessage",
   "ChooseFirstTimeout": "chooseFirstTimeout",
@@ -786,6 +804,8 @@ type __DbViewBase = __DbConnectionImpl<typeof REMOTE_MODULE>["db"];
 export type DbView = __DbViewBase & {
   /** @deprecated Use `cardCounter` instead. This alias will be removed in the next major version. */
   readonly "CardCounter": __DbViewBase["cardCounter"];
+  /** @deprecated Use `cardDraw` instead. This alias will be removed in the next major version. */
+  readonly "CardDraw": __DbViewBase["cardDraw"];
   /** @deprecated Use `cardInstance` instead. This alias will be removed in the next major version. */
   readonly "CardInstance": __DbViewBase["cardInstance"];
   /** @deprecated Use `chatMessage` instead. This alias will be removed in the next major version. */
@@ -842,6 +862,8 @@ type __TablesBase = __QueryBuilder<typeof tablesSchema.schemaType>;
 export type Tables = __TablesBase & {
   /** @deprecated Use `cardCounter` instead. This alias will be removed in the next major version. */
   readonly "CardCounter": __TablesBase["cardCounter"];
+  /** @deprecated Use `cardDraw` instead. This alias will be removed in the next major version. */
+  readonly "CardDraw": __TablesBase["cardDraw"];
   /** @deprecated Use `cardInstance` instead. This alias will be removed in the next major version. */
   readonly "CardInstance": __TablesBase["cardInstance"];
   /** @deprecated Use `chatMessage` instead. This alias will be removed in the next major version. */

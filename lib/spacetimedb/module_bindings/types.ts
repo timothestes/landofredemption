@@ -18,6 +18,15 @@ export const CardCounter = __t.object("CardCounter", {
 });
 export type CardCounter = __Infer<typeof CardCounter>;
 
+export const CardDraw = __t.object("CardDraw", {
+  id: __t.u64(),
+  gameId: __t.u64(),
+  playerId: __t.u64(),
+  cards: __t.string(),
+  timestamp: __t.timestamp(),
+});
+export type CardDraw = __Infer<typeof CardDraw>;
+
 export const CardInstance = __t.object("CardInstance", {
   id: __t.u64(),
   gameId: __t.u64(),

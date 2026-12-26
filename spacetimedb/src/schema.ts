@@ -747,6 +747,30 @@ export const UndoStatus = table(
 );
 
 // ---------------------------------------------------------------------------
+// 26. CardDraw — the cards each draw put in a hand, opening hands included.
+//     The log leaves these out, and they cannot be worked out afterwards. Only
+//     the game records read this (lib/gameRecords); no screen does. It is
+//     public because the job that saves games does not own the database, so it
+//     holds card ids and never names.
+// ---------------------------------------------------------------------------
+export const CardDraw = table(
+  {
+    name: 'card_draw',
+    public: true,
+    indexes: [
+      { accessor: 'card_draw_game_id', algorithm: 'btree' as const, columns: ['gameId'] },
+    ],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    gameId: t.u64(),
+    playerId: t.u64(),
+    cards: t.string(),            // JSON array of CardInstance ids, in the order drawn
+    timestamp: t.timestamp(),     // the same as on the log entries of the action that drew
+  }
+);
+
+// ---------------------------------------------------------------------------
 // HandRevealTimeout (scheduled table) — hides a revealed hand after 30s.
 // The server owns the clock: when the revealing browser owned it, a refresh
 // or a closed tab left the hand face-up for the opponent.
@@ -806,6 +830,7 @@ const spacetimedb = schema({
   UndoEntry,
   UndoStatus,
   HandRevealTimeout,
+  CardDraw,
 });
 
 export default spacetimedb;
