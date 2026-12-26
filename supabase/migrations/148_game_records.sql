@@ -91,7 +91,7 @@ begin
     headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || api_key),
     body := jsonb_build_object(
       'from', 'Land of Redemption <hello@landofredemption.com>',
-      'to', 'landofredemption@gmail.com',
+      'to', 'baboonytim@gmail.com',
       'subject', case when send_test then '[Land of Redemption] Save Games test' else '[Land of Redemption] Save Games FAILED' end,
       'text', problem
     )
