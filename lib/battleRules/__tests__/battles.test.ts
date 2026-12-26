@@ -72,7 +72,7 @@ describe('worked battles', () => {
 
   it(B.negateChain.title, () => {
     const start = createBattle(B.negateChain.attacker, B.negateChain.defender);
-    const divined = choose(start, ...B.negateChain.choices.slice(0, 6));
+    const divined = choose(start, ...B.negateChain.choices.slice(0, 7));
     expect(zoneOf(divined, 'Egyptian Horsemen')).toBe('hand');
     const bush = choose(divined, 'Play Burning Bush');
     expect(bush.decks[1]).toEqual(start.decks[1]);

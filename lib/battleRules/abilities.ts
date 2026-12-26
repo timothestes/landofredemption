@@ -43,6 +43,8 @@ export type Effect =
   | { do: 'exchangeFromHand'; what: Filter }
   | { do: 'underdeckHandToDraw' }
   | { do: 'archer' }
+  /** "Underdeck this card to underdeck a good card in a territory." */
+  | { do: 'underdeckSelfToUnderdeck'; what: Filter }
   | { do: 'playSoul'; from: 'aDeck' | 'opponentDeck' }
   | { do: 'playEvilCharacter' }
   | { do: 'discardToAdd'; what: Filter }
@@ -54,6 +56,8 @@ export type Effect =
 export interface Ability {
   /** Happens when the card is played or enters battle, in order. */
   effects?: Effect[];
+  /** What a Covenant or Curse does when it is activated as an Artifact. */
+  asArtifact?: Effect[];
   /** "Protect this character from lone Heroes." On while the card is in battle and not negated. */
   protectFromLoneHeroes?: true;
   /** Artifact: draw when an opponent uses a good or evil draw ability. */
@@ -75,6 +79,7 @@ const draw = (count: number): Effect => ({ do: 'draw', count });
 const may = (...options: Effect[]): Effect => ({ do: 'choose', may: true, options });
 const band = (what: Filter, upTo = 1): Effect => ({ do: 'band', what, upTo });
 const fetch = (what: Filter, from: Pile[], to: 'hand' | 'topdeck' | 'underdeck'): Effect => ({ do: 'fetch', what, from, to });
+const CURSE: Effect[] = [may({ do: 'underdeckSelfToUnderdeck', what: GOOD })];
 
 const entries: [string, Ability][] = [
   // ─── Good Enhancements ───
@@ -101,9 +106,9 @@ const entries: [string, Ability][] = [
   ['Negate a good Enhancement. Discard all good Enhancements in battle.', { effects: [{ do: 'negate', what: GOOD_ENH }, { do: 'removeAll', what: GOOD_ENH, to: 'discard' }] }],
   ['Discard all Heroes in battle.', { effects: [{ do: 'removeAll', what: HERO, to: 'discard' }] }],
 
-  // ─── Covenants and Curses, played as Enhancements (never as Artifacts here) ───
-  ['EE: Negate and discard a good card. / A: Underdeck this card to underdeck a good card in a territory.', { effects: [{ do: 'negate', what: GOOD, discard: true }] }],
-  ['EE: Negate and discard a good Enhancement. / A: Underdeck this card to underdeck a good card in a territory.', { effects: [{ do: 'negate', what: GOOD_ENH, discard: true }] }],
+  // ─── Covenants and Curses: as an Enhancement, or as an Artifact ───
+  ['EE: Negate and discard a good card. / A: Underdeck this card to underdeck a good card in a territory.', { effects: [{ do: 'negate', what: GOOD, discard: true }], asArtifact: CURSE }],
+  ['EE: Negate and discard a good Enhancement. / A: Underdeck this card to underdeck a good card in a territory.', { effects: [{ do: 'negate', what: GOOD_ENH, discard: true }], asArtifact: CURSE }],
 
   // ─── Evil Characters ───
   ['Negate a Hero. You may topdeck an evil card from Reserve.', { effects: [{ do: 'negate', what: HERO }, may(fetch(EVIL, ['reserve'], 'topdeck'))] }],
@@ -156,13 +161,13 @@ for (const [book, a] of [['I Samuel', 'a'], ['Exodus', 'an']]) {
   const heroes: Filter = { kind: 'hero', book };
   const enhancements: Filter = { ...GOOD_ENH, book };
   entries.push(
-    [`GE: Negate and discard an evil card. / A: You may underdeck ${a} ${book} Hero from discard pile or Reserve.`, { effects: [{ do: 'negate', what: EVIL, discard: true }] }],
+    [`GE: Negate and discard an evil card. / A: You may underdeck ${a} ${book} Hero from discard pile or Reserve.`, { effects: [{ do: 'negate', what: EVIL, discard: true }], asArtifact: [may(fetch(heroes, ['discard', 'reserve'], 'underdeck'))] }],
     [`O.T. human may band to up to 3 ${book} Heroes.`, { effects: [may(band(heroes, 3))] }],
     [`You may topdeck a good ${book} Enhancement from deck or Reserve.`, { effects: [may(fetch(enhancements, ['deck', 'reserve'], 'topdeck'))] }],
     [`You may take a good ${book} Enhancement from deck.`, { effects: [may(fetch(enhancements, ['deck'], 'hand'))] }],
     [`You may exchange this card with ${a} ${book} Hero from Reserve or discard pile.`, { effects: [may({ do: 'exchangeSelf', what: heroes, from: ['reserve', 'discard'] })] }],
     [`You may underdeck a good ${book} Enhancement from discard pile or Reserve.`, { effects: [may(fetch(enhancements, ['discard', 'reserve'], 'underdeck'))] }],
-    [`If put in play, you may take ${a} ${book} Hero from deck or Reserve. If your lone ${book} Hero attacks, you may draw 1.`, { loneAttackDraw: book }],
+    [`If put in play, you may take ${a} ${book} Hero from deck or Reserve. If your lone ${book} Hero attacks, you may draw 1.`, { effects: [may(fetch(heroes, ['deck', 'reserve'], 'hand'))], loneAttackDraw: book }],
   );
 }
 

@@ -65,13 +65,13 @@ export const WORKED_BATTLES: Record<string, WorkedBattle> = {
     title: 'Negating a draw when one of the cards was already played',
     attacker: { hand: ['Procession of Prophets', 'Loyalty to David'] },
     defender: { hand: ['Philistine Raiders'], deck: ['Taking the Ark', 'King Achish', 'Priests of Dagon'], bondage: [SOUL_L] },
-    choices: ['Attack with Procession', 'Do nothing', 'Block with Philistine Raiders', 'Draw 2', 'Play Taking the Ark', 'Look, and take nothing', 'Play Loyalty to David', 'Negate Philistine Raiders', 'Pass'],
+    choices: ['Attack with Procession', 'Do nothing', 'Block with Philistine Raiders', 'Draw 2', 'Play Taking the Ark', 'Look at the top 6', 'Take nothing', 'Play Loyalty to David', 'Negate Philistine Raiders', 'Pass'],
   },
   negateChain: {
     title: 'Burning Bush, then Ruthless, then Evade',
     attacker: { hand: ['Miriam', 'Burning Bush', 'Evade'] },
     defender: { hand: ['Egyptian Archer', 'Divination', 'Ruthless'], deck: ['Subjugating Egyptians', "Pharaoh's Army", 'Make Bricks!', 'Egyptian Horsemen', 'Egyptian Spear', 'Egyptian Soothsayers'], bondage: [SOUL_K] },
-    choices: ['Attack with Miriam', 'Do nothing', 'Block with Egyptian Archer', 'Pass', 'Play Divination', 'Take Egyptian Horsemen', 'Play Burning Bush', 'Play Ruthless', 'Play Evade', 'Negate Ruthless', 'Pass'],
+    choices: ['Attack with Miriam', 'Do nothing', 'Block with Egyptian Archer', 'Pass', 'Play Divination', 'Look at the top 6', 'Take Egyptian Horsemen', 'Play Burning Bush', 'Play Ruthless', 'Play Evade', 'Negate Ruthless', 'Pass'],
   },
   partialProtection: {
     title: 'Goliath banded with someone who is not protected',
