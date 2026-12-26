@@ -29,6 +29,15 @@ export default function PrivacyPage() {
             <li>{DECK_COPY.privacy}</li>
           </ul>
         </section>
+
+        <section className="mt-8">
+          <h2 className="text-xl font-semibold text-foreground">Online games</h2>
+          <p className="mt-3 text-base leading-relaxed text-foreground">
+            We keep a private record of games played online: the decks, the moves (with any notes written on cards),
+            how the game ended, and which accounts played. We use it to improve the site, including to build a computer opponent. Chat
+            is not kept in it, and neither are display names. If your account is deleted, its link to your games is removed.
+          </p>
+        </section>
       </main>
       <SiteFooter />
     </div>
