@@ -128,6 +128,7 @@ import { CardReaderOverlay } from './CardReaderOverlay';
 import { attachedChain, fanPaintOrder, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, placeFan, restackFans, type AttachLink } from '@/app/goldfish/utils/equipLayout';
 import { artifactHostsFor, attachKindOn, gameCardIsArtifact, gameCardIsPlaced, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, placedHostsFor } from '@/app/goldfish/utils/equipClass';
 import { attachesAsArtifact } from '@/spacetimedb/src/attachRules';
+import { drawCauses } from '../lib/drawCause';
 import { negatableActions } from '@/spacetimedb/src/negate';
 import { findCard, isSite } from '@/lib/cards/lookup';
 import { isStarAbilityText } from '@/lib/cards/starCards';
@@ -11102,8 +11103,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
 
       {!isSpectator && negating && (
         <NegatePrompt
+          cardId={negating.id}
           cardName={negating.name}
           actions={negatable(negating)}
+          causes={drawCauses(
+            gameState.gameActions,
+            [gameState.myCards, gameState.opponentCards].flatMap((zones) => Object.values(zones).flat()),
+            (gameState.game?.battleState ?? '') !== '',
+          )}
           myPlayerId={gameState.myPlayer?.id}
           opponentName={gameState.opponentPlayer?.displayName ?? 'Opponent'}
           onConfirm={(actionIds) => {

@@ -67,6 +67,13 @@ function phaseStart(actions: readonly LoggedAction[], battleOpen: boolean): numb
   return afterBattle;
 }
 
+/** This phase's standing log, with the entry that began it: that may be the
+ *  first card into battle. */
+export function currentPhase<A extends LoggedAction>(actions: readonly A[], battleOpen: boolean): A[] {
+  const log = stillStanding(actions);
+  return log.slice(Math.max(0, phaseStart(log, battleOpen) - 1));
+}
+
 function putsInPlay(a: LoggedAction, card: { id: string; name: string }): boolean {
   const p = read(a.payload);
   if (a.actionType === 'ENTER_BATTLE') return p.cardInstanceId === card.id;

@@ -1,12 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import type { DrawCause } from '../lib/drawCause';
 import { formatActionType, nodeToText } from './ChatPanel';
 
 interface NegatePromptProps {
+  cardId: string;
   cardName: string;
   /** What can be put back, oldest first (negatableActions). */
   actions: { id: bigint; playerId: bigint; actionType: string; payload: string }[];
+  /** The card behind each draw, where it could be told (drawCauses). */
+  causes: ReadonlyMap<string, DrawCause>;
   myPlayerId: bigint | undefined;
   opponentName: string;
   onConfirm: (actionIds: string[]) => void;
@@ -15,10 +19,16 @@ interface NegatePromptProps {
 
 const serif = 'var(--font-cinzel), Georgia, serif';
 
-/** "Which of these did the card do?" The log does not say what caused a move,
- *  so the player ticks it. Nothing ticked is fine: the card is only stamped. */
-export function NegatePrompt({ cardName, actions, myPlayerId, opponentName, onConfirm, onCancel }: NegatePromptProps) {
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+/** "Which of these did the card do?" Draws that this card probably caused start
+ *  ticked; the player ticks the rest. Nothing ticked is fine: the card is only
+ *  stamped. */
+export function NegatePrompt({ cardId, cardName, actions, causes, myPlayerId, opponentName, onConfirm, onCancel }: NegatePromptProps) {
+  const [picked, setPicked] = useState<ReadonlySet<string>>(
+    () => new Set(actions.map((a) => a.id.toString()).filter((id) => isThisCard(causes.get(id)))),
+  );
+  function isThisCard(cause: DrawCause | undefined) {
+    return !!cause && (cause.cardId ? cause.cardId === cardId : cause.cardName === cardName);
+  }
   // A line can go while the prompt is open: the other player pressed Undo.
   const chosen = actions.map((a) => a.id.toString()).filter((id) => picked.has(id));
 
@@ -50,11 +60,12 @@ export function NegatePrompt({ cardName, actions, myPlayerId, opponentName, onCo
       }}
     >
       <div style={{ fontSize: 16, color: 'var(--gf-text-bright)', fontFamily: serif }}>Negate {cardName}</div>
-      <div style={{ fontSize: 13, color: 'var(--gf-text)', margin: '4px 0 10px' }}>Tick what it did, to put that back.</div>
+      <div style={{ fontSize: 13, color: 'var(--gf-text)', margin: '4px 0 10px' }}>Ticked lines go back. Change any that are wrong.</div>
 
       <div style={{ overflowY: 'auto', minHeight: 0, borderTop: '1px solid var(--gf-border)' }}>
         {actions.map((a) => {
           const id = a.id.toString();
+          const cause = causes.get(id);
           const mine = a.playerId === myPlayerId;
           const what = nodeToText(formatActionType(a.actionType, a.payload, undefined, a.playerId.toString(), myPlayerId?.toString()))
             .replace('(only visible to you)', '').replace(/\s+/g, ' ').replace(/ ([:,;)])/g, '$1').trim();
@@ -72,7 +83,13 @@ export function NegatePrompt({ cardName, actions, myPlayerId, opponentName, onCo
                 onChange={() => toggle(id)}
                 style={{ width: 18, height: 18, flexShrink: 0, accentColor: 'var(--gf-accent)' }}
               />
-              <span><span style={{ color: 'var(--gf-accent)' }}>{mine ? 'You' : opponentName}</span> {what}</span>
+              <span><span style={{ color: 'var(--gf-accent)' }}>{mine ? 'You' : opponentName}</span> {what}
+                {cause?.cardName && (
+                  <span style={{ display: 'block', fontSize: 12, color: 'var(--gf-text)' }}>
+                    {cause.known ? 'From' : 'Probably from'} {cause.cardName}
+                  </span>
+                )}
+              </span>
             </label>
           );
         })}
