@@ -130,6 +130,8 @@ export interface GameInfo {
   /** The game stops after this many turns, for whoever has rescued more. */
   turnLimit: number;
   winner?: Player | 'tie';
+  /** Nobody reached five Lost Souls. A tournament counts a timeout win for less than a full win. */
+  timeout?: true;
 }
 
 export interface Outcome {
@@ -580,7 +582,7 @@ function nextStep(s: BattleState) {
 }
 
 /** The Dominants a player could play now. They need no initiative, or even a battle. */
-export function dominantMoves(s: BattleState, player: Player): Move[] {
+function dominantMoves(s: BattleState, player: Player): Move[] {
   return handOf(s, player).filter((c) => {
     if (defOf(c).kind !== 'dominant') return false;
     const [first] = abilityOf(defOf(c).text)!.effects!;

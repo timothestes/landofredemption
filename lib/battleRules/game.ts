@@ -10,19 +10,20 @@
  *  - Before or after the battle a player may put down characters, Fortresses,
  *    face-down Artifacts and weapons, and one territory class Enhancement a turn.
  *    An Artifact may be activated before the battle only, once a turn.
- *  - The opponent may play a Dominant after anything the active player does.
+ *  - After anything the active player does, that player and then the opponent may
+ *    play a Dominant.
  *  - A negate reaches only what happened in the same phase.
  *  - The fifth Lost Soul wins on the spot.
  *
  * Left out because it never helps a player with these decks: turning an
- * Artifact off without activating another, playing a Dominant before the turn's
- * draw, and discarding from a hand of eight or fewer.
+ * Artifact off without activating another, and playing a Dominant before the
+ * turn's draw.
  */
 
 import { abilityOf } from './abilities';
 import { STARTER_CARDS, STARTER_RESERVES } from './cards';
 import {
-  addCard, advance, ask, attackMoves, battleStep, defOf, dominantMoves, drawCards, handOf, inPlay, isCharacter,
+  addCard, advance, ask, attackMoves, battleStep, defOf, drawCards, handOf, inPlay, isCharacter,
   kindOf, move, moveCard, nextRandom, offerDominant, other, play, push, say, sharesBrigade, shuffle,
   type BattleState, type Driver, type GameInfo, type GameStep, type Move, type Player,
 } from './engine';
@@ -106,8 +107,7 @@ function nextTurnStep(s: GameState): boolean {
   }
   const offered = s.dominantOffers.shift();
   if (offered !== undefined) {
-    // The active player's own Dominants are among the moves below.
-    if (offered !== me) offerDominant(s, offered);
+    offerDominant(s, offered);
     return true;
   }
   switch (game.stage) {
@@ -122,7 +122,7 @@ function nextTurnStep(s: GameState): boolean {
     }
     case 'preparation':
       ask(s, me, 'turn', 'Before the battle.', [
-        ...putDownMoves(s), ...activateMoves(s), ...dominantMoves(s, me),
+        ...putDownMoves(s), ...activateMoves(s),
         move('Go to battle', [], { t: 'game', step: { do: 'next', stage: 'attack' } }),
       ]);
       return true;
@@ -141,10 +141,9 @@ function nextTurnStep(s: GameState): boolean {
     case 'discard': {
       const hand = handOf(s, me);
       ask(s, me, 'turn', 'After the battle.', [
-        ...putDownMoves(s), ...dominantMoves(s, me),
-        ...(hand.length > MAX_HAND
-          ? hand.map((c) => move(`Discard ${c.name}`, [c.id], { t: 'game', step: { do: 'discard', id: c.id } }))
-          : [move('End the turn', [], { t: 'game', step: { do: 'next', stage: 'draw' } })]),
+        ...putDownMoves(s),
+        ...hand.map((c) => move(`Discard ${c.name}`, [c.id], { t: 'game', step: { do: 'discard', id: c.id } })),
+        ...(hand.length > MAX_HAND ? [] : [move('End the turn', [], { t: 'game', step: { do: 'next', stage: 'draw' } })]),
       ]);
       return true;
     }
@@ -156,7 +155,7 @@ function nextTurnStep(s: GameState): boolean {
 /** Nothing from an earlier phase can be negated, and a negate lasts only until its phase ends. */
 function enterPhase(s: GameState, stage: GameInfo['stage']) {
   s.game.stage = stage;
-  s.dominantOffers = stage === 'attack' ? [] : [other(s.active)];
+  s.dominantOffers = stage === 'attack' ? [] : [s.active, other(s.active)];
   for (const c of s.cards) {
     c.negatedBy = [];
     c.changes = [];
@@ -169,11 +168,12 @@ function enterPhase(s: GameState, stage: GameInfo['stage']) {
 function endTurn(s: GameState) {
   const { game } = s;
   enterPhase(s, 'draw');
-  // The opponent had the chance after the last thing the active player did.
+  // Both players had the chance after the last thing the active player did.
   s.dominantOffers = [];
   if (game.turn >= game.turnLimit) {
     const [a, b] = [soulsRescuedBy(s, 0), soulsRescuedBy(s, 1)];
     say(s, `The game stops after ${game.turn} turns, ${a} Lost Souls to ${b}.`);
+    game.timeout = true;
     return finish(s, a === b ? 'tie' : a > b ? 0 : 1);
   }
   game.turn++;
@@ -222,7 +222,7 @@ function activateMoves(s: GameState): Move[] {
 function runStep(s: GameState, step: GameStep) {
   const me = s.active;
   const name = s.names[me];
-  const respond = () => { s.dominantOffers = [other(me)]; };
+  const respond = () => { s.dominantOffers = [me, other(me)]; };
   switch (step.do) {
     case 'next':
       if (step.stage === 'draw') return endTurn(s);

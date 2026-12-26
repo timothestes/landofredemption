@@ -106,7 +106,7 @@ describe('a turn', () => {
     const s = choose(start, 'Play Bravery of David in territory', 'Topdeck');
     expect(card(s, 'Bravery of David').zone).toBe('discard');
     expect(labels(s).some((l) => l.includes("David's Prayer"))).toBe(false);
-    expect(labels(choose(s, 'Go to battle', 'Do not attack')).some((l) => l.includes("David's Prayer"))).toBe(false);
+    expect(labels(choose(s, 'Go to battle', 'Do not attack')).some((l) => l.startsWith("Play David's Prayer"))).toBe(false);
     // Nobody in territory could use an evil one.
     expect(labels(turnFor({ hand: ['Divination'], territory: ['Abigail'], deck: DRAWS })).some((l) => l.includes('Divination'))).toBe(false);
   });
@@ -155,6 +155,20 @@ describe('a turn', () => {
   });
 });
 
+describe('after the battle', () => {
+  it('lets the player discard below 8 cards', () => {
+    const s = choose(turnFor({ deck: DRAWS }), 'Go to battle', 'Discard Ruthless', 'Discard Consecration', "Discard Pharaoh's Army");
+    expect(handOf(s, 0)).toHaveLength(0);
+    expect(labels(s)).toEqual(['End the turn']);
+  });
+
+  it('marks a game that runs out of turns as a timeout', () => {
+    let s = createGame({ seed: 124, turnLimit: 1 });
+    while (s.decision) s = playGame(s, s.decision.options.length - 1);
+    expect(s.game).toMatchObject({ stage: 'over', winner: 'tie', timeout: true });
+  });
+});
+
 describe('Dominants in a whole game', () => {
   it('can be played by either player with no battle going on', () => {
     const s = choose(turnFor({ hand: ['Hannah'], deck: DRAWS }, { hand: ['Warrior Overtaken'], bondage: [SOUL_L] }), 'Play Warrior Overtaken', 'Take Goliath');
@@ -165,10 +179,17 @@ describe('Dominants in a whole game', () => {
     expect(card(put, 'Hannah').zone).toBe('discard');
   });
 
+  it('are offered to the active player before the opponent', () => {
+    const start = turnFor({ hand: ['Hannah', 'Son of God'], deck: DRAWS }, { hand: ['Warrior Overtaken'], bondage: [SOUL_L] });
+    const s = choose(start, 'No Dominant', 'No Dominant', 'Put Hannah');
+    expect(s.decision).toMatchObject({ kind: 'dominant', player: 0 });
+    expect(choose(s, 'No Dominant').decision).toMatchObject({ kind: 'dominant', player: 1 });
+  });
+
   it('do not put an Evil Character beside the attacker’s own Heroes', () => {
     const s = choose(
       turnFor({ hand: ['Abigail', 'Murderous Command', "Pharaoh's Officials"], territory: ['Hannah'], deck: DRAWS }, { territory: ['Miriam'], bondage: [SOUL_L] }),
-      'Go to battle', 'Attack with Abigail', 'Do nothing', 'Play Murderous Command', 'Do nothing',
+      'No Dominant', 'Go to battle', 'Attack with Abigail', 'Do nothing', 'Play Murderous Command', 'Do nothing',
     );
     expect(labels(s)).toEqual(['Discard Hannah from territory', 'Discard Miriam from territory']);
   });
@@ -183,7 +204,7 @@ describe('Dominants in a whole game', () => {
   it('rescue two Lost Souls in one battle', () => {
     const s = choose(
       turnFor({ hand: ['Son of God', 'Abigail'], deck: DRAWS }, { bondage: [SOUL_L, 'Lost Soul [I Samuel 30:13]'] }),
-      'Go to battle', 'Attack with Abigail', 'Do nothing', 'Play Son of God', 'Rescue', 'Do not block',
+      'No Dominant', 'Go to battle', 'Attack with Abigail', 'Do nothing', 'Play Son of God', 'Rescue', 'Do not block',
     );
     expect(soulsRescuedBy(s, 0)).toBe(2);
     expect(card(s, 'Abigail').zone).toBe('territory');
@@ -258,6 +279,7 @@ describe('whole games', () => {
   it('can be played through to five Lost Souls', () => {
     const s = choose(createGame({ seed: 124 }), ...WORKED_GAME);
     expect(s.game).toMatchObject({ winner: 1, turn: 9 });
+    expect(s.game.timeout).toBeUndefined();
     expect([soulsRescuedBy(s, 0), soulsRescuedBy(s, 1)]).toEqual([3, 5]);
   });
 });
