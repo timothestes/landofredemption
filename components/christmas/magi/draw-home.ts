@@ -257,16 +257,11 @@ function tent(ctx: Ctx, cloth: string) {
 export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
   const v = view;
   const x = (there: number) => v.lead + there - h.dist;
-  const dawn = Math.min(1, h.dist / HOME_X) ** 1.6;
+  // In small steps, so that the sky and the sand are not painted anew for every picture.
+  const dawn = Math.round(Math.min(1, h.dist / HOME_X) ** 1.6 * 80) / 80;
 
-  sky(ctx, v, h.time, still);
   // Morning comes up over their own country.
-  const morning = ctx.createLinearGradient(0, 0, 0, v.ground);
-  morning.addColorStop(0, `rgb(60 84 160 / ${0.55 * dawn})`);
-  morning.addColorStop(0.6, `rgb(196 130 150 / ${0.6 * dawn})`);
-  morning.addColorStop(1, `rgb(255 196 120 / ${0.95 * dawn})`);
-  ctx.fillStyle = morning;
-  ctx.fillRect(0, 0, v.w, v.ground);
+  sky(ctx, v, h.time, still, undefined, dawn);
   glow(ctx, v.w * 0.8, v.ground - 30 * dawn, 260, '255 220 150', 0.7 * dawn);
 
   const near = (from: string, to: string) => blend(from, to, dawn);

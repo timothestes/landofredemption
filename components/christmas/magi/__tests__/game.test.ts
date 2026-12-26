@@ -451,13 +451,13 @@ describe('the three magi game', () => {
       expect(thrown).toBe(true);
     });
 
-    it('Shield of Faith stops spears, but not rocks', () => {
-      for (const kind of ['lowSpear', 'guard', 'rock'] as const) {
+    it('Shield of Faith stops everything but a chasm', () => {
+      for (const kind of ['lowSpear', 'guard', 'rock', 'lion', 'boulder', 'chasm'] as const) {
         const g = holding('shield');
         playCard(g, 0);
         g.hazards = [{ id: 1, kind, x: 80, pace: 0, base: 0 }];
         run(g, 1);
-        expect(g.men.length).toBe(kind === 'rock' ? 2 : 3);
+        expect(g.men.length).toBe(kind === 'chasm' ? 2 : 3);
       }
     });
 

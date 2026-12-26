@@ -73,7 +73,7 @@ let beam: HTMLCanvasElement | null = null;
  * The light of the star, from a point at the top to the full width at the bottom, fading to the sides and as it falls.
  * Made once, dot by dot: a gradient this faint shows steps, and here a little chance in every dot hides them.
  */
-function starlight(): HTMLCanvasElement {
+export function starlight(): HTMLCanvasElement {
   if (beam) return beam;
   beam = document.createElement('canvas');
   beam.width = 256;
@@ -111,25 +111,65 @@ export function at(ctx: Ctx, x: number, y: number, draw: () => void, turn = 0) {
 
 const STAR = 'M 0 -40 C 1.6 -11 5 -5 29 0 C 5 5 1.6 12 0 50 C -1.6 12 -5 5 -29 0 C -5 -5 -1.6 -11 0 -40 Z M 14 -14 Q 5 0 14 14 Q 0 5 -14 14 Q -5 0 -14 -14 Q 0 -5 14 -14 Z';
 
+const kept = new Map<string, { key: string; canvas: HTMLCanvasElement }>();
+/**
+ * Paints what looks the same from one picture to the next, from `top` down over the whole width. It is painted once and
+ * then only copied, until `key` or the size changes: a gradient over the whole screen is the slowest thing there is to draw.
+ */
+function keep(ctx: Ctx, name: string, key: string, top: number, paint: (ctx: Ctx) => void) {
+  const { width, height } = ctx.canvas;
+  const move = ctx.getTransform();
+  const from = Math.floor(top * move.d);
+  if (from >= height) return;
+  const now = `${key} ${width} ${height} ${move.a} ${move.d} ${move.e}`;
+  let old = kept.get(name);
+  if (!old) kept.set(name, (old = { key: '', canvas: document.createElement('canvas') }));
+  if (old.key !== now) {
+    old.key = now;
+    Object.assign(old.canvas, { width, height: height - from });
+    const onto = old.canvas.getContext('2d')!;
+    onto.setTransform(move.a, 0, 0, move.d, move.e, -from);
+    paint(onto);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(old.canvas, 0, from);
+  ctx.restore();
+}
+
 export type Colours = [string, string, string, string];
 const NIGHT: Colours = ['#040817', '#0A1230', '#1A2657', '#33407A'];
 /** The last of the sunset, over the desert. */
 const DUSK: Colours = ['#080920', '#1E1440', '#5E2C50', '#C4654A'];
 
-export function sky(ctx: Ctx, v: View, time: number, still: boolean, colours = NIGHT) {
-  const g = ctx.createLinearGradient(0, 0, 0, v.ground);
-  [0, 0.5, 0.85, 1].forEach((stop, i) => g.addColorStop(stop, colours[i]));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, v.w, v.h);
-  ctx.fillStyle = '#fff';
-  for (let i = 0; i < 130; i++) {
-    const twinkle = i % 9 === 0 && !still ? 0.55 + 0.45 * Math.sin(time * 1.7 + i) : 1;
-    ctx.globalAlpha = (0.25 + noise(i + 400) * 0.6) * twinkle;
+/** `dawn`, from 0 to 1, brings the morning up over it. */
+export function sky(ctx: Ctx, v: View, time: number, still: boolean, colours = NIGHT, dawn = 0) {
+  const star = (onto: Ctx, i: number, bright: number) => {
+    onto.globalAlpha = (0.25 + noise(i + 400) * 0.6) * bright;
     const r = 0.5 + noise(i + 800) ** 3 * 1.1;
-    ctx.beginPath();
-    ctx.arc(noise(i) * v.w, noise(i + 200) ** 1.3 * v.ground * 0.85, r, 0, TAU);
-    ctx.fill();
-  }
+    onto.beginPath();
+    onto.arc(noise(i) * v.w, noise(i + 200) ** 1.3 * v.ground * 0.85, r, 0, TAU);
+    onto.fill();
+  };
+  keep(ctx, 'sky', `${colours} ${dawn} ${v.w} ${v.ground}`, 0, (onto) => {
+    const g = onto.createLinearGradient(0, 0, 0, v.ground);
+    [0, 0.5, 0.85, 1].forEach((stop, i) => g.addColorStop(stop, colours[i]));
+    onto.fillStyle = g;
+    onto.fillRect(0, 0, v.w, v.h);
+    onto.fillStyle = '#fff';
+    for (let i = 0; i < 130; i++) if (i % 9 !== 0) star(onto, i, 1);
+    onto.globalAlpha = 1;
+    if (dawn === 0) return;
+    const morning = onto.createLinearGradient(0, 0, 0, v.ground);
+    morning.addColorStop(0, `rgb(60 84 160 / ${0.55 * dawn})`);
+    morning.addColorStop(0.6, `rgb(196 130 150 / ${0.6 * dawn})`);
+    morning.addColorStop(1, `rgb(255 196 120 / ${0.95 * dawn})`);
+    onto.fillStyle = morning;
+    onto.fillRect(0, 0, v.w, v.ground);
+  });
+  // The ones that twinkle.
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 130; i += 9) star(ctx, i, (still ? 1 : 0.55 + 0.45 * Math.sin(time * 1.7 + i)) * (1 - 0.6 * dawn));
   ctx.globalAlpha = 1;
 }
 
@@ -243,12 +283,14 @@ const DUSK_SAND: Colours = ['#C48A58', '#9A6248', '#5A3440', '#241527'];
 /** Sand, with ripples that show it going by. */
 export function sand(ctx: Ctx, v: View, dist: number, colours = DUSK_SAND) {
   const { ground } = v;
-  const g = ctx.createLinearGradient(0, ground, 0, ground + 110);
-  [0, 0.1, 0.5, 1].forEach((stop, i) => g.addColorStop(stop, colours[i]));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, ground, v.w, v.h - ground);
-  ctx.fillStyle = 'rgb(255 226 170 / 0.55)';
-  ctx.fillRect(0, ground, v.w, 1.4);
+  keep(ctx, 'sand', `${colours} ${v.w} ${ground}`, ground, (onto) => {
+    const g = onto.createLinearGradient(0, ground, 0, ground + 110);
+    [0, 0.1, 0.5, 1].forEach((stop, i) => g.addColorStop(stop, colours[i]));
+    onto.fillStyle = g;
+    onto.fillRect(0, ground, v.w, v.h - ground);
+    onto.fillStyle = 'rgb(255 226 170 / 0.55)';
+    onto.fillRect(0, ground, v.w, 1.4);
+  });
   ctx.lineWidth = 1.6;
   ctx.lineCap = 'round';
   const first = Math.floor((dist - v.lead) / 46);
@@ -326,7 +368,6 @@ function roof(ctx: Ctx, width: number, top: number, n: number) {
 
 /** A row of soft heaps, flat enough on top to walk on. The near end of its top is at the origin. */
 function cloud(ctx: Ctx, width: number, time: number, n: number) {
-  glow(ctx, width / 2, 14, width * 0.6, '150 136 205', 0.16);
   const heaps = Math.round(width / 26);
   for (const [fill, down, size] of [['#3A2F62', 15, 19], ['#54477F', 9, 16], ['#6F619C', 4, 12]] as const) {
     ctx.fillStyle = fill;
@@ -531,7 +572,7 @@ function lion(ctx: Ctx, x: number, leaping: boolean) {
 
 /** A robber, facing left with a pot of fire over his head, or with his arm down once he has thrown his last. */
 function robber(ctx: Ctx, holds: boolean, time: number) {
-  for (const side of [1, -1]) line(ctx, `M 0 -13 L ${5 * side * Math.sin(time * 13)} -1`, SKIN, 4);
+  for (const side of [1, -1]) line(ctx, `M 0 -13 L ${(5 * side * Math.sin(time * 13)).toFixed(1)} -1`, SKIN, 4);
   path(ctx, 'M 5 -33 C 14 -28 14 -12 11 -4 L 0 -9 Z', '#23303F');
   path(ctx, 'M -7 -32 C 0 -35 6 -33 7 -28 L 9 -9 H -9 Z', '#3F5468');
   line(ctx, 'M -9 -19 H 8', '#C08A3E', 2.4);
@@ -820,7 +861,7 @@ function nearing(g: Game) {
 
 const SHADOWS: Partial<Record<HazardKind, number>> = { rock: 20, thorns: 23, jars: 18, tumbleweed: 13, guard: 13, hopGuard: 13, highGuard: 13, locusts: 34, arch: 38, lion: 24, rider: 34, devil: 16, robber: 13, fire: 17, trash: 20, boulder: 15, highBoulder: 15 };
 
-export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Record<CardKey, HTMLImageElement>) {
+export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Partial<Record<CardKey, HTMLCanvasElement>>) {
   const end = nearing(g);
   // At the house the view moves along, to put its door in the middle.
   // While the card is up over the house the scene glides aside, or down where there is no room, so that they can be seen clear of it.
@@ -979,7 +1020,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     ctx.roundRect(hx - width / 2 - 1.5, middle - CARD_HEIGHT / 2 - 1.5, width + 3, CARD_HEIGHT + 3, 3);
     ctx.fill();
     const picture = pictures[card];
-    if (picture.complete && picture.naturalWidth)
+    if (picture)
       at(ctx, hx, middle, () => {
         ctx.scale(-1, 1);
         ctx.drawImage(picture, -width / 2, -CARD_HEIGHT / 2, width, CARD_HEIGHT);

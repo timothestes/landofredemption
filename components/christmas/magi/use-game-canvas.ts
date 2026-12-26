@@ -9,7 +9,7 @@ export function useGameCanvas(canvas: RefObject<HTMLCanvasElement | null>, step:
 
   useEffect(() => {
     const el = canvas.current;
-    const ctx = el?.getContext("2d");
+    const ctx = el?.getContext("2d", { alpha: false });
     if (!el || !ctx) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let last = performance.now();

@@ -456,10 +456,16 @@ export function bounce(g: Game, { kind, x }: Hazard): number {
 /** How high a guard is in his jump, and how far down he has crouched before it, from 0 to 1. */
 export function hopping(g: Game, { id, kind, x, pace }: Hazard): { up: number; crouch: number } {
   if (kind !== 'hopGuard' && kind !== 'highGuard') return { up: 0, crouch: 0 };
-  // Seconds until he gets to them. Some have jumped once already by then, each in his own time.
+  // Seconds until he gets to them. Until then he jumps again and again, each in his own time.
   const until = (x - g.dist) / (g.speed * (1 + pace) || 1);
   const some = Math.abs(Math.sin(id * 7.3));
-  const tops = kind === 'highGuard' ? [0, ...(id % 2 ? [1.1 + 0.5 * some] : [])] : [0.8 + 0.5 * some];
+  const last = kind === 'highGuard' ? 0 : 0.8 + 0.4 * some;
+  // Not where a low roof is over him.
+  const under = (top: number) => {
+    const there = g.dist + until * g.speed + top * pace * g.speed;
+    return g.road.roofs.some((r) => r.top < HOP + HAZARDS[kind].h && r.from < there + 35 && r.to > there - 35);
+  };
+  const tops = [0, 1, 2, 3].map((n) => last + n * (1.05 + 0.25 * some)).filter((top) => !under(top));
   let up = 0;
   let crouch = 0;
   for (const top of tops) {
@@ -493,8 +499,8 @@ function touches(g: Game, hazard: Hazard): boolean {
   if (kind === 'devil' || (kind === 'fire' && flown(g, hazard) < 1) || (kind === 'trash' && tipped(g, hazard) < 1)) return false;
   // Over a chasm it is having no ground under them that counts, and nothing is forgiven but the last step.
   if (kind === 'chasm') return g.grounded && g.y === 0 && Math.abs(x - g.dist) < chasmWidth(g.road) / 2 - 6;
+  if (g.shield > 0) return false;
   const { w, h } = HAZARDS[kind];
-  if (g.shield > 0 && (isGuard(kind) || ['rider', 'robber', 'fire', 'lowSpear', 'spears'].includes(kind))) return false;
   const bottom = base + heightOf(g, hazard);
   // What stands on a roof is out of reach of a jump under it.
   if (base > 0 && g.y < base - 4) return false;
@@ -791,5 +797,5 @@ export function step(g: Game, dt: number) {
 
 /** The level that each new thing comes in at, to stay from then on. */
 export type New = 'clouds' | 'devil' | Friend['who'] | 'lion' | 'robber' | 'boulder' | 'chasm' | 'trash' | 'rider' | 'highGuard';
-export const NEW_AT: Record<New, number> = { chasm: 2, clouds: 2, shepherd: 2, lion: 3, devil: 3, highGuard: 3, robber: 4, boulder: 5, camel: 5, trash: 6, rider: 6 };
+export const NEW_AT: Record<New, number> = { chasm: 2, clouds: 2, shepherd: 2, highGuard: 2, lion: 3, devil: 3, robber: 4, boulder: 5, camel: 5, trash: 6, rider: 6 };
 export const STEP = 1 / 120;

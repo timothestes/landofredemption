@@ -197,7 +197,7 @@ export function newRoad(random: () => number, level: number): Road {
   const watch: [x: number, HazardKind][] = [[7300, 'guard'], [7700, 'guard'], [8200, 'guard']];
   // They jump when they like, and only where there is no low roof over them.
   const jumpers: HazardKind[] = has('highGuard') ? ['highGuard', 'hopGuard'] : [];
-  const roomToJump = (x: number) => !roofs.some(({ from, to, top }) => top < 100 && from < x + 130 && to > x - 30);
+  const roomToJump = (x: number) => !roofs.some(({ from, to, top }) => top < 100 && from < x + 80 && to > x - 36);
   if (has('rider')) watch.push([7700, 'rider'], [8500, 'rider']);
   watch.sort(([a], [b]) => a - b);
   const start = guards + between(180, 230);
@@ -213,7 +213,7 @@ export function newRoad(random: () => number, level: number): Road {
     }
     const over = isUnder(x);
     const kinds: HazardKind[] = ['rock', 'guard', 'guard', 'guard', 'jars', 'tumbleweed'];
-    if (roomToJump(x)) kinds.push(...jumpers, ...jumpers, ...jumpers);
+    if (roomToJump(x)) kinds.push(...jumpers, ...jumpers, ...jumpers, ...jumpers);
     if (has('rider')) kinds.push(...Array<HazardKind>(3).fill('rider'));
     if (over || x < first - 200) kinds.push('locusts', 'locusts', 'locusts', ...(has('lion') ? (['lion', 'lion'] as const) : []));
     if (x >= herod - 110) break;
@@ -226,7 +226,8 @@ export function newRoad(random: () => number, level: number): Road {
     const turn = watch.findIndex(([from, k]) => from <= x && fits(k) && (k !== 'guard' || firstJump));
     let must = unseen && kinds.includes('trash') ? 'trash' : due.length === 0 && turn >= 0 ? watch.splice(turn, 1)[0][1] : null;
     if (must === 'guard' && jumpers.length > 0 && roomToJump(x)) must = pick(jumpers.filter(fits));
-    const kind = next(must ? [must] : kinds);
+    // Where they can, nearly all of them jump.
+    const kind = next(must ? [must] : roomToJump(x) && random() < 0.85 ? kinds.filter((k) => k !== 'guard') : kinds);
     if (!landingAt(sooner(x)) && (!over || isUnder(sooner(x)))) x = sooner(x);
     if (landingAt(x + pair)) meet(kind, x);
     else x = meetSome(kind, x);
