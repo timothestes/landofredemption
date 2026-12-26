@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { IoClose } from "react-icons/io5";
 import { earnedOnWayHome } from "./achievements";
 import { drawHome } from "./draw-home";
-import { HEAPS, WALLS, newHome, stepHome, throwAhead, type Home } from "./home";
+import { HEAPS, WALLS, drawBack, letGo, newHome, stepHome, type Home } from "./home";
 import { MAIN, Panel, QUIET, Settled, SoundButton, StoneButton } from "./panel";
 import { homeSounds, play, setMood } from "./sound";
 import { EarnedLine, EarnedNotice, useEarned } from "./use-earned";
@@ -21,7 +21,7 @@ function hintFor(h: Home, touch: boolean): string | null {
   if (!h.hid) return "Get behind the wall so the guard can't see you";
   if (h.wall === 0) return "Wait until he turns around, then go to the next hiding place";
   if (!h.threw && h.stones === 0) return h.dist > HEAPS[0] - 330 ? "Pick up some stones from the pile" : null;
-  if (!h.threw && h.dist > WALLS[2].from) return `This guard won't move. ${touch ? "Tap the stone" : "Press the up arrow or space"} to throw one past him`;
+  if (!h.threw && h.dist > WALLS[2].from) return `This guard won't move. ${touch ? "Hold the stone" : "Hold the up arrow or space"} to aim, then let go`;
   if (h.threw && h.stones === 0 && !h.flying) return "Hide and wait to find more stones";
   return null;
 }
@@ -38,6 +38,9 @@ export default function MagiHome({ next, onExit, onAgain }: { next: number | nul
   /** What is held down, by key or by finger, latest last, and the way each goes. */
   const held = useRef(new Map<string, -1 | 1>());
 
+  /** The key or the finger that they draw back with for a throw. */
+  const drawing = useRef<string | null>(null);
+
   /** Whether this walk began at the house. */
   const whole = useRef(true);
   const earned = useEarned();
@@ -53,6 +56,8 @@ export default function MagiHome({ next, onExit, onAgain }: { next: number | nul
     canvas,
     (dt) => {
       home.current.way = [...held.current.values()].at(-1) ?? 0;
+      // Held on to after a throw, they draw back again.
+      if (drawing.current) drawBack(home.current);
       stepHome(home.current, dt);
     },
     (ctx, view, still) => {
@@ -69,7 +74,10 @@ export default function MagiHome({ next, onExit, onAgain }: { next: number | nul
     },
   );
 
-  const toss = () => throwAhead(home.current);
+  const draw = (by: string) => {
+    drawBack(home.current);
+    drawing.current ??= by;
+  };
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -78,12 +86,23 @@ export default function MagiHome({ next, onExit, onAgain }: { next: number | nul
       const way = LEFT_KEYS.includes(e.key) ? -1 : RIGHT_KEYS.includes(e.key) ? 1 : null;
       if (way) held.current.set(e.key, way);
       else if (!THROW_KEYS.includes(e.key)) return;
-      else if (!e.repeat) toss();
+      else if (!e.repeat) draw(e.key);
       e.preventDefault();
     };
-    const up = (e: KeyboardEvent) => held.current.delete(e.key);
-    const lifted = (e: PointerEvent) => held.current.delete(`finger ${e.pointerId}`);
-    const away = () => held.current.clear();
+    const end = (by: string) => {
+      held.current.delete(by);
+      if (drawing.current !== by) return;
+      drawing.current = null;
+      letGo(home.current);
+    };
+    const up = (e: KeyboardEvent) => end(e.key);
+    const lifted = (e: PointerEvent) => end(`finger ${e.pointerId}`);
+    /** Nothing is thrown if they are called away. */
+    const away = () => {
+      held.current.clear();
+      drawing.current = null;
+      home.current.drawn = null;
+    };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("pointerup", lifted);
@@ -138,7 +157,7 @@ export default function MagiHome({ next, onExit, onAgain }: { next: number | nul
         </div>
       )}
 
-      {phase === "walking" && stones > 0 && <StoneButton stones={stones} onThrow={toss} />}
+      {phase === "walking" && stones > 0 && <StoneButton stones={stones} onThrow={(e) => draw(`finger ${e.pointerId}`)} />}
 
       {phase === "lost" && (
         <Panel>

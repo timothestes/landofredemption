@@ -22,7 +22,7 @@ function play(g: Game, lead: number, { ducks = true, until = Infinity } = {}): G
       const closing = g.speed + (h.base ? 0 : speed);
       // They leave the ground close to the edge of a chasm.
       const away = h.kind === 'chasm' ? (h.x - chasmWidth(g.road) / 2 - g.dist) / closing + 0.13 : (h.x - g.dist) / closing;
-      if (isOverhead(h.kind) && ducks) low ||= away < lead && away > -(w / 2 + 8) / closing;
+      if (isOverhead(h.kind) && ducks) low ||= away < lead && away > -(w / 2 + 8) / Math.abs(closing);
       else if (away > 0 && away < lead) jump = jump || g.y - h.base < 20;
     }
     if (low !== g.duck) duck(g, low);
@@ -101,6 +101,21 @@ describe('the three magi game', () => {
       if (how === 'duck') duck(g, true);
       for (let t = 0; t < 0.8; t += STEP) step(g, STEP);
       expect(g.men.length).toBe(how === 'duck' ? 3 : 2);
+    }
+  });
+
+  it('is attacked from behind by the horsemen: they duck under the spears, and jump the arrows where they land', () => {
+    const road = newRoad(seeded(3), 6);
+    for (const [kind, safe] of [['backSpears', 'duck'], ['arrows', 'jump']] as const) {
+      const [at] = road.course.find(([x, k]) => k === kind && x > road.horsemen.from + 900)!;
+      for (const how of ['stand', 'jump', 'duck']) {
+        const g = newGame(2, undefined, { ...road, course: [[at, kind]], throws: [] });
+        while (g.dist < at - 0.26 * g.speed) step(g, STEP);
+        if (how === 'jump') press(g);
+        if (how === 'duck') duck(g, true);
+        while (g.dist < at + 100) step(g, STEP);
+        expect([kind, how, g.men.length]).toEqual([kind, how, how === safe ? 3 : 2]);
+      }
     }
   });
 
@@ -342,7 +357,8 @@ describe('the three magi game', () => {
         // Fewer stones than on the first, but every card there is.
         expect(new Set(kinds(road))).toEqual(new Set(kinds(first)));
         expect(road.cards.filter(([x]) => road.roofs.some((r) => r.cloud && x > r.from && x < r.to))).toHaveLength(3);
-        expect(road.meetings).toHaveLength(first.meetings.length);
+        // And one more where the horsemen come.
+        expect(road.meetings).toHaveLength(first.meetings.length + (road.level > 3 ? 1 : 0));
         expect(road.roofs.at(-1)!.to).toBeLessThan(LEGS[2].at);
         expect(road.course.length).toBeGreaterThan(20);
         expect(road.course.filter(([x, k, base = 0]) => isGuard(k) && x > LEGS[1].at && base === 0).length).toBeGreaterThanOrEqual(2);
@@ -389,6 +405,9 @@ describe('the three magi game', () => {
         const there = new Set<string>([...course.map(([, kind]) => (kind === 'highBoulder' ? 'boulder' : kind === 'hopGuard' ? 'highGuard' : kind)), ...friends.map(([, who]) => who)]);
         for (const [what, from] of Object.entries(NEW_AT)) if (what !== 'clouds' && (what !== 'highGuard' || from >= level)) expect([level, what, there.has(what)]).toEqual([level, what, from <= level]);
       }
+      const chases = LEVELS.slice(1).map((_, i) => newRoad(seeded(1), i + 2));
+      expect(chases.map(({ end }) => end)).toEqual([...new Set(chases.map(({ end }) => end))].sort((a, b) => a - b));
+      expect(chases.map(({ horsemen }) => horsemen.count)).toEqual([0, 0, 1, 2, 2]);
       const paces = LEVELS.slice(1).map((_, i) => newRoad(seeded(1), i + 2).pace);
       expect(paces).toEqual([...new Set(paces)].sort());
     });

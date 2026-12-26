@@ -8,7 +8,7 @@ import { earnedOnRoad } from "./achievements";
 import { beat, beaten } from "./beaten";
 import { CARDS, PRIZES } from "./cards";
 import { draw, starlight } from "./draw";
-import { LEGS, LESSONS, ROAD_END, canPlay, duck, herodInSight, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
+import { LEGS, LESSONS, canPlay, duck, herodInSight, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
 import MagiHome from "./magi-home";
 import { LevelPicker, MAIN, Panel, QUIET, Settled, SoundButton, StoneButton } from "./panel";
 import { LEVELS, newRoad } from "./road";
@@ -113,7 +113,7 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
       const { mark, sounds } = gameSounds(g, heard.current);
       heard.current = mark;
       sounds.forEach(play);
-      setMood(g.dist >= ROAD_END ? "house" : legAt(g.dist) === 2 && g.phase === "walking" ? "herod" : "road");
+      setMood(g.dist >= g.road.end ? "house" : legAt(g.dist) === 2 && g.phase === "walking" ? "herod" : "road");
       setLevel(g.road.level);
       setHooves(!choosing && g.phase === "walking" && herodInSight(g));
       earned.tell(earnedOnRoad(g, whole.current));

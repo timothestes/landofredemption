@@ -4,7 +4,7 @@
  * Is This" (to Greensleeves, from the 1500s) at the house, and a short sound for
  * each thing that happens. All the tunes are old enough to be free for anyone to use.
  */
-import { flown, tipped, type Game } from './game';
+import { RIDES, flown, tipped, type Game } from './game';
 import { SPITS, type Home } from './home';
 
 export type Sound = 'jump' | 'boost' | 'boostTwice' | 'toss' | 'throw' | 'lob' | 'crash' | 'splat' | 'knock' | 'bonk' | 'spear' | 'hit' | 'lost' | 'friend' | 'catch' | 'pick' | 'card' | 'gift' | 'notice' | 'camel' | 'spit' | 'win';
@@ -482,11 +482,12 @@ const markOf = (g: Game) => ({
   given: g.given.length,
   spears: g.herod?.next ?? 0,
   windup: g.herod?.windup != null,
+  behind: g.hazards.filter((h) => h.kind === 'backSpears' && h.x > g.dist - RIDES).map((h) => h.id),
   tossed: g.tossed,
   picked: g.picked,
   lobbed: g.hazards.filter((h) => h.from !== undefined).map((h) => h.id),
   tipped: g.hazards.filter((h) => h.kind === 'trash' && tipped(g, h) >= 1).map((h) => h.id),
-  landed: g.hazards.filter((h) => h.from !== undefined && flown(g, h) >= 1).map((h) => h.id),
+  landed: g.hazards.filter((h) => h.kind === 'fire' && h.from !== undefined && flown(g, h) >= 1).map((h) => h.id),
 });
 type Mark = ReturnType<typeof markOf>;
 
@@ -512,6 +513,7 @@ export function gameSounds(g: Game, was: Mark | null): { mark: Mark; sounds: Sou
   if (g.played && g.played.at >= was.time) sounds.push('card');
   if (g.given.length > was.given) sounds.push('gift');
   if (was.windup && !mark.windup && g.hazards.some((h) => h.id === 1000 + mark.spears)) sounds.push('spear');
+  if (mark.behind.some((id) => !was.behind.includes(id))) sounds.push('spear');
   return { mark, sounds };
 }
 

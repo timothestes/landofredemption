@@ -52,7 +52,7 @@ describe("on the way home", () => {
     const h = Object.assign(newHome(), { dist: HOME_X - 400, stones: 99, guards: [] });
     for (let i = 0; i < 40 && h.camel === null; i++) {
       h.dist += 10;
-      throwAhead(h);
+      throwAhead(h, 300);
       for (let t = 0; t < 1; t += STEP) stepHome(h, STEP);
     }
     expect(h.phase).toBe("walking");
