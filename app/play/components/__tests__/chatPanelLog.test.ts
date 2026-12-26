@@ -217,3 +217,21 @@ describe('Undo', () => {
     expect(undoToastText(JSON.stringify({ undone: [], reshuffled: [] }))).toBe('Undone');
   });
 });
+
+describe('Negate', () => {
+  const drew = { actionType: 'DRAW_MULTIPLE', playerId: '2', payload: JSON.stringify({ count: '2', cards: [{ name: 'Abel', img: '' }, { name: 'Cain', img: '' }] }) };
+  const payload = (over = {}) => JSON.stringify({ cardName: 'Philistine Raiders', cardImgFile: '', undone: [drew], reshuffled: [], stayed: 0, ...over });
+
+  it('says what went back, without naming cards the other player drew', () => {
+    const seen = (viewer: string) => asText(formatActionType('NEGATE', payload(), {}, '1', viewer));
+    expect(seen('1')).toContain('Philistine Raiders');
+    expect(seen('1')).toContain('drew 2');
+    expect(seen('1')).not.toContain('Abel');
+    expect(seen('2')).toContain('Abel');
+  });
+
+  it('says when cards stayed, and when there was nothing to put back', () => {
+    expect(asText(formatActionType('NEGATE', payload({ stayed: 1 }), {}, '1', '1'))).toContain('1 card had moved since and stays');
+    expect(asText(formatActionType('NEGATE', payload({ undone: [], nothingBack: true }), {}, '1', '1'))).toContain('nothing went back');
+  });
+});
