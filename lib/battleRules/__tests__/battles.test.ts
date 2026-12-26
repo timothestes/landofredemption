@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createBattle, isNegated, numbersOf } from '../engine';
+import { createBattle, isNegated, numbersOf, standing } from '../engine';
 import { choose, labels, zoneOf } from './helpers';
 import { runWorkedBattle, WORKED_BATTLES as B } from './workedBattles';
 
@@ -197,13 +197,59 @@ describe('the rules underneath', () => {
     expect(zoneOf(choose(s, 'Do nothing'), 'King Achish')).toBe('battle');
   });
 
-  it('rescues only one Lost Soul when Son of God is played during the battle', () => {
+  it('rescues a second Lost Soul by winning after Son of God', () => {
     const s = choose(
       createBattle({ hand: ['Miriam', 'Son of God|L'] }, { bondage: [...soul, 'Lost Soul [I Samuel 30:13]'] }),
       'Attack', 'Do nothing', 'Play Son of God', 'Rescue Lost Soul [I Samuel 2:23]', 'Do not block',
     );
-    expect(s.outcome).toEqual({ winner: 'attacker', rescued: false });
-    expect(zoneOf(s, 'Lost Soul [I Samuel 30:13]')).toBe('bondage');
+    expect(s.outcome).toEqual({ winner: 'attacker', rescued: true });
+    expect(s.cards.filter((c) => c.zone === 'redeemed')).toHaveLength(2);
+  });
+
+  it('leaves initiative where it was when a Dominant adds Heroes', () => {
+    // The block was the last card played in battle, so in the stalemate the attacker has initiative.
+    const s = choose(
+      createBattle({ hand: ['The Prophet of God', 'Lord of Armies'], territory: ["David's Messengers"] }, { hand: ['Goliath, Fear Bringer'], bondage: soul }),
+      'Attack with The Prophet', 'Do nothing', 'No Dominant', 'Block', 'Play Lord of Armies', "Band to David's Messengers", 'Do nothing',
+    );
+    const { attackerBeaten, defenderBeaten } = standing(s);
+    expect([attackerBeaten, defenderBeaten]).toEqual([false, false]);
+    expect(s.decision).toMatchObject({ kind: 'initiative', player: 0 });
+  });
+
+  it('offers a Dominant again after a pass', () => {
+    const s = choose(
+      createBattle({ hand: ['Miriam', 'Son of God|L'] }, { hand: ['Philistine Archer'], bondage: soul }),
+      'Attack', 'Do nothing', 'No Dominant', 'Block', 'No Dominant', 'Pass',
+    );
+    expect(labels(s)).toContain('Play Son of God');
+  });
+
+  it('lets a player with no blocker find one with Warrior Overtaken', () => {
+    const s = choose(
+      createBattle({ hand: ['Miriam'], territory: ['Women of Israel'] }, { hand: ['Warrior Overtaken'], deck: ['Goliath, Fear Bringer'], bondage: soul }),
+      'Attack with Miriam', 'Do nothing', 'Play Warrior Overtaken', 'Take Goliath',
+    );
+    expect(zoneOf(s, 'Goliath, Fear Bringer')).toBe('battle');
+    expect(zoneOf(s, 'Women of Israel')).toBe('discard');
+  });
+
+  it('lets a player discard their own Hero to Warrior Overtaken', () => {
+    const s = choose(
+      createBattle({ hand: ['Miriam'] }, { hand: ['Warrior Overtaken'], territory: ['Abigail'], deck: ['Goliath, Fear Bringer'], bondage: soul }),
+      'Attack with Miriam', 'Do nothing', 'Play Warrior Overtaken', 'Take Goliath',
+    );
+    expect(zoneOf(s, 'Goliath, Fear Bringer')).toBe('battle');
+    expect(zoneOf(s, 'Abigail')).toBe('discard');
+  });
+
+  it('can negate a Lost Soul with "Negate a card", and nothing narrower', () => {
+    const targets = (negate: string) => labels(choose(
+      createBattle({ hand: ['Miriam', negate] }, { hand: ['King Achish'], bondage: ['Lost Soul "Fat" [I Samuel 2:29]'] }),
+      'Attack', 'Do nothing', 'Block', `Play ${negate}`,
+    )).filter((l) => l.includes('Lost Soul'));
+    expect(targets('Evade')).toHaveLength(1);
+    expect(targets('Water from a Rock')).toHaveLength(0);
   });
 
   it('refuses a card from outside the two decks', () => {

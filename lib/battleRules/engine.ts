@@ -93,7 +93,8 @@ type Task =
   | { t: 'top'; card: number; look: number; take?: number }
   | { t: 'archerAnswer'; card: number; target: number }
   | { t: 'draw'; card: number; count: number }
-  | { t: 'enter'; card: number; side: Player }
+  /** `added` by a Dominant, which is not a card played in battle, so initiative does not move. */
+  | { t: 'enter'; card: number; side: Player; added?: true }
   | { t: 'loneAttack' }
   | { t: 'playEnhancement'; card: number; target?: number }
   | { t: 'playDominant'; card: number }
@@ -116,10 +117,9 @@ export interface BattleState {
   phase: 'attack' | 'block' | 'fight' | 'ending' | 'done';
   /** Who still has to be offered a Dominant before play goes on, in order. */
   dominantOffers: Player[];
+  /** Who played the last card in battle. Dominants are played in territory, so they do not count. */
   lastPlay: Player;
   passes: number;
-  /** Son of God already made this rescue attempt successful, so the battle rescues nothing more. */
-  rescuedByCard: boolean;
   tasks: Task[];
   clock: number;
   random: number;
@@ -152,7 +152,7 @@ const inPlay = (c: Card) => c.zone === 'battle' || c.zone === 'territory';
 
 export function createBattle(attacker: SideSetup, defender: SideSetup, seed = 1): BattleState {
   const s: BattleState = {
-    cards: [], decks: [[], []], phase: 'attack', dominantOffers: [], lastPlay: 0, passes: 0, rescuedByCard: false,
+    cards: [], decks: [[], []], phase: 'attack', dominantOffers: [], lastPlay: 0, passes: 0,
     tasks: [], clock: 0, group: 0, random: seed, log: [],
   };
   const add = (owner: Player, name: string, zone: Zone): Card => {
@@ -543,16 +543,19 @@ function run(s: BattleState, task: Task) {
       // Three passes in a row end a stalemate or mutual destruction.
       if (losing || s.passes === 3) {
         s.phase = 'ending';
-        s.dominantOffers = [0, 1];
       } else {
         s.lastPlay = player;
       }
+      s.dominantOffers = [0, 1];
       return;
     }
     case 'enter': {
       const c = s.cards[task.card];
-      say(s, `${who(task.side)} ${task.side === 0 ? 'attacks' : 'blocks'} with ${c.name} from ${c.zone}.`);
-      played(s, task.side);
+      if (task.added) say(s, `${c.name} is added to battle from ${c.zone}.`);
+      else {
+        say(s, `${who(task.side)} ${task.side === 0 ? 'attacks' : 'blocks'} with ${c.name} from ${c.zone}.`);
+        played(s, task.side);
+      }
       putInBattle(s, task.card, task.side);
       return activateGroup(s, [task.card]);
     }
@@ -588,7 +591,6 @@ function run(s: BattleState, task: Task) {
     case 'move': {
       const source = s.cards[task.card];
       moveFor(s, source, task.target, task.to);
-      if (task.to.zone === 'redeemed' && source.owner === 0) s.rescuedByCard = true;
       if (task.to.zone === 'bondage') push(s, { t: 'activate', card: task.target });
       return;
     }
@@ -600,8 +602,6 @@ function run(s: BattleState, task: Task) {
         moveFor(s, source, id, { zone: 'battle', side: source.side }, true);
         s.cards[id].entered = true;
       }
-      // A Dominant that puts characters in battle counts as the last card played there.
-      if (defOf(source).kind === 'dominant') s.lastPlay = source.side;
       return activateGroup(s, task.picked);
     }
     case 'exchange': {
@@ -693,7 +693,7 @@ function effectsFor(c: Card, target?: number): Effect[] {
 
 function negateTargets(s: BattleState, source: Card, what: Filter): Card[] {
   // Dominants cannot be negated, and a negate cannot negate itself.
-  return s.cards.filter((c) => c.id !== source.id && inPlay(c) && defOf(c).kind !== 'dominant' && matches(c, what));
+  return s.cards.filter((c) => c.id !== source.id && (inPlay(c) || c.zone === 'bondage') && defOf(c).kind !== 'dominant' && matches(c, what));
 }
 
 function removeTargets(s: BattleState, source: Card, what: Filter, where: 'play' | 'territory'): Card[] {
@@ -797,7 +797,7 @@ function choices(s: BattleState, source: Card, e: Effect): Move[] {
         const adds = s.cards.filter((c) => matches(c, e.what) && !c.entered && (c.zone === 'territory' || (c.zone === 'hand' && c.owner === me)));
         const cost: Task[] = [{ t: 'log', line: `${source.name} discards ${h.name} from territory.` }, { t: 'remove', card: id, targets: [h.id], to: 'discard' }];
         if (adds.length === 0) return [move(`Discard ${h.name} from territory`, [h.id], ...cost)];
-        return adds.map((c) => move(`Discard ${h.name} from territory to add ${c.name} from ${c.zone} to battle`, [h.id, c.id], ...cost, { t: 'enter', card: c.id, side: me }));
+        return adds.map((c) => move(`Discard ${h.name} from territory to add ${c.name} from ${c.zone} to battle`, [h.id, c.id], ...cost, { t: 'enter', card: c.id, side: me, added: true }));
       });
     }
     case 'rescue':
@@ -976,7 +976,7 @@ function resolve(s: BattleState) {
     if (protectedOnly) beaten = [...beaten, ...defenders.filter((c) => !isProtectedFromHeroes(s, c))];
   }
   const souls = s.cards.filter((c) => c.zone === 'bondage' && c.owner === 1);
-  const rescued = (result === 'attacker' || result === 'mutual destruction') && souls.length > 0 && !s.rescuedByCard;
+  const rescued = (result === 'attacker' || result === 'mutual destruction') && souls.length > 0;
   s.outcome = { winner: result, rescued };
 
   for (const c of beaten) {
