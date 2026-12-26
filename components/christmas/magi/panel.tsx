@@ -66,7 +66,7 @@ export function LevelPicker({ level, reached, onPick, onClose }: { level: number
 }
 
 /** Throws a stone, and shows how many are left. Below the road, clear of the people on it. */
-export function StoneButton({ stones, onThrow }: { stones: number; onThrow: () => void }) {
+export function StoneButton({ stones, onThrow }: { stones: number; onThrow: React.PointerEventHandler }) {
   return (
     <button
       type="button"

@@ -197,7 +197,7 @@ export function newRoad(random: () => number, level: number): Road {
   const watch: [x: number, HazardKind][] = [[7300, 'guard'], [7700, 'guard'], [8200, 'guard']];
   // They jump when they like, and only where there is no low roof over them.
   const jumpers: HazardKind[] = has('highGuard') ? ['highGuard', 'hopGuard'] : [];
-  const roomToJump = (x: number) => !roofs.some(({ from, to, top }) => top < 100 && from < x + 130 && to > x - 30);
+  const roomToJump = (x: number) => !roofs.some(({ from, to, top }) => top < 100 && from < x + 80 && to > x - 36);
   if (has('rider')) watch.push([7700, 'rider'], [8500, 'rider']);
   watch.sort(([a], [b]) => a - b);
   const start = guards + between(180, 230);
@@ -213,7 +213,7 @@ export function newRoad(random: () => number, level: number): Road {
     }
     const over = isUnder(x);
     const kinds: HazardKind[] = ['rock', 'guard', 'guard', 'guard', 'jars', 'tumbleweed'];
-    if (roomToJump(x)) kinds.push(...jumpers, ...jumpers, ...jumpers);
+    if (roomToJump(x)) kinds.push(...jumpers, ...jumpers, ...jumpers, ...jumpers);
     if (has('rider')) kinds.push(...Array<HazardKind>(3).fill('rider'));
     if (over || x < first - 200) kinds.push('locusts', 'locusts', 'locusts', ...(has('lion') ? (['lion', 'lion'] as const) : []));
     if (x >= herod - 110) break;
@@ -226,7 +226,8 @@ export function newRoad(random: () => number, level: number): Road {
     const turn = watch.findIndex(([from, k]) => from <= x && fits(k) && (k !== 'guard' || firstJump));
     let must = unseen && kinds.includes('trash') ? 'trash' : due.length === 0 && turn >= 0 ? watch.splice(turn, 1)[0][1] : null;
     if (must === 'guard' && jumpers.length > 0 && roomToJump(x)) must = pick(jumpers.filter(fits));
-    const kind = next(must ? [must] : kinds);
+    // Where they can, nearly all of them jump.
+    const kind = next(must ? [must] : roomToJump(x) && random() < 0.85 ? kinds.filter((k) => k !== 'guard') : kinds);
     if (!landingAt(sooner(x)) && (!over || isUnder(sooner(x)))) x = sooner(x);
     if (landingAt(x + pair)) meet(kind, x);
     else x = meetSome(kind, x);
@@ -248,7 +249,7 @@ export function newRoad(random: () => number, level: number): Road {
     course.push([Math.round(at), kind, top]);
   });
 
-  // Herod. A few more things on the road before he comes, then spear after spear.
+  // Herod. The higher the level, the longer he keeps it up. A few more things on the road before he comes, then spear after spear.
   let x = herod + between(170, 220);
   if (level < 5) cards.push([x + 10, 'stones', 100]);
   meet(pick(['rock', 'thorns']), x);
@@ -256,20 +257,39 @@ export function newRoad(random: () => number, level: number): Road {
     const kind = next(['rock', 'thorns', 'arch', ...(has('lion') ? (['lion'] as const) : []), ...(has('boulder') ? (['boulder', 'highBoulder'] as const) : [])]);
     x = meetSome(kind, sooner(x));
   }
+  const end = 15100 + 1300 * (level - 2);
+  /** From the fourth level on his horsemen come up behind them, not quite halfway. Before they do there is a moment's rest, with a friend and some stones. */
+  const horsemen = { from: Infinity, count: Math.min(2, Math.max(0, level - 3)) };
+  const halfway = horsemen.count > 0 ? 11390 + 0.42 * (end - 11390) : Infinity;
   const throws: Road['throws'] = [];
   /** How far they walk from his drawing back his arm to meeting the spear. */
   const speed = LEGS[2].speed * pace;
   const reach = WINDUP * speed + ((HEROD_AHEAD - 20) * speed) / (speed + HAZARDS.spears.speed);
   const single: number[] = [];
+  /** Whether each of the throws so far was one to duck under. */
+  const ducks: boolean[] = [];
   /** How often the ground breaks up the jumping and ducking, and whether the last thing they met was one to duck under. */
-  const rough = 0.45 + 0.08 * more;
+  const rough = 0.45 + 0.04 * more;
   let ducked: boolean | null = null;
   let even = 0;
-  for (x = Math.max(x, 11390 + reach); x < 14250; x += room(238, 256)) {
-    const [a, b] = throws.slice(-2).map(([, volley]) => volley);
-    const volley = throws.length > 0 && (a === b && a !== undefined ? !b : random() < 0.5);
+  for (x = Math.max(x, 11390 + reach); x < end - 250; x += room(238, 256)) {
+    if (x > halfway && horsemen.from === Infinity) {
+      x += 90 * pace;
+      meetings.push(Math.round(x));
+      cards.push([x + 150 * pace, 'stones', 100]);
+      horsemen.from = Math.round(x - 690);
+      x += 420 * pace;
+      ducked = null;
+      even = 0;
+    }
+    const [a, b] = ducks.slice(-2);
+    const volley = ducks.length > 0 && (a === b && a !== undefined ? !b : random() < 0.5);
     if (ducked !== null && volley !== ducked) x -= 42 * pace;
-    throws.push([Math.round(x - reach), volley]);
+    // Most of it comes from behind once they are there.
+    const behind = horsemen.from < x && random() < 0.8;
+    if (behind) meet(volley ? 'backSpears' : 'arrows', x);
+    else throws.push([Math.round(x - reach), volley]);
+    ducks.push(volley);
     if (!volley) single.push(x);
     ducked = volley;
     even += 1;
@@ -283,13 +303,13 @@ export function newRoad(random: () => number, level: number): Road {
       even = 0;
     } else if (!volley && broken && single.length !== 2) {
       // One jump for the spear and a chasm under it, or for the spear and a rock behind it.
-      const pit = random() < 0.55;
+      const pit = !behind && random() < 0.55;
       meet(pit ? 'chasm' : 'rock', pit ? x : x + pair);
       x += pit ? chasm / 2 : pair;
       even = 0;
     }
     // And now and then something between two spears, so that they do not come in step.
-    if (random() < rough / 2 && x < 13900) {
+    if (random() < rough / 2 && x < end - 600) {
       const low = !ducked && random() < 0.6;
       x += room(238, 256) - (low !== ducked ? 42 * pace : 0);
       if (low) meet('arch', x);
@@ -305,5 +325,5 @@ export function newRoad(random: () => number, level: number): Road {
   const friends: Road['friends'] = [[guards + 70, 'shepherd']];
   if (has('camel')) friends.push([pick(roofs.slice(2, 6)).to + 100, 'camel']);
 
-  return { level, friends, loose, pace, course: course.sort(([a], [b]) => a - b), roofs: [...clouds, ...roofs], meetings, throws, cards: cards.map(([at, ...rest]) => [Math.round(at), ...rest]) };
+  return { level, end, horsemen, friends, loose, pace, course: course.sort(([a], [b]) => a - b), roofs: [...clouds, ...roofs], meetings, throws, cards: cards.map(([at, ...rest]) => [Math.round(at), ...rest]) };
 }

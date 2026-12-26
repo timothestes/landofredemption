@@ -1,5 +1,5 @@
 import { BUTTE, BUTTE_LIT, PALM, at, camel, circle, dunes, glow, guard, hat, house, line, noise, path, sand, shadow, sky, wiseMan, type Colours, type Ctx, type View } from './draw';
-import { CAMEL_FOR, CAMEL_X, CAUGHT_FOR, FLIGHT, HAT_ON, HEAPS, HIT, HOME_X, HUDDLE, NOTICE, OUT, REACH, SPITS, SPLAT, THROW, WALLS, camelCross, hitsCamel, type Home } from './home';
+import { CAMEL_FOR, CAMEL_X, CAUGHT_FOR, HAT_ON, HEAPS, HIT, HOME_X, HUDDLE, NOTICE, OUT, REACH, SPITS, SPLAT, WALLS, camelCross, hitsCamel, reachOf, type Home } from './home';
 
 /** Draws the walk home (see home.ts), to the right: back into the east, where the morning is. */
 
@@ -257,16 +257,11 @@ function tent(ctx: Ctx, cloth: string) {
 export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
   const v = view;
   const x = (there: number) => v.lead + there - h.dist;
-  const dawn = Math.min(1, h.dist / HOME_X) ** 1.6;
+  // In small steps, so that the sky and the sand are not painted anew for every picture.
+  const dawn = Math.round(Math.min(1, h.dist / HOME_X) ** 1.6 * 80) / 80;
 
-  sky(ctx, v, h.time, still);
   // Morning comes up over their own country.
-  const morning = ctx.createLinearGradient(0, 0, 0, v.ground);
-  morning.addColorStop(0, `rgb(60 84 160 / ${0.55 * dawn})`);
-  morning.addColorStop(0.6, `rgb(196 130 150 / ${0.6 * dawn})`);
-  morning.addColorStop(1, `rgb(255 196 120 / ${0.95 * dawn})`);
-  ctx.fillStyle = morning;
-  ctx.fillRect(0, 0, v.w, v.ground);
+  sky(ctx, v, h.time, still, undefined, dawn);
   glow(ctx, v.w * 0.8, v.ground - 30 * dawn, 260, '255 220 150', 0.7 * dawn);
 
   const near = (from: string, to: string) => blend(from, to, dawn);
@@ -409,25 +404,31 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
     at(ctx, x(from), v.ground + 2, () => hidingPlace(ctx, i, to - from, near, still ? 0 : h.time));
   });
 
-  // Where a stone would land, brighter where it would hit a guard, or the camel.
-  if (h.phase === 'walking' && h.stones > 0 && !h.flying) {
-    const onHim = (hitsCamel(h.dist + h.face * THROW) && !camelCross(h)) || h.guards.some((g) => g.out === 0 && Math.abs(g.x - h.dist - h.face * THROW) < HIT);
+  /** The way of a stone that goes so `far`: how high it is at `t`, from 0 to 1. */
+  const arc = (far: number, t: number) => v.ground - 30 * (1 - t) - 1.27 * far * t * (1 - t);
+  // Where a stone would land if they let go now, brighter where it would hit a guard, or the camel.
+  if (h.drawn !== null) {
+    const far = reachOf(h);
+    const lands = h.dist + h.face * far;
+    const onHim = (hitsCamel(lands) && !camelCross(h)) || h.guards.some((g) => g.out === 0 && Math.abs(g.x - lands) < HIT);
     const colour = onHim ? '255 138 106' : '255 214 130';
     ctx.fillStyle = `rgb(${colour} / 0.6)`;
-    for (let t = 0.12; t < 0.97; t += 0.085) {
+    // The dots keep their distance, and there are more of them the further it goes.
+    for (let t = 30 / far; t < 1 - 8 / far; t += 25 / far) {
       ctx.beginPath();
-      ctx.arc(x(h.dist + h.face * THROW * t), v.ground - 30 * (1 - t) - 4 * 95 * t * (1 - t), 2.3, 0, Math.PI * 2);
+      ctx.arc(x(h.dist + h.face * far * t), arc(far, t), 2.3, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.strokeStyle = `rgb(${colour} / 0.9)`;
     ctx.lineWidth = onHim ? 2.6 : 1.6;
     ctx.beginPath();
-    ctx.ellipse(x(h.dist + h.face * THROW), v.ground + 4, 13, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(x(lands), v.ground + 4, 13, 4, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
   if (h.flying) {
-    const t = Math.min(1, (h.time - h.flying.at) / FLIGHT);
-    circle(ctx, x(h.flying.from + (h.flying.to - h.flying.from) * t), v.ground - 30 * (1 - t) - 4 * 95 * t * (1 - t), 4.2, '#FFF1C4');
+    const { from, to, at: when, lasts } = h.flying;
+    const t = Math.min(1, (h.time - when) / lasts);
+    circle(ctx, x(from + (to - from) * t), arc(Math.abs(to - from), t), 4.2, '#FFF1C4');
   }
   const rang = h.fell ? (h.time - h.fell.at) / 0.9 : 1;
   if (h.fell && rang < 1) {

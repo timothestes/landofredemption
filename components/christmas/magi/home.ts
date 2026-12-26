@@ -56,8 +56,12 @@ const HURRY = 105;
 /** Seconds a guard stands at the end of his round, and seconds he looks about where a stone fell. */
 const TURN = 1.3;
 const LOOK = 2.8;
-export const THROW = 300;
-export const FLIGHT = 0.7;
+/** How far a stone goes if they let go at once, and at the most, and the seconds they draw back for that. */
+export const NEAREST = 110;
+export const FURTHEST = 360;
+export const DRAW = 1.1;
+/** Seconds a stone is in the air: the further, the longer. */
+const flight = (far: number) => 0.4 + far / 1000;
 const HEARS = 220;
 /** Once they have thrown their last, they find this many stones after so many seconds behind a wall, so that no one is ever stuck there. */
 export const FOUND = 2;
@@ -120,7 +124,10 @@ export interface Home {
   /** Seconds they have been looking for stones behind a wall, and when they last found some. */
   search: number;
   found: number | null;
-  flying: { from: number; to: number; at: number } | null;
+  /** When they began to draw back for a throw, until they let go. */
+  drawn: number | null;
+  /** `lasts` is how many seconds the stone is in the air. */
+  flying: { from: number; to: number; at: number; lasts: number } | null;
   /** Where the last stone fell, when, and whether it hit a guard. */
   fell: { x: number; at: number; hit: boolean } | null;
   /** Seconds they have been in the light, and which guard sees them. */
@@ -155,6 +162,7 @@ export function newHome(wall = -1): Home {
     stones: wall >= 0 && WALLS[wall].from > HEAPS[0] ? HOME_STONES : 0,
     search: 0,
     found: null,
+    drawn: null,
     flying: null,
     fell: null,
     noticed: 0,
@@ -182,12 +190,23 @@ const HUDDLED = 0.85;
 /** Whether the camel is still telling them what it thinks of them. It is only for show: the walk goes on all the while. */
 export const camelCross = (h: Home) => h.camel !== null && h.time - h.camel < CAMEL_FOR;
 
-/** Throws a stone the way they are facing. */
-export function throwAhead(h: Home) {
+/** They draw back for a throw. The longer they do, the further it goes. */
+export function drawBack(h: Home) {
+  if (h.phase === 'walking' && h.stones > 0 && !h.flying) h.drawn ??= h.time;
+}
+/** How far a stone would go if they let go of it now. */
+export const reachOf = (h: Home) => NEAREST + (FURTHEST - NEAREST) * Math.min(1, (h.time - (h.drawn ?? h.time)) / DRAW);
+/** They let go, if they had drawn back. */
+export function letGo(h: Home) {
+  if (h.drawn !== null) throwAhead(h, reachOf(h));
+  h.drawn = null;
+}
+/** Throws a stone so `far` the way they are facing. */
+export function throwAhead(h: Home, far: number) {
   if (h.phase !== 'walking' || h.stones === 0 || h.flying) return;
   h.stones -= 1;
   h.threw = true;
-  h.flying = { from: h.dist, to: h.dist + h.face * THROW, at: h.time };
+  h.flying = { from: h.dist, to: h.dist + h.face * far, at: h.time, lasts: flight(far) };
 }
 
 /** The first guard whose light falls on any of these places, or -1. */
@@ -264,7 +283,7 @@ export function stepHome(h: Home, dt: number) {
   }
 
   h.guards.forEach((guard, i) => guardWalks(guard, GUARDS[i], dt));
-  if (h.flying && h.time - h.flying.at >= FLIGHT) {
+  if (h.flying && h.time - h.flying.at >= h.flying.lasts) {
     const { to } = h.flying;
     h.flying = null;
     const near = (guard: Guard, reach: number) => guard.out === 0 && Math.abs(guard.x - to) < reach;
@@ -316,6 +335,7 @@ export function stepHome(h: Home, dt: number) {
     h.caught = { at: h.time, gift };
     h.phase = 'caught';
     h.way = 0;
+    h.drawn = null;
     h.flying = null;
   }
   if (h.dist >= HOME_X) h.phase = 'home';

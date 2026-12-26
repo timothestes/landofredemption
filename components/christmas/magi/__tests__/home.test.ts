@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { STEP } from '../game';
-import { CAMEL_X, CAUGHT_FOR, GUARDS, HEAPS, HOME_STONES, HOME_X, HUDDLE, OUT, POSTS, REACH, THROW, WALLS, behind, newHome, seenBy, stepHome, throwAhead, type Home } from '../home';
+import { CAMEL_X, CAUGHT_FOR, DRAW, FURTHEST, GUARDS, HEAPS, HOME_STONES, HOME_X, HUDDLE, NEAREST, OUT, POSTS, REACH, WALLS, behind, drawBack, letGo, newHome, seenBy, stepHome, throwAhead, type Home } from '../home';
+
+/** How far to throw, where it does not matter. */
+const THROW = 300;
 
 const wait = (h: Home, seconds: number) => {
   for (let t = 0; t < seconds; t += STEP) stepHome(h, STEP);
@@ -43,7 +46,7 @@ describe('the walk home', () => {
       // One stone to lure the guard, and another if a second one came along.
       for (let n = 0; n < 2 && !there; n++) {
         if (n > 0) wait(h, 2);
-        throwAhead(h);
+        throwAhead(h, THROW);
         thrown += 1;
         there = sneak(h, to, n > 0 ? 14 : 3);
       }
@@ -84,13 +87,13 @@ describe('the walk home', () => {
     const guard = () => h.guards[GUARDS.indexOf(STANDING[0])];
     wait(h, 0.1);
     expect(guard()).toMatchObject({ x: post, face: -1 });
-    throwAhead(h);
+    throwAhead(h, THROW);
     wait(h, 3);
     expect(guard()).toMatchObject({ x: behind(2) + THROW, face: 1 });
     wait(h, 6);
     expect(guard()).toMatchObject({ x: post, face: -1 });
     h.stones = 0;
-    throwAhead(h);
+    throwAhead(h, THROW);
     expect(h.flying).toBe(null);
   });
 
@@ -141,7 +144,7 @@ describe('the walk home', () => {
       const plain = sneak(h, to);
       if (!plain) {
         expect(h.stones).toBe(HOME_STONES);
-        throwAhead(h);
+        throwAhead(h, THROW);
       }
       expect(plain ?? sneak(h, to), `from wall ${i}`).not.toBe(null);
     });
@@ -206,6 +209,26 @@ describe('the walk home', () => {
     expect(h.noticed).toBe(0);
   });
 
+  it('throws further the longer they draw back, up to a point, and nothing if they are caught first', () => {
+    const thrown = (seconds: number) => {
+      const h = Object.assign(newHome(2), { guards: [] });
+      drawBack(h);
+      wait(h, seconds);
+      letGo(h);
+      return h.flying ? h.flying.to - h.dist : null;
+    };
+    expect(thrown(0)).toBe(NEAREST);
+    expect(thrown(DRAW / 2)).toBeCloseTo((NEAREST + FURTHEST) / 2, -1);
+    expect(thrown(DRAW * 3)).toBe(FURTHEST);
+
+    const h = newHome(2);
+    drawBack(h);
+    Object.assign(h, { dist: h.guards[1].x - 60, way: 1 });
+    while (h.phase === 'walking') stepHome(h, STEP);
+    letGo(h);
+    expect(h.flying).toBe(null);
+  });
+
   it('knocks a guard out when a stone hits him, until he comes to', () => {
     const h = newHome(2);
     const go = (seconds: number) => {
@@ -213,7 +236,7 @@ describe('the walk home', () => {
     };
     const g = { x: h.dist + THROW + 10, face: -1 as const, to: 'a' as const, still: 99, heard: null, out: 0 };
     h.guards = [g];
-    throwAhead(h);
+    throwAhead(h, THROW);
     go(0.75);
     expect(h.fell?.hit).toBe(true);
     expect(g.out).toBeGreaterThan(OUT - 0.2);
@@ -240,7 +263,7 @@ describe('the walk home', () => {
     const at = h.dist + THROW;
     const guard = (x: number) => ({ x, face: -1 as const, to: 'a' as const, still: 99, heard: null, out: 0 });
     h.guards = [guard(at + 5), guard(at + 40), guard(at + 150)];
-    throwAhead(h);
+    throwAhead(h, THROW);
     wait(h, 0.75);
     expect(h.guards.map((g) => g.out > 0)).toEqual([true, true, false]);
     // The third comes to look.
@@ -266,11 +289,11 @@ describe('the walk home', () => {
           if (there) break;
           // One stone draws them together, and the next knocks out the bunch.
           wait(h, 5);
-          throwAhead(h);
+          throwAhead(h, THROW);
           there = sneak(h, stops[i + 1], 3);
           if (there) break;
           wait(h, 2);
-          throwAhead(h);
+          throwAhead(h, THROW);
         }
         expect(there, `from wall ${i}, try ${n}`).not.toBe(null);
       }
@@ -286,7 +309,7 @@ describe('the walk home', () => {
           Object.assign(plain, { dist: from, way, stones: 1, cover: newHome().cover });
           Object.assign(plain.guards[plain.guards.length - 1], { x, face, to });
           const hit = structuredClone(plain);
-          throwAhead(hit);
+          throwAhead(hit, THROW);
           let landed = false;
           for (let t = 0; t < 5; t += STEP) {
             stepHome(plain, STEP);

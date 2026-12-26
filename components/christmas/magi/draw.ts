@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, GIFTS, HAZARDS, HOUSE_X, LEGS, SPACING, bounce, chasmWidth, floorUnder, flown, givingAt, hopping, isGuard, isOverhead, manAt, meetingPlace, tipped, type CardKey, type Game, type Gift, type HazardKind } from './game';
+import { CARD_HEIGHT, GIFTS, HAZARDS, LEGS, RIDES, SPACING, bounce, chasmWidth, floorUnder, flown, givingAt, hopping, horsemen, houseAt, isGuard, isLobbed, isOverhead, manAt, meetingPlace, tipped, type CardKey, type Game, type Gift, type HazardKind } from './game';
 
 /** Draws the three magi game (see game.ts) on a canvas, in game units with the ground at `ground`. */
 
@@ -73,7 +73,7 @@ let beam: HTMLCanvasElement | null = null;
  * The light of the star, from a point at the top to the full width at the bottom, fading to the sides and as it falls.
  * Made once, dot by dot: a gradient this faint shows steps, and here a little chance in every dot hides them.
  */
-function starlight(): HTMLCanvasElement {
+export function starlight(): HTMLCanvasElement {
   if (beam) return beam;
   beam = document.createElement('canvas');
   beam.width = 256;
@@ -111,25 +111,65 @@ export function at(ctx: Ctx, x: number, y: number, draw: () => void, turn = 0) {
 
 const STAR = 'M 0 -40 C 1.6 -11 5 -5 29 0 C 5 5 1.6 12 0 50 C -1.6 12 -5 5 -29 0 C -5 -5 -1.6 -11 0 -40 Z M 14 -14 Q 5 0 14 14 Q 0 5 -14 14 Q -5 0 -14 -14 Q 0 -5 14 -14 Z';
 
+const kept = new Map<string, { key: string; canvas: HTMLCanvasElement }>();
+/**
+ * Paints what looks the same from one picture to the next, from `top` down over the whole width. It is painted once and
+ * then only copied, until `key` or the size changes: a gradient over the whole screen is the slowest thing there is to draw.
+ */
+function keep(ctx: Ctx, name: string, key: string, top: number, paint: (ctx: Ctx) => void) {
+  const { width, height } = ctx.canvas;
+  const move = ctx.getTransform();
+  const from = Math.floor(top * move.d);
+  if (from >= height) return;
+  const now = `${key} ${width} ${height} ${move.a} ${move.d} ${move.e}`;
+  let old = kept.get(name);
+  if (!old) kept.set(name, (old = { key: '', canvas: document.createElement('canvas') }));
+  if (old.key !== now) {
+    old.key = now;
+    Object.assign(old.canvas, { width, height: height - from });
+    const onto = old.canvas.getContext('2d')!;
+    onto.setTransform(move.a, 0, 0, move.d, move.e, -from);
+    paint(onto);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(old.canvas, 0, from);
+  ctx.restore();
+}
+
 export type Colours = [string, string, string, string];
 const NIGHT: Colours = ['#040817', '#0A1230', '#1A2657', '#33407A'];
 /** The last of the sunset, over the desert. */
 const DUSK: Colours = ['#080920', '#1E1440', '#5E2C50', '#C4654A'];
 
-export function sky(ctx: Ctx, v: View, time: number, still: boolean, colours = NIGHT) {
-  const g = ctx.createLinearGradient(0, 0, 0, v.ground);
-  [0, 0.5, 0.85, 1].forEach((stop, i) => g.addColorStop(stop, colours[i]));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, v.w, v.h);
-  ctx.fillStyle = '#fff';
-  for (let i = 0; i < 130; i++) {
-    const twinkle = i % 9 === 0 && !still ? 0.55 + 0.45 * Math.sin(time * 1.7 + i) : 1;
-    ctx.globalAlpha = (0.25 + noise(i + 400) * 0.6) * twinkle;
+/** `dawn`, from 0 to 1, brings the morning up over it. */
+export function sky(ctx: Ctx, v: View, time: number, still: boolean, colours = NIGHT, dawn = 0) {
+  const star = (onto: Ctx, i: number, bright: number) => {
+    onto.globalAlpha = (0.25 + noise(i + 400) * 0.6) * bright;
     const r = 0.5 + noise(i + 800) ** 3 * 1.1;
-    ctx.beginPath();
-    ctx.arc(noise(i) * v.w, noise(i + 200) ** 1.3 * v.ground * 0.85, r, 0, TAU);
-    ctx.fill();
-  }
+    onto.beginPath();
+    onto.arc(noise(i) * v.w, noise(i + 200) ** 1.3 * v.ground * 0.85, r, 0, TAU);
+    onto.fill();
+  };
+  keep(ctx, 'sky', `${colours} ${dawn} ${v.w} ${v.ground}`, 0, (onto) => {
+    const g = onto.createLinearGradient(0, 0, 0, v.ground);
+    [0, 0.5, 0.85, 1].forEach((stop, i) => g.addColorStop(stop, colours[i]));
+    onto.fillStyle = g;
+    onto.fillRect(0, 0, v.w, v.h);
+    onto.fillStyle = '#fff';
+    for (let i = 0; i < 130; i++) if (i % 9 !== 0) star(onto, i, 1);
+    onto.globalAlpha = 1;
+    if (dawn === 0) return;
+    const morning = onto.createLinearGradient(0, 0, 0, v.ground);
+    morning.addColorStop(0, `rgb(60 84 160 / ${0.55 * dawn})`);
+    morning.addColorStop(0.6, `rgb(196 130 150 / ${0.6 * dawn})`);
+    morning.addColorStop(1, `rgb(255 196 120 / ${0.95 * dawn})`);
+    onto.fillStyle = morning;
+    onto.fillRect(0, 0, v.w, v.ground);
+  });
+  // The ones that twinkle.
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 130; i += 9) star(ctx, i, (still ? 1 : 0.55 + 0.45 * Math.sin(time * 1.7 + i)) * (1 - 0.6 * dawn));
   ctx.globalAlpha = 1;
 }
 
@@ -179,11 +219,11 @@ export const BUTTE = 'M -70 6 L -58 -40 L -50 -42 L -46 -92 L -20 -96 L -16 -88 
 export const BUTTE_LIT = 'M 18 -100 L 44 -97 L 48 -46 L 60 -42 L 72 6 H 40 L 30 -44 L 20 -50 Z';
 
 /** What they pass in the middle distance: palms, standing rocks, other caravans, and at last the houses of Bethlehem. */
-function middle(ctx: Ctx, v: View, dist: number) {
+function middle(ctx: Ctx, v: View, dist: number, end: number) {
   const x = (m: number) => v.lead + m - dist * FAR;
   const seen = (sx: number) => sx > -140 && sx < v.w + 140;
   const y = v.ground - 14;
-  const village = HOUSE_X * FAR - 420;
+  const village = end * FAR - 420;
   // The ground they stand on.
   ctx.fillStyle = '#3F1F3C';
   ctx.fillRect(0, y - 1, v.w, 16);
@@ -243,12 +283,14 @@ const DUSK_SAND: Colours = ['#C48A58', '#9A6248', '#5A3440', '#241527'];
 /** Sand, with ripples that show it going by. */
 export function sand(ctx: Ctx, v: View, dist: number, colours = DUSK_SAND) {
   const { ground } = v;
-  const g = ctx.createLinearGradient(0, ground, 0, ground + 110);
-  [0, 0.1, 0.5, 1].forEach((stop, i) => g.addColorStop(stop, colours[i]));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, ground, v.w, v.h - ground);
-  ctx.fillStyle = 'rgb(255 226 170 / 0.55)';
-  ctx.fillRect(0, ground, v.w, 1.4);
+  keep(ctx, 'sand', `${colours} ${v.w} ${ground}`, ground, (onto) => {
+    const g = onto.createLinearGradient(0, ground, 0, ground + 110);
+    [0, 0.1, 0.5, 1].forEach((stop, i) => g.addColorStop(stop, colours[i]));
+    onto.fillStyle = g;
+    onto.fillRect(0, ground, v.w, v.h - ground);
+    onto.fillStyle = 'rgb(255 226 170 / 0.55)';
+    onto.fillRect(0, ground, v.w, 1.4);
+  });
   ctx.lineWidth = 1.6;
   ctx.lineCap = 'round';
   const first = Math.floor((dist - v.lead) / 46);
@@ -326,7 +368,6 @@ function roof(ctx: Ctx, width: number, top: number, n: number) {
 
 /** A row of soft heaps, flat enough on top to walk on. The near end of its top is at the origin. */
 function cloud(ctx: Ctx, width: number, time: number, n: number) {
-  glow(ctx, width / 2, 14, width * 0.6, '150 136 205', 0.16);
   const heaps = Math.round(width / 26);
   for (const [fill, down, size] of [['#3A2F62', 15, 19], ['#54477F', 9, 16], ['#6F619C', 4, 12]] as const) {
     ctx.fillStyle = fill;
@@ -531,7 +572,7 @@ function lion(ctx: Ctx, x: number, leaping: boolean) {
 
 /** A robber, facing left with a pot of fire over his head, or with his arm down once he has thrown his last. */
 function robber(ctx: Ctx, holds: boolean, time: number) {
-  for (const side of [1, -1]) line(ctx, `M 0 -13 L ${5 * side * Math.sin(time * 13)} -1`, SKIN, 4);
+  for (const side of [1, -1]) line(ctx, `M 0 -13 L ${(5 * side * Math.sin(time * 13)).toFixed(1)} -1`, SKIN, 4);
   path(ctx, 'M 5 -33 C 14 -28 14 -12 11 -4 L 0 -9 Z', '#23303F');
   path(ctx, 'M -7 -32 C 0 -35 6 -33 7 -28 L 9 -9 H -9 Z', '#3F5468');
   line(ctx, 'M -9 -19 H 8', '#C08A3E', 2.4);
@@ -614,6 +655,13 @@ function flames(ctx: Ctx, time: number, wide: number, tall: number) {
     }
     ctx.fill();
   }
+}
+/** A burning arrow, flying right, with its head at the origin. */
+function arrow(ctx: Ctx, time: number) {
+  glow(ctx, 0, 0, 20, '255 150 60', 0.6);
+  line(ctx, 'M -25 0 H 0', '#D9AC5C', 2.2);
+  line(ctx, 'M -25 0 L -30 -4 M -25 0 L -30 4 M -21 0 L -26 -4 M -21 0 L -26 4', '#F2F5FC', 1.4);
+  at(ctx, -3, 2, () => flames(ctx, time, 5, 11));
 }
 function firePot(ctx: Ctx, time: number) {
   glow(ctx, 0, 0, 34, '255 150 60', 0.7);
@@ -768,6 +816,10 @@ function hazard(ctx: Ctx, kind: HazardKind, time: number, x: number, out: number
   else if (kind === 'fire') {
     glow(ctx, 0, -10, 60, '255 140 60', 0.6);
     flames(ctx, time, 17, 32);
+  } else if (kind === 'arrows') {
+    glow(ctx, 0, -8, 46, '255 140 60', 0.5);
+    for (const [ax, turn] of [[-10, 1.05], [1, 0.8], [11, 0.95]]) at(ctx, ax, 1, () => line(ctx, 'M -30 0 H 0 M -30 0 L -35 -4 M -30 0 L -35 4 M -26 0 L -31 -4 M -26 0 L -31 4', '#E9C98A', 2.4), turn);
+    flames(ctx, time, 14, 17);
   } else if (kind === 'boulder' || kind === 'highBoulder')
     at(ctx, 0, -14, () => {
       circle(ctx, 0, 0, 15, '#C4835F');
@@ -789,6 +841,32 @@ function hazard(ctx: Ctx, kind: HazardKind, time: number, x: number, out: number
   else {
     const apart = 13 + 13 * (out ?? 1);
     for (const up of kind === 'spears' ? [0, apart, 2 * apart] : [0]) at(ctx, 0, -up, () => spear(ctx, out !== null));
+  }
+}
+
+/** One of the horsemen behind them, riding right. `spears` and `arrows` go from 0 to 1 as he draws back to throw or to shoot. */
+function horseman(ctx: Ctx, gallop: number, time: number, spears: number, arrows: number) {
+  ctx.save();
+  ctx.scale(-1, 1);
+  hazard(ctx, 'rider', time, gallop * 9, null);
+  ctx.restore();
+  if (spears > 0) {
+    const [hx, hy] = [-6 - 10 * spears, -62 - 12 * spears];
+    line(ctx, `M -8 -52 L ${hx.toFixed(1)} ${hy.toFixed(1)}`, '#7E1420', 5);
+    circle(ctx, hx, hy, 3, SKIN);
+    glow(ctx, hx + 20, hy, 40, '255 90 80', spears * 0.7);
+    for (const dy of [-11, 0, 11])
+      at(ctx, hx, hy + dy, () => {
+        ctx.scale(-1, 1);
+        spear(ctx);
+      }, -0.1);
+  } else if (arrows > 0) {
+    // His bow, held up, with an arrow on it.
+    at(ctx, 4, -62, () => {
+      line(ctx, 'M 0 -15 C 9 -8 9 8 0 15', '#D9AC5C', 2.6);
+      line(ctx, `M 0 -15 L ${(-11 * arrows).toFixed(1)} 0 L 0 15`, '#F2F5FC', 1);
+      at(ctx, 8 - 11 * arrows, 0, () => arrow(ctx, time));
+    }, -0.7);
   }
 }
 
@@ -814,22 +892,26 @@ function journeysEnd(ctx: Ctx) {
 
 /** How they stand once they have come: 0 on the road, 1 at the house. */
 function nearing(g: Game) {
-  const t = Math.min(1, Math.max(0, (g.dist - (HOUSE_X - 560)) / 440));
+  const t = Math.min(1, Math.max(0, (g.dist - (houseAt(g.road) - 560)) / 440));
   return t * t * (3 - 2 * t);
 }
 
-const SHADOWS: Partial<Record<HazardKind, number>> = { rock: 20, thorns: 23, jars: 18, tumbleweed: 13, guard: 13, hopGuard: 13, highGuard: 13, locusts: 34, arch: 38, lion: 24, rider: 34, devil: 16, robber: 13, fire: 17, trash: 20, boulder: 15, highBoulder: 15 };
+const SHADOWS: Partial<Record<HazardKind, number>> = { rock: 20, thorns: 23, jars: 18, tumbleweed: 13, guard: 13, hopGuard: 13, highGuard: 13, locusts: 34, arch: 38, lion: 24, rider: 34, devil: 16, robber: 13, fire: 17, arrows: 17, trash: 20, boulder: 15, highBoulder: 15 };
 
-export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Record<CardKey, HTMLImageElement>) {
+export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Partial<Record<CardKey, HTMLCanvasElement>>) {
   const end = nearing(g);
+  const house = houseAt(g.road);
   // At the house the view moves along, to put its door in the middle.
   // While the card is up over the house the scene glides aside, or down where there is no room, so that they can be seen clear of it.
   const t = g.phase === 'arrived' && g.given.length === g.men.length ? Math.max(0, Math.min(1, (g.time - g.gaveAt - 1.1) / 0.9)) : 0;
   const glide = t * t * (3 - 2 * t);
   const room = view.w > 600 && view.h > 420;
+  // On a narrow screen it moves along a little for the horsemen behind them.
+  const riders = horsemen(g);
+  const lead = view.lead + Math.max(0, 168 - view.lead) * (riders.length > 0 ? 1 - (riders[0] - RIDES) / 500 : 0);
   const v = {
     ...view,
-    lead: view.lead + (view.w / 2 - (HOUSE_X - g.dist) - view.lead) * end - (room ? 150 * glide : 0),
+    lead: lead + (view.w / 2 - (house - g.dist) - lead) * end - (room ? 150 * glide : 0),
     ground: view.ground + (room ? 0 : (view.h - 22 - view.ground) * glide),
   };
   const x = (road: number) => v.lead + road - g.dist;
@@ -841,13 +923,13 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
 
   sky(ctx, v, g.time, still, DUSK);
   dunes(ctx, v, g.dist * 0.08, 120, 230, '#4B2549', '#84414F');
-  middle(ctx, v, g.dist);
+  middle(ctx, v, g.dist, house);
   dunes(ctx, v, g.dist * 0.5 + 300, 34, 170, '#3A1D38', '#8A4C4A');
 
   // The star goes before them, and comes to stand over the house.
   const skyX = view.w * 0.76;
   const skyY = Math.max(96, view.ground * 0.3);
-  const starX = skyX + (x(HOUSE_X) - skyX) * end;
+  const starX = skyX + (x(house) - skyX) * end;
   const starY = skyY + (Math.min(v.ground * 0.36, v.ground - 210) - skyY) * end;
   const beat = still ? 1 : 1 + Math.sin(g.time * 2.2) * 0.04;
   glow(ctx, starX, starY, 170 * beat, '255 240 200', 0.6);
@@ -869,7 +951,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     if (soft) at(ctx, x(from), v.ground - top, () => cloud(ctx, to - from, still ? 0 : g.time, i));
     else at(ctx, x(from), v.ground, () => roof(ctx, to - from, top, i));
   });
-  if (x(HOUSE_X) < v.w + 120) at(ctx, x(HOUSE_X), v.ground, () => journeysEnd(ctx));
+  if (x(house) < v.w + 120) at(ctx, x(house), v.ground, () => journeysEnd(ctx));
 
   const chasms = g.hazards.filter((h) => h.kind === 'chasm');
   for (const h of chasms) if (x(h.x) > -90 && x(h.x) < v.w + 90) at(ctx, x(h.x), v.ground, () => chasm(ctx, chasmWidth(g.road) / 2, v.h - v.ground + 4));
@@ -910,7 +992,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
 
   for (const h of g.hazards) {
     const hx = x(h.x);
-    if (hx < -60 || (hx > v.w + 60 && h.kind !== 'fire')) continue;
+    if (hx < -60 || (hx > v.w + 60 && !isLobbed(h.kind))) continue;
     if (h.kind === 'chasm') continue;
     if (h.kind === 'trash' && tipped(g, h) < 1) {
       const t = tipped(g, h);
@@ -919,8 +1001,8 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
       if (t > 0) at(ctx, hx, v.ground - 8 - (top - 8) * (1 - t * t), () => trash(ctx, false), 4 * t);
       continue;
     }
-    if (h.kind === 'fire' && flown(g, h) < 1) {
-      // Still in the robber's hand, or in the air, with a mark on the ground where it is going to land.
+    if (isLobbed(h.kind) && flown(g, h) < 1) {
+      // Still in his hand, or in the air, with a mark on the ground where it is going to land.
       const t = flown(g, h);
       if (h.from === undefined || t <= 0) continue;
       ctx.strokeStyle = `rgb(255 150 70 / ${0.35 + 0.5 * t})`;
@@ -928,7 +1010,21 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
       ctx.beginPath();
       ctx.ellipse(hx, v.ground + 2, 26 - 9 * t, 5 - 1.5 * t, 0, 0, TAU);
       ctx.stroke();
-      at(ctx, x(h.from) + (hx - x(h.from)) * t, v.ground - 54 * (1 - t) - 560 * t * (1 - t), () => firePot(ctx, g.time), -5 * t);
+      const [ax, ay] = [x(h.from) + (hx - x(h.from)) * t, v.ground - 54 * (1 - t) - 560 * t * (1 - t)];
+      if (h.kind === 'fire') at(ctx, ax, ay, () => firePot(ctx, g.time), -5 * t);
+      else for (const on of [-13, 0, 13]) at(ctx, ax + on, ay - on * 0.5, () => arrow(ctx, g.time), Math.atan2(560 * (2 * t - 1) + 54, hx - x(h.from)));
+      continue;
+    }
+    if (h.kind === 'backSpears') {
+      // It leaves the horseman's hand over the heads of the men, and is down to the front man's when it gets to him.
+      const past = h.x - g.dist;
+      if (past < -RIDES) continue;
+      ctx.globalAlpha = Math.max(0, Math.min(1, 1.6 - past / 130));
+      at(ctx, hx, v.ground - 33 - 38 * Math.max(0, -past / RIDES) ** 0.6, () => {
+        ctx.scale(-1, 1);
+        hazard(ctx, 'spears', g.time, 0, Math.min(1, 1 + past / RIDES + 0.4));
+      });
+      ctx.globalAlpha = 1;
       continue;
     }
     const { bottom } = HAZARDS[h.kind];
@@ -979,12 +1075,22 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     ctx.roundRect(hx - width / 2 - 1.5, middle - CARD_HEIGHT / 2 - 1.5, width + 3, CARD_HEIGHT + 3, 3);
     ctx.fill();
     const picture = pictures[card];
-    if (picture.complete && picture.naturalWidth)
+    if (picture)
       at(ctx, hx, middle, () => {
         ctx.scale(-1, 1);
         ctx.drawImage(picture, -width / 2, -CARD_HEIGHT / 2, width, CARD_HEIGHT);
       });
   }
+  riders.forEach((back, i) => {
+    const rx = x(g.dist - back);
+    if (rx < -60) return;
+    // How far he has drawn back his arm for what he throws next.
+    const spears = i === 0 ? g.hazards.filter((h) => h.kind === 'backSpears').map((h) => 1 - (g.dist - RIDES - h.x) / (-(1 + h.pace) * g.speed) / 0.6) : [];
+    const arrows = i === riders.length - 1 ? g.hazards.filter((h) => h.kind === 'arrows').map((h) => 1 + flown(g, h) / 0.6) : [];
+    const drawn = (all: number[]) => Math.max(0, ...all.filter((t) => t <= 1));
+    shadow(ctx, rx, v.ground, 34);
+    at(ctx, rx, v.ground - leaps(g.dist - back), () => horseman(ctx, g.dist / 26 + i * 2, g.time, drawn(spears), drawn(arrows)));
+  });
   if (g.herod) {
     const { ahead, windup, volley, crown } = g.herod;
     const hx = x(g.dist + ahead);
@@ -1052,7 +1158,7 @@ export function draw(ctx: Ctx, g: Game, view: View, still: boolean, pictures: Re
     ctx.stroke();
   }
   g.given.forEach((kind, i) => {
-    const gx = x(HOUSE_X) - 16 + i * 17;
+    const gx = x(house) - 16 + i * 17;
     glow(ctx, gx, v.ground - 7, 26, '255 236 180', 0.8);
     at(ctx, gx, v.ground - 7, () => gift(ctx, kind));
   });

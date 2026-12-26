@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { STEP, STONES, newGame, press, step, throwStone, type Game } from '../game';
-import { CAMEL_X, THROW, behind, newHome, stepHome, throwAhead } from '../home';
+import { CAMEL_X, behind, newHome, stepHome, throwAhead } from '../home';
 import { PRIZES } from '../cards';
 import { LEVELS } from '../road';
 import { CAROLS, ON_THE_ROAD, gameSounds, homeSounds, type Sound } from '../sound';
+
+const THROW = 300;
 
 /** Everything heard while `act` is done and `seconds` go by. */
 function heardFrom(g: Game, act: () => void, seconds: number): Sound[] {
@@ -85,7 +87,7 @@ describe('the sound of the magi game', () => {
         all.push(...now.sounds);
       }
     };
-    throwAhead(h);
+    throwAhead(h, THROW);
     go(1);
     expect(all).toEqual(['throw', 'knock']);
     go(9);
@@ -96,7 +98,7 @@ describe('the sound of the magi game', () => {
 
     all.length = 0;
     Object.assign(h, { phase: 'walking', dist: CAMEL_X - THROW, way: 0, stones: 1, guards: [] });
-    throwAhead(h);
+    throwAhead(h, THROW);
     go(3);
     expect(all).toEqual(['throw', 'camel', 'spit']);
   });

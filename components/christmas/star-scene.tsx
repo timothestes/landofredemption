@@ -175,7 +175,8 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
   }, []);
 
   useEffect(() => {
-    if (still()) return;
+    // Nothing goes on out of sight behind the game, which needs the time.
+    if (still() || playing) return;
     const twinkles = [...(dialog.current?.querySelectorAll("[data-twinkle]") ?? [])].map((el, i) =>
       el.animate([{ opacity: 1 }, { opacity: 0.2 }, { opacity: 1 }], {
         duration: 2600 + (i % 5) * 700,
@@ -185,7 +186,7 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
       }),
     );
     return () => twinkles.forEach((t) => t.cancel());
-  }, []);
+  }, [playing]);
 
   const opening = useRef(true);
   const hurry = () => {
@@ -250,7 +251,12 @@ export default function StarScene({ logoStar, onClosed }: { logoStar: () => SVGE
     >
       <div
         className="absolute inset-0 will-change-[opacity]"
-        style={{ opacity: leaving ? 0 : 1, transition: `opacity ${LIFT_MS}ms cubic-bezier(0.45, 0, 0.55, 1)` }}
+        style={{
+          opacity: leaving ? 0 : 1,
+          // Once the game has faded in over it.
+          visibility: playing && Game ? "hidden" : "visible",
+          transition: `opacity ${LIFT_MS}ms cubic-bezier(0.45, 0, 0.55, 1), visibility 0s ${playing ? 600 : 0}ms`,
+        }}
       >
         <div
           className="absolute inset-0"

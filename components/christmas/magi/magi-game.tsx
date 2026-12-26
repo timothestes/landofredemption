@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 import { earnedOnRoad } from "./achievements";
 import { beat, beaten } from "./beaten";
 import { CARDS, PRIZES } from "./cards";
-import { draw } from "./draw";
-import { LEGS, LESSONS, ROAD_END, canPlay, duck, herodInSight, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
+import { draw, starlight } from "./draw";
+import { LEGS, LESSONS, canPlay, duck, herodInSight, legAt, newGame, playCard, press, release, step, throwStone, type CardKey, type Game, type Skill } from "./game";
 import MagiHome from "./magi-home";
 import { LevelPicker, MAIN, Panel, QUIET, Settled, SoundButton, StoneButton } from "./panel";
 import { LEVELS, newRoad } from "./road";
@@ -82,8 +82,24 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
   // It plays on through the walk home.
   useEffect(() => startSound(from), [from]);
 
-  const pictures = useRef({} as Record<CardKey, HTMLImageElement>);
+  const pictures = useRef<Partial<Record<CardKey, HTMLCanvasElement>>>({});
   useEffect(() => {
+    // Made ready beforehand, small, or the game would halt for a moment as each first comes into view.
+    starlight();
+    for (const key of Object.keys(CARDS) as CardKey[]) {
+      const image = new Image();
+      image.src = CARDS[key].src;
+      image
+        .decode()
+        .then(() => {
+          const picture = document.createElement("canvas");
+          Object.assign(picture, { width: 240, height: 344 });
+          picture.getContext("2d")!.drawImage(image, 0, 0, 240, 344);
+          pictures.current[key] = picture;
+        })
+        // Without its picture the card is still there to be caught.
+        .catch(() => {});
+    }
     setTouch(window.matchMedia("(hover: none)").matches);
   }, []);
 
@@ -97,7 +113,7 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
       const { mark, sounds } = gameSounds(g, heard.current);
       heard.current = mark;
       sounds.forEach(play);
-      setMood(g.dist >= ROAD_END ? "house" : legAt(g.dist) === 2 && g.phase === "walking" ? "herod" : "road");
+      setMood(g.dist >= g.road.end ? "house" : legAt(g.dist) === 2 && g.phase === "walking" ? "herod" : "road");
       setLevel(g.road.level);
       setHooves(!choosing && g.phase === "walking" && herodInSight(g));
       earned.tell(earnedOnRoad(g, whole.current));
@@ -121,11 +137,6 @@ function Round({ level: from, onExit, onAgain }: { level: number; onExit: () => 
       setPlayed(g.played && g.time - g.played.at < SHOW_PLAYED ? g.played : null);
       if (g.played) setEverPlayed(true);
       setAllGiven(g.phase === "arrived" && g.given.length === g.men.length && g.time - g.gaveAt > 1.1);
-      for (const key of Object.keys(CARDS) as CardKey[]) {
-        if (pictures.current[key]) continue;
-        pictures.current[key] = new Image();
-        pictures.current[key].src = CARDS[key].src;
-      }
       draw(ctx, g, view, still, pictures.current);
     },
   );
