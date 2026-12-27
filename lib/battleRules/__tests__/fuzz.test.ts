@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { abilityOf } from '../abilities';
 import { STARTER_CARDS } from '../cards';
-import { createBattle, play, type BattleState, type SideSetup } from '../engine';
+import { createBattle, defOf, play, type BattleState, type SideSetup } from '../engine';
 
 function random(seed: number) {
   let a = seed;
@@ -38,6 +38,8 @@ function check(s: BattleState) {
     const inDeck = s.cards.filter((c) => c.owner === owner && c.zone === 'deck').map((c) => c.id).sort((a, b) => a - b);
     expect([...s.decks[owner]].sort((a, b) => a - b)).toEqual(inDeck);
   }
+  // Dominants cannot be negated, not even by "Negate a card."
+  expect(s.cards.filter((c) => defOf(c).kind === 'dominant' && c.negatedBy.length > 0)).toEqual([]);
 }
 
 describe('random battles', () => {

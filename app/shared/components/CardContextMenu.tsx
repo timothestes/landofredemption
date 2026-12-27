@@ -39,6 +39,9 @@ interface CardContextMenuProps {
   /** Invoked when the user clicks "Add text note" / "Edit note". When omitted, the
    *  menu entry is not rendered (used to gate the action to card owners). */
   onEditNote?: (card: GameCard) => void;
+  /** Multiplayer: "Negate" stamps the card and offers to put back what it did.
+   *  When omitted (goldfish, lessons) the item only sets the "Negated" note. */
+  onNegate?: (card: GameCard) => void;
   /** Set when the table has stamped this card "Prevented" by itself: adds "Not
    *  prevented", and "Prevented" when the stamp is only a question. */
   prevention?: { word: 'Prevented' | 'Negated'; maybe: boolean; onNotPrevented: () => void };
@@ -102,7 +105,7 @@ const LESSON_MENU_CSS = `
   box-shadow: inset 0 0 0 2px var(--gf-accent), 0 0 10px rgba(var(--gf-accent-rgb), 0.45) !important;
 }`;
 
-export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, prevention, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, onSearchReserve, hiddenAbilityTypes }: CardContextMenuProps) {
+export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onNegate, prevention, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, onSearchReserve, hiddenAbilityTypes }: CardContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; ready: boolean }>({ left: x, top: y, ready: false });
   // Touch renders this menu as a bottom sheet (globals.css [data-context-menu]).
@@ -922,15 +925,18 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
               ? `Edit note: "${card.notes.length > 20 ? card.notes.slice(0, 20) + '…' : card.notes}"`
               : 'Add text note'}
           </button>
-          <button
-            style={itemStyle}
-            data-lesson-item={lessonItem('negated')}
-            onClick={() => doAction(() => actions.setNote(card.instanceId, 'Negated'))}
-            onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-          >
-            Negated
-          </button>
+          {/* A Dominant's ability cannot be negated. */}
+          {!(onNegate && card.type === 'Dominant') && (
+            <button
+              style={itemStyle}
+              data-lesson-item={lessonItem('negated')}
+              onClick={() => doAction(() => (onNegate ? onNegate(card) : actions.setNote(card.instanceId, 'Negated')))}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+            >
+              {onNegate ? 'Negate' : 'Negated'}
+            </button>
+          )}
           <button
             style={itemStyle}
             data-lesson-item={lessonItem('paralyzed')}
