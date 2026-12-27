@@ -151,7 +151,7 @@ import { useFoilEntrance } from '@/app/shared/hooks/useFoilEntrance';
 import { useLostSoulDeals } from '@/app/shared/hooks/useLostSoulDeals';
 import { LostSoulDealLayer, type SoulDeal } from '@/app/shared/components/LostSoulDealLayer';
 import { computeDealFlight } from '@/app/shared/utils/lostSoulDeal';
-import { useLostSoulCinematic } from '@/app/shared/hooks/useLostSoulCinematic';
+import { useLostSoulCinematic, type SoulCinematicCard } from '@/app/shared/hooks/useLostSoulCinematic';
 import { useLostSoulCinematicSetting } from '@/app/shared/hooks/useLostSoulCinematicSetting';
 import { LostSoulCinematic } from '@/app/shared/components/LostSoulCinematic';
 import { useCardEnterPlayPrompt } from '@/app/shared/hooks/useCardEnterPlayPrompt';
@@ -1265,6 +1265,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     return m;
   }, [myCards, opponentCards, sharedCards]);
 
+  /** Dealt souls whose cinematic has not started. */
+  const [soulsToShow, setSoulsToShow] = useState<SoulCinematicCard[]>([]);
   const onSoulsDealt = useCallback((newIds: string[]) => {
     // The toast is the fallback signal when the cinematic is off; with it on,
     // the overlay already names the souls.
@@ -1280,14 +1282,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     // the Forge-aware resolver so `forge:<uuid>` refs become the cookie-authed
     // proxy URL — getCardImageUrl alone returns '' for them (blank card in the
     // overlay).
-    enqueueSoulCinematic(
-      newIds.flatMap((id) => {
+    setSoulsToShow((waiting) => [
+      ...waiting,
+      ...newIds.flatMap((id) => {
         const c = lobSoulById.get(id);
         if (!c) return [];
         return [{ instanceId: id, cardName: c.cardName, imageUrl: resolveCardImageUrl(c.cardImgFile, forgeResolver) }];
       }),
-    );
-  }, [lobSoulById, enqueueSoulCinematic, forgeResolver, soulCinematicEnabled]);
+    ]);
+  }, [lobSoulById, forgeResolver, soulCinematicEnabled]);
 
   // Deck-source ids gate the deal: a soul only flies from the deck if it was in
   // the deck last frame (a draw/route), not dragged in from hand/reserve/etc.
@@ -1479,6 +1482,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     lessonMySeat,
     !lessonGate && !isLesson && !gameState.isLoading && (gameStatus === 'playing' || gameStatus === 'finished'),
   );
+
+  // The cinematic darkens the table, so it waits for a rescued soul to be home.
+  useEffect(() => {
+    if (soulsToShow.length === 0 || travelingIds.size > 0) return;
+    enqueueSoulCinematic(soulsToShow);
+    setSoulsToShow([]);
+  }, [soulsToShow, travelingIds, enqueueSoulCinematic]);
 
   // Glows, stamps, prompts and sums are about cards that have arrived: these are
   // the cards without the ones still on their way.
