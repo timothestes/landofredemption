@@ -754,6 +754,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const lessonAsked = useMemo(() => (lessonGate ? gateAskedCards(lessonGate) : null), [lessonGate]);
   const lessonBattleBanner = lessonGate?.battleBanner ?? '';
   const noCardForBattle = !!lessonGate?.rulesEndBattles && !lessonGate.moves.some((m) => m.to.some((t) => t.zone === 'battle'));
+  const soulsRoom = lessonGate?.soulsRoom;
   const lessonMySeat: LessonSeat = playerGameState.myPlayer?.seat === 1n ? 1 : 0;
   /** The seat behind a zone hit's owner ('shared' has none). */
   const lessonSeatOfOwner = useCallback(
@@ -1122,6 +1123,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     const idle = calculateMultiplayerLayout(virtualWidth, VIRTUAL_HEIGHT, normalizedFormat, viewerKind === 'spectator' ? 'spectator' : 'player', false, useCompactLayout);
     return { my: idle.zones.playerTerritory.height, opponent: idle.zones.opponentTerritory.height };
   }, [battleActive, useCompactLayout, virtualWidth, normalizedFormat, viewerKind]);
+  /** My Land of Bondage while no battle is open: a battle moves the row down a little. */
+  const restingLob = useMemo(
+    () => (battleActive ? calculateMultiplayerLayout(virtualWidth, VIRTUAL_HEIGHT, normalizedFormat, viewerKind === 'spectator' ? 'spectator' : 'player', false, useCompactLayout) : mpLayout).zones.playerLob,
+    [battleActive, mpLayout, virtualWidth, normalizedFormat, viewerKind, useCompactLayout],
+  );
   const myTerritoryCard = useMemo(
     () => fitTerritoryCard(myCards['territory'], myZones['territory'], idleTerritoryHeights?.my, cardWidth, cardHeight),
     [myCards, myZones, idleTerritoryHeights, cardWidth, cardHeight],
@@ -5774,12 +5780,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // The handle is created once and reads the latest layout through a ref, so
   // whoever holds it never has a stale copy.
   const lessonGeometryRef = useRef({
-    myZones, opponentZones, myHandRect, opponentHandRect, battleBandRect,
+    myZones, opponentZones, myHandRect, opponentHandRect, battleBandRect, restingLob,
     scale, offsetX, offsetY, mySeat: lessonMySeat, battleCardRelW: 0, battleCardRelH: 0,
     showWholeBoard: () => {},
   });
   lessonGeometryRef.current = {
-    myZones, opponentZones, myHandRect, opponentHandRect, battleBandRect,
+    myZones, opponentZones, myHandRect, opponentHandRect, battleBandRect, restingLob,
     scale, offsetX, offsetY, mySeat: lessonMySeat,
     // The same value battleCardEntries gives battleSideOf.
     battleCardRelW: battleBandRect && battleBandRect.width > 0 ? rawMain.cardWidth / battleBandRect.width : 0,
@@ -5843,6 +5849,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const mine = seat === g.mySeat;
         const rect =
           zone === 'battle' ? g.battleBandRect
+            : zone === 'resting-land-of-bondage' ? g.restingLob
             : zone === 'hand' ? (mine ? g.myHandRect : g.opponentHandRect)
             : (mine ? g.myZones : g.opponentZones)[zone];
         if (!rect || rect.width <= 0 || rect.height <= 0) return null;
@@ -6592,7 +6599,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     const { hosts, accessoriesByHost } = splitLobCards(sorted);
     const slotPositions = calculateAutoArrangePositions(
       hosts.length,
-      zone,
+      soulsRoom === undefined || hosts.length < 2 ? zone
+        // Close enough together that the last one ends before the panel.
+        : { ...zone, width: 16 + (hosts.length * (zone.width * soulsRoom - 16 - lobCard.cardWidth)) / (hosts.length - 1) },
       lobCard.cardWidth,
       lobCard.cardHeight,
     );
@@ -6619,7 +6628,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       });
     });
     return { hostPositions, accessoryPositions };
-  }, [myCards, myZones, lobCard.cardWidth, lobCard.cardHeight]);
+  }, [myCards, myZones, lobCard.cardWidth, lobCard.cardHeight, soulsRoom]);
 
   const opponentLobLayout = useMemo(() => {
     const hostPositions = new Map<string, { x: number; y: number }>();

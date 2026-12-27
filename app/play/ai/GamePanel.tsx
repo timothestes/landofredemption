@@ -37,54 +37,52 @@ export interface PanelContentProps {
 }
 
 interface GamePanelProps extends PanelContentProps {
-  /** The person's Land of Bondage: the panel lies in it, clear of the souls and the label. */
+  /** The person's Land of Bondage, which the panel lies in. */
   row: Rect;
-  /** Where their Lost Souls end. */
-  soulsEnd: number;
-  /** The middle of the hand, across the screen. */
-  center: number;
+  place: { left: number; width: number };
 }
 
 /**
- * One slim row in the person's Land of Bondage, just over their hand. It is as
- * wide as its words and centered on the hand, unless that would cover the
- * Lost Souls or the zone's label: then it moves over only as far as it must.
+ * Where the panel lies in the person's Land of Bondage: centered on the hand,
+ * left of the zone's label. It depends on the screen alone, so the hand and the
+ * message never move the panel or change its width.
  */
-export function GamePanel({ row, soulsEnd, center, ...content }: GamePanelProps) {
-  const { compact } = content;
-  // The zone's label and count sit at its right end.
+export function panelPlace(row: Rect, center: number, compact: boolean): { left: number; width: number } {
+  const [least, most] = compact ? [300, 400] : [440, 600];
   const right = row.left + row.width - (compact ? 60 : 118);
-  const left = Math.min(Math.max(row.left, soulsEnd) + 8, right - (compact ? 300 : 360));
-  // Words wrap before the panel leaves the middle, down to the width a question needs.
-  const centered = 2 * Math.min(center - left, right - center);
-  // The space on either side gives way equally, until one of them has none left.
-  const side = (space: number) => <div style={{ flex: `0 ${1000 / Math.max(1, space)} ${Math.max(1, space)}px` }} />;
+  const width = Math.max(least, Math.min(most, 2 * (right - center)));
+  return { left: Math.min(center - width / 2, right - width), width };
+}
+
+/** One slim row just over the hand. It is as tall as the row it lies in, and only a long question makes it grow upward. */
+export function GamePanel({ row, place, ...content }: GamePanelProps) {
+  const { compact } = content;
   return (
-    <div style={{ position: 'fixed', left, width: right - left, bottom: `calc(100dvh - ${row.top + row.height}px + 4px)`, zIndex: PANEL_Z, display: 'flex', pointerEvents: 'none' }}>
-      {side(center - left)}
-      <div
-        role="status"
-        data-modal-keep-open
-        data-ai-panel
-        style={{
-          position: 'relative',
-          flex: '0 0 auto',
-          maxWidth: Math.min(compact ? 400 : 560, right - left, Math.max(compact ? 340 : 400, centered)),
-          pointerEvents: 'auto',
-          padding: compact ? '4px 6px' : '8px 10px',
-          borderRadius: 8,
-          background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
-          border: '1px solid rgba(var(--gf-accent-rgb), 0.45)',
-          boxShadow: '0 6px 24px rgba(0,0,0,0.5)',
-        }}
-      >
-        {/* Messages stay clear of the battle and its totals: above the panel, or over it on a phone, where the battle is right above. */}
-        <div style={{ position: 'absolute', left: 0, right: 0, bottom: compact ? 0 : '100%', height: compact ? '100%' : 48, pointerEvents: 'none' }}>
-          <GameToastContainer />
-        </div>
-        <PanelContent {...content} />
+    <div
+      role="status"
+      data-modal-keep-open
+      data-ai-panel
+      style={{
+        position: 'fixed',
+        ...place,
+        bottom: `calc(100dvh - ${row.top + row.height}px + 4px)`,
+        minHeight: row.height - 8,
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        zIndex: PANEL_Z,
+        boxSizing: 'border-box',
+        padding: compact ? '4px 6px' : '8px 10px',
+        borderRadius: 8,
+        background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
+        border: '1px solid rgba(var(--gf-accent-rgb), 0.45)',
+        boxShadow: '0 6px 24px rgba(0,0,0,0.5)',
+      }}
+    >
+      {/* Messages stay clear of the battle and its totals: above the panel, or over it on a phone, where the battle is right above. */}
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: compact ? 0 : '100%', height: compact ? '100%' : 48, pointerEvents: 'none' }}>
+        <GameToastContainer />
       </div>
-      {side(right - center)}
+      <PanelContent {...content} />
     </div>
   );
 }
@@ -116,7 +114,7 @@ export function PanelContent({ compact, news, intro, about, ask, card, word, but
         {/* On a phone, which card is asking matters more. */}
         {intro && !(compact && about?.source) && <p style={{ margin: 0, fontSize: 12, color: faint }}>{intro}</p>}
         {lines.map((line, i) => (
-          <p key={i} style={{ margin: 0, fontSize: ask || about?.source ? 12 : undefined, color: ask || about?.source ? faint : undefined }}>{line}</p>
+          <p key={i} style={{ margin: 0, ...(about?.source && ONE_LINE), fontSize: ask || about?.source ? 12 : undefined, color: ask || about?.source ? faint : undefined }}>{line}</p>
         ))}
         {waiting && (
           <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: faint }}>
@@ -138,7 +136,7 @@ export function PanelContent({ compact, news, intro, about, ask, card, word, but
         )}
       </div>
       {buttons.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: compact ? 'row' : 'column', flexShrink: 0, gap: 6, maxWidth: '50%' }}>
+        <div style={{ display: 'flex', flexDirection: compact ? 'row' : 'column', flexShrink: 0, gap: 6, ...(compact ? { maxWidth: '50%' } : { width: 140, alignSelf: 'flex-end' }) }}>
           {buttons.map((b) => (
             <button
               key={b.label}
@@ -147,7 +145,7 @@ export function PanelContent({ compact, news, intro, about, ask, card, word, but
               aria-label={b.zoom ? b.label : undefined}
               style={{
                 minHeight: compact ? 40 : 34,
-                padding: compact ? '2px 10px' : '4px 14px',
+                padding: compact ? '2px 10px' : '4px 10px',
                 borderRadius: 4,
                 cursor: 'pointer',
                 fontWeight: 600,

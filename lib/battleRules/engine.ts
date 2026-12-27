@@ -896,12 +896,12 @@ function effectsFor(c: Card, target?: number): Effect[] {
   return [first.options.find((e) => e.do === 'negate')!, ...rest];
 }
 
-function negateTargets(s: BattleState, source: Card, what: Filter): Card[] {
+export function negateTargets(s: BattleState, source: Card, what: Filter): Card[] {
   // Dominants cannot be negated, and a negate cannot negate itself.
   return s.cards.filter((c) => c.id !== source.id && (inPlay(c) || c.zone === 'bondage') && defOf(c).kind !== 'dominant' && matches(s, c, what));
 }
 
-function removeTargets(s: BattleState, source: Card, what: Filter, where: 'play' | 'territory'): Card[] {
+export function removeTargets(s: BattleState, source: Card, what: Filter, where: 'play' | 'territory'): Card[] {
   return s.cards.filter((c) => (where === 'play' ? inPlay(c) : c.zone === 'territory') && c.id !== source.id && matches(s, c, what) && canTouch(s, source, c));
 }
 

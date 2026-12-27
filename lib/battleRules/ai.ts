@@ -13,7 +13,7 @@
 
 import { abilityOf, type Effect } from './abilities';
 import {
-  charactersOf, defOf, handOf, isCharacter, isNegated, numbersOf, other, sharesBrigade, standing,
+  charactersOf, defOf, handOf, isCharacter, isNegated, negateTargets, numbersOf, other, removeTargets, sharesBrigade, standing,
   type BattleState, type Card, type Move, type Player, type Task,
 } from './engine';
 import { playGameInPlace, soulsRescuedBy, SOULS_TO_WIN, type GameState } from './game';
@@ -441,32 +441,58 @@ const isLosing = (s: BattleState, me: Player) => {
   return attackerBeaten !== defenderBeaten && (s.active === me ? attackerBeaten : defenderBeaten);
 };
 
-/** The outlook when the battle is over, if `me` plays nothing more. */
-function leftAlone(s: GameState, me: Player): number {
+/** The game when the battle is over, if `me` plays nothing more. */
+function leftAlone(s: GameState, me: Player): GameState {
   while (s.decision && s.game.stage === 'battle') {
     playGameInPlace(s, s.decision.kind === 'choice' && s.decision.player === me ? quickMove(s, () => 0.5, 0) : letItBe(s));
   }
-  return outlook(s, me);
+  return s;
 }
 
 /**
- * In a battle `me` is losing: the options worth thinking about. An Enhancement
- * has to be part of a way to turn the battle, or leave them better off by itself
- * than letting it end, or it is wasted.
+ * Whether an Enhancement is there to negate or remove something, and nothing it
+ * can reach is the other player's: their blocker is protected, say. Sending a
+ * card back to hand from territory does them no harm.
+ */
+export function hitsNothing(s: BattleState, me: Player, c: Card): boolean {
+  let strikes = false;
+  const hits = (e: Effect): boolean => {
+    if (e.do === 'choose') return e.options.map(hits).some(Boolean);
+    const at = e.do === 'negate' ? negateTargets(s, c, e.what).filter((x) => x.zone === 'battle' && !isNegated(s, x.id))
+      : e.do === 'remove' ? removeTargets(s, c, e.what, e.where).filter((x) => e.to !== 'hand' || x.zone === 'battle')
+        : e.do === 'discardSelfToDiscard' ? removeTargets(s, c, e.what, 'play')
+          : e.do === 'removeAll' ? removeTargets(s, c, e.what, 'play').filter((x) => x.zone === 'battle') : undefined;
+    if (!at) return false;
+    strikes = true;
+    return at.some((x) => x.owner !== me);
+  };
+  const reaches = (abilityOf(defOf(c).text)?.effects ?? []).map(hits).some(Boolean);
+  return strikes && !reaches;
+}
+
+/**
+ * The options worth thinking about when it is `me` to play an Enhancement or
+ * pass. One that hits nothing is kept for a battle where it does, unless its
+ * numbers win this one. In a battle `me` is losing, an Enhancement also has to be
+ * part of a way to turn it, or leave them better off by itself than letting it
+ * end, or it is wasted.
  */
 function notWasted(s: GameState, me: Player, random: Random): number[] {
   const { options } = s.decision!;
   const all = options.map((_, i) => i);
-  if (s.decision!.kind !== 'initiative' || !isLosing(s, me)) return all;
+  if (s.decision!.kind !== 'initiative') return all;
   const worlds = Array.from({ length: 3 }, () => imagine(s, me, random));
   const next = (i: number) => worlds.map((w) => {
     const copy = copyGame(w);
     playGameInPlace(copy, i);
     return copy;
   });
-  const total = (of: GameState[]) => of.reduce((sum, w) => sum + leftAlone(w, me), 0);
+  const wins = (i: number) => next(i).every((w) => leftAlone(w, me).outcome?.winner === (s.active === me ? 'attacker' : 'defender'));
+  const useful = all.filter((i) => options[i].cards.length === 0 || !hitsNothing(s, me, s.cards[options[i].cards[0]]) || (wins(i) && !wins(options.length - 1)));
+  if (!isLosing(s, me)) return useful;
+  const total = (of: GameState[]) => of.reduce((sum, w) => sum + outlook(leftAlone(w, me), me), 0);
   const nothing = total(next(options.length - 1));
-  return all.filter((i) => options[i].cards.length === 0
+  return useful.filter((i) => options[i].cards.length === 0
     || next(i).some((w) => canTurn(w, me, { looks: 150 }))
     || total(next(i)) > nothing + worlds.length * CLEARLY);
 }

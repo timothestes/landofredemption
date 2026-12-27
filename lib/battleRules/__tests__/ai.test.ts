@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseMove, imagine, quickMove } from '../ai';
+import { chooseMove, hitsNothing, imagine, quickMove } from '../ai';
 import { createBattle, handOf, type BattleState, type Player } from '../engine';
 import { createGame, playGameInPlace, type GameState } from '../game';
 import { choose } from './helpers';
@@ -105,6 +105,19 @@ describe('the AI', () => {
     expect(s.decision!.player).toBe(1);
     expect(s.decision!.options.map((o) => o.label)).toEqual(['Play Taunting the Lord', 'Pass']);
     for (let seed = 1; seed <= 5; seed++) expect(chooseMove(s, { playouts: 100, random: random(seed) })).toBe(1);
+  });
+
+  it('knows when an Enhancement can touch nothing of the other player\'s', () => {
+    const against = (blocker: string) => {
+      const s = choose(createBattle(
+        { hand: ['The Israelite Foremen', 'Consecration of Priests'], territory: ['Soldiers at Aphek'], bondage: [] },
+        { hand: [blocker] },
+      ), 'Attack with The Israelite Foremen', `Block with ${blocker}`);
+      return hitsNothing(s, 0, s.cards.find((c) => c.name === 'Consecration of Priests')!);
+    };
+    // Protected from a lone Hero.
+    expect(against('Pharaoh, Ramses II')).toBe(true);
+    expect(against('Philistine Archer')).toBe(false);
   });
 
   it('puts a Lost Soul in play that does nothing for the other player, and no Evil Character', () => {

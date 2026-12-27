@@ -118,6 +118,8 @@ export interface LessonGate {
   rulesEndBattles?: true;
   /** The Land of Bondage labels take two short lines, to leave room for a panel beside them, and a Territory's label shows only while it is empty. */
   narrowLabels?: true;
+  /** The part of the learner's Land of Bondage their Lost Souls may use, from the left: 0 to 1. The rest lies under a panel. */
+  soulsRoom?: number;
   /** Called once per refused attempt, so the tutor can say "not that one". */
   onDenied?: (what: LessonDenied) => void;
 }

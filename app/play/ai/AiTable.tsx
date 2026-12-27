@@ -42,7 +42,8 @@ import { askFor, buttonLabel, explain, furtherLabel, hits, menuLabel, questionFo
 import { CardFlights, useCardFlights } from './CardFlights';
 import { CardMenu } from './CardMenu';
 import { GameOver } from './GameOver';
-import { GamePanel, PANEL_Z, PanelContent, type PanelButton, type PanelContentProps } from './GamePanel';
+import { GamePanel, PANEL_Z, PanelContent, panelPlace, type PanelButton, type PanelContentProps } from './GamePanel';
+import { ReportButton, ReportProblem } from './ReportProblem';
 import { LocalConnection } from './localTable';
 import { advanceTable, settle, type Table } from './offers';
 import { saveGame, type Level } from './savedGame';
@@ -175,6 +176,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   /** The game is over but the table is still in view: at first, and when the person asks for it. */
   const [left, setLeft] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [reporting, setReporting] = useState(false);
   /** The battle is open for a Hero to be dropped in it. */
   const [opened, setOpened] = useState(false);
   const [news, setNews] = useState<News>(() => (saved
@@ -452,6 +454,15 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   const compact = isCompactTouchViewport(viewport.w, viewport.h, inputMode);
   /** One of these cards must be picked, for an ability or to finish a move. */
   const choosing = mine && (question.source !== undefined || s.decision?.kind === 'choice' || picked.length > 0) && step.cards.length > 0;
+  // The person's Land of Bondage and hand, as they lie on screen. A battle moves the row down a little: the panel
+  // stays where it was, but on a phone it goes along, to keep off the battle.
+  const [souls, hand] = useFollowed(canvas, () => [compact ? 'land-of-bondage' : 'resting-land-of-bondage', 'hand'].flatMap((zone) => {
+    const r = canvas?.getZoneRect(zone, ME);
+    return r ? [{ left: r.x, top: r.y, width: r.width, height: r.height }] : [];
+  }), sameRects);
+  const place = useMemo(() => (souls && hand ? panelPlace(souls, hand.left + hand.width / 2, compact) : undefined), [souls, hand, compact]);
+  /** The Lost Souls keep to the part of the row beside the panel. */
+  const soulsRoom = souls && place ? (place.left - 8 - souls.left) / souls.width : undefined;
   const gate = useMemo((): LessonGate => {
     const drags = question && picked.length === 0 ? [...question.choices, ...question.quiet].filter((c) => c.cards.length > 0 && c.to.length > 0) : [];
     const surrender = s.decision?.kind === 'surrender' && s.decision.player === ME;
@@ -466,11 +477,12 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       onCardHover: (row) => { if (row || !isTouch) setHovered(row ? cardOfRow(row) : null); },
       rulesEndBattles: true,
       narrowLabels: true,
+      soulsRoom,
       // On a phone the words would lie on the cards, so the panel says them. A space keeps the table's own words away.
       battleBanner: opened ? 'Put a Hero here to attack' : s.game.stage === 'battle' && !surrender ? (compact ? ' ' : banner) : undefined,
       onDenied: denied,
     };
-  }, [question, mine, picked, step, s, press, denied, opened, isTouch, compact, after]);
+  }, [question, mine, picked, step, s, press, denied, opened, isTouch, compact, after, soulsRoom]);
 
   // ─── Windows of cards ───────────────────────────────────────────────
 
@@ -587,18 +599,6 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   const chat = useChatScale();
   const background = useGameBackground(false);
   const [portraitOk, setPortraitOk] = useState(false);
-  const [souls] = useFollowed(canvas, () => {
-    const r = canvas?.getZoneRect('land-of-bondage', ME);
-    return r ? [{ left: r.x, top: r.y, width: r.width, height: r.height }] : [];
-  }, sameRects);
-
-  const mySouls = useCardRects(canvas, s, s.cards.filter((c) => c.owner === ME && c.zone === 'bondage').map((c) => c.id));
-  const soulsEnd = Math.max(0, ...mySouls.map((r) => r.left + r.width));
-  const myHand = useCardRects(canvas, s, s.cards.filter((c) => c.owner === ME && c.zone === 'hand').map((c) => c.id));
-  const handCenter = myHand.length > 0
-    ? (Math.min(...myHand.map((r) => r.left)) + Math.max(...myHand.map((r) => r.left + r.width))) / 2
-    : souls ? souls.left + souls.width / 2 : 0;
-
   const concede = () => {
     setAfter(null);
     setLooking(null);
@@ -635,7 +635,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
         text: question.about,
       };
 
-  const panelShown = shown && !!souls && !(surrendering && endSeen === s) && !looking && !asking;
+  const panelShown = shown && !!place && !(surrendering && endSeen === s) && !looking && !asking;
   const panel: PanelContentProps = {
     compact,
     news,
@@ -705,6 +705,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
             onLessonHandle={setCanvas}
             cardMarks={cardMarks}
           />
+          <ReportButton isTouch={isTouch} onClick={() => setReporting(true)} />
           <ImageLoadingGate open={!shown} progress={progress} />
           {!panelShown && <GameToastContainer />}
         </div>
@@ -733,7 +734,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
         </div>
       ))}
       {panelShown && (
-        <GamePanel row={souls!} soulsEnd={soulsEnd} center={handCenter} {...panel} />
+        <GamePanel row={souls!} place={place!} {...panel} />
       )}
 
       {(asking || looking) && (
@@ -784,7 +785,8 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
           />
         </ModalGameProvider>
       )}
-      {over && !left && !looking && <GameOver {...result(s, ME)} won={s.game.winner === ME} level={level} onLevel={onLevel} onAgain={onAgain} onSwitch={onSwitch} onClose={() => setLeft(true)} />}
+      {over && !left && !looking && <GameOver {...result(s, ME)} won={s.game.winner === ME} level={level} onLevel={onLevel} onAgain={onAgain} onSwitch={onSwitch} onReport={() => setReporting(true)} onClose={() => setLeft(true)} />}
+      {reporting && <ReportProblem game={() => ({ id: gameId, deck, level, seed, moves: s.game.moves ?? [] })} onClose={() => setReporting(false)} />}
       {menu && (() => {
         const def = defOf(s.cards[menu.card]);
         const inWindow = asking && document.querySelector(`[data-lesson-window] [data-card-id="${rowId(menu.card)}"]`)?.getBoundingClientRect();
