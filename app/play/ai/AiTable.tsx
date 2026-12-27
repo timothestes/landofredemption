@@ -34,16 +34,19 @@ import { useGameBackground } from '@/app/shared/hooks/useGameBackground';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import type { GameCard } from '@/app/shared/types/gameCard';
 import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
+import { newGame } from '@/lib/aiGames/replay';
 import { STARTER_CARDS } from '@/lib/battleRules/cards';
 import { defOf, isCharacter, numbersOf, type Card, type Player } from '@/lib/battleRules/engine';
-import { createGame, type GameState } from '@/lib/battleRules/game';
+import type { GameState } from '@/lib/battleRules/game';
 import { askFor, buttonLabel, furtherLabel, menuLabel, questionFor, result, stepAfter, whyNot, type Choice } from './choices';
+import { CardFlights, useCardFlights } from './CardFlights';
 import { CardMenu } from './CardMenu';
 import { GameOver } from './GameOver';
 import { GamePanel, PANEL_Z, PanelContent, type PanelButton, type PanelContentProps } from './GamePanel';
 import { LocalConnection } from './localTable';
 import { advanceTable, settle, type Table } from './offers';
 import { saveGame, type Level } from './savedGame';
+import { finishGame } from './finishedGame';
 import {
   cardOfRow, cardRows, cardsIn, gameRow, GAME_ID, logRows, playerRows, condense, retell, negatedNote, negaters, rowId, seatRows,
   REVEAL_MS, type Pending, type Reveal, type Seen, type Spot,
@@ -56,12 +59,16 @@ const AI: Player = 1;
 const holdFor = (lines: string[]) =>
   lines.every((l) => / (puts|passes|draws) /.test(l) || l.endsWith(' passes.')) ? 1300 : Math.min(1500 + 600 * lines.length, 3800);
 
+/** A moment to see where a card landed before the computer moves another. */
+const AFTER_LANDING_MS = 450;
+
 const IMAGE_URLS = STARTER_CARDS.map((c) => getCardImageUrl(c.imgFile));
 /** Drawn on the table, so they are picked there. Everything else is picked from a window. */
 const onTable = (c: Card) =>
   c.zone === 'territory' || c.zone === 'battle' || c.zone === 'played' || c.zone === 'bondage' || (c.owner === ME && (c.zone === 'hand' || c.zone === 'pile'));
 
 interface AiTableProps {
+  id: string;
   deck: 'K' | 'L';
   seed: number;
   level: Level;
@@ -137,10 +144,13 @@ const NO_ACTIONS: ModalGameActions = {
   moveCard() {}, moveCardsBatch() {}, moveCardToTopOfDeck() {}, moveCardToBottomOfDeck() {}, shuffleDeck() {}, shuffleCardIntoDeck() {},
 };
 
-function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLevel }: AiTableProps & { conn: LocalConnection }) {
-  const [table, setTable] = useState<Table>(() => saved ?? settle(createGame({ decks: deck === 'K' ? ['K', 'L'] : ['L', 'K'], seed }), ME));
+function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSwitch, onLevel }: AiTableProps & { conn: LocalConnection }) {
+  const [table, setTable] = useState<Table>(() => saved ?? settle(newGame(deck, seed), ME));
   const s = table.state;
-  useEffect(() => saveGame({ deck, seed, level, table }), [deck, seed, level, table]);
+  useEffect(() => saveGame({ id: gameId, deck, seed, level, table }), [gameId, deck, seed, level, table]);
+  useEffect(() => {
+    if (s.game.stage === 'over') finishGame({ id: gameId, deck, seed, level }, s, ME);
+  }, [s, gameId, deck, seed, level]);
   const [picked, setPicked] = useState<number[]>([]);
   const [pending, setPending] = useState<Pending | null>(null);
   const [territory, setTerritory] = useState<ReadonlyMap<number, Spot>>(new Map());
@@ -164,10 +174,16 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
     ? { lines: s.log.slice(-2).map((l) => retell(l.trim(), s.names, ME)), ringed: [], until: 0 }
     : { lines: [], ringed: [], until: 0 }));
   const [begun, setBegun] = useState(!!saved);
+  /** The pictures are loaded and the table is in view. */
+  const [shown, setShown] = useState(false);
   const seen = useRef<Seen[]>([]);
   /** What the computer takes in the open lies face up in its hand for a moment. */
   const reveals = useRef(new Map<number, Reveal>());
   const revealedTo = useRef(s.clock);
+  const { flights, depart, land, poses } = useCardFlights(canvas, ME);
+  /** The game the table shows now, and when its last card in the air lands. */
+  const onDisplay = useRef(s);
+  const landedAt = useRef(0);
   const { previewCard, setPreviewCard, isLoupeVisible } = useCardPreview();
   const isTouch = useInputMode() === 'touch';
 
@@ -213,7 +229,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
   const until = useRef(0);
   until.current = news.until;
   useEffect(() => {
-    if (!s.decision || s.decision.player !== AI || looking || table.stopped) return;
+    if (!shown || !s.decision || s.decision.player !== AI || looking || table.stopped) return;
     const { decision } = s;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const worker = new Worker(new URL('./ai.worker.ts', import.meta.url));
@@ -221,7 +237,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
       timer = setTimeout(
         () => go(advanceTable(table, index, ME), decision.options[index].cards, true),
         // Turning a Dominant down is nothing to watch.
-        decision.kind === 'dominant' && index === decision.options.length - 1 ? 0 : Math.max(0, until.current - Date.now()),
+        decision.kind === 'dominant' && index === decision.options.length - 1 ? 0 : Math.max(0, until.current - Date.now(), landedAt.current + AFTER_LANDING_MS - Date.now()),
       );
     };
     worker.onerror = () => setFailed(true);
@@ -230,7 +246,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
       worker.terminate();
       clearTimeout(timer);
     };
-  }, [s, table, go, looking, level]);
+  }, [shown, s, table, go, looking, level]);
 
   // The last play is seen before the result covers it.
   useEffect(() => {
@@ -319,12 +335,19 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
       if (c.owner === AI && c.zone === 'hand' && c.shown && c.movedAt > revealedTo.current) reveals.current.set(c.id, { at: Date.now(), movedAt: c.movedAt });
     }
     revealedTo.current = s.clock;
+    if (onDisplay.current !== s) {
+      const was = onDisplay.current;
+      onDisplay.current = s;
+      landedAt.current = Date.now() + depart(was, s, news.ringed, (id) => inView(s.cards[id]));
+    }
     conn.commit({
       game: [gameRow(s, opened)],
       cardInstance: cardRows(s, territory, { w: canvas?.getBattleCardRelWidth() ?? 0, h: canvas?.getBattleCardRelHeight() ?? 0 }, pending, apart, reveals.current),
       gameAction: logRows(s, ME, seen.current),
     });
-  }, [conn, s, territory, pending, canvas, opened, apart]);
+    // The cards the move was made with come with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conn, s, territory, pending, canvas, opened, apart, depart]);
 
   useEffect(() => {
     conn.onReducer = (name, args) => {
@@ -490,6 +513,8 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
   }
   for (const id of [...negating, ...negated, ...(askerId === undefined ? [] : [askerId])]) cardMarks[String(rowId(id))] = 'asking';
 
+  for (const f of flights) cardMarks[String(rowId(f.card))] = 'flying';
+
   // ─── The shell, as on the online play page ──────────────────────────
 
   const gameState = useGameState(GAME_ID);
@@ -497,7 +522,6 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
   // What is on the table loads first.
   const [urls] = useState(() => [...new Set([...faceUp, ...IMAGE_URLS])]);
   const { getImage, areUrlsLoaded, progress } = useMultiplayerImagePreloader(urls);
-  const [shown, setShown] = useState(false);
   const loaded = areUrlsLoaded(faceUp);
   useEffect(() => {
     if (loaded) setShown(true);
@@ -637,6 +661,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
         chatScale={chat.chatScale}
       />
 
+      <CardFlights canvas={canvas} flights={flights} land={land} poses={poses} />
       {shown && tags.map(({ r, text }, i) => (
         <div
           key={i}

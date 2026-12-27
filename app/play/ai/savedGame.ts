@@ -5,7 +5,8 @@ import type { Table } from './offers';
 /** Easy goes by first glances and makes mistakes. Normal thinks ahead. */
 export type Level = 'easy' | 'normal';
 
-export interface SavedGame { deck: 'K' | 'L'; seed: number; level: Level; table: Table }
+/** `id` names the game in the record of finished games. A game saved before there was one has none. */
+export interface SavedGame { id?: string; deck: 'K' | 'L'; seed: number; level: Level; table: Table }
 
 /** Raise it when the shape of a game changes: an older game is then forgotten, not misread. */
 const KEY = 'lor-ai-game-2';

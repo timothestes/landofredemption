@@ -26,18 +26,18 @@ const LEVELS = [
   { level: 'normal', name: 'Normal', about: 'Thinks ahead.' },
 ] as const;
 
-const newSeed = () => Math.floor(Math.random() * 2 ** 31);
+const fresh = () => ({ id: crypto.randomUUID() as string, seed: Math.floor(Math.random() * 2 ** 31) });
 
 export default function AiGame() {
-  const [game, setGame] = useState<{ deck: 'K' | 'L'; seed: number; level: Level; table?: Table } | null>(null);
-  if (!game) return <PickDeck onPick={(deck, level) => setGame({ deck, level, seed: newSeed() })} onContinue={setGame} />;
+  const [game, setGame] = useState<{ id: string; deck: 'K' | 'L'; seed: number; level: Level; table?: Table } | null>(null);
+  if (!game) return <PickDeck onPick={(deck, level) => setGame({ deck, level, ...fresh() })} onContinue={(saved) => setGame({ id: crypto.randomUUID(), ...saved })} />;
   return (
     <AiTable
       key={game.seed}
       {...game}
-      onAgain={() => setGame({ deck: game.deck, level: game.level, seed: newSeed() })}
-      onSwitch={() => setGame({ deck: game.deck === 'K' ? 'L' : 'K', level: game.level, seed: newSeed() })}
-      onLevel={() => setGame({ deck: game.deck, level: game.level === 'easy' ? 'normal' : 'easy', seed: newSeed() })}
+      onAgain={() => setGame({ deck: game.deck, level: game.level, ...fresh() })}
+      onSwitch={() => setGame({ deck: game.deck === 'K' ? 'L' : 'K', level: game.level, ...fresh() })}
+      onLevel={() => setGame({ deck: game.deck, level: game.level === 'easy' ? 'normal' : 'easy', ...fresh() })}
     />
   );
 }

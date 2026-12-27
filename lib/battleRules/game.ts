@@ -50,7 +50,7 @@ export function createGame({ decks = ['K', 'L'], first, seed = 1, turnLimit = 60
   const s: GameState = {
     active: 0, names, cards: [], decks: [[], []], phase: 'done', dominantOffers: [], lastPlay: 0, passes: 0,
     tasks: [], clock: 0, random: seed, log: [],
-    game: { turn: 1, stage: 'draw', playedTerritoryClass: false, activatedArtifact: false, turnLimit },
+    game: { turn: 1, stage: 'draw', playedTerritoryClass: false, activatedArtifact: false, turnLimit, moves: [] },
   };
   for (const p of [0, 1] as const) {
     const reserve = STARTER_RESERVES[decks[p]];
@@ -69,9 +69,13 @@ export function createGame({ decks = ['K', 'L'], first, seed = 1, turnLimit = 60
 }
 
 /** Make the legal move at `index` in `state.decision.options`. The state passed in is not changed. */
-export const playGame = (state: GameState, index: number): GameState => play(state, index, GAME) as GameState;
+export function playGame(state: GameState, index: number): GameState {
+  const next = play(state, index, GAME) as GameState;
+  next.game.moves?.push(index);
+  return next;
+}
 
-/** The same on the state itself, for the AI's own copies. */
+/** The same on the state itself, for the AI's own copies. It does not note the move. */
 export const playGameInPlace = (s: GameState, index: number) => playInPlace(s, index, GAME);
 
 export const soulsRescuedBy = (s: BattleState, player: Player) =>

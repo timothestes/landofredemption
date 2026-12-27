@@ -87,9 +87,10 @@ export function CardBackShape({ width, height }: { width: number; height: number
  * used now (only a card in hand shows it, by standing a little higher), 'dim'
  * cannot, 'pick' is one of the cards being asked for, 'asking' is the card
  * whose ability asks, and 'news' was just used. Part of the card, so it tilts,
- * moves and is covered with it.
+ * moves and is covered with it. 'flying' keeps the card out of sight while a
+ * picture of it travels to this place.
  */
-export type CardMark = 'ready' | 'dim' | 'pick' | 'asking' | 'news';
+export type CardMark = 'ready' | 'dim' | 'pick' | 'asking' | 'news' | 'flying';
 const MARK_EDGES: Partial<Record<CardMark, { color: string; width: number }>> = {
   pick: { color: '#f5e3b8', width: 2.5 },
   asking: { color: '#e8a33d', width: 4 },
@@ -405,7 +406,7 @@ export const GameCardNode = memo(function GameCardNode({
       // Requiring more travel than the tolerance makes the two mutually
       // exclusive by construction.
       dragDistance={onLongPress ? TOUCH_DRAG_DISTANCE : undefined}
-      opacity={isDimmed ? 0.3 : 1}
+      opacity={mark === 'flying' ? 0 : isDimmed ? 0.3 : 1}
       hitFunc={cardHitFunc as any}
       onMouseDown={(e) => {
         // macOS Ctrl+click fires mousedown with button=0 + ctrlKey=true, which

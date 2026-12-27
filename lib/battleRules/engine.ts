@@ -155,6 +155,8 @@ export interface GameInfo {
   winner?: Player | 'tie';
   /** Nobody reached five Lost Souls. A tournament counts a timeout win for less than a full win. */
   timeout?: true;
+  /** Which option was taken at every decision so far, to play the game again. */
+  moves?: number[];
 }
 
 export interface Outcome {

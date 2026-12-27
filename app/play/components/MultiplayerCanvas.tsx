@@ -60,7 +60,7 @@ import {
 import { lessonPaintOrder } from '../lesson/lessonPaintOrder';
 import { shouldAutoCloseSearch } from '../lesson/searchClose';
 import { useGatedGameState } from '../lesson/useGatedGameState';
-import type { LessonCanvasHandle, LessonRect, TerritoryLayout } from '../lesson/lessonCanvasHandle';
+import type { CardPose, LessonCanvasHandle, LessonRect, TerritoryLayout } from '../lesson/lessonCanvasHandle';
 import { DeckShuffleEffect, DeckStackUnderlay } from '../../shared/components/DeckStack';
 import { fitDeckStackCardHeight, layoutDeckStack } from '../../shared/layout/deckStack';
 import { useSelectionState, type CardBound } from '../../goldfish/hooks/useSelectionState';
@@ -5825,6 +5825,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const r = node.getClientRect({ skipShadow: true, skipStroke: true });
         return { x: origin.x + r.x, y: origin.y + r.y, width: r.width, height: r.height };
       },
+      getCardPose: (cardInstanceId): CardPose | null => {
+        const id = String(cardInstanceId);
+        const node = cardNodeRefs.current.get(id) ?? cardBackNodeRefs.current.get(id);
+        const origin = stageOrigin();
+        if (!node || !origin || !node.getStage() || !node.isVisible()) return null;
+        // In the node's own space the card starts at 0, 0 and only rings reach past it.
+        const own = node.getClientRect({ relativeTo: node, skipShadow: true, skipStroke: true });
+        const middle = node.getAbsoluteTransform().point({ x: own.x + own.width / 2, y: own.y + own.height / 2 });
+        return { x: origin.x + middle.x, y: origin.y + middle.y, width: own.width * node.getAbsoluteScale().x, angle: node.getAbsoluteRotation() };
+      },
       getZoneRect: (zone, seat): LessonRect | null => {
         const g = lessonGeometryRef.current;
         const origin = stageOrigin();
@@ -9451,8 +9461,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             const zoneCards = myCards[zoneKey] ?? [];
             // A milled or reserved card joins the pile when its sprite lands, not before.
             const flyingIds = zoneKey === 'discard' ? millingIds : zoneKey === 'reserve' ? reservingIds : null;
-            const cards = flyingIds && flyingIds.size > 0
-              ? zoneCards.filter(c => !flyingIds.has(String(c.id)))
+            const cards = cardMarks || (flyingIds && flyingIds.size > 0)
+              ? zoneCards.filter(c => !flyingIds?.has(String(c.id)) && cardMarks?.[String(c.id)] !== 'flying')
               : zoneCards;
             const count = cards.length;
             // The LoR badge shows redeemed-soul VALUE, not card count — Liners
@@ -9834,8 +9844,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             const zoneCards = opponentCards[zoneKey] ?? [];
             // A milled or reserved card joins the pile when its sprite lands, not before.
             const flyingIds = zoneKey === 'discard' ? oppMillingIds : zoneKey === 'reserve' ? oppReservingIds : null;
-            const cards = flyingIds && flyingIds.size > 0
-              ? zoneCards.filter(c => !flyingIds.has(String(c.id)))
+            const cards = cardMarks || (flyingIds && flyingIds.size > 0)
+              ? zoneCards.filter(c => !flyingIds?.has(String(c.id)) && cardMarks?.[String(c.id)] !== 'flying')
               : zoneCards;
             const count = cards.length;
             // The LoR badge shows redeemed-soul VALUE, not card count — Liners
@@ -10224,6 +10234,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                       key={`opp-hand-${i}`}
                       x={pos.x}
                       y={pos.y}
+                      opacity={card && cardMarks?.[String(card.id)] === 'flying' ? 0 : 1}
                       // Only so the lesson handle can say where this card is
                       // (getCardRect); a card back takes no part in drags.
                       ref={card ? (node: Konva.Group | null) => {

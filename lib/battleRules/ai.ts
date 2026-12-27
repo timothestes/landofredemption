@@ -54,21 +54,66 @@ export function glance(s: GameState, m: Move): number {
   }
 }
 
+/** How the instincts weigh things. */
+export const T = {
+  putDown: 20,
+  pile: 9,
+  pileCovenant: -5,
+  equip: 12,
+  artifact: 15,
+  covenantFromHand: -5,
+  covenant: 8,
+  lateTerritoryClass: 6,
+  territoryClass: -1,
+  next: 3,
+  attackSoul: 6,
+  attackNoSoul: 2,
+  attackPower: 0.1667,
+  attackSupport: 1,
+  blockNoSoul: -3,
+  block: -3,
+  blockKills: 4,
+  blockLives: 4,
+  blockSupport: 1.5,
+  blockProtected: 5,
+  blockNegates: 2,
+  blockWorth: 0,
+  sonOfGod: -3,
+  dominantEarly: 1,
+  dominantIdle: -2,
+  dominantLosing: 6,
+  negateUsed: 6,
+  negateIdle: 1,
+  removeTurns: 7,
+  bounce: 0,
+  remove: 5,
+  other: 1,
+  removeEnhancements: 2,
+  removeAll: 9,
+  spear: 7,
+  theirHand: 6,
+  band: 4,
+  draw: 2,
+  wins: 4,
+  turned: 0,
+  cost: 1.5,
+};
+
 function glanceTurn(s: GameState, me: Player, task?: Task): number {
   if (task?.t !== 'game') return 0;
   const { step } = task;
   switch (step.do) {
     case 'put': {
       const c = s.cards[step.id];
-      if (step.to === 'territory') return 20 + worth(c);
+      if (step.to === 'territory') return T.putDown + worth(c);
       // A Covenant or Curse does more in battle than in the Artifact pile.
-      return defOf(c).kind === 'artifact' ? 9 : -5;
+      return defOf(c).kind === 'artifact' ? T.pile : T.pileCovenant;
     }
-    case 'equip': return 12;
-    case 'artifact': return defOf(s.cards[step.id]).kind === 'artifact' ? 15 : s.cards[step.id].zone === 'hand' ? -5 : 8;
-    case 'territoryClass': return s.game.stage === 'discard' ? 6 : -1;
+    case 'equip': return T.equip;
+    case 'artifact': return defOf(s.cards[step.id]).kind === 'artifact' ? T.artifact : s.cards[step.id].zone === 'hand' ? T.covenantFromHand : T.covenant;
+    case 'territoryClass': return s.game.stage === 'discard' ? T.lateTerritoryClass : T.territoryClass;
     case 'discard': return handOf(s, me).length > 8 ? 4 - worth(s.cards[step.id]) / 10 : -10;
-    case 'next': return 3;
+    case 'next': return T.next;
     default: return 0;
   }
 }
@@ -84,28 +129,28 @@ function support(s: BattleState, c: Card, good: boolean): number {
 function glanceAttack(s: BattleState, me: Player, hero: Card): number {
   const [strength, toughness] = defOf(hero).good;
   const souls = s.cards.some((c) => c.zone === 'bondage' && c.owner !== me);
-  return (souls ? 6 : 2) + (strength + toughness) / 6 + Math.min(4, support(s, hero, true));
+  return (souls ? T.attackSoul : T.attackNoSoul) + (strength + toughness) * T.attackPower + T.attackSupport * Math.min(4, support(s, hero, true));
 }
 
 function glanceBlock(s: BattleState, me: Player, blocker: Card): number {
-  if (!s.cards.some((c) => c.zone === 'bondage' && c.owner === me)) return -3;
+  if (!s.cards.some((c) => c.zone === 'bondage' && c.owner === me)) return T.blockNoSoul;
   const heroes = numbersOf(s, s.active);
   const [strength, toughness] = defOf(blocker).evil;
   const ability = abilityOf(defOf(blocker).text);
   const lone = charactersOf(s, s.active).length === 1;
-  return -3 + (strength >= heroes.toughness ? 4 : 0) + (toughness > heroes.strength ? 4 : 0) +
-    1.5 * Math.min(4, support(s, blocker, false)) + (ability?.protectFromLoneHeroes && lone ? 5 : 0) +
-    (ability?.effects?.[0]?.do === 'negate' ? 2 : 0);
+  return T.block + (strength >= heroes.toughness ? T.blockKills : 0) + (toughness > heroes.strength ? T.blockLives : 0) +
+    T.blockSupport * Math.min(4, support(s, blocker, false)) + (ability?.protectFromLoneHeroes && lone ? T.blockProtected : 0) +
+    (ability?.effects?.[0]?.do === 'negate' ? T.blockNegates : 0) - T.blockWorth * worth(blocker);
 }
 
 function glanceDominant(s: BattleState, me: Player, c: Card): number {
   // Nothing can stop Son of God, so it keeps until it is the winning soul.
-  if (isSonOfGod(c)) return soulsRescuedBy(s, me) >= SOULS_TO_WIN - 1 ? 100 : -3;
+  if (isSonOfGod(c)) return soulsRescuedBy(s, me) >= SOULS_TO_WIN - 1 ? 100 : T.sonOfGod;
   const fighting = charactersOf(s, 0).length > 0 && charactersOf(s, 1).length > 0;
-  if (!fighting) return defOf(c).align === 'evil' && s.active !== me && charactersOf(s, s.active).length ? 1 : -2;
+  if (!fighting) return defOf(c).align === 'evil' && s.active !== me && charactersOf(s, s.active).length ? T.dominantEarly : T.dominantIdle;
   const { attackerBeaten, defenderBeaten } = standing(s);
   const losing = me === s.active ? !defenderBeaten : defenderBeaten || !attackerBeaten;
-  return losing && (defOf(c).align === 'good' || me !== s.active) ? 6 : -2;
+  return losing && (defOf(c).align === 'good' || me !== s.active) ? T.dominantLosing : T.dominantIdle;
 }
 
 /** What an Enhancement's first effect could do right now. */
@@ -123,19 +168,20 @@ function glanceEnhancement(s: BattleState, me: Player, c: Card): number {
   const reach = (e: Effect): number => {
     switch (e.do) {
       case 'choose': return Math.max(...e.options.map(reach));
-      case 'negate': return Math.max(0, ...theirs.map((x) => (isNegated(s, x.id) ? 0 : x.changes.length ? 6 : 1)));
-      case 'remove': return e.where === 'play' && theirs.some(isCharacter) ? (turnsIt ? 7 : e.to === 'hand' ? 0 : 5) : 1;
-      case 'removeAll': return e.what.kind === 'enhancement' ? theirs.filter((x) => !isCharacter(x)).length * 2 : 9;
-      case 'discardSelfToDiscard': return 7;
-      case 'opponentHand': return 6;
-      case 'band': return 4;
-      case 'draw': return 2;
-      default: return 1;
+      case 'negate': return Math.max(0, ...theirs.map((x) => (isNegated(s, x.id) ? 0 : x.changes.length ? T.negateUsed : T.negateIdle)));
+      case 'remove': return e.where === 'play' && theirs.some(isCharacter) ? (turnsIt ? T.removeTurns : e.to === 'hand' ? T.bounce : T.remove) : T.other;
+      case 'removeAll': return e.what.kind === 'enhancement' ? theirs.filter((x) => !isCharacter(x)).length * T.removeEnhancements : T.removeAll;
+      case 'discardSelfToDiscard': return T.spear;
+      case 'opponentHand': return T.theirHand;
+      case 'band': return T.band;
+      case 'draw': return T.draw;
+      default: return T.other;
     }
   };
   const effects = abilityOf(defOf(c).text)?.effects ?? [];
+  const turned = mine.toughness + toughness > their.strength;
   const wins = mine.strength + strength >= their.toughness && mine.toughness + toughness > their.strength;
-  return Math.max(0, ...effects.map(reach)) + (wins ? 4 : 0) - 1.5;
+  return Math.max(0, ...effects.map(reach)) + (wins ? T.wins : 0) + (turned ? T.turned : 0) - T.cost;
 }
 
 /** What a Lost Soul does for its owner when it is put in play or rescued. */
@@ -266,24 +312,47 @@ export function imagine(s: GameState, me: Player, random: Random): GameState {
   return copy;
 }
 
+/**
+ * What each thing is worth on the way to winning, in log-odds: about 0.95 for a
+ * rescued Lost Soul, and a quarter of that for a card in hand. Fitted to who won
+ * tens of thousands of games the AI played against itself, not guessed.
+ */
+const VALUE = {
+  soul: 0.949, sonOfGod: 0.433, goodDominant: 0.525, evilDominant: 0.366,
+  heroInHand: 0.231, evilInHand: 0.204, goodEnhancement: 0.224, evilEnhancement: 0.259, otherInHand: 0.527,
+  hero: 0.088, heroPower: 0.0078, evil: 0.004, evilPower: 0.0115, weapon: 0.034, artifact: 0.517, fortress: 0.326,
+  cardInDeck: 0.119, soulToRescue: 0.412, moreSouls: -0.056,
+};
+
+function standingOf(s: BattleState, p: Player): number {
+  let total = 0;
+  let open = 0;
+  for (const c of s.cards) {
+    if (c.zone === 'bondage' && c.owner !== p) open++;
+    if (c.zone === 'redeemed' && c.side === p) total += VALUE.soul;
+    if (c.owner !== p) continue;
+    const def = defOf(c);
+    if (c.zone === 'deck') total += VALUE.cardInDeck;
+    else if (c.zone === 'hand') {
+      if (def.kind === 'dominant') total += isSonOfGod(c) ? VALUE.sonOfGod : def.align === 'good' ? VALUE.goodDominant : VALUE.evilDominant;
+      else if (def.kind === 'hero') total += VALUE.heroInHand;
+      else if (def.kind === 'evilCharacter') total += VALUE.evilInHand;
+      else if (def.kind === 'enhancement') total += (def.goodUse ? VALUE.goodEnhancement : 0) + (def.evilUse ? VALUE.evilEnhancement : 0);
+      else total += VALUE.otherInHand;
+    } else if (c.zone === 'territory') {
+      const power = def.good[0] + def.good[1];
+      if (def.kind === 'hero') total += VALUE.hero + VALUE.heroPower * power;
+      else if (def.kind === 'evilCharacter') total += VALUE.evil + VALUE.evilPower * power;
+      else total += c.equippedTo !== undefined ? VALUE.weapon : def.kind === 'fortress' ? VALUE.fortress : VALUE.artifact;
+    }
+  }
+  return total + (open > 0 ? VALUE.soulToRescue : 0) + VALUE.moreSouls * Math.min(Math.max(0, open - 1), 3);
+}
+
 /** How likely `me` is to win from here, 0 to 1, without playing on. */
 export function outlook(s: GameState, me: Player): number {
   if (s.game.winner !== undefined) return s.game.winner === me ? 1 : s.game.winner === 'tie' ? 0.5 : 0;
-  const side = (p: Player) => {
-    let total = 0;
-    let free = 0;
-    for (const c of s.cards) {
-      if (c.zone === 'bondage' && c.owner !== p) free++;
-      if (c.zone === 'redeemed' && c.side === p) total += 1;
-      if (c.owner !== p) continue;
-      // Son of God is a soul already, whenever it is needed. The other Dominants are worth saving for a battle.
-      // A character fights from hand as well as from territory, so one bounced is hardly lost.
-      if (c.zone === 'hand') total += isSonOfGod(c) ? 1 : defOf(c).kind === 'dominant' ? 0.2 : isCharacter(c) ? 0.01 + worth(c) / 100 : 0.07;
-      if (c.zone === 'territory') total += isCharacter(c) ? 0.03 + worth(c) / 100 : 0.05;
-    }
-    return total + 0.15 * Math.min(free, 3);
-  };
-  return 1 / (1 + Math.exp(-1.2 * (side(me) - side(other(me)))));
+  return 1 / (1 + Math.exp(standingOf(s, other(me)) - standingOf(s, me)));
 }
 
 export interface Thinking {
@@ -302,8 +371,8 @@ const SHORTLIST = 12;
 /**
  * Close calls go the way a person would expect: a Dominant is kept (Son of God
  * until it wins), an Enhancement is kept unless it helps, a card that would
- * clear a side is negated, and a free card is taken. Anything else has to be
- * clearly better.
+ * clear a side is negated, a free card is taken, and of cards to negate or
+ * remove it takes the other player's. Anything else has to be clearly better.
  */
 const CLEARLY = 0.02;
 function habit(s: GameState, m: Move): number {
@@ -311,12 +380,80 @@ function habit(s: GameState, m: Move): number {
   const nothing = (o: Move) => o.label === 'Do nothing';
   const freeCard = (o: Move) => o.then.some((t) =>
     t.t === 'draw' || (t.t === 'move' && t.to.zone === 'hand' && s.cards[t.target].owner === me && ['deck', 'reserve'].includes(s.cards[t.target].zone)));
+  /** Whose card this negates or removes. */
+  const struck = (o: Move) => {
+    const t = o.then.find((x) => x.t === 'negate' || x.t === 'remove');
+    const id = t?.t === 'negate' ? t.target : t?.t === 'remove' && Array.isArray(t.targets) ? t.targets[0] : undefined;
+    return id === undefined ? undefined : s.cards[id].owner;
+  };
   const expected = kind === 'dominant'
     ? m.then.every((t) => t.t !== 'playDominant' || (isSonOfGod(s.cards[t.card]) && soulsRescuedBy(s, me) >= SOULS_TO_WIN - 1))
     : kind === 'initiative' ? m.cards.length === 0
     : kind === 'specialInitiative' ? m.cards.length > 0
-      : kind === 'choice' && freeCard(m) && options.every((o) => freeCard(o) || nothing(o));
+      : kind === 'choice' && ((freeCard(m) && options.every((o) => freeCard(o) || nothing(o)))
+        || (struck(m) === other(me) && options.some((o) => struck(o) === me)));
   return expected ? CLEARLY : 0;
+}
+
+/** What everyone else does while we look for a way out: nothing they do not have to. */
+const letItBe = (s: GameState) => (s.decision!.kind === 'surrender' || s.decision!.kind === 'choice' ? 0 : s.decision!.options.length - 1);
+
+/**
+ * Whether `me`, losing this battle, can still turn it with what they hold, even
+ * if the other player answers nothing. `left` limits the search: past it, yes.
+ */
+function canTurn(s: GameState, me: Player, left: { looks: number }): boolean {
+  if (left.looks-- <= 0) return true;
+  const d = s.decision;
+  if (!d || s.game.stage !== 'battle' || d.kind === 'surrender') {
+    const lost = s.active === me ? 'defender' : 'attacker';
+    return s.game.winner === me || (!!s.outcome && s.outcome.winner !== lost);
+  }
+  const after = (i: number) => {
+    const copy = copyGame(s);
+    playGameInPlace(copy, i);
+    return canTurn(copy, me, left);
+  };
+  if (d.kind === 'initiative') {
+    if (d.player !== me || !isLosing(s, me)) return true;
+    return d.options.some((o, i) => o.cards.length > 0 && after(i));
+  }
+  return d.player === me ? d.options.some((_, i) => after(i)) : after(letItBe(s));
+}
+
+const isLosing = (s: BattleState, me: Player) => {
+  const { attackerBeaten, defenderBeaten } = standing(s);
+  return attackerBeaten !== defenderBeaten && (s.active === me ? attackerBeaten : defenderBeaten);
+};
+
+/** The outlook when the battle is over, if `me` plays nothing more. */
+function leftAlone(s: GameState, me: Player): number {
+  while (s.decision && s.game.stage === 'battle') {
+    playGameInPlace(s, s.decision.kind === 'choice' && s.decision.player === me ? quickMove(s, () => 0.5, 0) : letItBe(s));
+  }
+  return outlook(s, me);
+}
+
+/**
+ * In a battle `me` is losing: the options worth thinking about. An Enhancement
+ * has to be part of a way to turn the battle, or leave them better off by itself
+ * than letting it end, or it is wasted.
+ */
+function notWasted(s: GameState, me: Player, random: Random): number[] {
+  const { options } = s.decision!;
+  const all = options.map((_, i) => i);
+  if (s.decision!.kind !== 'initiative' || !isLosing(s, me)) return all;
+  const worlds = Array.from({ length: 3 }, () => imagine(s, me, random));
+  const next = (i: number) => worlds.map((w) => {
+    const copy = copyGame(w);
+    playGameInPlace(copy, i);
+    return copy;
+  });
+  const total = (of: GameState[]) => of.reduce((sum, w) => sum + leftAlone(w, me), 0);
+  const nothing = total(next(options.length - 1));
+  return all.filter((i) => options[i].cards.length === 0
+    || next(i).some((w) => canTurn(w, me, { looks: 150 }))
+    || total(next(i)) > nothing + worlds.length * CLEARLY);
 }
 
 /** The AI's move: an index into `state.decision.options`. */
@@ -330,9 +467,11 @@ export function chooseMove(
   const look = options.findIndex((m) => m.then.some((t) => t.t === 'look'));
   if (look >= 0 && options.every((m) => /^(Look at|Do nothing)/.test(m.label))) return look;
   const start = Date.now();
+  const worthwhile = notWasted(s, me, random);
+  if (worthwhile.length === 1) return worthwhile[0];
   let field = options
     .map((m, index) => ({ index, glance: glance(s, m), habit: habit(s, m), total: 0, runs: 0 }))
-    .filter((o) => !tooKind(s, options[o.index]) && !tooSoon(s, options[o.index]))
+    .filter((o) => worthwhile.includes(o.index) && !tooKind(s, options[o.index]) && !tooSoon(s, options[o.index]))
     .sort((a, b) => b.glance - a.glance)
     .slice(0, SHORTLIST);
   const average = (o: (typeof field)[number]) => {
