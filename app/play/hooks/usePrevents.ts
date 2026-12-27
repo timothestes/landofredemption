@@ -1,0 +1,73 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CardInstance, GameAction } from '@/lib/spacetimedb/module_bindings/types';
+import type { Prevention } from '@/app/shared/utils/negatedStamp';
+import { CRUMBLE_MS } from '@/app/shared/components/CardStamp';
+import { cardInstanceToGameCard } from '../utils/cardAdapter';
+import type { ForgeResolverMap } from '../utils/forgeResolver';
+import { preventsInBattle, type BattlePrevents, type TableCard } from '../lib/preventNext';
+
+const NOTHING: BattlePrevents = { waiting: [], hits: new Map() };
+
+/**
+ * The "prevent the next …" abilities of the battle in progress: which are
+ * waiting, and what to stamp on each card one has landed on. A card that
+ * cannot be prevented has its stamp only while it crumbles, and only for
+ * someone who was watching: not after a reload.
+ */
+export function usePrevents({ active, actions, actionsReady, zones, attackerId, forgeResolver }: {
+  active: boolean;
+  actions: readonly GameAction[];
+  actionsReady: boolean;
+  zones: readonly Record<string, CardInstance[]>[];
+  attackerId: bigint | undefined;
+  forgeResolver?: ForgeResolverMap | null;
+}) {
+  const [mine, theirs] = zones;
+  const { waiting, hits } = useMemo(() => {
+    if (!active || !actionsReady || attackerId === undefined) return NOTHING;
+    const cards: TableCard[] = [];
+    for (const zone of [...Object.values(mine), ...Object.values(theirs)]) {
+      for (const row of zone) {
+        // A face-down card's text is nobody's business.
+        if (row.isFlipped && row.zone === 'battle') continue;
+        // Forge cards have blank text on the row; the viewer's grant fills it in.
+        const card = cardInstanceToGameCard(row, [], 'player1', forgeResolver);
+        cards.push({
+          id: String(row.id),
+          name: row.cardName,
+          img: row.cardImgFile,
+          ownerId: String(row.ownerId),
+          zone: row.zone,
+          type: card.type,
+          alignment: card.alignment,
+          specialAbility: card.specialAbility,
+          notes: row.notes,
+        });
+      }
+    }
+    return preventsInBattle(actions, cards, String(attackerId));
+  }, [active, actions, actionsReady, mine, theirs, attackerId, forgeResolver]);
+
+  // The hits that happened while this player was watching, for a moment each.
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  const seenRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!actionsReady) return;
+    const keys = [...hits].map(([id, hit]) => `${id}@${hit.actionId}`);
+    const seen = seenRef.current;
+    seenRef.current = new Set([...(seen ?? []), ...keys]);
+    const added = seen ? keys.filter((key) => !seen.has(key)) : [];
+    if (added.length === 0) return;
+    setFresh((now) => new Set([...now, ...added]));
+    setTimeout(() => setFresh((now) => new Set([...now].filter((key) => !added.includes(key)))), CRUMBLE_MS + 100);
+  }, [hits, actionsReady]);
+
+  const preventionOf = (cardId: bigint): { prevention?: Prevention; preventionLands?: boolean } => {
+    const hit = hits.get(String(cardId));
+    if (!hit) return {};
+    const isFresh = fresh.has(`${cardId}@${hit.actionId}`);
+    if (hit.result === 'resisted') return isFresh ? { prevention: 'crumbling' } : {};
+    return { prevention: hit.result, preventionLands: isFresh };
+  };
+  return { waiting, preventionOf };
+}

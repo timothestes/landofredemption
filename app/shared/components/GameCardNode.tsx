@@ -13,9 +13,9 @@ import {
 import { simplifyLostSoulName } from '@/lib/cards/cardAbilities';
 import { useCardPreview } from '../../goldfish/state/CardPreviewContext';
 import {
-  noteStampWord, noteStampLayout,
-  NEGATED_STAMP_TILT, NEGATED_STAMP_CENTRE_Y, NEGATED_STAMP_TRACKING_EM,
+  noteStampWord, NEGATED_STAMP_TILT, NEGATED_STAMP_CENTRE_Y, type Prevention,
 } from '../utils/negatedStamp';
+import { CrumblingStamp, LandingStamp, StampPlate } from './CardStamp';
 import { hasParalyzedBadge, paralyzedBadgeLayout } from '../utils/paralyzedBadge';
 
 const IMITATE_LABEL_HEIGHT = 18;
@@ -131,6 +131,11 @@ export interface GameCardNodeProps {
    *  steady amber ring so the player can see which card the destination rail
    *  is about to move. */
   isArmed?: boolean;
+  /** A "prevent the next …" landed on this card (see preventNext.ts). Drawn
+   *  like the "Prevented" note; a stamp the players set wins over it. */
+  prevention?: Prevention;
+  /** True while that has just happened, so the stamp comes down on the card. */
+  preventionLands?: boolean;
 }
 
 // Individual card component — memoized to avoid re-rendering cards that haven't changed
@@ -162,6 +167,8 @@ export const GameCardNode = memo(function GameCardNode({
   onLongPress,
   onLongPressCancel,
   isArmed,
+  prevention,
+  preventionLands,
 }: GameCardNodeProps) {
   const isToken = card.isToken;
   const isActivelyRevealed =
@@ -705,49 +712,28 @@ export const GameCardNode = memo(function GameCardNode({
             is turned again), so the word always reads upright for the viewer.
             No shadow: canvas shadowBlur is the costly part of a card (see the
             arrival glow above). */}
-        {stampWord && (() => {
-          const plate = noteStampLayout(cardWidth, stampWord);
-          const tracking = plate.fontSize * NEGATED_STAMP_TRACKING_EM;
-          return (
-            <Group
-              ref={stampOutsideBounds}
-              x={cardWidth / 2}
-              y={cardHeight * NEGATED_STAMP_CENTRE_Y}
-              rotation={NEGATED_STAMP_TILT - rotation - innerRotation}
-              listening={false}
-            >
-              <Rect
-                x={-plate.width / 2}
-                y={-plate.height / 2}
-                width={plate.width}
-                height={plate.height}
-                cornerRadius={3}
-                fill="rgba(24, 8, 6, 0.9)"
-                stroke="#e8a090"
-                strokeWidth={1.5}
-                perfectDrawEnabled={false}
-              />
-              <Text
-                // Konva puts the letter-spacing after every letter, the last
-                // one included; half of it back keeps the word centred.
-                x={-plate.width / 2 + tracking / 2}
-                y={-plate.height / 2}
-                width={plate.width}
-                height={plate.height}
-                text={stampWord}
-                fontSize={plate.fontSize}
+        {(stampWord || prevention) && (
+          <Group
+            ref={stampOutsideBounds}
+            x={cardWidth / 2}
+            y={cardHeight * NEGATED_STAMP_CENTRE_Y}
+            rotation={NEGATED_STAMP_TILT - rotation - innerRotation}
+            listening={false}
+          >
+            {stampWord ? (
+              <StampPlate cardWidth={cardWidth} word={stampWord} fontFamily={uiFontFamily()} />
+            ) : prevention === 'crumbling' ? (
+              <CrumblingStamp cardWidth={cardWidth} fontFamily={uiFontFamily()} />
+            ) : (
+              <LandingStamp
+                cardWidth={cardWidth}
+                word={prevention === 'maybe' ? 'PREVENTED?' : 'PREVENTED'}
                 fontFamily={uiFontFamily()}
-                fontStyle="800"
-                letterSpacing={tracking}
-                fill="#ffd9cf"
-                align="center"
-                verticalAlign="middle"
-                wrap="none"
-                perfectDrawEnabled={false}
+                lands={!!preventionLands}
               />
-            </Group>
-          );
-        })()}
+            )}
+          </Group>
+        )}
 
         {/* "Paralyzed": the card is greyed a little and carries a padlock,
             upright for the viewer like the stamps above. */}
@@ -776,7 +762,7 @@ export const GameCardNode = memo(function GameCardNode({
         })()}
 
         {/* Note text pill — bottom of card, hidden during drag */}
-        {card.notes && !stampWord && !isParalyzed && !isDragging && (() => {
+        {card.notes && !stampWord && !prevention && !isParalyzed && !isDragging && (() => {
           const pillHeight = Math.max(14, cardHeight * 0.1);
           const pillX = cardWidth * 0.06;
           const pillY = cardHeight - pillHeight - cardHeight * 0.04;

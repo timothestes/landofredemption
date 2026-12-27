@@ -39,6 +39,9 @@ interface CardContextMenuProps {
   /** Invoked when the user clicks "Add text note" / "Edit note". When omitted, the
    *  menu entry is not rendered (used to gate the action to card owners). */
   onEditNote?: (card: GameCard) => void;
+  /** Set when the table has stamped this card "Prevented" by itself: adds "Not
+   *  prevented", and "Prevented" when the stamp is only a question. */
+  prevention?: { maybe: boolean; onNotPrevented: () => void };
   /** Invoked when the user clicks "Surrender" on a Lost Soul in their own (or
    *  the shared Paragon) Land of Bondage. Sends the soul to the opponent's
    *  Land of Redemption. Multiplayer-only — goldfish leaves this undefined and
@@ -99,7 +102,7 @@ const LESSON_MENU_CSS = `
   box-shadow: inset 0 0 0 2px var(--gf-accent), 0 0 10px rgba(var(--gf-accent-rgb), 0.45) !important;
 }`;
 
-export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, onSearchReserve, hiddenAbilityTypes }: CardContextMenuProps) {
+export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, prevention, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, onSearchReserve, hiddenAbilityTypes }: CardContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; ready: boolean }>({ left: x, top: y, ready: false });
   // Touch renders this menu as a bottom sheet (globals.css [data-context-menu]).
@@ -883,6 +886,27 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
           onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
         >
           {isArtifactKind(card.type) ? 'Detach' : 'Unequip'}
+        </button>
+      )}
+
+      {prevention && (
+        <button
+          style={itemStyle}
+          onClick={() => doAction(prevention.onNotPrevented)}
+          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+        >
+          Not prevented
+        </button>
+      )}
+      {prevention?.maybe && (
+        <button
+          style={itemStyle}
+          onClick={() => doAction(() => actions.setNote(card.instanceId, 'Prevented'))}
+          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+        >
+          Prevented
         </button>
       )}
 

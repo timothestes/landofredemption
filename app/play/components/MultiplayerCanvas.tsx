@@ -10,6 +10,9 @@ import { useDeckShuffleTicks } from '../hooks/useDeckShuffleTicks';
 import { SOUL_DECK } from '../lib/deckShuffleSignal';
 import { isTerritoryClassEnhancement, playedTerritoryClassEnhancement } from '../lib/territoryClassPlayed';
 import { TerritoryClassPlayedBadge } from './TerritoryClassPlayedBadge';
+import { PreventNextBadge } from './PreventNextBadge';
+import { usePrevents } from '../hooks/usePrevents';
+import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import RequestWaitingNotice from './RequestWaitingNotice';
 import { useSpacetimeDB } from 'spacetimedb/react';
 import { useSpreadHand } from '../contexts/SpreadHandContext';
@@ -158,6 +161,10 @@ import {
   type BattleCardLike,
   type BattleSeat,
 } from '../lib/battleMath';
+
+/** Off on the live site until the owner says otherwise: the "prevent the next …"
+ *  badge and stamps, worked out from card text most of which is untested in play. */
+const SHOW_PREVENTS = process.env.NODE_ENV !== 'production';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -1935,6 +1942,18 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       playedTerritoryClassEnhancement(tcActions, player.id, isPlayable);
     return { my: playedBy(tcMyPlayer), opponent: playedBy(tcOpponentPlayer) };
   }, [tcGame, tcMyPlayer, tcOpponentPlayer, tcActions, tcMyCards, tcOpponentCards, forgeResolver]);
+
+  // "Prevent the next …": what is waiting, and which cards it landed on. Not in
+  // a lesson, whose script places its own stamps.
+  const attackerIsMe = !!gameState.battleAttackerSeat && String(gameState.myPlayer?.seat) === gameState.battleAttackerSeat;
+  const { waiting: waitingPrevents, preventionOf } = usePrevents({
+    active: SHOW_PREVENTS && battleActive && !isLesson && !lessonGate && !!gameState.battleAttackerSeat,
+    actions: gameState.gameActions,
+    actionsReady: gameState.isActionsReady,
+    zones: [myCards, opponentCards],
+    attackerId: attackerIsMe ? gameState.myPlayer?.id : gameState.opponentPlayer?.id,
+    forgeResolver,
+  });
 
   // Allow ESC to dismiss the reserve protection dialog.
   useEffect(() => {
@@ -8752,6 +8771,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     cardWidth={cardWidth}
                     cardHeight={cardHeight}
                     image={getCardImage(card)}
+                    {...preventionOf(card.id)}
                     {...(getTargetingProps(gameCard) ?? {})}
                     isSelected={isSelected(String(card.id))}
                     isDraggable={!isSpectator}
@@ -10699,6 +10719,28 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         );
       })}
 
+      {/* What each side is waiting to prevent, under the battle's header line. */}
+      {battleActive && mpLayout?.zones.battle && (['my', 'opponent'] as const).map((owner) => {
+        const player = owner === 'my' ? gameState.myPlayer : gameState.opponentPlayer;
+        const waiting = waitingPrevents
+          .filter((w) => w.card.ownerId === String(player?.id))
+          .map((w) => ({ cardName: resolveForgeCardName({ cardImgFile: w.card.img, cardName: w.card.name }, forgeResolver), prevent: w.prevent }));
+        if (waiting.length === 0) return null;
+        const band = mpLayout.zones.battle!;
+        const anchor = virtualToScreen(owner === 'my' ? band.x + band.width - 4 : band.x + 4, band.y + 22, scale, offsetX, offsetY);
+        return (
+          <PreventNextBadge
+            key={owner}
+            waiting={waiting}
+            x={anchor.x}
+            y={anchor.y}
+            isTouch={isTouch}
+            opponent={owner === 'opponent'}
+            spectator={isSpectator}
+          />
+        );
+      })}
+
       {/* ================================================================
           Detach ("unlink") icons at each weapon/warrior seam.
           HTML overlay — only local-player weapons get the icon, since
@@ -11022,6 +11064,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             });
             setContextMenu(null);
           }}
+          prevention={(() => {
+            const { prevention } = contextMenu.card.zone === 'battle' ? preventionOf(BigInt(contextMenu.card.instanceId)) : {};
+            if (!prevention || prevention === 'crumbling' || noteStampWord(contextMenu.card.notes)) return undefined;
+            return {
+              maybe: prevention === 'maybe',
+              // Any note set after the stamp overrules it, so the one the card has is sent again.
+              onNotPrevented: () => gameState.setNote(BigInt(contextMenu.card.instanceId), contextMenu.card.notes ?? ''),
+            };
+          })()}
           onSurrender={(cardInstanceId) => {
             gameState.surrenderLostSoul(BigInt(cardInstanceId));
           }}
