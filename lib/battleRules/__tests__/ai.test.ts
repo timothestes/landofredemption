@@ -90,6 +90,23 @@ describe('the AI', () => {
     }
   });
 
+  it('nearly always negates a card that would clear its side', () => {
+    let asked = 0;
+    let negated = 0;
+    for (let seed = 1; asked < 10; seed++) {
+      const next = random(seed);
+      const s = createGame({ seed });
+      while (s.decision && asked < 10) {
+        if (s.decision.kind === 'specialInitiative' && s.decision.options.length > 1) {
+          asked++;
+          if (s.decision.options[chooseMove(s, { playouts: 60, random: next })].cards.length > 0) negated++;
+        }
+        playGameInPlace(s, quickMove(s, next));
+      }
+    }
+    expect(negated).toBeGreaterThanOrEqual(9);
+  });
+
   it('beats random moves', () => {
     let wins = 0;
     for (let seed = 1; seed <= 6; seed++) {

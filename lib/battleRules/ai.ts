@@ -260,6 +260,18 @@ export interface Thinking {
 /** At most this many options are worth testing; the rest look bad at a glance. */
 const SHORTLIST = 12;
 
+/**
+ * Close calls go the way a person would expect. A Dominant (other than Son of
+ * God) is kept unless playing it is clearly better, and a card that would clear a side is negated
+ * unless letting it happen is.
+ */
+const CLEARLY = 0.02;
+function habit(s: GameState, m: Move): number {
+  const { kind } = s.decision!;
+  if (kind === 'dominant') return m.then.some((t) => t.t === 'playDominant' && !isSonOfGod(s.cards[t.card])) ? 0 : CLEARLY;
+  return kind === 'specialInitiative' && m.cards.length > 0 ? CLEARLY : 0;
+}
+
 /** The AI's move: an index into `state.decision.options`. */
 export function chooseMove(
   s: GameState,
@@ -272,10 +284,10 @@ export function chooseMove(
   if (look >= 0 && options.every((m) => /^(Look at|Do nothing)/.test(m.label))) return look;
   const start = Date.now();
   let field = options
-    .map((m, index) => ({ index, glance: glance(s, m), total: 0, runs: 0 }))
+    .map((m, index) => ({ index, glance: glance(s, m), habit: habit(s, m), total: 0, runs: 0 }))
     .sort((a, b) => b.glance - a.glance)
     .slice(0, SHORTLIST);
-  const average = (o: (typeof field)[number]) => o.total / Math.max(1, o.runs);
+  const average = (o: (typeof field)[number]) => o.total / Math.max(1, o.runs) + o.habit;
   // Test every option equally, drop the worse half, and spend the same again on what is left.
   const rounds = Math.ceil(Math.log2(field.length));
   for (let round = 0; round < rounds; round++) {
