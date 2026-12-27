@@ -1,5 +1,6 @@
 import { matchesDeckCard, type DeckCardMatch } from '@/lib/cards/cardAbilities';
-import { colorOf, isCharacter, isEnhancement, needsOf, sentencesOf, type Answer, type Needs, type TableCard } from './tableCard';
+import { every, inGroup, readConditions, readGroup, traitIn, usedBy, valueOfX, type Condition, type Group, type Table } from './conditions';
+import { BRIGADES, colorOf, isCharacter, isEnhancement, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**
  * "Negate Heroes", "Negate evil cards in battle", "Prevent Enhancements": read
@@ -21,8 +22,11 @@ interface Target {
   color?: 'good' | 'evil';
   byOpponent?: boolean;
   multiBrigade?: boolean;
-  number?: { stat: 'strength' | 'toughness'; max?: number; min?: number };
+  /** "toughness X or less" is `max: 'X'`; "less than X" is one below it. */
+  number?: { stat: 'strength' | 'toughness'; max?: number | 'X'; min?: number | 'X'; below?: boolean };
   notWeapon?: boolean;
+  /** "Enhancements used by Heroes (except meek Heroes)". */
+  usedBy?: { of: Group; except?: Group };
   /** What the deck search filters already know how to check. */
   match?: DeckCardMatch;
   /** False when some of the words could not be read or checked. */
@@ -37,7 +41,8 @@ export interface MassEffect {
   exceptBand: boolean;
   /** Works only for a blocker ("While blocking, …"). */
   ifBlocking: boolean;
-  needs?: Needs;
+  /** What must hold for it to work, when the table can check it. */
+  conditions?: Condition[];
   /** "While in battle, …" stops when its card leaves; anything else lasts out the battle (REG 11.1). */
   whileThere: boolean;
   /** False when the text has a choice or a condition the table cannot check. */
@@ -46,10 +51,8 @@ export interface MassEffect {
   label: string;
 }
 
-const BRIGADES = ['pale green', 'black', 'blue', 'brown', 'clay', 'crimson', 'gold', 'gray', 'green', 'orange', 'purple', 'red', 'silver', 'teal', 'white'];
 /** Words for a group of characters, by what the card carries for it. */
-const CLASSES = { warriors: 'Warrior', cloud: 'Cloud', '\\*': 'Star' } as const;
-const TRAITS = { Romans: 'Roman', prophets: 'Prophet', disciples: 'Disciple', wilderness: 'Wilderness', nativity: 'Nativity', Philippi: 'Philippi' };
+const CLASSES = { warriors: 'Warrior', cloud: 'Cloud', '\\?': 'Cloud', '\\*': 'Star' } as const;
 const BOOKS = ['Genesis', 'Judges', 'Job', 'Daniel', 'Acts', 'Revelation'];
 
 /** The mass effects on a card, in the order they are printed. `isMeek`: turned to its other side. */
@@ -89,6 +92,14 @@ export function massEffectsOf(ability: string, isMeek = false): MassEffect[] {
 
     const targets = targetsIn(body);
     if (targets.length === 0) return;
+    // "Enhancements used by Heroes (except meek Heroes)" spares the users.
+    if (targets.length === 1 && targets[0].usedBy && exceptions.length === 1) {
+      const except = readGroup(exceptions[0]);
+      if (except) {
+        targets[0].usedBy.except = except;
+        exceptions.pop();
+      }
+    }
     const exceptBand = exceptions.some((e) => /\bband/i.test(e));
     const except = exceptions
       .filter((e) => !/\bband|^this\b/i.test(e))
@@ -105,17 +116,17 @@ export function massEffectsOf(ability: string, isMeek = false): MassEffect[] {
     const onlyLabel = new Set(sentences.join('. ').match(/\b[A-Z]+:/g)).size === 1 && label !== 'EC:';
     const condition = lead.replace(/^\/? ?[A-Z]+: ?/, '');
     const ifBlocking = /^(if|while) blocking,$/i.test(condition);
-    const needs = needsOf(condition);
+    const conditions = condition && !ifBlocking && !/^while in battle,$/i.test(condition) ? readConditions(condition) : [];
     effects.push({
       verb: found[1].toLowerCase() as 'negate' | 'prevent',
       targets,
       except,
       exceptBand,
       ifBlocking,
-      needs,
+      ...(conditions?.length && { conditions }),
       whileThere: /\bwhile\b/i.test(condition),
       sure: (label === null || (label === 'TOP:' ? !isMeek : onlyLabel))
-        && (condition === '' || ifBlocking || !!needs || /^while in battle,$/i.test(condition)),
+        && conditions !== null,
       label: `${except.length > 0 || targets.some((t) => !t.sure || t.number || t.notWeapon || t.match?.nameIncludes) ? 'some ' : ''}${labelOf(body, targets)}`,
     });
   });
@@ -159,19 +170,26 @@ function targetOf(text: string): Target | null {
     return found;
   };
   const target: Target = { kind: 'card', sure: true };
+  take(/ this turn(?= )/i);
+  const user = take(/ used by (.*?)(?= $)/i);
+  if (user) {
+    const of = readGroup(user[1]);
+    if (of) target.usedBy = { of };
+    else target.sure = false;
+  }
   const match: DeckCardMatch = {};
   take(/ (used )?in (the )?(battle|field of battle)(?= )/i);
   take(/ during that battle(?= )/i);
-  take(/ this turn(?= )/i);
   take(/ (all )?other(?= )/i);
   if (take(/ opponents?'?s?'?(?= )/i)) target.byOpponent = true;
   const number = take(/ with (?:a )?(strength|toughness) (?:(less) than )?(\w+)(?: or (less|greater))?(?= )/i);
   if (number) {
-    const n = Number(number[3]);
+    const n = number[3] === 'X' ? 'X' : Number(number[3]);
     if (Number.isNaN(n)) target.sure = false;
     else target.number = {
       stat: number[1].toLowerCase() as 'strength' | 'toughness',
-      ...(number[4]?.toLowerCase() === 'greater' ? { min: n } : { max: number[2] ? n - 1 : n }),
+      ...(number[4]?.toLowerCase() === 'greater' ? { min: n } : { max: n }),
+      ...(number[2] && { below: true }),
     };
   }
   if (take(/ non-weapon class(?= )/i)) target.notWeapon = true;
@@ -184,7 +202,11 @@ function targetOf(text: string): Target | null {
   if (book) match.books = [book];
 
   for (const [word, cardClass] of Object.entries(CLASSES)) if (take(new RegExp(` ${word}(?= )`, 'i'))) match.cardClass = cardClass;
-  for (const [word, trait] of Object.entries(TRAITS)) if (take(new RegExp(` ${word}(?= )`, 'i'))) match.traits = [trait];
+  const trait = traitIn(rest);
+  if (trait) {
+    take(new RegExp(` ${trait}s?(?= )`, 'i'));
+    match.traits = [trait];
+  }
 
   const color = take(/ (good|evil)(?= )/i);
   if (color) target.color = color[1].toLowerCase() as 'good' | 'evil';
@@ -220,13 +242,11 @@ function labelOf(body: string, targets: Target[]): string {
     t.match?.brigades?.[0],
     t.multiBrigade && 'multi-brigade',
     t.kind !== 'hero' && t.kind !== 'evil character' && t.color,
-    t.match?.cardClass ? 'weapons' : t.match?.traits ? 'demons' : t.match?.human && t.kind === 'character' ? 'humans' : names[t.kind],
+    t.match?.cardClass ? 'weapons' : t.match?.traits?.[0] === 'demon' ? 'demons' : t.match?.human && t.kind === 'character' ? 'humans' : names[t.kind],
   ].filter(Boolean).join(' ')).join(' and ');
 }
 
-const both = (a: Answer, b: Answer): Answer => (a === 'no' || b === 'no' ? 'no' : a === 'maybe' || b === 'maybe' ? 'maybe' : 'yes');
-
-function fits(card: TableCard, target: Target, source: TableCard): Answer {
+function fits(card: TableCard, target: Target, source: TableCard, table: Table): Answer {
   if (target.byOpponent && card.ownerId === source.ownerId) return 'no';
   // A dual card was played as one of its halves; the table cannot tell which.
   const dual = isCharacter(card.type) && isEnhancement(card.type) || /hero/i.test(card.type) && /evil character/i.test(card.type);
@@ -246,11 +266,15 @@ function fits(card: TableCard, target: Target, source: TableCard): Answer {
     else if (color !== target.color) return 'no';
   }
   if (target.number) {
-    const { stat, max = Infinity, min = -Infinity } = target.number;
+    const { stat, max = Infinity, min = -Infinity, below } = target.number;
+    const x = max === 'X' || min === 'X' ? valueOfX(source, table) : 0;
     const printed = card[stat].trim();
     // "X", "*" and "8 (6)" have no one number.
-    if (!/^-?\d+$/.test(printed)) answer = 'maybe';
-    else if (Number(printed) > max || Number(printed) < min) return 'no';
+    if (x === null || !/^-?\d+$/.test(printed)) answer = 'maybe';
+    else {
+      const most = (max === 'X' ? x : max) - (below ? 1 : 0);
+      if (Number(printed) > most || Number(printed) < (min === 'X' ? x : min)) return 'no';
+    }
   }
   if (target.multiBrigade) {
     if (/\(/.test(card.brigade)) answer = 'maybe';
@@ -259,20 +283,31 @@ function fits(card: TableCard, target: Target, source: TableCard): Answer {
   // Without class or identifier (a card nobody has shared) nothing can be ruled out.
   const fields = { ...card, cardName: card.name };
   if (target.notWeapon && matchesDeckCard(fields, [{ cardClass: 'Weapon' }])) return 'no';
-  if (target.match && !matchesDeckCard(fields, [target.match])) return 'no';
+  if (target.match) {
+    const { traits, ...match } = target.match;
+    if (!matchesDeckCard(fields, [match])) return 'no';
+    if (traits) answer = every([answer, inGroup(card, { match: [{ traits }] })]);
+  }
+  if (target.usedBy) {
+    const { of, except } = target.usedBy;
+    answer = every([answer, usedBy(card, table, (c) => {
+      const spared = except ? inGroup(c, except) : 'no';
+      return every([inGroup(c, of), spared === 'yes' ? 'no' : spared === 'no' ? 'yes' : 'maybe']);
+    })]);
+  }
   return answer;
 }
 
 /** Does `effect`, on `source`, stop `card`? */
-export function massHits(card: TableCard, effect: MassEffect, source: TableCard): Answer {
+export function massHits(card: TableCard, effect: MassEffect, source: TableCard, table: Table): Answer {
   // Nothing on it to negate.
   if (card.specialAbility.trim() === '' || card.isMeek) return 'no';
-  const answers = effect.targets.map((t) => fits(card, t, source));
+  const answers = effect.targets.map((t) => fits(card, t, source, table));
   let answer: Answer = answers.includes('yes') ? 'yes' : answers.includes('maybe') ? 'maybe' : 'no';
   for (const except of effect.except) {
-    const spared = fits(card, except, source);
-    answer = both(answer, spared === 'yes' ? 'no' : spared === 'no' ? 'yes' : 'maybe');
+    const spared = fits(card, except, source, table);
+    answer = every([answer, spared === 'yes' ? 'no' : spared === 'no' ? 'yes' : 'maybe']);
   }
-  if (effect.exceptBand && /\bband/i.test(card.specialAbility)) answer = both(answer, 'maybe');
-  return effect.sure ? answer : both(answer, 'maybe');
+  if (effect.exceptBand && /\bband/i.test(card.specialAbility)) answer = every([answer, 'maybe']);
+  return effect.sure ? answer : every([answer, 'maybe']);
 }

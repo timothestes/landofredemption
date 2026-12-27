@@ -51,6 +51,7 @@ export function usePrevents({ active, actions, actionsReady, zones, attackerId, 
           notes: row.notes,
           equippedTo: card.equippedTo,
           isMeek: row.isMeek,
+          faceDown: row.isFlipped,
         });
       }
     }
