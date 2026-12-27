@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check } from 'lucide-react';
+import { Check, Swords } from 'lucide-react';
 import {
   lessonRows,
   type LessonInfo,
@@ -17,6 +17,8 @@ import { continueLesson, startLesson } from './startLesson';
 
 const PRIMARY =
   'inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-70 sm:w-auto';
+const OUTLINE =
+  'inline-flex min-h-11 w-full items-center justify-center rounded-md border border-border px-6 text-sm font-semibold transition-colors hover:bg-muted/40 sm:w-auto';
 const QUIET =
   'inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground disabled:opacity-70 [@media(pointer:fine)]:sm:min-h-0';
 const LABEL = 'text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground';
@@ -129,8 +131,8 @@ export default function LearnStart({ lessons, planned }: { lessons: LessonInfo[]
           {allDone && row.number === lastWritten && (
             <p data-learn-all-done className="mt-3 text-sm text-muted-foreground">
               That is every lesson so far. Next:{' '}
-              <Link href="/goldfish" prefetch={false} className="underline underline-offset-2 hover:text-foreground">
-                practice alone with a starter deck
+              <Link href="/play/ai" prefetch={false} className="underline underline-offset-2 hover:text-foreground">
+                play the computer with a starter deck
               </Link>
               , or{' '}
               <Link href="/sign-up" className="underline underline-offset-2 hover:text-foreground">
@@ -143,6 +145,33 @@ export default function LearnStart({ lessons, planned }: { lessons: LessonInfo[]
       </li>
     );
   };
+
+  // The first whole game without BaboonyTim, once the beginner lessons are done.
+  const beginner = rows.filter((row) => row.level === 'beginner');
+  const beginnerDone = beginner.length > 0 && beginner.every((row) => row.status === 'done');
+  const renderComputerGame = () => (
+    <li key="play-computer" data-learn-play-computer className="grid grid-cols-[2.5rem_1fr] gap-x-3 py-4">
+      <Swords aria-hidden className="mt-0.5 h-5 w-5 text-muted-foreground" />
+      <div className="min-w-0">
+        <h3 className="font-semibold leading-6">Play the computer</h3>
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          A full game on your own, with one of the two starter decks. No account needed.
+        </p>
+        {!beginnerDone && beginner.length > 0 && (
+          <p className="text-sm tabular-nums text-muted-foreground">
+            Best after lesson {beginner[beginner.length - 1].number}
+          </p>
+        )}
+        <Link
+          href="/play/ai"
+          prefetch={false}
+          className={allDone ? `${PRIMARY} mt-3` : beginnerDone ? `${OUTLINE} mt-3` : `${QUIET} sm:mt-1`}
+        >
+          Pick a starter deck
+        </Link>
+      </div>
+    </li>
+  );
 
   const renderPlanned = (info: PlannedLessonInfo) => (
     <li key={`planned-${info.number}`} data-lesson-planned={info.number} className="grid grid-cols-[2.5rem_1fr] gap-x-3 py-4">
@@ -177,6 +206,7 @@ export default function LearnStart({ lessons, planned }: { lessons: LessonInfo[]
             </div>
             <ol className="divide-y divide-border/60">
               {items.map((item) => (item.kind === 'lesson' ? renderLesson(item.row) : renderPlanned(item.info)))}
+              {level === 'beginner' && renderComputerGame()}
             </ol>
           </section>
         );

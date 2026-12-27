@@ -54,7 +54,7 @@ import { hintLine, hintTargets, STUCK_HINT_MS, stuckDelay } from '@/app/learn/ru
 import { makeTidier } from '@/app/learn/runner/territoryTidy';
 import { useLessonRunner } from '@/app/learn/runner/useLessonRunner';
 import { baseName } from '@/app/learn/runner/repeatedNames';
-import { lessonAfter, plannedAfter } from '@/app/learn/lessonList';
+import { lessonAfter, plannedAfter, readyForFullGame } from '@/app/learn/lessonList';
 import { LESSON_LIST, PLANNED_LIST } from '@/app/learn/lessons/registry';
 import { startLesson } from '@/app/learn/startLesson';
 import type { LessonCanvasHandle, TerritoryLayout } from './lessonCanvasHandle';
@@ -1198,6 +1198,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
           onLeave={endOnLeave}
           nextLesson={nextLesson}
           comingSoon={comingSoon}
+          offerFullGame={readyForFullGame(LESSON_LIST, lesson.id)}
           onNextLesson={nextLesson ? () => openLesson(nextLesson.id) : undefined}
         />
       )}

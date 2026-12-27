@@ -74,6 +74,18 @@ export function plannedAfter(
 }
 
 /**
+ * True for a lesson whose end is the moment to try a real game: the last
+ * beginner lesson, which has covered a whole turn, and the last lesson
+ * written, which has nothing after it.
+ */
+export function readyForFullGame(list: readonly LessonInfo[], lessonId: string): boolean {
+  const at = list.findIndex((l) => l.id === lessonId);
+  if (at < 0) return false;
+  const next = list[at + 1];
+  return !next || (list[at].level === 'beginner' && next.level !== 'beginner');
+}
+
+/**
  * `next` is the first lesson not yet finished: the one the page's primary
  * button starts. `later` is any other unfinished lesson. Nothing is locked: a
  * later lesson can be started, it only says which lesson is best taken first.

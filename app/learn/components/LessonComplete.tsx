@@ -36,6 +36,8 @@ export interface LessonCompleteProps {
   comingSoon?: PlannedLessonInfo | null;
   /** "Next lesson": start `nextLesson`. */
   onNextLesson?: () => void;
+  /** The learner knows enough for a whole game (readyForFullGame in ../lessonList): the game against the computer gets a button, not a quiet link. */
+  offerFullGame?: boolean;
 }
 
 const LABEL: CSSProperties = {
@@ -100,6 +102,7 @@ export default function LessonComplete({
   nextLesson = null,
   comingSoon = null,
   onNextLesson,
+  offerFullGame = false,
 }: LessonCompleteProps) {
   const viewport = useViewportSize();
   const compact = viewport ? isCompactViewport(viewport.width, viewport.height) : false;
@@ -107,6 +110,7 @@ export default function LessonComplete({
   const [onwardHover, setOnwardHover] = useState(false);
   const [againHover, setAgainHover] = useState(false);
   const [homeHover, setHomeHover] = useState(false);
+  const [computerHover, setComputerHover] = useState(false);
   const [starting, setStarting] = useState(false);
   // Taps on him: faces, then bananas.
   const tim = useTimTease(compact ? 'head' : 'body');
@@ -241,6 +245,25 @@ export default function LessonComplete({
               <span aria-hidden>→</span>
             </Link>
           )}
+          {offerFullGame && (
+            <Link
+              href="/play/ai"
+              prefetch={false}
+              data-lesson-play-computer
+              onClick={onLeave}
+              onMouseEnter={() => setComputerHover(true)}
+              onMouseLeave={() => setComputerHover(false)}
+              style={{
+                ...BUTTON,
+                flex: '0 1 auto',
+                border: `1px solid rgba(var(--gf-accent-rgb), ${computerHover ? 0.75 : 0.45})`,
+                background: `rgba(var(--gf-accent-rgb), ${computerHover ? 0.3 : 0.15})`,
+                color: 'var(--gf-text-bright)',
+              }}
+            >
+              Play the computer
+            </Link>
+          )}
           {nextLesson && onNextLesson && (
             <Link
               href="/learn"
@@ -278,9 +301,11 @@ export default function LessonComplete({
 
         {/* The short guide, not the full rulebook: this is a learner's next read. */}
         <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', columnGap: 20 }}>
-          <Link href="/goldfish" prefetch={false} onClick={onLeave} style={QUIET_LINK}>
-            Practice with a starter deck
-          </Link>
+          {!offerFullGame && (
+            <Link href="/play/ai" prefetch={false} data-lesson-play-computer onClick={onLeave} style={QUIET_LINK}>
+              Play the computer with a starter deck
+            </Link>
+          )}
           <a href={DOCS.quickStartGuide} target="_blank" rel="noopener noreferrer" style={QUIET_LINK}>
             Read the rules
           </a>

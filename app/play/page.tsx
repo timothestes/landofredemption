@@ -2,6 +2,7 @@ import { createClient } from '@/utils/supabase/server';
 import Link from 'next/link';
 import TopNav from '@/components/top-nav';
 import { GameLobby } from './components/GameLobby';
+import { PlayComputerRow } from './components/PlayComputerRow';
 import { Button } from '@/components/ui/button';
 
 export const metadata = {
@@ -10,13 +11,13 @@ export const metadata = {
 };
 
 export default async function PlayPage({ searchParams }: { searchParams: Promise<{ join?: string }> }) {
+  const params = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    const params = await searchParams;
     const returnPath = params.join ? `/play?join=${encodeURIComponent(params.join)}` : '/play';
 
     return (
@@ -45,6 +46,11 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
               Learn to play first
             </Link>
           </p>
+          {!params.join && (
+            <div className="mt-8">
+              <PlayComputerRow signedOut />
+            </div>
+          )}
         </div>
       </>
     );
@@ -71,6 +77,11 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
     <TopNav />
     <div className="container mx-auto px-4 py-8 max-w-lg">
       <h1 className="text-3xl font-bold mb-8 font-cinzel custom-gradient-text">Play Online</h1>
+      {!params.join && (
+        <div className="mb-8">
+          <PlayComputerRow />
+        </div>
+      )}
       <GameLobby
         decks={decks || []}
         userId={user.id}
