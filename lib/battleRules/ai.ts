@@ -261,15 +261,21 @@ export interface Thinking {
 const SHORTLIST = 12;
 
 /**
- * Close calls go the way a person would expect. A Dominant (other than Son of
- * God) is kept unless playing it is clearly better, and a card that would clear a side is negated
- * unless letting it happen is.
+ * Close calls go the way a person would expect: a Dominant is kept (Son of God
+ * until it wins), a card that would clear a side is negated, and a free card
+ * is taken. Anything else has to be clearly better.
  */
 const CLEARLY = 0.02;
 function habit(s: GameState, m: Move): number {
-  const { kind } = s.decision!;
-  if (kind === 'dominant') return m.then.some((t) => t.t === 'playDominant' && !isSonOfGod(s.cards[t.card])) ? 0 : CLEARLY;
-  return kind === 'specialInitiative' && m.cards.length > 0 ? CLEARLY : 0;
+  const { kind, player: me, options } = s.decision!;
+  const nothing = (o: Move) => o.label === 'Do nothing';
+  const freeCard = (o: Move) => o.then.some((t) =>
+    t.t === 'draw' || (t.t === 'move' && t.to.zone === 'hand' && s.cards[t.target].owner === me && ['deck', 'reserve'].includes(s.cards[t.target].zone)));
+  const expected = kind === 'dominant'
+    ? m.then.every((t) => t.t !== 'playDominant' || (isSonOfGod(s.cards[t.card]) && soulsRescuedBy(s, me) >= SOULS_TO_WIN - 1))
+    : kind === 'specialInitiative' ? m.cards.length > 0
+      : kind === 'choice' && freeCard(m) && options.every((o) => freeCard(o) || nothing(o));
+  return expected ? CLEARLY : 0;
 }
 
 /** The AI's move: an index into `state.decision.options`. */
