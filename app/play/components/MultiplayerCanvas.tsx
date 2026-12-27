@@ -10,6 +10,9 @@ import { useDeckShuffleTicks } from '../hooks/useDeckShuffleTicks';
 import { SOUL_DECK } from '../lib/deckShuffleSignal';
 import { isTerritoryClassEnhancement, playedTerritoryClassEnhancement } from '../lib/territoryClassPlayed';
 import { TerritoryClassPlayedBadge } from './TerritoryClassPlayedBadge';
+import { PreventNextBadge } from './PreventNextBadge';
+import { usePrevents } from '../hooks/usePrevents';
+import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import RequestWaitingNotice from './RequestWaitingNotice';
 import { useSpacetimeDB } from 'spacetimedb/react';
 import { useSpreadHand } from '../contexts/SpreadHandContext';
@@ -1970,6 +1973,18 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       playedTerritoryClassEnhancement(tcActions, player.id, isPlayable);
     return { my: playedBy(tcMyPlayer), opponent: playedBy(tcOpponentPlayer) };
   }, [tcGame, tcMyPlayer, tcOpponentPlayer, tcActions, tcMyCards, tcOpponentCards, forgeResolver]);
+
+  // "Prevent the next …" and "negate all …": what is working, and which cards it landed on. Not in
+  // a lesson, whose script places its own stamps.
+  const attackerIsMe = !!gameState.battleAttackerSeat && String(gameState.myPlayer?.seat) === gameState.battleAttackerSeat;
+  const { waiting: waitingPrevents, mass: massNegates, preventionOf } = usePrevents({
+    active: battleActive && !isLesson && !lessonGate && !!gameState.battleAttackerSeat,
+    actions: gameState.gameActions,
+    actionsReady: gameState.isActionsReady,
+    zones: [myCards, opponentCards],
+    attackerId: attackerIsMe ? gameState.myPlayer?.id : gameState.opponentPlayer?.id,
+    forgeResolver,
+  });
 
   // Allow ESC to dismiss the reserve protection dialog.
   useEffect(() => {
@@ -8787,6 +8802,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     cardWidth={cardWidth}
                     cardHeight={cardHeight}
                     image={getCardImage(card)}
+                    {...preventionOf(card.id)}
                     {...(getTargetingProps(gameCard) ?? {})}
                     isSelected={isSelected(String(card.id))}
                     isDraggable={!isSpectator}
@@ -10734,6 +10750,31 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         );
       })}
 
+      {/* What each side prevents or negates, under the battle's header line. */}
+      {battleActive && mpLayout?.zones.battle && (['my', 'opponent'] as const).map((owner) => {
+        const player = owner === 'my' ? gameState.myPlayer : gameState.opponentPlayer;
+        const effects = [
+          ...waitingPrevents.map((w) => ({ card: w.card, effect: w.prevent })),
+          ...massNegates,
+        ]
+          .filter((e) => e.card.ownerId === String(player?.id))
+          .map((e) => ({ cardName: resolveForgeCardName({ cardImgFile: e.card.img, cardName: e.card.name }, forgeResolver), effect: e.effect }));
+        if (effects.length === 0) return null;
+        const band = mpLayout.zones.battle!;
+        const anchor = virtualToScreen(owner === 'my' ? band.x + band.width - 4 : band.x + 4, band.y + 22, scale, offsetX, offsetY);
+        return (
+          <PreventNextBadge
+            key={owner}
+            effects={effects}
+            x={anchor.x}
+            y={anchor.y}
+            isTouch={isTouch}
+            opponent={owner === 'opponent'}
+            spectator={isSpectator}
+          />
+        );
+      })}
+
       {/* ================================================================
           Detach ("unlink") icons at each weapon/warrior seam.
           HTML overlay — only local-player weapons get the icon, since
@@ -11058,6 +11099,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             setContextMenu(null);
           }}
           onNegate={lessonGate || !NEGATE_PUTS_BACK ? undefined : startNegate}
+          prevention={(() => {
+            const { prevention, preventionMotion } = contextMenu.card.zone === 'battle' ? preventionOf(BigInt(contextMenu.card.instanceId)) : {};
+            if (!prevention || preventionMotion === 'crumbles' || noteStampWord(contextMenu.card.notes)) return undefined;
+            return {
+              word: prevention.startsWith('NEGATED') ? 'Negated' : 'Prevented',
+              maybe: prevention.endsWith('?'),
+              // Any note set after the stamp overrules it, so the one the card has is sent again.
+              onNotPrevented: () => gameState.setNote(BigInt(contextMenu.card.instanceId), contextMenu.card.notes ?? ''),
+            };
+          })()}
           onSurrender={(cardInstanceId) => {
             gameState.surrenderLostSoul(BigInt(cardInstanceId));
           }}

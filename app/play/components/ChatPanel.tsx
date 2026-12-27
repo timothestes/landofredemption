@@ -1591,6 +1591,10 @@ export function formatActionType(actionType: string, payload?: string, playerNam
       if (data.cardName) {
         const note = typeof data.note === 'string' ? data.note : '';
         const previous = typeof data.previousNote === 'string' ? data.previousNote : '';
+        // Only "Not prevented" and "Not negated" send an empty note for a card without one.
+        if (!note && !previous) {
+          return <>marked <HoverableCard name={data.cardName} img={data.cardImgFile} /> as still working</>;
+        }
         if (!note && previous) {
           return <>cleared note on <HoverableCard name={data.cardName} img={data.cardImgFile} /></>;
         }

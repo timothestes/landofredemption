@@ -8,6 +8,7 @@ import { isLeavingPlayField, isOnFieldZone, equipLinksToClear, moveDiscardsWhatI
 import { attachKind, attachesAsArtifact, holdCount, isArtifactKind, isEnhancement, peekPosition, type AttachKind } from './attachRules';
 import { artifactsItTurnsDown, convertsToArtifact } from './activeArtifact';
 import { makeFreeSpotAllocator, bandRowSlots, BAND_ROW_Y } from './battlePlacement';
+import { stampsToClear } from './battleStamps';
 import { resolveDestinationOwnerId, resolveHomeOwnerId, resolveTrueHomeOwnerId, type OwnerRouting } from './cardOwnership';
 import { planResetRoute } from './boardReset';
 import { captureKeepOneSnapshot, finishKeepOneSnapshot, planKeepOneUndo, type KeepOneSnapshot } from './keepOneUndo';
@@ -3767,6 +3768,8 @@ export const end_turn = spacetimedb.reducer(
 // Tokens whose COMPUTED destination (whichever rule actually fired) is a
 // removal zone (deck/hand/discard/reserve/banish) are deleted via
 // deleteTokenWithCounters instead of moved.
+// "Negated", "Prevented" and "Interrupted" notes set during the battle are
+// cleared at the end (battleStamps.ts); other notes stay.
 // Every completing write clears in-play state (counters, notes, outline,
 // meek) and the origin fields via the shared
 // `leavePlayFieldOverrides('battle', toZone)` spread — the same idiom every
@@ -3997,6 +4000,13 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
   );
 
   for (const c of inBattle) turnDownTheActiveArtifact(ctx, gameId, c.id);
+
+  // "Negated" and "Prevented" end with the battle, on every card in play: a
+  // Fortress can be negated from the battle too.
+  const inPlay = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)];
+  for (const id of stampsToClear(inPlay, ctx.db.GameAction.game_action_game_id.filter(gameId), game.turnNumber)) {
+    ctx.db.CardInstance.id.update({ ...ctx.db.CardInstance.id.find(id), notes: '' });
+  }
 
   const g2 = ctx.db.Game.id.find(gameId);
   if (g2) {
