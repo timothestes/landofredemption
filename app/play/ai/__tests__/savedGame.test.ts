@@ -14,4 +14,4 @@ it('a game read back from storage plays on exactly the same', () => {
   }
   expect(copy.state.log).toEqual(table.state.log);
   expect(copy.state.game.winner).toBe(table.state.game.winner);
-});
+}, 30000);

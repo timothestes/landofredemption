@@ -412,10 +412,12 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
   // ─── The shell, as on the online play page ──────────────────────────
 
   const gameState = useGameState(GAME_ID);
-  const { getImage, areUrlsLoaded, progress } = useMultiplayerImagePreloader(IMAGE_URLS);
-  const handUrls = useMemo(() => s.cards.filter((c) => c.owner === ME && c.zone === 'hand').map((c) => getCardImageUrl(defOf(c).imgFile)), [s]);
+  const faceUp = useMemo(() => s.cards.filter((c) => onTable(c) && (c.zone !== 'hand' || c.owner === ME)).map((c) => getCardImageUrl(defOf(c).imgFile)), [s]);
+  // What is on the table loads first.
+  const [urls] = useState(() => [...new Set([...faceUp, ...IMAGE_URLS])]);
+  const { getImage, areUrlsLoaded, progress } = useMultiplayerImagePreloader(urls);
   const [shown, setShown] = useState(false);
-  const loaded = areUrlsLoaded(handUrls);
+  const loaded = areUrlsLoaded(faceUp);
   useEffect(() => {
     if (loaded) setShown(true);
     const timer = setTimeout(() => setShown(true), 8000);

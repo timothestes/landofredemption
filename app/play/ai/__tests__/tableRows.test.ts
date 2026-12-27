@@ -9,6 +9,7 @@ describe('the log, told to the person', () => {
   const [me, them] = s.names;
   it.each([
     [`${me} draws Lost Soul "Fat" [I Samuel 2:29], puts it in play and draws again.`, 'You draw Lost Soul "Fat" [I Samuel 2:29], put it in play and draw again.'],
+    [`Pharaoh, Ramses II lets ${me.replace(/^The/, 'the')} look at a hand.`, 'Pharaoh, Ramses II lets you look at the computer’s hand.'],
     [`${me} draws 3 for the turn.`, 'You draw 3 for the turn.'],
     [`${them} attacks with Hannah.`, 'The computer attacks with Hannah.'],
     [`Moshe puts a Lost Soul in play from ${me.replace(/^The/, 'the')}’s deck.`, 'Moshe puts a Lost Soul in play from your deck.'],

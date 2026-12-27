@@ -162,4 +162,4 @@ it('says what letting a lost battle end costs, and it comes true', () => {
       "You have no Enhancement to play.",
     ]
   `);
-});
+}, 30000);

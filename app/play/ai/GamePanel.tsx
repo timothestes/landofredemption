@@ -71,7 +71,7 @@ export function PanelContent({ compact, news, intro, about, ask, card, buttons, 
   const pictured = card ?? about?.card ?? news.card;
   const faint = 'rgba(var(--gf-text-bright-rgb), 0.7)';
   // A phone has room for the question, or for what just happened when nothing is asked.
-  const lines = compact ? (ask || about?.text ? [] : news.lines.slice(intro ? -1 : -2)) : news.lines.slice(intro ? -2 : -4);
+  const lines = compact ? (ask || about?.text ? [] : news.lines.slice(intro ? -1 : -2)) : ask ? news.lines.filter((l) => !/^Turn \d+: your/.test(l)).slice(-2) : news.lines.slice(-4);
   const showAbout = about?.text && !(compact && ask && (about.source || about.text.length > 40));
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 12, color: 'var(--gf-text-bright)', fontSize: compact ? 12 : 14, lineHeight: 1.3 }}>

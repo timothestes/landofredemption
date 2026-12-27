@@ -132,6 +132,7 @@ export function retell(line: string, names: readonly [string, string], me: Playe
   out = out
     .replace(/^(You draw .*), puts it in play and draws again\.$/, '$1, put it in play and draw again.')
     .replace(/^Turn (\d+): (.*)\.$/, (_, n: string, who: string) => `Turn ${n}: ${who === mine ? 'your' : 'the computer’s'} turn.`)
+    .replace(/look at a hand/, 'look at opponent’s hand')
     .replace(/look at opponent’s/, out.includes('lets the computer') ? 'look at your' : 'look at the computer’s');
   return out.replaceAll(mine, 'You').replaceAll(mine.replace(/^The/, 'the'), 'you').replace(/\b([Yy])ou’s\b/g, '$1our');
 }
