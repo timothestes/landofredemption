@@ -252,6 +252,33 @@ describe('the rules underneath', () => {
     expect(targets('Water from a Rock')).toHaveLength(0);
   });
 
+  it('gives a negated weapon a fresh start when it is played again from hand', () => {
+    const s = choose(
+      createBattle(
+        { hand: ['Moses, the Deliverer', 'Consecration of Priests'] },
+        { hand: ["Pharaoh's Army", 'Make Bricks!'], territory: ['Egyptian Charioteers + Egyptian Chariots'], deck: ['Ruthless', 'Divination'], bondage: ['Lost Soul [Exodus 10:10]'] },
+      ),
+      'Attack', 'Negate Egyptian Chariots', 'Do nothing', "Block with Pharaoh's Army", 'Band to Egyptian Charioteers',
+      'Play Consecration of Priests', 'Bounce Egyptian Charioteers', 'Play Egyptian Chariots',
+    );
+    expect(isNegated(s, byName(s, 'Egyptian Chariots').id)).toBe(false);
+    expect(isNegated(s, byName(s, 'Consecration of Priests').id)).toBe(true);
+  });
+
+  it('settles two cards negating each other in favour of the newer negate', () => {
+    // Moses kills Egyptian turns the Covenant off, so Chariots is back, and then negates that same Covenant.
+    const s = choose(
+      createBattle(
+        { hand: ['The Israelite Foremen', 'Covenant with Moses'] },
+        { hand: ['Egyptian Archer', 'Ruthless', 'Moses kills Egyptian', 'Gathering Soothsayers'], territory: ['Egyptian Charioteers + Egyptian Chariots'], bondage: ['Lost Soul [Exodus 10:10]'] },
+      ),
+      'Attack', 'Block', 'Play Ruthless', 'Play Covenant with Moses', 'Negate and discard Egyptian Chariots',
+      'Play Moses kills Egyptian', 'Negate Covenant with Moses', 'Play Gathering Soothsayers', 'Band to Egyptian Charioteers',
+    );
+    expect(isNegated(s, byName(s, 'Covenant with Moses').id)).toBe(true);
+    expect(isNegated(s, byName(s, 'Egyptian Chariots').id)).toBe(false);
+  });
+
   it('refuses a card from outside the two decks', () => {
     expect(() => createBattle({ hand: ['Samson'] }, {})).toThrow('Not a K or L starter deck card');
   });

@@ -24,7 +24,7 @@ import { abilityOf } from './abilities';
 import { STARTER_CARDS, STARTER_RESERVES } from './cards';
 import {
   addCard, advance, ask, attackMoves, battleStep, defOf, drawCards, handOf, inPlay, isCharacter,
-  kindOf, move, moveCard, nextRandom, offerDominant, other, play, push, say, sharesBrigade, shuffle,
+  kindOf, move, moveCard, nextRandom, offerDominant, other, play, playInPlace, push, say, sharesBrigade, shuffle,
   type BattleState, type Driver, type GameInfo, type GameStep, type Move, type Player,
 } from './engine';
 
@@ -70,6 +70,9 @@ export function createGame({ decks = ['K', 'L'], first, seed = 1, turnLimit = 60
 
 /** Make the legal move at `index` in `state.decision.options`. The state passed in is not changed. */
 export const playGame = (state: GameState, index: number): GameState => play(state, index, GAME) as GameState;
+
+/** The same on the state itself, for the AI's own copies. */
+export const playGameInPlace = (s: GameState, index: number) => playInPlace(s, index, GAME);
 
 export const soulsRescuedBy = (s: BattleState, player: Player) =>
   s.cards.filter((c) => c.zone === 'redeemed' && c.side === player).length;
@@ -156,7 +159,9 @@ function nextTurnStep(s: GameState): boolean {
 function enterPhase(s: GameState, stage: GameInfo['stage']) {
   s.game.stage = stage;
   s.dominantOffers = stage === 'attack' ? [] : [s.active, other(s.active)];
+  s.cards = s.cards.filter((c) => c.zone !== 'past');
   for (const c of s.cards) {
+    c.negated = false;
     c.negatedBy = [];
     c.changes = [];
     c.undone = [];

@@ -21,13 +21,15 @@
  */
 
 import { abilityOf, type Effect, type Filter, type Pile, type RemoveTo } from './abilities';
-import { starterCard, type Align, type CardDef, type Kind } from './cards';
+import { cardDef, starterCard, type Align, type CardDef, type Kind } from './cards';
 
 /** A seat. `state.active` attacks with Heroes, the other defends with Evil Characters. */
 export type Player = 0 | 1;
 export type Zone = 'hand' | 'territory' | 'battle' | 'deck' | 'reserve' | 'discard' | 'bondage' | 'redeemed'
   /** Face-down Artifacts. An active one is in 'territory'. */
-  | 'pile';
+  | 'pile'
+  /** Not a card: what an earlier play of a card did. See `playAfresh`. */
+  | 'past';
 
 interface Place {
   zone: Zone;
@@ -58,6 +60,8 @@ export interface Card {
   entered: boolean;
   /** Its ability has activated and was not prevented. */
   used: boolean;
+  /** Negated right now. */
+  negated: boolean;
   /** Cards that negated this one. It is negated while any of them is not. */
   negatedBy: number[];
   /** What its ability has done, oldest first. */
@@ -82,7 +86,7 @@ export interface Decision {
   options: Move[];
 }
 
-type Task =
+export type Task =
   | { t: 'activate'; card: number; group?: number }
   | { t: 'effects'; card: number; effects: Effect[]; target?: number }
   | { t: 'negate'; card: number; target: number; discard?: true }
@@ -182,7 +186,7 @@ export interface SideSetup {
 const BOTTOM = 999;
 
 export const other = (p: Player): Player => (p === 0 ? 1 : 0);
-export const defOf = (c: Card): CardDef => starterCard(`${c.name}|${c.deck}`);
+export const defOf = (c: Pick<Card, 'name' | 'deck'>): CardDef => cardDef(c.deck, c.name);
 export const isCharacter = (c: Card) => defOf(c).kind === 'hero' || defOf(c).kind === 'evilCharacter';
 export const inPlay = (c: Card) => c.zone === 'battle' || c.zone === 'territory';
 
@@ -211,7 +215,7 @@ export function addCard(s: BattleState, owner: Player, name: string, zone: Zone)
   const def = starterCard(name);
   const card: Card = {
     id: s.cards.length, name: def.name, deck: def.deck, owner, zone, side: owner, movedAt: 0,
-    entered: false, used: false, negatedBy: [], changes: [], undone: [], stopped: [],
+    entered: false, used: false, negated: false, negatedBy: [], changes: [], undone: [], stopped: [],
   };
   s.cards.push(card);
   if (zone === 'deck') s.decks[owner].push(card.id);
@@ -229,12 +233,20 @@ export function play(state: BattleState, index: number, driver: Driver = BATTLE)
   return s;
 }
 
+/** `play`, but on the state itself. For the AI, which plays out thousands of moves on copies it throws away. */
+export function playInPlace(s: BattleState, index: number, driver: Driver = BATTLE) {
+  const { then } = s.decision!.options[index];
+  s.decision = undefined;
+  push(s, ...then);
+  advance(s, driver);
+}
+
 // ─── Reading the state ──────────────────────────────────────────────
 
-/** Negated right now: some card that negated it is not negated itself. */
-export function isNegated(s: BattleState, id: number): boolean {
-  return s.cards[id].negatedBy.some((n) => !isNegated(s, n));
-}
+export const isNegated = (s: BattleState, id: number): boolean => s.cards[id].negated;
+
+/** Some card that negated it is not negated itself. */
+const stillNegated = (s: BattleState, c: Card) => c.negatedBy.some((n) => !s.cards[n].negated);
 
 export function charactersOf(s: BattleState, side: Player): Card[] {
   return s.cards.filter((c) => c.zone === 'battle' && c.side === side && isCharacter(c));
@@ -412,13 +424,40 @@ function moveFor(s: BattleState, source: Card, id: number, to: Place, band = fal
 function negate(s: BattleState, source: Card, target: Card) {
   say(s, `${source.name} negates ${target.name}.`);
   source.changes.push({ kind: 'negate', card: target.id });
-  const already = isNegated(s, target.id);
   target.negatedBy.push(source.id);
-  if (!already) turnOff(s, target, source);
+  if (!target.negated) turnOff(s, target, source, [source.id]);
 }
 
-/** `card` has just become negated because of `cause`: take back what it did. */
-function turnOff(s: BattleState, card: Card, cause: Card) {
+/**
+ * A card that left play is a new card when it is played again (REG, returning to
+ * face value): an old negate does not reach it. What it did the first time stays
+ * done, and can still be reversed, so that is kept under an id of its own.
+ */
+function playAfresh(s: BattleState, c: Card) {
+  if (inPlay(c) || !(c.negatedBy.length || c.changes.length || c.undone.length || c.stopped.length)) return;
+  const past = s.cards.length;
+  const rename = (id: number) => (id === c.id ? past : id);
+  const renameNegates = (ch: Change): Change => (ch.kind === 'negate' ? { ...ch, card: rename(ch.card) } : ch);
+  s.cards.push({
+    ...c, id: past, zone: 'past', equippedTo: undefined,
+    stopped: c.stopped.map((t) => ('card' in t ? { ...t, card: rename(t.card) } : t)),
+  });
+  Object.assign(c, { negated: false, negatedBy: [], changes: [], undone: [], stopped: [] });
+  for (const x of s.cards) {
+    x.negatedBy = x.negatedBy.map(rename);
+    x.changes = x.changes.map(renameNegates);
+    x.undone = x.undone.map(renameNegates);
+  }
+}
+
+/**
+ * `card` has just become negated because of `cause`: take back what it did.
+ * `chain` holds the cards this has already passed through. Cards can negate each
+ * other in a circle (a weapon negates the card that kept its own negate away);
+ * then the newest negate stands.
+ */
+function turnOff(s: BattleState, card: Card, cause: Card, chain: number[]) {
+  card.negated = true;
   s.tasks = s.tasks.filter((task) => {
     if (!('card' in task) || task.card !== card.id || task.t === 'activate') return true;
     if (task.t === 'leave') {
@@ -434,12 +473,13 @@ function turnOff(s: BattleState, card: Card, cause: Card) {
   for (const ch of card.changes.splice(0).reverse()) {
     if (ch.kind === 'negate') {
       card.undone.push(ch);
-      if (!isNegated(s, ch.card)) turnOn(s, s.cards[ch.card]);
+      const target = s.cards[ch.card];
+      if (target.negated && !chain.includes(target.id) && !stillNegated(s, target)) turnOn(s, target, [...chain, card.id]);
     } else if (stillThere(s, ch)) {
       if (leavesBattle(s, ch)) leaving.unshift(ch);
       else {
         card.undone.push(reverse(s, ch));
-        say(s, `  ${describeMove(s, ch.card)}`);
+        say(s, `  ${describeReversal(s, ch)}`);
       }
     }
   }
@@ -447,20 +487,20 @@ function turnOff(s: BattleState, card: Card, cause: Card) {
 }
 
 /** `card` is no longer negated: what it did comes back, and what was stopped happens after all. */
-function turnOn(s: BattleState, card: Card) {
+function turnOn(s: BattleState, card: Card, chain: number[]) {
+  card.negated = false;
   say(s, `  ${card.name} is no longer negated.`);
   const leaving: Change[] = [];
   for (const ch of card.undone.splice(0).reverse()) {
     if (ch.kind === 'negate') {
       card.changes.push(ch);
       const target = s.cards[ch.card];
-      const byOthers = target.negatedBy.some((n) => n !== card.id && !isNegated(s, n));
-      if (!byOthers) turnOff(s, target, card);
+      if (!target.negated && !chain.includes(target.id)) turnOff(s, target, card, [...chain, card.id]);
     } else if (stillThere(s, ch)) {
       if (leavesBattle(s, ch)) leaving.push(ch);
       else {
         card.changes.push(reverse(s, ch));
-        say(s, `  ${describeMove(s, ch.card)}`);
+        say(s, `  ${describeReversal(s, ch)}`);
       }
     }
   }
@@ -476,12 +516,18 @@ export function say(s: BattleState, line: string) {
 
 const PLACE_WORDS: Record<Zone, string> = {
   hand: 'hand', territory: 'territory', battle: 'battle', deck: 'deck', reserve: 'Reserve',
-  discard: 'the discard pile', bondage: 'the Land of Bondage', redeemed: 'the Land of Redemption', pile: 'the Artifact pile',
+  discard: 'the discard pile', bondage: 'the Land of Bondage', redeemed: 'the Land of Redemption', pile: 'the Artifact pile', past: '',
 };
 
 function describeMove(s: BattleState, id: number): string {
   const c = s.cards[id];
   return `${c.name} goes back to ${PLACE_WORDS[c.zone]}.`;
+}
+
+/** A card that was only drawn is not named: nobody showed it. */
+function describeReversal(s: BattleState, ch: MoveChange): string {
+  const drawn = [ch.from, ch.to].every((p) => (p.zone === 'deck' || p.zone === 'hand') && !p.searched);
+  return drawn ? `A card goes back to ${PLACE_WORDS[s.cards[ch.card].zone]}.` : describeMove(s, ch.card);
 }
 
 export function ask(s: BattleState, player: Player, kind: Decision['kind'], prompt: string, options: Move[]) {
@@ -634,6 +680,7 @@ function run(s: BattleState, task: Task) {
     case 'loneAttack': return loneAttack(s);
     case 'playEnhancement': {
       const c = s.cards[task.card];
+      playAfresh(s, c);
       say(s, `${who(s, c.owner)} plays ${c.name}.`);
       played(s, c.owner);
       c.equippedTo = undefined;
@@ -671,6 +718,7 @@ function run(s: BattleState, task: Task) {
       const source = s.cards[task.card];
       say(s, `${source.name} brings in ${task.picked.map((id) => s.cards[id].name).join(', ')}.`);
       for (const id of task.picked) {
+        playAfresh(s, s.cards[id]);
         moveFor(s, source, id, { zone: 'battle', side: source.side }, true);
         s.cards[id].entered = true;
       }
@@ -713,6 +761,7 @@ function played(s: BattleState, player: Player) {
 }
 
 function putInBattle(s: BattleState, id: number, side: Player) {
+  playAfresh(s, s.cards[id]);
   moveCard(s, id, { zone: 'battle', side });
   s.cards[id].entered = true;
   const weapon = s.cards.find((w) => w.equippedTo === id && inPlay(w));
