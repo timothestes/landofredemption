@@ -23,6 +23,10 @@ export interface CardDef {
   evil: [number, number];
   warrior: boolean;
   weapon: boolean;
+  /** Territory class: may also be played outside battle, once a turn. */
+  territoryClass: boolean;
+  /** An Artifact, or a Covenant or Curse that can be used as one. */
+  artifactUse: boolean;
   generic: boolean;
   /** Female is not in the catalog; only Jethro's band asks for it. */
   female: boolean;
@@ -73,6 +77,8 @@ function toDef(c: CardData): CardDef {
     evil: [es, et],
     warrior: c.class.includes('Warrior'),
     weapon: c.class.includes('Weapon'),
+    territoryClass: c.class.includes('Territory'),
+    artifactUse: ['Artifact', 'Covenant', 'Curse'].includes(c.type),
     generic: /\bGeneric\b/.test(c.identifier),
     female: FEMALE.has(name),
     identifiers: c.identifier,
@@ -98,3 +104,9 @@ export function starterCard(name: string): CardDef {
   if (!def) throw new Error(`Not a K or L starter deck card: ${name}`);
   return def;
 }
+
+/** The six cards each deck starts in its Reserve. The other 50 are the deck. */
+export const STARTER_RESERVES: Record<'K' | 'L', readonly string[]> = {
+  K: ['Covenant with David', "David's Spies", 'Egyptian Chariots', 'Loyalty to David', "Pharaoh's Curse", 'Subjugating Egyptians'],
+  L: ['Covenant with Moses', "Goliath's Curse", 'Philistine Chariots', 'Terrifying Philistines', 'Water from a Rock', 'Women of Israel'],
+};
