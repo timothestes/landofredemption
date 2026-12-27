@@ -52,7 +52,10 @@ export const COLUMNS: { heading: string; links: FooterLink[] }[] = [
   },
   {
     heading: "Play",
-    links: [{ label: "Play online", href: "/play" }],
+    links: [
+      { label: "Play online", href: "/play" },
+      { label: "Achievements", href: "/achievements" },
+    ],
   },
 ];
 

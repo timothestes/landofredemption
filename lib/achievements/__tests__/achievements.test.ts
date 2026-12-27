@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { earnedByWinning } from "../aiWins";
+import { earnedByWinning, winsOnAccount } from "../aiWins";
 import { earn, earnedBefore, keptHere } from "../earn";
 import { ACHIEVEMENT_GROUPS, withEarned } from "../list";
 
@@ -72,21 +72,22 @@ describe("beating the computer", () => {
       from: () => ({ select: () => ({ eq: () => ({ eq: async () => ({ data: wins && wins.map((id) => ({ id })) }) }) }) }),
     }) as unknown as Parameters<typeof earn>[0];
 
-  it("gives the first at one win and the second at ten, counting a game once", async () => {
-    const out = player([], false);
-    for (let n = 1; n <= 9; n++) expect(await earnedByWinning(out, `g${n}`)).toEqual(["ai-win"]);
-    expect(await earnedByWinning(out, "g9")).toEqual(["ai-win"]);
-    expect(await earnedByWinning(out, "g10")).toEqual(["ai-win", "ai-wins-10"]);
+  it("gives the first at one win and the second at ten, counting a game once", () => {
+    for (let n = 1; n <= 9; n++) expect(earnedByWinning(`g${n}`, [])).toEqual(["ai-win"]);
+    expect(earnedByWinning("g9", [])).toEqual(["ai-win"]);
+    expect(earnedByWinning("g10", [])).toEqual(["ai-win", "ai-wins-10"]);
   });
 
-  it("adds the wins on the account, without counting one that is in both places twice", async () => {
-    const eight = Array.from({ length: 8 }, (_, n) => `a${n}`);
-    expect(await earnedByWinning(player([...eight, "here"]), "here")).toEqual(["ai-win"]);
-    expect(await earnedByWinning(player([...eight, "here"]), "next")).toEqual(["ai-win", "ai-wins-10"]);
+  it("adds the wins on the account, without counting one that is in both places twice", () => {
+    const nine = [...Array.from({ length: 8 }, (_, n) => `a${n}`), "here"];
+    expect(earnedByWinning("here", nine)).toEqual(["ai-win"]);
+    expect(earnedByWinning("next", nine)).toEqual(["ai-win", "ai-wins-10"]);
   });
 
-  it("still counts this browser's wins when the account cannot be read", async () => {
-    expect(await earnedByWinning(player(null), "g1")).toEqual(["ai-win"]);
+  it("knows the account's wins: none when signed out or when they cannot be read", async () => {
+    expect(await winsOnAccount(player(["a"]))).toEqual(["a"]);
+    expect(await winsOnAccount(player(["a"], false))).toEqual([]);
+    expect(await winsOnAccount(player(null))).toEqual([]);
   });
 });
 
