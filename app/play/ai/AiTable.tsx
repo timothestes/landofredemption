@@ -376,8 +376,6 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
     const surrender = s.decision?.kind === 'surrender' && s.decision.player === ME;
     const banner = !mine ? 'The computer is deciding'
       : question.source === undefined ? question.about
-        // On a phone the words lie on the cards, and the panel says them too. A space keeps the table's own words away.
-        : compact ? ' '
         : (step.cards.length > 0 && askFor(s, question.choices, picked).replace(/\.$/, '')) || `Resolving ${s.cards[question.source].name}`;
     return {
       moves: drags.map((c) => ({ cardId: String(rowId(c.cards[0])), to: c.to.map((zone) => ({ zone, seat: ME })) })),
@@ -386,7 +384,8 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
       onCardPress: press,
       onCardHover: (row) => { if (row || !isTouch) setHovered(row ? cardOfRow(row) : null); },
       rulesEndBattles: true,
-      battleBanner: opened ? 'Put a Hero here to attack' : s.game.stage === 'battle' && !surrender ? banner : undefined,
+      // On a phone the words would lie on the cards, so the panel says them. A space keeps the table's own words away.
+      battleBanner: opened ? 'Put a Hero here to attack' : s.game.stage === 'battle' && !surrender ? (compact ? ' ' : banner) : undefined,
       onDenied: denied,
     };
   }, [question, mine, picked, step, s, press, denied, opened, isTouch, compact]);
@@ -528,8 +527,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
       }
       : {
         card: shownCard && { name: shownCard.name, img: shownCard.imgFile },
-        // On a phone the battle's own banner says it.
-        text: compact && s.game.stage === 'battle' ? undefined : question.about,
+        text: question.about,
       };
 
   const panelShown = shown && !!souls && !surrendering && !looking && !asking;
