@@ -131,7 +131,7 @@ export default function LearnStart({ lessons, planned }: { lessons: LessonInfo[]
           {allDone && row.number === lastWritten && (
             <p data-learn-all-done className="mt-3 text-sm text-muted-foreground">
               That is every lesson so far. Next:{' '}
-              <Link href="/play/ai" prefetch={false} className="underline underline-offset-2 hover:text-foreground">
+              <Link href="/play/ai?level=easy" prefetch={false} className="underline underline-offset-2 hover:text-foreground">
                 play the computer with a starter deck
               </Link>
               , or{' '}
@@ -170,7 +170,7 @@ export default function LearnStart({ lessons, planned }: { lessons: LessonInfo[]
           </p>
         )}
         <Link
-          href="/play/ai"
+          href="/play/ai?level=easy"
           prefetch={false}
           className={allDone ? `${PRIMARY} mt-3` : beginnerDone ? `${OUTLINE} mt-3` : `${QUIET} sm:mt-1`}
         >

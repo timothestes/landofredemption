@@ -253,7 +253,7 @@ export default function LessonComplete({
           )}
           {offerFullGame && (
             <Link
-              href="/play/ai"
+              href="/play/ai?level=easy"
               prefetch={false}
               data-lesson-play-computer
               onClick={onLeave}
@@ -308,7 +308,7 @@ export default function LessonComplete({
         {/* The short guide, not the full rulebook: this is a learner's next read. */}
         <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', columnGap: 20 }}>
           {!offerFullGame && (
-            <Link href="/play/ai" prefetch={false} data-lesson-play-computer onClick={onLeave} style={QUIET_LINK}>
+            <Link href="/play/ai?level=easy" prefetch={false} data-lesson-play-computer onClick={onLeave} style={QUIET_LINK}>
               Play the computer with a starter deck
             </Link>
           )}

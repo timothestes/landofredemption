@@ -132,7 +132,7 @@ describe('the lesson after this one', () => {
     expect(last).toMatch(/<a [^>]*href="\/learn"[^>]*>Go home/);
     expect(last).toContain('data-lesson-go-home');
     expect(last).toContain('data-lesson-primary="go-home"');
-    expect(last).toMatch(/<a [^>]*href="\/play\/ai"[^>]*>Play the computer<\/a>/);
+    expect(last).toMatch(/<a [^>]*href="\/play\/ai\?level=easy"[^>]*>Play the computer<\/a>/);
     // With a next lesson, that stays the big button and Go home is beside it.
     expect(withNext).toContain('data-lesson-primary="next-lesson"');
     expect(withNext).toContain('data-lesson-go-home');
