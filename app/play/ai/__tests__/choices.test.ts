@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { quickMove } from '@/lib/battleRules/ai';
+import { isCharacter } from '@/lib/battleRules/engine';
 import { createGame } from '@/lib/battleRules/game';
 import { STARTER_CARDS } from '@/lib/battleRules/cards';
 import { askFor, furtherLabel, menuLabel, questionFor, stepAfter, type Question } from '../choices';
@@ -133,4 +134,32 @@ describe('what the person is asked', () => {
       ]
     `);
   });
+});
+
+it('says what letting a lost battle end costs, and it comes true', () => {
+  const said = new Set<string>();
+  for (let seed = 1; seed <= 12; seed++) {
+    let table = settle(createGame({ seed }), 0);
+    while (table.state.decision) {
+      const { state: s } = table;
+      const q = questionFor(table, 0);
+      if (s.decision!.kind === 'initiative' && q && !q.waiting && q.about!.startsWith('You’re losing')) {
+        const after = q.choices.at(-1)!.play().state;
+        const lost = s.cards.filter((c) => c.owner === 0 && c.zone === 'battle' && isCharacter(c) && after.cards[c.id].zone === 'discard');
+        if (lost.length === 1) expect(q.ask).toContain(`lose ${lost[0].name}`);
+        said.add(q.ask.replace(/lose (?!your|a Lost Soul).*?( and a Lost Soul)?\.$/, 'lose X$1.'));
+      }
+      table = advanceTable(table, quickMove(s, () => 0.5, 0), 0);
+    }
+  }
+  expect([...said].sort()).toMatchInlineSnapshot(`
+    [
+      "Play an Enhancement, or let the battle end.",
+      "Play an Enhancement, or lose X and a Lost Soul.",
+      "Play an Enhancement, or lose X.",
+      "You have no Enhancement to play, so you lose X and a Lost Soul.",
+      "You have no Enhancement to play, so you lose X.",
+      "You have no Enhancement to play.",
+    ]
+  `);
 });

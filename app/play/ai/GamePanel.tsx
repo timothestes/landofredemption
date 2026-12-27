@@ -12,8 +12,10 @@ interface NamedCard { name: string; img: string }
 
 export interface PanelContentProps {
   compact: boolean;
-  news: { lines: string[]; card?: NamedCard; keep?: true };
-  about?: { source?: string; text?: string };
+  news: { lines: string[]; card?: NamedCard };
+  /** How to play, until the person has made a move. */
+  intro?: string;
+  about?: { source?: string; card?: NamedCard; text?: string };
   ask: string;
   /** The card just picked, in place of the news. */
   card?: NamedCard;
@@ -27,13 +29,17 @@ export interface PanelContentProps {
 interface GamePanelProps extends PanelContentProps {
   /** The person's Land of Bondage: the panel lies in it, clear of the souls and the label. */
   row: Rect;
+  /** Where their Lost Souls end. */
+  soulsEnd: number;
 }
 
 /** One slim row in the person's Land of Bondage, just over their hand. */
-export function GamePanel({ row, ...content }: GamePanelProps) {
+export function GamePanel({ row, soulsEnd, ...content }: GamePanelProps) {
   const { compact } = content;
   // The zone's label and count sit at its right end.
   const label = compact ? 60 : 170;
+  const right = row.left + row.width - label;
+  const width = Math.max(compact ? 300 : 360, Math.min(compact ? 400 : 560, right - Math.max(row.left, soulsEnd) - 8));
   return (
     <div
       role="status"
@@ -41,10 +47,10 @@ export function GamePanel({ row, ...content }: GamePanelProps) {
       data-ai-panel
       style={{
         position: 'fixed',
-        right: `calc(100vw - ${row.left + row.width - label}px)`,
+        right: `calc(100vw - ${right}px)`,
         bottom: `calc(100dvh - ${row.top + row.height}px + 4px)`,
         zIndex: PANEL_Z,
-        width: Math.min(compact ? 400 : 560, row.width - label - 8),
+        width,
         padding: compact ? '4px 6px' : '8px 10px',
         borderRadius: 8,
         background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
@@ -61,12 +67,12 @@ export function GamePanel({ row, ...content }: GamePanelProps) {
 export const PANEL_Z = 490;
 
 /** The panel's words and buttons, also shown at the foot of a window of cards. */
-export function PanelContent({ compact, news, about, ask, card, buttons, waiting, autoPass, onShowCard }: PanelContentProps) {
-  const pictured = card ?? news.card;
+export function PanelContent({ compact, news, intro, about, ask, card, buttons, waiting, autoPass, onShowCard }: PanelContentProps) {
+  const pictured = card ?? about?.card ?? news.card;
   const faint = 'rgba(var(--gf-text-bright-rgb), 0.7)';
   // A phone has room for the question, or for what just happened when nothing is asked.
-  const lines = compact && !news.keep ? (ask || about?.text ? [] : news.lines.slice(-2)) : news.lines;
-  const showAbout = about?.text && !(compact && ask && (about.source || about.text.length > 34));
+  const lines = compact ? (ask || about?.text ? [] : news.lines.slice(intro ? -1 : -2)) : news.lines.slice(intro ? -2 : -4);
+  const showAbout = about?.text && !(compact && ask && (about.source || about.text.length > 40));
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 12, color: 'var(--gf-text-bright)', fontSize: compact ? 12 : 14, lineHeight: 1.3 }}>
       {pictured && (
@@ -82,6 +88,8 @@ export function PanelContent({ compact, news, about, ask, card, buttons, waiting
         </button>
       )}
       <div style={{ flex: 1, minWidth: 0 }}>
+        {/* On a phone, which card is asking matters more. */}
+        {intro && !(compact && about?.source) && <p style={{ margin: 0, fontSize: 12, color: faint }}>{intro}</p>}
         {lines.map((line, i) => (
           <p key={i} style={{ margin: 0, fontSize: ask ? 12 : undefined, color: ask ? faint : undefined }}>{line}</p>
         ))}
@@ -90,6 +98,7 @@ export function PanelContent({ compact, news, about, ask, card, buttons, waiting
             <WaitingSpinner size={11} color="var(--gf-accent)" /> The computer is playing
           </p>
         )}
+        {compact && !showAbout && about?.source && <p style={{ margin: 0, fontSize: 11, color: faint }}>{about.source}</p>}
         {showAbout && (
           <p style={{ margin: 0 }}>
             {about.source && <strong>{about.source}: </strong>}{about.text}

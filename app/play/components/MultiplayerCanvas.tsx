@@ -9693,7 +9693,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     )}
                     {deckStack && (
                       <DeckShuffleEffect
-                        key={String(gameState.myPlayer?.id)}
+                        key={`shuffle-${gameState.myPlayer?.id}`}
                         tick={deckShuffleTicks[String(gameState.myPlayer?.id)] ?? 0}
                         dealing={dealingIds.size > 0 || myDeals.size > 0}
                         count={count}
@@ -10037,7 +10037,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     {deckStack && (
                       <Group x={cellCardW} y={cellCardH} rotation={180}>
                         <DeckShuffleEffect
-                          key={String(gameState.opponentPlayer?.id)}
+                          key={`shuffle-${gameState.opponentPlayer?.id}`}
                           tick={deckShuffleTicks[String(gameState.opponentPlayer?.id)] ?? 0}
                           dealing={oppDealingIds.size > 0 || oppDeals.size > 0}
                           count={count}
@@ -10970,6 +10970,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           // (a script picks for the far seat), so the two-seat rule applies.
           isSolo={isSolo && !isLesson}
           lesson={isLesson}
+          soulOwed={lessonGate?.rulesEndBattles}
           format={normalizedFormat}
           myPlayerName={gameState.myPlayer?.displayName || 'Player 1'}
           opponentPlayerName={gameState.opponentPlayer?.displayName || 'Player 2'}

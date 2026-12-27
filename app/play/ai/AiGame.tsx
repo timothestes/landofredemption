@@ -3,12 +3,15 @@
 // A starter deck game against the computer: K against L, nothing else.
 // Pick a deck here; AiTable plays the game on the online table.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import TopNav from '@/components/top-nav';
 import { getCardImageUrl, CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/cardImageUrl';
 import { defOf } from '@/lib/battleRules/engine';
 import { cn } from '@/lib/utils';
+import { soulsRescuedBy } from '@/lib/battleRules/game';
+import type { Table } from './offers';
+import { loadGame, type Level, type SavedGame } from './savedGame';
 
 // The table draws on a canvas, so it is never rendered on the server.
 const AiTable = dynamic(() => import('./AiTable'), { ssr: false });
@@ -18,22 +21,35 @@ const DECKS = [
   { deck: 'L', brigades: 'Clay, White and Black', faces: ['Moses, the Deliverer', 'Goliath, Fear Bringer'] },
 ] as const;
 
+const LEVELS = [
+  { level: 'easy', name: 'Easy', about: 'Makes mistakes. Good for your first games.' },
+  { level: 'normal', name: 'Normal', about: 'Thinks ahead.' },
+] as const;
+
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export default function AiGame() {
-  const [game, setGame] = useState<{ deck: 'K' | 'L'; seed: number } | null>(null);
-  if (!game) return <PickDeck onPick={(deck) => setGame({ deck, seed: newSeed() })} />;
+  const [game, setGame] = useState<{ deck: 'K' | 'L'; seed: number; level: Level; table?: Table } | null>(null);
+  if (!game) return <PickDeck onPick={(deck, level) => setGame({ deck, level, seed: newSeed() })} onContinue={setGame} />;
   return (
     <AiTable
       key={game.seed}
       {...game}
-      onAgain={() => setGame({ ...game, seed: newSeed() })}
-      onSwitch={() => setGame({ deck: game.deck === 'K' ? 'L' : 'K', seed: newSeed() })}
+      onAgain={() => setGame({ deck: game.deck, level: game.level, seed: newSeed() })}
+      onSwitch={() => setGame({ deck: game.deck === 'K' ? 'L' : 'K', level: game.level, seed: newSeed() })}
+      onLevel={() => setGame({ deck: game.deck, level: game.level === 'easy' ? 'normal' : 'easy', seed: newSeed() })}
     />
   );
 }
 
-function PickDeck({ onPick }: { onPick: (deck: 'K' | 'L') => void }) {
+function PickDeck({ onPick, onContinue }: { onPick: (deck: 'K' | 'L', level: Level) => void; onContinue: (game: SavedGame) => void }) {
+  const [saved, setSaved] = useState<SavedGame | null>(null);
+  const [level, setLevel] = useState<Level>('normal');
+  useEffect(() => {
+    setSaved(loadGame());
+    // The lessons link here with ?level=easy.
+    if (new URLSearchParams(window.location.search).get('level') === 'easy') setLevel('easy');
+  }, []);
   return (
     <>
       <TopNav />
@@ -45,12 +61,40 @@ function PickDeck({ onPick }: { onPick: (deck: 'K' | 'L') => void }) {
         <p className="mt-2 text-sm font-semibold">
           Only the two starter decks can be played for now. Bringing your own deck is planned.
         </p>
+        {saved && (
+          <button
+            type="button"
+            onClick={() => onContinue(saved)}
+            className="mt-6 flex w-full items-center justify-between rounded-md bg-primary px-4 py-3 text-left font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Continue your game
+            <span className="text-sm font-normal">
+              Deck {saved.deck}, turn {saved.table.state.game.turn}, {soulsRescuedBy(saved.table.state, 0)} to {soulsRescuedBy(saved.table.state, 1)}
+            </span>
+          </button>
+        )}
+        <fieldset className="mt-6 grid grid-cols-2 gap-2">
+          <legend className="mb-2 text-sm font-semibold">How well should it play?</legend>
+          {LEVELS.map((l) => (
+            <label
+              key={l.level}
+              className={cn(
+                'cursor-pointer rounded-md border px-3 py-2 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+                level === l.level ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted/40',
+              )}
+            >
+              <input type="radio" name="level" className="sr-only" checked={level === l.level} onChange={() => setLevel(l.level)} />
+              <span className="block font-semibold">{l.name}</span>
+              <span className="block text-sm text-muted-foreground">{l.about}</span>
+            </label>
+          ))}
+        </fieldset>
         <div className="mt-6 divide-y divide-border/60 border-y border-border/60">
           {DECKS.map(({ deck, brigades, faces }) => (
             <button
               key={deck}
               type="button"
-              onClick={() => onPick(deck)}
+              onClick={() => onPick(deck, level)}
               className="flex w-full items-center gap-4 px-2 py-4 text-left transition-colors hover:bg-muted/40"
             >
               <span className="flex shrink-0 gap-1">

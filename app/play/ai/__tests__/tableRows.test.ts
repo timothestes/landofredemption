@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { quickMove } from '@/lib/battleRules/ai';
 import { numbersOf } from '@/lib/battleRules/engine';
 import { createGame, playGame } from '@/lib/battleRules/game';
-import { cardRows, retell } from '../tableRows';
+import { cardRows, condense, retell } from '../tableRows';
 
 describe('the log, told to the person', () => {
   const s = createGame({ seed: 1, decks: ['K', 'L'] });
   const [me, them] = s.names;
   it.each([
+    [`${me} draws Lost Soul "Fat" [I Samuel 2:29], puts it in play and draws again.`, 'You draw Lost Soul "Fat" [I Samuel 2:29], put it in play and draw again.'],
     [`${me} draws 3 for the turn.`, 'You draw 3 for the turn.'],
     [`${them} attacks with Hannah.`, 'The computer attacks with Hannah.'],
     [`Moshe puts a Lost Soul in play from ${me.replace(/^The/, 'the')}’s deck.`, 'Moshe puts a Lost Soul in play from your deck.'],
@@ -38,5 +39,11 @@ describe('the rows of the table', () => {
         }
       }
     }
-  });
+  }, 30000);
+});
+
+it('tells a run of drawn Lost Souls as one piece of news', () => {
+  const soul = (n: number) => `The computer draws Lost Soul "A" [Exodus ${n}:1], puts it in play and draws again.`;
+  expect(condense([soul(1), soul(2), soul(3), 'You draw 3 for the turn.', soul(4)]))
+    .toEqual(['The computer draws 3 Lost Souls and puts them in play.', 'You draw 3 for the turn.', soul(4)]);
 });

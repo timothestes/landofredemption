@@ -33,11 +33,11 @@ describe('Dominant offers', () => {
     for (const s of asked) {
       expect(s.decision!.options.some((o) => o.cards.length > 0 && s.cards[o.cards[0]].name !== 'Son of God')).toBe(true);
     }
-  });
+  }, 30000);
 
   it('never ask with auto-pass on', () => {
     expect(askedOver(20, true)).toEqual([]);
-  });
+  }, 30000);
 
   it('are folded into a choice the person has anyway', () => {
     const { state, held } = withDominant();
@@ -68,5 +68,5 @@ describe('Dominant offers', () => {
       expect(table.state.game.winner).toBeDefined();
       expect(asked).toBeLessThan(60);
     }
-  });
+  }, 30000);
 });

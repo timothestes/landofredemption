@@ -4,7 +4,7 @@
  * This turns the one into the other.
  */
 
-import type { Decision, Player } from '@/lib/battleRules/engine';
+import { isCharacter, type Decision, type Player } from '@/lib/battleRules/engine';
 import { soulsRescuedBy, type GameState } from '@/lib/battleRules/game';
 import { advanceTable, type Table } from './offers';
 
@@ -89,8 +89,12 @@ export function questionFor(table: Table, me: Player): Question | null {
       break;
     case 'initiative': {
       const losing = d.prompt.startsWith('You are losing');
-      about = losing ? 'You are losing the battle' : 'It is your turn to play in the battle';
-      ask = choices.length > 1 ? 'Play an Enhancement, or let it go.' : 'You have no Enhancement you can play.';
+      about = losing ? 'You’re losing, so you have initiative' : 'You have initiative';
+      ask = choices.length > 1 ? 'Play an Enhancement, or pass.' : 'You have no Enhancement to play.';
+      if (losing) {
+        const cost = costOfPassing(s, choices.at(-1)!.play().state, me);
+        ask = choices.length > 1 ? `Play an Enhancement, or ${cost}.` : `You have no Enhancement to play${cost.startsWith('lose') ? `, so you ${cost}` : ''}.`;
+      }
       choices = choices.map((c) => (c.label === 'Pass' && losing ? { ...c, label: 'Let the battle end' } : c));
       break;
     }
@@ -110,6 +114,18 @@ export function questionFor(table: Table, me: Player): Question | null {
     }
   }
   return { source, about, ask, choices: [...dominants, ...choices], quiet };
+}
+
+/** What letting a lost battle end costs: "lose Egyptian Archer and a Lost Soul". */
+function costOfPassing(before: GameState, after: GameState, me: Player): string {
+  const them = me === 0 ? 1 : 0;
+  const lost = before.cards.filter((c) => c.owner === me && c.zone === 'battle' && isCharacter(c) && after.cards[c.id].zone === 'discard');
+  const soul = (after.decision?.kind === 'surrender' && after.decision.player === me) || soulsRescuedBy(after, them) > soulsRescuedBy(before, them);
+  const cost = [
+    ...(lost.length > 0 ? [lost.length === 1 ? lost[0].name : `your ${lost.length} characters`] : []),
+    ...(soul ? ['a Lost Soul'] : []),
+  ];
+  return cost.length > 0 ? `lose ${cost.join(' and ')}` : 'let the battle end';
 }
 
 function dropsFor(kind: Decision['kind'], label: string): Choice['to'] {

@@ -89,11 +89,12 @@ export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, car
 
 const STARTED = Timestamp.fromDate(new Date(0));
 
-export function gameRow(s: GameState): Partial<Game> {
-  const fighting = s.game.stage === 'battle';
+/** `opened`: the person opened the battle to drop a Hero in it, before there is one. */
+export function gameRow(s: GameState, opened = false): Partial<Game> {
+  const fighting = opened || s.game.stage === 'battle';
   return {
     id: GAME_ID, code: 'AI', status: 'playing', format: 'Type 1',
-    currentTurn: BigInt(s.active), currentPhase: PHASES[s.game.stage], turnNumber: BigInt(s.game.turn),
+    currentTurn: BigInt(s.active), currentPhase: opened ? 'battle' : PHASES[s.game.stage], turnNumber: BigInt(s.game.turn),
     battleState: !fighting ? '' : s.decision?.kind === 'surrender' ? 'awaiting-soul' : 'active',
     battleAttackerSeat: fighting ? String(s.active) : '',
     lastBattlePlayBySeat: '',
@@ -129,9 +130,27 @@ export function retell(line: string, names: readonly [string, string], me: Playe
   let out = line.replaceAll(theirs, 'The computer').replaceAll(theirs.replace(/^The/, 'the'), 'the computer');
   out = out.replace(new RegExp(`${mine} (\\w+)`), (_, verb: string) => `You ${NOT_REGULAR[verb] ?? verb.replace(/s$/, '')}`);
   out = out
+    .replace(/^(You draw .*), puts it in play and draws again\.$/, '$1, put it in play and draw again.')
     .replace(/^Turn (\d+): (.*)\.$/, (_, n: string, who: string) => `Turn ${n}: ${who === mine ? 'your' : 'the computer’s'} turn.`)
     .replace(/look at opponent’s/, out.includes('lets the computer') ? 'look at your' : 'look at the computer’s');
   return out.replaceAll(mine, 'You').replaceAll(mine.replace(/^The/, 'the'), 'you').replace(/\b([Yy])ou’s\b/g, '$1our');
+}
+
+/** Told lines for the panel: Lost Souls drawn one after another are one piece of news. */
+export function condense(lines: string[]): string[] {
+  const out: string[] = [];
+  let run: { who: string; count: number } | null = null;
+  for (const line of lines) {
+    const who: string | undefined = line.match(/^(You|The computer) draws? Lost Soul .* in play and draws? again\.$/)?.[1];
+    if (who && run?.who === who) {
+      run.count++;
+      out[out.length - 1] = `${who} ${who === 'You' ? 'draw' : 'draws'} ${run.count} Lost Souls and ${who === 'You' ? 'put' : 'puts'} them in play.`;
+      continue;
+    }
+    run = who ? { who, count: 1 } : null;
+    out.push(line);
+  }
+  return out;
 }
 
 /** The cards named in a line, longest name first so no name is found inside another. */
