@@ -24,7 +24,11 @@ export interface TableCard {
   equippedTo?: string;
   /** Turned to its meek side, which has no ability. */
   isMeek?: boolean;
+  /** Turned face down outside the battle: nobody's business, so it counts for nothing. */
+  faceDown?: boolean;
 }
+
+export const BRIGADES = ['pale green', 'black', 'blue', 'brown', 'clay', 'crimson', 'gold', 'gray', 'green', 'orange', 'purple', 'red', 'silver', 'teal', 'white'];
 
 /** The card's sentences, without abbreviation dots or its STAR ability (used before the game). */
 export function sentencesOf(ability: string): string[] {
@@ -35,11 +39,6 @@ export function sentencesOf(ability: string): string[] {
     .map((s) => s.trim())
     .filter(Boolean);
 }
-
-/** "While equipped, …" and "While alone, …": conditions the table can check. */
-export type Needs = 'equipped' | 'alone';
-export const needsOf = (condition: string): Needs | undefined =>
-  /^while (equipped|alone),$/i.exec(condition)?.[1].toLowerCase() as Needs | undefined;
 
 /** Null for a card that is, or could have been played as, either. */
 export function colorOf(card: Pick<TableCard, 'type' | 'alignment'>): 'good' | 'evil' | null {

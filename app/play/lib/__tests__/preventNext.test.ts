@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CARDS } from '@/lib/cards/lookup';
 import { massEffectsOf } from '../massNegate';
 import { preventNextOf, preventsInBattle, resistsPrevent, type LoggedAction } from '../preventNext';
+import { readConditions, readGroup } from '../conditions';
 import type { TableCard } from '../tableCard';
 
 const ATTACKER = '1';
@@ -47,7 +48,7 @@ describe('preventNextOf', () => {
 
   it('is unsure when the text has a choice or a condition', () => {
     for (const name of [
-      "King's Daughter (Roots)", 'Meshach (Mishael) (PoC)', 'Naphtali, the Vocal', 'Death, the Ashen Rider', 'Order to Kill',
+      "King's Daughter (Roots)", 'Naphtali, the Vocal', 'Death, the Ashen Rider', 'Order to Kill',
       'Zechariah, the Silent (GoC)', 'The Stars [RR2]', 'Serug, the Branch / Serug, the Pruned (LoC)', 'Emperor Domitian [EoT]',
     ]) expect(preventNextOf(abilityOf(name)), name).toMatchObject({ sure: false });
   });
@@ -82,7 +83,9 @@ describe('resistsPrevent', () => {
   it('checks who it cannot be prevented by', () => {
     expect(resistsPrevent(text('Draw 2. Cannot be prevented by an evil card.'), evil)).toBe('yes');
     expect(resistsPrevent(text('Draw 2. Cannot be prevented by an evil card.'), good)).toBe('no');
-    expect(resistsPrevent(text('Draw 2. Cannot be negated by a Philistine.'), evil)).toBe('maybe');
+    expect(resistsPrevent(text('Draw 2. Cannot be negated by a Philistine.'), evil)).toBe('no');
+    expect(resistsPrevent(text('Draw 2. Cannot be negated by a Philistine.'), { ...evil, identifier: 'Philistine' })).toBe('yes');
+    expect(resistsPrevent(text('Draw 2. Cannot be negated by a female.'), evil)).toBe('maybe');
   });
 
   it('leaves conditions, and text that covers part of the card, to the players', () => {
@@ -209,7 +212,7 @@ describe('massEffectsOf', () => {
   });
 
   it('is unsure of a choice or a condition', () => {
-    for (const text of ['You may convert this card to meek to negate evil cards.', 'If used by a Philistine, negate characters.', 'While a Curse is active, negate Heroes.', 'GE: Draw 1. EE: Negate Heroes.']) {
+    for (const text of ['You may convert this card to meek to negate evil cards.', 'If used by a female, negate characters.', 'If they do not, negate Heroes.', 'GE: Draw 1. EE: Negate Heroes.']) {
       expect(massEffectsOf(text)[0], text).toMatchObject({ sure: false });
     }
   });
@@ -308,7 +311,7 @@ describe('mass effects in battle', () => {
     const on = [joab, sword, first];
     expect(waitingIds([enter(joab), enter(first)], on)).toEqual([]);
     expect(waitingIds([enter(joab), enter(first), enter(sword)], on)).toEqual(['joab']);
-    expect(results([enter(joab), enter(sword), enter(first)], on)).toEqual({ first: 'PREVENTED maybe' });
+    expect(results([enter(joab), enter(sword), enter(first)], on)).toEqual({ first: 'PREVENTED stopped' });
   });
 
   it('Benaiah works while alone, and cannot be negated with a weapon on', () => {
@@ -340,5 +343,122 @@ describe('mass effects in battle', () => {
     expect(at('Negate Heroes with toughness 5 or less.', { toughness: '6' })).toBeUndefined();
     expect(at('Negate Heroes with toughness 5 or less.', { toughness: '5' })).toBe('stopped');
     expect(at('Negate Heroes with toughness X or less.', { toughness: '5' })).toBe('maybe');
+  });
+});
+
+describe('conditions', () => {
+  const foe = (id: string, over: Partial<TableCard> = {}) => ({ ...made(id, 'Evil Character', BLOCKER, 'Draw 1.'), ...over });
+  const move = (c: TableCard, from: string, to: string) => act('MOVE_CARD', { cardInstanceId: c.id, cardName: c.name, cardImgFile: c.img, from, to });
+  const badges = (log: LoggedAction[], cards: TableCard[]) =>
+    run(log, cards).mass.map((m) => `${m.card.id} ${m.effect.sure ? 'yes' : 'maybe'}`);
+  const results = (log: LoggedAction[], cards: TableCard[]) =>
+    Object.fromEntries([...run(log, cards).hits].map(([id, h]) => [id, `${h.word} ${h.result}`]));
+
+  it('leaves what it cannot read to the players', () => {
+    for (const text of ['If they do not,', 'if used by a female', 'if used by a taunting character', 'if an occupied Site is in play', 'if X is 4 or greater']) {
+      expect(readConditions(text), text).toBeNull();
+    }
+    expect(readGroup('dual icon character')).toBeNull();
+  });
+
+  it('tells a name from a kind of card', () => {
+    expect(readGroup('Red Dragon')).toEqual({ match: [{ names: ['Red Dragon'] }] });
+    expect(readGroup('King Saul')).toEqual({ match: [{ names: ['King Saul'] }] });
+    expect(readGroup('High Priest')).toEqual({ match: [{ traits: ['high priest'] }] });
+    expect(readGroup('Daniel')).toEqual({ match: [{ names: ['Daniel'] }] });
+    expect(readGroup('Daniel Hero')).toEqual({ match: [{ types: ['Hero'], books: ['Daniel'] }] });
+  });
+
+  it('Martyred Prophets works once a second martyr is in battle, and only on cards after that', () => {
+    const prophets = card('mp', 'Martyred Prophets', ATTACKER);
+    const second = card('bm', 'Justin Martyr (RoJ)', ATTACKER);
+    const [early, late] = [foe('early'), foe('late')];
+    const cards = [prophets, second, early, late];
+    expect(badges([enter(prophets)], cards)).toEqual([]);
+    const log = [enter(prophets), enter(early), enter(second), enter(late)];
+    expect(badges(log, cards)).toEqual(['mp yes']);
+    expect(results(log, cards)).toEqual({ late: 'PREVENTED stopped' });
+    // And stops again when one goes back to deck, which the log puts in its own way.
+    const back = act('MOVE_TO_TOP_OF_DECK', { cardInstanceId: 'bm', cardName: second.name, cardImgFile: second.img });
+    expect(badges([...log.slice(0, 3), back], [prophets, { ...second, zone: 'deck' }, early])).toEqual([]);
+  });
+
+  it('counts what a player controls, but nothing face down', () => {
+    const gate = card('gate', 'Gate Guardians', ATTACKER);
+    const noah = { ...card('noah', 'Noah, the Righteous / Noah (Rest and Comfort) (LoC)', ATTACKER), zone: 'territory' };
+    expect(badges([enter(gate)], [gate])).toEqual([]);
+    expect(badges([enter(gate)], [gate, noah])).toEqual(['gate yes']);
+    expect(badges([enter(gate)], [gate, { ...noah, ownerId: BLOCKER }])).toEqual([]);
+    expect(badges([enter(gate)], [gate, { ...noah, faceDown: true }])).toEqual([]);
+    expect(badges([enter(gate)], [gate, { ...noah, zone: 'hand' }])).toEqual([]);
+  });
+
+  it('"If used by" goes by who is there to use it', () => {
+    const fear = card('fear', 'Bringing Fear', BLOCKER);
+    const philistine = foe('phil', { identifier: 'Philistine' });
+    const greek = foe('greek', { identifier: 'Greek' });
+    const hero = made('hero', 'Hero', ATTACKER, 'Draw 2.');
+    const cards = [fear, philistine, greek, hero];
+    expect(results([enter(hero), enter(philistine), enter(fear)], cards)).toMatchObject({ hero: 'NEGATED stopped' });
+    expect(results([enter(hero), enter(greek), enter(fear)], cards)).toEqual({});
+    // In a mixed band the table does not know which of them used it.
+    expect(results([enter(hero), enter(philistine), enter(greek), enter(fear)], cards)).toMatchObject({ hero: 'NEGATED maybe' });
+  });
+
+  it('is unsure of an old printing that leaves out what a later one says', () => {
+    const fear = card('fear', 'Bringing Fear', BLOCKER);
+    const goliath = card('gol', 'Goliath (L)', BLOCKER);
+    const hero = made('hero', 'Hero', ATTACKER, 'Draw 2.');
+    expect(results([enter(hero), enter(goliath), enter(fear)], [fear, goliath, hero])).toMatchObject({ hero: 'NEGATED maybe' });
+  });
+
+  it('knows which half of a two-part card is in use', () => {
+    const centurion = 'The Centurion at Capernaum / Roman Centurion (GoC)';
+    expect(badges([enter(card('c', centurion, ATTACKER))], [card('c', centurion, ATTACKER)])).toEqual(['c yes']);
+    expect(badges([enter(card('c', centurion, BLOCKER))], [card('c', centurion, BLOCKER)])).toEqual([]);
+    const blessing = card('nb', 'Naomi’s Blessing / Heartbroken (LoC)', BLOCKER);
+    const evil = foe('evil');
+    const { mass, waiting } = run([enter(evil), enter(blessing)], [evil, blessing]);
+    expect([mass.length, waiting.length, mass[0].effect.sure]).toEqual([1, 1, true]);
+    // A Curse in battle is played as an Enhancement, never as an Artifact.
+    const curse = card('cu', 'Confusion of Mind [RR2]', BLOCKER);
+    expect(badges([enter(evil), enter(curse)], [evil, curse])).toEqual([]);
+  });
+
+  it('counts X when the card says what it is', () => {
+    const shadrach = card('sh', 'Shadrach (Hananiah) [T2C]', ATTACKER);
+    const weak = { ...made('weak', 'EE', BLOCKER, 'Draw 1.'), strength: '1' };
+    const strong = { ...made('strong', 'EE', BLOCKER, 'Draw 1.'), strength: '2' };
+    expect(results([enter(shadrach), enter(weak), enter(strong)], [shadrach, weak, strong])).toEqual({ weak: 'PREVENTED stopped' });
+  });
+
+  it('checks "cannot be prevented if …" as things stood when the card was played', () => {
+    const guard = card('hg', 'Herod’s Guard (GoC)', BLOCKER);
+    const glory = card('glory', 'Martyred for His Glory', ATTACKER);
+    const martyr = card('m', 'Justin Martyr (RoJ)', ATTACKER);
+    const inDiscard = { ...martyr, zone: 'discard' };
+    const log = [enter(guard), enter(glory)];
+    expect(results(log, [guard, glory])).toEqual({ glory: 'PREVENTED stopped' });
+    expect(results(log, [guard, glory, inDiscard])).toEqual({ glory: 'PREVENTED resisted' });
+    expect(results(log, [guard, glory, { ...inDiscard, ownerId: BLOCKER }])).toEqual({ glory: 'PREVENTED stopped' });
+    expect(results([...log, move(martyr, 'territory', 'discard')], [guard, glory, inDiscard])).toEqual({ glory: 'PREVENTED stopped' });
+  });
+
+  it('follows a card exchanged into the battle', () => {
+    const guard = card('hg', 'Herod’s Guard (GoC)', BLOCKER);
+    const archelaus = card('ha', 'Herod Archelaus (GoC)', BLOCKER);
+    const faith = card('af', 'Amazing Faith (GoC)', ATTACKER);
+    const exchange = act('EXCHANGE', { count: 1, cards: [{ name: guard.name, img: guard.img, fromZone: 'battle' }], received: [{ name: archelaus.name, img: archelaus.img }] });
+    const cards = [{ ...guard, zone: 'deck' }, archelaus, faith];
+    expect(results([enter(guard), exchange, enter(faith)], cards)).toMatchObject({ ha: expect.stringContaining('NEGATED') });
+  });
+
+  it('lets a helper save only the cards it names', () => {
+    const helper = made('help', 'Hero', ATTACKER, 'Good Acts Enhancements cannot be prevented.');
+    const guard = card('dath', 'Dathan, the Follower', BLOCKER);
+    const other = { ...made('ge', 'GE', ATTACKER, 'Draw 2.'), reference: 'Genesis 1:1' };
+    expect(results([enter(helper), enter(guard), enter(other)], [helper, guard, other])).toEqual({ ge: 'PREVENTED stopped' });
+    const acts = { ...other, reference: 'Acts 1:1' };
+    expect(results([enter(helper), enter(guard), enter(acts)], [helper, guard, acts])).toEqual({ ge: 'PREVENTED maybe' });
   });
 });
