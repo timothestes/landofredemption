@@ -212,6 +212,12 @@ export default function LessonComplete({
           </p>
         )}
         {note && <p style={{ ...BODY, marginTop: 6 }}>{note}</p>}
+        {offerFullGame && (
+          <p data-lesson-full-game style={{ ...BODY, marginTop: 6 }}>
+            <span style={{ color: 'var(--gf-text-bright)' }}>Ready for a full game? </span>
+            Play the computer with a starter deck. First to five Lost Souls wins.
+          </p>
+        )}
         {comingSoon && (
           <p data-lesson-coming-soon={comingSoon.number} style={{ ...BODY, marginTop: 6 }}>
             <span style={{ color: 'var(--gf-text-bright)' }}>Coming soon: </span>

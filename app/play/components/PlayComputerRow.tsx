@@ -16,7 +16,7 @@ export function PlayComputerRow({ signedOut = false }: { signedOut?: boolean }) 
         <h2 id="play-computer" className="font-semibold">Play the computer</h2>
         <p className="mt-0.5 text-sm font-medium">Starter decks only</p>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          You play K or L and the computer plays the other. You can&apos;t bring your own deck yet.
+          Pick Starter Deck K or L and the computer plays the other one. You can&apos;t bring your own deck yet.
           {signedOut && ' No account needed.'}
         </p>
       </div>

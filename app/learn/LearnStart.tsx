@@ -149,14 +149,21 @@ export default function LearnStart({ lessons, planned }: { lessons: LessonInfo[]
   // The first whole game without BaboonyTim, once the beginner lessons are done.
   const beginner = rows.filter((row) => row.level === 'beginner');
   const beginnerDone = beginner.length > 0 && beginner.every((row) => row.status === 'done');
+  // Both starter decks hold cards that are only taught later than this row sits.
+  const cardsLesson = rows.find((row) => row.id === 'fortresses');
   const renderComputerGame = () => (
     <li key="play-computer" data-learn-play-computer className="grid grid-cols-[2.5rem_1fr] gap-x-3 py-4">
       <Swords aria-hidden className="mt-0.5 h-5 w-5 text-muted-foreground" />
       <div className="min-w-0">
         <h3 className="font-semibold leading-6">Play the computer</h3>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          A full game on your own, with one of the two starter decks. No account needed.
+          Your first full game on your own, with a starter deck. Rescue five Lost Souls to win, one more than in the lessons.
         </p>
+        {cardsLesson && cardsLesson.status !== 'done' && (
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            The decks also use Artifacts and Fortresses, which lesson {cardsLesson.number} covers.
+          </p>
+        )}
         {!beginnerDone && beginner.length > 0 && (
           <p className="text-sm tabular-nums text-muted-foreground">
             Best after lesson {beginner[beginner.length - 1].number}
