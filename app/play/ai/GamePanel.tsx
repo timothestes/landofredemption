@@ -16,7 +16,7 @@ interface NamedCard { name: string; img: string }
 
 export interface PanelContentProps {
   compact: boolean;
-  news: { lines: string[]; card?: NamedCard };
+  news: { lines: string[]; card?: NamedCard; ended?: boolean };
   /** How to play, until the person has made a move. */
   intro?: string;
   /** With `source`, the card whose ability is asking. */
@@ -24,8 +24,11 @@ export interface PanelContentProps {
   ask: string;
   /** The card just picked, in place of the news. */
   card?: NamedCard;
+  /** A word in the question, explained. */
+  word?: string;
   buttons: PanelButton[];
-  waiting: boolean;
+  /** What the computer is doing, while the person waits for it. */
+  waiting?: string;
   /** Something to try while waiting. */
   hint?: string;
   /** The switch for passing on Dominants, when the person holds one worth asking about. */
@@ -90,11 +93,11 @@ export function GamePanel({ row, soulsEnd, center, ...content }: GamePanelProps)
 export const PANEL_Z = 490;
 
 /** The panel's words and buttons, also shown at the foot of a window of cards. */
-export function PanelContent({ compact, news, intro, about, ask, card, buttons, waiting, hint, autoPass, onShowCard }: PanelContentProps) {
+export function PanelContent({ compact, news, intro, about, ask, card, word, buttons, waiting, hint, autoPass, onShowCard }: PanelContentProps) {
   const pictured = (about?.source ? about.card : undefined) ?? card ?? about?.card ?? news.card;
   const faint = 'rgba(var(--gf-text-bright-rgb), 0.7)';
   // A phone has room for the question, or for what just happened when nothing is asked.
-  const lines = compact ? (ask || about?.text ? [] : news.lines.slice(intro ? -1 : -2)) : ask || about?.source ? news.lines.filter((l) => !/^Turn \d+: your/.test(l)).slice(about?.source ? -1 : -2) : news.lines.slice(-4);
+  const lines = compact ? (ask || about?.text ? [] : news.lines.slice(intro ? -1 : -2)) : ask || about?.source ? news.lines.filter((l) => !/^Turn \d+: your/.test(l)).slice(about?.source ? -1 : news.ended ? -5 : -2) : news.lines.slice(-4);
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 12, color: 'var(--gf-text-bright)', fontSize: compact ? 12 : 14, lineHeight: 1.3 }}>
       {pictured && (
@@ -117,7 +120,7 @@ export function PanelContent({ compact, news, intro, about, ask, card, buttons, 
         ))}
         {waiting && (
           <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: faint }}>
-            <WaitingSpinner size={11} color="var(--gf-accent)" /> The computer is playing
+            <WaitingSpinner size={11} color="var(--gf-accent)" /> {waiting}
           </p>
         )}
         {hint && <p style={{ margin: 0, fontSize: 12, color: faint }}>{hint}</p>}
@@ -125,6 +128,7 @@ export function PanelContent({ compact, news, intro, about, ask, card, buttons, 
         {/* On a phone a long ability is cut short: the picture beside it opens the card. */}
         {about?.text && <p style={{ margin: 0, ...(compact && about.source && { ...TWO_LINES, fontSize: 11 }) }}>{about.text}</p>}
         {ask && <p style={{ margin: 0, fontWeight: 700 }}>{ask}</p>}
+        {word && !compact && <p style={{ margin: 0, fontSize: 12, color: faint }}>{word}</p>}
         {about?.next && <p style={{ margin: 0, ...ONE_LINE, fontSize: compact ? 11 : 12, color: faint }}>{about.next}</p>}
         {autoPass && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, fontSize: 12, color: faint, cursor: 'pointer' }}>

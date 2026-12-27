@@ -251,11 +251,28 @@ function glanceTask(s: BattleState, me: Player, t: Task): number {
   }
 }
 
+/** Whose card a move negates or removes. */
+function struck(s: GameState, m: Move): Player | undefined {
+  const t = m.then.find((x) => x.t === 'negate' || x.t === 'remove');
+  const id = t?.t === 'negate' ? t.target : t?.t === 'remove' && Array.isArray(t.targets) ? t.targets[0] : undefined;
+  return id === undefined ? undefined : s.cards[id].owner;
+}
+
+/** A mistake no beginner makes: hitting an own card instead of the other player's, or throwing cards away. */
+function hurtsItself(s: GameState, m: Move): boolean {
+  const { player: me, options } = s.decision!;
+  if (struck(s, m) === me) return options.some((o) => struck(s, o) === other(me));
+  return m.then.some((t) => t.t === 'game' && t.step.do === 'discard') && options.at(-1)!.cards.length === 0;
+}
+
 /** Mostly the best-looking option, now and then another, so play-outs differ. */
 export function quickMove(s: GameState, random: Random, wander = 0.1): number {
   const { options } = s.decision!;
   if (options.length === 1) return 0;
-  if (random() < wander) return Math.floor(random() * options.length);
+  if (random() < wander) {
+    const i = Math.floor(random() * options.length);
+    if (!hurtsItself(s, options[i])) return i;
+  }
   let best = 0;
   let bestScore = -Infinity;
   options.forEach((m, i) => {
@@ -380,18 +397,16 @@ function habit(s: GameState, m: Move): number {
   const nothing = (o: Move) => o.label === 'Do nothing';
   const freeCard = (o: Move) => o.then.some((t) =>
     t.t === 'draw' || (t.t === 'move' && t.to.zone === 'hand' && s.cards[t.target].owner === me && ['deck', 'reserve'].includes(s.cards[t.target].zone)));
-  /** Whose card this negates or removes. */
-  const struck = (o: Move) => {
-    const t = o.then.find((x) => x.t === 'negate' || x.t === 'remove');
-    const id = t?.t === 'negate' ? t.target : t?.t === 'remove' && Array.isArray(t.targets) ? t.targets[0] : undefined;
-    return id === undefined ? undefined : s.cards[id].owner;
-  };
+  // Outside battle an Enhancement has to earn its place too.
+  if (m.then.some((t) => t.t === 'game' && t.step.do === 'territoryClass')) return -CLEARLY;
   const expected = kind === 'dominant'
     ? m.then.every((t) => t.t !== 'playDominant' || (isSonOfGod(s.cards[t.card]) && soulsRescuedBy(s, me) >= SOULS_TO_WIN - 1))
     : kind === 'initiative' ? m.cards.length === 0
+    // Nothing to rescue: a Hero is only risked for something else.
+    : kind === 'attack' && !s.cards.some((c) => c.zone === 'bondage' && c.owner !== me) ? m.cards.length === 0
     : kind === 'specialInitiative' ? m.cards.length > 0
       : kind === 'choice' && ((freeCard(m) && options.every((o) => freeCard(o) || nothing(o)))
-        || (struck(m) === other(me) && options.some((o) => struck(o) === me)));
+        || (struck(s, m) === other(me) && options.some((o) => struck(s, o) === me)));
   return expected ? CLEARLY : 0;
 }
 

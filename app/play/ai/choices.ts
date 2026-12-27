@@ -4,7 +4,7 @@
  * This turns the one into the other.
  */
 
-import { charactersOf, defOf, isCharacter, standing, type Decision, type Player } from '@/lib/battleRules/engine';
+import { charactersOf, defOf, isCharacter, isProtectedFromHeroes, standing, type Decision, type Player } from '@/lib/battleRules/engine';
 import { abilityOf } from '@/lib/battleRules/abilities';
 import { soulsRescuedBy, type GameState } from '@/lib/battleRules/game';
 import { advanceTable, type Table } from './offers';
@@ -15,6 +15,8 @@ export interface Choice {
   cards: number[];
   /** Where dropping the first card means this choice. */
   to: ('battle' | 'territory' | 'discard')[];
+  /** What the person should know first: it would do nothing. */
+  warn?: string;
   /** The table after making it. */
   play: () => Table;
 }
@@ -106,21 +108,22 @@ export function questionFor(table: Table, me: Player): Question | null {
     case 'initiative': {
       const losing = d.prompt.startsWith('You are losing');
       about = losing
-        ? 'You’re losing, so you have initiative'
-        : `${standing(s).attackerBeaten ? 'Both sides would lose' : 'Stalemate'}: the computer ${s.passes > 0 ? 'passed' : 'played last'}, so you have initiative`;
+        ? shieldNote(s, me) ?? 'You’re losing, so you play next: you have initiative'
+        : `${standing(s).attackerBeaten ? 'Both sides would lose' : 'Nobody is losing'}, and the computer ${s.passes > 0 ? 'passed' : 'played last'}, so you play next`;
       ask = choices.length > 1 ? 'Play an Enhancement, or pass.' : 'You have no Enhancement to play.';
       if (losing) {
         const cost = costOfPassing(s, choices.at(-1)!.play().state, me);
         ask = choices.length > 1 ? `Play an Enhancement, or ${cost}.` : `You have no Enhancement to play${cost.startsWith('lose') ? `, so you ${cost}` : ''}.`;
       }
-      choices = choices.map((c) => (c.label === 'Pass' && losing ? { ...c, label: 'Let the battle end' } : c));
+      choices = choices.map((c) => (c.cards.length > 0 ? { ...c, warn: protectedFrom(s, c) } : losing ? { ...c, label: 'Let the battle end' } : c));
       break;
     }
     case 'dominant':
       if (atStop) return { ...atStop, choices: choices.map((c) => (c.cards.length > 0 ? c : { ...c, label: 'Go on' })) };
       shown = choices.find((c) => c.cards.length > 0)?.cards[0];
-      about = 'You hold a Dominant';
-      ask = 'Play it now, or let the battle go on?';
+      about = shieldNote(s, me)
+        ?? (standing(s).attackerBeaten !== standing(s).defenderBeaten ? 'You’re losing this battle' : standing(s).attackerBeaten ? 'Both sides would lose' : 'Nobody is losing');
+      ask = `Play ${[...new Set(choices.flatMap((c) => c.cards.slice(0, 1)))].map((id) => s.cards[id].name).join(' or ')} now, or let the battle go on?`;
       break;
     case 'keepWeapon':
       about = 'The battle is over. A warrior may keep a weapon you played.';
@@ -144,6 +147,34 @@ export function questionFor(table: Table, me: Player): Question | null {
   return { source: d.source, shown, next: [...new Set(waits.reverse())], about, ask, choices: [...dominants, ...choices], quiet };
 }
 
+/** The numbers alone say the person's lone Hero wins, but the blocker is protected from it. */
+function shieldNote(s: GameState, me: Player): string | undefined {
+  const shield = s.active === me && standing(s).protectedOnly && charactersOf(s, me === 0 ? 1 : 0).find((c) => isProtectedFromHeroes(s, c));
+  return shield ? `${shield.name} is protected from a Hero alone: your numbers can’t beat it${standing(s).attackerBeaten ? ', but it beats you' : ''}` : undefined;
+}
+
+/** What an Enhancement would run into: "Goliath, Fear Bringer is protected from it". */
+function protectedFrom(s: GameState, c: Choice): string | undefined {
+  const line = c.play().state.log.slice(s.log.length).find((l) => l.includes(' is protected from '));
+  return line && `${line.trim().split(' is protected from ')[0]} is protected from it`;
+}
+
+/** Whether one of these moves negates this card or takes it away. */
+export const hits = (choices: Choice[], id: number) =>
+  choices.some((c) => c.cards.includes(id) && /^(Negate|Discard|Underdeck|Topdeck|Bounce|Shuffle) /.test(c.label));
+
+/** Words on the cards that a new player has not met, in plain ones. */
+const WORDS: [RegExp, string][] = [
+  [/underdeck/i, 'Underdeck: put on the bottom of its owner’s deck.'],
+  [/topdeck/i, 'Topdeck: put on top of its owner’s deck.'],
+  [/\bband/i, 'Band: bring another character into the battle.'],
+  [/negate/i, 'Negate: switch off what a card does.'],
+  [/bounce/i, 'Bounce: put back in its owner’s hand.'],
+  [/withdraw/i, 'Withdraw: leave the battle and go back to territory.'],
+];
+/** The first of those words in this text, explained. */
+export const explain = (text: string) => WORDS.find(([word]) => word.test(text))?.[1];
+
 /**
  * Why this card cannot be used now, for a person who tried. Nothing for a card
  * they would only click to read: one in battle, in the Land of Bondage, or the computer's.
@@ -152,6 +183,7 @@ export function whyNot(s: GameState, me: Player, id: number): string | undefined
   const c = s.cards[id];
   const def = defOf(c);
   const d = s.decision;
+  if (d?.player === me && d.source !== undefined && s.cards[d.source].side === me && isProtectedFromHeroes(s, c)) return `${c.name} is protected from a Hero alone`;
   if (!d || c.owner !== me || (c.zone !== 'hand' && !(c.zone === 'territory' && isCharacter(c)))) return undefined;
   const inHand = c.zone === 'hand';
   const attacking = s.active === me;

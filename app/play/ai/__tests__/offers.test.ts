@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { quickMove } from '@/lib/battleRules/ai';
+import { defOf } from '@/lib/battleRules/engine';
 import { createGame, type GameState } from '@/lib/battleRules/game';
 import { questionFor } from '../choices';
 import { advanceTable, settle, type Table } from '../offers';
@@ -68,6 +69,40 @@ describe('Dominant offers', () => {
       }
       expect(table.state.game.winner).toBeDefined();
       expect(asked).toBeLessThan(60);
+    }
+  }, 30000);
+});
+
+describe('The end of a battle', () => {
+  it('is shown first as it was decided, with the last card played still there', () => {
+    let shown = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      let table = settle(createGame({ seed }), 0);
+      while (table.state.decision) {
+        const was = table.state;
+        table = advanceTable(table, quickMove(was, () => 0.5, 0), 0);
+        if (!table.ending) continue;
+        shown++;
+        expect(was.game.stage).toBe('battle');
+        expect(table.ending.game.stage).toBe('battle');
+        // The rest of the log follows on from it, and tells how the battle ended.
+        const { log } = table.ending;
+        expect(table.state.log.slice(0, log.length)).toEqual(log);
+        expect(table.state.log.slice(log.length).join()).toMatch(/battle|attack|Both sides|Stalemate|protected/);
+      }
+    }
+    expect(shown).toBeGreaterThan(10);
+  }, 30000);
+
+  it('does not wait for a pass when the computer has passed and nothing can be played', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      let table = settle(createGame({ seed }), 0);
+      while (table.state.decision) {
+        const { state: s } = table;
+        const holdsDominant = s.cards.some((c) => c.owner === 0 && c.zone === 'hand' && defOf(c).kind === 'dominant');
+        if (s.decision!.player === 0 && s.decision!.kind === 'initiative' && s.passes > 0 && !holdsDominant) expect(s.decision!.options.length).toBeGreaterThan(1);
+        table = advanceTable(table, quickMove(s, () => 0.5, 0), 0);
+      }
     }
   }, 30000);
 });

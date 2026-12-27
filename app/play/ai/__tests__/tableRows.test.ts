@@ -88,3 +88,13 @@ it('tells a run of drawn Lost Souls as one piece of news', () => {
   expect(condense([soul(1), soul(2), soul(3), 'You draw 3 for the turn.', soul(4)]))
     .toEqual(['The computer draws 3 Lost Souls and puts them in play.', 'You draw 3 for the turn.', soul(4)]);
 });
+
+it('tells the cards one card removes in one line', () => {
+  expect(condense([
+    'Burning Incense shuffles Abusive Taskmaster into deck.', 'Burning Incense shuffles Egyptian Archer into deck.', 'Burning Incense shuffles Pharaoh, Ramses II into deck.',
+    'Quaking with Fear discards David.', 'You win the battle.',
+  ])).toEqual([
+    'Burning Incense shuffles Abusive Taskmaster, Egyptian Archer and Pharaoh, Ramses II into deck.',
+    'Quaking with Fear discards David.', 'You win the battle.',
+  ]);
+});

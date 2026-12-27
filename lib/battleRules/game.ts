@@ -75,6 +75,17 @@ export function playGame(state: GameState, index: number): GameState {
   return next;
 }
 
+/** The same, and how the table looked just before this move decided a battle. */
+export function playToEnding(state: GameState, index: number): { state: GameState; ending?: GameState } {
+  let ending: GameState | undefined;
+  const next = structuredClone(state);
+  next.onEnding = () => { ending = structuredClone({ ...next, onEnding: undefined }); };
+  playGameInPlace(next, index);
+  next.onEnding = undefined;
+  next.game.moves?.push(index);
+  return { state: next, ending };
+}
+
 /** The same on the state itself, for the AI's own copies. It does not note the move. */
 export const playGameInPlace = (s: GameState, index: number) => playInPlace(s, index, GAME);
 
@@ -89,7 +100,7 @@ const GAME: Driver = {
     if (s.game.stage === 'over') return true;
     const winner = ([0, 1] as const).find((p) => soulsRescuedBy(s, p) >= SOULS_TO_WIN);
     if (winner === undefined) return false;
-    say(s, `${s.names[winner]} has rescued ${SOULS_TO_WIN} Lost Souls and wins.`);
+    say(s, `${s.names[winner]} wins with ${SOULS_TO_WIN} Lost Souls.`);
     finish(s, winner);
     return true;
   },
@@ -278,7 +289,7 @@ function runStep(s: GameState, step: GameStep) {
       return respond();
     }
     case 'discard':
-      say(s, `${name} discards ${s.cards[step.id].name} from hand.`);
+      say(s, `${name} discards ${s.cards[step.id].name} from hand${handOf(s, me).length > MAX_HAND ? ` to get down to ${MAX_HAND} cards` : ''}.`);
       moveCard(s, step.id, { zone: 'discard', side: me });
       return respond();
   }

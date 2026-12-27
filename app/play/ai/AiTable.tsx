@@ -38,7 +38,7 @@ import { newGame } from '@/lib/aiGames/replay';
 import { STARTER_CARDS } from '@/lib/battleRules/cards';
 import { defOf, isCharacter, numbersOf, type Card, type Player } from '@/lib/battleRules/engine';
 import type { GameState } from '@/lib/battleRules/game';
-import { askFor, buttonLabel, furtherLabel, menuLabel, questionFor, result, stepAfter, whyNot, type Choice } from './choices';
+import { askFor, buttonLabel, explain, furtherLabel, hits, menuLabel, questionFor, result, stepAfter, whyNot, type Choice } from './choices';
 import { CardFlights, useCardFlights } from './CardFlights';
 import { CardMenu } from './CardMenu';
 import { GameOver } from './GameOver';
@@ -61,6 +61,8 @@ const holdFor = (lines: string[]) =>
 
 /** A moment to see where a card landed before the computer moves another. */
 const AFTER_LANDING_MS = 450;
+/** How long the last card of a battle lies there before the battle ends. */
+const LAST_PLAY_MS = 1500;
 
 const IMAGE_URLS = STARTER_CARDS.map((c) => getCardImageUrl(c.imgFile));
 /** Drawn on the table, so they are picked there. Everything else is picked from a window. */
@@ -100,7 +102,7 @@ export default function AiTable(props: AiTableProps) {
 }
 
 /** What just happened: the last lines of the log, and the card they are about. */
-interface News { lines: string[]; card?: { name: string; img: string }; ringed: number[]; until: number }
+interface News { lines: string[]; card?: { name: string; img: string }; ringed: number[]; until: number; /** A battle just ended: every line tells why. */ ended?: boolean }
 
 /** Where these cards are on screen, followed as they move, as much of them as their zone shows. */
 function useCardRects(canvas: LessonCanvasHandle | null, s: GameState, cards: number[]) {
@@ -146,8 +148,10 @@ const NO_ACTIONS: ModalGameActions = {
 
 function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSwitch, onLevel }: AiTableProps & { conn: LocalConnection }) {
   const [table, setTable] = useState<Table>(() => saved ?? settle(newGame(deck, seed), ME));
+  /** What comes after the end of a battle, while the table still shows how it was decided. */
+  const [after, setAfter] = useState<Table | null>(null);
   const s = table.state;
-  useEffect(() => saveGame({ id: gameId, deck, seed, level, table }), [gameId, deck, seed, level, table]);
+  useEffect(() => saveGame({ id: gameId, deck, seed, level, table: after ?? table }), [gameId, deck, seed, level, table, after]);
   useEffect(() => {
     if (s.game.stage === 'over') finishGame({ id: gameId, deck, seed, level }, s, ME);
   }, [s, gameId, deck, seed, level]);
@@ -197,7 +201,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
 
   // ─── Making a move ──────────────────────────────────────────────────
 
-  const go = useCallback((next: Table, cards: number[] = [], theirs = false) => {
+  const show = useCallback((next: Table, cards: number[] = [], before?: News) => {
     const was = seen.current.length;
     const fresh = next.state.log.slice(was);
     if (fresh.length > 0) {
@@ -206,13 +210,14 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       const inLog = fresh.flatMap(cardsIn);
       const card = named.find((c) => inLog.some((x) => x.name === c.name)) ?? inLog[0];
       setNews({
-        lines: condense(fresh.map((l) => retell(l.trim(), next.state.names, ME))),
-        card,
+        lines: [...(before?.lines ?? []), ...condense(fresh.map((l) => retell(l.trim(), next.state.names, ME)))],
+        ended: !!before,
+        card: before?.card ?? card,
         ringed: cards,
         until: Date.now() + holdFor(fresh),
       });
-      // The computer's card is held up to be read, as a person would.
-      if (theirs && card) setPreviewCard({ cardName: card.name, cardImgFile: card.img });
+      // The card is held up to be read, as a person would.
+      if (card) setPreviewCard({ cardName: card.name, cardImgFile: card.img });
       const look = lookIn(next.state, fresh);
       if (look) setLooking(look);
     }
@@ -225,7 +230,26 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     setTable(next);
   }, [setPreviewCard]);
 
+  /** A move that decides a battle is shown in two steps: the last card played, and then how the battle ended. */
+  const go = useCallback(({ ending, ...next }: Table, cards: number[] = []) => {
+    if (!ending) return show(next, cards);
+    setAfter(next);
+    show({ state: { ...ending, decision: undefined, tasks: [] }, autoPass: next.autoPass, stops: next.stops }, cards);
+  }, [show]);
+  useEffect(() => {
+    if (!after) return;
+    // Nothing moved: a pass, which needs no time to be seen.
+    const wait = Math.max(500, landedAt.current - Date.now() + LAST_PLAY_MS);
+    const timer = setTimeout(() => {
+      setAfter(null);
+      show(after, [], lastNews.current);
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [after, show]);
+
   // The computer's move.
+  const lastNews = useRef(news);
+  lastNews.current = news;
   const until = useRef(0);
   until.current = news.until;
   useEffect(() => {
@@ -235,7 +259,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     const worker = new Worker(new URL('./ai.worker.ts', import.meta.url));
     worker.onmessage = ({ data: index }: MessageEvent<number>) => {
       timer = setTimeout(
-        () => go(advanceTable(table, index, ME), decision.options[index].cards, true),
+        () => go(advanceTable(table, index, ME), decision.options[index].cards),
         // Turning a Dominant down is nothing to watch.
         decision.kind === 'dominant' && index === decision.options.length - 1 ? 0 : Math.max(0, until.current - Date.now(), landedAt.current + AFTER_LANDING_MS - Date.now()),
       );
@@ -247,6 +271,14 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       clearTimeout(timer);
     };
   }, [shown, s, table, go, looking, level]);
+
+  // How the battle was lost is seen before a Lost Soul has to be chosen.
+  const [endSeen, setEndSeen] = useState<GameState | null>(null);
+  useEffect(() => {
+    if (s.decision?.kind !== 'surrender' || s.decision.player !== ME) return;
+    const timer = setTimeout(() => setEndSeen(s), Math.max(0, landedAt.current - Date.now()) + 1600);
+    return () => clearTimeout(timer);
+  }, [s]);
 
   // The last play is seen before the result covers it.
   useEffect(() => {
@@ -282,11 +314,14 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   const pick = useCallback((id: number, before: number[], choices: Choice[]) => {
     const path = [...before, id];
     setPicked(before);
-    if (stepAfter(choices, path).ready.length > 0) return setMenu({ card: id, choices });
+    const next = stepAfter(choices, path);
+    // Aimed at the computer's card, and nothing else to say: done. Their own card is asked about first.
+    if (next.ready.length === 1 && next.cards.length === 0 && s.cards[id].owner === AI && !isTouch) return play(next.ready[0]);
+    if (next.ready.length > 0) return setMenu({ card: id, choices });
     setMenu(null);
     setSpread(false);
     setPicked(path);
-  }, []);
+  }, [s, play, isTouch]);
 
   /** A card in the computer's hand that still lies face up. */
   const inView = (c: Card) => {
@@ -306,7 +341,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       setPending(null);
       return pick(id, [], question.choices);
     }
-    const why = whyNot(s, ME, id);
+    const why = picked.length > 0 ? 'Choose one of the bright cards, or go back' : whyNot(s, ME, id);
     if (why) showGameToast(why);
     else if (isTouch) {
       const r = cardRows(s, new Map()).find((x) => x.id === rowId(id));
@@ -320,7 +355,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     if (!question) return;
     const fits = [...question.choices, ...question.quiet].filter((c) => c.cards[0] === id && (c.to as string[]).includes(zone));
     if (fits.length === 0) return;
-    if (fits.length === 1 && fits[0].cards.length === 1) return play(fits[0]);
+    if (fits.length === 1 && fits[0].cards.length === 1 && !fits[0].warn) return play(fits[0]);
     // More to say: it waits where it was put.
     pick(id, [], fits);
     if (zone === 'battle' || zone === 'territory') setPending({ card: id, zone, posX, posY });
@@ -341,13 +376,13 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       landedAt.current = Date.now() + depart(was, s, news.ringed, (id) => inView(s.cards[id]));
     }
     conn.commit({
-      game: [gameRow(s, opened)],
+      game: [gameRow(s, opened, endSeen === s)],
       cardInstance: cardRows(s, territory, { w: canvas?.getBattleCardRelWidth() ?? 0, h: canvas?.getBattleCardRelHeight() ?? 0 }, pending, apart, reveals.current),
       gameAction: logRows(s, ME, seen.current),
     });
     // The cards the move was made with come with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conn, s, territory, pending, canvas, opened, apart, depart]);
+  }, [conn, s, territory, pending, canvas, opened, apart, depart, endSeen]);
 
   useEffect(() => {
     conn.onReducer = (name, args) => {
@@ -392,12 +427,14 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
         title: `${owner === ME ? 'Your' : 'The computer’s'} ${what.zone === 'discard' ? 'discard pile' : 'Reserve'} (${cards.length})`,
         cards: cards.map((c) => c.id),
       });
-    } else if (what.kind === 'drop' && what.zone === 'territory' && what.seat === AI && question?.choices.some((c) => String(rowId(c.cards[0] ?? -1)) === what.cardId && c.to.includes('battle'))) {
-      // Sent over the line at the other side is an attack too.
+    } else if (what.zone === 'deck' && what.kind !== 'drop') {
+      showGameToast('Nobody draws by hand: 3 cards come at the start of each turn');
+    } else if (what.kind === 'drop' && (what.zone === 'territory' || what.zone === 'land-of-bondage') && what.seat === AI && question?.choices.some((c) => String(rowId(c.cards[0] ?? -1)) === what.cardId && c.to.includes('battle'))) {
+      // Sent over the line at the other side, or at a Lost Soul, is an attack too.
       drop(cardOfRow(what.cardId!), 'battle', '', '');
     } else if (what.kind === 'card' || what.kind === 'drop') {
       const id = cardOfRow(what.cardId ?? '0');
-      const why = question?.choices.some((c) => c.cards[0] === id) ? 'This card can’t go there' : s.cards[id] && whyNot(s, ME, id);
+      const why = question?.choices.some((c) => c.cards[0] === id) ? (question.choices.some((c) => c.cards[0] === id && c.to.length > 0) ? 'This card can’t go there' : 'Click this card to choose it') : s.cards[id] && whyNot(s, ME, id);
       if (why) showGameToast(why);
     }
   }, [s, question, drop]);
@@ -409,7 +446,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   const gate = useMemo((): LessonGate => {
     const drags = question && picked.length === 0 ? [...question.choices, ...question.quiet].filter((c) => c.cards.length > 0 && c.to.length > 0) : [];
     const surrender = s.decision?.kind === 'surrender' && s.decision.player === ME;
-    const banner = !mine ? 'The computer is deciding'
+    const banner = after ? 'The battle is decided' : !mine ? (s.decision?.kind === 'surrender' ? 'You won. The computer chooses a Lost Soul to give up' : 'The computer is deciding')
       : question.source === undefined && s.decision?.kind !== 'choice' ? question.about
         : (step.cards.length > 0 && askFor(s, question.choices, picked).replace(/\.$/, '')) || (question.source !== undefined ? `Resolving ${s.cards[question.source].name}` : question.about);
     return {
@@ -424,11 +461,11 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       battleBanner: opened ? 'Put a Hero here to attack' : s.game.stage === 'battle' && !surrender ? (compact ? ' ' : banner) : undefined,
       onDenied: denied,
     };
-  }, [question, mine, picked, step, s, press, denied, opened, isTouch, compact]);
+  }, [question, mine, picked, step, s, press, denied, opened, isTouch, compact, after]);
 
   // ─── Windows of cards ───────────────────────────────────────────────
 
-  const surrendering = s.decision?.kind === 'surrender';
+  const surrendering = s.decision?.kind === 'surrender' && s.decision.player === ME;
   const boardCards = step.cards.filter((id) => onTable(s.cards[id]));
   /** Hard to hit on the table: a weapon under its carrier. */
   const carriedAway = (id: number) => s.cards[id].zone === 'territory' && s.cards[id].equippedTo !== undefined;
@@ -492,7 +529,17 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   const negated = hovered === null ? [] : s.cards.filter((c) => onTable(c) && negaters(s, c.id).includes(hovered)).map((c) => c.id);
   const askerRects = useCardRects(canvas, s, askerId === undefined ? [] : [askerId]);
   const negatingRects = useCardRects(canvas, s, negating);
-  const tags = [...askerRects.map((r) => ({ r, text: 'Asking' })), ...negatingRects.map((r) => ({ r, text: 'Negates it' }))];
+  /** Their own cards, where an ability that hits a card may also hit the computer's. */
+  const strikes = covered || !choosing ? [] : boardCards.filter((id) => hits(question.choices, id));
+  const ownRects = useCardRects(canvas, s, strikes.some((id) => s.cards[id].owner === AI) ? strikes.filter((id) => s.cards[id].owner === ME) : []);
+  /** The computer's cards among their own, where the choice is not about hitting one. */
+  const offered = covered || !choosing || strikes.length > 0 ? [] : boardCards;
+  const theirRects = useCardRects(canvas, s, offered.some((id) => s.cards[id].owner === ME) ? offered.filter((id) => s.cards[id].owner === AI) : []);
+  /** Already picked to band, while more may come. */
+  const bandIn = s.decision?.player === ME ? s.decision.options.at(-1)!.then.find((t) => t.t === 'bandIn') : undefined;
+  const joining = bandIn?.t === 'bandIn' ? bandIn.picked : [];
+  const joiningRects = useCardRects(canvas, s, joining);
+  const tags = [...askerRects.map((r) => ({ r, text: 'Asks you' })), ...negatingRects.map((r) => ({ r, text: 'Negates it' })), ...ownRects.map((r) => ({ r, text: 'Yours' })), ...joiningRects.map((r) => ({ r, text: 'Joining' })), ...theirRects.map((r) => ({ r, text: 'Computer’s' }))];
   useEffect(() => {
     if (askerId === undefined) return;
     const def = defOf(s.cards[askerId]);
@@ -511,7 +558,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     for (const id of playable) cardMarks[String(rowId(id))] = choosing ? 'pick' : 'ready';
     for (const id of picked) cardMarks[String(rowId(id))] = 'asking';
   }
-  for (const id of [...negating, ...negated, ...(askerId === undefined ? [] : [askerId])]) cardMarks[String(rowId(id))] = 'asking';
+  for (const id of [...negating, ...negated, ...(askerId === undefined ? [] : [askerId]), ...joining]) cardMarks[String(rowId(id))] = 'asking';
 
   for (const f of flights) cardMarks[String(rowId(f.card))] = 'flying';
 
@@ -544,6 +591,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     : souls ? souls.left + souls.width / 2 : 0;
 
   const concede = () => {
+    setAfter(null);
     setLooking(null);
     setReading(null);
     go({ state: { ...s, decision: undefined, tasks: [], log: [...s.log, `${s.names[ME]} concedes.`], game: { ...s.game, stage: 'over', winner: AI } } });
@@ -578,11 +626,11 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
         text: question.about,
       };
 
-  const panelShown = shown && !!souls && !surrendering && !looking && !asking;
+  const panelShown = shown && !!souls && !(surrendering && endSeen === s) && !looking && !asking;
   const panel: PanelContentProps = {
     compact,
     news,
-    intro: begun ? undefined : 'Rescue 5 Lost Souls to win. The cards that stand up in your hand can be used now.',
+    intro: begun || !mine || about?.source ? undefined : 'Rescue 5 Lost Souls to win. The cards that stand up in your hand can be used now.',
     about,
     ask,
     card: pickedCard && { name: pickedCard.name, img: pickedCard.imgFile },
@@ -591,7 +639,8 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     autoPass: s.decision?.player === ME && (s.decision.kind === 'dominant' || (table.autoPass && s.decision.kind === 'turn'))
       ? { on: !!table.autoPass, set: (on) => setTable(on ? { ...settle(s, ME, { held: table.held, autoPass: true, stops: table.stops }) } : { ...table, autoPass: false }) }
       : undefined,
-    waiting: !mine && !over && !failed,
+    waiting: mine || over || failed || after ? undefined : s.decision?.kind === 'surrender' ? 'The computer is choosing a Lost Soul to give up' : 'The computer is playing',
+    word: mine ? explain(`${about?.text ?? ''} ${ask}`) : undefined,
     // Until they have used one: the gates on the bar are easy to miss.
     hint: question?.waiting && s.active === AI && s.game.stage !== 'battle' && !table.stops ? 'To stop the computer before a phase and play a Dominant, click the line before that phase at the top.' : undefined,
     onShowCard: (c) => (isTouch
@@ -691,7 +740,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
                 footer: looking.by !== undefined && (
                   <div data-ai-panel style={{ flexShrink: 0, marginTop: compact ? 6 : 12 }}>
                     <PanelContent
-                      {...panel} news={{ lines: [] }} intro={undefined} about={asker(s, looking.by)} ask="" card={undefined} autoPass={undefined} waiting={false}
+                      {...panel} news={{ lines: [] }} intro={undefined} about={asker(s, looking.by)} ask="" card={undefined} autoPass={undefined} waiting={undefined}
                       buttons={[{ label: 'Done', main: true, onClick: () => setLooking(null) }]}
                     />
                   </div>
@@ -744,7 +793,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
             above={s.cards[menu.card].zone === 'hand' && !inWindow}
             isTouch={isTouch}
             items={[
-              ...ready.map((c) => ({ label: menuLabel(s, c.label, menu.card), onClick: () => play(c) })),
+              ...ready.map((c) => ({ label: menuLabel(s, c.label, menu.card), warn: c.warn, onClick: () => play(c) })),
               ...(cards.length > 0 ? [{ label: menuLabel(s, furtherLabel(s, menu.choices, path), menu.card), onClick: () => { setMenu(null); setPicked(path); } }] : []),
             ]}
             onRead={() => { closeMenu(); setReading(cardInstanceToGameCard({ ...row, isFlipped: false, notes: row.notes && negatedNote(s, menu.card) }, [], s.cards[menu.card].owner === ME ? 'player1' : 'player2')); }}

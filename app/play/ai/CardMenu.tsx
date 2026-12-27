@@ -7,7 +7,7 @@ import { anchorContextMenu } from '@/app/shared/components/contextMenuPosition';
 import { ITEM_STYLE, SEPARATOR_STYLE } from '@/app/shared/components/SubMenuActionRow';
 import { getCardImageUrl, CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/cardImageUrl';
 
-export interface MenuItem { label: string; onClick: () => void }
+export interface MenuItem { label: string; /** Why it would be a waste. */ warn?: string; onClick: () => void }
 
 interface CardMenuProps {
   card: { name: string; img: string };
@@ -91,7 +91,12 @@ export function CardMenu({ card, at, above, items, isTouch, onRead, onClose }: C
       </button>
       <div style={SEPARATOR_STYLE} />
       {items.map((i) => (
-        <button key={i.label} type="button" style={item} onClick={i.onClick} {...hover}>{i.label}</button>
+        <button key={i.label} type="button" style={item} onClick={i.onClick} {...hover}>
+          <span>
+            {i.label}
+            {i.warn && <span style={{ display: 'block', color: 'var(--gf-accent)', fontSize: 12 }}>{i.warn}</span>}
+          </span>
+        </button>
       ))}
     </div>
   );

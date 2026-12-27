@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BattleState, Player, Zone } from '../engine';
 import { handOf } from '../engine';
+import { quickMove } from '../ai';
 import { createGame, playGame, soulsRescuedBy, type GameState } from '../game';
 import { WORKED_GAME } from './workedGame';
 
@@ -306,4 +307,27 @@ describe('whole games', () => {
     expect(s.game.timeout).toBeUndefined();
     expect([soulsRescuedBy(s, 0), soulsRescuedBy(s, 1)]).toEqual([3, 5]);
   });
+});
+
+describe('the log', () => {
+  it('says how every battle ended', () => {
+    const ENDS = / stops the attack\.| wins the battle|^Both sides are defeated|^Stalemate: | is protected from a Hero alone, /;
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 25; seed++) {
+      let r = seed;
+      const random = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+      let s = createGame({ seed });
+      let from = 0;
+      while (s.decision) {
+        if (s.decision.kind === 'attack') from = s.log.length;
+        const before = s.game.stage;
+        s = playGame(s, quickMove(s, random));
+        if (before !== 'battle' || s.game.stage !== 'discard') continue;
+        const ends = s.log.slice(from).filter((l) => ENDS.test(l));
+        expect(ends, s.log.slice(from).join('\n')).toHaveLength(1);
+        seen.add(ends[0].match(ENDS)![0]);
+      }
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(4);
+  }, 30000);
 });

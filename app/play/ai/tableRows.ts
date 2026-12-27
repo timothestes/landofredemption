@@ -132,13 +132,13 @@ export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, car
 
 const STARTED = Timestamp.fromDate(new Date(0));
 
-/** `opened`: the person opened the battle to drop a Hero in it, before there is one. */
-export function gameRow(s: GameState, opened = false): Partial<Game> {
+/** `giveUp`: the end of a lost battle has been seen, so the window to choose a Lost Soul may open. `opened`: the person opened the battle to drop a Hero in it, before there is one. */
+export function gameRow(s: GameState, opened = false, giveUp = true): Partial<Game> {
   const fighting = opened || s.game.stage === 'battle';
   return {
     id: GAME_ID, code: 'AI', status: 'playing', format: 'Type 1',
     currentTurn: BigInt(s.active), currentPhase: opened ? 'battle' : PHASES[s.game.stage], turnNumber: BigInt(s.game.turn),
-    battleState: !fighting ? '' : s.decision?.kind === 'surrender' ? 'awaiting-soul' : 'active',
+    battleState: !fighting ? '' : giveUp && s.decision?.kind === 'surrender' ? 'awaiting-soul' : 'active',
     battleAttackerSeat: fighting ? String(s.active) : '',
     lastBattlePlayBySeat: '',
     rngCounter: 0n, lastDiceRoll: '', createdAt: STARTED, createdBy: new Identity(1n), isPublic: false,
@@ -180,7 +180,7 @@ export function retell(line: string, names: readonly [string, string], me: Playe
   return out.replaceAll(mine, 'You').replaceAll(mine.replace(/^The/, 'the'), 'you').replace(/\b([Yy])ou’s\b/g, '$1our');
 }
 
-/** Told lines for the panel: Lost Souls drawn one after another are one piece of news. */
+/** Told lines for the panel: Lost Souls drawn one after another are one piece of news, and so are the cards one card removes. */
 export function condense(lines: string[]): string[] {
   const out: string[] = [];
   let run: { who: string; count: number } | null = null;
@@ -192,12 +192,17 @@ export function condense(lines: string[]): string[] {
       continue;
     }
     run = who ? { who, count: 1 } : null;
+    const [now, was] = [line, out.at(-1) ?? ''].map((l) => l.match(/^(.+? (?:discards|underdecks|bounces|shuffles|withdraws)) (.+?)((?: into deck| to hand| to territory)?)\.$/));
+    if (now && was && now[1] === was[1] && now[3] === was[3]) {
+      out[out.length - 1] = `${was[1]} ${was[2].replace(' and ', ', ')} and ${now[2]}${now[3]}.`;
+      continue;
+    }
     out.push(line);
   }
   return out;
 }
 
-/** The cards named in a line, longest name first so no name is found inside another. */
+/** The cards named in a line, in that order. Looked for longest name first, so no name is found inside another. */
 const cardNames = STARTER_CARDS.map((c) => ({ name: c.name, img: c.imgFile })).sort((a, b) => b.name.length - a.name.length);
 export const cardsIn = (line: string) => {
   let rest = line;
@@ -205,7 +210,7 @@ export const cardsIn = (line: string) => {
     if (!rest.includes(name)) return false;
     rest = rest.replaceAll(name, '');
     return true;
-  });
+  }).sort((a, b) => line.indexOf(a.name) - line.indexOf(b.name));
 };
 
 /** When a log line was first seen, and in which phase. */

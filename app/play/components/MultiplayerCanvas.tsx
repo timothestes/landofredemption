@@ -753,6 +753,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   );
   const lessonAsked = useMemo(() => (lessonGate ? gateAskedCards(lessonGate) : null), [lessonGate]);
   const lessonBattleBanner = lessonGate?.battleBanner ?? '';
+  const noCardForBattle = !!lessonGate?.rulesEndBattles && !lessonGate.moves.some((m) => m.to.some((t) => t.zone === 'battle'));
   const lessonMySeat: LessonSeat = playerGameState.myPlayer?.seat === 1n ? 1 : 0;
   /** The seat behind a zone hit's owner ('shared' has none). */
   const lessonSeatOfOwner = useCallback(
@@ -7444,6 +7445,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     // ANY card on my side retires the cue — gating on characters alone left
     // it rendering underneath a placed enhancement/weapon (mobile QA).
     if (battleLikes.some((c) => battleSideOf(c) === mySeatStr)) return null;
+    // Against the computer: only while a card may go there.
+    if (noCardForBattle) return null;
 
     if (mySeatStr === attackerSeat) {
       return isTouch ? 'Drag or tap a card here' : 'Drag attackers here';
@@ -7460,6 +7463,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     gameState.battleAttackerSeat,
     gameState.myPlayer,
     battleCardEntries,
+    noCardForBattle,
   ]);
 
   // Pulse tween for the guidance cue — same ref-lifecycle discipline as the
@@ -9378,6 +9382,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             if (myTerr) territoryEntries.push({ zone: myTerr, isOpponent: false, cards: myCards['territory'] ?? [] });
             if (oppTerr) territoryEntries.push({ zone: oppTerr, isOpponent: true, cards: opponentCards['territory'] ?? [] });
             return territoryEntries.map(({ zone, isOpponent, cards }) => {
+              // The cards say what it is, and the label would lie on them.
+              if (lessonGate?.narrowLabels && cards.length > 0) return null;
               const labelFs = fs(11);
               // Spectators sit in neither seat, so "TERRITORY" vs "OPPONENT'S
               // TERRITORY" answers nothing — name the owner instead. (For a

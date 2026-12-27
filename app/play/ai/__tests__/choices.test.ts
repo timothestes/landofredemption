@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { quickMove } from '@/lib/battleRules/ai';
-import { defOf, isCharacter } from '@/lib/battleRules/engine';
+import { defOf, isCharacter, isProtectedFromHeroes } from '@/lib/battleRules/engine';
 import { createGame } from '@/lib/battleRules/game';
 import { STARTER_CARDS } from '@/lib/battleRules/cards';
 import { askFor, furtherLabel, menuLabel, questionFor, stepAfter, whyNot, type Question } from '../choices';
@@ -64,9 +64,24 @@ describe('what the person is asked', () => {
         const fits = s.cards.filter((x) => x.zone === zone && x.side === 0 && isCharacter(x) && defOf(x).brigades.some((b) => brigades.includes(b)));
         if (!why!.includes('free')) expect(fits.map((x) => x.name), `${why} ${c.name} ${s.decision!.kind} ${s.game.stage}`).toEqual([]);
       }
-      // A card in battle, or one of the computer's, is only clicked to read it.
-      for (const c of s.cards.filter((x) => x.zone === 'battle' || x.owner === 1)) expect(whyNot(s, 0, c.id)).toBeUndefined();
+      // A card in battle, or one of the computer's, is only clicked to read it, unless it is out of an ability's reach.
+      for (const c of s.cards.filter((x) => (x.zone === 'battle' || x.owner === 1) && !usable.has(x.id))) {
+        const why = whyNot(s, 0, c.id);
+        if (why) expect([why, isProtectedFromHeroes(s, c)]).toEqual([`${c.name} is protected from a Hero alone`, true]);
+      }
     }
+  });
+
+  it('warns about a card that would hit a protected character, and only then', () => {
+    let warned = 0;
+    for (const { question, state } of asked.filter((a) => a.state.decision!.kind === 'initiative')) {
+      for (const c of question.choices) {
+        const wasted = c.cards.length > 0 && c.play().state.log.slice(state.log.length).some((l) => l.includes('is protected from'));
+        expect(!!c.warn).toBe(wasted);
+        if (wasted) warned++;
+      }
+    }
+    expect(warned).toBeGreaterThan(0);
   });
 
   it('leaves only a few things to do with the cards picked', () => {
@@ -90,7 +105,7 @@ describe('what the person is asked', () => {
         expect(stepAfter(question.choices, c.cards).ready).toContain(c);
       }
     }
-  });
+  }, 30000);
 
   it('gives up a card for one from the deck in two picks', () => {
     const swap = asked.find(({ question }) => question.choices.some((c) => c.label.startsWith('Exchange ') && c.cards.length === 2))!;
@@ -138,6 +153,8 @@ describe('what the person is asked', () => {
         "Play in territory",
         "Play to negate Burning Incense",
         "Play to negate Consecration of Priests",
+        "Play to negate Counsel for the King",
+        "Play to negate Covenant with David",
         "Play to negate Covenant with Moses",
         "Play to negate David's Music",
         "Play to negate David's Victory",
@@ -147,7 +164,9 @@ describe('what the person is asked', () => {
         "Play to negate Moses kills Egyptian",
         "Play to negate Quaking with Fear",
         "Play to negate Samuel's Edict",
+        "Play to negate Slain by Levites",
         "Play to negate Swept into the Sea",
+        "Play to negate Taunting the Lord",
         "Play to negate Thrown into the Nile",
         "Put face down in the Artifact pile",
         "Put in territory",

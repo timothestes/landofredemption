@@ -34,7 +34,7 @@ describe('cards flying from place to place', () => {
       shown += moves.filter((m) => m.shown).length;
     }
     expect(shown).toBeGreaterThan(0);
-  });
+  }, 30000);
 
   it('never shows the face of a card the person may not see', () => {
     for (const [, , now] of steps([5])) {

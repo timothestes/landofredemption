@@ -355,9 +355,9 @@ function AwaitingSoulUI({
           <p
             style={{
               margin: '6px 0 0',
-              fontFamily: 'Georgia, serif',
-              fontSize: 12.5,
-              color: 'rgba(var(--gf-accent-rgb), 0.75)',
+              fontFamily: lesson ? undefined : 'Georgia, serif',
+              fontSize: lesson ? 14 : 12.5,
+              color: lesson ? 'var(--gf-text-bright)' : 'rgba(var(--gf-accent-rgb), 0.75)',
               flexShrink: 0,
             }}
           >
@@ -408,7 +408,8 @@ function AwaitingSoulUI({
               data-soul-grid
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 110px))',
+                justifyContent: 'center',
                 gap: 10,
                 alignContent: 'start',
               }}
