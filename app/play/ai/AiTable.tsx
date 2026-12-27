@@ -367,6 +367,8 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
     }
   }, [s, question, drop]);
 
+  const inputMode = useInputMode();
+  const compact = isCompactTouchViewport(viewport.w, viewport.h, inputMode);
   /** One of these cards must be picked, for an ability or to finish a move. */
   const choosing = mine && (question.source !== undefined || picked.length > 0) && step.cards.length > 0;
   const gate = useMemo((): LessonGate => {
@@ -374,6 +376,8 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
     const surrender = s.decision?.kind === 'surrender' && s.decision.player === ME;
     const banner = !mine ? 'The computer is deciding'
       : question.source === undefined ? question.about
+        // On a phone the words lie on the cards, and the panel says them too. A space keeps the table's own words away.
+        : compact ? ' '
         : (step.cards.length > 0 && askFor(s, question.choices, picked).replace(/\.$/, '')) || `Resolving ${s.cards[question.source].name}`;
     return {
       moves: drags.map((c) => ({ cardId: String(rowId(c.cards[0])), to: c.to.map((zone) => ({ zone, seat: ME })) })),
@@ -385,7 +389,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
       battleBanner: opened ? 'Put a Hero here to attack' : s.game.stage === 'battle' && !surrender ? banner : undefined,
       onDenied: denied,
     };
-  }, [question, mine, picked, step, s, press, denied, opened, isTouch]);
+  }, [question, mine, picked, step, s, press, denied, opened, isTouch, compact]);
 
   // ─── Windows of cards ───────────────────────────────────────────────
 
@@ -485,8 +489,6 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
   const chat = useChatScale();
   const background = useGameBackground(false);
   const [portraitOk, setPortraitOk] = useState(false);
-  const inputMode = useInputMode();
-  const compact = isCompactTouchViewport(viewport.w, viewport.h, inputMode);
   const [souls] = useFollowed(canvas, () => {
     const r = canvas?.getZoneRect('land-of-bondage', ME);
     return r ? [{ left: r.x, top: r.y, width: r.width, height: r.height }] : [];
@@ -520,6 +522,8 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
     : question.source !== undefined
       ? {
         ...asker(s, question.source),
+        // Not the card's ability this time.
+        ...(s.decision?.kind === 'keepWeapon' && { text: question.about }),
         next: question.next?.length ? `Then: ${question.next.map((id) => asker(s, id).source).join(', then ')}` : undefined,
       }
       : {

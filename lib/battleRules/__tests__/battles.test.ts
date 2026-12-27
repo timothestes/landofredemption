@@ -170,6 +170,19 @@ describe('the rules underneath', () => {
     expect(weaponAfter("Pharaoh's Officials", 'Do nothing')).toBe('discard');
   });
 
+  it('lets the player choose which warrior keeps a weapon', () => {
+    const s = choose(
+      createBattle({ hand: ["Aaron, Moses' Brother", 'Generations of Priests'] }, { hand: ["Pharaoh's Army", 'Egyptian Archer', 'Egyptian Spear'], bondage: soul }),
+      'Attack with Aaron', 'Band to Generations', 'Do nothing', "Block with Pharaoh's Army", 'Band to Egyptian Archer', 'Pass', 'Play Egyptian Spear', 'Do nothing', 'Pass',
+    );
+    expect(s.decision).toMatchObject({ kind: 'keepWeapon', player: 1 });
+    expect(labels(s).sort()).toEqual(['Equip Egyptian Spear to Egyptian Archer', "Equip Egyptian Spear to Pharaoh's Army"]);
+    const kept = choose(s, "Equip Egyptian Spear to Pharaoh's Army");
+    expect(byName(kept, 'Egyptian Spear').equippedTo).toBe(byName(kept, "Pharaoh's Army").id);
+    expect(kept.outcome).toEqual(HELD);
+    expect(zoneOf(kept, 'Egyptian Archer')).toBe('territory');
+  });
+
   it('draws for an active Artifact when the opponent draws', () => {
     const s = choose(createBattle({ hand: ['The Prophet of God'], deck: ['Hannah', 'Abigail'] }, { territory: ['Altar of Burnt Offering'], deck: ['King Achish'], bondage: soul }), 'Attack', 'Draw 2');
     expect(s.decision?.player).toBe(1);

@@ -4,7 +4,7 @@
  * It never sees anything a person in its seat would not. Before thinking, it
  * reshuffles every card hidden from it (the other hand and deck, face-down
  * Artifacts, and the order of its own deck), so it plans against hands that
- * COULD be there. For each legal move it then plays the game on many times with
+ * COULD be there. Cards in the other hand that it has been shown stay known. For each legal move it then plays the game on many times with
  * quick instincts for both players, and picks the move that turns out best.
  *
  *  - `quickMove` is the instincts: one cheap look at the options, no planning.
@@ -49,6 +49,7 @@ export function glance(s: GameState, m: Move): number {
     // Someone is about to lose their last character: nearly always worth answering.
     case 'specialInitiative': return m.cards.length ? 10 - worth(s.cards[m.cards[0]]) / 5 : 0;
     case 'surrender': return abilityOf(defOf(s.cards[m.cards[0]]).text)?.drawIfRescued ? 1 : 0;
+    case 'keepWeapon':
     case 'choice': return m.then.reduce((sum, t) => sum + glanceTask(s, me, t), 0);
   }
 }
@@ -146,6 +147,8 @@ function glanceTask(s: BattleState, me: Player, t: Task): number {
     case 'archerAnswer': return against(t.target, worth(s.cards[t.target]));
     case 'draw': return 4 * t.count;
     case 'peek': return 3;
+    case 'look': return 1;
+    case 'keepWeapon': return worth(s.cards[t.holder]);
     case 'top': return t.take === undefined ? 0 : worth(s.cards[t.take]);
     case 'enter': return worth(s.cards[t.card]);
     case 'exchange': return worth(s.cards[t.in]) - worth(s.cards[t.out]);
@@ -199,8 +202,9 @@ function copyGame(s: GameState): GameState {
 export function imagine(s: GameState, me: Player, random: Random): GameState {
   const copy = copyGame(s);
   copy.random = Math.floor(random() * 2 ** 31);
-  // An option can name a card only if the player choosing may see it.
+  // An option can name a card only if the player choosing may see it. A card in hand can be known from before.
   const seen = new Set(s.decision?.options.flatMap((m) => m.cards));
+  for (const c of s.cards) if (c.shown && c.owner !== me) seen.add(c.id);
   const deal = (hidden: Card[]) => {
     // Sorted first, so not even the order they really lie in can reach the result.
     const names = hidden.map((c) => ({ name: c.name, deck: c.deck })).sort((x, y) => (x.name < y.name ? -1 : 1));
@@ -263,6 +267,9 @@ export function chooseMove(
 ): number {
   const { player: me, options } = s.decision!;
   if (options.length === 1) return 0;
+  // Seeing the other hand costs nothing, and playing on cannot show what it is worth.
+  const look = options.findIndex((m) => m.then.some((t) => t.t === 'look'));
+  if (look >= 0 && options.every((m) => /^(Look at|Do nothing)/.test(m.label))) return look;
   const start = Date.now();
   let field = options
     .map((m, index) => ({ index, glance: glance(s, m), total: 0, runs: 0 }))

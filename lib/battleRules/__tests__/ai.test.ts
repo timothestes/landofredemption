@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { chooseMove, imagine, quickMove } from '../ai';
-import { handOf, type Player } from '../engine';
+import { createBattle, handOf, type BattleState, type Player } from '../engine';
 import { createGame, playGameInPlace, type GameState } from '../game';
+import { choose } from './helpers';
 
 function random(seed: number) {
   let a = seed;
@@ -38,6 +39,22 @@ describe('the AI', () => {
       if (names(world, 1, ['hand']).join() !== names(s, 1, ['hand']).join()) changed++;
     }
     expect(changed).toBeGreaterThan(15);
+  });
+
+  it('remembers the cards in the other hand that it has been shown, and no others', () => {
+    const start = createBattle(
+      { hand: ['Hannah', 'Evade', 'Moshe'], deck: ['Abigail', 'Burning Bush', 'Gad, David\'s Chosen'], bondage: [] },
+      { hand: ['Philistine Archer', 'Quaking with Fear', 'Displeased Philistines'], deck: ['King Achish', 'Ruthless', 'Taunting the Lord'] },
+    );
+    const known = (s: BattleState, owner: Player) => handOf(s, owner).filter((c) => c.shown).map((c) => c.name);
+    expect(known(start, 1)).toEqual([]);
+    const s = choose(start, 'Attack with Hannah', 'Look at opponent’s hand', 'Do nothing');
+    expect(known(s, 1)).toEqual(['Philistine Archer', 'Quaking with Fear', 'Displeased Philistines']);
+    expect(known(s, 0)).toEqual([]);
+    for (let seed = 1; seed <= 20; seed++) {
+      const world = imagine({ ...s, game: createGame().game }, 0, random(seed));
+      expect(names(world, 1, ['hand'])).toEqual(names(s as GameState, 1, ['hand']));
+    }
   });
 
   it('decides exactly the same whatever the other player really holds', () => {

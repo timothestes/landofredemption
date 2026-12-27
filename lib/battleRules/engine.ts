@@ -58,6 +58,8 @@ export interface Card {
   side: Player;
   /** Weapon: the character carrying it. */
   equippedTo?: number;
+  /** In hand, and the other player knows it: they looked, or saw where it came from. */
+  shown?: boolean;
   /** When the card last moved, so a reversal can tell whether it is still in place. */
   movedAt: number;
   /** Has entered battle this turn. A unique character may do so once. */
@@ -85,7 +87,7 @@ export interface Move {
 
 export interface Decision {
   player: Player;
-  kind: 'turn' | 'attack' | 'block' | 'dominant' | 'initiative' | 'specialInitiative' | 'choice' | 'surrender';
+  kind: 'turn' | 'attack' | 'block' | 'dominant' | 'initiative' | 'specialInitiative' | 'choice' | 'keepWeapon' | 'surrender';
   prompt: string;
   options: Move[];
   /** The card whose ability asks, when one does. */
@@ -107,6 +109,8 @@ export type Task =
   | { t: 'top'; card: number; look: number; take?: number }
   | { t: 'archerAnswer'; card: number; target: number }
   | { t: 'draw'; card: number; count: number }
+  /** Look at the other player's hand. */
+  | { t: 'look'; card: number }
   /** `added` by a Dominant. */
   | { t: 'enter'; card: number; side: Player; added?: true }
   | { t: 'loneAttack' }
@@ -116,6 +120,9 @@ export type Task =
   | { t: 'noDominant' }
   | { t: 'noBlock' }
   | { t: 'log'; line: string }
+  | { t: 'keepWeapon'; weapon: number; holder: number }
+  /** The battle is decided: weapons, then everyone goes home. */
+  | { t: 'settle'; rescued: boolean }
   | { t: 'surrender'; card: number }
   /** A step of a whole game, carried out by game.ts. */
   | { t: 'game'; step: GameStep };
@@ -386,6 +393,7 @@ export function moveCard(s: BattleState, id: number, to: Place, band = false): C
     deck.splice(from.index, 1);
     if (from.searched) shuffle(s, c.owner);
   }
+  noteSeen(s, c, to);
   c.zone = to.zone;
   c.side = to.zone === 'battle' || to.zone === 'redeemed' ? to.side : c.owner;
   c.movedAt = ++s.clock;
@@ -395,6 +403,14 @@ export function moveCard(s: BattleState, id: number, to: Place, band = false): C
     if (to.searched) shuffle(s, c.owner);
   }
   return { kind: 'move', card: id, from, to, at: c.movedAt, band };
+}
+
+/** What the other player still knows about this player's hand once `c` goes `to` somewhere. */
+function noteSeen(s: BattleState, c: Card, to: Place) {
+  // Nobody sees which card goes face down, so any card it could be is a secret again.
+  if (c.zone === 'hand' && to.zone === 'pile') for (const x of handOf(s, c.owner)) if (defOf(x).artifactUse) x.shown = undefined;
+  // A drawn card is secret. One found in the deck, or that was in the open, is not.
+  c.shown = to.zone === 'hand' && (c.zone !== 'deck' || !!to.searched) ? true : undefined;
 }
 
 type MoveChange = Extract<Change, { kind: 'move' }>;
@@ -717,6 +733,8 @@ function run(s: BattleState, task: Task) {
     case 'leave': return leave(s, task);
     case 'move': {
       const source = s.cards[task.card];
+      // "Underdeck a card from hand to draw 1" does not say which card went.
+      if (defOf(source).kind === 'lostSoul') for (const c of handOf(s, source.side)) c.shown = undefined;
       moveFor(s, source, task.target, task.to);
       if (task.to.zone === 'bondage') push(s, { t: 'activate', card: task.target });
       return;
@@ -747,6 +765,13 @@ function run(s: BattleState, task: Task) {
     case 'top': return takeTop(s, task);
     case 'archerAnswer': return archerAnswer(s, task);
     case 'draw': return draw(s, s.cards[task.card], task.count);
+    case 'look':
+      for (const c of handOf(s, other(s.cards[task.card].side))) c.shown = true;
+      return;
+    case 'keepWeapon':
+      s.cards[task.weapon].equippedTo = task.holder;
+      return say(s, `${s.cards[task.holder].name} keeps ${s.cards[task.weapon].name}.`);
+    case 'settle': return settle(s, task.rescued);
     case 'surrender': {
       const soul = s.cards[task.card];
       say(s, `${soul.name} is rescued.`);
@@ -945,7 +970,7 @@ function choices(s: BattleState, source: Card, e: Effect): Move[] {
       return s.cards.filter((c) => c.zone === 'bondage' && c.owner !== me).map((c) =>
         move(`Rescue ${c.name}`, [c.id], { t: 'negate', card: id, target: c.id }, { t: 'log', line: `${c.name} is rescued.` }, { t: 'move', card: id, target: c.id, to: { zone: 'redeemed', side: me } }));
     case 'look':
-      return [move(`Look at ${e.at}`, [], { t: 'log', line: `${source.name} lets ${whom(s, me)} look at ${e.at}.` })];
+      return [move(`Look at ${e.at}`, [], { t: 'log', line: `${source.name} lets ${whom(s, me)} look at ${e.at}.` }, ...(e.at.endsWith('hand') ? [{ t: 'look' as const, card: id }] : []))];
   }
 }
 
@@ -1032,6 +1057,8 @@ function takeTop(s: BattleState, task: Extract<Task, { t: 'top' }>) {
   for (const id of top) {
     const to: Place = id === task.take ? { zone: 'hand', side: source.side } : { zone: 'deck', side: source.side, index: BOTTOM };
     source.changes.push(moveCard(s, id, to));
+    // It is named as it is taken.
+    if (id === task.take) s.cards[id].shown = true;
   }
   say(s, `${source.name}: ${task.take === undefined ? 'takes nothing' : `takes ${s.cards[task.take].name}`} and underdecks the rest.`);
 }
@@ -1147,12 +1174,31 @@ function resolve(s: BattleState) {
     say(s, `${c.name} is defeated and discarded.`);
     moveFor(s, c, c.id, { zone: 'discard', side: c.owner });
   }
-  const survivors = [...charactersOf(s, s.active), ...charactersOf(s, them)];
-  // A warrior without a weapon may keep one that was played.
-  for (const w of s.cards.filter((c) => c.zone === 'battle' && defOf(c).weapon && c.equippedTo === undefined)) {
-    const holder = survivors.find((c) => c.side === w.side && defOf(c).warrior && !s.cards.some((x) => x.equippedTo === c.id && inPlay(x)));
-    if (holder) w.equippedTo = holder.id;
+  push(s, { t: 'settle', rescued });
+}
+
+/** A warrior without a weapon may keep one that was played: its player says which. */
+function keepWeapon(s: BattleState): boolean {
+  const loose = s.cards.filter((c) => c.zone === 'battle' && defOf(c).weapon && c.equippedTo === undefined);
+  const pairs = loose.flatMap((w) => charactersOf(s, w.side)
+    .filter((h) => h.owner === w.owner && defOf(h).warrior && sharesBrigade(h, w) && !s.cards.some((x) => x.equippedTo === h.id && inPlay(x)))
+    .map((h) => ({ w, h })));
+  if (pairs.length === 0) return false;
+  push(s, { t: 'settle', rescued: s.outcome!.rescued });
+  const keep = ({ w, h }: (typeof pairs)[number]): Task => ({ t: 'keepWeapon', weapon: w.id, holder: h.id });
+  if (pairs.length === 1) push(s, keep(pairs[0]));
+  else {
+    const one = loose.length === 1;
+    ask(s, loose[0].owner, 'keepWeapon', 'Choose who keeps a weapon.', pairs.map((p) =>
+      move(`Equip ${p.w.name} to ${p.h.name}`, one ? [p.h.id] : [p.w.id, p.h.id], keep(p))), one ? loose[0].id : undefined);
   }
+  return true;
+}
+
+function settle(s: BattleState, rescued: boolean) {
+  if (keepWeapon(s)) return;
+  const them = other(s.active);
+  const souls = s.cards.filter((c) => c.zone === 'bondage' && c.owner === them);
   for (const c of s.cards.filter((x) => x.zone === 'battle')) {
     const home = isCharacter(c) || c.equippedTo !== undefined;
     moveCard(s, c.id, { zone: home ? 'territory' : 'discard', side: c.owner });

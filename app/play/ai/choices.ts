@@ -122,6 +122,9 @@ export function questionFor(table: Table, me: Player): Question | null {
       about = 'You hold a Dominant';
       ask = 'Play it now, or let the battle go on?';
       break;
+    case 'keepWeapon':
+      about = 'The battle is over. A warrior may keep a weapon you played.';
+      break;
     case 'surrender':
       ask = d.prompt;
       break;
@@ -148,6 +151,7 @@ export function whyNot(s: GameState, me: Player, id: number): string | undefined
   if (!d || c.owner !== me || (c.zone !== 'hand' && !(c.zone === 'territory' && isCharacter(c)))) return undefined;
   const inHand = c.zone === 'hand';
   const attacking = s.active === me;
+  if (d.kind === 'keepWeapon') return 'First choose who keeps the weapon';
   if (d.kind === 'surrender') return 'First choose the Lost Soul to give up';
   if (d.kind === 'choice' || d.kind === 'specialInitiative') {
     if (d.player !== me) return 'Wait for the computer to choose';
@@ -261,7 +265,7 @@ export function askFor(s: GameState, choices: Choice[], picked: number[]): strin
   if (/^Discard .* to add .* to battle$/.test(first)) {
     return picked.length === 0 ? 'Choose a Hero to discard.' : 'Choose the Evil Character to add to battle.';
   }
-  if (/^Equip /.test(first) && picked.length > 0) return 'Choose who carries it.';
+  if (/^Equip /.test(first) && picked.length === live[0].cards.length - 1) return 'Choose who carries it.';
   if (/ from hand instead$/.test(live.at(-1)!.label)) return 'Choose which card to underdeck.';
   const verbs = [...new Set(live.map((c) => {
     const name = s.cards[c.cards[picked.length]].name;
