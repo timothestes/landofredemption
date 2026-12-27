@@ -170,6 +170,15 @@ describe('after the battle', () => {
 });
 
 describe('Dominants in a whole game', () => {
+  it('stay in play until their ability has ended', () => {
+    const start = turnFor({ hand: ['Hannah'], deck: DRAWS }, { hand: ['Warrior Overtaken'], territory: ['Miriam'], bondage: [SOUL_L] });
+    const s = choose(start, 'No Dominant', 'Put Hannah', 'Play Warrior Overtaken');
+    expect(card(s, 'Warrior Overtaken').zone).toBe('played');
+    const next = choose(s, 'Take Goliath');
+    expect(card(next, 'Warrior Overtaken').zone).toBe('played');
+    expect(card(choose(next, 'Discard Hannah'), 'Warrior Overtaken').zone).toBe('discard');
+  });
+
   it('can be played by either player with no battle going on', () => {
     const s = choose(turnFor({ hand: ['Hannah'], deck: DRAWS }, { hand: ['Warrior Overtaken'], bondage: [SOUL_L] }), 'Play Warrior Overtaken', 'Take Goliath');
     // The Hero is still discarded, but there is no battle to add anyone to. Hannah was in hand.

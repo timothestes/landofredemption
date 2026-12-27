@@ -3,7 +3,7 @@ import { quickMove } from '@/lib/battleRules/ai';
 import { numbersOf } from '@/lib/battleRules/engine';
 import { createGame, playGame } from '@/lib/battleRules/game';
 import { sideTotals } from '@/app/play/lib/battleMath';
-import { cardRows, negatedNote, condense, playerId, retell } from '../tableRows';
+import { cardRows, negatedNote, condense, playerId, retell, rowId } from '../tableRows';
 
 describe('the log, told to the person', () => {
   const s = createGame({ seed: 1, decks: ['K', 'L'] });
@@ -23,6 +23,14 @@ describe('the log, told to the person', () => {
 });
 
 describe('the rows of the table', () => {
+  it('show a card the computer took for ten seconds, until it moves again', () => {
+    const s = createGame({ seed: 1 });
+    const c = s.cards.find((x) => x.owner === 1 && x.zone === 'hand')!;
+    const row = (movedAt: number) => cardRows(s, new Map(), undefined, null, false, new Map([[c.id, { at: 5000, movedAt }]])).find((r) => r.id === rowId(c.id))!;
+    expect(row(c.movedAt).revealExpiresAt?.toDate().getTime()).toBe(15000);
+    expect(row(c.movedAt - 1).revealExpiresAt).toBeUndefined();
+  });
+
   it('hold every card once', () => {
     const s = createGame({ seed: 1 });
     const rows = cardRows(s, new Map());

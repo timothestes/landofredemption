@@ -32,6 +32,8 @@ export type Player = 0 | 1;
 export type Zone = 'hand' | 'territory' | 'battle' | 'deck' | 'reserve' | 'discard' | 'bondage' | 'redeemed'
   /** Face-down Artifacts. An active one is in 'territory'. */
   | 'pile'
+  /** On the table until its ability ends: a Dominant, or an Enhancement played outside battle. No ability can touch it. */
+  | 'played'
   /** Not a card: what an earlier play of a card did. See `playAfresh`. */
   | 'past';
 
@@ -97,6 +99,10 @@ export interface Decision {
 export type Task =
   | { t: 'activate'; card: number }
   | { t: 'effects'; card: number; effects: Effect[]; target?: number }
+  /** The abilities of characters that came in together, one after another as their player chooses. */
+  | { t: 'order'; cards: number[] }
+  /** The ability of a card in 'played' has ended. */
+  | { t: 'putAway'; card: number }
   | { t: 'negate'; card: number; target: number; discard?: true }
   | { t: 'remove'; card: number; targets: number[] | Filter; to: RemoveTo; asked?: true }
   /** Characters leaving battle because a band or a discard was reversed or restored. */
@@ -538,7 +544,7 @@ export function say(s: BattleState, line: string) {
 
 const PLACE_WORDS: Record<Zone, string> = {
   hand: 'hand', territory: 'territory', battle: 'battle', deck: 'deck', reserve: 'Reserve',
-  discard: 'the discard pile', bondage: 'the Land of Bondage', redeemed: 'the Land of Redemption', pile: 'the Artifact pile', past: '',
+  discard: 'the discard pile', bondage: 'the Land of Bondage', redeemed: 'the Land of Redemption', pile: 'the Artifact pile', played: '', past: '',
 };
 
 function describeMove(s: BattleState, id: number): string {
@@ -681,11 +687,9 @@ function run(s: BattleState, task: Task) {
       say(s, `${who(s, player)} ${losing ? 'plays nothing' : 'passes'}.`);
       s.passes++;
       // Three passes in a row end a stalemate or mutual destruction.
-      if (losing || s.passes === 3) {
-        s.phase = 'ending';
-      } else {
-        s.lastPlay = player;
-      }
+      if (losing || s.passes === 3) s.phase = 'ending';
+      // Also after the third: a Dominant can still carry the battle on.
+      if (!losing) s.lastPlay = player;
       s.dominantOffers = [s.active, other(s.active)];
       return;
     }
@@ -718,9 +722,10 @@ function run(s: BattleState, task: Task) {
       s.passes = 0;
       // Whoever played a Dominant is first in line for the next one.
       s.dominantOffers = [c.owner, other(c.owner)];
-      moveCard(s, c.id, { zone: 'discard', side: c.owner });
-      return push(s, { t: 'effects', card: c.id, effects: abilityOf(defOf(c).text)!.effects! });
+      return playOnce(s, c);
     }
+    case 'putAway': return putAway(s, s.cards[task.card]);
+    case 'order': return chooseOrder(s, task.cards);
     case 'activate':
       return activate(s, s.cards[task.card]);
     case 'effects': return runEffects(s, task);
@@ -820,9 +825,34 @@ const bringsIn = (c: Card) => !!abilityOf(defOf(c).text)?.effects?.some((e) => (
  * (REG, Ability Activation Order).
  */
 function activateGroup(s: BattleState, ids: number[]) {
+  // The ability that brought them in may have ended with that.
+  for (const c of s.cards) if (c.zone === 'played' && !s.tasks.some((t) => t.t === 'effects' && t.card === c.id)) putAway(s, c);
   const last = ids.filter((id) => bringsIn(s.cards[id]));
   const weapons = s.cards.filter((w) => w.equippedTo !== undefined && ids.includes(w.equippedTo) && w.zone === 'battle').map((w) => w.id);
-  push(s, ...[...ids.filter((id) => !last.includes(id)), ...weapons, ...last].map((id): Task => ({ t: 'activate', card: id })));
+  push(s, ...[ids.filter((id) => !last.includes(id)), weapons, last].map((cards): Task => ({ t: 'order', cards })));
+}
+
+/** Within each of those steps the order is up to the player whose cards they are. */
+function chooseOrder(s: BattleState, ids: number[]) {
+  const acting = ids.filter((id) => acts(s, s.cards[id]));
+  if (acting.length < 2) return push(s, ...ids.map((id): Task => ({ t: 'activate', card: id })));
+  ask(s, s.cards[ids[0]].side, 'choice', 'Your cards act one at a time.', acting.map((id) =>
+    move(`Use ${s.cards[id].name} first`, [id], { t: 'activate', card: id }, { t: 'order', cards: ids.filter((x) => x !== id) })));
+}
+
+/** Whether anything will happen when this card's turn comes. */
+function acts(s: BattleState, c: Card) {
+  return c.zone === 'battle' && !isNegated(s, c.id) && !(c.used && isCharacter(c) && !defOf(c).generic) && !!abilityOf(defOf(c).text)?.effects;
+}
+
+/** Play a card that does not stay: it is discarded when its ability ends, not before (REG, Dominant). */
+export function playOnce(s: BattleState, c: Card) {
+  moveCard(s, c.id, { zone: 'played', side: c.owner });
+  push(s, { t: 'effects', card: c.id, effects: abilityOf(defOf(c).text)!.effects! }, { t: 'putAway', card: c.id });
+}
+
+function putAway(s: BattleState, c: Card) {
+  if (c.zone === 'played') moveCard(s, c.id, { zone: 'discard', side: c.owner });
 }
 
 function activate(s: BattleState, c: Card) {
@@ -995,7 +1025,7 @@ function bandPick(s: BattleState, task: Extract<Task, { t: 'bandPick' }>) {
   const more = task.left > 0 ? bandTargets(s, source, task.what, task.picked) : [];
   const done: Task = { t: 'bandIn', card: source.id, picked: task.picked };
   if (more.length === 0) return push(s, done);
-  ask(s, source.side, 'choice', `${source.name}: band to another? They act in the order you pick them.`, [
+  ask(s, source.side, 'choice', `${source.name}: band to another?`, [
     ...more.map((c) => move(`Band to ${c.name} from ${c.zone}`, [c.id], { ...task, left: task.left - 1, picked: [...task.picked, c.id] })),
     move('That is all', [], done),
   ], source.id);

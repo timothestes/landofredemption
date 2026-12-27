@@ -46,7 +46,7 @@ import { advanceTable, settle, type Table } from './offers';
 import { saveGame, type Level } from './savedGame';
 import {
   cardOfRow, cardRows, cardsIn, gameRow, GAME_ID, logRows, playerRows, condense, retell, negatedNote, negaters, rowId, seatRows,
-  type Pending, type Seen, type Spot,
+  REVEAL_MS, type Pending, type Reveal, type Seen, type Spot,
 } from './tableRows';
 
 const ME: Player = 0;
@@ -59,7 +59,7 @@ const holdFor = (lines: string[]) =>
 const IMAGE_URLS = STARTER_CARDS.map((c) => getCardImageUrl(c.imgFile));
 /** Drawn on the table, so they are picked there. Everything else is picked from a window. */
 const onTable = (c: Card) =>
-  c.zone === 'territory' || c.zone === 'battle' || c.zone === 'bondage' || (c.owner === ME && (c.zone === 'hand' || c.zone === 'pile'));
+  c.zone === 'territory' || c.zone === 'battle' || c.zone === 'played' || c.zone === 'bondage' || (c.owner === ME && (c.zone === 'hand' || c.zone === 'pile'));
 
 interface AiTableProps {
   deck: 'K' | 'L';
@@ -165,6 +165,9 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
     : { lines: [], ringed: [], until: 0 }));
   const [begun, setBegun] = useState(!!saved);
   const seen = useRef<Seen[]>([]);
+  /** What the computer takes in the open lies face up in its hand for a moment. */
+  const reveals = useRef(new Map<number, Reveal>());
+  const revealedTo = useRef(s.clock);
   const { previewCard, setPreviewCard, isLoupeVisible } = useCardPreview();
   const isTouch = useInputMode() === 'touch';
 
@@ -269,6 +272,11 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
     setPicked(path);
   }, []);
 
+  /** A card in the computer's hand that still lies face up. */
+  const inView = (c: Card) => {
+    const reveal = reveals.current.get(c.id);
+    return reveal?.movedAt === c.movedAt && Date.now() < reveal.at + REVEAL_MS;
+  };
   const press = useCallback((row: string) => {
     const id = cardOfRow(row);
     const card = s.cards[id];
@@ -286,7 +294,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
     if (why) showGameToast(why);
     else if (isTouch) {
       const r = cardRows(s, new Map()).find((x) => x.id === rowId(id));
-      if (r && !(card.zone === 'pile' && card.owner === AI) && !(card.zone === 'hand' && card.owner === AI)) {
+      if (r && !(card.zone === 'pile' && card.owner === AI) && !(card.zone === 'hand' && card.owner === AI && !inView(card))) {
         setReading(cardInstanceToGameCard(r.notes ? { ...r, notes: negatedNote(s, id) } : r, [], card.owner === ME ? 'player1' : 'player2'));
       }
     }
@@ -307,9 +315,13 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
   /** Cards lying on each other in battle come apart while one of them must be picked. */
   const apart = mine && (question.source !== undefined || picked.length > 0) && step.cards.some((id) => s.cards[id].zone === 'battle');
   useLayoutEffect(() => {
+    for (const c of s.cards) {
+      if (c.owner === AI && c.zone === 'hand' && c.shown && c.movedAt > revealedTo.current) reveals.current.set(c.id, { at: Date.now(), movedAt: c.movedAt });
+    }
+    revealedTo.current = s.clock;
     conn.commit({
       game: [gameRow(s, opened)],
-      cardInstance: cardRows(s, territory, { w: canvas?.getBattleCardRelWidth() ?? 0, h: canvas?.getBattleCardRelHeight() ?? 0 }, pending, apart),
+      cardInstance: cardRows(s, territory, { w: canvas?.getBattleCardRelWidth() ?? 0, h: canvas?.getBattleCardRelHeight() ?? 0 }, pending, apart, reveals.current),
       gameAction: logRows(s, ME, seen.current),
     });
   }, [conn, s, territory, pending, canvas, opened, apart]);
@@ -370,13 +382,13 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
   const inputMode = useInputMode();
   const compact = isCompactTouchViewport(viewport.w, viewport.h, inputMode);
   /** One of these cards must be picked, for an ability or to finish a move. */
-  const choosing = mine && (question.source !== undefined || picked.length > 0) && step.cards.length > 0;
+  const choosing = mine && (question.source !== undefined || s.decision?.kind === 'choice' || picked.length > 0) && step.cards.length > 0;
   const gate = useMemo((): LessonGate => {
     const drags = question && picked.length === 0 ? [...question.choices, ...question.quiet].filter((c) => c.cards.length > 0 && c.to.length > 0) : [];
     const surrender = s.decision?.kind === 'surrender' && s.decision.player === ME;
     const banner = !mine ? 'The computer is deciding'
-      : question.source === undefined ? question.about
-        : (step.cards.length > 0 && askFor(s, question.choices, picked).replace(/\.$/, '')) || `Resolving ${s.cards[question.source].name}`;
+      : question.source === undefined && s.decision?.kind !== 'choice' ? question.about
+        : (step.cards.length > 0 && askFor(s, question.choices, picked).replace(/\.$/, '')) || (question.source !== undefined ? `Resolving ${s.cards[question.source].name}` : question.about);
     return {
       moves: drags.map((c) => ({ cardId: String(rowId(c.cards[0])), to: c.to.map((zone) => ({ zone, seat: ME })) })),
       controls: surrender ? ['soul-chooser'] : [],
@@ -384,6 +396,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
       onCardPress: press,
       onCardHover: (row) => { if (row || !isTouch) setHovered(row ? cardOfRow(row) : null); },
       rulesEndBattles: true,
+      narrowLabels: true,
       // On a phone the words would lie on the cards, so the panel says them. A space keeps the table's own words away.
       battleBanner: opened ? 'Put a Hero here to attack' : s.game.stage === 'battle' && !surrender ? (compact ? ' ' : banner) : undefined,
       onDenied: denied,
@@ -501,6 +514,10 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
 
   const mySouls = useCardRects(canvas, s, s.cards.filter((c) => c.owner === ME && c.zone === 'bondage').map((c) => c.id));
   const soulsEnd = Math.max(0, ...mySouls.map((r) => r.left + r.width));
+  const myHand = useCardRects(canvas, s, s.cards.filter((c) => c.owner === ME && c.zone === 'hand').map((c) => c.id));
+  const handCenter = myHand.length > 0
+    ? (Math.min(...myHand.map((r) => r.left)) + Math.max(...myHand.map((r) => r.left + r.width))) / 2
+    : souls ? souls.left + souls.width / 2 : 0;
 
   const concede = () => {
     setLooking(null);
@@ -633,7 +650,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
         </div>
       ))}
       {panelShown && (
-        <GamePanel row={souls!} soulsEnd={soulsEnd} {...panel} />
+        <GamePanel row={souls!} soulsEnd={soulsEnd} center={handCenter} {...panel} />
       )}
 
       {(asking || looking) && (

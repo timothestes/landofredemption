@@ -50,7 +50,7 @@ describe('Dominant offers', () => {
     const { held } = withDominant();
     const { state } = advanceTable({ state: held! }, 0, 0);
     const played = held!.decision!.options[0].cards[0];
-    expect(state.cards[played].zone).toBe('discard');
+    expect(['played', 'discard']).toContain(state.cards[played].zone);
   });
 
   it('never ask outright outside a battle, and the game always reaches an end', () => {
@@ -115,7 +115,7 @@ describe('Stops', () => {
       const dominant = questionFor(table, 0)?.choices.find((c) => c.cards.length > 0);
       if (!dominant) continue;
       const after = dominant.play();
-      expect(after.state.cards[dominant.cards[0]].zone).toBe('discard');
+      expect(['played', 'discard']).toContain(after.state.cards[dominant.cards[0]].zone);
       expect(after.state.game.stage).toBe('preparation');
       return;
     }

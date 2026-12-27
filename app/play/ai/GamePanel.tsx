@@ -38,38 +38,50 @@ interface GamePanelProps extends PanelContentProps {
   row: Rect;
   /** Where their Lost Souls end. */
   soulsEnd: number;
+  /** The middle of the hand, across the screen. */
+  center: number;
 }
 
-/** One slim row in the person's Land of Bondage, just over their hand. */
-export function GamePanel({ row, soulsEnd, ...content }: GamePanelProps) {
+/**
+ * One slim row in the person's Land of Bondage, just over their hand. It is as
+ * wide as its words and centered on the hand, unless that would cover the
+ * Lost Souls or the zone's label: then it moves over only as far as it must.
+ */
+export function GamePanel({ row, soulsEnd, center, ...content }: GamePanelProps) {
   const { compact } = content;
   // The zone's label and count sit at its right end.
-  const label = compact ? 60 : 170;
-  const right = row.left + row.width - label;
-  const width = Math.max(compact ? 300 : 360, Math.min(compact ? 400 : 560, right - Math.max(row.left, soulsEnd) - 8));
+  const right = row.left + row.width - (compact ? 60 : 118);
+  const left = Math.min(Math.max(row.left, soulsEnd) + 8, right - (compact ? 300 : 360));
+  // Words wrap before the panel leaves the middle, down to the width a question needs.
+  const centered = 2 * Math.min(center - left, right - center);
+  // The space on either side gives way equally, until one of them has none left.
+  const side = (space: number) => <div style={{ flex: `0 ${1000 / Math.max(1, space)} ${Math.max(1, space)}px` }} />;
   return (
-    <div
-      role="status"
-      data-modal-keep-open
-      data-ai-panel
-      style={{
-        position: 'fixed',
-        right: `calc(100vw - ${right}px)`,
-        bottom: `calc(100dvh - ${row.top + row.height}px + 4px)`,
-        zIndex: PANEL_Z,
-        width,
-        padding: compact ? '4px 6px' : '8px 10px',
-        borderRadius: 8,
-        background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
-        border: '1px solid rgba(var(--gf-accent-rgb), 0.45)',
-        boxShadow: '0 6px 24px rgba(0,0,0,0.5)',
-      }}
-    >
-      {/* Messages stay clear of the battle and its totals: above the panel, or over it on a phone, where the battle is right above. */}
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: compact ? 0 : '100%', height: compact ? '100%' : 48, pointerEvents: 'none' }}>
-        <GameToastContainer />
+    <div style={{ position: 'fixed', left, width: right - left, bottom: `calc(100dvh - ${row.top + row.height}px + 4px)`, zIndex: PANEL_Z, display: 'flex', pointerEvents: 'none' }}>
+      {side(center - left)}
+      <div
+        role="status"
+        data-modal-keep-open
+        data-ai-panel
+        style={{
+          position: 'relative',
+          flex: '0 0 auto',
+          maxWidth: Math.min(compact ? 400 : 560, right - left, Math.max(compact ? 340 : 400, centered)),
+          pointerEvents: 'auto',
+          padding: compact ? '4px 6px' : '8px 10px',
+          borderRadius: 8,
+          background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
+          border: '1px solid rgba(var(--gf-accent-rgb), 0.45)',
+          boxShadow: '0 6px 24px rgba(0,0,0,0.5)',
+        }}
+      >
+        {/* Messages stay clear of the battle and its totals: above the panel, or over it on a phone, where the battle is right above. */}
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: compact ? 0 : '100%', height: compact ? '100%' : 48, pointerEvents: 'none' }}>
+          <GameToastContainer />
+        </div>
+        <PanelContent {...content} />
       </div>
-      <PanelContent {...content} />
+      {side(right - center)}
     </div>
   );
 }

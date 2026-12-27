@@ -40,6 +40,10 @@ describe('what the person is asked', () => {
     for (const { question, state } of asked) {
       const { kind } = state.decision!;
       if (kind !== 'choice' && kind !== 'specialInitiative') continue;
+      if (state.decision!.prompt === 'Your cards act one at a time.') {
+        expect(question.ask || askFor(state, question.choices, [])).toBe('Choose whose ability happens first.');
+        continue;
+      }
       expect(question.source, state.decision!.prompt).toBeDefined();
       expect(question.about).toBe(defOf(state.cards[question.source!]).text);
       // A negate comes first and is not optional, whatever the rest of the card says.
@@ -134,15 +138,16 @@ describe('what the person is asked', () => {
         "Play in territory",
         "Play to negate Burning Incense",
         "Play to negate Consecration of Priests",
+        "Play to negate Covenant with Moses",
         "Play to negate David's Music",
         "Play to negate David's Victory",
         "Play to negate Egyptian Spear",
         "Play to negate Goliath's Spear",
+        "Play to negate Make Bricks!",
         "Play to negate Moses kills Egyptian",
-        "Play to negate No Blacksmiths in Israel",
         "Play to negate Quaking with Fear",
         "Play to negate Samuel's Edict",
-        "Play to negate Taunting the Lord",
+        "Play to negate Swept into the Sea",
         "Play to negate Thrown into the Nile",
         "Put face down in the Artifact pile",
         "Put in territory",
@@ -162,6 +167,7 @@ describe('what the person is asked', () => {
         "Underdeck from hand instead",
         "Underdeck from the discard pile",
         "Underdeck to draw 1",
+        "Use this ability first",
         "Withdraw",
       ]
     `);

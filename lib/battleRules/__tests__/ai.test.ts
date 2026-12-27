@@ -90,6 +90,40 @@ describe('the AI', () => {
     }
   });
 
+  /** A battle as a moment in a whole game. */
+  const inGame = (s: BattleState): GameState => ({ ...s, game: { ...createGame().game, turn: 6, stage: 'battle' } });
+
+  it('does not spend a card that leaves the battle as lost as it was', () => {
+    const s = inGame(choose(
+      createBattle(
+        { hand: ['Jonathan, the Devoted', 'Abigail', 'Abiathar', 'Lord of Armies', 'David, Giant Slayer', 'Hannah'], deck: ['Evade'] },
+        { hand: ['Philistine Charioteers', 'Taunting the Lord'], deck: ['Miriam', 'Moshe', 'Ithamar, Son of Aaron'], bondage: ['Lost Soul [I Samuel 2:23]'] },
+      ),
+      'Attack with Hannah', 'Do nothing', 'Do nothing', 'No Dominant', 'Block with Philistine Charioteers', 'Play Lord of Armies', 'Band to Jonathan', 'Band to David', 'Band to Abigail',
+    ));
+    while (s.decision!.kind !== 'initiative') playGameInPlace(s, s.decision!.options.length - 1);
+    expect(s.decision!.player).toBe(1);
+    expect(s.decision!.options.map((o) => o.label)).toEqual(['Play Taunting the Lord', 'Pass']);
+    for (let seed = 1; seed <= 5; seed++) expect(chooseMove(s, { playouts: 100, random: random(seed) })).toBe(1);
+  });
+
+  it('puts a Lost Soul in play that does nothing for the other player, and no Evil Character', () => {
+    const s = inGame(choose(
+      createBattle(
+        { hand: ['Miriam', 'Moshe'], deck: ['Evade'] },
+        { deck: ['Lost Soul "Dread" [Exodus 15:16]', 'Lost Soul "Obstinate" [Exodus 33:3]', 'Lost Soul [Exodus 11:5]', 'Lost Soul "Grumbled" [Exodus 15:24]', 'The Murdering Pharaoh'], territory: ['Egyptian Archer'], hand: ['Make Bricks!'] },
+      ),
+      'Attack with Miriam', 'Do nothing', 'Block with Egyptian Archer', 'Play Moshe',
+    ));
+    for (let seed = 1; seed <= 5; seed++) {
+      const i = chooseMove(s, { playouts: 40, random: random(seed) });
+      expect(s.decision!.options[i].label).not.toMatch(/"/);
+    }
+    playGameInPlace(s, s.decision!.options.findIndex((o) => o.label.includes('Exodus 11:5')));
+    expect(s.decision!.options.some((o) => o.label.includes('Murdering Pharaoh'))).toBe(true);
+    expect(s.decision!.options[chooseMove(s, { playouts: 40, random: random(1) })].label).toBe('Do nothing');
+  });
+
   it('nearly always negates a card that would clear its side', () => {
     let asked = 0;
     let negated = 0;

@@ -159,6 +159,7 @@ export function whyNot(s: GameState, me: Player, id: number): string | undefined
   if (d.kind === 'surrender') return 'First choose the Lost Soul to give up';
   if (d.kind === 'choice' || d.kind === 'specialInitiative') {
     if (d.player !== me) return 'Wait for the computer to choose';
+    if (/^Use .* first$/.test(d.options[0].label)) return 'First choose whose ability happens first';
     const source = d.source === undefined ? 'this' : s.cards[d.source].name;
     if (d.kind === 'specialInitiative') return `Only a card that can negate ${source} works now`;
     return d.options.some((o) => o.cards.length > 0) ? `${source} can’t choose this card` : `First answer ${source}`;
@@ -240,6 +241,7 @@ export function menuLabel(s: GameState, label: string, card: number): string {
   if (/^Exchange .* with…$/.test(said)) return 'Exchange it for…';
   if (/^(Attack|Block) with /.test(said)) return said.split(' ')[0];
   if (said.startsWith('Band to ')) return 'Band into battle';
+  if (/^Use .* first$/.test(said)) return 'Use this ability first';
   if (/^Discard .* to add .* to battle$/.test(said)) return 'Add to battle';
   // What another card gives up or does to this one.
   if (/^(Equip|Discard|Underdeck) /.test(said) && / to (\w+ )?$/.test(said.slice(0, said.lastIndexOf(name)))) return `${said.slice(0, said.lastIndexOf(name))}this`;
@@ -269,6 +271,7 @@ export function askFor(s: GameState, choices: Choice[], picked: number[]): strin
   if (/^Discard .* to add .* to battle$/.test(first)) {
     return picked.length === 0 ? 'Choose a Hero to discard.' : 'Choose the Evil Character to add to battle.';
   }
+  if (/^Use .* first$/.test(first)) return 'Choose whose ability happens first.';
   if (/^Equip /.test(first) && picked.length === live[0].cards.length - 1) return 'Choose who carries it.';
   if (/ from hand instead$/.test(live.at(-1)!.label)) return 'Choose which card to underdeck.';
   const verbs = [...new Set(live.map((c) => {

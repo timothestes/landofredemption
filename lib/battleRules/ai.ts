@@ -113,11 +113,18 @@ function glanceEnhancement(s: BattleState, me: Player, c: Card): number {
   const good = me === s.active;
   const theirs = s.cards.filter((x) => x.zone === 'battle' && x.side !== me);
   const [strength, toughness] = good ? defOf(c).good : defOf(c).evil;
+  const mine = numbersOf(s, me);
+  const their = numbersOf(s, other(me));
+  /** With one of them gone, the rest would no longer beat us. */
+  const turnsIt = theirs.filter(isCharacter).some((x, _, all) => {
+    const [strong, tough] = good ? defOf(x).evil : defOf(x).good;
+    return all.length === 1 || mine.toughness + toughness > their.strength - strong || mine.strength + strength >= their.toughness - tough;
+  });
   const reach = (e: Effect): number => {
     switch (e.do) {
       case 'choose': return Math.max(...e.options.map(reach));
       case 'negate': return Math.max(0, ...theirs.map((x) => (isNegated(s, x.id) ? 0 : x.changes.length ? 6 : 1)));
-      case 'remove': return e.where === 'play' && theirs.some(isCharacter) ? 7 : 1;
+      case 'remove': return e.where === 'play' && theirs.some(isCharacter) ? (turnsIt ? 7 : e.to === 'hand' ? 0 : 5) : 1;
       case 'removeAll': return e.what.kind === 'enhancement' ? theirs.filter((x) => !isCharacter(x)).length * 2 : 9;
       case 'discardSelfToDiscard': return 7;
       case 'opponentHand': return 6;
@@ -127,11 +134,42 @@ function glanceEnhancement(s: BattleState, me: Player, c: Card): number {
     }
   };
   const effects = abilityOf(defOf(c).text)?.effects ?? [];
-  const mine = numbersOf(s, me);
-  const their = numbersOf(s, other(me));
   const wins = mine.strength + strength >= their.toughness && mine.toughness + toughness > their.strength;
   return Math.max(0, ...effects.map(reach)) + (wins ? 4 : 0) - 1.5;
 }
+
+/** What a Lost Soul does for its owner when it is put in play or rescued. */
+function gives(soul: Card): number {
+  const ability = abilityOf(defOf(soul).text);
+  if (ability?.drawIfRescued) return 2;
+  const first = ability?.effects?.[0];
+  const does = first?.do === 'choose' ? first.options[0].do : first?.do;
+  return !does ? 0 : does === 'look' ? 1 : does === 'underdeckHandToDraw' ? 1.5 : 3;
+}
+
+/**
+ * Whether another option does the same and hands the other player less. Of the
+ * Lost Souls in their deck, one without an ability is best put in play, and an
+ * Evil Character from their deck only helps them.
+ */
+function tooKind(s: GameState, m: Move): boolean {
+  const { player: me, options } = s.decision!;
+  const given = (o: Move) => {
+    const t = o.then.find((x) => x.t === 'move');
+    return t?.t === 'move' && s.cards[t.target].owner !== me && s.cards[t.target].zone === 'deck' ? { card: s.cards[t.target], zone: t.to.zone } : undefined;
+  };
+  const gift = given(m);
+  if (gift?.zone === 'territory') return options.some((o) => o.label === 'Do nothing');
+  return gift?.zone === 'bondage' && options.some((o) => {
+    const less = given(o);
+    return less?.zone === 'bondage' && gives(less.card) < gives(gift.card);
+  });
+}
+
+/** Nothing can stop Son of God, so there is no hurry until it wins, or the game is about to end. */
+const tooSoon = (s: GameState, m: Move) =>
+  m.then.some((t) => t.t === 'playDominant' && isSonOfGod(s.cards[t.card])) &&
+  soulsRescuedBy(s, s.decision!.player) < SOULS_TO_WIN - 1 && s.game.turn < s.game.turnLimit - 1;
 
 /** One consequence of a choice an ability offers. */
 function glanceTask(s: BattleState, me: Player, t: Task): number {
@@ -157,7 +195,7 @@ function glanceTask(s: BattleState, me: Player, t: Task): number {
     case 'move': {
       const c = s.cards[t.target];
       if (t.to.zone === 'hand') return worth(c);
-      if (t.to.zone === 'bondage') return against(c.id, me === s.active ? 9 : 4);
+      if (t.to.zone === 'bondage') return against(c.id, (me === s.active ? 9 : 4) - gives(c));
       if (t.to.zone === 'territory') return -4;
       if (t.to.zone === 'redeemed') return 20;
       // Going back into a deck: a loss from hand, a small gain from anywhere else.
@@ -239,7 +277,8 @@ export function outlook(s: GameState, me: Player): number {
       if (c.zone === 'redeemed' && c.side === p) total += 1;
       if (c.owner !== p) continue;
       // Son of God is a soul already, whenever it is needed. The other Dominants are worth saving for a battle.
-      if (c.zone === 'hand') total += isSonOfGod(c) ? 1 : defOf(c).kind === 'dominant' ? 0.2 : 0.07;
+      // A character fights from hand as well as from territory, so one bounced is hardly lost.
+      if (c.zone === 'hand') total += isSonOfGod(c) ? 1 : defOf(c).kind === 'dominant' ? 0.2 : isCharacter(c) ? 0.01 + worth(c) / 100 : 0.07;
       if (c.zone === 'territory') total += isCharacter(c) ? 0.03 + worth(c) / 100 : 0.05;
     }
     return total + 0.15 * Math.min(free, 3);
@@ -262,8 +301,9 @@ const SHORTLIST = 12;
 
 /**
  * Close calls go the way a person would expect: a Dominant is kept (Son of God
- * until it wins), a card that would clear a side is negated, and a free card
- * is taken. Anything else has to be clearly better.
+ * until it wins), an Enhancement is kept unless it helps, a card that would
+ * clear a side is negated, and a free card is taken. Anything else has to be
+ * clearly better.
  */
 const CLEARLY = 0.02;
 function habit(s: GameState, m: Move): number {
@@ -273,6 +313,7 @@ function habit(s: GameState, m: Move): number {
     t.t === 'draw' || (t.t === 'move' && t.to.zone === 'hand' && s.cards[t.target].owner === me && ['deck', 'reserve'].includes(s.cards[t.target].zone)));
   const expected = kind === 'dominant'
     ? m.then.every((t) => t.t !== 'playDominant' || (isSonOfGod(s.cards[t.card]) && soulsRescuedBy(s, me) >= SOULS_TO_WIN - 1))
+    : kind === 'initiative' ? m.cards.length === 0
     : kind === 'specialInitiative' ? m.cards.length > 0
       : kind === 'choice' && freeCard(m) && options.every((o) => freeCard(o) || nothing(o));
   return expected ? CLEARLY : 0;
@@ -291,9 +332,15 @@ export function chooseMove(
   const start = Date.now();
   let field = options
     .map((m, index) => ({ index, glance: glance(s, m), habit: habit(s, m), total: 0, runs: 0 }))
+    .filter((o) => !tooKind(s, options[o.index]) && !tooSoon(s, options[o.index]))
     .sort((a, b) => b.glance - a.glance)
     .slice(0, SHORTLIST);
-  const average = (o: (typeof field)[number]) => o.total / Math.max(1, o.runs) + o.habit;
+  const average = (o: (typeof field)[number]) => {
+    const chance = o.total / Math.max(1, o.runs);
+    // Far ahead or far behind, every move changes the chance only a little.
+    // On a slow phone few play-outs fit in the time, and luck alone makes bigger gaps.
+    return chance + o.habit * 4 * chance * (1 - chance) * Math.max(1, 10 / Math.sqrt(Math.max(1, o.runs)));
+  };
   // Test every option equally, drop the worse half, and spend the same again on what is left.
   const rounds = Math.ceil(Math.log2(field.length));
   for (let round = 0; round < rounds; round++) {

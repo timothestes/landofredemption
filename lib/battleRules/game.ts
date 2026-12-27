@@ -24,7 +24,7 @@ import { abilityOf } from './abilities';
 import { STARTER_CARDS, STARTER_RESERVES } from './cards';
 import {
   addCard, advance, ask, attackMoves, battleStep, defOf, drawCards, handOf, inPlay, isCharacter,
-  kindOf, move, moveCard, nextRandom, offerDominant, other, play, playInPlace, push, say, sharesBrigade, shuffle,
+  kindOf, move, moveCard, nextRandom, offerDominant, other, play, playInPlace, playOnce, push, say, sharesBrigade, shuffle,
   type BattleState, type Driver, type GameInfo, type GameStep, type Move, type Player,
 } from './engine';
 
@@ -256,8 +256,7 @@ function runStep(s: GameState, step: GameStep) {
       const c = s.cards[step.id];
       say(s, `${name} plays ${c.name} in territory.`);
       s.game.playedTerritoryClass = true;
-      moveCard(s, c.id, { zone: 'discard', side: me });
-      push(s, { t: 'effects', card: c.id, effects: abilityOf(defOf(c).text)!.effects! });
+      playOnce(s, c);
       return respond();
     }
     case 'artifact': {

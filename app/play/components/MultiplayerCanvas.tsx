@@ -9217,7 +9217,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             if (oppLob) lobEntries.push({ zone: oppLob, isOpponent: true });
             return lobEntries.map(({ zone, isOpponent }) => {
               const cards = isOpponent ? (opponentCards['land-of-bondage'] ?? []) : (myCards['land-of-bondage'] ?? []);
-              const lobLabel = useCompactLayout ? COMPACT_PILE_LABELS['land-of-bondage'] : zone.label.toUpperCase();
+              const twoLines = !useCompactLayout && !!lessonGate?.narrowLabels;
+              const lobLabel = useCompactLayout ? COMPACT_PILE_LABELS['land-of-bondage'] : twoLines ? 'LAND OF\nBONDAGE' : zone.label.toUpperCase();
               const lobFs = fs(11);
               const fillColor = isOpponent ? '#a3c5e8' : '#e8d5a3';
               const badgeFill = isOpponent ? 'rgba(100, 149, 237, 0.25)' : 'rgba(196, 149, 90, 0.25)';
@@ -9225,8 +9226,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               const bgFill = isOpponent ? 'rgba(16, 20, 30, 0.85)' : 'rgba(30, 22, 16, 0.85)';
               const badgeW = Math.max(24, Math.round(lobFs * 2.2));
               const badgeH = lobFs + 3;
-              const bandH = Math.max(20, lobFs + 9);
-              const fullLabelWidth = measureLabelWidth(lobLabel, lobFs, 1);
+              const bandH = Math.max(20, lobFs + 9) + (twoLines ? lobFs : 0);
+              const fullLabelWidth = measureLabelWidth(twoLines ? 'BONDAGE' : lobLabel, lobFs, 1);
               const maxLabelWidth = Math.max(10, zone.width - badgeW - 22);
               const labelTextWidth = Math.min(fullLabelWidth, maxLabelWidth);
               const bgW = Math.min(6 + labelTextWidth + 8 + badgeW + 8, zone.width);
@@ -9234,6 +9235,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               const labelX = bgX + 6;
               const badgeX = labelX + labelTextWidth + 8;
               const textY = zone.y + Math.round((bandH - lobFs) / 2);
+              const labelY = twoLines ? textY - Math.round(lobFs / 2) : textY;
               return (
                 <Group key={`lob-overlay-${isOpponent ? 'opp' : 'my'}`} listening={false}>
                   <Rect
@@ -9247,7 +9249,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   />
                   <Text
                     x={labelX}
-                    y={textY}
+                    y={labelY}
                     text={lobLabel}
                     fontSize={lobFs}
                     fontFamily="Cinzel, Georgia, serif"
@@ -9255,7 +9257,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     letterSpacing={1}
                     width={labelTextWidth + 2}
                     wrap="none"
-                    ellipsis={true}
+                    ellipsis={!twoLines}
                     perfectDrawEnabled={false}
                   />
                   <Rect

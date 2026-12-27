@@ -21,8 +21,13 @@ export interface Pending extends Spot { card: number; zone: 'battle' | 'territor
 
 const ZONES: Partial<Record<Card['zone'], string>> = {
   hand: 'hand', territory: 'territory', pile: 'territory', battle: 'battle', deck: 'deck', reserve: 'reserve',
+  // Dominants are played in a territory.
+  played: 'territory',
   discard: 'discard', bondage: 'land-of-bondage', redeemed: 'land-of-redemption',
 };
+
+/** Where a Dominant lies while its ability goes on: past the characters, which start at the left. */
+const PLAYED_SPOT: Spot = { posX: '0.62', posY: '0.08' };
 
 const PHASES = { draw: 'draw', preparation: 'preparation', attack: 'battle', battle: 'battle', discard: 'discard', over: 'discard' } as const;
 
@@ -77,8 +82,14 @@ export function negatedNote(s: GameState, id: number): string {
   return names.length > 0 ? `Negated by ${names.join(' and ')}` : 'Negated';
 }
 
+/** When a card was seen going into the computer's hand, and which move that was. */
+export interface Reveal { at: number; movedAt: number }
+/** As long as in an online game (AUTO_REVEAL_HAND_MICROS). */
+export const REVEAL_MS = 10_000;
+const isRevealed = (c: Card, reveal?: Reveal): reveal is Reveal => c.zone === 'hand' && reveal?.movedAt === c.movedAt;
+
 /** `apart`: the cards in battle lie side by side, weapons too, so that one can be picked. */
-export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, card = { w: 0, h: 0 }, pending?: Pending | null, apart = false): CardInstance[] {
+export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, card = { w: 0, h: 0 }, pending?: Pending | null, apart = false, reveals?: ReadonlyMap<number, Reveal>): CardInstance[] {
   const battle = battleSpots(s, card, apart);
   const deckOrder = new Map(s.decks.flatMap((ids) => ids.map((id, i): [number, number] => [id, i])));
   const last = [...s.cards].sort((a, b) => a.movedAt - b.movedAt || a.id - b.id);
@@ -88,8 +99,9 @@ export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, car
     const zone = held?.zone ?? ZONES[c.zone];
     if (!zone) return [];
     const def = defOf(c);
+    const reveal = reveals?.get(c.id);
     const data = catalog.get(`${c.deck}|${def.imgFile}`)!;
-    const spot = held ?? (c.zone === 'battle' ? battle.get(c.id) : zone === 'territory' ? territory.get(c.id) : undefined);
+    const spot = held ?? (c.zone === 'played' ? PLAYED_SPOT : c.zone === 'battle' ? battle.get(c.id) : zone === 'territory' ? territory.get(c.id) : undefined);
     // An Enhancement good and evil may use has two sets of numbers: the table adds up the ones in use.
     const inUse = c.zone === 'battle' ? (c.side === s.active ? def.good : def.evil).map(String) : [data.strength, data.toughness];
     return [{
@@ -110,8 +122,8 @@ export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, car
       equippedToInstanceId: c.equippedTo !== undefined && ((c.zone === 'battle' && !apart) || c.zone === 'territory') ? rowId(c.equippedTo) : 0n,
       isSoulDeckOrigin: false,
       isToken: false,
-      revealExpiresAt: undefined,
-      revealStartedAt: undefined,
+      revealExpiresAt: isRevealed(c, reveal) ? Timestamp.fromDate(new Date(reveal.at + REVEAL_MS)) : undefined,
+      revealStartedAt: isRevealed(c, reveal) ? Timestamp.fromDate(new Date(reveal.at)) : undefined,
       originZone: '', originPosX: '', originPosY: '',
       outlineColor: '', imitatingName: '', isRotated: false,
     }];

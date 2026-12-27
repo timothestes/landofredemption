@@ -116,6 +116,8 @@ export interface LessonGate {
   onCardHover?: (cardId: string | null) => void;
   /** The rules decide when a battle is over: no Win, Lost or End Battle buttons. */
   rulesEndBattles?: true;
+  /** The Land of Bondage labels take two short lines, to leave room for a panel beside them. */
+  narrowLabels?: true;
   /** Called once per refused attempt, so the tutor can say "not that one". */
   onDenied?: (what: LessonDenied) => void;
 }

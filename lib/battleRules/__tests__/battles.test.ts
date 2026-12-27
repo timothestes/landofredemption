@@ -217,6 +217,27 @@ describe('the rules underneath', () => {
     expect(zoneOf(choose(s, 'Do nothing', 'Band to Miriam'), 'Miriam')).toBe('battle');
   });
 
+  it('lets the player choose whose ability happens first, within a step', () => {
+    const start = choose(
+      createBattle(
+        { hand: ['Hannah', 'Lord of Armies', 'Abigail', 'Abiathar', 'Abishai'], reserve: ['Covenant with David', 'Jonathan, the Devoted'], deck: ['Given to Israel', 'Evade'] },
+        { bondage: soul },
+      ),
+      'Attack with Hannah', 'Do nothing', 'Do nothing', 'Play Lord of Armies', 'Band to Abishai', 'Band to Abiathar',
+    );
+    expect(zoneOf(start, 'Lord of Armies')).toBe('played');
+    const s = choose(start, 'Band to Abigail');
+    // Abishai brings in another Hero, so he is not in the first step. Lord of Armies has done its part.
+    expect(labels(s)).toEqual(['Use Abiathar first', 'Use Abigail first']);
+    expect(s.decision?.player).toBe(0);
+    expect(zoneOf(s, 'Lord of Armies')).toBe('discard');
+    const abigailFirst = choose(s, 'Use Abigail');
+    expect(abigailFirst.decision?.source).toBe(byName(s, 'Abigail').id);
+    const then = choose(abigailFirst, 'Do nothing');
+    expect(then.decision?.source).toBe(byName(s, 'Abiathar').id);
+    expect(choose(then, 'Do nothing').decision?.source).toBe(byName(s, 'Abishai').id);
+  });
+
   it('uses a weapon before the band of the character carrying it', () => {
     const s = choose(
       createBattle({ hand: ['Miriam'], territory: ['Women of Israel'] }, { territory: ["Philistine Army + Goliath's Spear", 'King Achish'], bondage: soul }),
