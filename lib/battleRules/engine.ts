@@ -93,16 +93,16 @@ export interface Decision {
 }
 
 export type Task =
-  | { t: 'activate'; card: number; group?: number }
+  | { t: 'activate'; card: number }
   | { t: 'effects'; card: number; effects: Effect[]; target?: number }
   | { t: 'negate'; card: number; target: number; discard?: true }
   | { t: 'remove'; card: number; targets: number[] | Filter; to: RemoveTo; asked?: true }
   /** Characters leaving battle because a band or a discard was reversed or restored. */
   | { t: 'leave'; card: number; owner: number; changes: Change[]; restoring: boolean; asked?: true }
   | { t: 'move'; card: number; target: number; to: Place }
-  | { t: 'bandPick'; card: number; what: Filter; left: number; picked: number[]; group?: number }
+  | { t: 'bandPick'; card: number; what: Filter; left: number; picked: number[] }
   | { t: 'bandIn'; card: number; picked: number[] }
-  | { t: 'exchange'; card: number; out: number; in: number; group?: number }
+  | { t: 'exchange'; card: number; out: number; in: number }
   | { t: 'peek'; card: number; look: number; what: Filter }
   | { t: 'top'; card: number; look: number; take?: number }
   | { t: 'archerAnswer'; card: number; target: number }
@@ -169,8 +169,6 @@ export interface BattleState {
   tasks: Task[];
   clock: number;
   random: number;
-  /** Characters whose abilities are activating together (REG, Ability Activation Order). */
-  group: number;
   decision?: Decision;
   outcome?: Outcome;
   log: string[];
@@ -194,13 +192,15 @@ const BOTTOM = 999;
 export const other = (p: Player): Player => (p === 0 ? 1 : 0);
 export const defOf = (c: Pick<Card, 'name' | 'deck'>): CardDef => cardDef(c.deck, c.name);
 export const isCharacter = (c: Card) => defOf(c).kind === 'hero' || defOf(c).kind === 'evilCharacter';
+/** A unique character enters battle once a turn, a generic one as often as it is brought in. */
+const mayEnter = (c: Card) => !c.entered || defOf(c).generic;
 export const inPlay = (c: Card) => c.zone === 'battle' || c.zone === 'territory';
 
 export function createBattle(attacker: SideSetup, defender: SideSetup, seed = 1): BattleState {
   const s: BattleState = {
     active: 0, names: ['The attacker', 'The defender'],
     cards: [], decks: [[], []], phase: 'attack', dominantOffers: [], lastPlay: 0, passes: 0,
-    tasks: [], clock: 0, group: 0, random: seed, log: [],
+    tasks: [], clock: 0, random: seed, log: [],
   };
   ([attacker, defender] as const).forEach((setup, i) => {
     const owner = i as Player;
@@ -706,7 +706,6 @@ function run(s: BattleState, task: Task) {
       return push(s, { t: 'effects', card: c.id, effects: abilityOf(defOf(c).text)!.effects! });
     }
     case 'activate':
-      s.group = task.group ?? 0;
       return activate(s, s.cards[task.card]);
     case 'effects': return runEffects(s, task);
     case 'negate': {
@@ -735,7 +734,6 @@ function run(s: BattleState, task: Task) {
       return activateGroup(s, task.picked);
     }
     case 'exchange': {
-      if (waitForGroup(s, task)) return;
       const [source, out, into] = [s.cards[task.card], s.cards[task.out], s.cards[task.in]];
       say(s, `${out.name} is exchanged with ${into.name}.`);
       const [there, here]: [Place, Place] = [{ zone: into.zone, side: into.side }, { zone: out.zone, side: out.side }];
@@ -788,23 +786,18 @@ function putInBattle(s: BattleState, id: number, side: Player) {
   if (weapon) moveCard(s, weapon.id, { zone: 'battle', side });
 }
 
+/** "May band to X, or draw 1" too: the whole ability waits its turn. */
+const bringsIn = (c: Card) => !!abilityOf(defOf(c).text)?.effects?.some((e) => (e.do === 'choose' ? e.options : [e]).some((o) => o.do === 'band' || o.do === 'exchangeSelf'));
+
 /**
- * Characters that enter together act together: first every ability that does not
- * bring in a character, then every weapon, then the bands and exchanges.
+ * Characters that enter together act together: first every ability that cannot
+ * bring in a character, then every weapon, then the bands and exchanges
+ * (REG, Ability Activation Order).
  */
 function activateGroup(s: BattleState, ids: number[]) {
-  const group = ++s.clock;
-  const weapons = s.cards.filter((w) => w.equippedTo !== undefined && ids.includes(w.equippedTo) && w.zone === 'battle');
-  push(s, ...[...ids, ...weapons.map((w) => w.id)].map((id): Task => ({ t: 'activate', card: id, group })));
-}
-
-/** Puts a character's band or exchange after the rest of its group. True if it has to wait. */
-function waitForGroup(s: BattleState, task: Extract<Task, { t: 'bandPick' | 'exchange' }>): boolean {
-  if (task.group !== undefined || !isCharacter(s.cards[task.card])) return false;
-  const same = (t: Task) => 'group' in t && t.group === s.group;
-  if (!s.tasks.some((t) => t.t === 'activate' && same(t))) return false;
-  s.tasks.splice(s.tasks.findIndex(same), 0, { ...task, group: s.group });
-  return true;
+  const last = ids.filter((id) => bringsIn(s.cards[id]));
+  const weapons = s.cards.filter((w) => w.equippedTo !== undefined && ids.includes(w.equippedTo) && w.zone === 'battle').map((w) => w.id);
+  push(s, ...[...ids.filter((id) => !last.includes(id)), ...weapons, ...last].map((id): Task => ({ t: 'activate', card: id })));
 }
 
 function activate(s: BattleState, c: Card) {
@@ -914,7 +907,7 @@ function choices(s: BattleState, source: Card, e: Effect): Move[] {
       return bandTargets(s, source, e.what).map((c) =>
         move(`Band to ${c.name} from ${c.zone}`, [c.id], { t: 'bandPick', card: id, what: e.what, left: e.upTo - 1, picked: [c.id] }));
     case 'exchangeSelf':
-      return source.zone !== 'battle' ? [] : inPile(e.from, e.what).map((c) =>
+      return source.zone !== 'battle' ? [] : inPile(e.from, e.what).filter(mayEnter).map((c) =>
         move(`Exchange with ${c.name} from ${PLACE_WORDS[c.zone]}`, [c.id], { t: 'exchange', card: id, out: id, in: c.id }));
     case 'exchangeFromHand': {
       const found = inPile(['deck'], e.what);
@@ -942,7 +935,7 @@ function choices(s: BattleState, source: Card, e: Effect): Move[] {
       // The cost can be paid even if there is nothing to add. Heroes in battle are not in a territory.
       return removeTargets(s, source, { kind: 'hero' }, 'territory').flatMap((h) => {
         // Only a defender has a side of the battle for an Evil Character, and only while there is a battle.
-        const adds = s.phase === 'done' || me === s.active ? [] : s.cards.filter((c) => matches(s, c, e.what) && !c.entered && (c.zone === 'territory' || (c.zone === 'hand' && c.owner === me)));
+        const adds = s.phase === 'done' || me === s.active ? [] : s.cards.filter((c) => matches(s, c, e.what) && mayEnter(c) && (c.zone === 'territory' || (c.zone === 'hand' && c.owner === me)));
         const cost: Task[] = [{ t: 'log', line: `${source.name} discards ${h.name} from territory.` }, { t: 'remove', card: id, targets: [h.id], to: 'discard' }];
         if (adds.length === 0) return [move(`Discard ${h.name} from territory`, [h.id], ...cost)];
         return adds.map((c) => move(`Discard ${h.name} from territory to add ${c.name} from ${c.zone} to battle`, [h.id, c.id], ...cost, { t: 'enter', card: c.id, side: me, added: true }));
@@ -968,13 +961,12 @@ function bandTargets(s: BattleState, source: Card, what: Filter, picked: number[
   if (charactersOf(s, source.side).length === 0) return [];
   if (isCharacter(source) && source.zone !== 'battle') return [];
   return s.cards.filter((c) =>
-    matches(s, c, what) && !picked.includes(c.id) && (!c.entered || defOf(c).generic) &&
+    matches(s, c, what) && !picked.includes(c.id) && mayEnter(c) &&
     (c.zone === 'territory' || (c.zone === 'hand' && c.owner === source.side)));
 }
 
 function bandPick(s: BattleState, task: Extract<Task, { t: 'bandPick' }>) {
   const source = s.cards[task.card];
-  if (waitForGroup(s, task)) return;
   const more = task.left > 0 ? bandTargets(s, source, task.what, task.picked) : [];
   const done: Task = { t: 'bandIn', card: source.id, picked: task.picked };
   if (more.length === 0) return push(s, done);

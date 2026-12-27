@@ -27,7 +27,7 @@ export const WORKED_GAME = [
   'Equip Egyptian Chariots to Egyptian Charioteers', 'Go to battle', 'Attack with The Prophet of God from territory',
   'Band to Procession of Prophets from territory', 'Take Covenant with David from Reserve', 'Play Lord of Armies', 'Band to Abishai from territory',
   'Band to Company of Prophets from territory', "Band to David's Messengers from territory",
-  'Exchange with David, Giant Slayer from the discard pile', 'Draw 1', 'Draw 1', 'Negate Philistine Raiders in territory', 'Draw 1', 'Do not block',
+  'Draw 1', 'Draw 1', 'Exchange with David, Giant Slayer from the discard pile', 'Negate Philistine Raiders in territory', 'Draw 1', 'Do not block',
   'Put The Murdering Pharaoh in territory', 'Put Jonathan, the Devoted in territory', 'Put Egyptian Horsemen in territory',
   'Put Covenant with David face down in the Artifact pile', 'End the turn', 'Put The Tribal Elders in territory',
   'Put Eleazar, Son of Aaron in territory', 'Reactivate Covenant with Moses', 'Underdeck The Israelite Foremen from the discard pile',

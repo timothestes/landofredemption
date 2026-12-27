@@ -191,27 +191,26 @@ describe('the rules underneath', () => {
   });
 
   it('activates a group together, and leaves its bands for last', () => {
-    // Tribal Elders is picked first, but its band waits until Moses has used his ability.
+    // Tribal Elders is picked first, but "band or draw" is not chosen until Moses has used his ability.
     const s = choose(
       createBattle(
         { hand: ['Women of Israel', 'Pillar of Fire', 'The Tribal Elders', 'Moses, the Deliverer', 'Miriam'], deck: ['Moshe', 'Evade'] },
         { territory: ['Goliath, Fear Bringer'], bondage: soul },
       ),
-      'Attack with Women', 'Do nothing', 'Play Pillar', 'Band to The Tribal Elders', 'Band to Moses', 'That is all', 'Band to Miriam',
+      'Attack with Women', 'Do nothing', 'Play Pillar', 'Band to The Tribal Elders', 'Band to Moses', 'That is all',
     );
-    expect(zoneOf(s, 'Miriam')).toBe('hand');
     expect(isNegated(s, byName(s, 'Goliath, Fear Bringer').id)).toBe(true);
-    expect(zoneOf(choose(s, 'Do nothing'), 'Miriam')).toBe('battle');
+    expect(labels(s)).toEqual(['Draw 1', 'Do nothing']);
+    expect(zoneOf(choose(s, 'Do nothing', 'Band to Miriam'), 'Miriam')).toBe('battle');
   });
 
   it('uses a weapon before the band of the character carrying it', () => {
     const s = choose(
       createBattle({ hand: ['Miriam'], territory: ['Women of Israel'] }, { territory: ["Philistine Army + Goliath's Spear", 'King Achish'], bondage: soul }),
-      'Attack with Miriam', 'Do nothing', 'Block with Philistine Army', 'Band to King Achish',
+      'Attack with Miriam', 'Do nothing', 'Block with Philistine Army',
     );
     expect(labels(s)).toContain("Discard Goliath's Spear to discard Women of Israel in territory");
-    expect(zoneOf(s, 'King Achish')).toBe('territory');
-    expect(zoneOf(choose(s, 'Do nothing'), 'King Achish')).toBe('battle');
+    expect(zoneOf(choose(s, 'Do nothing', 'Band to King Achish'), 'King Achish')).toBe('battle');
   });
 
   it('rescues a second Lost Soul by winning after Son of God', () => {
@@ -246,6 +245,34 @@ describe('the rules underneath', () => {
     const { attackerBeaten, defenderBeaten } = standing(s);
     expect([attackerBeaten, defenderBeaten]).toEqual([false, false]);
     expect(s.decision).toMatchObject({ kind: 'initiative', player: 1 });
+  });
+
+  it('fails the rescue when an ability leaves both sides without a character', () => {
+    // Hannah goes home by her own ability, so there is nobody left to rescue.
+    const s = choose(createBattle({ hand: ['Hannah'] }, { hand: ['King Achish'], bondage: soul }), 'Attack', 'Do nothing', 'Withdraw Hannah');
+    expect(s.outcome).toEqual({ winner: 'defender', rescued: false });
+  });
+
+  it('lets a generic Evil Character enter battle again, and a unique one only once', () => {
+    // Bounced out of battle, then added back from hand.
+    const after = (blocker: string, ...own: string[]) => zoneOf(choose(
+      createBattle(
+        { hand: ['Generations of Priests', 'Consecration of Priests'], territory: ['Women of Israel'] },
+        { hand: [blocker, 'Murderous Command', 'Make Bricks!'], bondage: ['Lost Soul [Exodus 10:10]'] },
+      ),
+      'Attack with Generations', 'Do nothing', 'No Dominant', 'Block', ...own, 'No Dominant',
+      'Play Consecration', 'Underdeck Make', 'Play Murderous',
+    ), blocker);
+    expect(after('Subjugating Egyptians')).toBe('battle');
+    expect(after('The Murdering Pharaoh')).toBe('hand');
+  });
+
+  it('does not exchange for a unique Hero who already fought this turn', () => {
+    const start = createBattle({ hand: ['Miriam'], territory: ['The Israelite Foremen'], discard: ['Joshua, the Faithful', 'Moses, the Deliverer', 'Ordained Priests'] }, {});
+    for (const c of start.cards) if (['Moses, the Deliverer', 'Ordained Priests'].includes(c.name)) c.entered = true;
+    expect(labels(choose(start, 'Attack with The Israelite Foremen'))).toEqual([
+      'Exchange with Joshua, the Faithful from the discard pile', 'Exchange with Ordained Priests from the discard pile', 'Do nothing',
+    ]);
   });
 
   it('offers a Dominant again after a pass', () => {

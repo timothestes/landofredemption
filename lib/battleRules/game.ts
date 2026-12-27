@@ -49,7 +49,7 @@ export function createGame({ decks = ['K', 'L'], first, seed = 1, turnLimit = 60
     : [`The ${decks[0]} player`, `The ${decks[1]} player`];
   const s: GameState = {
     active: 0, names, cards: [], decks: [[], []], phase: 'done', dominantOffers: [], lastPlay: 0, passes: 0,
-    tasks: [], clock: 0, group: 0, random: seed, log: [],
+    tasks: [], clock: 0, random: seed, log: [],
     game: { turn: 1, stage: 'draw', playedTerritoryClass: false, activatedArtifact: false, turnLimit },
   };
   for (const p of [0, 1] as const) {

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { quickMove } from '@/lib/battleRules/ai';
 import { numbersOf } from '@/lib/battleRules/engine';
 import { createGame, playGame } from '@/lib/battleRules/game';
-import { cardRows, negatedNote, condense, retell } from '../tableRows';
+import { sideTotals } from '@/app/play/lib/battleMath';
+import { cardRows, negatedNote, condense, playerId, retell } from '../tableRows';
 
 describe('the log, told to the person', () => {
   const s = createGame({ seed: 1, decks: ['K', 'L'] });
@@ -60,9 +61,14 @@ describe('the rows of the table', () => {
       const random = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
       for (let s = createGame({ seed }); s.decision; s = playGame(s, quickMove(s, random, 0.3))) {
         for (const side of [0, 1] as const) {
-          const rows = cardRows(s, new Map()).filter((r) => r.zone === 'battle' && s.cards[Number(r.id) - 1].side === side);
-          const sum = (key: 'strength' | 'toughness') => rows.reduce((n, r) => n + Number(r[key]), 0);
-          expect({ strength: sum('strength'), toughness: sum('toughness') }).toEqual(numbersOf(s, side));
+          for (const apart of [false, true]) {
+            // The table tells whose side a card is on from where it lies.
+            const rows = cardRows(s, new Map(), { w: 0.07, h: 0.65 }, null, apart).filter((r) => r.zone === 'battle');
+            const { str, tgh } = sideTotals(rows.map((r) => ({
+              ...r, ownerSeat: r.ownerId === playerId(0) ? '0' : '1', dbX: r.posX ? Number(r.posX) : 0, cardRelW: 0.07,
+            })), `${side}`);
+            expect({ strength: str, toughness: tgh }).toEqual(numbersOf(s, side));
+          }
         }
       }
     }

@@ -61,6 +61,8 @@ function battleSpots(s: GameState, card: { w: number; h: number }, apart: boolea
         : enhancementPlace(row[0], row, cardRelW);
       row.push({ id: String(c.id), ...at, character });
       place(c, at);
+      // A weapon is drawn on its bearer, but the table counts it on the side where it lies.
+      for (const w of s.cards) if (w.equippedTo === c.id && w.zone === 'battle') place(w, at);
     }
   }
   return spots;

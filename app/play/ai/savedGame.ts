@@ -8,7 +8,7 @@ export type Level = 'easy' | 'normal';
 export interface SavedGame { deck: 'K' | 'L'; seed: number; level: Level; table: Table }
 
 /** Raise it when the shape of a game changes: an older game is then forgotten, not misread. */
-const KEY = 'lor-ai-game-1';
+const KEY = 'lor-ai-game-2';
 
 export function saveGame(game: SavedGame) {
   try {

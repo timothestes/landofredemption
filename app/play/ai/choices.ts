@@ -280,6 +280,7 @@ export function askFor(s: GameState, choices: Choice[], picked: number[]): strin
 
 export function result(s: GameState, me: Player): { title: string; detail: string } {
   const them = me === 0 ? 1 : 0;
-  const detail = `${soulsRescuedBy(s, me)} Lost Souls to ${soulsRescuedBy(s, them)}${s.game.timeout ? '. The game reached its last turn' : ''}.`;
+  const mine = soulsRescuedBy(s, me);
+  const detail = `${mine} Lost Soul${mine === 1 ? '' : 's'} to ${soulsRescuedBy(s, them)}${s.game.timeout ? '. The game reached its last turn' : ''}.`;
   return { title: s.game.winner === 'tie' ? 'It is a tie' : s.game.winner === me ? 'You win' : 'The computer wins', detail };
 }
