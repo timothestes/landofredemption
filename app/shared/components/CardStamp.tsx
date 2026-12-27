@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Group, Rect, Shape, Text } from 'react-konva';
 import type Konva from 'konva';
 import KonvaLib from 'konva';
-import { noteStampLayout, NEGATED_STAMP_TRACKING_EM, type NoteStampWord } from '../utils/negatedStamp';
+import { noteStampLayout, NEGATED_STAMP_TRACKING_EM, type NoteStampWord, type Prevention } from '../utils/negatedStamp';
 
 // The word stamped across a card ("NEGATED", "PREVENTED"), drawn around its own
 // middle. GameCardNode places and tilts it.
@@ -17,7 +17,7 @@ const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
 
 interface StampProps {
   cardWidth: number;
-  word: NoteStampWord | 'PREVENTED?';
+  word: NoteStampWord | Prevention;
   fontFamily: string;
 }
 
@@ -35,7 +35,7 @@ export function StampPlate({ cardWidth, word, fontFamily }: StampProps) {
         fill={PLATE_FILL}
         stroke={PLATE_STROKE}
         strokeWidth={1.5}
-        dash={word === 'PREVENTED?' ? [4, 3] : undefined}
+        dash={word.endsWith('?') ? [4, 3] : undefined}
         perfectDrawEnabled={false}
       />
       <Text
@@ -151,9 +151,9 @@ const SHARDS: Shard[] = (() => {
   return shards;
 })();
 
-/** "PREVENTED" comes down on a card that cannot be prevented, cracks, and falls to pieces. */
-export function CrumblingStamp({ cardWidth, fontFamily }: Omit<StampProps, 'word'>) {
-  const plate = useMemo(() => noteStampLayout(cardWidth, 'PREVENTED'), [cardWidth]);
+/** The stamp comes down on a card that cannot be prevented or negated, cracks, and falls to pieces. */
+export function CrumblingStamp({ cardWidth, word, fontFamily }: StampProps) {
+  const plate = useMemo(() => noteStampLayout(cardWidth, word), [cardWidth, word]);
   const shapeRef = useRef<Konva.Shape>(null);
   const msRef = useRef(0);
 
@@ -180,9 +180,9 @@ export function CrumblingStamp({ cardWidth, fontFamily }: Omit<StampProps, 'word
     g.fillStyle = LETTERS;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('PREVENTED', plate.width / 2 + tracking / 2, plate.height / 2);
+    g.fillText(word, plate.width / 2 + tracking / 2, plate.height / 2);
     return { canvas, x: -plate.width / 2 - pad, y: -plate.height / 2 - pad, width: plate.width + pad * 2, height: plate.height + pad * 2 };
-  }, [plate, fontFamily]);
+  }, [plate, word, fontFamily]);
 
   useEffect(() => {
     const layer = shapeRef.current?.getLayer();

@@ -162,10 +162,6 @@ import {
   type BattleSeat,
 } from '../lib/battleMath';
 
-/** Off on the live site until the owner says otherwise: the "prevent the next …"
- *  badge and stamps, worked out from card text most of which is untested in play. */
-const SHOW_PREVENTS = process.env.NODE_ENV !== 'production';
-
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -1943,11 +1939,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     return { my: playedBy(tcMyPlayer), opponent: playedBy(tcOpponentPlayer) };
   }, [tcGame, tcMyPlayer, tcOpponentPlayer, tcActions, tcMyCards, tcOpponentCards, forgeResolver]);
 
-  // "Prevent the next …": what is waiting, and which cards it landed on. Not in
+  // "Prevent the next …" and "negate all …": what is working, and which cards it landed on. Not in
   // a lesson, whose script places its own stamps.
   const attackerIsMe = !!gameState.battleAttackerSeat && String(gameState.myPlayer?.seat) === gameState.battleAttackerSeat;
-  const { waiting: waitingPrevents, preventionOf } = usePrevents({
-    active: SHOW_PREVENTS && battleActive && !isLesson && !lessonGate && !!gameState.battleAttackerSeat,
+  const { waiting: waitingPrevents, mass: massNegates, preventionOf } = usePrevents({
+    active: battleActive && !isLesson && !lessonGate && !!gameState.battleAttackerSeat,
     actions: gameState.gameActions,
     actionsReady: gameState.isActionsReady,
     zones: [myCards, opponentCards],
@@ -10719,19 +10715,22 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         );
       })}
 
-      {/* What each side is waiting to prevent, under the battle's header line. */}
+      {/* What each side prevents or negates, under the battle's header line. */}
       {battleActive && mpLayout?.zones.battle && (['my', 'opponent'] as const).map((owner) => {
         const player = owner === 'my' ? gameState.myPlayer : gameState.opponentPlayer;
-        const waiting = waitingPrevents
-          .filter((w) => w.card.ownerId === String(player?.id))
-          .map((w) => ({ cardName: resolveForgeCardName({ cardImgFile: w.card.img, cardName: w.card.name }, forgeResolver), prevent: w.prevent }));
-        if (waiting.length === 0) return null;
+        const effects = [
+          ...waitingPrevents.map((w) => ({ card: w.card, effect: w.prevent })),
+          ...massNegates,
+        ]
+          .filter((e) => e.card.ownerId === String(player?.id))
+          .map((e) => ({ cardName: resolveForgeCardName({ cardImgFile: e.card.img, cardName: e.card.name }, forgeResolver), effect: e.effect }));
+        if (effects.length === 0) return null;
         const band = mpLayout.zones.battle!;
         const anchor = virtualToScreen(owner === 'my' ? band.x + band.width - 4 : band.x + 4, band.y + 22, scale, offsetX, offsetY);
         return (
           <PreventNextBadge
             key={owner}
-            waiting={waiting}
+            effects={effects}
             x={anchor.x}
             y={anchor.y}
             isTouch={isTouch}
@@ -11065,10 +11064,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             setContextMenu(null);
           }}
           prevention={(() => {
-            const { prevention } = contextMenu.card.zone === 'battle' ? preventionOf(BigInt(contextMenu.card.instanceId)) : {};
-            if (!prevention || prevention === 'crumbling' || noteStampWord(contextMenu.card.notes)) return undefined;
+            const { prevention, preventionMotion } = contextMenu.card.zone === 'battle' ? preventionOf(BigInt(contextMenu.card.instanceId)) : {};
+            if (!prevention || preventionMotion === 'crumbles' || noteStampWord(contextMenu.card.notes)) return undefined;
             return {
-              maybe: prevention === 'maybe',
+              word: prevention.startsWith('NEGATED') ? 'Negated' : 'Prevented',
+              maybe: prevention.endsWith('?'),
               // Any note set after the stamp overrules it, so the one the card has is sent again.
               onNotPrevented: () => gameState.setNote(BigInt(contextMenu.card.instanceId), contextMenu.card.notes ?? ''),
             };

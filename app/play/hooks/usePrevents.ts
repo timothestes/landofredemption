@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CardInstance, GameAction } from '@/lib/spacetimedb/module_bindings/types';
-import type { Prevention } from '@/app/shared/utils/negatedStamp';
+import type { Prevention, PreventionMotion } from '@/app/shared/utils/negatedStamp';
 import { CRUMBLE_MS } from '@/app/shared/components/CardStamp';
 import { cardInstanceToGameCard } from '../utils/cardAdapter';
 import type { ForgeResolverMap } from '../utils/forgeResolver';
-import { preventsInBattle, type BattlePrevents, type TableCard } from '../lib/preventNext';
+import { preventsInBattle, type BattlePrevents } from '../lib/preventNext';
+import type { TableCard } from '../lib/tableCard';
 
-const NOTHING: BattlePrevents = { waiting: [], hits: new Map() };
+const NOTHING: BattlePrevents = { waiting: [], mass: [], hits: new Map() };
 
 /**
- * The "prevent the next …" abilities of the battle in progress: which are
- * waiting, and what to stamp on each card one has landed on. A card that
- * cannot be prevented has its stamp only while it crumbles, and only for
+ * The "prevent the next …" and "negate all …" abilities of the battle in
+ * progress: which are working, and what to stamp on each card one has landed on. A card that
+ * cannot be prevented or negated has its stamp only while it crumbles, and only for
  * someone who was watching: not after a reload.
  */
 export function usePrevents({ active, actions, actionsReady, zones, attackerId, forgeResolver }: {
@@ -23,7 +24,7 @@ export function usePrevents({ active, actions, actionsReady, zones, attackerId, 
   forgeResolver?: ForgeResolverMap | null;
 }) {
   const [mine, theirs] = zones;
-  const { waiting, hits } = useMemo(() => {
+  const { waiting, mass, hits } = useMemo(() => {
     if (!active || !actionsReady || attackerId === undefined) return NOTHING;
     const cards: TableCard[] = [];
     for (const zone of [...Object.values(mine), ...Object.values(theirs)]) {
@@ -41,7 +42,15 @@ export function usePrevents({ active, actions, actionsReady, zones, attackerId, 
           type: card.type,
           alignment: card.alignment,
           specialAbility: card.specialAbility,
+          brigade: card.brigade,
+          strength: card.strength,
+          toughness: card.toughness,
+          identifier: card.identifier,
+          reference: card.reference ?? '',
+          cardClass: card.cardClass,
           notes: row.notes,
+          equippedTo: card.equippedTo,
+          isMeek: row.isMeek,
         });
       }
     }
@@ -62,12 +71,12 @@ export function usePrevents({ active, actions, actionsReady, zones, attackerId, 
     setTimeout(() => setFresh((now) => new Set([...now].filter((key) => !added.includes(key)))), CRUMBLE_MS + 100);
   }, [hits, actionsReady]);
 
-  const preventionOf = (cardId: bigint): { prevention?: Prevention; preventionLands?: boolean } => {
+  const preventionOf = (cardId: bigint): { prevention?: Prevention; preventionMotion?: PreventionMotion } => {
     const hit = hits.get(String(cardId));
     if (!hit) return {};
     const isFresh = fresh.has(`${cardId}@${hit.actionId}`);
-    if (hit.result === 'resisted') return isFresh ? { prevention: 'crumbling' } : {};
-    return { prevention: hit.result, preventionLands: isFresh };
+    if (hit.result === 'resisted') return isFresh ? { prevention: hit.word, preventionMotion: 'crumbles' } : {};
+    return { prevention: hit.result === 'maybe' ? `${hit.word}?` : hit.word, preventionMotion: isFresh ? 'lands' : undefined };
   };
-  return { waiting, preventionOf };
+  return { waiting, mass, preventionOf };
 }

@@ -5,10 +5,12 @@
 /** The stamp's word, one per note that is stamped. */
 export type NoteStampWord = 'NEGATED' | 'PREVENTED' | 'INTERRUPTED';
 
-/** What the table itself says about a card a "prevent the next …" landed on:
- *  stamped, stamped with a question mark (the players decide), or a stamp that
- *  falls to pieces because the card cannot be prevented. */
-export type Prevention = 'prevented' | 'maybe' | 'crumbling';
+/** What the table itself stamps on a card that a "prevent the next …" or a
+ *  "negate all …" landed on. The question mark leaves it to the players. */
+export type Prevention = 'PREVENTED' | 'PREVENTED?' | 'NEGATED' | 'NEGATED?';
+/** While it is new, a stamp comes down on the card; on a card that cannot be
+ *  prevented or negated it then falls to pieces. */
+export type PreventionMotion = 'lands' | 'crumbles';
 
 const STAMP_WORDS: readonly NoteStampWord[] = ['NEGATED', 'PREVENTED', 'INTERRUPTED'];
 
@@ -53,7 +55,7 @@ export interface NoteStampLayout {
  * 59px card. Under 8px they stop shrinking and the plate grows past the
  * card's edges instead ("INTERRUPTED" on a phone).
  */
-export function noteStampLayout(cardWidth: number, word: NoteStampWord | 'PREVENTED?'): NoteStampLayout {
+export function noteStampLayout(cardWidth: number, word: NoteStampWord | Prevention): NoteStampLayout {
   const usual = cardWidth * (1 + PLATE_OVERHANG * 2);
   const emsWide = word.length * GLYPH_WIDTH_EM + PLATE_PAD_EM * 2;
   const fontSize = Math.max(MIN_FONT_PX, usual / emsWide);

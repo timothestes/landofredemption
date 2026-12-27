@@ -13,7 +13,7 @@ import {
 import { simplifyLostSoulName } from '@/lib/cards/cardAbilities';
 import { useCardPreview } from '../../goldfish/state/CardPreviewContext';
 import {
-  noteStampWord, NEGATED_STAMP_TILT, NEGATED_STAMP_CENTRE_Y, type Prevention,
+  noteStampWord, NEGATED_STAMP_TILT, NEGATED_STAMP_CENTRE_Y, type Prevention, type PreventionMotion,
 } from '../utils/negatedStamp';
 import { CrumblingStamp, LandingStamp, StampPlate } from './CardStamp';
 import { hasParalyzedBadge, paralyzedBadgeLayout } from '../utils/paralyzedBadge';
@@ -131,11 +131,11 @@ export interface GameCardNodeProps {
    *  steady amber ring so the player can see which card the destination rail
    *  is about to move. */
   isArmed?: boolean;
-  /** A "prevent the next …" landed on this card (see preventNext.ts). Drawn
+  /** A "prevent the next …" or a "negate all …" landed on this card (see preventNext.ts). Drawn
    *  like the "Prevented" note; a stamp the players set wins over it. */
   prevention?: Prevention;
   /** True while that has just happened, so the stamp comes down on the card. */
-  preventionLands?: boolean;
+  preventionMotion?: PreventionMotion;
 }
 
 // Individual card component — memoized to avoid re-rendering cards that haven't changed
@@ -168,7 +168,7 @@ export const GameCardNode = memo(function GameCardNode({
   onLongPressCancel,
   isArmed,
   prevention,
-  preventionLands,
+  preventionMotion,
 }: GameCardNodeProps) {
   const isToken = card.isToken;
   const isActivelyRevealed =
@@ -722,14 +722,14 @@ export const GameCardNode = memo(function GameCardNode({
           >
             {stampWord ? (
               <StampPlate cardWidth={cardWidth} word={stampWord} fontFamily={uiFontFamily()} />
-            ) : prevention === 'crumbling' ? (
-              <CrumblingStamp cardWidth={cardWidth} fontFamily={uiFontFamily()} />
+            ) : preventionMotion === 'crumbles' ? (
+              <CrumblingStamp cardWidth={cardWidth} word={prevention!} fontFamily={uiFontFamily()} />
             ) : (
               <LandingStamp
                 cardWidth={cardWidth}
-                word={prevention === 'maybe' ? 'PREVENTED?' : 'PREVENTED'}
+                word={prevention!}
                 fontFamily={uiFontFamily()}
-                lands={!!preventionLands}
+                lands={preventionMotion === 'lands'}
               />
             )}
           </Group>
