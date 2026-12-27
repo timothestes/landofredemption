@@ -3,12 +3,15 @@
 // The one thing this game adds to the online table: a panel just above the
 // person's hand that says what just happened and what they can do about it.
 
+import { ZoomIn } from 'lucide-react';
 import WaitingSpinner from '@/app/learn/components/WaitingSpinner';
 import type { Rect } from '@/app/learn/components/tutorBubblePlacement';
 import { GameToastContainer } from '@/app/shared/components/GameToast';
 import { getCardImageUrl, CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/cardImageUrl';
 
-export interface PanelButton { label: string; main?: boolean; onClick: () => void }
+export interface PanelButton { label: string; main?: boolean; /** Only a magnifier: the label is read out. */ zoom?: boolean; onClick: () => void }
+const ONE_LINE = { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } as const;
+const TWO_LINES = { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' } as const;
 interface NamedCard { name: string; img: string }
 
 export interface PanelContentProps {
@@ -106,10 +109,11 @@ export function PanelContent({ compact, news, intro, about, ask, card, buttons, 
           </p>
         )}
         {hint && <p style={{ margin: 0, fontSize: 12, color: faint }}>{hint}</p>}
-        {about?.source && <p style={{ margin: 0, fontWeight: 700, color: 'var(--gf-accent)' }}>{about.source}</p>}
-        {about?.text && <p style={{ margin: 0, fontSize: compact && about.source ? 11 : undefined }}>{about.text}</p>}
+        {about?.source && <p style={{ margin: 0, fontWeight: 700, color: 'var(--gf-accent)', ...(compact && ONE_LINE) }}>{about.source}</p>}
+        {/* On a phone a long ability is cut short: the picture beside it opens the card. */}
+        {about?.text && <p style={{ margin: 0, ...(compact && about.source && { ...TWO_LINES, fontSize: 11 }) }}>{about.text}</p>}
         {ask && <p style={{ margin: 0, fontWeight: 700 }}>{ask}</p>}
-        {about?.next && <p style={{ margin: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', fontSize: compact ? 11 : 12, color: faint }}>{about.next}</p>}
+        {about?.next && <p style={{ margin: 0, ...ONE_LINE, fontSize: compact ? 11 : 12, color: faint }}>{about.next}</p>}
         {autoPass && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, fontSize: 12, color: faint, cursor: 'pointer' }}>
             <input type="checkbox" checked={autoPass.on} onChange={(e) => autoPass.set(e.target.checked)} />
@@ -124,6 +128,7 @@ export function PanelContent({ compact, news, intro, about, ask, card, buttons, 
               key={b.label}
               type="button"
               onClick={b.onClick}
+              aria-label={b.zoom ? b.label : undefined}
               style={{
                 minHeight: compact ? 40 : 34,
                 padding: compact ? '2px 10px' : '4px 14px',
@@ -135,7 +140,7 @@ export function PanelContent({ compact, news, intro, about, ask, card, buttons, 
                 border: '1px solid rgba(var(--gf-accent-rgb), 0.5)',
               }}
             >
-              {b.label}
+              {b.zoom ? <ZoomIn size={20} aria-hidden /> : b.label}
             </button>
           ))}
         </div>

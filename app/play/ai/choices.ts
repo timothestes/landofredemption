@@ -134,6 +134,10 @@ export function questionFor(table: Table, me: Player): Question | null {
       about = card ? defOf(card).text : d.prompt;
       const own = card && d.prompt.startsWith(`${card.name}: `) ? d.prompt.slice(card.name.length + 2) : d.prompt;
       ask = own === about ? '' : own.charAt(0).toUpperCase() + own.slice(1);
+      if (d.kind === 'specialInitiative') {
+        const mine = charactersOf(s, me);
+        ask = `Negate it, or lose ${mine.length === 1 ? mine[0].name : `all ${mine.length} characters`}.`;
+      }
     }
   }
   const waits = s.tasks.flatMap((t) => (t.t === 'activate' && t.card !== d.source && abilityOf(defOf(s.cards[t.card]).text)?.effects ? [t.card] : []));

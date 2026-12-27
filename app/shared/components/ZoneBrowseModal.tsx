@@ -184,8 +184,9 @@ interface ZoneBrowseModalProps {
   equip?: DeckEquip;
   /** The window only asks for one card: its own title and hint, and a click or
    *  tap on a card is the answer. Goes with `readOnly` and `onReadCard`.
-   *  `footer` holds the question and the ways out of it. */
-  pick?: { title: string; hint?: string; footer?: React.ReactNode };
+   *  `footer` holds the question and the ways out of it. `badge` is a word or
+   *  two over a card's art; `faded` cards are there only to be read. */
+  pick?: { title: string; hint?: string; footer?: React.ReactNode; badge?: (card: GameCard) => string; faded?: (card: GameCard) => boolean };
 }
 
 export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag, didDragRef, isDragActive, readOnly, onRequestCardMenu, alwaysUseCardMenu, isCardFaceHidden, onReadCard, filter, equip, pick }: ZoneBrowseModalProps) {
@@ -782,7 +783,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
                           borderRadius: 4,
                           border: isSelected ? '2px solid var(--gf-accent)' : '1px solid var(--gf-border)',
                           boxShadow: glowStyle?.boxShadow ?? selectedShadow,
-                          filter: card.zone === 'banish' ? 'grayscale(0.55) brightness(0.78)' : undefined,
+                          filter: card.zone === 'banish' ? 'grayscale(0.55) brightness(0.78)' : pick?.faded?.(card) ? 'brightness(0.55)' : undefined,
                           transition: 'border 0.1s ease',
                         }}
                       />
@@ -807,6 +808,26 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
                       </div>
                     );
                   })()}
+                  {pick?.badge && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        bottom: '40%',
+                        left: 6,
+                        padding: '1px 6px',
+                        borderRadius: 4,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        pointerEvents: 'none',
+                        // Identity colour (amber = mine, blue = theirs): never themed.
+                        background: card.ownerId === 'player1' ? 'rgba(60, 42, 16, 0.92)' : 'rgba(16, 32, 60, 0.92)',
+                        border: `1px solid ${card.ownerId === 'player1' ? 'rgba(196, 149, 90, 0.7)' : 'rgba(100, 149, 237, 0.7)'}`,
+                        color: card.ownerId === 'player1' ? '#e8d5a3' : '#a3c5e8',
+                      }}
+                    >
+                      {pick.badge(card)}
+                    </span>
+                  )}
                   {ownerBadge && (
                     <span
                       style={{

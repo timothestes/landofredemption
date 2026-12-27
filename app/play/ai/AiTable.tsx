@@ -35,7 +35,7 @@ import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import type { GameCard } from '@/app/shared/types/gameCard';
 import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
 import { STARTER_CARDS } from '@/lib/battleRules/cards';
-import { defOf, isCharacter, type Card, type Player } from '@/lib/battleRules/engine';
+import { defOf, isCharacter, numbersOf, type Card, type Player } from '@/lib/battleRules/engine';
 import { createGame, type GameState } from '@/lib/battleRules/game';
 import { askFor, buttonLabel, furtherLabel, menuLabel, questionFor, result, stepAfter, whyNot, type Choice } from './choices';
 import { CardMenu } from './CardMenu';
@@ -148,8 +148,8 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
   const [menu, setMenu] = useState<{ card: number; choices: Choice[] } | null>(null);
   const [canvas, setCanvas] = useState<LessonCanvasHandle | null>(null);
   const [windowOpen, setWindowOpen] = useState(true);
-  /** Stacked cards, opened side by side to pick one. */
-  const [spread, setSpread] = useState(false);
+  /** Cards that lie on each other, opened side by side to read or pick one. */
+  const [spread, setSpread] = useState<'stacked' | 'battle' | false>(false);
   /** A pile or a hand opened only to look at. */
   const [looking, setLooking] = useState<Looking | null>(null);
   /** The card under the pointer, or last touched. */
@@ -276,7 +276,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
     // Aimed at a weapon under the character carrying it.
     const carried = step.cards.filter((x) => s.cards[x].equippedTo === id && s.cards[x].zone === 'territory');
     if (question && carried.length === 1) return pick(carried[0], picked, question.choices);
-    if (carried.length > 1) return setSpread(true);
+    if (carried.length > 1) return setSpread('stacked');
     if (picked.includes(id)) return back();
     if (question && stepAfter(question.choices, []).cards.includes(id)) {
       setPending(null);
@@ -397,16 +397,21 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
   /** Hard to hit on the table: a weapon under its carrier. */
   const carriedAway = (id: number) => s.cards[id].zone === 'territory' && s.cards[id].equippedTo !== undefined;
   const stacked = boardCards.filter(carriedAway);
-  const windowCards = spread ? stacked : step.cards.filter((id) => !onTable(s.cards[id]));
+  const total = (side: Player) => { const n = numbersOf(s, side); return `${n.strength}/${n.toughness}`; };
+  /** On a phone, a battle this big leaves only a strip of each card to see. */
+  const crowded = compact && [ME, AI].some((side) => s.cards.filter((c) => c.zone === 'battle' && c.side === side).length > 5);
+  const inBattle = s.cards.filter((c) => c.zone === 'battle')
+    .sort((a, b) => Number(step.cards.includes(b.id)) - Number(step.cards.includes(a.id)) || a.side - b.side || a.movedAt - b.movedAt).map((c) => c.id);
+  const windowCards = spread === 'battle' ? inBattle : spread ? stacked : step.cards.filter((id) => !onTable(s.cards[id]));
   const auto = boardCards.length === 0;
   const look = s.decision?.player === ME ? s.decision.options[0].then.find((t) => t.t === 'top') : undefined;
   const alsoSeen = look?.t === 'top' && picked.length === 0 && !spread ? s.decks[ME].slice(0, look.look).filter((id) => !step.cards.includes(id)) : [];
   const browse = useMemo(() => {
     const ids = looking?.cards ?? [...windowCards, ...alsoSeen];
     const rows = new Map(cardRows(s, new Map()).map((r) => [cardOfRow(r.id), r]));
-    return { zones: { deck: ids.map((id) => cardInstanceToGameCard(rows.get(id)!, [], s.cards[id].owner === ME ? 'player1' as const : 'player2' as const)) }, actions: NO_ACTIONS };
+    return { zones: { deck: ids.map((id) => cardInstanceToGameCard(rows.get(id)!, [], (spread === 'battle' ? s.cards[id].side : s.cards[id].owner) === ME ? 'player1' as const : 'player2' as const)) }, actions: NO_ACTIONS };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s, looking, windowCards.join(), alsoSeen.join()]);
+  }, [s, looking, spread, windowCards.join(), alsoSeen.join()]);
   const places = [...new Set([...windowCards, ...alsoSeen].map((id) => {
     const c = s.cards[id];
     if (c.zone === 'territory') return `${c.owner === ME ? 'your' : 'the computer’s'} territory`;
@@ -431,11 +436,12 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
       buttons.push({ label: `Look through ${places}`, onClick: () => setWindowOpen(auto) });
     }
     else if (!asking && stacked.length > 0) {
-      buttons.push({ label: 'Show stacked cards', onClick: () => setSpread(true) });
+      buttons.push({ label: 'Show stacked cards', onClick: () => setSpread('stacked') });
     }
     const only = step.ready.length + buttons.length === 1 && step.cards.length === 0;
     for (const c of step.ready) buttons.push({ label: buttonLabel(c.label), main: only, onClick: () => play(c) });
     if (picked.length > 0) buttons.push({ label: 'Back', onClick: back });
+    if (crowded && !asking) buttons.push({ label: 'See the battle up close', zoom: true, onClick: () => setSpread('battle') });
   }
   const pickedCard = picked.length > 0 ? defOf(s.cards[picked.at(-1)!]) : undefined;
 
@@ -523,7 +529,8 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
         ...asker(s, question.source),
         // Not the card's ability this time.
         ...(s.decision?.kind === 'keepWeapon' && { text: question.about }),
-        next: question.next?.length ? `Then: ${question.next.map((id) => asker(s, id).source).join(', then ')}` : undefined,
+        // In a crowded battle the button takes its room; the window up close has it.
+        next: question.next?.length && !(crowded && !asking) ? `Then: ${question.next.map((id) => asker(s, id).source).join(', then ')}` : undefined,
       }
       : {
         card: shownCard && { name: shownCard.name, img: shownCard.imgFile },
@@ -649,7 +656,17 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
                 ),
               }
               : {
-                title: look?.t === 'top' && picked.length === 0 ? `The top ${look.look} cards of your deck` : `From ${places}`,
+                title: spread === 'battle' ? `In battle: you ${total(ME)}, computer ${total(AI)}` : look?.t === 'top' && picked.length === 0 ? `The top ${look.look} cards of your deck` : `From ${places}`,
+                ...(spread !== 'battle' && new Set(windowCards.map((id) => s.cards[id].owner)).size > 1 && {
+                  badge: (card: GameCard) => (card.ownerId === 'player1' ? 'Yours' : 'Computer’s'),
+                }),
+                ...(spread === 'battle' && {
+                  badge: (card: GameCard) => {
+                    const c = s.cards[cardOfRow(card.instanceId)];
+                    return `${c.side === ME ? 'Your side' : 'Computer'}${c.negated ? ', negated' : ''}`;
+                  },
+                  faded: (card: GameCard) => choosing && !step.cards.includes(cardOfRow(card.instanceId)),
+                }),
                 footer: (
                   <div data-ai-panel style={{ flexShrink: 0, marginTop: compact ? 6 : 12 }}>
                     <PanelContent {...panel} news={{ lines: [] }} intro={undefined} autoPass={undefined} />
@@ -660,7 +677,8 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
             onReadCard={(card) => {
               if (looking) return isTouch ? setReading(card) : undefined;
               const id = cardOfRow(card.instanceId);
-              if (question && step.cards.includes(id)) pick(id, picked, question.choices);
+              if (spread === 'battle' && !(choosing && step.cards.includes(id))) setReading(card);
+              else if (question && step.cards.includes(id)) pick(id, picked, question.choices);
               else showGameToast('You can’t take that one');
             }}
           />
@@ -692,7 +710,8 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
           />
         );
       })()}
-      {reading && <CardReaderOverlay card={reading} imageUrl={getCardImageUrl(reading.cardImgFile)} onClose={() => setReading(null)} />}
+      {/* Closing the reader leaves the window under it open. */}
+      {reading && <div data-modal-keep-open><CardReaderOverlay card={reading} imageUrl={getCardImageUrl(reading.cardImgFile)} onClose={() => setReading(null)} /></div>}
     </div>
   );
 }
