@@ -71,6 +71,7 @@ import type {
 } from '@/lib/spacetimedb/module_bindings/types';
 import { CardContextMenu } from '@/app/shared/components/CardContextMenu';
 import { CardNotePopover } from './CardNotePopover';
+import { NegatePrompt, shortCardName } from './NegatePrompt';
 import { MultiCardContextMenu } from '@/app/shared/components/MultiCardContextMenu';
 import { ZoneContextMenu } from '@/app/shared/components/ZoneContextMenu';
 import { DeckContextMenu } from '@/app/shared/components/DeckContextMenu';
@@ -127,6 +128,10 @@ import { CardReaderOverlay } from './CardReaderOverlay';
 import { attachedChain, fanPaintOrder, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, placeFan, restackFans, type AttachLink } from '@/app/goldfish/utils/equipLayout';
 import { artifactHostsFor, attachKindOn, gameCardIsArtifact, gameCardIsPlaced, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, placedHostsFor } from '@/app/goldfish/utils/equipClass';
 import { attachesAsArtifact } from '@/spacetimedb/src/attachRules';
+import { cannotBeNegated } from '../lib/cannotBeNegated';
+import { couldHaveCaused, onlyThisCard } from '../lib/couldHaveCaused';
+import { drawCauses } from '../lib/drawCause';
+import { negatableActions } from '@/spacetimedb/src/negate';
 import { findCard, isSite } from '@/lib/cards/lookup';
 import { isStarAbilityText } from '@/lib/cards/starCards';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
@@ -158,6 +163,10 @@ import {
   type BattleCardLike,
   type BattleSeat,
 } from '../lib/battleMath';
+
+/** Off on the live site: games between people keep the plain "Negated" stamp,
+ *  since most of the card pool is untested. Meant for games against the AI. */
+const NEGATE_PUTS_BACK = process.env.NODE_ENV !== 'production';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -1729,6 +1738,32 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     }
   }, [keepOneReq, gameState.zoneSearchRequests]);
   const [multiCardContextMenu, setMultiCardContextMenu] = useState<{ x: number; y: number } | null>(null);
+  // "Negate" on a card: the player picks what it did from this phase's log.
+  // When its text could not have done any of it, the card is only stamped;
+  // choosing Negate again then lists the whole phase.
+  const [negating, setNegating] = useState<{ id: string; name: string } | null>(null);
+  const negateOptions = (card: { id: string; name: string }) => {
+    const battleOpen = (gameState.game?.battleState ?? '') !== '';
+    const cards = [gameState.myCards, gameState.opponentCards].flatMap((zones) => Object.values(zones).flat());
+    const row = cards.find((c) => c.id.toString() === card.id);
+    const actions = negatableActions(gameState.gameActions, card, battleOpen);
+    return {
+      actions,
+      likely: new Set(actions.filter((a) => row && couldHaveCaused(row, a, cards)).map((a) => a.id.toString())),
+      ticked: row ? onlyThisCard(row, actions, gameState.gameActions, cards, battleOpen) : new Set<string>(),
+      causes: drawCauses(gameState.gameActions, cards, battleOpen),
+    };
+  };
+  const startNegate = (card: GameCard) => {
+    if (cannotBeNegated(card.specialAbility)) {
+      showGameToast(`${shortCardName(card.cardName)} can’t be negated`);
+      return;
+    }
+    const target = { id: card.instanceId, name: card.cardName };
+    const { actions, likely } = negateOptions(target);
+    if (likely.size > 0 || (card.notes === 'Negated' && actions.length > 0)) setNegating(target);
+    else gameState.negateCard(BigInt(target.id), []);
+  };
   const [notePopover, setNotePopover] = useState<{
     cardIds: string[];
     x: number;
@@ -11022,6 +11057,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             });
             setContextMenu(null);
           }}
+          onNegate={lessonGate || !NEGATE_PUTS_BACK ? undefined : startNegate}
           onSurrender={(cardInstanceId) => {
             gameState.surrenderLostSoul(BigInt(cardInstanceId));
           }}
@@ -11086,6 +11122,21 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           />
         );
       })()}
+
+      {!isSpectator && negating && (
+        <NegatePrompt
+          cardId={negating.id}
+          cardName={negating.name}
+          {...negateOptions(negating)}
+          myPlayerId={gameState.myPlayer?.id}
+          opponentName={gameState.opponentPlayer?.displayName ?? 'Opponent'}
+          onConfirm={(actionIds) => {
+            gameState.negateCard(BigInt(negating.id), actionIds);
+            setNegating(null);
+          }}
+          onCancel={() => setNegating(null)}
+        />
+      )}
 
       {!isSpectator && notePopover && (
         <CardNotePopover

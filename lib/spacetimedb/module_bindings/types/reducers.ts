@@ -53,6 +53,7 @@ import MoveCardToBottomOfDeckReducer from "../move_card_to_bottom_of_deck_reduce
 import MoveCardToTopOfDeckReducer from "../move_card_to_top_of_deck_reducer";
 import MoveCardsBatchReducer from "../move_cards_batch_reducer";
 import MoveOpponentCardReducer from "../move_opponent_card_reducer";
+import NegateCardReducer from "../negate_card_reducer";
 import OpponentKeepOneShuffleDrawReducer from "../opponent_keep_one_shuffle_draw_reducer";
 import OpponentShuffleAndDrawReducer from "../opponent_shuffle_and_draw_reducer";
 import OrganizeMyTerritoryReducer from "../organize_my_territory_reducer";
@@ -169,6 +170,7 @@ export type MoveCardToBottomOfDeckParams = __Infer<typeof MoveCardToBottomOfDeck
 export type MoveCardToTopOfDeckParams = __Infer<typeof MoveCardToTopOfDeckReducer>;
 export type MoveCardsBatchParams = __Infer<typeof MoveCardsBatchReducer>;
 export type MoveOpponentCardParams = __Infer<typeof MoveOpponentCardReducer>;
+export type NegateCardParams = __Infer<typeof NegateCardReducer>;
 export type OpponentKeepOneShuffleDrawParams = __Infer<typeof OpponentKeepOneShuffleDrawReducer>;
 export type OpponentShuffleAndDrawParams = __Infer<typeof OpponentShuffleAndDrawReducer>;
 export type OrganizeMyTerritoryParams = __Infer<typeof OrganizeMyTerritoryReducer>;
