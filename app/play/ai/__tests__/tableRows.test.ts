@@ -103,3 +103,8 @@ it('tells cards going back to the same place in one line', () => {
   expect(condense(['Swept into the Sea goes back to battle.', 'Burning Bush goes back to battle.', 'Evade goes back to hand.', 'The 2 cards drawn with Evade go back to hand.']))
     .toEqual(['Swept into the Sea and Burning Bush go back to battle.', 'Evade goes back to hand.', 'The 2 cards drawn with Evade go back to hand.']);
 });
+
+it('tells a card that is played and what it negates in one line', () => {
+  expect(condense(['You play Ruthless.', 'Ruthless negates Swept into the Sea.', 'Ruthless discards Swept into the Sea.']))
+    .toEqual(['You play Ruthless, which negates Swept into the Sea.', 'Ruthless discards Swept into the Sea.']);
+});

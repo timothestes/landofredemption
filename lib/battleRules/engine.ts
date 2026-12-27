@@ -549,7 +549,7 @@ function turnOn(s: BattleState, card: Card, chain: number[]) {
       }
     }
   }
-  sayReversals(s, card, back);
+  sayReversals(s, card, back, true);
   if (leaving.length) push(s, { t: 'leave', card: card.id, owner: card.id, changes: leaving, restoring: true });
   s.tasks.push(...card.stopped.splice(0));
 }
@@ -571,12 +571,15 @@ function describeMove(s: BattleState, id: number): string {
 }
 
 /** What goes back because `card` was negated, or is so no longer. Cards that were only drawn are not named: nobody showed them. */
-function sayReversals(s: BattleState, card: Card, changes: MoveChange[]) {
+function sayReversals(s: BattleState, card: Card, changes: MoveChange[], again = false) {
   const wasDrawn = (ch: MoveChange) => [ch.from, ch.to].every((p) => (p.zone === 'deck' || p.zone === 'hand') && !p.searched);
-  const drawn = changes.filter(wasDrawn);
-  if (drawn.length > 0) {
-    const where = PLACE_WORDS[s.cards[drawn[0].card].zone];
-    say(s, `  ${drawn.length === 1 ? 'The card' : `The ${drawn.length} cards`} drawn with ${card.name} ${drawn.length === 1 ? 'goes' : 'go'} back to ${where}.`);
+  const secret = changes.filter(wasDrawn);
+  for (const zone of ['deck', 'hand'] as const) {
+    const count = secret.filter((ch) => s.cards[ch.card].zone === zone).length;
+    if (count === 0) continue;
+    // A draw that is undone ends in the deck, and one that happens after all in hand. The others were put in the deck.
+    const how = (zone === 'hand') === again ? `drawn with ${card.name}` : `${card.name} put in the deck`;
+    say(s, `  ${count === 1 ? 'The card' : `The ${count} cards`} ${how} ${count === 1 ? 'goes' : 'go'} back to ${zone}.`);
   }
   for (const ch of changes) if (!wasDrawn(ch)) say(s, `  ${describeMove(s, ch.card)}`);
 }
@@ -982,7 +985,7 @@ function choices(s: BattleState, source: Card, e: Effect): Move[] {
         const searched = c.zone === 'deck';
         const to: Place = e.to === 'hand' ? { zone: 'hand', side: me, searched } : deckEnd(e.to, me);
         const verb = e.to === 'hand' ? 'Take' : e.to === 'topdeck' ? 'Topdeck' : 'Underdeck';
-        return move(`${verb} ${c.name} from ${PLACE_WORDS[c.zone]}`, [c.id], { t: 'log', line: `${source.name}: ${verb.toLowerCase()}s ${c.name} from ${PLACE_WORDS[c.zone]}.` }, { t: 'move', card: id, target: c.id, to });
+        return move(`${verb} ${c.name} from ${PLACE_WORDS[c.zone]}`, [c.id], { t: 'log', line: `${source.name} ${verb.toLowerCase()}s ${c.name} from ${PLACE_WORDS[c.zone]}.` }, { t: 'move', card: id, target: c.id, to });
       });
     case 'takeFromTop': {
       // What is there is not shown until the player has chosen to look.
@@ -1124,7 +1127,7 @@ function takeTop(s: BattleState, task: Extract<Task, { t: 'top' }>) {
     // It is named as it is taken.
     if (id === task.take) s.cards[id].shown = true;
   }
-  say(s, `${source.name}: ${task.take === undefined ? 'takes nothing' : `takes ${s.cards[task.take].name}`} and underdecks the rest.`);
+  say(s, `${source.name} ${task.take === undefined ? 'takes nothing' : `takes ${s.cards[task.take].name}`} and underdecks the rest.`);
 }
 
 function archerAnswer(s: BattleState, task: Extract<Task, { t: 'archerAnswer' }>) {
@@ -1158,7 +1161,7 @@ function specialInitiative(s: BattleState, source: Card, leaving: number[], agai
     // It has to negate the very card that is doing the removing.
     return first?.do === 'negate' && matches(s, source, first.what);
   });
-  say(s, `${source.name} would leave ${whom(s, player)} with no character in battle (${names}).`);
+  say(s, `${source.name} would leave ${whom(s, player)} with no character in battle.`);
   if (answers.length === 0) {
     say(s, `${who(s, player)} has nothing that can negate it.`);
     return false;

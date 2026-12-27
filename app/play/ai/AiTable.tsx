@@ -238,8 +238,10 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     setWindowOpen(true);
     setSpread(false);
     setOpened(false);
+    // A finger leaves no pointer behind: the card touched last is not looked at any more.
+    if (isTouch) setHovered(null);
     setTable(next);
-  }, [setPreviewCard]);
+  }, [setPreviewCard, isTouch]);
 
   /** A move that sets off others is shown step by step, and the last card of a battle before how the battle ended. */
   const go = useCallback(({ steps: [step, ...later] = [], ...next }: Table, cards: number[] = [], before?: News) => {

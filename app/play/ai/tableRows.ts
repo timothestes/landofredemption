@@ -180,7 +180,9 @@ export function retell(line: string, names: readonly [string, string], me: Playe
     .replace(/^Turn (\d+): (.*)\.$/, (_, n: string, who: string) => `Turn ${n}: ${who === mine ? 'your' : 'the computer’s'} turn.`)
     .replace(/look at a hand/, 'look at opponent’s hand')
     .replace(/look at opponent’s/, out.includes('lets the computer') ? 'look at your' : 'look at the computer’s');
-  return out.replaceAll(mine, 'You').replaceAll(mine.replace(/^The/, 'the'), 'you').replace(/\b([Yy])ou’s\b/g, '$1our');
+  return out.replaceAll(mine, 'You').replaceAll(mine.replace(/^The/, 'the'), 'you').replace(/\b([Yy])ou’s\b/g, '$1our')
+    // Make Bricks!
+    .replace(/!\.$/, '!');
 }
 
 /** Told lines for the panel: Lost Souls drawn one after another are one piece of news, and so are the cards one card removes. */
@@ -195,6 +197,11 @@ export function condense(lines: string[]): string[] {
       continue;
     }
     run = who ? { who, count: 1 } : null;
+    const played = (out.at(-1) ?? '').match(/^(?:You play|The computer plays) (.+)\.$/)?.[1];
+    if (played && line.startsWith(`${played} negates `)) {
+      out[out.length - 1] = `${out.at(-1)!.slice(0, -1)}, which negates ${line.slice(`${played} negates `.length)}`;
+      continue;
+    }
     const [here, there] = [line, out.at(-1) ?? ''].map((l) => l.match(/^(.+) (?:goes|go) back to (.+)\.$/));
     if (here && there && here[2] === there[2] && ![here, there].some((m) => m[1].includes(' drawn with '))) {
       out[out.length - 1] = `${there[1].replace(' and ', ', ')} and ${here[1]} go back to ${here[2]}.`;
