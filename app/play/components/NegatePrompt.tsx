@@ -17,6 +17,9 @@ interface NegatePromptProps {
   onCancel: () => void;
 }
 
+/** "David's Messengers [K]" → "David's Messengers". A Lost Soul keeps its verse. */
+const short = (text: string) => (text.includes('Lost Soul') ? text : text.replace(/ (\[[^\]]*\]|\([^)]*\))/g, ''));
+
 const serif = 'var(--font-cinzel), Georgia, serif';
 
 /** "Which of these did the card do?" Draws that this card probably caused start
@@ -31,6 +34,9 @@ export function NegatePrompt({ cardId, cardName, actions, causes, myPlayerId, op
   }
   // A line can go while the prompt is open: the other player pressed Undo.
   const chosen = actions.map((a) => a.id.toString()).filter((id) => picked.has(id));
+
+  // Who did it only needs saying when both players are in the list.
+  const bothPlayers = new Set(actions.map((a) => a.playerId)).size > 1;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -54,21 +60,21 @@ export function NegatePrompt({ cardId, cardName, actions, causes, myPlayerId, op
       onContextMenu={(e) => e.preventDefault()}
       style={{
         position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 900,
-        width: 'min(380px, calc(100% - 24px))', maxHeight: 'calc(100% - 24px)', display: 'flex', flexDirection: 'column',
+        width: 'min(340px, calc(100% - 24px))', maxHeight: 'calc(100% - 24px)', display: 'flex', flexDirection: 'column',
         background: 'var(--gf-bg)', border: '1px solid var(--gf-border)', borderRadius: 8, padding: 16,
         boxShadow: '0 8px 32px rgba(0,0,0,0.7)', pointerEvents: 'auto',
       }}
     >
-      <div style={{ fontSize: 16, color: 'var(--gf-text-bright)', fontFamily: serif }}>Negate {cardName}</div>
-      <div style={{ fontSize: 13, color: 'var(--gf-text)', margin: '4px 0 10px' }}>Ticked lines go back. Change any that are wrong.</div>
+      <div style={{ fontSize: 16, color: 'var(--gf-text-bright)', fontFamily: serif, marginBottom: 10 }}>Negate {short(cardName)}</div>
 
       <div style={{ overflowY: 'auto', minHeight: 0, borderTop: '1px solid var(--gf-border)' }}>
         {actions.map((a) => {
           const id = a.id.toString();
           const cause = causes.get(id);
-          const mine = a.playerId === myPlayerId;
-          const what = nodeToText(formatActionType(a.actionType, a.payload, undefined, a.playerId.toString(), myPlayerId?.toString()))
-            .replace('(only visible to you)', '').replace(/\s+/g, ' ').replace(/ ([:,;)])/g, '$1').trim();
+          // No viewer: the names of cards drawn are not needed to tell the lines apart.
+          const did = short(nodeToText(formatActionType(a.actionType, a.payload, undefined, a.playerId.toString()))
+            .replace(/\s+/g, ' ').replace(/ ([:,;)])/g, '$1').trim());
+          const what = bothPlayers ? `${a.playerId === myPlayerId ? 'You' : opponentName} ${did}` : did.charAt(0).toUpperCase() + did.slice(1);
           return (
             <label
               key={id}
@@ -83,11 +89,10 @@ export function NegatePrompt({ cardId, cardName, actions, causes, myPlayerId, op
                 onChange={() => toggle(id)}
                 style={{ width: 18, height: 18, flexShrink: 0, accentColor: 'var(--gf-accent)' }}
               />
-              <span><span style={{ color: 'var(--gf-accent)' }}>{mine ? 'You' : opponentName}</span> {what}
-                {cause?.cardName && (
-                  <span style={{ display: 'block', fontSize: 12, color: 'var(--gf-text)' }}>
-                    {cause.known ? 'From' : 'Probably from'} {cause.cardName}
-                  </span>
+              <span>
+                {what}
+                {cause?.cardName && !isThisCard(cause) && (
+                  <span style={{ color: 'var(--gf-text)' }}> · {cause.known ? '' : 'likely '}{short(cause.cardName)}</span>
                 )}
               </span>
             </label>
@@ -101,7 +106,7 @@ export function NegatePrompt({ cardId, cardName, actions, causes, myPlayerId, op
           onClick={() => onConfirm(chosen)}
           style={{ ...button, background: '#2d5a27', borderColor: '#4a8a42', color: '#c4e8bf' }}
         >
-          {chosen.length === 0 ? 'Only stamp it' : 'Negate and put back'}
+          {chosen.length === 0 ? 'Stamp only' : 'Negate'}
         </button>
       </div>
     </div>
