@@ -270,6 +270,7 @@ export function planUndo(board: Board, steps: UndoStep[], negate?: NegateUndo): 
   const decks = new Map<string, DeckRef>();
   const pile = (c: Row) => `${c.ownerId}|${c.zone}`;
   const stayed = new Set<string>();
+  const wentHome = new Set<string>();
   const dropCounters = (cardId: bigint) => {
     for (const [k, c] of counters) if (c.cardInstanceId === cardId) counters.delete(k);
   };
@@ -284,6 +285,7 @@ export function planUndo(board: Board, steps: UndoStep[], negate?: NegateUndo): 
     for (const o of [c, ...on]) {
       zoneIndex += 1n;
       placed.add(o.id.toString());
+      wentHome.add(o.id.toString());
       cards.set(o.id.toString(), {
         ...o, ownerId: o === c ? ownerId : o.ownerId, zone: 'territory', zoneIndex,
         posX: String(spot.x), posY: String(spot.y), originZone: '', originPosX: '', originPosY: '',
@@ -301,6 +303,7 @@ export function planUndo(board: Board, steps: UndoStep[], negate?: NegateUndo): 
 
       if (negate) {
         // It stays in play whatever is put back, unless it left play itself.
+        if (wentHome.has(ch.id)) continue; // its character took it along
         if (ch.id === negate.cardId && !(ch.b && IN_PLAY.has(ch.b.zone) && !IN_PLAY.has(ch.zone ?? ''))) continue;
         // A drawn Lost Soul is put in play and replaced by game rule, not by the draw.
         if (drew && ch.b && ch.a && DECKS.has(ch.b.zone) && ch.zone === 'land-of-bondage') continue;

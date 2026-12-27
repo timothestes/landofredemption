@@ -53,6 +53,11 @@ describe('what a negate can put back', () => {
     expect(types([...negated, ...log(['UNDO', { actionIds: [negated[2].id.toString()] }])], true)).toEqual(['DRAW_MULTIPLE']);
   });
 
+  it('lists a Hero taken from the other Territory, and a rescue', () => {
+    const actions = log(raidersBlock, ['MOVE_CARD', { cardInstanceId: '3', from: 'territory', to: 'territory', targetOwnerId: '1' }], ['RESCUE_LOST_SOUL']);
+    expect(types(actions, true)).toEqual(['MOVE_CARD', 'RESCUE_LOST_SOUL']);
+  });
+
   it('is not cut short by a phase change that was undone', () => {
     const actions = log(['DRAW'], ['SET_PHASE', { phase: 'discard' }]);
     expect(types([...actions, ...log(['UNDO', { actionIds: [actions[1].id.toString()] }])], false)).toEqual(['DRAW']);
@@ -112,6 +117,23 @@ describe('putting back what a negated card did', () => {
     if (!('at' in result)) throw new Error(result.reason);
     expect([result.at(2n).zone, result.at(3n).zone, result.at(3n).equippedToInstanceId]).toEqual(['territory', 'territory', 2n]);
     expect(result.at(2n).posX).not.toBe('');
+  });
+
+  it('does not count a weapon that went home with its character as left behind', () => {
+    const hero = card(1n, OPP, 'battle', 0, { cardType: 'Hero' });
+    const sword = card(2n, OPP, 'battle', 1, { equippedToInstanceId: 1n });
+    const result = negate(board([hero, sword]), [step([moved(hero, { zone: 'territory', zoneIndex: 0n }), moved(sword, { zone: 'territory', zoneIndex: 1n })])]);
+    if (!('at' in result)) throw new Error(result.reason);
+    expect([result.at(1n).zone, result.at(2n).zone, result.at(2n).equippedToInstanceId, result.stayed]).toEqual(['territory', 'territory', 1n, 0]);
+  });
+
+  it('gives back a Hero taken from the other Territory, with its weapon', () => {
+    const hero = card(1n, OPP, 'territory', 3, { cardType: 'Hero' });
+    const sword = card(2n, OPP, 'territory', 4, { equippedToInstanceId: 1n });
+    const take = step([moved(hero, { ownerId: ME, zoneIndex: 0n }), moved(sword, { ownerId: ME, zoneIndex: 1n })]);
+    const result = negate(board([hero, sword]), [take]);
+    if (!('at' in result)) throw new Error(result.reason);
+    expect([result.at(1n).ownerId, result.at(2n).ownerId, result.at(2n).equippedToInstanceId]).toEqual([ME, ME, 1n]);
   });
 
   it('sends an exchanged character back where it came from', () => {

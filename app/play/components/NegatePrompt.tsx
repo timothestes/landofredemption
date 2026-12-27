@@ -9,6 +9,10 @@ interface NegatePromptProps {
   cardName: string;
   /** What can be put back, oldest first (negatableActions). */
   actions: { id: bigint; playerId: bigint; actionType: string; payload: string }[];
+  /** Ids of the ones this card's text could have done. The rest wait behind "Show all". */
+  likely: ReadonlySet<string>;
+  /** Ids that start ticked: only this card could have done them. */
+  ticked: ReadonlySet<string>;
   /** The card behind each draw, where it could be told (drawCauses). */
   causes: ReadonlyMap<string, DrawCause>;
   myPlayerId: bigint | undefined;
@@ -22,13 +26,15 @@ export const shortCardName = (text: string) => (text.includes('Lost Soul') ? tex
 
 const serif = 'var(--font-cinzel), Georgia, serif';
 
-/** "Which of these did the card do?" Draws that this card probably caused start
+/** "Which of these did the card do?" What this card probably caused starts
  *  ticked; the player ticks the rest. Nothing ticked is fine: the card is only
  *  stamped. */
-export function NegatePrompt({ cardId, cardName, actions, causes, myPlayerId, opponentName, onConfirm, onCancel }: NegatePromptProps) {
+export function NegatePrompt({ cardId, cardName, actions, likely, ticked, causes, myPlayerId, opponentName, onConfirm, onCancel }: NegatePromptProps) {
   const [picked, setPicked] = useState<ReadonlySet<string>>(
-    () => new Set(actions.map((a) => a.id.toString()).filter((id) => isThisCard(causes.get(id)))),
+    () => new Set(actions.map((a) => a.id.toString()).filter((id) => ticked.has(id) || isThisCard(causes.get(id)))),
   );
+  const [showAll, setShowAll] = useState(likely.size === 0);
+  const shown = showAll ? actions : actions.filter((a) => likely.has(a.id.toString()));
   function isThisCard(cause: DrawCause | undefined) {
     return !!cause && (cause.cardId ? cause.cardId === cardId : cause.cardName === cardName);
   }
@@ -36,7 +42,7 @@ export function NegatePrompt({ cardId, cardName, actions, causes, myPlayerId, op
   const chosen = actions.map((a) => a.id.toString()).filter((id) => picked.has(id));
 
   // Who did it only needs saying when both players are in the list.
-  const bothPlayers = new Set(actions.map((a) => a.playerId)).size > 1;
+  const bothPlayers = new Set(shown.map((a) => a.playerId)).size > 1;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -68,7 +74,7 @@ export function NegatePrompt({ cardId, cardName, actions, causes, myPlayerId, op
       <div style={{ fontSize: 16, color: 'var(--gf-text-bright)', fontFamily: serif, marginBottom: 10 }}>Negate {shortCardName(cardName)}</div>
 
       <div style={{ overflowY: 'auto', minHeight: 0, borderTop: '1px solid var(--gf-border)' }}>
-        {actions.map((a) => {
+        {shown.map((a) => {
           const id = a.id.toString();
           const cause = causes.get(id);
           // No viewer: the names of cards drawn are not needed to tell the lines apart.
@@ -101,6 +107,11 @@ export function NegatePrompt({ cardId, cardName, actions, causes, myPlayerId, op
       </div>
 
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
+        {shown.length < actions.length && (
+          <button onClick={() => setShowAll(true)} style={{ ...button, background: 'transparent', borderColor: 'transparent', color: 'var(--gf-text)', padding: 0, marginRight: 'auto' }}>
+            Show all
+          </button>
+        )}
         <button onClick={onCancel} style={{ ...button, background: 'transparent', color: 'var(--gf-text)' }}>Cancel</button>
         <button
           onClick={() => onConfirm(chosen)}

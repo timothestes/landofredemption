@@ -1146,6 +1146,7 @@ export function formatActionType(actionType: string, payload?: string, playerNam
           const targetName = isCrossPlayer && playerNames?.[data.targetOwnerId];
           return targetName
             ? <>moved <HoverableCard name={data.cardName} img={data.cardImgFile} /> to {targetName}&apos;s territory</>
+            : data.from === 'territory' ? <>took {cardEl} to their territory</>
             : <>played <HoverableCard name={data.cardName} img={data.cardImgFile} /> to territory</>;
         }
         if (data.to === 'land-of-bondage') {

@@ -129,6 +129,7 @@ import { attachedChain, fanPaintOrder, groupAttached, hitTestWarrior, MAX_EQUIPP
 import { artifactHostsFor, attachKindOn, gameCardIsArtifact, gameCardIsPlaced, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, placedHostsFor } from '@/app/goldfish/utils/equipClass';
 import { attachesAsArtifact } from '@/spacetimedb/src/attachRules';
 import { cannotBeNegated } from '../lib/cannotBeNegated';
+import { couldHaveCaused, onlyThisCard } from '../lib/couldHaveCaused';
 import { drawCauses } from '../lib/drawCause';
 import { negatableActions } from '@/spacetimedb/src/negate';
 import { findCard, isSite } from '@/lib/cards/lookup';
@@ -1734,17 +1735,29 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   }, [keepOneReq, gameState.zoneSearchRequests]);
   const [multiCardContextMenu, setMultiCardContextMenu] = useState<{ x: number; y: number } | null>(null);
   // "Negate" on a card: the player picks what it did from this phase's log.
-  // With nothing to pick, the card is only stamped.
+  // When its text could not have done any of it, the card is only stamped;
+  // choosing Negate again then lists the whole phase.
   const [negating, setNegating] = useState<{ id: string; name: string } | null>(null);
-  const negatable = (card: { id: string; name: string }) =>
-    negatableActions(gameState.gameActions, card, (gameState.game?.battleState ?? '') !== '');
+  const negateOptions = (card: { id: string; name: string }) => {
+    const battleOpen = (gameState.game?.battleState ?? '') !== '';
+    const cards = [gameState.myCards, gameState.opponentCards].flatMap((zones) => Object.values(zones).flat());
+    const row = cards.find((c) => c.id.toString() === card.id);
+    const actions = negatableActions(gameState.gameActions, card, battleOpen);
+    return {
+      actions,
+      likely: new Set(actions.filter((a) => row && couldHaveCaused(row, a, cards)).map((a) => a.id.toString())),
+      ticked: row ? onlyThisCard(row, actions, gameState.gameActions, cards, battleOpen) : new Set<string>(),
+      causes: drawCauses(gameState.gameActions, cards, battleOpen),
+    };
+  };
   const startNegate = (card: GameCard) => {
     if (cannotBeNegated(card.specialAbility)) {
       showGameToast(`${shortCardName(card.cardName)} can’t be negated`);
       return;
     }
     const target = { id: card.instanceId, name: card.cardName };
-    if (negatable(target).length > 0) setNegating(target);
+    const { actions, likely } = negateOptions(target);
+    if (likely.size > 0 || (card.notes === 'Negated' && actions.length > 0)) setNegating(target);
     else gameState.negateCard(BigInt(target.id), []);
   };
   const [notePopover, setNotePopover] = useState<{
@@ -11110,12 +11123,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         <NegatePrompt
           cardId={negating.id}
           cardName={negating.name}
-          actions={negatable(negating)}
-          causes={drawCauses(
-            gameState.gameActions,
-            [gameState.myCards, gameState.opponentCards].flatMap((zones) => Object.values(zones).flat()),
-            (gameState.game?.battleState ?? '') !== '',
-          )}
+          {...negateOptions(negating)}
           myPlayerId={gameState.myPlayer?.id}
           opponentName={gameState.opponentPlayer?.displayName ?? 'Opponent'}
           onConfirm={(actionIds) => {

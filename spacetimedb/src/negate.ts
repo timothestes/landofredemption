@@ -12,7 +12,8 @@ export interface LoggedAction {
   payload: string;
 }
 
-/** Actions a card's ability can cause. Rescues, phases and looks are left out. */
+/** Actions a card's ability can cause. Phases, looks and the rescue that wins a
+ *  battle (SURRENDER_SOUL) are left out. */
 const PUT_BACK = new Set([
   'DRAW', 'DRAW_MULTIPLE', 'DRAW_BOTTOM_OF_DECK', 'MATTHEW_DRAW_BRIGADES', 'DRAW_AND_TOPDECK_SELF',
   'MOVE_CARD', 'MOVE_CARDS_BATCH', 'MOVE_OPPONENT_CARD', 'MOVE_TO_TOP_OF_DECK', 'MOVE_TO_BOTTOM_OF_DECK',
@@ -22,6 +23,7 @@ const PUT_BACK = new Set([
   'RANDOM_HAND_TO_ZONE', 'RANDOM_OPPONENT_HAND_TO_ZONE', 'RANDOM_RESERVE_TO_ZONE',
   'RESURRECT_HEROES', 'BAND_HEROES_FROM_DECK', 'PLAY_ALL_LOST_SOULS', 'THREE_NAILS_RESET',
   'SPAWN_TOKEN', 'SPAWN_LOST_SOUL', 'REMOVE_TOKEN', 'MEEK', 'UNMEEK', 'ADD_COUNTER', 'REMOVE_COUNTER',
+  'RESCUE_LOST_SOUL', 'SURRENDER_LOST_SOUL',
 ]);
 
 const IN_PLAY = new Set(['territory', 'land-of-bondage', 'battle']);
@@ -96,8 +98,6 @@ export function negatableActions<A extends LoggedAction>(
   const log = stillStanding(actions);
   const phase = log.slice(phaseStart(log, battleOpen));
   const entered = phase.findIndex((a) => putsInPlay(a, card));
-  return phase.slice(entered + 1).filter((a) => {
-    if (!PUT_BACK.has(a.actionType)) return false;
-    return a.actionType !== 'MOVE_CARD' || read(a.payload).from !== read(a.payload).to;
-  });
+  // A move within one kind of zone is a take: Territory to the other Territory.
+  return phase.slice(entered + 1).filter((a) => PUT_BACK.has(a.actionType));
 }

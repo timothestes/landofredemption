@@ -51,7 +51,7 @@ export function drawRules(ability: string): DrawRule[] {
 }
 
 type Logged = LoggedAction & { playerId: bigint };
-interface CardRow { id: bigint; cardName: string; cardType: string; specialAbility: string }
+export interface CardRow { id: bigint; cardName: string; cardType: string; specialAbility: string }
 
 /** Log entry id → the card that probably caused that draw. `actions` is the
  *  game's log, oldest first. */
@@ -112,12 +112,12 @@ export function drawCauses(actions: readonly Logged[], cards: readonly CardRow[]
 }
 
 /** Into play, or from hand straight to the discard pile. */
-function isPlayed(from: string, to: string): boolean {
+export function isPlayed(from: string, to: string): boolean {
   if (from === to) return false;
   return to === 'battle' || to === 'territory' || to === 'land-of-bondage' || (from === 'hand' && to === 'discard');
 }
 
-function read(payload: string): Record<string, any> {
+export function read(payload: string): Record<string, any> {
   try {
     return JSON.parse(payload) ?? {};
   } catch {
