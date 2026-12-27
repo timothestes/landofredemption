@@ -8,13 +8,14 @@ interface GameOverProps {
   detail: string;
   onAgain: () => void;
   onSwitch: () => void;
+  won: boolean;
   level: Level;
   onLevel: () => void;
   /** Look at the table as it ended. */
   onClose: () => void;
 }
 
-export function GameOver({ title, detail, level, onAgain, onSwitch, onLevel, onClose }: GameOverProps) {
+export function GameOver({ title, detail, won, level, onAgain, onSwitch, onLevel, onClose }: GameOverProps) {
   const button: React.CSSProperties = {
     display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 44, padding: '4px 14px', borderRadius: 4, cursor: 'pointer',
     fontSize: 14, fontWeight: 600, color: 'var(--gf-text-bright)', background: 'rgba(var(--gf-accent-rgb), 0.12)', border: '1px solid rgba(var(--gf-accent-rgb), 0.5)',
@@ -37,7 +38,7 @@ export function GameOver({ title, detail, level, onAgain, onSwitch, onLevel, onC
           <Link href="/learn" style={button}>Back to lessons</Link>
           <Link href="/play" style={button}>Play other people</Link>
         </div>
-        <button type="button" onClick={onLevel} style={quiet}>Play on {level === 'easy' ? 'Normal' : 'Easy'}</button>
+        {won === (level === 'easy') && <button type="button" onClick={onLevel} style={quiet}>Play on {level === 'easy' ? 'Normal' : 'Easy'}</button>}
         <button type="button" onClick={onClose} style={quiet}>Look at the table</button>
       </div>
     </div>

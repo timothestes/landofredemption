@@ -140,7 +140,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
   const [menu, setMenu] = useState<{ card: number; choices: Choice[] } | null>(null);
   const [canvas, setCanvas] = useState<LessonCanvasHandle | null>(null);
   const [windowOpen, setWindowOpen] = useState(true);
-  /** Cards stacked in battle, opened side by side to pick one. */
+  /** Stacked cards, opened side by side to pick one. */
   const [spread, setSpread] = useState(false);
   /** A pile or a hand opened only to look at. */
   const [looking, setLooking] = useState<Looking | null>(() => (saved ? null : lookIn(s, s.log)));
@@ -255,6 +255,10 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
     const id = cardOfRow(row);
     const card = s.cards[id];
     if (question && step.cards.includes(id)) return pick(id, picked, question.choices);
+    // Aimed at a weapon under the character carrying it.
+    const carried = step.cards.filter((x) => s.cards[x].equippedTo === id && s.cards[x].zone === 'territory');
+    if (question && carried.length === 1) return pick(carried[0], picked, question.choices);
+    if (carried.length > 1) return setSpread(true);
     // Aimed at a card this one lies on.
     if (card.zone === 'battle' && step.cards.some((x) => s.cards[x].zone === 'battle' && s.cards[x].side === card.side && s.cards[x].id !== id)) return setSpread(true);
     if (picked.includes(id)) return back();
@@ -359,7 +363,9 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
 
   const surrendering = s.decision?.kind === 'surrender';
   const boardCards = step.cards.filter((id) => onTable(s.cards[id]));
-  const stacked = boardCards.filter((id) => s.cards[id].zone === 'battle');
+  /** Hard to hit on the table: in battle, or a weapon under its carrier. */
+  const carriedAway = (id: number) => s.cards[id].zone === 'territory' && s.cards[id].equippedTo !== undefined;
+  const stacked = boardCards.filter((id) => s.cards[id].zone === 'battle' || carriedAway(id));
   const windowCards = spread ? stacked : step.cards.filter((id) => !onTable(s.cards[id]));
   const auto = boardCards.length === 0;
   const look = s.decision?.player === ME ? s.decision.options[0].then.find((t) => t.t === 'top') : undefined;
@@ -373,6 +379,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
   const places = [...new Set([...windowCards, ...alsoSeen].map((id) => {
     const c = s.cards[id];
     if (c.zone === 'battle') return 'the battle';
+    if (c.zone === 'territory') return `${c.owner === ME ? 'your' : 'the computer’s'} territory`;
     return `${c.owner === ME ? 'your' : 'the computer’s'} ${c.zone === 'reserve' ? 'Reserve' : c.zone === 'discard' ? 'discard pile' : 'deck'}`;
   }))].join(' and ');
   const asking = !looking && windowCards.length + alsoSeen.length > 0 && (spread || windowOpen !== !auto);
@@ -393,8 +400,8 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
     if (windowCards.length + alsoSeen.length > 0 && !asking) {
       buttons.push({ label: `Look through ${places}`, onClick: () => setWindowOpen(auto) });
     }
-    else if (!asking && stacked.length > 1 && stacked.some((id) => !isCharacter(s.cards[id]))) {
-      buttons.push({ label: 'Show the battle cards', onClick: () => setSpread(true) });
+    else if (!asking && (stacked.some(carriedAway) || (stacked.length > 1 && stacked.some((id) => !isCharacter(s.cards[id]))))) {
+      buttons.push({ label: stacked.some(carriedAway) ? 'Show stacked cards' : 'Show the battle cards', onClick: () => setSpread(true) });
     }
     const only = step.ready.length + buttons.length === 1 && step.cards.length === 0;
     for (const c of step.ready) buttons.push({ label: c.label.replace('opponent’s', 'computer’s'), main: only, onClick: () => play(c) });
@@ -412,7 +419,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
   // ─── The shell, as on the online play page ──────────────────────────
 
   const gameState = useGameState(GAME_ID);
-  const faceUp = useMemo(() => s.cards.filter((c) => onTable(c) && (c.zone !== 'hand' || c.owner === ME)).map((c) => getCardImageUrl(defOf(c).imgFile)), [s]);
+  const faceUp = useMemo(() => s.cards.filter((c) => onTable(c) || c.zone === 'redeemed').map((c) => getCardImageUrl(defOf(c).imgFile)), [s]);
   // What is on the table loads first.
   const [urls] = useState(() => [...new Set([...faceUp, ...IMAGE_URLS])]);
   const { getImage, areUrlsLoaded, progress } = useMultiplayerImagePreloader(urls);
@@ -420,7 +427,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
   const loaded = areUrlsLoaded(faceUp);
   useEffect(() => {
     if (loaded) setShown(true);
-    const timer = setTimeout(() => setShown(true), 8000);
+    const timer = setTimeout(() => setShown(true), 15000);
     return () => clearTimeout(timer);
   }, [loaded]);
   const chat = useChatScale();
@@ -564,7 +571,7 @@ function Game({ conn, deck, seed, level, table: saved, onAgain, onSwitch, onLeve
           />
         </ModalGameProvider>
       )}
-      {over && !left && !looking && <GameOver {...result(s, ME)} level={level} onLevel={onLevel} onAgain={onAgain} onSwitch={onSwitch} onClose={() => setLeft(true)} />}
+      {over && !left && !looking && <GameOver {...result(s, ME)} won={s.game.winner === ME} level={level} onLevel={onLevel} onAgain={onAgain} onSwitch={onSwitch} onClose={() => setLeft(true)} />}
       {menu && (() => {
         const def = defOf(s.cards[menu.card]);
         const inWindow = asking && document.querySelector(`[data-lesson-window] [data-card-id="${rowId(menu.card)}"]`)?.getBoundingClientRect();
