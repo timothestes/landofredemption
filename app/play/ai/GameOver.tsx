@@ -40,6 +40,7 @@ export function GameOver({ title, detail, won, level, onAgain, onSwitch, onLevel
         </div>
         {won === (level === 'easy') && <button type="button" onClick={onLevel} style={quiet}>Play on {level === 'easy' ? 'Normal' : 'Easy'}</button>}
         <button type="button" onClick={onClose} style={quiet}>Look at the table</button>
+        <Link href="/achievements" style={quiet}>Achievements</Link>
       </div>
     </div>
   );
