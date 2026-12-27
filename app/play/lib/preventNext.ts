@@ -1,7 +1,7 @@
-import { matchesDeckCard } from '@/lib/cards/cardAbilities';
 import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import { massEffectsOf, massHits, type MassEffect } from './massNegate';
-import { colorOf, isCharacter, isEnhancement, needsOf, sentencesOf, type Answer, type Needs, type TableCard } from './tableCard';
+import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type Table } from './conditions';
+import { colorOf, isCharacter, isEnhancement, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**
  * "Prevent the next good card played in battle" and "Negate evil cards in
@@ -19,14 +19,19 @@ import { colorOf, isCharacter, isEnhancement, needsOf, sentencesOf, type Answer,
  */
 
 export interface PreventNext {
-  color: 'good' | 'evil' | null;
+  color: 'good' | 'evil' | 'opposite' | null;
   /** Only an Enhancement; otherwise any card. */
   enhancement: boolean;
   /** Only a card the preventing card's opponent plays. */
   byOpponent: boolean;
   /** Works only for a blocker ("If blocking, prevent …"). */
   ifBlocking: boolean;
-  needs?: Needs;
+  /** What must hold for it to work, when the table can check it. */
+  conditions?: Condition[];
+  /** "(except a Daniel Enhancement)". */
+  except?: Group;
+  /** "unless it is used by a meek character". */
+  exceptUsedBy?: Group;
   /** False when the text has a choice or condition the table cannot check. */
   sure: boolean;
 }
@@ -41,15 +46,21 @@ export function preventNextOf(ability: string): PreventNext | null {
     const lead = sentences[i].slice(0, found.index).trim();
     // A dual card's label ("EE:"): the table cannot tell which half was played.
     const labelled = sentences.slice(0, i + 1).some((s) => /\b[A-Z]{2,}:/.test(s));
-    const needs = needsOf(lead);
+    const ifBlocking = /^if blocking,$/i.test(lead);
+    const conditions = lead && !ifBlocking ? readConditions(lead) : [];
+    const except = readGroup(/\(except an? (.*?)\)/i.exec(rest)?.[1] ?? '') ?? undefined;
+    const exceptUsedBy = readGroup(/,? unless it is used by an? (.*)$/i.exec(rest)?.[1] ?? '') ?? undefined;
+    const opposite = /\bof opposite alignment\b/i.test(rest);
+    const unread = rest.replace(except ? /\(except .*?\)/i : '', '').replace(exceptUsedBy ? /,? unless .*$/i : '', '');
     return {
-      ...(needs && { needs }),
-      color: color ? (color.trim().toLowerCase() as 'good' | 'evil') : null,
+      ...(conditions?.length && { conditions }),
+      ...(except && { except }),
+      ...(exceptUsedBy && { exceptUsedBy }),
+      color: opposite ? 'opposite' : color ? (color.trim().toLowerCase() as 'good' | 'evil') : null,
       enhancement: kind.toLowerCase() === 'enhancement',
       byOpponent: /\bopponent\b/i.test(rest),
-      ifBlocking: /^if blocking,$/i.test(lead),
-      sure: (lead === '' || !!needs || /^if blocking,$/i.test(lead)) && !labelled
-        && !/\b(or|unless|except|used by|if|opposite alignment)\b/i.test(rest),
+      ifBlocking,
+      sure: conditions !== null && !labelled && !/\b(or|unless|except|used by|if)\b/i.test(unread),
     };
   }
   return null;
@@ -60,8 +71,11 @@ const MODIFIER = /\b(?:cannot|can't|may not) be ((?:(?:negated|interrupted|preve
 /** What saves a card from an effect that was there first, and from one that comes after it (REG 11.1). */
 const SHIELD = { fromEarlier: /negated|prevented/i, fromLater: /negated|interrupted/i };
 
+const NO_TABLE: Table = { others: [], battle: [] };
+const PLAIN = /^((this )?(card|(special )?ability) )?$/i;
+
 /** Does `card` shrug off a prevent coming from `source`? */
-export function resistsPrevent(card: TableCard, source: Pick<TableCard, 'ownerId' | 'type' | 'alignment'>, shield = SHIELD.fromEarlier, equipped?: boolean): Answer {
+export function resistsPrevent(card: TableCard, source: TableCard, shield = SHIELD.fromEarlier, table?: Table): Answer {
   const text = card.specialAbility.replace(/\s*\/?\s*BOTTOM: Meek\.?\s*$/, '');
   const split = (text.match(/\b[A-Z]{2,}:/g) ?? []).filter((label) => label !== 'STAR:').length > 1;
   const sentences = sentencesOf(text);
@@ -71,10 +85,10 @@ export function resistsPrevent(card: TableCard, source: Pick<TableCard, 'ownerId
     if (!found || !shield.test(found[1])) return;
     // About the Enhancements this card uses, not about this card.
     if (/^((good|evil|your|OT|NT) )*enhancements/i.test(sentence)) return;
-    const plain = /^((this )?(card|(special )?ability) )?$/i.test(sentence.slice(0, found.index).replace(/^[A-Z]{2,}: ?/, ''));
-    const applies = !plain ? 'maybe'
-      : equipped !== undefined && /^if equipped$/i.test(found[2].trim()) ? (equipped ? 'yes' : 'no')
-      : appliesTo(found[2].trim(), card, source);
+    // "If used by a Herod, this cannot be …"
+    const [, when, subject] = /^(?:((?:if|while|unless) [^,]*), )?(.*)$/i.exec(sentence.slice(0, found.index).replace(/^[A-Z]{2,}: ?/, ''))!;
+    const applies = !PLAIN.test(subject) && subject.trim() !== 'this' ? 'maybe'
+      : every([when ? conditionHolds(when, card, table) : 'yes', appliesTo(found[2].trim(), card, source, table)]);
     if (applies === 'no') return;
     // The sentence covers the abilities before it, so one with more after it covers only part of the card.
     const all = applies === 'yes' && !split && i === sentences.length - 1;
@@ -83,16 +97,29 @@ export function resistsPrevent(card: TableCard, source: Pick<TableCard, 'ownerId
   return answer;
 }
 
-/** "Cannot be prevented by …": is `source` one of those? */
-function appliesTo(by: string, card: TableCard, source: Pick<TableCard, 'ownerId' | 'type' | 'alignment'>): Answer {
-  if (by === '') return 'yes';
-  const color = /^by (?:an? )?(good|evil) cards?$/i.exec(by);
-  if (color) {
-    const its = colorOf(source);
-    return its === null ? 'maybe' : its === color[1].toLowerCase() ? 'yes' : 'no';
-  }
-  if (/^by (?:an )?opponents?$/i.test(by)) return source.ownerId !== card.ownerId ? 'yes' : 'no';
-  return 'maybe';
+function conditionHolds(text: string, card: TableCard, table: Table = NO_TABLE): Answer {
+  const conditions = table === NO_TABLE ? null : readConditions(text);
+  return conditions ? every(conditions.map((c) => holds(c, card, table))) : 'maybe';
+}
+
+/** "by an evil card", "if used by a meek Hero", "by a good card if …": does that fit `source` and the table? */
+function appliesTo(text: string, card: TableCard, source: TableCard, table?: Table): Answer {
+  const [, by, when] = /^(?:by (.*?))?(?:(?:^| )((?:if|while|unless) .*|in battle))?$/i.exec(text) ?? [];
+  if (text !== '' && !by && !when) return 'maybe';
+  return every([
+    !by ? 'yes' : byWhom(by, card, source),
+    !when || when === 'in battle' ? 'yes' : conditionHolds(when, card, table),
+  ]);
+}
+
+function byWhom(by: string, card: TableCard, source: TableCard): Answer {
+  if (/^(?:an )?opponents?$/i.test(by)) return source.ownerId !== card.ownerId ? 'yes' : 'no';
+  // What stops cards here is always in the battle.
+  if (/^a card in battle$/i.test(by)) return 'yes';
+  const groups = by.replace(/^an? /i, '').split(/ or (?:an? )?/).map(readGroup);
+  if (groups.some((g) => g === null || g.match?.some((m) => m.names))) return 'maybe';
+  const answers = groups.map((g) => inGroup(source, g!));
+  return answers.includes('yes') ? 'yes' : answers.includes('maybe') ? 'maybe' : 'no';
 }
 
 /**
@@ -102,7 +129,7 @@ function appliesTo(by: string, card: TableCard, source: Pick<TableCard, 'ownerId
  */
 const isDominant = (type: string) => type.trim().toLowerCase() === 'dominant';
 /** Is `card` the kind of card `prevent` waits for? */
-function qualifies(card: TableCard, prevent: PreventNext, source: TableCard): Answer {
+function qualifies(card: TableCard, prevent: PreventNext, source: TableCard, table: Table): Answer {
   if (prevent.byOpponent && card.ownerId === source.ownerId) return 'no';
   let answer: Answer = 'yes';
   if (prevent.enhancement) {
@@ -111,10 +138,13 @@ function qualifies(card: TableCard, prevent: PreventNext, source: TableCard): An
   }
   if (prevent.color) {
     const color = colorOf(card);
-    if (color === null) answer = 'maybe';
+    if (color === null || prevent.color === 'opposite') answer = 'maybe';
     else if (color !== prevent.color) return 'no';
   }
-  return answer;
+  const { except, exceptUsedBy } = prevent;
+  const spared = except ? inGroup(card, except) : exceptUsedBy ? usedBy(card, table, (user) => inGroup(user, exceptUsedBy)) : 'no';
+  if (spared === 'yes') return 'no';
+  return spared === 'maybe' ? 'maybe' : answer;
 }
 
 export interface LoggedAction {
@@ -169,6 +199,53 @@ function thisBattle(actions: readonly LoggedAction[]): LoggedAction[] {
 
 interface Move { card: TableCard; from: string; to: string }
 
+interface LoggedMove { id?: string; name: unknown; img: unknown; from?: string; to: string }
+
+/** The cards an action moved, as the log has them: a dragged or exchanged group by name and image only. */
+function loggedMoves(action: LoggedAction): LoggedMove[] {
+  const data = parse(action.payload);
+  const one = { id: typeof data.cardInstanceId === 'string' ? data.cardInstanceId : undefined, name: data.cardName, img: data.cardImgFile };
+  switch (action.actionType) {
+    case 'MOVE_CARDS_BATCH':
+      return (data.cards ?? []).map((c: any) => ({ name: c?.name, img: c?.img, from: c?.from, to: data.toZone }));
+    case 'MOVE_CARD':
+    case 'ENTER_BATTLE':
+      return [{ ...one, from: data.from, to: data.to ?? 'battle' }];
+    // These do not say where the card was.
+    case 'MOVE_TO_TOP_OF_DECK':
+    case 'MOVE_TO_BOTTOM_OF_DECK':
+    case 'SHUFFLE_INTO_DECK':
+      return [{ ...one, to: 'deck' }];
+    // The card from deck takes the place of the one that goes back.
+    case 'EXCHANGE':
+      return [
+        ...(data.cards ?? []).map((c: any) => ({ name: c?.name, img: c?.img, from: c?.fromZone, to: 'deck' })),
+        ...(data.received ?? []).map((c: any, i: number) => ({ name: c?.name, img: c?.img, from: 'deck', to: data.cards?.[i]?.fromZone })),
+      ];
+    default:
+      return [];
+  }
+}
+
+/**
+ * Where every card was after each action: "if a martyr is in discard pile" is
+ * about the moment a card was played. Worked out backwards from where they are now.
+ */
+function zonesAfter(log: readonly LoggedAction[], cards: readonly TableCard[]): Map<string, string>[] {
+  const zones = new Map(cards.map((c) => [c.id, c.zone]));
+  const after: Map<string, string>[] = [];
+  const moves = log.map(loggedMoves);
+  for (let i = log.length - 1; i >= 0; i--) {
+    after.unshift(new Map(zones));
+    for (const m of [...moves[i]].reverse()) {
+      const card = cards.find((c) => (m.id ? c.id === m.id : c.name === m.name && c.img === m.img) && zones.get(c.id) === m.to);
+      const from = m.from ?? moves.slice(0, i).flat().findLast((x) => x.id && x.id === m.id)?.to;
+      if (card && from) zones.set(card.id, from);
+    }
+  }
+  return after;
+}
+
 /**
  * `actions` is the whole log, oldest first; `cards` every card on the table,
  * wherever it is now (a used Enhancement may already be in Discard).
@@ -183,29 +260,22 @@ export function preventsInBattle(
 
   // A dragged group is logged by name and image only, so copies of one card
   // are told apart by which is in battle.
-  const find = (id: unknown, name: unknown, img: unknown, taken: Set<string>): TableCard | undefined => {
-    if (typeof id === 'string') return byId.get(id);
-    const same = cards.filter((c) => c.name === name && c.img === img && !taken.has(c.id));
-    return same.find((c) => c.zone === 'battle') ?? same[0];
-  };
   const entered = new Set<string>();
-  const movesIn = (action: LoggedAction): Move[] => {
-    const data = parse(action.payload);
-    const raw: { id?: unknown; name: unknown; img: unknown; from: string; to: string }[] =
-      action.actionType === 'MOVE_CARDS_BATCH'
-        ? (data.cards ?? []).map((c: any) => ({ name: c?.name, img: c?.img, from: c?.from, to: data.toZone }))
-        : action.actionType === 'MOVE_CARD' || action.actionType === 'ENTER_BATTLE'
-          ? [{ id: data.cardInstanceId, name: data.cardName, img: data.cardImgFile, from: data.from, to: data.to ?? 'battle' }]
-          : [];
-    return raw.flatMap((m) => {
-      if (m.from === m.to || (m.from !== 'battle' && m.to !== 'battle')) return [];
-      const card = find(m.id, m.name, m.img, m.to === 'battle' ? entered : new Set());
+  const find = ({ id, name, img, to }: LoggedMove): TableCard | undefined => {
+    if (id) return byId.get(id);
+    const same = cards.filter((c) => c.name === name && c.img === img && entered.has(c.id) === (to !== 'battle'));
+    return same.find((c) => c.zone === to) ?? same[0];
+  };
+  const movesIn = (action: LoggedAction): Move[] =>
+    loggedMoves(action).flatMap((m) => {
+      const from = m.from ?? (m.id && entered.has(m.id) ? 'battle' : 'deck');
+      if (from === m.to || (from !== 'battle' && m.to !== 'battle')) return [];
+      const card = find(m);
       if (!card) return [];
       if (m.to === 'battle') entered.add(card.id);
       else entered.delete(card.id);
-      return [{ card, from: m.from, to: m.to }];
+      return [{ card, from, to: m.to }];
     });
-  };
 
   // Plays, less the ones taken straight back.
   type Step = { action: LoggedAction; plays: Move[]; left: string[]; note?: { id: string; text: string } };
@@ -236,9 +306,14 @@ export function preventsInBattle(
 
   const notes = new Map<string, string>();
   const noteOn = (c: TableCard) => notes.get(c.id) ?? firstNote.get(c.id) ?? c.notes;
-  let waiting: { card: TableCard; prevent: PreventNext }[] = [];
-  /** `struck`: the cards it has already dealt with, or the players have ruled on. */
-  type Mass = { card: TableCard; effect: MassEffect; step: number; struck: Set<string> };
+  /** `ifs`: whether its "if" held when its card was played, which is when that counts. */
+  type Waiting = { card: TableCard; prevent: PreventNext; ifs: Answer };
+  let waiting: Waiting[] = [];
+  /**
+   * `struck`: the cards it has already dealt with, or the players have ruled on.
+   * `step`: when it started working; `met`: whether its conditions held last time.
+   */
+  type Mass = { card: TableCard; effect: MassEffect; ifs: Answer; step: number; met: boolean; struck: Set<string> };
   let mass: Mass[] = [];
   type Landing = PreventHit & { on: string; by?: Mass; wasThere: boolean };
   let landings: Landing[] = [];
@@ -262,17 +337,24 @@ export function preventsInBattle(
   };
   // A card that is itself stamped, or that something landed on, does nothing.
   const works = (c: TableCard, asking?: readonly string[]) => noteStampWord(noteOn(c)) === null && hitOn(c.id, asking)?.result !== 'stopped';
-  const isEquipped = (c: TableCard) => [...inBattle.values()].some(({ card }) =>
-    card.equippedTo === c.id && matchesDeckCard({ ...card, cardName: card.name }, [{ cardClass: 'Weapon' }]));
-  const meets = (c: TableCard, needs?: Needs) => !needs
-    || (needs === 'equipped' ? isEquipped(c)
-      : ![...inBattle.values()].some(({ card }) => card.id !== c.id && card.ownerId === c.ownerId && isCharacter(card.type)));
-  const isOn = (m: Mass, asking?: readonly string[]) => meets(m.card, m.effect.needs) && (!m.effect.whileThere || inBattle.has(m.card.id)) && works(m.card, asking);
+  const zones = zonesAfter(log, cards);
+  let table: Table = { others: [], battle: [] };
+  const seeTable = (step: number) => {
+    table = {
+      battle: [...inBattle.values()].map((c) => c.card),
+      others: cards.filter((c) => !inBattle.has(c.id)).map((c) => ({ ...c, zone: zones[step].get(c.id) ?? c.zone })),
+    };
+  };
+  const allHold = (conditions: readonly Condition[], c: TableCard) => every(conditions.map((one) => holds(one, c, table)));
+  const ifsOf = (conditions: readonly Condition[] = []) => conditions.filter((c) => !c.lasting);
+  const meets = (c: TableCard, conditions: readonly Condition[] = [], ifs: Answer): Answer => every([ifs, allHold(conditions.filter((one) => one.lasting), c)]);
+  const isMet = (m: Mass) => meets(m.card, m.effect.conditions, m.ifs);
+  const isOn = (m: Mass, asking?: readonly string[]) => isMet(m) !== 'no' && (!m.effect.whileThere || inBattle.has(m.card.id)) && works(m.card, asking);
 
   const resultOn = (card: TableCard, source: TableCard, sure: boolean, shield: RegExp): PreventHit['result'] => {
-    const resists = resistsPrevent(card, source, shield, isEquipped(card));
+    const resists = resistsPrevent(card, source, shield, table);
     if (resists === 'yes') return 'resisted';
-    const helped = [...inBattle.values()].some((c) => c.card.ownerId === card.ownerId && c.card.id !== card.id && protectsOthers(c.card.specialAbility, shield));
+    const helped = [...inBattle.values()].some((c) => c.card.ownerId === card.ownerId && c.card.id !== card.id && protects(c.card, card, shield, table));
     return resists === 'maybe' || helped || !sure || hitOn(source.id)?.result === 'maybe' ? 'maybe' : 'stopped';
   };
 
@@ -290,31 +372,50 @@ export function preventsInBattle(
       // An Enhancement that comes in from a Territory was already in play.
       played: isCharacter(p.card.type) || !['territory', 'land-of-bondage'].includes(p.from),
     }));
-    for (const { card } of came) {
+    for (const { card, played } of came) {
       landings = landings.filter((l) => l.on !== card.id);
       mass = mass.filter((m) => m.card.id !== card.id);
       for (const m of mass) m.struck.delete(card.id);
+      inBattle.set(card.id, { card, step, played });
     }
+    // Which half of a two-part card this is, the characters first: an Enhancement goes by them.
+    for (const c of [...came].sort((a, b) => Number(isCharacter(b.card.type)) - Number(isCharacter(a.card.type)))) {
+      const own = [...inBattle.values()].map((x) => x.card).filter((x) => x.ownerId === c.card.ownerId && x.id !== c.card.id);
+      c.card = asPlayed(c.card, c.card.ownerId === attackerOwnerId, own);
+      inBattle.set(c.card.id, { card: c.card, step, played: c.played });
+    }
+    seeTable(step);
     for (const { card, played } of came) {
       if (!played) continue;
       waiting = waiting.filter((w) => {
-        if (!works(w.card) || !meets(w.card, w.prevent.needs)) return true;
-        const qualified = qualifies(card, w.prevent, w.card);
+        const met = meets(w.card, w.prevent.conditions, w.ifs);
+        if (!works(w.card) || met === 'no') return true;
+        const qualified = qualifies(card, w.prevent, w.card, table);
         if (qualified === 'no') return true;
-        const result = resultOn(card, w.card, qualified === 'yes' && w.prevent.sure, SHIELD.fromEarlier);
+        const result = resultOn(card, w.card, qualified === 'yes' && met === 'yes' && w.prevent.sure, SHIELD.fromEarlier);
         landings.push({ on: card.id, result, word: 'PREVENTED', actionId, wasThere: false });
         return false;
       });
     }
     // Cards that came in together do not prevent each other.
     for (const { card, played } of came) {
-      inBattle.set(card.id, { card, step, played });
       const attacking = card.ownerId === attackerOwnerId;
       const prevent = played ? preventNextOf(card.specialAbility) : null;
-      if (prevent && !(prevent.ifBlocking && attacking)) waiting.push({ card, prevent });
-      for (const effect of massEffectsOf(card.specialAbility, card.isMeek)) {
-        if (!(effect.ifBlocking && attacking)) mass.push({ card, effect, step, struck: new Set([card.id]) });
+      if (prevent?.color === 'opposite') {
+        const own = colorOf(card);
+        if (own) prevent.color = own === 'good' ? 'evil' : 'good';
       }
+      if (prevent && !(prevent.ifBlocking && attacking)) waiting.push({ card, prevent, ifs: allHold(ifsOf(prevent.conditions), card) });
+      for (const effect of massEffectsOf(card.specialAbility, card.isMeek)) {
+        if (effect.ifBlocking && attacking) continue;
+        mass.push({ card, effect, ifs: allHold(ifsOf(effect.conditions), card), step, met: true, struck: new Set([card.id]) });
+      }
+    }
+    // One whose "while" has just come true starts working now.
+    for (const m of mass) {
+      const met = isMet(m) !== 'no';
+      if (met && !m.met) m.step = step;
+      m.met = met;
     }
     // Again after each hit: a card whose ability comes back can hit others.
     for (let again = true; again;) {
@@ -325,9 +426,9 @@ export function preventsInBattle(
           const wasThere = since <= m.step;
           m.struck.add(card.id);
           if (m.effect.verb === 'prevent' && (wasThere || !played)) continue;
-          const answer = massHits(card, m.effect, m.card);
+          const answer = massHits(card, m.effect, m.card, table);
           if (answer === 'no') continue;
-          const result = resultOn(card, m.card, answer === 'yes', wasThere ? SHIELD.fromLater : SHIELD.fromEarlier);
+          const result = resultOn(card, m.card, answer === 'yes' && isMet(m) === 'yes', wasThere ? SHIELD.fromLater : SHIELD.fromEarlier);
           landings.push({ on: card.id, by: m, result, word: m.effect.verb === 'negate' ? 'NEGATED' : 'PREVENTED', actionId, wasThere });
           again = true;
         }
@@ -341,20 +442,27 @@ export function preventsInBattle(
     const hit = hitOn(on);
     if (hit) hits.set(on, hit);
   }
+  // A badge says "may" when anything about it is in doubt.
+  const unsureIf = <T extends { sure: boolean }>(effect: T, c: TableCard, met: Answer): T =>
+    (met === 'maybe' || doubtful(c) ? { ...effect, sure: false } : effect);
   return {
-    waiting: waiting.filter((w) => works(w.card) && meets(w.card, w.prevent.needs))
-      .map((w) => (doubtful(w.card) ? { ...w, prevent: { ...w.prevent, sure: false } } : w)),
-    mass: mass.filter((m) => isOn(m))
-      .map(({ card, effect }) => ({ card, effect: doubtful(card) ? { ...effect, sure: false } : effect })),
+    waiting: waiting.map((w) => ({ ...w, met: meets(w.card, w.prevent.conditions, w.ifs) })).filter((w) => works(w.card) && w.met !== 'no')
+      .map(({ card, prevent, met }) => ({ card, prevent: unsureIf(prevent, card, met) })),
+    mass: mass.filter((m) => isOn(m)).map((m) => ({ card: m.card, effect: unsureIf(m.effect, m.card, isMet(m)) })),
     hits,
   };
 }
 
-/** "Enhancements used by this card cannot be negated", "Good judges cannot be prevented". */
-function protectsOthers(ability: string, shield: RegExp): boolean {
-  return sentencesOf(ability).some((s) => {
+/** "Enhancements used by this card cannot be negated", "Good judges cannot be prevented": does `helper` save `card`? */
+function protects(helper: TableCard, card: TableCard, shield: RegExp, table: Table): boolean {
+  return sentencesOf(helper.specialAbility).some((s) => {
     const found = MODIFIER.exec(s);
-    return !!found && shield.test(found[1])
-      && !/^((this )?(card|(special )?ability) )?$/i.test(s.slice(0, found.index).replace(/^[A-Z]{2,}: ?/, ''));
+    const subject = found && s.slice(0, found.index).replace(/^[A-Z]{2,}: ?/, '').replace(/^(if|while|unless) [^,]*, /i, '').trim();
+    if (!found || !shield.test(found[1]) || PLAIN.test(`${subject} `.trimStart()) || subject === 'this') return false;
+    const [, what, user] = /^(.*?)(?: used by (.*))?$/.exec(subject!)!;
+    const group = readGroup(what.replace(/^your /i, ''));
+    if (group && inGroup(card, group) === 'no') return false;
+    // "used by this card", or by name: not when someone else is using it.
+    return !(group && user && /^this (card|hero|character)$/i.test(user) && usedBy(card, table, (c) => (c.id === helper.id ? 'yes' : 'no')) === 'no');
   });
 }

@@ -24,7 +24,7 @@ function label(effect: PreventNext | MassEffect, opponent: boolean, spectator: b
     return `${effect.sure ? '' : 'may '}${effect.verb}${effect.sure ? 's' : ''} ${effect.label}`
       .replace('opponent’s', whose).replace(/^./, (c) => c.toUpperCase());
   }
-  const what = [effect.byOpponent && whose, 'next', effect.color, effect.enhancement ? 'Enhancement' : 'card'].filter(Boolean).join(' ');
+  const what = [effect.byOpponent && whose, 'next', effect.color !== 'opposite' && effect.color, effect.enhancement ? 'Enhancement' : 'card'].filter(Boolean).join(' ');
   return `${effect.sure ? 'Prevents' : 'May prevent'} ${what}`;
 }
 
