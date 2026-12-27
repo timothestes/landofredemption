@@ -95,9 +95,10 @@ export function PanelContent({ compact, news, intro, about, ask, card, word, but
   const pictured = (about?.source ? about.card : undefined) ?? card ?? about?.card ?? news.card;
   const faint = 'rgba(var(--gf-text-bright-rgb), 0.7)';
   // A phone has room for the question, or for what just happened when nothing is asked: what was done, and what that led to.
+  // How a battle ended is always told.
   // The question below them says the same.
   const told = news.lines.filter((l) => !/^Turn \d+: your| would leave you with no character in battle/.test(l));
-  const lines = compact ? (ask || about?.text ? [] : intro ? news.lines.slice(-1) : news.ended || news.lines.length < 3 ? news.lines.slice(-2) : [news.lines[0], news.lines.at(-1)!]) : ask || about?.source ? told.slice(about?.source ? -1 : news.ended ? -5 : -2) : news.lines.slice(-4);
+  const lines = compact ? (ask || about?.text ? (news.ended && !about?.source ? told.slice(-2) : []) : intro ? news.lines.slice(-1) : news.ended || news.lines.length < 3 ? news.lines.slice(-2) : [news.lines[0], news.lines.at(-1)!]) : ask || about?.source ? told.slice(about?.source ? -1 : news.ended ? -5 : -2) : news.lines.slice(-4);
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 12, color: 'var(--gf-text-bright)', fontSize: compact ? 12 : 14, lineHeight: 1.3 }}>
       {pictured && (

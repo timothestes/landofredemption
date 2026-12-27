@@ -99,6 +99,8 @@ export interface Decision {
 export type Task =
   | { t: 'activate'; card: number }
   | { t: 'effects'; card: number; effects: Effect[]; target?: number }
+  /** An ability that starts with "If [something happens]", and that did. Without `effects`, it is all the card's. */
+  | { t: 'triggered'; card: number; effects?: Effect[] }
   /** The abilities of characters that came in together, one after another as their player chooses. */
   | { t: 'order'; cards: number[] }
   /** The ability of a card in 'played' has ended. */
@@ -588,6 +590,20 @@ export function ask(s: BattleState, player: Player, kind: Decision['kind'], prom
   s.decision = { player, kind, prompt, options, source };
 }
 
+/** Tasks that are not part of an ability. */
+const BETWEEN_ABILITIES: readonly Task['t'][] = ['enter', 'loneAttack', 'playEnhancement', 'playDominant', 'pass', 'noDominant', 'noBlock', 'settle', 'surrender', 'game'];
+
+/** Abilities that something set off wait until no other ability is under way, the active player's first (REG, Triggered Effect and Action Priority). */
+function trigger(s: BattleState, ...triggered: Extract<Task, { t: 'triggered' }>[]) {
+  const after = (task: Extract<Task, { t: 'triggered' }>, t: Task) =>
+    t.t !== 'triggered' || s.cards[t.card].owner === s.active || s.cards[task.card].owner !== s.active;
+  for (const task of triggered) {
+    let at = s.tasks.length;
+    while (at > 0 && !BETWEEN_ABILITIES.includes(s.tasks[at - 1].t) && after(task, s.tasks[at - 1])) at--;
+    s.tasks.splice(at, 0, task);
+  }
+}
+
 export const move = (label: string, cards: number[], ...then: Task[]): Move => ({ label, cards, then });
 
 /** What happens when no ability is waiting. A battle alone and a whole game differ only here. */
@@ -756,6 +772,10 @@ function run(s: BattleState, task: Task) {
     case 'activate':
       return activate(s, s.cards[task.card]);
     case 'effects': return runEffects(s, task);
+    case 'triggered': {
+      if (!task.effects) return activate(s, s.cards[task.card]);
+      return isNegated(s, task.card) ? undefined : push(s, { t: 'effects', card: task.card, effects: task.effects });
+    }
     case 'negate': {
       const source = s.cards[task.card];
       if (task.discard) push(s, { t: 'remove', card: source.id, targets: [task.target], to: 'discard' });
@@ -775,7 +795,7 @@ function run(s: BattleState, task: Task) {
       // "Underdeck a card from hand to draw 1" does not say which card went.
       if (defOf(source).kind === 'lostSoul') for (const c of handOf(s, source.side)) c.shown = undefined;
       moveFor(s, source, task.target, task.to);
-      if (task.to.zone === 'bondage') push(s, { t: 'activate', card: task.target });
+      if (task.to.zone === 'bondage') trigger(s, { t: 'triggered', card: task.target });
       return;
     }
     case 'bandPick': return bandPick(s, task);
@@ -927,7 +947,7 @@ export function removeTargets(s: BattleState, source: Card, what: Filter, where:
 }
 
 /** Nobody may take a card out of any Reserve in the first round. */
-const reserveClosed = (s: BattleState) => !!s.game && s.game.turn <= 2;
+export const reserveClosed = (s: BattleState) => !!s.game && s.game.turn <= 2;
 
 function runEffects(s: BattleState, task: Extract<Task, { t: 'effects' }>) {
   const [effect, ...rest] = task.effects;
@@ -1076,9 +1096,9 @@ const handRoom = (s: BattleState, player: Player) => HAND_LIMIT - handOf(s, play
  * Draw, putting each Lost Soul in play and replacing it. Returns the moves, and
  * the Lost Souls whose abilities now happen.
  */
-export function drawCards(s: BattleState, player: Player, count: number): { drawn: Change[]; souls: Task[] } {
+export function drawCards(s: BattleState, player: Player, count: number) {
   const drawn: Change[] = [];
-  const souls: Task[] = [];
+  const souls: Extract<Task, { t: 'triggered' }>[] = [];
   const most = Math.min(count, handRoom(s, player));
   while (drawn.length < most && s.decks[player].length) {
     const c = s.cards[s.decks[player][0]];
@@ -1086,7 +1106,7 @@ export function drawCards(s: BattleState, player: Player, count: number): { draw
       // By game rule, so negating the draw does not take it back.
       moveCard(s, c.id, { zone: 'bondage', side: player });
       say(s, `${who(s, player)} draws ${c.name}, puts it in play and draws again.`);
-      souls.push({ t: 'activate', card: c.id });
+      souls.push({ t: 'triggered', card: c.id });
     } else {
       drawn.push(moveCard(s, c.id, { zone: 'hand', side: player }));
     }
@@ -1100,11 +1120,11 @@ function draw(s: BattleState, source: Card, count: number) {
   source.changes.push(...drawn);
   const answers = abilityOf(defOf(source).text)?.drawsOffOpponentDraw;
   say(s, `${who(s, me)} draws ${drawn.length} with ${source.name}${answers ? `, because ${s.names[other(me)].replace(/^The/, 'the')} drew` : ''}.`);
-  push(s, ...souls);
+  trigger(s, ...souls);
   if (alignOf(s, source) === 'neutral') return;
   const watcher = s.cards.find((c) => c.owner !== me && c.zone === 'territory' && abilityOf(defOf(c).text)?.drawsOffOpponentDraw);
   if (watcher && !isNegated(s, watcher.id)) {
-    push(s, { t: 'effects', card: watcher.id, effects: [{ do: 'choose', may: true, options: [{ do: 'draw', count: 1 }] }] });
+    trigger(s, { t: 'triggered', card: watcher.id, effects: [{ do: 'choose', may: true, options: [{ do: 'draw', count: 1 }] }] });
   }
 }
 

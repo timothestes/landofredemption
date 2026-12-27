@@ -33,7 +33,7 @@ const PHASES = { draw: 'draw', preparation: 'preparation', attack: 'battle', bat
 
 const catalog = new Map(CARDS.filter((c) => c.set === 'K' || c.set === 'L').map((c) => [`${c.set}|${c.imgFile}`, c]));
 
-/** Where each card in battle goes: characters in a row from the middle out, Enhancements on the first of them. */
+/** Where each card in battle goes: characters in a row from the middle out, Enhancements on the first of them, each a little to the right. */
 function battleSpots(s: GameState, card: { w: number; h: number }, apart: boolean): Map<number, Spot> {
   const cardRelW = card.w;
   const spots = new Map<number, Spot>();
@@ -53,7 +53,10 @@ function battleSpots(s: GameState, card: { w: number; h: number }, apart: boolea
       // Closer together, and nearer the middle, only when they would not fit.
       const start = Math.max(0.51, Math.min(0.6, 0.99 - width - width * 1.1 * (row.length - 1)));
       const step = row.length > 1 ? Math.min(width * 1.1, (0.99 - width - start) / (row.length - 1)) : 0;
-      row.forEach((c, i) => place(c, { x: Number((start + i * step).toFixed(4)), y: freeBattleSlot([], cardRelW).y }));
+      row.forEach((c, i) => {
+        const n = side === 1 ? row.length - 1 - i : i;
+        place(c, { x: Number((start + n * step).toFixed(4)), y: freeBattleSlot([], cardRelW).y });
+      });
       continue;
     }
     const cards = s.cards.filter((c) => c.zone === 'battle' && c.side === side && c.equippedTo === undefined)
@@ -65,6 +68,14 @@ function battleSpots(s: GameState, card: { w: number; h: number }, apart: boolea
         ? freeBattleSlot(row.map((r) => r.x), cardRelW)
         : enhancementPlace(row[0], row, cardRelW);
       row.push({ id: String(c.id), ...at, character });
+    }
+    // The computer's side of the table is mirrored, but its cards are read from left to right too:
+    // the first character and the Enhancements on it change places end for end.
+    const pile = side === 1 ? row.filter((r, i) => i === 0 || !r.character) : [];
+    const ends = pile.length > 0 ? Math.min(...pile.map((r) => r.x)) + Math.max(...pile.map((r) => r.x)) : 0;
+    for (const r of row) {
+      const at = { x: pile.includes(r) ? Number((ends - r.x).toFixed(4)) : r.x, y: r.y };
+      const c = s.cards[Number(r.id)];
       place(c, at);
       // A weapon is drawn on its bearer, but the table counts it on the side where it lies.
       for (const w of s.cards) if (w.equippedTo === c.id && w.zone === 'battle') place(w, at);

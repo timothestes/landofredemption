@@ -1882,12 +1882,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   /** The cards on their way across the table: nothing counts them in before they land. */
   const inTheAir = Object.keys(cardMarks ?? {}).filter((id) => cardMarks![id] === 'flying').join();
   const landed = <T extends { id: bigint }>(cards: T[]) => (inTheAir ? cards.filter((c) => cardMarks?.[String(c.id)] !== 'flying') : cards);
-  const getTargetingProps = useCallback((card: GameCard): { mark?: CardMark; isDimmed?: boolean; targetingMode?: { isEligible: boolean; onSelect: () => void } } => {
+  const getTargetingProps = useCallback((card: GameCard): { mark?: CardMark; upright?: boolean; isDimmed?: boolean; targetingMode?: { isEligible: boolean; onSelect: () => void } } => {
     const mark = cardMarks?.[card.instanceId];
-    if (!targeting) return { mark };
+    const upright = lessonGate?.uprightCards;
+    if (!targeting) return { mark, upright };
     const isEligible = targeting.isEligible(card);
     return {
       mark,
+      upright,
       isDimmed: !isEligible,
       targetingMode: {
         isEligible,
@@ -1897,7 +1899,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         },
       },
     };
-  }, [targeting, cardMarks]);
+  }, [targeting, cardMarks, lessonGate?.uprightCards]);
 
   // ---- Turn 1 reserve protection ----
   // On each player's first turn, cards should not leave the reserve zone.
@@ -5843,7 +5845,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // In the node's own space the card starts at 0, 0 and only rings reach past it.
         const own = node.getClientRect({ relativeTo: node, skipShadow: true, skipStroke: true });
         const middle = node.getAbsoluteTransform().point({ x: own.x + own.width / 2, y: own.y + own.height / 2 });
-        return { x: origin.x + middle.x, y: origin.y + middle.y, width: own.width * node.getAbsoluteScale().x, angle: node.getAbsoluteRotation() };
+        const turned = node.getAbsoluteRotation();
+        const angle = lessonGateRef.current?.uprightCards && Math.abs(turned) > 90 ? turned - 180 : turned;
+        return { x: origin.x + middle.x, y: origin.y + middle.y, width: own.width * node.getAbsoluteScale().x, angle };
       },
       getZoneRect: (zone, seat): LessonRect | null => {
         const g = lessonGeometryRef.current;
@@ -6899,7 +6903,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // right and bottom are my left and top, and every offset flips its sign.
         const room = { right: hostX - w - oppTerrZone.x, bottom: hostY - h - oppTerrZone.y };
         for (const { card, dx, dy } of placeFan(fan, w, h, room)) {
-          result.set(String(card.id), { x: hostX - dx, y: hostY - dy });
+          // Drawn upright, a card behind peeks out where its own numbers are.
+          const dir = lessonGate?.uprightCards ? 1 : -1;
+          result.set(String(card.id), { x: hostX + dir * dx, y: hostY + dir * dy });
         }
       }
     }
@@ -6910,7 +6916,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     }
 
     return result;
-  }, [opponentCards, opponentZones, oppTerritoryCard, opponentLobLayout]);
+  }, [opponentCards, opponentZones, oppTerritoryCard, opponentLobLayout, lessonGate?.uprightCards]);
 
   // ---- Derive battle-band weapon offsets (same math as territory, anchored
   // to the band rect instead) ----
@@ -6929,7 +6935,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       if (!host.posX) continue;
       // The host as drawn. Turned around, its fan runs the other way.
       const { x, y, rotation } = placeBattleCard(host, owner, battleBandRect, { cardWidth, cardHeight }, cardRelW);
-      const dir = rotation === 0 ? 1 : -1;
+      const dir = rotation === 0 || lessonGate?.uprightCards ? 1 : -1;
       const room = rotation === 0
         ? {
             right: battleBandRect.x + battleBandRect.width - x - cardWidth,
@@ -6943,7 +6949,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       }
     }
     return result;
-  }, [battleBandRect, rawMain.cardWidth, cardWidth, cardHeight]);
+  }, [battleBandRect, rawMain.cardWidth, cardWidth, cardHeight, lessonGate?.uprightCards]);
   const myBattleDerivedWeaponPositions = useMemo(
     () => battleFanPositions(myCards['battle'], 'my'), [battleFanPositions, myCards]);
   const opponentBattleDerivedWeaponPositions = useMemo(
@@ -8362,7 +8368,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           />
           {(() => {
             const areaRight = myHandRect.x + myHandRect.width;
-            const bw = 26;
+            // Two digits must fit, or the second is lost.
+            const bw = 26 * fsGrowth(12);
             // "HAND" at fontSize 12 + letterSpacing 2 — grows with floored text.
             const lw = 52 * fsGrowth(12);
             const sx = areaRight - lw - 8 - bw - 6;
@@ -8376,8 +8383,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               <>
                 <Text x={sx} y={myHandRect.y + 4} text="HAND" fontSize={fs(12)} fontFamily="Cinzel, Georgia, serif" fill="#e8d5a3" letterSpacing={2} listening={false} perfectDrawEnabled={false} />
                 <Group x={sx + lw + 8} y={myHandRect.y + 2} listening={false}>
-                  <Rect width={bw} height={18} fill="#2a1f12" cornerRadius={4} stroke="#c4955a" strokeWidth={1} perfectDrawEnabled={false} />
-                  <Text text={String(landed(myCards['hand'] ?? []).length)} fontSize={fs(12)} fontStyle="bold" fill="#e8d5a3" width={bw} height={18} align="center" verticalAlign="middle" perfectDrawEnabled={false} />
+                  <Rect width={bw} height={18 * fsGrowth(12)} fill="#2a1f12" cornerRadius={4} stroke="#c4955a" strokeWidth={1} perfectDrawEnabled={false} />
+                  <Text text={String(landed(myCards['hand'] ?? []).length)} fontSize={fs(12)} fontStyle="bold" fill="#e8d5a3" width={bw} height={18 * fsGrowth(12)} align="center" verticalAlign="middle" perfectDrawEnabled={false} />
                 </Group>
                 {myHandBrigadeCounts.total > 0 && useCompactLayout && (() => {
                   // Compact: the four labelled rows were a ~210×70px block —

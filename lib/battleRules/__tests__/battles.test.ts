@@ -388,6 +388,18 @@ describe('the rules underneath', () => {
     expect(s.log.at(-2)).toBe('  Swept into the Sea works again, because Egyptian Chariots is negated.');
   });
 
+  it('keeps what a Lost Soul does when put in play until the card that did it is finished', () => {
+    const s = choose(
+      createBattle(
+        { hand: ['David, Giant Slayer', "David's Prayer"] },
+        { hand: ['Goliath, Fear Bringer'], deck: ['Lost Soul "Behold" [I Samuel 30:3]', 'Philistine Raiders'], bondage: ['Lost Soul [I Samuel 2:23]'] },
+      ),
+      'Attack', 'Draw 1', 'Block', 'Do nothing', "Play David's Prayer", 'Play Lost Soul "Behold"',
+    );
+    expect(labels(s)).toContain('Play Philistine Raiders from the opponent’s deck');
+    expect(labels(choose(s, 'Play Philistine Raiders'))).toContain('Look at opponent’s hand');
+  });
+
   it('refuses a card from outside the two decks', () => {
     expect(() => createBattle({ hand: ['Samson'] }, {})).toThrow('Not a K or L starter deck card');
   });

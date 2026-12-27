@@ -4,9 +4,9 @@
  * This turns the one into the other.
  */
 
-import { charactersOf, defOf, isCharacter, isProtectedFromHeroes, standing, type Decision, type Player } from '@/lib/battleRules/engine';
+import { charactersOf, defOf, isCharacter, isProtectedFromHeroes, reserveClosed, standing, type Decision, type Player } from '@/lib/battleRules/engine';
 import { abilityOf } from '@/lib/battleRules/abilities';
-import { soulsRescuedBy, type GameState } from '@/lib/battleRules/game';
+import { playInSteps, soulsRescuedBy, type GameState } from '@/lib/battleRules/game';
 import { advanceTable, type Table } from './offers';
 
 export interface Choice {
@@ -115,7 +115,7 @@ export function questionFor(table: Table, me: Player): Question | null {
         const cost = costOfPassing(s, choices.at(-1)!.play().state, me);
         ask = choices.length > 1 ? `Play an Enhancement, or ${cost}.` : `You have no Enhancement to play${cost.startsWith('lose') ? `, so you ${cost}` : ''}.`;
       }
-      choices = choices.map((c) => (c.cards.length > 0 ? { ...c, warn: protectedFrom(s, c) } : losing ? { ...c, label: 'Let the battle end' } : c));
+      choices = choices.map((c) => (c.cards.length > 0 ? { ...c, warn: protectedFrom(s, me, c) } : losing ? { ...c, label: 'Let the battle end' } : c));
       break;
     }
     case 'dominant':
@@ -135,8 +135,13 @@ export function questionFor(table: Table, me: Player): Question | null {
       // "Card name: its ability", or a sentence of its own about what to do.
       const card = d.source === undefined ? undefined : s.cards[d.source];
       about = card ? defOf(card).text : d.prompt;
+      // A card with two of them asks about the one that happened: "If put in play, … If your lone Exodus Hero attacks, …".
+      const events = about.split(/(?<=\.) (?=If )/);
+      if (events.length > 1) about = events[s.game.stage === 'battle' ? 1 : 0];
       const own = card && d.prompt.startsWith(`${card.name}: `) ? d.prompt.slice(card.name.length + 2) : d.prompt;
-      ask = own === about ? '' : own.charAt(0).toUpperCase() + own.slice(1);
+      ask = !card || own === defOf(card).text ? '' : own.charAt(0).toUpperCase() + own.slice(1);
+      // Half of what the card offers is missing then, and nothing on the table says why.
+      if (reserveClosed(s) && /(take|topdeck|underdeck|exchange) .*Reserve/i.test(about)) ask = `Nobody can use their Reserve in the first two turns. ${ask || askFor(s, choices, [])}`.trim();
       if (d.kind === 'specialInitiative') {
         const mine = charactersOf(s, me);
         const again = s.log.at(-2)?.trim().startsWith(`${s.cards[d.source!].name} works again`) ? 'It works again. ' : '';
@@ -144,18 +149,22 @@ export function questionFor(table: Table, me: Player): Question | null {
       }
     }
   }
-  const waits = s.tasks.flatMap((t) => (t.t === 'activate' && t.card !== d.source && abilityOf(defOf(s.cards[t.card]).text)?.effects ? [t.card] : []));
+  const waits = s.tasks.flatMap((t) => ((t.t === 'activate' || t.t === 'triggered') && t.card !== d.source && abilityOf(defOf(s.cards[t.card]).text)?.effects ? [t.card] : []));
   return { source: d.source, shown, next: [...new Set(waits.reverse())], about, ask, choices: [...dominants, ...choices], quiet };
 }
 
 /** The numbers alone say the person's lone Hero wins, but the blocker is protected from it. */
 function shieldNote(s: GameState, me: Player): string | undefined {
   const shield = s.active === me && standing(s).protectedOnly && charactersOf(s, me === 0 ? 1 : 0).find((c) => isProtectedFromHeroes(s, c));
-  return shield ? `${shield.name} is protected from a Hero alone: your numbers can’t beat it${standing(s).attackerBeaten ? ', but it beats you' : ''}` : undefined;
+  return shield ? `${shield.name} is protected: a Hero alone can’t beat it${standing(s).attackerBeaten ? ', and it beats you' : ''}` : undefined;
 }
 
 /** What an Enhancement would run into: "Goliath, Fear Bringer is protected from it". */
-function protectedFrom(s: GameState, c: Choice): string | undefined {
+function protectedFrom(s: GameState, me: Player, c: Choice): string | undefined {
+  const blockers = s.active === me ? charactersOf(s, me === 0 ? 1 : 0) : [];
+  if (blockers.length > 0 && blockers.every((b) => isProtectedFromHeroes(s, b)) && /\b(bounce|discard|underdeck) an evil (card|character)\b(?! from)/i.test(defOf(s.cards[c.cards[0]]).text)) {
+    return `${blockers.map((b) => b.name).join(' and ')} is protected from it`;
+  }
   const line = c.play().state.log.slice(s.log.length).find((l) => l.includes(' is protected from '));
   return line && `${line.trim().split(' is protected from ')[0]} is protected from it`;
 }
@@ -223,8 +232,9 @@ export function whyNot(s: GameState, me: Player, id: number): string | undefined
   return s.game.stage === 'discard' ? 'Enhancements are played in battle, and yours is over' : 'Enhancements are played in battle: attack first';
 }
 
-/** What letting a lost battle end costs: "lose Egyptian Archer and a Lost Soul". */
+/** What letting a lost battle end costs, if nobody plays a Dominant: "lose Egyptian Archer and a Lost Soul". */
 function costOfPassing(before: GameState, after: GameState, me: Player): string {
+  while (after.decision?.kind === 'dominant') after = playInSteps(after, after.decision.options.length - 1).state;
   const them = me === 0 ? 1 : 0;
   const lost = before.cards.filter((c) => c.owner === me && c.zone === 'battle' && isCharacter(c) && after.cards[c.id].zone === 'discard');
   const soul = (after.decision?.kind === 'surrender' && after.decision.player === me) || soulsRescuedBy(after, them) > soulsRescuedBy(before, them);
@@ -293,7 +303,8 @@ export function furtherLabel(s: GameState, choices: Choice[], picked: number[]):
 
 /** "Choose a card to negate or bounce": the words of the moves themselves. */
 export function askFor(s: GameState, choices: Choice[], picked: number[]): string {
-  const live = choices.filter((c) => startsWith(c.cards, picked) && c.cards.length > picked.length);
+  // A Dominant can be played meanwhile, but it is not what is being asked.
+  const live = choices.filter((c) => startsWith(c.cards, picked) && c.cards.length > picked.length && defOf(s.cards[c.cards[0]]).kind !== 'dominant');
   if (live.length === 0) return '';
   const first = live[0].label;
   const zone = (id: number) => s.cards[id].zone;

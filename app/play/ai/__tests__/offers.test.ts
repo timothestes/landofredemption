@@ -66,6 +66,8 @@ describe('Dominant offers', () => {
           expect(s.game.stage).toBe('battle');
         }
         table = advanceTable(table, quickMove(s, random, 0.3), 0);
+        // A battle seen to end is not taken back.
+        if (table.held?.game.stage === 'battle') expect(table.state.game.stage).toBe('battle');
       }
       expect(table.state.game.winner).toBeDefined();
       expect(asked).toBeLessThan(60);

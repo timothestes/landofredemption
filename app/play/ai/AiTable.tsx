@@ -267,7 +267,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   const until = useRef(0);
   until.current = news.until;
   useEffect(() => {
-    if (!shown || !s.decision || s.decision.player !== AI || toLookAt || table.stopped) return;
+    if (!shown || !s.decision || s.decision.player !== AI || toLookAt || table.stopped || failed) return;
     const { decision } = s;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Nothing to think about, and a win is not kept waiting.
@@ -289,7 +289,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       worker.terminate();
       clearTimeout(timer);
     };
-  }, [shown, s, table, go, toLookAt, level]);
+  }, [shown, s, table, go, toLookAt, level, failed]);
 
   // How the battle was lost is seen before a Lost Soul has to be chosen.
   const [endSeen, setEndSeen] = useState<GameState | null>(null);
@@ -492,6 +492,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       onCardHover: (row) => { if (row || !isTouch) setHovered(row ? cardOfRow(row) : null); },
       rulesEndBattles: true,
       narrowLabels: true,
+      uprightCards: true,
       soulsRoom,
       // On a phone the words would lie on the cards, so the panel says them. A space keeps the table's own words away.
       battleBanner: opened ? 'Put a Hero here to attack' : s.game.stage === 'battle' && !surrender ? (compact ? ' ' : banner) : undefined,
@@ -537,8 +538,9 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     ask = result(s, ME).title;
     buttons.push({ label: 'What next?', main: true, onClick: () => setLeft(false) });
   } else if (failed) {
-    ask = 'The computer stopped working, so this game can’t go on.';
-    buttons.push({ label: 'New game', main: true, onClick: onAgain });
+    // Most often its script could not be fetched: the connection was gone for a moment.
+    ask = 'The computer stopped. Check your connection, then try again.';
+    buttons.push({ label: 'Try again', main: true, onClick: () => setFailed(false) }, { label: 'New game', onClick: onAgain });
   } else if (question && !surrendering && (mine || picked.length > 0)) {
     ask = picked.length === 0 ? question.ask || askFor(s, question.choices, picked) : askFor(s, question.choices, picked);
     if (windowCards.length + alsoSeen.length > 0 && !asking) {
@@ -642,8 +644,8 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     : question.source !== undefined
       ? {
         ...asker(s, question.source),
-        // Not the card's ability this time.
-        ...(s.decision?.kind === 'keepWeapon' && { text: question.about }),
+        // The part of the ability that asks, or something else about the card.
+        text: question.about,
         // In a crowded battle the button takes its room; the window up close has it.
         next: question.next?.length && !(crowded && !asking) ? `Then: ${question.next.map((id) => asker(s, id).source).join(', then ')}` : undefined,
       }

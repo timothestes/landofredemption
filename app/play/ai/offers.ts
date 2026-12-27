@@ -61,6 +61,9 @@ function stopBetween(from: GameState, to: GameState, me: Player, stops: string[]
   return GATES.slice(start, end).find((g) => stops.includes(g));
 }
 
+/** A battle that has been seen to end is not taken back for a Dominant. */
+const battleOver = (from: GameState, to: GameState) => from.game.stage === 'battle' && (to.game.stage !== 'battle' || to.decision?.kind === 'surrender');
+
 const without = (stops: string[] | undefined, gate: string) => stops?.filter((g) => g !== gate);
 
 /**
@@ -79,7 +82,7 @@ export function settle(state: GameState, me: Player, { autoPass, stops, held, st
     const { state: next, steps: more } = decline(state);
     const gate = stopBetween(state, next, me, stops ?? []);
     if (gate) return { state, autoPass, stops: without(stops, gate), stopped: gate, steps };
-    held = offer ? state : undefined;
+    held = offer && !battleOver(state, next) ? state : undefined;
     steps = [...steps, ...more];
     state = next;
   }

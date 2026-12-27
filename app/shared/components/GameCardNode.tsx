@@ -152,6 +152,8 @@ export interface GameCardNodeProps {
   /** True while that has just happened, so the stamp comes down on the card. */
   preventionMotion?: PreventionMotion;
   mark?: CardMark;
+  /** Drawn the right way up even where the card is turned around, on the far side of the table. */
+  upright?: boolean;
 }
 
 // Individual card component — memoized to avoid re-rendering cards that haven't changed
@@ -186,6 +188,7 @@ export const GameCardNode = memo(function GameCardNode({
   prevention,
   preventionMotion,
   mark,
+  upright,
 }: GameCardNodeProps) {
   const isToken = card.isToken;
   const isActivelyRevealed =
@@ -195,7 +198,8 @@ export const GameCardNode = memo(function GameCardNode({
   const showFace = (!card.isFlipped || isActivelyRevealed) && image;
   const [isDragging, setIsDragging] = useState(false);
   // Meek (180) and sideways (90) turn the card about its centre; see the inner group.
-  const innerRotation = card.isMeek ? 180 : card.isRotated ? 90 : 0;
+  const turnedBack = upright && Math.abs(rotation) > 90 ? 180 : 0;
+  const innerRotation = (card.isMeek ? 180 : card.isRotated ? 90 : 0) + turnedBack;
   const stampWord = noteStampWord(card.notes);
   const isParalyzed = hasParalyzedBadge(card.notes);
 
@@ -577,10 +581,10 @@ export const GameCardNode = memo(function GameCardNode({
           drag. Meek wins if both are somehow set. */}
       <Group
         rotation={innerRotation}
-        offsetX={card.isMeek || card.isRotated ? cardWidth / 2 : 0}
-        offsetY={card.isMeek || card.isRotated ? cardHeight / 2 : 0}
-        x={card.isMeek || card.isRotated ? cardWidth / 2 : 0}
-        y={card.isMeek || card.isRotated ? cardHeight / 2 : 0}
+        offsetX={innerRotation ? cardWidth / 2 : 0}
+        offsetY={innerRotation ? cardHeight / 2 : 0}
+        x={innerRotation ? cardWidth / 2 : 0}
+        y={innerRotation ? cardHeight / 2 : 0}
       >
         {/* Token or regular card rendering */}
         {showFace ? (
