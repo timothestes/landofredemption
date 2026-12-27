@@ -4,7 +4,8 @@
  * This turns the one into the other.
  */
 
-import { isCharacter, type Decision, type Player } from '@/lib/battleRules/engine';
+import { charactersOf, defOf, isCharacter, standing, type Decision, type Player } from '@/lib/battleRules/engine';
+import { abilityOf } from '@/lib/battleRules/abilities';
 import { soulsRescuedBy, type GameState } from '@/lib/battleRules/game';
 import { advanceTable, type Table } from './offers';
 
@@ -22,9 +23,13 @@ export interface Question {
   /** It is the computer's move: only a Dominant can be played, and nothing is asked. */
   waiting?: true;
   /** The card asking, when an ability asks. */
-  source?: string;
-  /** Its ability, or who is asking for what. */
+  source?: number;
+  /** Its ability, or what is going on. */
   about?: string;
+  /** The card it is about when no ability asks: who attacks, or a Dominant in hand. */
+  shown?: number;
+  /** Cards whose abilities still wait for this one. */
+  next?: number[];
   ask: string;
   choices: Choice[];
   /** Not worth a ring round every card: only offered when the card is dragged. */
@@ -32,22 +37,31 @@ export interface Question {
 }
 
 const HAND_LIMIT = 8;
+const STOP_NAMES: Record<string, string> = { upkeep: 'Upkeep', preparation: 'Preparation', battle: 'Battle', discard: 'Discard', end: 'the end of its turn' };
 
 /** Everything the person can do now, or null when that is nothing. */
 export function questionFor(table: Table, me: Player): Question | null {
-  const { state: s, held, autoPass } = table;
+  const { state: s, held, autoPass, stops, stopped } = table;
   const d = s.decision;
   if (!d) return null;
   const from = (t: Table, decision: Decision, kind = decision.kind): Choice[] =>
     decision.options.map((o, i) => ({ label: o.label, cards: o.cards, to: dropsFor(kind, o.label), play: () => advanceTable(t, i, me) }));
   // A Dominant may be played before anything else happens, also while the computer thinks.
-  const dominants = held?.decision ? from({ state: held, autoPass }, held.decision).slice(0, -1) : [];
+  const dominants = held?.decision ? from({ state: held, autoPass, stops }, held.decision).slice(0, -1) : [];
+  const atStop = stopped && {
+    about: `Your stop before ${STOP_NAMES[stopped]}`,
+    ask: dominants.length > 0 || d.player === me ? 'Play a Dominant now, or let the computer go on.' : 'You have no Dominant to play now.',
+    quiet: [],
+  };
+  if (atStop && d.player !== me) {
+    return { ...atStop, choices: [...dominants, { label: 'Go on', cards: [], to: [], play: () => ({ ...table, stopped: undefined }) }] };
+  }
   if (d.player !== me) return dominants.length > 0 ? { waiting: true, ask: '', choices: dominants, quiet: [] } : null;
   let choices = from(table, d);
   const quiet: Choice[] = [];
   let ask = '';
   let about: string | undefined;
-  let source: string | undefined;
+  let shown: number | undefined;
 
   switch (d.kind) {
     case 'turn': {
@@ -58,13 +72,12 @@ export function questionFor(table: Table, me: Player): Question | null {
         choices = choices.slice(0, -1);
         if (attack?.kind === 'attack' && attack.player === me) {
           const attacks = from(ahead, attack);
-          ask = choices.length > 0 ? 'Put a Hero into battle to attack, or put cards down first.' : 'Put a Hero into battle to attack.';
+          ask = choices.length > 0 ? 'Attack with a Hero, or put cards down first.' : 'Put a Hero into battle to attack.';
           choices.push(...attacks.slice(0, -1), { ...attacks.at(-1)!, label: 'Skip the battle' });
         } else {
           ask = 'You have no Hero to attack with. You can still put cards down.';
           choices.push({ label: 'Skip the battle', cards: [], to: [], play: () => ahead });
         }
-        about = 'Your turn';
       } else {
         const over = s.cards.filter((c) => c.owner === me && c.zone === 'hand').length - HAND_LIMIT;
         const isDiscard = (c: Choice) => c.label.startsWith('Discard ');
@@ -83,13 +96,18 @@ export function questionFor(table: Table, me: Player): Question | null {
       about = 'Your turn';
       ask = 'Put a Hero into battle to attack.';
       break;
-    case 'block':
-      about = 'The computer is attacking';
+    case 'block': {
+      const attackers = charactersOf(s, s.active);
+      shown = attackers[0]?.id;
+      about = attackers.length === 1 ? `The computer is attacking with ${attackers[0].name}` : `The computer is attacking with ${attackers.length} Heroes`;
       ask = choices.length > 1 ? 'Put an Evil Character into battle to block.' : 'You have no Evil Character to block with.';
       break;
+    }
     case 'initiative': {
       const losing = d.prompt.startsWith('You are losing');
-      about = losing ? 'You’re losing, so you have initiative' : 'You have initiative';
+      about = losing
+        ? 'You’re losing, so you have initiative'
+        : `${standing(s).attackerBeaten ? 'Both sides would lose' : 'Stalemate'}: the computer ${s.passes > 0 ? 'passed' : 'played last'}, so you have initiative`;
       ask = choices.length > 1 ? 'Play an Enhancement, or pass.' : 'You have no Enhancement to play.';
       if (losing) {
         const cost = costOfPassing(s, choices.at(-1)!.play().state, me);
@@ -99,21 +117,68 @@ export function questionFor(table: Table, me: Player): Question | null {
       break;
     }
     case 'dominant':
-      about = 'Before the battle goes on';
-      ask = 'You may play a Dominant.';
+      if (atStop) return { ...atStop, choices: choices.map((c) => (c.cards.length > 0 ? c : { ...c, label: 'Go on' })) };
+      shown = choices.find((c) => c.cards.length > 0)?.cards[0];
+      about = 'You hold a Dominant';
+      ask = 'Play it now, or let the battle go on?';
       break;
     case 'surrender':
       ask = d.prompt;
       break;
     default: {
-      // "Card name: what its ability says", or a sentence of its own.
-      const split = d.prompt.match(/^((?:Lost Soul(?: "[^"]*")? \[[^\]]*\])|[^:]+): (.*)$/);
-      source = split?.[1];
-      about = split?.[2] ?? d.prompt;
-      ask = '';
+      // "Card name: its ability", or a sentence of its own about what to do.
+      const card = d.source === undefined ? undefined : s.cards[d.source];
+      about = card ? defOf(card).text : d.prompt;
+      const own = card && d.prompt.startsWith(`${card.name}: `) ? d.prompt.slice(card.name.length + 2) : d.prompt;
+      ask = own === about ? '' : own.charAt(0).toUpperCase() + own.slice(1);
     }
   }
-  return { source, about, ask, choices: [...dominants, ...choices], quiet };
+  const waits = s.tasks.flatMap((t) => (t.t === 'activate' && t.card !== d.source && abilityOf(defOf(s.cards[t.card]).text)?.effects ? [t.card] : []));
+  return { source: d.source, shown, next: [...new Set(waits.reverse())], about, ask, choices: [...dominants, ...choices], quiet };
+}
+
+/**
+ * Why this card cannot be used now, for a person who tried. Nothing for a card
+ * they would only click to read: one in battle, in the Land of Bondage, or the computer's.
+ */
+export function whyNot(s: GameState, me: Player, id: number): string | undefined {
+  const c = s.cards[id];
+  const def = defOf(c);
+  const d = s.decision;
+  if (!d || c.owner !== me || (c.zone !== 'hand' && !(c.zone === 'territory' && isCharacter(c)))) return undefined;
+  const inHand = c.zone === 'hand';
+  const attacking = s.active === me;
+  if (d.kind === 'surrender') return 'First choose the Lost Soul to give up';
+  if (d.kind === 'choice' || d.kind === 'specialInitiative') {
+    if (d.player !== me) return 'Wait for the computer to choose';
+    const source = d.source === undefined ? 'this' : s.cards[d.source].name;
+    if (d.kind === 'specialInitiative') return `Only a card that can negate ${source} works now`;
+    return d.options.some((o) => o.cards.length > 0) ? `${source} can’t choose this card` : `First answer ${source}`;
+  }
+  if (def.kind === 'dominant') {
+    if (abilityOf(def.text)!.effects![0].do === 'rescue') return 'The computer has no Lost Soul to rescue';
+    return def.align === 'good' ? 'This needs your O.T. human attacking' : 'Wait until the computer has moved';
+  }
+  if (d.player !== me) return attacking ? 'Wait for the computer' : inHand && s.game.stage !== 'battle' ? 'It’s the computer’s turn' : 'Wait for the computer';
+  if (d.kind === 'dominant') return 'Only a Dominant can be played now';
+  if (d.kind === 'block') {
+    if (def.kind === 'hero') return 'Heroes can’t block, only Evil Characters';
+    if (def.kind === 'evilCharacter') return 'It has already been in battle this turn';
+    return 'Choose a blocker first';
+  }
+  if (d.kind === 'initiative') {
+    if (isCharacter(c)) return 'Only an ability can add a character now';
+    if (def.kind !== 'enhancement') return 'This is put down outside battle';
+    if (attacking ? !def.goodUse : !def.evilUse) return attacking ? 'You’re attacking, so you need a good Enhancement' : 'You’re blocking, so you need an evil Enhancement';
+    return `You have no ${def.brigades.join(' or ')} character in battle`;
+  }
+  if (d.kind === 'attack') return 'Attack first, or skip the battle';
+  // Their own turn, before or after the battle.
+  if (def.kind === 'hero') return 'Your battle this turn is over';
+  if (def.kind === 'evilCharacter') return 'Evil Characters block when the computer attacks';
+  if (def.weapon) return `You have no free ${def.brigades.join(' or ')} warrior to carry this`;
+  if (def.territoryClass) return s.game.playedTerritoryClass ? 'You already played a card like this in territory this turn' : `You have no ${def.brigades.join(' or ')} character in territory`;
+  return s.game.stage === 'discard' ? 'Enhancements are played in battle, and yours is over' : 'Enhancements are played in battle: attack first';
 }
 
 /** What letting a lost battle end costs: "lose Egyptian Archer and a Lost Soul". */
@@ -153,6 +218,11 @@ export function stepAfter(choices: Choice[], picked: number[]): Step {
     ready: live.filter((c) => c.cards.length === picked.length),
   };
 }
+
+const BUTTONS: Record<string, string> = { 'Do nothing': 'No thanks', 'That is all': 'No one else', 'Look at a hand': 'Look at the computer’s hand' };
+
+/** A move with no card to click, as a button. */
+export const buttonLabel = (label: string) => BUTTONS[label] ?? label.replace('opponent’s', 'computer’s').replace('Look at computer’s', 'Look at the computer’s');
 
 /** A move as an item of the card's own menu, which already has its name on top. */
 export function menuLabel(s: GameState, label: string, card: number): string {
@@ -201,7 +271,11 @@ export function askFor(s: GameState, choices: Choice[], picked: number[]): strin
   }))];
   const where = new Set(next.map(zone));
   const only = where.size === 1 ? { deck: ' from the deck', reserve: ' from your Reserve', discard: ' from your discard pile' }[[...where][0] as 'deck'] ?? '' : '';
-  return `Choose a card to ${verbs.join(' or ')}${only}.`;
+  const aligns = new Set(next.map((id) => defOf(s.cards[id]).align));
+  const kinds = new Set(next.map((id) => defOf(s.cards[id]).kind));
+  const character = kinds.size === 1 ? { hero: 'a Hero', evilCharacter: 'an Evil Character' }[[...kinds][0] as 'hero'] : undefined;
+  const what = character && verbs.every((v) => /^(negate|discard|bounce)$/.test(v)) ? character : aligns.size > 1 || aligns.has('neutral') || !verbs.includes('negate') ? 'a card' : aligns.has('evil') ? 'an evil card' : 'a good card';
+  return `Choose ${what} to ${verbs.join(' or ')}${only}.`;
 }
 
 export function result(s: GameState, me: Player): { title: string; detail: string } {

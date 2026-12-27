@@ -140,7 +140,7 @@ describe('a turn', () => {
   it('treats an active Curse as neutral, so an evil card cannot be aimed at it', () => {
     const s = choose(
       turnFor({ hand: ["Samuel's Edict", 'Hannah'], deck: DRAWS }, { territory: ["Goliath's Curse", 'King Achish'], hand: ['Philistine Archer'], bondage: [SOUL_L] }),
-      'Go to battle', 'Attack with Hannah', 'Do nothing', 'Block with Philistine Archer', "Play Samuel's Edict",
+      'Go to battle', 'Attack with Hannah', 'Do nothing', 'Do nothing', 'Block with Philistine Archer', "Play Samuel's Edict",
     );
     expect(labels(s)).toEqual(['Discard King Achish in territory', 'Discard Philistine Archer']);
   });

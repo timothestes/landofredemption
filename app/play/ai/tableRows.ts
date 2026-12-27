@@ -6,7 +6,7 @@ import type { CardInstance, Game, GameAction, Player as PlayerRow } from '@/lib/
 import { STARTER_CARDS } from '@/lib/battleRules/cards';
 import { defOf, isCharacter, type Card, type Player } from '@/lib/battleRules/engine';
 import type { GameState } from '@/lib/battleRules/game';
-import { enhancementPlace, freeBattleSlot, type BattleRowCard } from '@/app/learn/runner/battleSlots';
+import { acrossTheTable, enhancementPlace, freeBattleSlot, type BattleRowCard } from '@/app/learn/runner/battleSlots';
 
 export const GAME_ID = 1n;
 export const playerId = (seat: Player) => BigInt(seat + 1);
@@ -29,9 +29,28 @@ const PHASES = { draw: 'draw', preparation: 'preparation', attack: 'battle', bat
 const catalog = new Map(CARDS.filter((c) => c.set === 'K' || c.set === 'L').map((c) => [`${c.set}|${c.imgFile}`, c]));
 
 /** Where each card in battle goes: characters in a row from the middle out, Enhancements on the first of them. */
-function battleSpots(s: GameState, cardRelW: number): Map<number, Spot> {
+function battleSpots(s: GameState, card: { w: number; h: number }, apart: boolean): Map<number, Spot> {
+  const cardRelW = card.w;
   const spots = new Map<number, Spot>();
+  /** A card is placed by its owner's coordinates: a borrowed Hero, fighting for the other side, is across from there. */
+  const place = (c: Card, at: { x: number; y: number }) => {
+    const { x, y } = c.owner === c.side ? at : acrossTheTable(at, card.w, card.h);
+    spots.set(c.id, { posX: String(x), posY: String(y) });
+  };
   for (const side of [0, 1] as const) {
+    if (apart) {
+      const all = s.cards.filter((c) => c.zone === 'battle' && c.side === side).sort((a, b) => a.movedAt - b.movedAt || a.id - b.id);
+      const [first, ...rest] = all.filter(isCharacter);
+      const loose = all.filter((c) => !isCharacter(c) && c.equippedTo === undefined);
+      const withWeapon = (c: Card) => [c, ...all.filter((w) => w.equippedTo === c.id)];
+      const row = [...(first ? withWeapon(first) : []), ...loose, ...rest.flatMap(withWeapon)];
+      const width = cardRelW || 0.08;
+      // Closer together, and nearer the middle, only when they would not fit.
+      const start = Math.max(0.51, Math.min(0.6, 0.99 - width - width * 1.1 * (row.length - 1)));
+      const step = row.length > 1 ? Math.min(width * 1.1, (0.99 - width - start) / (row.length - 1)) : 0;
+      row.forEach((c, i) => place(c, { x: Number((start + i * step).toFixed(4)), y: freeBattleSlot([], cardRelW).y }));
+      continue;
+    }
     const cards = s.cards.filter((c) => c.zone === 'battle' && c.side === side && c.equippedTo === undefined)
       .sort((a, b) => a.movedAt - b.movedAt || a.id - b.id);
     const row: BattleRowCard[] = [];
@@ -41,14 +60,24 @@ function battleSpots(s: GameState, cardRelW: number): Map<number, Spot> {
         ? freeBattleSlot(row.map((r) => r.x), cardRelW)
         : enhancementPlace(row[0], row, cardRelW);
       row.push({ id: String(c.id), ...at, character });
-      spots.set(c.id, { posX: String(at.x), posY: String(at.y) });
+      place(c, at);
     }
   }
   return spots;
 }
 
-export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, cardRelW: number, pending?: Pending | null): CardInstance[] {
-  const battle = battleSpots(s, cardRelW);
+/** The cards that negate this one now: a negate that is itself negated does not count. */
+export const negaters = (s: GameState, id: number) => (s.cards[id].negated ? [...new Set(s.cards[id].negatedBy)].filter((n) => !s.cards[n].negated) : []);
+
+/** The note to read on a negated card. The table's own stamp has room for one word only. */
+export function negatedNote(s: GameState, id: number): string {
+  const names = negaters(s, id).map((n) => s.cards[n].name);
+  return names.length > 0 ? `Negated by ${names.join(' and ')}` : 'Negated';
+}
+
+/** `apart`: the cards in battle lie side by side, weapons too, so that one can be picked. */
+export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, card = { w: 0, h: 0 }, pending?: Pending | null, apart = false): CardInstance[] {
+  const battle = battleSpots(s, card, apart);
   const deckOrder = new Map(s.decks.flatMap((ids) => ids.map((id, i): [number, number] => [id, i])));
   const last = [...s.cards].sort((a, b) => a.movedAt - b.movedAt || a.id - b.id);
   const order = new Map(last.map((c, i) => [c.id, i]));
@@ -76,7 +105,7 @@ export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, car
       isMeek: false,
       isFlipped: c.zone === 'pile',
       notes: c.negated && (c.zone === 'battle' || c.zone === 'territory' || c.zone === 'bondage') ? 'Negated' : '',
-      equippedToInstanceId: c.equippedTo !== undefined && (c.zone === 'battle' || c.zone === 'territory') ? rowId(c.equippedTo) : 0n,
+      equippedToInstanceId: c.equippedTo !== undefined && ((c.zone === 'battle' && !apart) || c.zone === 'territory') ? rowId(c.equippedTo) : 0n,
       isSoulDeckOrigin: false,
       isToken: false,
       revealExpiresAt: undefined,

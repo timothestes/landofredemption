@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { quickMove } from '@/lib/battleRules/ai';
-import { isCharacter } from '@/lib/battleRules/engine';
+import { defOf, isCharacter } from '@/lib/battleRules/engine';
 import { createGame } from '@/lib/battleRules/game';
 import { STARTER_CARDS } from '@/lib/battleRules/cards';
-import { askFor, furtherLabel, menuLabel, questionFor, stepAfter, type Question } from '../choices';
+import { askFor, furtherLabel, menuLabel, questionFor, stepAfter, whyNot, type Question } from '../choices';
 import { advanceTable, settle } from '../offers';
 
 /** Every question put to the person over a few whole games. */
@@ -27,11 +27,41 @@ const asked = questions(30);
 describe('what the person is asked', () => {
   it('never lists cards as buttons: a card is picked by clicking it', () => {
     const names = STARTER_CARDS.map((c) => c.name);
-    for (const { question } of asked) {
+    for (const { question, state } of asked) {
+      const asking = question.source === undefined ? undefined : state.cards[question.source].name;
       const buttons = stepAfter(question.choices, []).ready.map((c) => c.label);
       expect(buttons.length, buttons.join(' / ')).toBeLessThanOrEqual(3);
       // The card asking may name itself; any other card has to be clicked.
-      for (const label of buttons) expect(names.filter((n) => n !== question.source && label.includes(n)), label).toEqual([]);
+      for (const label of buttons) expect(names.filter((n) => n !== asking && label.includes(n)), label).toEqual([]);
+    }
+  });
+
+  it('always says which card is asking and what it does, and lets you turn down what is optional', () => {
+    for (const { question, state } of asked) {
+      const { kind } = state.decision!;
+      if (kind !== 'choice' && kind !== 'specialInitiative') continue;
+      expect(question.source, state.decision!.prompt).toBeDefined();
+      expect(question.about).toBe(defOf(state.cards[question.source!]).text);
+      // A negate comes first and is not optional, whatever the rest of the card says.
+      const optional = kind === 'specialInitiative' || question.choices.some((c) => /^(Look at|Draw)/.test(c.label));
+      if (optional) expect(stepAfter(question.choices, []).ready.map((c) => c.label)).toContainEqual(expect.stringMatching(/nothing|Do not/));
+    }
+  });
+
+  it('has a true reason for every card in hand that cannot be used', () => {
+    for (const { question, state: s } of asked) {
+      const usable = new Set([...question.choices, ...question.quiet].map((c) => c.cards[0]));
+      for (const c of s.cards.filter((x) => x.owner === 0 && x.zone === 'hand' && !usable.has(x.id))) {
+        const why = whyNot(s, 0, c.id);
+        expect(why, `${c.name} during ${s.decision!.kind}`).toBeTruthy();
+        const brigades = why!.match(/no (?:free )?(.+) (?:character|warrior)/)?.[1].split(' or ');
+        if (!brigades) continue;
+        const zone = why!.includes('in battle') ? 'battle' : 'territory';
+        const fits = s.cards.filter((x) => x.zone === zone && x.side === 0 && isCharacter(x) && defOf(x).brigades.some((b) => brigades.includes(b)));
+        if (!why!.includes('free')) expect(fits.map((x) => x.name), `${why} ${c.name} ${s.decision!.kind} ${s.game.stage}`).toEqual([]);
+      }
+      // A card in battle, or one of the computer's, is only clicked to read it.
+      for (const c of s.cards.filter((x) => x.zone === 'battle' || x.owner === 1)) expect(whyNot(s, 0, c.id)).toBeUndefined();
     }
   });
 
@@ -103,14 +133,19 @@ describe('what the person is asked', () => {
         "Play from your deck",
         "Play in territory",
         "Play to negate Burning Incense",
-        "Play to negate Counsel for the King",
+        "Play to negate Consecration of Priests",
+        "Play to negate Covenant with Moses",
         "Play to negate David's Music",
         "Play to negate David's Victory",
         "Play to negate Egyptian Spear",
+        "Play to negate Goliath's Spear",
+        "Play to negate Moses kills Egyptian",
         "Play to negate No Blacksmiths in Israel",
         "Play to negate Quaking with Fear",
         "Play to negate Samuel's Edict",
+        "Play to negate Slain by Levites",
         "Play to negate Swept into the Sea",
+        "Play to negate Taunting the Lord",
         "Play to negate Thrown into the Nile",
         "Put face down in the Artifact pile",
         "Put in territory",

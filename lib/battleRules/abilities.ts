@@ -114,7 +114,7 @@ const entries: [string, Ability][] = [
   ['Negate a Hero. You may topdeck an evil card from Reserve.', { effects: [{ do: 'negate', what: HERO }, may(fetch(EVIL, ['reserve'], 'topdeck'))] }],
   ['You may underdeck a Hero in a territory. Hero’s owner may underdeck a good card from hand instead.', { effects: [may({ do: 'archer' })] }],
   ['You may take an evil weapon from Reserve or underdeck an evil weapon from discard pile.', { effects: [may(fetch({ align: 'evil', weapon: true }, ['reserve'], 'hand'), fetch({ align: 'evil', weapon: true }, ['discard'], 'underdeck'))] }],
-  ['Protect this character from lone Heroes. You may look at a hand.', { protectFromLoneHeroes: true, effects: [{ do: 'look', at: 'a hand' }] }],
+  ['Protect this character from lone Heroes. You may look at a hand.', { protectFromLoneHeroes: true, effects: [may({ do: 'look', at: 'a hand' })] }],
   ['You may take an evil O.T. card from Reserve.', { effects: [may(fetch({ align: 'evil', oldTestament: true }, ['reserve'], 'hand'))] }],
 
   // ─── Heroes ───
@@ -128,13 +128,13 @@ const entries: [string, Ability][] = [
   ['May band to a generic Exodus female, or you may draw 1.', { effects: [may(band({ kind: 'hero', generic: true, book: 'Exodus', female: true }), draw(1))] }],
   ['May band to a purple I Samuel Hero, or you may draw 2.', { effects: [may(band({ kind: 'hero', brigade: 'Purple', book: 'I Samuel' }), draw(2))] }],
   ['May band to a white Exodus Hero, or you may draw 2.', { effects: [may(band({ kind: 'hero', brigade: 'White', book: 'Exodus' }), draw(2))] }],
-  ['You may look at opponent’s hand. You may withdraw this Hero.', { effects: [{ do: 'look', at: 'opponent’s hand' }, may({ do: 'withdrawSelf' })] }],
+  ['You may look at opponent’s hand. You may withdraw this Hero.', { effects: [may({ do: 'look', at: 'opponent’s hand' }), may({ do: 'withdrawSelf' })] }],
   ['You may take a good O.T. card from Reserve or draw 1.', { effects: [may(fetch({ align: 'good', oldTestament: true }, ['reserve'], 'hand'), draw(1))] }],
 
   // ─── Dominant, Artifacts, Lost Souls ───
   ['Negate and rescue a Lost Soul.', { effects: [{ do: 'rescue' }] }],
   ['If an opponent uses a good or evil draw ability, you may draw 1.', { drawsOffOpponentDraw: true }],
-  ['If put in play, you may look at opponent’s hand or Reserve.', { effects: [{ do: 'look', at: 'opponent’s hand or Reserve' }] }],
+  ['If put in play, you may look at opponent’s hand or Reserve.', { effects: [may({ do: 'look', at: 'opponent’s hand' }, { do: 'look', at: 'opponent’s Reserve' })] }],
   ['If put in play, you may underdeck a card from hand to draw 1.', { effects: [may({ do: 'underdeckHandToDraw' })] }],
   ['If rescued, you may draw 1.', { drawIfRescued: true }],
 ];

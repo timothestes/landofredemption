@@ -112,6 +112,8 @@ export interface LessonGate {
   /** Called for a click, right-click or tap on any face-up card, in place of what the table
    *  does with one. The game against the computer plays by it. */
   onCardPress?: (cardId: string) => void;
+  /** Called as the pointer comes over a card, and with null as it leaves. */
+  onCardHover?: (cardId: string | null) => void;
   /** The rules decide when a battle is over: no Win, Lost or End Battle buttons. */
   rulesEndBattles?: true;
   /** Called once per refused attempt, so the tutor can say "not that one". */

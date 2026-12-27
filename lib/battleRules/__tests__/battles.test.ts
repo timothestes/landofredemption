@@ -17,7 +17,7 @@ describe('worked battles', () => {
 
   it(B.loneHero.title, () => {
     const start = createBattle(B.loneHero.attacker, B.loneHero.defender);
-    const shuffled = choose(start, ...B.loneHero.choices.slice(0, 4));
+    const shuffled = choose(start, ...B.loneHero.choices.slice(0, 5));
     expect(zoneOf(shuffled, 'Goliath, Fear Bringer')).toBe('battle');
     expect(runWorkedBattle(B.loneHero).outcome).toEqual(RESCUE);
   });
@@ -223,15 +223,29 @@ describe('the rules underneath', () => {
     expect(s.cards.filter((c) => c.zone === 'redeemed')).toHaveLength(2);
   });
 
-  it('leaves initiative where it was when a Dominant adds Heroes', () => {
-    // The block was the last card played in battle, so in the stalemate the attacker has initiative.
+  it('gives initiative to the other player when Murderous Command adds an Evil Character', () => {
+    // From a game Tim played: the attacker's Enhancement, then Murderous Command adds an Egyptian.
+    const s = choose(
+      createBattle(
+        { hand: ['Water from a Rock'], territory: ['Jethro, Priest of Midian', "Aaron, Moses' Brother"] },
+        { hand: ['Egyptian Soothsayers', 'Murderous Command', "Pharaoh's Army"], territory: ['The Murdering Pharaoh'], bondage: soul },
+      ),
+      'Attack with Aaron', 'Do nothing', 'No Dominant now', "Block with Pharaoh's Army", 'Band to The Murdering Pharaoh', 'No Dominant now',
+      'Play Water from a Rock', "Negate Pharaoh's Army", 'Do nothing', 'Play Murderous Command', 'Discard Jethro, Priest of Midian from territory to add Egyptian Soothsayers',
+    );
+    expect(standing(s)).toMatchObject({ attackerBeaten: false, defenderBeaten: false });
+    expect(s.decision).toMatchObject({ kind: 'initiative', player: 0 });
+  });
+
+  it('gives initiative to the other player when a Dominant adds Heroes', () => {
+    // The Hero added was the last card played in battle, so in the stalemate the defender has initiative.
     const s = choose(
       createBattle({ hand: ['The Prophet of God', 'Lord of Armies'], territory: ["David's Messengers"] }, { hand: ['Goliath, Fear Bringer'], bondage: soul }),
-      'Attack with The Prophet', 'Do nothing', 'No Dominant', 'Block', 'Play Lord of Armies', "Band to David's Messengers", 'Do nothing',
+      'Attack with The Prophet', 'Do nothing', 'No Dominant', 'Block', 'Look at a hand', 'Play Lord of Armies', "Band to David's Messengers", 'Do nothing',
     );
     const { attackerBeaten, defenderBeaten } = standing(s);
     expect([attackerBeaten, defenderBeaten]).toEqual([false, false]);
-    expect(s.decision).toMatchObject({ kind: 'initiative', player: 0 });
+    expect(s.decision).toMatchObject({ kind: 'initiative', player: 1 });
   });
 
   it('offers a Dominant again after a pass', () => {

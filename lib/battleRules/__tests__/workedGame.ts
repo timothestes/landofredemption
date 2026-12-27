@@ -3,7 +3,7 @@
  * Start it with createGame({ seed: 124 }).
  */
 export const WORKED_GAME = [
-  'Put Philistine Army in territory', 'Put Philistine Raiders in territory', 'Put Generations of Priests in territory',
+  'Look at opponent’s hand', 'Look at opponent’s hand', 'Put Philistine Army in territory', 'Put Philistine Raiders in territory', 'Put Generations of Priests in territory',
   'Put Daughters of Midian in territory', 'Go to battle', 'Attack with Daughters of Midian from territory', 'Draw 1', 'No Dominant now',
   'Do not block', 'No Dominant now', 'Put Miriam in territory', 'End the turn', 'Put David, Giant Slayer in territory',
   'Put Procession of Prophets in territory', 'Put Samuel, the Anointer in territory', 'Put Company of Prophets in territory',
@@ -39,7 +39,7 @@ export const WORKED_GAME = [
   'Attack with The Prophet of God from territory', 'Band to Company of Prophets from territory',
   'Play Lost Soul "Outcry" [I Samuel 5:12] from the opponent’s deck',
   'Exchange Food for the Priests from hand with Philistine Charioteers from deck', 'Block with Goliath, Fear Bringer from territory',
-  'Play Counsel for the King', 'Underdeck Gathering the Armies from hand', 'Bounce Egyptian Horsemen in territory', 'Play Displeased Philistines',
+  'Look at a hand', 'Play Counsel for the King', 'Underdeck Gathering the Armies from hand', 'Bounce Egyptian Horsemen in territory', 'Play Displeased Philistines',
   'Play Abandoned', 'Negate Displeased Philistines', 'Pass', 'Put Egyptian Horsemen in territory', "Put David's Harp face down in the Artifact pile",
   'End the turn', 'Put Philistine Charioteers in territory', 'Put Jethro, Priest of Midian in territory', 'Reactivate Covenant with Moses',
   'Go to battle', 'Attack with Generations of Priests from territory', 'Play Lost Soul "Obstinate" [Exodus 33:3] from the opponent’s deck',

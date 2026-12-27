@@ -83,7 +83,7 @@ export function CardMenu({ card, at, above, items, isTouch, onRead, onClose }: C
     >
       <button type="button" style={{ ...item, fontWeight: 700 }} onClick={onRead} aria-label={`Read ${card.name}`} {...hover}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={getCardImageUrl(card.img)} alt="" style={{ width: 28, aspectRatio: CARD_IMAGE_ASPECT_RATIO, borderRadius: 3, flexShrink: 0 }} />
+        <img src={getCardImageUrl(card.img)} alt="" style={{ width: isTouch ? 64 : 28, aspectRatio: CARD_IMAGE_ASPECT_RATIO, borderRadius: 3, flexShrink: 0 }} />
         <span>
           {card.name}
           <span style={{ display: 'block', color: 'var(--gf-text-dim)', fontSize: 10, fontWeight: 400 }}>{isTouch ? 'Tap' : 'Click'} to read</span>

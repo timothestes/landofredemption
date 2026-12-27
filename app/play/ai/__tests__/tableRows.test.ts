@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { quickMove } from '@/lib/battleRules/ai';
 import { numbersOf } from '@/lib/battleRules/engine';
 import { createGame, playGame } from '@/lib/battleRules/game';
-import { cardRows, condense, retell } from '../tableRows';
+import { cardRows, negatedNote, condense, retell } from '../tableRows';
 
 describe('the log, told to the person', () => {
   const s = createGame({ seed: 1, decks: ['K', 'L'] });
@@ -24,8 +24,34 @@ describe('the log, told to the person', () => {
 describe('the rows of the table', () => {
   it('hold every card once', () => {
     const s = createGame({ seed: 1 });
-    const rows = cardRows(s, new Map(), 0);
+    const rows = cardRows(s, new Map());
     expect(new Set(rows.map((r) => r.id)).size).toBe(s.cards.length);
+  });
+
+  it('lie apart in battle while one must be picked, weapons too', () => {
+    for (let seed = 1; seed <= 15; seed++) {
+      let a = seed;
+      const random = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
+      for (let s = createGame({ seed }); s.decision; s = playGame(s, quickMove(s, random, 0.3))) {
+        for (const side of [0, 1] as const) {
+          const rows = cardRows(s, new Map(), { w: 0.07, h: 0.65 }, null, true).filter((r) => r.zone === 'battle' && s.cards[Number(r.id) - 1].side === side);
+          // A borrowed Hero is placed from its owner's end.
+          const xs = rows.map((r) => (s.cards[Number(r.id) - 1].owner === side ? Number(r.posX) : 1 - 0.07 - Number(r.posX))).sort((x, y) => x - y);
+          expect(rows.every((r) => r.equippedToInstanceId === 0n)).toBe(true);
+          // Six cards lie clear of each other; more overlap evenly, half of each still in view.
+          for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThan(xs.length <= 6 ? 0.07 : 0.03);
+          if (xs.length) expect(xs.at(-1)! + 0.07).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  }, 30000);
+
+  it('name what negates a card, unless that is negated itself', () => {
+    const s = createGame({ seed: 1 });
+    Object.assign(s.cards[0], { negated: true, negatedBy: [1, 2] });
+    expect(negatedNote(s, 0)).toBe(`Negated by ${s.cards[1].name} and ${s.cards[2].name}`);
+    s.cards[2].negated = true;
+    expect(negatedNote(s, 0)).toBe(`Negated by ${s.cards[1].name}`);
   });
 
   it('add up to the numbers the rules fight with', () => {
@@ -34,7 +60,7 @@ describe('the rows of the table', () => {
       const random = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
       for (let s = createGame({ seed }); s.decision; s = playGame(s, quickMove(s, random, 0.3))) {
         for (const side of [0, 1] as const) {
-          const rows = cardRows(s, new Map(), 0).filter((r) => r.zone === 'battle' && s.cards[Number(r.id) - 1].side === side);
+          const rows = cardRows(s, new Map()).filter((r) => r.zone === 'battle' && s.cards[Number(r.id) - 1].side === side);
           const sum = (key: 'strength' | 'toughness') => rows.reduce((n, r) => n + Number(r[key]), 0);
           expect({ strength: sum('strength'), toughness: sum('toughness') }).toEqual(numbersOf(s, side));
         }

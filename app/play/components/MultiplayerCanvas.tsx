@@ -45,8 +45,7 @@ import {
   CardBackShape,
   cardBackListeners,
   cardBackLoaded,
-  type GameCardNodeProps,
-} from '../../shared/components/GameCardNode';
+  type GameCardNodeProps, type CardMark } from '../../shared/components/GameCardNode';
 import {
   gateAllowsControl,
   gateAllowsSoul,
@@ -630,6 +629,8 @@ interface MultiplayerCanvasProps {
   /** Receives the handle an overlay uses to ask where cards and zones are,
    *  and null on unmount. See app/play/lesson/lessonCanvasHandle.ts. */
   onLessonHandle?: (handle: LessonCanvasHandle | null) => void;
+  /** How cards stand out, by instance id. */
+  cardMarks?: Record<string, CardMark>;
 }
 
 // ---------------------------------------------------------------------------
@@ -651,7 +652,7 @@ function isSoulChooserSeat(mySeat: string, opponentSeat: string, attackerSeat: s
   return mySeat === chooserSeat;
 }
 
-export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, onToggleTimer, getImage, chatScale, setChatScale, resetChatScale, minChatScale, maxChatScale, chatStep, viewerKind = 'player', forgeResolver, compactLayout, lessonGate, onLessonHandle }: MultiplayerCanvasProps) {
+export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, onToggleTimer, getImage, chatScale, setChatScale, resetChatScale, minChatScale, maxChatScale, chatStep, viewerKind = 'player', forgeResolver, compactLayout, lessonGate, onLessonHandle, cardMarks }: MultiplayerCanvasProps) {
   const { setPreviewCard, isLoupeVisible, isPreviewFlipped } = useCardPreview();
   // Spectators may NEVER drag cards — even visually. Every `isDraggable` site
   // ANDs against this flag.
@@ -1871,10 +1872,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // Per-card props derived from the active targeting request. Spread onto every
   // GameCardNode render site so ineligible cards dim and eligible cards route
   // their next click through `targeting.onSelect`.
-  const getTargetingProps = useCallback((card: GameCard) => {
-    if (!targeting) return undefined as undefined | { isDimmed: boolean; targetingMode: { isEligible: boolean; onSelect: () => void } };
+  const getTargetingProps = useCallback((card: GameCard): { mark?: CardMark; isDimmed?: boolean; targetingMode?: { isEligible: boolean; onSelect: () => void } } => {
+    const mark = cardMarks?.[card.instanceId];
+    if (!targeting) return { mark };
     const isEligible = targeting.isEligible(card);
     return {
+      mark,
       isDimmed: !isEligible,
       targetingMode: {
         isEligible,
@@ -1884,7 +1887,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         },
       },
     };
-  }, [targeting]);
+  }, [targeting, cardMarks]);
 
   // ---- Turn 1 reserve protection ----
   // On each player's first turn, cards should not leave the reserve zone.
@@ -6502,6 +6505,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const noopMouseEnter = useCallback((_card: GameCard, _e: Konva.KonvaEventObject<MouseEvent>) => {}, []);
   const noopMouseLeave = useCallback(() => {}, []);
 
+  useEffect(() => { lessonGateRef.current?.onCardHover?.(hoveredInstanceId); }, [hoveredInstanceId]);
+
   const handleMouseEnter = useCallback(
     (card: GameCard, e: Konva.KonvaEventObject<MouseEvent>) => {
       if (isDraggingRef.current) return;
@@ -8656,7 +8661,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={myTerritoryCard.cardWidth}
                   cardHeight={myTerritoryCard.cardHeight}
                   image={getCardImage(card)}
-                  {...(getTargetingProps(gameCard) ?? {})}
+                  {...getTargetingProps(gameCard)}
                   isSelected={isSelected(String(card.id))}
                   isDraggable={!isSpectator}
                   hoverProgress={hoveredInstanceId === String(card.id) ? hoverProgress : 0}
@@ -8734,7 +8739,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={oppTerritoryCard.cardWidth}
                   cardHeight={oppTerritoryCard.cardHeight}
                   image={getCardImage(card)}
-                  {...(getTargetingProps(gameCard) ?? {})}
+                  {...getTargetingProps(gameCard)}
                   isSelected={isSelected(String(card.id))}
                   isDraggable={!isSpectator}
                   hoverProgress={hoveredInstanceId === String(card.id) ? hoverProgress : 0}
@@ -8810,7 +8815,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     cardHeight={cardHeight}
                     image={getCardImage(card)}
                     {...preventionOf(card.id)}
-                    {...(getTargetingProps(gameCard) ?? {})}
+                    {...getTargetingProps(gameCard)}
                     isSelected={isSelected(String(card.id))}
                     isDraggable={!isSpectator}
                     hoverProgress={hoveredInstanceId === String(card.id) ? hoverProgress : 0}
@@ -8899,7 +8904,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={lobCard.cardWidth}
                   cardHeight={lobCard.cardHeight}
                   image={getCardImage(card)}
-                  {...(getTargetingProps(gameCard) ?? {})}
+                  {...getTargetingProps(gameCard)}
                   isSelected={isSelected(cardIdStr)}
                   isDraggable={!isSpectator}
                   hoverProgress={hoveredInstanceId === cardIdStr ? hoverProgress : 0}
@@ -8977,7 +8982,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={lobCard.cardWidth}
                   cardHeight={lobCard.cardHeight}
                   image={getCardImage(card)}
-                  {...(getTargetingProps(gameCard) ?? {})}
+                  {...getTargetingProps(gameCard)}
                   isSelected={isSelected(cardIdStr)}
                   isDraggable={!isSpectator}
                   hoverProgress={hoveredInstanceId === cardIdStr ? hoverProgress : 0}
@@ -9056,7 +9061,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={lobCard.cardWidth}
                   cardHeight={lobCard.cardHeight}
                   image={getCardImage(card)}
-                  {...(getTargetingProps(gameCard) ?? {})}
+                  {...getTargetingProps(gameCard)}
                   isSelected={isSelected(cardIdStr)}
                   isDraggable={!isSpectator}
                   hoverProgress={hoveredInstanceId === cardIdStr ? hoverProgress : 0}
@@ -9655,7 +9660,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                         cardWidth={cellCardW}
                         cardHeight={cellCardH}
                         image={img}
-                        {...(getTargetingProps(gameCard) ?? {})}
+                        {...getTargetingProps(gameCard)}
                         isSelected={isSelected(String(c.id))}
                         isDraggable={!isSpectator}
                         nodeRef={registerCardNode}
@@ -9735,7 +9740,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                             cardWidth={cellCardW}
                             cardHeight={cellCardH}
                             image={img}
-                            {...(getTargetingProps(gameCard) ?? {})}
+                            {...getTargetingProps(gameCard)}
                             isSelected={false}
                             isDraggable={isDraggableZone && !isSpectator}
                             nodeRef={isDraggableZone ? registerCardNode : undefined}
@@ -9794,7 +9799,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                             cardWidth={cellCardW}
                             cardHeight={cellCardH}
                             image={topRevealed ? getCardImage(effectiveTop) : undefined}
-                            {...(getTargetingProps(gameCard) ?? {})}
+                            {...getTargetingProps(gameCard)}
                             isSelected={false}
                             isDraggable={!isSpectator}
                             nodeRef={registerCardNode}
@@ -9991,7 +9996,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                         cardWidth={cellCardW}
                         cardHeight={cellCardH}
                         image={img}
-                        {...(getTargetingProps(gameCard) ?? {})}
+                        {...getTargetingProps(gameCard)}
                         isSelected={isSelected(String(c.id))}
                         isDraggable={!isSpectator}
                         nodeRef={registerCardNode}
@@ -10084,7 +10089,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                             cardWidth={cellCardW}
                             cardHeight={cellCardH}
                             image={img}
-                            {...(getTargetingProps(gameCard) ?? {})}
+                            {...getTargetingProps(gameCard)}
                             isSelected={false}
                             isDraggable={zoneKey === 'discard' && !isSpectator}
                             nodeRef={zoneKey === 'discard' ? registerCardNode : undefined}
@@ -10196,7 +10201,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                         cardWidth={oppHandCard.cardWidth}
                         cardHeight={oppHandCard.cardHeight}
                         image={getCardImage(card)}
-                        {...(getTargetingProps(gameCard) ?? {})}
+                        {...getTargetingProps(gameCard)}
                         isDraggable={!isSpectator}
                         hoverProgress={hoveredInstanceId === String(card.id) ? hoverProgress : 0}
                         nodeRef={registerCardNode}
@@ -10340,18 +10345,20 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   // having MOVED rather than being selected (phone QA wave 8:
                   // "why can't it just stay in hand?").
                   const armedLift = isArmedCard ? Math.round(54 / safeScale) : 0;
+                  const mark = cardMarks?.[idStr];
+                  const markLift = mark === 'ready' || mark === 'pick' ? handCardHeight * 0.08 : 0;
                   return (
                     <GameCardNode
                       key={idStr}
                       card={gameCard}
                       isArmed={isArmedCard}
                       x={pos.x}
-                      y={pos.y - armedLift}
+                      y={pos.y - armedLift - markLift}
                       rotation={pos.rotation}
                       cardWidth={handCardWidth}
                       cardHeight={handCardHeight}
                       image={getCardImage(card)}
-                      {...(getTargetingProps(gameCard) ?? {})}
+                      {...getTargetingProps(gameCard)}
                       // A pre-game star pick borrows the same golden outline.
                       // It rides inside the card's own Konva group, so it
                       // tracks the node through the hand-reflow glide.

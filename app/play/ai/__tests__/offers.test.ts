@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { quickMove } from '@/lib/battleRules/ai';
 import { createGame, type GameState } from '@/lib/battleRules/game';
+import { questionFor } from '../choices';
 import { advanceTable, settle, type Table } from '../offers';
 
 /** A game where the person holds a Dominant, on their own turn, with something to rescue. */
@@ -67,6 +68,56 @@ describe('Dominant offers', () => {
       }
       expect(table.state.game.winner).toBeDefined();
       expect(asked).toBeLessThan(60);
+    }
+  }, 30000);
+});
+
+describe('Stops', () => {
+  const GATES = ['upkeep', 'preparation', 'battle', 'discard', 'end'];
+  const PHASE = { draw: 0, preparation: 2, attack: 3, battle: 3, discard: 4, over: 5 };
+
+  it.each(GATES)('pause the computer once before %s, and the game goes on from there', (gate) => {
+    for (let seed = 1; seed <= 8; seed++) {
+      let a = seed;
+      const random = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
+      let table = settle(createGame({ seed, first: 0 }), 0, { stops: [gate], autoPass: true });
+      let paused = 0;
+      let turn = 0;
+      while (table.state.decision) {
+        const s = table.state;
+        if (table.stopped) {
+          paused++;
+          turn = s.game.turn;
+          expect(table.stopped).toBe(gate);
+          expect(table.stops).toEqual([]);
+          // Never late by more than the phase the stop is for.
+          if (s.active === 1) expect(PHASE[s.game.stage]).toBeLessThanOrEqual(GATES.indexOf(gate) + 2);
+          const question = questionFor(table, 0)!;
+          expect(question.waiting).toBeUndefined();
+          expect(question.choices.at(-1)!.label).toBe('Go on');
+          table = question.choices.at(-1)!.play();
+          expect(table.stopped).toBeUndefined();
+          continue;
+        }
+        table = advanceTable(table, quickMove(s, random, 0.3), 0);
+      }
+      expect(paused).toBe(1);
+      expect(turn).toBe(2);
+    }
+  }, 30000);
+
+  it('let a Dominant be played before the computer goes on', () => {
+    for (let seed = 1; ; seed++) {
+      let a = seed;
+      const random = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
+      let table = settle(createGame({ seed, first: 0 }), 0, { stops: ['battle'], autoPass: true });
+      while (table.state.decision && !table.stopped) table = advanceTable(table, quickMove(table.state, random, 0.3), 0);
+      const dominant = questionFor(table, 0)?.choices.find((c) => c.cards.length > 0);
+      if (!dominant) continue;
+      const after = dominant.play();
+      expect(after.state.cards[dominant.cards[0]].zone).toBe('discard');
+      expect(after.state.game.stage).toBe('preparation');
+      return;
     }
   }, 30000);
 });

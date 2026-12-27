@@ -88,6 +88,8 @@ export interface Decision {
   kind: 'turn' | 'attack' | 'block' | 'dominant' | 'initiative' | 'specialInitiative' | 'choice' | 'surrender';
   prompt: string;
   options: Move[];
+  /** The card whose ability asks, when one does. */
+  source?: number;
 }
 
 export type Task =
@@ -105,7 +107,7 @@ export type Task =
   | { t: 'top'; card: number; look: number; take?: number }
   | { t: 'archerAnswer'; card: number; target: number }
   | { t: 'draw'; card: number; count: number }
-  /** `added` by a Dominant, which is not a card played in battle, so initiative does not move. */
+  /** `added` by a Dominant. */
   | { t: 'enter'; card: number; side: Player; added?: true }
   | { t: 'loneAttack' }
   | { t: 'playEnhancement'; card: number; target?: number }
@@ -534,8 +536,8 @@ function describeReversal(s: BattleState, ch: MoveChange): string {
   return drawn ? `A card goes back to ${PLACE_WORDS[s.cards[ch.card].zone]}.` : describeMove(s, ch.card);
 }
 
-export function ask(s: BattleState, player: Player, kind: Decision['kind'], prompt: string, options: Move[]) {
-  s.decision = { player, kind, prompt, options };
+export function ask(s: BattleState, player: Player, kind: Decision['kind'], prompt: string, options: Move[], source?: number) {
+  s.decision = { player, kind, prompt, options, source };
 }
 
 export const move = (label: string, cards: number[], ...then: Task[]): Move => ({ label, cards, then });
@@ -673,7 +675,10 @@ function run(s: BattleState, task: Task) {
     }
     case 'enter': {
       const c = s.cards[task.card];
-      if (task.added) say(s, `${c.name} is added to battle from ${c.zone}.`);
+      if (task.added) {
+        say(s, `${c.name} is added to battle from ${c.zone}.`);
+        broughtIn(s, task.side);
+      }
       else {
         say(s, `${who(s, task.side)} ${task.side === s.active ? 'attacks' : 'blocks'} with ${c.name} from ${c.zone}.`);
         played(s, task.side);
@@ -726,6 +731,7 @@ function run(s: BattleState, task: Task) {
         moveFor(s, source, id, { zone: 'battle', side: source.side }, true);
         s.cards[id].entered = true;
       }
+      broughtIn(s, source.side);
       return activateGroup(s, task.picked);
     }
     case 'exchange': {
@@ -736,6 +742,7 @@ function run(s: BattleState, task: Task) {
       source.changes.push(moveCard(s, out.id, there), moveCard(s, into.id, { ...here, searched: true }));
       if (here.zone !== 'battle') return;
       into.entered = true;
+      broughtIn(s, here.side!);
       return activateGroup(s, [into.id]);
     }
     case 'peek': return peek(s, task);
@@ -762,6 +769,15 @@ function played(s: BattleState, player: Player) {
   s.lastPlay = player;
   s.passes = 0;
   s.dominantOffers = [s.active, other(s.active)];
+}
+
+/**
+ * An ability put a character in battle. That is a card played in battle by the
+ * player who used it (REG, Play), so in a stalemate the other player has initiative.
+ */
+function broughtIn(s: BattleState, player: Player) {
+  s.lastPlay = player;
+  s.passes = 0;
 }
 
 function putInBattle(s: BattleState, id: number, side: Player) {
@@ -844,13 +860,13 @@ function runEffects(s: BattleState, task: Extract<Task, { t: 'effects' }>) {
     if (options.length === 0) return;
     if (effect.may) options.push(move('Do nothing', []));
     else if (options.length === 1) return push(s, ...options[0].then);
-    return ask(s, source.side, 'choice', `${source.name}: ${defOf(source).text}`, options);
+    return ask(s, source.side, 'choice', `${source.name}: ${defOf(source).text}`, options, source.id);
   }
   const options = choices(s, source, effect);
   if (options.length === 0) return;
   if (options.length === 1) return push(s, ...options[0].then);
   const chooser = effect.do === 'opponentHand' ? other(source.side) : source.side;
-  ask(s, chooser, 'choice', `${source.name}: ${defOf(source).text}`, options);
+  ask(s, chooser, 'choice', `${source.name}: ${defOf(source).text}`, options, source.id);
 }
 
 /** Every way to carry out one effect. Empty when it cannot be done. */
@@ -965,7 +981,7 @@ function bandPick(s: BattleState, task: Extract<Task, { t: 'bandPick' }>) {
   ask(s, source.side, 'choice', `${source.name}: band to another? They act in the order you pick them.`, [
     ...more.map((c) => move(`Band to ${c.name} from ${c.zone}`, [c.id], { ...task, left: task.left - 1, picked: [...task.picked, c.id] })),
     move('That is all', [], done),
-  ]);
+  ], source.id);
 }
 
 // ─── Drawing and looking ────────────────────────────────────────────
@@ -1015,7 +1031,7 @@ function peek(s: BattleState, task: Extract<Task, { t: 'peek' }>) {
   ask(s, source.side, 'choice', `${source.name}: take one, and underdeck the rest.`, [
     ...takes.map((c) => move(`Take ${c.name}`, [c.id], { t: 'top', card: source.id, look: task.look, take: c.id })),
     move('Take nothing', [], { t: 'top', card: source.id, look: task.look }),
-  ]);
+  ], source.id);
 }
 
 function takeTop(s: BattleState, task: Extract<Task, { t: 'top' }>) {
@@ -1036,7 +1052,7 @@ function archerAnswer(s: BattleState, task: Extract<Task, { t: 'archerAnswer' }>
   ask(s, hero.owner, 'choice', `${source.name}: underdeck ${hero.name}, or a good card from hand instead.`, [
     move(`Underdeck ${hero.name}`, [hero.id], accept),
     ...instead.map((c) => move(`Underdeck ${c.name} from hand instead`, [c.id], { t: 'log', line: `${who(s, hero.owner)} underdecks ${c.name} from hand instead.` }, { t: 'move', card: source.id, target: c.id, to: { zone: 'deck', side: c.owner, index: BOTTOM } })),
-  ]);
+  ], source.id);
 }
 
 // ─── Taking cards out of battle, and special initiative ─────────────
@@ -1068,7 +1084,7 @@ function specialInitiative(s: BattleState, source: Card, leaving: number[], agai
   ask(s, player, 'specialInitiative', `${source.name} is about to remove ${names}. You may negate it.`, [
     ...answers.map((c) => move(`Play ${c.name} to negate ${source.name}`, [c.id], { t: 'playEnhancement', card: c.id, target: source.id })),
     move('Do not negate it', []),
-  ]);
+  ], source.id);
   return true;
 }
 

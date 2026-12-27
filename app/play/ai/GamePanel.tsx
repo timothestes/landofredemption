@@ -5,6 +5,7 @@
 
 import WaitingSpinner from '@/app/learn/components/WaitingSpinner';
 import type { Rect } from '@/app/learn/components/tutorBubblePlacement';
+import { GameToastContainer } from '@/app/shared/components/GameToast';
 import { getCardImageUrl, CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/cardImageUrl';
 
 export interface PanelButton { label: string; main?: boolean; onClick: () => void }
@@ -15,12 +16,15 @@ export interface PanelContentProps {
   news: { lines: string[]; card?: NamedCard };
   /** How to play, until the person has made a move. */
   intro?: string;
-  about?: { source?: string; card?: NamedCard; text?: string };
+  /** With `source`, the card whose ability is asking. */
+  about?: { source?: string; card?: NamedCard; text?: string; next?: string };
   ask: string;
   /** The card just picked, in place of the news. */
   card?: NamedCard;
   buttons: PanelButton[];
   waiting: boolean;
+  /** Something to try while waiting. */
+  hint?: string;
   /** The switch for passing on Dominants, when the person holds one worth asking about. */
   autoPass?: { on: boolean; set: (on: boolean) => void };
   onShowCard: (card: NamedCard) => void;
@@ -58,6 +62,10 @@ export function GamePanel({ row, soulsEnd, ...content }: GamePanelProps) {
         boxShadow: '0 6px 24px rgba(0,0,0,0.5)',
       }}
     >
+      {/* Messages stay clear of the battle and its totals: above the panel, or over it on a phone, where the battle is right above. */}
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: compact ? 0 : '100%', height: compact ? '100%' : 48, pointerEvents: 'none' }}>
+        <GameToastContainer />
+      </div>
       <PanelContent {...content} />
     </div>
   );
@@ -67,12 +75,11 @@ export function GamePanel({ row, soulsEnd, ...content }: GamePanelProps) {
 export const PANEL_Z = 490;
 
 /** The panel's words and buttons, also shown at the foot of a window of cards. */
-export function PanelContent({ compact, news, intro, about, ask, card, buttons, waiting, autoPass, onShowCard }: PanelContentProps) {
-  const pictured = card ?? about?.card ?? news.card;
+export function PanelContent({ compact, news, intro, about, ask, card, buttons, waiting, hint, autoPass, onShowCard }: PanelContentProps) {
+  const pictured = (about?.source ? about.card : undefined) ?? card ?? about?.card ?? news.card;
   const faint = 'rgba(var(--gf-text-bright-rgb), 0.7)';
   // A phone has room for the question, or for what just happened when nothing is asked.
-  const lines = compact ? (ask || about?.text ? [] : news.lines.slice(intro ? -1 : -2)) : ask ? news.lines.filter((l) => !/^Turn \d+: your/.test(l)).slice(-2) : news.lines.slice(-4);
-  const showAbout = about?.text && !(compact && ask && (about.source || about.text.length > 40));
+  const lines = compact ? (ask || about?.text ? [] : news.lines.slice(intro ? -1 : -2)) : ask || about?.source ? news.lines.filter((l) => !/^Turn \d+: your/.test(l)).slice(about?.source ? -1 : -2) : news.lines.slice(-4);
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 12, color: 'var(--gf-text-bright)', fontSize: compact ? 12 : 14, lineHeight: 1.3 }}>
       {pictured && (
@@ -91,20 +98,18 @@ export function PanelContent({ compact, news, intro, about, ask, card, buttons, 
         {/* On a phone, which card is asking matters more. */}
         {intro && !(compact && about?.source) && <p style={{ margin: 0, fontSize: 12, color: faint }}>{intro}</p>}
         {lines.map((line, i) => (
-          <p key={i} style={{ margin: 0, fontSize: ask ? 12 : undefined, color: ask ? faint : undefined }}>{line}</p>
+          <p key={i} style={{ margin: 0, fontSize: ask || about?.source ? 12 : undefined, color: ask || about?.source ? faint : undefined }}>{line}</p>
         ))}
         {waiting && (
           <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: faint }}>
             <WaitingSpinner size={11} color="var(--gf-accent)" /> The computer is playing
           </p>
         )}
-        {compact && !showAbout && about?.source && <p style={{ margin: 0, fontSize: 11, color: faint }}>{about.source}</p>}
-        {showAbout && (
-          <p style={{ margin: 0 }}>
-            {about.source && <strong>{about.source}: </strong>}{about.text}
-          </p>
-        )}
+        {hint && <p style={{ margin: 0, fontSize: 12, color: faint }}>{hint}</p>}
+        {about?.source && <p style={{ margin: 0, fontWeight: 700, color: 'var(--gf-accent)' }}>{about.source}</p>}
+        {about?.text && <p style={{ margin: 0, fontSize: compact && about.source ? 11 : undefined }}>{about.text}</p>}
         {ask && <p style={{ margin: 0, fontWeight: 700 }}>{ask}</p>}
+        {about?.next && <p style={{ margin: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', fontSize: compact ? 11 : 12, color: faint }}>{about.next}</p>}
         {autoPass && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, fontSize: 12, color: faint, cursor: 'pointer' }}>
             <input type="checkbox" checked={autoPass.on} onChange={(e) => autoPass.set(e.target.checked)} />

@@ -82,6 +82,20 @@ export function CardBackShape({ width, height }: { width: number; height: number
   );
 }
 
+/**
+ * How a card stands out in a game that knows what can be done: 'ready' can be
+ * used now (only a card in hand shows it, by standing a little higher), 'dim'
+ * cannot, 'pick' is one of the cards being asked for, 'asking' is the card
+ * whose ability asks, and 'news' was just used. Part of the card, so it tilts,
+ * moves and is covered with it.
+ */
+export type CardMark = 'ready' | 'dim' | 'pick' | 'asking' | 'news';
+const MARK_EDGES: Partial<Record<CardMark, { color: string; width: number }>> = {
+  pick: { color: '#f5e3b8', width: 2.5 },
+  asking: { color: '#e8a33d', width: 4 },
+  news: { color: '#c4955a', width: 2 },
+};
+
 export interface GameCardNodeProps {
   card: GameCard;
   x: number;
@@ -136,6 +150,7 @@ export interface GameCardNodeProps {
   prevention?: Prevention;
   /** True while that has just happened, so the stamp comes down on the card. */
   preventionMotion?: PreventionMotion;
+  mark?: CardMark;
 }
 
 // Individual card component — memoized to avoid re-rendering cards that haven't changed
@@ -169,6 +184,7 @@ export const GameCardNode = memo(function GameCardNode({
   isArmed,
   prevention,
   preventionMotion,
+  mark,
 }: GameCardNodeProps) {
   const isToken = card.isToken;
   const isActivelyRevealed =
@@ -912,6 +928,25 @@ export const GameCardNode = memo(function GameCardNode({
           </>
         );
       })()}
+
+      {/* Over the art, so a neighbor in the fan covers it as it covers the card. */}
+      {mark === 'dim' && (
+        <Rect width={cardWidth} height={cardHeight} fill="#000" opacity={0.45} cornerRadius={4} listening={false} perfectDrawEnabled={false} />
+      )}
+      {mark && MARK_EDGES[mark] && (
+        <Rect
+          name={`mark-${mark}`}
+          width={cardWidth}
+          height={cardHeight}
+          stroke={MARK_EDGES[mark].color}
+          strokeWidth={MARK_EDGES[mark].width}
+          // The same width on screen at any zoom.
+          strokeScaleEnabled={false}
+          cornerRadius={4}
+          listening={false}
+          perfectDrawEnabled={false}
+        />
+      )}
     </Group>
   );
 });
