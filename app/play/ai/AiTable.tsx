@@ -37,7 +37,7 @@ import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
 import { newGame } from '@/lib/aiGames/replay';
 import { STARTER_CARDS } from '@/lib/battleRules/cards';
 import { defOf, isCharacter, numbersOf, type Card, type Player } from '@/lib/battleRules/engine';
-import type { GameState } from '@/lib/battleRules/game';
+import { soulsRescuedBy, SOULS_TO_WIN, type GameState } from '@/lib/battleRules/game';
 import { askFor, buttonLabel, explain, furtherLabel, hits, menuLabel, questionFor, result, stepAfter, whyNot, type Choice } from './choices';
 import { CardFlights, useCardFlights } from './CardFlights';
 import { CardMenu } from './CardMenu';
@@ -100,6 +100,9 @@ export default function AiTable(props: AiTableProps) {
     </SpacetimeProvider>
   );
 }
+
+/** The computer gives up the Lost Soul that wins the person the game. */
+const nextSoulWins = (s: GameState) => s.decision?.kind === 'surrender' && s.decision.player === AI && soulsRescuedBy(s, ME) === SOULS_TO_WIN - 1;
 
 /** What just happened: the last lines of the log, and the card they are about. */
 interface News { lines: string[]; card?: { name: string; img: string }; ringed: number[]; until: number; /** A battle just ended: every line tells why. */ ended?: boolean }
@@ -232,7 +235,8 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
 
   /** A move that decides a battle is shown in two steps: the last card played, and then how the battle ended. */
   const go = useCallback(({ ending, ...next }: Table, cards: number[] = []) => {
-    if (!ending) return show(next, cards);
+    // A win is told right away.
+    if (!ending || next.state.game.winner === ME || nextSoulWins(next.state)) return show(next, cards);
     setAfter(next);
     show({ state: { ...ending, decision: undefined, tasks: [] }, autoPass: next.autoPass, stops: next.stops }, cards);
   }, [show]);
@@ -256,6 +260,11 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     if (!shown || !s.decision || s.decision.player !== AI || looking || table.stopped) return;
     const { decision } = s;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // Nothing to think about, and a win is not kept waiting.
+    if (nextSoulWins(s)) {
+      timer = setTimeout(() => go(advanceTable(table, 0, ME), decision.options[0].cards));
+      return () => clearTimeout(timer);
+    }
     const worker = new Worker(new URL('./ai.worker.ts', import.meta.url));
     worker.onmessage = ({ data: index }: MessageEvent<number>) => {
       timer = setTimeout(
@@ -283,7 +292,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   // The last play is seen before the result covers it.
   useEffect(() => {
     if (s.game.stage !== 'over') return;
-    const timer = setTimeout(() => setLeft(false), 2500);
+    const timer = setTimeout(() => setLeft(false), s.game.winner === ME ? 1500 : 2500);
     return () => clearTimeout(timer);
   }, [s]);
 
