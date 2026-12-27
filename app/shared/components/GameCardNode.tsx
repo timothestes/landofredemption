@@ -136,6 +136,8 @@ export interface GameCardNodeProps {
   prevention?: Prevention;
   /** True while that has just happened, so the stamp comes down on the card. */
   preventionMotion?: PreventionMotion;
+  /** Out of sight, while a picture of it travels to this place (CardTravel). */
+  isTraveling?: boolean;
 }
 
 // Individual card component — memoized to avoid re-rendering cards that haven't changed
@@ -169,6 +171,7 @@ export const GameCardNode = memo(function GameCardNode({
   isArmed,
   prevention,
   preventionMotion,
+  isTraveling,
 }: GameCardNodeProps) {
   const isToken = card.isToken;
   const isActivelyRevealed =
@@ -389,7 +392,7 @@ export const GameCardNode = memo(function GameCardNode({
       // Requiring more travel than the tolerance makes the two mutually
       // exclusive by construction.
       dragDistance={onLongPress ? TOUCH_DRAG_DISTANCE : undefined}
-      opacity={isDimmed ? 0.3 : 1}
+      opacity={isTraveling ? 0 : isDimmed ? 0.3 : 1}
       hitFunc={cardHitFunc as any}
       onMouseDown={(e) => {
         // macOS Ctrl+click fires mousedown with button=0 + ctrlKey=true, which
