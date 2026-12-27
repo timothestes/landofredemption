@@ -164,6 +164,10 @@ import {
   type BattleSeat,
 } from '../lib/battleMath';
 
+/** Off on the live site: games between people keep the plain "Negated" stamp,
+ *  since most of the card pool is untested. Meant for games against the AI. */
+const NEGATE_PUTS_BACK = process.env.NODE_ENV !== 'production';
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -11053,7 +11057,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             });
             setContextMenu(null);
           }}
-          onNegate={lessonGate ? undefined : startNegate}
+          onNegate={lessonGate || !NEGATE_PUTS_BACK ? undefined : startNegate}
           onSurrender={(cardInstanceId) => {
             gameState.surrenderLostSoul(BigInt(cardInstanceId));
           }}
