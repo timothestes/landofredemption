@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { quickMove } from '@/lib/battleRules/ai';
+import { createGame } from '@/lib/battleRules/game';
+import { STARTER_CARDS } from '@/lib/battleRules/cards';
+import { askFor, furtherLabel, menuLabel, questionFor, stepAfter, type Question } from '../choices';
+import { advanceTable, settle } from '../offers';
+
+/** Every question put to the person over a few whole games. */
+function questions(seeds: number) {
+  const found: { question: Question; state: ReturnType<typeof createGame> }[] = [];
+  for (let seed = 1; seed <= seeds; seed++) {
+    let a = seed;
+    const random = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
+    let table = settle(createGame({ seed, decks: seed % 2 ? ['K', 'L'] : ['L', 'K'] }), 0);
+    while (table.state.decision) {
+      const question = questionFor(table, 0);
+      if (question && !question.waiting) found.push({ question, state: table.state });
+      table = advanceTable(table, quickMove(table.state, random, 0.3), 0);
+    }
+  }
+  return found;
+}
+
+const asked = questions(30);
+
+describe('what the person is asked', () => {
+  it('never lists cards as buttons: a card is picked by clicking it', () => {
+    const names = STARTER_CARDS.map((c) => c.name);
+    for (const { question } of asked) {
+      const buttons = stepAfter(question.choices, []).ready.map((c) => c.label);
+      expect(buttons.length, buttons.join(' / ')).toBeLessThanOrEqual(3);
+      // The card asking may name itself; any other card has to be clicked.
+      for (const label of buttons) expect(names.filter((n) => n !== question.source && label.includes(n)), label).toEqual([]);
+    }
+  });
+
+  it('leaves only a few things to do with the cards picked', () => {
+    for (const { question } of asked) {
+      for (const c of question.choices) {
+        for (let i = 1; i <= c.cards.length; i++) {
+          const { ready } = stepAfter(question.choices, c.cards.slice(0, i));
+          expect(ready.length, ready.map((r) => r.label).join(' / ')).toBeLessThanOrEqual(3);
+        }
+      }
+    }
+  });
+
+  it('can reach every choice, and always says what to pick next', () => {
+    for (const { question, state } of asked) {
+      for (const c of question.choices) {
+        for (let i = 0; i < c.cards.length; i++) {
+          expect(stepAfter(question.choices, c.cards.slice(0, i)).cards).toContain(c.cards[i]);
+          expect(askFor(state, question.choices, c.cards.slice(0, i))).toMatch(/^Choose .+\.$/);
+        }
+        expect(stepAfter(question.choices, c.cards).ready).toContain(c);
+      }
+    }
+  });
+
+  it('gives up a card for one from the deck in two picks', () => {
+    const swap = asked.find(({ question }) => question.choices.some((c) => c.label.startsWith('Exchange ') && c.cards.length === 2))!;
+    const { choices } = swap.question;
+    const first = stepAfter(choices, []).cards;
+    expect(first.every((id) => swap.state.cards[id].zone === 'hand')).toBe(true);
+    expect(stepAfter(choices, [first[0]]).cards.every((id) => swap.state.cards[id].zone === 'deck')).toBe(true);
+  });
+
+  it('words a card menu without repeating the card', () => {
+    const words = new Set<string>();
+    for (const { question, state } of asked) {
+      for (const c of question.choices) {
+        if (c.cards.length === 0) continue;
+        words.add(menuLabel(state, c.label, c.cards.at(-1)!).replace(/^Exchange .+ for/, 'Exchange … for').replace(/(underdeck) .+/, '$1 …'));
+        if (c.cards.length > 1) words.add(menuLabel(state, furtherLabel(state, question.choices, c.cards.slice(0, 1)), c.cards[0]));
+      }
+    }
+    expect([...words].sort()).toMatchInlineSnapshot(`
+      [
+        "Activate",
+        "Add to battle",
+        "Attack",
+        "Band into battle",
+        "Block",
+        "Bounce",
+        "Discard",
+        "Discard Egyptian Spear to discard this",
+        "Discard Goliath's Spear to discard this",
+        "Discard to add…",
+        "Equip Egyptian Chariots to this",
+        "Equip Egyptian Spear to this",
+        "Equip Goliath's Spear to this",
+        "Equip Philistine Chariots to this",
+        "Equip to…",
+        "Exchange for this",
+        "Exchange it for…",
+        "Exchange … for this",
+        "Give up",
+        "Negate",
+        "Negate and discard",
+        "Play",
+        "Play from the computer’s deck",
+        "Play from your deck",
+        "Play in territory",
+        "Play to negate Burning Incense",
+        "Play to negate Counsel for the King",
+        "Play to negate David's Music",
+        "Play to negate David's Victory",
+        "Play to negate Egyptian Spear",
+        "Play to negate No Blacksmiths in Israel",
+        "Play to negate Quaking with Fear",
+        "Play to negate Samuel's Edict",
+        "Play to negate Swept into the Sea",
+        "Play to negate Thrown into the Nile",
+        "Put face down in the Artifact pile",
+        "Put in territory",
+        "Reactivate",
+        "Rescue",
+        "Take",
+        "Take from Reserve",
+        "Take from deck",
+        "Topdeck from Reserve",
+        "Topdeck from deck",
+        "Topdeck from hand",
+        "Underdeck",
+        "Underdeck Goliath's Curse to underdeck …",
+        "Underdeck Pharaoh's Curse to underdeck …",
+        "Underdeck from Reserve",
+        "Underdeck from hand",
+        "Underdeck from hand instead",
+        "Underdeck from the discard pile",
+        "Underdeck to draw 1",
+        "Withdraw",
+      ]
+    `);
+  });
+});

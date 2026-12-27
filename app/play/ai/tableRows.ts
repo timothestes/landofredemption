@@ -1,0 +1,163 @@
+/** A game of the rules engine, as the rows the online table draws. */
+
+import { Identity, Timestamp } from 'spacetimedb';
+import { CARDS } from '@/lib/cards/lookup';
+import type { CardInstance, Game, GameAction, Player as PlayerRow } from '@/lib/spacetimedb/module_bindings/types';
+import { STARTER_CARDS } from '@/lib/battleRules/cards';
+import { defOf, isCharacter, type Card, type Player } from '@/lib/battleRules/engine';
+import type { GameState } from '@/lib/battleRules/game';
+import { enhancementPlace, freeBattleSlot, type BattleRowCard } from '@/app/learn/runner/battleSlots';
+
+export const GAME_ID = 1n;
+export const playerId = (seat: Player) => BigInt(seat + 1);
+/** Row ids start at 1: 0 means "no card" to the table. */
+export const rowId = (card: number) => BigInt(card + 1);
+export const cardOfRow = (id: bigint | string) => Number(id) - 1;
+
+export interface Spot { posX: string; posY: string }
+
+/** A card the person has dropped somewhere while a second pick is still to come. */
+export interface Pending extends Spot { card: number; zone: 'battle' | 'territory' }
+
+const ZONES: Partial<Record<Card['zone'], string>> = {
+  hand: 'hand', territory: 'territory', pile: 'territory', battle: 'battle', deck: 'deck', reserve: 'reserve',
+  discard: 'discard', bondage: 'land-of-bondage', redeemed: 'land-of-redemption',
+};
+
+const PHASES = { draw: 'draw', preparation: 'preparation', attack: 'battle', battle: 'battle', discard: 'discard', over: 'discard' } as const;
+
+const catalog = new Map(CARDS.filter((c) => c.set === 'K' || c.set === 'L').map((c) => [`${c.set}|${c.imgFile}`, c]));
+
+/** Where each card in battle goes: characters in a row from the middle out, Enhancements on the first of them. */
+function battleSpots(s: GameState, cardRelW: number): Map<number, Spot> {
+  const spots = new Map<number, Spot>();
+  for (const side of [0, 1] as const) {
+    const cards = s.cards.filter((c) => c.zone === 'battle' && c.side === side && c.equippedTo === undefined)
+      .sort((a, b) => a.movedAt - b.movedAt || a.id - b.id);
+    const row: BattleRowCard[] = [];
+    for (const c of [...cards.filter(isCharacter), ...cards.filter((x) => !isCharacter(x))]) {
+      const character = isCharacter(c);
+      const at = character || row.length === 0
+        ? freeBattleSlot(row.map((r) => r.x), cardRelW)
+        : enhancementPlace(row[0], row, cardRelW);
+      row.push({ id: String(c.id), ...at, character });
+      spots.set(c.id, { posX: String(at.x), posY: String(at.y) });
+    }
+  }
+  return spots;
+}
+
+export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, cardRelW: number, pending?: Pending | null): CardInstance[] {
+  const battle = battleSpots(s, cardRelW);
+  const deckOrder = new Map(s.decks.flatMap((ids) => ids.map((id, i): [number, number] => [id, i])));
+  const last = [...s.cards].sort((a, b) => a.movedAt - b.movedAt || a.id - b.id);
+  const order = new Map(last.map((c, i) => [c.id, i]));
+  return s.cards.flatMap((c): CardInstance[] => {
+    const held = pending?.card === c.id ? pending : null;
+    const zone = held?.zone ?? ZONES[c.zone];
+    if (!zone) return [];
+    const def = defOf(c);
+    const data = catalog.get(`${c.deck}|${def.imgFile}`)!;
+    const spot = held ?? (c.zone === 'battle' ? battle.get(c.id) : zone === 'territory' ? territory.get(c.id) : undefined);
+    // An Enhancement good and evil may use has two sets of numbers: the table adds up the ones in use.
+    const inUse = c.zone === 'battle' ? (c.side === s.active ? def.good : def.evil).map(String) : [data.strength, data.toughness];
+    return [{
+      cardName: data.name, cardSet: data.set, cardImgFile: data.imgFile, cardType: data.type, brigade: data.brigade,
+      strength: inUse[0], toughness: inUse[1], alignment: data.alignment, identifier: data.identifier,
+      specialAbility: data.specialAbility, reference: data.reference,
+      id: rowId(c.id),
+      gameId: GAME_ID,
+      ownerId: playerId(c.zone === 'redeemed' ? c.side : c.owner),
+      originalOwnerId: playerId(c.owner),
+      zone,
+      zoneIndex: BigInt(c.zone === 'deck' ? deckOrder.get(c.id) ?? 0 : order.get(c.id)!),
+      posX: spot?.posX ?? '',
+      posY: spot?.posY ?? '',
+      isMeek: false,
+      isFlipped: c.zone === 'pile',
+      notes: c.negated && (c.zone === 'battle' || c.zone === 'territory' || c.zone === 'bondage') ? 'Negated' : '',
+      equippedToInstanceId: c.equippedTo !== undefined && (c.zone === 'battle' || c.zone === 'territory') ? rowId(c.equippedTo) : 0n,
+      isSoulDeckOrigin: false,
+      isToken: false,
+      revealExpiresAt: undefined,
+      revealStartedAt: undefined,
+      originZone: '', originPosX: '', originPosY: '',
+      outlineColor: '', imitatingName: '', isRotated: false,
+    }];
+  });
+}
+
+const STARTED = Timestamp.fromDate(new Date(0));
+
+export function gameRow(s: GameState): Partial<Game> {
+  const fighting = s.game.stage === 'battle';
+  return {
+    id: GAME_ID, code: 'AI', status: 'playing', format: 'Type 1',
+    currentTurn: BigInt(s.active), currentPhase: PHASES[s.game.stage], turnNumber: BigInt(s.game.turn),
+    battleState: !fighting ? '' : s.decision?.kind === 'surrender' ? 'awaiting-soul' : 'active',
+    battleAttackerSeat: fighting ? String(s.active) : '',
+    lastBattlePlayBySeat: '',
+    rngCounter: 0n, lastDiceRoll: '', createdAt: STARTED, createdBy: new Identity(1n), isPublic: false,
+    pregamePhase: '', rollWinner: '', rematchRequestedBy: '', disconnectTimeoutFired: false,
+    playingStartedAtMicros: 0n, pauseRequestedBy: '', pauseRequestType: '', pauseStartedAtMicros: 0n, totalPausedMicros: 0n,
+  };
+}
+
+export function playerRows(me: Player): Partial<PlayerRow>[] {
+  return ([0, 1] as const).map((seat) => ({
+    id: playerId(seat), gameId: GAME_ID, identity: new Identity(BigInt(seat === me ? 1 : 2)), seat: BigInt(seat),
+    deckId: '', displayName: seat === me ? 'You' : 'Computer', paragon: '', supabaseUserId: '', isConnected: true,
+    autoRouteLostSouls: true, handRevealed: false, pendingDeckData: '', revealedCards: '', reserveRevealed: false,
+    handRevealSnapshot: '', shareHandWithSpectators: false, topDeckRevealed: false, keepOneUndo: '', blockOpponentOrganize: true,
+  }));
+}
+
+/** Rows that say: one person sits here, and the far seat is played for them (as in a lesson). */
+export const seatRows = (me: Player) => ({
+  soloGame: [{ gameId: GAME_ID, activeSeat: BigInt(me) }],
+  lessonGame: [{ gameId: GAME_ID, learnerSeat: BigInt(me), lessonId: '' }],
+});
+
+// ─── The log ────────────────────────────────────────────────────────
+
+const NOT_REGULAR: Record<string, string> = { goes: 'go', does: 'do', has: 'have', passes: 'pass', is: 'are' };
+
+/** The engine's line in the words of the person playing: "You draw 3", "The computer attacks with …". */
+export function retell(line: string, names: readonly [string, string], me: Player): string {
+  const mine = names[me];
+  const theirs = names[me === 0 ? 1 : 0];
+  let out = line.replaceAll(theirs, 'The computer').replaceAll(theirs.replace(/^The/, 'the'), 'the computer');
+  out = out.replace(new RegExp(`${mine} (\\w+)`), (_, verb: string) => `You ${NOT_REGULAR[verb] ?? verb.replace(/s$/, '')}`);
+  out = out
+    .replace(/^Turn (\d+): (.*)\.$/, (_, n: string, who: string) => `Turn ${n}: ${who === mine ? 'your' : 'the computer’s'} turn.`)
+    .replace(/look at opponent’s/, out.includes('lets the computer') ? 'look at your' : 'look at the computer’s');
+  return out.replaceAll(mine, 'You').replaceAll(mine.replace(/^The/, 'the'), 'you').replace(/\b([Yy])ou’s\b/g, '$1our');
+}
+
+/** The cards named in a line, longest name first so no name is found inside another. */
+const cardNames = STARTER_CARDS.map((c) => ({ name: c.name, img: c.imgFile })).sort((a, b) => b.name.length - a.name.length);
+export const cardsIn = (line: string) => {
+  let rest = line;
+  return cardNames.filter(({ name }) => {
+    if (!rest.includes(name)) return false;
+    rest = rest.replaceAll(name, '');
+    return true;
+  });
+};
+
+/** When a log line was first seen, and in which phase. */
+export interface Seen { at: Timestamp; phase: string }
+
+/** The log as rows of the table's own Log panel. */
+export function logRows(s: GameState, me: Player, seen: Seen[]): GameAction[] {
+  while (seen.length < s.log.length) seen.push({ at: Timestamp.now(), phase: PHASES[s.game.stage] });
+  let turn = 1;
+  return s.log.map((line, i) => {
+    turn = Number(line.match(/^Turn (\d+):/)?.[1] ?? turn);
+    return {
+      id: BigInt(i + 1), gameId: GAME_ID, playerId: playerId(me), actionType: 'STORY',
+      payload: JSON.stringify({ text: retell(line, s.names, me), cards: cardsIn(line) }),
+      turnNumber: BigInt(turn), phase: seen[i].phase, timestamp: seen[i].at,
+    };
+  });
+}

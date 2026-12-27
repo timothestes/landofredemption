@@ -17,6 +17,10 @@
  *    abilities of characters it banded in.
  *  - A card negated before it is used never gets to use its ability this phase.
  *  - Negating a negate brings back whatever that negate reversed.
+ *  - Being negated never moves the negated card itself.
+ *  - No K or L card prevents, or "cannot be prevented" or "negated". A deck that
+ *    has one needs this too: an ongoing prevent stops a negate aimed at it,
+ *    unless that negate cannot be prevented or cannot be negated.
  *  - Numbers are never negated.
  */
 

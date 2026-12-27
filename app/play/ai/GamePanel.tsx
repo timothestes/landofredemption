@@ -1,0 +1,131 @@
+'use client';
+
+// The one thing this game adds to the online table: a panel just above the
+// person's hand that says what just happened and what they can do about it.
+
+import WaitingSpinner from '@/app/learn/components/WaitingSpinner';
+import type { Rect } from '@/app/learn/components/tutorBubblePlacement';
+import { getCardImageUrl, CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/cardImageUrl';
+
+export interface PanelButton { label: string; main?: boolean; onClick: () => void }
+interface NamedCard { name: string; img: string }
+
+export interface PanelContentProps {
+  compact: boolean;
+  news: { lines: string[]; card?: NamedCard; keep?: true };
+  about?: { source?: string; text?: string };
+  ask: string;
+  /** The card just picked, in place of the news. */
+  card?: NamedCard;
+  buttons: PanelButton[];
+  waiting: boolean;
+  /** The switch for passing on Dominants, when the person holds one worth asking about. */
+  autoPass?: { on: boolean; set: (on: boolean) => void };
+  onShowCard: (card: NamedCard) => void;
+}
+
+interface GamePanelProps extends PanelContentProps {
+  /** The person's Land of Bondage: the panel lies in it, clear of the souls and the label. */
+  row: Rect;
+}
+
+/** One slim row in the person's Land of Bondage, just over their hand. */
+export function GamePanel({ row, ...content }: GamePanelProps) {
+  const { compact } = content;
+  // The zone's label and count sit at its right end.
+  const label = compact ? 60 : 170;
+  return (
+    <div
+      role="status"
+      data-modal-keep-open
+      data-ai-panel
+      style={{
+        position: 'fixed',
+        right: `calc(100vw - ${row.left + row.width - label}px)`,
+        bottom: `calc(100dvh - ${row.top + row.height}px + 4px)`,
+        zIndex: PANEL_Z,
+        width: Math.min(compact ? 400 : 560, row.width - label - 8),
+        padding: compact ? '4px 6px' : '8px 10px',
+        borderRadius: 8,
+        background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
+        border: '1px solid rgba(var(--gf-accent-rgb), 0.45)',
+        boxShadow: '0 6px 24px rgba(0,0,0,0.5)',
+      }}
+    >
+      <PanelContent {...content} />
+    </div>
+  );
+}
+
+/** Over the rings, under the windows and menus. */
+export const PANEL_Z = 490;
+
+/** The panel's words and buttons, also shown at the foot of a window of cards. */
+export function PanelContent({ compact, news, about, ask, card, buttons, waiting, autoPass, onShowCard }: PanelContentProps) {
+  const pictured = card ?? news.card;
+  const faint = 'rgba(var(--gf-text-bright-rgb), 0.7)';
+  // A phone has room for the question, or for what just happened when nothing is asked.
+  const lines = compact && !news.keep ? (ask || about?.text ? [] : news.lines.slice(-2)) : news.lines;
+  const showAbout = about?.text && !(compact && ask && (about.source || about.text.length > 34));
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 12, color: 'var(--gf-text-bright)', fontSize: compact ? 12 : 14, lineHeight: 1.3 }}>
+      {pictured && (
+        <button
+          type="button"
+          onClick={() => onShowCard(pictured)}
+          onMouseEnter={() => onShowCard(pictured)}
+          aria-label={`Read ${pictured.name}`}
+          style={{ flexShrink: 0, width: compact ? 28 : 46, padding: 0, border: 0, background: 'none', cursor: 'pointer' }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={getCardImageUrl(pictured.img)} alt="" style={{ display: 'block', width: '100%', aspectRatio: CARD_IMAGE_ASPECT_RATIO, borderRadius: 3 }} />
+        </button>
+      )}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {lines.map((line, i) => (
+          <p key={i} style={{ margin: 0, fontSize: ask ? 12 : undefined, color: ask ? faint : undefined }}>{line}</p>
+        ))}
+        {waiting && (
+          <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: faint }}>
+            <WaitingSpinner size={11} color="var(--gf-accent)" /> The computer is playing
+          </p>
+        )}
+        {showAbout && (
+          <p style={{ margin: 0 }}>
+            {about.source && <strong>{about.source}: </strong>}{about.text}
+          </p>
+        )}
+        {ask && <p style={{ margin: 0, fontWeight: 700 }}>{ask}</p>}
+        {autoPass && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, fontSize: 12, color: faint, cursor: 'pointer' }}>
+            <input type="checkbox" checked={autoPass.on} onChange={(e) => autoPass.set(e.target.checked)} />
+            {compact ? 'Stop asking about Dominants' : 'Don’t stop to ask about my Dominants'}
+          </label>
+        )}
+      </div>
+      {buttons.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: compact ? 'row' : 'column', flexShrink: 0, gap: 6, maxWidth: '50%' }}>
+          {buttons.map((b) => (
+            <button
+              key={b.label}
+              type="button"
+              onClick={b.onClick}
+              style={{
+                minHeight: compact ? 40 : 34,
+                padding: compact ? '2px 10px' : '4px 14px',
+                borderRadius: 4,
+                cursor: 'pointer',
+                fontWeight: 600,
+                color: b.main ? 'var(--gf-bg-dark)' : 'var(--gf-text-bright)',
+                background: b.main ? 'var(--gf-accent)' : 'rgba(var(--gf-accent-rgb), 0.12)',
+                border: '1px solid rgba(var(--gf-accent-rgb), 0.5)',
+              }}
+            >
+              {b.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

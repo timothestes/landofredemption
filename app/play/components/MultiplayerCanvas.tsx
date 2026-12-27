@@ -6320,6 +6320,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       if (clickGate) {
         // A right-click also arrives here; its refusal is the menu's.
         if (!isPrimaryPointer(e.evt)) return;
+        if (clickGate.onCardPress) {
+          cardTapHandledRef.current = true;
+          clickGate.onCardPress(card.instanceId);
+          return;
+        }
         if (!gateAllowsPickup(clickGate, card.instanceId)) {
           // Touch, with a card already armed: the finger was aimed at the zone
           // this card happens to sit in (a Hero waiting in the battle zone).
@@ -6411,6 +6416,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         return;
       }
       leftClicksSinceContextMenuRef.current = 0;
+      const press = lessonGateRef.current?.onCardPress;
+      if (press) return press(card.instanceId);
       const stage = stageRef.current;
       if (!stage) return;
       const container = stage.container().getBoundingClientRect();
@@ -10986,7 +10993,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           } : undefined}
           holdPhase={gameState.holdPhase}
           compact={useCompactLayout}
-          suppressResolution={isTouch && tapMoveState.kind === 'armed'}
+          suppressResolution={(isTouch && tapMoveState.kind === 'armed') || !!lessonGate?.rulesEndBattles}
         />
       )}
 

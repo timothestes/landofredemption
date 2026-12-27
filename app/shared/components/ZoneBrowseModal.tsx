@@ -182,13 +182,17 @@ interface ZoneBrowseModalProps {
   /** Set when that ability equips what it finds ("equip an evil weapon from
    *  Reserve"): adds the Equip to <card> button. */
   equip?: DeckEquip;
+  /** The window only asks for one card: its own title and hint, and a click or
+   *  tap on a card is the answer. Goes with `readOnly` and `onReadCard`.
+   *  `footer` holds the question and the ways out of it. */
+  pick?: { title: string; hint?: string; footer?: React.ReactNode };
 }
 
-export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag, didDragRef, isDragActive, readOnly, onRequestCardMenu, alwaysUseCardMenu, isCardFaceHidden, onReadCard, filter, equip }: ZoneBrowseModalProps) {
+export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag, didDragRef, isDragActive, readOnly, onRequestCardMenu, alwaysUseCardMenu, isCardFaceHidden, onReadCard, filter, equip, pick }: ZoneBrowseModalProps) {
   const { dragHandleProps, modalStyle } = useDraggableModal();
   // Touch has no clicks, lassos or right-clicks — say what actually works.
   const isTouchInput = useInputMode() === 'touch';
-  const hintText = readOnly
+  const hintText = pick ? pick.hint ?? null : readOnly
     ? (onReadCard ? (isTouchInput ? 'Tap a card to read it' : 'Click a card to read it') : null)
     : isTouchInput
       ? (alwaysUseCardMenu
@@ -341,6 +345,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
 
   const handleCardContextMenu = (card: GameCard, e: React.MouseEvent) => {
     e.preventDefault();
+    if (pick) return onReadCard?.(card);
     openCardMenu(card, e.clientX, e.clientY);
   };
 
@@ -578,7 +583,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
       >
         <DraggableTitleBar
           dragHandleProps={dragHandleProps}
-          title={`${ZONE_LABELS[zoneId]} (${cards.length})`}
+          title={pick?.title ?? `${ZONE_LABELS[zoneId]} (${cards.length})`}
           onClose={onClose}
         >
           {selectedIds.size > 0 && (
@@ -612,7 +617,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
         {/* Read-only hint — spectators still get told the one thing a tap does. */}
         {readOnly && hintText && (
           <div style={{ marginBottom: 12 }}>
-            <span style={{ color: 'var(--gf-border)', fontSize: 10 }}>{hintText}</span>
+            <span style={{ color: pick ? 'var(--gf-text-dim)' : 'var(--gf-border)', fontSize: pick ? 12 : 10 }}>{hintText}</span>
           </div>
         )}
 
@@ -681,7 +686,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
           />
         )}
 
-        {shownCards.length === 0 ? (
+        {shownCards.length === 0 && pick?.footer ? null : shownCards.length === 0 ? (
           <p style={{ color: 'var(--gf-text-dim)', fontStyle: 'italic' }}>
             {filter && cards.length > 0 ? `No cards in ${ZONE_LABELS[zoneId]} match ${filter.label}` : 'Empty'}
           </p>
@@ -847,6 +852,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
           </div>
           </div>
         )}
+        {pick?.footer}
       </div>
       </div>
 

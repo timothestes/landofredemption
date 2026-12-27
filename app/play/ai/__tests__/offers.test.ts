@@ -11,7 +11,34 @@ function withDominant(): Table {
   }
 }
 
+/** Plays whole games and collects the times the person is asked outright about a Dominant. */
+function askedOver(seeds: number, autoPass?: boolean) {
+  const asked: GameState[] = [];
+  for (let seed = 1; seed <= seeds; seed++) {
+    let a = seed;
+    const random = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
+    let table = settle(createGame({ seed }), 0, { autoPass });
+    for (let s = table.state; s.decision; s = table.state) {
+      if (s.decision.player === 0 && s.decision.kind === 'dominant') asked.push(s);
+      table = advanceTable(table, quickMove(s, random, 0.3), 0);
+    }
+  }
+  return asked;
+}
+
 describe('Dominant offers', () => {
+  it('ask only about a Dominant other than Son of God', () => {
+    const asked = askedOver(20);
+    expect(asked.length).toBeGreaterThan(0);
+    for (const s of asked) {
+      expect(s.decision!.options.some((o) => o.cards.length > 0 && s.cards[o.cards[0]].name !== 'Son of God')).toBe(true);
+    }
+  });
+
+  it('never ask with auto-pass on', () => {
+    expect(askedOver(20, true)).toEqual([]);
+  });
+
   it('are folded into a choice the person has anyway', () => {
     const { state, held } = withDominant();
     expect(state.decision).toMatchObject({ player: 0, kind: 'turn' });

@@ -44,13 +44,6 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
             >
               Learn to play first
             </Link>
-            {' '}or{' '}
-            <Link
-              href="/play/ai"
-              className="inline-flex min-h-11 items-center underline underline-offset-2 transition-colors hover:text-foreground"
-            >
-              play the computer
-            </Link>
           </p>
         </div>
       </>
@@ -84,16 +77,6 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         displayName={username || user.user_metadata?.display_name || user.email?.split('@')[0] || 'Player'}
         hasUsername={!!username}
       />
-      <p className="mt-6 text-center text-sm text-muted-foreground">
-        No one around?{' '}
-        <Link
-          href="/play/ai"
-          className="inline-flex min-h-11 items-center underline underline-offset-2 transition-colors hover:text-foreground"
-        >
-          Play the computer
-        </Link>
-        {' '}with a starter deck.
-      </p>
     </div>
     </>
   );

@@ -85,6 +85,23 @@ describe('worked battles', () => {
     expect(evade.decks[1]).toEqual(start.decks[1]);
   });
 
+  it('keeps following the chain: a negate that is negated no longer works, so what it negated works again', () => {
+    const { attacker, defender, choices } = B.negateChain;
+    let s = choose(createBattle(attacker, { ...defender, hand: [...defender.hand!, 'Moses kills Egyptian'] }), ...choices.slice(0, 7));
+    const off = () => ['Divination', 'Burning Bush', 'Ruthless', 'Evade'].map((n) => isNegated(s, byName(s, n).id));
+    s = choose(s, 'Play Burning Bush');
+    expect(off()).toEqual([true, false, false, false]);
+    s = choose(s, 'Play Ruthless');
+    expect(off()).toEqual([false, true, false, false]);
+    s = choose(s, 'Play Evade', 'Negate Ruthless');
+    expect(off()).toEqual([true, false, true, false]);
+    s = choose(s, 'Play Moses kills Egyptian', 'Negate Evade');
+    expect(off()).toEqual([false, true, false, true]);
+    // Divination works again, so the card it took is back in hand. No negated card left the battle for a hand.
+    expect(zoneOf(s, 'Egyptian Horsemen')).toBe('hand');
+    expect(['Burning Bush', 'Ruthless', 'Evade'].map((n) => zoneOf(s, n))).not.toContain('hand');
+  });
+
   it(B.partialProtection.title, () => {
     const s = runWorkedBattle(B.partialProtection);
     expect(zoneOf(s, 'Goliath, Fear Bringer')).toBe('territory');
