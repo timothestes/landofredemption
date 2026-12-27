@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
-import { Bug } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { Bug, Mic, Square } from 'lucide-react';
 import { LONGEST_NOTE, type GameReport } from '@/lib/aiGames/replay';
+import { useDictation } from './useDictation';
 
 interface ReportProblemProps {
   /** Everything but the player's words. */
@@ -15,7 +16,10 @@ export function ReportProblem({ game, onClose }: ReportProblemProps) {
   const [note, setNote] = useState('');
   const [state, setState] = useState<'writing' | 'sending' | 'sent' | 'failed'>('writing');
 
+  const speech = useDictation(note, useCallback((text: string) => setNote(text.slice(0, LONGEST_NOTE)), []));
+
   const send = async () => {
+    speech.stop('as written');
     setState('sending');
     const report: GameReport = { ...game(), note, screen: `${window.innerWidth}x${window.innerHeight}` };
     const sent = await fetch('/api/ai-games/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report) })
@@ -58,10 +62,25 @@ export function ReportProblem({ game, onClose }: ReportProblemProps) {
               rows={3}
               maxLength={LONGEST_NOTE}
               value={note}
-              onChange={(e) => setNote(e.target.value)}
+              onChange={(e) => {
+                // Typing takes over: words still coming in would undo it.
+                speech.stop('as written');
+                setNote(e.target.value);
+              }}
               // 16px keeps a phone from zooming in.
               style={{ width: '100%', padding: 8, borderRadius: 4, fontSize: 16, resize: 'vertical', color: 'var(--gf-text-bright)', background: 'var(--gf-bg-dark)', border: '1px solid var(--gf-border)' }}
             />
+            {speech.supported && (
+              <button
+                type="button"
+                onClick={() => (speech.listening ? speech.stop() : speech.start())}
+                style={{ ...button, display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0 8px', ...(speech.listening && { background: 'rgba(var(--gf-accent-rgb), 0.35)' }) }}
+              >
+                {speech.listening ? <Square size={16} fill="currentColor" aria-hidden /> : <Mic size={18} aria-hidden />}
+                {speech.listening ? 'Listening. Tap to stop' : 'Speak instead of typing'}
+              </button>
+            )}
+            {speech.blocked && <p role="alert" style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--gf-text-bright)' }}>The microphone could not be used. Allow it for this site in your browser, or type instead.</p>}
             <p style={{ margin: '4px 0 12px', fontSize: 13 }}>This game’s moves are sent with it, so we can play it back.</p>
             {state === 'failed' && <p role="alert" style={{ margin: '0 0 12px', fontSize: 14, color: 'var(--gf-text-bright)' }}>It could not be sent. Try again in a minute.</p>}
             <div style={{ display: 'flex', gap: 8 }}>

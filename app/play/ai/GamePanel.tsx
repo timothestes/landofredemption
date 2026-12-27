@@ -94,8 +94,10 @@ export const PANEL_Z = 490;
 export function PanelContent({ compact, news, intro, about, ask, card, word, buttons, waiting, hint, autoPass, onShowCard }: PanelContentProps) {
   const pictured = (about?.source ? about.card : undefined) ?? card ?? about?.card ?? news.card;
   const faint = 'rgba(var(--gf-text-bright-rgb), 0.7)';
-  // A phone has room for the question, or for what just happened when nothing is asked.
-  const lines = compact ? (ask || about?.text ? [] : news.lines.slice(intro ? -1 : -2)) : ask || about?.source ? news.lines.filter((l) => !/^Turn \d+: your/.test(l)).slice(about?.source ? -1 : news.ended ? -5 : -2) : news.lines.slice(-4);
+  // A phone has room for the question, or for what just happened when nothing is asked: what was done, and what that led to.
+  // The question below them says the same.
+  const told = news.lines.filter((l) => !/^Turn \d+: your| would leave you with no character in battle/.test(l));
+  const lines = compact ? (ask || about?.text ? [] : intro ? news.lines.slice(-1) : news.ended || news.lines.length < 3 ? news.lines.slice(-2) : [news.lines[0], news.lines.at(-1)!]) : ask || about?.source ? told.slice(about?.source ? -1 : news.ended ? -5 : -2) : news.lines.slice(-4);
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 12, color: 'var(--gf-text-bright)', fontSize: compact ? 12 : 14, lineHeight: 1.3 }}>
       {pictured && (
@@ -114,7 +116,7 @@ export function PanelContent({ compact, news, intro, about, ask, card, word, but
         {/* On a phone, which card is asking matters more. */}
         {intro && !(compact && about?.source) && <p style={{ margin: 0, fontSize: 12, color: faint }}>{intro}</p>}
         {lines.map((line, i) => (
-          <p key={i} style={{ margin: 0, ...(about?.source && ONE_LINE), fontSize: ask || about?.source ? 12 : undefined, color: ask || about?.source ? faint : undefined }}>{line}</p>
+          <p key={i} style={{ margin: 0, ...(about?.source && TWO_LINES), fontSize: ask || about?.source ? 12 : undefined, color: ask || about?.source ? faint : undefined }}>{line}</p>
         ))}
         {waiting && (
           <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: faint }}>

@@ -139,7 +139,8 @@ export function questionFor(table: Table, me: Player): Question | null {
       ask = own === about ? '' : own.charAt(0).toUpperCase() + own.slice(1);
       if (d.kind === 'specialInitiative') {
         const mine = charactersOf(s, me);
-        ask = `Negate it, or lose ${mine.length === 1 ? mine[0].name : `all ${mine.length} characters`}.`;
+        const again = s.log.at(-2)?.trim().startsWith(`${s.cards[d.source!].name} works again`) ? 'It works again. ' : '';
+        ask = `${again}Negate it, or lose ${mine.length === 1 ? mine[0].name : `all ${mine.length} characters`}.`;
       }
     }
   }

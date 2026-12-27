@@ -75,15 +75,44 @@ export function playGame(state: GameState, index: number): GameState {
   return next;
 }
 
-/** The same, and how the table looked just before this move decided a battle. */
-export function playToEnding(state: GameState, index: number): { state: GameState; ending?: GameState } {
-  let ending: GameState | undefined;
+/** How the table looked on the way to where a move led. */
+export interface Step {
+  state: GameState;
+  /** It is about to be decided who wins the battle. */
+  ending: boolean;
+}
+
+/**
+ * The same, with the moments in between that have to be seen to follow it: a
+ * card that came into battle and is about to leave it again, one that is about
+ * to start again because what negated it is gone, and a battle just before it
+ * is decided.
+ */
+export function playInSteps(state: GameState, index: number): { state: GameState; steps: Step[] } {
+  const steps: Step[] = [];
   const next = structuredClone(state);
-  next.onEnding = () => { ending = structuredClone({ ...next, onEnding: undefined }); };
+  const inBattle = (s: GameState) => new Set(s.cards.filter((c) => c.zone === 'battle').map((c) => c.id));
+  let seen = inBattle(state);
+  /** The latest moment with cards in battle that have not been seen there. */
+  let latest: { state: GameState; unseen: number[] } | undefined;
+  const keep = (step: Step) => {
+    steps.push(step);
+    seen = inBattle(step.state);
+    latest = undefined;
+  };
+  next.onStep = (what) => {
+    if (latest?.unseen.some((id) => next.cards[id].zone !== 'battle')) keep({ state: latest.state, ending: false });
+    const unseen = [...inBattle(next)].filter((id) => !seen.has(id));
+    if (!what && unseen.length === 0) return;
+    const now = structuredClone({ ...next, onStep: undefined });
+    if (what) keep({ state: now, ending: what === 'ending' });
+    else latest = { state: now, unseen };
+  };
   playGameInPlace(next, index);
-  next.onEnding = undefined;
+  next.onStep();
+  next.onStep = undefined;
   next.game.moves?.push(index);
-  return { state: next, ending };
+  return { state: next, steps };
 }
 
 /** The same on the state itself, for the AI's own copies. It does not note the move. */

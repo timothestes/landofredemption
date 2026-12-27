@@ -104,6 +104,8 @@ export type Task =
   /** The ability of a card in 'played' has ended. */
   | { t: 'putAway'; card: number }
   | { t: 'negate'; card: number; target: number; discard?: true }
+  /** What negated `card` is gone, so its abilities start again. `chain` is as in `turnOff`. */
+  | { t: 'reactivate'; card: number; chain: number[]; inPlay: boolean }
   | { t: 'remove'; card: number; targets: number[] | Filter; to: RemoveTo; asked?: true }
   /** Characters leaving battle because a band or a discard was reversed or restored. */
   | { t: 'leave'; card: number; owner: number; changes: Change[]; restoring: boolean; asked?: true }
@@ -187,8 +189,8 @@ export interface BattleState {
   decision?: Decision;
   outcome?: Outcome;
   log: string[];
-  /** Told just before a battle is decided. Never kept: see `playToEnding` in game.ts. */
-  onEnding?: () => void;
+  /** Told before each thing that happens. Never kept: see `playInSteps` in game.ts. */
+  onStep?: (next?: 'restart' | 'ending') => void;
 }
 
 export interface SideSetup {
@@ -507,7 +509,7 @@ function turnOff(s: BattleState, card: Card, cause: Card, chain: number[]) {
     if (ch.kind === 'negate') {
       card.undone.push(ch);
       const target = s.cards[ch.card];
-      if (target.negated && !chain.includes(target.id) && !stillNegated(s, target)) turnOn(s, target, [...chain, card.id]);
+      if (target.negated && !chain.includes(target.id) && !stillNegated(s, target)) reactivateAfter(s, cause, target, [...chain, card.id]);
     } else if (stillThere(s, ch)) {
       if (leavesBattle(s, ch)) leaving.unshift(ch);
       else {
@@ -520,10 +522,18 @@ function turnOff(s: BattleState, card: Card, cause: Card, chain: number[]) {
   if (leaving.length) push(s, { t: 'leave', card: cause.id, owner: card.id, changes: leaving, restoring: false });
 }
 
+/** A card does everything it says before the cards it set free start again (REG, Interrupt). */
+function reactivateAfter(s: BattleState, cause: Card, card: Card, chain: number[]) {
+  let at = s.tasks.length;
+  for (let task = s.tasks[at - 1]; task && 'card' in task && task.card === cause.id; task = s.tasks[at - 1]) at--;
+  s.tasks.splice(at, 0, { t: 'reactivate', card: card.id, chain, inPlay: inPlay(card) });
+}
+
 /** `card` is no longer negated: what it did comes back, and what was stopped happens after all. */
 function turnOn(s: BattleState, card: Card, chain: number[]) {
   card.negated = false;
-  say(s, `  ${card.name} is no longer negated.`);
+  // `chain` ends with the card that had negated it.
+  say(s, `  ${card.name} works again, because ${s.cards[chain.at(-1)!].name} is negated.`);
   const leaving: Change[] = [];
   const back: MoveChange[] = [];
   for (const ch of card.undone.splice(0).reverse()) {
@@ -588,6 +598,7 @@ export interface Driver {
 
 export function advance(s: BattleState, driver: Driver = BATTLE) {
   while (!s.decision && !driver.over?.(s)) {
+    s.onStep?.();
     const task = s.tasks.pop();
     if (task?.t === 'game') driver.run!(s, task.step);
     else if (task) run(s, task);
@@ -746,6 +757,13 @@ function run(s: BattleState, task: Task) {
       const source = s.cards[task.card];
       if (task.discard) push(s, { t: 'remove', card: source.id, targets: [task.target], to: 'discard' });
       return negate(s, source, s.cards[task.target]);
+    }
+    case 'reactivate': {
+      const c = s.cards[task.card];
+      // It may have been negated again meanwhile, or have left play, which ends it for good.
+      if (!c.negated || stillNegated(s, c) || (task.inPlay && !inPlay(c))) return;
+      s.onStep?.('restart');
+      return turnOn(s, c, task.chain);
     }
     case 'remove': return remove(s, task);
     case 'leave': return leave(s, task);
@@ -1204,7 +1222,7 @@ function leave(s: BattleState, task: Extract<Task, { t: 'leave' }>) {
 // ─── The end of the battle ──────────────────────────────────────────
 
 function resolve(s: BattleState) {
-  s.onEnding?.();
+  s.onStep?.('ending');
   const them = other(s.active);
   const attackers = charactersOf(s, s.active);
   const defenders = charactersOf(s, them);

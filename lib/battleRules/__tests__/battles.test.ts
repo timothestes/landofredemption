@@ -28,7 +28,7 @@ describe('worked battles', () => {
 
   it(B.negateWar.title, () => {
     const start = createBattle(B.negateWar.attacker, B.negateWar.defender);
-    const war = choose(start, ...B.negateWar.choices.slice(0, 7));
+    const war = choose(start, ...B.negateWar.choices.slice(0, 8));
     // Negating Philistine Chariots would not do: it has to be Quaking with Fear itself.
     expect(labels(war)).toEqual(['Play Food for the Priests to negate Quaking with Fear', 'Do not negate it']);
     expect(zoneOf(choose(war, 'Do not negate it'), 'Ordained Priests')).toBe('discard');
@@ -369,6 +369,23 @@ describe('the rules underneath', () => {
     );
     expect(isNegated(s, byName(s, 'Covenant with Moses').id)).toBe(true);
     expect(isNegated(s, byName(s, 'Egyptian Chariots').id)).toBe(false);
+  });
+
+  it('finishes a card before what it set free starts again', () => {
+    // From a game Tim played: Swept into the Sea came back halfway through Burning Bush, which then discarded the Ruthless that answered it.
+    const s = choose(
+      createBattle(
+        { hand: ['Moses, the Deliverer', 'Swept into the Sea', 'Burning Bush'] },
+        { hand: ['The Murdering Pharaoh', 'Egyptian Chariots', 'Ruthless'], deck: ['Divination', 'Make Bricks!', 'Egyptian Archer'], bondage: ['Lost Soul [Exodus 10:10]'] },
+      ),
+      'Attack', 'Do nothing', 'Block', 'Play Swept into the Sea', 'Play Egyptian Chariots', 'Draw 2', 'Play Burning Bush',
+    );
+    expect(zoneOf(s, 'Egyptian Chariots')).toBe('discard');
+    const after = choose(s, 'Play Ruthless to negate Swept into the Sea');
+    expect(zoneOf(after, 'The Murdering Pharaoh')).toBe('battle');
+    expect(zoneOf(after, 'Ruthless')).toBe('battle');
+    expect(zoneOf(after, 'Burning Bush')).toBe('discard');
+    expect(s.log.at(-2)).toBe('  Swept into the Sea works again, because Egyptian Chariots is negated.');
   });
 
   it('refuses a card from outside the two decks', () => {

@@ -88,8 +88,11 @@ export interface Reveal { at: number; movedAt: number }
 export const REVEAL_MS = 10_000;
 const isRevealed = (c: Card, reveal?: Reveal): reveal is Reveal => c.zone === 'hand' && reveal?.movedAt === c.movedAt;
 
-/** `apart`: the cards in battle lie side by side, weapons too, so that one can be picked. */
-export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, card = { w: 0, h: 0 }, pending?: Pending | null, apart = false, reveals?: ReadonlyMap<number, Reveal>): CardInstance[] {
+/**
+ * `apart`: the cards in battle lie side by side, weapons too, so that one can be picked.
+ * `stamped`: the cards that show as negated, while what changes that is still on its way.
+ */
+export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, card = { w: 0, h: 0 }, pending?: Pending | null, apart = false, reveals?: ReadonlyMap<number, Reveal>, stamped?: ReadonlySet<number>): CardInstance[] {
   const battle = battleSpots(s, card, apart);
   const deckOrder = new Map(s.decks.flatMap((ids) => ids.map((id, i): [number, number] => [id, i])));
   const last = [...s.cards].sort((a, b) => a.movedAt - b.movedAt || a.id - b.id);
@@ -118,7 +121,7 @@ export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, car
       posY: spot?.posY ?? '',
       isMeek: false,
       isFlipped: c.zone === 'pile',
-      notes: c.negated && (c.zone === 'battle' || c.zone === 'territory' || c.zone === 'bondage') ? 'Negated' : '',
+      notes: (stamped ? stamped.has(c.id) : c.negated) && (c.zone === 'battle' || c.zone === 'territory' || c.zone === 'bondage') ? 'Negated' : '',
       equippedToInstanceId: c.equippedTo !== undefined && ((c.zone === 'battle' && !apart) || c.zone === 'territory') ? rowId(c.equippedTo) : 0n,
       isSoulDeckOrigin: false,
       isToken: false,
@@ -192,6 +195,11 @@ export function condense(lines: string[]): string[] {
       continue;
     }
     run = who ? { who, count: 1 } : null;
+    const [here, there] = [line, out.at(-1) ?? ''].map((l) => l.match(/^(.+) (?:goes|go) back to (.+)\.$/));
+    if (here && there && here[2] === there[2] && ![here, there].some((m) => m[1].includes(' drawn with '))) {
+      out[out.length - 1] = `${there[1].replace(' and ', ', ')} and ${here[1]} go back to ${here[2]}.`;
+      continue;
+    }
     const [now, was] = [line, out.at(-1) ?? ''].map((l) => l.match(/^(.+? (?:discards|underdecks|bounces|shuffles|withdraws)) (.+?)((?: into deck| to hand| to territory)?)\.$/));
     if (now && was && now[1] === was[1] && now[3] === was[3]) {
       out[out.length - 1] = `${was[1]} ${was[2].replace(' and ', ', ')} and ${now[2]}${now[3]}.`;

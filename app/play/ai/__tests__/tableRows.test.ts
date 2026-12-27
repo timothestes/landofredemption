@@ -98,3 +98,8 @@ it('tells the cards one card removes in one line', () => {
     'Quaking with Fear discards David.', 'You win the battle.',
   ]);
 });
+
+it('tells cards going back to the same place in one line', () => {
+  expect(condense(['Swept into the Sea goes back to battle.', 'Burning Bush goes back to battle.', 'Evade goes back to hand.', 'The 2 cards drawn with Evade go back to hand.']))
+    .toEqual(['Swept into the Sea and Burning Bush go back to battle.', 'Evade goes back to hand.', 'The 2 cards drawn with Evade go back to hand.']);
+});

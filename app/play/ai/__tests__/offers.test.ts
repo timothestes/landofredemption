@@ -81,12 +81,13 @@ describe('The end of a battle', () => {
       while (table.state.decision) {
         const was = table.state;
         table = advanceTable(table, quickMove(was, () => 0.5, 0), 0);
-        if (!table.ending) continue;
+        const ending = table.steps?.find((step) => step.ending)?.state;
+        if (!ending) continue;
         shown++;
         expect(was.game.stage).toBe('battle');
-        expect(table.ending.game.stage).toBe('battle');
+        expect(ending.game.stage).toBe('battle');
         // The rest of the log follows on from it, and tells how the battle ended.
-        const { log } = table.ending;
+        const { log } = ending;
         expect(table.state.log.slice(0, log.length)).toEqual(log);
         expect(table.state.log.slice(log.length).join()).toMatch(/battle|attack|Both sides|Stalemate|protected/);
       }

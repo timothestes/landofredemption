@@ -1879,6 +1879,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // Per-card props derived from the active targeting request. Spread onto every
   // GameCardNode render site so ineligible cards dim and eligible cards route
   // their next click through `targeting.onSelect`.
+  /** The cards on their way across the table: nothing counts them in before they land. */
+  const inTheAir = Object.keys(cardMarks ?? {}).filter((id) => cardMarks![id] === 'flying').join();
+  const landed = <T extends { id: bigint }>(cards: T[]) => (inTheAir ? cards.filter((c) => cardMarks?.[String(c.id)] !== 'flying') : cards);
   const getTargetingProps = useCallback((card: GameCard): { mark?: CardMark; isDimmed?: boolean; targetingMode?: { isEligible: boolean; onSelect: () => void } } => {
     const mark = cardMarks?.[card.instanceId];
     if (!targeting) return { mark };
@@ -7179,13 +7182,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       return 'Player';
     };
 
-    const battleLikes = battleCardEntries.map((e) => e.like);
+    const air = new Set(inTheAir.split(','));
+    const entries = battleCardEntries.filter((e) => !air.has(String(e.row.id)));
+    const battleLikes = entries.map((e) => e.like);
     // The cards whose numbers count. An Enhancement placed on a card is not
     // just another card on that card's side: see placedCardForTotals.
-    const entryById = new Map(battleCardEntries.map((e) => [e.row.id, e]));
+    const entryById = new Map(entries.map((e) => [e.row.id, e]));
     const asGameCard = (e: BattleCardEntry) =>
       cardInstanceToGameCard(e.row, [], e.owner === 'my' ? 'player1' : 'player2', forgeResolver);
-    const numberLikes = battleCardEntries.flatMap((e) => {
+    const numberLikes = entries.flatMap((e) => {
       const host = e.row.equippedToInstanceId ? entryById.get(e.row.equippedToInstanceId) : undefined;
       if (!host || attachKindOn(asGameCard(e), asGameCard(host)) !== 'placed') return [e.like];
       const playedBy = (e.row.originalOwnerId || e.row.ownerId) === gameState.myPlayer?.id ? mySeatStr : oppSeatStr;
@@ -7415,6 +7420,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     gameStatus,
     mpLayout,
     battleCardEntries,
+    inTheAir,
     forgeResolver,
     stakesLostSoulCount,
     normalizedFormat,
@@ -8371,7 +8377,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                 <Text x={sx} y={myHandRect.y + 4} text="HAND" fontSize={fs(12)} fontFamily="Cinzel, Georgia, serif" fill="#e8d5a3" letterSpacing={2} listening={false} perfectDrawEnabled={false} />
                 <Group x={sx + lw + 8} y={myHandRect.y + 2} listening={false}>
                   <Rect width={bw} height={18} fill="#2a1f12" cornerRadius={4} stroke="#c4955a" strokeWidth={1} perfectDrawEnabled={false} />
-                  <Text text={String(myCards['hand']?.length ?? 0)} fontSize={fs(12)} fontStyle="bold" fill="#e8d5a3" width={bw} height={18} align="center" verticalAlign="middle" perfectDrawEnabled={false} />
+                  <Text text={String(landed(myCards['hand'] ?? []).length)} fontSize={fs(12)} fontStyle="bold" fill="#e8d5a3" width={bw} height={18} align="center" verticalAlign="middle" perfectDrawEnabled={false} />
                 </Group>
                 {myHandBrigadeCounts.total > 0 && useCompactLayout && (() => {
                   // Compact: the four labelled rows were a ~210×70px block —
@@ -9298,7 +9304,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     x={badgeX}
                     y={textY}
                     width={badgeW}
-                    text={String(cards.length)}
+                    text={String(landed(cards).length)}
                     fontSize={lobFs}
                     fill={fillColor}
                     align="center"
@@ -9456,7 +9462,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     x={badgeX}
                     y={textY}
                     width={badgeW}
-                    text={String(cards.length)}
+                    text={String(landed(cards).length)}
                     fontSize={labelFs}
                     fill={fillColor}
                     align="center"
@@ -10277,7 +10283,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   >
                     <Rect width={pbw} height={pbh} fill="#101828" cornerRadius={4} stroke="#4a7ab5" strokeWidth={1} perfectDrawEnabled={false} />
                     <Text
-                      text={String(opponentCards['hand']?.length ?? 0)}
+                      text={String(landed(opponentCards['hand'] ?? []).length)}
                       fontSize={fs(12)}
                       fontStyle="bold"
                       fill="#a3c5e8"

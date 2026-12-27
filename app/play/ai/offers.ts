@@ -11,12 +11,12 @@
  */
 
 import { charactersOf, defOf, standing, type Player } from '@/lib/battleRules/engine';
-import { playToEnding, type GameState } from '@/lib/battleRules/game';
+import { playInSteps, type GameState, type Step } from '@/lib/battleRules/game';
 
 export interface Table {
   state: GameState;
-  /** How the table looked just before the last move decided a battle, to be shown first. */
-  ending?: GameState;
+  /** What the last move did on the way here, to be shown first. */
+  steps?: Step[];
   /** The latest Dominant offer passed for the person. Playing the Dominant goes from here. */
   held?: GameState;
   /** Never stop to ask about Dominants. */
@@ -28,7 +28,7 @@ export interface Table {
 }
 
 /** "No Dominant now" is always the last option. */
-const decline = (s: GameState) => playToEnding(s, s.decision!.options.length - 1);
+const decline = (s: GameState) => playInSteps(s, s.decision!.options.length - 1);
 
 /** Would `me` choose next if nobody played a Dominant? */
 function choosesNext(s: GameState, me: Player): boolean {
@@ -72,30 +72,30 @@ const onlyPass = (s: GameState, me: Player) =>
   && !s.cards.some((c) => c.owner === me && c.zone === 'hand' && defOf(c).kind === 'dominant');
 
 /** The table after `state` came about, with the offers that need no question passed. */
-export function settle(state: GameState, me: Player, { autoPass, stops, held, ending }: Omit<Table, 'state'> = {}): Table {
+export function settle(state: GameState, me: Player, { autoPass, stops, held, steps = [] }: Omit<Table, 'state'> = {}): Table {
   while ((state.decision?.kind === 'dominant' && state.decision.player === me) || onlyPass(state, me)) {
     const offer = state.decision!.kind === 'dominant';
-    if (offer && state.game.stage === 'battle' && !autoPass && timed(state) && !goingWell(state, me) && !choosesNext(state, me)) return { state, autoPass, stops, ending };
-    const { state: next, ending: before } = decline(state);
+    if (offer && state.game.stage === 'battle' && !autoPass && timed(state) && !goingWell(state, me) && !choosesNext(state, me)) return { state, autoPass, stops, steps };
+    const { state: next, steps: more } = decline(state);
     const gate = stopBetween(state, next, me, stops ?? []);
-    if (gate) return { state, autoPass, stops: without(stops, gate), stopped: gate, ending };
+    if (gate) return { state, autoPass, stops: without(stops, gate), stopped: gate, steps };
     held = offer ? state : undefined;
-    ending = before ?? ending;
+    steps = [...steps, ...more];
     state = next;
   }
-  return { state, held, autoPass, stops, ending };
+  return { state, held, autoPass, stops, steps };
 }
 
 /** Make a move in `table.state`. An offer is still open only while the AI has just declined its own. */
 export function advanceTable(table: Table, index: number, me: Player): Table {
   const { decision } = table.state;
-  const { state: next, ending } = playToEnding(table.state, index);
+  const { state: next, steps } = playInSteps(table.state, index);
   const gate = stopBetween(table.state, next, me, table.stops ?? []);
   const stops = gate ? without(table.stops, gate) : table.stops;
   // The computer has not moved yet: it thinks again once the person lets it go on.
   if (gate && decision!.player !== me) return { ...table, stops, stopped: gate };
   const declined = decision!.kind === 'dominant' && decision!.player !== me && index === decision!.options.length - 1;
-  const after = settle(next, me, { autoPass: table.autoPass, stops, held: declined ? table.held : undefined, ending });
+  const after = settle(next, me, { autoPass: table.autoPass, stops, held: declined ? table.held : undefined, steps });
   // The person's own move led past the stop, so it comes just after it.
   return gate && after.state.decision && after.state.decision.player !== me ? { ...after, stopped: gate } : after;
 }

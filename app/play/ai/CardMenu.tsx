@@ -15,25 +15,30 @@ interface CardMenuProps {
   at: { left: number; top: number; width: number; height: number };
   /** Open over the card, not beside it: a card in hand has others next to it. */
   above: boolean;
+  /** The card has just been dropped, and is still finding its place. */
+  settling: boolean;
   items: MenuItem[];
   isTouch: boolean;
   onRead: () => void;
   onClose: () => void;
 }
 
-export function CardMenu({ card, at, above, items, isTouch, onRead, onClose }: CardMenuProps) {
+export function CardMenu({ card, at, above, settling, items, isTouch, onRead, onClose }: CardMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  // It stays where it opened: the hand spreads under the pointer, and the card with it.
+  const opened = useRef(at);
+  const { left, top, width } = settling ? at : opened.current;
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     setPos(anchorContextMenu(
-      above ? at.left : at.left + at.width + 6,
-      above ? at.top - el.offsetHeight - 6 : at.top,
+      above ? left : left + width + 6,
+      above ? top - el.offsetHeight - 6 : top,
       { width: el.offsetWidth, height: el.offsetHeight },
       { width: window.innerWidth, height: window.innerHeight },
     ));
-  }, [at.left, at.top, at.width, above]);
+  }, [left, top, width, above]);
 
   useEffect(() => {
     const outside = (e: Event) => {
