@@ -392,6 +392,7 @@ export const negate_card = spacetimedb.reducer(
     const player = findPlayerBySender(ctx, gameId);
     const card = ctx.db.CardInstance.id.find(cardInstanceId);
     if (!card || card.gameId !== gameId) throw new SenderError('Card not in this game');
+    if (card.cardType === 'Dominant') throw new SenderError('A Dominant cannot be negated');
 
     const picked = new Set<string>(JSON.parse(actionIdsJson));
     let entries: any[] = [];
