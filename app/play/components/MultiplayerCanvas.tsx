@@ -71,7 +71,7 @@ import type {
 } from '@/lib/spacetimedb/module_bindings/types';
 import { CardContextMenu } from '@/app/shared/components/CardContextMenu';
 import { CardNotePopover } from './CardNotePopover';
-import { NegatePrompt } from './NegatePrompt';
+import { NegatePrompt, shortCardName } from './NegatePrompt';
 import { MultiCardContextMenu } from '@/app/shared/components/MultiCardContextMenu';
 import { ZoneContextMenu } from '@/app/shared/components/ZoneContextMenu';
 import { DeckContextMenu } from '@/app/shared/components/DeckContextMenu';
@@ -128,6 +128,7 @@ import { CardReaderOverlay } from './CardReaderOverlay';
 import { attachedChain, fanPaintOrder, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, placeFan, restackFans, type AttachLink } from '@/app/goldfish/utils/equipLayout';
 import { artifactHostsFor, attachKindOn, gameCardIsArtifact, gameCardIsPlaced, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, placedHostsFor } from '@/app/goldfish/utils/equipClass';
 import { attachesAsArtifact } from '@/spacetimedb/src/attachRules';
+import { cannotBeNegated } from '../lib/cannotBeNegated';
 import { drawCauses } from '../lib/drawCause';
 import { negatableActions } from '@/spacetimedb/src/negate';
 import { findCard, isSite } from '@/lib/cards/lookup';
@@ -1738,6 +1739,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const negatable = (card: { id: string; name: string }) =>
     negatableActions(gameState.gameActions, card, (gameState.game?.battleState ?? '') !== '');
   const startNegate = (card: GameCard) => {
+    if (cannotBeNegated(card.specialAbility)) {
+      showGameToast(`${shortCardName(card.cardName)} can’t be negated`);
+      return;
+    }
     const target = { id: card.instanceId, name: card.cardName };
     if (negatable(target).length > 0) setNegating(target);
     else gameState.negateCard(BigInt(target.id), []);

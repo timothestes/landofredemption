@@ -18,7 +18,7 @@ interface NegatePromptProps {
 }
 
 /** "David's Messengers [K]" → "David's Messengers". A Lost Soul keeps its verse. */
-const short = (text: string) => (text.includes('Lost Soul') ? text : text.replace(/ (\[[^\]]*\]|\([^)]*\))/g, ''));
+export const shortCardName = (text: string) => (text.includes('Lost Soul') ? text : text.replace(/ (\[[^\]]*\]|\([^)]*\))/g, ''));
 
 const serif = 'var(--font-cinzel), Georgia, serif';
 
@@ -65,14 +65,14 @@ export function NegatePrompt({ cardId, cardName, actions, causes, myPlayerId, op
         boxShadow: '0 8px 32px rgba(0,0,0,0.7)', pointerEvents: 'auto',
       }}
     >
-      <div style={{ fontSize: 16, color: 'var(--gf-text-bright)', fontFamily: serif, marginBottom: 10 }}>Negate {short(cardName)}</div>
+      <div style={{ fontSize: 16, color: 'var(--gf-text-bright)', fontFamily: serif, marginBottom: 10 }}>Negate {shortCardName(cardName)}</div>
 
       <div style={{ overflowY: 'auto', minHeight: 0, borderTop: '1px solid var(--gf-border)' }}>
         {actions.map((a) => {
           const id = a.id.toString();
           const cause = causes.get(id);
           // No viewer: the names of cards drawn are not needed to tell the lines apart.
-          const did = short(nodeToText(formatActionType(a.actionType, a.payload, undefined, a.playerId.toString()))
+          const did = shortCardName(nodeToText(formatActionType(a.actionType, a.payload, undefined, a.playerId.toString()))
             .replace(/\s+/g, ' ').replace(/ ([:,;)])/g, '$1').trim());
           const what = bothPlayers ? `${a.playerId === myPlayerId ? 'You' : opponentName} ${did}` : did.charAt(0).toUpperCase() + did.slice(1);
           return (
@@ -92,7 +92,7 @@ export function NegatePrompt({ cardId, cardName, actions, causes, myPlayerId, op
               <span>
                 {what}
                 {cause?.cardName && !isThisCard(cause) && (
-                  <span style={{ color: 'var(--gf-text)' }}> · {cause.known ? '' : 'likely '}{short(cause.cardName)}</span>
+                  <span style={{ color: 'var(--gf-text)' }}> · {cause.known ? '' : 'likely '}{shortCardName(cause.cardName)}</span>
                 )}
               </span>
             </label>
