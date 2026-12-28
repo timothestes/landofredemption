@@ -11,8 +11,8 @@ export const RUN_GAP_MS = 1500;
 export const BANANAS_AT = 6;
 /** How long he holds a face. */
 export const FACE_MS = 900;
-/** How long he keeps his eyes shut after a snowball in them: until the snow has slid off, and a moment more. */
-export const EYES_SHUT_MS = 2300;
+/** How long he keeps his eyes shut after a snowball in them: until the snow has sunk below them. */
+export const EYES_SHUT_MS = 3700;
 /** Left alone this long, he calms down and the bananas go. */
 export const CALM_MS = 5000;
 /** Bananas that fall on that tap, and with each tap after. */
