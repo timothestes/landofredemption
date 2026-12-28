@@ -45,6 +45,12 @@ export interface LessonCanvasHandle {
   /** The same card's middle, width and turn, for something that has to lie exactly over it. Null as above. */
   getCardPose: (cardInstanceId: string | bigint) => CardPose | null;
   /**
+   * Where the player has just let go of a card they dragged. Only while the
+   * table handles that drop, so ask from the reducer call or refusal it leads
+   * to: by then the card itself is off the table or back where it was.
+   */
+  getDropPose: (cardInstanceId: string | bigint) => CardPose | null;
+  /**
    * Where a zone is. Zones: 'hand', 'territory', 'land-of-bondage',
    * 'land-of-redemption', 'deck', 'discard', 'reserve', 'banish', 'battle'.
    * `seat` is the seat whose zone it is, and is ignored for 'battle' (one

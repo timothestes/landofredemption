@@ -16,15 +16,20 @@
 // appeared, so a Next after a read is acted on at once) and the lesson moves
 // on as the last one lands.
 
+import { TRAVEL_MS } from '@/app/play/lib/cardTravel';
+
 /** The pause before an opponent step's first action is somewhere in this
  *  range: long enough to read as thinking, short enough not to drag. */
 export const THINK_FIRST_MIN_MS = 1200;
 export const THINK_FIRST_MAX_MS = 1800;
-/** The pause before each later action of the same step. */
-export const THINK_NEXT_MS = 800;
-/** The least time an opponent step's last move is left on show before the
- *  lesson moves on, whatever is left of the line's reading time. */
-export const LAST_MOVE_ON_SHOW_MS = 700;
+/** The pause before each later action of the same step: the card before it
+ *  travels to its place and lies there a moment, long enough for a line that
+ *  waits for the table to come to rest (lineHold.ts) to come up. */
+export const THINK_NEXT_MS = TRAVEL_MS + 450;
+/** The least time an opponent step's last move is left on show, once its card
+ *  has travelled there, before the lesson moves on, whatever is left of the
+ *  line's reading time. */
+export const LAST_MOVE_ON_SHOW_MS = TRAVEL_MS + 700;
 
 /**
  * How long the opponent thinks before an action. `roll` (0 to 1, for example

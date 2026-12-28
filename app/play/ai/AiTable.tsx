@@ -42,7 +42,7 @@ import { chooseMove } from '@/lib/battleRules/ai';
 import { defOf, isCharacter, numbersOf, type Card, type Player } from '@/lib/battleRules/engine';
 import { soulsRescuedBy, SOULS_TO_WIN, type GameState } from '@/lib/battleRules/game';
 import { askFor, buttonLabel, explain, furtherLabel, hits, menuLabel, questionFor, result, stepAfter, whyNot, type Choice } from './choices';
-import { CardFlights, useCardFlights } from './CardFlights';
+import { CardFlights, useCardFlights, type Dropped } from './CardFlights';
 import { CardMenu } from './CardMenu';
 import { GameOver } from './GameOver';
 import { GamePanel, PANEL_Z, PanelContent, panelPlace, type PanelButton, type PanelContentProps } from './GamePanel';
@@ -195,6 +195,8 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   const reveals = useRef(new Map<number, Reveal>());
   const revealedTo = useRef(s.clock);
   const { flights, depart, land, poses } = useCardFlights(canvas, ME);
+  /** The card just dropped, until the table is drawn again. */
+  const dropped = useRef<Dropped | null>(null);
   /** What a move leads to is shown once its cards have landed. */
   const landed = flights.length === 0;
   const looking = landed ? toLookAt : null;
@@ -382,11 +384,15 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     if (!question) return;
     const fits = [...question.choices, ...question.quiet].filter((c) => c.cards[0] === id && (c.to as string[]).includes(zone));
     if (fits.length === 0) return;
+    const pose = canvas?.getDropPose(rowId(id));
+    dropped.current = pose ? { card: id, pose } : null;
+    // It lies there until the territory is laid out again.
+    if (zone === 'territory' && posX) setTerritory((now) => new Map(now).set(id, { posX, posY }));
     if (fits.length === 1 && fits[0].cards.length === 1 && !fits[0].warn) return play(fits[0]);
     // More to say: it waits where it was put.
     pick(id, [], fits);
     if (zone === 'battle' || zone === 'territory') setPending({ card: id, zone, posX, posY });
-  }, [question, play, pick]);
+  }, [question, play, pick, canvas]);
 
   // ─── The rows the table draws ───────────────────────────────────────
 
@@ -401,10 +407,11 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     if (onDisplay.current !== s) {
       const was = onDisplay.current;
       onDisplay.current = s;
-      const lasts = depart(was, s, news.ringed, (id) => inView(s.cards[id]));
+      const lasts = depart(was, s, news.ringed, (id) => inView(s.cards[id]), dropped.current);
       landedAt.current = Date.now() + lasts;
       leaving = lasts > 0;
     }
+    dropped.current = null;
     if (landed && !leaving) stamped.current = new Set(s.cards.filter((c) => c.negated).map((c) => c.id));
     conn.commit({
       // While cards still fly, a Lost Soul picked would not be taken, and the window to pick one would lock.
@@ -757,6 +764,9 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
           <ImageLoadingGate open={!shown} progress={progress} />
           {!panelShown && <GameToastContainer />}
         </div>
+        {/* In here, so that they lie over the middle of the table and leave the log in view. */}
+        {over && !left && !looking && <GameOver {...result(s, ME)} won={s.game.winner === ME} level={level} onLevel={onLevel} onAgain={onAgain} onSwitch={onSwitch} onReport={() => setReporting(true)} onClose={() => setLeft(true)} />}
+        {reporting && <ReportProblem game={() => ({ id: gameId, deck, level, seed, moves: (after?.table ?? table).state.game.moves ?? [] })} onClose={() => setReporting(false)} />}
       </div>
       <RightPanel
         chatMessages={gameState.chatMessages}
@@ -833,8 +843,6 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
           />
         </ModalGameProvider>
       )}
-      {over && !left && !looking && <GameOver {...result(s, ME)} won={s.game.winner === ME} level={level} onLevel={onLevel} onAgain={onAgain} onSwitch={onSwitch} onReport={() => setReporting(true)} onClose={() => setLeft(true)} />}
-      {reporting && <ReportProblem game={() => ({ id: gameId, deck, level, seed, moves: (after?.table ?? table).state.game.moves ?? [] })} onClose={() => setReporting(false)} />}
       {menu && (() => {
         const def = defOf(s.cards[menu.card]);
         const inWindow = asking && document.querySelector(`[data-lesson-window] [data-card-id="${rowId(menu.card)}"]`)?.getBoundingClientRect();

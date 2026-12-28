@@ -1457,8 +1457,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
 
   // ---- Cards travelling between zones (CardTravel) ----
   // Whatever a move, an ability or the other player does, the card is seen
-  // going there. Off in lessons and in the game against the computer, whose
-  // scripts move the cards and point at them.
+  // going there. In a lesson the script lays a card in its row a moment after it
+  // is played: the picture follows it there, so the learner sees one move. Off in
+  // the game against the computer, which has its own (app/play/ai/CardFlights.tsx).
   const travelCards = useMemo(() => {
     const all = new Map<string, TravelCard>();
     const now = Date.now();
@@ -1484,11 +1485,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   }, [myCards, opponentCards, sharedCards, canViewMyReserve, canViewOppReserve, isCardFaceHiddenFromViewer, adaptCard, forgeResolver]);
   /** The lesson handle, set where it is made further down. */
   const tableHandleRef = useRef<LessonCanvasHandle | null>(null);
+  /** Where a dragged card was let go, while that drop is handled (getDropPose). */
+  const dropPoseRef = useRef<{ id: string; pose: CardPose } | null>(null);
   const { travelingIds, markDropped, cancelTravel, layer: travelLayer } = useCardTravel(
     travelCards,
     tableHandleRef,
     lessonMySeat,
-    !lessonGate && !isLesson && !gameState.isLoading && (gameStatus === 'playing' || gameStatus === 'finished'),
+    (!lessonGate || isLesson) && !gameState.isLoading && (gameStatus === 'playing' || gameStatus === 'finished'),
   );
 
   // The cinematic darkens the table, so it waits for a rescued soul to be home.
@@ -4539,6 +4542,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
 
       const droppedIds = [card.instanceId, ...(followerOffsets?.keys() ?? [])];
       markDropped(droppedIds);
+      const dropPose = tableHandleRef.current?.getCardPose(card.instanceId);
+      dropPoseRef.current = dropPose ? { id: card.instanceId, pose: dropPose } : null;
+      queueMicrotask(() => { dropPoseRef.current = null; });
 
       // SYNCHRONOUS stale-row check (review Critical): for a genuine
       // cross-zone server move mid-drag (e.g. opponent's End Battle
@@ -5923,6 +5929,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const angle = lessonGateRef.current?.uprightCards && Math.abs(turned) > 90 ? turned - 180 : turned;
         return { x: origin.x + middle.x, y: origin.y + middle.y, width: own.width * node.getAbsoluteScale().x, angle };
       },
+      getDropPose: (cardInstanceId): CardPose | null =>
+        dropPoseRef.current?.id === String(cardInstanceId) ? dropPoseRef.current.pose : null,
       getZoneRect: (zone, seat): LessonRect | null => {
         const g = lessonGeometryRef.current;
         const origin = stageOrigin();
