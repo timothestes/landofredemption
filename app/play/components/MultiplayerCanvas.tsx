@@ -1484,6 +1484,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   }, [myCards, opponentCards, sharedCards, canViewMyReserve, canViewOppReserve, isCardFaceHiddenFromViewer, adaptCard, forgeResolver]);
   /** The lesson handle, set where it is made further down. */
   const tableHandleRef = useRef<LessonCanvasHandle | null>(null);
+  /** Where a dragged card was let go, while that drop is handled (getDropPose). */
+  const dropPoseRef = useRef<{ id: string; pose: CardPose } | null>(null);
   const { travelingIds, markDropped, cancelTravel, layer: travelLayer } = useCardTravel(
     travelCards,
     tableHandleRef,
@@ -4539,6 +4541,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
 
       const droppedIds = [card.instanceId, ...(followerOffsets?.keys() ?? [])];
       markDropped(droppedIds);
+      const dropPose = tableHandleRef.current?.getCardPose(card.instanceId);
+      dropPoseRef.current = dropPose ? { id: card.instanceId, pose: dropPose } : null;
+      queueMicrotask(() => { dropPoseRef.current = null; });
 
       // SYNCHRONOUS stale-row check (review Critical): for a genuine
       // cross-zone server move mid-drag (e.g. opponent's End Battle
@@ -5923,6 +5928,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const angle = lessonGateRef.current?.uprightCards && Math.abs(turned) > 90 ? turned - 180 : turned;
         return { x: origin.x + middle.x, y: origin.y + middle.y, width: own.width * node.getAbsoluteScale().x, angle };
       },
+      getDropPose: (cardInstanceId): CardPose | null =>
+        dropPoseRef.current?.id === String(cardInstanceId) ? dropPoseRef.current.pose : null,
       getZoneRect: (zone, seat): LessonRect | null => {
         const g = lessonGeometryRef.current;
         const origin = stageOrigin();

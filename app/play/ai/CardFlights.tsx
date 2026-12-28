@@ -13,7 +13,7 @@ import type { CardPose, LessonCanvasHandle } from '@/app/play/lesson/lessonCanva
 import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
 import { defOf, type Player } from '@/lib/battleRules/engine';
 import type { GameState } from '@/lib/battleRules/game';
-import { cardMoves, departures, faceSeen, FLIGHT_MS, SHOWN_MS } from './flights';
+import { cardMoves, departures, faceSeen, FLIGHT_MS, SETTLE_MS, SETTLE_PACE_MS, SHOWN_MS } from './flights';
 import { PANEL_Z } from './GamePanel';
 import { rowId } from './tableRows';
 
@@ -29,6 +29,14 @@ interface Flight {
   faceAfter: boolean;
   startAt: number;
   shown: boolean;
+  /** The person dragged it there: it only settles into its place. */
+  dropped: boolean;
+}
+
+/** A card the person dragged, and where they let go of it. */
+export interface Dropped {
+  card: number;
+  pose: CardPose;
 }
 
 const PILES = ['deck', 'discard', 'reserve'];
@@ -50,7 +58,7 @@ function poseAt(canvas: LessonCanvasHandle, card: number, zone: string, owner: P
   return { x: r.x + r.width / 2, y: r.y + r.height / 2, width };
 }
 
-const lasts = (f: Pick<Flight, 'shown'>) => FLIGHT_MS + (f.shown ? FLIGHT_MS + SHOWN_MS : 0);
+const lasts = (f: Pick<Flight, 'shown' | 'dropped'>) => (f.shown ? 2 * FLIGHT_MS + SHOWN_MS : f.dropped ? SETTLE_MS : FLIGHT_MS);
 
 /**
  * `depart` must run just before the table is given its new rows, while the cards
@@ -61,11 +69,12 @@ export function useCardFlights(canvas: LessonCanvasHandle | null, me: Player) {
   /** Where each card in the air is now, to go on from there if it moves again. */
   const poses = useRef(new Map<number, Pose>());
 
-  const depart = useCallback((was: GameState, now: GameState, used: readonly number[], revealed: (card: number) => boolean): number => {
+  const depart = useCallback((was: GameState, now: GameState, used: readonly number[], revealed: (card: number) => boolean, dropped: Dropped | null): number => {
     if (!canvas || was === now || document.hidden || stillness()) return 0;
     const moves = cardMoves(was, now, used).flatMap((m) => {
       const { owner, side } = now.cards[m.card];
-      const from = poses.current.get(m.card) ?? poseAt(canvas, m.card, m.from, owner, was.cards[m.card].side);
+      // The table has already taken a dropped card out of the person's hand.
+      const from = (dropped?.card === m.card ? dropped.pose : null) ?? poses.current.get(m.card) ?? poseAt(canvas, m.card, m.from, owner, was.cards[m.card].side);
       return from ? [{ ...m, owner, side, pose: from }] : [];
     });
     if (moves.length === 0) return 0;
@@ -74,7 +83,7 @@ export function useCardFlights(canvas: LessonCanvasHandle | null, me: Player) {
     const next = moves.map((m, i): Flight => ({
       card: m.card, img: defOf(now.cards[m.card]).imgFile, from: m.pose, to: m.to, owner: m.owner, side: m.side,
       faceBefore: faceSeen(was, me, m.card, m.from, was.cards[m.card].shown === true), faceAfter: faceSeen(now, me, m.card, m.to, revealed(m.card)),
-      startAt: start + at[i], shown: m.shown,
+      startAt: start + at[i], shown: m.shown, dropped: dropped?.card === m.card,
     }));
     const moving = new Set(next.map((f) => f.card));
     setFlights((old) => [...old.filter((f) => !moving.has(f.card)), ...next]);
@@ -98,6 +107,8 @@ function FlyingCard({ canvas, flight: f, land, poses }: { canvas: LessonCanvasHa
   const box = useRef<HTMLDivElement>(null);
   const face = useRef<HTMLImageElement>(null);
   const back = useRef<HTMLImageElement>(null);
+  /** Where a card that settles was last drawn, and when. */
+  const last = useRef({ pose: f.from, at: Infinity });
 
   const draw = useCallback((now: number) => {
     const elapsed = Math.max(0, now - f.startAt);
@@ -105,7 +116,7 @@ function FlyingCard({ canvas, flight: f, land, poses }: { canvas: LessonCanvasHa
     let from = f.from;
     let target = to;
     let t = elapsed / FLIGHT_MS;
-    let lift = 0.18;
+    let lift = f.dropped ? 0 : 0.18;
     if (f.shown) {
       const band = canvas.getZoneRect('battle', f.owner);
       const middle: Pose = band ? { x: band.x + band.width / 2, y: band.y + band.height / 2, width: Math.max(f.from.width, to.width) * 1.5, angle: 0 } : to;
@@ -118,7 +129,13 @@ function FlyingCard({ canvas, flight: f, land, poses }: { canvas: LessonCanvasHa
       }
       lift = 0;
     }
-    const p = ease(Math.min(1, t));
+    let p = ease(Math.min(1, t));
+    const settles = f.dropped && !f.shown;
+    if (settles) {
+      // Its place is only found once it is in play, so it goes on from where it is, and never jumps when that moves.
+      from = last.current.pose;
+      p = 1 - Math.exp(-Math.max(0, now - last.current.at) / SETTLE_PACE_MS);
+    }
     // A back looks the same either way up, and a pile takes a card as it comes: no need to spin it.
     const end = (f.faceAfter || f.shown ? target.angle : undefined) ?? from.angle ?? 0;
     const start = (f.faceBefore || f.shown ? from.angle : undefined) ?? end;
@@ -126,6 +143,7 @@ function FlyingCard({ canvas, flight: f, land, poses }: { canvas: LessonCanvasHa
     const turn = ((((end - start) % 360) + 540) % 360) - 180;
     const pose = { x: between(from.x, target.x, p), y: between(from.y, target.y, p), width: between(from.width, target.width, p), angle: start + turn * p };
     poses.set(f.card, pose);
+    last.current = { pose, at: now };
     // It turns over in the first half, so a card coming out of a hidden place is read for most of the way.
     const flipping = f.faceBefore !== f.faceAfter || (f.shown && !f.faceBefore);
     const over = flipping ? Math.min(1, elapsed / (FLIGHT_MS * 0.6)) : 1;
@@ -136,7 +154,7 @@ function FlyingCard({ canvas, flight: f, land, poses }: { canvas: LessonCanvasHa
       const scale = (pose.width / 100) * (1 + lift * Math.sin(Math.PI * p));
       box.current.style.transform = `translate(${pose.x - 50}px, ${pose.y - 70}px) rotate(${pose.angle}deg) scale(${scale * Math.max(0.03, Math.abs(1 - 2 * over))}, ${scale})`;
     }
-    return elapsed >= lasts(f);
+    return elapsed >= lasts(f) && (!settles || Math.hypot(target.x - pose.x, target.y - pose.y) < 1);
   }, [canvas, f, poses]);
 
   // Drawn at its old place before the table is painted without it.

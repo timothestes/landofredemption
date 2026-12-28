@@ -40,13 +40,13 @@ export function ReportProblem({ game, onClose }: ReportProblemProps) {
         e.stopPropagation();
         if (e.key === 'Escape') onClose();
       }}
-      style={{ position: 'fixed', inset: 0, zIndex: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0, 0, 0, 0.55)' }}
+      style={{ position: 'absolute', inset: 0, zIndex: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0, 0, 0, 0.55)' }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Report a problem"
-        style={{ width: 'min(440px, calc(100vw - 24px))', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', padding: '16px 20px', borderRadius: 8, color: 'var(--gf-text)', background: 'var(--gf-bg)', border: '1px solid var(--gf-border)', boxShadow: '0 12px 40px rgba(0,0,0,0.6)' }}
+        style={{ width: 'min(440px, calc(100% - 24px))', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', padding: '16px 20px', borderRadius: 8, color: 'var(--gf-text)', background: 'var(--gf-bg)', border: '1px solid var(--gf-border)', boxShadow: '0 12px 40px rgba(0,0,0,0.6)' }}
       >
         {state === 'sent' ? (
           <>

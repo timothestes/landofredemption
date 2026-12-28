@@ -728,6 +728,22 @@ export const GameCardNode = memo(function GameCardNode({
           );
         })()}
 
+        {/* Under the stamp, whose plate reaches past the card's edges. */}
+        {mark && MARK_EDGES[mark] && (
+          <Rect
+            name={`mark-${mark}`}
+            width={cardWidth}
+            height={cardHeight}
+            stroke={MARK_EDGES[mark].color}
+            strokeWidth={MARK_EDGES[mark].width}
+            // The same width on screen at any zoom.
+            strokeScaleEnabled={false}
+            cornerRadius={4}
+            listening={false}
+            perfectDrawEnabled={false}
+          />
+        )}
+
         {/* "Negated", "Prevented" and "Interrupted" are stamped across the
             card instead of getting the pill: large tilted letters on a dark
             plate, readable at a glance on a phone. It is part of the card, so
@@ -940,20 +956,6 @@ export const GameCardNode = memo(function GameCardNode({
       {/* Over the art, so a neighbor in the fan covers it as it covers the card. */}
       {mark === 'dim' && (
         <Rect width={cardWidth} height={cardHeight} fill="#000" opacity={0.45} cornerRadius={4} listening={false} perfectDrawEnabled={false} />
-      )}
-      {mark && MARK_EDGES[mark] && (
-        <Rect
-          name={`mark-${mark}`}
-          width={cardWidth}
-          height={cardHeight}
-          stroke={MARK_EDGES[mark].color}
-          strokeWidth={MARK_EDGES[mark].width}
-          // The same width on screen at any zoom.
-          strokeScaleEnabled={false}
-          cornerRadius={4}
-          listening={false}
-          perfectDrawEnabled={false}
-        />
       )}
     </Group>
   );
