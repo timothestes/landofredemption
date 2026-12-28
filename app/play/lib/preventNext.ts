@@ -1,7 +1,7 @@
 import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import { massEffectsOf, massHits, type MassEffect } from './massNegate';
 import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type HandSize, type Table } from './conditions';
-import { humbleFor, negatesLostSouls } from './humble';
+import { humbleFor } from './humble';
 import { colorOf, isCharacter, isEnhancement, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**
@@ -401,8 +401,6 @@ export function preventsInBattle(
   const works = (c: TableCard, asking?: readonly string[]) => noteStampWord(noteOn(c)) === null && hitOn(c.id, asking)?.result !== 'stopped';
   const places = placesAfter(log, cards);
   const hands = handsAfter(log, cards, handSizes);
-  /** Cards played this battle that negate Lost Souls: that lasts, also after they leave. */
-  let soulNegators: TableCard[] = [];
   let table: Table = { others: [], battle: [] };
   const seeTable = (step: number) => {
     table = {
@@ -421,7 +419,7 @@ export function preventsInBattle(
     const resists = resistsPrevent(card, source, shield, table);
     if (resists === 'yes') return { result: 'resisted' };
     // "Cannot be prevented" does nothing against a negate that comes after the card.
-    const humble = shield === SHIELD.fromEarlier ? humbleFor(card, source, table, soulNegators, works) : null;
+    const humble = shield === SHIELD.fromEarlier ? humbleFor(card, source, table) : null;
     if (humble?.sure) return { result: 'resisted', savedBy: humble.card.id };
     const helped = [...inBattle.values()].some((c) => c.card.ownerId === card.ownerId && c.card.id !== card.id && protects(c.card, card, shield, table));
     return { result: resists === 'maybe' || humble || helped || !sure || hitOn(source.id)?.result === 'maybe' ? 'maybe' : 'stopped' };
@@ -445,7 +443,6 @@ export function preventsInBattle(
       landings = landings.filter((l) => l.on !== card.id);
       mass = mass.filter((m) => m.card.id !== card.id);
       for (const m of mass) m.struck.delete(card.id);
-      soulNegators = soulNegators.filter((c) => c.id !== card.id);
       inBattle.set(card.id, { card, step, played });
     }
     // Which half of a two-part card this is, the characters first: an Enhancement goes by them.
@@ -470,7 +467,6 @@ export function preventsInBattle(
     // Cards that came in together do not prevent each other.
     for (const { card, played } of came) {
       const attacking = card.ownerId === attackerOwnerId;
-      if (negatesLostSouls(card)) soulNegators.push(card);
       const prevent = played ? preventNextOf(card.specialAbility) : null;
       if (prevent?.color === 'opposite') {
         const own = colorOf(card);

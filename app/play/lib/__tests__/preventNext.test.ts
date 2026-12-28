@@ -528,26 +528,14 @@ describe('"Humble" Lost Soul', () => {
     expect(hits([enter(own), enter(hero)], [humble, own, hero], sizes(3, 4))).toBe('stopped');
   });
 
-  it('does nothing once negated', () => {
+  // REG 11.1, Modifiers: "they cannot be targeted by interrupt, prevent or negate effects".
+  it('still works when it is negated, because it is a modifier', () => {
     const cards = [humble, dathan, hero];
-    expect(hits([act('NEGATE', { cardInstanceId: 'humble', previousNote: '' }), ...log], [{ ...humble, notes: 'Negated' }, dathan, hero], sizes(3, 4))).toBe('stopped');
-    expect(hits([...log, act('NEGATE', { cardInstanceId: 'humble', previousNote: '' })], [{ ...humble, notes: 'Negated' }, dathan, hero], sizes(3, 4))).toBe('resisted humble');
+    const negate = act('NEGATE', { cardInstanceId: 'humble', previousNote: '' });
+    expect(hits([negate, ...log], [{ ...humble, notes: 'Negated' }, dathan, hero], sizes(3, 4))).toBe('resisted humble');
     const altar = card('altar', 'Altar of Ahaz [RR2]', BLOCKER, { zone: 'territory' });
-    expect(hits(log, [...cards, altar], sizes(3, 4))).toBe('stopped');
-    expect(hits(log, [...cards, { ...altar, faceDown: true }], sizes(3, 4))).toBe('resisted humble');
-    const abram = card('abram', 'Abram, the Blameless (Roots)', ATTACKER);
-    expect(hits([enter(abram, 'territory'), ...log], [...cards, abram], sizes(3, 4))).toBe('stopped');
-    expect(hits(log, [...cards, { ...abram, zone: 'territory' }], sizes(3, 4))).toBe('resisted humble');
-  });
-
-  it('is stopped by "Negate N.T. Lost Souls", and by "opponent’s neutral cards" only when it is the opponent’s', () => {
     const blind = card('blind', 'Lost Soul "Blind" [Job 29:15]', BLOCKER, { zone: 'land-of-bondage' });
-    const mockers = card('mock', 'Lost Soul "Mockers" [II Peter 3:3]', BLOCKER, { zone: 'land-of-bondage' });
-    const curses = card('curses', 'All the Curses (LoC)', BLOCKER, { zone: 'territory' });
-    const cards = [humble, dathan, hero];
-    expect(hits(log, [...cards, blind], sizes(3, 4))).toBe('stopped');
-    expect(hits(log, [...cards, mockers], sizes(3, 4))).toBe('maybe');
-    expect(hits(log, [...cards, curses], sizes(3, 4))).toBe('stopped');
-    expect(hits(log, [...cards, { ...curses, ownerId: ATTACKER }], sizes(3, 4))).toBe('resisted humble');
+    const abram = card('abram', 'Abram, the Blameless (Roots)', ATTACKER);
+    expect(hits([enter(abram, 'territory'), ...log], [...cards, altar, blind, abram], sizes(3, 4))).toBe('resisted humble');
   });
 });
