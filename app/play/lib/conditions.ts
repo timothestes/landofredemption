@@ -18,7 +18,11 @@ export interface Table {
   /** Every card outside the battle, with its zone at that moment. */
   others: readonly TableCard[];
   battle: readonly TableCard[];
+  /** Cards in each player's hand, by owner id. Fewest and most, where the log does not say. */
+  hands?: ReadonlyMap<string, HandSize>;
 }
+
+export interface HandSize { low: number; high: number }
 
 /** A kind of card: "a martyr", "O.T. Hero", "meek Lost Soul". Every field that is set must hold. */
 export interface Group {
@@ -36,7 +40,7 @@ type Whose = 'any' | 'mine' | 'theirs';
 
 /** `lasting`: a "while", which can stop and start; an "if" counts when its card is played. */
 export type Condition = { unless?: boolean; lasting?: boolean } & (
-  | { kind: 'equipped' | 'alone' | 'always' }
+  | { kind: 'equipped' | 'alone' | 'always' | 'handAdvantage' }
   | { kind: 'usedBy'; of: Choice[] }
   | { kind: 'count'; of: Choice[]; min: number; zone: Zone; whose: Whose }
   | { kind: 'all'; of: Group; are: Group }
@@ -160,6 +164,7 @@ function readClause(text: string): Condition | null {
   const t = text.trim().replace(/’/g, "'").replace(/^holder has /i, 'you have ');
   if (/^(equipped|alone)$/i.test(t)) return { kind: t.toLowerCase() as 'equipped' | 'alone' };
   if (/^(played )?in battle$/i.test(t)) return { kind: 'always' };
+  if (/^opponent has (hand advantage|more cards in hand than you)$/i.test(t)) return { kind: 'handAdvantage' };
   let found = /^used by (.*)$/i.exec(t);
   if (found) {
     const of = readChoices(found[1]);
@@ -260,6 +265,12 @@ export function holds(condition: Condition, card: TableCard, table: Table): Answ
     case 'always': return 'yes';
     case 'equipped': return isEquipped(card, table) ? 'yes' : 'no';
     case 'alone': return table.battle.some((c) => c.id !== card.id && c.ownerId === card.ownerId && isCharacter(c.type)) ? 'no' : 'yes';
+    case 'handAdvantage': {
+      const mine = table.hands?.get(card.ownerId);
+      if (!mine) return 'maybe';
+      return any([...table.hands!].filter(([owner]) => owner !== card.ownerId)
+        .map(([, theirs]) => (theirs.low > mine.high ? 'yes' : theirs.high > mine.low ? 'maybe' : 'no')));
+    }
     case 'usedBy':
       // "If used by …" on a character's own text would be about its Enhancements.
       return isEnhancement(card.type) ? usedBy(card, table, (user) => any(condition.of.map((o) => inGroup(user, o.group)))) : 'maybe';

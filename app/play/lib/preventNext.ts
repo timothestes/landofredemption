@@ -1,6 +1,7 @@
 import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import { massEffectsOf, massHits, type MassEffect } from './massNegate';
-import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type Table } from './conditions';
+import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type HandSize, type Table } from './conditions';
+import { humbleFor } from './humble';
 import { colorOf, isCharacter, isEnhancement, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**
@@ -149,6 +150,7 @@ function qualifies(card: TableCard, prevent: PreventNext, source: TableCard, tab
 
 export interface LoggedAction {
   id: bigint;
+  playerId: bigint;
   actionType: string;
   payload: string;
   timestamp: { microsSinceUnixEpoch: bigint };
@@ -161,6 +163,8 @@ export interface PreventHit {
   word: 'PREVENTED' | 'NEGATED';
   /** The play it landed with: a card played twice is hit twice. */
   actionId: string;
+  /** The "Humble" Lost Soul that made it 'resisted'. */
+  savedBy?: string;
 }
 
 export interface BattlePrevents {
@@ -216,6 +220,10 @@ function loggedMoves(action: LoggedAction): LoggedMove[] {
     case 'MOVE_TO_BOTTOM_OF_DECK':
     case 'SHUFFLE_INTO_DECK':
       return [{ ...one, to: 'deck' }];
+    case 'SURRENDER_SOUL':
+    case 'SURRENDER_LOST_SOUL':
+    case 'RESCUE_LOST_SOUL':
+      return [{ ...one, from: 'land-of-bondage', to: 'land-of-redemption' }];
     // The card from deck takes the place of the one that goes back.
     case 'EXCHANGE':
       return [
@@ -227,20 +235,72 @@ function loggedMoves(action: LoggedAction): LoggedMove[] {
   }
 }
 
+interface Place { zone: string; ownerId: string }
+
 /**
  * Where every card was after each action: "if a martyr is in discard pile" is
  * about the moment a card was played. Worked out backwards from where they are now.
  */
-function zonesAfter(log: readonly LoggedAction[], cards: readonly TableCard[]): Map<string, string>[] {
-  const zones = new Map(cards.map((c) => [c.id, c.zone]));
-  const after: Map<string, string>[] = [];
+function placesAfter(log: readonly LoggedAction[], cards: readonly TableCard[]): Map<string, Place>[] {
+  const places = new Map<string, Place>(cards.map((c) => [c.id, c]));
+  const after: Map<string, Place>[] = [];
   const moves = log.map(loggedMoves);
   for (let i = log.length - 1; i >= 0; i--) {
-    after.unshift(new Map(zones));
+    after.unshift(new Map(places));
     for (const m of [...moves[i]].reverse()) {
-      const card = cards.find((c) => (m.id ? c.id === m.id : c.name === m.name && c.img === m.img) && zones.get(c.id) === m.to);
+      const card = cards.find((c) => (m.id ? c.id === m.id : c.name === m.name && c.img === m.img) && places.get(c.id)!.zone === m.to);
       const from = m.from ?? moves.slice(0, i).flat().findLast((x) => x.id && x.id === m.id)?.to;
-      if (card && from) zones.set(card.id, from);
+      if (!card || !from) continue;
+      let { ownerId } = places.get(card.id)!;
+      // A rescued Lost Soul now belongs to the player who rescued it.
+      if (from === 'land-of-bondage' && m.to === 'land-of-redemption') ownerId = cards.find((c) => c.ownerId !== ownerId)?.ownerId ?? ownerId;
+      places.set(card.id, { zone: from, ownerId });
+    }
+  }
+  return after;
+}
+
+/** How many cards an action put in (or took from) each hand. `unsure`: the log does not say if one came from there. */
+function handChanges(action: LoggedAction, cards: readonly TableCard[], earlier: readonly LoggedMove[]): { ownerId: string; by: number; unsure?: boolean }[] {
+  const data = parse(action.payload);
+  const player = String(action.playerId);
+  const one = (by: number) => [{ ownerId: player, by }];
+  switch (action.actionType) {
+    case 'DRAW': return one(1);
+    case 'DRAW_MULTIPLE':
+    case 'DRAW_BOTTOM_OF_DECK':
+    case 'DISCARD_SELF_AND_DRAW': return one(Number(data.count ?? 0));
+    case 'MATTHEW_DRAW_BRIGADES': return one(data.cards?.length ?? 0);
+    case 'DRAW_AND_TOPDECK_SELF': return one(data.drewCard ? 1 : 0);
+    case 'SHUFFLE_AND_DRAW':
+    case 'KEEP_ONE_SHUFFLE_DRAW': return one(Number(data.drawn ?? 0) - Number(data.shuffled ?? 0));
+    case 'UNDO_KEEP_ONE_SHUFFLE_DRAW': return one(Number(data.shuffled ?? 0) - Number(data.drawn ?? 0));
+    case 'RANDOM_HAND_TO_ZONE': return one(-Number(data.count ?? 0));
+    case 'RANDOM_OPPONENT_HAND_TO_ZONE': return [{ ownerId: String(data.targetPlayerId), by: -Number(data.count ?? 0) }];
+    case 'MOVE_OPPONENT_CARD':
+      return [{ ownerId: String(data.cardOwnerId), by: Number(data.to === 'hand') - Number(data.from === 'hand') }];
+    default:
+      return loggedMoves(action).flatMap((m) => {
+        const from = m.from ?? earlier.findLast((x) => x.id && x.id === m.id)?.to;
+        const card = cards.find((c) => (m.id ? c.id === m.id : c.name === m.name && c.img === m.img));
+        return [
+          ...(!from || from === 'hand' ? [{ ownerId: player, by: -1, unsure: !from }] : []),
+          ...(m.to === 'hand' ? [{ ownerId: card?.ownerId ?? player, by: 1 }] : []),
+        ];
+      });
+  }
+}
+
+/** How many cards each player held after each action, worked out backwards from now. */
+function handsAfter(log: readonly LoggedAction[], cards: readonly TableCard[], now: ReadonlyMap<string, number>): Map<string, HandSize>[] {
+  const hands = new Map<string, HandSize>([...now].map(([owner, n]) => [owner, { low: n, high: n }]));
+  const after: Map<string, HandSize>[] = [];
+  const moves = log.map(loggedMoves);
+  for (let i = log.length - 1; i >= 0; i--) {
+    after.unshift(new Map(hands));
+    for (const { ownerId, by, unsure } of handChanges(log[i], cards, moves.slice(0, i).flat())) {
+      const hand = hands.get(ownerId);
+      if (hand) hands.set(ownerId, { low: hand.low - (unsure ? 0 : by), high: hand.high - by });
     }
   }
   return after;
@@ -248,12 +308,14 @@ function zonesAfter(log: readonly LoggedAction[], cards: readonly TableCard[]): 
 
 /**
  * `actions` is the whole log, oldest first; `cards` every card on the table,
- * wherever it is now (a used Enhancement may already be in Discard).
+ * wherever it is now (a used Enhancement may already be in Discard); `handSizes`
+ * how many cards each player holds now, by owner id.
  */
 export function preventsInBattle(
   actions: readonly LoggedAction[],
   cards: readonly TableCard[],
   attackerOwnerId: string,
+  handSizes: ReadonlyMap<string, number> = new Map(),
 ): BattlePrevents {
   const log = thisBattle(actions);
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -326,23 +388,27 @@ export function preventsInBattle(
   const RANK = { resisted: 0, maybe: 1, stopped: 2 };
   const hitOn = (id: string, asking: readonly string[] = []): PreventHit | null => {
     let best: PreventHit | null = null;
-    for (const { on, by, wasThere, result, word, actionId } of landings) {
+    for (const { on, by, wasThere, result, word, actionId, savedBy } of landings) {
       if (on !== id) continue;
       const over = by && !asking.includes(by.card.id) && !isOn(by, [...asking, id]);
       if (over && (wasThere || result === 'resisted')) continue;
       const now = over ? 'maybe' : result;
-      if (!best || RANK[now] > RANK[best.result]) best = { result: now, word, actionId };
+      if (!best || RANK[now] > RANK[best.result]) best = { result: now, word, actionId, ...(savedBy && now === 'resisted' && { savedBy }) };
     }
     return best;
   };
   // A card that is itself stamped, or that something landed on, does nothing.
   const works = (c: TableCard, asking?: readonly string[]) => noteStampWord(noteOn(c)) === null && hitOn(c.id, asking)?.result !== 'stopped';
-  const zones = zonesAfter(log, cards);
+  const places = placesAfter(log, cards);
+  const hands = handsAfter(log, cards, handSizes);
   let table: Table = { others: [], battle: [] };
+  /** The table as each card came into the battle, which is when "Humble" counts for it. */
+  const tableAtPlay = new Map<string, Table>();
   const seeTable = (step: number) => {
     table = {
       battle: [...inBattle.values()].map((c) => c.card),
-      others: cards.filter((c) => !inBattle.has(c.id)).map((c) => ({ ...c, zone: zones[step].get(c.id) ?? c.zone })),
+      others: cards.filter((c) => !inBattle.has(c.id)).map((c) => ({ ...c, zone: (places[step].get(c.id) ?? c).zone, ownerId: (places[step].get(c.id) ?? c).ownerId })),
+      hands: hands[step],
     };
   };
   const allHold = (conditions: readonly Condition[], c: TableCard) => every(conditions.map((one) => holds(one, c, table)));
@@ -351,11 +417,14 @@ export function preventsInBattle(
   const isMet = (m: Mass) => meets(m.card, m.effect.conditions, m.ifs);
   const isOn = (m: Mass, asking?: readonly string[]) => isMet(m) !== 'no' && (!m.effect.whileThere || inBattle.has(m.card.id)) && works(m.card, asking);
 
-  const resultOn = (card: TableCard, source: TableCard, sure: boolean, shield: RegExp): PreventHit['result'] => {
+  const resultOn = (card: TableCard, source: TableCard, sure: boolean, shield: RegExp): Pick<PreventHit, 'result' | 'savedBy'> => {
     const resists = resistsPrevent(card, source, shield, table);
-    if (resists === 'yes') return 'resisted';
+    if (resists === 'yes') return { result: 'resisted' };
+    // "Cannot be prevented" does nothing against a negate that comes after the card.
+    const humble = shield === SHIELD.fromEarlier ? humbleFor(card, source, tableAtPlay.get(card.id) ?? table) : null;
+    if (humble?.sure) return { result: 'resisted', savedBy: humble.card.id };
     const helped = [...inBattle.values()].some((c) => c.card.ownerId === card.ownerId && c.card.id !== card.id && protects(c.card, card, shield, table));
-    return resists === 'maybe' || helped || !sure || hitOn(source.id)?.result === 'maybe' ? 'maybe' : 'stopped';
+    return { result: resists === 'maybe' || humble || helped || !sure || hitOn(source.id)?.result === 'maybe' ? 'maybe' : 'stopped' };
   };
 
   steps.forEach(({ action, plays, left, note }, step) => {
@@ -385,6 +454,7 @@ export function preventsInBattle(
       inBattle.set(c.card.id, { card: c.card, step, played: c.played });
     }
     seeTable(step);
+    for (const { card } of came) tableAtPlay.set(card.id, table);
     for (const { card, played } of came) {
       if (!played) continue;
       waiting = waiting.filter((w) => {
@@ -393,7 +463,7 @@ export function preventsInBattle(
         const qualified = qualifies(card, w.prevent, w.card, table);
         if (qualified === 'no') return true;
         const result = resultOn(card, w.card, qualified === 'yes' && met === 'yes' && w.prevent.sure, SHIELD.fromEarlier);
-        landings.push({ on: card.id, result, word: 'PREVENTED', actionId, wasThere: false });
+        landings.push({ on: card.id, ...result, word: 'PREVENTED', actionId, wasThere: false });
         return false;
       });
     }
@@ -429,7 +499,7 @@ export function preventsInBattle(
           const answer = massHits(card, m.effect, m.card, table);
           if (answer === 'no') continue;
           const result = resultOn(card, m.card, answer === 'yes' && isMet(m) === 'yes', wasThere ? SHIELD.fromLater : SHIELD.fromEarlier);
-          landings.push({ on: card.id, by: m, result, word: m.effect.verb === 'negate' ? 'NEGATED' : 'PREVENTED', actionId, wasThere });
+          landings.push({ on: card.id, by: m, ...result, word: m.effect.verb === 'negate' ? 'NEGATED' : 'PREVENTED', actionId, wasThere });
           again = true;
         }
       }
