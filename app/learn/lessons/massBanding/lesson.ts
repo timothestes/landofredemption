@@ -196,6 +196,7 @@ export const massBandingLesson: Lesson = {
   },
   learnerRunsPhases: true,
   dim: false,
+  battleButtonsWhenAsked: true,
   phaseRefusals: {
     back: 'A turn only moves forward.',
     skip: 'Battle comes before Discard. Go on to Battle.',
@@ -433,7 +434,7 @@ export const massBandingLesson: Lesson = {
       kind: 'do',
       route: byAchish,
       leavesBattleByAbility: theirBand,
-      bubble: tim('question', "He's your card, so you choose the one Hero who stays. Put the other two back in their territory.", atCards(...theirBand), achish),
+      bubble: tim('question', "He's your card, so you choose the one Hero who stays. Put the others back in their territory.", atCards(...theirBand), achish),
       allow: { moves: theirBand.map((card) => ({ card, from: theirBattleSide, to: theirTerritory })) },
       expect: [{
         type: 'anyOf',
@@ -444,12 +445,12 @@ export const massBandingLesson: Lesson = {
         ],
       }],
       notThatOne: [
-        "Leave one Hero in battle. Put the other two in your opponent's territory.",
-        "Withdrawn Heroes go home. Put two of them in your opponent's territory.",
+        "Leave just one Hero in battle. Put the others in your opponent's territory.",
+        "Withdrawn Heroes go home, to your opponent's territory. Only one stays in battle.",
       ],
       notThisCard: [
-        { card: achish, line: 'King Achish stays to fight. Send two of their Heroes home.' },
-        { card: giant, line: "You already have a blocker. Send two of their Heroes home." },
+        { card: achish, line: 'King Achish stays to fight. Send their Heroes home until one is left.' },
+        { card: giant, line: "You already have a blocker. Send their Heroes home until one is left." },
         ...HEROES_BLOCKING,
       ],
     },
@@ -489,7 +490,7 @@ export const massBandingLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'Three Heroes attacked, one blocker stopped them, and your Lost Soul is safe!', atZone('land-of-bondage', LEARNER)),
-        tim('happy', "So before you bring a crowd, check what your opponent has in their territory. They might have an answer like yours!"),
+        tim('happy', "So before you bring a crowd, remember your opponent might have an answer like yours, in their territory or in their hand!"),
       ],
     },
 

@@ -25,6 +25,7 @@ It starts at two souls each and ends 3 to 2. No route lets the band through.
 - **Hannah attacks, not a Judge.** As One Man brings in Judges, and she is not one, so all three are free to join her.
 - **The Judges come in one at a time, in two steps.** The table lays a card in its row when a step ends, and the learner gets a look at the numbers after the first.
 - **Jair is dealt and starts in the territory.** A star ability may be used when its card is drawn, so he is never drawn on a turn. One line says his STAR line is for another day (lesson 11).
+- **The battle buttons show only when he asks for one** (`battleButtonsWhenAsked`). End Battle stood on the third opposing Hero and hid Samson's numbers, found in the browser play. Only this lesson sets it. The online table still has the overlap when three characters stand on the opponent's side.
 
 ## Cards
 

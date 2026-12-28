@@ -5,6 +5,7 @@ import {
   gateAllowsMove,
   gateAllowsPickup,
   gateAskedCards,
+  gateHidesBattleButtons,
   gateMenuItems,
   gateAllowsSoul,
   judgeGatedCall,
@@ -35,6 +36,21 @@ const view = (over: Partial<GateTableView> = {}): GateTableView => ({
 });
 const gate = (over: Partial<LessonGate> = {}): LessonGate => ({ moves: [], controls: [], ...over });
 const denied = (v: ReturnType<typeof judgeGatedCall>) => (v.allowed === false ? v.denied : 'ALLOWED');
+
+describe('the battle buttons', () => {
+  it('show all through a battle, unless the lesson or the rules say otherwise', () => {
+    expect(gateHidesBattleButtons(null)).toBe(false);
+    expect(gateHidesBattleButtons(gate())).toBe(false);
+    expect(gateHidesBattleButtons(gate({ rulesEndBattles: true, controls: ['end-battle'] }))).toBe(true);
+  });
+  it('show only on a step that asks for one, when the lesson wants that', () => {
+    expect(gateHidesBattleButtons(gate({ battleButtonsWhenAsked: true }))).toBe(true);
+    expect(gateHidesBattleButtons(gate({ battleButtonsWhenAsked: true, controls: ['end-turn'] }))).toBe(true);
+    for (const c of ['win-battle', 'battle-lost', 'end-battle']) {
+      expect(gateHidesBattleButtons(gate({ battleButtonsWhenAsked: true, controls: [c] })), c).toBe(false);
+    }
+  });
+});
 
 describe('the closed gate', () => {
   it('refuses every action the table has', () => {

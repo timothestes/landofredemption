@@ -2,6 +2,7 @@
 // in-memory table model by every choice the learner has.
 
 import { describe, expect, it } from 'vitest';
+import { gateHidesBattleButtons } from '@/app/play/lesson/lessonGate';
 import { getAbilitiesForCard } from '@/lib/cards/cardAbilities';
 import { expectedDeck, findCard, noteMiss, runLesson, soulsRedeemed, type RunnerOutput } from '../../../runner/lessonRunner';
 import { parseSavedPosition, resumeProgress, toSavedPosition } from '../../../runner/lessonResume';
@@ -124,6 +125,9 @@ describe('Mass banding: the whole script', () => {
       }
       if (o.status === 'loading' || seen[seen.length - 1] === id) return;
       seen.push(id);
+
+      // The outermost of three opposing cards stands where the battle buttons are.
+      if (battleRow(m, OPPONENT).length > 2) expect(gateHidesBattleButtons({ ...o.gate, battleButtonsWhenAsked: lesson.battleButtonsWhenAsked }), id).toBe(true);
 
       // The decks' promises: they've nothing to play in either battle.
       for (const c of inHand(m, OPPONENT)) {

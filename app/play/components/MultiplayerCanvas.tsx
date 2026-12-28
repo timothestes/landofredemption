@@ -52,6 +52,7 @@ import {
   gateAllowsMove,
   gateAllowsPickup,
   gateAskedCards,
+  gateHidesBattleButtons,
   gateMenuItems,
   type LessonDenied,
   type LessonGate,
@@ -11131,7 +11132,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           } : undefined}
           holdPhase={gameState.holdPhase}
           compact={useCompactLayout}
-          suppressResolution={(isTouch && tapMoveState.kind === 'armed') || !!lessonGate?.rulesEndBattles}
+          suppressResolution={(isTouch && tapMoveState.kind === 'armed') || gateHidesBattleButtons(lessonGate)}
         />
       )}
 
