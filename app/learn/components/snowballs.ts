@@ -8,6 +8,7 @@ import { LOOK_FROM } from './baboonyTimGaze';
 import type { BananaShower } from './useBananas';
 
 const SNOWBALL_SRC = '/learn/snowball.svg';
+const SPLAT_SRC = '/learn/snow-splat.svg';
 
 /** The shadow a ball `px` wide throws on him: it shows that the ball is in front of him. */
 const ballShadow = (px: number) => `drop-shadow(0 ${px * 0.14}px ${px * 0.08}px rgb(0 0 0 / 0.5))`;
@@ -51,8 +52,6 @@ function burst(layer: HTMLElement, x: number, y: number) {
 }
 
 const THROW_MS = 560;
-/** Balls thrown together leave this far apart. */
-const STAGGER_MS = 160;
 /** A thrown ball's width as it hits him. Much smaller, and it looks as if it flew on behind him. */
 const HIT_SIZE = 0.24;
 /** How near the viewer a ball starts: 1 is where he sits. It looks that much bigger there. */
@@ -60,7 +59,9 @@ const NEAR = 0.36;
 /** How high the throw arcs. */
 const LOB = 0.1;
 const SPLAT_SIZE = 0.28;
-const SPLAT_MS = 1900;
+/** The snow on him slowly mushes down: it sinks this far, flatter and wider, and is gone. */
+const SPLAT_MS = 4200;
+const SLUMP = 0.24;
 
 const between = (from: number, to: number) => from + Math.random() * (to - from);
 
@@ -143,13 +144,13 @@ interface Flying {
 }
 
 /**
- * Snowballs thrown at him by the viewer. Each leaves low in front of the
- * screen, big, and goes away from the viewer until it hits him. There it
- * bursts, and some of it sticks to him and slides off. Each is aimed where the
- * pointer is as it leaves (where he was tapped, unless a mouse has moved on),
- * and in the air it drifts after the pointer. `getFloor` gives the ground he is on: where only his head
- * shows, that is what they are thrown at. `onHit` is called as one hits him,
- * and `onEyes` just before one gets him in the eyes.
+ * Snowballs thrown at him by the viewer, one for each tap. Each leaves low in
+ * front of the screen, big, and goes away from the viewer until it hits him.
+ * There it bursts, and some of it sticks to him and mushes down. Each is aimed
+ * where he was tapped, and in the air it drifts after the mouse. `getFloor`
+ * gives the ground he is on: where only his head shows, that is what they are
+ * thrown at. `onHit` is called as one hits him, and `onEyes` just before one
+ * gets him in the eyes.
  */
 export function makeThrower(
   getLayer: () => HTMLElement | null,
@@ -157,7 +158,6 @@ export function makeThrower(
   onEyes: () => void,
   getFloor: () => number | undefined,
 ): BananaShower {
-  let due: number[] = [];
   let flying: Flying[] = [];
   let frame = 0;
   let lastAt = 0;
@@ -168,7 +168,13 @@ export function makeThrower(
     if (e.pointerType === 'mouse') pointer = { x: e.clientX, y: e.clientY };
   };
 
+  /** Where the pointer is on him, his layer being at `box`. */
+  const aimIn = (box: DOMRect) =>
+    nearestOnHim({ x: (pointer.x - box.left) / (box.width || 1), y: (pointer.y - box.top) / (box.width || 1) }, getFloor());
+
   const launch = (now: number, at: Point) => {
+    // Loaded by the time the first ball lands.
+    new Image().src = SPLAT_SRC;
     const el = put(document.body, SNOWBALL_SRC, 0, 0, 0);
     // It flies over the page and not in the layer: near the viewer it reaches past the page's edges, and would widen it.
     Object.assign(el.style, { position: 'fixed', left: '0', top: '0', zIndex: '60', willChange: 'transform' });
@@ -185,15 +191,19 @@ export function makeThrower(
 
   const land = (layer: HTMLElement, { x, y }: Point) => {
     burst(layer, x, y);
-    const splat = put(layer, '/learn/snow-splat.svg', x, y, SPLAT_SIZE);
+    const splat = put(layer, SPLAT_SRC, x, y, SPLAT_SIZE);
     const lean = between(-25, 25);
-    const slid = 0.07 * layer.clientWidth;
+    // It slumps down him, but not into the ground.
+    const slump = Math.min(SLUMP, Math.max(0.02, (getFloor() ?? FLOOR) - y - 0.05)) * layer.clientWidth;
+    const mush = (down: number, wide: number, tall: number) =>
+      `translateY(${down * slump}px) scale(${wide}, ${tall}) rotate(${lean}deg)`;
     splat.animate(
       [
-        { transform: `rotate(${lean}deg) scale(0.4)`, opacity: 1, offset: 0, easing: 'cubic-bezier(0.2, 1.6, 0.4, 1)' },
-        { transform: `rotate(${lean}deg) scale(1)`, opacity: 1, offset: 0.08 },
-        { transform: `rotate(${lean}deg) scale(1)`, opacity: 1, offset: 0.45, easing: 'ease-in' },
-        { transform: `translateY(${slid}px) rotate(${lean}deg) scale(0.85, 1)`, opacity: 0, offset: 1 },
+        { transform: mush(0, 0.4, 0.4), opacity: 1, offset: 0, easing: 'cubic-bezier(0.2, 1.6, 0.4, 1)' },
+        { transform: mush(0, 1, 1), opacity: 1, offset: 0.04, easing: 'ease-in' },
+        { transform: mush(0.3, 1.06, 0.86), opacity: 1, offset: 0.4, easing: 'linear' },
+        { transform: mush(0.8, 1.16, 0.6), opacity: 1, offset: 0.8, easing: 'linear' },
+        { transform: mush(1, 1.2, 0.4), opacity: 0, offset: 1 },
       ],
       { duration: SPLAT_MS, fill: 'forwards' },
     ).onfinish = () => splat.remove();
@@ -203,7 +213,6 @@ export function makeThrower(
   const stop = () => {
     cancelAnimationFrame(frame);
     frame = 0;
-    due = [];
     flying.forEach((ball) => ball.el.remove());
     flying = [];
     window.removeEventListener('pointermove', follow);
@@ -217,14 +226,10 @@ export function makeThrower(
     }
     const box = layer.getBoundingClientRect();
     const width = box.width || 1;
-    const wanted = nearestOnHim({ x: (pointer.x - box.left) / width, y: (pointer.y - box.top) / width }, getFloor());
+    const wanted = aimIn(box);
     const closer = 1 - Math.exp(-(now - lastAt) / DRIFT_MS);
     lastAt = now;
 
-    while (due.length && due[0] <= now) {
-      due.shift();
-      launch(now, wanted);
-    }
     for (const ball of flying) {
       const t = (now - ball.from) / THROW_MS;
       const at = ball.aim;
@@ -252,24 +257,24 @@ export function makeThrower(
       });
     }
     flying = flying.filter((ball) => ball.el.isConnected);
-    if (due.length || flying.length) frame = requestAnimationFrame(tick);
+    if (flying.length) frame = requestAnimationFrame(tick);
     else stop();
   };
 
   return {
-    drop(count, at) {
+    drop(_count, at) {
+      const layer = getLayer();
+      if (!layer) return;
       pointer = at;
       const now = performance.now();
-      for (let i = 0; i < count; i++) due.push(now + i * STAGGER_MS);
-      due.sort((a, b) => a - b);
+      launch(now, aimIn(layer.getBoundingClientRect()));
       if (frame) return;
       lastAt = now;
       window.addEventListener('pointermove', follow);
       frame = requestAnimationFrame(tick);
     },
-    clear() {
-      due = [];
-    },
+    // Those in the air still land, and the snow on him goes by itself.
+    clear() {},
     stop,
   };
 }

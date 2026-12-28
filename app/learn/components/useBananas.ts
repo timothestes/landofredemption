@@ -21,7 +21,8 @@ export interface BananaShower {
   /**
    * Lets `count` bananas go from the top of the window, one after another.
    * With `firstOnHead`, the first is let go straight over his head. `at` is
-   * where he was tapped, in the window: snowballs are thrown there.
+   * where he was tapped, in the window: one snowball is thrown there, whatever
+   * the `count`.
    */
   drop(count: number, at: { x: number; y: number }, firstOnHead?: boolean): void;
   /** Fades out every banana, and lets go of no more. */
