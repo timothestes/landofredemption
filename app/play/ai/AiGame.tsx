@@ -28,13 +28,39 @@ const LEVELS = [
 
 const fresh = () => ({ id: crypto.randomUUID() as string, seed: Math.floor(Math.random() * 2 ** 31) });
 
-export default function AiGame() {
+/** A game to open with, in place of the deck picker. */
+export type Start = 'continue' | { deck: 'K' | 'L'; level: Level };
+
+interface AiGameProps {
+  start?: Start;
+  /** The level the picker opens on. */
+  level?: Level;
+  /** Played while waiting for an online opponent: the way back to the waiting room, which nothing here may leave by itself. */
+  onWaitingRoom?: () => void;
+}
+
+export default function AiGame({ start, level = 'normal', onWaitingRoom }: AiGameProps) {
   const [game, setGame] = useState<{ id: string; deck: 'K' | 'L'; seed: number; level: Level; table?: Table } | null>(null);
-  if (!game) return <PickDeck onPick={(deck, level) => setGame({ deck, level, ...fresh() })} onContinue={(saved) => setGame({ id: crypto.randomUUID(), ...saved })} />;
+  // The browser holds the saved game, so what to open with is settled after mount.
+  const [opening, setOpening] = useState(start !== undefined);
+  useEffect(() => {
+    if (!start) return;
+    if (start === 'continue') {
+      const saved = loadGame();
+      if (saved) setGame({ id: crypto.randomUUID(), ...saved });
+    } else setGame({ ...start, ...fresh() });
+    // A reload offers the game to go on with, not a new one.
+    window.history.replaceState(null, '', '/play/ai');
+    setOpening(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (opening) return null;
+  if (!game) return <PickDeck level={level} inWaitingRoom={!!onWaitingRoom} onPick={(deck, level) => setGame({ deck, level, ...fresh() })} onContinue={(saved) => setGame({ id: crypto.randomUUID(), ...saved })} />;
   return (
     <AiTable
       key={game.seed}
       {...game}
+      onWaitingRoom={onWaitingRoom}
       onAgain={() => setGame({ deck: game.deck, level: game.level, ...fresh() })}
       onSwitch={() => setGame({ deck: game.deck === 'K' ? 'L' : 'K', level: game.level, ...fresh() })}
       onLevel={() => setGame({ deck: game.deck, level: game.level === 'easy' ? 'normal' : 'easy', ...fresh() })}
@@ -42,17 +68,13 @@ export default function AiGame() {
   );
 }
 
-function PickDeck({ onPick, onContinue }: { onPick: (deck: 'K' | 'L', level: Level) => void; onContinue: (game: SavedGame) => void }) {
+function PickDeck({ level: firstLevel, inWaitingRoom, onPick, onContinue }: { level: Level; inWaitingRoom: boolean; onPick: (deck: 'K' | 'L', level: Level) => void; onContinue: (game: SavedGame) => void }) {
   const [saved, setSaved] = useState<SavedGame | null>(null);
-  const [level, setLevel] = useState<Level>('normal');
-  useEffect(() => {
-    setSaved(loadGame());
-    // The lessons link here with ?level=easy.
-    if (new URLSearchParams(window.location.search).get('level') === 'easy') setLevel('easy');
-  }, []);
+  const [level, setLevel] = useState<Level>(firstLevel);
+  useEffect(() => setSaved(loadGame()), []);
   return (
     <>
-      <TopNav />
+      {!inWaitingRoom && <TopNav />}
       <div className="mx-auto w-full max-w-lg px-4 py-6 sm:py-10">
         <h1 className="font-cinzel text-3xl font-bold tracking-tight">Play the computer</h1>
         <p className="mt-2 text-sm text-muted-foreground">

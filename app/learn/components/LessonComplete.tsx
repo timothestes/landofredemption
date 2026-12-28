@@ -270,7 +270,7 @@ export default function LessonComplete({
               Play the computer
             </Link>
           )}
-          {nextLesson && onNextLesson && (
+          {nextLesson && onNextLesson && !offerFullGame && (
             <Link
               href="/learn"
               data-lesson-go-home
@@ -288,25 +288,38 @@ export default function LessonComplete({
               Go home
             </Link>
           )}
-          <button
-            type="button"
-            onClick={onPlayAgain}
-            onMouseEnter={() => setAgainHover(true)}
-            onMouseLeave={() => setAgainHover(false)}
-            style={{
-              ...BUTTON,
-              flex: '0 1 auto',
-              border: `1px solid rgba(var(--gf-accent-rgb), ${againHover ? 0.75 : 0.45})`,
-              background: `rgba(var(--gf-accent-rgb), ${againHover ? 0.3 : 0.15})`,
-              color: 'var(--gf-text-bright)',
-            }}
-          >
-            Play again
-          </button>
+          {!(offerFullGame && nextLesson && onNextLesson) && (
+            <button
+              type="button"
+              onClick={onPlayAgain}
+              onMouseEnter={() => setAgainHover(true)}
+              onMouseLeave={() => setAgainHover(false)}
+              style={{
+                ...BUTTON,
+                flex: '0 1 auto',
+                border: `1px solid rgba(var(--gf-accent-rgb), ${againHover ? 0.75 : 0.45})`,
+                background: `rgba(var(--gf-accent-rgb), ${againHover ? 0.3 : 0.15})`,
+                color: 'var(--gf-text-bright)',
+              }}
+            >
+              Play again
+            </button>
+          )}
         </div>
 
         {/* The short guide, not the full rulebook: this is a learner's next read. */}
         <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', columnGap: 20 }}>
+          {/* The game against the computer has its place among the buttons. */}
+          {offerFullGame && nextLesson && onNextLesson && (
+            <>
+              <button type="button" onClick={onPlayAgain} style={{ ...QUIET_LINK, padding: 0, border: 0, background: 'none', cursor: 'pointer' }}>
+                Play again
+              </button>
+              <Link href="/learn" data-lesson-go-home onClick={onLeave} style={QUIET_LINK}>
+                Go home
+              </Link>
+            </>
+          )}
           {!offerFullGame && (
             <Link href="/play/ai?level=easy" prefetch={false} data-lesson-play-computer onClick={onLeave} style={QUIET_LINK}>
               Play the computer with a starter deck

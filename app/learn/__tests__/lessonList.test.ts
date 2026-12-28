@@ -139,6 +139,18 @@ describe('the lesson after this one', () => {
     expect(withNext).toContain('Play the computer with a starter deck');
   });
 
+  it('has the game against the computer as a button beside it, once that is offered', () => {
+    const html = renderToStaticMarkup(
+      createElement(LessonComplete, { lessonId: 'first-battle', learned: [], onPlayAgain: () => {}, nextLesson: two[1], onNextLesson: () => {}, offerFullGame: true }),
+    );
+    expect(html).toContain('data-lesson-primary="next-lesson"');
+    expect(html).toMatch(/>Play the computer<\/a>/);
+    expect(html).not.toContain('Play the computer with a starter deck</a>');
+    // Go home makes room for it, and is the quiet link.
+    expect(html.match(/data-lesson-go-home/g)).toHaveLength(1);
+    expect(html.indexOf('data-lesson-go-home')).toBeGreaterThan(html.indexOf('Play again'));
+  });
+
   // The end screen is kept short (the site owner, 2026-11-27): one way on,
   // "Play again", and one quiet link. He cut "Practice alone" and "Create an
   // account" (2026-11-28), and the rules link goes to the short guide, not
@@ -156,10 +168,10 @@ describe('the lesson after this one', () => {
 });
 
 describe('when the game against the computer is offered with a button', () => {
-  it('is after the last beginner lesson and after the last lesson written', () => {
-    const lastBeginner = LESSON_LIST.filter((l) => l.level === 'beginner').at(-1)!.id;
+  it('is from the last beginner lesson on', () => {
+    const lastBeginner = LESSON_LIST.findLastIndex((l) => l.level === 'beginner');
     const ready = LESSON_LIST.filter((l) => readyForFullGame(LESSON_LIST, l.id)).map((l) => l.id);
-    expect(ready).toEqual([lastBeginner, LESSON_LIST[LESSON_LIST.length - 1].id]);
+    expect(ready).toEqual(LESSON_LIST.slice(lastBeginner).map((l) => l.id));
     expect(readyForFullGame(LESSON_LIST, 'no-such-lesson')).toBe(false);
   });
 });

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { CHRISTMAS } from '@/lib/christmas';
-import { SNOWBALL, burst, throwSnowball } from './snowballs';
+import { SNOWBALL, ballShadow, burst, throwSnowball } from './snowballs';
 import { BANANA_SIZE, BANANA_SRC, atRest, dropBanana, dropOnHead, stepBanana, type Banana } from './bananaFall';
 
 /** No more than this many at once: the oldest fades as another falls. */
@@ -86,7 +86,10 @@ function makeShower(getLayer: () => HTMLElement | null, onBonk: () => void, getF
       transition: `opacity ${FADE_MS}ms ease-out`,
     });
     const b: Live = { banana: onHead ? dropOnHead(fromY) : dropBanana(fromY), el, fading: false };
-    if (CHRISTMAS) Object.assign(b.banana, { angle: 0, spin: 0 });
+    if (CHRISTMAS) {
+      Object.assign(b.banana, { angle: 0, spin: 0 });
+      el.style.filter = ballShadow(ITEM.size * size);
+    }
     place(b);
     layer.appendChild(el);
     live.push(b);

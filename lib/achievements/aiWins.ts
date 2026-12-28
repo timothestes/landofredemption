@@ -21,6 +21,9 @@ export async function winsOnAccount(supabase: SupabaseClient): Promise<string[]>
   return (rows ?? []).map((row) => row.id as string);
 }
 
+/** How many games the player has won, here and on their account. A game has the same id in both places. */
+export const countWins = (onAccount: string[]) => new Set([...wonHere(), ...onAccount]).size;
+
 /** Counts a game just won, and gives every achievement the wins so far have earned. A game has the same id in both places. */
 export function earnedByWinning(gameId: string, onAccount: string[]): string[] {
   const here = [...new Set([...wonHere(), gameId])];

@@ -72,6 +72,7 @@ const MultiplayerCanvas = dynamic(
   () => import('@/app/play/components/MultiplayerCanvas'),
   { ssr: false },
 );
+const WaitingRoomComputerGame = dynamic(() => import('../components/WaitingRoomComputerGame'), { ssr: false });
 
 // ---------------------------------------------------------------------------
 // Session storage key for lobby-provided game params
@@ -218,6 +219,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   const [formatMismatch, setFormatMismatch] = useState<{ host: string; joiner: string } | null>(null);
   const [isSelfJoin, setIsSelfJoin] = useState(false);
   const [isPracticing, setIsPracticing] = useState(false);
+  const [isPlayingComputer, setIsPlayingComputer] = useState(false);
   // WS-3 §3: transient "{name} joined" toast for the host when the opponent's
   // join yanks them out of the waiting room (or practice) into the ceremony.
   const JOINED_TOAST_MS = 2500;
@@ -1362,6 +1364,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
     prevLifecycleForToastRef.current = lifecycle;
     if (lifecycle === 'pregame' && prev === 'waiting') {
       setIsPracticing(false);
+      setIsPlayingComputer(false);
       setJustJoinedToast(gameStateRef.current.opponentPlayer?.displayName || 'Opponent');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1812,6 +1815,10 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   })();
 
   if ((lifecycle === 'waiting' || lifecycle === 'pregame') && !isCeremonyPhase && !isAwaitingGameStart) {
+    if (isPlayingComputer && lifecycle === 'waiting') {
+      return <WaitingRoomComputerGame code={code} onBack={() => setIsPlayingComputer(false)} />;
+    }
+
     if (isPracticing && goldfishDeck) {
       return (
         <div className="fixed inset-0 bg-background">
@@ -1977,6 +1984,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
         myDeckName={gameParams?.deckName}
         goldfishDeck={goldfishDeck}
         onPractice={() => setIsPracticing(true)}
+        onPlayComputer={() => setIsPlayingComputer(true)}
         onBackToLobby={handleReturnToLobby}
         onUpdateMessage={gameId && conn ? (message: string) => {
           conn.reducers.updateLobbyMessage({ gameId, message });

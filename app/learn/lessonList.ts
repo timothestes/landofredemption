@@ -74,15 +74,14 @@ export function plannedAfter(
 }
 
 /**
- * True for a lesson whose end is the moment to try a real game: the last
- * beginner lesson, which has covered a whole turn, and the last lesson
- * written, which has nothing after it.
+ * True once the learner knows enough for a real game: from the last beginner
+ * lesson on, which has covered a whole turn, and after the last lesson written.
  */
 export function readyForFullGame(list: readonly LessonInfo[], lessonId: string): boolean {
   const at = list.findIndex((l) => l.id === lessonId);
   if (at < 0) return false;
   const next = list[at + 1];
-  return !next || (list[at].level === 'beginner' && next.level !== 'beginner');
+  return !next || next.level !== 'beginner';
 }
 
 /**

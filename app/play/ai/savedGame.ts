@@ -20,6 +20,12 @@ export function saveGame(game: SavedGame) {
   }
 }
 
+/** Lost Souls rescued so far: the person's, then the computer's. */
+export function savedScore({ table }: SavedGame): [number, number] {
+  const rescued = (side: number) => table.state.cards.filter((c) => c.zone === 'redeemed' && c.side === side).length;
+  return [rescued(0), rescued(1)];
+}
+
 export function loadGame(): SavedGame | null {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? 'null');
