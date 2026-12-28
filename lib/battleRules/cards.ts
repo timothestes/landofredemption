@@ -34,6 +34,8 @@ export interface CardDef {
   book: string;
   oldTestament: boolean;
   text: string;
+  /** The picture, for getCardImageUrl. */
+  imgFile: string;
 }
 
 const KINDS: Record<string, Kind> = {
@@ -85,6 +87,7 @@ function toDef(c: CardData): CardDef {
     book: c.reference.replace(/ \d.*$/, ''),
     oldTestament: c.reference !== '' && !c.reference.startsWith('Luke'),
     text: c.specialAbility,
+    imgFile: c.imgFile,
   };
 }
 
@@ -104,6 +107,12 @@ export function starterCard(name: string): CardDef {
   if (!def) throw new Error(`Not a K or L starter deck card: ${name}`);
   return def;
 }
+
+const BY_DECK = { K: new Map<string, CardDef>(), L: new Map<string, CardDef>() };
+for (const def of STARTER_CARDS) BY_DECK[def.deck].set(def.name, def);
+
+/** The same for a card already in a game. The AI asks millions of times, so it skips building a key. */
+export const cardDef = (deck: 'K' | 'L', name: string): CardDef => BY_DECK[deck].get(name)!;
 
 /** The six cards each deck starts in its Reserve. The other 50 are the deck. */
 export const STARTER_RESERVES: Record<'K' | 'L', readonly string[]> = {

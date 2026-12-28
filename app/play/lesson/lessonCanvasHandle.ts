@@ -18,6 +18,14 @@ export interface LessonRect {
   height: number;
 }
 
+/** How a card lies: its middle in page coordinates, its width as drawn, and how far it is turned, in degrees. */
+export interface CardPose {
+  x: number;
+  y: number;
+  width: number;
+  angle: number;
+}
+
 /** Where Organize puts the cards of a Territory. Attached cards are not
  *  listed: they are drawn from the card they are attached to. */
 export interface TerritoryLayout {
@@ -34,12 +42,16 @@ export interface LessonCanvasHandle {
    * table). For a card in a pile, ask for the pile's zone instead.
    */
   getCardRect: (cardInstanceId: string | bigint) => LessonRect | null;
+  /** The same card's middle, width and turn, for something that has to lie exactly over it. Null as above. */
+  getCardPose: (cardInstanceId: string | bigint) => CardPose | null;
   /**
    * Where a zone is. Zones: 'hand', 'territory', 'land-of-bondage',
    * 'land-of-redemption', 'deck', 'discard', 'reserve', 'banish', 'battle'.
    * `seat` is the seat whose zone it is, and is ignored for 'battle' (one
    * shared band). The battle rect is where the band is, or will be once it
-   * opens. Null for a zone the table does not have.
+   * opens. 'resting-land-of-bondage' is where the learner's Land of Bondage
+   * is while no battle is open, whatever the seat. Null for a zone the table
+   * does not have.
    */
   getZoneRect: (zone: string, seat: LessonSeat) => LessonRect | null;
   /**

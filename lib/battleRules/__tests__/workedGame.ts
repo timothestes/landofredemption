@@ -3,7 +3,7 @@
  * Start it with createGame({ seed: 124 }).
  */
 export const WORKED_GAME = [
-  'Put Philistine Army in territory', 'Put Philistine Raiders in territory', 'Put Generations of Priests in territory',
+  'Look at opponent’s hand', 'Look at opponent’s hand', 'Put Philistine Army in territory', 'Put Philistine Raiders in territory', 'Put Generations of Priests in territory',
   'Put Daughters of Midian in territory', 'Go to battle', 'Attack with Daughters of Midian from territory', 'Draw 1', 'No Dominant now',
   'Do not block', 'No Dominant now', 'Put Miriam in territory', 'End the turn', 'Put David, Giant Slayer in territory',
   'Put Procession of Prophets in territory', 'Put Samuel, the Anointer in territory', 'Put Company of Prophets in territory',
@@ -11,7 +11,8 @@ export const WORKED_GAME = [
   'Do not block', 'No Dominant now', 'Give up Lost Soul "Behold" [I Samuel 30:3]', "Put Gad, David's Chosen in territory", 'End the turn',
   'Put Joshua, the Faithful in territory', 'Put The Israelite Foremen in territory', 'Go to battle',
   'Attack with Joshua, the Faithful from territory', 'Take Burning Bush from deck', 'Play Pillar of Fire',
-  'Band to Daughters of Midian from territory', 'Band to Generations of Priests from territory', 'Band to Miriam from territory', 'Draw 1', 'Draw 1',
+  'Band to Daughters of Midian from territory', 'Band to Generations of Priests from territory', 'Band to Miriam from territory',
+  'Use Daughters of Midian first', 'Draw 1', 'Use Generations of Priests first', 'Draw 1',
   'Take Covenant with Moses from Reserve', 'Play Warrior Overtaken', 'Take Goliath, Fear Bringer from deck',
   'Discard David, Giant Slayer from territory', 'Do not block', 'Give up Lost Soul [Exodus 10:10]', 'Put Goliath, Fear Bringer in territory',
   'Put Ithamar, Son of Aaron in territory', 'Put Covenant with Moses face down in the Artifact pile', 'End the turn',
@@ -27,7 +28,7 @@ export const WORKED_GAME = [
   'Equip Egyptian Chariots to Egyptian Charioteers', 'Go to battle', 'Attack with The Prophet of God from territory',
   'Band to Procession of Prophets from territory', 'Take Covenant with David from Reserve', 'Play Lord of Armies', 'Band to Abishai from territory',
   'Band to Company of Prophets from territory', "Band to David's Messengers from territory",
-  'Exchange with David, Giant Slayer from the discard pile', 'Draw 1', 'Draw 1', 'Negate Philistine Raiders in territory', 'Draw 1', 'Do not block',
+  'Use Company of Prophets first', 'Draw 1', 'Draw 1', 'Exchange with David, Giant Slayer from the discard pile', 'Negate Philistine Raiders in territory', 'Draw 1', 'Do not block',
   'Put The Murdering Pharaoh in territory', 'Put Jonathan, the Devoted in territory', 'Put Egyptian Horsemen in territory',
   'Put Covenant with David face down in the Artifact pile', 'End the turn', 'Put The Tribal Elders in territory',
   'Put Eleazar, Son of Aaron in territory', 'Reactivate Covenant with Moses', 'Underdeck The Israelite Foremen from the discard pile',
@@ -39,7 +40,7 @@ export const WORKED_GAME = [
   'Attack with The Prophet of God from territory', 'Band to Company of Prophets from territory',
   'Play Lost Soul "Outcry" [I Samuel 5:12] from the opponent’s deck',
   'Exchange Food for the Priests from hand with Philistine Charioteers from deck', 'Block with Goliath, Fear Bringer from territory',
-  'Play Counsel for the King', 'Underdeck Gathering the Armies from hand', 'Bounce Egyptian Horsemen in territory', 'Play Displeased Philistines',
+  'Look at a hand', 'Play Counsel for the King', 'Underdeck Gathering the Armies from hand', 'Bounce Egyptian Horsemen in territory', 'Play Displeased Philistines',
   'Play Abandoned', 'Negate Displeased Philistines', 'Pass', 'Put Egyptian Horsemen in territory', "Put David's Harp face down in the Artifact pile",
   'End the turn', 'Put Philistine Charioteers in territory', 'Put Jethro, Priest of Midian in territory', 'Reactivate Covenant with Moses',
   'Go to battle', 'Attack with Generations of Priests from territory', 'Play Lost Soul "Obstinate" [Exodus 33:3] from the opponent’s deck',

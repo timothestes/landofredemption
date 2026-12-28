@@ -2575,7 +2575,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
             myStops={gameState.myStops}
             holdPhase={gameState.holdPhase}
             holdDeadlineMicros={gameState.holdDeadlineMicros}
-            onToggleStop={gameState.setTurnStop}
+            onToggleStop={gameState.isSolo ? undefined : gameState.setTurnStop}
             seatInHandName={gameState.myPlayer?.displayName}
           />
         </div>

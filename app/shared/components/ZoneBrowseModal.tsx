@@ -182,13 +182,18 @@ interface ZoneBrowseModalProps {
   /** Set when that ability equips what it finds ("equip an evil weapon from
    *  Reserve"): adds the Equip to <card> button. */
   equip?: DeckEquip;
+  /** The window only asks for one card: its own title and hint, and a click or
+   *  tap on a card is the answer. Goes with `readOnly` and `onReadCard`.
+   *  `footer` holds the question and the ways out of it. `badge` is a word or
+   *  two over a card's art; `faded` cards are there only to be read. */
+  pick?: { title: string; hint?: string; footer?: React.ReactNode; badge?: (card: GameCard) => string; faded?: (card: GameCard) => boolean };
 }
 
-export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag, didDragRef, isDragActive, readOnly, onRequestCardMenu, alwaysUseCardMenu, isCardFaceHidden, onReadCard, filter, equip }: ZoneBrowseModalProps) {
+export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag, didDragRef, isDragActive, readOnly, onRequestCardMenu, alwaysUseCardMenu, isCardFaceHidden, onReadCard, filter, equip, pick }: ZoneBrowseModalProps) {
   const { dragHandleProps, modalStyle } = useDraggableModal();
   // Touch has no clicks, lassos or right-clicks — say what actually works.
   const isTouchInput = useInputMode() === 'touch';
-  const hintText = readOnly
+  const hintText = pick ? pick.hint ?? null : readOnly
     ? (onReadCard ? (isTouchInput ? 'Tap a card to read it' : 'Click a card to read it') : null)
     : isTouchInput
       ? (alwaysUseCardMenu
@@ -341,6 +346,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
 
   const handleCardContextMenu = (card: GameCard, e: React.MouseEvent) => {
     e.preventDefault();
+    if (pick) return onReadCard?.(card);
     openCardMenu(card, e.clientX, e.clientY);
   };
 
@@ -578,7 +584,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
       >
         <DraggableTitleBar
           dragHandleProps={dragHandleProps}
-          title={`${ZONE_LABELS[zoneId]} (${cards.length})`}
+          title={pick?.title ?? `${ZONE_LABELS[zoneId]} (${cards.length})`}
           onClose={onClose}
         >
           {selectedIds.size > 0 && (
@@ -612,7 +618,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
         {/* Read-only hint — spectators still get told the one thing a tap does. */}
         {readOnly && hintText && (
           <div style={{ marginBottom: 12 }}>
-            <span style={{ color: 'var(--gf-border)', fontSize: 10 }}>{hintText}</span>
+            <span style={{ color: pick ? 'var(--gf-text-dim)' : 'var(--gf-border)', fontSize: pick ? 12 : 10 }}>{hintText}</span>
           </div>
         )}
 
@@ -681,7 +687,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
           />
         )}
 
-        {shownCards.length === 0 ? (
+        {shownCards.length === 0 && pick?.footer ? null : shownCards.length === 0 ? (
           <p style={{ color: 'var(--gf-text-dim)', fontStyle: 'italic' }}>
             {filter && cards.length > 0 ? `No cards in ${ZONE_LABELS[zoneId]} match ${filter.label}` : 'Empty'}
           </p>
@@ -777,7 +783,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
                           borderRadius: 4,
                           border: isSelected ? '2px solid var(--gf-accent)' : '1px solid var(--gf-border)',
                           boxShadow: glowStyle?.boxShadow ?? selectedShadow,
-                          filter: card.zone === 'banish' ? 'grayscale(0.55) brightness(0.78)' : undefined,
+                          filter: card.zone === 'banish' ? 'grayscale(0.55) brightness(0.78)' : pick?.faded?.(card) ? 'brightness(0.55)' : undefined,
                           transition: 'border 0.1s ease',
                         }}
                       />
@@ -802,6 +808,26 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
                       </div>
                     );
                   })()}
+                  {pick?.badge && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        bottom: '40%',
+                        left: 6,
+                        padding: '1px 6px',
+                        borderRadius: 4,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        pointerEvents: 'none',
+                        // Identity colour (amber = mine, blue = theirs): never themed.
+                        background: card.ownerId === 'player1' ? 'rgba(60, 42, 16, 0.92)' : 'rgba(16, 32, 60, 0.92)',
+                        border: `1px solid ${card.ownerId === 'player1' ? 'rgba(196, 149, 90, 0.7)' : 'rgba(100, 149, 237, 0.7)'}`,
+                        color: card.ownerId === 'player1' ? '#e8d5a3' : '#a3c5e8',
+                      }}
+                    >
+                      {pick.badge(card)}
+                    </span>
+                  )}
                   {ownerBadge && (
                     <span
                       style={{
@@ -847,6 +873,7 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
           </div>
           </div>
         )}
+        {pick?.footer}
       </div>
       </div>
 
