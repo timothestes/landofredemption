@@ -162,4 +162,10 @@ export const CARD_NAMES = {
 
   // Added for the ninth lesson: first strike, on a gold weapon.
   SHAMGARS_OXGOAD: "Shamgar's Oxgoad",
+
+  // Added for the tenth lesson: mass banding, a band by a Hero of the
+  // opponent's, and an answer to both.
+  AS_ONE_MAN: 'As One Man',
+  JAIR: 'Jair',
+  KING_ACHISH: 'King Achish',
 } as const;

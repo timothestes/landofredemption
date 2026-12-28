@@ -240,6 +240,15 @@ export const EGYPTIAN_GUARDS = card(N.EGYPTIAN_GUARDS);
 // A gold weapon: "Hero has first strike."
 export const SHAMGARS_OXGOAD = card(N.SHAMGARS_OXGOAD);
 
+// --- Added for the tenth lesson: mass banding ---------------------------------
+
+// A gold enhancement: "Hero may band to up to 3 Judges."
+export const AS_ONE_MAN = card(N.AS_ONE_MAN);
+// The opponent's: a Judge who bands to another. His card has a STAR line too, for lesson 11.
+export const JAIR = card(N.JAIR);
+// The learner's blocker: "Withdraw all but one hero in battle."
+export const KING_ACHISH = card(N.KING_ACHISH);
+
 /** Every teaching card in the generated file, whichever lessons use it, once each. One image per entry. */
 export const ALL_LESSON_CARDS: LessonCard[] = [...BY_KEY.values()];
 

@@ -17,6 +17,7 @@ import { firstStrikeLesson } from './firstStrike/lesson';
 import { fortressesLesson } from './fortresses/lesson';
 import { interruptAndPreventLesson } from './interruptAndPrevent/lesson';
 import { lostSoulsLesson } from './lostSouls/lesson';
+import { massBandingLesson } from './massBanding/lesson';
 import { pickingYourFightLesson } from './pickingYourFight/lesson';
 import { protectLesson } from './protect/lesson';
 import type { Lesson } from './types';
@@ -105,7 +106,13 @@ export const COURSE: ReadonlyArray<LessonEntry | PlannedEntry> = [
     minutes: 5,
     level: 'advanced',
   },
-  { title: 'Mass banding', teaches: 'Three or more characters in one battle, and the answers to it', level: 'advanced' },
+  {
+    lesson: massBandingLesson,
+    title: 'Mass banding',
+    teaches: 'A short drill: three or more characters in one battle, and two ways to break up a band',
+    minutes: 5,
+    level: 'advanced',
+  },
   { title: 'Star abilities', teaches: 'Abilities marked STAR, and when you can use them', level: 'advanced' },
   { title: 'Toss', teaches: 'What tossing an enhancement does to a battle', level: 'advanced' },
   { title: 'Sites', teaches: 'Lost Souls kept in a Site, and getting in to rescue them', level: 'advanced' },
