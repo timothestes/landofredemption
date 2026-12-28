@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { STILL_MS } from '@/app/learn/components/lineHold';
+import { TRAVEL_MS } from '@/app/play/lib/cardTravel';
 import {
   LAST_MOVE_ON_SHOW_MS,
   THINK_FIRST_MAX_MS,
@@ -28,10 +30,10 @@ describe('opponent pacing: thinking', () => {
     expect(thinkingPauseMs(true, 7)).toBe(1800);
   });
 
-  it('thinks about 0.8 seconds before each later action, with no variation', () => {
-    expect(THINK_NEXT_MS).toBe(800);
-    expect(thinkingPauseMs(false, 0)).toBe(800);
-    expect(thinkingPauseMs(false, 0.99)).toBe(800);
+  it('lets a card land and the table come to rest before each later action, with no variation', () => {
+    expect(THINK_NEXT_MS).toBeGreaterThan(TRAVEL_MS + STILL_MS + 200);
+    expect(thinkingPauseMs(false, 0)).toBe(THINK_NEXT_MS);
+    expect(thinkingPauseMs(false, 0.99)).toBe(THINK_NEXT_MS);
   });
 });
 

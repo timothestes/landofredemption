@@ -1457,8 +1457,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
 
   // ---- Cards travelling between zones (CardTravel) ----
   // Whatever a move, an ability or the other player does, the card is seen
-  // going there. Off in lessons and in the game against the computer, whose
-  // scripts move the cards and point at them.
+  // going there. In a lesson the script lays a card in its row a moment after it
+  // is played: the picture follows it there, so the learner sees one move. Off in
+  // the game against the computer, which has its own (app/play/ai/CardFlights.tsx).
   const travelCards = useMemo(() => {
     const all = new Map<string, TravelCard>();
     const now = Date.now();
@@ -1488,7 +1489,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     travelCards,
     tableHandleRef,
     lessonMySeat,
-    !lessonGate && !isLesson && !gameState.isLoading && (gameStatus === 'playing' || gameStatus === 'finished'),
+    (!lessonGate || isLesson) && !gameState.isLoading && (gameStatus === 'playing' || gameStatus === 'finished'),
   );
 
   // The cinematic darkens the table, so it waits for a rescued soul to be home.
