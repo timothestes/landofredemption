@@ -37,6 +37,9 @@ export const faceSeen = (s: GameState, me: Player, card: number, zone: string, r
     : zone !== 'deck' && !(zone === 'pile' && s.cards[card].owner !== me);
 
 export const FLIGHT_MS = 650;
+/** From where the person let go of a card to its place there: how long it takes, and how fast it closes in. */
+export const SETTLE_MS = 300;
+export const SETTLE_PACE_MS = 50;
 /** Time over the middle of the table for a card that is played and spent at once. */
 export const SHOWN_MS = 900;
 const STAGGER_MS = 130;

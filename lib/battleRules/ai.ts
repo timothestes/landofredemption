@@ -333,12 +333,14 @@ export function imagine(s: GameState, me: Player, random: Random): GameState {
 /**
  * What each thing is worth on the way to winning, in log-odds: about 0.95 for a
  * rescued Lost Soul, and a quarter of that for a card in hand. Fitted to who won
- * tens of thousands of games the AI played against itself, not guessed.
+ * tens of thousands of games the AI played against itself, not guessed. Only
+ * `faceUpCovenant` is set by hand: a Covenant or Curse in play as an Artifact is
+ * worth less than in hand, where it can still negate and discard a card in battle.
  */
 const VALUE = {
   soul: 0.949, sonOfGod: 0.433, goodDominant: 0.525, evilDominant: 0.366,
   heroInHand: 0.231, evilInHand: 0.204, goodEnhancement: 0.224, evilEnhancement: 0.259, otherInHand: 0.527,
-  hero: 0.088, heroPower: 0.0078, evil: 0.004, evilPower: 0.0115, weapon: 0.034, artifact: 0.517, fortress: 0.326,
+  hero: 0.088, heroPower: 0.0078, evil: 0.004, evilPower: 0.0115, weapon: 0.034, artifact: 0.517, faceUpCovenant: 0.1, fortress: 0.326,
   cardInDeck: 0.119, soulToRescue: 0.412, moreSouls: -0.056,
 };
 
@@ -361,7 +363,8 @@ function standingOf(s: BattleState, p: Player): number {
       const power = def.good[0] + def.good[1];
       if (def.kind === 'hero') total += VALUE.hero + VALUE.heroPower * power;
       else if (def.kind === 'evilCharacter') total += VALUE.evil + VALUE.evilPower * power;
-      else total += c.equippedTo !== undefined ? VALUE.weapon : def.kind === 'fortress' ? VALUE.fortress : VALUE.artifact;
+      else if (c.equippedTo !== undefined) total += VALUE.weapon;
+      else total += def.kind === 'fortress' ? VALUE.fortress : def.kind === 'artifact' ? VALUE.artifact : VALUE.faceUpCovenant;
     }
   }
   return total + (open > 0 ? VALUE.soulToRescue : 0) + VALUE.moreSouls * Math.min(Math.max(0, open - 1), 3);
@@ -400,6 +403,9 @@ function habit(s: GameState, m: Move): number {
     t.t === 'draw' || (t.t === 'move' && t.to.zone === 'hand' && s.cards[t.target].owner === me && ['deck', 'reserve'].includes(s.cards[t.target].zone)));
   // Outside battle an Enhancement has to earn its place too.
   if (m.then.some((t) => t.t === 'game' && t.step.do === 'territoryClass')) return -CLEARLY;
+  // So does a Covenant or Curse that leaves the hand: it does more in battle.
+  if (m.then.some((t) => t.t === 'game' && (t.step.do === 'artifact' || (t.step.do === 'put' && t.step.to === 'pile'))
+    && s.cards[t.step.id].zone === 'hand' && defOf(s.cards[t.step.id]).kind === 'enhancement')) return -CLEARLY;
   const expected = kind === 'dominant'
     ? m.then.every((t) => t.t !== 'playDominant' || (isSonOfGod(s.cards[t.card]) && soulsRescuedBy(s, me) >= SOULS_TO_WIN - 1))
     : kind === 'initiative' ? m.cards.length === 0
