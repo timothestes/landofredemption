@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import LessonComplete from '../components/LessonComplete';
-import { lessonAfter, lessonRows, plannedAfter, toLessonList, toPlannedList, type LessonInfo } from '../lessonList';
+import { lessonAfter, lessonRows, plannedAfter, readyForFullGame, toLessonList, toPlannedList, type LessonInfo } from '../lessonList';
 import { COURSE, LESSONS, LESSON_LIST, PLANNED_LIST } from '../lessons/registry';
 
 // The registered lessons with a made-up one after them, so the list is tested
@@ -113,6 +113,7 @@ describe('the lesson after this one', () => {
         onPlayAgain: () => {},
         nextLesson,
         onNextLesson: nextLesson ? () => {} : undefined,
+        offerFullGame: readyForFullGame(list, lessonId),
       }),
     );
   };
@@ -124,17 +125,18 @@ describe('the lesson after this one', () => {
 
     // After the last lesson the one filled button is Go home, back to /learn
     // (Tim, 12/03: "It should be the biggest button, not practice with a
-    // starter deck"). Practice stays, as a quiet link.
+    // starter deck"). The game against the computer is beside it.
     const last = endScreen(two, 'made-up-second');
     expect(last).not.toContain('data-lesson-next-lesson');
     expect(last).not.toContain('Next lesson');
     expect(last).toMatch(/<a [^>]*href="\/learn"[^>]*>Go home/);
     expect(last).toContain('data-lesson-go-home');
     expect(last).toContain('data-lesson-primary="go-home"');
-    expect(last).toContain('Practice with a starter deck');
+    expect(last).toMatch(/<a [^>]*href="\/play\/ai\?level=easy"[^>]*>Play the computer<\/a>/);
     // With a next lesson, that stays the big button and Go home is beside it.
     expect(withNext).toContain('data-lesson-primary="next-lesson"');
     expect(withNext).toContain('data-lesson-go-home');
+    expect(withNext).toContain('Play the computer with a starter deck');
   });
 
   // The end screen is kept short (the site owner, 2026-11-27): one way on,
@@ -150,6 +152,15 @@ describe('the lesson after this one', () => {
         expect(html, cut).not.toContain(cut);
       }
     }
+  });
+});
+
+describe('when the game against the computer is offered with a button', () => {
+  it('is after the last beginner lesson and after the last lesson written', () => {
+    const lastBeginner = LESSON_LIST.filter((l) => l.level === 'beginner').at(-1)!.id;
+    const ready = LESSON_LIST.filter((l) => readyForFullGame(LESSON_LIST, l.id)).map((l) => l.id);
+    expect(ready).toEqual([lastBeginner, LESSON_LIST[LESSON_LIST.length - 1].id]);
+    expect(readyForFullGame(LESSON_LIST, 'no-such-lesson')).toBe(false);
   });
 });
 
@@ -181,7 +192,7 @@ describe('a lesson not written yet', () => {
     expect(html).toContain('data-lesson-coming-soon="2"');
     expect(html).toContain('Coming soon: </span>Lesson 2, Not yet.');
     expect(html).toContain('out yet');
-    expect(html).toContain('Practice with a starter deck');
+    expect(html).toContain('Play the computer with a starter deck');
   });
 
   it('is not mentioned when there is nothing coming', () => {

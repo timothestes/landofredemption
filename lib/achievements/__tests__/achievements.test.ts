@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { earnedByWinning, winsOnAccount } from "../aiWins";
 import { earn, earnedBefore, keptHere } from "../earn";
 import { ACHIEVEMENT_GROUPS, withEarned } from "../list";
 
@@ -63,6 +64,33 @@ describe("earning", () => {
   });
 });
 
+describe("beating the computer", () => {
+  /** An account whose ai_games holds these wins; null when the read fails. */
+  const player = (wins: string[] | null, signedIn = true) =>
+    ({
+      auth: { getSession: async () => ({ data: { session: signedIn ? { user: { id: "u1" } } : null } }) },
+      from: () => ({ select: () => ({ eq: () => ({ eq: async () => ({ data: wins && wins.map((id) => ({ id })) }) }) }) }),
+    }) as unknown as Parameters<typeof earn>[0];
+
+  it("gives the first at one win and the second at ten, counting a game once", () => {
+    for (let n = 1; n <= 9; n++) expect(earnedByWinning(`g${n}`, [])).toEqual(["ai-win"]);
+    expect(earnedByWinning("g9", [])).toEqual(["ai-win"]);
+    expect(earnedByWinning("g10", [])).toEqual(["ai-win", "ai-wins-10"]);
+  });
+
+  it("adds the wins on the account, without counting one that is in both places twice", () => {
+    const nine = [...Array.from({ length: 8 }, (_, n) => `a${n}`), "here"];
+    expect(earnedByWinning("here", nine)).toEqual(["ai-win"]);
+    expect(earnedByWinning("next", nine)).toEqual(["ai-win", "ai-wins-10"]);
+  });
+
+  it("knows the account's wins: none when signed out or when they cannot be read", async () => {
+    expect(await winsOnAccount(player(["a"]))).toEqual(["a"]);
+    expect(await winsOnAccount(player(["a"], false))).toEqual([]);
+    expect(await winsOnAccount(player(null))).toEqual([]);
+  });
+});
+
 describe("the list", () => {
   const keys = ACHIEVEMENT_GROUPS.flatMap((g) => g.achievements.map((a) => a.key));
   const one = [{ achievement: keys[0], earnedAt: "2026-12-24T20:00:00Z" }];
@@ -71,10 +99,10 @@ describe("the list", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it("names every magi achievement in the insert policy", () => {
-    const sql = readFileSync("supabase/migrations/147_magi_levels_achievement.sql", "utf8");
-    const allowed = [...sql.matchAll(/'(magi-[a-z-]+)'/g)].map((m) => m[1]);
-    expect(allowed.sort()).toEqual(keys.filter((k) => k.startsWith("magi-")).sort());
+  it("names every achievement in the insert policy", () => {
+    const sql = readFileSync("supabase/migrations/151_ai_win_achievements.sql", "utf8");
+    const allowed = [...sql.matchAll(/'((?:magi|ai)-[a-z0-9-]+)'/g)].map((m) => m[1]);
+    expect(allowed.sort()).toEqual([...keys].sort());
   });
 
   it("shows other players only what someone has", () => {
@@ -96,7 +124,7 @@ describe("the list", () => {
     const [group] = ACHIEVEMENT_GROUPS;
     const open = group.open;
     group.open = false;
-    expect(withEarned(one, false).flatMap((g) => g.achievements.map((a) => a.key))).toEqual([keys[0]]);
+    expect(withEarned(one, false)[0].achievements.map((a) => a.key)).toEqual([keys[0]]);
     group.open = true;
     expect(withEarned(one, false)[0].achievements).toHaveLength(group.achievements.filter((a) => !a.secret).length);
     group.open = open;
