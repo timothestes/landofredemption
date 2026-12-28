@@ -9,6 +9,7 @@
 // computer just did and what is being asked.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { CardPreviewProvider, useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import type { CardMark } from '@/app/shared/components/GameCardNode';
 import { useFollowed, sameRects } from '@/app/learn/components/LessonHighlight';
@@ -153,6 +154,7 @@ const NO_ACTIONS: ModalGameActions = {
 };
 
 function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSwitch, onLevel }: AiTableProps & { conn: LocalConnection }) {
+  const router = useRouter();
   const [table, setTable] = useState<Table>(() => saved ?? settle(newGame(deck, seed), ME));
   /** What a move leads to, while the table still shows a step on the way there. */
   const [after, setAfter] = useState<{ table: Table; ending: boolean } | null>(null);
@@ -711,7 +713,8 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
           : { flexShrink: 0, height: 48 }}>
           <TurnIndicator
             isSolo
-            lobbyPath="/play"
+            // The game is kept, to go on with later.
+            onLeave={() => router.push('/play')}
             game={gameState.game}
             myPlayer={gameState.myPlayer}
             opponentPlayer={gameState.opponentPlayer}

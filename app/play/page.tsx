@@ -2,7 +2,7 @@ import { createClient } from '@/utils/supabase/server';
 import Link from 'next/link';
 import TopNav from '@/components/top-nav';
 import { GameLobby } from './components/GameLobby';
-import { PlayComputerRow } from './components/PlayComputerRow';
+import { PlayComputer } from './components/PlayComputer';
 import { Button } from '@/components/ui/button';
 
 export const metadata = {
@@ -48,7 +48,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
           </p>
           {!params.join && (
             <div className="mt-8">
-              <PlayComputerRow signedOut />
+              <PlayComputer signedOut />
             </div>
           )}
         </div>
@@ -79,7 +79,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
       <h1 className="text-3xl font-bold mb-8 font-cinzel custom-gradient-text">Play Online</h1>
       {!params.join && (
         <div className="mb-8">
-          <PlayComputerRow />
+          <PlayComputer />
         </div>
       )}
       <GameLobby

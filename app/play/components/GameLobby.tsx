@@ -10,6 +10,7 @@ import { Loader2, Pencil, ArrowLeftRight, Eye } from 'lucide-react';
 import { getCardImageUrl } from '@/lib/card-images';
 import { getCardImageUrl as getBlobCardImageUrl } from '@/app/shared/utils/cardImageUrl';
 import { useSpacetimeConnection } from '../hooks/useSpacetimeConnection';
+import { loadGame } from '../ai/savedGame';
 import { SpacetimeProvider } from '../lib/spacetimedb-provider';
 import { DeckPickerModal, type PickerTab } from './DeckPickerModal';
 import { hasStarterDecks } from '@/app/config/starterDecks';
@@ -141,6 +142,10 @@ export function GameLobby({ decks, userId, displayName: initialDisplayName, hasU
   }, []);
 
   const [isPrivate, setIsPrivate] = useState(false);
+
+  // An unfinished game against the computer has the page's one green button, Continue.
+  const [hasUnfinished, setHasUnfinished] = useState(false);
+  useEffect(() => setHasUnfinished(loadGame() !== null), []);
 
   // SpacetimeDB connection for lobby
   const { connectionBuilder, error: connError } = useSpacetimeConnection();
@@ -508,6 +513,7 @@ export function GameLobby({ decks, userId, displayName: initialDisplayName, hasU
             <div className="sm:basis-0 sm:flex-1 flex flex-col gap-2.5">
               <Button
                 size="lg"
+                variant={hasUnfinished ? 'outline' : 'default'}
                 onClick={() => handleCreateGame()}
                 disabled={isCreating || isJoining || !selectedDeck}
                 className="w-full h-12 text-base"

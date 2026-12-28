@@ -28,9 +28,32 @@ const LEVELS = [
 
 const fresh = () => ({ id: crypto.randomUUID() as string, seed: Math.floor(Math.random() * 2 ** 31) });
 
-export default function AiGame() {
+/** A game to open with, in place of the deck picker. */
+export type Start = 'continue' | { deck: 'K' | 'L'; level: Level };
+
+interface AiGameProps {
+  start?: Start;
+  /** The level the picker opens on. */
+  level?: Level;
+}
+
+export default function AiGame({ start, level = 'normal' }: AiGameProps) {
   const [game, setGame] = useState<{ id: string; deck: 'K' | 'L'; seed: number; level: Level; table?: Table } | null>(null);
-  if (!game) return <PickDeck onPick={(deck, level) => setGame({ deck, level, ...fresh() })} onContinue={(saved) => setGame({ id: crypto.randomUUID(), ...saved })} />;
+  // The browser holds the saved game, so what to open with is settled after mount.
+  const [opening, setOpening] = useState(start !== undefined);
+  useEffect(() => {
+    if (!start) return;
+    if (start === 'continue') {
+      const saved = loadGame();
+      if (saved) setGame({ id: crypto.randomUUID(), ...saved });
+    } else setGame({ ...start, ...fresh() });
+    // A reload offers the game to go on with, not a new one.
+    window.history.replaceState(null, '', '/play/ai');
+    setOpening(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (opening) return null;
+  if (!game) return <PickDeck level={level} onPick={(deck, level) => setGame({ deck, level, ...fresh() })} onContinue={(saved) => setGame({ id: crypto.randomUUID(), ...saved })} />;
   return (
     <AiTable
       key={game.seed}
@@ -42,14 +65,10 @@ export default function AiGame() {
   );
 }
 
-function PickDeck({ onPick, onContinue }: { onPick: (deck: 'K' | 'L', level: Level) => void; onContinue: (game: SavedGame) => void }) {
+function PickDeck({ level: firstLevel, onPick, onContinue }: { level: Level; onPick: (deck: 'K' | 'L', level: Level) => void; onContinue: (game: SavedGame) => void }) {
   const [saved, setSaved] = useState<SavedGame | null>(null);
-  const [level, setLevel] = useState<Level>('normal');
-  useEffect(() => {
-    setSaved(loadGame());
-    // The lessons link here with ?level=easy.
-    if (new URLSearchParams(window.location.search).get('level') === 'easy') setLevel('easy');
-  }, []);
+  const [level, setLevel] = useState<Level>(firstLevel);
+  useEffect(() => setSaved(loadGame()), []);
   return (
     <>
       <TopNav />

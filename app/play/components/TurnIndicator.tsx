@@ -318,6 +318,8 @@ interface TurnIndicatorProps {
    *  with one "Leave lesson" button. It asks first ("Leave the lesson?"),
    *  then calls this. */
   onLeaveLesson?: () => void;
+  /** The exit button leaves at once by calling this: the game is kept, so nothing is lost. */
+  onLeave?: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -363,6 +365,7 @@ export default function TurnIndicator({
   isSolo = false,
   seatInHandName,
   onLeaveLesson,
+  onLeave,
 }: TurnIndicatorProps) {
   const [showConcedeConfirm, setShowConcedeConfirm] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
@@ -653,7 +656,7 @@ export default function TurnIndicator({
       >
       {/* Exit to lobby (a lesson has "Leave lesson" on the right instead) */}
       {!onLeaveLesson && <button
-        onClick={() => isFinished ? window.location.href = lobbyPath : setShowLeaveConfirm(true)}
+        onClick={onLeave ?? (() => isFinished ? window.location.href = lobbyPath : setShowLeaveConfirm(true))}
         title="Back to lobby"
         style={{
           display: 'flex',

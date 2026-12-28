@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import TopNav from '@/components/top-nav';
 import SiteFooter from '@/components/site-footer';
+import { PlayComputer } from '@/app/play/components/PlayComputer';
 import LearnMascot from './LearnMascot';
 import LearnStart from './LearnStart';
 import { COURSE, LESSON_LIST, PLANNED_LIST } from './lessons/registry';
@@ -40,6 +41,9 @@ export default function LearnPage() {
               their scripts to the browser. */}
           <div className="col-span-2 sm:col-span-1 sm:col-start-2 sm:max-w-xl sm:self-start">
             <LearnStart lessons={LESSON_LIST} planned={PLANNED_LIST} />
+            <div className="mt-10">
+              <PlayComputer small />
+            </div>
           </div>
         </div>
       </div>

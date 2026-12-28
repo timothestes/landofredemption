@@ -6,6 +6,9 @@ import { FLOOR } from './bananaFall';
 
 export const SNOWBALL = { src: '/learn/snowball.svg', size: 0.14 };
 
+/** The shadow a ball `px` wide throws on him: it shows that the ball is in front of him. */
+export const ballShadow = (px: number) => `drop-shadow(0 ${px * 0.14}px ${px * 0.08}px rgb(0 0 0 / 0.5))`;
+
 const BURST_BITS = 11;
 const BURST_MS = 520;
 
@@ -45,11 +48,13 @@ export function burst(layer: HTMLElement, x: number, y: number) {
 }
 
 const THROW_MS = 560;
+/** A thrown ball's width as it hits him. Much smaller, and it looks as if it flew on behind him. */
+const HIT_SIZE = 0.24;
 /** How near the viewer a ball starts: 1 is where he sits. It looks that much bigger there. */
-const NEAR = 0.2;
+const NEAR = 0.36;
 /** How high the throw arcs. */
 const LOB = 0.1;
-const SPLAT_SIZE = 0.2;
+const SPLAT_SIZE = 0.28;
 const SPLAT_MS = 1900;
 
 const between = (from: number, to: number) => from + Math.random() * (to - from);
@@ -92,13 +97,14 @@ export function throwSnowball(layer: HTMLElement, onHit: () => void, floor = FLO
   // It flies over the page and not in the layer: near the viewer it reaches past the page's edges, and would widen it.
   const box = layer.getBoundingClientRect();
   const ball = put(document.body, SNOWBALL.src, 0, 0, 0);
-  const size = (SNOWBALL.size / NEAR) * width;
+  const size = (HIT_SIZE / NEAR) * width;
   Object.assign(ball.style, {
     position: 'fixed',
     left: `${box.left + x * width - size / 2}px`,
     top: `${box.top + y * width - size / 2}px`,
     width: `${size}px`,
     zIndex: '60',
+    filter: ballShadow(size),
   });
   const steps = 28;
   const turn = between(-260, 260);
