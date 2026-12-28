@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
+import Link from 'next/link';
 import { useTable, useSpacetimeDB } from 'spacetimedb/react';
 import { tables } from '@/lib/spacetimedb/module_bindings';
 import type { Game, Player, Spectator } from '@/lib/spacetimedb/module_bindings/types';
@@ -125,6 +126,15 @@ export function LobbyList({ selectedDeckId, selectedDeckFormat, joiningCode, onJ
       <div className="py-6 text-center">
         <p className="text-sm text-muted-foreground">
           No games right now.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          <Link
+            href="/play/ai"
+            prefetch={false}
+            className="inline-flex min-h-11 items-center underline underline-offset-2 transition-colors hover:text-foreground"
+          >
+            Play the computer with a starter deck
+          </Link>
         </p>
       </div>
     );

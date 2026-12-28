@@ -1,5 +1,5 @@
 import type { IconType } from "react-icons";
-import { GiCamel, GiCrown, GiFootsteps, GiHood, GiMountains } from "react-icons/gi";
+import { GiCamel, GiCrown, GiFootsteps, GiHood, GiLaurelCrown, GiLaurelsTrophy, GiMountains } from "react-icons/gi";
 import { CHRISTMAS } from "@/lib/christmas";
 
 export interface Achievement {
@@ -24,7 +24,7 @@ export interface AchievementGroup {
 
 /**
  * Every achievement on the site. One that the browser may claim for itself must
- * also be named in the insert policy of player_achievements (last set in migration 147).
+ * also be named in the insert policy of player_achievements (last set in migration 151).
  */
 export const ACHIEVEMENT_GROUPS: AchievementGroup[] = [
   {
@@ -37,6 +37,15 @@ export const ACHIEVEMENT_GROUPS: AchievementGroup[] = [
       { key: "magi-unseen", name: "Unseen", how: "Get all the way home without being caught", icon: GiHood },
       { key: "magi-levels", name: "Moor and mountain", how: "Finish every level on the road to Bethlehem", icon: GiMountains },
       { key: "magi-camel", name: "The last straw", how: "Hit the camel with a stone", icon: GiCamel, secret: true },
+    ],
+  },
+  {
+    name: "Against the computer",
+    where: "On the Play page, choose Play the computer and pick a starter deck.",
+    open: true,
+    achievements: [
+      { key: "ai-win", name: "First victory", how: "Win a starter deck game against the computer", icon: GiLaurelCrown },
+      { key: "ai-wins-10", name: "Battle-tested", how: "Win 10 starter deck games against the computer", icon: GiLaurelsTrophy },
     ],
   },
 ];
