@@ -23,6 +23,7 @@ import TopNav from '@/components/top-nav';
 import { GameToolbar } from '@/app/shared/components/GameToolbar';
 import { EmoteOverlay } from '@/app/shared/components/EmoteOverlay';
 import { useGameHotkeys } from '@/app/shared/hooks/useGameHotkeys';
+import { enterKeyMove } from '@/app/shared/hooks/gameHotkeysCore';
 import { GameToastContainer, showGameToast } from '@/app/shared/components/GameToast';
 import { CardChoicePromptContainer } from '@/app/shared/components/CardChoicePrompt';
 import { ParagonDrawer } from '@/app/shared/components/ParagonDrawer';
@@ -460,9 +461,8 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   }, [isLessonRole, lessonRowsPresent]);
   const lessonEnded = isLessonRole && lessonTableReady && !rawGameState.game;
 
-  // End Turn guard (spec §8): TurnIndicator's onEndTurn, GameToolbar's
-  // onEndTurn, and the Enter-key hotkey (onAdvancePhase below) all dispatch
-  // gameState.endTurn from here, so the confirm lives at this shared level
+  // End Turn guard (spec §8): TurnIndicator's and GameToolbar's onEndTurn
+  // both dispatch gameState.endTurn from here, so the confirm lives at this shared level
   // rather than inside any one caller — neither TurnIndicator nor
   // GameToolbar has its own End Turn confirm idiom (TurnIndicator's
   // showConcedeConfirm is local to Concede only). Reuses the
@@ -926,7 +926,11 @@ function GameInner({ code, isConnected }: GameInnerProps) {
     onRollDice: () => gameState.rollDice(BigInt(20)),
     onToggleSpreadHand: toggleSpreadHand,
     onToggleLoupe: toggleLoupe,
-    onAdvancePhase: requestEndTurn,
+    onAdvancePhase: () => {
+      const move = enterKeyMove(gameState.game?.currentPhase ?? 'draw', gameState.game?.battleState ?? '');
+      if ('phase' in move) gameState.setPhase(move.phase);
+      else showGameToast(move.say);
+    },
     // Lesson: no undo. The other game hotkeys run through the gated
     // `gameState` above, so D, S, R and Enter are refused unless allowed.
     onUndo: isLesson ? undefined : handleUndo,

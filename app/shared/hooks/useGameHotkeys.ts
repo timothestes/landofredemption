@@ -152,6 +152,8 @@ export function useGameHotkeys(config: GameHotkeysConfig) {
         // Enter — advance phase (turn-gated)
         case 'Enter':
           e.preventDefault();
+          // One press, one phase, however long it is held down.
+          if (e.repeat) break;
           if (!canAct) {
             showGameToast("Wait for your turn");
           } else {
