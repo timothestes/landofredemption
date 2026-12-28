@@ -354,8 +354,8 @@ const NOWHERE: Rect = { left: 0, top: 0, width: 0, height: 0 };
  * by, whatever line is up: the table's own area, the zones, every card lying
  * in the open, the battle's totals and banner, and the controls a line can
  * point at. Null while the table cannot say: the canvas has not been laid
- * out, or a card the table says is in the open has not been drawn yet (one
- * still on its way from a deck to a hand).
+ * out, a card the table says is in the open has not been drawn yet (one still
+ * on its way from a deck to a hand), or a card is travelling between places.
  */
 function measureTable(
   canvas: LessonCanvasHandle | null,
@@ -363,6 +363,7 @@ function measureTable(
   learnerSeat: LessonSeat,
 ): Rect[] | null {
   if (typeof document === 'undefined' || !canvas || !table || !canvas.getZoneRect('hand', learnerSeat)) return null;
+  if (document.querySelector('[data-traveling-card]')) return null;
   const rects: Rect[] = measureTableArea();
   for (const seat of [0, 1] as const) {
     for (const zone of [...KEPT_ZONES, 'territory', 'battle']) rects.push(toRect(canvas.getZoneRect(zone, seat)) ?? NOWHERE);
