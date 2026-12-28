@@ -148,6 +148,9 @@ export function questionFor(table: Table, me: Player): Question | null {
         const mine = charactersOf(s, me);
         const again = s.log.at(-2)?.trim().startsWith(`${s.cards[d.source!].name} works again`) ? 'It works again. ' : '';
         ask = `${again}Negate it, or lose ${mine.length === 1 ? mine[0].name : `all ${mine.length} characters`}.`;
+        // The card that set this off is not finished: it also discards what is played now.
+        const rest = s.tasks.find((t) => t.t === 'effects' && t.effects.some((e) => e.do === 'removeAll'));
+        if (rest?.t === 'effects') ask += ` After that, ${s.cards[rest.card].name} goes on: “${defOf(s.cards[rest.card]).text.split(/(?<=\.) /).at(-1)}”`;
       }
     }
   }

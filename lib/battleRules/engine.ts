@@ -16,7 +16,11 @@
  *    that are still where the ability put them. It does not reach the
  *    abilities of characters it banded in.
  *  - A card negated before it is used never gets to use its ability this phase.
- *  - Negating a negate brings back whatever that negate reversed.
+ *  - Negating a negate brings back whatever that negate reversed, right away: any
+ *    special initiative that gives comes before the rest of the negating card.
+ *    "Negate … Discard all …" then also discards what was played in it (the rules
+ *    lead, asked by Tim, December 2026). It does so even when it was itself
+ *    discarded in the meantime, which no rule settles, but not when it was negated.
  *  - Being negated never moves the negated card itself.
  *  - No K or L card prevents, or "cannot be prevented" or "negated". A deck that
  *    has one needs this too: an ongoing prevent stops a negate aimed at it,
@@ -512,11 +516,14 @@ function turnOff(s: BattleState, card: Card, cause: Card, chain: number[]) {
   });
   const leaving: Change[] = [];
   const back: MoveChange[] = [];
+  const freed: Task[] = [];
   for (const ch of card.changes.splice(0).reverse()) {
     if (ch.kind === 'negate') {
       card.undone.push(ch);
       const target = s.cards[ch.card];
-      if (target.negated && !chain.includes(target.id) && !stillNegated(s, target)) reactivateAfter(s, cause, target, [...chain, card.id]);
+      if (target.negated && !chain.includes(target.id) && !stillNegated(s, target)) {
+        freed.push({ t: 'reactivate', card: target.id, chain: [...chain, card.id], inPlay: inPlay(target) });
+      }
     } else if (stillThere(s, ch)) {
       if (leavesBattle(s, ch)) leaving.unshift(ch);
       else {
@@ -526,14 +533,8 @@ function turnOff(s: BattleState, card: Card, cause: Card, chain: number[]) {
     }
   }
   sayReversals(s, card, back);
+  push(s, ...freed);
   if (leaving.length) push(s, { t: 'leave', card: cause.id, owner: card.id, changes: leaving, restoring: false });
-}
-
-/** A card does everything it says before the cards it set free start again (REG, Interrupt). */
-function reactivateAfter(s: BattleState, cause: Card, card: Card, chain: number[]) {
-  let at = s.tasks.length;
-  for (let task = s.tasks[at - 1]; task && 'card' in task && task.card === cause.id; task = s.tasks[at - 1]) at--;
-  s.tasks.splice(at, 0, { t: 'reactivate', card: card.id, chain, inPlay: inPlay(card) });
 }
 
 /** `card` is no longer negated: what it did comes back, and what was stopped happens after all. */

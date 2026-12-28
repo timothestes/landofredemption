@@ -35,7 +35,7 @@ export const WORKED_BATTLES: Record<string, WorkedBattle> = {
     title: 'A negate war in special initiative',
     attacker: { hand: ['Ordained Priests', 'Water from a Rock', 'Food for the Priests'], deck: ['Miriam'] },
     defender: { hand: ['Philistine Raiders', 'Quaking with Fear', 'Philistine Chariots'], deck: ['Goliath, Fear Bringer', "Goliath's Spear", 'King Achish'], bondage: [SOUL_L] },
-    choices: ['Attack with Ordained Priests', 'Do nothing', 'Block with Philistine Raiders', 'Do nothing', 'Play Quaking with Fear', 'Play Water from a Rock', 'Play Philistine Chariots', 'Do nothing', 'Play Food for the Priests', 'Do nothing', 'Pass'],
+    choices: ['Attack with Ordained Priests', 'Do nothing', 'Block with Philistine Raiders', 'Do nothing', 'Play Quaking with Fear', 'Play Water from a Rock', 'Play Philistine Chariots', 'Play Food for the Priests', 'Do nothing', 'Do nothing', 'Pass'],
   },
   spear: {
     title: 'Negating Goliath’s Spear after it is discarded',
