@@ -10694,7 +10694,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           behind it). The bar's own compact T{n} chip carries the turn
           number there instead (TurnIndicator, touch only).
           ================================================================ */}
-      {gameState.game && gameState.myPlayer && !isTouch && (
+      {gameState.game && gameState.myPlayer && !isTouch && gameStatus !== 'pregame' && (
         <div
           className="pointer-events-none absolute z-20"
           style={{

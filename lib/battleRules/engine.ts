@@ -89,7 +89,8 @@ export interface Move {
 
 export interface Decision {
   player: Player;
-  kind: 'turn' | 'attack' | 'block' | 'dominant' | 'initiative' | 'specialInitiative' | 'choice' | 'keepWeapon' | 'surrender';
+  /** 'first' is the choice of who takes the first turn. */
+  kind: 'first' | 'turn' | 'attack' | 'block' | 'dominant' | 'initiative' | 'specialInitiative' | 'choice' | 'keepWeapon' | 'surrender';
   prompt: string;
   options: Move[];
   /** The card whose ability asks, when one does. */
@@ -144,6 +145,8 @@ export type GameStep =
   | { do: 'artifact'; id: number }
   | { do: 'discard'; id: number }
   | { do: 'beginBattle' }
+  /** This player takes the first turn. `souls` are the Lost Souls in each opening hand, whose abilities wait for that. */
+  | { do: 'first'; player: Player; souls: [Task[], Task[]] }
   | { do: 'next'; stage: GameInfo['stage'] };
 
 /** Where a whole game is up to. */
@@ -156,6 +159,8 @@ export interface GameInfo {
   activatedArtifact: boolean;
   /** The game stops after this many turns, for whoever has rescued more. */
   turnLimit: number;
+  /** What each player rolled for the choice of who goes first. */
+  roll?: [number, number];
   winner?: Player | 'tie';
   /** Nobody reached five Lost Souls. A tournament counts a timeout win for less than a full win. */
   timeout?: true;

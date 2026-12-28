@@ -15,6 +15,7 @@ import { useFollowed, sameRects } from '@/app/learn/components/LessonHighlight';
 import { CardReaderOverlay } from '@/app/play/components/CardReaderOverlay';
 import { ImageLoadingGate } from '@/app/play/components/ImageLoadingGate';
 import MultiplayerCanvas from '@/app/play/components/MultiplayerCanvas';
+import { PregameCeremonyOverlay } from '@/app/play/components/PregameScreen';
 import RightPanel from '@/app/play/components/RightPanel';
 import { RotateDevicePrompt } from '@/app/play/components/RotateDevicePrompt';
 import TurnIndicator from '@/app/play/components/TurnIndicator';
@@ -36,6 +37,7 @@ import type { GameCard } from '@/app/shared/types/gameCard';
 import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
 import { newGame } from '@/lib/aiGames/replay';
 import { STARTER_CARDS } from '@/lib/battleRules/cards';
+import { chooseMove } from '@/lib/battleRules/ai';
 import { defOf, isCharacter, numbersOf, type Card, type Player } from '@/lib/battleRules/engine';
 import { soulsRescuedBy, SOULS_TO_WIN, type GameState } from '@/lib/battleRules/game';
 import { askFor, buttonLabel, explain, furtherLabel, hits, menuLabel, questionFor, result, stepAfter, whyNot, type Choice } from './choices';
@@ -155,6 +157,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   /** What a move leads to, while the table still shows a step on the way there. */
   const [after, setAfter] = useState<{ table: Table; ending: boolean } | null>(null);
   const s = table.state;
+  const rolling = s.decision?.kind === 'first';
   useEffect(() => saveGame({ id: gameId, deck, seed, level, table: { ...(after?.table ?? table), steps: undefined } }), [gameId, deck, seed, level, table, after]);
   useEffect(() => {
     if (s.game.stage === 'over') finishGame({ id: gameId, deck, seed, level }, s, ME);
@@ -267,7 +270,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   const until = useRef(0);
   until.current = news.until;
   useEffect(() => {
-    if (!shown || !s.decision || s.decision.player !== AI || toLookAt || table.stopped || failed) return;
+    if (!shown || rolling || !s.decision || s.decision.player !== AI || toLookAt || table.stopped || failed) return;
     const { decision } = s;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Nothing to think about, and a win is not kept waiting.
@@ -289,7 +292,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       worker.terminate();
       clearTimeout(timer);
     };
-  }, [shown, s, table, go, toLookAt, level, failed]);
+  }, [shown, rolling, s, table, go, toLookAt, level, failed]);
 
   // How the battle was lost is seen before a Lost Soul has to be chosen.
   const [endSeen, setEndSeen] = useState<GameState | null>(null);
@@ -402,13 +405,14 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     }
     if (landed && !leaving) stamped.current = new Set(s.cards.filter((c) => c.negated).map((c) => c.id));
     conn.commit({
-      game: [gameRow(s, opened, endSeen === s)],
+      // While cards still fly, a Lost Soul picked would not be taken, and the window to pick one would lock.
+      game: [gameRow(s, opened, endSeen === s && !held)],
       cardInstance: cardRows(s, territory, { w: canvas?.getBattleCardRelWidth() ?? 0, h: canvas?.getBattleCardRelHeight() ?? 0 }, pending, apart, reveals.current, stamped.current),
       gameAction: logRows(s, ME, seen.current),
     });
     // The cards the move was made with come with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conn, s, territory, pending, canvas, opened, apart, depart, endSeen, landed]);
+  }, [conn, s, territory, pending, canvas, opened, apart, depart, endSeen, landed, held]);
 
   useEffect(() => {
     conn.onReducer = (name, args) => {
@@ -603,6 +607,15 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   // ─── The shell, as on the online play page ──────────────────────────
 
   const gameState = useGameState(GAME_ID);
+
+  // The roll for who goes first, on the screen the online game has for it. The game begins when that is done.
+  const [first, setFirst] = useState<Player>();
+  const chooseFirst = useCallback((seat: bigint) => setFirst(seat === 0n ? 0 : 1), []);
+  const computerChoosesFirst = useCallback(() => setFirst(chooseMove(s) === 0 ? AI : ME), [s]);
+  const begin = useCallback(() => {
+    if (first !== undefined && s.decision) go(advanceTable(table, first === s.decision.player ? 0 : 1, ME));
+  }, [first, s, table, go]);
+
   /** Lost Souls still on their way to be rescued. */
   const arriving = (side: Player) => flights.filter((f) => f.to === 'redeemed' && f.side === side).length;
   const faceUp = useMemo(() => s.cards.filter((c) => onTable(c) || c.zone === 'redeemed').map((c) => getCardImageUrl(defOf(c).imgFile)), [s]);
@@ -654,7 +667,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
         text: question.about,
       };
 
-  const panelShown = shown && !!place && !(surrendering && endSeen === s) && !looking && !asking;
+  const panelShown = shown && !rolling && !!place && !(surrendering && endSeen === s && !held) && !looking && !asking;
   const panel: PanelContentProps = {
     compact,
     news,
@@ -695,7 +708,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
             game={gameState.game}
             myPlayer={gameState.myPlayer}
             opponentPlayer={gameState.opponentPlayer}
-            isMyTurn={gameState.isMyTurn}
+            isMyTurn={!rolling && gameState.isMyTurn}
             onSetPhase={setPhase}
             onEndTurn={endTurn}
             isFinished={over}
@@ -724,6 +737,19 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
             onLessonHandle={setCanvas}
             cardMarks={cardMarks}
           />
+          {shown && rolling && (
+            <PregameCeremonyOverlay
+              vsComputer
+              gameState={{
+                ...gameState,
+                game: gameState.game && (first === undefined ? gameState.game : { ...gameState.game, pregamePhase: 'revealing', currentTurn: BigInt(first) }),
+                pregameAcknowledgeRoll: computerChoosesFirst,
+                pregameSkipToReveal: chooseFirst,
+                pregameChooseFirst: chooseFirst,
+                pregameAcknowledgeFirst: begin,
+              }}
+            />
+          )}
           <ReportButton isTouch={isTouch} onClick={() => setReporting(true)} />
           <ImageLoadingGate open={!shown} progress={progress} />
           {!panelShown && <GameToastContainer />}

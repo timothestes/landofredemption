@@ -25,7 +25,7 @@ import { STARTER_CARDS, STARTER_RESERVES } from './cards';
 import {
   addCard, advance, ask, attackMoves, battleStep, defOf, drawCards, handOf, inPlay, isCharacter,
   kindOf, move, moveCard, nextRandom, offerDominant, other, play, playInPlace, playOnce, push, say, sharesBrigade, shuffle,
-  type BattleState, type Driver, type GameInfo, type GameStep, type Move, type Player,
+  type BattleState, type Driver, type GameInfo, type GameStep, type Move, type Player, type Task,
 } from './engine';
 
 export type GameState = BattleState & { game: GameInfo };
@@ -38,12 +38,14 @@ export interface GameSetup {
   decks?: ['K' | 'L', 'K' | 'L'];
   /** Who takes the first turn. Left out, it is random. */
   first?: Player;
+  /** Both players roll a d20, and the higher roll chooses who takes the first turn. */
+  roll?: boolean;
   seed?: number;
   /** Turns, counting both players', before the game goes to whoever has rescued more. */
   turnLimit?: number;
 }
 
-export function createGame({ decks = ['K', 'L'], first, seed = 1, turnLimit = 60 }: GameSetup = {}): GameState {
+export function createGame({ decks = ['K', 'L'], first, roll, seed = 1, turnLimit = 60 }: GameSetup = {}): GameState {
   const names: [string, string] = decks[0] === decks[1]
     ? ['The first player', 'The second player']
     : [`The ${decks[0]} player`, `The ${decks[1]} player`];
@@ -59,12 +61,27 @@ export function createGame({ decks = ['K', 'L'], first, seed = 1, turnLimit = 60
     }
     shuffle(s, p);
   }
+  if (roll) return rollForFirst(s);
   s.active = first ?? (nextRandom(s) < 0.5 ? 0 : 1);
   say(s, `${names[s.active]} goes first.`);
   // Both players have drawn before any Lost Soul's ability happens.
   const souls = [s.active, other(s.active)].flatMap((p) => drawCards(s, p, MAX_HAND).souls);
   push(s, ...souls);
   advance(s, GAME);
+  return s;
+}
+
+/** The pre-game phase (REG 11.1): opening hands, then a random winner chooses who takes the first turn, then Lost Souls activate. */
+function rollForFirst(s: GameState): GameState {
+  const souls: [Task[], Task[]] = [drawCards(s, 0, MAX_HAND).souls, drawCards(s, 1, MAX_HAND).souls];
+  const d20 = () => 1 + Math.floor(nextRandom(s) * 20);
+  const rolled: [number, number] = [d20(), d20()];
+  while (rolled[0] === rolled[1]) rolled[1] = d20();
+  s.game.roll = rolled;
+  for (const p of [0, 1] as const) say(s, `${s.names[p]} rolls ${rolled[p]}.`);
+  const winner: Player = rolled[0] > rolled[1] ? 0 : 1;
+  const start = (player: Player): Task[] => [{ t: 'game', step: { do: 'first', player, souls } }];
+  ask(s, winner, 'first', 'Choose who goes first.', [move('Go first', [], ...start(winner)), move('Go second', [], ...start(other(winner)))]);
   return s;
 }
 
@@ -277,6 +294,13 @@ function runStep(s: GameState, step: GameStep) {
       if (step.stage === 'draw') return endTurn(s);
       if (s.game.stage === 'attack') say(s, `${name} does not attack.`);
       return enterPhase(s, step.stage);
+    case 'first': {
+      const { player, souls } = step;
+      const winner: Player = s.game.roll![0] > s.game.roll![1] ? 0 : 1;
+      s.active = player;
+      say(s, `${s.names[winner]} chooses ${player === winner ? '' : `${s.names[player].replace(/^The/, 'the')} `}to go first.`);
+      return push(s, ...souls[player], ...souls[other(player)]);
+    }
     case 'beginBattle':
       s.game.stage = 'battle';
       s.phase = 'block';

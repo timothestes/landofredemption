@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { quickMove } from '@/lib/battleRules/ai';
+import { chooseMove, quickMove } from '@/lib/battleRules/ai';
 import { playGame } from '@/lib/battleRules/game';
-import { newGame, readFinishedGame, replay, type FinishedGame } from '../replay';
+import { newGame, playedAgain, readFinishedGame, replay, type FinishedGame } from '../replay';
 
 const ID = '3f0a1c52-7a5e-4d0b-9c1e-0d9c6a1f2b3c';
 
@@ -22,6 +22,31 @@ describe('a finished game against the computer', () => {
       expect(again.log).toEqual(s.log);
       expect(again.winner).toBe(s.game.winner === 0 ? 'person' : s.game.winner === 1 ? 'computer' : 'tie');
     }
+  });
+
+  it('starts with a roll, and the higher roll chooses who goes first', () => {
+    const wins = [0, 0];
+    for (let seed = 1; seed <= 60; seed++) {
+      const start = newGame('K', seed);
+      const [mine, theirs] = start.game.roll!;
+      expect(mine).not.toBe(theirs);
+      for (const n of [mine, theirs]) expect(n >= 1 && n <= 20).toBe(true);
+      const winner = mine > theirs ? 0 : 1;
+      wins[winner]++;
+      expect(start.decision).toMatchObject({ kind: 'first', player: winner });
+      // Opening hands come first, and Lost Souls wait until it is known who goes first.
+      for (const p of [0, 1]) expect(start.cards.filter((c) => c.owner === p && c.zone === 'hand')).toHaveLength(8);
+      for (const pick of [0, 1]) {
+        const first = pick === 0 ? winner : 1 - winner;
+        const s = playedAgain({ id: ID, deck: 'K', level: 'easy', seed, moves: [pick] })!;
+        expect(s.active).toBe(first);
+        expect(s.game.moves).toEqual([pick]);
+        expect(s.game.roll).toEqual(start.game.roll);
+        expect(s.log).toContain(`${s.names[winner]} chooses ${pick === 0 ? '' : `${s.names[first].replace('The', 'the')} `}to go first.`);
+      }
+      expect(chooseMove(start)).toBe(1);
+    }
+    expect(Math.min(...wins)).toBeGreaterThan(15);
   });
 
   it('is not accepted without its end, unless the person conceded', () => {

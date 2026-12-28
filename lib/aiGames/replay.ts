@@ -23,7 +23,7 @@ export interface GameReport extends PlayedGame {
 
 export const LONGEST_NOTE = 2000;
 
-export const newGame = (deck: 'K' | 'L', seed: number): GameState => createGame({ decks: deck === 'K' ? ['K', 'L'] : ['L', 'K'], seed });
+export const newGame = (deck: 'K' | 'L', seed: number): GameState => createGame({ decks: deck === 'K' ? ['K', 'L'] : ['L', 'K'], roll: true, seed });
 
 /** Far more choices than any game has. */
 const MOST_MOVES = 5000;

@@ -58,6 +58,8 @@ export function questionFor(table: Table, me: Player): Question | null {
   if (atStop && d.player !== me) {
     return { ...atStop, choices: [...dominants, { label: 'Go on', cards: [], to: [], play: () => ({ ...table, stopped: undefined }) }] };
   }
+  // Asked on a screen of its own, after the roll.
+  if (d.kind === 'first') return null;
   if (d.player !== me) return dominants.length > 0 ? { waiting: true, ask: '', choices: dominants, quiet: [] } : null;
   let choices = from(table, d);
   const quiet: Choice[] = [];

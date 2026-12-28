@@ -149,14 +149,18 @@ const STARTED = Timestamp.fromDate(new Date(0));
 /** `giveUp`: the end of a lost battle has been seen, so the window to choose a Lost Soul may open. `opened`: the person opened the battle to drop a Hero in it, before there is one. */
 export function gameRow(s: GameState, opened = false, giveUp = true): Partial<Game> {
   const fighting = opened || s.game.stage === 'battle';
+  // The choice of who goes first comes before the game, as online.
+  const rolling = s.decision?.kind === 'first';
   return {
-    id: GAME_ID, code: 'AI', status: 'playing', format: 'Type 1',
+    id: GAME_ID, code: 'AI', status: rolling ? 'pregame' : 'playing', format: 'Type 1',
     currentTurn: BigInt(s.active), currentPhase: opened ? 'battle' : PHASES[s.game.stage], turnNumber: BigInt(s.game.turn),
     battleState: !fighting ? '' : giveUp && s.decision?.kind === 'surrender' ? 'awaiting-soul' : 'active',
     battleAttackerSeat: fighting ? String(s.active) : '',
     lastBattlePlayBySeat: '',
     rngCounter: 0n, lastDiceRoll: '', createdAt: STARTED, createdBy: new Identity(1n), isPublic: false,
-    pregamePhase: '', rollWinner: '', rematchRequestedBy: '', disconnectTimeoutFired: false,
+    pregamePhase: rolling ? 'rolling' : '', rollWinner: rolling ? String(s.decision!.player) : '',
+    rollResult0: BigInt(s.game.roll?.[0] ?? 0), rollResult1: BigInt(s.game.roll?.[1] ?? 0), choosingDeadlineMicros: 0n, pregameReady0: false, pregameReady1: false,
+    rematchRequestedBy: '', disconnectTimeoutFired: false,
     playingStartedAtMicros: 0n, pauseRequestedBy: '', pauseRequestType: '', pauseStartedAtMicros: 0n, totalPausedMicros: 0n,
   };
 }
