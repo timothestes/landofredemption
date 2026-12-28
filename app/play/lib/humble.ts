@@ -6,7 +6,8 @@ import { sentencesOf, type TableCard } from './tableCard';
  * than you, your cards cannot be prevented by opponents' cards."
  *
  * REG 11.1: a card has "cannot be prevented" when it is played or not at all,
- * so what counts is the hands at that moment, after the card has left its own.
+ * so what counts is `table` at that moment, after the card has left its hand. A
+ * character is played whenever it enters battle, from Territory too (REG, Play).
  *
  * It is a modifier, not an ability, so negating it does nothing (REG 11.1,
  * Modifiers: "they cannot be targeted by interrupt, prevent or negate

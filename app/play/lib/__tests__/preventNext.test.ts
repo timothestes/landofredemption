@@ -509,6 +509,27 @@ describe('"Humble" Lost Soul', () => {
     expect(hits([...log, act('MOVE_TO_TOP_OF_DECK', { cardInstanceId: 'other', cardName: 'other' })], [...cards, { ...other, zone: 'deck' }], sizes(3, 4))).toBe('maybe');
   });
 
+  // REG 11.1, Play: "A character is played by putting it in battle or a territory."
+  it('locks in the hands when a character enters the battle, wherever it came from', () => {
+    const cards = [humble, dathan, hero];
+    for (const from of ['hand', 'territory', 'deck', 'reserve']) {
+      const draws = act('DRAW_MULTIPLE', { count: '5', cards: [] });
+      expect(hits([enter(dathan), enter(hero, from), draws], cards, sizes(8, 4)), from).toBe('resisted humble');
+    }
+    // A "negate all" that is itself off when the Hero comes in, and starts again after its player drew.
+    const cloud = made('all', 'Evil Character', BLOCKER, 'Negate Heroes.');
+    const back = [enter(cloud), note(cloud, 'Negated'), enter(hero), act('DRAW_MULTIPLE', { count: '5', cards: [] }), note(cloud, '', 'Negated')];
+    expect(hits(back, [humble, cloud, hero], sizes(8, 4))).toBe('resisted humble');
+    expect(hits(back, [humble, cloud, hero], sizes(9, 4))).toBe('stopped');
+  });
+
+  it('never touches a card outside the battle', () => {
+    const outside = [made('art', 'Artifact', ATTACKER, 'Draw 1.'), made('home', 'Hero', ATTACKER, 'Draw 1.')].map((c) => ({ ...c, zone: 'territory' }));
+    const cloud = made('all', 'Evil Character', BLOCKER, 'Negate Heroes.');
+    const { hits: all } = preventsInBattle([enter(cloud), ...log], [humble, cloud, dathan, hero, ...outside], ATTACKER, sizes(3, 4));
+    expect([...all.keys()]).toEqual(['hero']);
+  });
+
   it('counts when it was rescued only later', () => {
     const rescued = { ...humble, zone: 'land-of-redemption', ownerId: BLOCKER };
     const rescue = act('RESCUE_LOST_SOUL', { cardInstanceId: 'humble', cardName: humble.name, cardImgFile: humble.img }, 0, BLOCKER);

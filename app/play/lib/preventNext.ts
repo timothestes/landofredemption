@@ -402,6 +402,8 @@ export function preventsInBattle(
   const places = placesAfter(log, cards);
   const hands = handsAfter(log, cards, handSizes);
   let table: Table = { others: [], battle: [] };
+  /** The table as each card came into the battle, which is when "Humble" counts for it. */
+  const tableAtPlay = new Map<string, Table>();
   const seeTable = (step: number) => {
     table = {
       battle: [...inBattle.values()].map((c) => c.card),
@@ -419,7 +421,7 @@ export function preventsInBattle(
     const resists = resistsPrevent(card, source, shield, table);
     if (resists === 'yes') return { result: 'resisted' };
     // "Cannot be prevented" does nothing against a negate that comes after the card.
-    const humble = shield === SHIELD.fromEarlier ? humbleFor(card, source, table) : null;
+    const humble = shield === SHIELD.fromEarlier ? humbleFor(card, source, tableAtPlay.get(card.id) ?? table) : null;
     if (humble?.sure) return { result: 'resisted', savedBy: humble.card.id };
     const helped = [...inBattle.values()].some((c) => c.card.ownerId === card.ownerId && c.card.id !== card.id && protects(c.card, card, shield, table));
     return { result: resists === 'maybe' || humble || helped || !sure || hitOn(source.id)?.result === 'maybe' ? 'maybe' : 'stopped' };
@@ -452,6 +454,7 @@ export function preventsInBattle(
       inBattle.set(c.card.id, { card: c.card, step, played: c.played });
     }
     seeTable(step);
+    for (const { card } of came) tableAtPlay.set(card.id, table);
     for (const { card, played } of came) {
       if (!played) continue;
       waiting = waiting.filter((w) => {
