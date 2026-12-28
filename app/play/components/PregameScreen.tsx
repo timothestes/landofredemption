@@ -3,8 +3,6 @@
 import { useGameBackground } from '@/app/shared/hooks/useGameBackground';
 import { WaitingBackgroundControl } from './WaitingBackgroundControl';
 import { LobbySettingRow, LobbySwitch, lobbyTextButtonClass } from './LobbySettingRow';
-import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
-import { STARTER_FACES } from '../lib/starterFaces';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeftRight, Check, Copy, Pencil } from 'lucide-react';
@@ -117,8 +115,6 @@ interface PregameScreenProps {
   myDeckName?: string;
   goldfishDeck: import('@/app/goldfish/types').DeckDataForGoldfish | null;
   onPractice: () => void;
-  /** Opens a starter deck game against the computer, right here in the waiting room. */
-  onPlayComputer: () => void;
   onBackToLobby: () => void;
   onUpdateMessage?: (message: string) => void;
   onTogglePublic?: (isPublic: boolean) => void;
@@ -148,7 +144,6 @@ export default function PregameScreen({
   myDeckName,
   goldfishDeck,
   onPractice,
-  onPlayComputer,
   onBackToLobby,
   onUpdateMessage,
   onTogglePublic,
@@ -247,7 +242,6 @@ export default function PregameScreen({
               <WaitingActions
                 goldfishDeck={goldfishDeck}
                 onPractice={onPractice}
-                onPlayComputer={onPlayComputer}
                 onUpdateMessage={onUpdateMessage}
                 isPublic={game?.isPublic ?? true}
                 onTogglePublic={onTogglePublic}
@@ -601,14 +595,12 @@ export function InlineDie({
 function WaitingActions({
   goldfishDeck,
   onPractice,
-  onPlayComputer,
   onUpdateMessage,
   isPublic,
   onTogglePublic,
 }: {
   goldfishDeck: import('@/app/goldfish/types').DeckDataForGoldfish | null;
   onPractice: () => void;
-  onPlayComputer: () => void;
   onUpdateMessage?: (message: string) => void;
   isPublic?: boolean;
   onTogglePublic?: (isPublic: boolean) => void;
@@ -686,37 +678,13 @@ function WaitingActions({
         <WaitingBackgroundControl />
       </div>
 
-      <button
-        type="button"
-        onClick={onPlayComputer}
-        data-waiting-computer
-        className="mt-4 flex w-full items-center gap-3 rounded-lg border border-amber-200/40 bg-amber-200/10 px-3 py-2.5 text-left transition-colors hover:bg-amber-200/15"
-      >
-        <span aria-hidden className="flex shrink-0">
-          {[STARTER_FACES.K.hero, STARTER_FACES.L.villain].map((card, i) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              key={card.img}
-              src={getCardImageUrl(card.img)}
-              alt=""
-              className="w-10 rounded-sm"
-              style={{ transform: `rotate(${i ? 6 : -6}deg)`, marginLeft: i ? -8 : 0 }}
-            />
-          ))}
-        </span>
-        <span>
-          <span className="block text-sm font-semibold text-amber-100">Play the computer while you wait</span>
-          <span className="block text-xs text-amber-200/70">Starter decks only. Your online game opens when someone joins.</span>
-        </span>
-      </button>
-
       {/* Practice */}
       {goldfishDeck && (
         <button
           onClick={onPractice}
           className="mt-4 w-full py-2.5 rounded-lg border border-amber-200/20 hover:bg-amber-200/5 transition-colors font-cinzel tracking-wide text-sm text-amber-200/75"
         >
-          Practice with your own deck
+          Practice While You Wait
         </button>
       )}
     </div>

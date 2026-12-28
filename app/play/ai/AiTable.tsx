@@ -85,8 +85,6 @@ interface AiTableProps {
   onSwitch: () => void;
   /** The same deck at the other level. */
   onLevel: () => void;
-  /** While waiting for an online opponent: back to the waiting room. */
-  onWaitingRoom?: () => void;
 }
 
 export default function AiTable(props: AiTableProps) {
@@ -155,7 +153,7 @@ const NO_ACTIONS: ModalGameActions = {
   moveCard() {}, moveCardsBatch() {}, moveCardToTopOfDeck() {}, moveCardToBottomOfDeck() {}, shuffleDeck() {}, shuffleCardIntoDeck() {},
 };
 
-function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSwitch, onLevel, onWaitingRoom }: AiTableProps & { conn: LocalConnection }) {
+function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSwitch, onLevel }: AiTableProps & { conn: LocalConnection }) {
   const router = useRouter();
   const [table, setTable] = useState<Table>(() => saved ?? settle(newGame(deck, seed), ME));
   /** What a move leads to, while the table still shows a step on the way there. */
@@ -694,11 +692,11 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   };
 
   if (!portraitOk && shouldGateForPortrait(viewport.w, viewport.h, inputMode)) {
-    return <RotateDevicePrompt onContinueAnyway={() => setPortraitOk(true)} lobbyHref="/play" onLeave={onWaitingRoom} />;
+    return <RotateDevicePrompt onContinueAnyway={() => setPortraitOk(true)} lobbyHref="/play" />;
   }
 
   return (
-    <div style={{ display: 'flex', width: '100vw', height: onWaitingRoom ? '100%' : '100dvh', background: 'var(--gf-bg-dark)', paddingRight: 'env(safe-area-inset-right)' }}>
+    <div style={{ display: 'flex', width: '100vw', height: '100dvh', background: 'var(--gf-bg-dark)', paddingRight: 'env(safe-area-inset-right)' }}>
       <div style={{
         flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', paddingLeft: 'env(safe-area-inset-left)',
         backgroundImage: background, backgroundSize: 'cover', backgroundPosition: 'center',
@@ -709,7 +707,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
           <TurnIndicator
             isSolo
             // The game is kept, to go on with later.
-            onLeave={onWaitingRoom ?? (() => router.push('/play'))}
+            onLeave={() => router.push('/play')}
             game={gameState.game}
             myPlayer={gameState.myPlayer}
             opponentPlayer={gameState.opponentPlayer}
@@ -835,7 +833,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
           />
         </ModalGameProvider>
       )}
-      {over && !left && !looking && <GameOver {...result(s, ME)} won={s.game.winner === ME} level={level} onLevel={onLevel} onAgain={onAgain} onSwitch={onSwitch} onWaitingRoom={onWaitingRoom} onReport={() => setReporting(true)} onClose={() => setLeft(true)} />}
+      {over && !left && !looking && <GameOver {...result(s, ME)} won={s.game.winner === ME} level={level} onLevel={onLevel} onAgain={onAgain} onSwitch={onSwitch} onReport={() => setReporting(true)} onClose={() => setLeft(true)} />}
       {reporting && <ReportProblem game={() => ({ id: gameId, deck, level, seed, moves: (after?.table ?? table).state.game.moves ?? [] })} onClose={() => setReporting(false)} />}
       {menu && (() => {
         const def = defOf(s.cards[menu.card]);

@@ -13,8 +13,6 @@ interface RotateDevicePromptProps {
   lobbyHref: string;
   /** What that link says. Default "Back to lobby". */
   lobbyLabel?: string;
-  /** Called instead of following the link: a game against the computer inside the waiting room. */
-  onLeave?: () => void;
 }
 
 /**
@@ -26,7 +24,7 @@ interface RotateDevicePromptProps {
  * game shell, so a player with rotation lock on, or in iPad Split View, would
  * otherwise have no way to concede or leave a live game.
  */
-export function RotateDevicePrompt({ onContinueAnyway, lobbyHref, lobbyLabel = 'Back to lobby', onLeave }: RotateDevicePromptProps) {
+export function RotateDevicePrompt({ onContinueAnyway, lobbyHref, lobbyLabel = 'Back to lobby' }: RotateDevicePromptProps) {
   return (
     <div
       className="fixed inset-0 z-[80] flex flex-col items-center justify-center
@@ -56,7 +54,6 @@ export function RotateDevicePrompt({ onContinueAnyway, lobbyHref, lobbyLabel = '
         </button>
         <a
           href={lobbyHref}
-          onClick={onLeave && ((e) => { e.preventDefault(); onLeave(); })}
           data-testid="rotate-back-to-lobby"
           className="flex min-h-[44px] items-center justify-center rounded-lg px-5
                      text-[15px] text-neutral-400 active:text-neutral-100"

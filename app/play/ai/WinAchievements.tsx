@@ -9,7 +9,7 @@ import { createClient } from "@/utils/supabase/client";
 const ALL = ACHIEVEMENT_GROUPS.flatMap((group) => group.achievements);
 
 /** Records the achievements for beating the computer, and shows a new one the moment the game is won. */
-export default function WinAchievements({ inWaitingRoom = false }: { inWaitingRoom?: boolean }) {
+export default function WinAchievements() {
   const [news, setNews] = useState<{ earned: Achievement[]; signedIn: boolean } | null>(null);
 
   useEffect(() => {
@@ -57,8 +57,6 @@ export default function WinAchievements({ inWaitingRoom = false }: { inWaitingRo
           ))}
           <a
             href={news.signedIn ? "/achievements" : "/sign-in?redirectTo=/achievements"}
-            // The waiting room stays open behind it.
-            target={inWaitingRoom ? "_blank" : undefined}
             className="pointer-events-auto inline-flex min-h-11 items-center text-sm underline underline-offset-4"
           >
             {news.signedIn ? "All achievements" : "Sign in to keep it"}

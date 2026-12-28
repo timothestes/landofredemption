@@ -12,13 +12,11 @@ interface GameOverProps {
   level: Level;
   onLevel: () => void;
   onReport: () => void;
-  /** While waiting for an online opponent: back to the waiting room, in place of the links to other pages. */
-  onWaitingRoom?: () => void;
   /** Look at the table as it ended. */
   onClose: () => void;
 }
 
-export function GameOver({ title, detail, won, level, onAgain, onSwitch, onLevel, onReport, onWaitingRoom, onClose }: GameOverProps) {
+export function GameOver({ title, detail, won, level, onAgain, onSwitch, onLevel, onReport, onClose }: GameOverProps) {
   const button: React.CSSProperties = {
     display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 44, padding: '4px 14px', borderRadius: 4, cursor: 'pointer',
     fontSize: 14, fontWeight: 600, color: 'var(--gf-text-bright)', background: 'rgba(var(--gf-accent-rgb), 0.12)', border: '1px solid rgba(var(--gf-accent-rgb), 0.5)',
@@ -38,18 +36,12 @@ export function GameOver({ title, detail, won, level, onAgain, onSwitch, onLevel
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <button type="button" autoFocus onClick={onAgain} style={{ ...button, color: 'var(--gf-bg-dark)', background: 'var(--gf-accent)' }}>Play again</button>
           <button type="button" onClick={onSwitch} style={button}>Switch decks</button>
-          {onWaitingRoom ? (
-            <button type="button" onClick={onWaitingRoom} style={{ ...button, gridColumn: '1 / -1' }}>Back to the waiting room</button>
-          ) : (
-            <>
-              <Link href="/learn" style={button}>Back to lessons</Link>
-              <Link href="/play" style={button}>Play other people</Link>
-            </>
-          )}
+          <Link href="/learn" style={button}>Back to lessons</Link>
+          <Link href="/play" style={button}>Play other people</Link>
         </div>
         {won === (level === 'easy') && <button type="button" onClick={onLevel} style={quiet}>Play on {level === 'easy' ? 'Normal' : 'Easy'}</button>}
         <button type="button" onClick={onClose} style={quiet}>Look at the table</button>
-        {!onWaitingRoom && <Link href="/achievements" style={quiet}>Achievements</Link>}
+        <Link href="/achievements" style={quiet}>Achievements</Link>
         <button type="button" onClick={onReport} style={quiet}>Report a problem</button>
       </div>
     </div>
