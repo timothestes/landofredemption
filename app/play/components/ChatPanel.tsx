@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type CSSProperties, type UIEvent } from 'react';
+import { createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode, type CSSProperties, type UIEvent } from 'react';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
@@ -408,6 +408,16 @@ export function formatActionType(actionType: string, payload?: string, playerNam
   // fallback, so the last and most consequential line in the log read "alice
   // win" / "bob timeout" with the payload — the soul count that decided it,
   // and which side the timeout actually went against — thrown away.
+  // A whole sentence, with no player's name in front (the game against the computer).
+  if (actionType === 'STORY' && payload) {
+    const { text, cards } = JSON.parse(payload) as { text: string; cards: { name: string; img: string }[] };
+    let parts: (string | ReactElement)[] = [text];
+    for (const card of cards) {
+      parts = parts.flatMap((part) => (typeof part !== 'string' ? [part] : part.split(card.name).flatMap((bit, i) =>
+        (i === 0 ? [bit] : [<HoverableCard key={`${card.name}${i}`} name={card.name} img={card.img} />, bit]))));
+    }
+    return parts;
+  }
   if (actionType === 'WIN' && payload) {
     try {
       const data = JSON.parse(payload);
@@ -2571,7 +2581,7 @@ export default function ChatPanel({
                       }}
                     >
                       <span style={{ fontSize: 'calc(11px * var(--chat-fs, 1))', color: 'var(--gf-text-log)', lineHeight: 1.35 }}>
-                        <strong style={{ color: 'var(--gf-text-bright)' }}>{playerName}</strong>{' '}
+                        {action.actionType !== 'STORY' && <><strong style={{ color: 'var(--gf-text-bright)' }}>{playerName}</strong>{' '}</>}
                         {verb}
                       </span>
                       <span
@@ -2749,7 +2759,7 @@ export default function ChatPanel({
                           }}
                         >
                           <span style={{ fontSize: 'calc(10px * var(--chat-fs, 1))', color: 'var(--gf-text-log)', lineHeight: 1.35 }}>
-                            <strong style={{ color: 'var(--gf-text-bright)' }}>{playerName}</strong>{' '}
+                            {action.actionType !== 'STORY' && <><strong style={{ color: 'var(--gf-text-bright)' }}>{playerName}</strong>{' '}</>}
                             {verb}
                           </span>
                           <span

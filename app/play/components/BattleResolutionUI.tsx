@@ -54,6 +54,8 @@ interface BattleResolutionUIProps {
   /** A "Learn to play" lesson: the soul chooser uses the lesson's words, and on
    *  a phone sits under the turn bar to leave the tutor a strip below it. */
   lesson?: boolean;
+  /** The rules run the battle: a soul has to be given up, so there is no declining. */
+  soulOwed?: boolean;
   /** Deck format (normalizeDeckFormat mirror) — drives the awaiting-soul chooser rule
    *  (spec §7 / server surrender_soul: T1 defender picks, T2 & Paragon attacker picks). */
   format: DeckFormat;
@@ -207,6 +209,7 @@ function AwaitingSoulUI({
   isSpectator,
   isSolo,
   lesson,
+  soulOwed,
   format,
   myPlayerName,
   opponentPlayerName,
@@ -230,6 +233,7 @@ function AwaitingSoulUI({
   isSpectator: boolean;
   isSolo?: boolean;
   lesson?: boolean;
+  soulOwed?: boolean;
   format: DeckFormat;
   myPlayerName: string;
   opponentPlayerName: string;
@@ -347,13 +351,13 @@ function AwaitingSoulUI({
         >
           {title}
         </h2>
-        {!lessonPhone && (
+        {(!lessonPhone || soulOwed) && (
           <p
             style={{
               margin: '6px 0 0',
-              fontFamily: 'Georgia, serif',
-              fontSize: 12.5,
-              color: 'rgba(var(--gf-accent-rgb), 0.75)',
+              fontFamily: lesson ? undefined : 'Georgia, serif',
+              fontSize: lesson ? 14 : 12.5,
+              color: lesson ? 'var(--gf-text-bright)' : 'rgba(var(--gf-accent-rgb), 0.75)',
               flexShrink: 0,
             }}
           >
@@ -404,7 +408,8 @@ function AwaitingSoulUI({
               data-soul-grid
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 110px))',
+                justifyContent: 'center',
                 gap: 10,
                 alignContent: 'start',
               }}
@@ -491,7 +496,7 @@ function AwaitingSoulUI({
                 Rules-wise a lost rescue owes a soul; this stays consistent
                 with the app's no-hard-enforcement philosophy (the log shows
                 the battle ended without a soul — table talk handles it). */}
-            <button
+            {!soulOwed && <button
               data-soul-decline
               onClick={onEndBattle}
               disabled={pendingSoulId !== null}
@@ -514,7 +519,7 @@ function AwaitingSoulUI({
               }}
             >
               Decline — end battle without a soul
-            </button>
+            </button>}
           </>
         )}
       </div>
@@ -534,6 +539,7 @@ export default function BattleResolutionUI({
   isSpectator,
   isSolo,
   lesson,
+  soulOwed,
   format,
   myPlayerName,
   opponentPlayerName,
@@ -586,6 +592,7 @@ export default function BattleResolutionUI({
         isSpectator={isSpectator}
         isSolo={isSolo}
         lesson={lesson}
+        soulOwed={soulOwed}
         format={format}
         myPlayerName={myPlayerName}
         opponentPlayerName={opponentPlayerName}

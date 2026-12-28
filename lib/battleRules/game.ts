@@ -24,8 +24,8 @@ import { abilityOf } from './abilities';
 import { STARTER_CARDS, STARTER_RESERVES } from './cards';
 import {
   addCard, advance, ask, attackMoves, battleStep, defOf, drawCards, handOf, inPlay, isCharacter,
-  kindOf, move, moveCard, nextRandom, offerDominant, other, play, push, say, sharesBrigade, shuffle,
-  type BattleState, type Driver, type GameInfo, type GameStep, type Move, type Player,
+  kindOf, move, moveCard, nextRandom, offerDominant, other, play, playInPlace, playOnce, push, say, sharesBrigade, shuffle,
+  type BattleState, type Driver, type GameInfo, type GameStep, type Move, type Player, type Task,
 } from './engine';
 
 export type GameState = BattleState & { game: GameInfo };
@@ -38,19 +38,21 @@ export interface GameSetup {
   decks?: ['K' | 'L', 'K' | 'L'];
   /** Who takes the first turn. Left out, it is random. */
   first?: Player;
+  /** Both players roll a d20, and the higher roll chooses who takes the first turn. */
+  roll?: boolean;
   seed?: number;
   /** Turns, counting both players', before the game goes to whoever has rescued more. */
   turnLimit?: number;
 }
 
-export function createGame({ decks = ['K', 'L'], first, seed = 1, turnLimit = 60 }: GameSetup = {}): GameState {
+export function createGame({ decks = ['K', 'L'], first, roll, seed = 1, turnLimit = 60 }: GameSetup = {}): GameState {
   const names: [string, string] = decks[0] === decks[1]
     ? ['The first player', 'The second player']
     : [`The ${decks[0]} player`, `The ${decks[1]} player`];
   const s: GameState = {
     active: 0, names, cards: [], decks: [[], []], phase: 'done', dominantOffers: [], lastPlay: 0, passes: 0,
-    tasks: [], clock: 0, group: 0, random: seed, log: [],
-    game: { turn: 1, stage: 'draw', playedTerritoryClass: false, activatedArtifact: false, turnLimit },
+    tasks: [], clock: 0, random: seed, log: [],
+    game: { turn: 1, stage: 'draw', playedTerritoryClass: false, activatedArtifact: false, turnLimit, moves: [] },
   };
   for (const p of [0, 1] as const) {
     const reserve = STARTER_RESERVES[decks[p]];
@@ -59,6 +61,7 @@ export function createGame({ decks = ['K', 'L'], first, seed = 1, turnLimit = 60
     }
     shuffle(s, p);
   }
+  if (roll) return rollForFirst(s);
   s.active = first ?? (nextRandom(s) < 0.5 ? 0 : 1);
   say(s, `${names[s.active]} goes first.`);
   // Both players have drawn before any Lost Soul's ability happens.
@@ -68,8 +71,69 @@ export function createGame({ decks = ['K', 'L'], first, seed = 1, turnLimit = 60
   return s;
 }
 
+/** The pre-game phase (REG 11.1): opening hands, then a random winner chooses who takes the first turn, then Lost Souls activate. */
+function rollForFirst(s: GameState): GameState {
+  const souls: [Task[], Task[]] = [drawCards(s, 0, MAX_HAND).souls, drawCards(s, 1, MAX_HAND).souls];
+  const d20 = () => 1 + Math.floor(nextRandom(s) * 20);
+  const rolled: [number, number] = [d20(), d20()];
+  while (rolled[0] === rolled[1]) rolled[1] = d20();
+  s.game.roll = rolled;
+  for (const p of [0, 1] as const) say(s, `${s.names[p]} rolls ${rolled[p]}.`);
+  const winner: Player = rolled[0] > rolled[1] ? 0 : 1;
+  const start = (player: Player): Task[] => [{ t: 'game', step: { do: 'first', player, souls } }];
+  ask(s, winner, 'first', 'Choose who goes first.', [move('Go first', [], ...start(winner)), move('Go second', [], ...start(other(winner)))]);
+  return s;
+}
+
 /** Make the legal move at `index` in `state.decision.options`. The state passed in is not changed. */
-export const playGame = (state: GameState, index: number): GameState => play(state, index, GAME) as GameState;
+export function playGame(state: GameState, index: number): GameState {
+  const next = play(state, index, GAME) as GameState;
+  next.game.moves?.push(index);
+  return next;
+}
+
+/** How the table looked on the way to where a move led. */
+export interface Step {
+  state: GameState;
+  /** It is about to be decided who wins the battle. */
+  ending: boolean;
+}
+
+/**
+ * The same, with the moments in between that have to be seen to follow it: a
+ * card that came into battle and is about to leave it again, one that is about
+ * to start again because what negated it is gone, and a battle just before it
+ * is decided.
+ */
+export function playInSteps(state: GameState, index: number): { state: GameState; steps: Step[] } {
+  const steps: Step[] = [];
+  const next = structuredClone(state);
+  const inBattle = (s: GameState) => new Set(s.cards.filter((c) => c.zone === 'battle').map((c) => c.id));
+  let seen = inBattle(state);
+  /** The latest moment with cards in battle that have not been seen there. */
+  let latest: { state: GameState; unseen: number[] } | undefined;
+  const keep = (step: Step) => {
+    steps.push(step);
+    seen = inBattle(step.state);
+    latest = undefined;
+  };
+  next.onStep = (what) => {
+    if (latest?.unseen.some((id) => next.cards[id].zone !== 'battle')) keep({ state: latest.state, ending: false });
+    const unseen = [...inBattle(next)].filter((id) => !seen.has(id));
+    if (!what && unseen.length === 0) return;
+    const now = structuredClone({ ...next, onStep: undefined });
+    if (what) keep({ state: now, ending: what === 'ending' });
+    else latest = { state: now, unseen };
+  };
+  playGameInPlace(next, index);
+  next.onStep();
+  next.onStep = undefined;
+  next.game.moves?.push(index);
+  return { state: next, steps };
+}
+
+/** The same on the state itself, for the AI's own copies. It does not note the move. */
+export const playGameInPlace = (s: GameState, index: number) => playInPlace(s, index, GAME);
 
 export const soulsRescuedBy = (s: BattleState, player: Player) =>
   s.cards.filter((c) => c.zone === 'redeemed' && c.side === player).length;
@@ -82,7 +146,7 @@ const GAME: Driver = {
     if (s.game.stage === 'over') return true;
     const winner = ([0, 1] as const).find((p) => soulsRescuedBy(s, p) >= SOULS_TO_WIN);
     if (winner === undefined) return false;
-    say(s, `${s.names[winner]} has rescued ${SOULS_TO_WIN} Lost Souls and wins.`);
+    say(s, `${s.names[winner]} wins with ${SOULS_TO_WIN} Lost Souls.`);
     finish(s, winner);
     return true;
   },
@@ -156,7 +220,9 @@ function nextTurnStep(s: GameState): boolean {
 function enterPhase(s: GameState, stage: GameInfo['stage']) {
   s.game.stage = stage;
   s.dominantOffers = stage === 'attack' ? [] : [s.active, other(s.active)];
+  s.cards = s.cards.filter((c) => c.zone !== 'past');
   for (const c of s.cards) {
+    c.negated = false;
     c.negatedBy = [];
     c.changes = [];
     c.undone = [];
@@ -228,6 +294,13 @@ function runStep(s: GameState, step: GameStep) {
       if (step.stage === 'draw') return endTurn(s);
       if (s.game.stage === 'attack') say(s, `${name} does not attack.`);
       return enterPhase(s, step.stage);
+    case 'first': {
+      const { player, souls } = step;
+      const winner: Player = s.game.roll![0] > s.game.roll![1] ? 0 : 1;
+      s.active = player;
+      say(s, `${s.names[winner]} chooses ${player === winner ? '' : `${s.names[player].replace(/^The/, 'the')} `}to go first.`);
+      return push(s, ...souls[player], ...souls[other(player)]);
+    }
     case 'beginBattle':
       s.game.stage = 'battle';
       s.phase = 'block';
@@ -251,8 +324,7 @@ function runStep(s: GameState, step: GameStep) {
       const c = s.cards[step.id];
       say(s, `${name} plays ${c.name} in territory.`);
       s.game.playedTerritoryClass = true;
-      moveCard(s, c.id, { zone: 'discard', side: me });
-      push(s, { t: 'effects', card: c.id, effects: abilityOf(defOf(c).text)!.effects! });
+      playOnce(s, c);
       return respond();
     }
     case 'artifact': {
@@ -270,7 +342,7 @@ function runStep(s: GameState, step: GameStep) {
       return respond();
     }
     case 'discard':
-      say(s, `${name} discards ${s.cards[step.id].name} from hand.`);
+      say(s, `${name} discards ${s.cards[step.id].name} from hand${handOf(s, me).length > MAX_HAND ? ` to get down to ${MAX_HAND} cards` : ''}.`);
       moveCard(s, step.id, { zone: 'discard', side: me });
       return respond();
   }

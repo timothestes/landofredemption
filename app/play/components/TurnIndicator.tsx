@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { PHASE_ORDER } from '@/app/goldfish/types';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
@@ -385,11 +386,11 @@ export default function TurnIndicator({
   const isLastPhase = currentIdx >= PHASE_ORDER.length - 1;
 
   // ---- Phase Stops ----
-  const isHeld = !isSolo && holdPhase !== '';
+  const isHeld = holdPhase !== '';
   // While held, the active player answers via the center-board priority
   // prompt (MultiplayerCanvas) — the bar only disables movement affordances.
   const heldAgainstMe = isHeld && isMyTurn && !readOnly;
-  const canToggleStops = !isSolo && !isMyTurn && !readOnly && !pregameStep && !isFinished && !!onToggleStop;
+  const canToggleStops = !isMyTurn && !readOnly && !pregameStep && !isFinished && !!onToggleStop;
 
   // Countdown — recomputed from the server deadline each tick (reconnect-safe;
   // ScheduleAt timestamps are objects, micros → ms via Number(x / 1000n)).
@@ -411,7 +412,9 @@ export default function TurnIndicator({
     onToggleStop(phase, enabling);
     showGameToast(
       enabling
-        ? `Stop set: before ${PHASE_LABELS[phase]}. ${opponentName} will be prompted there — it fires once.`
+        ? isSolo
+          ? `The computer will stop before ${PHASE_LABELS[phase]}, once`
+          : `Stop set: before ${PHASE_LABELS[phase]}. ${opponentName} will be prompted there — it fires once.`
         : `Stop removed: before ${PHASE_LABELS[phase]}.`,
     );
   };
@@ -1559,8 +1562,9 @@ export default function TurnIndicator({
         )}
       </div>
 
-      {/* Concede confirmation modal */}
-      {showConcedeConfirm && (
+      {/* Concede confirmation modal. In the page's body: on phones the bar's own
+          layer lies under the table's floating buttons. */}
+      {showConcedeConfirm && createPortal(
         <div
           onClick={() => setShowConcedeConfirm(false)}
           style={{
@@ -1607,7 +1611,7 @@ export default function TurnIndicator({
               color: 'var(--gf-text-bright)',
               marginTop: 8,
               textShadow: '0 1px 4px rgba(0,0,0,0.5)',
-            }}>{isSolo ? `Concede as ${seatInHandName ?? 'this seat'}?` : 'Are you sure?'}</h2>
+            }}>{isSolo && seatInHandName ? `Concede as ${seatInHandName}?` : 'Are you sure?'}</h2>
             <p style={{
               marginTop: 8,
               fontFamily: 'Georgia, serif',
@@ -1659,7 +1663,8 @@ export default function TurnIndicator({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* Leave game confirmation modal */}

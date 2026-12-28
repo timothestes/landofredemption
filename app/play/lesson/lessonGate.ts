@@ -109,6 +109,19 @@ export interface LessonGate {
    *  opened on any step. Absent: it is a refused surface like every other pile
    *  window. Read from the lesson's data, never from the live table. */
   reserveOpen?: true;
+  /** Called for a click, right-click or tap on any face-up card, in place of what the table
+   *  does with one. The game against the computer plays by it. */
+  onCardPress?: (cardId: string) => void;
+  /** Called as the pointer comes over a card, and with null as it leaves. */
+  onCardHover?: (cardId: string | null) => void;
+  /** The rules decide when a battle is over: no Win, Lost or End Battle buttons. */
+  rulesEndBattles?: true;
+  /** The Land of Bondage labels take two short lines, to leave room for a panel beside them, and a Territory's label shows only while it is empty. */
+  narrowLabels?: true;
+  /** The far seat's cards are drawn the right way up, to be read from this side. */
+  uprightCards?: true;
+  /** The part of the learner's Land of Bondage their Lost Souls may use, from the left: 0 to 1. The rest lies under a panel. */
+  soulsRoom?: number;
   /** Called once per refused attempt, so the tutor can say "not that one". */
   onDenied?: (what: LessonDenied) => void;
 }

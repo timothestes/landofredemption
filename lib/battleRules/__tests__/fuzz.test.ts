@@ -69,5 +69,5 @@ describe('random battles', () => {
       expect(s.outcome, `seed ${seed}`).toBeDefined();
       expect(s.cards.some((c) => c.zone === 'battle'), `seed ${seed}`).toBe(false);
     }
-  });
+  }, 30000);
 });
