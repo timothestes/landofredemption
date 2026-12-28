@@ -127,6 +127,8 @@ import { DestinationRail } from '@/app/play/components/DestinationRail';
 import { TouchControls } from '@/app/play/components/TouchControls';
 import { BoardBrowseSheet, type BoardBrowseEntry } from './BoardBrowseSheet';
 import { CardReaderOverlay } from './CardReaderOverlay';
+import { CardTravelLayer, useCardTravel } from './CardTravel';
+import type { TravelCard } from '../lib/cardTravel';
 import { attachedChain, fanPaintOrder, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, placeFan, restackFans, type AttachLink } from '@/app/goldfish/utils/equipLayout';
 import { artifactHostsFor, attachKindOn, gameCardIsArtifact, gameCardIsPlaced, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, placedHostsFor } from '@/app/goldfish/utils/equipClass';
 import { attachesAsArtifact } from '@/spacetimedb/src/attachRules';
@@ -148,7 +150,7 @@ import { useFoilEntrance } from '@/app/shared/hooks/useFoilEntrance';
 import { useLostSoulDeals } from '@/app/shared/hooks/useLostSoulDeals';
 import { LostSoulDealLayer, type SoulDeal } from '@/app/shared/components/LostSoulDealLayer';
 import { computeDealFlight } from '@/app/shared/utils/lostSoulDeal';
-import { useLostSoulCinematic } from '@/app/shared/hooks/useLostSoulCinematic';
+import { useLostSoulCinematic, type SoulCinematicCard } from '@/app/shared/hooks/useLostSoulCinematic';
 import { useLostSoulCinematicSetting } from '@/app/shared/hooks/useLostSoulCinematicSetting';
 import { LostSoulCinematic } from '@/app/shared/components/LostSoulCinematic';
 import { useCardEnterPlayPrompt } from '@/app/shared/hooks/useCardEnterPlayPrompt';
@@ -652,6 +654,10 @@ function isSoulChooserSeat(mySeat: string, opponentSeat: string, attackerSeat: s
   return mySeat === chooserSeat;
 }
 
+const withoutCards = (zones: Record<string, CardInstance[]>, ids: ReadonlyMap<string, string>) =>
+  ids.size === 0 ? zones
+    : Object.fromEntries(Object.entries(zones).map(([zone, rows]) => [zone, rows.filter((c) => !ids.has(String(c.id)))]));
+
 export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, onToggleTimer, getImage, chatScale, setChatScale, resetChatScale, minChatScale, maxChatScale, chatStep, viewerKind = 'player', forgeResolver, compactLayout, lessonGate, onLessonHandle, cardMarks }: MultiplayerCanvasProps) {
   const { setPreviewCard, isLoupeVisible, isPreviewFlipped } = useCardPreview();
   // Spectators may NEVER drag cards — even visually. Every `isDraggable` site
@@ -798,15 +804,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     shuffleOpponentDeck,
     zoneSearchRequests,
   } = gameState;
-
-  // ---- Card sound effects (joke easter-egg, once per game; fires on each
-  // client independently so both players hear it). ----
-  const territoryCards = useMemo(
-    () => [...(myCards['territory'] ?? []), ...(opponentCards['territory'] ?? [])],
-    [myCards, opponentCards],
-  );
-  useCardSounds(territoryCards, String(gameId));
-  const enteringFoils = useFoilEntrance(territoryCards, String(gameId), gameState.isLoading);
 
   // ---- Adapter: get GameCard for a CardInstance ----
   // Looks up the reference-stable adapted card from `useStableAdaptedCards` first
@@ -1276,6 +1273,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     return m;
   }, [myCards, opponentCards, sharedCards]);
 
+  /** Dealt souls whose cinematic has not started. */
+  const [soulsToShow, setSoulsToShow] = useState<SoulCinematicCard[]>([]);
   const onSoulsDealt = useCallback((newIds: string[]) => {
     // The toast is the fallback signal when the cinematic is off; with it on,
     // the overlay already names the souls.
@@ -1291,14 +1290,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     // the Forge-aware resolver so `forge:<uuid>` refs become the cookie-authed
     // proxy URL — getCardImageUrl alone returns '' for them (blank card in the
     // overlay).
-    enqueueSoulCinematic(
-      newIds.flatMap((id) => {
+    setSoulsToShow((waiting) => [
+      ...waiting,
+      ...newIds.flatMap((id) => {
         const c = lobSoulById.get(id);
         if (!c) return [];
         return [{ instanceId: id, cardName: c.cardName, imageUrl: resolveCardImageUrl(c.cardImgFile, forgeResolver) }];
       }),
-    );
-  }, [lobSoulById, enqueueSoulCinematic, forgeResolver, soulCinematicEnabled]);
+    ]);
+  }, [lobSoulById, forgeResolver, soulCinematicEnabled]);
 
   // Deck-source ids gate the deal: a soul only flies from the deck if it was in
   // the deck last frame (a draw/route), not dragged in from hand/reserve/etc.
@@ -1315,19 +1315,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const { inFlight: oppDeals, onLand: onOppLand } =
     useLostSoulDeals(oppLobSoulIds, oppDeckIds, soulsHydrated, onSoulsDealt);
 
-  // Route the glow to *visible* ids: a soul in flight is excluded until it lands,
-  // so the amber glow fires on landing rather than on server placement.
-  const myVisibleLobIds = useMemo(
-    () => myLobIds.filter(id => !myDeals.has(id)),
-    [myLobIds, myDeals],
-  );
-  const oppVisibleLobIds = useMemo(
-    () => oppLobIds.filter(id => !oppDeals.has(id)),
-    [oppLobIds, oppDeals],
-  );
-  const { getGlowIntensity: getMyLobGlow } = useLobArrivalEffect(myVisibleLobIds);
-  const { getGlowIntensity: getOppLobGlow } = useLobArrivalEffect(oppVisibleLobIds);
-
   // Paragon: souls live in the shared LOB and fly from the shared Soul Deck.
   // The shared LOB has no glow today and we keep it that way — deal + toast +
   // cinematic are the signal.
@@ -1341,25 +1328,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   );
   const { inFlight: sharedDeals, onLand: onSharedLand } =
     useLostSoulDeals(sharedLobSoulIds, sharedDeckIds, soulsHydrated, onSoulsDealt);
-
-  // ---- Hand → play prompt for cards with `set_card_outline` abilities ----
-  // Three Woes is the v1 target. The choice routes through the same
-  // executeCardAbility flow that powers the right-click menu.
-  const cardsForChoicePrompt = useMemo(() => {
-    const list: { instanceId: string; cardName: string; zone: string }[] = [];
-    for (const cards of Object.values(myCards)) {
-      for (const c of cards) {
-        if (c.isToken) continue;
-        list.push({ instanceId: String(c.id), cardName: c.cardName, zone: c.zone });
-      }
-    }
-    return list;
-  }, [myCards]);
-  useCardEnterPlayPrompt({
-    cards: cardsForChoicePrompt,
-    onChoose: (instanceId, abilityIndex) =>
-      gameState.executeCardAbility(instanceId, abilityIndex),
-  });
 
   // Drive 1s re-renders while any visible card has an active per-card reveal.
   // Hand reveals (own and opponent) flip back at expiry; reserve top reveals
@@ -1486,6 +1454,95 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       { myShareHand, oppShareHand },
     );
   }, [revealAllSeats, isSpectator, gameState.myPlayer, gameState.opponentPlayer, myShareHand, oppShareHand, canViewMyReserve, canViewOppReserve]);
+
+  // ---- Cards travelling between zones (CardTravel) ----
+  // Whatever a move, an ability or the other player does, the card is seen
+  // going there. Off in lessons and in the game against the computer, whose
+  // scripts move the cards and point at them.
+  const travelCards = useMemo(() => {
+    const all = new Map<string, TravelCard>();
+    const now = Date.now();
+    for (const [side, zones] of [['my', myCards], ['opponent', opponentCards], ['shared', sharedCards]] as const) {
+      const canViewReserve = side === 'my' ? canViewMyReserve : canViewOppReserve;
+      for (const [zone, rows] of Object.entries(zones)) {
+        for (const c of rows) {
+          const revealed = c.revealExpiresAt !== undefined && Number(c.revealExpiresAt.microsSinceUnixEpoch / 1000n) > now;
+          const faceUp = zone === 'deck' || zone === 'soul-deck' ? false
+            : zone === 'hand' ? !isCardFaceHiddenFromViewer(adaptCard(c, side === 'opponent' ? 'player2' : 'player1'))
+            : zone === 'reserve' ? canViewReserve || revealed
+            : !c.isFlipped;
+          all.set(String(c.id), {
+            zone, side, faceUp,
+            img: resolveCardImageUrl(c.cardImgFile, forgeResolver),
+            isSoul: isLostSoulCard(c),
+            host: c.equippedToInstanceId !== 0n ? String(c.equippedToInstanceId) : undefined,
+          });
+        }
+      }
+    }
+    return all;
+  }, [myCards, opponentCards, sharedCards, canViewMyReserve, canViewOppReserve, isCardFaceHiddenFromViewer, adaptCard, forgeResolver]);
+  /** The lesson handle, set where it is made further down. */
+  const tableHandleRef = useRef<LessonCanvasHandle | null>(null);
+  const { travelingIds, markDropped, cancelTravel, layer: travelLayer } = useCardTravel(
+    travelCards,
+    tableHandleRef,
+    lessonMySeat,
+    !lessonGate && !isLesson && !gameState.isLoading && (gameStatus === 'playing' || gameStatus === 'finished'),
+  );
+
+  // The cinematic darkens the table, so it waits for a rescued soul to be home.
+  useEffect(() => {
+    if (soulsToShow.length === 0 || travelingIds.size > 0) return;
+    enqueueSoulCinematic(soulsToShow);
+    setSoulsToShow([]);
+  }, [soulsToShow, travelingIds, enqueueSoulCinematic]);
+
+  // Glows, stamps, prompts and sums are about cards that have arrived: these are
+  // the cards without the ones still on their way.
+  const landedMyCards = useMemo(() => withoutCards(myCards, travelingIds), [myCards, travelingIds]);
+  const landedOpponentCards = useMemo(() => withoutCards(opponentCards, travelingIds), [opponentCards, travelingIds]);
+
+  // ---- Card sound effects (joke easter-egg, once per game; fires on each
+  // client independently so both players hear it). ----
+  const territoryCards = useMemo(
+    () => [...(landedMyCards['territory'] ?? []), ...(landedOpponentCards['territory'] ?? [])],
+    [landedMyCards, landedOpponentCards],
+  );
+  useCardSounds(territoryCards, String(gameId));
+  const enteringFoils = useFoilEntrance(territoryCards, String(gameId), gameState.isLoading);
+
+  // Route the glow to *visible* ids: a soul in flight is excluded until it lands,
+  // so the amber glow fires on landing rather than on server placement.
+  const myVisibleLobIds = useMemo(
+    () => myLobIds.filter(id => !myDeals.has(id) && !travelingIds.has(id)),
+    [myLobIds, myDeals, travelingIds],
+  );
+  const oppVisibleLobIds = useMemo(
+    () => oppLobIds.filter(id => !oppDeals.has(id) && !travelingIds.has(id)),
+    [oppLobIds, oppDeals, travelingIds],
+  );
+  const { getGlowIntensity: getMyLobGlow } = useLobArrivalEffect(myVisibleLobIds);
+  const { getGlowIntensity: getOppLobGlow } = useLobArrivalEffect(oppVisibleLobIds);
+
+  // ---- Hand → play prompt for cards with `set_card_outline` abilities ----
+  // Three Woes is the v1 target. The choice routes through the same
+  // executeCardAbility flow that powers the right-click menu.
+  const cardsForChoicePrompt = useMemo(() => {
+    const list: { instanceId: string; cardName: string; zone: string }[] = [];
+    for (const cards of Object.values(myCards)) {
+      for (const c of cards) {
+        if (c.isToken) continue;
+        list.push({ instanceId: String(c.id), cardName: c.cardName, zone: travelingIds.get(String(c.id)) ?? c.zone });
+      }
+    }
+    return list;
+  }, [myCards, travelingIds]);
+  useCardEnterPlayPrompt({
+    cards: cardsForChoicePrompt,
+    onChoose: (instanceId, abilityIndex) =>
+      gameState.executeCardAbility(instanceId, abilityIndex),
+  });
 
   // ---- Stage ref ----
   const stageRef = useRef<Konva.Stage>(null);
@@ -1882,12 +1939,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   /** The cards on their way across the table: nothing counts them in before they land. */
   const inTheAir = Object.keys(cardMarks ?? {}).filter((id) => cardMarks![id] === 'flying').join();
   const landed = <T extends { id: bigint }>(cards: T[]) => (inTheAir ? cards.filter((c) => cardMarks?.[String(c.id)] !== 'flying') : cards);
-  const getTargetingProps = useCallback((card: GameCard): { mark?: CardMark; upright?: boolean; isDimmed?: boolean; targetingMode?: { isEligible: boolean; onSelect: () => void } } => {
+  const getTargetingProps = useCallback((card: GameCard): Pick<GameCardNodeProps, 'isTraveling' | 'mark' | 'upright' | 'isDimmed' | 'targetingMode'> => {
+    const isTraveling = travelingIds.has(card.instanceId);
     const mark = cardMarks?.[card.instanceId];
     const upright = lessonGate?.uprightCards;
-    if (!targeting) return { mark, upright };
+    if (!targeting) return { isTraveling, mark, upright };
     const isEligible = targeting.isEligible(card);
     return {
+      isTraveling,
       mark,
       upright,
       isDimmed: !isEligible,
@@ -1899,7 +1958,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         },
       },
     };
-  }, [targeting, cardMarks, lessonGate?.uprightCards]);
+  }, [targeting, travelingIds, cardMarks, lessonGate?.uprightCards]);
 
   // ---- Turn 1 reserve protection ----
   // On each player's first turn, cards should not leave the reserve zone.
@@ -1996,7 +2055,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     active: battleActive && !isLesson && !lessonGate && !!gameState.battleAttackerSeat,
     actions: gameState.gameActions,
     actionsReady: gameState.isActionsReady,
-    zones: [myCards, opponentCards],
+    zones: [landedMyCards, landedOpponentCards],
     attackerId: attackerIsMe ? gameState.myPlayer?.id : gameState.opponentPlayer?.id,
     forgeResolver,
   });
@@ -4016,11 +4075,20 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     return selected.map(c => String(c.id));
   }, [opponentLookState, opponentCards]);
 
+  // A card dragged out of a window (Search Deck, Reserve) is let go on the table too.
+  useEffect(() => {
+    const drag = modalDrag.isDragging ? modalDrag : opponentModalDrag;
+    if (!drag.isDragging || !drag.card) return;
+    const ids = [drag.card.instanceId, ...drag.additionalCards.map((c) => c.card.instanceId)];
+    return () => markDropped(ids);
+  }, [modalDrag, opponentModalDrag, markDropped]);
+
   // ---- Drag handlers ----
 
   const handleCardDragStart = useCallback(
     (card: GameCard) => {
       isDraggingRef.current = true;
+      cancelTravel(card.instanceId);
       draggedCardIdRef.current = card.instanceId;
       dragCancelledRef.current = false;
       if (dragSettleTimerRef.current !== null) {
@@ -4468,6 +4536,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         }
         return;
       }
+
+      const droppedIds = [card.instanceId, ...(followerOffsets?.keys() ?? [])];
+      markDropped(droppedIds);
 
       // SYNCHRONOUS stale-row check (review Critical): for a genuine
       // cross-zone server move mid-drag (e.g. opponent's End Battle
@@ -5283,6 +5354,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             }
           },
           discard: () => {
+            // The popup may have been open for a while.
+            markDropped(droppedIds);
             if (cardNodeRefs.current.get(card.instanceId) === node) {
               cardNodeRefs.current.delete(card.instanceId);
             }
@@ -5486,6 +5559,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       forgeResolver,
       lessonSeatOfOwner,
       lessonDeny,
+      markDropped,
     ],
   );
 
@@ -5914,6 +5988,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       },
     };
   }, []);
+  tableHandleRef.current = lessonHandle;
   useEffect(() => {
     if (!onLessonHandle) return;
     onLessonHandle(lessonHandle);
@@ -7189,7 +7264,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     };
 
     const air = new Set(inTheAir.split(','));
-    const entries = battleCardEntries.filter((e) => !air.has(String(e.row.id)));
+    const entries = battleCardEntries.filter((e) => !air.has(String(e.row.id)) && !travelingIds.has(String(e.row.id)));
     const battleLikes = entries.map((e) => e.like);
     // The cards whose numbers count. An Enhancement placed on a card is not
     // just another card on that card's side: see placedCardForTotals.
@@ -7426,6 +7501,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     gameStatus,
     mpLayout,
     battleCardEntries,
+    travelingIds,
     inTheAir,
     forgeResolver,
     stakesLostSoulCount,
@@ -9489,8 +9565,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             const zoneCards = myCards[zoneKey] ?? [];
             // A milled or reserved card joins the pile when its sprite lands, not before.
             const flyingIds = zoneKey === 'discard' ? millingIds : zoneKey === 'reserve' ? reservingIds : null;
-            const cards = cardMarks || (flyingIds && flyingIds.size > 0)
-              ? zoneCards.filter(c => !flyingIds?.has(String(c.id)) && cardMarks?.[String(c.id)] !== 'flying')
+            const isAway = (id: string) => flyingIds?.has(id) || cardMarks?.[id] === 'flying'
+              || (zoneKey !== 'land-of-redemption' && travelingIds.has(id));
+            const cards = cardMarks || travelingIds.size > 0 || (flyingIds && flyingIds.size > 0)
+              ? zoneCards.filter(c => !isAway(String(c.id)))
               : zoneCards;
             const count = cards.length;
             // The LoR badge shows redeemed-soul VALUE, not card count — Liners
@@ -9872,8 +9950,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             const zoneCards = opponentCards[zoneKey] ?? [];
             // A milled or reserved card joins the pile when its sprite lands, not before.
             const flyingIds = zoneKey === 'discard' ? oppMillingIds : zoneKey === 'reserve' ? oppReservingIds : null;
-            const cards = cardMarks || (flyingIds && flyingIds.size > 0)
-              ? zoneCards.filter(c => !flyingIds?.has(String(c.id)) && cardMarks?.[String(c.id)] !== 'flying')
+            const isAway = (id: string) => flyingIds?.has(id) || cardMarks?.[id] === 'flying'
+              || (zoneKey !== 'land-of-redemption' && travelingIds.has(id));
+            const cards = cardMarks || travelingIds.size > 0 || (flyingIds && flyingIds.size > 0)
+              ? zoneCards.filter(c => !isAway(String(c.id)))
               : zoneCards;
             const count = cards.length;
             // The LoR badge shows redeemed-soul VALUE, not card count — Liners
@@ -10262,7 +10342,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                       key={`opp-hand-${i}`}
                       x={pos.x}
                       y={pos.y}
-                      opacity={card && cardMarks?.[String(card.id)] === 'flying' ? 0 : 1}
+                      opacity={card && (cardMarks?.[String(card.id)] === 'flying' || travelingIds.has(String(card.id))) ? 0 : 1}
                       // Only so the lesson handle can say where this card is
                       // (getCardRect); a card back takes no part in drags.
                       ref={card ? (node: Konva.Group | null) => {
@@ -10680,6 +10760,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         </Layer>
         </LessonPickContext.Provider>
       </Stage>
+      <CardTravelLayer {...travelLayer} />
 
       {/* ================================================================
           Turn / whose-turn label — top-left, above the opponent's hand.
@@ -10845,7 +10926,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             ...(myCards['land-of-bondage'] ?? []),
             ...(battleActive ? myCards['battle'] ?? [] : []),
           ]
-            .filter((accessory) => accessory.equippedToInstanceId !== 0n)
+            .filter((accessory) => accessory.equippedToInstanceId !== 0n && !travelingIds.has(String(accessory.id)))
             .map((accessory) => {
               const inBattle = accessory.zone === 'battle';
               const derived = (inBattle ? myBattleDerivedWeaponPositions : myDerivedWeaponPositions)

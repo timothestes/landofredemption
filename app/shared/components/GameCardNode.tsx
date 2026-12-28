@@ -151,6 +151,8 @@ export interface GameCardNodeProps {
   prevention?: Prevention;
   /** True while that has just happened, so the stamp comes down on the card. */
   preventionMotion?: PreventionMotion;
+  /** Out of sight, while a picture of it travels to this place (CardTravel). */
+  isTraveling?: boolean;
   mark?: CardMark;
   /** Drawn the right way up even where the card is turned around, on the far side of the table. */
   upright?: boolean;
@@ -187,6 +189,7 @@ export const GameCardNode = memo(function GameCardNode({
   isArmed,
   prevention,
   preventionMotion,
+  isTraveling,
   mark,
   upright,
 }: GameCardNodeProps) {
@@ -410,7 +413,7 @@ export const GameCardNode = memo(function GameCardNode({
       // Requiring more travel than the tolerance makes the two mutually
       // exclusive by construction.
       dragDistance={onLongPress ? TOUCH_DRAG_DISTANCE : undefined}
-      opacity={mark === 'flying' ? 0 : isDimmed ? 0.3 : 1}
+      opacity={isTraveling || mark === 'flying' ? 0 : isDimmed ? 0.3 : 1}
       hitFunc={cardHitFunc as any}
       onMouseDown={(e) => {
         // macOS Ctrl+click fires mousedown with button=0 + ctrlKey=true, which
