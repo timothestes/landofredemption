@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseMove, hitsNothing, imagine, quickMove } from '../ai';
+import { chooseMove, hitsNothing, imagine, outlook, quickMove } from '../ai';
 import { createBattle, handOf, type BattleState, type Player } from '../engine';
 import { createGame, playGameInPlace, type GameState } from '../game';
 import { choose } from './helpers';
@@ -118,6 +118,18 @@ describe('the AI', () => {
     // Protected from a lone Hero.
     expect(against('Pharaoh, Ramses II')).toBe(true);
     expect(against('Philistine Archer')).toBe(false);
+  });
+
+  it('would rather hold a Covenant or Curse than leave it face up as an Artifact', () => {
+    const at = (name: string, zone: 'hand' | 'territory') => {
+      const s = createGame({ seed: 1 });
+      const card = s.cards.find((c) => c.name === name)!;
+      card.zone = zone;
+      return outlook(s, card.owner);
+    };
+    for (const name of ["Goliath's Curse", "Pharaoh's Curse", 'Covenant with Moses', 'Covenant with David']) expect(at(name, 'hand')).toBeGreaterThan(at(name, 'territory'));
+    // An Artifact does its work face up.
+    expect(at("David's Harp", 'territory')).toBeGreaterThan(at("David's Harp", 'hand') - 0.01);
   });
 
   it('puts a Lost Soul in play that does nothing for the other player, and no Evil Character', () => {

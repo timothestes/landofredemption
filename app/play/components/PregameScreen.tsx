@@ -28,9 +28,7 @@ const REVEAL_AUTO_ACK_MS = 1500;
 // How long the roll winner can still change who goes first. Must stay well
 // under the server's 8s reveal backstop (REVEAL_TIMEOUT_MICROS), which is not
 // re-armed on a change, leaving the opponent time to re-ack after a late one.
-const REVEAL_CHANGE_WINDOW_MS = 5000;
-// Against the computer nobody else has to follow along, so the game starts sooner.
-const REVEAL_VS_COMPUTER_MS = 3000;
+const REVEAL_CHANGE_WINDOW_MS = 3000;
 // Taps on the Change button are ignored this long after it appears (and after
 // each change), so the second tap of a double-tap can't reverse the choice.
 const CHANGE_TAP_GUARD_MS = 400;
@@ -1071,7 +1069,7 @@ function RevealArea({
   // the reveal is up, and resets both acks so the opponent sees the result.
   // The opponent acks early but keeps this window, and the same bar, until the
   // winner's ack starts the game, so it closes for both at once.
-  const ackDelayMs = vsComputer ? REVEAL_VS_COMPUTER_MS : iWonRoll ? REVEAL_CHANGE_WINDOW_MS : REVEAL_AUTO_ACK_MS;
+  const ackDelayMs = vsComputer || iWonRoll ? REVEAL_CHANGE_WINDOW_MS : REVEAL_AUTO_ACK_MS;
   const acknowledgeFirst = gameState.pregameAcknowledgeFirst;
   useEffect(() => {
     if (alreadyAcked) return;
@@ -1109,7 +1107,7 @@ function RevealArea({
           <motion.div
             initial={{ width: '100%' }}
             animate={{ width: '0%' }}
-            transition={{ duration: (vsComputer ? REVEAL_VS_COMPUTER_MS : REVEAL_CHANGE_WINDOW_MS) / 1000, ease: 'linear' }}
+            transition={{ duration: REVEAL_CHANGE_WINDOW_MS / 1000, ease: 'linear' }}
             className="h-full rounded-sm bg-[#c4955a]/40"
           />
         </div>
