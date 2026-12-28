@@ -24,7 +24,7 @@ export interface AchievementGroup {
 
 /**
  * Every achievement on the site. One that the browser may claim for itself must
- * also be named in the insert policy of player_achievements (last set in migration 150).
+ * also be named in the insert policy of player_achievements (last set in migration 151).
  */
 export const ACHIEVEMENT_GROUPS: AchievementGroup[] = [
   {

@@ -100,7 +100,7 @@ describe("the list", () => {
   });
 
   it("names every achievement in the insert policy", () => {
-    const sql = readFileSync("supabase/migrations/150_ai_win_achievements.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/151_ai_win_achievements.sql", "utf8");
     const allowed = [...sql.matchAll(/'((?:magi|ai)-[a-z0-9-]+)'/g)].map((m) => m[1]);
     expect(allowed.sort()).toEqual([...keys].sort());
   });
