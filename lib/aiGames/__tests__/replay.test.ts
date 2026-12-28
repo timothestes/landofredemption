@@ -44,7 +44,8 @@ describe('a finished game against the computer', () => {
         expect(s.game.roll).toEqual(start.game.roll);
         expect(s.log).toContain(`${s.names[winner]} chooses ${pick === 0 ? '' : `${s.names[first].replace('The', 'the')} `}to go first.`);
       }
-      expect(chooseMove(start)).toBe(1);
+      // The computer picks at random. The pick is a move like any other, so it is replayed.
+      expect([0.2, 0.8].map((r) => chooseMove(start, { random: () => r }))).toEqual([0, 1]);
     }
     expect(Math.min(...wins)).toBeGreaterThan(15);
   });

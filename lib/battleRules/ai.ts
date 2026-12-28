@@ -36,15 +36,12 @@ function worth(c: Card): number {
 
 // ─── Instincts ──────────────────────────────────────────────────────
 
-/** Whoever goes second draws on their first turn, and won 1,668 of 2,960 decided games between two quick players. */
-const GO_SECOND = 1;
-
 /** How good an option looks at a glance to the player who has to choose. */
 export function glance(s: GameState, m: Move): number {
   const { player: me, kind } = s.decision!;
   const task = m.then.find((t) => t.t !== 'log');
   switch (kind) {
-    case 'first': return m === s.decision!.options[GO_SECOND] ? 4 : 0;
+    case 'first': return 0;
     case 'turn': return glanceTurn(s, me, task);
     case 'attack': return task?.t === 'game' && task.step.do === 'next' ? 6 : glanceAttack(s, me, s.cards[m.cards[0]]);
     case 'block': return m.cards.length ? glanceBlock(s, me, s.cards[m.cards[0]]) : 0;
@@ -508,7 +505,8 @@ export function chooseMove(
 ): number {
   const { player: me, options, kind } = s.decision!;
   if (options.length === 1) return 0;
-  if (kind === 'first') return GO_SECOND;
+  // At random for now. Between two quick players, whoever went second won 56% of 7,929 games.
+  if (kind === 'first') return random() < 0.5 ? 0 : 1;
   // Seeing the other hand costs nothing, and playing on cannot show what it is worth.
   const look = options.findIndex((m) => m.then.some((t) => t.t === 'look'));
   if (look >= 0 && options.every((m) => /^(Look at|Do nothing)/.test(m.label))) return look;
