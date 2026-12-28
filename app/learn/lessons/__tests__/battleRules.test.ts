@@ -23,7 +23,7 @@ async function battlesOf(lesson: Lesson) {
  */
 const CHECKED: Record<string, string> = {
   'first-battle': '4 of 5',
-  'band-and-negate': '0 of 6',
+  'band-and-negate': '3 of 6',
   'interrupt-and-prevent': '0 of 7',
   dominants: '1 of 5',
   'lost-souls': '0 of 5',

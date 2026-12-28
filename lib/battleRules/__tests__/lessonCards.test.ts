@@ -68,3 +68,64 @@ describe('lesson cards in the battle rules', () => {
     expect(zoneOf(armed, 'Philistine Charioteers')).not.toBe('discard');
   });
 });
+
+// Lesson 10's plan, Mass banding. These three are in the Forge and not yet in
+// the lessons' card data: numbers and words as the plan quotes them.
+const card = (name: string, type: string, brigade: string, strength: string, toughness: string, specialAbility: string, identifier = '') => ({
+  name, type, brigade, strength, toughness, specialAbility, identifier, class: '', reference: 'Judges 1:1', imgFile: '',
+  alignment: type === 'EE' || type === 'Evil Character' ? 'Evil' : 'Good',
+});
+
+describe('lesson 10’s two battles', () => {
+  addLessonCards([
+    card('As One Man', 'GE', 'Good Gold', '2', '2', 'Hero may band to up to 3 Judges.'),
+    card('King Achish', 'Evil Character', 'Black', '8', '7', 'Withdraw all but one hero in battle.', 'Philistine'),
+    card('Jair', 'Hero', 'Good Gold', '5', '4', 'STAR: Draw 1.\nHERO: May band to a Judge.', 'Judge'),
+  ]);
+
+  const HANNAH = 'Hannah, Mother of Samuel|B';
+  const [JEPHTHAH, GIDEON, ELI] = ['Jephthah, the Rash', 'Gideon', 'Eli'];
+
+  it.each([
+    [[JEPHTHAH], 11, 8, 'defender'],
+    [[GIDEON], 10, 10, 'defender'],
+    [[ELI], 12, 12, 'mutual destruction'],
+    [[JEPHTHAH, GIDEON], 17, 14, 'attacker'],
+    [[JEPHTHAH, ELI], 19, 16, 'attacker'],
+    [[GIDEON, ELI], 18, 18, 'attacker'],
+    [[JEPHTHAH, GIDEON, ELI], 25, 22, 'attacker'],
+  ] as const)('Hannah with %j is %i / %i against Goliath: %s', (judges, strength, toughness, winner) => {
+    let s = choose(
+      createBattle({ territory: [HANNAH, `${JEPHTHAH}|B`, `${GIDEON}|B`], hand: [`${ELI}|B`, 'As One Man|B'] }, { territory: ['Goliath|B'], bondage: [SOUL] }),
+      'Attack with Hannah', 'Block with Goliath', 'Play As One Man', ...judges.map((j) => `Band to ${j}`),
+    );
+    if (judges.length < 3) s = choose(s, 'That is all');
+    expect(numbersOf(s, 0)).toEqual({ strength, toughness });
+    while (s.phase !== 'done') s = choose(s, 'Pass');
+    expect(s.outcome?.winner).toBe(winner);
+  });
+
+  /** Deborah bands to Jair, and he to Samson. */
+  const bandOfThree = () => choose(
+    createBattle({ territory: ['Deborah the Judge|B', 'Jair|B'], hand: ['Samson|B'] }, { hand: ['King Achish|B', 'The Twelve-Fingered Giant|B'], bondage: [SOUL] }),
+    'Attack with Deborah', 'Band to Jair', 'Band to Samson',
+  );
+
+  it('the band of three is 19 / 18', () => {
+    expect(numbersOf(bandOfThree(), 0)).toEqual({ strength: 19, toughness: 18 });
+  });
+
+  it('The Twelve-Fingered Giant undoes both bands and beats Deborah', () => {
+    const s = choose(bandOfThree(), 'Block with The Twelve-Fingered Giant');
+    expect(['Jair', 'Samson', 'Deborah the Judge'].map((n) => zoneOf(s, n))).toEqual(['territory', 'territory', 'battle']);
+    expect(choose(s, 'Pass').outcome).toEqual({ winner: 'defender', rescued: false });
+  });
+
+  it.each([['Deborah the Judge', 'defender'], ['Jair', 'defender'], ['Samson', 'attacker']])('King Achish leaves %s: %s', (stays, winner) => {
+    let s = choose(bandOfThree(), 'Block with King Achish');
+    // The player who blocked with him picks (the site owner, 2026-12-28).
+    expect(s.decision?.player).toBe(1);
+    s = choose(s, `Leave only ${stays}`, 'Pass');
+    expect(s.outcome?.winner).toBe(winner);
+  });
+});

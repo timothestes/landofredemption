@@ -1019,6 +1019,16 @@ function choices(s: BattleState, source: Card, e: Effect): Move[] {
           { t: 'move', card: id, target: top.id, to: { zone: to, side: p } }, { t: 'remove', card: id, targets: [h.id], to: 'territory' });
       }));
     }
+    case 'withdrawAllButOne': {
+      const there = removeTargets(s, source, e.what, 'play').filter((c) => c.zone === 'battle');
+      return there.length < 2 ? [] : there.map((stays) =>
+        move(`Leave only ${stays.name} in battle`, [stays.id], { t: 'remove', card: id, targets: there.filter((c) => c !== stays).map((c) => c.id), to: 'territory' }));
+    }
+    case 'negateBands': {
+      const bands = negateTargets(s, source, {}).filter((c) => c.zone === 'battle' && !isNegated(s, c.id)
+        && abilityOf(defOf(c).text)?.effects?.some((x) => (x.do === 'choose' ? x.options : [x]).some((o) => o.do === 'band')));
+      return bands.length ? [move('All', [], ...bands.map((c): Task => ({ t: 'negate', card: id, target: c.id })))] : [];
+    }
     case 'chooseBlocker':
       return s.cards.filter((c) => c.zone === 'territory' && c.owner !== me && defOf(c).kind === 'evilCharacter' && mayEnter(c)).map((c) =>
         move(`Choose ${c.name} to block`, [c.id], { t: 'enter', card: c.id, side: other(me) }));

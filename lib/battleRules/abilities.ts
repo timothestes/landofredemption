@@ -38,6 +38,10 @@ export type Effect =
   | { do: 'discardTopToWithdraw'; what: Filter }
   /** "Choose an Evil Character to block." It has to be in the opponent's territory (REG, Choose Opponent). */
   | { do: 'chooseBlocker' }
+  /** "Withdraw all but one Hero in battle." The player using the card picks who stays (the site owner, 2026-12-28). */
+  | { do: 'withdrawAllButOne'; what: Filter }
+  /** "Negate band abilities." Those in battle when it is used, not ones played later. */
+  | { do: 'negateBands' }
   | { do: 'withdrawSelf' }
   | { do: 'draw'; count: number }
   /** Move one of your cards out of a pile. */
@@ -181,6 +185,8 @@ for (const [book, a] of [['I Samuel', 'a'], ['Exodus', 'an']]) {
 
 const ABILITIES = new Map(entries);
 
+const JUDGE: Filter = { kind: 'hero', identifier: 'Judge' };
+
 /**
  * The Learn to Play cards. Added a lesson at a time: a card whose text is not
  * here is one the rules cannot play yet, and `knowsAbility` says so.
@@ -194,6 +200,15 @@ const LESSON_ABILITIES: [string, Ability][] = [
   ['Topdeck all heroes in battle.', { effects: [{ do: 'removeAll', what: HERO, to: 'topdeck' }] }],
   ['While an evil weapon is in battle, protect this character from harm.', { protectWithEvilWeapon: true }],
   ['While an Evil Weapon is in battle, protect this character from harm.', { protectWithEvilWeapon: true }],
+  // Lesson 10, Mass banding.
+  ['Hero may band to up to 3 Judges.', { effects: [may(band(JUDGE, 3))] }],
+  ['May band to an Egyptian.', { effects: [may(band({ kind: 'evilCharacter', identifier: 'Egyptian' }))] }],
+  ['May band to a Philistine.', { effects: [may(band({ kind: 'evilCharacter', identifier: 'Philistine' }))] }],
+  ['May band to a Judge.', { effects: [may(band(JUDGE))] }],
+  // His star ability is for when he is drawn, never in battle.
+  ['STAR: Draw 1.\nHERO: May band to a Judge.', { effects: [may(band(JUDGE))] }],
+  ['Withdraw all but one hero in battle.', { effects: [{ do: 'withdrawAllButOne', what: HERO }] }],
+  ['Negate band abilities.', { effects: [{ do: 'negateBands' }] }],
   ['Draw 2 cards.', { effects: [draw(2)] }],
 ];
 for (const [text, ability] of LESSON_ABILITIES) ABILITIES.set(text, ability);
