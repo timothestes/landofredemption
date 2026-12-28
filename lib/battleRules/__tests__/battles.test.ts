@@ -384,11 +384,12 @@ describe('the rules underneath', () => {
     expect(zoneOf(choose(s, 'Do not negate it'), 'Egyptian Chariots')).toBe('discard');
     const after = choose(s, 'Play Ruthless to negate Swept into the Sea');
     expect(zoneOf(after, 'The Murdering Pharaoh')).toBe('battle');
-    // Ruthless discards Burning Bush without negating it, so Burning Bush still discards all evil Enhancements. No rule settles that part.
+    // Ruthless discards Burning Bush without negating it, so Burning Bush still discards all evil Enhancements.
     expect(zoneOf(after, 'Burning Bush')).toBe('discard');
     expect(zoneOf(after, 'Ruthless')).toBe('discard');
     expect(isNegated(after, byName(after, 'Swept into the Sea').id)).toBe(true);
     expect(zoneOf(after, 'Egyptian Chariots')).toBe('discard');
+    expect(after.log).toContain('Burning Bush was discarded but not negated, so it still finishes.');
     expect(s.log.at(-2)).toBe('  Swept into the Sea works again, because Egyptian Chariots is negated.');
   });
 

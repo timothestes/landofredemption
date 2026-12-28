@@ -20,7 +20,7 @@
  *    special initiative that gives comes before the rest of the negating card.
  *    "Negate … Discard all …" then also discards what was played in it (the rules
  *    lead, asked by Tim, December 2026). It does so even when it was itself
- *    discarded in the meantime, which no rule settles, but not when it was negated.
+ *    discarded in the meantime (also ruled), but not when it was negated.
  *  - Being negated never moves the negated card itself.
  *  - No K or L card prevents, or "cannot be prevented" or "negated". A deck that
  *    has one needs this too: an ongoing prevent stops a negate aimed at it,
@@ -1213,6 +1213,8 @@ function remove(s: BattleState, task: Extract<Task, { t: 'remove' }>) {
     }
   }
   if (!task.asked && specialInitiative(s, source, ids, { ...task, asked: true })) return;
+  // Something played in special initiative discarded it halfway.
+  if (!Array.isArray(task.targets) && source.zone === 'discard' && targets.length > 0) say(s, `${source.name} was discarded but not negated, so it still finishes.`);
   for (const c of targets) {
     // A weapon may already have gone with the character carrying it.
     if (!inPlay(c)) continue;
