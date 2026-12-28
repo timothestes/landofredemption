@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { TimGesture } from './baboonyTimMotion';
 import type { TimVariant } from './baboonyTimFrames';
-import { BANANAS_PER_TAP, CALM_MS, FACE_MS, FIRST_BANANAS, UNTEASED, tap } from './baboonyTimTease';
+import { BANANAS_PER_TAP, CALM_MS, EYES_SHUT_MS, FACE_MS, FIRST_BANANAS, UNTEASED, tap } from './baboonyTimTease';
 import { HEAD_FLOOR } from './bananaFall';
 import { useBananas } from './useBananas';
 
@@ -13,7 +13,7 @@ import { useBananas } from './useBananas';
  * angry from the first one that hits him until he is left alone for a few
  * seconds.
  *
- * The caller hands `onTap` and `funnyFace` to BaboonyTim, draws him angry while
+ * The caller hands `onTap`, `funnyFace` and `eyesShut` to BaboonyTim, draws him angry while
  * `angry`, and puts `layer` on an empty box laid over his drawing (see
  * useBananas). `variant` is which drawing that is. `lineKey` names what he is
  * saying: see `gestureFor`. `floor` is the ground the bananas land on, where
@@ -23,8 +23,10 @@ export function useTimTease(variant: TimVariant = 'body', lineKey: string | numb
   const teasing = useRef(UNTEASED);
   const [funnyFace, setFunnyFace] = useState(false);
   const [angry, setAngry] = useState(false);
+  const [eyesShut, setEyesShut] = useState(false);
   const [move, setMove] = useState<{ gesture?: TimGesture; n: number; over: string | number }>({ n: 0, over: '' });
   const faceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const eyesTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const calmTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const layer = useRef<HTMLSpanElement | null>(null);
   // The timers and the bananas outlive the render that started them.
@@ -41,18 +43,24 @@ export function useTimTease(variant: TimVariant = 'body', lineKey: string | numb
       setAngry(true);
       play('jiggle');
     },
+    () => {
+      clearTimeout(eyesTimer.current);
+      setEyesShut(true);
+      eyesTimer.current = setTimeout(() => setEyesShut(false), EYES_SHUT_MS);
+    },
     floor ?? (variant === 'head' ? HEAD_FLOOR : undefined),
   );
 
   useEffect(
     () => () => {
       clearTimeout(faceTimer.current);
+      clearTimeout(eyesTimer.current);
       clearTimeout(calmTimer.current);
     },
     [],
   );
 
-  const onTap = () => {
+  const onTap = (e: MouseEvent) => {
     const { now, reaction } = tap(teasing.current, performance.now());
     teasing.current = now;
     // Until a banana has hit him, every tap gets a face, even the one that brings them down.
@@ -64,8 +72,9 @@ export function useTimTease(variant: TimVariant = 'body', lineKey: string | numb
     }
     if (reaction === 'face') return;
     // The first of them comes down on his head, so they are sure to make him angry.
-    if (reaction === 'bananas') bananas.drop(FIRST_BANANAS, true);
-    else bananas.drop(BANANAS_PER_TAP);
+    const at = { x: e.clientX, y: e.clientY };
+    if (reaction === 'bananas') bananas.drop(FIRST_BANANAS, at, true);
+    else bananas.drop(BANANAS_PER_TAP, at);
     clearTimeout(calmTimer.current);
     calmTimer.current = setTimeout(() => {
       teasing.current = UNTEASED;
@@ -85,5 +94,5 @@ export function useTimTease(variant: TimVariant = 'body', lineKey: string | numb
       ? { gesture: move.gesture, gestureKey: `tease-${move.n}` }
       : { gesture: own, gestureKey: lineKey };
 
-  return { layer, angry, funnyFace, teased: angry || funnyFace, onTap, gestureFor };
+  return { layer, angry, funnyFace, eyesShut, teased: angry || funnyFace, onTap, gestureFor };
 }

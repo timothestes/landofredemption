@@ -190,6 +190,7 @@ export default function LessonComplete({
               variant={compact ? 'head' : 'body'}
               mood={tim.angry ? 'angry' : 'happy'}
               funnyFace={tim.funnyFace}
+              eyesShut={tim.eyesShut}
               onTap={tim.onTap}
               talking={talking}
               saying={line}

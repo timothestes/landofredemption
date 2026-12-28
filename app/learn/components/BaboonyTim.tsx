@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { CHRISTMAS } from '@/lib/christmas';
 import BaboonyTimEyes from './BaboonyTimEyes';
 import BaboonyTimHands from './BaboonyTimHands';
@@ -80,8 +80,10 @@ export interface BaboonyTimProps {
   cover?: TimCover | null;
   /** Holds a funny face, eyes screwed shut and tongue out (see FUNNY_FACE). */
   funnyFace?: boolean;
+  /** Holds his eyes shut, whatever his face. */
+  eyesShut?: boolean;
   /** Called on a tap in place of the wiggle. Not with reduced motion, where a tap does nothing. */
-  onTap?: () => void;
+  onTap?: (e: MouseEvent) => void;
   /** A one-off move. It plays when he appears, and again whenever this or `gestureKey` changes. */
   gesture?: TimGesture;
   gestureKey?: string | number;
@@ -121,6 +123,7 @@ export default function BaboonyTim({
   gaze,
   cover,
   funnyFace = false,
+  eyesShut = false,
   onTap,
   gesture,
   gestureKey,
@@ -250,7 +253,7 @@ export default function BaboonyTim({
       : pickFrame(frameSetFor(variant, mood), {
         talking: speaking || (holdMouthOpen && animate),
         mouthOpen: (speaking && mouthOpen) || (holdMouthOpen && animate),
-        eyesClosed: animate && eyesClosed,
+        eyesClosed: animate && (eyesClosed || eyesShut),
       });
 
   const eyes = follows && (watching || looking) ? eyesFor(src) : null;
