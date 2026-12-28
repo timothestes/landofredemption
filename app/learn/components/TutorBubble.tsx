@@ -981,6 +981,7 @@ export default function TutorBubble({
           variant={compact ? 'head' : 'body'}
           mood={tim.angry ? 'angry' : mood}
           funnyFace={tim.funnyFace}
+          eyesShut={tim.eyesShut}
           onTap={tim.onTap}
           talking={visible && !done}
           saying={text}

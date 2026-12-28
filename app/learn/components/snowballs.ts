@@ -1,19 +1,22 @@
-// The Christmas snowballs (see lib/christmas.ts): what they do that bananas do
-// not. Like useBananas, this adds plain elements to the layer laid over
-// BaboonyTim and takes them away again. Places and sizes are shares of the layer.
+// The Christmas snowballs (see lib/christmas.ts), thrown at BaboonyTim where
+// bananas would fall on him. Like useBananas, this adds plain elements to the
+// layer laid over him and takes them away again. Places and sizes are shares of
+// the layer.
 
-import { FLOOR } from './bananaFall';
+import { FLOOR, HEAD } from './bananaFall';
+import { LOOK_FROM } from './baboonyTimGaze';
+import type { BananaShower } from './useBananas';
 
-export const SNOWBALL = { src: '/learn/snowball.svg', size: 0.14 };
+const SNOWBALL_SRC = '/learn/snowball.svg';
 
 /** The shadow a ball `px` wide throws on him: it shows that the ball is in front of him. */
-export const ballShadow = (px: number) => `drop-shadow(0 ${px * 0.14}px ${px * 0.08}px rgb(0 0 0 / 0.5))`;
+const ballShadow = (px: number) => `drop-shadow(0 ${px * 0.14}px ${px * 0.08}px rgb(0 0 0 / 0.5))`;
 
 const BURST_BITS = 11;
 const BURST_MS = 520;
 
 /** A snowball breaking up at `x`,`y` (shares of the layer): bits of snow thrown up and out, falling as they fade. */
-export function burst(layer: HTMLElement, x: number, y: number) {
+function burst(layer: HTMLElement, x: number, y: number) {
   const width = layer.clientWidth;
   for (let i = 0; i < BURST_BITS; i++) {
     const bit = document.createElement('span');
@@ -48,6 +51,8 @@ export function burst(layer: HTMLElement, x: number, y: number) {
 }
 
 const THROW_MS = 560;
+/** Balls thrown together leave this far apart. */
+const STAGGER_MS = 160;
 /** A thrown ball's width as it hits him. Much smaller, and it looks as if it flew on behind him. */
 const HIT_SIZE = 0.24;
 /** How near the viewer a ball starts: 1 is where he sits. It looks that much bigger there. */
@@ -79,50 +84,110 @@ function put(layer: HTMLElement, src: string, x: number, y: number, size: number
   return el;
 }
 
-/**
- * A snowball thrown at him by the viewer: it leaves low in front of the
- * screen, big, and goes away from the viewer until it hits him. There it
- * bursts, and some of it sticks to him and slides off. `floor` is the ground
- * he is on: where only his head shows, that is what it is thrown at.
- */
-export function throwSnowball(layer: HTMLElement, onHit: () => void, floor = FLOOR) {
-  const width = layer.clientWidth;
-  const x = between(0.34, 0.66);
-  const y = between(0.2, floor < FLOOR ? 0.5 : 0.72);
-  // How far to the side and below it starts, as seen on the screen.
-  const side = between(0.35, 1) * (Math.random() < 0.5 ? -1 : 1);
-  const below = between(1, 1.4);
+interface Point {
+  x: number;
+  y: number;
+}
 
-  // At its nearest it is this size, and it is only ever scaled down: scaled up it would blur.
-  // It flies over the page and not in the layer: near the viewer it reaches past the page's edges, and would widen it.
-  const box = layer.getBoundingClientRect();
-  const ball = put(document.body, SNOWBALL.src, 0, 0, 0);
-  const size = (HIT_SIZE / NEAR) * width;
-  Object.assign(ball.style, {
-    position: 'fixed',
-    left: `${box.left + x * width - size / 2}px`,
-    top: `${box.top + y * width - size / 2}px`,
-    width: `${size}px`,
-    zIndex: '60',
-    filter: ballShadow(size),
-  });
-  const steps = 28;
-  const turn = between(-260, 260);
-  const path = Array.from({ length: steps + 1 }, (_, i) => {
-    const t = i / steps;
-    // Its distance grows evenly. All else on the screen is divided by it, as the eye sees it.
-    const away = NEAR + (1 - NEAR) * t;
-    const dx = ((side * NEAR * (1 - t)) / away) * width;
-    const dy = ((below * NEAR * (1 - t) - LOB * 4 * t * (1 - t)) / away) * width;
-    return { transform: `translate(${dx}px, ${dy}px) scale(${NEAR / away}) rotate(${turn * t}deg)` };
-  });
-  ball.animate(path, { duration: THROW_MS, fill: 'forwards' }).onfinish = () => {
-    ball.remove();
-    if (!layer.isConnected) return;
+/** Where he is in his drawing, as fat lines: from, to, and how far each side. */
+const HIM: { from: Point; to: Point; r: number }[] = [
+  { from: { x: 0.52, y: 0.14 }, to: { x: 0.52, y: 0.14 }, r: 0.09 }, // his hat
+  { from: HEAD, to: HEAD, r: HEAD.r },
+  { from: { x: 0.5, y: 0.6 }, to: { x: 0.5, y: 0.77 }, r: 0.14 }, // his body
+  { from: { x: 0.2, y: 0.86 }, to: { x: 0.8, y: 0.86 }, r: 0.04 }, // his legs and feet
+];
+/** A ball's middle hits no nearer the ground than this where his feet are out of sight. */
+const ABOVE_CUT = 0.1;
+
+/** The place on him nearest to `at`: a ball aimed past him would burst in the air. */
+export function nearestOnHim(at: Point, floor = FLOOR): Point {
+  let best = at;
+  let bestGap = Infinity;
+  for (const { from, to, r } of HIM) {
+    const [lx, ly] = [to.x - from.x, to.y - from.y];
+    const along = Math.min(1, Math.max(0, ((at.x - from.x) * lx + (at.y - from.y) * ly) / (lx * lx + ly * ly || 1)));
+    const [cx, cy] = [from.x + lx * along, from.y + ly * along];
+    const distance = Math.hypot(at.x - cx, at.y - cy);
+    const gap = Math.max(0, distance - r);
+    if (gap >= bestGap) continue;
+    bestGap = gap;
+    const pull = gap ? r / distance : 1;
+    best = { x: cx + (at.x - cx) * pull, y: cy + (at.y - cy) * pull };
+  }
+  return floor < FLOOR ? { x: best.x, y: Math.min(best.y, floor - ABOVE_CUT) } : best;
+}
+
+/** Whether a ball that hits him at `at` gets him in the eyes. */
+export function hitsEyes(at: Point): boolean {
+  return ((at.x - LOOK_FROM.x) / 0.17) ** 2 + ((at.y - LOOK_FROM.y) / 0.09) ** 2 <= 1;
+}
+
+/** A ball in the air drifts after the pointer: it closes most of the distance in this long. */
+const DRIFT_MS = 420;
+/** How far a ball may hit from where it is aimed, each way. */
+const SCATTER = 0.05;
+/** He sees a ball coming at his eyes this far into its flight (0 to 1), and shuts them. */
+const FLINCH_AT = 0.72;
+
+interface Flying {
+  el: HTMLImageElement;
+  /** When it left, by the frame clock. */
+  from: number;
+  /** How far to the side of the aim and below it it starts, as seen on the screen. */
+  side: number;
+  below: number;
+  turn: number;
+  /** Where it will hit him. */
+  aim: Point;
+  flinched: boolean;
+}
+
+/**
+ * Snowballs thrown at him by the viewer. Each leaves low in front of the
+ * screen, big, and goes away from the viewer until it hits him. There it
+ * bursts, and some of it sticks to him and slides off. Each is aimed where the
+ * pointer is as it leaves (where he was tapped, unless a mouse has moved on),
+ * and in the air it drifts after the pointer. `getFloor` gives the ground he is on: where only his head
+ * shows, that is what they are thrown at. `onHit` is called as one hits him,
+ * and `onEyes` just before one gets him in the eyes.
+ */
+export function makeThrower(
+  getLayer: () => HTMLElement | null,
+  onHit: () => void,
+  onEyes: () => void,
+  getFloor: () => number | undefined,
+): BananaShower {
+  let due: number[] = [];
+  let flying: Flying[] = [];
+  let frame = 0;
+  let lastAt = 0;
+  /** The pointer, in the window. */
+  let pointer: Point = { x: 0, y: 0 };
+
+  const follow = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') pointer = { x: e.clientX, y: e.clientY };
+  };
+
+  const launch = (now: number, at: Point) => {
+    const el = put(document.body, SNOWBALL_SRC, 0, 0, 0);
+    // It flies over the page and not in the layer: near the viewer it reaches past the page's edges, and would widen it.
+    Object.assign(el.style, { position: 'fixed', left: '0', top: '0', zIndex: '60', willChange: 'transform' });
+    flying.push({
+      el,
+      from: now,
+      side: between(0.35, 1) * (Math.random() < 0.5 ? -1 : 1),
+      below: between(1, 1.4),
+      turn: between(-260, 260),
+      aim: { x: at.x + between(-SCATTER, SCATTER), y: at.y + between(-SCATTER, SCATTER) },
+      flinched: false,
+    });
+  };
+
+  const land = (layer: HTMLElement, { x, y }: Point) => {
     burst(layer, x, y);
     const splat = put(layer, '/learn/snow-splat.svg', x, y, SPLAT_SIZE);
     const lean = between(-25, 25);
-    const slid = 0.07 * width;
+    const slid = 0.07 * layer.clientWidth;
     splat.animate(
       [
         { transform: `rotate(${lean}deg) scale(0.4)`, opacity: 1, offset: 0, easing: 'cubic-bezier(0.2, 1.6, 0.4, 1)' },
@@ -133,5 +198,78 @@ export function throwSnowball(layer: HTMLElement, onHit: () => void, floor = FLO
       { duration: SPLAT_MS, fill: 'forwards' },
     ).onfinish = () => splat.remove();
     onHit();
+  };
+
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    due = [];
+    flying.forEach((ball) => ball.el.remove());
+    flying = [];
+    window.removeEventListener('pointermove', follow);
+  };
+
+  const tick = (now: number) => {
+    const layer = getLayer();
+    if (!layer) {
+      stop();
+      return;
+    }
+    const box = layer.getBoundingClientRect();
+    const width = box.width || 1;
+    const wanted = nearestOnHim({ x: (pointer.x - box.left) / width, y: (pointer.y - box.top) / width }, getFloor());
+    const closer = 1 - Math.exp(-(now - lastAt) / DRIFT_MS);
+    lastAt = now;
+
+    while (due.length && due[0] <= now) {
+      due.shift();
+      launch(now, wanted);
+    }
+    for (const ball of flying) {
+      const t = (now - ball.from) / THROW_MS;
+      const at = ball.aim;
+      at.x += (wanted.x - at.x) * closer;
+      at.y += (wanted.y - at.y) * closer;
+      if (t >= FLINCH_AT && !ball.flinched && hitsEyes(at)) {
+        ball.flinched = true;
+        onEyes();
+      }
+      if (t >= 1) {
+        ball.el.remove();
+        land(layer, at);
+        continue;
+      }
+      // Its distance grows evenly. All else on the screen is divided by it, as the eye sees it.
+      const away = NEAR + (1 - NEAR) * t;
+      const x = at.x + (ball.side * NEAR * (1 - t)) / away;
+      const y = at.y + (ball.below * NEAR * (1 - t) - LOB * 4 * t * (1 - t)) / away;
+      // At its nearest it is this size, and it is only ever scaled down: scaled up it would blur.
+      const size = (HIT_SIZE / NEAR) * width;
+      Object.assign(ball.el.style, {
+        width: `${size}px`,
+        filter: ballShadow(size),
+        transform: `translate(${box.left + x * width - size / 2}px, ${box.top + y * width - size / 2}px) scale(${NEAR / away}) rotate(${ball.turn * t}deg)`,
+      });
+    }
+    flying = flying.filter((ball) => ball.el.isConnected);
+    if (due.length || flying.length) frame = requestAnimationFrame(tick);
+    else stop();
+  };
+
+  return {
+    drop(count, at) {
+      pointer = at;
+      const now = performance.now();
+      for (let i = 0; i < count; i++) due.push(now + i * STAGGER_MS);
+      due.sort((a, b) => a - b);
+      if (frame) return;
+      lastAt = now;
+      window.addEventListener('pointermove', follow);
+      frame = requestAnimationFrame(tick);
+    },
+    clear() {
+      due = [];
+    },
+    stop,
   };
 }
