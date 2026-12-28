@@ -13,6 +13,7 @@ import { parseSavedPosition, resumeProgress, toSavedPosition } from '../../../ru
 import { createTableModel, type TableModel } from '../../../runner/tableModel';
 import { battleLayoutProblems, losing, territoryRowProblems, withBattleChecks } from '../../../runner/__tests__/battleChecks';
 import { battleRow, playLesson, type LearnerChoice } from '../../../runner/__tests__/playLesson';
+import { withRulesCheck } from '../../../runner/__tests__/rulesCheck';
 import type { CardRef, Seat } from '../../types';
 import { pickingYourFightLesson as lesson } from '../lesson';
 
@@ -97,9 +98,11 @@ const theirSouls = (p: Plan) => (p.t2 === 'none' ? 1 : 0) + (p.t4 === 'none' ? 1
 describe('Picking your fight: the whole script', () => {
   it.each(PLANS.map((p) => [label(p), p] as const))('plays to five souls: %s', async (_, plan) => {
     const checks = withBattleChecks(lesson, createTableModel(lesson));
+    const rules = withRulesCheck(checks.model);
     const seen = new Set<string>();
     const { out, model } = await play(plan, (o, m) => {
       checks.see(o);
+      rules.see(o);
       const id = o.stepId ?? '';
       if (o.status === 'do' && o.next.kind === 'wait') {
         for (const seat of [LEARNER, OPPONENT]) {
@@ -172,6 +175,8 @@ describe('Picking your fight: the whole script', () => {
     }, { model: checks.model });
 
     expect(checks.problems).toEqual([]);
+    // The AI opponent's rules, from the cards alone, agree with all five battles.
+    expect(rules.battles.map((b) => [b.result, ...b.why])).toEqual(Array(5).fill(['legal']));
     expect(out.status).toBe('complete');
     expect(soulsRedeemed(model.snapshot(), LEARNER)).toBe(5);
     expect(soulsRedeemed(model.snapshot(), OPPONENT)).toBe(theirSouls(plan));

@@ -18,10 +18,12 @@ export interface Filter {
   weapon?: true;
   female?: true;
   minStrength?: number;
+  /** Only a band reads it: a card the other player owns. */
+  opponents?: true;
 }
 
 export type Pile = 'deck' | 'reserve' | 'discard';
-export type RemoveTo = 'discard' | 'underdeck' | 'hand' | 'shuffle' | 'territory';
+export type RemoveTo = 'discard' | 'underdeck' | 'topdeck' | 'hand' | 'shuffle' | 'territory';
 
 export type Effect =
   /** Negate one card in play. With `discard`, that card is then discarded. */
@@ -32,6 +34,10 @@ export type Effect =
   | { do: 'removeAll'; what: Filter; to: RemoveTo }
   /** "Discard this card to discard a Hero." */
   | { do: 'discardSelfToDiscard'; what: Filter }
+  /** "Discard the top card of a deck to withdraw a Hero in battle." */
+  | { do: 'discardTopToWithdraw'; what: Filter }
+  /** "Choose an Evil Character to block." It has to be in the opponent's territory (REG, Choose Opponent). */
+  | { do: 'chooseBlocker' }
   | { do: 'withdrawSelf' }
   | { do: 'draw'; count: number }
   /** Move one of your cards out of a pile. */
@@ -60,6 +66,8 @@ export interface Ability {
   asArtifact?: Effect[];
   /** "Protect this character from lone Heroes." On while the card is in battle and not negated. */
   protectFromLoneHeroes?: true;
+  /** "While an evil weapon is in battle, protect this character from harm." */
+  protectWithEvilWeapon?: true;
   /** Artifact: draw when an opponent uses a good or evil draw ability. */
   drawsOffOpponentDraw?: true;
   /** Fortress: draw when your lone Hero from this book attacks. */
@@ -172,6 +180,25 @@ for (const [book, a] of [['I Samuel', 'a'], ['Exodus', 'an']]) {
 }
 
 const ABILITIES = new Map(entries);
+
+/**
+ * The Learn to Play cards. Added a lesson at a time: a card whose text is not
+ * here is one the rules cannot play yet, and `knowsAbility` says so.
+ */
+const LESSON_ABILITIES: [string, Ability][] = [
+  // Lesson 8, Picking your fight.
+  ['May band to opponent’s hero.', { effects: [may(band({ kind: 'hero', opponents: true }))] }],
+  ['Choose an Evil Character to block.', { effects: [{ do: 'chooseBlocker' }] }],
+  ['Withdraw all gold Heroes in battle.', { effects: [{ do: 'removeAll', what: { kind: 'hero', brigade: 'Good Gold' }, to: 'territory' }] }],
+  ['Discard the top card of a deck to withdraw a hero in battle.', { effects: [{ do: 'discardTopToWithdraw', what: HERO }] }],
+  ['Topdeck all heroes in battle.', { effects: [{ do: 'removeAll', what: HERO, to: 'topdeck' }] }],
+  ['While an evil weapon is in battle, protect this character from harm.', { protectWithEvilWeapon: true }],
+  ['While an Evil Weapon is in battle, protect this character from harm.', { protectWithEvilWeapon: true }],
+  ['Draw 2 cards.', { effects: [draw(2)] }],
+];
+for (const [text, ability] of LESSON_ABILITIES) ABILITIES.set(text, ability);
+
+export const knowsAbility = (text: string): boolean => !text || ABILITIES.has(text);
 
 /** Undefined for a card with no ability; throws on text these rules do not know. */
 export function abilityOf(text: string): Ability | undefined {

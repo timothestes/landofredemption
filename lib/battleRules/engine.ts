@@ -29,7 +29,7 @@
  */
 
 import { abilityOf, type Effect, type Filter, type Pile, type RemoveTo } from './abilities';
-import { cardDef, starterCard, type Align, type CardDef, type Kind } from './cards';
+import { cardDef, starterCard, type Align, type CardDef, type DeckId, type Kind } from './cards';
 
 /** A seat. `state.active` attacks with Heroes, the other defends with Evil Characters. */
 export type Player = 0 | 1;
@@ -58,7 +58,7 @@ type Change =
 export interface Card {
   id: number;
   name: string;
-  deck: 'K' | 'L';
+  deck: DeckId;
   owner: Player;
   zone: Zone;
   side: Player;
@@ -330,8 +330,16 @@ export function isProtectedFromHeroes(s: BattleState, c: Card): boolean {
   );
 }
 
+/** An ability on a card of the opposite alignment, or on a neutral one the opponent controls (REG, Harm). */
+function harms(s: BattleState, source: Card, target: Card): boolean {
+  const align = alignOf(s, source);
+  return align === 'neutral' ? source.side !== target.side : align !== alignOf(s, target);
+}
+
 /** Heroes and the Enhancements they use cannot touch a card protected from them. Dominants can. */
 function canTouch(s: BattleState, source: Card, target: Card): boolean {
+  if (abilityOf(defOf(target).text)?.protectWithEvilWeapon && !isNegated(s, target.id) && harms(s, source, target)
+    && s.cards.some((c) => c.zone === 'battle' && matches(s, c, { align: 'evil', weapon: true }))) return false;
   const fromHeroes = source.side === s.active && ['hero', 'enhancement'].includes(defOf(source).kind);
   return !(fromHeroes && isProtectedFromHeroes(s, target));
 }
@@ -1001,6 +1009,19 @@ function choices(s: BattleState, source: Card, e: Effect): Move[] {
     case 'discardSelfToDiscard':
       return removeTargets(s, source, e.what, 'play').map((c) =>
         move(`Discard ${source.name} to discard ${c.name}${whereNote(c)}`, [c.id], { t: 'remove', card: id, targets: [c.id, id], to: 'discard' }));
+    case 'discardTopToWithdraw': {
+      const heroes = removeTargets(s, source, e.what, 'play').filter((c) => c.zone === 'battle');
+      return ([other(me), me] as Player[]).filter((p) => s.decks[p].length).flatMap((p) => heroes.map((h) => {
+        const top = s.cards[s.decks[p][0]];
+        const to: Zone = defOf(top).kind === 'lostSoul' ? 'bondage' : 'discard';
+        // The top card is not named: nobody has seen it yet.
+        return move(`Discard the top card of ${p === me ? 'your' : 'the opponent’s'} deck to withdraw ${h.name}`, [h.id],
+          { t: 'move', card: id, target: top.id, to: { zone: to, side: p } }, { t: 'remove', card: id, targets: [h.id], to: 'territory' });
+      }));
+    }
+    case 'chooseBlocker':
+      return s.cards.filter((c) => c.zone === 'territory' && c.owner !== me && defOf(c).kind === 'evilCharacter' && mayEnter(c)).map((c) =>
+        move(`Choose ${c.name} to block`, [c.id], { t: 'enter', card: c.id, side: other(me) }));
     case 'withdrawSelf':
       return source.zone === 'battle' ? [move(`Withdraw ${source.name}`, [id], { t: 'remove', card: id, targets: [id], to: 'territory' })] : [];
     case 'draw':
@@ -1067,7 +1088,7 @@ function choices(s: BattleState, source: Card, e: Effect): Move[] {
 }
 
 const REMOVE_WORDS: Record<RemoveTo, string> = {
-  discard: 'Discard', underdeck: 'Underdeck', hand: 'Bounce', shuffle: 'Shuffle', territory: 'Withdraw',
+  discard: 'Discard', underdeck: 'Underdeck', topdeck: 'Topdeck', hand: 'Bounce', shuffle: 'Shuffle', territory: 'Withdraw',
 };
 const whereNote = (c: Card) => (c.zone === 'territory' ? ' in territory' : '');
 
@@ -1078,7 +1099,7 @@ function bandTargets(s: BattleState, source: Card, what: Filter, picked: number[
   if (charactersOf(s, source.side).length === 0) return [];
   if (isCharacter(source) && source.zone !== 'battle') return [];
   return s.cards.filter((c) =>
-    matches(s, c, what) && !picked.includes(c.id) && mayEnter(c) &&
+    matches(s, c, what) && !(what.opponents && c.owner === source.side) && !picked.includes(c.id) && mayEnter(c) &&
     (c.zone === 'territory' || (c.zone === 'hand' && c.owner === source.side)));
 }
 
@@ -1220,6 +1241,7 @@ function remove(s: BattleState, task: Extract<Task, { t: 'remove' }>) {
     if (!inPlay(c)) continue;
     const to: Place =
       task.to === 'underdeck' ? { zone: 'deck', side: c.owner, index: BOTTOM }
+        : task.to === 'topdeck' ? { zone: 'deck', side: c.owner, index: 0 }
         : task.to === 'shuffle' ? { zone: 'deck', side: c.owner, searched: true }
           : { zone: task.to, side: c.owner };
     say(s, c === source ? (task.to === 'territory' ? `${who(s, c.side)} withdraws ${c.name} to territory.` : `${c.name} ${REMOVED_WORDS[task.to]}.`) : `${source.name} ${REMOVES[task.to][0]} ${c.name}${REMOVES[task.to][1]}.`);
@@ -1229,12 +1251,12 @@ function remove(s: BattleState, task: Extract<Task, { t: 'remove' }>) {
 
 /** What the card doing it does: the words before and after the card it does it to. */
 const REMOVES: Record<RemoveTo, [string, string]> = {
-  discard: ['discards', ''], underdeck: ['underdecks', ''], hand: ['bounces', ' to hand'],
+  discard: ['discards', ''], underdeck: ['underdecks', ''], topdeck: ['topdecks', ''], hand: ['bounces', ' to hand'],
   shuffle: ['shuffles', ' into deck'], territory: ['withdraws', ' to territory'],
 };
 /** What a card does to itself. */
 const REMOVED_WORDS: Record<RemoveTo, string> = {
-  discard: 'is discarded', underdeck: 'is underdecked', hand: 'is bounced to hand',
+  discard: 'is discarded', underdeck: 'is underdecked', topdeck: 'is topdecked', hand: 'is bounced to hand',
   shuffle: 'is shuffled into deck', territory: 'is withdrawn to territory',
 };
 
