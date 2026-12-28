@@ -593,6 +593,9 @@ export default function TurnIndicator({
     <div
       data-phase-bar
       ref={barRef}
+      // A clicked button would keep the focus, and Enter or Space would press it
+      // again later. A press from the keyboard (detail 0) keeps its place.
+      onClickCapture={(e) => { if (e.detail > 0) (e.target as Element).closest('button')?.blur(); }}
       style={{
         position: 'relative',
         width: '100%',
