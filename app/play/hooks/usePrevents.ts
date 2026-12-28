@@ -4,6 +4,7 @@ import type { Prevention, PreventionMotion } from '@/app/shared/utils/negatedSta
 import { CRUMBLE_MS } from '@/app/shared/components/CardStamp';
 import { cardInstanceToGameCard } from '../utils/cardAdapter';
 import type { ForgeResolverMap } from '../utils/forgeResolver';
+import { findCard } from '@/lib/cards/lookup';
 import { preventsInBattle, type BattlePrevents } from '../lib/preventNext';
 import type { TableCard } from '../lib/tableCard';
 
@@ -15,11 +16,13 @@ const NOTHING: BattlePrevents = { waiting: [], mass: [], hits: new Map() };
  * cannot be prevented or negated has its stamp only while it crumbles, and only for
  * someone who was watching: not after a reload.
  */
-export function usePrevents({ active, actions, actionsReady, zones, attackerId, forgeResolver }: {
+export function usePrevents({ active, actions, actionsReady, zones, handSizes, attackerId, forgeResolver }: {
   active: boolean;
   actions: readonly GameAction[];
   actionsReady: boolean;
   zones: readonly Record<string, CardInstance[]>[];
+  /** How many cards each player holds, by player id. */
+  handSizes: ReadonlyMap<string, number>;
   attackerId: bigint | undefined;
   forgeResolver?: ForgeResolverMap | null;
 }) {
@@ -41,7 +44,8 @@ export function usePrevents({ active, actions, actionsReady, zones, attackerId, 
           zone: row.zone,
           type: card.type,
           alignment: card.alignment,
-          specialAbility: card.specialAbility,
+          // "Imitate" has the ability of the Lost Soul it copies.
+          specialAbility: (row.imitatingName && findCard(row.imitatingName)?.specialAbility) || card.specialAbility,
           brigade: card.brigade,
           strength: card.strength,
           toughness: card.toughness,
@@ -55,8 +59,8 @@ export function usePrevents({ active, actions, actionsReady, zones, attackerId, 
         });
       }
     }
-    return preventsInBattle(actions, cards, String(attackerId));
-  }, [active, actions, actionsReady, mine, theirs, attackerId, forgeResolver]);
+    return preventsInBattle(actions, cards, String(attackerId), handSizes);
+  }, [active, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver]);
 
   // The hits that happened while this player was watching, for a moment each.
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
@@ -79,5 +83,7 @@ export function usePrevents({ active, actions, actionsReady, zones, attackerId, 
     if (hit.result === 'resisted') return isFresh ? { prevention: hit.word, preventionMotion: 'crumbles' } : {};
     return { prevention: hit.result === 'maybe' ? `${hit.word}?` : hit.word, preventionMotion: isFresh ? 'lands' : undefined };
   };
-  return { waiting, mass, preventionOf };
+  /** The "Humble" Lost Souls that have just kept a card from being prevented. */
+  const saving = new Set([...hits].flatMap(([id, hit]) => (hit.savedBy && fresh.has(`${id}@${hit.actionId}`) ? [hit.savedBy] : [])));
+  return { waiting, mass, preventionOf, saving };
 }

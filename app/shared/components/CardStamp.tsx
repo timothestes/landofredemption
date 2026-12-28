@@ -260,3 +260,62 @@ export function CrumblingStamp({ cardWidth, word, fontFamily }: StampProps) {
     />
   );
 }
+
+/** One beat as the stamp lands on the other card, and one as it breaks. */
+const BEATS_MS = [LAND_DELAY_MS + LAND_MS, FALL_AT_MS];
+const BEAT_MS = 620;
+const SWELL = 0.32;
+
+/**
+ * A card that keeps another one from being prevented (the "Humble" Lost Soul)
+ * swells twice in a gold light, in time with the stamp crumbling on that card.
+ * Drawn over the table, because its own zone would cut it off.
+ */
+export function SavePulse({ x, y, upsideDown, width, height, image }: {
+  x: number; y: number; upsideDown: boolean; width: number; height: number; image: HTMLImageElement | undefined;
+}) {
+  const shapeRef = useRef<Konva.Shape>(null);
+  const msRef = useRef(0);
+  useEffect(() => {
+    const layer = shapeRef.current?.getLayer();
+    if (!layer) return;
+    const anim = new KonvaLib.Animation((frame) => {
+      msRef.current = frame?.time ?? 0;
+      if (msRef.current >= CRUMBLE_MS) anim.stop();
+    }, layer);
+    anim.start();
+    return () => { anim.stop(); };
+  }, []);
+  return (
+    <Shape
+      ref={shapeRef}
+      x={x + width / 2}
+      y={y + height / 2}
+      rotation={upsideDown ? 180 : 0}
+      listening={false}
+      perfectDrawEnabled={false}
+      sceneFunc={(context) => {
+        const ctx = context._context;
+        const p = BEATS_MS.map((start) => (msRef.current - start) / BEAT_MS).find((t) => t > 0 && t < 1);
+        if (!image || p === undefined) return;
+        // Up quickly, down slowly.
+        const beat = Math.sin(Math.PI * p ** 0.6);
+        const scale = prefersReducedMotion() ? 1 : 1 + SWELL * beat;
+        ctx.save();
+        ctx.scale(scale, scale);
+        ctx.translate(-width / 2, -height / 2);
+        for (const [spread, alpha] of [[14, 0.14], [9, 0.22], [5, 0.4], [2, 1]]) {
+          ctx.beginPath();
+          ctx.roundRect(-spread, -spread, width + spread * 2, height + spread * 2, 4 + spread);
+          ctx.fillStyle = `rgba(255, 214, 120, ${alpha * beat})`;
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.roundRect(0, 0, width, height, 4);
+        ctx.clip();
+        ctx.drawImage(image, 0, 0, width, height);
+        ctx.restore();
+      }}
+    />
+  );
+}
