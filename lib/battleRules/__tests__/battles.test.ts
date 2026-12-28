@@ -17,7 +17,7 @@ describe('worked battles', () => {
 
   it(B.loneHero.title, () => {
     const start = createBattle(B.loneHero.attacker, B.loneHero.defender);
-    const shuffled = choose(start, ...B.loneHero.choices.slice(0, 4));
+    const shuffled = choose(start, ...B.loneHero.choices.slice(0, 5));
     expect(zoneOf(shuffled, 'Goliath, Fear Bringer')).toBe('battle');
     expect(runWorkedBattle(B.loneHero).outcome).toEqual(RESCUE);
   });
@@ -83,6 +83,23 @@ describe('worked battles', () => {
     expect(zoneOf(evade, 'Burning Bush')).toBe('battle');
     expect(zoneOf(evade, 'Divination')).toBe('discard');
     expect(evade.decks[1]).toEqual(start.decks[1]);
+  });
+
+  it('keeps following the chain: a negate that is negated no longer works, so what it negated works again', () => {
+    const { attacker, defender, choices } = B.negateChain;
+    let s = choose(createBattle(attacker, { ...defender, hand: [...defender.hand!, 'Moses kills Egyptian'] }), ...choices.slice(0, 7));
+    const off = () => ['Divination', 'Burning Bush', 'Ruthless', 'Evade'].map((n) => isNegated(s, byName(s, n).id));
+    s = choose(s, 'Play Burning Bush');
+    expect(off()).toEqual([true, false, false, false]);
+    s = choose(s, 'Play Ruthless');
+    expect(off()).toEqual([false, true, false, false]);
+    s = choose(s, 'Play Evade', 'Negate Ruthless');
+    expect(off()).toEqual([true, false, true, false]);
+    s = choose(s, 'Play Moses kills Egyptian', 'Negate Evade');
+    expect(off()).toEqual([false, true, false, true]);
+    // Divination works again, so the card it took is back in hand. No negated card left the battle for a hand.
+    expect(zoneOf(s, 'Egyptian Horsemen')).toBe('hand');
+    expect(['Burning Bush', 'Ruthless', 'Evade'].map((n) => zoneOf(s, n))).not.toContain('hand');
   });
 
   it(B.partialProtection.title, () => {
@@ -153,6 +170,19 @@ describe('the rules underneath', () => {
     expect(weaponAfter("Pharaoh's Officials", 'Do nothing')).toBe('discard');
   });
 
+  it('lets the player choose which warrior keeps a weapon', () => {
+    const s = choose(
+      createBattle({ hand: ["Aaron, Moses' Brother", 'Generations of Priests'] }, { hand: ["Pharaoh's Army", 'Egyptian Archer', 'Egyptian Spear'], bondage: soul }),
+      'Attack with Aaron', 'Band to Generations', 'Do nothing', "Block with Pharaoh's Army", 'Band to Egyptian Archer', 'Pass', 'Play Egyptian Spear', 'Do nothing', 'Pass',
+    );
+    expect(s.decision).toMatchObject({ kind: 'keepWeapon', player: 1 });
+    expect(labels(s).sort()).toEqual(['Equip Egyptian Spear to Egyptian Archer', "Equip Egyptian Spear to Pharaoh's Army"]);
+    const kept = choose(s, "Equip Egyptian Spear to Pharaoh's Army");
+    expect(byName(kept, 'Egyptian Spear').equippedTo).toBe(byName(kept, "Pharaoh's Army").id);
+    expect(kept.outcome).toEqual(HELD);
+    expect(zoneOf(kept, 'Egyptian Archer')).toBe('territory');
+  });
+
   it('draws for an active Artifact when the opponent draws', () => {
     const s = choose(createBattle({ hand: ['The Prophet of God'], deck: ['Hannah', 'Abigail'] }, { territory: ['Altar of Burnt Offering'], deck: ['King Achish'], bondage: soul }), 'Attack', 'Draw 2');
     expect(s.decision?.player).toBe(1);
@@ -174,27 +204,47 @@ describe('the rules underneath', () => {
   });
 
   it('activates a group together, and leaves its bands for last', () => {
-    // Tribal Elders is picked first, but its band waits until Moses has used his ability.
+    // Tribal Elders is picked first, but "band or draw" is not chosen until Moses has used his ability.
     const s = choose(
       createBattle(
         { hand: ['Women of Israel', 'Pillar of Fire', 'The Tribal Elders', 'Moses, the Deliverer', 'Miriam'], deck: ['Moshe', 'Evade'] },
         { territory: ['Goliath, Fear Bringer'], bondage: soul },
       ),
-      'Attack with Women', 'Do nothing', 'Play Pillar', 'Band to The Tribal Elders', 'Band to Moses', 'That is all', 'Band to Miriam',
+      'Attack with Women', 'Do nothing', 'Play Pillar', 'Band to The Tribal Elders', 'Band to Moses', 'That is all',
     );
-    expect(zoneOf(s, 'Miriam')).toBe('hand');
     expect(isNegated(s, byName(s, 'Goliath, Fear Bringer').id)).toBe(true);
-    expect(zoneOf(choose(s, 'Do nothing'), 'Miriam')).toBe('battle');
+    expect(labels(s)).toEqual(['Draw 1', 'Do nothing']);
+    expect(zoneOf(choose(s, 'Do nothing', 'Band to Miriam'), 'Miriam')).toBe('battle');
+  });
+
+  it('lets the player choose whose ability happens first, within a step', () => {
+    const start = choose(
+      createBattle(
+        { hand: ['Hannah', 'Lord of Armies', 'Abigail', 'Abiathar', 'Abishai'], reserve: ['Covenant with David', 'Jonathan, the Devoted'], deck: ['Given to Israel', 'Evade'] },
+        { bondage: soul },
+      ),
+      'Attack with Hannah', 'Do nothing', 'Do nothing', 'Play Lord of Armies', 'Band to Abishai', 'Band to Abiathar',
+    );
+    expect(zoneOf(start, 'Lord of Armies')).toBe('played');
+    const s = choose(start, 'Band to Abigail');
+    // Abishai brings in another Hero, so he is not in the first step. Lord of Armies has done its part.
+    expect(labels(s)).toEqual(['Use Abiathar first', 'Use Abigail first']);
+    expect(s.decision?.player).toBe(0);
+    expect(zoneOf(s, 'Lord of Armies')).toBe('discard');
+    const abigailFirst = choose(s, 'Use Abigail');
+    expect(abigailFirst.decision?.source).toBe(byName(s, 'Abigail').id);
+    const then = choose(abigailFirst, 'Do nothing');
+    expect(then.decision?.source).toBe(byName(s, 'Abiathar').id);
+    expect(choose(then, 'Do nothing').decision?.source).toBe(byName(s, 'Abishai').id);
   });
 
   it('uses a weapon before the band of the character carrying it', () => {
     const s = choose(
       createBattle({ hand: ['Miriam'], territory: ['Women of Israel'] }, { territory: ["Philistine Army + Goliath's Spear", 'King Achish'], bondage: soul }),
-      'Attack with Miriam', 'Do nothing', 'Block with Philistine Army', 'Band to King Achish',
+      'Attack with Miriam', 'Do nothing', 'Block with Philistine Army',
     );
     expect(labels(s)).toContain("Discard Goliath's Spear to discard Women of Israel in territory");
-    expect(zoneOf(s, 'King Achish')).toBe('territory');
-    expect(zoneOf(choose(s, 'Do nothing'), 'King Achish')).toBe('battle');
+    expect(zoneOf(choose(s, 'Do nothing', 'Band to King Achish'), 'King Achish')).toBe('battle');
   });
 
   it('rescues a second Lost Soul by winning after Son of God', () => {
@@ -206,15 +256,57 @@ describe('the rules underneath', () => {
     expect(s.cards.filter((c) => c.zone === 'redeemed')).toHaveLength(2);
   });
 
-  it('leaves initiative where it was when a Dominant adds Heroes', () => {
-    // The block was the last card played in battle, so in the stalemate the attacker has initiative.
+  it('gives initiative to the other player when Murderous Command adds an Evil Character', () => {
+    // From a game Tim played: the attacker's Enhancement, then Murderous Command adds an Egyptian.
+    const s = choose(
+      createBattle(
+        { hand: ['Water from a Rock'], territory: ['Jethro, Priest of Midian', "Aaron, Moses' Brother"] },
+        { hand: ['Egyptian Soothsayers', 'Murderous Command', "Pharaoh's Army"], territory: ['The Murdering Pharaoh'], bondage: soul },
+      ),
+      'Attack with Aaron', 'Do nothing', 'No Dominant now', "Block with Pharaoh's Army", 'Band to The Murdering Pharaoh', 'No Dominant now',
+      'Play Water from a Rock', "Negate Pharaoh's Army", 'Do nothing', 'Play Murderous Command', 'Discard Jethro, Priest of Midian from territory to add Egyptian Soothsayers',
+    );
+    expect(standing(s)).toMatchObject({ attackerBeaten: false, defenderBeaten: false });
+    expect(s.decision).toMatchObject({ kind: 'initiative', player: 0 });
+  });
+
+  it('gives initiative to the other player when a Dominant adds Heroes', () => {
+    // The Hero added was the last card played in battle, so in the stalemate the defender has initiative.
     const s = choose(
       createBattle({ hand: ['The Prophet of God', 'Lord of Armies'], territory: ["David's Messengers"] }, { hand: ['Goliath, Fear Bringer'], bondage: soul }),
-      'Attack with The Prophet', 'Do nothing', 'No Dominant', 'Block', 'Play Lord of Armies', "Band to David's Messengers", 'Do nothing',
+      'Attack with The Prophet', 'Do nothing', 'No Dominant', 'Block', 'Look at a hand', 'Play Lord of Armies', "Band to David's Messengers", 'Do nothing',
     );
     const { attackerBeaten, defenderBeaten } = standing(s);
     expect([attackerBeaten, defenderBeaten]).toEqual([false, false]);
-    expect(s.decision).toMatchObject({ kind: 'initiative', player: 0 });
+    expect(s.decision).toMatchObject({ kind: 'initiative', player: 1 });
+  });
+
+  it('fails the rescue when an ability leaves both sides without a character', () => {
+    // Hannah goes home by her own ability, so there is nobody left to rescue.
+    const s = choose(createBattle({ hand: ['Hannah'] }, { hand: ['King Achish'], bondage: soul }), 'Attack', 'Do nothing', 'Withdraw Hannah');
+    expect(s.outcome).toEqual({ winner: 'defender', rescued: false });
+  });
+
+  it('lets a generic Evil Character enter battle again, and a unique one only once', () => {
+    // Bounced out of battle, then added back from hand.
+    const after = (blocker: string, ...own: string[]) => zoneOf(choose(
+      createBattle(
+        { hand: ['Generations of Priests', 'Consecration of Priests'], territory: ['Women of Israel'] },
+        { hand: [blocker, 'Murderous Command', 'Make Bricks!'], bondage: ['Lost Soul [Exodus 10:10]'] },
+      ),
+      'Attack with Generations', 'Do nothing', 'No Dominant', 'Block', ...own, 'No Dominant',
+      'Play Consecration', 'Underdeck Make', 'Play Murderous',
+    ), blocker);
+    expect(after('Subjugating Egyptians')).toBe('battle');
+    expect(after('The Murdering Pharaoh')).toBe('hand');
+  });
+
+  it('does not exchange for a unique Hero who already fought this turn', () => {
+    const start = createBattle({ hand: ['Miriam'], territory: ['The Israelite Foremen'], discard: ['Joshua, the Faithful', 'Moses, the Deliverer', 'Ordained Priests'] }, {});
+    for (const c of start.cards) if (['Moses, the Deliverer', 'Ordained Priests'].includes(c.name)) c.entered = true;
+    expect(labels(choose(start, 'Attack with The Israelite Foremen'))).toEqual([
+      'Exchange with Joshua, the Faithful from the discard pile', 'Exchange with Ordained Priests from the discard pile', 'Do nothing',
+    ]);
   });
 
   it('offers a Dominant again after a pass', () => {
@@ -250,6 +342,67 @@ describe('the rules underneath', () => {
     )).filter((l) => l.includes('Lost Soul'));
     expect(targets('Evade')).toHaveLength(1);
     expect(targets('Water from a Rock')).toHaveLength(0);
+  });
+
+  it('gives a negated weapon a fresh start when it is played again from hand', () => {
+    const s = choose(
+      createBattle(
+        { hand: ['Moses, the Deliverer', 'Consecration of Priests'] },
+        { hand: ["Pharaoh's Army", 'Make Bricks!'], territory: ['Egyptian Charioteers + Egyptian Chariots'], deck: ['Ruthless', 'Divination'], bondage: ['Lost Soul [Exodus 10:10]'] },
+      ),
+      'Attack', 'Negate Egyptian Chariots', 'Do nothing', "Block with Pharaoh's Army", 'Band to Egyptian Charioteers',
+      'Play Consecration of Priests', 'Bounce Egyptian Charioteers', 'Play Egyptian Chariots',
+    );
+    expect(isNegated(s, byName(s, 'Egyptian Chariots').id)).toBe(false);
+    expect(isNegated(s, byName(s, 'Consecration of Priests').id)).toBe(true);
+  });
+
+  it('settles two cards negating each other in favour of the newer negate', () => {
+    // Moses kills Egyptian turns the Covenant off, so Chariots is back, and then negates that same Covenant.
+    const s = choose(
+      createBattle(
+        { hand: ['The Israelite Foremen', 'Covenant with Moses'] },
+        { hand: ['Egyptian Archer', 'Ruthless', 'Moses kills Egyptian', 'Gathering Soothsayers'], territory: ['Egyptian Charioteers + Egyptian Chariots'], bondage: ['Lost Soul [Exodus 10:10]'] },
+      ),
+      'Attack', 'Block', 'Play Ruthless', 'Play Covenant with Moses', 'Negate and discard Egyptian Chariots',
+      'Play Moses kills Egyptian', 'Negate Covenant with Moses', 'Play Gathering Soothsayers', 'Band to Egyptian Charioteers',
+    );
+    expect(isNegated(s, byName(s, 'Covenant with Moses').id)).toBe(true);
+    expect(isNegated(s, byName(s, 'Egyptian Chariots').id)).toBe(false);
+  });
+
+  it('gives special initiative to what a negate set free before the rest of the negating card', () => {
+    // From a game Tim played, and a ruling of December 2026: Swept into the Sea comes back halfway through Burning Bush.
+    const s = choose(
+      createBattle(
+        { hand: ['Moses, the Deliverer', 'Swept into the Sea', 'Burning Bush'] },
+        { hand: ['The Murdering Pharaoh', 'Egyptian Chariots', 'Ruthless'], deck: ['Divination', 'Make Bricks!', 'Egyptian Archer'], bondage: ['Lost Soul [Exodus 10:10]'] },
+      ),
+      'Attack', 'Do nothing', 'Block', 'Play Swept into the Sea', 'Play Egyptian Chariots', 'Draw 2', 'Play Burning Bush',
+    );
+    expect(zoneOf(s, 'Egyptian Chariots')).toBe('battle');
+    expect(zoneOf(choose(s, 'Do not negate it'), 'Egyptian Chariots')).toBe('discard');
+    const after = choose(s, 'Play Ruthless to negate Swept into the Sea');
+    expect(zoneOf(after, 'The Murdering Pharaoh')).toBe('battle');
+    // Ruthless discards Burning Bush without negating it, so Burning Bush still discards all evil Enhancements.
+    expect(zoneOf(after, 'Burning Bush')).toBe('discard');
+    expect(zoneOf(after, 'Ruthless')).toBe('discard');
+    expect(isNegated(after, byName(after, 'Swept into the Sea').id)).toBe(true);
+    expect(zoneOf(after, 'Egyptian Chariots')).toBe('discard');
+    expect(after.log).toContain('Burning Bush was discarded but not negated, so it still finishes.');
+    expect(s.log.at(-2)).toBe('  Swept into the Sea works again, because Egyptian Chariots is negated.');
+  });
+
+  it('keeps what a Lost Soul does when put in play until the card that did it is finished', () => {
+    const s = choose(
+      createBattle(
+        { hand: ['David, Giant Slayer', "David's Prayer"] },
+        { hand: ['Goliath, Fear Bringer'], deck: ['Lost Soul "Behold" [I Samuel 30:3]', 'Philistine Raiders'], bondage: ['Lost Soul [I Samuel 2:23]'] },
+      ),
+      'Attack', 'Draw 1', 'Block', 'Do nothing', "Play David's Prayer", 'Play Lost Soul "Behold"',
+    );
+    expect(labels(s)).toContain('Play Philistine Raiders from the opponent’s deck');
+    expect(labels(choose(s, 'Play Philistine Raiders'))).toContain('Look at opponent’s hand');
   });
 
   it('refuses a card from outside the two decks', () => {

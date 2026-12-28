@@ -29,6 +29,8 @@ const REVEAL_AUTO_ACK_MS = 1500;
 // under the server's 8s reveal backstop (REVEAL_TIMEOUT_MICROS), which is not
 // re-armed on a change, leaving the opponent time to re-ack after a late one.
 const REVEAL_CHANGE_WINDOW_MS = 5000;
+// Against the computer nobody else has to follow along, so the game starts sooner.
+const REVEAL_VS_COMPUTER_MS = 3000;
 // Taps on the Change button are ignored this long after it appears (and after
 // each change), so the second tap of a double-tap can't reverse the choice.
 const CHANGE_TAP_GUARD_MS = 400;
@@ -37,6 +39,10 @@ const CHANGE_TAP_GUARD_MS = 400;
 // The choice buttons end 128px down; the reveal pins Change to the bottom of
 // this height, 140px down, so it never sits where either choice button was.
 const WINNER_ACTION_AREA_MIN_H = 'min-h-[184px]';
+// On a phone held sideways, a game against the computer puts the two choices
+// side by side, so the card fits the screen. They end 76px down, and Change
+// starts 88px down.
+const VS_COMPUTER_ACTION_AREA_MIN_H = `${WINNER_ACTION_AREA_MIN_H} [@media(max-height:500px)]:min-h-[132px]`;
 
 // ---------------------------------------------------------------------------
 // OpponentDisconnectBanner — shown during pregame when opponent drops
@@ -692,7 +698,8 @@ function WaitingActions({
 // phases, rendered on top of the game board in client.tsx
 // ---------------------------------------------------------------------------
 
-export function PregameCeremonyOverlay({ gameState }: { gameState: GameState }) {
+/** `vsComputer`: no time limit, and a word on what the choice means. */
+export function PregameCeremonyOverlay({ gameState, vsComputer = false }: { gameState: GameState; vsComputer?: boolean }) {
   const { game, myPlayer, opponentPlayer } = gameState;
   if (!game || !myPlayer) return null;
 
@@ -730,6 +737,7 @@ export function PregameCeremonyOverlay({ gameState }: { gameState: GameState }) 
               iWonRoll={iWonRoll}
               opponentName={opponentName}
               myPlayer={myPlayer}
+              vsComputer={vsComputer}
             />
           ) : phase === 'revealing' ? (
             <RevealArea
@@ -737,6 +745,7 @@ export function PregameCeremonyOverlay({ gameState }: { gameState: GameState }) 
               myPlayer={myPlayer}
               opponentName={opponentName}
               iWonRoll={iWonRoll}
+              vsComputer={vsComputer}
             />
           ) : null}
         </div>
@@ -847,12 +856,14 @@ function RollAndChooseArea({
   iWonRoll,
   opponentName,
   myPlayer,
+  vsComputer = false,
 }: {
   gameState: GameState;
   phase: string;
   iWonRoll: boolean;
   opponentName: string;
   myPlayer: any;
+  vsComputer?: boolean;
 }) {
   const { game } = gameState;
   const hasChosenRef = useRef(false);
@@ -951,14 +962,14 @@ function RollAndChooseArea({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.2 }}
-      className={iWonRoll ? WINNER_ACTION_AREA_MIN_H : undefined}
+      className={!iWonRoll ? undefined : vsComputer ? VS_COMPUTER_ACTION_AREA_MIN_H : WINNER_ACTION_AREA_MIN_H}
     >
       <p className="font-cinzel text-sm font-bold text-amber-200/90 tracking-wide">
         {winnerName} the roll!
       </p>
 
       {iWonRoll ? (
-        <div className="mt-3 flex flex-col gap-2">
+        <div className={`mt-3 flex flex-col gap-2 ${vsComputer ? '[@media(max-height:500px)]:flex-row' : ''}`}>
           <button
             onClick={() => handleChoose(mySeat)}
             className="w-full min-h-[44px] py-2.5 rounded border border-[#c4955a]/45 bg-[#c4955a]/15 font-cinzel text-xs font-bold uppercase tracking-wider text-amber-200/90 hover:bg-[#c4955a]/25 transition-colors"
@@ -974,12 +985,18 @@ function RollAndChooseArea({
         </div>
       ) : (
         <p className="mt-2 text-xs text-amber-200/40">
-          {myRollAcked ? 'Waiting for them to choose who goes first...' : 'Waiting...'}
+          {vsComputer ? 'Choosing who goes first...' : myRollAcked ? 'Waiting for them to choose who goes first...' : 'Waiting...'}
+        </p>
+      )}
+
+      {vsComputer && iWonRoll && (
+        <p className="mt-3 text-xs text-amber-200/70">
+          Whoever goes first doesn&apos;t draw 3 cards on that first turn.
         </p>
       )}
 
       {/* Timer bar */}
-      <div className="mt-4">
+      {!vsComputer && <div className="mt-4">
           <div className="w-full h-[3px] rounded-sm bg-amber-200/[0.08] overflow-hidden">
             <motion.div
               initial={{ width: `${(barRemainingMs / (CHOOSE_TIME_LIMIT_S * 1000)) * 100}%` }}
@@ -992,7 +1009,7 @@ function RollAndChooseArea({
               }}
           />
         </div>
-      </div>
+      </div>}
     </motion.div>
   );
 }
@@ -1006,11 +1023,13 @@ function RevealArea({
   myPlayer,
   opponentName,
   iWonRoll,
+  vsComputer = false,
 }: {
   gameState: GameState;
   myPlayer: any;
   opponentName: string;
   iWonRoll: boolean;
+  vsComputer?: boolean;
 }) {
   const { game } = gameState;
 
@@ -1052,7 +1071,7 @@ function RevealArea({
   // the reveal is up, and resets both acks so the opponent sees the result.
   // The opponent acks early but keeps this window, and the same bar, until the
   // winner's ack starts the game, so it closes for both at once.
-  const ackDelayMs = iWonRoll ? REVEAL_CHANGE_WINDOW_MS : REVEAL_AUTO_ACK_MS;
+  const ackDelayMs = vsComputer ? REVEAL_VS_COMPUTER_MS : iWonRoll ? REVEAL_CHANGE_WINDOW_MS : REVEAL_AUTO_ACK_MS;
   const acknowledgeFirst = gameState.pregameAcknowledgeFirst;
   useEffect(() => {
     if (alreadyAcked) return;
@@ -1075,7 +1094,7 @@ function RevealArea({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className={`flex flex-col ${iWonRoll ? WINNER_ACTION_AREA_MIN_H : ''}`}
+      className={`flex flex-col ${!iWonRoll ? '' : vsComputer ? VS_COMPUTER_ACTION_AREA_MIN_H : WINNER_ACTION_AREA_MIN_H}`}
     >
       <p className="font-cinzel text-sm font-bold text-amber-200/90 tracking-wide">
         {headline}
@@ -1090,7 +1109,7 @@ function RevealArea({
           <motion.div
             initial={{ width: '100%' }}
             animate={{ width: '0%' }}
-            transition={{ duration: REVEAL_CHANGE_WINDOW_MS / 1000, ease: 'linear' }}
+            transition={{ duration: (vsComputer ? REVEAL_VS_COMPUTER_MS : REVEAL_CHANGE_WINDOW_MS) / 1000, ease: 'linear' }}
             className="h-full rounded-sm bg-[#c4955a]/40"
           />
         </div>
@@ -1227,10 +1246,11 @@ function RitualDie({
     }
 
     setIsTumbling(true);
-    let frame = 0;
+    // By the clock, not by counting ticks: on a slow phone those come late, and
+    // the winner would be named beside a number that is still tumbling.
+    const landsAt = Date.now() + RITUAL_TUMBLE_MS;
     const interval = setInterval(() => {
-      frame++;
-      if (frame >= RITUAL_TUMBLE_FRAMES) {
+      if (Date.now() >= landsAt) {
         clearInterval(interval);
         setDisplayValue(finalValue);
         setIsTumbling(false);

@@ -49,7 +49,9 @@ export interface LessonCanvasHandle {
    * 'land-of-redemption', 'deck', 'discard', 'reserve', 'banish', 'battle'.
    * `seat` is the seat whose zone it is, and is ignored for 'battle' (one
    * shared band). The battle rect is where the band is, or will be once it
-   * opens. Null for a zone the table does not have.
+   * opens. 'resting-land-of-bondage' is where the learner's Land of Bondage
+   * is while no battle is open, whatever the seat. Null for a zone the table
+   * does not have.
    */
   getZoneRect: (zone: string, seat: LessonSeat) => LessonRect | null;
   /**

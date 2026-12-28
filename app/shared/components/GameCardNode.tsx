@@ -82,6 +82,21 @@ export function CardBackShape({ width, height }: { width: number; height: number
   );
 }
 
+/**
+ * How a card stands out in a game that knows what can be done: 'ready' can be
+ * used now (only a card in hand shows it, by standing a little higher), 'dim'
+ * cannot, 'pick' is one of the cards being asked for, 'asking' is the card
+ * whose ability asks, and 'news' was just used. Part of the card, so it tilts,
+ * moves and is covered with it. 'flying' keeps the card out of sight while a
+ * picture of it travels to this place.
+ */
+export type CardMark = 'ready' | 'dim' | 'pick' | 'asking' | 'news' | 'flying';
+const MARK_EDGES: Partial<Record<CardMark, { color: string; width: number }>> = {
+  pick: { color: '#f5e3b8', width: 2.5 },
+  asking: { color: '#e8a33d', width: 4 },
+  news: { color: '#c4955a', width: 2 },
+};
+
 export interface GameCardNodeProps {
   card: GameCard;
   x: number;
@@ -138,6 +153,9 @@ export interface GameCardNodeProps {
   preventionMotion?: PreventionMotion;
   /** Out of sight, while a picture of it travels to this place (CardTravel). */
   isTraveling?: boolean;
+  mark?: CardMark;
+  /** Drawn the right way up even where the card is turned around, on the far side of the table. */
+  upright?: boolean;
 }
 
 // Individual card component — memoized to avoid re-rendering cards that haven't changed
@@ -172,6 +190,8 @@ export const GameCardNode = memo(function GameCardNode({
   prevention,
   preventionMotion,
   isTraveling,
+  mark,
+  upright,
 }: GameCardNodeProps) {
   const isToken = card.isToken;
   const isActivelyRevealed =
@@ -181,7 +201,8 @@ export const GameCardNode = memo(function GameCardNode({
   const showFace = (!card.isFlipped || isActivelyRevealed) && image;
   const [isDragging, setIsDragging] = useState(false);
   // Meek (180) and sideways (90) turn the card about its centre; see the inner group.
-  const innerRotation = card.isMeek ? 180 : card.isRotated ? 90 : 0;
+  const turnedBack = upright && Math.abs(rotation) > 90 ? 180 : 0;
+  const innerRotation = (card.isMeek ? 180 : card.isRotated ? 90 : 0) + turnedBack;
   const stampWord = noteStampWord(card.notes);
   const isParalyzed = hasParalyzedBadge(card.notes);
 
@@ -392,7 +413,7 @@ export const GameCardNode = memo(function GameCardNode({
       // Requiring more travel than the tolerance makes the two mutually
       // exclusive by construction.
       dragDistance={onLongPress ? TOUCH_DRAG_DISTANCE : undefined}
-      opacity={isTraveling ? 0 : isDimmed ? 0.3 : 1}
+      opacity={isTraveling || mark === 'flying' ? 0 : isDimmed ? 0.3 : 1}
       hitFunc={cardHitFunc as any}
       onMouseDown={(e) => {
         // macOS Ctrl+click fires mousedown with button=0 + ctrlKey=true, which
@@ -563,10 +584,10 @@ export const GameCardNode = memo(function GameCardNode({
           drag. Meek wins if both are somehow set. */}
       <Group
         rotation={innerRotation}
-        offsetX={card.isMeek || card.isRotated ? cardWidth / 2 : 0}
-        offsetY={card.isMeek || card.isRotated ? cardHeight / 2 : 0}
-        x={card.isMeek || card.isRotated ? cardWidth / 2 : 0}
-        y={card.isMeek || card.isRotated ? cardHeight / 2 : 0}
+        offsetX={innerRotation ? cardWidth / 2 : 0}
+        offsetY={innerRotation ? cardHeight / 2 : 0}
+        x={innerRotation ? cardWidth / 2 : 0}
+        y={innerRotation ? cardHeight / 2 : 0}
       >
         {/* Token or regular card rendering */}
         {showFace ? (
@@ -915,6 +936,25 @@ export const GameCardNode = memo(function GameCardNode({
           </>
         );
       })()}
+
+      {/* Over the art, so a neighbor in the fan covers it as it covers the card. */}
+      {mark === 'dim' && (
+        <Rect width={cardWidth} height={cardHeight} fill="#000" opacity={0.45} cornerRadius={4} listening={false} perfectDrawEnabled={false} />
+      )}
+      {mark && MARK_EDGES[mark] && (
+        <Rect
+          name={`mark-${mark}`}
+          width={cardWidth}
+          height={cardHeight}
+          stroke={MARK_EDGES[mark].color}
+          strokeWidth={MARK_EDGES[mark].width}
+          // The same width on screen at any zoom.
+          strokeScaleEnabled={false}
+          cornerRadius={4}
+          listening={false}
+          perfectDrawEnabled={false}
+        />
+      )}
     </Group>
   );
 });

@@ -273,6 +273,8 @@ export interface LessonHighlightProps {
   bounds?: Rect | null;
   /** Above a window over the table, for a card ringed inside it. Default: under the windows. */
   zIndex?: number;
+  /** The ring's own colour. Default: the table's accent. */
+  color?: string;
 }
 
 /**
@@ -280,12 +282,12 @@ export interface LessonHighlightProps {
  * over the rest of the table. It is only paint: it takes no clicks or taps, so
  * it never stands between the learner and the thing a step allows.
  */
-export default function LessonHighlight({ rects, dim, bounds = null, zIndex = HIGHLIGHT_Z }: LessonHighlightProps) {
+export default function LessonHighlight({ rects, dim, bounds = null, zIndex = HIGHLIGHT_Z, color }: LessonHighlightProps) {
   if (rects.length === 0) return null;
 
   const area = bounds ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
   // The near glow lifts a ring off the art; the far spread is the dim.
-  const glow = '0 0 14px 2px rgba(var(--gf-accent-rgb), 0.55)';
+  const glow = color ? `0 0 10px 1px ${color}` : '0 0 14px 2px rgba(var(--gf-accent-rgb), 0.55)';
   const shadow = dim && rects.length === 1 ? `0 0 0 9999px rgba(0, 0, 0, 0.45), ${glow}` : glow;
   return (
     <div
@@ -314,7 +316,7 @@ export default function LessonHighlight({ rects, dim, bounds = null, zIndex = HI
             height: rect.height + RING_GAP * 2,
             boxSizing: 'border-box',
             borderRadius: 8,
-            border: '2px solid var(--gf-accent)',
+            border: `2px solid ${color ?? 'var(--gf-accent)'}`,
             boxShadow: shadow,
             // No easing of its own: it is read off the thing every frame the
             // thing moves (useLessonTargetRect), and eased it would trail behind.

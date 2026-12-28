@@ -45,8 +45,7 @@ import {
   CardBackShape,
   cardBackListeners,
   cardBackLoaded,
-  type GameCardNodeProps,
-} from '../../shared/components/GameCardNode';
+  type GameCardNodeProps, type CardMark } from '../../shared/components/GameCardNode';
 import {
   gateAllowsControl,
   gateAllowsSoul,
@@ -632,6 +631,8 @@ interface MultiplayerCanvasProps {
   /** Receives the handle an overlay uses to ask where cards and zones are,
    *  and null on unmount. See app/play/lesson/lessonCanvasHandle.ts. */
   onLessonHandle?: (handle: LessonCanvasHandle | null) => void;
+  /** How cards stand out, by instance id. */
+  cardMarks?: Record<string, CardMark>;
 }
 
 // ---------------------------------------------------------------------------
@@ -657,7 +658,7 @@ const withoutCards = (zones: Record<string, CardInstance[]>, ids: ReadonlyMap<st
   ids.size === 0 ? zones
     : Object.fromEntries(Object.entries(zones).map(([zone, rows]) => [zone, rows.filter((c) => !ids.has(String(c.id)))]));
 
-export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, onToggleTimer, getImage, chatScale, setChatScale, resetChatScale, minChatScale, maxChatScale, chatStep, viewerKind = 'player', forgeResolver, compactLayout, lessonGate, onLessonHandle }: MultiplayerCanvasProps) {
+export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, onToggleTimer, getImage, chatScale, setChatScale, resetChatScale, minChatScale, maxChatScale, chatStep, viewerKind = 'player', forgeResolver, compactLayout, lessonGate, onLessonHandle, cardMarks }: MultiplayerCanvasProps) {
   const { setPreviewCard, isLoupeVisible, isPreviewFlipped } = useCardPreview();
   // Spectators may NEVER drag cards — even visually. Every `isDraggable` site
   // ANDs against this flag.
@@ -758,6 +759,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   );
   const lessonAsked = useMemo(() => (lessonGate ? gateAskedCards(lessonGate) : null), [lessonGate]);
   const lessonBattleBanner = lessonGate?.battleBanner ?? '';
+  const noCardForBattle = !!lessonGate?.rulesEndBattles && !lessonGate.moves.some((m) => m.to.some((t) => t.zone === 'battle'));
+  const soulsRoom = lessonGate?.soulsRoom;
   const lessonMySeat: LessonSeat = playerGameState.myPlayer?.seat === 1n ? 1 : 0;
   /** The seat behind a zone hit's owner ('shared' has none). */
   const lessonSeatOfOwner = useCallback(
@@ -1117,6 +1120,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     const idle = calculateMultiplayerLayout(virtualWidth, VIRTUAL_HEIGHT, normalizedFormat, viewerKind === 'spectator' ? 'spectator' : 'player', false, useCompactLayout);
     return { my: idle.zones.playerTerritory.height, opponent: idle.zones.opponentTerritory.height };
   }, [battleActive, useCompactLayout, virtualWidth, normalizedFormat, viewerKind]);
+  /** My Land of Bondage while no battle is open: a battle moves the row down a little. */
+  const restingLob = useMemo(
+    () => (battleActive ? calculateMultiplayerLayout(virtualWidth, VIRTUAL_HEIGHT, normalizedFormat, viewerKind === 'spectator' ? 'spectator' : 'player', false, useCompactLayout) : mpLayout).zones.playerLob,
+    [battleActive, mpLayout, virtualWidth, normalizedFormat, viewerKind, useCompactLayout],
+  );
   const myTerritoryCard = useMemo(
     () => fitTerritoryCard(myCards['territory'], myZones['territory'], idleTerritoryHeights?.my, cardWidth, cardHeight),
     [myCards, myZones, idleTerritoryHeights, cardWidth, cardHeight],
@@ -1928,12 +1936,19 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // Per-card props derived from the active targeting request. Spread onto every
   // GameCardNode render site so ineligible cards dim and eligible cards route
   // their next click through `targeting.onSelect`.
-  const getTargetingProps = useCallback((card: GameCard): Pick<GameCardNodeProps, 'isTraveling' | 'isDimmed' | 'targetingMode'> => {
+  /** The cards on their way across the table: nothing counts them in before they land. */
+  const inTheAir = Object.keys(cardMarks ?? {}).filter((id) => cardMarks![id] === 'flying').join();
+  const landed = <T extends { id: bigint }>(cards: T[]) => (inTheAir ? cards.filter((c) => cardMarks?.[String(c.id)] !== 'flying') : cards);
+  const getTargetingProps = useCallback((card: GameCard): Pick<GameCardNodeProps, 'isTraveling' | 'mark' | 'upright' | 'isDimmed' | 'targetingMode'> => {
     const isTraveling = travelingIds.has(card.instanceId);
-    if (!targeting) return { isTraveling };
+    const mark = cardMarks?.[card.instanceId];
+    const upright = lessonGate?.uprightCards;
+    if (!targeting) return { isTraveling, mark, upright };
     const isEligible = targeting.isEligible(card);
     return {
       isTraveling,
+      mark,
+      upright,
       isDimmed: !isEligible,
       targetingMode: {
         isEligible,
@@ -1943,7 +1958,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         },
       },
     };
-  }, [targeting, travelingIds]);
+  }, [targeting, travelingIds, cardMarks, lessonGate?.uprightCards]);
 
   // ---- Turn 1 reserve protection ----
   // On each player's first turn, cards should not leave the reserve zone.
@@ -5844,12 +5859,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // The handle is created once and reads the latest layout through a ref, so
   // whoever holds it never has a stale copy.
   const lessonGeometryRef = useRef({
-    myZones, opponentZones, myHandRect, opponentHandRect, battleBandRect,
+    myZones, opponentZones, myHandRect, opponentHandRect, battleBandRect, restingLob,
     scale, offsetX, offsetY, mySeat: lessonMySeat, battleCardRelW: 0, battleCardRelH: 0,
     showWholeBoard: () => {},
   });
   lessonGeometryRef.current = {
-    myZones, opponentZones, myHandRect, opponentHandRect, battleBandRect,
+    myZones, opponentZones, myHandRect, opponentHandRect, battleBandRect, restingLob,
     scale, offsetX, offsetY, mySeat: lessonMySeat,
     // The same value battleCardEntries gives battleSideOf.
     battleCardRelW: battleBandRect && battleBandRect.width > 0 ? rawMain.cardWidth / battleBandRect.width : 0,
@@ -5904,7 +5919,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // In the node's own space the card starts at 0, 0 and only rings reach past it.
         const own = node.getClientRect({ relativeTo: node, skipShadow: true, skipStroke: true });
         const middle = node.getAbsoluteTransform().point({ x: own.x + own.width / 2, y: own.y + own.height / 2 });
-        return { x: origin.x + middle.x, y: origin.y + middle.y, width: own.width * node.getAbsoluteScale().x, angle: node.getAbsoluteRotation() };
+        const turned = node.getAbsoluteRotation();
+        const angle = lessonGateRef.current?.uprightCards && Math.abs(turned) > 90 ? turned - 180 : turned;
+        return { x: origin.x + middle.x, y: origin.y + middle.y, width: own.width * node.getAbsoluteScale().x, angle };
       },
       getZoneRect: (zone, seat): LessonRect | null => {
         const g = lessonGeometryRef.current;
@@ -5913,6 +5930,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const mine = seat === g.mySeat;
         const rect =
           zone === 'battle' ? g.battleBandRect
+            : zone === 'resting-land-of-bondage' ? g.restingLob
             : zone === 'hand' ? (mine ? g.myHandRect : g.opponentHandRect)
             : (mine ? g.myZones : g.opponentZones)[zone];
         if (!rect || rect.width <= 0 || rect.height <= 0) return null;
@@ -6405,6 +6423,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       if (clickGate) {
         // A right-click also arrives here; its refusal is the menu's.
         if (!isPrimaryPointer(e.evt)) return;
+        if (clickGate.onCardPress) {
+          cardTapHandledRef.current = true;
+          clickGate.onCardPress(card.instanceId);
+          return;
+        }
         if (!gateAllowsPickup(clickGate, card.instanceId)) {
           // Touch, with a card already armed: the finger was aimed at the zone
           // this card happens to sit in (a Hero waiting in the battle zone).
@@ -6496,6 +6519,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         return;
       }
       leftClicksSinceContextMenuRef.current = 0;
+      const press = lessonGateRef.current?.onCardPress;
+      if (press) return press(card.instanceId);
       const stage = stageRef.current;
       if (!stage) return;
       const container = stage.container().getBoundingClientRect();
@@ -6580,6 +6605,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const noopMouseEnter = useCallback((_card: GameCard, _e: Konva.KonvaEventObject<MouseEvent>) => {}, []);
   const noopMouseLeave = useCallback(() => {}, []);
 
+  useEffect(() => { lessonGateRef.current?.onCardHover?.(hoveredInstanceId); }, [hoveredInstanceId]);
+
   const handleMouseEnter = useCallback(
     (card: GameCard, e: Konva.KonvaEventObject<MouseEvent>) => {
       if (isDraggingRef.current) return;
@@ -6654,7 +6681,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     const { hosts, accessoriesByHost } = splitLobCards(sorted);
     const slotPositions = calculateAutoArrangePositions(
       hosts.length,
-      zone,
+      soulsRoom === undefined || hosts.length < 2 ? zone
+        // Close enough together that the last one ends before the panel.
+        : { ...zone, width: 16 + (hosts.length * (zone.width * soulsRoom - 16 - lobCard.cardWidth)) / (hosts.length - 1) },
       lobCard.cardWidth,
       lobCard.cardHeight,
     );
@@ -6681,7 +6710,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       });
     });
     return { hostPositions, accessoryPositions };
-  }, [myCards, myZones, lobCard.cardWidth, lobCard.cardHeight]);
+  }, [myCards, myZones, lobCard.cardWidth, lobCard.cardHeight, soulsRoom]);
 
   const opponentLobLayout = useMemo(() => {
     const hostPositions = new Map<string, { x: number; y: number }>();
@@ -6949,7 +6978,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // right and bottom are my left and top, and every offset flips its sign.
         const room = { right: hostX - w - oppTerrZone.x, bottom: hostY - h - oppTerrZone.y };
         for (const { card, dx, dy } of placeFan(fan, w, h, room)) {
-          result.set(String(card.id), { x: hostX - dx, y: hostY - dy });
+          // Drawn upright, a card behind peeks out where its own numbers are.
+          const dir = lessonGate?.uprightCards ? 1 : -1;
+          result.set(String(card.id), { x: hostX + dir * dx, y: hostY + dir * dy });
         }
       }
     }
@@ -6960,7 +6991,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     }
 
     return result;
-  }, [opponentCards, opponentZones, oppTerritoryCard, opponentLobLayout]);
+  }, [opponentCards, opponentZones, oppTerritoryCard, opponentLobLayout, lessonGate?.uprightCards]);
 
   // ---- Derive battle-band weapon offsets (same math as territory, anchored
   // to the band rect instead) ----
@@ -6979,7 +7010,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       if (!host.posX) continue;
       // The host as drawn. Turned around, its fan runs the other way.
       const { x, y, rotation } = placeBattleCard(host, owner, battleBandRect, { cardWidth, cardHeight }, cardRelW);
-      const dir = rotation === 0 ? 1 : -1;
+      const dir = rotation === 0 || lessonGate?.uprightCards ? 1 : -1;
       const room = rotation === 0
         ? {
             right: battleBandRect.x + battleBandRect.width - x - cardWidth,
@@ -6993,7 +7024,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       }
     }
     return result;
-  }, [battleBandRect, rawMain.cardWidth, cardWidth, cardHeight]);
+  }, [battleBandRect, rawMain.cardWidth, cardWidth, cardHeight, lessonGate?.uprightCards]);
   const myBattleDerivedWeaponPositions = useMemo(
     () => battleFanPositions(myCards['battle'], 'my'), [battleFanPositions, myCards]);
   const opponentBattleDerivedWeaponPositions = useMemo(
@@ -7232,14 +7263,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       return 'Player';
     };
 
-    const landedEntries = battleCardEntries.filter((e) => !travelingIds.has(String(e.row.id)));
-    const battleLikes = landedEntries.map((e) => e.like);
+    const air = new Set(inTheAir.split(','));
+    const entries = battleCardEntries.filter((e) => !air.has(String(e.row.id)) && !travelingIds.has(String(e.row.id)));
+    const battleLikes = entries.map((e) => e.like);
     // The cards whose numbers count. An Enhancement placed on a card is not
     // just another card on that card's side: see placedCardForTotals.
-    const entryById = new Map(landedEntries.map((e) => [e.row.id, e]));
+    const entryById = new Map(entries.map((e) => [e.row.id, e]));
     const asGameCard = (e: BattleCardEntry) =>
       cardInstanceToGameCard(e.row, [], e.owner === 'my' ? 'player1' : 'player2', forgeResolver);
-    const numberLikes = landedEntries.flatMap((e) => {
+    const numberLikes = entries.flatMap((e) => {
       const host = e.row.equippedToInstanceId ? entryById.get(e.row.equippedToInstanceId) : undefined;
       if (!host || attachKindOn(asGameCard(e), asGameCard(host)) !== 'placed') return [e.like];
       const playedBy = (e.row.originalOwnerId || e.row.ownerId) === gameState.myPlayer?.id ? mySeatStr : oppSeatStr;
@@ -7470,6 +7502,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     mpLayout,
     battleCardEntries,
     travelingIds,
+    inTheAir,
     forgeResolver,
     stakesLostSoulCount,
     normalizedFormat,
@@ -7509,6 +7542,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     // ANY card on my side retires the cue — gating on characters alone left
     // it rendering underneath a placed enhancement/weapon (mobile QA).
     if (battleLikes.some((c) => battleSideOf(c) === mySeatStr)) return null;
+    // Against the computer: only while a card may go there.
+    if (noCardForBattle) return null;
 
     if (mySeatStr === attackerSeat) {
       return isTouch ? 'Drag or tap a card here' : 'Drag attackers here';
@@ -7525,6 +7560,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     gameState.battleAttackerSeat,
     gameState.myPlayer,
     battleCardEntries,
+    noCardForBattle,
   ]);
 
   // Pulse tween for the guidance cue — same ref-lifecycle discipline as the
@@ -8408,7 +8444,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           />
           {(() => {
             const areaRight = myHandRect.x + myHandRect.width;
-            const bw = 26;
+            // Two digits must fit, or the second is lost.
+            const bw = 26 * fsGrowth(12);
             // "HAND" at fontSize 12 + letterSpacing 2 — grows with floored text.
             const lw = 52 * fsGrowth(12);
             const sx = areaRight - lw - 8 - bw - 6;
@@ -8422,8 +8459,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               <>
                 <Text x={sx} y={myHandRect.y + 4} text="HAND" fontSize={fs(12)} fontFamily="Cinzel, Georgia, serif" fill="#e8d5a3" letterSpacing={2} listening={false} perfectDrawEnabled={false} />
                 <Group x={sx + lw + 8} y={myHandRect.y + 2} listening={false}>
-                  <Rect width={bw} height={18} fill="#2a1f12" cornerRadius={4} stroke="#c4955a" strokeWidth={1} perfectDrawEnabled={false} />
-                  <Text text={String(myCards['hand']?.length ?? 0)} fontSize={fs(12)} fontStyle="bold" fill="#e8d5a3" width={bw} height={18} align="center" verticalAlign="middle" perfectDrawEnabled={false} />
+                  <Rect width={bw} height={18 * fsGrowth(12)} fill="#2a1f12" cornerRadius={4} stroke="#c4955a" strokeWidth={1} perfectDrawEnabled={false} />
+                  <Text text={String(landed(myCards['hand'] ?? []).length)} fontSize={fs(12)} fontStyle="bold" fill="#e8d5a3" width={bw} height={18 * fsGrowth(12)} align="center" verticalAlign="middle" perfectDrawEnabled={false} />
                 </Group>
                 {myHandBrigadeCounts.total > 0 && useCompactLayout && (() => {
                   // Compact: the four labelled rows were a ~210×70px block —
@@ -8736,7 +8773,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={myTerritoryCard.cardWidth}
                   cardHeight={myTerritoryCard.cardHeight}
                   image={getCardImage(card)}
-                  {...(getTargetingProps(gameCard) ?? {})}
+                  {...getTargetingProps(gameCard)}
                   isSelected={isSelected(String(card.id))}
                   isDraggable={!isSpectator}
                   hoverProgress={hoveredInstanceId === String(card.id) ? hoverProgress : 0}
@@ -8814,7 +8851,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={oppTerritoryCard.cardWidth}
                   cardHeight={oppTerritoryCard.cardHeight}
                   image={getCardImage(card)}
-                  {...(getTargetingProps(gameCard) ?? {})}
+                  {...getTargetingProps(gameCard)}
                   isSelected={isSelected(String(card.id))}
                   isDraggable={!isSpectator}
                   hoverProgress={hoveredInstanceId === String(card.id) ? hoverProgress : 0}
@@ -8890,7 +8927,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     cardHeight={cardHeight}
                     image={getCardImage(card)}
                     {...preventionOf(card.id)}
-                    {...(getTargetingProps(gameCard) ?? {})}
+                    {...getTargetingProps(gameCard)}
                     isSelected={isSelected(String(card.id))}
                     isDraggable={!isSpectator}
                     hoverProgress={hoveredInstanceId === String(card.id) ? hoverProgress : 0}
@@ -8979,7 +9016,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={lobCard.cardWidth}
                   cardHeight={lobCard.cardHeight}
                   image={getCardImage(card)}
-                  {...(getTargetingProps(gameCard) ?? {})}
+                  {...getTargetingProps(gameCard)}
                   isSelected={isSelected(cardIdStr)}
                   isDraggable={!isSpectator}
                   hoverProgress={hoveredInstanceId === cardIdStr ? hoverProgress : 0}
@@ -9057,7 +9094,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={lobCard.cardWidth}
                   cardHeight={lobCard.cardHeight}
                   image={getCardImage(card)}
-                  {...(getTargetingProps(gameCard) ?? {})}
+                  {...getTargetingProps(gameCard)}
                   isSelected={isSelected(cardIdStr)}
                   isDraggable={!isSpectator}
                   hoverProgress={hoveredInstanceId === cardIdStr ? hoverProgress : 0}
@@ -9136,7 +9173,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={lobCard.cardWidth}
                   cardHeight={lobCard.cardHeight}
                   image={getCardImage(card)}
-                  {...(getTargetingProps(gameCard) ?? {})}
+                  {...getTargetingProps(gameCard)}
                   isSelected={isSelected(cardIdStr)}
                   isDraggable={!isSpectator}
                   hoverProgress={hoveredInstanceId === cardIdStr ? hoverProgress : 0}
@@ -9292,7 +9329,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             if (oppLob) lobEntries.push({ zone: oppLob, isOpponent: true });
             return lobEntries.map(({ zone, isOpponent }) => {
               const cards = isOpponent ? (opponentCards['land-of-bondage'] ?? []) : (myCards['land-of-bondage'] ?? []);
-              const lobLabel = useCompactLayout ? COMPACT_PILE_LABELS['land-of-bondage'] : zone.label.toUpperCase();
+              const twoLines = !useCompactLayout && !!lessonGate?.narrowLabels;
+              const lobLabel = useCompactLayout ? COMPACT_PILE_LABELS['land-of-bondage'] : twoLines ? 'LAND OF\nBONDAGE' : zone.label.toUpperCase();
               const lobFs = fs(11);
               const fillColor = isOpponent ? '#a3c5e8' : '#e8d5a3';
               const badgeFill = isOpponent ? 'rgba(100, 149, 237, 0.25)' : 'rgba(196, 149, 90, 0.25)';
@@ -9300,8 +9338,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               const bgFill = isOpponent ? 'rgba(16, 20, 30, 0.85)' : 'rgba(30, 22, 16, 0.85)';
               const badgeW = Math.max(24, Math.round(lobFs * 2.2));
               const badgeH = lobFs + 3;
-              const bandH = Math.max(20, lobFs + 9);
-              const fullLabelWidth = measureLabelWidth(lobLabel, lobFs, 1);
+              const bandH = Math.max(20, lobFs + 9) + (twoLines ? lobFs : 0);
+              const fullLabelWidth = measureLabelWidth(twoLines ? 'BONDAGE' : lobLabel, lobFs, 1);
               const maxLabelWidth = Math.max(10, zone.width - badgeW - 22);
               const labelTextWidth = Math.min(fullLabelWidth, maxLabelWidth);
               const bgW = Math.min(6 + labelTextWidth + 8 + badgeW + 8, zone.width);
@@ -9309,6 +9347,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               const labelX = bgX + 6;
               const badgeX = labelX + labelTextWidth + 8;
               const textY = zone.y + Math.round((bandH - lobFs) / 2);
+              const labelY = twoLines ? textY - Math.round(lobFs / 2) : textY;
               return (
                 <Group key={`lob-overlay-${isOpponent ? 'opp' : 'my'}`} listening={false}>
                   <Rect
@@ -9322,7 +9361,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   />
                   <Text
                     x={labelX}
-                    y={textY}
+                    y={labelY}
                     text={lobLabel}
                     fontSize={lobFs}
                     fontFamily="Cinzel, Georgia, serif"
@@ -9330,7 +9369,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     letterSpacing={1}
                     width={labelTextWidth + 2}
                     wrap="none"
-                    ellipsis={true}
+                    ellipsis={!twoLines}
                     perfectDrawEnabled={false}
                   />
                   <Rect
@@ -9348,7 +9387,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     x={badgeX}
                     y={textY}
                     width={badgeW}
-                    text={String(cards.length)}
+                    text={String(landed(cards).length)}
                     fontSize={lobFs}
                     fill={fillColor}
                     align="center"
@@ -9441,6 +9480,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             if (myTerr) territoryEntries.push({ zone: myTerr, isOpponent: false, cards: myCards['territory'] ?? [] });
             if (oppTerr) territoryEntries.push({ zone: oppTerr, isOpponent: true, cards: opponentCards['territory'] ?? [] });
             return territoryEntries.map(({ zone, isOpponent, cards }) => {
+              // The cards say what it is, and the label would lie on them.
+              if (lessonGate?.narrowLabels && cards.length > 0) return null;
               const labelFs = fs(11);
               // Spectators sit in neither seat, so "TERRITORY" vs "OPPONENT'S
               // TERRITORY" answers nothing — name the owner instead. (For a
@@ -9504,7 +9545,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     x={badgeX}
                     y={textY}
                     width={badgeW}
-                    text={String(cards.length)}
+                    text={String(landed(cards).length)}
                     fontSize={labelFs}
                     fill={fillColor}
                     align="center"
@@ -9524,8 +9565,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             const zoneCards = myCards[zoneKey] ?? [];
             // A milled or reserved card joins the pile when its sprite lands, not before.
             const flyingIds = zoneKey === 'discard' ? millingIds : zoneKey === 'reserve' ? reservingIds : null;
-            const cards = (flyingIds && flyingIds.size > 0) || (travelingIds.size > 0 && zoneKey !== 'land-of-redemption')
-              ? zoneCards.filter(c => !flyingIds?.has(String(c.id)) && !travelingIds.has(String(c.id)))
+            const isAway = (id: string) => flyingIds?.has(id) || cardMarks?.[id] === 'flying'
+              || (zoneKey !== 'land-of-redemption' && travelingIds.has(id));
+            const cards = cardMarks || travelingIds.size > 0 || (flyingIds && flyingIds.size > 0)
+              ? zoneCards.filter(c => !isAway(String(c.id)))
               : zoneCards;
             const count = cards.length;
             // The LoR badge shows redeemed-soul VALUE, not card count — Liners
@@ -9735,7 +9778,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                         cardWidth={cellCardW}
                         cardHeight={cellCardH}
                         image={img}
-                        {...(getTargetingProps(gameCard) ?? {})}
+                        {...getTargetingProps(gameCard)}
                         isSelected={isSelected(String(c.id))}
                         isDraggable={!isSpectator}
                         nodeRef={registerCardNode}
@@ -9773,7 +9816,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     )}
                     {deckStack && (
                       <DeckShuffleEffect
-                        key={String(gameState.myPlayer?.id)}
+                        key={`shuffle-${gameState.myPlayer?.id}`}
                         tick={deckShuffleTicks[String(gameState.myPlayer?.id)] ?? 0}
                         dealing={dealingIds.size > 0 || myDeals.size > 0}
                         count={count}
@@ -9815,7 +9858,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                             cardWidth={cellCardW}
                             cardHeight={cellCardH}
                             image={img}
-                            {...(getTargetingProps(gameCard) ?? {})}
+                            {...getTargetingProps(gameCard)}
                             isSelected={false}
                             isDraggable={isDraggableZone && !isSpectator}
                             nodeRef={isDraggableZone ? registerCardNode : undefined}
@@ -9874,7 +9917,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                             cardWidth={cellCardW}
                             cardHeight={cellCardH}
                             image={topRevealed ? getCardImage(effectiveTop) : undefined}
-                            {...(getTargetingProps(gameCard) ?? {})}
+                            {...getTargetingProps(gameCard)}
                             isSelected={false}
                             isDraggable={!isSpectator}
                             nodeRef={registerCardNode}
@@ -9907,8 +9950,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             const zoneCards = opponentCards[zoneKey] ?? [];
             // A milled or reserved card joins the pile when its sprite lands, not before.
             const flyingIds = zoneKey === 'discard' ? oppMillingIds : zoneKey === 'reserve' ? oppReservingIds : null;
-            const cards = (flyingIds && flyingIds.size > 0) || (travelingIds.size > 0 && zoneKey !== 'land-of-redemption')
-              ? zoneCards.filter(c => !flyingIds?.has(String(c.id)) && !travelingIds.has(String(c.id)))
+            const isAway = (id: string) => flyingIds?.has(id) || cardMarks?.[id] === 'flying'
+              || (zoneKey !== 'land-of-redemption' && travelingIds.has(id));
+            const cards = cardMarks || travelingIds.size > 0 || (flyingIds && flyingIds.size > 0)
+              ? zoneCards.filter(c => !isAway(String(c.id)))
               : zoneCards;
             const count = cards.length;
             // The LoR badge shows redeemed-soul VALUE, not card count — Liners
@@ -10071,7 +10116,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                         cardWidth={cellCardW}
                         cardHeight={cellCardH}
                         image={img}
-                        {...(getTargetingProps(gameCard) ?? {})}
+                        {...getTargetingProps(gameCard)}
                         isSelected={isSelected(String(c.id))}
                         isDraggable={!isSpectator}
                         nodeRef={registerCardNode}
@@ -10117,7 +10162,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     {deckStack && (
                       <Group x={cellCardW} y={cellCardH} rotation={180}>
                         <DeckShuffleEffect
-                          key={String(gameState.opponentPlayer?.id)}
+                          key={`shuffle-${gameState.opponentPlayer?.id}`}
                           tick={deckShuffleTicks[String(gameState.opponentPlayer?.id)] ?? 0}
                           dealing={oppDealingIds.size > 0 || oppDeals.size > 0}
                           count={count}
@@ -10164,7 +10209,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                             cardWidth={cellCardW}
                             cardHeight={cellCardH}
                             image={img}
-                            {...(getTargetingProps(gameCard) ?? {})}
+                            {...getTargetingProps(gameCard)}
                             isSelected={false}
                             isDraggable={zoneKey === 'discard' && !isSpectator}
                             nodeRef={zoneKey === 'discard' ? registerCardNode : undefined}
@@ -10276,7 +10321,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                         cardWidth={oppHandCard.cardWidth}
                         cardHeight={oppHandCard.cardHeight}
                         image={getCardImage(card)}
-                        {...(getTargetingProps(gameCard) ?? {})}
+                        {...getTargetingProps(gameCard)}
                         isDraggable={!isSpectator}
                         hoverProgress={hoveredInstanceId === String(card.id) ? hoverProgress : 0}
                         nodeRef={registerCardNode}
@@ -10297,7 +10342,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                       key={`opp-hand-${i}`}
                       x={pos.x}
                       y={pos.y}
-                      opacity={card && travelingIds.has(String(card.id)) ? 0 : 1}
+                      opacity={card && (cardMarks?.[String(card.id)] === 'flying' || travelingIds.has(String(card.id))) ? 0 : 1}
                       // Only so the lesson handle can say where this card is
                       // (getCardRect); a card back takes no part in drags.
                       ref={card ? (node: Konva.Group | null) => {
@@ -10325,7 +10370,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   >
                     <Rect width={pbw} height={pbh} fill="#101828" cornerRadius={4} stroke="#4a7ab5" strokeWidth={1} perfectDrawEnabled={false} />
                     <Text
-                      text={String(opponentCards['hand']?.length ?? 0)}
+                      text={String(landed(opponentCards['hand'] ?? []).length)}
                       fontSize={fs(12)}
                       fontStyle="bold"
                       fill="#a3c5e8"
@@ -10421,18 +10466,20 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   // having MOVED rather than being selected (phone QA wave 8:
                   // "why can't it just stay in hand?").
                   const armedLift = isArmedCard ? Math.round(54 / safeScale) : 0;
+                  const mark = cardMarks?.[idStr];
+                  const markLift = mark === 'ready' || mark === 'pick' ? handCardHeight * 0.08 : 0;
                   return (
                     <GameCardNode
                       key={idStr}
                       card={gameCard}
                       isArmed={isArmedCard}
                       x={pos.x}
-                      y={pos.y - armedLift}
+                      y={pos.y - armedLift - markLift}
                       rotation={pos.rotation}
                       cardWidth={handCardWidth}
                       cardHeight={handCardHeight}
                       image={getCardImage(card)}
-                      {...(getTargetingProps(gameCard) ?? {})}
+                      {...getTargetingProps(gameCard)}
                       // A pre-game star pick borrows the same golden outline.
                       // It rides inside the card's own Konva group, so it
                       // tracks the node through the hand-reflow glide.
@@ -10728,7 +10775,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           behind it). The bar's own compact T{n} chip carries the turn
           number there instead (TurnIndicator, touch only).
           ================================================================ */}
-      {gameState.game && gameState.myPlayer && !isTouch && (
+      {gameState.game && gameState.myPlayer && !isTouch && gameStatus !== 'pregame' && (
         <div
           className="pointer-events-none absolute z-20"
           style={{
@@ -11052,6 +11099,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           // (a script picks for the far seat), so the two-seat rule applies.
           isSolo={isSolo && !isLesson}
           lesson={isLesson}
+          soulOwed={lessonGate?.rulesEndBattles}
           format={normalizedFormat}
           myPlayerName={gameState.myPlayer?.displayName || 'Player 1'}
           opponentPlayerName={gameState.opponentPlayer?.displayName || 'Player 2'}
@@ -11075,7 +11123,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           } : undefined}
           holdPhase={gameState.holdPhase}
           compact={useCompactLayout}
-          suppressResolution={isTouch && tapMoveState.kind === 'armed'}
+          suppressResolution={(isTouch && tapMoveState.kind === 'armed') || !!lessonGate?.rulesEndBattles}
         />
       )}
 

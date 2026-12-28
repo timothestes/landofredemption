@@ -23,13 +23,13 @@ export const WORKED_BATTLES: Record<string, WorkedBattle> = {
     title: 'A lone Hero gets past Goliath’s protection',
     attacker: { hand: ['The Prophet of God', "David's Music", 'You Will Be Well'], deck: ['Hannah', 'Abigail'] },
     defender: { hand: ['Goliath, Fear Bringer', 'Philistine Army'], bondage: [SOUL_L] },
-    choices: ['Attack with The Prophet of God', 'Draw 2', 'Block with Goliath', "Play David's Music", 'Pass', 'Play You Will Be Well', 'Pass'],
+    choices: ['Attack with The Prophet of God', 'Draw 2', 'Block with Goliath', 'Look at a hand', "Play David's Music", 'Pass', 'Play You Will Be Well', 'Pass'],
   },
   bandBreaksProtection: {
     title: 'Banding switches Goliath’s protection off',
     attacker: { hand: ['Procession of Prophets', 'Lord of Armies'], territory: ['Abishai'], deck: ['Hannah'] },
     defender: { territory: ['Goliath, Fear Bringer'], bondage: [SOUL_L] },
-    choices: ['Attack with Procession', 'Do nothing', 'No Dominant', 'Block with Goliath', 'Play Lord of Armies', 'Band to Abishai', 'Pass'],
+    choices: ['Attack with Procession', 'Do nothing', 'No Dominant', 'Block with Goliath', 'Look at a hand', 'Play Lord of Armies', 'Band to Abishai', 'Pass'],
   },
   negateWar: {
     title: 'A negate war in special initiative',
@@ -59,7 +59,7 @@ export const WORKED_BATTLES: Record<string, WorkedBattle> = {
     title: 'Warrior Overtaken after the only blocker is gone',
     attacker: { hand: ['Miriam', 'Swept into the Sea'], territory: ['Women of Israel'] },
     defender: { hand: ['King Achish', 'Warrior Overtaken'], deck: ['Goliath, Fear Bringer'], bondage: [SOUL_L] },
-    choices: ['Attack with Miriam', 'Do nothing', 'No Dominant', 'Block with King Achish', 'No Dominant', 'Play Swept into the Sea', 'Play Warrior Overtaken', 'Take Goliath', 'Pass'],
+    choices: ['Attack with Miriam', 'Do nothing', 'No Dominant', 'Block with King Achish', 'No Dominant', 'Play Swept into the Sea', 'Play Warrior Overtaken', 'Take Goliath', 'Look at a hand', 'Pass'],
   },
   negatedDraw: {
     title: 'Negating a draw when one of the cards was already played',
@@ -77,7 +77,7 @@ export const WORKED_BATTLES: Record<string, WorkedBattle> = {
     title: 'Goliath banded with someone who is not protected',
     attacker: { hand: ['Abigail', 'Bravery of David'] },
     defender: { hand: ['Philistine Governors', 'Goliath, Fear Bringer'], bondage: [SOUL_L] },
-    choices: ['Attack with Abigail', 'Block with Philistine Governors', 'Band to Goliath', 'Play Bravery of David', 'Pass'],
+    choices: ['Attack with Abigail', 'Block with Philistine Governors', 'Band to Goliath', 'Look at a hand', 'Play Bravery of David', 'Pass'],
   },
 };
 
