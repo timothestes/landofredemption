@@ -286,27 +286,6 @@ button:focus-visible,
   background: linear-gradient(120deg, transparent 30%, hsl(222 50% 14% / 0.5) 44%, rgb(255 255 255 / 0.6) 50%, hsl(222 50% 14% / 0.5) 56%, transparent 70%);
 }
 
-/* The "Foil" badge, in the gap on the card's bottom line. */
-.foil-badge {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  container-type: inline-size;
-}
-.foil-badge::after {
-  content: "FOIL";
-  position: absolute;
-  left: 25%;
-  bottom: 1.5cqw;
-  padding: 0.25em 0.5em;
-  border-radius: 0.3em;
-  background: rgb(15 23 42 / 0.88);
-  color: white;
-  font-size: max(8px, 5.5cqw);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.04em;
-}
 @media (prefers-reduced-motion: reduce) {
   .animate-pill-enter,
   .animate-qty-pop,
