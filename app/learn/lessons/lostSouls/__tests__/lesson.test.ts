@@ -90,6 +90,14 @@ describe('Lost Souls lesson: its cards', () => {
     expect(numbers('Gideon')).toBe('6/6');
     expect(numbers("Gideon's 300")).toBe('3/3');
     expect(numbers('Sold into Egypt')).toBe('/');
+    expect(numbers('Philistine Charioteers')).toBe('6/8');
+    expect(numbers('No Blacksmiths in Israel')).toBe('4/2');
+    expect(numbers('Displeased Philistines')).toBe('1/5');
+    expect(numbers('Strength')).toBe('4/4');
+    expect(numbers('The Sword of Gideon')).toBe('2/2');
+    expect(numbers('Pharaoh, Hard Hearted')).toBe('6/6');
+    expect(numbers('Jawbone of a Donkey')).toBe('3/2');
+    expect(numbers("Samson's Strength")).toBe('3/1');
     expect(card('Honey from a Lion').brigade).toBe(card('Samuel').brigade);
     expect(card('Sold into Egypt').brigade).toBe(card("Pharaoh's Butler").brigade);
     expect(card('Sold into Egypt').brigade).toBe('Pale Green');
@@ -106,12 +114,16 @@ describe('Lost Souls lesson: its cards', () => {
     expect(ability(soul('Hungry'))).toBe('If put in play, you may draw 1.');
     expect(ability(soul('Alone'))).toBe('Protect this Lost Soul from rescue by a lone Hero.');
     expect(ability(soul('Hardened'))).toBe('Protect this Lost Soul from rescue by Dominants. Cannot be negated.');
+    expect(ability('The Sword of Gideon')).toBe('Negate an Evil Enhancement.');
+    expect(ability('Displeased Philistines')).toBe('Interrupt the battle. Bounce 2 heroes.');
+    expect(ability('Pharaoh, Hard Hearted')).toBe('Protected from lone heroes.');
+    expect(ability('Jawbone of a Donkey')).toBe('Negate an evil card.');
     for (const name of ['Harvest Time', 'Son of God']) {
       expect(card(name).type, name).toBe('Dominant');
       expect(card(name).alignment, name).toBe('Good');
     }
     // The battles he explains by the numbers alone.
-    for (const name of ['Honey from a Lion', 'Caleb', "Pharaoh's Butler", 'Gideon', 'Joshua', 'Seventy Elders', 'Servants of Achish', 'Philistine Governors']) {
+    for (const name of ['Honey from a Lion', 'Caleb', "Pharaoh's Butler", 'Gideon', 'Joshua', 'Servants of Achish', 'Philistine Governors', 'No Blacksmiths in Israel', 'Strength', "Samson's Strength"]) {
       expect(ability(name), name).toBe('');
     }
   });
@@ -174,6 +186,7 @@ describe('Lost Souls lesson: the decks', () => {
     expect(menus).toEqual([
       ['samuel-ability', 'Samuel', 'battle', 'ability', search],
       ['find-soul', 'Samuel', 'battle', 'ability', search],
+      ['negate-pharaoh', 'Pharaoh, Hard Hearted', 'battle', 'negated', undefined],
     ]);
     // No step carries the search out for the learner any more.
     expect(lesson.steps.some((s) => s.kind === 'opponent' && s.actions.some((a) => a.type === 'soulFromDeck'))).toBe(false);
@@ -195,12 +208,12 @@ describe('Lost Souls lesson: the decks', () => {
   it('put Hungry before the third card of the turn 3 draw, and the card its ability draws after it', () => {
     const turn3 = ids.indexOf('turn-3');
     const deck = scriptAt(lesson, ids.indexOf('opp-ends-2')).decks[0].map((c) => c.name);
-    expect(deck.slice(0, 5)).toEqual(['Jephthah, the Rash', 'Sold into Egypt', soul('Hungry'), 'Strength', "Samson's Strength"]);
-    expect(scriptAt(lesson, turn3).decks[0][0].name).toBe("Samson's Strength");
+    expect(deck.slice(0, 5)).toEqual(['Jephthah, the Rash', 'Sold into Egypt', soul('Hungry'), 'Strength', 'The Sword of Gideon']);
+    expect(scriptAt(lesson, turn3).decks[0][0].name).toBe('The Sword of Gideon');
     const draw = step('hungry-draw');
     if (draw.kind !== 'do') throw new Error('a do step');
     expect(draw.draws).toBe(1);
-    expect(draw.expect).toEqual([{ type: 'cardInZone', card: { seat: 0, name: "Samson's Strength" }, zone: 'hand', seat: 0 }]);
+    expect(draw.expect).toEqual([{ type: 'cardInZone', card: { seat: 0, name: 'The Sword of Gideon' }, zone: 'hand', seat: 0 }]);
   });
 });
 
@@ -264,10 +277,10 @@ describe('Lost Souls lesson: the steps', () => {
   // nothing: the "thinking" sign has nothing to say.
   it('mark as an ability\'s effect exactly the steps where the opponent decides nothing', () => {
     const effects = lesson.steps.filter((s) => s.kind === 'opponent' && s.abilityEffect).map((s) => s.id);
-    expect(effects).toEqual(['opp-has-soul', 'no-rescue-4', 'harvest-tokens', 'son-of-god-discarded']);
+    expect(effects).toEqual(['opp-has-soul', 'bounce-negated-3', 'no-rescue-4', 'harvest-tokens', 'son-of-god-discarded']);
     for (const s of lesson.steps) {
       if (s.kind !== 'opponent' || !s.abilityEffect) continue;
-      for (const a of s.actions) expect(['moveCard', 'soulFromDeck', 'soulTokens', 'concedeBattle'], s.id).toContain(a.type);
+      for (const a of s.actions) expect(['moveCard', 'soulFromDeck', 'soulTokens', 'concedeBattle', 'setNote', 'equip'], s.id).toContain(a.type);
     }
   });
 
@@ -298,8 +311,16 @@ describe('Lost Souls lesson: the steps', () => {
     }
   });
 
-  it('need no banner of their own, and take no character out of a battle by an ability', () => {
-    expect(lesson.steps.filter((s) => s.banner !== undefined).map((s) => s.id)).toEqual([]);
+  it('have a banner of their own only where the numbers alone would mislead, and take no character out of a battle by an ability', () => {
+    expect(lesson.steps.filter((s) => s.banner !== undefined).map((s) => [s.id, s.banner])).toEqual([
+      ['opp-bounces-3', 'Special Initiative: You'],
+      ['one-chance-3', 'Special Initiative: You'],
+      ['play-sword-3', 'Special Initiative: You'],
+      ['opp-blocks-5', 'Protected from lone heroes'],
+      ['read-pharaoh', 'Protected from lone heroes'],
+      ['play-jawbone', 'Protected from lone heroes'],
+      ['negate-pharaoh', 'Jawbone: you choose'],
+    ]);
     expect(lesson.steps.filter((s) => s.leavesBattleByAbility).map((s) => s.id)).toEqual([]);
   });
 
@@ -407,7 +428,7 @@ describe("Lost Souls lesson: Tim's review", () => {
   // Tim: "remind them that we can play heroes and evil characters in discard?
   // Let this step be optional and tell them why they might want to do it".
   it('offer characters into territory in the Discard Phase, as a choice, with the reason', () => {
-    expect(ids.slice(ids.indexOf('soul-3'), ids.indexOf('soul-3') + 4)).toEqual(['soul-3', 'discard-phase-3', 'characters-down-3', 'end-turn-3']);
+    expect(ids.slice(ids.indexOf('soul-3'), ids.indexOf('soul-3') + 5)).toEqual(['soul-3', 'keep-sword-3', 'discard-phase-3', 'characters-down-3', 'end-turn-3']);
     const say = step('discard-phase-3');
     expect(say.phase).toBe('discard');
     expect(text('discard-phase-3')).toBe(
@@ -417,7 +438,7 @@ describe("Lost Souls lesson: Tim's review", () => {
     const down = step('characters-down-3');
     if (down.kind !== 'do') throw new Error('a do step');
     expect(down.optional).toBe(true);
-    expect(text('characters-down-3')).toBe("You have eight cards, so you don't have to. Put Jephthah or Eli in your territory, or choose Next to keep them.");
+    expect(text('characters-down-3')).toBe("You have six cards, so you don't have to. Put Jephthah or Eli in your territory, or choose Next to keep them.");
     expect((down.allow.moves ?? []).map((m) => [m.card.name, m.from.zone, m.to.zone])).toEqual([
       ['Jephthah, the Rash', 'hand', 'territory'],
       ['Eli', 'hand', 'territory'],
@@ -448,7 +469,38 @@ describe("Lost Souls lesson: Tim's review", () => {
 
   it("give the opponent White Heroes, and no enhancement on turn 4", () => {
     for (const c of decks[1].filter((x) => x.type === 'Hero' || x.type === 'GE')) expect(c.brigade, c.name).toBe('White');
-    expect(decks[1].some((c) => c.type === 'GE' || c.type === 'EE')).toBe(false);
+    // Their two enhancements are both played on turn 3.
+    expect(decks[1].filter((c) => c.type === 'GE' || c.type === 'EE').map((c) => c.name)).toEqual(['No Blacksmiths in Israel', 'Displeased Philistines']);
+  });
+});
+
+// Tim, 2026-12-28: "have people more comfortable with negates and using more
+// negates overall", worked into this lesson instead of a new one.
+describe('Lost Souls lesson: its two negates', () => {
+  it('ask on turn 3 which enhancement to play and which to save, and answer the negate played too soon', () => {
+    expect(ids.slice(ids.indexOf('band-total-3'), ids.indexOf('soul-3'))).toEqual([
+      'band-total-3', 'opp-blocks-3', 'numbers-3', 'opp-boosts-3', 'numbers-boost-3', 'play-strength-3', 'numbers-strength-3',
+      'opp-bounces-3', 'one-chance-3', 'play-sword-3', 'bounce-negated-3', 'why-save-3', 'win-3',
+    ]);
+    expect(text('numbers-boost-3')).toContain('Either one would win this battle right now!');
+    const pick = step('play-strength-3');
+    if (pick.kind !== 'do') throw new Error('a do step');
+    expect(pick.bubble.text).not.toMatch(/Strength|Sword/);
+    expect(pick.bubble.pointAt).toEqual({ kind: 'cards', cards: [{ seat: 0, name: 'Strength' }, { seat: 0, name: 'The Sword of Gideon' }] });
+    expect(pick.notThisCard![0]).toMatchObject({ card: { name: 'The Sword of Gideon' }, line: expect.stringMatching(/no ability to negate. Save your negate/) });
+  });
+
+  it('ask on turn 5 which card gets past the protection, then which card to negate', () => {
+    expect(ids.slice(ids.indexOf('attack-5'), ids.indexOf('soul-5'))).toEqual([
+      'attack-5', 'opp-blocks-5', 'read-pharaoh', 'play-jawbone', 'negate-pharaoh', 'protection-gone', 'win-5',
+    ]);
+    const pick = step('play-jawbone');
+    if (pick.kind !== 'do') throw new Error('a do step');
+    expect(pick.notThisCard![0]).toMatchObject({ card: { name: "Samson's Strength" }, line: expect.stringMatching(/counts as zero too while Pharaoh is protected/) });
+    const negate = step('negate-pharaoh');
+    if (negate.kind !== 'do') throw new Error('a do step');
+    expect(negate.bubble.text).not.toMatch(/Pharaoh/);
+    expect(negate.notThisCard!.map((n) => n.card.name)).toEqual(['Servants of Achish', 'Philistine Governors']);
   });
 });
 

@@ -511,6 +511,8 @@ export const protectLesson: Lesson = {
       kind: 'say',
       banner: PROTECTED_BANNER,
       bubbles: [
+        // Lesson 5 negates him; no enhancement that negates is in hand here.
+        tim('happy', "Last lesson, you negated Pharaoh to get past his protection. You don't have a negate in your hand to play on him this time.", undefined, pharaoh),
         tim('sad', "The numbers say 6, but against him a lone Hero's strength counts as zero because he's protected from you.", atTotals, pharaoh),
       ],
     },
@@ -606,6 +608,7 @@ export const protectLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', "You have two Heroes in battle now, so neither one's alone. All your strength counts: 14 against Pharaoh's toughness 6!", atTotals, pharaoh),
+        tim('happy', 'So there are two ways past a protection from lone Heroes: negate it, or bring a second Hero!', undefined, pharaoh),
       ],
     },
     {

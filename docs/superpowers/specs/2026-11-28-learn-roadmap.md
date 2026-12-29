@@ -44,6 +44,7 @@ Teaches: interrupting a battle when losing, preventing a card before it lands, a
 Cards: Trumpets and Torches, Counsel of Abigail (interrupt, may play a good Enhancement); Philistine Chariots, Egyptian Chariots (interrupt, draw 2, may play an Evil Enhancement); Prayer at Mizpeh, Jashobeam's Spear (prevent); Make Bricks, Mimicking Miracles (cannot be prevented); Dedication of Samuel (cannot be negated).
 Removal: **bounce** (Displeased Philistines: interrupt the battle, bounce 2 heroes).
 Note: lesson 2's handoff has a "Lesson 3" section with constraints already agreed.
+Revised 2026-12-29 (more practice with negates, asked for by Tim): on turn 7 the learner picks which of three Evil Characters the Jawbone negates. Philistine Raiders is right; Servants of Achish and Philistine Archer each get a reply.
 
 ### 4. Dominants (Beginner)
 Teaches: Dominants can be played by either player at almost any time (check REG 11.1 for the exceptions before scripting), and when to hold Son of God.
@@ -57,10 +58,12 @@ Cards: Samuel (play a Lost Soul from the opponent's deck), Wool Fleece (play a L
 Removal: **capture** (Sold into Egypt: capture your own Hero to protect Lost Souls) and **convert** (Priests of Dagon).
 From lesson 4: Harvest Time, which the lesson table cannot act out until a script can create a Lost Soul token. Burial was taught in lesson 4 (turn 4, a lost battle with nothing to rescue); lesson 5 can bring it back as one way of guarding souls. Son of God rescues without a Hero or a battle, so a soul protected only from Heroes may be no guard against it; check the REG and say so in a line if it holds.
 Built 2026-11-30 to its own design (`2026-11-30-learn-lesson-5-design.md`, signed off by the adversarial reviewer in Tim's place): Samuel, Not by Might, Hungry, Alone (with a band), Sold into Egypt (capture), Harvest Time (tokens, made by the table's own `spawn_lost_soul`) and Hardened against Son of God; ends 4-1. Left out: **convert** (Priests of Dagon) is not placed in any lesson yet; Wool Fleece belongs to lesson 7; Burial was not brought back.
+Revised 2026-12-29 (more practice with negates): on turn 3 the learner plays Strength now and saves The Sword of Gideon, which negates Displeased Philistines; on turn 5 Jawbone of a Donkey negates the protection of Pharaoh, Hard Hearted.
 
 ### 6. Protect (Intermediate)
 Teaches: protect from harm, protect from a kind of card or a lone Hero, and the ways around it: banding, "regardless of protect abilities", negating the protect.
 Built 2026-12-02 to its own design (`2026-12-02-learn-lesson-6-design.md`, approved by Tim and signed off by a rules reviewer and a common-sense reviewer). The first lesson where the learner runs their own phases and makes the calls: choices, routes that rejoin the script, a catch on turn 1 and a trap on turn 3 that the table takes back. Five turns, ends 4 to 0-2 (the opponent's souls depend on the learner's blocks).
+Revised 2026-12-29: two lines on turn 1 look back to lesson 5, where Pharaoh's protection was negated, and name both ways past it.
 Cards, as built:
 - Learner: Joab, Sibbechai (protected from giants: one line), Abishai; Loyalty of Jonathan (band past Pharaoh), Royal Parade, Shields of Gold, Bravery of David (protect your Heroes from harm), Five Smooth Stones (regardless of protect abilities); Son of God (the negate printing). Gray blockers, new for this lesson: Herod Archelaus (protected from lone heroes), Herod Agrippa (protected while more than one Hero is in battle), Prison Keepers (6 / 12), Roman Spearman (5 / 5).
 - Opponent: Pharaoh, Hard Hearted (protected from lone heroes); Egyptian Charioteers and Make Bricks (underdeck a Hero, harm); Philistine Charioteers with Ishbibenob's Sword (protected from harm while an evil weapon is in battle); Caleb, Moses, Hands Held Up; Christian Martyr, never drawn, shown once as the evil example of harm.

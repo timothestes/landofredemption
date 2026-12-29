@@ -195,7 +195,11 @@ describe('interrupt-and-prevent lesson: the whole script', () => {
           expect(at(model, theirs('Shields of Gold')).attachedTo).toBe(at(model, theirs('David')).id);
         }
         if (id === 'jawbone-ability') {
-          expect(namesIn(model, 'territory', OPPONENT).filter((n) => /Raiders|Servants/.test(n)).sort()).toEqual(['Philistine Raiders', 'Servants of Achish']);
+          expect(namesIn(model, 'territory', OPPONENT).filter((n) => /Raiders|Servants|Archer/.test(n)).sort()).toEqual(['Philistine Archer', 'Philistine Raiders', 'Servants of Achish']);
+          // The Archer banded to Raiders could not beat Samson with the Jawbone, 13 / 12.
+          const pair = model.cards().filter((c) => c.ownerSeat === OPPONENT && ['Philistine Archer', 'Philistine Raiders'].includes(c.def.name)).map((c) => c.def);
+          expect(pair.reduce((n, d) => n + Number(d.strength), 0)).toBe(10);
+          expect(pair.reduce((n, d) => n + Number(d.toughness), 0)).toBe(11);
           expect(at(model, mine('Jawbone of a Donkey')).attachedTo).toBe(at(model, mine('Samson')).id);
           expect(namesIn(model, 'territory', LEARNER)).toContain('Gideon');
         }
@@ -288,7 +292,7 @@ describe('interrupt-and-prevent lesson: the whole script', () => {
     expect(phaseAt.get('play-son-of-god')).toBe('discard');
   });
 
-  it('answers a menu opened on Servants of Achish on turn 7 with a line of its own', async () => {
+  it('answers a menu opened on Servants of Achish or Philistine Archer on turn 7 with a line of its own', async () => {
     const model = createTableModel(lesson);
     let reached: RunnerOutput | null = null;
     class Stop extends Error {}
@@ -309,7 +313,9 @@ describe('interrupt-and-prevent lesson: the whole script', () => {
     expect(out.gate.notes).toEqual([{ cardId: raiders.id, text: 'Negated' }]);
     expect(out.tutor!.hint).toBe('card-menu');
     const tried = runLesson(lesson, noteMiss(out.progress, at(model, theirs('Servants of Achish')).id), model.snapshot());
-    expect(tried.tutor!.text).toMatch(/^Servants of Achish have no ability to stop/);
+    expect(tried.tutor!.text).toBe('Servants of Achish have no ability, so there is nothing to negate. Pick another card.');
+    const triedArcher = runLesson(lesson, noteMiss(out.progress, at(model, theirs('Philistine Archer')).id), model.snapshot());
+    expect(triedArcher.tutor!.text).toBe("The Archer could band to Raiders, but their strength 10 can't beat Samson's toughness 12. Pick another card.");
   });
 
   it('still finishes when the learner draws a stray card before every step', async () => {
