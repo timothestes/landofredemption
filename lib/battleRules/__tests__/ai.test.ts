@@ -166,6 +166,19 @@ describe('the AI', () => {
     expect(negated).toBeGreaterThanOrEqual(34);
   });
 
+  it('imagines better games with its habits than without', () => {
+    let wins = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const next = random(seed);
+      const me = (seed % 2) as Player;
+      const s = createGame({ seed: seed >> 2, first: ((seed >> 1) % 2) as Player });
+      while (s.decision) playGameInPlace(s, quickMove(s, next, 0.1, s.decision.player === me));
+      wins += s.game.winner === me ? 1 : s.game.winner === 'tie' ? 0.5 : 0;
+    }
+    // About 65% over thousands of games.
+    expect(wins).toBeGreaterThan(220);
+  }, 60_000);
+
   it('beats random moves', () => {
     let wins = 0;
     for (let seed = 1; seed <= 6; seed++) {
