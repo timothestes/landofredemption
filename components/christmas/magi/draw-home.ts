@@ -12,6 +12,16 @@ function blend(from: string, to: string, t: number) {
 const NIGHT_SAND: Colours = ['#6A4E60', '#4C374E', '#2E2140', '#130E24'];
 const DAY_SAND: Colours = ['#D49A64', '#A86E50', '#5E3844', '#2A1A2C'];
 
+/** A grey stone, chipped at the edges and lit from above. Its middle is at the origin. */
+function pebble(ctx: Ctx, size: number, turn = 0) {
+  ctx.save();
+  ctx.scale(size, size);
+  ctx.rotate(turn);
+  path(ctx, 'M -1.15 0.15 L -0.85 -0.6 L -0.1 -0.9 L 0.75 -0.65 L 1.15 0.05 L 0.8 0.7 L -0.65 0.8 Z', '#6F6878');
+  path(ctx, 'M -1.15 0.15 L -0.85 -0.6 L -0.1 -0.9 L 0.75 -0.65 L 0.25 -0.1 L -0.55 0.05 Z', '#A9A2AE');
+  ctx.restore();
+}
+
 /** A broken wall, low enough that they are seen over it. Only its ends still stand higher. Its left end is on the road at the origin. */
 function wall(ctx: Ctx, width: number, n: number, stone: string, lit: string, gap: string) {
   const rows = 3;
@@ -327,8 +337,8 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
 
   for (const heap of HEAPS) {
     if (!seen(heap)) continue;
-    glow(ctx, x(heap), v.ground - 6, 44, '255 236 180', 0.6);
-    for (const [dx, dy] of [[-9, -3], [0, -3], [9, -3], [-4.5, -10], [4.5, -10], [0, -17]]) circle(ctx, x(heap) + dx, v.ground + dy, 5, dy === -17 ? '#FFF1C4' : '#E4C9A6');
+    shadow(ctx, x(heap), v.ground, 22);
+    [[-12, -4], [12, -4], [0, -4], [-6, -11], [6.5, -11], [0, -18]].forEach(([dx, dy], i) => at(ctx, x(heap) + dx, v.ground + dy, () => pebble(ctx, 6.4 + noise(i) * 1.2, noise(i + 7) * 0.8 - 0.4)));
   }
 
   // Those who were caught, each tied to a post.
@@ -428,7 +438,7 @@ export function drawHome(ctx: Ctx, h: Home, view: View, still: boolean) {
   if (h.flying) {
     const { from, to, at: when, lasts } = h.flying;
     const t = Math.min(1, (h.time - when) / lasts);
-    circle(ctx, x(from + (to - from) * t), arc(Math.abs(to - from), t), 4.2, '#FFF1C4');
+    at(ctx, x(from + (to - from) * t), arc(Math.abs(to - from), t), () => pebble(ctx, 5.2, t * 9));
   }
   const rang = h.fell ? (h.time - h.fell.at) / 0.9 : 1;
   if (h.fell && rang < 1) {
