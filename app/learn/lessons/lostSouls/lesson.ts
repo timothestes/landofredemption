@@ -1097,7 +1097,7 @@ export const lostSoulsLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', 'That is the game! You brought souls out, kept yours safe, and found a way to rescue four of theirs.', atZone('land-of-redemption', LEARNER)),
-        tim('happy', "Next lesson, we'll learn about Protect, and the characters that can't be touched. Good game!"),
+        tim('happy', "Next lesson, we'll learn about Protect: what it stops, and what it doesn't. Good game!"),
       ],
     },
 
