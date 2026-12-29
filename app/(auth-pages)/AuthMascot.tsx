@@ -150,6 +150,7 @@ export default function AuthMascot({ idle = 'happy', className }: { idle?: TimMo
             mouthOpen={face.mouthOpen}
             funnyFace={tim.funnyFace}
             eyesShut={tim.eyesShut}
+            snow={tim.snow}
             onTap={tim.onTap}
             gesture={gesture}
             gestureKey={move.gestureKey}
