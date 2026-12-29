@@ -132,6 +132,28 @@ describe('the AI', () => {
     expect(at("David's Harp", 'territory')).toBeGreaterThan(at("David's Harp", 'hand') - 0.01);
   });
 
+  it('judges every table, and says the players\' chances add up to one', () => {
+    // A card missing from the list of what cards are worth would throw or give NaN.
+    for (let seed = 1; seed <= 10; seed++) {
+      const next = random(seed);
+      const s = createGame({ seed });
+      while (s.decision) {
+        expect(outlook(s, 0) + outlook(s, 1)).toBeCloseTo(1);
+        playGameInPlace(s, quickMove(s, next));
+      }
+    }
+  });
+
+  it('counts the fourth Lost Soul for more than the first', () => {
+    const after = (count: number) => {
+      const s = createGame({ seed: 1, first: 0 });
+      s.cards.filter((c) => c.owner === 1 && c.zone === 'deck').slice(0, count).forEach((c) => Object.assign(c, { zone: 'redeemed', side: 0 }));
+      const chance = outlook(s, 0);
+      return Math.log(chance / (1 - chance));
+    };
+    expect(after(4) - after(3)).toBeGreaterThan(after(1) - after(0));
+  });
+
   it('puts a Lost Soul in play that does nothing for the other player, and no Evil Character', () => {
     const s = inGame(choose(
       createBattle(
