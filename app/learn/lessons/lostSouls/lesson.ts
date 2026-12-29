@@ -27,13 +27,17 @@
 //                learner gives up Prisoner.                               1 / 1
 //   3  learner   Hungry is drawn, and draws one more. Their only soul is
 //                Alone, protected from a lone Hero: Gideon's 300 band to
-//                Gideon and rescue it.                                    2 / 1
+//                Gideon. Philistine Charioteers block with No Blacksmiths
+//                in Israel. Strength wins, and the negate is saved: The
+//                Sword of Gideon then answers Displeased Philistines.     2 / 1
 //   4  opponent  Caleb attacks again. Butler blocks so that Sold into
 //                Egypt can be played: the learner captures Gideon's 300 and
 //                every Lost Soul is protected; Caleb rescues nobody.    2 / 1
 //   5  learner   Their only soul is Hardened, which no Dominant can take.
 //                Harvest Time makes three tokens in each Land of Bondage.
-//                Gideon rescues a token in battle, Son of God another.   4 / 1
+//                Pharaoh, Hard Hearted, protected from lone Heroes, blocks
+//                Gideon, and Jawbone of a Donkey negates him. Gideon
+//                rescues a token, Son of God another.                    4 / 1
 //
 // The rules, checked against the official rules (REG 11.1, page numbers as
 // printed on the pages):
@@ -80,14 +84,13 @@ import {
 } from '../types';
 import { SOUL_TOKEN_NAME } from '../../runner/repeatedNames';
 import {
-  JOSHUA,
-  MIRIAM,
+  AARON,
+  AHOLIAB,
+  BEZALEL,
   CALEB,
-  MOSES,
+  DISPLEASED_PHILISTINES,
   EGYPTIAN_HARVESTERS,
   EGYPTIAN_SOOTHSAYERS,
-  BEZALEL,
-  JETHRO,
   ELI,
   GIDEON,
   GIDEONS_300,
@@ -95,11 +98,10 @@ import {
   HANNAH,
   HARVEST_TIME,
   HONEY_FROM_A_LION,
-  SEVENTY_ELDERS,
   ISHBIBENOB,
+  JAWBONE_OF_A_DONKEY,
   JEPHTHAH,
-  AARON,
-  JOCHEBED,
+  JOSHUA,
   LAHMI,
   LOST_SOUL_ALONE,
   LOST_SOUL_HARDENED,
@@ -107,20 +109,22 @@ import {
   LOST_SOUL_LOST_BOY,
   LOST_SOUL_NOT_BY_MIGHT,
   LOST_SOUL_PRISONER,
-  PALE_GREEN_ENHANCEMENT,
+  MIRIAM,
+  MOSES,
+  NO_BLACKSMITHS,
+  PHARAOH,
   PHARAOHS_BUTLER,
   PHILISTINE_ARCHER,
+  PHILISTINE_CHARIOTEERS,
   PHILISTINE_GOVERNORS,
   SAMSON,
   SAMSONS_STRENGTH,
   SAMUEL,
   SERVANTS_OF_ACHISH,
-  ZIPPORAH,
-  AHOLIAB,
   SOLD_INTO_EGYPT,
   SON_OF_GOD_NEGATE,
   STRENGTH,
-  TALL_EGYPTIAN,
+  THE_SWORD_OF_GIDEON,
 } from '../cards';
 
 const LEARNER: Seat = 0;
@@ -143,27 +147,29 @@ const OPPONENT: Seat = 1;
 //     no evil enhancement.
 //   - Turn 2: Pharaoh's Butler is the learner's only Evil Character, and it
 //     holds no evil enhancement (Sold into Egypt comes on turn 3).
-//   - Turn 3: no Evil Character in the opponent's hand or territory has
-//     strength 9 or more or toughness 10 or more, and none can band. Its
-//     Land of Bondage holds exactly Alone.
+//   - Turn 3: Philistine Charioteers are the opponent's only Evil Character,
+//     and No Blacksmiths in Israel and Displeased Philistines its only
+//     enhancements. Strength and The Sword of Gideon are the learner's, and
+//     either wins at 10 / 10. Its Land of Bondage holds exactly Alone.
 //   - Turn 4: Butler is the learner's only Evil Character and Sold into Egypt
 //     its only evil enhancement. The opponent holds no enhancement. The
 //     learner's Land of Bondage holds exactly Not by Might and Hungry.
-//   - Turn 5: no Evil Character in the opponent's hand or territory has
-//     strength 6 or more or toughness 7 or more, and none can band. Its Land
-//     of Bondage holds exactly Hardened before Harvest Time.
+//   - Turn 5: Pharaoh is the only evil card of the opponent's with an ability,
+//     and it holds no enhancement. The learner's good enhancements are
+//     Jawbone of a Donkey and Samson's Strength. Its Land of Bondage holds
+//     exactly Hardened before Harvest Time.
 //   - Hands are eight or fewer at the end of each turn, both seats.
 
 const LEARNER_DECK: LessonCard[] = [
   // The deal: two souls to the Land of Bondage, eight cards to hand.
   LOST_SOUL_NOT_BY_MIGHT, LOST_SOUL_PRISONER,
   SAMUEL, HONEY_FROM_A_LION, GIDEON, GIDEONS_300, SON_OF_GOD_NEGATE, PHARAOHS_BUTLER, HANNAH, ELI,
-  // Turn 3: Hungry comes up among the three and is replaced; Samson's
-  // Strength is the card its ability draws.
+  // Turn 3: Hungry comes up among the three and is replaced; The Sword of
+  // Gideon is the card its ability draws.
   JEPHTHAH, SOLD_INTO_EGYPT, LOST_SOUL_HUNGRY, STRENGTH,
-  SAMSONS_STRENGTH,
-  // Turn 5: Harvest Time.
-  HARVEST_TIME, TALL_EGYPTIAN, PALE_GREEN_ENHANCEMENT,
+  THE_SWORD_OF_GIDEON,
+  // Turn 5: Harvest Time, and the two enhancements to choose from.
+  HARVEST_TIME, JAWBONE_OF_A_DONKEY, SAMSONS_STRENGTH,
   // Never drawn. They keep the deck from running out.
   SAMSON, EGYPTIAN_SOOTHSAYERS, EGYPTIAN_HARVESTERS,
 ];
@@ -171,10 +177,10 @@ const LEARNER_DECK: LessonCard[] = [
 const OPPONENT_DECK: LessonCard[] = [
   // The deal: no Lost Soul, so their Land of Bondage starts empty.
   CALEB, PHILISTINE_ARCHER, JOSHUA, AARON, MIRIAM, BEZALEL, MOSES, AHOLIAB,
-  // Turn 2: Alone, and the cards to replace it.
-  LOST_SOUL_ALONE, SERVANTS_OF_ACHISH, PHILISTINE_GOVERNORS, JOCHEBED,
-  // Turn 4: Hardened.
-  LOST_SOUL_HARDENED, SEVENTY_ELDERS, JETHRO, ZIPPORAH,
+  // Turn 2: Alone, and the three cards they fight for it with on turn 3.
+  LOST_SOUL_ALONE, PHILISTINE_CHARIOTEERS, NO_BLACKSMITHS, DISPLEASED_PHILISTINES,
+  // Turn 4: Hardened, and Pharaoh, who blocks on turn 5.
+  LOST_SOUL_HARDENED, SERVANTS_OF_ACHISH, PHILISTINE_GOVERNORS, PHARAOH,
   // Never drawn. Lost Boy lies among them until Samuel's search takes it.
   LAHMI, LOST_SOUL_LOST_BOY, GOLIATH, ISHBIBENOB,
 ];
@@ -211,6 +217,7 @@ const myDiscard = { zone: 'discard', seat: LEARNER } as const;
 const myRedemption = { zone: 'land-of-redemption', seat: LEARNER } as const;
 const myBondage = { zone: 'land-of-bondage', seat: LEARNER } as const;
 const theirBondage = { zone: 'land-of-bondage', seat: OPPONENT } as const;
+const theirBattleSide = { zone: 'battle', seat: OPPONENT } as const;
 
 const samuel = mine(SAMUEL);
 const honey = mine(HONEY_FROM_A_LION);
@@ -225,13 +232,21 @@ const prisoner = mine(LOST_SOUL_PRISONER);
 const hungry = mine(LOST_SOUL_HUNGRY);
 // What the learner draws: three cards each turn, and the one Hungry draws.
 const turn3Draw = [mine(JEPHTHAH), soldIntoEgypt, mine(STRENGTH)];
-const hungryDraw = mine(SAMSONS_STRENGTH);
-const turn5Draw = [harvestTime, mine(TALL_EGYPTIAN), mine(PALE_GREEN_ENHANCEMENT)];
+const hungryDraw = mine(THE_SWORD_OF_GIDEON);
+const turn5Draw = [harvestTime, mine(JAWBONE_OF_A_DONKEY), mine(SAMSONS_STRENGTH)];
+const strength = mine(STRENGTH);
+const swordOfGideon = mine(THE_SWORD_OF_GIDEON);
+const jawbone = mine(JAWBONE_OF_A_DONKEY);
+const samsonsStrength = mine(SAMSONS_STRENGTH);
+const hannah = mine(HANNAH);
 
 const caleb = theirs(CALEB);
 const archer = theirs(PHILISTINE_ARCHER);
 const joshua = theirs(JOSHUA);
-const seventyElders = theirs(SEVENTY_ELDERS);
+const charioteers = theirs(PHILISTINE_CHARIOTEERS);
+const noBlacksmiths = theirs(NO_BLACKSMITHS);
+const displeased = theirs(DISPLEASED_PHILISTINES);
+const pharaoh = theirs(PHARAOH);
 const servants = theirs(SERVANTS_OF_ACHISH);
 const governors = theirs(PHILISTINE_GOVERNORS);
 const lostBoy = theirs(LOST_SOUL_LOST_BOY);
@@ -246,6 +261,17 @@ const samuelsSearch: AllowedMenuItem = { card: samuel, from: myBattleSide, item:
 const END_TURN_NOT = ["There's nothing else to do this turn. Choose End Turn.", "End Turn starts your opponent's turn. Choose it now."];
 const winNot = (why: string) => ['Not that one. Choose Win Battle, next to the battle zone.', `${why}, so you won the battle! Choose Win Battle.`];
 const THEY_END_TURN = "They don't have anything else to do, so they end their turn.";
+
+// The banner over the battle where the table's own would be wrong: it knows
+// nothing of Special Initiative, of a protection, or of an ability being
+// carried out.
+const ONE_CHANCE = 'Special Initiative: You';
+const PROTECTED_BANNER = 'Protected from lone heroes';
+const JAWBONE_CHOOSES = 'Jawbone: you choose';
+
+const SECOND_HERO = 'Another Hero needs a band ability to join. Pick one of your two good enhancements.';
+const KEEP_SON = { card: sonOfGod, line: 'Save Son of God for your winning soul. Pick one of your two good enhancements.' };
+const each = (line: string, ...cards: CardRef[]) => cards.map((card) => ({ card, line }));
 
 // ---------------------------------------------------------------------------
 // The lesson
@@ -558,26 +584,139 @@ export const lostSoulsLesson: Lesson = {
         tim('happy', "Gideon's 6 / 6 and the 300's 3 / 3 add up to 9 / 9. Neither Hero is alone.", atTotals, gideon),
       ],
     },
+    // The opponent fights for this one (Tim, 2026-12-28: "have people more
+    // comfortable with negates and using more negates overall"). Strength or
+    // The Sword of Gideon would each win here, 13 / 13 or 11 / 11 against
+    // 10 / 10. Saved, the Sword answers Displeased Philistines.
     {
-      id: 'opp-no-block-3',
+      id: 'opp-blocks-3',
       kind: 'opponent',
-      bubble: tim('happy', "They don't have anything that can stop a band with strength 9 and toughness 9, so they don't block.", undefined, gideon),
-      actions: [],
+      bubble: tim('surprised', "They block with Philistine Charioteers, from their hand. They're 6 / 8.", undefined, charioteers),
+      actions: [{ type: 'block', character: charioteers }],
+    },
+    {
+      id: 'numbers-3',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "Your strength 9 beats their toughness 8, and their strength 6 can't beat your toughness 9.", atTotals),
+        tim('happy', "They're losing, so it's their initiative.", atBanner),
+      ],
+    },
+    {
+      id: 'opp-boosts-3',
+      kind: 'opponent',
+      bubble: tim('surprised', `They play No Blacksmiths in Israel, an evil enhancement ${EVIL_ENH}. It adds 4 / 2.`, undefined, noBlacksmiths),
+      actions: [{ type: 'playEnhancement', card: noBlacksmiths, on: charioteers }],
+    },
+    {
+      id: 'numbers-boost-3',
+      kind: 'say',
+      bubbles: [
+        tim('sad', "Now their strength 10 beats your toughness 9, and your strength 9 can't beat their toughness 10.", atTotals),
+        tim('happy', "You're losing, so it's your initiative.", atBanner),
+        tim('happy', 'The Sword of Gideon adds 2 / 2, and it says: Negate an Evil Enhancement.', undefined, swordOfGideon),
+        tim('happy', 'Strength adds 4 / 4. Either one would win this battle right now!', undefined, strength),
+      ],
+    },
+    {
+      id: 'play-strength-3',
+      kind: 'do',
+      bubble: tim('question', 'But they still have cards in their hand. Which one will you play now, and which one will you save?', atCards(strength, swordOfGideon), swordOfGideon),
+      allow: { moves: [{ card: strength, from: myHand, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: strength, side: LEARNER }],
+      notThatOne: [
+        'Not quite. Pick one of your two good enhancements, and put it into battle.',
+        'One of them can stop an evil enhancement later. Save that one, and play the other.',
+        'Try again. Move Strength from your hand into battle.',
+      ],
+      notThisCard: [
+        { card: swordOfGideon, line: 'No Blacksmiths in Israel has no ability to negate. Save your negate for a card that does, and play the other one.', preview: noBlacksmiths },
+        ...each(SECOND_HERO, jephthah, eli, hannah),
+        KEEP_SON,
+      ],
+    },
+    {
+      id: 'numbers-strength-3',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "Your strength 13 beats their toughness 10, and their strength 10 can't beat your toughness 13.", atTotals),
+        tim('happy', "They're losing again, so it's their initiative.", atBanner),
+      ],
+    },
+    {
+      // Its own banner: by the numbers the opponent is still losing, and by
+      // the rules the learner has one chance to answer (Special Initiative,
+      // REG 11.1 p. 122), as on lesson 3's turn 5.
+      id: 'opp-bounces-3',
+      kind: 'opponent',
+      banner: ONE_CHANCE,
+      bubble: tim('surprised', 'They play Displeased Philistines, which says: Interrupt the battle. Bounce 2 heroes.', undefined, displeased),
+      actions: [{ type: 'playEnhancement', card: displeased, on: charioteers }],
+    },
+    {
+      id: 'one-chance-3',
+      kind: 'say',
+      banner: ONE_CHANCE,
+      bubbles: [
+        tim('sad', "That would send both your Heroes back to your hand. You'd have nobody in battle, so you get Special Initiative.", atBanner),
+        tim('happy', "In lesson 3, you didn't have an answer to this card. This time, you saved one!", atCard(displeased)),
+      ],
+    },
+    {
+      id: 'play-sword-3',
+      kind: 'do',
+      banner: ONE_CHANCE,
+      bubble: tim('question', 'Negate Displeased Philistines! Put The Sword of Gideon into battle with your Heroes.', atCard(swordOfGideon)),
+      allow: { moves: [{ card: swordOfGideon, from: myHand, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: swordOfGideon, side: LEARNER }],
+      notThatOne: [
+        'Not quite. Play The Sword of Gideon, into battle with your Heroes.',
+        'Take The Sword of Gideon from your hand and put it into battle.',
+        'Try again. Move The Sword of Gideon from your hand into battle.',
+      ],
+    },
+    {
+      // A weapon, on Gideon, who is a warrior: attached now, it goes home with
+      // him when the battle ends (REG 11.1 p. 95), as the Dagger does in lesson 2.
+      id: 'bounce-negated-3',
+      kind: 'opponent',
+      abilityEffect: true,
+      bubble: tim('happy', 'Displeased Philistines is negated, so nobody is bounced. Both your Heroes stay in battle!', atCard(displeased)),
+      actions: [
+        { type: 'setNote', card: displeased, text: 'Negated' },
+        { type: 'equip', weapon: swordOfGideon, on: gideon },
+      ],
+    },
+    {
+      id: 'why-save-3',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "Your strength 15 beats their toughness 15, and their strength 11 can't beat your toughness 15.", atTotals),
+        tim('happy', "If you'd played The Sword of Gideon first, you couldn't have stopped that. When you can win without a negate, save it!", atCard(swordOfGideon)),
+      ],
     },
     {
       id: 'win-3',
       kind: 'do',
-      bubble: tim('question', 'Nobody blocks the band, so you win the battle! Choose Win Battle.', atControl('win-battle'), gideon),
+      bubble: tim('question', "It's their initiative, but they don't have anything else to play. They lose the battle, so choose Win Battle!", atControl('win-battle'), gideon),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
-      notThatOne: winNot('Nobody blocks the band'),
+      notThatOne: winNot('Your band beats the Charioteers'),
     },
     {
       id: 'soul-3',
       kind: 'opponent',
       bubble: tim('happy', 'You had two Heroes in battle, so Alone could be rescued. Two rescued, two to go!', atZone('land-of-redemption', LEARNER), alone),
       actions: [
+        { type: 'discard', card: charioteers },
         { type: 'chooseSoul', soul: alone },
+      ],
+    },
+    {
+      id: 'keep-sword-3',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "Gideon is a warrior, so he keeps The Sword of Gideon. It goes with him when he next enters battle.", atCards(gideon, swordOfGideon), swordOfGideon),
       ],
     },
     {
@@ -600,7 +739,7 @@ export const lostSoulsLesson: Lesson = {
       id: 'characters-down-3',
       kind: 'do',
       optional: true,
-      bubble: tim('question', "You have eight cards, so you don't have to. Put Jephthah or Eli in your territory, or choose Next to keep them.", atCards(jephthah, eli), eli),
+      bubble: tim('question', "You have six cards, so you don't have to. Put Jephthah or Eli in your territory, or choose Next to keep them.", atCards(jephthah, eli), eli),
       allow: {
         moves: [
           { card: jephthah, from: myHand, to: myTerritory },
@@ -635,13 +774,11 @@ export const lostSoulsLesson: Lesson = {
 
     // --- Turn 4, opponent: capture, to save your souls -----------------------
     {
-      // Three cards into their territory keep their hand at eight.
       id: 'opp-prepares-4',
       kind: 'opponent',
       phase: 'preparation',
-      bubble: tim('happy', 'Your opponent draws, and another Lost Soul goes to their Land of Bondage. They put three cards in their territory.', atZone('land-of-bondage', OPPONENT), seventyElders),
+      bubble: tim('happy', 'Your opponent draws, and another Lost Soul goes to their Land of Bondage. They put two cards in their territory.', atZone('land-of-bondage', OPPONENT), servants),
       actions: [
-        { type: 'playToTerritory', card: seventyElders },
         { type: 'playToTerritory', card: servants },
         { type: 'playToTerritory', card: governors },
       ],
@@ -817,7 +954,7 @@ export const lostSoulsLesson: Lesson = {
       id: 'attack-5',
       kind: 'do',
       phase: 'battle',
-      bubble: tim('question', "Now let's attack! Gideon makes the rescue attempt, so put him into battle from your territory.", atCard(gideon)),
+      bubble: tim('question', "Now let's attack! Put Gideon into battle from your territory, and The Sword of Gideon goes with him.", atCard(gideon)),
       allow: { moves: [{ card: gideon, from: myTerritory, to: myBattleSide }] },
       expect: [{ type: 'cardInBattle', card: gideon, side: LEARNER }],
       notThatOne: [
@@ -826,25 +963,86 @@ export const lostSoulsLesson: Lesson = {
         'Try again. Move Gideon from your territory into battle.',
       ],
     },
+    // A protected character, negated (Tim, 2026-12-28). Gideon carries The
+    // Sword of Gideon, 8 / 8, but his strength and his enhancements' count as
+    // zero against a card protected from him (Immune and Protect, REG 11.1
+    // p. 52): a stalemate, and the block was the last card played. A protected
+    // card's ability can be negated (p. 52).
     {
-      id: 'opp-no-block-5',
+      id: 'opp-blocks-5',
       kind: 'opponent',
-      bubble: tim('happy', "They don't have anyone who can beat Gideon's toughness 6 or survive his strength 6, so they don't block.", undefined, gideon),
-      actions: [],
+      banner: PROTECTED_BANNER,
+      bubble: tim('surprised', "They block with Pharaoh, Hard Hearted, from their hand. He's 6 / 6.", undefined, pharaoh),
+      actions: [{ type: 'block', character: pharaoh }],
+    },
+    {
+      id: 'read-pharaoh',
+      kind: 'say',
+      banner: PROTECTED_BANNER,
+      bubbles: [
+        tim('sad', "His special ability says: Protected from lone heroes. Gideon's alone, so all his strength counts as zero against Pharaoh.", atCard(pharaoh)),
+        tim('happy', "Pharaoh's strength 6 can't beat your toughness 8 either. It's a stalemate, and they played last, so it's your initiative.", atBanner),
+      ],
+    },
+    {
+      id: 'play-jawbone',
+      kind: 'do',
+      banner: PROTECTED_BANNER,
+      bubble: tim('question', "You have Samson's Strength and Jawbone of a Donkey. Which one can get Gideon past that protection?", atCards(samsonsStrength, jawbone), jawbone),
+      allow: { moves: [{ card: jawbone, from: myHand, to: myBattleSide }] },
+      expect: [{ type: 'cardInBattle', card: jawbone, side: LEARNER }],
+      notThatOne: [
+        'Not quite. Pick one of your two good enhancements, and put it into battle with Gideon.',
+        'His protection is an ability, and an ability can be negated. Play the card that negates.',
+        'Try again. Move Jawbone of a Donkey from your hand into battle.',
+      ],
+      notThisCard: [
+        { card: samsonsStrength, line: "Samson's Strength adds 3, but that counts as zero too while Pharaoh is protected. Try your other card.", preview: samsonsStrength },
+        ...each(SECOND_HERO, samuel, jephthah, eli, hannah),
+        KEEP_SON,
+      ],
+    },
+    {
+      id: 'negate-pharaoh',
+      kind: 'do',
+      banner: JAWBONE_CHOOSES,
+      bubble: {
+        ...tim('question', 'Jawbone of a Donkey says: Negate an evil card. Open the card menu of the one you want to negate, and choose Negated.', atZone('territory', OPPONENT), jawbone),
+        hint: 'card-menu',
+      },
+      allow: { menu: [{ card: pharaoh, from: theirBattleSide, item: 'negated' }] },
+      expect: [{ type: 'note', card: pharaoh, text: 'Negated' }],
+      notThatOne: [
+        "Not quite. Pick the evil card that's stopping Gideon, open its card menu and choose Negated.",
+        "Pharaoh's protection is stopping Gideon. Open his card menu and choose Negated.",
+      ],
+      notThisCard: [
+        { card: servants, line: 'Servants of Achish have no ability to negate. Which card is stopping Gideon?', preview: servants },
+        { card: governors, line: 'Philistine Governors have no ability to negate. Which card is stopping Gideon?', preview: governors },
+      ],
+    },
+    {
+      id: 'protection-gone',
+      kind: 'say',
+      bubbles: [
+        tim('happy', "Pharaoh is negated, so he isn't protected anymore. Now all your strength counts!", atCard(pharaoh)),
+        tim('happy', "Your strength 11 beats his toughness 6, and his strength 6 can't beat your toughness 10.", atTotals),
+      ],
     },
     {
       id: 'win-5',
       kind: 'do',
-      bubble: tim('question', 'Nobody blocks Gideon, so you win the battle! Choose Win Battle.', atControl('win-battle'), gideon),
+      bubble: tim('question', "It's their initiative, but they don't have anything to play. They lose the battle, so choose Win Battle!", atControl('win-battle'), gideon),
       allow: { controls: ['win-battle'] },
       expect: [{ type: 'battle', state: 'awaiting-soul' }],
-      notThatOne: winNot('Nobody blocks Gideon'),
+      notThatOne: winNot('Gideon beats Pharaoh'),
     },
     {
       id: 'soul-5',
       kind: 'opponent',
       bubble: tim('happy', 'They give up a token and keep Hardened, because no Dominant can take it. Three rescued, one to go!', atZone('land-of-redemption', LEARNER), hardened),
       actions: [
+        { type: 'discard', card: pharaoh },
         { type: 'chooseSoul', soul: token(OPPONENT, 1) },
       ],
     },
@@ -908,7 +1106,7 @@ export const lostSoulsLesson: Lesson = {
       id: 'done',
       kind: 'complete',
       bubble: tim('happy', 'Four Lost Souls rescued. You won again!'),
-      learned: ['Bringing souls out', 'Protected souls', 'Capture', 'Harvest Time'],
+      learned: ['Bringing souls out', 'Protected souls', 'Capture', 'Tokens', 'Negates'],
     },
   ],
 };
