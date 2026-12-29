@@ -15,6 +15,10 @@ export const FACE_MS = 900;
 export const EYES_SHUT_MS = 3700;
 /** Left alone this long, he calms down and the bananas go. */
 export const CALM_MS = 5000;
+/** The snowball that makes him a snowman. Snow piles up on him over the few before it (see BaboonyTimSnow). */
+export const SNOWMAN_AT = 10;
+/** A snowman is left alone this long before he shakes the snow off. */
+export const SNOWMAN_MS = 8000;
 /** Bananas that fall on that tap, and with each tap after. */
 export const FIRST_BANANAS = 6;
 export const BANANAS_PER_TAP = 2;

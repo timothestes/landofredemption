@@ -1,0 +1,186 @@
+import type { ReactNode } from 'react';
+import type { TimVariant } from './baboonyTimFrames';
+import { ART_SIZE, HEAD_ART } from './baboonyTimGaze';
+import { SNOWMAN_AT } from './baboonyTimTease';
+
+const LINE = 7;
+const SHADE = '#C9DDEF';
+
+/** His glasses, from outside: the snow on his head leaves them clear, and his eyes look out through them. */
+const GLASSES =
+  'M 272 335 C 340 330 440 336 500 354 C 560 336 660 330 728 335 L 727 366 L 706 386 C 704 446 688 498 624 498 C 568 498 540 478 530 404 Q 500 366 470 404 C 460 478 432 498 376 498 C 312 498 296 446 294 386 L 273 366 Z';
+
+/** A heap of snow: white, in shade along the bottom, with an ink line round it. */
+function Heap({ d, shade }: { d: string; shade: string }) {
+  return (
+    <>
+      <path d={d} fill="#fff" fillRule="evenodd" />
+      <path d={shade} fill={SHADE} />
+      <path d={d} fill="none" stroke="#000" strokeWidth={LINE} />
+    </>
+  );
+}
+
+const HEAD_BALL =
+  'M 500 136 C 572 130 640 158 684 214 C 728 262 744 322 738 392 C 734 470 700 536 640 576 C 598 606 548 618 496 616 C 440 618 392 602 352 570 C 296 530 264 464 262 390 C 258 318 276 258 318 210 C 364 160 430 134 500 136 Z';
+
+/**
+ * The snow that has piled up on him, in the order it does: each heap comes
+ * with the hit numbered `at`, and grows out of `from`. The last one makes him
+ * a snowman.
+ */
+const HEAPS: { at: number; from: string; art: ReactNode }[] = [
+  {
+    at: SNOWMAN_AT - 7,
+    from: '260px 930px',
+    art: (
+      <Heap
+        d="M 128 926 C 116 890 146 866 178 872 C 186 836 238 822 268 846 C 300 828 344 846 346 880 C 384 876 402 904 390 928 C 310 938 200 938 128 926 Z"
+        shade="M 128 926 C 124 912 128 900 134 892 C 170 916 330 924 392 908 C 394 916 392 924 390 928 C 310 938 200 938 128 926 Z"
+      />
+    ),
+  },
+  {
+    at: SNOWMAN_AT - 6,
+    from: '740px 930px',
+    art: (
+      <Heap
+        d="M 612 928 C 600 900 622 874 656 880 C 660 844 706 830 736 850 C 768 828 816 846 822 878 C 858 872 886 898 872 926 C 800 938 690 938 612 928 Z"
+        shade="M 612 928 C 608 918 608 908 612 900 C 670 922 820 920 872 894 C 878 906 876 918 872 926 C 800 938 690 938 612 928 Z"
+      />
+    ),
+  },
+  {
+    at: SNOWMAN_AT - 5,
+    from: '500px 930px',
+    art: (
+      <Heap
+        d="M 316 926 C 300 880 336 838 384 848 C 396 800 456 782 500 806 C 548 780 606 800 618 846 C 666 838 700 880 684 926 C 580 940 420 940 316 926 Z"
+        shade="M 316 926 C 310 908 312 892 320 878 C 400 922 600 922 680 878 C 688 892 690 908 684 926 C 580 940 420 940 316 926 Z"
+      />
+    ),
+  },
+  {
+    at: SNOWMAN_AT - 4,
+    from: '500px 930px',
+    art: (
+      <Heap
+        d="M 500 560 C 590 554 668 596 706 662 C 742 726 736 812 696 868 C 672 904 640 926 604 930 C 536 938 462 938 396 930 C 358 926 326 902 304 868 C 264 812 260 726 294 662 C 332 596 410 556 500 560 Z"
+        shade="M 304 868 C 288 846 278 822 272 798 C 340 900 620 926 724 776 C 722 812 712 844 696 868 C 672 904 640 926 604 930 C 536 938 462 938 396 930 C 358 926 326 902 304 868 Z"
+      />
+    ),
+  },
+  {
+    at: SNOWMAN_AT - 3,
+    from: '242px 470px',
+    art: (
+      <Heap
+        d="M 166 444 C 144 410 166 372 202 376 C 214 346 258 346 268 376 C 292 392 288 424 272 440 C 296 470 288 512 258 520 C 232 548 188 534 182 502 C 156 496 150 464 166 444 Z"
+        shade="M 182 502 C 164 498 156 482 158 466 C 188 498 244 502 282 476 C 286 496 278 514 258 520 C 232 548 188 534 182 502 Z"
+      />
+    ),
+  },
+  {
+    at: SNOWMAN_AT - 2,
+    from: '760px 460px',
+    art: (
+      <Heap
+        d="M 722 428 C 706 396 730 362 762 370 C 786 344 830 360 830 394 C 858 410 856 448 834 462 C 840 500 806 526 776 512 C 746 522 716 498 724 466 C 710 456 710 440 722 428 Z"
+        shade="M 724 466 C 722 474 722 480 724 486 C 756 500 814 490 838 456 C 842 500 806 526 776 512 C 746 522 716 498 724 466 Z"
+      />
+    ),
+  },
+  {
+    at: SNOWMAN_AT - 1,
+    from: '500px 640px',
+    art: (
+      <Heap
+        d="M 316 560 C 318 524 366 510 396 534 C 424 508 470 512 486 536 C 520 508 568 514 584 540 C 616 512 672 522 682 560 C 704 590 684 626 650 626 C 628 656 580 656 558 638 C 528 662 476 660 452 638 C 422 656 374 652 358 624 C 324 626 300 592 316 560 Z"
+        shade="M 358 624 C 330 626 312 606 310 584 C 400 634 600 636 692 588 C 692 610 676 626 650 626 C 628 656 580 656 558 638 C 528 662 476 660 452 638 C 422 656 374 652 358 624 Z"
+      />
+    ),
+  },
+  {
+    at: SNOWMAN_AT,
+    from: '500px 600px',
+    art: (
+      <>
+        {/* His arms. */}
+        {[LINE * 2 + 13, 13].map((width, i) => (
+          <path
+            key={width}
+            d="M 306 716 C 250 690 200 640 142 574 M 196 632 L 196 566 M 172 606 L 116 612 M 694 716 C 752 694 806 648 862 588 M 812 636 L 812 572 M 834 616 L 892 624"
+            fill="none"
+            stroke={i ? '#7A4A24' : '#000'}
+            strokeWidth={width}
+          />
+        ))}
+        <Heap
+          d={`${HEAD_BALL} ${GLASSES}`}
+          shade="M 352 570 C 312 542 286 504 272 462 C 340 588 640 612 730 444 C 718 500 688 544 640 576 C 598 606 548 618 496 616 C 440 618 392 602 352 570 Z"
+        />
+        {/* Coal: his smile and his buttons. */}
+        {[[404, 524, 11], [434, 552, 12], [472, 568, 12], [514, 571, 12], [555, 559, 12], [590, 533, 11], [500, 672, 17], [502, 742, 18], [499, 814, 17]].map(
+          ([x, y, r]) => (
+            <g key={y}>
+              <circle cx={x} cy={y} r={r} fill="#16181D" />
+              <circle cx={x - r * 0.3} cy={y - r * 0.35} r={r * 0.24} fill="#8A93A3" />
+            </g>
+          ),
+        )}
+        {/* His carrot. */}
+        <path d="M 478 440 C 492 418 524 420 532 442 C 560 462 590 492 612 528 C 570 520 520 506 488 486 C 472 474 470 454 478 440 Z" fill="#F07F1E" stroke="#000" strokeWidth={LINE} />
+        <path d="M 534 462 L 518 474 M 562 486 L 550 496" fill="none" stroke="#A84E0C" strokeWidth={5} />
+      </>
+    ),
+  },
+];
+
+/**
+ * The snow left on BaboonyTim by `hits` snowballs, laid over any drawing of
+ * him but under his santa hat. It builds up heap by heap until he is a
+ * snowman. Back at 0, it all drops off him. `flip` mirrors it with the drawing.
+ */
+export default function BaboonyTimSnow({ hits, variant, flip }: { hits: number; variant: TimVariant; flip: boolean }) {
+  return (
+    <svg
+      viewBox={
+        variant === 'head'
+          ? `${HEAD_ART.left} ${HEAD_ART.top} ${HEAD_ART.width} ${HEAD_ART.height}`
+          : `0 0 ${ART_SIZE} ${ART_SIZE}`
+      }
+      aria-hidden
+      data-tim-snow={hits}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        overflow: 'visible',
+        pointerEvents: 'none',
+        transform: flip ? 'scaleX(-1)' : undefined,
+      }}
+    >
+      {HEAPS.map(({ at, from, art }) => {
+        const on = hits >= at;
+        return (
+          <g
+            key={at}
+            style={{
+              transformOrigin: from,
+              opacity: on ? 1 : 0,
+              transform: on ? 'none' : hits === 0 ? 'translateY(170px) scale(1.1, 0.6)' : 'scale(0.2)',
+              transition: on
+                ? 'transform 420ms cubic-bezier(0.3, 1.5, 0.5, 1), opacity 90ms linear'
+                : 'transform 480ms cubic-bezier(0.5, 0, 0.9, 0.6), opacity 200ms linear 280ms',
+            }}
+          >
+            {art}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}

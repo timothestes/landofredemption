@@ -5,6 +5,7 @@ import { CHRISTMAS } from '@/lib/christmas';
 import BaboonyTimEyes from './BaboonyTimEyes';
 import BaboonyTimHands from './BaboonyTimHands';
 import BaboonyTimSantaHat from './BaboonyTimSantaHat';
+import BaboonyTimSnow from './BaboonyTimSnow';
 import BaboonyTimTongue from './BaboonyTimTongue';
 import type { TimCover } from './baboonyTimCover';
 import { eyesFor, pupilOffsets } from './baboonyTimGaze';
@@ -82,6 +83,8 @@ export interface BaboonyTimProps {
   funnyFace?: boolean;
   /** Holds his eyes shut, whatever his face. */
   eyesShut?: boolean;
+  /** How many snowballs have hit him: snow piles up on him, until he is a snowman (see BaboonyTimSnow). */
+  snow?: number;
   /** Called on a tap in place of the wiggle. Not with reduced motion, where a tap does nothing. */
   onTap?: (e: MouseEvent) => void;
   /** A one-off move. It plays when he appears, and again whenever this or `gestureKey` changes. */
@@ -124,6 +127,7 @@ export default function BaboonyTim({
   cover,
   funnyFace = false,
   eyesShut = false,
+  snow = 0,
   onTap,
   gesture,
   gestureKey,
@@ -300,6 +304,7 @@ export default function BaboonyTim({
           />
           {eyes && <BaboonyTimEyes eyes={eyes} eased={gaze !== undefined} />}
           {funny && <BaboonyTimTongue variant={variant} />}
+          {CHRISTMAS && <BaboonyTimSnow hits={snow} variant={variant} flip={flip && variant === 'body'} />}
           {CHRISTMAS && (
             <BaboonyTimSantaHat
               variant={variant}

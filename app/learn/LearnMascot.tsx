@@ -63,6 +63,7 @@ export default function LearnMascot({ className }: { className?: string }) {
         mood={tim.angry ? 'angry' : 'happy'}
         funnyFace={tim.funnyFace}
         eyesShut={tim.eyesShut}
+        snow={tim.snow}
         onTap={tim.onTap}
         mouthOpen={starting}
         pointing={onButton && !starting}

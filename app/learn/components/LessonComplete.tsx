@@ -191,6 +191,7 @@ export default function LessonComplete({
               mood={tim.angry ? 'angry' : 'happy'}
               funnyFace={tim.funnyFace}
               eyesShut={tim.eyesShut}
+              snow={tim.snow}
               onTap={tim.onTap}
               talking={talking}
               saying={line}
