@@ -42,7 +42,7 @@ export const POSTS = [2100, 2820, 3560];
 export const HEAPS = [1000, 2780];
 export const HOME_X = 4560;
 /** The most they can carry: no more than the guards between one heap and the next, so that after one miss, or one thrown to lure, some must be sneaked past. */
-export const HOME_STONES = 4;
+export const HOME_STONES = 3;
 
 const SPEED = 135;
 /** How far a guard's light reaches before him. */
