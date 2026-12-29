@@ -24,8 +24,8 @@ const made = (id: string, type: string, ownerId: string, specialAbility = ''): T
 });
 
 let nextId = 1n;
-const act = (actionType: string, payload: object, at = 0): LoggedAction => ({
-  id: nextId++, actionType, payload: JSON.stringify(payload), timestamp: { microsSinceUnixEpoch: BigInt(at) * 1_000_000n },
+const act = (actionType: string, payload: object, at = 0, playerId = ATTACKER): LoggedAction => ({
+  id: nextId++, playerId: BigInt(playerId), actionType, payload: JSON.stringify(payload), timestamp: { microsSinceUnixEpoch: BigInt(at) * 1_000_000n },
 });
 const enter = (c: TableCard, from = 'hand', at = 0) =>
   act('MOVE_CARDS_BATCH', { toZone: 'battle', cards: [{ name: c.name, img: c.img, from }] }, at);
@@ -460,5 +460,103 @@ describe('conditions', () => {
     expect(results([enter(helper), enter(guard), enter(other)], [helper, guard, other])).toEqual({ ge: 'PREVENTED stopped' });
     const acts = { ...other, reference: 'Acts 1:1' };
     expect(results([enter(helper), enter(guard), enter(acts)], [helper, guard, acts])).toEqual({ ge: 'PREVENTED maybe' });
+  });
+});
+
+describe('"Humble" Lost Soul', () => {
+  const HUMBLE = 'Lost Soul "Humble" [James 4:6 (Proverbs 3:34) - EoT]';
+  const humble = card('humble', HUMBLE, ATTACKER, { zone: 'land-of-bondage' });
+  const dathan = card('dath', 'Dathan, the Follower', BLOCKER);
+  const hero = made('hero', 'Hero', ATTACKER, 'Draw 2.');
+  const sizes = (attacker: number, blocker: number) => new Map([[ATTACKER, attacker], [BLOCKER, blocker]]);
+  const hits = (actions: LoggedAction[], cards: TableCard[], hands: Map<string, number>) => {
+    const hit = preventsInBattle(actions, cards, ATTACKER, hands).hits.get('hero');
+    return hit && [hit.result, hit.savedBy].filter(Boolean).join(' ');
+  };
+  const log = [enter(dathan, 'hand', 0), enter(hero)];
+
+  it('is read on every printing', () => {
+    const printings = CARDS.filter((c) => c.identifier.includes('"Humble"') || c.name.includes('"Humble"'));
+    expect(printings.length).toBe(4);
+    for (const { name } of printings) {
+      expect(hits(log, [{ ...card('humble', name, ATTACKER), zone: 'land-of-bondage' }, dathan, hero], sizes(3, 4)), name).toBe('resisted humble');
+    }
+  });
+
+  it('saves your cards only while opponent has more cards in hand', () => {
+    const cards = [humble, dathan, hero];
+    expect(hits(log, cards, sizes(3, 4))).toBe('resisted humble');
+    expect(hits(log, cards, sizes(4, 4))).toBe('stopped');
+    expect(hits(log, cards, sizes(5, 4))).toBe('stopped');
+    expect(hits(log, [{ ...humble, ownerId: BLOCKER }, dathan, hero], sizes(3, 4))).toBe('stopped');
+    expect(hits(log, [{ ...humble, zone: 'deck' }, dathan, hero], sizes(3, 4))).toBe('stopped');
+  });
+
+  it('uses the prevent up all the same', () => {
+    expect(preventsInBattle(log, [humble, dathan, hero], ATTACKER, sizes(3, 4)).waiting).toEqual([]);
+  });
+
+  it('goes by the hands when the card was played, not now', () => {
+    const cards = [humble, dathan, hero];
+    // Behind when the Hero came in, then drew ahead.
+    expect(hits([...log, act('DRAW_MULTIPLE', { count: '3', cards: [] })], cards, sizes(6, 4))).toBe('resisted humble');
+    expect(hits([...log, act('DRAW_MULTIPLE', { count: '2', cards: [] }, 0, BLOCKER)], cards, sizes(4, 6))).toBe('stopped');
+    // Played another card from hand since.
+    const second = made('ge', 'GE', ATTACKER);
+    expect(hits([...log, enter(second)], [...cards, second], sizes(3, 4))).toBe('stopped');
+    // One was put on the deck, and the log does not say from where.
+    const other = made('other', 'GE', ATTACKER);
+    expect(hits([...log, act('MOVE_TO_TOP_OF_DECK', { cardInstanceId: 'other', cardName: 'other' })], [...cards, { ...other, zone: 'deck' }], sizes(3, 4))).toBe('maybe');
+  });
+
+  // REG 11.1, Play: "A character is played by putting it in battle or a territory."
+  it('locks in the hands when a character enters the battle, wherever it came from', () => {
+    const cards = [humble, dathan, hero];
+    for (const from of ['hand', 'territory', 'deck', 'reserve']) {
+      const draws = act('DRAW_MULTIPLE', { count: '5', cards: [] });
+      expect(hits([enter(dathan), enter(hero, from), draws], cards, sizes(8, 4)), from).toBe('resisted humble');
+    }
+    // A "negate all" that is itself off when the Hero comes in, and starts again after its player drew.
+    const cloud = made('all', 'Evil Character', BLOCKER, 'Negate Heroes.');
+    const back = [enter(cloud), note(cloud, 'Negated'), enter(hero), act('DRAW_MULTIPLE', { count: '5', cards: [] }), note(cloud, '', 'Negated')];
+    expect(hits(back, [humble, cloud, hero], sizes(8, 4))).toBe('resisted humble');
+    expect(hits(back, [humble, cloud, hero], sizes(9, 4))).toBe('stopped');
+  });
+
+  it('never touches a card outside the battle', () => {
+    const outside = [made('art', 'Artifact', ATTACKER, 'Draw 1.'), made('home', 'Hero', ATTACKER, 'Draw 1.')].map((c) => ({ ...c, zone: 'territory' }));
+    const cloud = made('all', 'Evil Character', BLOCKER, 'Negate Heroes.');
+    const { hits: all } = preventsInBattle([enter(cloud), ...log], [humble, cloud, dathan, hero, ...outside], ATTACKER, sizes(3, 4));
+    expect([...all.keys()]).toEqual(['hero']);
+  });
+
+  it('counts when it was rescued only later', () => {
+    const rescued = { ...humble, zone: 'land-of-redemption', ownerId: BLOCKER };
+    const rescue = act('RESCUE_LOST_SOUL', { cardInstanceId: 'humble', cardName: humble.name, cardImgFile: humble.img }, 0, BLOCKER);
+    expect(hits([...log, rescue], [rescued, dathan, hero], sizes(3, 4))).toBe('resisted humble');
+    expect(hits([rescue, ...log], [rescued, dathan, hero], sizes(3, 4))).toBe('stopped');
+  });
+
+  it('saves from a "negate all" that was there first, not from one that comes later', () => {
+    const cloud = made('all', 'Evil Character', BLOCKER, 'Negate Heroes.');
+    const cards = [humble, cloud, hero];
+    expect(hits([enter(cloud), enter(hero)], cards, sizes(3, 4))).toBe('resisted humble');
+    expect(hits([enter(hero), enter(cloud)], cards, sizes(3, 4))).toBe('stopped');
+  });
+
+  it('does not save from your own cards', () => {
+    const own = made('own', 'Hero', ATTACKER, 'Prevent the next good card played in battle.');
+    expect(hits([enter(own), enter(hero)], [humble, own, hero], sizes(3, 4))).toBe('stopped');
+  });
+
+  // REG 11.1, Modifiers: "they cannot be targeted by interrupt, prevent or negate effects".
+  it('still works when it is negated, because it is a modifier', () => {
+    const cards = [humble, dathan, hero];
+    const negate = act('NEGATE', { cardInstanceId: 'humble', previousNote: '' });
+    expect(hits([negate, ...log], [{ ...humble, notes: 'Negated' }, dathan, hero], sizes(3, 4))).toBe('resisted humble');
+    const altar = card('altar', 'Altar of Ahaz [RR2]', BLOCKER, { zone: 'territory' });
+    const blind = card('blind', 'Lost Soul "Blind" [Job 29:15]', BLOCKER, { zone: 'land-of-bondage' });
+    const abram = card('abram', 'Abram, the Blameless (Roots)', ATTACKER);
+    expect(hits([enter(abram, 'territory'), ...log], [...cards, altar, blind, abram], sizes(3, 4))).toBe('resisted humble');
   });
 });

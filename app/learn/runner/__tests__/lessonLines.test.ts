@@ -250,8 +250,9 @@ describe('cheersAt, over every lesson', () => {
     expect(Object.fromEntries(changed.filter(([, steps]) => steps.length > 0))).toEqual({
       'first-battle': ['opp-blocks', 'opp-blocks-2'],
       'band-and-negate': ['opp-blocks-negate', 'opp-band-blocks'],
-      'interrupt-and-prevent': ['opp-blocks-1', 'opp-plays-spear', 'opp-blocks-3', 'opp-blocks-5', 'opp-blocks-7'],
+      'interrupt-and-prevent': ['opp-blocks-1', 'opp-plays-spear', 'opp-blocks-3', 'opp-blocks-5'],
       dominants: ['opp-blocks-1', 'opp-blocks-3', 'opp-plays-martyr', 'opp-plays-parade'],
+      'lost-souls': ['opp-blocks-5'],
     });
   });
 

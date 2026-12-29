@@ -37,8 +37,10 @@
 //                Characters, cannot be interrupted) attacks and bands him.
 //                No block pays, so the learner lets them through.       2 / 1
 //   7  learner   Samson is given Jawbone of a Donkey, attacks, and its
-//                negate takes Philistine Raiders in their territory ahead
-//                of time; the learner marks it with the card menu. Raiders
+//                negate takes an evil card in their territory ahead of
+//                time. The learner reads three and picks: Philistine
+//                Raiders is right, and the Archer and the Servants are each
+//                answered. The learner marks it with the card menu. Raiders
 //                blocks with its ability never starting.                 3 / 1
 //                Son of God, which cannot be negated, rescues the fourth. 4 / 1
 //
@@ -122,7 +124,6 @@ import {
   EGYPTIAN_WISE_MEN,
   EHUDS_DAGGER,
   ELEAZAR,
-  ELHANAN,
   ELI,
   FIVE_SMOOTH_STONES,
   GIDEON,
@@ -149,6 +150,7 @@ import {
   NO_BLACKSMITHS,
   PHARAOHS_BUTLER,
   PHILISTINE_CHARIOTS,
+  PHILISTINE_ARCHER,
   PHILISTINE_RAIDERS,
   PRAYER_AT_MIZPEH,
   SAMSON,
@@ -194,8 +196,9 @@ const OPPONENT: Seat = 1;
 //   - Turn 5: the learner holds no interrupt and no negate.
 //   - Turn 6: nothing the learner has makes 11 strength, and nothing survives
 //     18. It holds no evil enhancement. Egyptian Wise Men are in its hand.
-//   - Turn 7: Philistine Raiders and Servants of Achish are the evil cards in
-//     their territory; the opponent holds no black enhancement.
+//   - Turn 7: Philistine Raiders, Philistine Archer and Servants of Achish are
+//     the evil cards in their territory, and the Archer banded to Raiders
+//     (10 / 11) could not beat Samson; the opponent holds no black enhancement.
 //   - Hands are eight or fewer at the end of each turn.
 
 const LEARNER_DECK: LessonCard[] = [
@@ -224,7 +227,7 @@ const OPPONENT_DECK: LessonCard[] = [
   ELEAZAR, SIBBECHAI,
   // Turn 4: the fourth soul, the Stones and the bounce.
   LOST_SOUL_SHEPHERDS,
-  FIVE_SMOOTH_STONES, DISPLEASED_PHILISTINES, ELHANAN,
+  FIVE_SMOOTH_STONES, DISPLEASED_PHILISTINES, PHILISTINE_ARCHER,
   // Turn 4: the two cards Cruel Taskmaster sends to their discard pile.
   COME_AND_FIGHT, NO_BLACKSMITHS,
   // Turn 6.
@@ -296,6 +299,7 @@ const asahel = theirs(ASAHEL);
 const stones = theirs(FIVE_SMOOTH_STONES);
 const servants = theirs(SERVANTS_OF_ACHISH);
 const displeased = theirs(DISPLEASED_PHILISTINES);
+const archer = theirs(PHILISTINE_ARCHER);
 const david = theirs(DAVID);
 const jonathan = theirs(JONATHAN);
 const shields = theirs(SHIELDS_OF_GOLD);
@@ -1103,10 +1107,11 @@ export const interruptAndPreventLesson: Lesson = {
       kind: 'opponent',
       phase: 'preparation',
       // Previews David: the line shows as he lands, with the Shields still in their hand.
-      bubble: tim('happy', 'Your opponent draws three cards. David and Philistine Raiders go in their territory, and David gets Shields of Gold.', undefined, david),
+      bubble: tim('happy', 'Your opponent puts David, Philistine Raiders and Philistine Archer in their territory. David gets Shields of Gold.', undefined, david),
       actions: [
         { type: 'playToTerritory', card: david },
         { type: 'playToTerritory', card: raiders },
+        { type: 'playToTerritory', card: archer },
         // The table attaches a weapon from the hand straight to its warrior.
         { type: 'equip', weapon: shields, on: david },
       ],
@@ -1250,28 +1255,39 @@ export const interruptAndPreventLesson: Lesson = {
       bubbles: [
         tim('happy', 'Samson entered battle carrying the Jawbone, so its ability happens: Negate an evil card.', atCards(samson, jawbone), jawbone),
         tim('happy', 'Nobody has blocked yet. But the Jawbone can pick any evil card in play, even one in a territory.', atZone('territory', OPPONENT), jawbone),
-        tim('happy', 'Philistine Raiders has a special ability: You may discard a good card in a territory. That could be Gideon!', atCard(raiders)),
+        tim('happy', 'They have three Evil Characters there. Read all three, because one of them could really hurt you.', atCards(raiders, archer, servants)),
       ],
     },
     {
-      // The second use of the card menu: the "Negated" note, the way players
-      // keep track of a negate on the table.
+      // The learner's own pick (Tim, 2026-12-28: "have people more comfortable
+      // with negates"). Only Raiders moves the lesson on; the other two are
+      // answered. The second use of the card menu: the "Negated" note, the
+      // way players keep track of a negate on the table.
       id: 'negate-raiders',
       kind: 'do',
       banner: JAWBONE_CHOOSES,
       bubble: {
-        ...tim('question', 'Negate Philistine Raiders, and mark it so everyone can see. Open its card menu and choose Negated.', atCard(raiders)),
+        ...tim('question', 'Which one do you want to negate? Open its card menu and choose Negated, so everyone can see.', atCards(raiders, archer, servants), jawbone),
         hint: 'card-menu',
       },
       allow: { menu: [{ card: raiders, from: theirTerritory, item: 'negated' }] },
       expect: [{ type: 'note', card: raiders, text: 'Negated' }],
       notThatOne: [
-        'Not quite. Open the card menu of Philistine Raiders and choose Negated.',
-        'The Jawbone negates Philistine Raiders. Open its card menu and choose Negated.',
-        'Try again. Philistine Raiders: card menu, then Negated.',
+        'Not quite. Pick an Evil Character in their territory, open its card menu and choose Negated.',
+        'Look for an ability that could hurt you. Open that card menu and choose Negated.',
+        'Try Philistine Raiders. Open its card menu and choose Negated.',
       ],
       notThisCard: [
-        { card: servants, line: 'Servants of Achish have no ability to stop. Open the card menu of Philistine Raiders and choose Negated.' },
+        { card: servants, line: 'Servants of Achish have no ability, so there is nothing to negate. Pick another card.', preview: servants },
+        { card: archer, line: "The Archer could band to Raiders, but their strength 10 can't beat Samson's toughness 12. Pick another card.", preview: archer },
+      ],
+    },
+    {
+      id: 'why-raiders',
+      kind: 'say',
+      bubbles: [
+        tim('happy', 'Good pick! Philistine Raiders says: You may discard a good card in a territory.', atCard(raiders)),
+        tim('happy', "That could've been Gideon! When you can choose, negate the ability that would hurt you the most.", atCard(raiders)),
       ],
     },
     {

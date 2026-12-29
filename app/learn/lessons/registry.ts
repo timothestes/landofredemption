@@ -74,8 +74,8 @@ export const COURSE: ReadonlyArray<LessonEntry | PlannedEntry> = [
   {
     lesson: lostSoulsLesson,
     title: 'Lost Souls',
-    teaches: 'Bringing Lost Souls out, guarding them, and souls with abilities',
-    minutes: 12,
+    teaches: 'Bringing Lost Souls out, guarding them, and when to use a negate',
+    minutes: 15,
     level: 'beginner',
   },
   {

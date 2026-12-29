@@ -39,6 +39,7 @@ import {
   RESERVE_STAGGER_MS,
 } from '@/app/shared/hooks/dealAnimationCore';
 import { useHandLayoutTween } from '@/app/shared/hooks/useHandLayoutTween';
+import { SavePulse } from '@/app/shared/components/CardStamp';
 import { DealLayer, type DealSpriteSpec } from '@/app/shared/components/DealLayer';
 import {
   GameCardNode as BaseGameCardNode,
@@ -2055,11 +2056,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // "Prevent the next …" and "negate all …": what is working, and which cards it landed on. Not in
   // a lesson, whose script places its own stamps.
   const attackerIsMe = !!gameState.battleAttackerSeat && String(gameState.myPlayer?.seat) === gameState.battleAttackerSeat;
-  const { waiting: waitingPrevents, mass: massNegates, preventionOf } = usePrevents({
+  const handSizes = useMemo(() => new Map([
+    [String(gameState.myPlayer?.id), myCards['hand']?.length ?? 0],
+    [String(gameState.opponentPlayer?.id), opponentCards['hand']?.length ?? 0],
+  ]), [gameState.myPlayer?.id, gameState.opponentPlayer?.id, myCards, opponentCards]);
+  const { waiting: waitingPrevents, mass: massNegates, preventionOf, saving } = usePrevents({
     active: battleActive && !isLesson && !lessonGate && !!gameState.battleAttackerSeat,
     actions: gameState.gameActions,
     actionsReady: gameState.isActionsReady,
     zones: [landedMyCards, landedOpponentCards],
+    handSizes,
     attackerId: attackerIsMe ? gameState.myPlayer?.id : gameState.opponentPlayer?.id,
     forgeResolver,
   });
@@ -10721,6 +10727,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               ? <LostSoulDealLayer deals={deals} onLand={handleLand} />
               : null;
           })()}
+
+          {/* A "Humble" Lost Soul that has just kept a card from being prevented. */}
+          {[...saving].map((id) => {
+            const mine = myLobLayout.hostPositions.get(id);
+            const slot = mine ?? opponentLobLayout.hostPositions.get(id);
+            const card = [...(myCards['land-of-bondage'] ?? []), ...(opponentCards['land-of-bondage'] ?? [])].find((c) => String(c.id) === id);
+            return slot && card && (
+              <SavePulse key={id} x={slot.x} y={slot.y} upsideDown={!mine} width={lobCard.cardWidth} height={lobCard.cardHeight} image={getCardImage(card)} />
+            );
+          })}
 
           {/* Paragon: deal souls from the shared Soul Deck into the shared LOB. */}
           {normalizedFormat === 'Paragon' && mpLayout?.zones.soulDeck && (() => {

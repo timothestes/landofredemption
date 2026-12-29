@@ -574,8 +574,15 @@ describe('interrupt-and-prevent lesson: BaboonyTim\'s lines', () => {
   // ability is prevented when it blocks.
   it('negate Philistine Raiders ahead of time on turn 7, before they block', () => {
     expect(ids.slice(ids.indexOf('place-samson'), ids.indexOf('numbers-7'))).toEqual([
-      'place-samson', 'read-jawbone', 'give-jawbone', 'equip-jawbone', 'attack-7', 'jawbone-ability', 'negate-raiders', 'opp-blocks-7', 'negate-ahead',
+      'place-samson', 'read-jawbone', 'give-jawbone', 'equip-jawbone', 'attack-7', 'jawbone-ability', 'negate-raiders', 'why-raiders', 'opp-blocks-7', 'negate-ahead',
     ]);
+    // The learner picks (Tim, 2026-12-28): the question names no card and rings all three.
+    const pick = lesson.steps.find((s) => s.id === 'negate-raiders')!;
+    if (pick.kind !== 'do') throw new Error('a do step');
+    expect(pick.bubble.text).not.toMatch(/Raiders|Archer|Servants/);
+    expect(pick.bubble.pointAt).toEqual({ kind: 'cards', cards: ['Philistine Raiders', 'Philistine Archer', 'Servants of Achish'].map((name) => ({ seat: 1, name })) });
+    expect(pick.notThisCard!.map((n) => n.card.name).sort()).toEqual(['Philistine Archer', 'Servants of Achish']);
+    expect(ability('Philistine Archer')).toBe('May band to a Philistine.');
     expect(text('equip-jawbone')).toMatch(/Giving him a weapon doesn't use it: its ability happens when he enters battle/);
   });
 

@@ -129,23 +129,48 @@ describe('Lost Souls lesson: the whole script', () => {
           // Hungry came up in the draw and was replaced.
           expect(namesIn(model, 'land-of-bondage', LEARNER)).toEqual([NOT_BY_MIGHT, HUNGRY]);
           expect(hand(model, LEARNER).map((c) => c.def.name)).toEqual(expect.arrayContaining(['Jephthah, the Rash', 'Sold into Egypt', 'Strength']));
-          expect(hand(model, LEARNER).map((c) => c.def.name)).not.toContain("Samson's Strength");
+          expect(hand(model, LEARNER).map((c) => c.def.name)).not.toContain('The Sword of Gideon');
         }
         if (id === 'read-alone') {
-          expect(hand(model, LEARNER).map((c) => c.def.name)).toContain("Samson's Strength");
-          // Turn 3: their only soul is Alone, and nothing could stop a band of 9 / 9.
+          expect(held(model, LEARNER, 'GE').sort()).toEqual(['Strength', 'The Sword of Gideon']);
+          // Turn 3: their only soul is Alone, and the Charioteers their only blocker.
           expect(namesIn(model, 'land-of-bondage', OPPONENT)).toEqual([ALONE]);
-          for (const c of blockers(model, OPPONENT)) {
-            expect(Number(c.def.strength) >= 9 || Number(c.def.toughness) >= 10, c.def.name).toBe(false);
-            expect(c.def.ability, c.def.name).not.toMatch(/band/i);
-          }
+          expect(blockers(model, OPPONENT).map((c) => c.def.name)).toEqual(['Philistine Charioteers']);
         }
         if (id === 'band-total-3') expect(totals(model)).toBe('9/9 v 0/0');
+        if (id === 'numbers-3') {
+          expect(totals(model)).toBe('9/9 v 6/8');
+          expect(initiative(model)).toEqual(losing(OPPONENT));
+        }
+        if (id === 'numbers-boost-3') {
+          expect(totals(model)).toBe('9/9 v 10/10');
+          expect(initiative(model)).toEqual(losing(LEARNER));
+          // "Either one would win this battle right now."
+          for (const name of ['Strength', 'The Sword of Gideon']) {
+            const c = hand(model, LEARNER).find((x) => x.def.name === name)!.def;
+            expect(9 + Number(c.strength), name).toBeGreaterThanOrEqual(10);
+            expect(9 + Number(c.toughness), name).toBeGreaterThan(10);
+          }
+        }
+        if (id === 'play-strength-3') expect(held(model, OPPONENT, 'EE')).toEqual(['Displeased Philistines']);
+        if (id === 'numbers-strength-3') {
+          expect(totals(model)).toBe('13/13 v 10/10');
+          expect(initiative(model)).toEqual(losing(OPPONENT));
+        }
+        if (id === 'one-chance-3') expect(held(model, LEARNER, 'GE')).toEqual(['The Sword of Gideon']);
+        if (id === 'why-save-3') {
+          expect(totals(model)).toBe('15/15 v 11/15');
+          expect(initiative(model)).toEqual(losing(OPPONENT));
+          expect(at(model, theirs('Displeased Philistines')).note).toBe('Negated');
+        }
+        if (id === 'win-3') expect(held(model, OPPONENT, 'EE')).toEqual([]);
+        if (id === 'keep-sword-3') expect(at(model, mine('The Sword of Gideon')).attachedTo).toBe(at(model, mine('Gideon')).id);
+        if (id === 'characters-down-3') expect(hand(model, LEARNER)).toHaveLength(6);
         if (id === 'your-souls-4') {
           // Turn 4: Butler is the only Evil Character, Sold into Egypt the only evil enhancement.
           expect(held(model, LEARNER, 'Evil Character')).toEqual(["Pharaoh's Butler"]);
           expect(held(model, LEARNER, 'EE')).toEqual(['Sold into Egypt']);
-          // The opponent holds no enhancement at all (Zipporah came in for Shields of Gold).
+          // The opponent holds no enhancement: both were played on turn 3.
           expect(held(model, OPPONENT, 'EE')).toEqual([]);
           expect(held(model, OPPONENT, 'GE')).toEqual([]);
           expect(namesIn(model, 'land-of-bondage', LEARNER)).toEqual([NOT_BY_MIGHT, HUNGRY]);
@@ -173,12 +198,17 @@ describe('Lost Souls lesson: the whole script', () => {
         }
         if (id === 'turn-5') {
           expect(held(model, LEARNER, 'Dominant').sort()).toEqual(['Harvest Time', 'Son of God']);
-          // Turn 5: their only soul is Hardened, and nothing could stop Gideon.
+          // Turn 5: their only soul is Hardened, and Pharaoh their only Evil Character with an ability.
           expect(namesIn(model, 'land-of-bondage', OPPONENT)).toEqual([HARDENED]);
-          for (const c of blockers(model, OPPONENT)) {
-            expect(Number(c.def.strength) >= 6 || Number(c.def.toughness) >= 7, c.def.name).toBe(false);
-            expect(c.def.ability, c.def.name).not.toMatch(/band/i);
-          }
+          expect(blockers(model, OPPONENT).filter((c) => c.def.ability !== '').map((c) => c.def.name)).toEqual(['Pharaoh, Hard Hearted']);
+          expect(held(model, LEARNER, 'GE').sort()).toEqual(['Jawbone of a Donkey', "Samson's Strength"]);
+          expect([...held(model, OPPONENT, 'EE'), ...held(model, OPPONENT, 'GE')]).toEqual([]);
+        }
+        if (id === 'read-pharaoh') expect(totals(model)).toBe('8/8 v 6/6');
+        if (id === 'protection-gone') {
+          expect(totals(model)).toBe('11/10 v 6/6');
+          expect(initiative(model)).toEqual(losing(OPPONENT));
+          expect(at(model, theirs('Pharaoh, Hard Hearted')).note).toBe('Negated');
         }
         if (id === 'attack-5') {
           // Three tokens in each Land of Bondage, and Harvest Time discarded.
@@ -202,10 +232,10 @@ describe('Lost Souls lesson: the whole script', () => {
     expect(out.status).toBe('complete');
     expect(soulsRedeemed(model.snapshot(), LEARNER)).toBe(4);
     expect(soulsRedeemed(model.snapshot(), OPPONENT)).toBe(1);
-    expect(handAtTurnEnd).toEqual([6, 8]);
-    expect(hand(model, LEARNER)).toHaveLength(7);
-    expect(opponentHandAtTurnEnd).toEqual([8, 8]);
-    expect(mostOnOneSide).toBe(2);
+    expect(handAtTurnEnd).toEqual([6, 6]);
+    expect(hand(model, LEARNER)).toHaveLength(4);
+    expect(opponentHandAtTurnEnd).toEqual([8, 6]);
+    expect(mostOnOneSide).toBe(4);
 
     // Every step was shown, in order, and nothing needed putting right. The
     // test learner, like the dev fast-forward, places Lost Boy straight from
@@ -213,7 +243,7 @@ describe('Lost Souls lesson: the whole script', () => {
     expect([...seenAt.keys()]).toEqual(lesson.steps.map((s) => s.id).filter((id) => id !== 'find-soul'));
     expect(trace.filter((t) => t.next.kind === 'repair')).toEqual([]);
 
-    expect(defeated).toEqual(['Philistine Archer', "Pharaoh's Butler"]);
+    expect(defeated).toEqual(['Philistine Archer', 'Philistine Charioteers', "Pharaoh's Butler", 'Pharaoh, Hard Hearted']);
     expect(byAbility).toEqual([]);
 
     expect(namesIn(model, 'land-of-redemption', LEARNER)).toEqual([LOST_BOY, ALONE, SOUL_TOKEN_NAME, SOUL_TOKEN_NAME]);
