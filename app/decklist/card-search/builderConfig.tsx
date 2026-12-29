@@ -3,7 +3,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { Card } from "./utils";
 import { ALL_CARDS } from "./data/cardIndex";
-import { FoilBadge } from "@/app/shared/components/FoilBadge";
 import { withFoils } from "@/lib/cards/foil";
 import { getPublicImageUrl } from "./hooks/useCardImageUrl";
 import CardImage from "./components/CardImage";
@@ -166,20 +165,14 @@ export const PUBLIC_BUILDER_CONFIG: DeckBuilderConfig = {
     const r = PUBLIC_BUILDER_CONFIG.resolveCardImage(card);
     if (r.kind === "element") return r.node;
     return (
-      <div className="relative">
-        <CardImage
-          imgFile={card.imgFile}
-          alt={opts.alt}
-          className={opts.className}
-          sizes={opts.sizes}
-          priority={opts.priority}
-          onClick={opts.onClick}
-        />
-        {/* CardImage's box is slightly wider than the card art in it. */}
-        <div className="pointer-events-none absolute inset-x-[1.2%] inset-y-0">
-          <FoilBadge imgFile={card.imgFile} />
-        </div>
-      </div>
+      <CardImage
+        imgFile={card.imgFile}
+        alt={opts.alt}
+        className={opts.className}
+        sizes={opts.sizes}
+        priority={opts.priority}
+        onClick={opts.onClick}
+      />
     );
   },
   // persistence omitted → useDeckState uses the public `decks`-table default.

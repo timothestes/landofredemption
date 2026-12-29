@@ -12,7 +12,6 @@ import { useIsAdmin } from "../../../hooks/useIsAdmin";
 import type { Card } from "../card-search/utils";
 import { GoldfishButton } from "../../goldfish/components/GoldfishButton";
 import { sanitizeImgFile, getCardImageUrl as getImageUrl } from '../../shared/utils/cardImageUrl';
-import { FoilBadge } from '../../shared/components/FoilBadge';
 import { foilSuffix } from '@/lib/cards/foil';
 import { useCardPrices } from "../card-search/hooks/useCardPrices";
 import { useCollectionState } from "../../collection/hooks/useCollectionState";
@@ -1891,7 +1890,6 @@ function StackedTile({
           className="w-full h-full object-contain"
           loading="eager"
         />
-        <FoilBadge imgFile={card.card_img_file || ""} />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/0 to-black/0 opacity-0 group-hover:opacity-100 transition-opacity flex items-end">
           <div className="w-full p-1.5 text-white">
             <p className="text-xs font-semibold leading-tight truncate">{card.card_name}</p>

@@ -14,7 +14,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FoilBadge } from "@/app/shared/components/FoilBadge";
 import { foilOf, foilSuffix, isFoil, stripFoil, withFoils } from "@/lib/cards/foil";
 import { useCollectionState, cardFullKey } from "./hooks/useCollectionState";
 import { downloadCollectionTxt, downloadPricedCsv } from "./utils/collectionCsv";
@@ -852,7 +851,6 @@ export default function CollectionClient({
                   alt={card.name}
                   sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 16vw"
                 />
-                <CardSheen imgFile={card.imgFile} />
                 <TradeBadges
                   want={!!tradeList.getItem("want", card)}
                   have={!!tradeList.getItem("have", card)}
@@ -1071,15 +1069,6 @@ function TradeBadges({ want, have }: { want: boolean; have: boolean }) {
           Have
         </span>
       )}
-    </div>
-  );
-}
-
-/** FoilBadge over a CardImage, whose box is slightly wider than the card art in it. */
-function CardSheen({ imgFile }: { imgFile: string }) {
-  return (
-    <div className="pointer-events-none absolute inset-x-[1.2%] inset-y-0">
-      <FoilBadge imgFile={imgFile} />
     </div>
   );
 }
