@@ -132,6 +132,28 @@ describe('the AI', () => {
     expect(at("David's Harp", 'territory')).toBeGreaterThan(at("David's Harp", 'hand') - 0.01);
   });
 
+  it('judges every table, and says the players\' chances add up to one', () => {
+    // A card missing from the list of what cards are worth would throw or give NaN.
+    for (let seed = 1; seed <= 10; seed++) {
+      const next = random(seed);
+      const s = createGame({ seed });
+      while (s.decision) {
+        expect(outlook(s, 0) + outlook(s, 1)).toBeCloseTo(1);
+        playGameInPlace(s, quickMove(s, next));
+      }
+    }
+  });
+
+  it('counts the fourth Lost Soul for more than the first', () => {
+    const after = (count: number) => {
+      const s = createGame({ seed: 1, first: 0 });
+      s.cards.filter((c) => c.owner === 1 && c.zone === 'deck').slice(0, count).forEach((c) => Object.assign(c, { zone: 'redeemed', side: 0 }));
+      const chance = outlook(s, 0);
+      return Math.log(chance / (1 - chance));
+    };
+    expect(after(4) - after(3)).toBeGreaterThan(after(1) - after(0));
+  });
+
   it('puts a Lost Soul in play that does nothing for the other player, and no Evil Character', () => {
     const s = inGame(choose(
       createBattle(
@@ -165,19 +187,6 @@ describe('the AI', () => {
     }
     expect(negated).toBeGreaterThanOrEqual(34);
   });
-
-  it('imagines better games with its habits than without', () => {
-    let wins = 0;
-    for (let seed = 1; seed <= 400; seed++) {
-      const next = random(seed);
-      const me = (seed % 2) as Player;
-      const s = createGame({ seed: seed >> 2, first: ((seed >> 1) % 2) as Player });
-      while (s.decision) playGameInPlace(s, quickMove(s, next, 0.1, s.decision.player === me));
-      wins += s.game.winner === me ? 1 : s.game.winner === 'tie' ? 0.5 : 0;
-    }
-    // About 65% over thousands of games.
-    expect(wins).toBeGreaterThan(220);
-  }, 60_000);
 
   it('beats random moves', () => {
     let wins = 0;

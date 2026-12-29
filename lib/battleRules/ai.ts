@@ -17,6 +17,7 @@ import {
   type BattleState, type Card, type Move, type Player, type Task,
 } from './engine';
 import { playGameInPlace, soulsRescuedBy, SOULS_TO_WIN, type GameState } from './game';
+import { chanceOf } from './judgment';
 
 export type Random = () => number;
 
@@ -266,44 +267,17 @@ function hurtsItself(s: GameState, m: Move): boolean {
   return m.then.some((t) => t.t === 'game' && t.step.do === 'discard') && options.at(-1)!.cards.length === 0;
 }
 
-/**
- * Whether a move breaks a habit that wins games. Found by playing instincts with
- * a habit against the same ones without, 57 rules over 160,000 games: these five
- * together won 65%, and taking out any one of them lowered that. Only play-outs
- * use them. Forced on the AI's own moves they did not help: it finds them itself.
- */
-function breaksHabit(s: GameState, m: Move): boolean {
-  const { player: me, kind, options } = s.decision!;
-  const does = (o: Move, what: Task['t']) => o.then.some((t) => t.t === what);
-  switch (kind) {
-    // Block whenever there is a Lost Soul to lose, and keep playing Enhancements while there are any.
-    case 'block': return m.cards.length === 0 && s.cards.some((c) => c.zone === 'bondage' && c.owner === me);
-    case 'initiative': return m.cards.length === 0;
-    // Another character in battle beats another card in hand.
-    case 'choice': return !does(m, 'bandPick') && options.some((o) => does(o, 'bandPick')) && options.some((o) => does(o, 'draw'));
-    case 'turn': return m.then.some((t) => t.t === 'game' && (
-      // Enhancements are for battle.
-      t.step.do === 'territoryClass'
-      // Characters stay in hand, until after the battle there are too many cards to keep.
-      || (t.step.do === 'put' && isCharacter(s.cards[t.step.id]) && (s.game.stage === 'preparation' || handOf(s, me).length <= 8))));
-    default: return false;
-  }
-}
-
-/** Mostly the best-looking option, now and then another, so play-outs differ. With `habits`, only options that keep to them. */
-export function quickMove(s: GameState, random: Random, wander = 0.1, habits = false): number {
+/** Mostly the best-looking option, now and then another, so play-outs differ. */
+export function quickMove(s: GameState, random: Random, wander = 0.1): number {
   const { options } = s.decision!;
   if (options.length === 1) return 0;
-  const broken = habits ? options.map((m) => breaksHabit(s, m)) : [];
-  const allBroken = broken.every(Boolean);
   if (random() < wander) {
     const i = Math.floor(random() * options.length);
-    if (!hurtsItself(s, options[i]) && (allBroken || !broken[i])) return i;
+    if (!hurtsItself(s, options[i])) return i;
   }
   let best = 0;
   let bestScore = -Infinity;
   options.forEach((m, i) => {
-    if (broken[i] && !allBroken) return;
     const score = glance(s, m) + random() * 2;
     if (score > bestScore) [best, bestScore] = [i, score];
   });
@@ -357,50 +331,10 @@ export function imagine(s: GameState, me: Player, random: Random): GameState {
   return copy;
 }
 
-/**
- * What each thing is worth on the way to winning, in log-odds: about 0.95 for a
- * rescued Lost Soul, and a quarter of that for a card in hand. Fitted to who won
- * tens of thousands of games the AI played against itself, not guessed. Only
- * `faceUpCovenant` is set by hand: a Covenant or Curse in play as an Artifact is
- * worth less than in hand, where it can still negate and discard a card in battle.
- */
-const VALUE = {
-  soul: 0.949, sonOfGod: 0.433, goodDominant: 0.525, evilDominant: 0.366,
-  heroInHand: 0.231, evilInHand: 0.204, goodEnhancement: 0.224, evilEnhancement: 0.259, otherInHand: 0.527,
-  hero: 0.088, heroPower: 0.0078, evil: 0.004, evilPower: 0.0115, weapon: 0.034, artifact: 0.517, faceUpCovenant: 0.1, fortress: 0.326,
-  cardInDeck: 0.119, soulToRescue: 0.412, moreSouls: -0.056,
-};
-
-function standingOf(s: BattleState, p: Player): number {
-  let total = 0;
-  let open = 0;
-  for (const c of s.cards) {
-    if (c.zone === 'bondage' && c.owner !== p) open++;
-    if (c.zone === 'redeemed' && c.side === p) total += VALUE.soul;
-    if (c.owner !== p) continue;
-    const def = defOf(c);
-    if (c.zone === 'deck') total += VALUE.cardInDeck;
-    else if (c.zone === 'hand') {
-      if (def.kind === 'dominant') total += isSonOfGod(c) ? VALUE.sonOfGod : def.align === 'good' ? VALUE.goodDominant : VALUE.evilDominant;
-      else if (def.kind === 'hero') total += VALUE.heroInHand;
-      else if (def.kind === 'evilCharacter') total += VALUE.evilInHand;
-      else if (def.kind === 'enhancement') total += (def.goodUse ? VALUE.goodEnhancement : 0) + (def.evilUse ? VALUE.evilEnhancement : 0);
-      else total += VALUE.otherInHand;
-    } else if (c.zone === 'territory') {
-      const power = def.good[0] + def.good[1];
-      if (def.kind === 'hero') total += VALUE.hero + VALUE.heroPower * power;
-      else if (def.kind === 'evilCharacter') total += VALUE.evil + VALUE.evilPower * power;
-      else if (c.equippedTo !== undefined) total += VALUE.weapon;
-      else total += def.kind === 'fortress' ? VALUE.fortress : def.kind === 'artifact' ? VALUE.artifact : VALUE.faceUpCovenant;
-    }
-  }
-  return total + (open > 0 ? VALUE.soulToRescue : 0) + VALUE.moreSouls * Math.min(Math.max(0, open - 1), 3);
-}
-
 /** How likely `me` is to win from here, 0 to 1, without playing on. */
 export function outlook(s: GameState, me: Player): number {
   if (s.game.winner !== undefined) return s.game.winner === me ? 1 : s.game.winner === 'tie' ? 0.5 : 0;
-  return 1 / (1 + Math.exp(standingOf(s, other(me)) - standingOf(s, me)));
+  return chanceOf(s, me);
 }
 
 export interface Thinking {
@@ -478,7 +412,7 @@ const isLosing = (s: BattleState, me: Player) => {
 /** The game when the battle is over, if `me` plays nothing more. */
 function leftAlone(s: GameState, me: Player): GameState {
   while (s.decision && s.game.stage === 'battle') {
-    playGameInPlace(s, s.decision.kind === 'choice' && s.decision.player === me ? quickMove(s, () => 0.5, 0, true) : letItBe(s));
+    playGameInPlace(s, s.decision.kind === 'choice' && s.decision.player === me ? quickMove(s, () => 0.5, 0) : letItBe(s));
   }
   return s;
 }
@@ -568,7 +502,7 @@ export function chooseMove(
       for (const o of field) {
         const copy = copyGame(world);
         playGameInPlace(copy, o.index);
-        while (copy.decision && copy.game.turn <= s.game.turn + turnsAhead) playGameInPlace(copy, quickMove(copy, random, 0.1, true));
+        while (copy.decision && copy.game.turn <= s.game.turn + turnsAhead) playGameInPlace(copy, quickMove(copy, random));
         o.total += outlook(copy, me);
         o.runs++;
       }
