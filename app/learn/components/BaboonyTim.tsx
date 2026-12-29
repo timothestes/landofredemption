@@ -5,7 +5,7 @@ import { CHRISTMAS } from '@/lib/christmas';
 import BaboonyTimEyes from './BaboonyTimEyes';
 import BaboonyTimHands from './BaboonyTimHands';
 import BaboonyTimSantaHat from './BaboonyTimSantaHat';
-import BaboonyTimSnow from './BaboonyTimSnow';
+import BaboonyTimSnow, { BaboonyTimSnowCoat, HEAD_ONLY, inSnowBody } from './BaboonyTimSnow';
 import BaboonyTimTongue from './BaboonyTimTongue';
 import type { TimCover } from './baboonyTimCover';
 import { eyesFor, pupilOffsets } from './baboonyTimGaze';
@@ -264,6 +264,15 @@ export default function BaboonyTim({
 
   const frame = FRAME_SIZE[variant];
   const box: CSSProperties = { display: 'block', transformOrigin: MOTION_ORIGIN[variant] };
+  const drawing: CSSProperties = {
+    display: 'block',
+    width: '100%',
+    height: 'auto',
+    aspectRatio: `${frame.width} / ${frame.height}`,
+    userSelect: 'none',
+    // His tuft leans one way: mirrored with no arm to explain it, the head just looks wrong.
+    transform: flip && variant === 'body' ? 'scaleX(-1)' : undefined,
+  };
 
   return (
     <span
@@ -292,16 +301,9 @@ export default function BaboonyTim({
             decoding="sync"
             width={frame.width}
             height={frame.height}
-            style={{
-              display: 'block',
-              width: '100%',
-              height: 'auto',
-              aspectRatio: `${frame.width} / ${frame.height}`,
-              userSelect: 'none',
-              // His tuft leans one way: mirrored with no arm to explain it, the head just looks wrong.
-              transform: flip && variant === 'body' ? 'scaleX(-1)' : undefined,
-            }}
+            style={CHRISTMAS && variant === 'body' && inSnowBody(snow) ? { ...drawing, clipPath: HEAD_ONLY } : drawing}
           />
+          {CHRISTMAS && <BaboonyTimSnowCoat hits={snow} src={src} variant={variant} style={drawing} />}
           {eyes && <BaboonyTimEyes eyes={eyes} eased={gaze !== undefined} />}
           {funny && <BaboonyTimTongue variant={variant} />}
           {CHRISTMAS && <BaboonyTimSnow hits={snow} variant={variant} flip={flip && variant === 'body'} />}

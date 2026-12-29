@@ -63,7 +63,11 @@ export function useTimTease(variant: TimVariant = 'body', lineKey: string | numb
       if (!CHRISTMAS) return;
       hits.current += 1;
       setSnow(hits.current);
-      if (hits.current === SNOWMAN_AT) calmLater();
+      if (hits.current === SNOWMAN_AT) {
+        // The snow splattered on him goes, so that the snowman shows.
+        bananas.clear();
+        calmLater();
+      }
     },
     () => {
       clearTimeout(eyesTimer.current);

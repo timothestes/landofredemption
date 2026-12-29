@@ -159,6 +159,8 @@ export function makeThrower(
   getFloor: () => number | undefined,
 ): BananaShower {
   let flying: Flying[] = [];
+  /** The snow splattered on him. */
+  let splats: HTMLElement[] = [];
   let frame = 0;
   let lastAt = 0;
   /** The pointer, in the window. */
@@ -192,6 +194,7 @@ export function makeThrower(
   const land = (layer: HTMLElement, { x, y }: Point) => {
     burst(layer, x, y);
     const splat = put(layer, SPLAT_SRC, x, y, SPLAT_SIZE);
+    splats = [...splats.filter((s) => s.isConnected), splat];
     const lean = between(-25, 25);
     // It slumps down him, but not into the ground.
     const slump = Math.min(SLUMP, Math.max(0.02, (getFloor() ?? FLOOR) - y - 0.05)) * layer.clientWidth;
@@ -273,8 +276,13 @@ export function makeThrower(
       window.addEventListener('pointermove', follow);
       frame = requestAnimationFrame(tick);
     },
-    // Those in the air still land, and the snow on him goes by itself.
-    clear() {},
+    // Those in the air still land.
+    clear() {
+      for (const splat of splats) {
+        splat.animate([{ opacity: 0 }], { duration: 250, fill: 'forwards' }).onfinish = () => splat.remove();
+      }
+      splats = [];
+    },
     stop,
   };
 }
