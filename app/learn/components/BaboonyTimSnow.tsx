@@ -4,9 +4,17 @@ import { ART_SIZE, HEAD_ART } from './baboonyTimGaze';
 import { SNOWMAN_AT } from './baboonyTimTease';
 
 const LINE = 7;
-const SHADE = '#C9DDEF';
+const SHADE = '#BFD5EA';
+const HALF_SHADE = '#DFEBF6';
 /** How long the snow takes to drop off him. */
 const SHED_MS = 480;
+
+/** The hit that makes his body a ball of snow. */
+const SNOW_BODY_AT = SNOWMAN_AT - 4;
+/** Whether his own body is gone, inside that ball. His drawing is then cut to HEAD_ONLY. */
+export const inSnowBody = (hits: number) => hits >= SNOW_BODY_AT;
+/** The full drawing down to his chin. */
+export const HEAD_ONLY = 'inset(0 0 38.6% 0)';
 
 /**
  * How high up him the snow has got after each hit, as a height in the drawing.
@@ -20,14 +28,14 @@ const SNOW_LINE: { at: number; y: number }[] = [
   { at: SNOWMAN_AT - 1, y: -40 },
 ];
 
-/** The part of the drawing below `y`, with a lumpy top edge. Always as many points, so that one glides to the next. */
-function below(y: number, variant: TimVariant): string {
+/** The part of the drawing from `y` down to `foot` percent of its height, with a lumpy top edge. Always as many points, so that one glides to the next. */
+function below(y: number, variant: TimVariant, foot: number): string {
   const art = variant === 'head' ? HEAD_ART : { top: 0, height: ART_SIZE };
   const top = Array.from({ length: 61 }, (_, i) => {
     const lump = Math.abs(Math.sin((i * Math.PI) / 6)) * (i % 12 < 6 ? 34 : 22);
     return `${(i / 60) * 100}% ${(((y - lump - art.top) / art.height) * 100).toFixed(2)}%`;
   });
-  return `polygon(${top.join(', ')}, 100% 101%, 0% 101%)`;
+  return `polygon(${top.join(', ')}, 100% ${foot}%, 0% ${foot}%)`;
 }
 
 /**
@@ -36,6 +44,7 @@ function below(y: number, variant: TimVariant): string {
  */
 export function BaboonyTimSnowCoat({ hits, src, variant, style }: { hits: number; src: string; variant: TimVariant; style: CSSProperties }) {
   const id = `tim-snow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const inBody = variant === 'body' && inSnowBody(hits);
   const y = SNOW_LINE.findLast(({ at }) => hits >= at)?.y ?? ART_SIZE + 60;
   return (
     <>
@@ -62,7 +71,7 @@ export function BaboonyTimSnowCoat({ hits, src, variant, style }: { hits: number
           inset: 0,
           pointerEvents: 'none',
           filter: `url(#${id})`,
-          clipPath: below(y, variant),
+          clipPath: below(y, variant, inBody ? 61.4 : 101),
           // Not painted at all while there is no snow on him.
           visibility: hits > 0 ? 'visible' : 'hidden',
           transition: `clip-path ${SHED_MS}ms ease-in-out, visibility 0s ${hits > 0 ? 0 : SHED_MS}ms`,
@@ -72,16 +81,103 @@ export function BaboonyTimSnowCoat({ hits, src, variant, style }: { hits: number
   );
 }
 
-/** A heap of snow: white, in shade along the bottom, with an ink line round it. */
-function Heap({ d, shade }: { d: string; shade: string }) {
+/** His glasses, from outside. His head of snow is open here: his own eyes look out. */
+const GLASSES =
+  'M 262 322 C 340 312 440 322 500 342 C 560 322 660 312 738 322 L 734 372 L 712 390 C 708 450 690 502 624 502 C 566 502 538 480 528 404 Q 500 366 472 404 C 462 480 434 502 376 502 C 310 502 292 450 288 390 L 266 372 Z';
+
+/** The outline of a ball of snow patted into shape by hand, so not quite round. */
+function patted(cx: number, cy: number, rx: number, ry: number, seed: number): string {
+  const points = Array.from({ length: 72 }, (_, i) => {
+    const a = (i / 72) * Math.PI * 2;
+    const k = 1 + 0.012 * Math.sin(a * 5 + seed) + 0.008 * Math.sin(a * 9 + seed * 2.3);
+    return `${(cx + Math.cos(a) * rx * k).toFixed(1)} ${(cy + Math.sin(a) * ry * k).toFixed(1)}`;
+  });
+  return `M ${points.join(' L ')} Z`;
+}
+
+/** A ball of snow, lit from the upper left. `hole` is left open in it. */
+function Ball({ cx, cy, rx, ry, seed, hole = '' }: { cx: number; cy: number; rx: number; ry: number; seed: number; hole?: string }) {
+  const id = `tim-ball-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const d = `${patted(cx, cy, rx, ry, seed)} ${hole}`;
   return (
     <>
-      <path d={d} fill="#fff" />
-      <path d={shade} fill={SHADE} />
-      <path d={d} fill="none" stroke="#000" strokeWidth={LINE} />
+      <clipPath id={id}>
+        <path d={d} clipRule="evenodd" />
+      </clipPath>
+      <g clipPath={`url(#${id})`}>
+        <path d={d} fill={SHADE} />
+        <ellipse cx={cx - rx * 0.1} cy={cy - ry * 0.15} rx={rx * 1.02} ry={ry} fill={HALF_SHADE} />
+        <ellipse cx={cx - rx * 0.14} cy={cy - ry * 0.22} rx={rx * 0.98} ry={ry * 0.96} fill="#fff" />
+      </g>
+      <path d={patted(cx, cy, rx, ry, seed)} fill="none" stroke="#000" strokeWidth={LINE} />
     </>
   );
 }
+
+/** Loose snow lying on something: overlapping balls, as [x, y, radius], with one line round them all. */
+function Loose({ balls }: { balls: [number, number, number][] }) {
+  return (
+    <>
+      {balls.map(([x, y, r]) => (
+        <circle key={x} cx={x} cy={y} r={r + LINE} fill="#000" />
+      ))}
+      {balls.map(([x, y, r]) => (
+        <circle key={x} cx={x} cy={y} r={r} fill={SHADE} />
+      ))}
+      {balls.map(([x, y, r]) => (
+        <circle key={x} cx={x - 1.5} cy={y - 4} r={r - 3} fill="#fff" />
+      ))}
+    </>
+  );
+}
+
+/** Marks left in the snow by the hands that patted it: short curves, as [x, y, half width], and dots, as [x, y]. */
+function Marks({ dents, dots }: { dents: [number, number, number][]; dots: [number, number][] }) {
+  return (
+    <>
+      {dents.map(([x, y, w]) => (
+        <path key={x} d={`M ${x - w} ${y} Q ${x} ${y + w * 0.75} ${x + w} ${y}`} fill="none" stroke={SHADE} strokeWidth={6} />
+      ))}
+      {dots.map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r={5} fill={SHADE} />
+      ))}
+    </>
+  );
+}
+
+/** His ears, kept out of his glasses. */
+function Ears() {
+  const id = `tim-ears-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  return (
+    <g clipPath={`url(#${id})`}>
+      <clipPath id={id}>
+        <path d={`M 0 0 H 1000 V 1000 H 0 Z ${GLASSES}`} clipRule="evenodd" />
+      </clipPath>
+      {['', 'translate(1000 0) scale(-1 1)'].map((side) => (
+        <g key={side} transform={side}>
+          <Ball cx={268} cy={396} rx={74} ry={102} seed={1} />
+          <ellipse cx={256} cy={400} rx={36} ry={56} fill={SHADE} stroke="#000" strokeWidth={LINE} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+function Coal({ x, y, r }: { x: number; y: number; r: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${r})`}>
+      <path d="M -1 0.2 L -0.6 -0.8 L 0.3 -1 L 1 -0.3 L 0.8 0.7 L -0.1 1 Z" fill="#1B1E25" stroke="#000" strokeWidth={4 / r} />
+      <path d="M -0.45 -0.35 L 0.15 -0.55" stroke="#8A93A3" strokeWidth={5 / r} />
+    </g>
+  );
+}
+
+const DRIFT =
+  'M -10 946 C 40 930 60 890 118 882 C 150 846 226 842 258 872 C 290 856 334 860 356 886 C 420 874 470 900 520 896 C 570 872 632 870 664 884 C 700 846 776 838 812 866 C 862 856 900 884 916 906 C 956 912 976 936 1010 946 C 760 972 240 972 -10 946 Z';
+
+const SMILE: [number, number, number][] = [
+  [392, 522, 12], [423, 550, 12], [463, 568, 13], [508, 573, 13], [552, 563, 13], [590, 540, 12],
+];
 
 /**
  * What goes on and around him, from the back to the front. Each comes with the
@@ -92,58 +188,75 @@ const PIECES: { at: number; from: string; art: ReactNode }[] = [
   {
     at: SNOWMAN_AT,
     from: '500px 716px',
-    art: [LINE * 2 + 13, 13].map((width, i) => (
-      <path
-        key={width}
-        d="M 322 716 C 262 684 206 636 142 578 M 200 630 L 196 562 M 174 606 L 112 612 M 678 716 C 738 688 798 642 862 584 M 806 630 L 808 564 M 832 610 L 892 620"
-        fill="none"
-        stroke={i ? '#7A4A24' : '#000'}
-        strokeWidth={width}
-      />
+    art: ['', 'translate(1000 0) scale(-1 1)'].map((side) => (
+      <g key={side} transform={side} fill="none">
+        {[LINE * 2 + 13, 13].map((width, i) => (
+          <path
+            key={width}
+            d="M 330 720 C 262 680 206 636 142 568 M 200 624 L 200 546 M 172 596 L 104 606"
+            stroke={i ? '#7A4A24' : '#000'}
+            strokeWidth={width}
+          />
+        ))}
+      </g>
     )),
   },
-  // His body: a ball of snow.
+  // His body.
   {
-    at: SNOWMAN_AT - 4,
-    from: '500px 930px',
-    art: (
-      <Heap
-        d="M 500 612 C 590 606 660 640 690 700 C 716 756 708 830 672 880 C 650 906 620 916 590 918 L 410 918 C 380 916 350 906 328 880 C 292 830 284 756 310 700 C 340 640 410 606 500 612 Z"
-        shade="M 328 880 C 306 850 294 812 294 776 C 350 890 640 910 706 770 C 706 812 694 850 672 880 C 650 906 620 916 590 918 L 410 918 C 380 916 350 906 328 880 Z"
-      />
-    ),
-  },
-  // The drift he sits in, up over his feet at both ends.
-  {
-    at: SNOWMAN_AT - 7,
+    at: SNOW_BODY_AT,
     from: '500px 940px',
     art: (
-      <Heap
-        d="M 34 934 C 10 896 20 850 50 830 C 34 776 66 716 116 708 C 146 676 204 680 224 716 C 268 716 296 752 290 792 C 330 800 352 836 346 866 C 380 858 410 868 422 888 C 448 868 552 868 578 888 C 590 868 620 858 654 866 C 648 836 670 800 710 792 C 704 752 732 716 776 716 C 796 680 854 676 884 708 C 934 716 966 776 950 830 C 980 850 990 896 966 934 C 700 952 300 952 34 934 Z"
-        shade="M 34 934 C 24 916 20 896 23 878 C 120 930 330 922 500 922 C 670 922 880 930 977 878 C 980 896 976 916 966 934 C 700 952 300 952 34 934 Z"
-      />
+      <>
+        <Ball cx={500} cy={774} rx={262} ry={180} seed={2} />
+        <Marks dents={[[330, 760, 18], [672, 816, 16]]} dots={[[356, 786], [640, 840]]} />
+      </>
     ),
   },
-  // Coal buttons, a scarf and a carrot.
+  // The drift he sits in.
+  {
+    at: SNOWMAN_AT - 7,
+    from: '500px 946px',
+    art: (
+      <>
+        <path d={DRIFT} fill="#fff" />
+        <path d="M -10 946 C 60 926 120 924 200 932 C 420 950 640 946 800 930 C 880 922 950 930 1010 946 C 760 972 240 972 -10 946 Z" fill={SHADE} />
+        <path d={DRIFT} fill="none" stroke="#000" strokeWidth={LINE} />
+        <Marks dents={[[180, 886, 14], [760, 886, 16]]} dots={[[214, 904], [600, 908], [724, 910]]} />
+      </>
+    ),
+  },
+  // His head, and what a snowman wears.
   {
     at: SNOWMAN_AT,
     from: '500px 600px',
     art: (
       <>
-        {[720, 776, 832].map((y) => (
-          <g key={y}>
-            <circle cx={500} cy={y} r={17} fill="#16181D" />
-            <circle cx={495} cy={y - 6} r={4} fill="#8A93A3" />
-          </g>
+        <Ears />
+        <Ball cx={500} cy={384} rx={244} ry={236} seed={3} hole={GLASSES} />
+        <path
+          d="M 296 312 C 300 262 356 236 410 246 C 456 254 484 276 500 304 C 516 276 544 254 590 246 C 644 236 700 262 704 312"
+          fill="none"
+          stroke={SHADE}
+          strokeWidth={9}
+        />
+        <Marks dents={[[346, 536, 13], [664, 520, 12]]} dots={[[668, 546]]} />
+        <Loose balls={[[290, 318, 12], [310, 312, 17], [336, 307, 20], [364, 312, 16], [386, 319, 10]]} />
+        <Loose balls={[[614, 319, 10], [636, 312, 16], [664, 307, 20], [690, 312, 17], [710, 318, 12]]} />
+        {SMILE.map(([x, y, r]) => (
+          <Coal key={x} x={x} y={y} r={r} />
+        ))}
+        {[726, 786, 846].map((y) => (
+          <Coal key={y} x={500} y={y} r={20} />
         ))}
         <g stroke="#000" strokeWidth={LINE} fill="#2F7D4F">
-          <path d="M 560 628 C 590 650 606 700 600 762 L 648 756 C 656 700 640 640 612 612 Z" />
-          <path d="M 603 724 L 648 718" stroke="#fff" strokeWidth={10} strokeLinecap="butt" />
-          <path d="M 338 594 C 420 640 580 640 662 594 C 684 606 684 640 660 652 C 570 694 430 694 340 652 C 316 640 316 606 338 594 Z" />
-          <path d="M 400 622 L 393 670 M 470 632 L 468 680 M 540 632 L 544 680 M 604 620 L 614 666" stroke="#fff" strokeWidth={10} strokeLinecap="butt" />
+          <path d="M 616 640 C 652 664 668 716 660 790 L 644 784 L 636 798 L 624 786 C 616 744 612 694 596 660 Z" />
+          <path d="M 330 594 C 410 644 590 644 670 594 C 698 608 696 650 668 664 C 570 708 430 708 332 664 C 304 650 302 608 330 594 Z" />
+          <path d="M 396 624 L 388 681 M 468 636 L 465 693 M 542 635 L 546 692 M 610 621 L 620 676" stroke="#fff" strokeWidth={13} strokeLinecap="butt" />
         </g>
-        <path d="M 474 446 C 488 424 520 424 530 446 C 560 464 596 492 622 530 C 576 524 520 512 486 490 C 470 478 466 460 474 446 Z" fill="#F07F1E" stroke="#000" strokeWidth={LINE} />
-        <path d="M 532 466 L 516 478 M 564 490 L 552 501" fill="none" stroke="#A84E0C" strokeWidth={5} />
+        <path d="M 474 446 C 488 424 520 424 530 446 C 558 462 590 486 616 522 C 570 518 518 510 486 490 C 470 478 466 460 474 446 Z" fill="#F07F1E" />
+        <path d="M 478 474 C 500 494 556 512 600 516 C 566 492 520 486 478 474 Z" fill="#CF5F0C" />
+        <path d="M 474 446 C 488 424 520 424 530 446 C 558 462 590 486 616 522 C 570 518 518 510 486 490 C 470 478 466 460 474 446 Z" fill="none" stroke="#000" strokeWidth={LINE} />
+        <path d="M 532 462 L 516 476 M 562 484 L 549 496" fill="none" stroke="#A84E0C" strokeWidth={5} />
       </>
     ),
   },

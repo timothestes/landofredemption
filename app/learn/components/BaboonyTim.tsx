@@ -5,7 +5,7 @@ import { CHRISTMAS } from '@/lib/christmas';
 import BaboonyTimEyes from './BaboonyTimEyes';
 import BaboonyTimHands from './BaboonyTimHands';
 import BaboonyTimSantaHat from './BaboonyTimSantaHat';
-import BaboonyTimSnow, { BaboonyTimSnowCoat } from './BaboonyTimSnow';
+import BaboonyTimSnow, { BaboonyTimSnowCoat, HEAD_ONLY, inSnowBody } from './BaboonyTimSnow';
 import BaboonyTimTongue from './BaboonyTimTongue';
 import type { TimCover } from './baboonyTimCover';
 import { eyesFor, pupilOffsets } from './baboonyTimGaze';
@@ -301,7 +301,7 @@ export default function BaboonyTim({
             decoding="sync"
             width={frame.width}
             height={frame.height}
-            style={drawing}
+            style={CHRISTMAS && variant === 'body' && inSnowBody(snow) ? { ...drawing, clipPath: HEAD_ONLY } : drawing}
           />
           {CHRISTMAS && <BaboonyTimSnowCoat hits={snow} src={src} variant={variant} style={drawing} />}
           {eyes && <BaboonyTimEyes eyes={eyes} eased={gaze !== undefined} />}
