@@ -27,7 +27,7 @@ The plan for every lesson after the first two, agreed with Tim (site owner) on 2
 | 7 | Fortresses, Artifacts and the Reserve | Intermediate | Built (`fortresses/`) |
 | 8 | Picking your fight | Intermediate | Built (`pickingYourFight/`) |
 | 9 | First strike and paralyze | Advanced drill | Built (`firstStrike/`) |
-| 10 | Mass banding | Advanced drill | Planned |
+| 10 | Mass banding | Advanced drill | Built (`massBanding/`) |
 | 11 | Star abilities | Advanced drill | Planned |
 | 12 | Toss | Advanced drill | Planned |
 | 13 | Sites | Advanced drill | Planned |
@@ -102,8 +102,10 @@ Cards, as built: Elhanan, Gideon, Shamgar's Oxgoad (first strike), Samson's Stre
 Not in this lesson: first strike on both sides or on an Evil Character, healing, a paralyze with a time limit.
 
 ### 10. Mass banding (Advanced drill)
-One battle: a band of three or more against a single blocker, then the answers.
-Cards: As One Man (gold GE: Hero may band to up to 3 Judges), Muster at Aphek (black EE: Philistine may band to up to 3 Philistines); Gideon, Gideon's 300. Answers already in the set: The Twelve-Fingered Giant (negate band abilities), King Achish (withdraw all but one Hero).
+Teaches: banding to several characters at once, and two ways to break up a band.
+Built 2026-12-28 to its own design (`2026-12-28-learn-lesson-10-design.md`). Begins mid-game, two souls each. Two turns, ends 3 to 2. Choices: which Judges join Hannah, which blocker answers the opponent's band, and with King Achish who stays (Samson is a trap the table takes back).
+Cards, as built: Hannah, Jephthah, Gideon, Eli, As One Man; King Achish, The Twelve-Fingered Giant; Goliath, Deborah, Jair, Samson.
+Not in this lesson: Muster at Aphek (a mass band on the blocking side), Gideon's 300.
 
 ### 11. Star abilities (Advanced drill)
 What a STAR ability is and when it can be used. REG 11.1 p.122-123: a star card drawn by game rule (the opening hand, or the draw 3 at the start of a turn) may be revealed to use its star ability, after Lost Souls are replaced and before Lost Soul abilities from that draw. Read the full entry before scripting.

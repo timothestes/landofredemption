@@ -623,6 +623,13 @@ export interface Lesson {
    */
   tableButtons?: Array<'priority' | 'pass-initiative'>;
   /**
+   * Win Battle, Battle Lost and End Battle show only on a step that asks for
+   * one. For a lesson with three or more characters on the opponent's side of
+   * a battle: the outermost one stands where those buttons are, and they
+   * covered its numbers (lesson 10).
+   */
+  battleButtonsWhenAsked?: true;
+  /**
    * `false`: BaboonyTim's rings never dim the rest of the table in this
    * lesson, on any line (lesson 6: Tim, 12/03, "Please stop dimming the
    * screen as often as you do on this lesson").

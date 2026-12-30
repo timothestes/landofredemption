@@ -116,6 +116,9 @@ export interface LessonGate {
   onCardHover?: (cardId: string | null) => void;
   /** The rules decide when a battle is over: no Win, Lost or End Battle buttons. */
   rulesEndBattles?: true;
+  /** The Win, Lost and End Battle buttons show only while `controls` has one
+   *  of them. Read from the lesson's data. Absent: they show all through a battle. */
+  battleButtonsWhenAsked?: true;
   /** The Land of Bondage labels take two short lines, to leave room for a panel beside them, and a Territory's label shows only while it is empty. */
   narrowLabels?: true;
   /** The far seat's cards are drawn the right way up, to be read from this side. */
@@ -128,6 +131,14 @@ export interface LessonGate {
 
 /** Allows nothing. The table uses this for a lesson until a gate is set. */
 export const LESSON_GATE_CLOSED: LessonGate = { moves: [], controls: [] };
+
+const BATTLE_BUTTONS: readonly string[] = ['win-battle', 'battle-lost', 'end-battle'] satisfies LessonControl[];
+
+/** Whether the row of battle buttons (Win, Lost, End) is left off the table now. */
+export function gateHidesBattleButtons(gate: LessonGate | null | undefined): boolean {
+  if (!gate) return false;
+  return !!gate.rulesEndBattles || (!!gate.battleButtonsWhenAsked && !gate.controls.some((c) => BATTLE_BUTTONS.includes(c)));
+}
 
 export function gateAllowsPickup(gate: LessonGate, cardId: string): boolean {
   return gate.moves.some((m) => m.cardId === cardId);

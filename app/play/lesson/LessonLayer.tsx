@@ -561,6 +561,7 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
   );
   const learnerSeat: LessonSeat = lesson?.learnerSeat ?? 0;
   const reserveOpen = !!lesson && learnerHasReserve(lesson);
+  const battleButtonsWhenAsked = lesson?.battleButtonsWhenAsked;
   const opponentSeat: LessonSeat = learnerSeat === 0 ? 1 : 0;
 
   // ---- The learner's place, kept across a reload ----
@@ -660,9 +661,10 @@ export function LessonLayer({ lessonId, gameCode, gameId, gameState, actions, ca
       battleBanner,
       // From the lesson's data, on every step: the learner's own Reserve window.
       reserveOpen: reserveOpen || undefined,
+      battleButtonsWhenAsked,
       onDenied,
     });
-  }, [gateKey, battleBanner, reserveOpen, searchMenusKey, manual, setGate, onDenied]);
+  }, [gateKey, battleBanner, reserveOpen, battleButtonsWhenAsked, searchMenusKey, manual, setGate, onDenied]);
   useEffect(() => () => setGate(null), [setGate]);
   const setManualGate = useCallback(
     (gate: LessonGate) => setGate({ ...gate, onDenied: logDenied }),
