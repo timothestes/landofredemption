@@ -30,6 +30,8 @@ export interface TableCard {
 
 export const BRIGADES = ['pale green', 'black', 'blue', 'brown', 'clay', 'crimson', 'gold', 'gray', 'green', 'orange', 'purple', 'red', 'silver', 'teal', 'white'];
 
+const GOOD_BRIGADES = ['blue', 'clay', 'gold', 'green', 'purple', 'red', 'silver', 'teal', 'white'];
+
 /** The card's sentences, without abbreviation dots or its STAR ability (used before the game). */
 export function sentencesOf(ability: string): string[] {
   return ability
@@ -49,5 +51,21 @@ export function colorOf(card: Pick<TableCard, 'type' | 'alignment'>): 'good' | '
   return good === evil ? null : good ? 'good' : 'evil';
 }
 
+/**
+ * The good brigades on a card in play: only those of a good card count (REG,
+ * Brigade), so not a Site's, nor a Covenant's while it is an Artifact. A card
+ * that could be good or evil has them only maybe.
+ */
+export function goodBrigadesOf(card: TableCard): { brigades: string[]; sure: boolean } {
+  const color = colorOf(card);
+  const artifact = /\b(covenant|curse)\b/i.test(card.type) && card.zone !== 'battle';
+  if (color === 'evil' || artifact || !(isCharacter(card.type) || isEnhancement(card.type))) return { brigades: [], sure: true };
+  // "Purple (Clay)": the second is its meek side's.
+  const sides = color && /^([^()]+)\(([^()]+)\)\s*$/.exec(card.brigade);
+  const words = (sides ? sides[card.isMeek ? 2 : 1] : card.brigade).toLowerCase().split(/[^a-z]+/);
+  return { brigades: words.includes('multi') ? GOOD_BRIGADES : GOOD_BRIGADES.filter((b) => words.includes(b)), sure: color !== null };
+}
+
 export const isCharacter = (type: string) => /\b(hero|evil character)\b/i.test(type);
+export const isLostSoul = (card: Pick<TableCard, 'type'>) => /\blost soul\b/i.test(card.type);
 export const isEnhancement = (type: string) => /\b(ge|ee|covenant|curse)\b|enhancement/i.test(type);

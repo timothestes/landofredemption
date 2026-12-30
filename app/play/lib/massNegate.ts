@@ -1,6 +1,6 @@
 import { matchesDeckCard, type DeckCardMatch } from '@/lib/cards/cardAbilities';
 import { every, inGroup, readConditions, readGroup, traitIn, usedBy, valueOfX, type Condition, type Group, type Table } from './conditions';
-import { BRIGADES, colorOf, isCharacter, isEnhancement, sentencesOf, type Answer, type TableCard } from './tableCard';
+import { BRIGADES, colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**
  * "Negate Heroes", "Negate evil cards in battle", "Prevent Enhancements": read
@@ -14,11 +14,12 @@ import { BRIGADES, colorOf, isCharacter, isEnhancement, sentencesOf, type Answer
  * stop one kind of ability ("Negate protect abilities"), or that name one card
  * ("Negate an evil card"). Lost Souls, Sites, Artifacts and neutral cards are
  * skipped as targets: in a battle every card is played as good or as evil.
+ * What negates Lost Souls is read by lostSouls.ts.
  */
 
 /** One of the groups a mass effect hits; every field that is set must hold. */
 interface Target {
-  kind: 'card' | 'character' | 'hero' | 'evil character' | 'enhancement';
+  kind: 'card' | 'character' | 'hero' | 'evil character' | 'enhancement' | 'lost soul';
   color?: 'good' | 'evil';
   byOpponent?: boolean;
   multiBrigade?: boolean;
@@ -235,7 +236,7 @@ function labelOf(body: string, targets: Target[]): string {
   if (targets.length === 1 && only.kind === 'card' && !only.color && !only.match && !only.multiBrigade && !only.number) {
     return /\bother\b/i.test(body) ? 'all other cards' : 'cards';
   }
-  const names = { card: 'cards', character: 'characters', hero: 'Heroes', 'evil character': 'Evil Characters', enhancement: 'Enhancements' };
+  const names = { card: 'cards', character: 'characters', hero: 'Heroes', 'evil character': 'Evil Characters', enhancement: 'Enhancements', 'lost soul': 'Lost Souls' };
   return targets.map((t) => [
     t.byOpponent && 'opponent’s',
     t.match?.testament,
@@ -254,6 +255,7 @@ function fits(card: TableCard, target: Target, source: TableCard, table: Table):
   if (target.kind !== 'card') {
     const is =
       target.kind === 'enhancement' ? isEnhancement(card.type)
+      : target.kind === 'lost soul' ? isLostSoul(card)
       : target.kind === 'character' ? isCharacter(card.type)
       : target.kind === 'hero' ? /\bhero\b/i.test(card.type)
       : /\bevil character\b/i.test(card.type);

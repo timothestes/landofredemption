@@ -1,4 +1,4 @@
-import { BRIGADES, colorOf, isCharacter, isEnhancement, type Answer, type TableCard } from './tableCard';
+import { BRIGADES, colorOf, goodBrigadesOf, isCharacter, isEnhancement, isLostSoul, type Answer, type TableCard } from './tableCard';
 import { CARDS } from '@/lib/cards/lookup';
 import { matchesDeckCard, type DeckCardMatch } from '@/lib/cards/cardAbilities';
 
@@ -42,6 +42,8 @@ type Whose = 'any' | 'mine' | 'theirs';
 export type Condition = { unless?: boolean; lasting?: boolean } & (
   | { kind: 'equipped' | 'alone' | 'always' | 'handAdvantage' }
   | { kind: 'usedBy'; of: Choice[] }
+  /** Opponent has at least this many good brigades in play. */
+  | { kind: 'goodBrigades'; min: number }
   | { kind: 'count'; of: Choice[]; min: number; zone: Zone; whose: Whose }
   | { kind: 'all'; of: Group; are: Group }
 );
@@ -176,6 +178,10 @@ function readClause(text: string): Condition | null {
     return of && are && { kind: 'all', of, are };
   }
   if ((found = /^opposed by (.*)$/i.exec(t))) return counted(found[1], 'battle', 'theirs');
+  if ((found = /^no (.*) (?:is|are) in battle$/i.exec(t))) {
+    const some = counted(found[1], 'battle', 'any');
+    return some && { ...some, unless: true };
+  }
   if ((found = /^(.*) (?:is|are) in (battle|play)$/i.exec(t))) return counted(found[1], found[2].toLowerCase() as Zone, 'any');
   if ((found = /^(.*) (?:is|are) in (?:(your|opponent's|an?) )?discard pile$/i.exec(t))) {
     return counted(found[1], 'discard', /^opp/i.test(found[2] ?? '') ? 'theirs' : /^a/i.test(found[2] ?? '') ? 'any' : 'mine');
@@ -222,6 +228,8 @@ function identifiersOf(name: string): string {
 
 export function inGroup(card: TableCard, group: Group): Answer {
   if (group.meek && !card.isMeek && !/^meek\b/i.test(card.specialAbility)) return 'no';
+  // A Lost Soul is neither good nor evil.
+  if (group.color && isLostSoul(card)) return 'no';
   const color = group.color ? colorOf(card) : null;
   if (color && color !== group.color) return 'no';
   const sure: Answer = group.color && !color ? 'maybe' : 'yes';
@@ -274,6 +282,11 @@ export function holds(condition: Condition, card: TableCard, table: Table): Answ
     case 'usedBy':
       // "If used by …" on a character's own text would be about its Enhancements.
       return isEnhancement(card.type) ? usedBy(card, table, (user) => any(condition.of.map((o) => inGroup(user, o.group)))) : 'maybe';
+    case 'goodBrigades': {
+      const cards = cardsIn('play', 'theirs', card, table).filter((c) => c.zone !== 'land-of-bondage').map(goodBrigadesOf);
+      const count = (of: typeof cards) => new Set(of.flatMap((c) => c.brigades)).size;
+      return count(cards.filter((c) => c.sure)) >= condition.min ? 'yes' : count(cards) >= condition.min ? 'maybe' : 'no';
+    }
     case 'all': {
       const ones = cardsIn('play', 'mine', card, table).filter((c) => inGroup(c, condition.of) !== 'no');
       return every(ones.map((c) => inGroup(c, condition.are)));
