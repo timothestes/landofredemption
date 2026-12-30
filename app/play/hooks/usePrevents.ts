@@ -90,7 +90,7 @@ export function usePrevents({ active, actions, actionsReady, zones, handSizes, a
     if (hit.by) acting.set(hit.by, 'stops');
     if (hit.savedBy) acting.set(hit.savedBy, 'saves');
   }
-  /** "Pigs" and "Accusers" that are negated, and by what. */
+  /** "Pigs" and the like that are negated, and by what. */
   const negatedSouls = cards.flatMap((card) => {
     const hit = isLostSoul(card) ? hits.get(card.id) : undefined;
     const by = hit?.result === 'stopped' && cards.find((c) => c.id === hit.by);

@@ -3,7 +3,7 @@ import { CARDS } from '@/lib/cards/lookup';
 import { massEffectsOf } from '../massNegate';
 import { preventNextOf, preventsInBattle, resistsPrevent, type LoggedAction } from '../preventNext';
 import { readConditions, readGroup } from '../conditions';
-import { humansNegatedBy, shortName } from '../lostSouls';
+import { battleEffectOf, shortName } from '../lostSouls';
 import type { TableCard } from '../tableCard';
 
 const ATTACKER = '1';
@@ -670,11 +670,72 @@ describe('"Pigs" and "Accusers"', () => {
     expect(table([enter(late)], [{ ...pigs, zone: 'deck' }, late]).hits).toEqual({});
   });
 
-  it('does not follow the other Lost Souls, and stays out of it without these two', () => {
-    const others = CARDS.filter((c) => c.type === 'Lost Soul' && humansNegatedBy({ ...pigs, name: c.name, specialAbility: c.specialAbility })).map((c) => c.name);
-    expect(others.sort()).toEqual([ACCUSERS, PIGS]);
+  it('does not follow the other Lost Souls, and stays out of it without these', () => {
+    const others = CARDS.filter((c) => c.type === 'Lost Soul' && battleEffectOf({ ...pigs, name: c.name, specialAbility: c.specialAbility })).map((c) => c.name);
+    expect(others.sort()).toEqual([
+      ACCUSERS, PIGS, 'Lost Soul "Punisher" [Jeremiah 17:9 - LR]', 'Lost Soul "Punisher" [Jeremiah 17:9 - RR]', 'Lost Soul "Salty" [Matthew 5:13]', 'Lost Soul Jeremiah 17:9 (Punisher)',
+    ]);
     const fbtn = soul('fbtn', 'Lost Soul "Fight by the Numbers" [Luke 19:10 - RR2]');
-    expect(table([enter(nt)], [fbtn, soul('sp', 'Lost Soul "Punisher" [Jeremiah 17:9 - RR]'), nt])).toEqual({ banners: [], hits: {} });
+    expect(table([enter(nt)], [fbtn, soul('fg', 'Lost Soul "Forgotten" [Ezekiel 34:4]'), nt])).toEqual({ banners: [], hits: {} });
+  });
+
+  it('"Salty" prevents Enhancements until there is an Evil Character', () => {
+    const salty = soul('salty', 'Lost Soul "Salty" [Matthew 5:13]');
+    const early = made('early', 'GE', ATTACKER, 'Draw 2.');
+    const firm = made('firm', 'GE', ATTACKER, 'Draw 2. Cannot be prevented.');
+    const late = made('late', 'GE', ATTACKER, 'Draw 2.');
+    const evil = made('ec', 'Evil Character', BLOCKER, 'Draw 1.');
+    const cards = [salty, ot, early, firm, late, evil];
+    expect(table([enter(ot), enter(early), enter(firm)], cards)).toEqual({ banners: ['salty: Enhancements'], hits: { early: 'stopped salty', firm: 'resisted salty' } });
+    expect(table([enter(ot), enter(evil), enter(late)], cards)).toEqual({ banners: [], hits: {} });
+    // Negated by "Blind", but that says nothing once there is an Evil Character.
+    const blind = soul('blind', 'Lost Soul "Blind" [Job 29:15]', ATTACKER);
+    expect(table([enter(ot), enter(early)], [...cards, blind])).toEqual({ banners: [], hits: { salty: 'stopped blind' } });
+    expect(table([enter(ot), enter(evil)], [...cards, blind]).hits).toEqual({});
+  });
+
+  describe('"Punisher"', () => {
+    const punisher = soul('pun', 'Lost Soul "Punisher" [Jeremiah 17:9 - RR]');
+    const good = (id: string, brigade: string, over: Partial<TableCard> = {}) => ({ ...made(id, 'Hero', ATTACKER, 'Draw 2.'), brigade, zone: 'territory', ...over });
+    const h = hero('h', 'Acts 2:14', 'Draw 2.', { brigade: 'Blue' });
+    const three = [h, good('a', 'Green'), good('b', 'White/Blue')];
+    const at = (...more: TableCard[]) => table([enter(h)], [punisher, ...three, ...more]);
+    const on = { banners: ['pun: opponent’s Heroes'], hits: { h: 'stopped pun' } };
+    const off = { banners: [], hits: {} };
+
+    it('needs more than 3 good brigades in play', () => {
+      expect(at()).toEqual(off);
+      expect(at(good('c', 'Red'))).toEqual(on);
+      expect(table([enter(h)], [{ ...punisher, name: 'x', specialAbility: abilityOf('Lost Soul Jeremiah 17:9 (Punisher)') }, ...three, good('c', 'Red')])).toEqual(on);
+      expect(at(good('c', 'Multi'))).toEqual(on);
+      expect(table([enter(h)], [punisher, h, good('a', 'Multi')])).toEqual(on);
+    });
+
+    it('counts only the good cards of an opponent, in play and face up', () => {
+      for (const over of [
+        { ownerId: BLOCKER }, { zone: 'discard' }, { faceDown: true }, { type: 'Site', alignment: 'Neutral', zone: 'land-of-bondage' },
+        { type: 'Evil Character', alignment: 'Evil', brigade: 'Gold' }, { type: 'Covenant' }, { brigade: 'Green (Red)' },
+      ]) expect(at(good('c', 'Red', over)), JSON.stringify(over)).toEqual(off);
+      expect(at(good('c', 'Green (Red)', { isMeek: true }))).toEqual(on);
+    });
+
+    it('is in doubt when a card could be good or evil', () => {
+      expect(at(good('c', 'Red/Brown', { type: 'Hero/Evil Character', alignment: 'Neutral' }))).toEqual({ banners: ['pun?: opponent’s Heroes'], hits: { h: 'maybe pun' } });
+      expect(at(good('c', 'White/Brown', { type: 'Hero/Evil Character', alignment: 'Neutral' }))).toEqual(off);
+    });
+
+    it('starts when the fourth comes into play, and stops when it leaves', () => {
+      const red = made('ge', 'GE', ATTACKER, 'Draw 1.');
+      const ge = { ...red, brigade: 'Red' };
+      expect(table([enter(h), enter(ge)], [punisher, ...three, ge])).toEqual(on);
+      const leaves = act('MOVE_CARDS_BATCH', { toZone: 'discard', cards: [{ name: ge.name, img: ge.img, from: 'battle' }] }, 60);
+      expect(table([enter(h), enter(ge), leaves], [punisher, ...three, { ...ge, zone: 'discard' }])).toEqual(off);
+    });
+
+    it('leaves its own player’s Heroes alone', () => {
+      const own = { ...h, id: 'own', name: 'own', img: 'own.jpg', ownerId: BLOCKER };
+      expect(table([enter(own)], [punisher, own, good('a', 'Multi')]).hits).toEqual({});
+    });
   });
 
   it('names a Lost Soul by its nickname', () => {

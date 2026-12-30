@@ -4,19 +4,31 @@ import { massEffectsOf, type MassEffect } from './massNegate';
 import { isLostSoul, sentencesOf, type TableCard } from './tableCard';
 
 /**
- * The Lost Souls that work on the battle from the Land of Bondage: "Pigs"
- * ("Negate N.T. humans in battle") and "Accusers" (the same for O.T. humans),
- * and the cards that switch them off by negating Lost Souls.
+ * The Lost Souls that work on the battle from the Land of Bondage, and the
+ * cards that switch them off by negating Lost Souls:
+ * - "Pigs": Negate N.T. humans in battle. "Accusers": the same for O.T. humans.
+ * - "Salty": While no Evil Character is in battle, prevent Enhancements.
+ * - "Punisher": Negate Heroes of all opponents who have more than 3 good brigades in play.
  *
  * REG 11.1, Duration: a Lost Soul's ability lasts until it leaves where it was
  * played, so it is there before a character comes into battle. That makes it a
  * prevent to that character, and "cannot be prevented" is enough to resist it.
  */
 
-/** "Negate N.T. humans in battle" on a Lost Soul. The other mass effects on Lost Souls are not followed. */
-export function humansNegatedBy(soul: TableCard): MassEffect | null {
+const PUNISHER = /^Negate (?:Heroes of all opponents who have|Hero special abilities of any opponent with) more than (?:3|three) good brigades in play$/i;
+
+/** What one of those four does in the battle, or null. The other mass effects on Lost Souls are not followed. */
+export function battleEffectOf(soul: TableCard): MassEffect | null {
   if (!isLostSoul(soul) || soul.faceDown || soul.isMeek) return null;
-  return massEffectsOf(soul.specialAbility).find((e) => e.verb === 'negate' && e.targets.every((t) => t.kind === 'character' && t.match?.human)) ?? null;
+  if (sentencesOf(soul.specialAbility).some((s) => PUNISHER.test(s))) {
+    return {
+      verb: 'negate', targets: [{ kind: 'hero', byOpponent: true, sure: true }], except: [], exceptBand: false, ifBlocking: false,
+      conditions: [{ kind: 'goodBrigades', min: 4, lasting: true }], whileThere: true, sure: true, label: 'opponent’s Heroes',
+    };
+  }
+  return massEffectsOf(soul.specialAbility).find(({ verb, targets: [target, ...more] }) => more.length === 0 && (verb === 'negate'
+    ? target.kind === 'character' && target.match?.human
+    : target.kind === 'enhancement' && !target.color)) ?? null;
 }
 
 /** "“Pigs”" for 'Lost Soul "Pigs" [Luke 15:16 - RR2]', any other card by its name without the set. */

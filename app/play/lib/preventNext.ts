@@ -2,7 +2,7 @@ import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import { massEffectsOf, massHits, type MassEffect } from './massNegate';
 import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type HandSize, type Table } from './conditions';
 import { humbleFor } from './humble';
-import { humansNegatedBy, negatesLostSouls, negatesLostSoulsFromOutside } from './lostSouls';
+import { battleEffectOf, negatesLostSouls, negatesLostSoulsFromOutside } from './lostSouls';
 import { colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**
@@ -174,7 +174,7 @@ export interface PreventHit {
 export interface BattlePrevents {
   waiting: { card: TableCard; prevent: PreventNext }[];
   mass: { card: TableCard; effect: MassEffect }[];
-  /** On cards in the battle, and on the Lost Souls that negate humans there. */
+  /** On cards in the battle, and on the Lost Souls that work on it. */
   hits: Map<string, PreventHit>;
 }
 
@@ -376,9 +376,9 @@ export function preventsInBattle(
     steps.push(step);
   }
 
-  // "Pigs" and "Accusers", and what could negate them. Without one of those two, no Lost Soul matters here.
+  // "Pigs" and the like, and what could negate them. Without one of those, no Lost Soul matters here.
   const souls = cards.flatMap((card) => {
-    const effect = humansNegatedBy(card);
+    const effect = battleEffectOf(card);
     return effect ? [{ card, effect }] : [];
   });
   const outsiders = souls.length === 0 ? [] : [...souls, ...cards.flatMap((card) => {
@@ -559,7 +559,8 @@ export function preventsInBattle(
   const hits = new Map<string, PreventHit>();
   for (const { on } of landings) {
     // Of the Lost Souls, only those that would be at work in the battle.
-    if (outsiders.some((o) => o.card.id === on) && !souls.some((s) => s.card.id === on) && !inBattle.has(on)) continue;
+    if (!inBattle.has(on) && outsiders.some((o) => o.card.id === on)
+      && !mass.some((m) => m.card.id === on && !negatesSouls(m) && isMet(m) !== 'no')) continue;
     const hit = hitOn(on);
     if (hit) hits.set(on, hit);
   }
