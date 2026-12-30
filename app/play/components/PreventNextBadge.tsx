@@ -1,12 +1,15 @@
 'use client';
 
-import { ShieldBan } from 'lucide-react';
+import { ShieldBan, ShieldOff } from 'lucide-react';
 import type { MassEffect } from '../lib/massNegate';
 import type { PreventNext } from '../lib/preventNext';
+import { shortName } from '../lib/lostSouls';
 
 interface PreventNextBadgeProps {
   /** What is working on this side, oldest first. */
-  effects: { cardName: string; effect: PreventNext | MassEffect }[];
+  effects: { cardName: string; /** A Lost Soul, which is not in the battle, so its label says which. */ soul?: boolean; effect: PreventNext | MassEffect }[];
+  /** Lost Souls that would be working here but are negated, and by what. */
+  negated?: { key: string; souls: string[]; by: string }[];
   /** Screen position, in the canvas container's px, of the top outer corner of
    *  this side of the battle. */
   x: number;
@@ -32,12 +35,14 @@ function label(effect: PreventNext | MassEffect, opponent: boolean, spectator: b
  * Shown on a side of the battle while a card there is waiting to prevent the
  * next card (see preventNext.ts), or stops a whole group of cards (see
  * massNegate.ts). The first goes when it lands on a card; both go when their
- * own card is negated. Presses pass through to the cards underneath.
+ * own card is negated. A Lost Soul's says for a few seconds what negates it.
+ * Presses pass through to the cards underneath.
  */
-export function PreventNextBadge({ effects, x, y, isTouch, opponent = false, spectator = false }: PreventNextBadgeProps) {
+export function PreventNextBadge({ effects, negated = [], x, y, isTouch, opponent = false, spectator = false }: PreventNextBadgeProps) {
   return (
     <div
-      className="pointer-events-none absolute flex flex-col gap-1"
+      // On a phone the battle's buttons are close under the opponent's side: side by side there.
+      className={`pointer-events-none absolute flex gap-1 ${isTouch && opponent ? 'flex-row' : 'flex-col'}`}
       style={{
         left: x,
         top: y,
@@ -56,7 +61,22 @@ export function PreventNextBadge({ effects, x, y, isTouch, opponent = false, spe
           style={{ height: isTouch ? 24 : 22, borderStyle: one.effect.sure ? 'solid' : 'dashed' }}
         >
           <ShieldBan size={isTouch ? 14 : 13} className="shrink-0 text-[#e8a090]" />
-          <span className="whitespace-nowrap text-[11px] font-medium">{label(one.effect, opponent, spectator)}</span>
+          <span className="whitespace-nowrap text-[11px] font-medium">
+            {one.soul && `${shortName(one.cardName)} `}
+            {one.soul ? label(one.effect, opponent, spectator).replace(/^./, (c) => c.toLowerCase()) : label(one.effect, opponent, spectator)}
+          </span>
+        </div>
+      ))}
+      {negated.map(({ key, souls, by }) => (
+        <div
+          key={key}
+          role="status"
+          data-testid="soul-negated"
+          className="flex items-center gap-1.5 rounded-md border border-white/25 bg-[rgba(16,16,18,0.92)] px-2 text-white/75 animate-out fade-out"
+          style={{ height: isTouch ? 24 : 22, animationDelay: '6s', animationDuration: '500ms', animationFillMode: 'forwards' }}
+        >
+          <ShieldOff size={isTouch ? 14 : 13} className="shrink-0" />
+          <span className="whitespace-nowrap text-[11px] font-medium">{souls.join(' and ')} {souls.length > 1 ? 'are' : 'is'} negated by {by}</span>
         </div>
       ))}
     </div>

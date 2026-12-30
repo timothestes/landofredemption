@@ -12,6 +12,8 @@ import { isTerritoryClassEnhancement, playedTerritoryClassEnhancement } from '..
 import { TerritoryClassPlayedBadge } from './TerritoryClassPlayedBadge';
 import { PreventNextBadge } from './PreventNextBadge';
 import { usePrevents } from '../hooks/usePrevents';
+import { shortName } from '../lib/lostSouls';
+import { isLostSoul } from '../lib/tableCard';
 import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import RequestWaitingNotice from './RequestWaitingNotice';
 import { useSpacetimeDB } from 'spacetimedb/react';
@@ -39,7 +41,7 @@ import {
   RESERVE_STAGGER_MS,
 } from '@/app/shared/hooks/dealAnimationCore';
 import { useHandLayoutTween } from '@/app/shared/hooks/useHandLayoutTween';
-import { SavePulse } from '@/app/shared/components/CardStamp';
+import { SoulPulse } from '@/app/shared/components/CardStamp';
 import { DealLayer, type DealSpriteSpec } from '@/app/shared/components/DealLayer';
 import {
   GameCardNode as BaseGameCardNode,
@@ -2059,7 +2061,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     [String(gameState.myPlayer?.id), myCards['hand']?.length ?? 0],
     [String(gameState.opponentPlayer?.id), opponentCards['hand']?.length ?? 0],
   ]), [gameState.myPlayer?.id, gameState.opponentPlayer?.id, myCards, opponentCards]);
-  const { waiting: waitingPrevents, mass: massNegates, preventionOf, saving } = usePrevents({
+  const { waiting: waitingPrevents, mass: massNegates, preventionOf, acting, negatedSouls } = usePrevents({
     active: battleActive && !isLesson && !lessonGate && !!gameState.battleAttackerSeat,
     actions: gameState.gameActions,
     actionsReady: gameState.isActionsReady,
@@ -9030,6 +9032,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={lobCard.cardWidth}
                   cardHeight={lobCard.cardHeight}
                   image={getCardImage(card)}
+                  {...preventionOf(card.id)}
                   {...getTargetingProps(gameCard)}
                   isSelected={isSelected(cardIdStr)}
                   isDraggable={!isSpectator}
@@ -9108,6 +9111,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={lobCard.cardWidth}
                   cardHeight={lobCard.cardHeight}
                   image={getCardImage(card)}
+                  {...preventionOf(card.id)}
                   {...getTargetingProps(gameCard)}
                   isSelected={isSelected(cardIdStr)}
                   isDraggable={!isSpectator}
@@ -10727,13 +10731,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               : null;
           })()}
 
-          {/* A "Humble" Lost Soul that has just kept a card from being prevented. */}
-          {[...saving].map((id) => {
+          {/* A Lost Soul that has just saved a card in the battle ("Humble") or stopped one ("Pigs"). */}
+          {[...acting].map(([id, does]) => {
             const mine = myLobLayout.hostPositions.get(id);
             const slot = mine ?? opponentLobLayout.hostPositions.get(id);
             const card = [...(myCards['land-of-bondage'] ?? []), ...(opponentCards['land-of-bondage'] ?? [])].find((c) => String(c.id) === id);
             return slot && card && (
-              <SavePulse key={id} x={slot.x} y={slot.y} upsideDown={!mine} width={lobCard.cardWidth} height={lobCard.cardHeight} image={getCardImage(card)} />
+              <SoulPulse key={id} does={does} x={slot.x} y={slot.y} upsideDown={!mine} width={lobCard.cardWidth} height={lobCard.cardHeight} image={getCardImage(card)} />
             );
           })}
 
@@ -10918,14 +10922,23 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           ...massNegates,
         ]
           .filter((e) => e.card.ownerId === String(player?.id))
-          .map((e) => ({ cardName: resolveForgeCardName({ cardImgFile: e.card.img, cardName: e.card.name }, forgeResolver), effect: e.effect }));
-        if (effects.length === 0) return null;
+          .map((e) => ({ cardName: resolveForgeCardName({ cardImgFile: e.card.img, cardName: e.card.name }, forgeResolver), soul: isLostSoul(e.card), effect: e.effect }));
+        const negated: { key: string; souls: string[]; by: string }[] = [];
+        for (const { card, by, actionId } of negatedSouls) {
+          if (card.ownerId !== String(player?.id)) continue;
+          const key = `${by.id}@${actionId}`;
+          const same = negated.find((n) => n.key === key);
+          if (same) same.souls.push(shortName(card.name));
+          else negated.push({ key, souls: [shortName(card.name)], by: shortName(resolveForgeCardName({ cardImgFile: by.img, cardName: by.name }, forgeResolver)) });
+        }
+        if (effects.length === 0 && negated.length === 0) return null;
         const band = mpLayout.zones.battle!;
         const anchor = virtualToScreen(owner === 'my' ? band.x + band.width - 4 : band.x + 4, band.y + 22, scale, offsetX, offsetY);
         return (
           <PreventNextBadge
             key={owner}
             effects={effects}
+            negated={negated}
             x={anchor.x}
             y={anchor.y}
             isTouch={isTouch}
@@ -11261,7 +11274,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           }}
           onNegate={lessonGate || !NEGATE_PUTS_BACK ? undefined : startNegate}
           prevention={(() => {
-            const { prevention, preventionMotion } = contextMenu.card.zone === 'battle' ? preventionOf(BigInt(contextMenu.card.instanceId)) : {};
+            const { prevention, preventionMotion } = ['battle', 'land-of-bondage'].includes(contextMenu.card.zone) ? preventionOf(BigInt(contextMenu.card.instanceId)) : {};
             if (!prevention || preventionMotion === 'crumbles' || noteStampWord(contextMenu.card.notes)) return undefined;
             return {
               word: prevention.startsWith('NEGATED') ? 'Negated' : 'Prevented',

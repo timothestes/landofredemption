@@ -6,9 +6,9 @@ import { cardInstanceToGameCard } from '../utils/cardAdapter';
 import type { ForgeResolverMap } from '../utils/forgeResolver';
 import { findCard } from '@/lib/cards/lookup';
 import { preventsInBattle, type BattlePrevents } from '../lib/preventNext';
-import type { TableCard } from '../lib/tableCard';
+import { isLostSoul, type TableCard } from '../lib/tableCard';
 
-const NOTHING: BattlePrevents = { waiting: [], mass: [], hits: new Map() };
+const NOTHING: BattlePrevents & { cards: TableCard[] } = { waiting: [], mass: [], hits: new Map(), cards: [] };
 
 /**
  * The "prevent the next …" and "negate all …" abilities of the battle in
@@ -27,7 +27,7 @@ export function usePrevents({ active, actions, actionsReady, zones, handSizes, a
   forgeResolver?: ForgeResolverMap | null;
 }) {
   const [mine, theirs] = zones;
-  const { waiting, mass, hits } = useMemo(() => {
+  const { waiting, mass, hits, cards } = useMemo(() => {
     if (!active || !actionsReady || attackerId === undefined) return NOTHING;
     const cards: TableCard[] = [];
     for (const zone of [...Object.values(mine), ...Object.values(theirs)]) {
@@ -59,7 +59,7 @@ export function usePrevents({ active, actions, actionsReady, zones, handSizes, a
         });
       }
     }
-    return preventsInBattle(actions, cards, String(attackerId), handSizes);
+    return { ...preventsInBattle(actions, cards, String(attackerId), handSizes), cards };
   }, [active, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver]);
 
   // The hits that happened while this player was watching, for a moment each.
@@ -83,7 +83,18 @@ export function usePrevents({ active, actions, actionsReady, zones, handSizes, a
     if (hit.result === 'resisted') return isFresh ? { prevention: hit.word, preventionMotion: 'crumbles' } : {};
     return { prevention: hit.result === 'maybe' ? `${hit.word}?` : hit.word, preventionMotion: isFresh ? 'lands' : undefined };
   };
-  /** The "Humble" Lost Souls that have just kept a card from being prevented. */
-  const saving = new Set([...hits].flatMap(([id, hit]) => (hit.savedBy && fresh.has(`${id}@${hit.actionId}`) ? [hit.savedBy] : [])));
-  return { waiting, mass, preventionOf, saving };
+  /** The cards that have just done something to another: "Humble" saved it, or "Pigs" negated it. */
+  const acting = new Map<string, 'saves' | 'stops'>();
+  for (const [id, hit] of hits) {
+    if (!fresh.has(`${id}@${hit.actionId}`)) continue;
+    if (hit.by) acting.set(hit.by, 'stops');
+    if (hit.savedBy) acting.set(hit.savedBy, 'saves');
+  }
+  /** "Pigs" and "Accusers" that are negated, and by what. */
+  const negatedSouls = cards.flatMap((card) => {
+    const hit = isLostSoul(card) ? hits.get(card.id) : undefined;
+    const by = hit?.result === 'stopped' && cards.find((c) => c.id === hit.by);
+    return hit && by ? [{ card, by, actionId: hit.actionId }] : [];
+  });
+  return { waiting, mass, preventionOf, acting, negatedSouls };
 }

@@ -3,6 +3,7 @@ import { CARDS } from '@/lib/cards/lookup';
 import { massEffectsOf } from '../massNegate';
 import { preventNextOf, preventsInBattle, resistsPrevent, type LoggedAction } from '../preventNext';
 import { readConditions, readGroup } from '../conditions';
+import { humansNegatedBy, shortName } from '../lostSouls';
 import type { TableCard } from '../tableCard';
 
 const ATTACKER = '1';
@@ -558,5 +559,126 @@ describe('"Humble" Lost Soul', () => {
     const blind = card('blind', 'Lost Soul "Blind" [Job 29:15]', BLOCKER, { zone: 'land-of-bondage' });
     const abram = card('abram', 'Abram, the Blameless (Roots)', ATTACKER);
     expect(hits([enter(abram, 'territory'), ...log], [...cards, altar, blind, abram], sizes(3, 4))).toBe('resisted humble');
+  });
+});
+
+describe('"Pigs" and "Accusers"', () => {
+  const PIGS = 'Lost Soul "Pigs" [Luke 15:16 - RR2]';
+  const ACCUSERS = 'Lost Soul "Accusers" [Ezra 4:6]';
+  const soul = (id: string, name: string, ownerId = BLOCKER) => card(id, name, ownerId, { zone: 'land-of-bondage' });
+  const pigs = soul('pigs', PIGS);
+  const accusers = soul('acc', ACCUSERS);
+  const hero = (id: string, reference: string, ability = 'Draw 2.', over: Partial<TableCard> = {}) =>
+    ({ ...made(id, 'Hero', ATTACKER, ability), reference, ...over });
+  const nt = hero('nt', 'Acts 2:14');
+  const ot = hero('ot', 'Genesis 6:8');
+  const table = (actions: LoggedAction[], cards: TableCard[], hands?: Map<string, number>) => {
+    const { mass, hits } = preventsInBattle(actions, cards, ATTACKER, hands);
+    return {
+      banners: mass.map((m) => `${m.card.id}${m.effect.sure ? '' : '?'}: ${m.effect.label}`),
+      hits: Object.fromEntries([...hits].map(([id, h]) => [id, [h.result, h.by].filter(Boolean).join(' ')])),
+    };
+  };
+
+  it('shows from the start of the battle and negates the humans of its testament', () => {
+    expect(table([], [pigs, accusers])).toEqual({ banners: ['pigs: NT humans', 'acc: OT humans'], hits: {} });
+    expect(table([enter(nt), enter(ot)], [pigs, nt, ot])).toEqual({ banners: ['pigs: NT humans'], hits: { nt: 'stopped pigs' } });
+    expect(table([enter(nt), enter(ot)], [accusers, nt, ot]).hits).toEqual({ ot: 'stopped acc' });
+  });
+
+  it('negates its own player’s humans and Evil Characters too, and leaves angels and blank cards alone', () => {
+    const evil = { ...made('ec', 'Evil Character', BLOCKER, 'Discard a Hero.'), reference: 'Mark 14:10' };
+    const gabriel = card('ang', CARDS.find((c) => c.type === 'Hero' && c.name.startsWith('Gabriel') && /^Luke/.test(c.reference) && c.specialAbility)!.name, ATTACKER);
+    const blank = hero('blank', 'Acts 2:14', '');
+    expect(table([enter(evil), enter(gabriel), enter(blank)], [pigs, evil, gabriel, blank]).hits).toEqual({ ec: 'stopped pigs' });
+  });
+
+  it('crumbles on a Hero that cannot be negated or prevented, unless only by another card', () => {
+    for (const [ability, result] of [
+      ['Draw 2. Cannot be negated.', 'resisted pigs'], ['Draw 2. Cannot be prevented.', 'resisted pigs'], ['Draw 2. Cannot be interrupted.', 'stopped pigs'],
+      ['Draw 2. Cannot be negated by an evil card.', 'stopped pigs'], ['Draw 2. Cannot be negated by a card in battle.', 'stopped pigs'], ['Draw 2. Cannot be negated by an opponent.', 'resisted pigs'],
+    ]) {
+      const h = hero('h', 'Acts 2:14', ability);
+      expect(table([enter(h)], [pigs, h]).hits, ability).toEqual({ h: result });
+    }
+  });
+
+  it('is resisted with the help of "Humble"', () => {
+    const humble = soul('humble', 'Lost Soul "Humble" [James 4:6 (Proverbs 3:34) - EoT]', ATTACKER);
+    const hit = preventsInBattle([enter(nt)], [pigs, humble, nt], ATTACKER, new Map([[ATTACKER, 2], [BLOCKER, 5]])).hits.get('nt');
+    expect(hit).toMatchObject({ result: 'resisted', savedBy: 'humble', by: 'pigs' });
+  });
+
+  it('is off while another Lost Soul negates it', () => {
+    const blind = soul('blind', 'Lost Soul "Blind" [Job 29:15]', ATTACKER);
+    const mockers = soul('mock', 'Lost Soul "Mockers" [II Peter 3:3]', ATTACKER);
+    const fbtn = soul('fbtn', 'Lost Soul "Fight by the Numbers" [Luke 19:10 - RR2]', ATTACKER);
+    expect(table([enter(nt)], [pigs, blind, nt])).toEqual({ banners: [], hits: { pigs: 'stopped blind' } });
+    expect(table([enter(ot)], [accusers, blind, ot])).toEqual({ banners: ['acc: OT humans'], hits: { ot: 'stopped acc' } });
+    expect(table([enter(ot)], [accusers, mockers, ot])).toEqual({ banners: [], hits: { acc: 'stopped mock' } });
+    expect(table([], [pigs, accusers, fbtn])).toEqual({ banners: [], hits: { pigs: 'stopped fbtn', acc: 'stopped fbtn' } });
+    // Those two negate each other, and which came first is not known.
+    expect(table([enter(nt)], [pigs, blind, mockers, nt])).toEqual({ banners: ['pigs?: NT humans'], hits: { pigs: 'maybe blind', nt: 'maybe pigs' } });
+  });
+
+  it('is off while an Artifact, a Fortress or a territory class character negates Lost Souls', () => {
+    const inTerritory = (name: string, over = {}) => card('x', name, ATTACKER, { zone: 'territory', ...over });
+    for (const name of ['Altar of Ahaz [RR2]', 'I Am Redemption (Roots)', 'Moses (CoW)']) {
+      expect(table([], [pigs, inTerritory(name)]), name).toEqual({ banners: [], hits: { pigs: 'stopped x' } });
+      expect(table([], [pigs, inTerritory(name, { faceDown: true })]).banners, name).toEqual(['pigs: NT humans']);
+      expect(table([], [pigs, inTerritory(name, { zone: 'deck' })]).banners, name).toEqual(['pigs: NT humans']);
+    }
+    // Not territory class: it does nothing until it is in the battle.
+    expect(table([], [accusers, inTerritory('Abram, the Blameless (Roots)')]).banners).toEqual(['acc: OT humans']);
+    // Works only while a human Hero is in battle, and then before the Hero is touched.
+    const raid = inTerritory('Dragon Raid (Promo)', { zone: 'land-of-bondage' });
+    expect(table([], [pigs, raid]).banners).toEqual(['pigs: NT humans']);
+    expect(table([enter(nt)], [pigs, raid, nt])).toEqual({ banners: [], hits: { pigs: 'stopped x' } });
+    // "(except Daniel Lost Souls)", while there is one.
+    const divine = inTerritory('Kingdom of the Divine');
+    expect(table([], [pigs, divine]).banners).toEqual(['pigs: NT humans']);
+    expect(table([], [pigs, divine, { ...soul('dan', PIGS), specialAbility: '', reference: 'Daniel 3:7' }]).banners).toEqual([]);
+  });
+
+  it('stops when a card in battle negates Lost Souls, if that card works', () => {
+    const abram = card('abram', 'Abram, the Blameless (Roots)', ATTACKER);
+    // "Cannot be prevented", so "Accusers" does not stop it.
+    expect(table([enter(abram)], [accusers, abram])).toEqual({ banners: [], hits: { acc: 'stopped abram' } });
+    // "Negate special abilities (except band abilities) on Evil Characters and Lost Souls."
+    const john = card('john', 'John, the Revelator (RoJ)', ATTACKER);
+    expect(table([enter(john)], [accusers, john])).toEqual({ banners: ['john: Evil Characters'], hits: { acc: 'stopped john' } });
+    // An ordinary Hero is negated before it can negate anything.
+    const simon = hero('simon', 'Luke 6:15', 'Negate Lost Souls.');
+    expect(table([enter(simon)], [pigs, simon])).toEqual({ banners: ['pigs: NT humans'], hits: { simon: 'stopped pigs' } });
+    // What came before may have lost its ability for good.
+    expect(table([enter(ot), enter(abram)], [accusers, abram, ot]).hits).toEqual({ acc: 'stopped abram', ot: 'maybe acc' });
+  });
+
+  it('goes by the "Negated" note, and by where it is', () => {
+    expect(table([enter(nt)], [{ ...pigs, notes: 'Negated' }, nt])).toEqual({ banners: [], hits: {} });
+    expect(table([enter(nt), note(pigs, 'Negated')], [{ ...pigs, notes: 'Negated' }, nt])).toEqual({ banners: [], hits: { nt: 'maybe pigs' } });
+    for (const over of [{ zone: 'deck' }, { zone: 'land-of-redemption' }, { isMeek: true }, { faceDown: true }]) {
+      expect(table([enter(nt)], [{ ...pigs, ...over }, nt]), JSON.stringify(over)).toEqual({ banners: [], hits: {} });
+    }
+  });
+
+  it('starts when it is drawn during the battle', () => {
+    const drawn = act('MOVE_CARD', { cardInstanceId: 'pigs', from: 'deck', to: 'land-of-bondage', cardName: pigs.name, cardImgFile: pigs.img }, 0, BLOCKER);
+    const late = hero('late', 'Acts 2:14', 'Draw 2. Cannot be prevented.');
+    // Too late to be a prevent, so "cannot be prevented" does not help.
+    expect(table([enter(late), drawn], [pigs, late]).hits).toEqual({ late: 'stopped pigs' });
+    expect(table([enter(late)], [{ ...pigs, zone: 'deck' }, late]).hits).toEqual({});
+  });
+
+  it('does not follow the other Lost Souls, and stays out of it without these two', () => {
+    const others = CARDS.filter((c) => c.type === 'Lost Soul' && humansNegatedBy({ ...pigs, name: c.name, specialAbility: c.specialAbility })).map((c) => c.name);
+    expect(others.sort()).toEqual([ACCUSERS, PIGS]);
+    const fbtn = soul('fbtn', 'Lost Soul "Fight by the Numbers" [Luke 19:10 - RR2]');
+    expect(table([enter(nt)], [fbtn, soul('sp', 'Lost Soul "Punisher" [Jeremiah 17:9 - RR]'), nt])).toEqual({ banners: [], hits: {} });
+  });
+
+  it('names a Lost Soul by its nickname', () => {
+    expect(shortName(PIGS)).toBe('“Pigs”');
+    expect(shortName('Abram, the Blameless (Roots)')).toBe('Abram, the Blameless');
   });
 });

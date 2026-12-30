@@ -50,4 +50,5 @@ export function colorOf(card: Pick<TableCard, 'type' | 'alignment'>): 'good' | '
 }
 
 export const isCharacter = (type: string) => /\b(hero|evil character)\b/i.test(type);
+export const isLostSoul = (card: Pick<TableCard, 'type'>) => /\blost soul\b/i.test(card.type);
 export const isEnhancement = (type: string) => /\b(ge|ee|covenant|curse)\b|enhancement/i.test(type);

@@ -267,12 +267,13 @@ const BEAT_MS = 620;
 const SWELL = 0.32;
 
 /**
- * A card that keeps another one from being prevented (the "Humble" Lost Soul)
- * swells twice in a gold light, in time with the stamp crumbling on that card.
+ * A Lost Soul that works on a card in the battle swells twice, in time with the
+ * stamp on that card: in a gold light when it keeps the card from being
+ * prevented ("Humble"), in the stamp's own red when it negates it ("Pigs").
  * Drawn over the table, because its own zone would cut it off.
  */
-export function SavePulse({ x, y, upsideDown, width, height, image }: {
-  x: number; y: number; upsideDown: boolean; width: number; height: number; image: HTMLImageElement | undefined;
+export function SoulPulse({ does, x, y, upsideDown, width, height, image }: {
+  does: 'saves' | 'stops'; x: number; y: number; upsideDown: boolean; width: number; height: number; image: HTMLImageElement | undefined;
 }) {
   const shapeRef = useRef<Konva.Shape>(null);
   const msRef = useRef(0);
@@ -307,7 +308,7 @@ export function SavePulse({ x, y, upsideDown, width, height, image }: {
         for (const [spread, alpha] of [[14, 0.14], [9, 0.22], [5, 0.4], [2, 1]]) {
           ctx.beginPath();
           ctx.roundRect(-spread, -spread, width + spread * 2, height + spread * 2, 4 + spread);
-          ctx.fillStyle = `rgba(255, 214, 120, ${alpha * beat})`;
+          ctx.fillStyle = `rgba(${does === 'saves' ? '255, 214, 120' : '232, 120, 100'}, ${alpha * beat})`;
           ctx.fill();
         }
         ctx.beginPath();

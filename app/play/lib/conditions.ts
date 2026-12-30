@@ -1,4 +1,4 @@
-import { BRIGADES, colorOf, isCharacter, isEnhancement, type Answer, type TableCard } from './tableCard';
+import { BRIGADES, colorOf, isCharacter, isEnhancement, isLostSoul, type Answer, type TableCard } from './tableCard';
 import { CARDS } from '@/lib/cards/lookup';
 import { matchesDeckCard, type DeckCardMatch } from '@/lib/cards/cardAbilities';
 
@@ -222,6 +222,8 @@ function identifiersOf(name: string): string {
 
 export function inGroup(card: TableCard, group: Group): Answer {
   if (group.meek && !card.isMeek && !/^meek\b/i.test(card.specialAbility)) return 'no';
+  // A Lost Soul is neither good nor evil.
+  if (group.color && isLostSoul(card)) return 'no';
   const color = group.color ? colorOf(card) : null;
   if (color && color !== group.color) return 'no';
   const sure: Answer = group.color && !color ? 'maybe' : 'yes';

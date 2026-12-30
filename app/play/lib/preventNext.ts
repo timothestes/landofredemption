@@ -2,7 +2,8 @@ import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import { massEffectsOf, massHits, type MassEffect } from './massNegate';
 import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type HandSize, type Table } from './conditions';
 import { humbleFor } from './humble';
-import { colorOf, isCharacter, isEnhancement, sentencesOf, type Answer, type TableCard } from './tableCard';
+import { humansNegatedBy, negatesLostSouls, negatesLostSoulsFromOutside } from './lostSouls';
+import { colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**
  * "Prevent the next good card played in battle" and "Negate evil cards in
@@ -109,7 +110,8 @@ function appliesTo(text: string, card: TableCard, source: TableCard, table?: Tab
   if (text !== '' && !by && !when) return 'maybe';
   return every([
     !by ? 'yes' : byWhom(by, card, source),
-    !when || when === 'in battle' ? 'yes' : conditionHolds(when, card, table),
+    // "by a card in battle": only a Lost Soul stops cards from anywhere else.
+    !when || when === 'in battle' ? (by && when && isLostSoul(source) ? 'no' : 'yes') : conditionHolds(when, card, table),
   ]);
 }
 
@@ -165,13 +167,19 @@ export interface PreventHit {
   actionId: string;
   /** The "Humble" Lost Soul that made it 'resisted'. */
   savedBy?: string;
+  /** The Lost Soul that did it or, on a Lost Soul, the card that negates it. */
+  by?: string;
 }
 
 export interface BattlePrevents {
   waiting: { card: TableCard; prevent: PreventNext }[];
   mass: { card: TableCard; effect: MassEffect }[];
+  /** On cards in the battle, and on the Lost Souls that negate humans there. */
   hits: Map<string, PreventHit>;
 }
+
+/** Where a card works on the battle from outside. */
+const OUTSIDE = ['territory', 'land-of-bondage'];
 
 /** A card that leaves the battle this soon, for where it came from, was a change of mind. */
 const TAKE_BACK_MICROS = 5_000_000n;
@@ -198,7 +206,9 @@ function thisBattle(actions: readonly LoggedAction[]): LoggedAction[] {
     }
   }
   const start = live.findLastIndex((a) => ['BATTLE_END', 'END_TURN', 'GAME_STARTED'].includes(a.actionType));
-  return live.slice(start + 1);
+  // First a step in which nothing moves: the table as the battle's part of the log begins.
+  const opening = { id: live[start]?.id ?? 0n, playerId: 0n, actionType: 'BATTLE_OPENS', payload: '', timestamp: { microsSinceUnixEpoch: 0n } };
+  return [opening, ...live.slice(start + 1)];
 }
 
 interface Move { card: TableCard; from: string; to: string }
@@ -366,6 +376,16 @@ export function preventsInBattle(
     steps.push(step);
   }
 
+  // "Pigs" and "Accusers", and what could negate them. Without one of those two, no Lost Soul matters here.
+  const souls = cards.flatMap((card) => {
+    const effect = humansNegatedBy(card);
+    return effect ? [{ card, effect }] : [];
+  });
+  const outsiders = souls.length === 0 ? [] : [...souls, ...cards.flatMap((card) => {
+    const effect = negatesLostSoulsFromOutside(card);
+    return effect ? [{ card, effect }] : [];
+  })];
+
   const notes = new Map<string, string>();
   const noteOn = (c: TableCard) => notes.get(c.id) ?? firstNote.get(c.id) ?? c.notes;
   /** `ifs`: whether its "if" held when its card was played, which is when that counts. */
@@ -374,10 +394,11 @@ export function preventsInBattle(
   /**
    * `struck`: the cards it has already dealt with, or the players have ruled on.
    * `step`: when it started working; `met`: whether its conditions held last time.
+   * `outside`: it works from outside the battle, for as long as its card stays there.
    */
-  type Mass = { card: TableCard; effect: MassEffect; ifs: Answer; step: number; met: boolean; struck: Set<string> };
+  type Mass = { card: TableCard; effect: MassEffect; ifs: Answer; step: number; met: boolean; struck: Set<string>; outside?: boolean };
   let mass: Mass[] = [];
-  type Landing = PreventHit & { on: string; by?: Mass; wasThere: boolean };
+  type Landing = Omit<PreventHit, 'by'> & { on: string; by?: Mass; wasThere: boolean };
   let landings: Landing[] = [];
   const inBattle = new Map<string, { card: TableCard; step: number; played: boolean }>();
 
@@ -385,15 +406,20 @@ export function preventsInBattle(
   // is undone when that effect is itself negated: a card that was already in
   // the battle gets its ability back, but one played later may not (REG 11.1:
   // an instant ability that was prevented stays lost, an ongoing one returns).
+  const negatesSouls = (m: Mass) => m.effect.targets[0].kind === 'lost soul';
   const RANK = { resisted: 0, maybe: 1, stopped: 2 };
   const hitOn = (id: string, asking: readonly string[] = []): PreventHit | null => {
     let best: PreventHit | null = null;
-    for (const { on, by, wasThere, result, word, actionId, savedBy } of landings) {
+    for (const { on, by, wasThere, result: landed, word, actionId, savedBy } of landings) {
       if (on !== id) continue;
+      // Two Lost Souls that negate each other leave what they do in doubt.
+      const inDoubt = landed === 'stopped' && by?.outside && !asking.includes(by.card.id) && hitOn(by.card.id, [...asking, id])?.result === 'maybe';
+      const result = inDoubt ? 'maybe' : landed;
       const over = by && !asking.includes(by.card.id) && !isOn(by, [...asking, id]);
       if (over && (wasThere || result === 'resisted')) continue;
       const now = over ? 'maybe' : result;
-      if (!best || RANK[now] > RANK[best.result]) best = { result: now, word, actionId, ...(savedBy && now === 'resisted' && { savedBy }) };
+      const source = by && (by.outside || negatesSouls(by)) ? by.card.id : undefined;
+      if (!best || RANK[now] > RANK[best.result]) best = { result: now, word, actionId, ...(savedBy && now === 'resisted' && { savedBy }), ...(source && { by: source }) };
     }
     return best;
   };
@@ -402,9 +428,12 @@ export function preventsInBattle(
   const places = placesAfter(log, cards);
   const hands = handsAfter(log, cards, handSizes);
   let table: Table = { others: [], battle: [] };
+  let current = 0;
+  const zoneOf = (c: TableCard) => (places[current].get(c.id) ?? c).zone;
   /** The table as each card came into the battle, which is when "Humble" counts for it. */
   const tableAtPlay = new Map<string, Table>();
   const seeTable = (step: number) => {
+    current = step;
     table = {
       battle: [...inBattle.values()].map((c) => c.card),
       others: cards.filter((c) => !inBattle.has(c.id)).map((c) => ({ ...c, zone: (places[step].get(c.id) ?? c).zone, ownerId: (places[step].get(c.id) ?? c).ownerId })),
@@ -415,7 +444,12 @@ export function preventsInBattle(
   const ifsOf = (conditions: readonly Condition[] = []) => conditions.filter((c) => !c.lasting);
   const meets = (c: TableCard, conditions: readonly Condition[] = [], ifs: Answer): Answer => every([ifs, allHold(conditions.filter((one) => one.lasting), c)]);
   const isMet = (m: Mass) => meets(m.card, m.effect.conditions, m.ifs);
-  const isOn = (m: Mass, asking?: readonly string[]) => isMet(m) !== 'no' && (!m.effect.whileThere || inBattle.has(m.card.id)) && works(m.card, asking);
+  // A rescued Lost Soul has its say until the battle is over.
+  const staysOut = (m: Mass) => {
+    const zone = zoneOf(m.card);
+    return OUTSIDE.includes(zone) || (isLostSoul(m.card) ? zone === 'land-of-redemption' : inBattle.has(m.card.id));
+  };
+  const isOn = (m: Mass, asking?: readonly string[]) => isMet(m) !== 'no' && (m.outside ? staysOut(m) : !m.effect.whileThere || inBattle.has(m.card.id)) && works(m.card, asking);
 
   const resultOn = (card: TableCard, source: TableCard, sure: boolean, shield: RegExp): Pick<PreventHit, 'result' | 'savedBy'> => {
     const resists = resistsPrevent(card, source, shield, table);
@@ -443,7 +477,7 @@ export function preventsInBattle(
     }));
     for (const { card, played } of came) {
       landings = landings.filter((l) => l.on !== card.id);
-      mass = mass.filter((m) => m.card.id !== card.id);
+      mass = mass.filter((m) => m.outside || m.card.id !== card.id);
       for (const m of mass) m.struck.delete(card.id);
       inBattle.set(card.id, { card, step, played });
     }
@@ -454,6 +488,13 @@ export function preventsInBattle(
       inBattle.set(c.card.id, { card: c.card, step, played: c.played });
     }
     seeTable(step);
+    // What works from outside, the cards that negate Lost Souls first.
+    for (const { card, effect } of outsiders) {
+      if (!OUTSIDE.includes(zoneOf(card)) || mass.some((m) => m.outside && m.effect === effect)) continue;
+      const m: Mass = { card, effect, ifs: allHold(ifsOf(effect.conditions), card), step, met: true, struck: new Set([card.id]), outside: true };
+      const at = negatesSouls(m) ? mass.findIndex((one) => !negatesSouls(one)) : -1;
+      mass.splice(at === -1 ? mass.length : at, 0, m);
+    }
     for (const { card } of came) tableAtPlay.set(card.id, table);
     for (const { card, played } of came) {
       if (!played) continue;
@@ -476,7 +517,8 @@ export function preventsInBattle(
         if (own) prevent.color = own === 'good' ? 'evil' : 'good';
       }
       if (prevent && !(prevent.ifBlocking && attacking)) waiting.push({ card, prevent, ifs: allHold(ifsOf(prevent.conditions), card) });
-      for (const effect of massEffectsOf(card.specialAbility, card.isMeek)) {
+      const onSouls = souls.length > 0 && !card.isMeek ? negatesLostSouls(card.specialAbility) : null;
+      for (const effect of [...massEffectsOf(card.specialAbility, card.isMeek), ...(onSouls ? [onSouls] : [])]) {
         if (effect.ifBlocking && attacking) continue;
         mass.push({ card, effect, ifs: allHold(ifsOf(effect.conditions), card), step, met: true, struck: new Set([card.id]) });
       }
@@ -491,14 +533,21 @@ export function preventsInBattle(
     for (let again = true; again;) {
       again = false;
       for (const m of mass) {
-        for (const { card, step: since, played } of inBattle.values()) {
+        // Step 0: a Lost Soul has its ability back as soon as nothing negates it.
+        const reach = negatesSouls(m)
+          ? outsiders.filter((o) => isLostSoul(o.card) && zoneOf(o.card) === 'land-of-bondage').map((o) => ({ card: o.card, step: 0, played: true }))
+          : inBattle.values();
+        for (const { card, step: since, played } of reach) {
           if (m.struck.has(card.id) || !isOn(m) || !works(card)) continue;
           const wasThere = since <= m.step;
           m.struck.add(card.id);
           if (m.effect.verb === 'prevent' && (wasThere || !played)) continue;
           const answer = massHits(card, m.effect, m.card, table);
           if (answer === 'no') continue;
-          const result = resultOn(card, m.card, answer === 'yes' && isMet(m) === 'yes', wasThere ? SHIELD.fromLater : SHIELD.fromEarlier);
+          // Which of two that negate each other came first is not looked up.
+          const eachOther = m.outside && mass.some((other) => other.outside && other.card.id === card.id && other.step === m.step
+            && negatesSouls(other) && massHits(m.card, other.effect, card, table) !== 'no');
+          const result = resultOn(card, m.card, answer === 'yes' && !eachOther && isMet(m) === 'yes', wasThere ? SHIELD.fromLater : SHIELD.fromEarlier);
           landings.push({ on: card.id, by: m, ...result, word: m.effect.verb === 'negate' ? 'NEGATED' : 'PREVENTED', actionId, wasThere });
           again = true;
         }
@@ -509,6 +558,8 @@ export function preventsInBattle(
   const doubtful = (c: TableCard) => hitOn(c.id)?.result === 'maybe';
   const hits = new Map<string, PreventHit>();
   for (const { on } of landings) {
+    // Of the Lost Souls, only those that would be at work in the battle.
+    if (outsiders.some((o) => o.card.id === on) && !souls.some((s) => s.card.id === on) && !inBattle.has(on)) continue;
     const hit = hitOn(on);
     if (hit) hits.set(on, hit);
   }
@@ -518,7 +569,7 @@ export function preventsInBattle(
   return {
     waiting: waiting.map((w) => ({ ...w, met: meets(w.card, w.prevent.conditions, w.ifs) })).filter((w) => works(w.card) && w.met !== 'no')
       .map(({ card, prevent, met }) => ({ card, prevent: unsureIf(prevent, card, met) })),
-    mass: mass.filter((m) => isOn(m)).map((m) => ({ card: m.card, effect: unsureIf(m.effect, m.card, isMet(m)) })),
+    mass: mass.filter((m) => !negatesSouls(m) && isOn(m)).map((m) => ({ card: m.card, effect: unsureIf(m.effect, m.card, isMet(m)) })),
     hits,
   };
 }
