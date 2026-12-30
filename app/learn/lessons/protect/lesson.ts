@@ -54,9 +54,11 @@
 //   - Alone: no other character on the same side of the battle (p. 92). Once
 //     a second Hero bands in, neither is alone. A band can bring a Hero in
 //     from the hand or the territory (Band, p. 27).
-//   - Harm: an ability on a card of the opposite alignment targeting a card
-//     (p. 109). Make Bricks on a Hero, Five Smooth Stones on the Charioteers,
-//     and Christian Martyr (an evil Dominant) are harm.
+//   - Harm: an ability on a card of the opposite alignment, or on a neutral
+//     card an opponent controls, targeting a card (p. 109). No neutral card
+//     does that here, so BaboonyTim only speaks of good and evil. Make
+//     Bricks on a Hero, Five Smooth Stones on the Charioteers, and Christian
+//     Martyr (an evil Dominant) are harm.
 //   - "Cannot be prevented" is a modifier, not a protect (Immune and Protect,
 //     Clarifications, p. 53): it gets past a prevent, not past protection.
 //   - "Regardless of protect abilities" targets a protected card (p. 23).
@@ -408,7 +410,10 @@ export const protectLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', "Welcome back! It's me, BaboonyTim."),
-        tim('happy', "Last lesson taught about Lost Souls. Today we'll learn about protection: cards you can't touch, and how to get past them!"),
+        // Players took "protected" to mean one thing (Tim, 12/29): what comes
+        // after "from" decides what it stops.
+        tim('happy', "Last lesson taught about Lost Souls. Today we'll learn about protection, and how to get past it!"),
+        tim('happy', 'A protected card is only safe from what its ability names. So always read what comes after "protected from".'),
         tim('happy', "You'll run your own turns now and make more of the decisions. The first person to rescue 4 Lost Souls wins."),
       ],
     },
@@ -511,9 +516,12 @@ export const protectLesson: Lesson = {
       kind: 'say',
       banner: PROTECTED_BANNER,
       bubbles: [
-        // Lesson 5 negates him; no enhancement that negates is in hand here.
-        tim('happy', "Last lesson, you negated Pharaoh to get past his protection. You don't have a negate in your hand to play on him this time.", undefined, pharaoh),
-        tim('sad', "The numbers say 6, but against him a lone Hero's strength counts as zero because he's protected from you.", atTotals, pharaoh),
+        tim('happy', "Pharaoh's protected from lone Heroes. A lone Hero is in battle with no other Hero, and that's yours right now.", undefined, pharaoh),
+        tim('sad', "Your Hero's strength is 6, but Pharaoh's protected from him. So against Pharaoh, a lone Hero's strength counts as zero.", atTotals, pharaoh),
+        tim('sad', "The same goes for enhancements your lone Hero uses: no strength against Pharaoh, and their abilities can't target him.", undefined, pharaoh),
+        // Lesson 5 negates him; no enhancement that negates is in hand here. A
+        // negate targets the ability, not the protected card (p. 52).
+        tim('happy', "Last lesson, a negate got you past him, because it stops his ability and not the card. You don't have a negate now.", undefined, pharaoh),
       ],
     },
     {
@@ -890,7 +898,7 @@ export const protectLesson: Lesson = {
       // with the main script; Royal Parade first takes the trap's route.
       id: 't3-enhance',
       kind: 'do',
-      bubble: tim('question', 'Some evil cards can take a Hero out of battle (known as harm). Think about what they could do next, then play an enhancement.', undefined, egyptianCharioteers),
+      bubble: tim('question', "An evil card's ability targeting your Hero is called harm. Think about what they could do next, then play an enhancement.", undefined, egyptianCharioteers),
       allow: { moves: [played(bravery), played(royalParade)] },
       expect: [{ type: 'anyOf', of: [inBattle(bravery), inBattle(royalParade)] }],
       notThatOne: [
@@ -924,7 +932,11 @@ export const protectLesson: Lesson = {
       id: 't3-protected',
       kind: 'say',
       bubbles: [
-        tim('happy', `Your Hero's protected from harm now, even from Christian Martyr ${EVIL_DOM}, an evil Dominant.`, undefined, christianMartyr),
+        tim('happy', "Your Hero's protected from harm now, so evil cards' abilities can't target him.", atCard(bravery)),
+        // Lesson 4 said no negate stops a Dominant, so say why this does.
+        tim('happy', `Even Christian Martyr ${EVIL_DOM}, an evil Dominant, couldn't target him now. No negate stops a Dominant, but protection still holds.`, undefined, christianMartyr),
+        // The two protections side by side, just before the numbers matter.
+        tim('sad', "Protection from harm stops abilities, not numbers. Pharaoh's protection was different: it stopped your strength too.", atTotals, pharaoh),
       ],
     },
     {
@@ -1003,7 +1015,7 @@ export const protectLesson: Lesson = {
       kind: 'say',
       route: { branch: 't3-seen', id: 'saw-bricks' },
       bubbles: [
-        tim('happy', "Bravery of David kept your Hero protected so their Make Bricks wouldn't have been able to stop them.", undefined, makeBricks),
+        tim('happy', "Bravery of David kept your Hero protected, so their Make Bricks couldn't have targeted him.", undefined, makeBricks),
         tim('happy', "Make Bricks can't be prevented, but that only gets it past a prevent, not past protection.", undefined, makeBricks),
       ],
     },
@@ -1106,7 +1118,7 @@ export const protectLesson: Lesson = {
       banner: PROTECTED_BANNER,
       bubbles: [
         tim('happy', "Moses came alone, so his 10 counts as zero against Archelaus' toughness 10.", atTotals, archelaus),
-        tim('happy', 'Herod Archelaus is protected from any enhancements Moses uses and protected from dying by the numbers.', undefined, archelaus),
+        tim('happy', "Herod Archelaus is protected from lone Heroes, like Pharaoh was. Moses' strength and his enhancements can't touch him.", undefined, archelaus),
       ],
     },
     {
@@ -1417,7 +1429,10 @@ export const protectLesson: Lesson = {
       id: 't5-harm',
       kind: 'say',
       bubbles: [
-        tim('happy', "Protected from harm stops most abilities on your cards. But protection from harm doesn't stop dying by the numbers.", atTotals, philistineCharioteers),
+        tim('happy', "Harm works both ways: a good ability targeting an evil card is harm too. So your abilities can't target the Charioteers.", undefined, philistineCharioteers),
+        // Targeting an ability doesn't target the card, so it isn't harm (p. 109).
+        tim('happy', "A negate isn't harm, because it stops an ability and not the card. But none of yours can negate a character.", undefined, philistineCharioteers),
+        tim('happy', "They aren't protected from lone Heroes, like Pharaoh was. So your strength still counts, even with one Hero.", atTotals, pharaoh),
         tim('happy', 'We can beat them two ways: finding a way around their protection or trying to win a battle by the numbers.', atTotals, philistineCharioteers),
       ],
     },
@@ -1677,6 +1692,9 @@ export const protectLesson: Lesson = {
       kind: 'say',
       bubbles: [
         tim('happy', "That's the game! You've seen protection from both sides: getting past it, and using it yourself.", atZone('land-of-redemption', LEARNER)),
+        tim('happy', "Protected from lone Heroes means a Hero who's alone can't touch that card: not with strength, abilities or enhancements.", undefined, pharaoh),
+        tim('happy', "Protected from harm stops evil abilities on good cards, and good abilities on evil cards. Strength still counts.", undefined, bravery),
+        tim('happy', 'Any card can be protected, not only characters, like the Lost Souls last lesson. Just read what comes after "from".'),
         tim('happy', "Next lesson, we'll learn about Fortresses, Artifacts and the Reserve. Good game!"),
       ],
     },

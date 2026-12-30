@@ -80,7 +80,7 @@ export const COURSE: ReadonlyArray<LessonEntry | PlannedEntry> = [
   {
     lesson: protectLesson,
     title: 'Protect',
-    teaches: 'Characters that cannot be touched, and the ways around them',
+    teaches: 'What a protected card is safe from, what it is not, and the ways around it',
     minutes: 15,
     level: 'intermediate',
   },
