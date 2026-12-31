@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS } from '@/lib/cards/lookup';
-import { asksFor, usedByNote, woesOver, WOES_NOTE } from '../asks';
+import { answersOnTable, asksFor, usedByNote, woesOver, WOES_NOTE } from '../asks';
 import { preventsInBattle, type LoggedAction } from '../preventNext';
 import type { TableCard } from '../tableCard';
 
@@ -25,7 +25,7 @@ const ask = (actions: Logged[], cards: TableCard[], { me = ME, attacker = ME as 
   const now = preventsInBattle(actions, cards, attacker ?? undefined);
   return asksFor({ actions, cards, attackerOwnerId: attacker ?? undefined, handSizes: new Map(), me, now, phase, myTurn });
 };
-const listed = (asks: ReturnType<typeof ask>) => asks.map((a) => `${a.text}: ${(a.negate?.cards.map((c) => c.id) ?? a.answers!.map((x) => x.label)).join(', ')}`);
+const listed = (asks: ReturnType<typeof ask>) => asks.map((a) => `${a.text}: ${(a.answers?.map((x) => x.label) ?? answersOnTable(a).map((c) => c.id)).join(', ')}`);
 
 const plainHero = (id: string, over: Partial<TableCard> = {}) => card(id, 'Caleb (FoM)', ME, { name: id, img: id, specialAbility: 'Draw 1.', ...over });
 const foe = (id: string, over: Partial<TableCard> = {}) => card(id, 'Naaman', YOU, { name: id, img: id, specialAbility: 'Discard a Hero.', ...over });
@@ -40,9 +40,22 @@ describe('"Negate an evil card"', () => {
       foe('fort', { type: 'Fortress', zone: 'territory', alignment: 'Evil' }), plainHero('mine'), chariots];
     const log = cards.filter((c) => c.zone === 'battle').map((c) => move(c));
     // "Cannot be prevented" does not help against a negate that comes later.
-    expect(listed(ask(log, cards))).toEqual(['Angel Chariots: negate an evil card: evil, ignored, tc, fort']);
+    expect(listed(ask(log, cards))).toEqual(['Angel Chariots: negate an evil card: evil, ignored, home, tc, fort']);
     // The other player is not asked.
     expect(ask(log, cards, { me: YOU })).toEqual([]);
+  });
+
+  it('asks again after Undo', () => {
+    const cards = [hero, foe('evil'), chariots];
+    const log = cards.map((c) => move(c));
+    const negate = act('NEGATE', { cardInstanceId: 'evil' });
+    expect(ask([...log, negate], cards)).toEqual([]);
+    expect(ask([...log, negate, act('UNDO', { undone: [{ actionType: 'NEGATE', payload: negate.payload }] })], cards)).toHaveLength(1);
+  });
+
+  it('knows which cards in the battle cannot be negated', () => {
+    const cards = [hero, foe('evil'), foe('firm', { specialAbility: 'Draw 1. Cannot be negated.' }), foe('done', { notes: 'Negated' }), chariots];
+    expect(ask(cards.map((c) => move(c)), cards)[0].negate!.firm).toEqual(['firm']);
   });
 
   it('is done after one pick, and after the battle', () => {
@@ -89,12 +102,13 @@ describe('a pick belongs to the moment its card is played', () => {
 
   it('does not offer what came later', () => {
     const home = { ...outsiders, zone: 'territory' };
-    expect(ask([start], [fire, home])).toEqual([]);
+    // It was in the Territory, and a negate would still be on it when it enters battle.
+    expect(listed(ask([start], [fire, home]))).toEqual(['The Fire Speaker: negate an evil or neutral card: outsiders']);
     expect(ask([start, block], [fire, outsiders])).toEqual([]);
-    expect(ask([start, drawn], [fire, home, crowds])).toEqual([]);
+    expect(listed(ask([start, drawn], [fire, home, crowds]))).toEqual(['The Fire Speaker: negate an evil or neutral card: outsiders']);
     expect(ask([start, block, drawn, move(annunciation)], [fire, outsiders, crowds, annunciation])).toEqual([]);
     // It was there already.
-    expect(listed(ask([drawn, start], [fire, home, crowds]))).toEqual(['The Fire Speaker: negate an evil or neutral card: crowds']);
+    expect(listed(ask([drawn, start], [fire, home, crowds]))).toEqual(['The Fire Speaker: negate an evil or neutral card: outsiders, crowds']);
   });
 
   it('is over once the battle goes on, but not when a Hero joins', () => {

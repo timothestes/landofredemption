@@ -81,6 +81,7 @@ import type {
 import { CardContextMenu } from '@/app/shared/components/CardContextMenu';
 import { CardNotePopover } from './CardNotePopover';
 import { AskBar } from './AskBar';
+import { answersOnTable, usedByNote, type Ask } from '../lib/asks';
 import { NegatePrompt, shortCardName } from './NegatePrompt';
 import { MultiCardContextMenu } from '@/app/shared/components/MultiCardContextMenu';
 import { ZoneContextMenu } from '@/app/shared/components/ZoneContextMenu';
@@ -1985,37 +1986,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const [opponentReserveMenu, setOpponentReserveMenu] = useState<{ x: number; y: number } | null>(null);
   const [revealBarShrinking, setRevealBarShrinking] = useState(false);
 
-  // Per-card props derived from the active targeting request. Spread onto every
-  // GameCardNode render site so ineligible cards dim and eligible cards route
-  // their next click through `targeting.onSelect`.
   /** The cards on their way across the table: nothing counts them in before they land. */
   const inTheAir = Object.keys(cardMarks ?? {}).filter((id) => cardMarks![id] === 'flying').join();
   const landed = <T extends { id: bigint }>(cards: T[]) => (inTheAir ? cards.filter((c) => cardMarks?.[String(c.id)] !== 'flying') : cards);
-  const getTargetingProps = useCallback((card: GameCard): Pick<GameCardNodeProps, 'isTraveling' | 'xValue' | 'decrease' | 'mark' | 'upright' | 'isDimmed' | 'targetingMode'> => {
-    const isTraveling = travelingIds.has(card.instanceId);
-    const xValue = xValues.get(card.instanceId);
-    const taken = card.zone === 'battle' ? decreases.get(card.instanceId) : undefined;
-    const decrease = taken && decreaseLabel(taken);
-    const mark = cardMarks?.[card.instanceId];
-    const upright = lessonGate?.uprightCards;
-    if (!targeting) return { isTraveling, xValue, decrease, mark, upright };
-    const isEligible = targeting.isEligible(card);
-    return {
-      isTraveling,
-      xValue,
-      decrease,
-      mark,
-      upright,
-      isDimmed: !isEligible,
-      targetingMode: {
-        isEligible,
-        onSelect: () => {
-          targeting.onSelect(card.instanceId);
-          setTargeting(null);
-        },
-      },
-    };
-  }, [targeting, travelingIds, xValues, decreases, cardMarks, lessonGate?.uprightCards]);
 
   // ---- Turn 1 reserve protection ----
   // On each player's first turn, cards should not leave the reserve zone.
@@ -2172,19 +2145,32 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       }, PUT_BACK_AFTER_MS);
     }
   }, [undoneKeys, watchingTosses, myPlayerId]);
+  // Konva fires `dblclick` whenever two pointer-ups happen on the same shape
+  // within the dblClickWindow — including right-click followed by left-click.
+  // To ensure meek only toggles on a true left+left double-click, count
+  // left-clicks since the last right-click on any card. A right-click resets
+  // the counter to 0; each left-click increments it; the dblclick handler
+  // requires the counter to be ≥ 2 before firing.
+  const leftClicksSinceContextMenuRef = useRef<number>(99);
+
   // The question the table has for this player, one at a time, less the ones waved away.
   const [askedAlready, setAskedAlready] = useState<ReadonlySet<string>>(new Set());
-  const [askPointsAt, setAskPointsAt] = useState<string | null>(null);
-  const ask = asks.find((a) => !askedAlready.has(a.key) && (!a.putsBack || leftToPlayer.has(a.key)));
+  // Just answered with a click: gone at once, before the server has the answer, so that a second click is not a second answer.
+  const [justAnswered, setJustAnswered] = useState<string | null>(null);
+  const questionOf = (a: Ask) => `${a.key}:${answersOnTable(a).map((c) => c.id)}`;
+  const ask = negating ? undefined : asks.find((a) => !askedAlready.has(a.key) && (!a.putsBack || leftToPlayer.has(a.key)) && questionOf(a) !== justAnswered);
   const negatePicked = (id: string) => {
     if (!ask?.negate) return;
-    setAskPointsAt(null);
     if (ask.negate.note) gameState.setNote(BigInt(id), ask.negate.note);
-    else gameState.negateCard(BigInt(id), []);
+    else {
+      // Asks what to put back only when it is sure that this card did something.
+      const target = { id, name: ask.negate.cards.find((c) => c.id === id)!.name };
+      if (negateOptions(target).ticked.size > 0) setNegating(target);
+      else gameState.negateCard(BigInt(id), []);
+    }
   };
   /** Two calls in one click, so that one Undo takes the toss back. */
   const toss = (id: string, target: { id: string; name: string }) => {
-    setAskPointsAt(null);
     gameState.setNote(BigInt(id), tossNote(target));
     gameState.moveCard(BigInt(id), 'discard');
   };
@@ -2203,10 +2189,67 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     });
   };
   const askPicked = (id: string) => {
+    if (ask) {
+      setJustAnswered(questionOf(ask));
+      setTimeout(() => setJustAnswered(null), 1500);
+    }
     const target = ask?.toss?.targets.find((t) => t.id === id);
     if (ask && target) toss(ask.card.id, { id, name: resolveForgeCardName({ cardImgFile: target.img, cardName: target.name }, forgeResolver) });
+    else if (ask?.users) gameState.setNote(BigInt(ask.card.id), usedByNote(ask.users.find((u) => u.id === id)!.name));
     else negatePicked(id);
   };
+  const askPickedRef = useRef(askPicked);
+  askPickedRef.current = askPicked;
+  /** The cards that answer the question: they light up, and a click on one is the answer. */
+  const askCards = ask ? answersOnTable(ask) : [];
+  const askCardIds = askCards.map((c) => c.id).join();
+  // The one wanted is mostly in the battle: with many to choose from, the others are marked more quietly.
+  const quietFar = askCards.length > 6 && askCards.some((c) => c.zone === 'battle');
+  const firmCardIds = ask?.negate?.firm?.join() ?? '';
+  // Per-card props derived from the active targeting request. Spread onto every
+  // GameCardNode render site so ineligible cards dim and eligible cards route
+  // their next click through `targeting.onSelect`.
+  const getTargetingProps = useCallback((card: GameCard): Pick<GameCardNodeProps, 'isTraveling' | 'xValue' | 'decrease' | 'mark' | 'upright' | 'isDimmed' | 'targetingMode'> => {
+    const isTraveling = travelingIds.has(card.instanceId);
+    const xValue = xValues.get(card.instanceId);
+    const taken = card.zone === 'battle' ? decreases.get(card.instanceId) : undefined;
+    const decrease = taken && decreaseLabel(taken);
+    const asked = !targeting && askCardIds.split(',').includes(card.instanceId);
+    const mark = cardMarks?.[card.instanceId] ?? (asked ? (quietFar && card.zone !== 'battle' ? 'pick-quiet' : 'pick') : undefined);
+    const upright = lessonGate?.uprightCards;
+    if (asked) {
+      const onSelect = () => {
+        // A second click of a double click is not a double click on this card.
+        leftClicksSinceContextMenuRef.current = 0;
+        // Cards are small on a phone: it shows the card first, with a button to pick it.
+        if (isTouch) setReaderCard(card);
+        else askPickedRef.current(card.instanceId);
+      };
+      return { isTraveling, xValue, decrease, mark, upright, targetingMode: { isEligible: true, onSelect } };
+    }
+    if (!targeting && !isTouch && firmCardIds.split(',').includes(card.instanceId)) {
+      // It is not lit: say why.
+      const onSelect = () => showGameToast(`${shortCardName(card.cardName)} can’t be negated`);
+      return { isTraveling, xValue, decrease, mark, upright, targetingMode: { isEligible: true, onSelect } };
+    }
+    if (!targeting) return { isTraveling, xValue, decrease, mark, upright };
+    const isEligible = targeting.isEligible(card);
+    return {
+      isTraveling,
+      xValue,
+      decrease,
+      mark,
+      upright,
+      isDimmed: !isEligible,
+      targetingMode: {
+        isEligible,
+        onSelect: () => {
+          targeting.onSelect(card.instanceId);
+          setTargeting(null);
+        },
+      },
+    };
+  }, [targeting, askCardIds, firmCardIds, quietFar, isTouch, travelingIds, xValues, decreases, cardMarks, lessonGate?.uprightCards]);
   // A Three Woes negate ends by itself after its round.
   const liftedRef = useRef<Set<string>>(new Set());
   const woesOverIds = woesOver.join();
@@ -5864,14 +5907,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     [mpLayout, closeAllMenus],
   );
 
-  // Konva fires `dblclick` whenever two pointer-ups happen on the same shape
-  // within the dblClickWindow — including right-click followed by left-click.
-  // To ensure meek only toggles on a true left+left double-click, count
-  // left-clicks since the last right-click on any card. A right-click resets
-  // the counter to 0; each left-click increments it; the dblclick handler
-  // requires the counter to be ≥ 2 before firing.
-  const leftClicksSinceContextMenuRef = useRef<number>(99);
-
   // Universal card click handler — shift-click toggles selection
   // ---- Camera jump targets + e2e hook ----
   const jumpTargets = useMemo(() => {
@@ -6491,7 +6526,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const armedCardId = isTouch && tapMoveState.kind === 'armed' ? tapMoveState.cardId : null;
   // Pointing at a card, by mouse, tap or its menu, outlines what it negates and what negates it.
   const pointedAtId = contextMenu?.card.instanceId ?? hoveredInstanceId ?? armedCardId;
-  const marksOf = (cardId: bigint) => ({ ...negationMarksOf(String(cardId), pointedAtId), ...restrictMarksOf(String(cardId), pointedAtId, pointedPile), ...(askPointsAt === String(cardId) && { negationLink: true }) });
+  const marksOf = (cardId: bigint) => ({ ...negationMarksOf(String(cardId), pointedAtId), ...restrictMarksOf(String(cardId), pointedAtId, pointedPile) });
 
   // ---- Stage-level touch handlers ----
   const collectPointers = useCallback((evt: TouchEvent): PointerSample[] => {
@@ -11295,7 +11330,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         );
       })}
 
-      {/* Which card to negate, or who used an Enhancement: a line at the top of my Territory. */}
+      {/* Which card to negate, or who used an Enhancement: a line over the battle's
+          header while there is a battle, or at the top of my Territory. */}
       {ask && !targeting && !isCardDraggingUi && myZones['territory'] && (() => {
         const zone = myZones['territory'];
         const left = virtualToScreen(zone.x, zone.y, scale, offsetX, offsetY);
@@ -11303,28 +11339,20 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // A phone zoomed in on the board shows only part of it.
         const from = Math.max(left.x, 0);
         const to = Math.min(right.x, containerWidth);
+        const band = battleActive ? mpLayout?.zones.battle : undefined;
+        // Nothing lies there. A phone has no room between the cards.
+        const header = band && !isTouch ? virtualToScreen(band.x + band.width / 2, band.y, scale, offsetX, offsetY) : null;
         return (
           <AskBar
             key={ask.key}
             ask={ask}
-            x={(from + to) / 2}
-            y={left.y + 4}
+            x={header?.x ?? (from + to) / 2}
+            y={header ? header.y - 6 : left.y + 4}
             maxWidth={to - from - 8}
             isTouch={isTouch}
             onAnswer={(note) => gameState.setNote(BigInt(ask.card.id), note)}
-            onPick={askPicked}
-            onChoose={() => setTargeting({
-              prompt: ask.toss ? `${ask.text} which character?` : ask.text,
-              isEligible: (card) => !!(ask.negate?.cards ?? ask.toss?.targets)?.some((c) => c.id === card.instanceId),
-              onSelect: askPicked,
-              onCancel: () => {},
-            })}
             onPutBack={() => putTossedBack(ask.card.id)}
-            onDismiss={() => {
-              setAskPointsAt(null);
-              setAskedAlready((now) => new Set([...now, ask.key]));
-            }}
-            onPoint={setAskPointsAt}
+            onDismiss={() => setAskedAlready((now) => new Set([...now, ask.key]))}
           />
         );
       })()}
@@ -13235,6 +13263,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           card={readerCard}
           imageUrl={resolveCardImageUrl(readerCard.cardImgFile, forgeResolver)}
           onClose={() => setReaderCard(null)}
+          action={ask && askCardIds.split(',').includes(readerCard.instanceId) ? {
+            label: ask.toss ? `Toss at ${shortCardName(readerCard.cardName)}` : ask.users ? `Used by ${shortCardName(readerCard.cardName)}` : `Negate ${shortCardName(readerCard.cardName)}`,
+            onPress: () => { askPicked(readerCard.instanceId); setReaderCard(null); },
+          } : undefined}
         />
       )}
       {isTouch && !isSpectator && (

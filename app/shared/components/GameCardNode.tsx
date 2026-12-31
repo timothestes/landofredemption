@@ -101,16 +101,18 @@ export function CardBackShape({ width, height }: { width: number; height: number
  * How a card stands out in a game that knows what can be done: 'ready' can be
  * used now (only a card in hand shows it, by standing a little higher), 'dim'
  * cannot, 'pick' is one of the cards being asked for, 'asking' is the card
- * whose ability asks, and 'news' was just used. Part of the card, so it tilts,
+ * whose ability asks, and 'news' was just used. 'pick-quiet' is a 'pick' that is less likely
+ * to be the one, where there are many. Part of the card, so it tilts,
  * moves and is covered with it. 'flying' keeps the card out of sight while a
  * picture of it travels to this place.
  */
-export type CardMark = 'ready' | 'dim' | 'pick' | 'asking' | 'news' | 'flying';
+export type CardMark = 'ready' | 'dim' | 'pick' | 'pick-quiet' | 'asking' | 'news' | 'flying';
 const MARK_EDGES: Partial<Record<CardMark, { color: string; width: number }>> = {
-  pick: { color: '#f5e3b8', width: 2.5 },
   asking: { color: '#e8a33d', width: 4 },
   news: { color: '#c4955a', width: 2 },
 };
+/** No card has a border of this colour, and the table uses it for nothing else. The line with the question has it too. */
+export const PICK_COLOR = '#4fe3ff';
 
 export interface GameCardNodeProps {
   card: GameCard;
@@ -486,7 +488,8 @@ export const GameCardNode = memo(function GameCardNode({
       onDragEnd={(e) => { setIsDragging(false); onDragEnd(card, e); }}
       onContextMenu={(e) => onContextMenu(card, e)}
       onClick={(e) => {
-        if (targetingMode) {
+        // Konva calls this for the right button too: that opens the card's menu.
+        if (targetingMode && e.evt.button === 0 && !e.evt.shiftKey) {
           e.cancelBubble = true;
           if (targetingMode.isEligible) targetingMode.onSelect();
           return;
@@ -793,6 +796,19 @@ export const GameCardNode = memo(function GameCardNode({
             perfectDrawEnabled={false}
           />
         )}
+
+        {(mark === 'pick' || mark === 'pick-quiet') && (() => {
+          const pointed = !!hoverProgress;
+          const width = mark === 'pick' || pointed ? 3 : 2;
+          const ring = { x: width / 2, y: width / 2, width: cardWidth - width, height: cardHeight - width, cornerRadius: 3, strokeScaleEnabled: false, listening: false, perfectDrawEnabled: false };
+          return (
+            <Group name={`mark-${mark}`} opacity={mark === 'pick' || pointed ? 1 : 0.75} listening={false}>
+              {/* Dark on both sides of the colour, so that it shows on a white border. */}
+              <Rect {...ring} stroke="#061418" strokeWidth={width + 2} fill={pointed ? 'rgba(79, 227, 255, 0.16)' : undefined} />
+              <Rect {...ring} stroke={PICK_COLOR} strokeWidth={width} />
+            </Group>
+          );
+        })()}
 
         <FadeGroup shown={negationLink}>
           <NegationLink cardWidth={cardWidth} cardHeight={cardHeight} />
