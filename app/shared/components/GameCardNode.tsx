@@ -15,7 +15,7 @@ import { useCardPreview } from '../../goldfish/state/CardPreviewContext';
 import {
   noteStampWord, NEGATED_STAMP_TILT, NEGATED_STAMP_CENTRE_Y, type Prevention, type PreventionMotion,
 } from '../utils/negatedStamp';
-import { CrumblingStamp, LandingStamp, StampPlate } from './CardStamp';
+import { BreakOut, CrumblingStamp, LandingStamp, StampPlate } from './CardStamp';
 import { NegationMarks } from './NegationMarks';
 import { hasParalyzedBadge, paralyzedBadgeLayout } from '../utils/paralyzedBadge';
 
@@ -774,17 +774,19 @@ export const GameCardNode = memo(function GameCardNode({
           />
         )}
 
-        {(negated || negates || negationLink) && (
+        {(negated || stampWord === 'NEGATED' || negates || negationLink) && (
           <NegationMarks
             cardWidth={cardWidth}
             cardHeight={cardHeight}
             turn={-rotation - innerRotation}
-            negated={negated}
+            negated={negated || stampWord === 'NEGATED'}
             stamped={!!stampWord || !!prevention}
             source={negates}
             linked={negationLink}
           />
         )}
+
+        {preventionMotion === 'crumbles' && <BreakOut width={cardWidth} height={cardHeight} />}
 
         {/* "Negated", "Prevented" and "Interrupted" are stamped across the
             card instead of getting the pill: large tilted letters on a dark

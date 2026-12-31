@@ -3,7 +3,7 @@ import { massEffectsOf, massHits, territoryEffectsOf, type MassEffect } from './
 import { giversOn, grantedBy, MODIFIER, PLAIN, SHIELD } from './grants';
 import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type HandSize, type Table } from './conditions';
 import { humbleFor } from './humble';
-import { negatesLostSouls } from './lostSouls';
+import { negatesLostSouls, shortName } from './lostSouls';
 import { atWork, comesBack, hitsNeutral, overruled, reachesOutside, replay, standingEffects, targeted, type Moment, type Resists, type Standing } from './standingNegate';
 import { colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
 
@@ -173,7 +173,18 @@ export interface BattlePrevents {
   standing: { card: TableCard; effect: MassEffect }[];
   /** On cards in the battle, and on what lies on the table with an ability that would be working. */
   hits: Map<string, PreventHit>;
+  /** The table as it is now, a card in battle by the half it is played as. */
+  table: Table;
+  /** What was played in this battle, in order, and with which action. */
+  plays: { card: TableCard; actionId: bigint }[];
+  /** Is this card's ability working, and would it be negated by `source`? */
+  stands: (card: TableCard, source?: TableCard) => boolean;
 }
+
+/** What a player said about a card, or might say. */
+export interface Supposed { user?: string; playedAs?: 'good' | 'evil' }
+/** Answers to the table's questions, kept as a note: not a ruling on the card. */
+const ANSWER = /^(?:Used by (.+)|Played as (good|evil))$/;
 
 /** A card that leaves the battle this soon, for where it came from, was a change of mind. */
 const TAKE_BACK_MICROS = 5_000_000n;
@@ -350,15 +361,28 @@ function handsAfter(log: readonly LoggedAction[], cards: readonly TableCard[], n
  */
 export function preventsInBattle(
   actions: readonly LoggedAction[],
-  cards: readonly TableCard[],
+  onTable: readonly TableCard[],
   attackerOwnerId: string | undefined,
   handSizes: ReadonlyMap<string, number> = new Map(),
+  suppose: ReadonlyMap<string, Supposed> = new Map(),
 ): BattlePrevents {
   const live = liveLog(actions);
   const start = startOf(live);
   // First a step in which nothing moves: the table as the battle's part of the log begins.
   const opening = { id: live[start]?.id ?? 0n, playerId: 0n, actionType: 'BATTLE_OPENS', payload: '', timestamp: { microsSinceUnixEpoch: 0n } };
   const log = attackerOwnerId === undefined ? [opening] : [opening, ...live.slice(start + 1)];
+  const answers = new Map(suppose);
+  for (const { actionType, payload } of log) {
+    const data = actionType === 'SET_NOTE' ? parse(payload) : null;
+    const said = ANSWER.exec(String(data?.note ?? ''));
+    if (!said || suppose.has(String(data.cardInstanceId))) continue;
+    const id = String(data.cardInstanceId);
+    const owner = onTable.find((c) => c.id === id)?.ownerId;
+    // The note may have been cut short.
+    const user = said[1] && onTable.find((c) => c.ownerId === owner && isCharacter(c.type) && c.zone === 'battle' && shortName(c.name).startsWith(said[1]))?.id;
+    answers.set(id, { ...answers.get(id), ...(user && { user }), ...(said[2] && { playedAs: said[2] as 'good' | 'evil' }) });
+  }
+  const cards = answers.size === 0 ? onTable : onTable.map((c) => ({ ...c, ...answers.get(c.id) }));
   const byId = new Map(cards.map((c) => [c.id, c]));
 
   // Older games log a dragged group by name and image only, so copies of one card
@@ -389,6 +413,7 @@ export function preventsInBattle(
     if (action.actionType === 'SET_NOTE' || action.actionType === 'NEGATE') {
       const data = parse(action.payload);
       const id = String(data.cardInstanceId ?? '');
+      if (ANSWER.test(String(data.note ?? ''))) continue;
       if (!firstNote.has(id)) firstNote.set(id, String(data.previousNote ?? ''));
       step.note = { id, text: action.actionType === 'NEGATE' ? 'Negated' : String(data.note ?? '') };
     }
@@ -464,6 +489,7 @@ export function preventsInBattle(
   let playedAt: ReadonlyMap<string, Table> = new Map();
   /** Everything put in battle, in order, also what has left it. */
   const allPlays: TableCard[] = [];
+  const playedWith = new Map<string, bigint>();
   const playedEarlier = (id: string) => allPlays.slice(0, allPlays.findLastIndex((c) => c.id === id));
   const seeTable = (step: number) => {
     current = step;
@@ -551,6 +577,7 @@ export function preventsInBattle(
     for (const { card, played } of came) {
       tableAtPlay.set(card.id, table);
       if (played) allPlays.push(card);
+      playedWith.set(card.id, action.id);
     }
     for (const { card, played } of came) {
       if (!played) continue;
@@ -636,6 +663,9 @@ export function preventsInBattle(
     mass: mass.filter((m) => !hitsNeutral(m.effect) && m.effect.place !== 'territories' && isOn(m)).map((m) => ({ card: m.card, effect: unsureIf(m.effect, m.card, isMet(m)) })),
     standing: mass.filter((m) => (hitsNeutral(m.effect) || m.effect.place === 'territories') && isOn(m)).map((m) => ({ card: m.card, effect: unsureIf(m.effect, m.card, isMet(m)) })),
     hits,
+    table,
+    plays: allPlays.map((card) => ({ card, actionId: playedWith.get(card.id)! })),
+    stands: (card, source) => works(byId.get(card.id)!) && (!source || resultOn(card, source, true, SHIELD.fromLater).result !== 'resisted'),
   };
 }
 

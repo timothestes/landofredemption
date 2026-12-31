@@ -38,7 +38,8 @@ export function isNegatedNote(note: string | null | undefined): boolean {
 
 /** The word to stamp across a card with this note, however it was typed; null for any other note (it keeps its pill). */
 export function noteStampWord(note: string | null | undefined): NoteStampWord | null {
-  const word = (note ?? '').trim().toUpperCase();
+  // "Negated by Three Woes" lasts longer than a battle, so the server leaves it alone.
+  const word = (note ?? '').trim().toUpperCase().replace(/^NEGATED BY THREE WOES$/, 'NEGATED');
   return STAMP_WORDS.find((w) => w === word) ?? null;
 }
 

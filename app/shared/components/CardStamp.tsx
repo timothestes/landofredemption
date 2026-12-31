@@ -261,6 +261,75 @@ export function CrumblingStamp({ cardWidth, word, fontFamily }: StampProps) {
   );
 }
 
+/** How long the light runs out from the card. */
+const BURST_MS = 700;
+
+/**
+ * Under a crumbling stamp: the card dims like any that is negated, and then
+ * breaks out. The dark comes off in pieces and a gold light runs out from its edge.
+ */
+export function BreakOut({ width, height }: { width: number; height: number }) {
+  const shapeRef = useRef<Konva.Shape>(null);
+  const msRef = useRef(0);
+  useEffect(() => {
+    const layer = shapeRef.current?.getLayer();
+    if (!layer || prefersReducedMotion()) return;
+    const anim = new KonvaLib.Animation((frame) => {
+      msRef.current = frame?.time ?? 0;
+      if (msRef.current >= CRUMBLE_MS) anim.stop();
+    }, layer);
+    anim.start();
+    return () => { anim.stop(); };
+  }, []);
+  return (
+    <Shape
+      ref={shapeRef}
+      name="break-out"
+      x={width / 2}
+      y={height / 2}
+      listening={false}
+      perfectDrawEnabled={false}
+      sceneFunc={(context) => {
+        const ctx = context._context;
+        const ms = msRef.current;
+        if (ms < LAND_DELAY_MS || ms >= CRUMBLE_MS) return;
+        ctx.save();
+        ctx.fillStyle = 'rgba(20, 18, 20, 0.5)';
+        if (ms < FALL_AT_MS) {
+          ctx.globalAlpha *= landing(ms).opacity;
+          ctx.beginPath();
+          ctx.roundRect(-width / 2, -height / 2, width, height, 4);
+          ctx.fill();
+        } else {
+          const p = Math.min(1, (ms - FALL_AT_MS) / BURST_MS);
+          const out = 1 - (1 - p) ** 3;
+          for (const { corners, middle, spin } of SHARDS) {
+            ctx.save();
+            ctx.globalAlpha *= 1 - p;
+            ctx.translate(middle[0] * width * (1 + out * 0.7), middle[1] * height * (1 + out * 0.7));
+            ctx.rotate(spin * 0.12 * out);
+            ctx.beginPath();
+            corners.forEach(([x, y], i) => ctx[i === 0 ? 'moveTo' : 'lineTo']((x - middle[0]) * width, (y - middle[1]) * height));
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+          const spread = out * width * 0.22;
+          ctx.globalAlpha *= 1 - p;
+          ctx.strokeStyle = '#ffd678';
+          ctx.shadowColor = '#ffd678';
+          ctx.shadowBlur = 12;
+          ctx.lineWidth = 3 * (1 - p) + 0.5;
+          ctx.beginPath();
+          ctx.roundRect(-width / 2 - spread, -height / 2 - spread, width + spread * 2, height + spread * 2, 4 + spread);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }}
+    />
+  );
+}
+
 /** One beat as the stamp lands on the other card, and one as it breaks. */
 const BEATS_MS = [LAND_DELAY_MS + LAND_MS, FALL_AT_MS];
 const BEAT_MS = 620;
