@@ -14,6 +14,7 @@ import { getCardImageUrl, CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/car
 import { useDraggableModal } from '@/app/shared/hooks/useDraggableModal';
 import { DraggableTitleBar } from './DraggableTitleBar';
 import { isOnScrollbar } from '@/app/shared/utils/scrollbarHit';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 // Cinzel stays on the title and the action buttons. Helper text, the selection
 // count and the checkbox label are read, not scanned: Cinzel has no lowercase,
@@ -503,15 +504,8 @@ export function DeckPeekModal({ cardIds, title, onClose, onStartDrag, onStartMul
   return (
     <div
       style={{
-        position: 'fixed',
-        inset: 0,
-        right: isLoupeVisible ? 'clamp(280px, 20vw, 380px)' : '36px',
-        background: 'transparent',
+        ...overBoard(),
         zIndex: 900,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        pointerEvents: 'none',
       }}
     >
       <div

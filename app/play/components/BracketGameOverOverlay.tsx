@@ -3,9 +3,9 @@
 import { Loader2 } from 'lucide-react';
 import { useToastKeyboardNav, toastFocusShadow } from '@/app/shared/components/toastKeyboardNav';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
-import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import type { recordBracketGameResultAction } from '@/app/brackets/actions';
 import type { BracketGameParams } from '@/app/play/lib/bracketGameParams';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 /** The writeback's success payload (series state + what comes next). */
 export type BracketRecordData = Extract<
@@ -64,7 +64,6 @@ export default function BracketGameOverOverlay({
   starting: boolean;
 }) {
   const isTouch = useInputMode() === 'touch';
-  const { isLoupeVisible } = useCardPreview();
   const data = typeof series === 'object' ? series : null;
 
   const options: Option[] = [];
@@ -110,15 +109,9 @@ export default function BracketGameOverOverlay({
   return (
     <div
       style={{
-        position: 'fixed',
-        inset: 0,
-        // Same inset as GameOverOverlay: dodge the desktop loupe column; touch is full-width.
-        right: isTouch ? 0 : isLoupeVisible ? 'clamp(280px, 20vw, 380px)' : '36px',
+        ...overBoard(),
+        pointerEvents: 'auto',
         zIndex: 900,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16,
         background: 'rgba(var(--gf-deep-rgb), 0.7)',
         backdropFilter: 'blur(3px)',
       }}
@@ -133,7 +126,7 @@ export default function BracketGameOverOverlay({
           padding: '32px 36px',
           textAlign: 'center',
           maxWidth: 340,
-          width: '100%',
+          width: 'calc(100% - 32px)',
           boxShadow: '0 8px 48px rgba(0,0,0,0.6), 0 0 0 1px rgba(var(--gf-accent-rgb), 0.08)',
         }}
       >

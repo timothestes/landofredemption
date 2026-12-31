@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameCard } from '@/app/shared/types/gameCard';
 import { getCardImageUrl, CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/cardImageUrl';
 import { deriveTestamentAndGospel } from '@/app/decklist/card-search/data/testament';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 /**
  * True when a Reserve card qualifies for take_enhancement_from_reserve: a GE
@@ -103,12 +104,8 @@ export function ReserveEnhancementModal({
       data-blocking-prompt
       onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}
       style={{
-        position: 'absolute',
-        inset: 0,
+        ...overBoard(),
         zIndex: 900,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
         // Pointer-through while dragging so the drop reaches the board below.
         pointerEvents: isDragActive ? 'none' : 'auto',
       }}

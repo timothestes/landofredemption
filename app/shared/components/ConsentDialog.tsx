@@ -1,6 +1,7 @@
 'use client';
 
 import { useToastKeyboardNav, toastFocusShadow } from './toastKeyboardNav';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 interface ConsentDialogProps {
   requesterName: string;
@@ -25,19 +26,11 @@ export function ConsentDialog({ requesterName, zoneName, requestType = 'search',
   const denyFocused = focusedIndex === 1;
 
   return (
-    <div
-      data-blocking-prompt
-      style={{
-        position: 'absolute',
-        top: '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
-        zIndex: 900,
-        pointerEvents: 'auto',
-      }}
-    >
+    <div style={{ ...overBoard(), zIndex: 900 }}>
       <div
+        data-blocking-prompt
         style={{
+          pointerEvents: 'auto',
           background: 'var(--gf-bg)',
           border: '1px solid var(--gf-border)',
           borderRadius: 8,

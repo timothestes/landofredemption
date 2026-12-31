@@ -30,6 +30,7 @@ import TopNav from '@/components/top-nav';
 import { DebugOverlay } from '@/app/play/components/DebugOverlay';
 import { ParagonDrawer } from '@/app/shared/components/ParagonDrawer';
 import { buildParagonEntries } from '@/app/shared/utils/paragonEntries';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 // Konva requires browser APIs — lazy-load to avoid SSR issues
 const MultiplayerCanvas = dynamic(
@@ -774,8 +775,8 @@ function SpectatorGameOverBanner({
   const { headline, detail } = deriveSpectatorResult(gameActions, seat0, seat1);
   return (
     <div
-      className="absolute inset-0 z-40 flex items-center justify-center px-4"
-      style={{ background: 'rgba(0, 0, 0, 0.55)' }}
+      className="px-4"
+      style={{ ...overBoard(), pointerEvents: 'auto', zIndex: 40, background: 'rgba(0, 0, 0, 0.55)' }}
     >
       <div className="w-full max-w-sm rounded-xl border border-amber-200/15 bg-black/85 px-6 py-7 text-center backdrop-blur-sm">
         <p className="font-cinzel text-[11px] uppercase tracking-[0.25em] text-amber-200/50">

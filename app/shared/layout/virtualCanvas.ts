@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, type RefObject } from 'react';
+import { clearBoardArea, publishBoardArea } from './boardArea';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 /** Virtual canvas height is always 1080. Width adapts to the container aspect ratio. */
@@ -101,7 +102,10 @@ export function useVirtualCanvas(containerRef: RefObject<HTMLDivElement | null>)
         raf = requestAnimationFrame(tryAttach);
         return;
       }
-      const update = () => setContainer({ width: el.clientWidth, height: el.clientHeight });
+      const update = () => {
+        setContainer({ width: el.clientWidth, height: el.clientHeight });
+        publishBoardArea(el);
+      };
       update();
       ro = new ResizeObserver(update);
       ro.observe(el);
@@ -112,6 +116,7 @@ export function useVirtualCanvas(containerRef: RefObject<HTMLDivElement | null>)
     return () => {
       if (raf !== null) cancelAnimationFrame(raf);
       ro?.disconnect();
+      clearBoardArea();
     };
   }, [containerRef]);
 

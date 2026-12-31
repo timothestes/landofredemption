@@ -5,6 +5,7 @@ import { earnedByWinning, winsOnAccount } from "@/lib/achievements/aiWins";
 import { earn, earnedBefore } from "@/lib/achievements/earn";
 import { ACHIEVEMENT_GROUPS, type Achievement } from "@/lib/achievements/list";
 import { createClient } from "@/utils/supabase/client";
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 const ALL = ACHIEVEMENT_GROUPS.flatMap((group) => group.achievements);
 
@@ -40,10 +41,10 @@ export default function WinAchievements() {
 
   return (
     // Above the end-of-game window (800), and only its link takes a press.
-    <div role="status" className="pointer-events-none fixed inset-x-3 top-3 z-[810] flex justify-center">
+    <div role="status" className="px-3" style={{ ...overBoard("top"), zIndex: 810 }}>
       {news && (
         <div
-          className="flex items-center gap-3 rounded-md border py-2 pl-3 pr-4 text-left duration-300 animate-in fade-in slide-in-from-top-4"
+          className="mt-3 flex items-center gap-3 rounded-md border py-2 pl-3 pr-4 text-left duration-300 animate-in fade-in slide-in-from-top-4"
           style={{ background: "var(--gf-bg)", borderColor: "var(--gf-accent)", color: "var(--gf-text-bright)" }}
         >
           {news.earned.map(({ key, name, icon: Icon }) => (

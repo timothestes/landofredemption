@@ -80,7 +80,7 @@ export function GamePanel({ row, place, ...content }: GamePanelProps) {
     >
       {/* Messages stay clear of the battle and its totals: above the panel, or over it on a phone, where the battle is right above. */}
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: compact ? 0 : '100%', height: compact ? '100%' : 48, pointerEvents: 'none' }}>
-        <GameToastContainer />
+        <GameToastContainer inParent />
       </div>
       <PanelContent {...content} />
     </div>

@@ -15,6 +15,7 @@ import { loadForgeDeckForGame } from '@/app/forge/lib/playDecks';
 import type { GameState } from '../hooks/useGameState';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { DebugOverlay } from './DebugOverlay';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 // ---------------------------------------------------------------------------
 // Timing constants
@@ -75,22 +76,21 @@ function OpponentDisconnectBanner({ connectionStatus }: { connectionStatus: 'con
 
 export function OpponentJoinedToast({ name }: { name: string }) {
   return (
-    <motion.div
-      // Horizontal centering lives in framer's x, not a Tailwind translate
-      // class — motion.div owns the inline transform and would clobber
-      // -translate-x-1/2, leaving the toast hanging right of center.
-      initial={{ opacity: 0, y: -8, x: '-50%' }}
-      animate={{ opacity: 1, y: 0, x: '-50%' }}
-      transition={{ duration: 0.25 }}
-      // On short landscape-phone viewports top-16 lands squarely on the
-      // ceremony card's player names — drop to the bottom edge there instead
-      // (the hand isn't dealt yet while this toast shows, so it's clear).
-      className="absolute top-16 [@media(max-height:500px)]:top-auto [@media(max-height:500px)]:bottom-3 left-1/2 z-50 rounded-lg border border-amber-200/20 bg-black/85 backdrop-blur-sm px-4 py-2.5 pointer-events-none"
-    >
-      <p className="font-cinzel text-sm text-amber-200/90 tracking-wide whitespace-nowrap">
-        ⚔️ {name} joined — rolling for first player…
-      </p>
-    </motion.div>
+    <div style={{ ...overBoard(), alignItems: undefined, zIndex: 50 }}>
+      <motion.div
+        initial={{ opacity: 0, y: -8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25 }}
+        // On short landscape-phone viewports top-16 lands squarely on the
+        // ceremony card's player names — drop to the bottom edge there instead
+        // (the hand isn't dealt yet while this toast shows, so it's clear).
+        className="self-start mt-16 [@media(max-height:500px)]:self-end [@media(max-height:500px)]:mb-3 rounded-lg border border-amber-200/20 bg-black/85 backdrop-blur-sm px-4 py-2.5 pointer-events-none"
+      >
+        <p className="font-cinzel text-sm text-amber-200/90 tracking-wide whitespace-nowrap">
+          ⚔️ {name} joined — rolling for first player…
+        </p>
+      </motion.div>
+    </div>
   );
 }
 
@@ -709,7 +709,7 @@ export function PregameCeremonyOverlay({ gameState, vsComputer = false }: { game
   const opponentName = opponentPlayer?.displayName || 'Opponent';
 
   return (
-    <div className="absolute inset-0 z-40 flex items-center justify-center pointer-events-none">
+    <div style={{ ...overBoard(), zIndex: 40 }}>
       <div className="pointer-events-auto rounded-xl border border-amber-200/10 bg-black/80 backdrop-blur-md p-6 sm:p-8 [@media(max-height:500px)]:!p-4 text-center max-w-md w-full mx-4 max-h-full overflow-y-auto">
         {/* Player cards with dice */}
         <PlayerCards
@@ -791,7 +791,7 @@ export function SpectatorPregameCeremonyOverlay({
   }, []);
 
   return (
-    <div className="absolute inset-0 z-40 flex items-center justify-center pointer-events-none">
+    <div style={{ ...overBoard(), zIndex: 40 }}>
       <div className="pointer-events-auto rounded-xl border border-amber-200/10 bg-black/80 backdrop-blur-md p-6 sm:p-8 text-center max-w-md w-full mx-4">
         <p className="text-xs uppercase tracking-[0.2em] text-amber-200/40 font-cinzel">
           Spectating

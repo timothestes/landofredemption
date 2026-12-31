@@ -4,9 +4,9 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { createPortal } from 'react-dom';
 import { PHASE_ORDER } from '@/app/goldfish/types';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
-import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import type { GamePhase } from '@/app/shared/types/gameCard';
 import { showGameToast } from '@/app/shared/components/GameToast';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 // ---------------------------------------------------------------------------
 // NameHint — abbreviated label with an instant custom hover tooltip.
@@ -371,7 +371,6 @@ export default function TurnIndicator({
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [handRevealCooldownUntil, setHandRevealCooldownUntil] = useState(0);
   const handRevealOnCooldown = Date.now() < handRevealCooldownUntil;
-  const { isLoupeVisible } = useCardPreview();
   // Touch: the bar overlays the canvas (client.tsx), so it goes fully opaque
   // (canvas labels ghosted through the 0.96 alpha), abbreviates the longer
   // phase names, and carries a compact T{n} turn chip — the canvas's own
@@ -1574,18 +1573,9 @@ export default function TurnIndicator({
         <div
           onClick={() => setShowConcedeConfirm(false)}
           style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            bottom: 0,
-            // Desktop loupe-column dodge only — on touch the panel is a
-            // full-screen overlay, and the inset squeezed this dialog into
-            // the leftover gutter on portrait phones.
-            right: isTouchBar ? 0 : isLoupeVisible ? 'clamp(280px, 20vw, 380px)' : '36px',
+            ...overBoard(),
+            pointerEvents: 'auto',
             zIndex: 900,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
             background: 'rgba(6, 4, 2, 0.7)',
             backdropFilter: 'blur(3px)',
           }}
@@ -1678,16 +1668,9 @@ export default function TurnIndicator({
         <div
           onClick={() => setShowLeaveConfirm(false)}
           style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            bottom: 0,
-            // Same touch-vs-loupe reasoning as the concede modal above.
-            right: isTouchBar ? 0 : isLoupeVisible ? 'clamp(280px, 20vw, 380px)' : '36px',
+            ...overBoard(),
+            pointerEvents: 'auto',
             zIndex: 900,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
             background: 'rgba(var(--gf-deep-rgb), 0.7)',
             backdropFilter: 'blur(3px)',
           }}

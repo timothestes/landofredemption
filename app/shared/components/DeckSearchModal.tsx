@@ -15,6 +15,7 @@ import { useDraggableModal } from '@/app/shared/hooks/useDraggableModal';
 import { DraggableTitleBar } from './DraggableTitleBar';
 import { DeckFilterBar, DeckEquipBar, type DeckCardFilter, type DeckEquip } from './DeckFilterBar';
 import { isOnScrollbar } from '@/app/shared/utils/scrollbarHit';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 const MOVE_ZONES: { id: ZoneId; label: string }[] = [
   { id: 'hand', label: 'Hand' },
@@ -558,19 +559,12 @@ export function DeckSearchModal({ onClose, onStartDrag, onStartMultiDrag, didDra
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       style={{
-        position: 'fixed',
-        inset: 0,
-        // Desktop loupe-column dodge only — on touch the panel needs the
-        // whole width, and the panel pins to the top so the search input
-        // stays above the software keyboard.
-        right: isTouch ? 0 : isLoupeVisible ? 'clamp(280px, 20vw, 380px)' : '36px',
+        // Touch pins it to the top, so the search input stays above the
+        // software keyboard.
+        ...overBoard(isTouch ? 'top' : 'center'),
+        ...(isTouch && { paddingTop: 8 }),
         background: 'rgba(0,0,0,0.35)',
-        display: 'flex',
-        alignItems: 'flex-start',
-        paddingTop: isTouch ? 8 : '5vh',
-        justifyContent: 'center',
         zIndex: 500,
-        pointerEvents: 'none',
       }}
     >
       <div
@@ -582,7 +576,7 @@ export function DeckSearchModal({ onClose, onStartDrag, onStartMultiDrag, didDra
           border: '1px solid var(--gf-border)',
           borderRadius: 8,
           padding: isTouch ? 12 : 20,
-          width: isTouch ? 'calc(100vw - 16px)' : '80vw',
+          width: isTouch ? 'calc(100% - 16px)' : '80vw',
           maxWidth: isTouch ? undefined : 700,
           // Visual-viewport height on touch: the panel shrinks with the
           // keyboard so the input + a full row of results stay visible.

@@ -5,6 +5,7 @@ import { useTable, useSpacetimeDB } from 'spacetimedb/react';
 import { tables } from '@/lib/spacetimedb/module_bindings';
 import { useToastKeyboardNav, toastFocusShadow } from '@/app/shared/components/toastKeyboardNav';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 interface SpectatorHandRequestBannerProps {
   gameId: bigint | null;
@@ -69,15 +70,10 @@ export default function SpectatorHandRequestBanner({
   return (
     <div
       style={{
-        position: 'absolute',
-        top: '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
+        ...overBoard(),
         zIndex: 800,
-        display: 'flex',
         flexDirection: 'column',
         gap: 12,
-        pointerEvents: 'none',
       }}
     >
       {visible.map((req, i) => (

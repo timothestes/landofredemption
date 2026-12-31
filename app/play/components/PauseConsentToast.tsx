@@ -2,6 +2,7 @@
 
 import { useToastKeyboardNav, toastFocusShadow } from '@/app/shared/components/toastKeyboardNav';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 interface PauseConsentToastProps {
   /** Game row from SpacetimeDB. */
@@ -78,80 +79,78 @@ function PauseConsentBody({
   const declineFocused = focusedIndex === 1;
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        top: '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
-        zIndex: 800,
-        background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
-        border: '1px solid rgba(var(--gf-accent-rgb), 0.4)',
-        borderRadius: 8,
-        padding: '12px 20px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 16,
-        boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
-      }}
-    >
-      <p
+    <div style={{ ...overBoard(), zIndex: 800 }}>
+      <div
         style={{
-          fontFamily: 'Georgia, serif',
-          fontSize: 14,
-          color: 'var(--gf-text-bright)',
-          whiteSpace: 'nowrap',
-          margin: 0,
+          pointerEvents: 'auto',
+          background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
+          border: '1px solid rgba(var(--gf-accent-rgb), 0.4)',
+          borderRadius: 8,
+          padding: '12px 20px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 16,
+          boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
         }}
       >
-        {message}
-      </p>
-      <button
-        onClick={onAccept}
-        onMouseEnter={() => setFocusedIndex(0)}
-        style={{
-          padding: '8px 16px',
-          minHeight: isTouch ? 44 : undefined,
-          borderRadius: 4,
-          border: '1px solid rgba(var(--gf-accent-rgb), 0.45)',
-          background: acceptFocused ? 'rgba(var(--gf-accent-rgb), 0.30)' : 'rgba(var(--gf-accent-rgb), 0.15)',
-          color: 'var(--gf-text-bright)',
-          fontFamily: 'var(--font-cinzel), Georgia, serif',
-          fontSize: 12,
-          fontWeight: 700,
-          letterSpacing: '0.08em',
-          textTransform: 'uppercase',
-          cursor: 'pointer',
-          whiteSpace: 'nowrap',
-          boxShadow: acceptFocused ? toastFocusShadow('rgba(var(--gf-accent-rgb), 0.85)', 'rgba(var(--gf-accent-rgb), 0.4)') : 'none',
-          transition: 'background 0.14s, box-shadow 0.14s, color 0.14s, border-color 0.14s',
-        }}
-      >
-        Accept
-      </button>
-      <button
-        onClick={onDecline}
-        onMouseEnter={() => setFocusedIndex(1)}
-        style={{
-          padding: '8px 16px',
-          minHeight: isTouch ? 44 : undefined,
-          borderRadius: 4,
-          border: `1px solid ${declineFocused ? 'rgba(var(--gf-accent-rgb), 0.4)' : 'rgba(var(--gf-border-rgb), 0.3)'}`,
-          background: declineFocused ? 'rgba(var(--gf-accent-rgb), 0.12)' : 'transparent',
-          color: declineFocused ? 'rgba(var(--gf-accent-rgb), 0.85)' : 'rgba(var(--gf-accent-rgb), 0.5)',
-          fontFamily: 'var(--font-cinzel), Georgia, serif',
-          fontSize: 12,
-          fontWeight: 700,
-          letterSpacing: '0.08em',
-          textTransform: 'uppercase',
-          cursor: 'pointer',
-          whiteSpace: 'nowrap',
-          boxShadow: declineFocused ? toastFocusShadow('rgba(var(--gf-accent-rgb), 0.5)', 'rgba(var(--gf-accent-rgb), 0.22)') : 'none',
-          transition: 'background 0.14s, box-shadow 0.14s, color 0.14s, border-color 0.14s',
-        }}
-      >
-        Decline
-      </button>
+        <p
+          style={{
+            fontFamily: 'Georgia, serif',
+            fontSize: 14,
+            color: 'var(--gf-text-bright)',
+            whiteSpace: 'nowrap',
+            margin: 0,
+          }}
+        >
+          {message}
+        </p>
+        <button
+          onClick={onAccept}
+          onMouseEnter={() => setFocusedIndex(0)}
+          style={{
+            padding: '8px 16px',
+            minHeight: isTouch ? 44 : undefined,
+            borderRadius: 4,
+            border: '1px solid rgba(var(--gf-accent-rgb), 0.45)',
+            background: acceptFocused ? 'rgba(var(--gf-accent-rgb), 0.30)' : 'rgba(var(--gf-accent-rgb), 0.15)',
+            color: 'var(--gf-text-bright)',
+            fontFamily: 'var(--font-cinzel), Georgia, serif',
+            fontSize: 12,
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            boxShadow: acceptFocused ? toastFocusShadow('rgba(var(--gf-accent-rgb), 0.85)', 'rgba(var(--gf-accent-rgb), 0.4)') : 'none',
+            transition: 'background 0.14s, box-shadow 0.14s, color 0.14s, border-color 0.14s',
+          }}
+        >
+          Accept
+        </button>
+        <button
+          onClick={onDecline}
+          onMouseEnter={() => setFocusedIndex(1)}
+          style={{
+            padding: '8px 16px',
+            minHeight: isTouch ? 44 : undefined,
+            borderRadius: 4,
+            border: `1px solid ${declineFocused ? 'rgba(var(--gf-accent-rgb), 0.4)' : 'rgba(var(--gf-border-rgb), 0.3)'}`,
+            background: declineFocused ? 'rgba(var(--gf-accent-rgb), 0.12)' : 'transparent',
+            color: declineFocused ? 'rgba(var(--gf-accent-rgb), 0.85)' : 'rgba(var(--gf-accent-rgb), 0.5)',
+            fontFamily: 'var(--font-cinzel), Georgia, serif',
+            fontSize: 12,
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            boxShadow: declineFocused ? toastFocusShadow('rgba(var(--gf-accent-rgb), 0.5)', 'rgba(var(--gf-accent-rgb), 0.22)') : 'none',
+            transition: 'background 0.14s, box-shadow 0.14s, color 0.14s, border-color 0.14s',
+          }}
+        >
+          Decline
+        </button>
+      </div>
     </div>
   );
 }

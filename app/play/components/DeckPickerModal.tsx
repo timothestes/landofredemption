@@ -63,7 +63,7 @@ export function DeckPickerModal({
         {/* One height whatever the grid holds: sized to its content, the
             centered box grew and re-centered as decks loaded (Loading… →
             tiles, then the pagination row), moving tiles under the cursor. */}
-        <DialogContent className="max-w-2xl h-[85vh] flex flex-col">
+        <DialogContent className="max-w-2xl h-[85vh] md:h-[80vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>Select a Deck</DialogTitle>
           </DialogHeader>

@@ -15,6 +15,7 @@ import { DraggableTitleBar } from './DraggableTitleBar';
 import { DeckFilterBar, DeckPlaceBar, type DeckCardFilter, type DeckPlace } from './DeckFilterBar';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
 import { isOnScrollbar } from '@/app/shared/utils/scrollbarHit';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 const OPPONENT_ACTIONS = [
   { id: 'discard', label: 'Discard' },
@@ -479,16 +480,8 @@ export function OpponentBrowseModal({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       style={{
-        position: 'fixed',
-        inset: 0,
-        right: isLoupeVisible ? 'clamp(280px, 20vw, 380px)' : '36px',
-        background: 'transparent',
-        display: 'flex',
-        alignItems: 'flex-start',
-        paddingTop: '5vh',
-        justifyContent: 'center',
+        ...overBoard(),
         zIndex: 900,
-        pointerEvents: 'none',
       }}
     >
       <div
