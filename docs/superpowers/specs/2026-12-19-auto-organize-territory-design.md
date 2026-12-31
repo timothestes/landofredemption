@@ -8,8 +8,9 @@ advised on the latter.
 
 ## Behaviour
 
-- "Auto Organize On / Off" in the in-game gear menu. Off by default. The
-  choice is remembered on the device.
+- "Auto Organize On / Off" in the in-game gear menu. On by default since
+  2026-12-31 (Tim); off before that. The choice is remembered on the device
+  once the player makes one.
 - While it is on, my own Territory keeps itself in the layout the Organize
   button gives: a card played there glides to its place, and the others close
   up when one leaves.
@@ -49,7 +50,9 @@ advised on the latter.
   nothing about what is in it.
 - Only my Territory, and only from my screen. The opponent's Territory is
   theirs to switch on. Not for spectators; lessons already do this themselves.
-- Nothing is written to the game log. The Organize button stays.
+- Nothing is written to the game log. The Organize button on my own Territory
+  shows only while this is off (2026-12-31, Tim). The one on the opponent's
+  Territory stays.
 
 ## Approaches
 
@@ -81,8 +84,10 @@ the first two rows are what it recommended and what it replaced):
 
 ## How
 
-- `useAutoOrganizeSetting` (localStorage `play-auto-organize`). The server is
-  never told.
+- `useAutoOrganizeSetting` (localStorage `play-auto-organize-choice`, written only
+  when the player toggles). The first key, `play-auto-organize`, saved "off"
+  for everyone who opened a game, so it cannot tell who chose off and is no
+  longer read. The server is never told.
 - `app/play/utils/autoOrganize.ts`, pure and tested. `arrangeAround` is the
   layout: `arrangeTerritory` for the cards with a place of their own, then the
   cards lying on them, each moved as far as its card moved and sent last so
