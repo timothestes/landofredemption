@@ -220,7 +220,6 @@ it('says what letting a lost battle end costs, and it comes true', () => {
       "You have no Enhancement to play, so you lose X and a Lost Soul.",
       "You have no Enhancement to play, so you lose X.",
       "You have no Enhancement to play, so you lose your 2 characters and a Lost Soul.",
-      "You have no Enhancement to play, so you lose your 5 characters and a Lost Soul.",
     ]
   `);
 }, 30000);

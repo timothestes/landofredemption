@@ -30,10 +30,14 @@ export interface Table {
 /** "No Dominant now" is always the last option. */
 const decline = (s: GameState) => playInSteps(s, s.decision!.options.length - 1);
 
-/** Would `me` choose next if nobody played a Dominant? */
+/**
+ * Would `me` choose next if nobody played a Dominant? Giving up a Lost Soul comes too late to count, unless they
+ * still have a character in battle: then they just let the battle end themselves, with the Dominant on offer.
+ */
 function choosesNext(s: GameState, me: Player): boolean {
+  const emptied = charactersOf(s, me).length === 0;
   while (s.decision?.kind === 'dominant') s = decline(s).state;
-  return s.decision?.player === me;
+  return s.decision?.player === me && !(emptied && s.decision.kind === 'surrender');
 }
 
 /** Whether any Dominant on offer is one whose moment matters. */

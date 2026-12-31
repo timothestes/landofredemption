@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { quickMove } from '@/lib/battleRules/ai';
-import { defOf } from '@/lib/battleRules/engine';
+import { charactersOf, defOf } from '@/lib/battleRules/engine';
 import { createGame, type GameState } from '@/lib/battleRules/game';
 import { questionFor } from '../choices';
 import { advanceTable, settle, type Table } from '../offers';
@@ -39,6 +39,28 @@ describe('Dominant offers', () => {
 
   it('never ask with auto-pass on', () => {
     expect(askedOver(20, true)).toEqual([]);
+  }, 30000);
+
+  it('ask before a battle is lost to an empty side, however many Lost Souls there are to give up', () => {
+    let asked = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      let a = seed;
+      const random = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
+      let table = settle(createGame({ seed }), 0);
+      while (table.state.decision) {
+        const was = table.state;
+        table = advanceTable(table, quickMove(was, random, 0.3), 0);
+        const s = table.state;
+        const ending = table.steps?.find((step) => step.ending)?.state;
+        // The Lost Soul is only given up once a Dominant that adds an Evil Character has been turned down.
+        if (s.decision?.kind === 'surrender' && s.decision.player === 0 && s.cards.some((c) => c.owner === 0 && c.zone === 'hand' && c.name === 'Murderous Command') && ending && charactersOf(ending, 0).length === 0) {
+          expect(was.decision).toMatchObject({ player: 0, kind: 'dominant' });
+          expect(questionFor({ state: was }, 0)!.ask).toMatch(/^Play .*Murderous Command.* now, or lose .*a Lost Soul\?$/);
+          asked++;
+        }
+      }
+    }
+    expect(asked).toBeGreaterThan(0);
   }, 30000);
 
   it('are folded into a choice the person has anyway', () => {

@@ -120,13 +120,17 @@ export function questionFor(table: Table, me: Player): Question | null {
       choices = choices.map((c) => (c.cards.length > 0 ? { ...c, warn: protectedFrom(s, me, c) } : losing ? { ...c, label: 'Let the battle end' } : c));
       break;
     }
-    case 'dominant':
+    case 'dominant': {
       if (atStop) return { ...atStop, choices: choices.map((c) => (c.cards.length > 0 ? c : { ...c, label: 'Go on' })) };
       shown = choices.find((c) => c.cards.length > 0)?.cards[0];
       about = shieldNote(s, me)
         ?? (standing(s).attackerBeaten !== standing(s).defenderBeaten ? 'You’re losing this battle' : standing(s).attackerBeaten ? 'Both sides would lose' : 'Nobody is losing');
-      ask = `Play ${[...new Set(choices.flatMap((c) => c.cards.slice(0, 1)))].map((id) => s.cards[id].name).join(' or ')} now, or let the battle go on?`;
+      const after = withoutDominants(s);
+      const ends = after.game.stage !== 'battle' || after.decision?.kind === 'surrender';
+      ask = `Play ${[...new Set(choices.flatMap((c) => c.cards.slice(0, 1)))].map((id) => s.cards[id].name).join(' or ')} now, or ${ends ? costOfPassing(s, after, me) : 'let the battle go on'}?`;
+      if (ends) choices = choices.map((c) => (c.cards.length > 0 ? c : { ...c, label: 'Let the battle end' }));
       break;
+    }
     case 'keepWeapon':
       about = 'The battle is over. A warrior may keep a weapon you played.';
       break;
@@ -237,9 +241,15 @@ export function whyNot(s: GameState, me: Player, id: number): string | undefined
   return s.game.stage === 'discard' ? 'Enhancements are played in battle, and yours is over' : 'Enhancements are played in battle: attack first';
 }
 
+/** Where the game goes if nobody plays a Dominant. */
+function withoutDominants(s: GameState): GameState {
+  while (s.decision?.kind === 'dominant') s = playInSteps(s, s.decision.options.length - 1).state;
+  return s;
+}
+
 /** What letting a lost battle end costs, if nobody plays a Dominant: "lose Egyptian Archer and a Lost Soul". */
 function costOfPassing(before: GameState, after: GameState, me: Player): string {
-  while (after.decision?.kind === 'dominant') after = playInSteps(after, after.decision.options.length - 1).state;
+  after = withoutDominants(after);
   const them = me === 0 ? 1 : 0;
   const lost = before.cards.filter((c) => c.owner === me && c.zone === 'battle' && isCharacter(c) && after.cards[c.id].zone === 'discard');
   const soul = (after.decision?.kind === 'surrender' && after.decision.player === me) || soulsRescuedBy(after, them) > soulsRescuedBy(before, them);
