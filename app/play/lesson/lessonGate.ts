@@ -98,6 +98,8 @@ export interface LessonGate {
    *  the table's own ("Initiative: …"), which goes by the numbers alone.
    *  Absent or empty: the table's line. */
   battleBanner?: string;
+  /** That line asks for a card on the table: it has the colour of the cards to pick. */
+  battleBannerPicks?: boolean;
   /** The phase `setPhase` may go to now, when the learner runs their own
    *  phases (the step expects one). Present: a move to any other phase is
    *  refused as 'phase-back' (behind the current one), 'phase-skip' (ahead of

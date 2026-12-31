@@ -65,12 +65,12 @@ export function asksFor(context: AskContext): Ask[] {
 const tosses = (offers: TossOffer[], { me, now }: AskContext): Ask[] => offers.filter((o) => o.card.ownerId === me).map(({ card, source, targets }) => {
   const strength = tossStrength(card);
   const by = strength === null ? '−X' : strength < 0 ? `+${-strength}` : `−${strength}`;
-  return { key: `toss:${card.id}:${now.arrivals.get(card.id)!.actionId}`, card, text: `${shortName(source.name)}: toss ${shortName(card.name)} (${by}) at`, toss: { targets } };
+  return { key: `toss:${card.id}:${now.arrivals.get(card.id)!.actionId}`, card, text: `Choose who to toss ${shortName(card.name)} (${by}) at`, toss: { targets } };
 });
 
 /** An Enhancement of this player that was tossed by a card that has been negated since. */
 const putBacks = ({ actions, attackerOwnerId, me, now }: AskContext): Ask[] => undoneTosses(actions, attackerOwnerId, now).filter((u) => u.card.ownerId === me).map(({ key, card, source, sure }) => (
-  { key, card, putsBack: sure, text: `${shortName(source.name)} is negated, so ${shortName(card.name)} was not tossed.`, putBack: true }));
+  { key, card, putsBack: sure, text: `${shortName(card.name)} was not tossed: ${shortName(source.name)} is negated`, putBack: true }));
 
 /** Everything that would look different, in one string. */
 const outcome = ({ hits, waiting, mass, standing }: BattlePrevents) => JSON.stringify([
@@ -97,7 +97,7 @@ function questions({ actions, cards, attackerOwnerId, handSizes, me, now }: AskC
     const name = shortName(card.name);
     if (/\bGE\b/.test(card.type) && /\bEE\b/.test(card.type)) {
       if (suppose(card, { playedAs: 'good' }) !== suppose(card, { playedAs: 'evil' })) {
-        asks.push({ key: `side:${card.id}`, card, text: `${name} was played as`, answers: [{ label: 'Good', note: 'Played as good' }, { label: 'Evil', note: 'Played as evil' }] });
+        asks.push({ key: `side:${card.id}`, card, text: `Was ${name} played as good or evil?`, answers: [{ label: 'Good', note: 'Played as good' }, { label: 'Evil', note: 'Played as evil' }] });
       }
       continue;
     }
@@ -144,7 +144,7 @@ function picks({ actions, attackerOwnerId, me, now }: AskContext): Ask[] {
     const choices = choicesFor(card, { ...pick, last: false }, now.table, (c, source) => now.stands(c, source)).filter((c) => there.has(c.id));
     const firm = choicesFor(card, { ...pick, last: false }, now.table, () => true)
       .filter((c) => c.zone === 'battle' && there.has(c.id) && !choices.some((x) => x.id === c.id) && now.hits.get(c.id)?.result !== 'stopped' && !noteStampWord(c.notes)).map((c) => c.id);
-    return choices.length === 0 ? [] : [{ key: `pick:${card.id}:${since}`, card, text: `${shortName(card.name)}: negate ${pick.label}`, negate: { cards: choices, note: null, firm } }];
+    return choices.length === 0 ? [] : [{ key: `pick:${card.id}:${since}`, card, text: `Choose ${pick.label} to negate`, negate: { cards: choices, note: null, firm } }];
   });
 }
 
@@ -177,7 +177,7 @@ function woes({ actions: logged, cards, me, now, phase, myTurn }: AskContext): A
     const colors = side === 'good' ? ['evil', 'neutral'] as const : ['good', 'neutral'] as const;
     const choices = choicesFor(source, { colors: [...colors], kind: 'card', place: null, last: false, count: 1, ifBlocking: false, conditions: [], label: '' }, now.table, (c, by) => now.stands(c, by))
       .filter((c) => !justPlayed || !cameIntoPlay(actions, played.id, c.id));
-    return choices.length === 0 ? [] : [{ key: `woes:${card.id}:${turnBegan}`, card, text: `${name}: negate ${side === 'good' ? 'an evil' : 'a good'} or neutral card`, negate: { cards: choices, note: WOES_NOTE } }];
+    return choices.length === 0 ? [] : [{ key: `woes:${card.id}:${turnBegan}`, card, text: `Choose ${side === 'good' ? 'an evil' : 'a good'} or neutral card to negate`, negate: { cards: choices, note: WOES_NOTE } }];
   });
 }
 
