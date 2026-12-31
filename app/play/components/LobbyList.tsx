@@ -25,9 +25,7 @@ export function LobbyList({ selectedDeckId, selectedDeckFormat, joiningCode, onJ
   const spacetimeCtx = useSpacetimeDB() as any;
   const conn = spacetimeCtx?.getConnection?.() ?? null;
 
-  // Note: subscribeApplied is unreliable when the subscription returns no rows
-  // (it may never flip to true). Don't gate rendering on it.
-  const [games] = useTable(tables.Game) as [Game[], boolean];
+  const [games, gamesReady] = useTable(tables.Game) as [Game[], boolean];
   const [spectators] = useTable(tables.Spectator) as [Spectator[], boolean];
   // Only games with at least one connected player should be advertised. The
   // predicate lives on the hook (not just the subscription SQL) so a player
@@ -35,7 +33,7 @@ export function LobbyList({ selectedDeckId, selectedDeckFormat, joiningCode, onJ
   // of what other subscriptions keep cached. This is what stops abandoned games
   // (host left, ghost connection, reaper not yet run) from lingering as
   // watchable "LIVE" zombies in the lobby.
-  const [livePlayers] = useTable(
+  const [livePlayers, playersReady] = useTable(
     tables.Player.where((p) => p.isConnected.eq(true)),
   ) as [Player[], boolean];
   const [now, setNow] = useState(Date.now());
@@ -117,10 +115,16 @@ export function LobbyList({ selectedDeckId, selectedDeckFormat, joiningCode, onJ
     return counts;
   }, [spectators]);
 
-  if (!conn) {
+  // A game is listed once both its row and its players have arrived, so an empty
+  // list means "no games" only after both are in.
+  if (openGames.length === 0 && !(gamesReady && playersReady)) {
     return (
-      <div className="py-8 text-center text-sm text-muted-foreground">
-        Connecting to lobby...
+      <div
+        role="status"
+        className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"
+      >
+        <Loader2 className="h-4 w-4 animate-spin" />
+        Looking for games...
       </div>
     );
   }
