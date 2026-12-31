@@ -234,6 +234,73 @@ describe('in a battle', () => {
     });
   });
 
+  describe('a Hero that converts to meek in battle', () => {
+    const james = card('james', 'James, the Fisherman / James, Son of Thunder (GoC)', ME);
+    const disciple = { ...meek, identifier: 'Disciple' };
+    const attack = plays(james, 'battle', 'territory');
+    const converts = did('MEEK', { cardInstanceId: 'james' });
+    const leaves = (to: string) => plays(james, to, 'battle');
+    /** What is negated after each action. `row`: James as he lies there at the end of `log`. */
+    const negated = (log: LoggedAction[], row: Partial<TableCard>, ...more: TableCard[]) => {
+      const { hits } = preventsInBattle([did('GAME_STARTED', {}), ...log], [{ ...james, zone: 'battle', ...row }, theirSoul, mySoul, ...more], ME);
+      return [...hits].filter(([, h]) => h.result === 'stopped').map(([id]) => id);
+    };
+    const both = ['soul', 'mine'];
+
+    it('James is himself the meek disciple he waits for', () => {
+      expect(negated([attack], {})).toEqual([]);
+      expect(negated([attack, converts], { isMeek: true })).toEqual(both);
+    });
+
+    it('what he already negated stays negated as he converts', () => {
+      expect(negated([attack], {}, disciple)).toEqual(both);
+      expect(negated([attack, converts], { isMeek: true }, disciple)).toEqual(both);
+    });
+
+    it('it lasts until the battle is over when he goes home', () => {
+      const home = { zone: 'territory', isMeek: true };
+      const log = [did('GAME_STARTED', {}), attack, converts, leaves('territory')];
+      expect(negated(log, home)).toEqual(both);
+      // Also when he joins the battle again.
+      expect(negated([...log, attack], { isMeek: true })).toEqual(both);
+      expect(see([{ ...james, ...home }, theirSoul, mySoul], [...log, did('BATTLE_END', { cards: [] })])).toEqual({ on: [], hits: {} });
+      expect(negated([...log, did('BATTLE_END', { cards: [] })], home)).toEqual([]);
+    });
+
+    it('it lasts when he is discarded, for as long as you control a meek disciple', () => {
+      const log = [attack, converts, leaves('discard')];
+      // A card that leaves play is turned back.
+      expect(negated(log, { zone: 'discard', isMeek: false }, disciple)).toEqual(both);
+      expect(negated(log, { zone: 'discard', isMeek: false })).toEqual([]);
+    });
+
+    it('he does nothing when he was meek as he came into battle, also once he is gone', () => {
+      expect(negated([converts, attack], { isMeek: true }, disciple)).toEqual([]);
+      const start = did('END_TURN', {});
+      expect(negated([converts, start, attack], { isMeek: true }, disciple)).toEqual([]);
+      expect(negated([converts, start, attack, leaves('discard')], { zone: 'discard', isMeek: false }, disciple)).toEqual([]);
+    });
+
+    it('turned back in battle, he is no longer the meek disciple', () => {
+      const back = did('UNMEEK', { cardInstanceId: 'james' });
+      expect(negated([attack, converts, back], { isMeek: false })).toEqual([]);
+      expect(negated([attack, converts, back], { isMeek: false }, disciple)).toEqual(both);
+      const undo = did('UNDO', { undone: [{ actionType: 'MEEK', payload: converts.payload }] });
+      expect(negated([attack, converts, undo], { isMeek: false })).toEqual([]);
+      expect(negated([attack, converts, undo], { isMeek: false }, disciple)).toEqual(both);
+      // Meek as he came in, he starts when he is turned over.
+      expect(negated([converts, attack, back], { isMeek: false }, disciple)).toEqual(both);
+    });
+
+    it('Simon the Zealous goes on negating Lost Souls', () => {
+      const simon = card('simon', 'Simon the Zealous / Saint Simon (GoC)', ME, { zone: 'battle' });
+      const log = [did('GAME_STARTED', {}), plays(simon, 'battle'), did('MEEK', { cardInstanceId: 'simon' })];
+      const hit = (l: LoggedAction[], over: Partial<TableCard>) => [...preventsInBattle(l, [{ ...simon, ...over }, theirSoul], ME).hits.keys()];
+      expect(hit(log, { isMeek: true })).toEqual(['soul']);
+      expect(hit([...log, plays(simon, 'discard', 'battle')], { zone: 'discard' })).toEqual(['soul']);
+    });
+  });
+
   describe('"Accusers" and Enosh', () => {
     const accusers = card('acc', 'Lost Soul "Accusers" [Ezra 4:6]', OPP);
     const obed = card('obed', 'Obed, the Servant / Obed, the Gift (LoC)', ME);
