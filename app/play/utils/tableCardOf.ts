@@ -28,6 +28,7 @@ export function tableCardOf(row: CardInstance, forgeResolver?: ForgeResolverMap 
     cardClass: card.cardClass,
     notes: row.notes,
     equippedTo: card.equippedTo,
+    at: row.posX && row.posY ? { x: Number(row.posX), y: Number(row.posY) } : undefined,
     isMeek: row.isMeek,
     faceDown: row.isFlipped,
     borrowed: !!row.originalOwnerId && row.originalOwnerId !== row.ownerId,

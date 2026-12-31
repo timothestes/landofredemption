@@ -44,7 +44,7 @@ interface CardContextMenuProps {
   onNegate?: (card: GameCard) => void;
   /** Set when the table has stamped this card "Prevented" by itself: adds "Not
    *  prevented", and "Prevented" when the stamp is only a question. */
-  prevention?: { word: 'Prevented' | 'Negated'; maybe: boolean; onNotPrevented: () => void };
+  prevention?: { word: 'Prevented' | 'Negated'; maybe: boolean; /** The card that did it, when it is one that keeps doing so. */ by?: string; onNotPrevented: () => void };
   /** Invoked when the user clicks "Surrender" on a Lost Soul in their own (or
    *  the shared Paragon) Land of Bondage. Sends the soul to the opponent's
    *  Land of Redemption. Multiplayer-only — goldfish leaves this undefined and
@@ -892,6 +892,9 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
         </button>
       )}
 
+      {prevention?.by && !prevention.maybe && (
+        <div style={labelStyle}>{prevention.word} by {prevention.by}</div>
+      )}
       {prevention && (
         <button
           style={itemStyle}

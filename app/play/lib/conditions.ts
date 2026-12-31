@@ -20,6 +20,8 @@ export interface Table {
   battle: readonly TableCard[];
   /** Cards in each player's hand, by owner id. Fewest and most, where the log does not say. */
   hands?: ReadonlyMap<string, HandSize>;
+  /** A whole hand that is being shown to the other player. */
+  revealed?: readonly TableCard[];
 }
 
 export interface HandSize { low: number; high: number }
@@ -40,7 +42,7 @@ type Whose = 'any' | 'mine' | 'theirs';
 
 /** `lasting`: a "while", which can stop and start; an "if" counts when its card is played. */
 export type Condition = { unless?: boolean; lasting?: boolean } & (
-  | { kind: 'equipped' | 'alone' | 'always' | 'handAdvantage' }
+  | { kind: 'equipped' | 'alone' | 'always' | 'handAdvantage' | 'occupied' }
   | { kind: 'usedBy'; of: Choice[] }
   /** Opponent has at least this many good brigades in play. */
   | { kind: 'goodBrigades'; min: number }
@@ -164,7 +166,7 @@ function counted(text: string, zone: Zone, whose: Whose): Condition | null {
 /** One condition, without its "if" or "while". */
 function readClause(text: string): Condition | null {
   const t = text.trim().replace(/’/g, "'").replace(/^holder has /i, 'you have ');
-  if (/^(equipped|alone)$/i.test(t)) return { kind: t.toLowerCase() as 'equipped' | 'alone' };
+  if (/^(equipped|alone|occupied)$/i.test(t)) return { kind: t.toLowerCase() as 'equipped' | 'alone' | 'occupied' };
   if (/^(played )?in battle$/i.test(t)) return { kind: 'always' };
   if (/^opponent has (hand advantage|more cards in hand than you)$/i.test(t)) return { kind: 'handAdvantage' };
   let found = /^used by (.*)$/i.exec(t);
@@ -172,7 +174,7 @@ function readClause(text: string): Condition | null {
     const of = readChoices(found[1]);
     return of && { kind: 'usedBy', of };
   }
-  if ((found = /^all of your (.*?)(?: in play)? are (.*)$/i.exec(t))) {
+  if ((found = /^all (?:of )?your (.*?)(?: in play)? are (.*)$/i.exec(t))) {
     const of = readGroup(found[1]);
     const are = readGroup(found[2]);
     return of && are && { kind: 'all', of, are };
@@ -269,6 +271,20 @@ function cardsIn(zone: Zone, whose: Whose, card: TableCard, table: Table): Table
 export const isEquipped = (card: TableCard, table: Table) =>
   table.battle.some((c) => c.equippedTo === card.id && matchesDeckCard({ ...c, cardName: c.name }, [{ cardClass: 'Weapon' }]));
 
+/** How far apart, in parts of the Territory, two cards may lie for one to be on the other: about half a card. */
+const ON_TOP = { x: 0.04, y: 0.25 };
+/**
+ * Does `card` hold someone? "Holds any # of angels": a character of that kind
+ * lies on it. The game does not record who is in a Fortress, only where each card lies.
+ */
+function isOccupied(card: TableCard, table: Table): boolean {
+  const held = /\bholds (?:any (?:#|number) of|an?|\d+) (?:good |evil )?([^,\]]+)/i.exec(card.identifier)?.[1].replace(/\bBlack\b/, 'black');
+  const group = held ? readGroup(held) : null;
+  return table.others.some((c) => c.id !== card.id && c.zone === card.zone && c.ownerId === card.ownerId && !c.faceDown && isCharacter(c.type)
+    && (c.equippedTo === card.id || (!!c.at && !!card.at && Math.abs(c.at.x - card.at.x) < ON_TOP.x && Math.abs(c.at.y - card.at.y) < ON_TOP.y))
+    && (!group || inGroup(c, group) !== 'no'));
+}
+
 /** Does `condition`, printed on `card`, hold? */
 export function holds(condition: Condition, card: TableCard, table: Table): Answer {
   const { unless, ...plain } = condition;
@@ -276,6 +292,7 @@ export function holds(condition: Condition, card: TableCard, table: Table): Answ
   switch (condition.kind) {
     case 'always': return 'yes';
     case 'equipped': return isEquipped(card, table) ? 'yes' : 'no';
+    case 'occupied': return isOccupied(card, table) ? 'yes' : 'no';
     case 'alone': return table.battle.some((c) => c.id !== card.id && c.ownerId === card.ownerId && isCharacter(c.type)) ? 'no' : 'yes';
     case 'handAdvantage': {
       const mine = table.hands?.get(card.ownerId);

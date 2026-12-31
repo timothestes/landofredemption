@@ -11,13 +11,15 @@ const NONE: ReadonlyMap<string, number> = new Map();
 const IN_PLAY = ['battle', 'territory', 'land-of-bondage'];
 
 /** The X of every face-up card in play whose X can be counted, by card id. */
-export function useXValues({ active, mine, theirs, attackerId, sharedSouls, forgeResolver }: {
+export function useXValues({ active, mine, theirs, attackerId, sharedSouls, revealedOwners, forgeResolver }: {
   active: boolean;
   mine: Zones;
   theirs: Zones;
   attackerId: bigint | undefined;
   /** Paragon: the Lost Souls belong to nobody, so an X that counts them is left out. */
   sharedSouls: boolean;
+  /** The players whose whole hand is being shown, by id, with commas. */
+  revealedOwners: string;
   forgeResolver?: ForgeResolverMap | null;
 }): ReadonlyMap<string, number> {
   return useMemo(() => {
@@ -32,12 +34,13 @@ export function useXValues({ active, mine, theirs, attackerId, sharedSouls, forg
     const battle = inBattle.map((c): TableCard => (c.faceDown
       ? { ...c, hidden: true }
       : asPlayed(c, c.ownerId === String(attackerId), inBattle.filter((o) => o.ownerId === c.ownerId))));
-    const table = { battle, others: cards.filter((c) => c.zone !== 'battle') };
+    const table = { battle, others: cards.filter((c) => c.zone !== 'battle'),
+      revealed: cards.filter((c) => c.zone === 'hand' && revealedOwners.split(',').includes(c.ownerId)) };
     const values = new Map<string, number>();
     for (const card of withX) {
       const x = valueOfX(card, table);
       if (x !== null) values.set(card.id, x);
     }
     return values;
-  }, [active, mine, theirs, attackerId, sharedSouls, forgeResolver]);
+  }, [active, mine, theirs, attackerId, sharedSouls, revealedOwners, forgeResolver]);
 }

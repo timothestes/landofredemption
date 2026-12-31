@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CardInstance, GameAction } from '@/lib/spacetimedb/module_bindings/types';
-import type { Prevention, PreventionMotion } from '@/app/shared/utils/negatedStamp';
+import type { GameCardNodeProps } from '@/app/shared/components/GameCardNode';
 import { CRUMBLE_MS } from '@/app/shared/components/CardStamp';
 import { tableCardOf } from '../utils/tableCardOf';
 import type { ForgeResolverMap } from '../utils/forgeResolver';
 import { preventsInBattle, type BattlePrevents } from '../lib/preventNext';
-import { overruled, standingNegates, type StandingNegates } from '../lib/standingNegate';
 import { isLostSoul, type TableCard } from '../lib/tableCard';
 
-const NO_BATTLE: BattlePrevents = { waiting: [], mass: [], hits: new Map() };
-const NOTHING: BattlePrevents & { standing: StandingNegates['working']; cards: TableCard[] } = { ...NO_BATTLE, standing: [], cards: [] };
+const NOTHING: BattlePrevents & { cards: TableCard[] } = { waiting: [], mass: [], standing: [], hits: new Map(), cards: [] };
 
 /**
  * The "prevent the next …" and "negate all …" abilities of the battle in
@@ -17,8 +15,8 @@ const NOTHING: BattlePrevents & { standing: StandingNegates['working']; cards: T
  * cannot be prevented or negated has its stamp only while it crumbles, and only for
  * someone who was watching: not after a reload.
  *
- * `standing` is what negates neutral cards or Lost Souls from a Territory, with
- * or without a battle (see standingNegate.ts).
+ * A negated card outside the battle is only dimmed. The stamp is for the battle.
+ *
  */
 export function usePrevents({ enabled, battleActive, actions, actionsReady, zones, handSizes, attackerId, forgeResolver }: {
   enabled: boolean;
@@ -42,17 +40,7 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
         cards.push(tableCardOf(row, forgeResolver));
       }
     }
-    const battle = battleActive && attackerId !== undefined ? preventsInBattle(actions, cards, String(attackerId), handSizes) : NO_BATTLE;
-    const standing = standingNegates(cards, overruled(actions), battle.hits);
-    // The battle has the last word on its own cards and Lost Souls, but a stamp
-    // that was already there does not come down again as the battle begins.
-    const hits = new Map(standing.hits);
-    for (const card of cards) {
-      const hit = battle.hits.get(card.id);
-      const was = hits.get(card.id);
-      if (hit && card.zone !== 'territory' && !(was && was.result === hit.result && was.by === hit.by)) hits.set(card.id, hit);
-    }
-    return { ...battle, hits, standing: standing.working, cards };
+    return { ...preventsInBattle(actions, cards, battleActive && attackerId !== undefined ? String(attackerId) : undefined, handSizes), cards };
   }, [enabled, battleActive, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver]);
 
   // The hits that happened while this player was watching, for a moment each.
@@ -70,12 +58,28 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
     setTimeout(() => setFresh((now) => new Set([...now].filter((key) => !added.includes(key)))), CRUMBLE_MS + 100);
   }, [hits, actionsReady]);
 
-  const preventionOf = (cardId: bigint): { prevention?: Prevention; preventionMotion?: PreventionMotion } => {
-    const hit = hits.get(String(cardId));
-    if (!hit) return {};
-    const isFresh = fresh.has(`${cardId}@${hit.actionId}`);
-    if (hit.result === 'resisted') return isFresh ? { prevention: hit.word, preventionMotion: 'crumbles' } : {};
-    return { prevention: hit.result === 'maybe' ? `${hit.word}?` : hit.word, preventionMotion: isFresh ? 'lands' : undefined };
+  const inBattle = useMemo(() => new Set(cards.filter((c) => c.zone === 'battle').map((c) => c.id)), [cards]);
+  const sources = useMemo(() => new Set([...standing, ...mass].filter((s) => s.effect.sure).map((s) => s.card.id)), [standing, mass]);
+  /** `pointedAt`: the card under the mouse, or tapped. What it negates, and what negates it, is outlined. */
+  const marksOf = (id: string, pointedAt: string | null): Pick<GameCardNodeProps, 'prevention' | 'preventionMotion' | 'negated' | 'negates' | 'negationLink'> => {
+    const hit = hits.get(id);
+    const pointedHit = pointedAt === null ? undefined : hits.get(pointedAt);
+    const negationLink = (pointedHit?.result === 'stopped' && pointedHit.by === id) || (hit?.result === 'stopped' && pointedAt !== null && hit.by === pointedAt);
+    const marks = { negates: sources.has(id), negationLink };
+    if (!hit) return marks;
+    const isFresh = fresh.has(`${id}@${hit.actionId}`);
+    if (hit.result === 'resisted') return isFresh ? { ...marks, prevention: hit.word, preventionMotion: 'crumbles' } : marks;
+    const sure = hit.result === 'stopped';
+    if (!inBattle.has(id)) return { ...marks, negated: sure };
+    return { ...marks, prevention: sure ? hit.word : `${hit.word}?`, preventionMotion: isFresh ? 'lands' : undefined, negated: sure };
+  };
+  /** What the card menu says about a card: that it is negated, and by what. */
+  const negatedBy = (id: string) => {
+    const hit = hits.get(id);
+    if (!hit || hit.result === 'resisted') return undefined;
+    const maybe = hit.result === 'maybe';
+    // Outside the battle a doubt is not shown.
+    return maybe && !inBattle.has(id) ? undefined : { word: hit.word, maybe, by: cards.find((c) => c.id === hit.by) };
   };
   /** The cards that have just done something to another: "Humble" saved it, or "Pigs" negated it. */
   const acting = new Map<string, 'saves' | 'stops'>();
@@ -90,5 +94,5 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
     const by = hit?.result === 'stopped' && hit.actionId !== 'standing' && cards.find((c) => c.id === hit.by);
     return hit && by ? [{ card, by, actionId: hit.actionId }] : [];
   });
-  return { waiting, mass, standing, preventionOf, acting, negatedSouls };
+  return { waiting, mass, standing, marksOf, negatedBy, acting, negatedSouls };
 }

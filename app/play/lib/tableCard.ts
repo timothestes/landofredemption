@@ -22,6 +22,8 @@ export interface TableCard {
   notes: string;
   /** The card this one is attached to. */
   equippedTo?: string;
+  /** Where it lies in its zone, as parts of the width and the height. */
+  at?: { x: number; y: number };
   /** Turned to its meek side, which has no ability. */
   isMeek?: boolean;
   /** Turned face down outside the battle: nobody's business, so it counts for nothing. */
@@ -78,8 +80,8 @@ export const isLostSoul = (card: Pick<TableCard, 'type'>) => /\blost soul\b/i.te
 /** REG 11.1, Neutral Card: an Artifact, a Site or a Lost Soul. So is a Covenant or a Curse that is active as an Artifact. */
 export function isNeutral(card: Pick<TableCard, 'type' | 'zone'>): Answer {
   if (card.zone !== 'battle' && /\b(artifact|covenant|curse)\b/i.test(card.type)) return 'yes';
-  // A City is a Site or a Fortress. In a Land of Bondage it is a Site.
-  if (/\bcity\b/i.test(card.type)) return card.zone === 'land-of-bondage' ? 'yes' : 'maybe';
+  // A City is a Site in a Land of Bondage, and a Fortress anywhere else.
+  if (/\bcity\b/i.test(card.type)) return card.zone === 'land-of-bondage' ? 'yes' : 'no';
   return isLostSoul(card) || /\bsite\b/i.test(card.type) ? 'yes' : 'no';
 }
 export const isEnhancement = (type: string) => /\b(ge|ee|covenant|curse)\b|enhancement/i.test(type);

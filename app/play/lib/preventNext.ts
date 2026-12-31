@@ -1,9 +1,11 @@
 import { noteStampWord } from '@/app/shared/utils/negatedStamp';
-import { massEffectsOf, massHits, type MassEffect } from './massNegate';
+import { massEffectsOf, massHits, territoryEffectsOf, type MassEffect } from './massNegate';
+import { giversOn, grantedBy, MODIFIER, PLAIN, SHIELD } from './grants';
 import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type HandSize, type Table } from './conditions';
 import { humbleFor } from './humble';
-import { battleEffectOf, negatesLostSouls, negatesLostSoulsFromOutside } from './lostSouls';
-import { colorOf, isCharacter, isEnhancement, isLostSoul, isNeutral, sentencesOf, type Answer, type TableCard } from './tableCard';
+import { negatesLostSouls } from './lostSouls';
+import { atWork, comesBack, hitsNeutral, overruled, reachesOutside, replay, standingEffects, targeted, type Moment, type Resists, type Standing } from './standingNegate';
+import { colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**
  * "Prevent the next good card played in battle" and "Negate evil cards in
@@ -68,13 +70,7 @@ export function preventNextOf(ability: string): PreventNext | null {
   return null;
 }
 
-const MODIFIER = /\b(?:cannot|can't|may not) be ((?:(?:negated|interrupted|prevented|redirected|discarded)(?:, (?:or )?| or |(?= )|$))+)(.*)$/i;
-
-/** What saves a card from an effect that was there first, and from one that comes after it (REG 11.1). */
-const SHIELD = { fromEarlier: /negated|prevented/i, fromLater: /negated|interrupted/i };
-
 const NO_TABLE: Table = { others: [], battle: [] };
-const PLAIN = /^((this )?(card|(special )?ability) )?$/i;
 
 /** Does `card` shrug off a prevent coming from `source`? */
 export function resistsPrevent(card: TableCard, source: TableCard, shield = SHIELD.fromEarlier, table?: Table): Answer {
@@ -85,12 +81,12 @@ export function resistsPrevent(card: TableCard, source: TableCard, shield = SHIE
   sentences.forEach((sentence, i) => {
     const found = MODIFIER.exec(sentence);
     if (!found || !shield.test(found[1])) return;
-    // About the Enhancements this card uses, not about this card.
-    if (/^((good|evil|your|OT|NT) )*enhancements/i.test(sentence)) return;
     // "If used by a Herod, this cannot be …"
     const [, when, subject] = /^(?:((?:if|while|unless) [^,]*), )?(.*)$/i.exec(sentence.slice(0, found.index).replace(/^[A-Z]{2,}: ?/, ''))!;
-    const applies = !PLAIN.test(subject) && subject.trim() !== 'this' ? 'maybe'
-      : every([when ? conditionHolds(when, card, table) : 'yes', appliesTo(found[2].trim(), card, source, table)]);
+    // About other cards: see grants.ts.
+    const own = subject.replace(/^.*\band (?=this card $)/i, '');
+    if (!PLAIN.test(own) && !/^\W*(this|it|this effect)?\W*$/i.test(own)) return;
+    const applies = /^it /i.test(own) ? 'maybe' : every([when ? conditionHolds(when, card, table) : 'yes', appliesTo(found[2].trim(), card, source, table)]);
     if (applies === 'no') return;
     // The sentence covers the abilities before it, so one with more after it covers only part of the card.
     const all = applies === 'yes' && !split && i === sentences.length - 1;
@@ -111,14 +107,13 @@ function appliesTo(text: string, card: TableCard, source: TableCard, table?: Tab
   return every([
     !by ? 'yes' : byWhom(by, card, source),
     // "by a card in battle": only a Lost Soul stops cards from anywhere else.
-    !when || when === 'in battle' ? (by && when && isLostSoul(source) ? 'no' : 'yes') : conditionHolds(when, card, table),
+    !when || when === 'in battle' ? (by && when && source.zone !== 'battle' ? 'no' : 'yes') : conditionHolds(when, card, table),
   ]);
 }
 
 function byWhom(by: string, card: TableCard, source: TableCard): Answer {
   if (/^(?:an )?opponents?$/i.test(by)) return source.ownerId !== card.ownerId ? 'yes' : 'no';
-  // What stops cards here is always in the battle.
-  if (/^a card in battle$/i.test(by)) return 'yes';
+  if (/^a card in battle$/i.test(by)) return source.zone === 'battle' ? 'yes' : 'no';
   const groups = by.replace(/^an? /i, '').split(/ or (?:an? )?/).map(readGroup);
   if (groups.some((g) => g === null || g.match?.some((m) => m.names))) return 'maybe';
   const answers = groups.map((g) => inGroup(source, g!));
@@ -174,12 +169,11 @@ export interface PreventHit {
 export interface BattlePrevents {
   waiting: { card: TableCard; prevent: PreventNext }[];
   mass: { card: TableCard; effect: MassEffect }[];
-  /** On cards in the battle, and on the Lost Souls that work on it. */
+  /** What negates neutral cards, or characters in territories, as long as it lies there or its battle lasts. */
+  standing: { card: TableCard; effect: MassEffect }[];
+  /** On cards in the battle, and on what lies on the table with an ability that would be working. */
   hits: Map<string, PreventHit>;
 }
-
-/** Where a card works on the battle from outside. */
-const OUTSIDE = ['territory', 'land-of-bondage'];
 
 /** A card that leaves the battle this soon, for where it came from, was a change of mind. */
 const TAKE_BACK_MICROS = 5_000_000n;
@@ -192,8 +186,8 @@ const parse = (payload: string): any => {
   }
 };
 
-/** This battle's part of the log, without what Undo took back. */
-function thisBattle(actions: readonly LoggedAction[]): LoggedAction[] {
+/** The log without what Undo took back. */
+function liveLog(actions: readonly LoggedAction[]): LoggedAction[] {
   const live: LoggedAction[] = [];
   for (const action of actions) {
     if (action.actionType !== 'UNDO') {
@@ -205,31 +199,34 @@ function thisBattle(actions: readonly LoggedAction[]): LoggedAction[] {
       if (at !== -1) live.splice(at, 1);
     }
   }
-  const start = live.findLastIndex((a) => ['BATTLE_END', 'END_TURN', 'GAME_STARTED'].includes(a.actionType));
-  // First a step in which nothing moves: the table as the battle's part of the log begins.
-  const opening = { id: live[start]?.id ?? 0n, playerId: 0n, actionType: 'BATTLE_OPENS', payload: '', timestamp: { microsSinceUnixEpoch: 0n } };
-  return [opening, ...live.slice(start + 1)];
+  return live;
 }
+
+const startOf = (live: readonly LoggedAction[]) => live.findLastIndex((a) => ['BATTLE_END', 'END_TURN', 'GAME_STARTED'].includes(a.actionType));
 
 interface Move { card: TableCard; from: string; to: string }
 
 interface LoggedMove { id?: string; name: unknown; img: unknown; from?: string; to: string }
 
-/** The cards an action moved, as the log has them: a dragged or exchanged group by name and image only. */
+/** The cards an action moved. Games logged before 2027 have a dragged or exchanged group by name and image only. */
 function loggedMoves(action: LoggedAction): LoggedMove[] {
   const data = parse(action.payload);
   const one = { id: typeof data.cardInstanceId === 'string' ? data.cardInstanceId : undefined, name: data.cardName, img: data.cardImgFile };
   switch (action.actionType) {
     case 'MOVE_CARDS_BATCH':
-      return (data.cards ?? []).map((c: any) => ({ name: c?.name, img: c?.img, from: c?.from, to: data.toZone }));
+      return [
+        ...(data.cards ?? []).map((c: any) => ({ id: c?.id, name: c?.name, img: c?.img, from: c?.from, to: data.toZone })),
+        // A Lost Soul drawn or discarded goes to a Land of Bondage instead.
+        ...(data.redirectedLostSouls ?? []).filter((c: any) => c?.id).map((c: any) => ({ id: c.id, name: c.name, img: c.img, from: c.from, to: 'land-of-bondage' })),
+      ];
     case 'MOVE_CARD':
     case 'ENTER_BATTLE':
       return [{ ...one, from: data.from, to: data.to ?? 'battle' }];
-    // These do not say where the card was.
+    // Older games do not say where the card was.
     case 'MOVE_TO_TOP_OF_DECK':
     case 'MOVE_TO_BOTTOM_OF_DECK':
     case 'SHUFFLE_INTO_DECK':
-      return [{ ...one, to: 'deck' }];
+      return [{ ...one, from: data.from, to: 'deck' }];
     case 'SURRENDER_SOUL':
     case 'SURRENDER_LOST_SOUL':
     case 'RESCUE_LOST_SOUL':
@@ -237,26 +234,47 @@ function loggedMoves(action: LoggedAction): LoggedMove[] {
     // The card from deck takes the place of the one that goes back.
     case 'EXCHANGE':
       return [
-        ...(data.cards ?? []).map((c: any) => ({ name: c?.name, img: c?.img, from: c?.fromZone, to: 'deck' })),
-        ...(data.received ?? []).map((c: any, i: number) => ({ name: c?.name, img: c?.img, from: 'deck', to: data.cards?.[i]?.fromZone })),
+        ...(data.cards ?? []).map((c: any) => ({ id: c?.id, name: c?.name, img: c?.img, from: c?.fromZone, to: 'deck' })),
+        ...(data.received ?? []).map((c: any, i: number) => ({ id: c?.id, name: c?.name, img: c?.img, from: 'deck', to: data.cards?.[i]?.fromZone })),
       ];
     default:
       return [];
   }
 }
 
-interface Place { zone: string; ownerId: string }
+type Place = Pick<TableCard, 'zone' | 'ownerId' | 'isMeek' | 'faceDown' | 'notes'>;
 
 /**
- * Where every card was after each action: "if a martyr is in discard pile" is
- * about the moment a card was played. Worked out backwards from where they are now.
+ * Where every card was after each action, and which way up: "if a martyr is in
+ * discard pile" is about the moment a card was played. Worked out backwards
+ * from where they are now.
  */
 function placesAfter(log: readonly LoggedAction[], cards: readonly TableCard[]): Map<string, Place>[] {
-  const places = new Map<string, Place>(cards.map((c) => [c.id, c]));
+  const places = new Map<string, Place>(cards.map(({ id, zone, ownerId, isMeek, faceDown, notes }) => [id, { zone, ownerId, isMeek, faceDown, notes }]));
   const after: Map<string, Place>[] = [];
   const moves = log.map(loggedMoves);
+  // The end of a battle in an older game does not log which cards it sent home.
+  const fought = new Map<number, Set<string>>();
+  let inBattle = new Set<string>();
+  moves.forEach((moved, i) => {
+    for (const m of moved) {
+      const same = m.id ? [m.id] : cards.filter((c) => c.name === m.name && c.img === m.img).map((c) => c.id);
+      const id = same.find((one) => inBattle.has(one) === (m.to !== 'battle')) ?? same[0];
+      if (id && m.to === 'battle') inBattle.add(id);
+      else inBattle.delete(id);
+    }
+    if (log[i].actionType !== 'BATTLE_END') return;
+    const sentHome = parse(log[i].payload).cards;
+    fought.set(i, sentHome ? new Set(sentHome) : inBattle);
+    inBattle = new Set();
+  });
   for (let i = log.length - 1; i >= 0; i--) {
     after.unshift(new Map(places));
+    for (const id of fought.get(i) ?? []) if (places.has(id)) places.set(id, { ...places.get(id)!, zone: 'battle' });
+    // A token was nowhere before it was made.
+    if (log[i].actionType === 'SPAWN_TOKEN') for (const id of parse(log[i].payload).tokenIds ?? []) if (places.has(id)) places.set(id, { ...places.get(id)!, zone: '' });
+    const turned = turnedBefore(log[i]);
+    if (turned && places.has(turned.id)) places.set(turned.id, { ...places.get(turned.id)!, ...turned.was });
     for (const m of [...moves[i]].reverse()) {
       const card = cards.find((c) => (m.id ? c.id === m.id : c.name === m.name && c.img === m.img) && places.get(c.id)!.zone === m.to);
       const from = m.from ?? moves.slice(0, i).flat().findLast((x) => x.id && x.id === m.id)?.to;
@@ -264,10 +282,18 @@ function placesAfter(log: readonly LoggedAction[], cards: readonly TableCard[]):
       let { ownerId } = places.get(card.id)!;
       // A rescued Lost Soul now belongs to the player who rescued it.
       if (from === 'land-of-bondage' && m.to === 'land-of-redemption') ownerId = cards.find((c) => c.ownerId !== ownerId)?.ownerId ?? ownerId;
-      places.set(card.id, { zone: from, ownerId });
+      places.set(card.id, { ...places.get(card.id)!, zone: from, ownerId });
     }
   }
   return after;
+}
+
+/** The card an action turned over or put a note on, and how it was before that. */
+function turnedBefore({ actionType, payload }: LoggedAction): { id: string; was: Partial<Place> } | null {
+  if (!['MEEK', 'UNMEEK', 'FLIP', 'SET_NOTE', 'NEGATE'].includes(actionType)) return null;
+  const data = parse(payload);
+  return { id: String(data.cardInstanceId), was: actionType === 'MEEK' ? { isMeek: false } : actionType === 'UNMEEK' ? { isMeek: true }
+    : actionType === 'FLIP' ? { faceDown: !data.isFlipped } : { notes: String(data.previousNote ?? '') } };
 }
 
 /** How many cards an action put in (or took from) each hand. `unsure`: the log does not say if one came from there. */
@@ -319,18 +345,23 @@ function handsAfter(log: readonly LoggedAction[], cards: readonly TableCard[], n
 /**
  * `actions` is the whole log, oldest first; `cards` every card on the table,
  * wherever it is now (a used Enhancement may already be in Discard); `handSizes`
- * how many cards each player holds now, by owner id.
+ * how many cards each player holds now, by owner id. `attackerOwnerId` is
+ * undefined when there is no battle: then only what works without one is told.
  */
 export function preventsInBattle(
   actions: readonly LoggedAction[],
   cards: readonly TableCard[],
-  attackerOwnerId: string,
+  attackerOwnerId: string | undefined,
   handSizes: ReadonlyMap<string, number> = new Map(),
 ): BattlePrevents {
-  const log = thisBattle(actions);
+  const live = liveLog(actions);
+  const start = startOf(live);
+  // First a step in which nothing moves: the table as the battle's part of the log begins.
+  const opening = { id: live[start]?.id ?? 0n, playerId: 0n, actionType: 'BATTLE_OPENS', payload: '', timestamp: { microsSinceUnixEpoch: 0n } };
+  const log = attackerOwnerId === undefined ? [opening] : [opening, ...live.slice(start + 1)];
   const byId = new Map(cards.map((c) => [c.id, c]));
 
-  // A dragged group is logged by name and image only, so copies of one card
+  // Older games log a dragged group by name and image only, so copies of one card
   // are told apart by which is in battle.
   const entered = new Set<string>();
   const find = ({ id, name, img, to }: LoggedMove): TableCard | undefined => {
@@ -376,15 +407,10 @@ export function preventsInBattle(
     steps.push(step);
   }
 
-  // "Pigs" and the like, and what could negate them. Without one of those, no Lost Soul matters here.
-  const souls = cards.flatMap((card) => {
-    const effect = battleEffectOf(card);
-    return effect ? [{ card, effect }] : [];
-  });
-  const outsiders = souls.length === 0 ? [] : [...souls, ...cards.flatMap((card) => {
-    const effect = negatesLostSoulsFromOutside(card);
-    return effect ? [{ card, effect }] : [];
-  })];
+  // What works from outside the battle: "Pigs", an active Artifact, a territory class character.
+  const outsiders: Standing[] = cards.flatMap((card) => standingEffects(card).map((effect) => ({ card, effect: { ...effect } })));
+  const ruledOut = overruled(actions);
+  const before = attackerOwnerId === undefined ? live.length : start + 1;
 
   const notes = new Map<string, string>();
   const noteOn = (c: TableCard) => notes.get(c.id) ?? firstNote.get(c.id) ?? c.notes;
@@ -395,8 +421,10 @@ export function preventsInBattle(
    * `struck`: the cards it has already dealt with, or the players have ruled on.
    * `step`: when it started working; `met`: whether its conditions held last time.
    * `outside`: it works from outside the battle, for as long as its card stays there.
+   * `wasOn`: it was working after the last step, so it comes before one that starts now.
+   * `held`: negated since before the battle, so when it returns it only prevents what comes after.
    */
-  type Mass = { card: TableCard; effect: MassEffect; ifs: Answer; step: number; met: boolean; struck: Set<string>; outside?: boolean };
+  type Mass = { card: TableCard; effect: MassEffect; ifs: Answer; step: number; met: boolean; struck: Set<string>; outside?: boolean; wasOn?: boolean; held?: boolean; from?: number };
   let mass: Mass[] = [];
   type Landing = Omit<PreventHit, 'by'> & { on: string; by?: Mass; wasThere: boolean };
   let landings: Landing[] = [];
@@ -404,21 +432,20 @@ export function preventsInBattle(
 
   // The firmest thing that has landed on a card counts. What a mass effect did
   // is undone when that effect is itself negated: a card that was already in
-  // the battle gets its ability back, but one played later may not (REG 11.1:
-  // an instant ability that was prevented stays lost, an ongoing one returns).
-  const negatesSouls = (m: Mass) => ['lost soul', 'neutral'].includes(m.effect.targets[0].kind);
+  // the battle gets its ability back, and one played later only if it is ongoing
+  // (REG 11.1: an instant ability that was prevented stays lost).
   const RANK = { resisted: 0, maybe: 1, stopped: 2 };
   const hitOn = (id: string, asking: readonly string[] = []): PreventHit | null => {
     let best: PreventHit | null = null;
     for (const { on, by, wasThere, result: landed, word, actionId, savedBy } of landings) {
       if (on !== id) continue;
-      // Two Lost Souls that negate each other leave what they do in doubt.
+      // What is in doubt itself leaves what it does in doubt.
       const inDoubt = landed === 'stopped' && by?.outside && !asking.includes(by.card.id) && hitOn(by.card.id, [...asking, id])?.result === 'maybe';
       const result = inDoubt ? 'maybe' : landed;
       const over = by && !asking.includes(by.card.id) && !isOn(by, [...asking, id]);
-      if (over && (wasThere || result === 'resisted')) continue;
-      const now = over ? 'maybe' : result;
-      const source = by && (by.outside || negatesSouls(by)) ? by.card.id : undefined;
+      if (over && (wasThere || result === 'resisted' || comesBack(byId.get(id)!))) continue;
+      const now = result;
+      const source = by && (by.outside || hitsNeutral(by.effect)) ? by.card.id : undefined;
       if (!best || RANK[now] > RANK[best.result]) best = { result: now, word, actionId, ...(savedBy && now === 'resisted' && { savedBy }), ...(source && { by: source }) };
     }
     return best;
@@ -429,14 +456,21 @@ export function preventsInBattle(
   const hands = handsAfter(log, cards, handSizes);
   let table: Table = { others: [], battle: [] };
   let current = 0;
-  const zoneOf = (c: TableCard) => (places[current].get(c.id) ?? c).zone;
+  /** `c` as it lay at this step. */
+  const at = (c: TableCard, where = places[current]): TableCard => ({ ...c, ...where.get(c.id) });
   /** The table as each card came into the battle, which is when "Humble" counts for it. */
   const tableAtPlay = new Map<string, Table>();
+  /** For the cards that lie outside the battle, from before it began. */
+  let playedAt: ReadonlyMap<string, Table> = new Map();
+  /** Everything put in battle, in order, also what has left it. */
+  const allPlays: TableCard[] = [];
+  const playedEarlier = (id: string) => allPlays.slice(0, allPlays.findLastIndex((c) => c.id === id));
   const seeTable = (step: number) => {
     current = step;
     table = {
-      battle: [...inBattle.values()].map((c) => c.card),
-      others: cards.filter((c) => !inBattle.has(c.id)).map((c) => ({ ...c, zone: (places[step].get(c.id) ?? c).zone, ownerId: (places[step].get(c.id) ?? c).ownerId })),
+      // Without a battle nothing works from there, but a card in it is still in play.
+      battle: attackerOwnerId === undefined ? cards.filter((c) => c.zone === 'battle') : [...inBattle.values()].map((c) => c.card),
+      others: cards.filter((c) => !inBattle.has(c.id) && (attackerOwnerId !== undefined || c.zone !== 'battle')).map((c) => at(c)),
       hands: hands[step],
     };
   };
@@ -445,10 +479,7 @@ export function preventsInBattle(
   const meets = (c: TableCard, conditions: readonly Condition[] = [], ifs: Answer): Answer => every([ifs, allHold(conditions.filter((one) => one.lasting), c)]);
   const isMet = (m: Mass) => meets(m.card, m.effect.conditions, m.ifs);
   // A rescued Lost Soul has its say until the battle is over.
-  const staysOut = (m: Mass) => {
-    const zone = zoneOf(m.card);
-    return OUTSIDE.includes(zone) || (isLostSoul(m.card) ? zone === 'land-of-redemption' : inBattle.has(m.card.id));
-  };
+  const staysOut = (m: Mass) => !inBattle.has(m.card.id) && (atWork(at(m.card)) || (isLostSoul(m.card) && at(m.card).zone === 'land-of-redemption'));
   const isOn = (m: Mass, asking?: readonly string[]) => isMet(m) !== 'no' && (m.outside ? staysOut(m) : !m.effect.whileThere || inBattle.has(m.card.id)) && works(m.card, asking);
 
   const resultOn = (card: TableCard, source: TableCard, sure: boolean, shield: RegExp): Pick<PreventHit, 'result' | 'savedBy'> => {
@@ -457,8 +488,23 @@ export function preventsInBattle(
     // "Cannot be prevented" does nothing against a negate that comes after the card.
     const humble = shield === SHIELD.fromEarlier ? humbleFor(card, source, tableAtPlay.get(card.id) ?? table) : null;
     if (humble?.sure) return { result: 'resisted', savedBy: humble.card.id };
-    const helped = [...inBattle.values()].some((c) => c.card.ownerId === card.ownerId && c.card.id !== card.id && protects(c.card, card, shield, table));
-    return { result: resists === 'maybe' || humble || helped || !sure || hitOn(source.id)?.result === 'maybe' ? 'maybe' : 'stopped' };
+    const here = inBattle.get(card.id);
+    const given = grantedBy(card, source, shield, tableAtPlay.get(card.id) ?? playedAt.get(card.id) ?? table, byWhom, here !== undefined, here ? playedEarlier(card.id) : []);
+    if (given?.sure) return { result: 'resisted', savedBy: given.card.id };
+    return { result: resists === 'maybe' || humble || given || !sure || hitOn(source.id)?.result === 'maybe' ? 'maybe' : 'stopped' };
+  };
+
+  // What a standing effect that has stopped did to the others that stand is over, for good.
+  const letGo = () => {
+    landings = landings.filter(({ on, by, wasThere }) => {
+      if (!by || isOn(by) || (inBattle.has(on) && !(by.outside && wasThere))) return true;
+      if (!notes.has(on)) by.struck.delete(on);
+      return false;
+    });
+  };
+  const resists: Resists = (card, source, wasThere, on, atPlay) => {
+    const shield = wasThere ? SHIELD.fromLater : SHIELD.fromEarlier;
+    return resistsPrevent(card, source, shield, on) === 'yes' || !!grantedBy(card, source, shield, atPlay, byWhom, card.zone === 'battle')?.sure;
   };
 
   steps.forEach(({ action, plays, left, note }, step) => {
@@ -488,14 +534,21 @@ export function preventsInBattle(
       inBattle.set(c.card.id, { card: c.card, step, played: c.played });
     }
     seeTable(step);
-    // What works from outside, the cards that negate Lost Souls first.
-    for (const { card, effect } of outsiders) {
-      if (!OUTSIDE.includes(zoneOf(card)) || mass.some((m) => m.outside && m.effect === effect)) continue;
-      const m: Mass = { card, effect, ifs: allHold(ifsOf(effect.conditions), card), step, met: true, struck: new Set([card.id]), outside: true };
-      const at = negatesSouls(m) ? mass.findIndex((one) => !negatesSouls(one)) : -1;
-      mass.splice(at === -1 ? mass.length : at, 0, m);
+    letGo();
+    mass = mass.filter((m) => !m.outside || staysOut(m));
+    const start = step === 0 ? replay(momentsOf(live.slice(0, before), live, cards, outsiders), outsiders, resists, ruledOut) : null;
+    for (const one of start ? [...start.on, ...outsiders.filter((o) => !start.on.includes(o))] : outsiders) {
+      const { card, effect } = one;
+      if (inBattle.has(card.id) || !atWork(at(card)) || mass.some((m) => m.outside && m.effect === effect)) continue;
+      const m: Mass = { card, effect, ifs: allHold(ifsOf(effect.conditions), card), step, met: true, struck: new Set([card.id, ...(start?.slips.get(one) ?? [])]), outside: true };
+      m.held = !!start && !start.on.includes(one) && isMet(m) === 'yes';
+      mass.push(m);
     }
-    for (const { card } of came) tableAtPlay.set(card.id, table);
+    if (start) playedAt = start.playedAt;
+    for (const { card, played } of came) {
+      tableAtPlay.set(card.id, table);
+      if (played) allPlays.push(card);
+    }
     for (const { card, played } of came) {
       if (!played) continue;
       waiting = waiting.filter((w) => {
@@ -517,8 +570,8 @@ export function preventsInBattle(
         if (own) prevent.color = own === 'good' ? 'evil' : 'good';
       }
       if (prevent && !(prevent.ifBlocking && attacking)) waiting.push({ card, prevent, ifs: allHold(ifsOf(prevent.conditions), card) });
-      const onSouls = souls.length > 0 && !card.isMeek ? negatesLostSouls(card.specialAbility) : null;
-      for (const effect of [...massEffectsOf(card.specialAbility, card.isMeek), ...(onSouls ? [onSouls] : [])]) {
+      const onSouls = !card.isMeek ? negatesLostSouls(card.specialAbility) : null;
+      for (const effect of [...massEffectsOf(card.specialAbility, card.isMeek), ...territoryEffectsOf(card.isMeek ? '' : card.specialAbility), ...(onSouls ? [onSouls] : [])]) {
         if (effect.ifBlocking && attacking) continue;
         mass.push({ card, effect, ifs: allHold(ifsOf(effect.conditions), card), step, met: true, struck: new Set([card.id]) });
       }
@@ -529,38 +582,45 @@ export function preventsInBattle(
       if (met && !m.met) m.step = step;
       m.met = met;
     }
+    // What was already working goes first (REG 11.1).
+    mass.sort((a, b) => Number(!!b.wasOn) - Number(!!a.wasOn));
     // Again after each hit: a card whose ability comes back can hit others.
-    for (let again = true; again;) {
+    // What negates from outside sees to the others there before the cards in battle are touched.
+    for (let again = true, inside = false; again || !inside;) {
+      if (!again) inside = true;
       again = false;
       for (const m of mass) {
-        // Step 0: a Lost Soul has its ability back as soon as nothing negates it.
-        const reach = negatesSouls(m)
-          ? outsiders.filter((o) => isNeutral(o.card) !== 'no' && OUTSIDE.includes(zoneOf(o.card))).map((o) => ({ card: o.card, step: 0, played: true }))
-          : inBattle.values();
-        for (const { card, step: since, played } of reach) {
+        if (!inside && !m.outside) continue;
+        const source = m.outside ? at(m.card) : { ...m.card, zone: 'battle' };
+        const reach = [
+          // Step 0: a card on the table has its ability back as soon as nothing negates it.
+          ...table.others.filter((c) => reachesOutside(m.effect, c) && !ruledOut.has(c.id)).map((c) => ({ card: targeted(c, source), step: 0, played: true, outside: true })),
+          ...(!inside || hitsNeutral(m.effect) || m.effect.place === 'territories' ? [] : [...inBattle.values()].map((c) => ({ ...c, outside: false }))),
+        ];
+        for (const { card, step: since, played, outside } of reach) {
           if (m.struck.has(card.id) || !isOn(m) || !works(card)) continue;
           const wasThere = since <= m.step;
           m.struck.add(card.id);
-          if (m.effect.verb === 'prevent' && (wasThere || !played)) continue;
-          const answer = massHits(card, m.effect, m.card, table);
+          m.from ??= step;
+          if (m.held && since < m.from) continue;
+          if (m.effect.verb === 'prevent' && !outside && (wasThere || !played)) continue;
+          const answer = massHits(card, m.effect, source, table);
           if (answer === 'no') continue;
-          // Which of two that negate each other came first is not looked up.
-          const eachOther = m.outside && mass.some((other) => other.outside && other.card.id === card.id && other.step === m.step
-            && negatesSouls(other) && massHits(m.card, other.effect, card, table) !== 'no');
-          const result = resultOn(card, m.card, answer === 'yes' && !eachOther && isMet(m) === 'yes', wasThere ? SHIELD.fromLater : SHIELD.fromEarlier);
-          landings.push({ on: card.id, by: m, ...result, word: m.effect.verb === 'negate' ? 'NEGATED' : 'PREVENTED', actionId, wasThere });
+          const result = resultOn(card, source, answer === 'yes' && isMet(m) === 'yes', wasThere ? SHIELD.fromLater : SHIELD.fromEarlier);
+          // Outside the battle, only what is certain, and not each time what does not work.
+          if (outside && (result.result === 'resisted' || (result.result === 'maybe' && !outsiders.some((o) => o.card.id === card.id)))) continue;
+          landings.push({ on: card.id, by: m, ...result, word: m.effect.verb === 'negate' ? 'NEGATED' : 'PREVENTED', actionId: outside && m.outside ? 'standing' : actionId, wasThere });
           again = true;
         }
       }
     }
+    letGo();
+    for (const m of mass) m.wasOn = isOn(m);
   });
 
   const doubtful = (c: TableCard) => hitOn(c.id)?.result === 'maybe';
   const hits = new Map<string, PreventHit>();
   for (const { on } of landings) {
-    // Of the Lost Souls, only those that would be at work in the battle.
-    if (!inBattle.has(on) && outsiders.some((o) => o.card.id === on)
-      && !mass.some((m) => m.card.id === on && !negatesSouls(m) && isMet(m) !== 'no')) continue;
     const hit = hitOn(on);
     if (hit) hits.set(on, hit);
   }
@@ -570,21 +630,36 @@ export function preventsInBattle(
   return {
     waiting: waiting.map((w) => ({ ...w, met: meets(w.card, w.prevent.conditions, w.ifs) })).filter((w) => works(w.card) && w.met !== 'no')
       .map(({ card, prevent, met }) => ({ card, prevent: unsureIf(prevent, card, met) })),
-    mass: mass.filter((m) => !negatesSouls(m) && isOn(m)).map((m) => ({ card: m.card, effect: unsureIf(m.effect, m.card, isMet(m)) })),
+    mass: mass.filter((m) => !hitsNeutral(m.effect) && m.effect.place !== 'territories' && isOn(m)).map((m) => ({ card: m.card, effect: unsureIf(m.effect, m.card, isMet(m)) })),
+    standing: mass.filter((m) => (hitsNeutral(m.effect) || m.effect.place === 'territories') && isOn(m)).map((m) => ({ card: m.card, effect: unsureIf(m.effect, m.card, isMet(m)) })),
     hits,
   };
 }
 
-/** "Enhancements used by this card cannot be negated", "Good judges cannot be prevented": does `helper` save `card`? */
-function protects(helper: TableCard, card: TableCard, shield: RegExp, table: Table): boolean {
-  return sentencesOf(helper.specialAbility).some((s) => {
-    const found = MODIFIER.exec(s);
-    const subject = found && s.slice(0, found.index).replace(/^[A-Z]{2,}: ?/, '').replace(/^(if|while|unless) [^,]*, /i, '').trim();
-    if (!found || !shield.test(found[1]) || PLAIN.test(`${subject} `.trimStart()) || subject === 'this') return false;
-    const [, what, user] = /^(.*?)(?: used by (.*))?$/.exec(subject!)!;
-    const group = readGroup(what.replace(/^your /i, ''));
-    if (group && inGroup(card, group) === 'no') return false;
-    // "used by this card", or by name: not when someone else is using it.
-    return !(group && user && /^this (card|hero|character)$/i.test(user) && usedBy(card, table, (c) => (c.id === helper.id ? 'yes' : 'no')) === 'no');
+/**
+ * The game up to here, one table for each action that changed something. Only
+ * the last one when no standing effect can reach another: then what came before
+ * makes no difference.
+ */
+function momentsOf(before: readonly LoggedAction[], live: readonly LoggedAction[], cards: readonly TableCard[], all: readonly Standing[]): Moment[] {
+  const after = placesAfter(live, cards);
+  // A card that has not moved is the same object in the next table: a long game has hundreds of them.
+  const laid = new Map<string, { place?: Place; card: TableCard }>();
+  const tableAt = (i: number) => cards.map((c) => {
+    const place = after[i]?.get(c.id);
+    if (!laid.has(c.id) || laid.get(c.id)!.place !== place) laid.set(c.id, { place, card: { ...c, ...place } });
+    return laid.get(c.id)!.card;
   });
+  const seen = all.filter(({ card }) => after.some((places) => ['territory', 'land-of-bondage', 'battle'].includes(places.get(card.id)!.zone)));
+  const last = before.length > 0 ? tableAt(before.length - 1) : cards;
+  const gives = giversOn({ battle: [], others: last }).length > 0;
+  if (seen.length === 0 || (new Set(seen.map((s) => s.card.id)).size < 2 && !gives)) return [{ cards: last, phase: 0 }];
+  const moments: Moment[] = [];
+  let phase = 0;
+  before.forEach((action, i) => {
+    if (['SET_PHASE', 'END_TURN', 'BATTLE_END'].includes(action.actionType)) phase++;
+    else if (loggedMoves(action).length === 0 && !turnedBefore(action)) return;
+    moments.push({ cards: tableAt(i), phase });
+  });
+  return moments.length > 0 ? moments : [{ cards: last, phase }];
 }

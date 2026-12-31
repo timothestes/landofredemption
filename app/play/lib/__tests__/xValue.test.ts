@@ -69,10 +69,11 @@ describe('valueOfX: brigades', () => {
     expect(x(boanerges, played)).toBe(1);
     expect(x(outsiders(), played)).toBe(0);
   });
-  it('tells pale green from green, and leaves gold on both sides to the players', () => {
+  it('tells pale green from green, and counts the two gold brigades apart', () => {
     const bless = card('Bless the Nations', ME, { zone: 'battle', brigade: 'Green' }); // good and evil brigades in play
     expect(x(bless, evil('Pale Green'))).toBe(2);
-    expect(x(bless, evil('Gold'), hero('Gold'))).toBeNull();
+    // Green and gold are good, and gold is evil too.
+    expect(x(bless, evil('Gold'), hero('Gold'))).toBe(3);
   });
   it('does not guess about a Forge card the viewer may not see', () => {
     expect(x(outsiders(), hero('', { hidden: true }))).toBeNull();
@@ -117,5 +118,20 @@ describe('withX', () => {
   it('fills in the X and leaves the rest', () => {
     expect(['X', '-X', 'X(7)', '4', ''].map((s) => withX(s, 5))).toEqual(['5', '-5', '5(7)', '4', '']);
     expect(withX('X', undefined)).toBe('X');
+  });
+});
+
+describe('valueOfX: brigades revealed', () => {
+  const hannah = card('Hannah', ME);
+  const shown = [evil('Crimson', { zone: 'hand' }), evil('Gold/Black', { zone: 'hand' }), hero('Blue', { zone: 'hand' }),
+    made('GE/EE', FOE, { alignment: 'Neutral', brigade: 'Green (Gray)', zone: 'hand' })];
+  const see = (source: TableCard, revealed?: TableCard[]) => valueOfX(source, { battle: [], others: [source, ...shown], revealed });
+
+  it('counts the hand that is being shown, and says nothing before', () => {
+    expect(see(hannah)).toBeNull();
+    expect(see(hannah, [])).toBeNull();
+    expect(see(hannah, shown)).toBe(4);
+    // Matthew counts every brigade.
+    expect(see(card('Matthew the Publican / Matthew (Levi) (GoC)', ME), shown)).toBe(6);
   });
 });

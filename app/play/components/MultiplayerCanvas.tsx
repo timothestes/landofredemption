@@ -10,7 +10,7 @@ import { useDeckShuffleTicks } from '../hooks/useDeckShuffleTicks';
 import { SOUL_DECK } from '../lib/deckShuffleSignal';
 import { isTerritoryClassEnhancement, playedTerritoryClassEnhancement } from '../lib/territoryClassPlayed';
 import { TerritoryClassPlayedBadge } from './TerritoryClassPlayedBadge';
-import { PreventNextBadge, StandingNegateBadge } from './PreventNextBadge';
+import { PreventNextBadge } from './PreventNextBadge';
 import { usePrevents } from '../hooks/usePrevents';
 import { useXValues } from '../hooks/useXValues';
 import { shortName } from '../lib/lostSouls';
@@ -1514,7 +1514,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // What the X on each card in play is now. Not in a lesson, whose script says what counts.
   const attackerIsMe = !!gameState.battleAttackerSeat && String(gameState.myPlayer?.seat) === gameState.battleAttackerSeat;
   const attackerId = attackerIsMe ? gameState.myPlayer?.id : gameState.opponentPlayer?.id;
+  // A hand that is shown whole: an X that counts "brigades revealed" goes by it (Hannah, Matthew).
+  const nowMicros = BigInt(Date.now()) * 1000n;
+  const revealedHands = [[myCards, gameState.myPlayer], [opponentCards, gameState.opponentPlayer]] as const;
+  const revealedOwners = revealedHands
+    .filter(([cards, player]) => player && cards['hand']?.length > 0 && cards['hand'].every((c) => isHandCardFaceVisible(c, 'opponent', player, nowMicros)))
+    .map(([, player]) => String(player!.id)).join();
   const xValues = useXValues({
+    revealedOwners,
     active: gameStatus === 'playing' && !isLesson,
     mine: landedMyCards,
     theirs: landedOpponentCards,
@@ -2076,7 +2083,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     [String(gameState.myPlayer?.id), myCards['hand']?.length ?? 0],
     [String(gameState.opponentPlayer?.id), opponentCards['hand']?.length ?? 0],
   ]), [gameState.myPlayer?.id, gameState.opponentPlayer?.id, myCards, opponentCards]);
-  const { waiting: waitingPrevents, mass: massNegates, standing: standingNegates, preventionOf, acting, negatedSouls } = usePrevents({
+  const { waiting: waitingPrevents, mass: massNegates, marksOf: negationMarksOf, negatedBy, acting, negatedSouls } = usePrevents({
     enabled: !isLesson && !lessonGate,
     battleActive: battleActive && !!gameState.battleAttackerSeat,
     actions: gameState.gameActions,
@@ -6230,6 +6237,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // Armed-card cue: the instanceId the destination rail is about to move.
   // Every GameCardNode compares against this to draw its amber ring.
   const armedCardId = isTouch && tapMoveState.kind === 'armed' ? tapMoveState.cardId : null;
+  // Pointing at a card, by mouse, tap or its menu, outlines what it negates and what negates it.
+  const pointedAtId = contextMenu?.card.instanceId ?? hoveredInstanceId ?? armedCardId;
+  const marksOf = (cardId: bigint) => negationMarksOf(String(cardId), pointedAtId);
 
   // ---- Stage-level touch handlers ----
   const collectPointers = useCallback((evt: TouchEvent): PointerSample[] => {
@@ -8806,7 +8816,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={myTerritoryCard.cardWidth}
                   cardHeight={myTerritoryCard.cardHeight}
                   image={getCardImage(card)}
-                  {...preventionOf(card.id)}
+                  {...marksOf(card.id)}
                   {...getTargetingProps(gameCard)}
                   isSelected={isSelected(String(card.id))}
                   isDraggable={!isSpectator}
@@ -8885,7 +8895,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={oppTerritoryCard.cardWidth}
                   cardHeight={oppTerritoryCard.cardHeight}
                   image={getCardImage(card)}
-                  {...preventionOf(card.id)}
+                  {...marksOf(card.id)}
                   {...getTargetingProps(gameCard)}
                   isSelected={isSelected(String(card.id))}
                   isDraggable={!isSpectator}
@@ -8961,7 +8971,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     cardWidth={cardWidth}
                     cardHeight={cardHeight}
                     image={getCardImage(card)}
-                    {...preventionOf(card.id)}
+                    {...marksOf(card.id)}
                     {...getTargetingProps(gameCard)}
                     isSelected={isSelected(String(card.id))}
                     isDraggable={!isSpectator}
@@ -9051,7 +9061,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={lobCard.cardWidth}
                   cardHeight={lobCard.cardHeight}
                   image={getCardImage(card)}
-                  {...preventionOf(card.id)}
+                  {...marksOf(card.id)}
                   {...getTargetingProps(gameCard)}
                   isSelected={isSelected(cardIdStr)}
                   isDraggable={!isSpectator}
@@ -9130,7 +9140,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={lobCard.cardWidth}
                   cardHeight={lobCard.cardHeight}
                   image={getCardImage(card)}
-                  {...preventionOf(card.id)}
+                  {...marksOf(card.id)}
                   {...getTargetingProps(gameCard)}
                   isSelected={isSelected(cardIdStr)}
                   isDraggable={!isSpectator}
@@ -10933,27 +10943,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         );
       })}
 
-      {/* What negates neutral cards or Lost Souls from each Territory, under "TC played". */}
-      {(['my', 'opponent'] as const).map((owner) => {
-        const zone = (owner === 'my' ? myZones : opponentZones)['territory'];
-        const player = owner === 'my' ? gameState.myPlayer : gameState.opponentPlayer;
-        const working = standingNegates.filter((s) => s.card.ownerId === String(player?.id));
-        if (!zone || working.length === 0) return null;
-        const anchor = virtualToScreen(zone.x + zone.width, zone.y + territoryLabelBandH, scale, offsetX, offsetY);
-        return (
-          <StandingNegateBadge
-            key={owner}
-            working={working.map(({ card, effect }) => ({ cardName: resolveForgeCardName({ cardImgFile: card.img, cardName: card.name }, forgeResolver), effect }))}
-            // On a phone in battle, "Organize" takes this corner.
-            x={anchor.x - (isTouch && battleActive ? 112 : 0)}
-            y={anchor.y + (territoryClassPlayed[owner] ? 28 : 0)}
-            isTouch={isTouch}
-            opponent={owner === 'opponent'}
-            spectator={isSpectator}
-          />
-        );
-      })}
-
       {/* What each side prevents or negates, under the battle's header line. */}
       {battleActive && mpLayout?.zones.battle && (['my', 'opponent'] as const).map((owner) => {
         const player = owner === 'my' ? gameState.myPlayer : gameState.opponentPlayer;
@@ -11314,13 +11303,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           }}
           onNegate={lessonGate || !NEGATE_PUTS_BACK ? undefined : startNegate}
           prevention={(() => {
-            const { prevention, preventionMotion } = ['battle', 'territory', 'land-of-bondage'].includes(contextMenu.card.zone) ? preventionOf(BigInt(contextMenu.card.instanceId)) : {};
-            if (!prevention || preventionMotion === 'crumbles' || noteStampWord(contextMenu.card.notes)) return undefined;
+            const { card } = contextMenu;
+            if (!['battle', 'territory', 'land-of-bondage'].includes(card.zone) || noteStampWord(card.notes)) return undefined;
+            const hit = negatedBy(card.instanceId);
+            if (!hit) return undefined;
             return {
-              word: prevention.startsWith('NEGATED') ? 'Negated' : 'Prevented',
-              maybe: prevention.endsWith('?'),
+              word: hit.word === 'NEGATED' ? 'Negated' : 'Prevented',
+              maybe: hit.maybe,
+              by: hit.by && shortName(resolveForgeCardName({ cardImgFile: hit.by.img, cardName: hit.by.name }, forgeResolver)),
               // Any note set after the stamp overrules it, so the one the card has is sent again.
-              onNotPrevented: () => gameState.setNote(BigInt(contextMenu.card.instanceId), contextMenu.card.notes ?? ''),
+              onNotPrevented: () => gameState.setNote(BigInt(card.instanceId), card.notes ?? ''),
             };
           })()}
           onSurrender={(cardInstanceId) => {

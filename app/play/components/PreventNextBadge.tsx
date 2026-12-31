@@ -20,42 +20,6 @@ interface PreventNextBadgeProps {
   spectator?: boolean;
 }
 
-/**
- * Shown on a Territory while a card there negates neutral cards or Lost Souls
- * (see standingNegate.ts). It comes and goes with the card's "while". Several
- * that do the same share a line.
- */
-export function StandingNegateBadge({ working, x, y, isTouch, opponent = false, spectator = false }: Pick<PreventNextBadgeProps, 'x' | 'y' | 'isTouch' | 'opponent' | 'spectator'> & {
-  working: { cardName: string; effect: MassEffect }[];
-}) {
-  const lines = new Map<string, { names: string[]; effect: MassEffect }>();
-  for (const { cardName, effect } of working) {
-    const key = `${effect.sure} ${effect.label}`;
-    const line = lines.get(key) ?? { names: [], effect };
-    lines.set(key, line);
-    const name = shortName(cardName).replace(/,.*$/, '');
-    if (!line.names.includes(name)) line.names.push(name);
-  }
-  return (
-    <div className="pointer-events-none absolute flex flex-col items-end gap-1" style={{ left: x - 4, top: y + 4, transform: 'translateX(-100%)', zIndex: 40 }}>
-      {[...lines].map(([key, { names, effect }]) => (
-        <div
-          key={key}
-          role="status"
-          data-testid="standing-negate"
-          className="flex items-center gap-1.5 rounded-md border border-[#e8a090]/70 bg-[rgba(24,8,6,0.92)] px-2 text-[#ffd9cf] motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-90"
-          style={{ height: isTouch ? 24 : 22, borderStyle: effect.sure ? 'solid' : 'dashed' }}
-        >
-          <ShieldBan size={isTouch ? 14 : 13} className="shrink-0 text-[#e8a090]" />
-          <span className="whitespace-nowrap text-[11px] font-medium">
-            {names.join(' and ')} {effect.sure ? (names.length > 1 ? 'negate' : 'negates') : 'may negate'} {effect.label.replace('opponent’s', opponent && !spectator ? 'your' : 'opponent’s')}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function label(effect: PreventNext | MassEffect, opponent: boolean, spectator: boolean): string {
   // On the opponent's side, "opponent's" is the viewer.
   const whose = opponent && !spectator ? 'your' : 'opponent’s';

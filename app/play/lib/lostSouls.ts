@@ -1,6 +1,6 @@
 import { findCard } from '@/lib/cards/lookup';
 import { readConditions } from './conditions';
-import { massEffectsOf, type MassEffect } from './massNegate';
+import { LEAVES, massEffectsOf, type MassEffect } from './massNegate';
 import { isLostSoul, sentencesOf, type TableCard } from './tableCard';
 
 /**
@@ -70,7 +70,7 @@ export function negatesLostSouls(ability: string): MassEffect | null {
       exceptBand: false,
       ifBlocking: false,
       ...(conditions?.length && { conditions }),
-      whileThere: /\bwhile\b/i.test(lead),
+      whileThere: LEAVES.test(lead),
       sure: conditions !== null,
       label: [byOpponent && 'opponent’s', testament, neutral ? 'neutral cards' : 'Lost Souls', book && `(except ${book})`].filter(Boolean).join(' '),
     };

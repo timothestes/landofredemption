@@ -50,6 +50,13 @@ function countOf(text: string, card: TableCard, table: Table): number | null {
     return cardsIn('land-of-redemption', souls[1] ? 'any' : 'mine', card, table).reduce((sum, c) => sum + redeemedSoulValue({ cardName: c.name }), 0);
   }
 
+  // "evil brigades revealed": those in the hand that has just been shown.
+  const shown = /^(?:(good|evil) )?brigades revealed$/i.exec(what);
+  if (shown) {
+    const hand = table.revealed?.filter((c) => c.ownerId !== card.ownerId) ?? [];
+    return hand.length > 0 ? countBrigades(shown[1]?.toLowerCase(), hand) : null;
+  }
+
   // "brigades on opponent's good cards", "evil brigades on opponent's cards"
   take(/ on opponent's cards$/i, 'theirs');
   const onColor = / on opponent's (good|evil) cards$/i.exec(what)?.[1];
@@ -133,17 +140,24 @@ function countBrigades(which: string | undefined, cards: readonly TableCard[]): 
       if (!isCharacter(card.type) && !isEnhancement(card.type) && !site) continue;
       if (isLostSoul(card)) continue;
       const own = colorOf(card);
+      // In a hand, a card with two icons is both.
+      const both = own === null && card.zone === 'hand';
       const neutral = site || isCaptured(card);
       let found: string[];
       let certain = true;
       if (color) {
         if (neutral || (own && own !== color)) continue;
         found = namesIn(sideOf(card, color), ofColor(color));
-        // Of "Gold/Crimson" on a card that is good or evil, gold may be either's.
-        certain = own !== null && !(card.dual && found.includes('gold') && found.length > 1);
+        certain = own !== null || both;
+        // Of "Gold/Crimson" on a card with two icons, gold is the good one's.
+        if ((card.dual || both) && found.includes('gold') && !/\(/.test(card.brigade)) {
+          const only = (side: 'good' | 'evil') => namesIn(card.brigade, ofColor(side)).some((b) => b !== 'gold');
+          if (only('good') && only('evil')) certain = false;
+          else if (only(color)) found = found.filter((b) => b !== 'gold');
+        }
       } else {
         found = namesIn(own ? sideOf(card, own) : card.brigade, own && !neutral ? ofColor(own) : BRIGADES);
-        certain = neutral ? !/multi|\(/i.test(card.brigade) : own !== null && !card.dual;
+        certain = neutral ? !/multi|\(/i.test(card.brigade) : (own !== null && !card.dual) || (both && !/multi/i.test(card.brigade));
       }
       for (const b of found) {
         all.add(b);
@@ -155,6 +169,6 @@ function countBrigades(which: string | undefined, cards: readonly TableCard[]): 
   if (which !== 'good and evil') return count((which as 'good' | 'evil' | undefined) ?? null)?.size ?? null;
   const good = count('good');
   const evil = count('evil');
-  // Gold on both sides: once or twice is for the players.
-  return good && evil && !(good.has('gold') && evil.has('gold')) ? good.size + evil.size : null;
+  // "There are two gold brigades, one good and one evil" (REG, Gold Brigade).
+  return good && evil ? good.size + evil.size : null;
 }

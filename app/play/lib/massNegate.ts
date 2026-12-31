@@ -1,5 +1,5 @@
 import { matchesDeckCard, type DeckCardMatch } from '@/lib/cards/cardAbilities';
-import { every, inGroup, readConditions, readGroup, traitIn, usedBy, type Condition, type Group, type Table } from './conditions';
+import { every, holds, inGroup, readConditions, readGroup, traitIn, usedBy, type Condition, type Group, type Table } from './conditions';
 import { valueOfX } from './xValue';
 import { BRIGADES, colorOf, isCharacter, isEnhancement, isLostSoul, isNeutral, sentencesOf, type Answer, type TableCard } from './tableCard';
 
@@ -27,6 +27,10 @@ interface Target {
   /** "toughness X or less" is `max: 'X'`; "less than X" is one below it. */
   number?: { stat: 'strength' | 'toughness'; max?: number | 'X'; min?: number | 'X'; below?: boolean };
   notWeapon?: boolean;
+  /** "dual icon cards": Covenants, Curses, Cities and cards of two types. */
+  dualIcon?: boolean;
+  /** "(except Persians if a Persian king is in play)". */
+  when?: Condition[];
   /** "Enhancements used by Heroes (except meek Heroes)". */
   usedBy?: { of: Group; except?: Group };
   /** What the deck search filters already know how to check. */
@@ -45,13 +49,18 @@ export interface MassEffect {
   ifBlocking: boolean;
   /** What must hold for it to work, when the table can check it. */
   conditions?: Condition[];
-  /** "While in battle, …" stops when its card leaves; anything else lasts out the battle (REG 11.1). */
+  /** "While in battle, …" stops when its card leaves; anything else lasts out the battle (REG 11.1, and a Discord ruling of May 27, 2025). */
   whileThere: boolean;
+  /** "in battle", or "in territories"; without either, every card in play (REG 11.1, Targeting). */
+  place?: 'battle' | 'territories';
   /** False when the text has a choice or a condition the table cannot check. */
   sure: boolean;
   /** The group in words, for the badge: "evil cards". */
   label: string;
 }
+
+/** A "while" about the card itself ends when it leaves; "while you control a meek Hero" goes on without it, for the rest of the battle. */
+export const LEAVES = /\bwhile (in battle|blocking|attacking|rescuing|alone|equipped)\b/i;
 
 /** Words for a group of characters, by what the card carries for it. */
 const CLASSES = { warriors: 'Warrior', cloud: 'Cloud', '\\?': 'Cloud', '\\*': 'Star' } as const;
@@ -106,9 +115,13 @@ export function massEffectsOf(ability: string, isMeek = false): MassEffect[] {
     const except = exceptions
       .filter((e) => !/\bband|^this\b/i.test(e))
       .flatMap((e) => {
-        const read = targetsIn(e);
+        const read = / if /i.test(e) ? [] : targetsIn(e);
         if (read.length > 0) return read;
-        const group = targetOf(e);
+        const [, what, when] = /^(.*?) (if .*)$/i.exec(e) ?? [null, e, ''];
+        const group = targetOf(what!);
+        const conditions = when ? readConditions(when) : [];
+        if (group && conditions === null) group.sure = false;
+        else if (group && conditions!.length > 0) group.when = conditions!;
         return [group ?? { kind: 'card' as const, sure: false }];
       });
     // "TOP:" is the side a card is played on. The table cannot tell which half
@@ -126,13 +139,27 @@ export function massEffectsOf(ability: string, isMeek = false): MassEffect[] {
       exceptBand,
       ifBlocking,
       ...(conditions?.length && { conditions }),
-      whileThere: /\bwhile\b/i.test(condition),
+      whileThere: LEAVES.test(condition),
+      ...(/\bin (the )?(battle|field of battle)\b/i.test(found[2]) && { place: 'battle' as const }),
       sure: (label === null || (label === 'TOP:' ? !isMeek : onlyLabel))
         && conditions !== null,
-      label: `${except.length > 0 || targets.some((t) => !t.sure || t.number || t.notWeapon || t.match?.nameIncludes) ? 'some ' : ''}${labelOf(body, targets)}`,
+      label: `${except.length > 0 || targets.some((t) => !t.sure || t.number || t.notWeapon || t.dualIcon || t.match?.nameIncludes) ? 'some ' : ''}${labelOf(body, targets)}`,
     });
   });
   return effects;
+}
+
+/** "Negate characters in territories", "Negate Heroes and good Enhancements in opponents' territories". */
+export function territoryEffectsOf(ability: string): MassEffect[] {
+  return sentencesOf(ability).flatMap((sentence) => {
+    const found = /^(.*\b(?:negate|prevent)s? .*?) in (?:the )?(opponents?['’]?s? |other )?territor(?:y|ies)\b(.*)$/i.exec(sentence);
+    if (!found || /\bin battle\b/i.test(sentence)) return [];
+    return massEffectsOf(`${found[1]}${found[3]}`).map((effect): MassEffect => ({
+      ...effect,
+      place: 'territories',
+      targets: effect.targets.map((t) => (found[2] || effect.targets[0].byOpponent ? { ...t, byOpponent: true } : t)),
+    }));
+  });
 }
 
 const NOUN = /\b(evil characters|good characters|characters|heroes|enhancements|weapons|cards|humans|demons)\b/i;
@@ -195,6 +222,7 @@ function targetOf(text: string): Target | null {
     };
   }
   if (take(/ non-weapon class(?= )/i)) target.notWeapon = true;
+  if (take(/ dual[- ]icon(?= )/i)) target.dualIcon = true;
   if (take(/ multi-brigade(?= )/i)) target.multiBrigade = true;
   const testament = take(/ (OT|NT)(?= )/);
   if (testament) match.testament = testament[1] as 'OT' | 'NT';
@@ -250,9 +278,12 @@ function labelOf(body: string, targets: Target[]): string {
 
 function fits(card: TableCard, target: Target, source: TableCard, table: Table): Answer {
   if (target.byOpponent && card.ownerId === source.ownerId) return 'no';
+  if (target.dualIcon && !card.dual && !/\/|\b(city|covenant|curse)\b/i.test(card.type)) return 'no';
+  const met = every((target.when ?? []).map((c) => holds(c, source, table)));
+  if (met === 'no') return 'no';
   // A dual card was played as one of its halves; the table cannot tell which.
   const dual = isCharacter(card.type) && isEnhancement(card.type) || /hero/i.test(card.type) && /evil character/i.test(card.type);
-  let answer: Answer = target.sure ? 'yes' : 'maybe';
+  let answer: Answer = target.sure ? met : 'maybe';
   if (target.kind !== 'card') {
     const is =
       target.kind === 'enhancement' ? isEnhancement(card.type)

@@ -16,6 +16,7 @@ import {
   noteStampWord, NEGATED_STAMP_TILT, NEGATED_STAMP_CENTRE_Y, type Prevention, type PreventionMotion,
 } from '../utils/negatedStamp';
 import { CrumblingStamp, LandingStamp, StampPlate } from './CardStamp';
+import { NegationMarks } from './NegationMarks';
 import { hasParalyzedBadge, paralyzedBadgeLayout } from '../utils/paralyzedBadge';
 
 const IMITATE_LABEL_HEIGHT = 18;
@@ -165,9 +166,16 @@ export interface GameCardNodeProps {
   prevention?: Prevention;
   /** True while that has just happened, so the stamp comes down on the card. */
   preventionMotion?: PreventionMotion;
+  /** The card is negated: it is dimmed, with a small sign unless it has the stamp too (NegationMarks). */
+  negated?: boolean;
+  /** The card is negating others now. */
+  negates?: boolean;
+  /** The card being pointed at negates this one, or is negated by it. */
+  negationLink?: boolean;
   /** Out of sight, while a picture of it travels to this place (CardTravel). */
   isTraveling?: boolean;
-  /** What the card's X is now (xValue.ts); left out when it has none or it is in doubt. */
+  /** What the card's X is now (xValue.ts); left out when it has none or it is in doubt.
+   *  Shown where it counts: in battle, in the printed numbers, or while the card is pointed at. */
   xValue?: number;
   mark?: CardMark;
   /** Drawn the right way up even where the card is turned around, on the far side of the table. */
@@ -205,6 +213,9 @@ export const GameCardNode = memo(function GameCardNode({
   isArmed,
   prevention,
   preventionMotion,
+  negated = false,
+  negates = false,
+  negationLink = false,
   isTraveling,
   xValue,
   mark,
@@ -699,7 +710,7 @@ export const GameCardNode = memo(function GameCardNode({
           );
         })}
 
-        {xValue !== undefined && showFace && <XValueBadge cardWidth={cardWidth} cardHeight={cardHeight} x={xValue} turn={-rotation - innerRotation} fontFamily={uiFontFamily()} />}
+        {xValue !== undefined && showFace && (card.zone === 'battle' || !!hoverProgress || isArmed || /X/i.test(`${card.strength}${card.toughness}`)) && <XValueBadge cardWidth={cardWidth} cardHeight={cardHeight} x={xValue} turn={-rotation - innerRotation} fontFamily={uiFontFamily()} />}
 
         {/* Per-card reveal progress ring — quiet circular countdown in the
             top-right corner. Sweeps from full circle down to empty over the
@@ -760,6 +771,18 @@ export const GameCardNode = memo(function GameCardNode({
             cornerRadius={4}
             listening={false}
             perfectDrawEnabled={false}
+          />
+        )}
+
+        {(negated || negates || negationLink) && (
+          <NegationMarks
+            cardWidth={cardWidth}
+            cardHeight={cardHeight}
+            turn={-rotation - innerRotation}
+            negated={negated}
+            stamped={!!stampWord || !!prevention}
+            source={negates}
+            linked={negationLink}
           />
         )}
 
