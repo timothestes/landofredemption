@@ -29,7 +29,7 @@ export default function EditLink({ postId, authorId }: { postId: string; authorI
   if (!canEdit) return null;
   return (
     <Link
-      href={`/admin/posts/${postId}`}
+      href={`/admin/articles/${postId}`}
       className="inline-flex min-h-11 items-center rounded-md border border-input px-3 text-sm hover:bg-muted"
     >
       Edit

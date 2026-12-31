@@ -8,7 +8,7 @@ import { loadPostLists, parsePage, parseQuery, PAGE_SIZE, type PostListRow } fro
 import AuthorProfileCard from "./components/AuthorProfileCard";
 import LocalDateTime from "./components/LocalDateTime";
 
-export const metadata = { title: "Posts" };
+export const metadata = { title: "Articles" };
 export const dynamic = "force-dynamic";
 
 function fmt(iso: string): string {
@@ -44,7 +44,7 @@ function Section({
           {posts.map((p) => (
             <li key={p.id}>
               <Link
-                href={`/admin/posts/${p.id}`}
+                href={`/admin/articles/${p.id}`}
                 className="flex min-h-11 items-center justify-between gap-3 rounded-md bg-card px-3 py-2 hover:bg-muted/60"
               >
                 <span className="truncate font-medium">{p.title}</span>
@@ -68,7 +68,7 @@ function Pager({ page, pageCount, q }: { page: number; pageCount: number; q: str
     if (q) params.set("q", q);
     if (n > 1) params.set("page", String(n));
     const s = params.toString();
-    return s ? `/admin/posts?${s}` : "/admin/posts";
+    return s ? `/admin/articles?${s}` : "/admin/articles";
   };
   const cls = "inline-flex min-h-11 items-center gap-1 rounded-md px-3 text-sm";
   const live = `${cls} bg-card hover:bg-muted/60`;
@@ -123,9 +123,9 @@ export default async function PostsAdminPage({
       <TopNav />
       <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:py-10">
         <div className="mb-6 flex items-center justify-between">
-          <h1 className="font-cinzel text-2xl font-bold sm:text-3xl">Posts</h1>
+          <h1 className="font-cinzel text-2xl font-bold sm:text-3xl">Articles</h1>
           <Button asChild className="min-h-11">
-            <Link href="/admin/posts/new">New post</Link>
+            <Link href="/admin/articles/new">New article</Link>
           </Button>
         </div>
         <AuthorProfileCard
@@ -152,7 +152,7 @@ export default async function PostsAdminPage({
         )}
 
         <div>
-          <form action="/admin/posts" method="get" role="search" className="mb-3 flex gap-2">
+          <form action="/admin/articles" method="get" role="search" className="mb-3 flex gap-2">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <input
@@ -160,7 +160,7 @@ export default async function PostsAdminPage({
                 name="q"
                 defaultValue={q}
                 placeholder="Search published titles"
-                aria-label="Search published posts by title"
+                aria-label="Search published articles by title"
                 className="min-h-11 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm"
               />
             </div>
@@ -169,7 +169,7 @@ export default async function PostsAdminPage({
             </Button>
             {q && (
               <Button asChild variant="ghost" className="min-h-11">
-                <Link href="/admin/posts">Clear</Link>
+                <Link href="/admin/articles">Clear</Link>
               </Button>
             )}
           </form>
@@ -178,7 +178,7 @@ export default async function PostsAdminPage({
             count={publishedTotal}
             posts={lists.published}
             showAuthor={ctx.isSuperuser}
-            emptyText={q ? "No published posts match that search." : "None."}
+            emptyText={q ? "No published articles match that search." : "None."}
             footer={
               <>
                 {publishedTotal > 0 && (

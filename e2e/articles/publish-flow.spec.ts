@@ -102,20 +102,20 @@ test.describe("articles: poster publish flow", () => {
 
     // "Articles" above is the public nav link — visible to everyone signed
     // out, so it never exercises the publish_posts grant. Walk the actual
-    // gated entry point: the Admin dropdown's "Posts" link only renders once
+    // gated entry point: the Admin dropdown's "Articles" link only renders once
     // the signed-in user holds publish_posts. Desktop and mobile share one
     // isAdminOpen toggle, so both dropdown panels mount into the DOM the
     // moment it flips regardless of viewport — ":visible" picks out whichever
     // one this viewport actually shows.
     const adminToggle = await openAdminMenu(page, isMobile);
     await adminToggle.click();
-    const postsLink = page.getByRole("link", { name: "Posts", exact: true }).and(page.locator(":visible"));
-    await expect(postsLink).toBeVisible();
-    await postsLink.click();
-    await expect(page).toHaveURL(/\/admin\/posts$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Posts", exact: true })).toBeVisible();
+    const articlesLink = page.locator('a[href="/admin/articles"]:visible');
+    await expect(articlesLink).toBeVisible();
+    await articlesLink.click();
+    await expect(page).toHaveURL(/\/admin\/articles$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Articles", exact: true })).toBeVisible();
 
-    await gotoStable(page, "/admin/posts/new");
+    await gotoStable(page, "/admin/articles/new");
     // Date.now() alone can collide between the two Playwright projects
     // running concurrently against the same dev server, and the app's own
     // slug-collision check only looks at posts the caller can see (RLS hides
@@ -137,7 +137,7 @@ test.describe("articles: poster publish flow", () => {
       timeout: 30_000,
     });
     // The first upload created the draft and rewrote the URL in place.
-    await expect(page).toHaveURL(/\/admin\/posts\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/admin\/articles\/[0-9a-f-]{36}$/);
 
     if (isMobile) {
       await page.getByRole("tab", { name: "Preview" }).click();
@@ -198,7 +198,7 @@ test.describe("articles: poster publish flow", () => {
     // Delete (cleans the Blob prefix server-side).
     await page.getByRole("button", { name: "Delete" }).click();
     await page.getByRole("button", { name: "Delete", exact: true }).last().click();
-    await expect(page).toHaveURL(/\/admin\/posts$/);
+    await expect(page).toHaveURL(/\/admin\/articles$/);
     await expect(page.getByText(title)).toHaveCount(0);
   });
 });

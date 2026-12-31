@@ -87,9 +87,9 @@ export async function updatePostAction(id: string, patch: PostPatch): Promise<Ac
   try {
     const ctx = await requirePoster();
     const current = await loadVisiblePost(ctx, id);
-    if (!current) return { success: false, error: "Post not found" };
+    if (!current) return { success: false, error: "Article not found" };
     if (!canEditPost({ userId: ctx.user.id, isSuperuser: ctx.isSuperuser }, current)) {
-      return { success: false, error: "You can only edit your own posts" };
+      return { success: false, error: "You can only edit your own articles" };
     }
 
     const clean: PostPatch = {
@@ -104,10 +104,10 @@ export async function updatePostAction(id: string, patch: PostPatch): Promise<Ac
     const problem = validatePatch(clean);
     if (problem) return { success: false, error: problem };
     if (current.status === "published" && clean.slug !== current.slug) {
-      return { success: false, error: "The slug is locked once a post is published" };
+      return { success: false, error: "The slug is locked once an article is published" };
     }
     if (current.status === "published" && clean.published_at === null) {
-      return { success: false, error: "A published post needs a publish date" };
+      return { success: false, error: "A published article needs a publish date" };
     }
 
     const { data, error } = await ctx.supabase
@@ -119,7 +119,7 @@ export async function updatePostAction(id: string, patch: PostPatch): Promise<Ac
     if (error || !data) {
       if (error?.code === "23505") return { success: false, error: "That slug is already taken" };
       console.error("updatePost:", error);
-      return { success: false, error: "Could not save the post" };
+      return { success: false, error: "Could not save the article" };
     }
     if (current.status === "published") revalidateArticles([current.slug]);
     return { success: true, post: data as PostRow };
@@ -132,9 +132,9 @@ export async function publishPostAction(id: string): Promise<ActionResult<{ post
   try {
     const ctx = await requirePoster();
     const current = await loadVisiblePost(ctx, id);
-    if (!current) return { success: false, error: "Post not found" };
+    if (!current) return { success: false, error: "Article not found" };
     if (!canEditPost({ userId: ctx.user.id, isSuperuser: ctx.isSuperuser }, current)) {
-      return { success: false, error: "You can only edit your own posts" };
+      return { success: false, error: "You can only edit your own articles" };
     }
     const problem = validateForPublish(current);
     if (problem) return { success: false, error: problem };
@@ -152,7 +152,7 @@ export async function publishPostAction(id: string): Promise<ActionResult<{ post
       .single();
     if (error || !data) {
       console.error("publishPost:", error);
-      return { success: false, error: "Could not publish the post" };
+      return { success: false, error: "Could not publish the article" };
     }
     revalidateArticles([current.slug]);
     return { success: true, post: data as PostRow };
@@ -166,11 +166,11 @@ export async function schedulePostAction(id: string, scheduledAtIso: string): Pr
   try {
     const ctx = await requirePoster();
     const current = await loadVisiblePost(ctx, id);
-    if (!current) return { success: false, error: "Post not found" };
+    if (!current) return { success: false, error: "Article not found" };
     if (!canEditPost({ userId: ctx.user.id, isSuperuser: ctx.isSuperuser }, current)) {
-      return { success: false, error: "You can only edit your own posts" };
+      return { success: false, error: "You can only edit your own articles" };
     }
-    if (current.status === "published") return { success: false, error: "This post is already published" };
+    if (current.status === "published") return { success: false, error: "This article is already published" };
     const when = new Date(scheduledAtIso);
     if (Number.isNaN(when.getTime())) return { success: false, error: "Schedule date is invalid" };
     if (when.getTime() <= Date.now()) return { success: false, error: "Schedule a time in the future" };
@@ -185,7 +185,7 @@ export async function schedulePostAction(id: string, scheduledAtIso: string): Pr
       .single();
     if (error || !data) {
       console.error("schedulePost:", error);
-      return { success: false, error: "Could not schedule the post" };
+      return { success: false, error: "Could not schedule the article" };
     }
     return { success: true, post: data as PostRow };
   } catch (e) {
@@ -198,9 +198,9 @@ export async function cancelScheduleAction(id: string): Promise<ActionResult<{ p
   try {
     const ctx = await requirePoster();
     const current = await loadVisiblePost(ctx, id);
-    if (!current) return { success: false, error: "Post not found" };
+    if (!current) return { success: false, error: "Article not found" };
     if (!canEditPost({ userId: ctx.user.id, isSuperuser: ctx.isSuperuser }, current)) {
-      return { success: false, error: "You can only edit your own posts" };
+      return { success: false, error: "You can only edit your own articles" };
     }
     const { data, error } = await ctx.supabase
       .from("posts")
@@ -222,9 +222,9 @@ export async function unpublishPostAction(id: string): Promise<ActionResult<{ po
   try {
     const ctx = await requirePoster();
     const current = await loadVisiblePost(ctx, id);
-    if (!current) return { success: false, error: "Post not found" };
+    if (!current) return { success: false, error: "Article not found" };
     if (!canEditPost({ userId: ctx.user.id, isSuperuser: ctx.isSuperuser }, current)) {
-      return { success: false, error: "You can only edit your own posts" };
+      return { success: false, error: "You can only edit your own articles" };
     }
     const { data, error } = await ctx.supabase
       .from("posts")
@@ -234,7 +234,7 @@ export async function unpublishPostAction(id: string): Promise<ActionResult<{ po
       .single();
     if (error || !data) {
       console.error("unpublishPost:", error);
-      return { success: false, error: "Could not unpublish the post" };
+      return { success: false, error: "Could not unpublish the article" };
     }
     revalidateArticles([current.slug]);
     return { success: true, post: data as PostRow };
@@ -247,16 +247,16 @@ export async function deletePostAction(id: string): Promise<ActionResult> {
   try {
     const ctx = await requirePoster();
     const current = await loadVisiblePost(ctx, id);
-    if (!current) return { success: false, error: "Post not found" };
+    if (!current) return { success: false, error: "Article not found" };
     if (!canEditPost({ userId: ctx.user.id, isSuperuser: ctx.isSuperuser }, current)) {
-      return { success: false, error: "You can only edit your own posts" };
+      return { success: false, error: "You can only edit your own articles" };
     }
     // .select("id") makes a zero-row RLS-blocked delete distinguishable from
     // a real one: without it a blocked delete still comes back error === null.
     const { data: deleted, error } = await ctx.supabase.from("posts").delete().eq("id", id).select("id");
     if (error || !deleted || deleted.length === 0) {
       if (error) console.error("deletePost:", error);
-      return { success: false, error: "Could not delete the post" };
+      return { success: false, error: "Could not delete the article" };
     }
     if (current.status === "published") revalidateArticles([current.slug]);
 
@@ -284,9 +284,9 @@ export async function createPreviewLinkAction(id: string): Promise<ActionResult<
   try {
     const ctx = await requirePoster();
     const current = await loadVisiblePost(ctx, id);
-    if (!current) return { success: false, error: "Post not found" };
+    if (!current) return { success: false, error: "Article not found" };
     if (!canEditPost({ userId: ctx.user.id, isSuperuser: ctx.isSuperuser }, current)) {
-      return { success: false, error: "You can only edit your own posts" };
+      return { success: false, error: "You can only edit your own articles" };
     }
     const token = randomBytes(24).toString("base64url");
     const { error } = await ctx.supabase
@@ -307,9 +307,9 @@ export async function deletePreviewLinkAction(id: string): Promise<ActionResult>
   try {
     const ctx = await requirePoster();
     const current = await loadVisiblePost(ctx, id);
-    if (!current) return { success: false, error: "Post not found" };
+    if (!current) return { success: false, error: "Article not found" };
     if (!canEditPost({ userId: ctx.user.id, isSuperuser: ctx.isSuperuser }, current)) {
-      return { success: false, error: "You can only edit your own posts" };
+      return { success: false, error: "You can only edit your own articles" };
     }
     const { error } = await ctx.supabase.from("post_preview_links").delete().eq("post_id", id);
     if (error) {

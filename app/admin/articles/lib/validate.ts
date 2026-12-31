@@ -48,7 +48,7 @@ export function validatePatch(p: PostPatch): string | null {
 /** Extra gate for Publish: drafts may be empty, published posts may not. */
 export function validateForPublish(row: { title: string; body_md: string }): string | null {
   const title = row.title.trim();
-  if (!title || title.toLowerCase() === "untitled") return "Give the post a title before publishing";
+  if (!title || title.toLowerCase() === "untitled") return "Give the article a title before publishing";
   if (!row.body_md.trim()) return "Write something before publishing";
   return null;
 }

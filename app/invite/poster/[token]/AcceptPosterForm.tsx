@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { redeemPosterInvite } from "@/app/admin/posts/lib/invites";
+import { redeemPosterInvite } from "@/app/admin/articles/lib/invites";
 
 export default function AcceptPosterForm({ token }: { token: string }) {
   const router = useRouter();
@@ -15,18 +15,18 @@ export default function AcceptPosterForm({ token }: { token: string }) {
     setFailed(false);
     const r = await redeemPosterInvite(token);
     setBusy(false);
-    if (r.ok) router.push("/admin/posts");
+    if (r.ok) router.push("/admin/articles");
     else setFailed(true);
   }
 
   return (
     <main className="mx-auto max-w-md p-6">
       <h1 className="font-cinzel text-2xl font-bold tracking-tight">
-        You&apos;re invited to post
+        You&apos;re invited to write articles
       </h1>
       <p className="mt-4 text-sm text-muted-foreground">
         Accepting lets you write and publish your own articles at /articles. You can only edit
-        your own posts.
+        your own articles.
       </p>
       {failed && (
         <p className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">

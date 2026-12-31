@@ -65,7 +65,7 @@ let saveChain: Promise<boolean> = Promise.resolve(true);
 const pendingBodyUploads = new Map<string, Promise<string>>();
 let pendingCoverUpload: Promise<string | null> | null = null;
 
-// One editor for /admin/posts/new (initial = null) and /admin/posts/[id].
+// One editor for /admin/articles/new (initial = null) and /admin/articles/[id].
 // The draft row is created lazily by ensureId() on the first save or upload;
 // the URL is then rewritten in place with history.replaceState so the
 // component keeps its state (a router.replace would remount it).
@@ -113,9 +113,9 @@ export default function PostEditor({
   const [autosave, setAutosave] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [confirmLeave, setConfirmLeave] = useState(false);
   // Target of a leave-confirmation triggered by the generic nav-intercept
-  // below (any internal link, not just "← Posts"); defaults to the posts
+  // below (any internal link, not just "← Articles"); defaults to the articles
   // list since that's what the dialog always navigated to before.
-  const pendingHrefRef = useRef("/admin/posts");
+  const pendingHrefRef = useRef("/admin/articles");
   // Set before every navigation this editor starts itself, so the unmount it
   // causes does not park state for a remount that is not coming.
   const leavingRef = useRef(false);
@@ -287,7 +287,7 @@ export default function PostEditor({
           setSlug(r.post.slug);
           if (r.post.slug !== slugRef.current) setSlugTouched(true);
         }
-        window.history.replaceState(null, "", `/admin/posts/${r.post.id}`);
+        window.history.replaceState(null, "", `/admin/articles/${r.post.id}`);
         router.refresh();
         return { id: r.post.id, slug: r.post.slug };
       } finally {
@@ -658,7 +658,7 @@ export default function PostEditor({
 
   // The real fix for "a nav-bar link unmounts the editor mid-debounce and the
   // edit vanishes": save BEFORE the navigation happens, not after, the same
-  // way onLeave already does for "← Posts" (skipped here via
+  // way onLeave already does for "← Articles" (skipped here via
   // data-post-editor-back). Published posts keep the explicit-Update model —
   // leaving one with unsaved edits always asks instead of silently saving.
   //
@@ -775,7 +775,7 @@ export default function PostEditor({
       setDirty(false);
       latest.current.dirty = false;
       leavingRef.current = true;
-      router.push("/admin/posts");
+      router.push("/admin/articles");
     } catch {
       fail("Something went wrong. Check your connection and try again.");
     } finally {
@@ -827,17 +827,17 @@ export default function PostEditor({
   const publishIso = fromDatetimeLocalValue(publishAt);
   const willSchedule = status === "draft" && isFutureIso(publishIso);
 
-  // "← Posts" is a client-side navigation, which beforeunload never sees.
+  // "← Articles" is a client-side navigation, which beforeunload never sees.
   // Save a draft and go; anything else (published edits, a failed save) asks.
   const onLeave = async (e: React.MouseEvent) => {
     if (!dirty || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     if (status === "draft" && !locked && (await save())) {
       leavingRef.current = true;
-      router.push("/admin/posts");
+      router.push("/admin/articles");
       return;
     }
-    pendingHrefRef.current = "/admin/posts";
+    pendingHrefRef.current = "/admin/articles";
     setConfirmLeave(true);
   };
 
@@ -860,12 +860,12 @@ export default function PostEditor({
       <div className="sticky top-16 z-40 -mx-4 mb-4 flex items-center justify-between gap-2 bg-background/95 px-4 py-2 backdrop-blur">
         <div className="flex items-center gap-3">
           <Link
-            href="/admin/posts"
+            href="/admin/articles"
             onClick={onLeave}
             data-post-editor-back
             className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground"
           >
-            ← Posts
+            ← Articles
           </Link>
           <span
             className={`hidden rounded-full px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider sm:inline-flex ${
@@ -1091,9 +1091,9 @@ export default function PostEditor({
                   Publishes automatically <LocalDateTime iso={publishIso!} />.
                 </>
               ) : status === "published" ? (
-                "Shown as this post's publish date."
+                "Shown as this article's publish date."
               ) : (
-                "Leave blank to use today. A past date backdates the post."
+                "Leave blank to use today. A past date backdates the article."
               )}
             </span>
             {scheduledAt && (
@@ -1377,8 +1377,8 @@ export default function PostEditor({
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         onConfirm={onDelete}
-        title="Delete this post?"
-        description="This removes the post and its uploaded media. It cannot be undone."
+        title="Delete this article?"
+        description="This removes the article and its uploaded media. It cannot be undone."
         confirmLabel="Delete"
       />
       <ConfirmationDialog

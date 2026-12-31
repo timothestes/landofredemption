@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireSuperuser } from "@/app/admin/permissions/lib/auth";
 import { listMembers } from "@/app/forge/lib/members";
-import { listPosterInvites } from "@/app/admin/posts/lib/invites";
+import { listPosterInvites } from "@/app/admin/articles/lib/invites";
 import { listAdmins } from "./actions";
 import PermissionsPortal, { type ForgeMemberRow } from "./PermissionsPortal";
 import TopNav from "@/components/top-nav";

@@ -1,4 +1,4 @@
-// app/admin/posts/components/AuthorProfileCard.tsx
+// app/admin/articles/components/AuthorProfileCard.tsx
 "use client";
 
 import { useRef, useState } from "react";

@@ -12,7 +12,7 @@ import {
   type UserHit,
 } from "./actions";
 import { changeRole, removeMember } from "@/app/forge/lib/members";
-import { mintPosterInvite, type PosterInviteRow } from "@/app/admin/posts/lib/invites";
+import { mintPosterInvite, type PosterInviteRow } from "@/app/admin/articles/lib/invites";
 
 export type ForgeMemberRow = {
   user_id: string;
@@ -338,11 +338,11 @@ export default function PermissionsPortal({
         </div>
       </section>
 
-      {/* Posters --------------------------------------------------------- */}
+      {/* Writers --------------------------------------------------------- */}
       <section className="space-y-4">
-        <h2 className="text-lg font-medium">Posters</h2>
+        <h2 className="text-lg font-medium">Writers</h2>
         <p className="text-sm text-muted-foreground">
-          Grants publish_posts — a poster can write and publish their own articles at /articles,
+          Grants publish_posts — a writer can write and publish their own articles at /articles,
           and edit only their own.
         </p>
 
@@ -350,7 +350,7 @@ export default function PermissionsPortal({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/50 text-left">
-                <th className="px-3 py-2 font-medium">Poster</th>
+                <th className="px-3 py-2 font-medium">Writer</th>
                 <th className="px-3 py-2" />
               </tr>
             </thead>
@@ -378,7 +378,7 @@ export default function PermissionsPortal({
               {admins.filter((a) => a.permissions.includes("publish_posts")).length === 0 && (
                 <tr>
                   <td colSpan={2} className="px-3 py-6 text-center text-muted-foreground">
-                    No posters yet.
+                    No writers yet.
                   </td>
                 </tr>
               )}
@@ -388,7 +388,7 @@ export default function PermissionsPortal({
 
         <div className="max-w-md space-y-2">
           <label className="text-sm font-medium" htmlFor="poster-email">
-            Invite a poster
+            Invite a writer
           </label>
           <div className="flex gap-2">
             <input
