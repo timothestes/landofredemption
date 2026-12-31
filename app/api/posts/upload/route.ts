@@ -1,8 +1,8 @@
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
-import { requirePoster } from "@/app/admin/posts/lib/auth";
-import { limitsFor, parseClientPayload } from "@/app/admin/posts/lib/media";
-import { canEditPost } from "@/app/admin/posts/lib/validate";
+import { requirePoster } from "@/app/admin/articles/lib/auth";
+import { limitsFor, parseClientPayload } from "@/app/admin/articles/lib/media";
+import { canEditPost } from "@/app/admin/articles/lib/validate";
 
 // Client-upload token route (spec §7). The browser calls this to get a token
 // (onBeforeGenerateToken runs with the user's cookies), and Vercel calls it
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
         // user's published post, so a successful load is not proof of
         // ownership — canEditPost is the single source of truth for that.
         if (!post || !canEditPost({ userId: ctx.user.id, isSuperuser: ctx.isSuperuser }, post)) {
-          throw new Error("Unauthorized: not your post");
+          throw new Error("Unauthorized: not your article");
         }
 
         const { types, maxBytes } = limitsFor(payload.kind);

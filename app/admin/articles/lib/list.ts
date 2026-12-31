@@ -81,6 +81,6 @@ export async function loadPostLists(ctx: PosterContext, rawPage: number, q: stri
     publishedTotal: total0,
     page,
     pageCount,
-    error: failed ? "Could not load posts" : null,
+    error: failed ? "Could not load articles" : null,
   };
 }

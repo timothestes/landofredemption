@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import he from "he";
-import { normalizeTags } from "@/app/admin/posts/lib/validate";
+import { normalizeTags } from "@/app/admin/articles/lib/validate";
 import { MAX_SLUG, SLUG_RE } from "@/app/articles/lib/markdown";
 import type { WxrPost } from "./parse";
 

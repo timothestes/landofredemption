@@ -134,7 +134,7 @@ Work in a worktree off `origin/main` (repo CLAUDE.md: copy `node_modules` and `.
 5. **The Release complete panel's follow-ups:** the Paragon decision
    (`PARAGON_EXCLUDED_SETS` in `lib/formats.ts`; recent sets are Paragon-legal) and
    `UNSOLD_SETS` in `lib/pricing/helpers.ts` if YTG won't sell singles.
-6. **Announcement article** in `/admin/posts`: draft it, Tim reads it, he publishes.
+6. **Announcement article** in `/admin/articles`: draft it, Tim reads it, he publishes.
 
 ## Fixing a released set
 

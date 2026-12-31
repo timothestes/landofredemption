@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { revalidateArticles } from "@/app/articles/lib/revalidate";
-import { validateForPublish } from "@/app/admin/posts/lib/validate";
+import { validateForPublish } from "@/app/admin/articles/lib/validate";
 import { sendCronAlert } from "@/lib/cron/alerts";
 
 // Runs every 5 minutes (vercel.json) and publishes any draft whose
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
     console.error("[cron] publish-scheduled failed:", message);
-    await sendCronAlert("Publish Scheduled Posts", message);
+    await sendCronAlert("Publish Scheduled Articles", message);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

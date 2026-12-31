@@ -334,12 +334,12 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
                       )}
                       {permissions.includes('publish_posts') && (
                         <Link
-                          href="/admin/posts"
+                          href="/admin/articles"
                           onClick={() => setIsAdminOpen(false)}
                           className="flex items-center gap-2 px-4 py-2 text-sm text-foreground hover:bg-muted"
                         >
                           <HiNewspaper className="w-4 h-4" />
-                          Posts
+                          Articles
                         </Link>
                       )}
                       {(isSuperuser || permissions.includes('manage_catalog')) && (
@@ -761,12 +761,12 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
                     )}
                     {permissions.includes('publish_posts') && (
                       <Link
-                        href="/admin/posts"
+                        href="/admin/articles"
                         onClick={closeMobileMenu}
                         className="flex items-center gap-2 px-3 py-2 rounded-md text-sm text-muted-foreground hover:bg-muted"
                       >
                         <HiNewspaper className="w-4 h-4" />
-                        Posts
+                        Articles
                       </Link>
                     )}
                     {(isSuperuser || permissions.includes('manage_catalog')) && (

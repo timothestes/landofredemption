@@ -46,12 +46,12 @@ export async function mintPosterInvite(
   const url = `${siteUrl()}/invite/poster/${raw}`;
   if (cleanEmail) {
     const body = `
-      <h1 style="font-size:22px;margin:0 0 12px 0;">You're invited to post on Land of Redemption</h1>
+      <h1 style="font-size:22px;margin:0 0 12px 0;">You're invited to write for Land of Redemption</h1>
       <p>You've been invited to write articles at <a href="${siteUrl()}/articles">/articles</a>.</p>
       <p style="margin:24px 0;"><a href="${url}"
          style="background:#10b981;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;">Accept invite</a></p>
       <p style="color:#71717a;font-size:13px;">This link expires in ${days} day(s) and can be used once. If you didn't expect this, ignore it.</p>`;
-    await sendEmail({ to: cleanEmail, subject: "You're invited to post", html: wrapEmailInTemplate(body) });
+    await sendEmail({ to: cleanEmail, subject: "You're invited to write articles", html: wrapEmailInTemplate(body) });
   }
   return { ok: true, url };
 }

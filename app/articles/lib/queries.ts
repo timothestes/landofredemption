@@ -4,7 +4,7 @@ import { withVideoCovers } from "./coverImage";
 import { excerptFromMarkdown } from "./markdown";
 
 // Public, cookie-less, cached reads. Every loader is wrapped in unstable_cache
-// under ARTICLES_TAG; the server actions in app/admin/posts/actions.ts call
+// under ARTICLES_TAG; the server actions in app/admin/articles/actions.ts call
 // revalidateTag(ARTICLES_TAG) after every write, so readers never wait out
 // the hour. RLS already hides drafts from anon; the explicit status filter
 // just makes the intent visible here.

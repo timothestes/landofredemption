@@ -142,6 +142,8 @@ const nextConfig = {
       // reading the <link rel="apple-touch-icon"> that app/apple-icon.png emits.
       { source: '/apple-touch-icon.png', destination: '/apple-icon.png', permanent: true },
       { source: '/apple-touch-icon-precomposed.png', destination: '/apple-icon.png', permanent: true },
+      // The articles admin used to be called Posts; old links and bookmarks.
+      { source: '/admin/posts/:path*', destination: '/admin/articles/:path*', permanent: true },
       // An article whose slug doesn't match its title ("End of Times:
       // Play-Tester Appreciation Week"); a link built from the title is in
       // circulation.

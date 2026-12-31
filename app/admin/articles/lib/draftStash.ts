@@ -1,6 +1,6 @@
 // The editor's client state, parked across an unmount it did not ask for.
 //
-// ensureId() rewrites /admin/posts/new to /admin/posts/<id> with
+// ensureId() rewrites /admin/articles/new to /admin/articles/<id> with
 // history.replaceState and then router.refresh(). The refresh renders the
 // [id] route, which is a different segment from /new, so Next unmounts the
 // editor and mounts a fresh one whose `initial` prop is whatever row the
