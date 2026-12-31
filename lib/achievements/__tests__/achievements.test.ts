@@ -72,16 +72,16 @@ describe("beating the computer", () => {
       from: () => ({ select: () => ({ eq: () => ({ eq: async () => ({ data: wins && wins.map((id) => ({ id })) }) }) }) }),
     }) as unknown as Parameters<typeof earn>[0];
 
-  it("gives the first at one win and the second at ten, counting a game once", () => {
-    for (let n = 1; n <= 9; n++) expect(earnedByWinning(`g${n}`, [])).toEqual(["ai-win"]);
-    expect(earnedByWinning("g9", [])).toEqual(["ai-win"]);
-    expect(earnedByWinning("g10", [])).toEqual(["ai-win", "ai-wins-10"]);
+  it("gives the first at one win and the second at five, counting a game once", () => {
+    for (let n = 1; n <= 4; n++) expect(earnedByWinning(`g${n}`, [])).toEqual(["ai-win"]);
+    expect(earnedByWinning("g4", [])).toEqual(["ai-win"]);
+    expect(earnedByWinning("g5", [])).toEqual(["ai-win", "ai-wins-10"]);
   });
 
   it("adds the wins on the account, without counting one that is in both places twice", () => {
-    const nine = [...Array.from({ length: 8 }, (_, n) => `a${n}`), "here"];
-    expect(earnedByWinning("here", nine)).toEqual(["ai-win"]);
-    expect(earnedByWinning("next", nine)).toEqual(["ai-win", "ai-wins-10"]);
+    const four = [...Array.from({ length: 3 }, (_, n) => `a${n}`), "here"];
+    expect(earnedByWinning("here", four)).toEqual(["ai-win"]);
+    expect(earnedByWinning("next", four)).toEqual(["ai-win", "ai-wins-10"]);
   });
 
   it("knows the account's wins: none when signed out or when they cannot be read", async () => {

@@ -7062,7 +7062,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     else gameState.organizeOpponentTerritory(ids, positions);
   }, [layOutTerritory, gameState]);
 
-  // ---- Auto Organize (gear menu, off by default) ----
+  // ---- Auto Organize (gear menu, on by default) ----
   // My Territory keeps itself in Organize order: once the table has been still
   // for a moment, a Territory that is not laid out as the button would lay it
   // out is sent that layout (app/play/utils/autoOrganize.ts), battle or no
@@ -10987,8 +10987,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       )}
 
       {/* Territory "Organize" button — bottom-right corner of my Territory.
-          Not for spectators, not in a lesson (it lays both out by itself). */}
-      {!isSpectator && !isLesson && !lessonGate && gameStatus === 'playing' &&
+          Not for spectators, not in a lesson (it lays both out by itself),
+          not while Auto Organize does the same. */}
+      {!autoOrganizeEnabled && !isSpectator && !isLesson && !lessonGate && gameStatus === 'playing' &&
         (myCards['territory']?.length ?? 0) > 0 && myZones['territory'] && (() => {
         const zone = myZones['territory'];
         const corner = virtualToScreen(zone.x + zone.width, zone.y + zone.height, scale, offsetX, offsetY);

@@ -1,4 +1,4 @@
-// Auto Organize (gear menu, off by default): when an online game lays my
+// Auto Organize (gear menu, on by default): when an online game lays my
 // Territory out by itself, and where the cards go. Pure: the canvas says where
 // the cards lie and sends what this hands back.
 //

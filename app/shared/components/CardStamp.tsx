@@ -330,15 +330,17 @@ export function BreakOut({ width, height }: { width: number; height: number }) {
   );
 }
 
-/** One beat as the stamp lands on the other card, and one as it breaks. */
-const BEATS_MS = [LAND_DELAY_MS + LAND_MS, FALL_AT_MS];
-const BEAT_MS = 620;
-const SWELL = 0.32;
+/** `beats`: when each starts. Saving a card has one as the stamp lands on that card, and one as it breaks. */
+const PULSES = {
+  saves: { beats: [LAND_DELAY_MS + LAND_MS, FALL_AT_MS], ms: 620, swell: 0.32, light: '255, 214, 120' },
+  stops: { beats: [LAND_DELAY_MS + LAND_MS], ms: 800, swell: 0.08, light: '232, 120, 100' },
+};
 
 /**
- * A Lost Soul that works on a card in the battle swells twice, in time with the
- * stamp on that card: in a gold light when it keeps the card from being
- * prevented ("Humble"), in the stamp's own red when it negates it ("Pigs").
+ * A Lost Soul that works on a card in the battle, in time with the stamp on
+ * that card. It swells twice in a gold light when it keeps the card from being
+ * prevented ("Humble"), and once, only a little, in the stamp's own red when
+ * it negates it ("Pigs").
  * Drawn over the table, because its own zone would cut it off.
  */
 export function SoulPulse({ does, x, y, upsideDown, width, height, image }: {
@@ -366,18 +368,19 @@ export function SoulPulse({ does, x, y, upsideDown, width, height, image }: {
       perfectDrawEnabled={false}
       sceneFunc={(context) => {
         const ctx = context._context;
-        const p = BEATS_MS.map((start) => (msRef.current - start) / BEAT_MS).find((t) => t > 0 && t < 1);
+        const { beats, ms, swell, light } = PULSES[does];
+        const p = beats.map((start) => (msRef.current - start) / ms).find((t) => t > 0 && t < 1);
         if (!image || p === undefined) return;
         // Up quickly, down slowly.
         const beat = Math.sin(Math.PI * p ** 0.6);
-        const scale = prefersReducedMotion() ? 1 : 1 + SWELL * beat;
+        const scale = prefersReducedMotion() ? 1 : 1 + swell * beat;
         ctx.save();
         ctx.scale(scale, scale);
         ctx.translate(-width / 2, -height / 2);
         for (const [spread, alpha] of [[14, 0.14], [9, 0.22], [5, 0.4], [2, 1]]) {
           ctx.beginPath();
           ctx.roundRect(-spread, -spread, width + spread * 2, height + spread * 2, 4 + spread);
-          ctx.fillStyle = `rgba(${does === 'saves' ? '255, 214, 120' : '232, 120, 100'}, ${alpha * beat})`;
+          ctx.fillStyle = `rgba(${light}, ${alpha * beat})`;
           ctx.fill();
         }
         ctx.beginPath();

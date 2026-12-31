@@ -1,6 +1,6 @@
 'use client';
 
-import { ShieldBan, ShieldOff } from 'lucide-react';
+import { Zap, ZapOff } from 'lucide-react';
 import type { MassEffect } from '../lib/massNegate';
 import type { PreventNext } from '../lib/preventNext';
 import { shortName } from '../lib/lostSouls';
@@ -60,7 +60,7 @@ export function PreventNextBadge({ effects, negated = [], x, y, isTouch, opponen
           className="flex items-center gap-1.5 rounded-md border border-[#e8a090]/70 bg-[rgba(24,8,6,0.92)] px-2 text-[#ffd9cf] motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-90"
           style={{ height: isTouch ? 24 : 22, borderStyle: one.effect.sure ? 'solid' : 'dashed' }}
         >
-          <ShieldBan size={isTouch ? 14 : 13} className="shrink-0 text-[#e8a090]" />
+          <Zap size={isTouch ? 14 : 13} className="shrink-0 text-[#e8a090]" />
           <span className="whitespace-nowrap text-[11px] font-medium">
             {one.soul && `${shortName(one.cardName)} `}
             {one.soul ? label(one.effect, opponent, spectator).replace(/^./, (c) => c.toLowerCase()) : label(one.effect, opponent, spectator)}
@@ -75,7 +75,7 @@ export function PreventNextBadge({ effects, negated = [], x, y, isTouch, opponen
           className="flex items-center gap-1.5 rounded-md border border-white/25 bg-[rgba(16,16,18,0.92)] px-2 text-white/75 animate-out fade-out"
           style={{ height: isTouch ? 24 : 22, animationDelay: '6s', animationDuration: '500ms', animationFillMode: 'forwards' }}
         >
-          <ShieldOff size={isTouch ? 14 : 13} className="shrink-0" />
+          <ZapOff size={isTouch ? 14 : 13} className="shrink-0" />
           <span className="whitespace-nowrap text-[11px] font-medium">{souls.join(' and ')} {souls.length > 1 ? 'are' : 'is'} negated by {by}</span>
         </div>
       ))}
