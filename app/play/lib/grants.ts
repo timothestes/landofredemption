@@ -298,12 +298,15 @@ function grantsOf(giver: TableCard, inBattle: boolean): (Grant | 'unread')[] {
   return grants;
 }
 
+/** Face up in battle (or already gone from it), and it did not come in on its meek side. */
+const began = (c: TableCard) => !c.faceDown && (!c.isMeek || !!c.began);
+
 /** Every card on this table that gives something, with what it gives. */
 export function giversOn(table: Table): { giver: TableCard; grant: Grant }[] {
   return [
-    ...table.battle.filter((c) => !c.faceDown && !c.isMeek).flatMap((giver) => grantsOf(giver, true).map((grant) => ({ giver, grant }))),
+    ...table.battle.filter(began).flatMap((giver) => grantsOf(giver, true).map((grant) => ({ giver, grant }))),
     // Given for the rest of the battle, unless it says otherwise (REG 11.1, Modifiers).
-    ...(table.left ?? []).flatMap((giver) => grantsOf(giver, true).filter((g) => g === 'unread' || !g.whileThere).map((grant) => ({ giver, grant }))),
+    ...(table.left ?? []).filter(began).flatMap((giver) => grantsOf(giver, true).filter((g) => g === 'unread' || !g.whileThere).map((grant) => ({ giver, grant }))),
     ...table.others.filter(atWork).flatMap((giver) => grantsOf(giver, false).map((grant) => ({ giver, grant }))),
   ].filter((g): g is { giver: TableCard; grant: Grant } => g.grant !== 'unread');
 }
@@ -320,7 +323,7 @@ export function grantedBy(
   // Something is given that this cannot follow ("If you do, good Gospel Enhancements …").
   for (const giver of [...table.battle, ...(table.left ?? [])]) {
     const text = giver.specialAbility;
-    if (giver.ownerId === card.ownerId && giver.id !== card.id && inBattle && !giver.isMeek && !giver.faceDown && grantsOf(giver, true).includes('unread')
+    if (giver.ownerId === card.ownerId && giver.id !== card.id && inBattle && began(giver) && grantsOf(giver, true).includes('unread')
       && (/enhancements?\b[^.]* (cannot|may not) be/i.test(text) ? isEnhancement(card.type) : isCharacter(card.type))) unsure = giver;
   }
   for (const { giver, grant } of giversOn(table)) {

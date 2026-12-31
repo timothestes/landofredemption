@@ -55,6 +55,19 @@ describe('cards that give others "cannot be negated, prevented or interrupted"',
     expect(preventsInBattle(without, [hophni, priest, { ...horn, zone: 'discard' }], ME).hits.get('priest')?.result).toBe('stopped');
   });
 
+  it('goes on when the card that gives it converts to meek in battle, but not when it came in meek', () => {
+    // "If blocked from hand, good Gospel Enhancements cannot be negated": the table cannot tell, so it is in doubt.
+    const mary = card('mary', 'Mary, Mother of James / Mary, the Caregiver (GoC)', ME);
+    const gospel = { ...plain('ge', { type: 'GE', reference: 'Mark 1:1' }) };
+    const evil = card('evil', 'Hophni, the Profane', YOU, 'battle', { specialAbility: 'Negate good Enhancements.' });
+    const meek: LoggedAction = { ...move(mary), actionType: 'MEEK' };
+    const hit = (log: LoggedAction[], over: Partial<TableCard>) => preventsInBattle(log, [{ ...mary, ...over }, gospel, evil], ME).hits.get('ge')?.result;
+    expect(hit([move(mary), move(gospel), move(evil)], {})).toBe('maybe');
+    expect(hit([move(mary), meek, move(gospel), move(evil)], { isMeek: true })).toBe('maybe');
+    expect(hit([meek, move(mary), move(gospel), move(evil)], { isMeek: true })).toBe('stopped');
+    expect(hit([meek, move(mary), move(mary, 'discard', 'battle'), move(gospel), move(evil)], { zone: 'discard' })).toBe('stopped');
+  });
+
   it('is given even by a card that is negated (Discord, November 8, 2025)', () => {
     const deborah = card('deborah', 'Deborah', ME);
     const barak = card('barak', 'Barak', ME, 'battle', { specialAbility: 'Draw 1.' });
