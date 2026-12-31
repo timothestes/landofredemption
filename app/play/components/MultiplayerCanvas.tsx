@@ -2106,10 +2106,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   });
   // The locked pile under the mouse: "my:reserve".
   const [pointedPile, setPointedPile] = useState<string | null>(null);
-  /** The card that tossed it was negated: back into the battle, where it was. */
+  /** The card that tossed it was negated: back where it was played from. */
   const putTossedBack = (id: string) => {
-    const at = lastBattleSpotRef.current.get(id) ?? tidyBattleDropRef.current({ [id]: { posX: '0.75', posY: '0.5' } })[id];
-    gameState.enterBattle(BigInt(id), at.posX, at.posY);
+    const home = undoneTosses.find((u) => u.card.id === id)?.home ?? 'hand';
+    if (home === 'deck') gameState.moveCardToTopOfDeck(BigInt(id));
+    else gameState.moveCard(BigInt(id), home);
   };
   // The table does that by itself, once for each toss, while this player is watching.
   // After an Undo or a reload the line under the battle offers it instead.
@@ -2173,10 +2174,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     gameState.setNote(BigInt(id), tossNote(target));
     gameState.moveCard(BigInt(id), 'discard');
   };
-  /** The characters of the opponent, to toss at. */
-  const tossTargets = (opponentCards['battle'] ?? []).filter((c) => isCharacter(c.cardType) && !c.isFlipped)
+  /** The characters on the other side of an Enhancement, to toss it at. */
+  const tossTargetsOf = (card: GameCard) => ((card.ownerId === 'player1' ? opponentCards : myCards)['battle'] ?? [])
+    .filter((c) => isCharacter(c.cardType) && !c.isFlipped)
     .map((c) => ({ id: String(c.id), name: resolveForgeCardName(c, forgeResolver) }));
   const startToss = (card: GameCard) => {
+    const tossTargets = tossTargetsOf(card);
     if (tossTargets.length === 1) return toss(card.instanceId, tossTargets[0]);
     setTargeting({
       prompt: `Toss ${shortCardName(card.cardName)} at which character?`,
@@ -3311,8 +3314,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const battleTidyRef = useRef<{ x: Map<string, number>; order: string[]; y: number } | null>(null);
   /** Where each card in the battle is drawn, attached ones too. */
   const battleSlotsRef = useRef<Map<string, { x: number; y: number; rotation: number }>>(new Map());
-  /** Where each of my cards was last put in the battle, to put a tossed one back with its character. */
-  const lastBattleSpotRef = useRef(new Map<string, { posX: string; posY: string }>());
   const tidyBattleDropRef = useRef<(positions: Record<string, { posX: string; posY: string }>) => Record<string, { posX: string; posY: string }>>((positions) => positions);
   // Timer that delays revealing drag-only overlays until DB state settles.
   const dragSettleTimerRef = useRef<number | null>(null);
@@ -7506,9 +7507,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   }, [myCards, opponentCards, mpLayout, placeInBattle, myBattleDerivedWeaponPositions, opponentBattleDerivedWeaponPositions]);
   battleSlotsRef.current = battleSlots;
   useHandLayoutTween(battleSlots, cardNodeRefs);
-  useEffect(() => {
-    for (const c of myCards['battle'] ?? []) if (c.posX) lastBattleSpotRef.current.set(String(c.id), { posX: c.posX, posY: c.posY });
-  }, [myCards]);
   // Paint the tidy rows from the middle outward, whatever was dragged last.
   useLayoutEffect(() => {
     if (!battleTidy || isDraggingRef.current) return;
@@ -11687,7 +11685,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             });
             setContextMenu(null);
           }}
-          onToss={!lessonGate && contextMenu.card.zone === 'battle' && isEnhancement(contextMenu.card.type) && tossTargets.length > 0 ? startToss : undefined}
+          onToss={!lessonGate && contextMenu.card.zone === 'battle' && isEnhancement(contextMenu.card.type) && tossTargetsOf(contextMenu.card).length > 0 ? startToss : undefined}
           onNegate={lessonGate || !NEGATE_PUTS_BACK ? undefined : startNegate}
           prevention={(() => {
             const { card } = contextMenu;

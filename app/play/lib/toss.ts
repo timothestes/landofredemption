@@ -9,13 +9,16 @@ import { valueOfX } from './xValue';
 
 /**
  * Tossing (REG 11.1, Toss). An Enhancement is not used but discarded, and one
- * character of the opponent of the card that tosses is decreased by its printed
- * strength, on both numbers. "Next" and "all" go on through the battle; "you may
- * toss an Enhancement" is one Enhancement you play for it.
+ * character opposing it is decreased by its printed strength, on both numbers:
+ * a character of the opponent of whoever played it, whichever card tosses it, so
+ * Jeremiah's toss of an evil Enhancement hits a Hero. The tossed card is still
+ * played, in another way, so its player picks the character. "Next" and "all" go
+ * on through the battle; "you may toss an Enhancement" is one Enhancement you
+ * play for it.
  *
  * This reads every toss text in the catalog, and says which Enhancements in the
- * battle can be tossed now. The table only offers it: the player who has the
- * toss picks the character, or waves the offer away.
+ * battle can be tossed now. The table only offers it: the player of the
+ * Enhancement picks the character, or waves the offer away.
  */
 export interface Toss {
   /** 'next' is the first that fits; 'one' is one of your own, when you like. */
@@ -166,7 +169,7 @@ export interface TossOffer {
   card: TableCard;
   /** The card that tosses it. */
   source: TableCard;
-  /** Its player picks one of these. */
+  /** The player of the Enhancement picks one of these. */
   targets: TableCard[];
   /** It has to be tossed; otherwise its player may, or the table is not certain. */
   sure: boolean;
@@ -248,12 +251,12 @@ export function tossOffers(actions: readonly LoggedAction[], attackerId: string 
   const offers = new Map<string, TossOffer>();
   for (const tosser of tossers) {
     const { source, toss } = tosser;
-    const targets = table.battle.filter((c) => isCharacter(c.type) && c.ownerId !== source.ownerId);
     for (const [id] of entered) {
       const card = cardOf.get(id);
       const takes = card ? takesPlayed(tosser, card, now, attackerId) : 'no';
       if (!card || takes === 'no') continue;
       const here = table.battle.some((c) => c.id === id);
+      const targets = table.battle.filter((c) => isCharacter(c.type) && c.ownerId !== card.ownerId);
       const old = offers.get(id);
       const offer = { card, source, targets, sure: toss.sure && takes === 'yes' };
       if (here && targets.length > 0 && (!old || (offer.sure && !old.sure))) offers.set(id, offer);
@@ -264,6 +267,9 @@ export function tossOffers(actions: readonly LoggedAction[], attackerId: string 
   return [...offers.values()];
 }
 
+/** The zone a card came into the battle from, last. */
+const playedFrom = (live: readonly LoggedAction[], id: string) => live.flatMap(loggedMoves).findLast((m) => m.id === id && m.to === 'battle')?.from;
+
 export interface UndoneToss {
   /** The same for as long as it is the same toss. */
   key: string;
@@ -272,11 +278,16 @@ export interface UndoneToss {
   source: TableCard;
   /** Certain, so the table puts it back by itself. */
   sure: boolean;
+  home: Home;
 }
+
+/** Where a tossed card returns to: a toss that is undone does not play it, so that is where it was played from. */
+export type Home = 'hand' | 'reserve' | 'deck';
+const homeFrom = (zone: string | undefined): Home => (zone === 'reserve' || zone === 'deck' ? zone : 'hand');
 
 /**
  * The Enhancements whose toss was undone since: the card that tossed them was
- * negated, so they go back where they were and the decrease ends (REG 11.1, Toss).
+ * negated, so they go back where they were played from and the decrease ends (REG 11.1, Toss).
  */
 export function undoneTosses(actions: readonly LoggedAction[], attackerId: string | undefined, now: BattlePrevents): UndoneToss[] {
   const tossed = tossesIn(actions);
@@ -292,7 +303,7 @@ export function undoneTosses(actions: readonly LoggedAction[], attackerId: strin
     const could = tossers.filter((t) => (t.stopped === null || t.stopped.at > at) && t.since < at).map((t) => ({ ...t, takes: takesPlayed(t, card, now, attackerId) })).filter((t) => t.takes !== 'no');
     const certain = could.find((t) => t.toss.sure && t.takes === 'yes');
     const by = certain ?? could[0];
-    return by && by.stopped !== null ? [{ key: `putBack:${id}:${now.arrivals.get(id)!.actionId}`, card, source: by.source, sure: !!certain && by.stopped.sure }] : [];
+    return by && by.stopped !== null ? [{ key: `putBack:${id}:${now.arrivals.get(id)!.actionId}`, card, source: by.source, sure: !!certain && by.stopped.sure, home: homeFrom(playedFrom(live, id)) }] : [];
   });
 }
 
@@ -321,8 +332,8 @@ export function decreasesFrom(tosses: ReadonlyMap<string, string>, cardOf: (id: 
   const decreases = new Map<string, { by: number; unsure: boolean }>();
   for (const [id, target] of tosses) {
     const card = cardOf(id);
-    // Back in a hand or in the battle: the toss was negated, and the decrease goes with it.
-    if (!card || card.zone === 'battle' || card.zone === 'hand') continue;
+    // Back where it was: the toss was negated, and the decrease goes with it.
+    if (!card || ['battle', 'hand', 'reserve', 'deck'].includes(card.zone)) continue;
     const strength = tossStrength(card);
     const was = decreases.get(target) ?? { by: 0, unsure: false };
     decreases.set(target, { by: was.by + (strength ?? 0), unsure: was.unsure || strength === null });
