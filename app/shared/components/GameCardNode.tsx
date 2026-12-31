@@ -108,11 +108,11 @@ export function CardBackShape({ width, height }: { width: number; height: number
  */
 export type CardMark = 'ready' | 'dim' | 'pick' | 'pick-quiet' | 'asking' | 'news' | 'flying';
 const MARK_EDGES: Partial<Record<CardMark, { color: string; width: number }>> = {
-  asking: { color: '#e8a33d', width: 4 },
   news: { color: '#c4955a', width: 2 },
 };
 /** No card has a border of this colour, and the table uses it for nothing else. The line with the question has it too. */
 export const PICK_COLOR = '#4fe3ff';
+const ASKING_COLOR = '#e8a33d';
 
 export interface GameCardNodeProps {
   card: GameCard;
@@ -797,15 +797,16 @@ export const GameCardNode = memo(function GameCardNode({
           />
         )}
 
-        {(mark === 'pick' || mark === 'pick-quiet') && (() => {
-          const pointed = !!hoverProgress;
+        {(mark === 'pick' || mark === 'pick-quiet' || mark === 'asking') && (() => {
+          // The card that asks is not one to click: thinner than those that are.
+          const pointed = !!hoverProgress && mark !== 'asking';
           const width = mark === 'pick' || pointed ? 3 : 2;
           const ring = { x: width / 2, y: width / 2, width: cardWidth - width, height: cardHeight - width, cornerRadius: 3, strokeScaleEnabled: false, listening: false, perfectDrawEnabled: false };
           return (
-            <Group name={`mark-${mark}`} opacity={mark === 'pick' || pointed ? 1 : 0.75} listening={false}>
+            <Group name={`mark-${mark}`} opacity={mark === 'pick-quiet' && !pointed ? 0.75 : 1} listening={false}>
               {/* Dark on both sides of the colour, so that it shows on a white border. */}
               <Rect {...ring} stroke="#061418" strokeWidth={width + 2} fill={pointed ? 'rgba(79, 227, 255, 0.16)' : undefined} />
-              <Rect {...ring} stroke={PICK_COLOR} strokeWidth={width} />
+              <Rect {...ring} stroke={mark === 'asking' ? ASKING_COLOR : PICK_COLOR} strokeWidth={width} />
             </Group>
           );
         })()}
