@@ -51,9 +51,9 @@ export type Condition = { unless?: boolean; lasting?: boolean } & (
 /** Identifiers a group may name, longest first so "Temple priest" is read before "priest". */
 const TRAITS = [
   'flood survivor', 'king of Israel', 'king of Judah', 'Israelite king', 'Armor of God', 'minor prophet', 'false prophet', 'Temple priest', 'high priest', 'empty tomb',
-  'antediluvian', 'Assyrian', 'Babylonian', 'Bethany', 'Canaanite', 'Corinth', 'Deacon', 'Disciple', 'Edomite', 'Egyptian', 'emperor', 'giant', 'Greek', 'heretic', 'idol',
-  'judge', 'king', 'magician', 'martyr', 'missionary', 'Moabite', 'musician', 'nativity', 'patriarch', 'Persian', 'Pharisee', 'Philippi', 'Philistine', 'priest', 'prophet',
-  'Roman', 'Sadducee', 'Samaritan', 'Syrian', 'thief', 'wilderness', 'animal', 'Herod', 'Pharaoh', 'lion',
+  'antediluvian', 'Assyrian', 'Babylonian', 'Bethany', 'Canaanite', 'Corinth', 'Deacon', 'Disciple', 'Edomite', 'Egyptian', 'emperor', 'giant', 'Greek', 'heretic', 'idol', 'Jerusalem',
+  'judge', 'king', 'magician', 'martyr', 'missionary', 'Moabite', 'musician', 'nativity', 'patriarch', 'Persian', 'Pharisee', 'Philippi', 'Philistine', 'postexilic', 'priest', 'prophet',
+  'Roman', 'Sadducee', 'Samaritan', 'Syrian', 'Thessalonica', 'thief', 'wilderness', 'animal', 'Herod', 'Pharaoh', 'lion',
 ];
 const BOOKS = ['Genesis', 'Exodus', 'Numbers', 'Joshua', 'Judges', 'Ruth', 'Job', 'Isaiah', 'Ezekiel', 'Daniel', 'Acts', 'Revelation'];
 const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -227,7 +227,8 @@ function identifiersOf(name: string): string {
 }
 
 export function inGroup(card: TableCard, group: Group): Answer {
-  if (group.meek && !card.isMeek && !/^meek\b/i.test(card.specialAbility)) return 'no';
+  // A card without a special ability is meek (REG).
+  if (group.meek && !card.isMeek && !/^(meek\b|\s*$)/i.test(card.specialAbility)) return 'no';
   // A Lost Soul is neither good nor evil.
   if (group.color && isLostSoul(card)) return 'no';
   const color = group.color ? colorOf(card) : null;
@@ -301,21 +302,6 @@ export function holds(condition: Condition, card: TableCard, table: Table): Answ
   }
 }
 
-/** The X in "X = # of your Edomites in battle", or null when it cannot be read or counted. */
-export function valueOfX(card: TableCard, table: Table): number | null {
-  const text = /\bX\s*=\s*(?:#|number) of ([^,\]]*)/i.exec(card.identifier)?.[1].replace(/’/g, "'").replace(/\b([ON])\.T\./g, '$1T').replace(/\.$/, '').trim();
-  if (!text) return null;
-  const found = /^(.*?)(?: in (?:(your|opponent's|an?) )?(battle|play|territory|discard pile|banish pile|hand))?$/i.exec(text)!;
-  const zone = ({ battle: 'battle', 'discard pile': 'discard', 'banish pile': 'banish', hand: 'hand' } as Record<string, Zone>)[found[3]?.toLowerCase()] ?? 'play';
-  const mine = /^your /i.test(found[1]) || found[2] === 'your' || zone === 'hand' || (zone === 'discard' && !found[2]);
-  const group = readGroup(found[1].replace(/^your /i, ''));
-  if (!group) return null;
-  const answers = cardsIn(zone, mine ? 'mine' : /^opp/i.test(found[2] ?? '') ? 'theirs' : 'any', card, table)
-    // A card in hand is only counted; what it is stays hidden.
-    .map((c) => (zone === 'hand' && !group.match && !group.color ? 'yes' : zone === 'hand' ? 'maybe' : inGroup(c, group)));
-  return answers.includes('maybe') ? null : answers.filter((a) => a === 'yes').length;
-}
-
 const LABEL = /[\s/]*\b(STAR|HERO|HE|H|EC|GE|EE|GOOD|EVIL|FORTRESS|FORT|F|ART|A|CURSE|SITE):\s*/;
 const HALVES: Record<string, { type: string; alignment: string; labels: string[] }> = {
   Hero: { type: 'Hero', alignment: 'Good', labels: ['HERO', 'H'] },
@@ -351,7 +337,7 @@ export function asPlayed(card: TableCard, attacking: boolean, own: readonly Tabl
   const readable = parts.length === 1 || kept.length > 1 || kept[0].trim() !== '';
   return {
     ...card,
-    ...(types.length > 1 && { type, alignment }),
+    ...(types.length > 1 && { type, alignment, dual: true }),
     specialAbility: readable ? kept.map((k) => k.trim()).filter(Boolean).join(' ') : card.specialAbility,
   };
 }

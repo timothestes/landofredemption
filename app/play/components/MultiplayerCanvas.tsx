@@ -12,6 +12,7 @@ import { isTerritoryClassEnhancement, playedTerritoryClassEnhancement } from '..
 import { TerritoryClassPlayedBadge } from './TerritoryClassPlayedBadge';
 import { PreventNextBadge } from './PreventNextBadge';
 import { usePrevents } from '../hooks/usePrevents';
+import { useXValues } from '../hooks/useXValues';
 import { shortName } from '../lib/lostSouls';
 import { isLostSoul } from '../lib/tableCard';
 import { noteStampWord } from '@/app/shared/utils/negatedStamp';
@@ -164,6 +165,7 @@ import {
   sideTotals,
   placedCardForTotals,
   computeInitiative,
+  withX,
   parseAlignmentStats,
   siteAttachedSoulIds,
   parseMeekStats,
@@ -1509,6 +1511,18 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const landedMyCards = useMemo(() => withoutCards(myCards, travelingIds), [myCards, travelingIds]);
   const landedOpponentCards = useMemo(() => withoutCards(opponentCards, travelingIds), [opponentCards, travelingIds]);
 
+  // What the X on each card in play is now. Not in a lesson, whose script says what counts.
+  const attackerIsMe = !!gameState.battleAttackerSeat && String(gameState.myPlayer?.seat) === gameState.battleAttackerSeat;
+  const attackerId = attackerIsMe ? gameState.myPlayer?.id : gameState.opponentPlayer?.id;
+  const xValues = useXValues({
+    active: gameStatus === 'playing' && !isLesson,
+    mine: landedMyCards,
+    theirs: landedOpponentCards,
+    attackerId,
+    sharedSouls: normalizedFormat === 'Paragon',
+    forgeResolver,
+  });
+
   // ---- Card sound effects (joke easter-egg, once per game; fires on each
   // client independently so both players hear it). ----
   const territoryCards = useMemo(
@@ -1945,14 +1959,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   /** The cards on their way across the table: nothing counts them in before they land. */
   const inTheAir = Object.keys(cardMarks ?? {}).filter((id) => cardMarks![id] === 'flying').join();
   const landed = <T extends { id: bigint }>(cards: T[]) => (inTheAir ? cards.filter((c) => cardMarks?.[String(c.id)] !== 'flying') : cards);
-  const getTargetingProps = useCallback((card: GameCard): Pick<GameCardNodeProps, 'isTraveling' | 'mark' | 'upright' | 'isDimmed' | 'targetingMode'> => {
+  const getTargetingProps = useCallback((card: GameCard): Pick<GameCardNodeProps, 'isTraveling' | 'xValue' | 'mark' | 'upright' | 'isDimmed' | 'targetingMode'> => {
     const isTraveling = travelingIds.has(card.instanceId);
+    const xValue = xValues.get(card.instanceId);
     const mark = cardMarks?.[card.instanceId];
     const upright = lessonGate?.uprightCards;
-    if (!targeting) return { isTraveling, mark, upright };
+    if (!targeting) return { isTraveling, xValue, mark, upright };
     const isEligible = targeting.isEligible(card);
     return {
       isTraveling,
+      xValue,
       mark,
       upright,
       isDimmed: !isEligible,
@@ -1964,7 +1980,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         },
       },
     };
-  }, [targeting, travelingIds, cardMarks, lessonGate?.uprightCards]);
+  }, [targeting, travelingIds, xValues, cardMarks, lessonGate?.uprightCards]);
 
   // ---- Turn 1 reserve protection ----
   // On each player's first turn, cards should not leave the reserve zone.
@@ -2056,7 +2072,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
 
   // "Prevent the next …" and "negate all …": what is working, and which cards it landed on. Not in
   // a lesson, whose script places its own stamps.
-  const attackerIsMe = !!gameState.battleAttackerSeat && String(gameState.myPlayer?.seat) === gameState.battleAttackerSeat;
   const handSizes = useMemo(() => new Map([
     [String(gameState.myPlayer?.id), myCards['hand']?.length ?? 0],
     [String(gameState.opponentPlayer?.id), opponentCards['hand']?.length ?? 0],
@@ -2067,7 +2082,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     actionsReady: gameState.isActionsReady,
     zones: [landedMyCards, landedOpponentCards],
     handSizes,
-    attackerId: attackerIsMe ? gameState.myPlayer?.id : gameState.opponentPlayer?.id,
+    attackerId,
     forgeResolver,
   });
 
@@ -7164,8 +7179,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // parseAlignmentStats. Runs BEFORE the meek read so a meek value is
         // looked for inside the already-chosen side.
         const sideStats = parseAlignmentStats(resolved.strength, resolved.toughness, row.alignment);
-        const sidedStr = sideStats ? sideStats.strength : resolved.strength;
-        const sidedTgh = sideStats ? sideStats.toughness : resolved.toughness;
+        const x = xValues.get(String(row.id));
+        const sidedStr = withX(sideStats ? sideStats.strength : resolved.strength, x);
+        const sidedTgh = withX(sideStats ? sideStats.toughness : resolved.toughness, x);
         // Meek hero/character in battle must count its meek-side power/
         // toughness, not its normal-side stats (spec: Matthias converted to
         // meek is 7/7). The meek value lives in the row's own strength/
@@ -7196,7 +7212,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     pushRows(myCards['battle'], 'my', mySeat);
     pushRows(opponentCards['battle'], 'opponent', oppSeat);
     return entries;
-  }, [battleActive, mpLayout, rawMain.cardWidth, gameState.myPlayer, gameState.opponentPlayer, myCards, opponentCards, forgeResolver]);
+  }, [battleActive, mpLayout, rawMain.cardWidth, gameState.myPlayer, gameState.opponentPlayer, myCards, opponentCards, forgeResolver, xValues]);
 
   // Stakes Lost Soul rows (spec §5 header: Rescue attempt vs. Battle
   // challenge; spec §7/§8: Task 14's awaiting-soul picker eligibility).

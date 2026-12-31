@@ -1,5 +1,6 @@
 import { matchesDeckCard, type DeckCardMatch } from '@/lib/cards/cardAbilities';
-import { every, inGroup, readConditions, readGroup, traitIn, usedBy, valueOfX, type Condition, type Group, type Table } from './conditions';
+import { every, inGroup, readConditions, readGroup, traitIn, usedBy, type Condition, type Group, type Table } from './conditions';
+import { valueOfX } from './xValue';
 import { BRIGADES, colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**

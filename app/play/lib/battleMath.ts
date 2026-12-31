@@ -72,6 +72,11 @@ function parseBattleStat(raw: string, cardType: string): number | null {
   return Number.isNaN(n) ? null : n;
 }
 
+/** A printed stat with its X filled in: "X" → "5", "-X" → "-5", "X(7)" → "5(7)". */
+export function withX(stat: string, x: number | undefined): string {
+  return x === undefined ? stat : stat.replace(/X/i, String(x));
+}
+
 /**
  * Sums strength/toughness for every card on `side`. Variable stat strings
  * ('*', 'X', ...) contribute 0 and set hasUnknown; blank stats only do so on

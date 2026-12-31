@@ -40,6 +40,20 @@ function stampOutsideBounds(node: Konva.Group | null) {
   if (node) node.getClientRect = NO_BOUNDS;
 }
 
+/** "X = 5" on the left edge, just under the printed numbers, upright for the viewer. */
+function XValueBadge({ cardWidth, cardHeight, x, turn, fontFamily }: { cardWidth: number; cardHeight: number; x: number; turn: number; fontFamily: string }) {
+  const fontSize = Math.max(9, cardWidth * 0.13);
+  const text = `X = ${x}`;
+  const width = fontSize * (text.length * 0.56 + 0.8);
+  const height = fontSize * 1.5;
+  return (
+    <Group name="x-value" x={width / 2 + cardWidth * 0.03} y={cardHeight * 0.27} rotation={turn} listening={false}>
+      <Rect x={-width / 2} y={-height / 2} width={width} height={height} cornerRadius={3} fill="rgba(12, 14, 20, 0.92)" stroke="#f0d9a8" strokeWidth={1} perfectDrawEnabled={false} />
+      <Text x={-width / 2} y={-height / 2} width={width} height={height} text={text} fontSize={fontSize} fontFamily={fontFamily} fontStyle="700" fill="#f0d9a8" align="center" verticalAlign="middle" wrap="none" perfectDrawEnabled={false} />
+    </Group>
+  );
+}
+
 // Card back image — loaded once and shared across all instances
 let cardBackImage: HTMLImageElement | null = null;
 let cardBackLoaded = false;
@@ -153,6 +167,8 @@ export interface GameCardNodeProps {
   preventionMotion?: PreventionMotion;
   /** Out of sight, while a picture of it travels to this place (CardTravel). */
   isTraveling?: boolean;
+  /** What the card's X is now (xValue.ts); left out when it has none or it is in doubt. */
+  xValue?: number;
   mark?: CardMark;
   /** Drawn the right way up even where the card is turned around, on the far side of the table. */
   upright?: boolean;
@@ -190,6 +206,7 @@ export const GameCardNode = memo(function GameCardNode({
   prevention,
   preventionMotion,
   isTraveling,
+  xValue,
   mark,
   upright,
 }: GameCardNodeProps) {
@@ -681,6 +698,8 @@ export const GameCardNode = memo(function GameCardNode({
             </Group>
           );
         })}
+
+        {xValue !== undefined && showFace && <XValueBadge cardWidth={cardWidth} cardHeight={cardHeight} x={xValue} turn={-rotation - innerRotation} fontFamily={uiFontFamily()} />}
 
         {/* Per-card reveal progress ring — quiet circular countdown in the
             top-right corner. Sweeps from full circle down to empty over the

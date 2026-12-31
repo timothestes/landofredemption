@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CardInstance, GameAction } from '@/lib/spacetimedb/module_bindings/types';
 import type { Prevention, PreventionMotion } from '@/app/shared/utils/negatedStamp';
 import { CRUMBLE_MS } from '@/app/shared/components/CardStamp';
-import { cardInstanceToGameCard } from '../utils/cardAdapter';
+import { tableCardOf } from '../utils/tableCardOf';
 import type { ForgeResolverMap } from '../utils/forgeResolver';
-import { findCard } from '@/lib/cards/lookup';
 import { preventsInBattle, type BattlePrevents } from '../lib/preventNext';
 import { isLostSoul, type TableCard } from '../lib/tableCard';
 
@@ -34,29 +33,7 @@ export function usePrevents({ active, actions, actionsReady, zones, handSizes, a
       for (const row of zone) {
         // A face-down card's text is nobody's business.
         if (row.isFlipped && row.zone === 'battle') continue;
-        // Forge cards have blank text on the row; the viewer's grant fills it in.
-        const card = cardInstanceToGameCard(row, [], 'player1', forgeResolver);
-        cards.push({
-          id: String(row.id),
-          name: row.cardName,
-          img: row.cardImgFile,
-          ownerId: String(row.ownerId),
-          zone: row.zone,
-          type: card.type,
-          alignment: card.alignment,
-          // "Imitate" has the ability of the Lost Soul it copies.
-          specialAbility: (row.imitatingName && findCard(row.imitatingName)?.specialAbility) || card.specialAbility,
-          brigade: card.brigade,
-          strength: card.strength,
-          toughness: card.toughness,
-          identifier: card.identifier,
-          reference: card.reference ?? '',
-          cardClass: card.cardClass,
-          notes: row.notes,
-          equippedTo: card.equippedTo,
-          isMeek: row.isMeek,
-          faceDown: row.isFlipped,
-        });
+        cards.push(tableCardOf(row, forgeResolver));
       }
     }
     return { ...preventsInBattle(actions, cards, String(attackerId), handSizes), cards };

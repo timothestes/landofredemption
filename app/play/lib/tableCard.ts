@@ -26,11 +26,18 @@ export interface TableCard {
   isMeek?: boolean;
   /** Turned face down outside the battle: nobody's business, so it counts for nothing. */
   faceDown?: boolean;
+  /** Only one of its two printed types is in use (asPlayed). */
+  dual?: boolean;
+  /** Controlled by a player who does not own it, so not one of "your" cards (REG, Your). */
+  borrowed?: boolean;
+  /** A Forge card the viewer may not see: what it is, is unknown. */
+  hidden?: boolean;
 }
 
 export const BRIGADES = ['pale green', 'black', 'blue', 'brown', 'clay', 'crimson', 'gold', 'gray', 'green', 'orange', 'purple', 'red', 'silver', 'teal', 'white'];
 
 const GOOD_BRIGADES = ['blue', 'clay', 'gold', 'green', 'purple', 'red', 'silver', 'teal', 'white'];
+export const EVIL_BRIGADES = ['black', 'brown', 'crimson', 'gold', 'gray', 'orange', 'pale green'];
 
 /** The card's sentences, without abbreviation dots or its STAR ability (used before the game). */
 export function sentencesOf(ability: string): string[] {
