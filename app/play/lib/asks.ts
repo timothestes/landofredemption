@@ -2,7 +2,7 @@ import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import { usersOf } from './conditions';
 import { shortName } from './lostSouls';
 import { choicesFor, mayPick, pickOf } from './picks';
-import { liveLog, loggedMoves, preventsInBattle, type BattlePrevents, type LoggedAction, type Supposed } from './preventNext';
+import { liveLog, loggedMoves, optionOf, preventsInBattle, startOf, type BattlePrevents, type LoggedAction, type Supposed } from './preventNext';
 import { tossOffers, undoneTosses, type TossOffer } from './toss';
 import { isEnhancement, type TableCard } from './tableCard';
 
@@ -20,7 +20,7 @@ export interface Ask {
   /** Answers with words of their own. */
   answers?: { label: string; note: string }[];
   /** Cards to negate. */
-  negate?: { cards: TableCard[]; /** Written on the card; null for the battle's own "Negated". */ note: string | null; /** In the battle and of the kind asked for, but cannot be negated. */ firm?: string[] };
+  negate?: { /** When the card that asks was played: what was done after that is not the picked card's doing. */ since?: bigint; cards: TableCard[]; /** Written on the card; null for the battle's own "Negated". */ note: string | null; /** In the battle and of the kind asked for, but cannot be negated. */ firm?: string[] };
   /** The characters that may have used the Enhancement. */
   users?: TableCard[];
   /** Characters to toss the card at. */
@@ -55,10 +55,13 @@ const parse = (payload: string): Record<string, unknown> => {
 };
 
 export function asksFor(context: AskContext): Ask[] {
+  // The battle has been won or lost: only what goes on after it.
+  const live = liveLog(context.actions);
+  if (live.findLastIndex((a) => a.actionType === 'RESOLVE_BATTLE') > startOf(live)) return [...putBacks(context), ...woes(context)];
   const offers = tossOffers(context.actions, context.attackerOwnerId, context.now);
   // An Enhancement that has to be tossed is not used, so nothing is asked about using it.
   const unused = new Set(offers.filter((o) => o.sure).map((o) => o.card.id));
-  return [...putBacks(context), ...tosses(offers, context), ...[...questions(context), ...picks(context)].filter((a) => !unused.has(a.card.id)), ...woes(context)];
+  return [...putBacks(context), ...tosses(offers, context), ...[...options(context), ...questions(context), ...picks(context)].filter((a) => !unused.has(a.card.id)), ...woes(context)];
 }
 
 /** An Enhancement of this player that is tossed, whoever has the card that does it: at whom? */
@@ -68,6 +71,15 @@ const tosses = (offers: TossOffer[], { me, now }: AskContext): Ask[] => offers.f
 /** An Enhancement of this player that was tossed by a card that has been negated since. */
 const putBacks = ({ actions, attackerOwnerId, me, now }: AskContext): Ask[] => undoneTosses(actions, attackerOwnerId, now).filter((u) => u.card.ownerId === me).map(({ key, card, sure }) => (
   { key, card, putsBack: sure, text: `${shortName(card.name)} was not tossed`, putBack: true }));
+
+/** "You may discard an animal to prevent Enhancements": did they? Asked until they say so, as it leaves every card it would stop in doubt. */
+const options = ({ me, now }: AskContext): Ask[] => now.plays.flatMap(({ card, actionId }): Ask[] => {
+  const open = [...now.mass, ...now.standing].some((m) => m.card.id === card.id && m.effect.optional) || now.waiting.some((w) => w.card.id === card.id && w.prevent.optional);
+  const option = card.ownerId === me && open && optionOf(card);
+  if (!option) return [];
+  const verb = option.split(' ')[0];
+  return [{ key: `option:${card.id}:${actionId}`, card, text: `${option}?`, answers: [{ label: 'Yes', note: `${verb} used` }, { label: 'No', note: `${verb} not used` }] }];
+});
 
 /** Everything that would look different, in one string. */
 const outcome = ({ hits, waiting, mass, standing }: BattlePrevents) => JSON.stringify([
@@ -112,6 +124,8 @@ export const answersOnTable = (ask: Ask): TableCard[] => ask.negate?.cards ?? as
 /** A note holds 40 characters. */
 export const usedByNote = (name: string) => `Used by ${shortName(name)}`.slice(0, 40).trim();
 
+const isTakenOff = (data: Record<string, unknown>, id: unknown) => data.cardInstanceId === id && /^negated$/i.test(String(data.previousNote)) && data.note === '';
+
 /**
  * "Negate an evil card", for each such card of the player that is in the battle
  * and has not had its pick yet. The ability is used as the card is played: it
@@ -127,12 +141,18 @@ function picks({ actions, attackerOwnerId, me, now }: AskContext): Ask[] {
     return pick && mayPick(card, pick, table, me === attackerOwnerId)
       ? [{ card, pick, since: actionId, left: pick.count ?? Infinity, table, before: now.plays.slice(0, i).map((p) => p.card) }] : [];
   });
-  // Each negate this player has made since goes to the latest card that could have made it.
-  for (const action of liveLog(actions)) {
+  // Each negate made since goes to the latest card that could have made it. The
+  // other player may have marked their own card for this one.
+  const live = liveLog(actions);
+  const owner = (id: unknown) => [...now.table.battle, ...now.table.others].find((c) => c.id === String(id))?.ownerId;
+  for (const [i, action] of live.entries()) {
     const data = parse(action.payload);
-    if (String(action.playerId) !== me || !(action.actionType === 'NEGATE' || (action.actionType === 'SET_NOTE' && data.note !== data.previousNote && /^negated$/i.test(String(data.note))))) continue;
-    const by = open.filter((o) => o.since < action.id && o.left > 0).at(-1);
-    if (by) by.left--;
+    const by = String(action.playerId);
+    if (!(by === me || by === owner(data.cardInstanceId)) || !(action.actionType === 'NEGATE' || (action.actionType === 'SET_NOTE' && data.note !== data.previousNote && /^negated$/i.test(String(data.note))))) continue;
+    // Taken off again by whoever put it there: a slip.
+    if (live.slice(i + 1).some((a) => a.actionType === 'SET_NOTE' && String(a.playerId) === by && isTakenOff(parse(a.payload), data.cardInstanceId))) continue;
+    const from = open.filter((o) => o.since < action.id && o.left > 0).at(-1);
+    if (from) from.left--;
   }
   return open.filter((o) => o.left > 0).flatMap(({ card, pick, since, table, before }): Ask[] => {
     if (!now.stands(card)) return [];
@@ -140,7 +160,7 @@ function picks({ actions, attackerOwnerId, me, now }: AskContext): Ask[] {
     const choices = choicesFor(card, { ...pick, last: false }, now.table, (c, source) => now.stands(c, source)).filter((c) => there.has(c.id));
     const firm = choicesFor(card, { ...pick, last: false }, now.table, () => true)
       .filter((c) => c.zone === 'battle' && there.has(c.id) && !choices.some((x) => x.id === c.id) && now.hits.get(c.id)?.result !== 'stopped' && !noteStampWord(c.notes)).map((c) => c.id);
-    return choices.length === 0 ? [] : [{ key: `pick:${card.id}:${since}`, card, text: `Choose ${pick.label} to negate`, negate: { cards: choices, note: null, firm } }];
+    return choices.length === 0 ? [] : [{ key: `pick:${card.id}:${since}`, card, text: `Choose ${pick.label} to negate`, negate: { since, cards: choices, note: null, firm } }];
   });
 }
 
@@ -175,6 +195,11 @@ function woes({ actions: logged, cards, me, now, phase, myTurn }: AskContext): A
     return choices.length === 0 ? [] : [{ key: `woes:${card.id}:${turnBegan}`, card, text: `Choose ${side === 'good' ? 'an evil' : 'a good'} or neutral card to negate`, negate: { cards: choices, note: WOES_NOTE } }];
   });
 }
+
+const OPTION_NOTE = /^(?:Negate|Prevent) (?:not )?used$/;
+/** The cards of this player that still say, after the battle, whether they used an option in it. */
+export const optionsOver = ({ cards, attackerOwnerId, me }: Pick<AskContext, 'cards' | 'attackerOwnerId' | 'me'>): string[] =>
+  (attackerOwnerId === undefined ? cards.filter((c) => c.ownerId === me && OPTION_NOTE.test(c.notes)).map((c) => c.id) : []);
 
 /** The cards on which this player's Three Woes has lasted its round: from the upkeep after both players' turns have ended. */
 export function woesOver({ actions, cards, me, phase }: Pick<AskContext, 'actions' | 'cards' | 'me' | 'phase'>): string[] {

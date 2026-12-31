@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS } from '@/lib/cards/lookup';
 import { massEffectsOf } from '../massNegate';
-import { preventNextOf, preventsInBattle, resistsPrevent, type LoggedAction } from '../preventNext';
+import { liveLog, preventNextOf, preventsInBattle, resistsPrevent, type LoggedAction } from '../preventNext';
 import { readConditions, readGroup } from '../conditions';
 import { battleEffectOf, shortName } from '../lostSouls';
 import type { TableCard } from '../tableCard';
@@ -50,8 +50,12 @@ describe('preventNextOf', () => {
   it('is unsure when the text has a choice or a condition', () => {
     for (const name of [
       "King's Daughter (Roots)", 'Naphtali, the Vocal', 'Death, the Ashen Rider', 'Order to Kill',
-      'Zechariah, the Silent (GoC)', 'The Stars [RR2]', 'Serug, the Branch / Serug, the Pruned (LoC)', 'Emperor Domitian [EoT]',
+      'Zechariah, the Silent (GoC)', 'The Stars [RR2]', 'Emperor Domitian [EoT]',
     ]) expect(preventNextOf(abilityOf(name)), name).toMatchObject({ sure: false });
+  });
+
+  it('is sure of the top half of a card with a meek side', () => {
+    expect(preventNextOf(abilityOf('Serug, the Branch / Serug, the Pruned (LoC)'))).toMatchObject({ enhancement: true, sure: true });
   });
 
   it('is not fooled by "the next" in another ability', () => {
@@ -874,4 +878,20 @@ describe('"Pigs" and "Accusers"', () => {
     expect(shortName(PIGS)).toBe('“Pigs”');
     expect(shortName('Abram, the Blameless (Roots)')).toBe('Abram, the Blameless');
   });
+});
+
+it('leaves out of the log what a negate put back, until the negate is undone', () => {
+  const drawn = act('MOVE_CARD', { cardInstanceId: 'a', from: 'deck', to: 'hand' });
+  const later = act('SET_PHASE', {});
+  const negate = act('NEGATE', { cardInstanceId: 'x', undone: [{ actionType: drawn.actionType, payload: drawn.payload }] });
+  expect(liveLog([drawn, later, negate])).toEqual([later, negate]);
+  expect(liveLog([drawn, later, negate, undo(negate)])).toEqual([drawn, later]);
+});
+
+it('Peleg negates evil multi-brigade and evil territory class cards', () => {
+  const peleg = card('peleg', 'Peleg, the Divider / Peleg, the Tributary (LoC)', ATTACKER);
+  const foe = (id: string, over: Partial<TableCard>) => ({ ...made(id, 'Evil Character', BLOCKER, 'Draw 1.'), brigade: 'Black', ...over });
+  const cards = [peleg, foe('plain', {}), foe('two', { brigade: 'Black/Gold' }), foe('tc', { cardClass: 'Territory' })];
+  const { hits } = run(cards.map((c) => enter(c)), cards);
+  expect(cards.map((c) => hits.get(c.id)?.result)).toEqual([undefined, undefined, 'stopped', 'stopped']);
 });

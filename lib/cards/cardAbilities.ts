@@ -186,7 +186,7 @@ export type DeckCardMatch = {
   brigades?: string[];
   /** One brigade at face value — the rulings' angel (silver) and demon (orange) definitions. */
   singleBrigade?: boolean;
-  cardClass?: 'Warrior' | 'Weapon' | 'Cloud' | 'Star';
+  cardClass?: 'Warrior' | 'Weapon' | 'Cloud' | 'Star' | 'Territory';
   /** Identifier traits ("Philistine", "son of Jacob"); matched in identifier or name. */
   traits?: string[];
   /** Not Generic. */

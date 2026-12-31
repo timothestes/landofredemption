@@ -55,6 +55,8 @@ export interface MassEffect {
   place?: 'battle' | 'territories';
   /** False when the text has a choice or a condition the table cannot check. */
   sure: boolean;
+  /** "You may … to negate": its player says whether they do. */
+  optional?: true;
   /** The group in words, for the tests: "evil cards". */
   label: string;
 }
@@ -63,8 +65,16 @@ export interface MassEffect {
 export const LEAVES = /\bwhile (in battle|blocking|attacking|rescuing|alone|equipped)\b/i;
 
 /** Words for a group of characters, by what the card carries for it. */
-const CLASSES = { warriors: 'Warrior', cloud: 'Cloud', '\\?': 'Cloud', '\\*': 'Star' } as const;
+const CLASSES = { 'territory class': 'Territory', warriors: 'Warrior', cloud: 'Cloud', '\\?': 'Cloud', '\\*': 'Star' } as const;
 const BOOKS = ['Genesis', 'Judges', 'Job', 'Daniel', 'Acts', 'Revelation'];
+
+/** "You may discard an animal to", "Opponent may … If they do not,": only its player knows. */
+const OPTION = /^(?:((?:if|while) [^,]*), )?(?:you may .*|banish this card to|if they do not,)$/i;
+/** The conditions before a "you may"; null when it is no option, or they cannot be read. */
+export function conditionsOfOption(lead: string): Condition[] | null {
+  const option = OPTION.exec(lead);
+  return option && (option[1] ? readConditions(option[1]) : []);
+}
 
 /** The mass effects on a card, in the order they are printed. */
 export function massEffectsOf(ability: string): MassEffect[] {
@@ -99,7 +109,7 @@ export function massEffectsOf(ability: string): MassEffect[] {
       .replace(/^(all )?((special )?abilities on )?(all )?/i, '');
     // One kind of ability, one card's Enhancements, or cards that are not in the battle.
     if (/\b(abilit|abilt|access|immunity)|\bused by that\b/i.test(body)) return;
-    if (/\bterritor|\bhands?\b|\bside battle\b/i.test(body) && !/\bin battle\b/i.test(body)) return;
+    if (/\bterritor(?!y class)|\bhands?\b|\bside battle\b/i.test(body) && !/\bin battle\b/i.test(body)) return;
 
     const targets = targetsIn(body);
     if (targets.length === 0) return;
@@ -131,7 +141,9 @@ export function massEffectsOf(ability: string): MassEffect[] {
     const onlyLabel = new Set(sentences.join('. ').match(/\b[A-Z]+:/g)).size === 1 && label !== 'EC:';
     const condition = lead.replace(/^\/? ?[A-Z]+: ?/, '');
     const ifBlocking = /^(if|while) blocking,$/i.test(condition);
-    const conditions = condition && !ifBlocking && !/^while in battle,$/i.test(condition) ? readConditions(condition) : [];
+    // "Negate …, or you may discard a Hero": one or the other.
+    const option = conditionsOfOption(condition) ?? (!condition && /, or you may\b/i.test(found[2]) ? [] : null);
+    const conditions = option ?? (condition && !ifBlocking && !/^while in battle,$/i.test(condition) ? readConditions(condition) : []);
     effects.push({
       verb: found[1].toLowerCase() as 'negate' | 'prevent',
       targets,
@@ -142,7 +154,8 @@ export function massEffectsOf(ability: string): MassEffect[] {
       whileThere: LEAVES.test(condition),
       ...(/\bin (the )?(battle|field of battle)\b/i.test(found[2]) && { place: 'battle' as const }),
       sure: (label === null || label === 'TOP:' || onlyLabel)
-        && conditions !== null,
+        && conditions !== null && !option,
+      ...(option && { optional: true as const }),
       label: `${except.length > 0 || targets.some((t) => !t.sure || t.number || t.notWeapon || t.dualIcon || t.match?.nameIncludes) ? 'some ' : ''}${labelOf(body, targets)}`,
     });
   });

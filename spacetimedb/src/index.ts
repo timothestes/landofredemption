@@ -9916,7 +9916,8 @@ function layOutTerritoryCards(
 // Auto Organize: the client keeps its own Territory laid out by itself. Unlike
 // move_cards_batch, a card that has left Territory by the time this runs stays
 // where it went, so a layout worked out a moment too early cannot pull it
-// back. Nothing is logged.
+// back. Nothing is logged, and it is no step of its own for Undo: nobody did it,
+// and the first Undo after a character left for battle would only untidy.
 // ---------------------------------------------------------------------------
 export const organize_my_territory = spacetimedb.reducer(
   {
@@ -9924,7 +9925,7 @@ export const organize_my_territory = spacetimedb.reducer(
     cardInstanceIds: t.string(), // JSON array of ids, bottom-most first
     positions: t.string(),       // JSON { id: { posX, posY } }, owner-local
   },
-  undoable('organize_my_territory', (ctx, { gameId, cardInstanceIds, positions }) => {
+  (ctx, { gameId, cardInstanceIds, positions }) => {
     const game = ctx.db.Game.id.find(gameId);
     if (!game) throw new SenderError('Game not found');
     if (game.status !== 'playing') throw new SenderError('Game is not in playing state');
@@ -9932,7 +9933,7 @@ export const organize_my_territory = spacetimedb.reducer(
     // In a solo game this is the seat in hand, the one the client calls mine.
     const player = findPlayerBySender(ctx, gameId);
     layOutTerritoryCards(ctx, gameId, player.id, cardInstanceIds, positions);
-  })
+  }
 );
 
 // ---------------------------------------------------------------------------

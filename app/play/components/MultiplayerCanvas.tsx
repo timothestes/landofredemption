@@ -1859,12 +1859,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // "Negate" on a card: the player picks what it did from this phase's log.
   // When its text could not have done any of it, the card is only stamped;
   // choosing Negate again then lists the whole phase.
-  const [negating, setNegating] = useState<{ id: string; name: string } | null>(null);
-  const negateOptions = (card: { id: string; name: string }) => {
+  const [negating, setNegating] = useState<{ id: string; name: string; before?: bigint } | null>(null);
+  /** `before`: the play of the card that negates it. It, and what came after, was not this card's doing. */
+  const negateOptions = (card: { id: string; name: string; before?: bigint }) => {
     const battleOpen = (gameState.game?.battleState ?? '') !== '';
     const cards = [gameState.myCards, gameState.opponentCards].flatMap((zones) => Object.values(zones).flat());
     const row = cards.find((c) => c.id.toString() === card.id);
-    const actions = negatableActions(gameState.gameActions, card, battleOpen);
+    const actions = negatableActions(gameState.gameActions, card, battleOpen).filter((a) => card.before === undefined || a.id < card.before);
     return {
       actions,
       likely: new Set(actions.filter((a) => row && couldHaveCaused(row, a, cards)).map((a) => a.id.toString())),
@@ -2081,12 +2082,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     [String(gameState.myPlayer?.id), myCards['hand']?.length ?? 0],
     [String(gameState.opponentPlayer?.id), opponentCards['hand']?.length ?? 0],
   ]), [gameState.myPlayer?.id, gameState.opponentPlayer?.id, myCards, opponentCards]);
-  const { marksOf: negationMarksOf, negatedBy, acting, asks, over: woesOver, restricts, table: battleTable, cards: tableCards, undone: undoneTosses } = usePrevents({
+  const { marksOf: negationMarksOf, negatedBy, acting, asks, over: notesOver, restricts, table: battleTable, cards: tableCards, undone: undoneTosses } = usePrevents({
     enabled: !isLesson && !lessonGate,
     battleActive: battleActive && !!gameState.battleAttackerSeat,
     actions: gameState.gameActions,
     actionsReady: gameState.isActionsReady,
     zones: [landedMyCards, landedOpponentCards],
+    travelingIds,
     handSizes,
     attackerId,
     forgeResolver,
@@ -2161,7 +2163,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     if (ask.negate.note) gameState.setNote(BigInt(id), ask.negate.note);
     else {
       // Asks what to put back only when it is sure that this card did something.
-      const target = { id, name: ask.negate.cards.find((c) => c.id === id)!.name };
+      const target = { id, name: ask.negate.cards.find((c) => c.id === id)!.name, before: ask.negate.since };
       if (negateOptions(target).ticked.size > 0) setNegating(target);
       else gameState.negateCard(BigInt(id), []);
     }
@@ -2248,18 +2250,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       },
     };
   }, [targeting, askCardIds, askingCardId, firmCardIds, quietFar, isTouch, travelingIds, xValues, decreases, cardMarks, lessonGate?.uprightCards]);
-  // A Three Woes negate ends by itself after its round.
+  // Notes that are over: a Three Woes negate after its round, and after a battle
+  // whether a card used what it may do.
   const liftedRef = useRef<Set<string>>(new Set());
-  const woesOverIds = woesOver.join();
+  const notesOverIds = notesOver.join();
   const setCardNote = gameState.setNote;
   useEffect(() => {
-    for (const id of woesOverIds.split(',').filter(Boolean)) {
-      const key = `${id}@${gameState.game?.turnNumber}`;
-      if (liftedRef.current.has(key)) continue;
-      liftedRef.current.add(key);
-      setCardNote(BigInt(id), '');
-    }
-  }, [woesOverIds, gameState.game?.turnNumber, setCardNote]);
+    const ids = notesOverIds.split(',').filter(Boolean);
+    for (const id of ids) if (!liftedRef.current.has(id)) setCardNote(BigInt(id), '');
+    liftedRef.current = new Set(ids);
+  }, [notesOverIds, setCardNote]);
 
   // Allow ESC to dismiss the reserve protection dialog.
   useEffect(() => {

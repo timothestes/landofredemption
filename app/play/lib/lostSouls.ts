@@ -1,6 +1,6 @@
 import { findCard } from '@/lib/cards/lookup';
 import { readConditions } from './conditions';
-import { LEAVES, massEffectsOf, type MassEffect } from './massNegate';
+import { conditionsOfOption, LEAVES, massEffectsOf, type MassEffect } from './massNegate';
 import { isLostSoul, sentencesOf, type TableCard } from './tableCard';
 
 /**
@@ -58,7 +58,8 @@ export function negatesLostSouls(ability: string): MassEffect | null {
       .replace(/^Place in territory: ?/i, '')
       // Another ability in the same sentence.
       .replace(/^(?!if |while |place )[^,:]* and$/i, '');
-    const conditions = lead && !/^while in battle,$/i.test(lead) ? readConditions(lead) : [];
+    const option = conditionsOfOption(lead);
+    const conditions = option ?? (lead && !/^while in battle,$/i.test(lead) ? readConditions(lead) : []);
     const book = /^(\w+) (?:Lost Souls|cards)/i.exec(except ?? '')?.[1];
     const kind = neutral ? 'neutral' : 'lost soul';
     const byOpponent = !!(neutral?.[1] || neutral?.[2]);
@@ -71,7 +72,8 @@ export function negatesLostSouls(ability: string): MassEffect | null {
       ifBlocking: false,
       ...(conditions?.length && { conditions }),
       whileThere: LEAVES.test(lead),
-      sure: conditions !== null,
+      sure: conditions !== null && !option,
+      ...(option && { optional: true as const }),
       label: [byOpponent && 'opponent’s', testament, neutral ? 'neutral cards' : 'Lost Souls', book && `(except ${book})`].filter(Boolean).join(' '),
     };
   }

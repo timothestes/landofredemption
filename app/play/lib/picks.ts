@@ -33,7 +33,7 @@ const WHAT = /^(opponent['’]s )?(?:((?:good|evil|neutral)(?: (?:or|and\/or) (?
 export function pickOf(card: TableCard): Pick | null {
   if (card.isMeek || card.faceDown) return null;
   for (const sentence of sentencesOf(card.specialAbility)) {
-    const found = NEGATE.exec(sentence.replace(/special ability on an? /i, ''));
+    const found = NEGATE.exec(sentence.replace(/special ability on an? /i, '').replace(/\bnegate the special ability of (?=one )/i, 'negate ').replace(/\bnegate opponent['’]s card\b/i, 'negate a card'));
     const what = found && WHAT.exec(found[3]);
     if (!found || !what) continue;
     const rest = found[3].slice(what[0].length);
