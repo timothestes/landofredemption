@@ -3,7 +3,7 @@ import { usersOf } from './conditions';
 import { shortName } from './lostSouls';
 import { choicesFor, mayPick, pickOf } from './picks';
 import { liveLog, loggedMoves, preventsInBattle, type BattlePrevents, type LoggedAction, type Supposed } from './preventNext';
-import { tossOffers, tossStrength, undoneTosses, type TossOffer } from './toss';
+import { tossOffers, undoneTosses, type TossOffer } from './toss';
 import { isEnhancement, type TableCard } from './tableCard';
 
 /**
@@ -62,15 +62,12 @@ export function asksFor(context: AskContext): Ask[] {
 }
 
 /** An Enhancement of this player that is tossed, whoever has the card that does it: at whom? */
-const tosses = (offers: TossOffer[], { me, now }: AskContext): Ask[] => offers.filter((o) => o.card.ownerId === me).map(({ card, source, targets }) => {
-  const strength = tossStrength(card);
-  const by = strength === null ? '−X' : strength < 0 ? `+${-strength}` : `−${strength}`;
-  return { key: `toss:${card.id}:${now.arrivals.get(card.id)!.actionId}`, card, text: `Choose who to toss ${shortName(card.name)} (${by}) at`, toss: { targets } };
-});
+const tosses = (offers: TossOffer[], { me, now }: AskContext): Ask[] => offers.filter((o) => o.card.ownerId === me).map(({ card, targets }) => (
+  { key: `toss:${card.id}:${now.arrivals.get(card.id)!.actionId}`, card, text: 'Choose who to toss it at', toss: { targets } }));
 
 /** An Enhancement of this player that was tossed by a card that has been negated since. */
-const putBacks = ({ actions, attackerOwnerId, me, now }: AskContext): Ask[] => undoneTosses(actions, attackerOwnerId, now).filter((u) => u.card.ownerId === me).map(({ key, card, source, sure }) => (
-  { key, card, putsBack: sure, text: `${shortName(card.name)} was not tossed: ${shortName(source.name)} is negated`, putBack: true }));
+const putBacks = ({ actions, attackerOwnerId, me, now }: AskContext): Ask[] => undoneTosses(actions, attackerOwnerId, now).filter((u) => u.card.ownerId === me).map(({ key, card, sure }) => (
+  { key, card, putsBack: sure, text: `${shortName(card.name)} was not tossed`, putBack: true }));
 
 /** Everything that would look different, in one string. */
 const outcome = ({ hits, waiting, mass, standing }: BattlePrevents) => JSON.stringify([
@@ -94,17 +91,16 @@ function questions({ actions, cards, attackerOwnerId, handSizes, me, now }: AskC
   const asks: Ask[] = [];
   for (const { card } of now.plays) {
     if (card.ownerId !== me || !isEnhancement(card.type) || noteStampWord(card.notes)) continue;
-    const name = shortName(card.name);
     if (/\bGE\b/.test(card.type) && /\bEE\b/.test(card.type)) {
       if (suppose(card, { playedAs: 'good' }) !== suppose(card, { playedAs: 'evil' })) {
-        asks.push({ key: `side:${card.id}`, card, text: `Was ${name} played as good or evil?`, answers: [{ label: 'Good', note: 'Played as good' }, { label: 'Evil', note: 'Played as evil' }] });
+        asks.push({ key: `side:${card.id}`, card, text: 'Played as good or evil?', answers: [{ label: 'Good', note: 'Played as good' }, { label: 'Evil', note: 'Played as evil' }] });
       }
       continue;
     }
     const users = usersOf(card, now.table);
     if (card.equippedTo || users.length < 2 || users.some((u) => u.id === card.user)) continue;
     if (new Set(users.map((u) => suppose(card, { user: u.id }))).size > 1) {
-      asks.push({ key: `user:${card.id}`, card, text: `Who used ${name}?`, users });
+      asks.push({ key: `user:${card.id}`, card, text: 'Who used it?', users });
     }
   }
   return asks;
@@ -170,7 +166,6 @@ function woes({ actions: logged, cards, me, now, phase, myTurn }: AskContext): A
     // The table's "Choose Good" / "Choose Evil" asks for the side.
     const side = card.chosenSide;
     if (!side) return [];
-    const name = shortName(card.name);
     const chosen = actions.some((a) => a.actionType === 'SET_NOTE' && String(a.playerId) === me && a.id > (justPlayed ? played.id : turnBegan) && parse(a.payload).note === WOES_NOTE);
     if (chosen) return [];
     const source: TableCard = { ...card, alignment: side };

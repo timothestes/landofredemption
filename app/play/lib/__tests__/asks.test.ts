@@ -148,7 +148,7 @@ describe('who used an Enhancement', () => {
 
   it('asks when it changes the result, and then knows', () => {
     expect(preventsInBattle(log, cards, ME).hits.get('spear')?.result).toBe('maybe');
-    expect(listed(ask(log, cards, { me: YOU }))).toEqual(['Who used spear?: Thief A, King B']);
+    expect(listed(ask(log, cards, { me: YOU }))).toEqual(['Who used it?: Thief A, King B']);
     for (const [user, result] of [['Thief A', 'resisted'], ['King B', 'stopped']]) {
       const told = [...log, note('spear', usedByNote(user), YOU)];
       const after = cards.map((c) => (c.id === 'spear' ? { ...c, notes: usedByNote(user) } : c));
@@ -169,7 +169,7 @@ it('asks good or evil of a two-sided Enhancement only when it matters', () => {
   const sword = card('sword', 'Philosophy (Roots)', ME);
   const both = [plainHero('hero'), foe('traitor', { ownerId: ME }), foe('stop', { specialAbility: 'Negate good Enhancements.' }), sword];
   const log = both.map((c) => move(c));
-  expect(listed(ask(log, both))).toContain('Was Philosophy played as good or evil?: Good, Evil');
+  expect(listed(ask(log, both))).toContain('Played as good or evil?: Good, Evil');
   expect(preventsInBattle([...log, note('sword', 'Played as good')], both, ME).hits.get('sword')?.result).toBe('stopped');
   expect(preventsInBattle([...log, note('sword', 'Played as evil')], both, ME).hits.get('sword')).toBeUndefined();
   const calm = both.filter((c) => c.id !== 'stop');

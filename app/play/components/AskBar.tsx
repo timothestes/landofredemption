@@ -44,7 +44,7 @@ export function AskBar({ ask, x, y, corner, height, fontSize, maxWidth, strip, i
     >
       <div className={`flex max-w-full items-center gap-3 whitespace-nowrap ${strip ? 'rounded-sm bg-[rgba(10,5,5,0.88)] px-3' : ''}`} style={{ height }}>
         <span className="min-w-0 truncate font-cinzel font-bold leading-[1.2] tracking-[0.04em]" style={{ fontSize, color: answersOnTable(ask).length > 0 ? PICK_COLOR : '#f0dcc0' }}>
-          {ask.negate && <span className="sr-only">{shortName(ask.card.name)}: </span>}
+          {!ask.putBack && <span className="sr-only">{shortName(ask.card.name)}: </span>}
           {ask.text}
         </span>
         <button
