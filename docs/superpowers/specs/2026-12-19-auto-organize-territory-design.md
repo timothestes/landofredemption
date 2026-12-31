@@ -104,3 +104,31 @@ the first two rows are what it recommended and what it replaced):
   moment before a card was discarded would pull that card back. The new reducer
   repositions only cards still in my Territory and skips the rest. It shares
   `layOutTerritoryCards` with `organize_opponent_territory`.
+
+## The battle (2026-12-31)
+
+Tim picked the layout from sketches: each character with its Enhancements
+beside it, going outward, and Win Battle and End Battle in the middle above
+the totals. Two UX critics then went at it, mostly at crowded battles.
+
+- **Drawn, not moved.** Each screen lays out both sides for itself, by its own
+  setting. A layout sent to the server, as in Territory, would need one author
+  for a borrowed character, would use up an Undo, and would be spaced for the
+  sender's screen: a card is 7.8% of the battle's width on a phone and 6.6% on
+  a computer.
+- **Who an Enhancement is with** is where it was dropped: the nearest character
+  on that side. It is stored as a place on that character, so it needs no new
+  column. When the character leaves, the Enhancement goes to the outer end,
+  never to a neighbour.
+- **Crowded:** Enhancements slide under each other first, then the characters'
+  groups, then everything, down to the strip with the numbers. The side's
+  newest card stays whole. Up to 14 cards a side fit on a computer and a phone.
+  Not chosen: shrinking (a phone's cards are 56 px wide), a second row (no
+  height for it), piles (they hide cards players must read) and fanning out
+  under the pointer (targets that move).
+- **The middle belongs to neither side.** A new card dropped on the buttons goes
+  to its owner's side; one already in battle changes sides only when dropped
+  clear of them. The buttons fade and let presses through during a drag and for
+  a moment after it.
+- A card dropped back by its own character stays where it was; the order is the
+  order the cards came in.

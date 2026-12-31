@@ -37,10 +37,12 @@ export interface BattleRowCard {
 const CARD_W = 0.07;
 const CARD_H = 0.65;
 /** Slots for characters: along the row, then a little higher and lower. */
-const SLOT_X = [0, 1, 2, 3, 4].map((n) => 0.6 + n * CARD_W * 1.1);
-const SLOT_Y = [0.19, 0.04, 0.33];
-/** How far out on its character each Enhancement lies, in card widths. */
-const ON_CHARACTER = [0.2, 0.3, 0.4, 0.5];
+const SLOT_X = [0, 1, 2, 3].map((n) => 0.6 + n * CARD_W * 1.1);
+const SLOT_Y = [0.19, 0.05, 0.33, 0.12];
+/** How far out on its character each Enhancement lies, in card widths: less than
+ *  the distance to the next slot, so a place names one character. A player with
+ *  Auto Organize off sees the cards here. */
+const ON_CHARACTER = [1 / 3, 2 / 3, 1 / 2, 5 / 6];
 const SAME = 0.004;
 
 const round = (n: number) => Math.round(n * 10_000) / 10_000;
@@ -186,15 +188,13 @@ export function layOutBattle(cards: readonly BattleRowCard[], area: BattleArea):
 
 // ---- Storing ----
 
-/** The first free slot on a side: clear of every card there, or the outermost when none is. */
+/** The first free slot on a side: clear of every card there, or at least of the characters. */
 function freeSlot(half: BattleHalf, cards: readonly BattleRowCard[]) {
-  const taken = cards.filter((c) => halfOf(c) === half).map(inHalf);
-  for (const y of SLOT_Y) {
-    for (const x of SLOT_X) {
-      if (taken.every((t) => Math.abs(t.y - y) > SAME || Math.abs(t.x - x) >= CARD_W * 0.8)) return { x, y };
-    }
-  }
-  return { x: SLOT_X[SLOT_X.length - 1], y: SLOT_Y[SLOT_Y.length - 1] };
+  const there = cards.filter((c) => halfOf(c) === half);
+  const slots = SLOT_Y.flatMap((y) => SLOT_X.map((x) => ({ x, y })));
+  const clear = (of: readonly BattleRowCard[], by: number) => slots.find((s) =>
+    of.map(inHalf).every((t) => Math.abs(t.y - s.y) > SAME || Math.abs(t.x - s.x) >= CARD_W * by));
+  return clear(there, 0.8) ?? clear(there.filter((c) => c.kind === 'character'), 0.8) ?? slots[slots.length - 1];
 }
 
 /** A card being set down in the battle, and where its middle is on this screen. */

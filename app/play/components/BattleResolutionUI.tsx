@@ -123,6 +123,16 @@ const BUTTON_COPY: Record<ResolutionAction, { label: string; compactLabel: strin
   'end-battle': { label: '↩ End Battle', compactLabel: '↩ End' },
 };
 
+/** One button above the other, where the band has room between its header line and the totals. */
+function battleButtonsStacked(bandHeight: number, scale: number, compact: boolean): boolean {
+  return !compact && (bandHeight - 54) * scale >= 66;
+}
+
+/** The widest the buttons get, screen px. The cards keep clear of it. */
+export function battleButtonsWidth(bandHeight: number, scale: number, compact: boolean): number {
+  return battleButtonsStacked(bandHeight, scale, compact) ? 136 : 176;
+}
+
 type Tone = 'gold' | 'red' | 'neutral';
 
 const TONE_STYLE: Record<Tone, { border: string; bg: string; bgHover: string; color: string }> = {
@@ -585,12 +595,12 @@ export default function BattleResolutionUI({
   // edge to edge) — the soul picker centers on this, not the viewport.
   const bandCenterX = virtualToScreen(band.x + band.width / 2, band.y, scale, offsetX, offsetY).x;
 
-  // Until 400 ms after the drop, so the press that lets go of a card can't land on a button.
+  // And a moment after the drop, so the press that lets go of a card can't land on a button.
   const [justDropped, setJustDropped] = useState(false);
   useEffect(() => {
     if (!isDragging) return;
     setJustDropped(true);
-    return () => { setTimeout(() => setJustDropped(false), 400); };
+    return () => { setTimeout(() => setJustDropped(false), 200); };
   }, [isDragging]);
   const handsOff = isDragging || justDropped;
 
@@ -647,7 +657,7 @@ export default function BattleResolutionUI({
   // Between the two sides, above the totals (20 virtual px tall, 8 from the
   // bottom). One above the other, or side by side where the band is too low.
   const bottom = virtualToScreen(band.x, band.y + band.height - 34, scale, offsetX, offsetY).y;
-  const stacked = !compact && bottom - virtualToScreen(band.x, band.y + 20, scale, offsetX, offsetY).y >= 66;
+  const stacked = battleButtonsStacked(band.height, scale, !!compact);
   const short = !stacked;
 
   return (

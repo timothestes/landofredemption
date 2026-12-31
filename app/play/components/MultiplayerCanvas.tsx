@@ -113,7 +113,7 @@ import type { ZoneId } from '@/app/shared/types/gameCard';
 import type { ZoneRect as GoldfishZoneRect } from '@/app/goldfish/layout/zoneLayout';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import DiceOverlay from './DiceOverlay';
-import BattleResolutionUI from './BattleResolutionUI';
+import BattleResolutionUI, { battleButtonsWidth } from './BattleResolutionUI';
 import PregameRail from './PregameRail';
 import { STAR_OF_DAVID_IMG, STAR_OF_DAVID_INSET } from './StarOfDavidIcon';
 import { getCardImageUrl as getSharedCardImageUrl } from '@/app/shared/utils/cardImageUrl';
@@ -237,8 +237,6 @@ const BAND_CLOSE_FADE_MS = 200;
 /** Drag-target guidance cue pulse — amplitude and one-leg duration. `yoyo`
  *  doubles the duration for a full up/down cycle (~1.6s here, within the
  *  1.5-2s "slow gentle pulse" range). */
-/** Room kept for Win Battle and End Battle in the middle of the battle, screen px. */
-const BATTLE_BUTTONS_WIDTH = 136;
 const BATTLE_GUIDANCE_CUE_OPACITY_MIN = 0.35;
 const BATTLE_GUIDANCE_CUE_OPACITY_MAX = 0.6;
 const BATTLE_GUIDANCE_CUE_PULSE_DURATION = 0.8;
@@ -7124,12 +7122,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const battleArea = useMemo<BattleArea | null>(() => battleBandRect ? {
     midX: battleBandRect.x + battleBandRect.width / 2,
     // The wider of the buttons (screen px) and the totals (see the chips below).
-    middle: Math.max(BATTLE_BUTTONS_WIDTH / 2 / scale, 10 + 64 * fsGrowth(11)) + 8,
+    middle: Math.max(battleButtonsWidth(battleBandRect.height, scale, useCompactLayout) / 2 / scale, 10 + 64 * fsGrowth(11)) + 8,
     halfWidth: battleBandRect.width / 2 - 8,
     cardWidth,
     // fsGrowth is worked out from scale alone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  } : null, [battleBandRect, cardWidth, scale]);
+  } : null, [battleBandRect, cardWidth, scale, useCompactLayout]);
   const asBattleRowCard = useCallback((c: CardInstance): Omit<BattleRowCard, 'posX' | 'posY'> => ({
     id: String(c.id),
     owner: c.ownerId === gameState.opponentPlayer?.id ? 'opponent' : 'my',
