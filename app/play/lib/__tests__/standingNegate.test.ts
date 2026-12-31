@@ -365,7 +365,7 @@ describe('"Distressed" and the characters in Territories', () => {
 
   it('leaves alone one that has no ability there', () => {
     const others = [
-      card('none', 'Woman of Thebez', ME), card('battle', 'Jonathan, son of Shimei', ME), card('spirit', 'Possessing Spirit (GoC)', ME),
+      card('none', 'Woman of Thebez', ME), card('battle', 'Jonathan, son of Shimei', ME), 
       { ...jonah, id: 'captured', zone: 'land-of-bondage' }, { ...jonah, id: 'aside', zone: 'set-aside' }, { ...jonah, id: 'down', faceDown: true },
       card('meekSide', 'Obed, the Servant / Obed, the Gift (LoC)', ME, { isMeek: true }),
     ];
@@ -433,6 +433,37 @@ describe('"Distressed" and the characters in Territories', () => {
     const egyptians = card('egy', 'Cursed Egyptians', ME);
     expect(see([distressed, egyptians], [S, plays(egyptians), phase(), plays(distressed)]).hits).toEqual({});
     expect(see([distressed, egyptians], [S, plays(distressed), phase(), plays(egyptians)]).hits).toEqual({ egy: 'stopped' });
+  });
+
+  describe('and Possessing Spirit, on the other side of the table', () => {
+    const N = 'Possessing Spirit (GoC)';
+    // "Distressed" is OPP's. `onMine`: OPP's spirit in my Territory; `onTheirs`: mine in OPP's.
+    const onMine = card('ps', N, ME, { borrowed: true });
+    const onTheirs = card('ps', N, OPP, { borrowed: true });
+
+    it('is stopped where it is played (Discord, December 15, 2024)', () => {
+      expect(see([distressed, onTheirs], [S, plays(distressed), phase(), plays(onTheirs)]).hits).toEqual({ ps: 'stopped' });
+      expect(see([distressed, { ...onMine, borrowed: false }], [S, plays(distressed), phase(), plays(onMine)]).hits).toEqual({ ps: 'stopped' });
+    });
+
+    it('goes on when it was played where that does not reach (Discord, March 19, 2025)', () => {
+      expect(see([distressed, onMine], [S, plays(distressed), phase(), plays(onMine)]).hits).toEqual({});
+    });
+
+    it('is stopped by one that comes after it, if that reaches the side it is on now', () => {
+      expect(see([distressed, onMine], [S, plays(onMine), phase(), plays(distressed)]).hits).toEqual({ ps: 'stopped' });
+      expect(see([distressed, onTheirs], [S, plays(onTheirs), phase(), plays(distressed)]).hits).toEqual({});
+    });
+
+    it('goes on when it was played in battle (Discord, July 10, 2026)', () => {
+      const log = [plays(distressed), phase(), plays(onTheirs, 'battle'), plays(onTheirs, 'territory', 'battle')];
+      expect(see([distressed, onTheirs], [S, ...log]).hits).toEqual({});
+      expect(fight([distressed, onTheirs], log)).toEqual({});
+      expect(fight([distressed, onMine], log)).toEqual({});
+      // Until another one starts.
+      const mary = card('m', 'Mary of Bethany / Mary, the Attentive (GoC)', OPP);
+      expect(fight([distressed, onMine, mary], [...log, plays(mary)])).toEqual({ ps: 'stopped m' });
+    });
   });
 
   it('is no different for Mary of Bethany, Moses and an active Artifact', () => {

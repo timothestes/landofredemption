@@ -75,10 +75,15 @@ export function reachesOutside(effect: MassEffect, card: TableCard): boolean {
   if (isNeutral(card) !== 'no') return effect.place !== 'territories' && effect.targets.some((t) => t.kind === 'card' && !t.color);
   if (standingEffects(card).length > 0) return card.zone === 'territory' && isCharacter(card.type);
   // Not one that may lie there as a Fortress.
-  return card.zone === 'territory' && isCharacter(card.type) && !STAYS.test(card.type) && (textInTerritory(card) ?? '').trim() !== ''
-    // It lies on a card in some Territory, which the table does not say.
-    && !/\bplace this card on\b/i.test(card.specialAbility);
+  return card.zone === 'territory' && isCharacter(card.type) && !STAYS.test(card.type) && (textInTerritory(card) ?? '').trim() !== '';
 }
+
+/**
+ * Possessing Spirit, now on the other player's side: it was played on its own
+ * side, and that is where it had to get past what was already negating
+ * (Discord, March 19, 2025).
+ */
+export const placedAcross = (card: TableCard) => !!card.borrowed && isCharacter(card.type) && /\byou may place this card on\b/i.test(card.specialAbility);
 
 /**
  * Has a character, once it lies in a Territory, nothing left to do there
@@ -149,12 +154,18 @@ export function replay(moments: readonly Moment[], all: readonly Standing[], res
   const slips = new Map<Standing, Set<string>>();
   const heldSince = new Map<Standing, number>();
   const playedAt = new Map<string, Table>();
+  const fromBattle = new Set<string>();
   for (const { cards, phase } of moments) {
     const now = new Map(cards.map((c) => [c.id, c]));
     const table: Table = { battle: cards.filter((c) => c.zone === 'battle'), others: cards.filter((c) => c.zone !== 'battle') };
     const changed = (id: string) => was.get(id) !== now.get(id) && (was.get(id)?.zone !== now.get(id)?.zone || was.get(id)?.faceDown !== now.get(id)?.faceDown || was.get(id)?.isMeek !== now.get(id)?.isMeek);
     // A card is played as it comes into play, and again as it goes into battle and comes back.
-    for (const c of cards) if (changed(c.id)) playedAt.set(c.id, table);
+    for (const c of cards) {
+      if (!changed(c.id)) continue;
+      playedAt.set(c.id, table);
+      if (was.get(c.id)?.zone === 'battle') fromBattle.add(c.id);
+      else fromBattle.delete(c.id);
+    }
     const present = all.filter(({ card, effect }) => {
       const c = now.get(card.id)!;
       const works = atWork(c) ? standingEffects(card).length > 0 : c.zone === 'battle' && !c.faceDown && !c.isMeek && !isLostSoul(c);
@@ -194,7 +205,7 @@ export function replay(moments: readonly Moment[], all: readonly Standing[], res
     before = present;
     was = now;
   }
-  return { on, slips, playedAt };
+  return { on, slips, playedAt, fromBattle };
 }
 
 /** An ability that is only instant is lost for good when it was prevented; any other comes back (REG 11.1, Ability). */

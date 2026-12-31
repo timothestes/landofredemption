@@ -4,7 +4,7 @@ import { grantedBy, MODIFIER, PLAIN, SHIELD } from './grants';
 import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type HandSize, type Table } from './conditions';
 import { humbleFor } from './humble';
 import { negatesLostSouls, shortName } from './lostSouls';
-import { atWork, comesBack, hitsNeutral, noted, onlyAsPlayed, OUTSIDE, overruled, reachesOutside, replay, standingEffects, targeted, type Moment, type Resists, type Standing } from './standingNegate';
+import { atWork, comesBack, hitsNeutral, noted, onlyAsPlayed, OUTSIDE, overruled, placedAcross, reachesOutside, replay, standingEffects, targeted, type Moment, type Resists, type Standing } from './standingNegate';
 import { colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**
@@ -514,8 +514,11 @@ export function preventsInBattle(
       left: allPlays.filter((c, i) => !inBattle.has(c.id) && allPlays.findLastIndex((one) => one.id === c.id) === i),
     };
   };
-  /** Was `m` there, not negated by a note, when `card` was played outside the battle? */
-  const cameUnder = (card: TableCard, m: Mass) => (playedOutside.has(card.id) ? playedOutside.get(card.id)! > m.step
+  /** When a card came to lie outside the battle in this part of the log, from anywhere; and which came from the battle. */
+  const arrived = new Map<string, number>();
+  let fromBattle = new Set<string>();
+  /** Was `m` there, not negated by a note, when `card` came to lie outside the battle? */
+  const cameUnder = (card: TableCard, m: Mass) => (arrived.has(card.id) ? arrived.get(card.id)! > m.step
     : !!playedAt.get(card.id)?.others.some((c) => c.id === m.card.id && atWork(c) && !noted(c)));
   const allHold = (conditions: readonly Condition[], c: TableCard) => every(conditions.map((one) => holds(one, c, table)));
   const ifsOf = (conditions: readonly Condition[] = []) => conditions.filter((c) => !c.lasting);
@@ -604,9 +607,13 @@ export function preventsInBattle(
       m.held = !!start && !start.on.includes(one) && isMet(m) === 'yes';
       mass.push(m);
     }
-    if (start) playedAt = start.playedAt;
+    if (start) ({ playedAt, fromBattle } = start);
     else for (const c of table.others) {
       const was = places[step - 1].get(c.id)!;
+      if (OUTSIDE.includes(c.zone) && was.zone !== c.zone) {
+        arrived.set(c.id, step);
+        fromBattle[was.zone === 'battle' ? 'add' : 'delete'](c.id);
+      }
       if (c.faceDown || !OUTSIDE.includes(c.zone) || (!was.faceDown && [...OUTSIDE, 'battle'].includes(was.zone))) continue;
       playedOutside.set(c.id, step);
       tableAtPlay.set(c.id, table);
@@ -681,7 +688,17 @@ export function preventsInBattle(
           if (m.held && Math.max(since, outside ? playedOutside.get(card.id) ?? 0 : 0) < m.from) continue;
           if (outside && isCharacter(card.type)) {
             const under = cameUnder(card, m);
-            if (onlyAsPlayed(card) && !under) continue;
+            // It did all that where it was played.
+            if (onlyAsPlayed(card) && (!under || fromBattle.has(card.id))) continue;
+            if (under && placedAcross(card)) {
+              // Of two players, the one whose side it is not on.
+              const home = source.ownerId === card.ownerId ? '' : source.ownerId;
+              if (!fromBattle.has(card.id) && massHits({ ...card, ownerId: home }, m.effect, source, table) === 'yes') {
+                landings.push({ on: card.id, by: m, result: 'stopped', word: 'NEGATED', actionId: 'standing', wasThere: true });
+                again = true;
+              }
+              continue;
+            }
             // "Cannot be prevented", and it came after.
             if (under && resistsPrevent(card, source, SHIELD.fromEarlier, table) === 'yes') continue;
           }
