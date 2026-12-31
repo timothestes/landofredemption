@@ -23,7 +23,7 @@ export interface Ask {
   negate?: { cards: TableCard[]; /** Written on the card; null for the battle's own "Negated". */ note: string | null };
   /** Characters to toss the card at. */
   toss?: { targets: TableCard[] };
-  /** The card goes back into battle: its toss was negated. The table does that itself when it is certain (`putsBack`). */
+  /** The card goes back where it was played from: its toss was negated. The table does that itself when it is certain (`putsBack`). */
   putBack?: true;
   putsBack?: boolean;
 }
@@ -59,8 +59,8 @@ export function asksFor(context: AskContext): Ask[] {
   return [...putBacks(context), ...tosses(offers, context), ...[...questions(context), ...picks(context)].filter((a) => !unused.has(a.card.id)), ...woes(context)];
 }
 
-/** An Enhancement that a card of this player tosses: at whom? */
-const tosses = (offers: TossOffer[], { me, now }: AskContext): Ask[] => offers.filter((o) => o.source.ownerId === me).map(({ card, source, targets }) => {
+/** An Enhancement of this player that is tossed, whoever has the card that does it: at whom? */
+const tosses = (offers: TossOffer[], { me, now }: AskContext): Ask[] => offers.filter((o) => o.card.ownerId === me).map(({ card, source, targets }) => {
   const strength = tossStrength(card);
   const by = strength === null ? '−X' : strength < 0 ? `+${-strength}` : `−${strength}`;
   return { key: `toss:${card.id}:${now.arrivals.get(card.id)!.actionId}`, card, text: `${shortName(source.name)}: toss ${shortName(card.name)} (${by}) at`, toss: { targets } };
