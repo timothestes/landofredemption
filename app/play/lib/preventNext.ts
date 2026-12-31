@@ -1,11 +1,11 @@
 import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import { massEffectsOf, massHits, territoryEffectsOf, type MassEffect } from './massNegate';
-import { giversOn, grantedBy, MODIFIER, PLAIN, SHIELD } from './grants';
+import { grantedBy, MODIFIER, PLAIN, SHIELD } from './grants';
 import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type HandSize, type Table } from './conditions';
 import { humbleFor } from './humble';
 import { negatesLostSouls, shortName } from './lostSouls';
 import { isTossNote } from './tossNote';
-import { atWork, comesBack, hitsNeutral, OUTSIDE, overruled, reachesOutside, replay, standingEffects, targeted, type Moment, type Resists, type Standing } from './standingNegate';
+import { atWork, comesBack, hitsNeutral, noted, onlyAsPlayed, OUTSIDE, overruled, placedAcross, reachesOutside, replay, standingEffects, targeted, type Moment, type Resists, type Standing } from './standingNegate';
 import { colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**
@@ -460,8 +460,9 @@ export function preventsInBattle(
    * `outside`: it works from outside the battle, for as long as its card stays there.
    * `wasOn`: it was working after the last step, so it comes before one that starts now.
    * `held`: negated since before the battle, so when it returns it only prevents what comes after.
+   * `offSince`: the phase it was negated in. Back in a later one, it leaves alone what is active outside the battle.
    */
-  type Mass = { card: TableCard; effect: MassEffect; ifs: Answer; step: number; met: boolean; struck: Set<string>; outside?: boolean; wasOn?: boolean; held?: boolean; from?: number };
+  type Mass = { card: TableCard; effect: MassEffect; ifs: Answer; step: number; met: boolean; struck: Set<string>; outside?: boolean; wasOn?: boolean; held?: boolean; from?: number; offSince?: number };
   let mass: Mass[] = [];
   type Landing = Omit<PreventHit, 'by'> & { on: string; by?: Mass; wasThere: boolean };
   let landings: Landing[] = [];
@@ -517,6 +518,12 @@ export function preventsInBattle(
       left: allPlays.filter((c, i) => !inBattle.has(c.id) && allPlays.findLastIndex((one) => one.id === c.id) === i),
     };
   };
+  /** When a card came to lie outside the battle in this part of the log, from anywhere; and which came from the battle. */
+  const arrived = new Map<string, number>();
+  let fromBattle = new Set<string>();
+  /** Was `m` there, not negated by a note, when `card` came to lie outside the battle? */
+  const cameUnder = (card: TableCard, m: Mass) => (arrived.has(card.id) ? arrived.get(card.id)! > m.step
+    : !!playedAt.get(card.id)?.others.some((c) => c.id === m.card.id && atWork(c) && !noted(c)));
   const allHold = (conditions: readonly Condition[], c: TableCard) => every(conditions.map((one) => holds(one, c, table)));
   const ifsOf = (conditions: readonly Condition[] = []) => conditions.filter((c) => !c.lasting);
   const meets = (c: TableCard, conditions: readonly Condition[] = [], ifs: Answer): Answer => every([ifs, allHold(conditions.filter((one) => one.lasting), c)]);
@@ -552,8 +559,10 @@ export function preventsInBattle(
     return resistsPrevent(card, source, shield, on) === 'yes' || !!grantedBy(card, source, shield, atPlay, byWhom, card.zone === 'battle')?.sure;
   };
 
+  let phase = 0;
   steps.forEach(({ action, plays, left, note }, step) => {
     const actionId = String(action.id);
+    if (action.actionType === 'SET_PHASE') phase++;
     if (note) {
       notes.set(note.id, note.text);
       // The players have ruled on this card.
@@ -603,9 +612,13 @@ export function preventsInBattle(
       m.held = !!start && !start.on.includes(one) && isMet(m) === 'yes';
       mass.push(m);
     }
-    if (start) playedAt = start.playedAt;
+    if (start) ({ playedAt, fromBattle } = start);
     else for (const c of table.others) {
       const was = places[step - 1].get(c.id)!;
+      if (OUTSIDE.includes(c.zone) && was.zone !== c.zone) {
+        arrived.set(c.id, step);
+        fromBattle[was.zone === 'battle' ? 'add' : 'delete'](c.id);
+      }
       if (c.faceDown || !OUTSIDE.includes(c.zone) || (!was.faceDown && [...OUTSIDE, 'battle'].includes(was.zone))) continue;
       playedOutside.set(c.id, step);
       tableAtPlay.set(c.id, table);
@@ -660,6 +673,10 @@ export function preventsInBattle(
       again = false;
       for (const m of mass) {
         if (!inside && !m.outside) continue;
+        if (m.offSince !== undefined && isOn(m)) {
+          if (m.offSince < phase) for (const c of table.others) if (works(c) && playedOutside.get(c.id) !== step) m.struck.add(c.id);
+          m.offSince = undefined;
+        }
         const source = m.outside ? at(m.card) : { ...m.card, zone: 'battle' };
         const reach = [
           // Step 0: a card on the table has its ability back as soon as nothing negates it.
@@ -673,7 +690,23 @@ export function preventsInBattle(
           // Nothing on it to negate, until it is turned back.
           if (card.isMeek) continue;
           m.struck.add(card.id);
-          if (m.held && since < m.from) continue;
+          if (m.held && Math.max(since, outside ? playedOutside.get(card.id) ?? 0 : 0) < m.from) continue;
+          if (outside && isCharacter(card.type)) {
+            const under = cameUnder(card, m);
+            // It did all that where it was played.
+            if (onlyAsPlayed(card) && (!under || fromBattle.has(card.id))) continue;
+            if (under && placedAcross(card)) {
+              // Of two players, the one whose side it is not on.
+              const home = source.ownerId === card.ownerId ? '' : source.ownerId;
+              if (!fromBattle.has(card.id) && massHits({ ...card, ownerId: home }, m.effect, source, table) === 'yes') {
+                landings.push({ on: card.id, by: m, result: 'stopped', word: 'NEGATED', actionId: 'standing', wasThere: true });
+                again = true;
+              }
+              continue;
+            }
+            // "Cannot be prevented", and it came after.
+            if (under && resistsPrevent(card, source, SHIELD.fromEarlier, table) === 'yes') continue;
+          }
           if (m.effect.verb === 'prevent' && !outside && (wasThere || !played)) continue;
           const answer = massHits(card, m.effect, source, table);
           if (answer === 'no') continue;
@@ -689,7 +722,11 @@ export function preventsInBattle(
       }
     }
     letGo();
-    for (const m of mass) m.wasOn = isOn(m);
+    for (const m of mass) {
+      m.wasOn = isOn(m);
+      // One whose "while" is not true has ended, and starts afresh.
+      m.offSince = m.outside && !m.wasOn && isMet(m) !== 'no' ? m.offSince ?? phase : undefined;
+    }
   });
 
   const doubtful = (c: TableCard) => hitOn(c.id)?.result === 'maybe';
@@ -718,8 +755,8 @@ export function preventsInBattle(
 
 /**
  * The game up to here, one table for each action that changed something. Only
- * the last one when no standing effect can reach another: then what came before
- * makes no difference.
+ * the last one when there is no standing effect: then what came before makes no
+ * difference.
  */
 function momentsOf(before: readonly LoggedAction[], live: readonly LoggedAction[], cards: readonly TableCard[], all: readonly Standing[]): Moment[] {
   const after = placesAfter(live, cards);
@@ -732,8 +769,7 @@ function momentsOf(before: readonly LoggedAction[], live: readonly LoggedAction[
   });
   const seen = all.filter(({ card }) => after.some((places) => ['territory', 'land-of-bondage', 'battle'].includes(places.get(card.id)!.zone)));
   const last = before.length > 0 ? tableAt(before.length - 1) : cards;
-  const gives = giversOn({ battle: [], others: last }).length > 0;
-  if (seen.length === 0 || (new Set(seen.map((s) => s.card.id)).size < 2 && !gives)) return [{ cards: last, phase: 0 }];
+  if (seen.length === 0) return [{ cards: last, phase: 0 }];
   const moments: Moment[] = [];
   let phase = 0;
   before.forEach((action, i) => {
