@@ -1,3 +1,4 @@
+import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import { findCard } from '@/lib/cards/lookup';
 import { every, holds, type Table } from './conditions';
 import { battleEffectOf, negatesLostSouls, negatesLostSoulsFromOutside } from './lostSouls';
@@ -22,7 +23,7 @@ import { isCharacter, isLostSoul, isNeutral, sentencesOf, type TableCard } from 
 
 /** Where a card works from outside the battle. */
 export const OUTSIDE = ['territory', 'land-of-bondage'];
-export const noted = (card: TableCard) => /^(negated|prevented|interrupted)$/i.test(card.notes.trim());
+export const noted = (card: TableCard) => noteStampWord(card.notes) !== null;
 
 export interface Standing { card: TableCard; effect: MassEffect }
 

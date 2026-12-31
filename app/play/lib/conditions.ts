@@ -251,13 +251,19 @@ export function inGroup(card: TableCard, group: Group): Answer {
   return 'no';
 }
 
-/** Is the character using `enhancement` one of these? "Maybe" when only some of those who could be are. */
-export function usedBy(enhancement: TableCard, table: Table, fits: (user: TableCard) => Answer): Answer {
+/** The characters that could be using `enhancement`. */
+export function usersOf(enhancement: TableCard, table: Table): TableCard[] {
   const color = colorOf(enhancement);
-  const users = table.battle.filter((c) => (enhancement.equippedTo
+  return table.battle.filter((c) => (enhancement.equippedTo
     ? c.id === enhancement.equippedTo
     : c.id !== enhancement.id && c.ownerId === enhancement.ownerId && isCharacter(c.type) && (!color || colorOf(c) !== (color === 'good' ? 'evil' : 'good'))));
-  const answers = users.map(fits);
+}
+
+/** Is the character using `enhancement` one of these? "Maybe" when only some of those who could be are. */
+export function usedBy(enhancement: TableCard, table: Table, fits: (user: TableCard) => Answer): Answer {
+  const users = usersOf(enhancement, table);
+  const said = users.filter((c) => c.id === enhancement.user);
+  const answers = (said.length > 0 ? said : users).map(fits);
   return answers.length > 0 && answers.every((a) => a === answers[0]) ? answers[0] : 'maybe';
 }
 
@@ -348,6 +354,7 @@ export function asPlayed(card: TableCard, attacking: boolean, own: readonly Tabl
     else if (types.includes('GE') && types.includes('EE')) {
       const characters = own.filter((c) => isCharacter(c.type)).map(colorOf);
       if (characters.length > 0 && characters.every((c) => c !== null && c === characters[0])) half = characters[0] === 'good' ? 'GE' : 'EE';
+      else if (card.playedAs) half = card.playedAs === 'good' ? 'GE' : 'EE';
     } else if (types.includes('GE') && types.includes('Evil Character')) half = attacking ? 'GE' : 'Evil Character';
   }
   if (!half) return card;

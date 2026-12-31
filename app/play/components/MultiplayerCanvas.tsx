@@ -77,6 +77,7 @@ import type {
 } from '@/lib/spacetimedb/module_bindings/types';
 import { CardContextMenu } from '@/app/shared/components/CardContextMenu';
 import { CardNotePopover } from './CardNotePopover';
+import { AskBar } from './AskBar';
 import { NegatePrompt, shortCardName } from './NegatePrompt';
 import { MultiCardContextMenu } from '@/app/shared/components/MultiCardContextMenu';
 import { ZoneContextMenu } from '@/app/shared/components/ZoneContextMenu';
@@ -2083,7 +2084,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     [String(gameState.myPlayer?.id), myCards['hand']?.length ?? 0],
     [String(gameState.opponentPlayer?.id), opponentCards['hand']?.length ?? 0],
   ]), [gameState.myPlayer?.id, gameState.opponentPlayer?.id, myCards, opponentCards]);
-  const { waiting: waitingPrevents, mass: massNegates, marksOf: negationMarksOf, negatedBy, acting, negatedSouls } = usePrevents({
+  const { waiting: waitingPrevents, mass: massNegates, marksOf: negationMarksOf, negatedBy, acting, negatedSouls, asks, over: woesOver } = usePrevents({
     enabled: !isLesson && !lessonGate,
     battleActive: battleActive && !!gameState.battleAttackerSeat,
     actions: gameState.gameActions,
@@ -2092,7 +2093,35 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     handSizes,
     attackerId,
     forgeResolver,
+    asked: isSpectator || !gameState.myPlayer || !gameState.game ? undefined : {
+      me: String(gameState.myPlayer.id),
+      phase: gameState.game.currentPhase,
+      turnNumber: gameState.game.turnNumber,
+      myTurn: gameState.isMyTurn,
+    },
   });
+  // The question the table has for this player, one at a time, less the ones waved away.
+  const [askedAlready, setAskedAlready] = useState<ReadonlySet<string>>(new Set());
+  const [askPointsAt, setAskPointsAt] = useState<string | null>(null);
+  const ask = asks.find((a) => !askedAlready.has(a.key));
+  const negatePicked = (id: string) => {
+    if (!ask?.negate) return;
+    setAskPointsAt(null);
+    if (ask.negate.note) gameState.setNote(BigInt(id), ask.negate.note);
+    else gameState.negateCard(BigInt(id), []);
+  };
+  // A Three Woes negate ends by itself after its round.
+  const liftedRef = useRef<Set<string>>(new Set());
+  const woesOverIds = woesOver.join();
+  const setCardNote = gameState.setNote;
+  useEffect(() => {
+    for (const id of woesOverIds.split(',').filter(Boolean)) {
+      const key = `${id}@${gameState.game?.turnNumber}`;
+      if (liftedRef.current.has(key)) continue;
+      liftedRef.current.add(key);
+      setCardNote(BigInt(id), '');
+    }
+  }, [woesOverIds, gameState.game?.turnNumber, setCardNote]);
 
   // Allow ESC to dismiss the reserve protection dialog.
   useEffect(() => {
@@ -6239,7 +6268,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const armedCardId = isTouch && tapMoveState.kind === 'armed' ? tapMoveState.cardId : null;
   // Pointing at a card, by mouse, tap or its menu, outlines what it negates and what negates it.
   const pointedAtId = contextMenu?.card.instanceId ?? hoveredInstanceId ?? armedCardId;
-  const marksOf = (cardId: bigint) => negationMarksOf(String(cardId), pointedAtId);
+  const marksOf = (cardId: bigint) => ({ ...negationMarksOf(String(cardId), pointedAtId), ...(askPointsAt === String(cardId) && { negationLink: true }) });
 
   // ---- Stage-level touch handlers ----
   const collectPointers = useCallback((evt: TouchEvent): PointerSample[] => {
@@ -10942,6 +10971,36 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           />
         );
       })}
+
+      {/* Which card to negate, or who used an Enhancement: a line at the top of my Territory. */}
+      {ask && !targeting && !isCardDraggingUi && myZones['territory'] && (() => {
+        const zone = myZones['territory'];
+        const left = virtualToScreen(zone.x, zone.y, scale, offsetX, offsetY);
+        const right = virtualToScreen(zone.x + zone.width, zone.y, scale, offsetX, offsetY);
+        return (
+          <AskBar
+            key={ask.key}
+            ask={ask}
+            x={(left.x + right.x) / 2}
+            y={left.y + 4}
+            maxWidth={right.x - left.x - 8}
+            isTouch={isTouch}
+            onAnswer={(note) => gameState.setNote(BigInt(ask.card.id), note)}
+            onNegate={negatePicked}
+            onChoose={() => setTargeting({
+              prompt: ask.text,
+              isEligible: (card) => !!ask.negate?.cards.some((c) => c.id === card.instanceId),
+              onSelect: negatePicked,
+              onCancel: () => {},
+            })}
+            onDismiss={() => {
+              setAskPointsAt(null);
+              setAskedAlready((now) => new Set([...now, ask.key]));
+            }}
+            onPoint={setAskPointsAt}
+          />
+        );
+      })()}
 
       {/* What each side prevents or negates, under the battle's header line. */}
       {battleActive && mpLayout?.zones.battle && (['my', 'opponent'] as const).map((owner) => {

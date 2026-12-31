@@ -4,10 +4,12 @@ import type { GameCardNodeProps } from '@/app/shared/components/GameCardNode';
 import { CRUMBLE_MS } from '@/app/shared/components/CardStamp';
 import { tableCardOf } from '../utils/tableCardOf';
 import type { ForgeResolverMap } from '../utils/forgeResolver';
+import { asksFor, woesOver, type Ask } from '../lib/asks';
 import { preventsInBattle, type BattlePrevents } from '../lib/preventNext';
 import { isLostSoul, type TableCard } from '../lib/tableCard';
 
-const NOTHING: BattlePrevents & { cards: TableCard[] } = { waiting: [], mass: [], standing: [], hits: new Map(), cards: [] };
+const NOTHING: BattlePrevents & { cards: TableCard[]; asks: Ask[]; over: string[] } = {
+  asks: [], over: [], waiting: [], mass: [], standing: [], hits: new Map(), cards: [], table: { battle: [], others: [] }, plays: [], stands: () => false };
 
 /**
  * The "prevent the next …" and "negate all …" abilities of the battle in
@@ -18,7 +20,7 @@ const NOTHING: BattlePrevents & { cards: TableCard[] } = { waiting: [], mass: []
  * A negated card outside the battle is only dimmed. The stamp is for the battle.
  *
  */
-export function usePrevents({ enabled, battleActive, actions, actionsReady, zones, handSizes, attackerId, forgeResolver }: {
+export function usePrevents({ enabled, battleActive, actions, actionsReady, zones, handSizes, attackerId, forgeResolver, asked }: {
   enabled: boolean;
   battleActive: boolean;
   actions: readonly GameAction[];
@@ -28,9 +30,12 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
   handSizes: ReadonlyMap<string, number>;
   attackerId: bigint | undefined;
   forgeResolver?: ForgeResolverMap | null;
+  /** The player to put questions to; none for a spectator. */
+  asked?: { me: string; phase: string; turnNumber: bigint; myTurn: boolean };
 }) {
+  const { me, phase, turnNumber, myTurn } = asked ?? {};
   const [mine, theirs] = zones;
-  const { waiting, mass, hits, standing, cards } = useMemo(() => {
+  const { waiting, mass, hits, standing, cards, asks, over } = useMemo(() => {
     if (!enabled || !actionsReady) return NOTHING;
     const cards: TableCard[] = [];
     for (const zone of [...Object.values(mine), ...Object.values(theirs)]) {
@@ -40,8 +45,12 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
         cards.push(tableCardOf(row, forgeResolver));
       }
     }
-    return { ...preventsInBattle(actions, cards, battleActive && attackerId !== undefined ? String(attackerId) : undefined, handSizes), cards };
-  }, [enabled, battleActive, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver]);
+    const attackerOwnerId = battleActive && attackerId !== undefined ? String(attackerId) : undefined;
+    const now = preventsInBattle(actions, cards, attackerOwnerId, handSizes);
+    if (me === undefined) return { ...now, cards, asks: [], over: [] };
+    const context = { actions, cards, attackerOwnerId, handSizes, me, now, phase: phase!, turnNumber: turnNumber!, myTurn: myTurn! };
+    return { ...now, cards, asks: asksFor(context), over: woesOver(context) };
+  }, [enabled, battleActive, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver, me, phase, turnNumber, myTurn]);
 
   // The hits that happened while this player was watching, for a moment each.
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
@@ -94,5 +103,5 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
     const by = hit?.result === 'stopped' && hit.actionId !== 'standing' && cards.find((c) => c.id === hit.by);
     return hit && by ? [{ card, by, actionId: hit.actionId }] : [];
   });
-  return { waiting, mass, standing, marksOf, negatedBy, acting, negatedSouls };
+  return { waiting, mass, standing, marksOf, negatedBy, acting, negatedSouls, asks, over };
 }

@@ -22,6 +22,10 @@ export interface TableCard {
   notes: string;
   /** The card this one is attached to. */
   equippedTo?: string;
+  /** Who used this Enhancement, when its player has said so. */
+  user?: string;
+  /** Which half its player says it was played as. */
+  playedAs?: 'good' | 'evil';
   /** Where it lies in its zone, as parts of the width and the height. */
   at?: { x: number; y: number };
   /** Turned to its meek side, which has no ability. */
