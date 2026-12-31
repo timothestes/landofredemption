@@ -171,6 +171,8 @@ export interface GameCardNodeProps {
   negated?: boolean;
   /** The card is negating others now. */
   negates?: boolean;
+  /** This card may still stop one: a hollow bolt. */
+  mayNegate?: boolean;
   /** The card being pointed at negates this one, or is negated by it. */
   negationLink?: boolean;
   /** Out of sight, while a picture of it travels to this place (CardTravel). */
@@ -216,6 +218,7 @@ export const GameCardNode = memo(function GameCardNode({
   preventionMotion,
   negated = false,
   negates = false,
+  mayNegate = false,
   negationLink = false,
   isTraveling,
   xValue,
@@ -783,7 +786,7 @@ export const GameCardNode = memo(function GameCardNode({
           <NegationLink cardWidth={cardWidth} cardHeight={cardHeight} />
         </FadeGroup>
 
-        {(negated || stampWord === 'NEGATED' || negates) && (
+        {(negated || stampWord === 'NEGATED' || negates || mayNegate) && (
           <NegationMarks
             cardWidth={cardWidth}
             cardHeight={cardHeight}
@@ -791,6 +794,7 @@ export const GameCardNode = memo(function GameCardNode({
             negated={negated || stampWord === 'NEGATED'}
             stamped={!!stampWord || !!prevention}
             source={negates}
+            waits={mayNegate}
           />
         )}
 

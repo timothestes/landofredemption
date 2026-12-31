@@ -55,7 +55,7 @@ export interface MassEffect {
   place?: 'battle' | 'territories';
   /** False when the text has a choice or a condition the table cannot check. */
   sure: boolean;
-  /** The group in words, for the badge: "evil cards", "all but good nativity cards". Empty when it cannot be put in words. */
+  /** The group in words, for the tests: "evil cards". */
   label: string;
 }
 
@@ -103,7 +103,6 @@ export function massEffectsOf(ability: string, isMeek = false): MassEffect[] {
 
     const targets = targetsIn(body);
     if (targets.length === 0) return;
-    const spared = exceptions.filter((e) => !/\bband|^this\b/i.test(e));
     // "Enhancements used by Heroes (except meek Heroes)" spares the users.
     if (targets.length === 1 && targets[0].usedBy && exceptions.length === 1) {
       const except = readGroup(exceptions[0]);
@@ -144,7 +143,7 @@ export function massEffectsOf(ability: string, isMeek = false): MassEffect[] {
       ...(/\bin (the )?(battle|field of battle)\b/i.test(found[2]) && { place: 'battle' as const }),
       sure: (label === null || (label === 'TOP:' ? !isMeek : onlyLabel))
         && conditions !== null,
-      label: spared.includes('?') ? '' : withExceptions(targets.every(inFewWords) ? labelOf(body, targets) : printed(body), spared.map(printed)),
+      label: `${except.length > 0 || targets.some((t) => !t.sure || t.number || t.notWeapon || t.dualIcon || t.match?.nameIncludes) ? 'some ' : ''}${labelOf(body, targets)}`,
     });
   });
   return effects;
@@ -260,23 +259,6 @@ function targetOf(text: string): Target | null {
   if (Object.keys(match).length > 0) target.match = match;
   return target;
 }
-
-/** Can labelOf say all there is to say about this group? */
-const inFewWords = ({ sure, number, notWeapon, dualIcon, usedBy, match }: Target) => sure && !number && !notWeapon && !dualIcon && !usedBy
-  && !match?.nameIncludes && !match?.books && (!match?.cardClass || match.cardClass === 'Weapon') && (match?.traits ?? []).every((t) => t === 'demon');
-
-/** The card's own words for a group, without what goes without saying. */
-const printed = (text: string) => text
-  .replace(/’/g, "'")
-  .replace(/ (used )?in (the )?(battle|field of battle)\b/i, '')
-  .replace(/\bopponents?'s?(?= )/i, 'opponent’s')
-  // The Cloud and Star icons, as the card data writes them.
-  .replace(/(?<!\S)\?(?= )/, 'cloud')
-  .replace(/(?<!\S)\*(?= )/, 'star')
-  .trim();
-
-const withExceptions = (group: string, spared: string[]) => (spared.length === 0 ? group
-  : `${group === 'cards' ? 'all but' : `${group} except`} ${spared.join(' and ')}`);
 
 function labelOf(body: string, targets: Target[]): string {
   const [only] = targets;
