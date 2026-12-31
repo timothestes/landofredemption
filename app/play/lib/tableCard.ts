@@ -26,6 +26,8 @@ export interface TableCard {
   user?: string;
   /** Which half its player says it was played as. */
   playedAs?: 'good' | 'evil';
+  /** Whether its player used what it "may" negate or prevent, when they have said so. */
+  optionUsed?: boolean;
   /** Three Woes: which side its player chose ("Choose Good", "Choose Evil"). */
   chosenSide?: 'good' | 'evil';
   /** Where it lies in its zone, as parts of the width and the height. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS } from '@/lib/cards/lookup';
-import { answersOnTable, asksFor, usedByNote, woesOver, WOES_NOTE } from '../asks';
+import { answersOnTable, asksFor, optionsOver, usedByNote, woesOver, WOES_NOTE } from '../asks';
 import { preventsInBattle, type LoggedAction } from '../preventNext';
 import type { TableCard } from '../tableCard';
 
@@ -220,5 +220,92 @@ describe('Three Woes', () => {
     expect(over(myNext, 'draw')).toEqual([]);
     expect(over(myNext, 'upkeep')).toEqual(['fort']);
     expect(over(myNext, 'upkeep', YOU)).toEqual([]);
+  });
+});
+
+// Tim, 31 Dec 2026: "Moving characters into battle that negate things is still a bit buggy."
+describe('a character that negates as it enters battle', () => {
+  const fire = card('fire', 'The Fire Speaker', ME);
+  const evil = foe('evil');
+  const all = [evil, fire];
+  const inBattle = [move(evil), move(fire)];
+  const home = move(fire, 'territory', 'battle');
+  const negated = [{ ...evil, notes: 'Negated' }, fire];
+
+  it('goes out and in again: one question, for the last time it came in', () => {
+    const again = move(fire, 'battle', 'territory');
+    const log = [...inBattle, home, again];
+    expect(ask(log, all).map((a) => a.key)).toEqual([`pick:fire:${again.id}`]);
+    expect(ask([...log, act('NEGATE', { cardInstanceId: 'evil' })], negated)).toEqual([]);
+  });
+
+  it('says when it came in, so that a negate never puts it back out', () => {
+    expect(ask(inBattle, all)[0].negate!.since).toBe(inBattle[1].id);
+  });
+
+  it('is done when the other player marks their own card, unless they take it off again', () => {
+    const marked = [...inBattle, note('evil', 'Negated', YOU)];
+    expect(ask(marked, negated)).toEqual([]);
+    const slip = act('SET_NOTE', { cardInstanceId: 'evil', note: '', previousNote: 'Negated' }, YOU);
+    expect(ask([...marked, slip], all)).toHaveLength(1);
+    // Marking a card that is not theirs has nothing to do with this one.
+    const mine = plainHero('mine');
+    expect(ask([move(mine), ...inBattle, note('mine', 'Negated', YOU)], [mine, ...all])).toHaveLength(1);
+  });
+
+  it('asks nothing once the battle is won or lost', () => {
+    expect(ask([...inBattle, act('RESOLVE_BATTLE', {})], all)).toEqual([]);
+  });
+
+  it('reads "Negate opponent’s card" and "the special ability of one Hero in battle"', () => {
+    const hero = plainHero('hero');
+    for (const name of ['The Obstinate Pharisee (GoC)', 'Spirit of Doubt']) {
+      const blocker = card('blocker', name, YOU);
+      const [only] = ask([move(hero), move(blocker)], [hero, blocker], { me: YOU });
+      expect(answersOnTable(only).map((c) => c.id), name).toEqual(['hero']);
+    }
+  });
+});
+
+describe('"You may … to negate evil cards"', () => {
+  const lazarus = card('lazarus', 'Lazarus, the Called / Lazarus of Bethany (GoC)', ME);
+  const evil = foe('evil');
+  const all = [lazarus, evil];
+  const log = [move(lazarus), move(evil)];
+  const result = (actions: Logged[], cards = all) => preventsInBattle(actions, cards, ME).hits.get('evil')?.result;
+
+  it('asks its own player, and goes by the answer', () => {
+    expect(result(log)).toBe('maybe');
+    expect(listed(ask(log, all))).toEqual(['Negate evil cards?: Yes, No']);
+    expect(ask(log, all, { me: YOU })).toEqual([]);
+    for (const [said, comes] of [['Negate used', 'stopped'], ['Negate not used', undefined]] as const) {
+      const told = [...log, note('lazarus', said)];
+      expect(result(told)).toBe(comes);
+      expect(ask(told, all)).toEqual([]);
+    }
+  });
+
+  it('asks again when it comes in again', () => {
+    const again = [...log, note('lazarus', 'Negate used'), move(lazarus, 'territory', 'battle'), move(lazarus, 'battle', 'territory')];
+    expect(result(again)).toBe('maybe');
+    expect(ask(again, all)).toHaveLength(1);
+  });
+
+  it('needs no answer when the table sees it: "convert this card to meek to"', () => {
+    const mary = card('mary', 'Mary, the Restored / Mary Magdalene (GoC)', ME);
+    const cards = [mary, evil];
+    const came = [move(evil), move(mary)];
+    expect(ask(came, cards)).toHaveLength(1);
+    const meek = [...came, act('MEEK', { cardInstanceId: 'mary' })];
+    const turned = [{ ...mary, isMeek: true }, evil];
+    expect(result(meek, turned)).toBe('stopped');
+    expect(ask(meek, turned)).toEqual([]);
+  });
+
+  it('takes the answer off after the battle, each player their own', () => {
+    const noted = [{ ...lazarus, notes: 'Negate used' }, { ...evil, notes: 'Negate not used' }, { ...evil, id: 'other', notes: 'Used by Caleb' }];
+    expect(optionsOver({ cards: noted, attackerOwnerId: ME, me: ME })).toEqual([]);
+    expect(optionsOver({ cards: noted, attackerOwnerId: undefined, me: ME })).toEqual(['lazarus']);
+    expect(optionsOver({ cards: noted, attackerOwnerId: undefined, me: YOU })).toEqual(['evil']);
   });
 });

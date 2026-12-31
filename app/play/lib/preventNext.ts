@@ -1,5 +1,5 @@
 import { noteStampWord } from '@/app/shared/utils/negatedStamp';
-import { massEffectsOf, massHits, territoryEffectsOf, type MassEffect } from './massNegate';
+import { conditionsOfOption, massEffectsOf, massHits, territoryEffectsOf, type MassEffect } from './massNegate';
 import { grantedBy, MODIFIER, PLAIN, SHIELD } from './grants';
 import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type HandSize, type Table } from './conditions';
 import { humbleFor } from './humble';
@@ -37,6 +37,8 @@ export interface PreventNext {
   except?: Group;
   /** "unless it is used by a meek character". */
   exceptUsedBy?: Group;
+  /** "You may prevent …", "prevent … or …": its player says whether they do. */
+  optional?: true;
   /** False when the text has a choice or condition the table cannot check. */
   sure: boolean;
 }
@@ -48,15 +50,18 @@ export function preventNextOf(ability: string): PreventNext | null {
     const found = /\bprevent the (?:special ability (?:of|on) the )?next (good |evil )?(card|enhancement)\b(.*)$/i.exec(sentences[i]);
     if (!found) continue;
     const [, color, kind, rest] = found;
-    const lead = sentences[i].slice(0, found.index).trim();
+    const lead = sentences[i].slice(0, found.index).replace(/^TOP: ?/, '').trim();
     // A dual card's label ("EE:"): the table cannot tell which half was played.
-    const labelled = sentences.slice(0, i + 1).some((s) => /\b[A-Z]{2,}:/.test(s));
+    // "TOP:" is the side a character enters battle with.
+    const labelled = sentences.slice(0, i + 1).some((s) => /\b(?!TOP:)[A-Z]{2,}:/.test(s));
     const ifBlocking = /^if blocking,$/i.test(lead);
-    const conditions = lead && !ifBlocking ? readConditions(lead) : [];
+    const other = /^ (?:[\w ]*),? or (?=take|play|you may)/i.exec(rest);
+    const option = /(?:^|, or )you may$/i.test(lead) || /^select up to \d:$/i.test(lead) ? [] : conditionsOfOption(lead) ?? (other && !lead ? [] : null);
+    const conditions = option ?? (lead && !ifBlocking ? readConditions(lead) : []);
     const except = readGroup(/\(except an? (.*?)\)/i.exec(rest)?.[1] ?? '') ?? undefined;
     const exceptUsedBy = readGroup(/,? unless it is used by an? (.*)$/i.exec(rest)?.[1] ?? '') ?? undefined;
     const opposite = /\bof opposite alignment\b/i.test(rest);
-    const unread = rest.replace(except ? /\(except .*?\)/i : '', '').replace(exceptUsedBy ? /,? unless .*$/i : '', '');
+    const unread = rest.replace(option && other ? /,? or (?:take|play|you may)\b.*$/i : '', '').replace(except ? /\(except .*?\)/i : '', '').replace(exceptUsedBy ? /,? unless .*$/i : '', '');
     return {
       ...(conditions?.length && { conditions }),
       ...(except && { except }),
@@ -65,7 +70,8 @@ export function preventNextOf(ability: string): PreventNext | null {
       enhancement: kind.toLowerCase() === 'enhancement',
       byOpponent: /\bopponent\b/i.test(rest),
       ifBlocking,
-      sure: conditions !== null && !labelled && !/\b(or|unless|except|used by|if)\b/i.test(unread),
+      sure: conditions !== null && !option && !labelled && !/\b(or|unless|except|used by|if)\b/i.test(unread),
+      ...(option && !labelled && !/\b(or|unless|except|used by|if)\b/i.test(unread) && { optional: true as const }),
     };
   }
   return null;
@@ -185,9 +191,26 @@ export interface BattlePrevents {
 }
 
 /** What a player said about a card, or might say. */
-export interface Supposed { user?: string; playedAs?: 'good' | 'evil' }
+export interface Supposed { user?: string; playedAs?: 'good' | 'evil'; optionUsed?: boolean }
 /** Answers to the table's questions, kept as a note: not a ruling on the card. */
-const ANSWER = /^(?:Used by (.+)|Played as (good|evil))$/;
+const ANSWER = /^(?:Used by (.+)|Played as (good|evil)|(?:Negate|Prevent) (not )?used)$/;
+
+/** "Negate evil cards", for a card that "may" do so; null for any other, and for one with two of them. */
+export function optionOf(card: TableCard): string | null {
+  const options = sentencesOf(card.specialAbility).filter((s) => [...massEffectsOf(s), negatesLostSouls(s), preventNextOf(s)].some((e) => e?.optional));
+  const words = options.length === 1 && /\b(negate|prevent) (.*)$/i.exec(options[0].replace(/ \([^)]*\)/g, ''));
+  return words ? `${words[1][0].toUpperCase()}${words[1].slice(1)} ${words[2].replace(/(?: and|,? or) (?:add|take|play|you may)\b.*$/i, '')}` : null;
+}
+/** "Convert this card to meek to negate …": seen as it is done. */
+const BY_CONVERTING = /\bconvert (?:this card|an? [\w ]+) to meek to (?:negate|prevent)\b/i;
+
+/** What a "you may" on `card` comes to, once its player has said whether they use it: nothing, or a certain effect. */
+function asSaid(effect: { sure: boolean; optional?: true }, card: TableCard): boolean {
+  if (!effect.optional || card.optionUsed === undefined) return true;
+  delete effect.optional;
+  effect.sure = card.optionUsed;
+  return card.optionUsed;
+}
 
 /** A card that leaves the battle this soon, for where it came from, was a change of mind. */
 const TAKE_BACK_MICROS = 5_000_000n;
@@ -200,20 +223,19 @@ const parse = (payload: string): any => {
   }
 };
 
-/** The log without what Undo took back. */
+/** The log without what Undo took back, and what a negate put back. */
 export function liveLog(actions: readonly LoggedAction[]): LoggedAction[] {
-  const live: LoggedAction[] = [];
-  for (const action of actions) {
-    if (action.actionType !== 'UNDO') {
-      live.push(action);
-      continue;
-    }
-    for (const undone of parse(action.payload).undone ?? []) {
-      const at = live.findLastIndex((a) => a.actionType === undone?.actionType && a.payload === undone?.payload);
-      if (at !== -1) live.splice(at, 1);
+  const gone = new Set<number>();
+  // Newest first, so a negate that was itself taken back no longer hides anything.
+  for (let i = actions.length - 1; i >= 0; i--) {
+    if (gone.has(i) || !['UNDO', 'NEGATE'].includes(actions[i].actionType)) continue;
+    for (const undone of parse(actions[i].payload).undone ?? []) {
+      let at = i - 1;
+      while (at >= 0 && (gone.has(at) || actions[at].actionType !== undone?.actionType || actions[at].payload !== undone?.payload)) at--;
+      if (at >= 0) gone.add(at);
     }
   }
-  return live;
+  return actions.filter((a, i) => !gone.has(i) && a.actionType !== 'UNDO');
 }
 
 export const startOf = (live: readonly LoggedAction[]) => live.findLastIndex((a) => ['BATTLE_END', 'END_TURN', 'GAME_STARTED'].includes(a.actionType));
@@ -382,15 +404,20 @@ export function preventsInBattle(
   const opening = { id: live[start]?.id ?? 0n, playerId: 0n, actionType: 'BATTLE_OPENS', payload: '', timestamp: { microsSinceUnixEpoch: 0n } };
   const log = attackerOwnerId === undefined ? [opening] : [opening, ...live.slice(start + 1)];
   const answers = new Map(suppose);
-  for (const { actionType, payload } of log) {
-    const data = actionType === 'SET_NOTE' ? parse(payload) : null;
+  for (const action of log) {
+    const { actionType, payload } = action;
+    // Played again: that is another play.
+    for (const m of loggedMoves(action)) if (m.id && m.to === 'battle' && !suppose.has(m.id)) answers.delete(m.id);
+    const data = ['SET_NOTE', 'MEEK', 'UNMEEK'].includes(actionType) ? parse(payload) : null;
+    const turned = actionType !== 'SET_NOTE' && data && onTable.find((c) => c.id === String(data.cardInstanceId));
+    if (turned && BY_CONVERTING.test(turned.specialAbility) && optionOf(turned)) answers.set(turned.id, { ...answers.get(turned.id), optionUsed: actionType === 'MEEK' || undefined });
     const said = ANSWER.exec(String(data?.note ?? ''));
     if (!said || suppose.has(String(data.cardInstanceId))) continue;
     const id = String(data.cardInstanceId);
     const owner = onTable.find((c) => c.id === id)?.ownerId;
     // The note may have been cut short.
     const user = said[1] && onTable.find((c) => c.ownerId === owner && isCharacter(c.type) && c.zone === 'battle' && shortName(c.name).startsWith(said[1]))?.id;
-    answers.set(id, { ...answers.get(id), ...(user && { user }), ...(said[2] && { playedAs: said[2] as 'good' | 'evil' }) });
+    answers.set(id, { ...answers.get(id), ...(user && { user }), ...(said[2] && { playedAs: said[2] as 'good' | 'evil' }), ...(/ used$/.test(said[0]) && { optionUsed: !said[3] }) });
   }
   const cards = answers.size === 0 ? onTable : onTable.map((c) => ({ ...c, ...answers.get(c.id) }));
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -666,10 +693,10 @@ export function preventsInBattle(
         const own = colorOf(card);
         if (own) prevent.color = own === 'good' ? 'evil' : 'good';
       }
-      if (prevent && !(prevent.ifBlocking && attacking)) waiting.push({ card, prevent, ifs: allHold(ifsOf(prevent.conditions), card) });
+      if (prevent && !(prevent.ifBlocking && attacking) && asSaid(prevent, card)) waiting.push({ card, prevent, ifs: allHold(ifsOf(prevent.conditions), card) });
       const onSouls = negatesLostSouls(card.specialAbility);
       for (const effect of [...massEffectsOf(card.specialAbility), ...territoryEffectsOf(card.specialAbility), ...(onSouls ? [onSouls] : [])]) {
-        if (effect.ifBlocking && attacking) continue;
+        if ((effect.ifBlocking && attacking) || !asSaid(effect, card)) continue;
         mass.push({ card, effect, ifs: allHold(ifsOf(effect.conditions), card), step, met: true, struck: new Set([card.id]) });
       }
     }
@@ -763,7 +790,8 @@ export function preventsInBattle(
     hits,
     table,
     arrivals: new Map([...playedWith].map(([id, actionId]) => [id, { actionId, table: tableAtPlay.get(id)! }])),
-    plays: allPlays.map((card) => ({ card, actionId: playedWith.get(card.id)!, table: tableAtPlay.get(card.id)! })),
+    // One that went out and came in again: only the last time.
+    plays: allPlays.filter((card, i) => !allPlays.slice(i + 1).some((c) => c.id === card.id)).map((card) => ({ card, actionId: playedWith.get(card.id)!, table: tableAtPlay.get(card.id)! })),
     stands: (card, source) => works(byId.get(card.id)!) && (!source || resultOn(card, source, true, SHIELD.fromLater).result !== 'resisted'),
   };
 }

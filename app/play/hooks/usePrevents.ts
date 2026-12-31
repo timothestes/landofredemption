@@ -4,7 +4,7 @@ import type { GameCardNodeProps } from '@/app/shared/components/GameCardNode';
 import { CRUMBLE_MS } from '@/app/shared/components/CardStamp';
 import { tableCardOf } from '../utils/tableCardOf';
 import type { ForgeResolverMap } from '../utils/forgeResolver';
-import { asksFor, woesOver, type Ask } from '../lib/asks';
+import { asksFor, optionsOver, woesOver, type Ask } from '../lib/asks';
 import { preventsInBattle, type BattlePrevents } from '../lib/preventNext';
 import { activeRestricts, type Restricting } from '../lib/restricts';
 import type { TableCard } from '../lib/tableCard';
@@ -15,6 +15,14 @@ const NOTHING: BattlePrevents & { cards: TableCard[]; asks: Ask[]; over: string[
   restricts: [],
   asks: [], over: [], waiting: [], mass: [], standing: [], hits: new Map(), cards: [], table: { battle: [], others: [] }, plays: [], arrivals: new Map(), stands: () => false };
 
+const IN_PLAY = ['battle', 'territory', 'land-of-bondage'];
+
+/** `last` once its battle is over: only what works without one is left of it. */
+const afterBattle = (last: typeof NOTHING): typeof NOTHING => {
+  const fought = new Set(last.table.battle.map((c) => c.id));
+  return { ...last, asks: [], waiting: [], mass: last.mass.filter((m) => !fought.has(m.card.id)), undone: [], hits: new Map([...last.hits].filter(([id]) => !fought.has(id))) };
+};
+
 /**
  * The "prevent the next …" and "negate all …" abilities of the battle in
  * progress: which are working, and what to stamp on each card one has landed on. A card that
@@ -24,12 +32,15 @@ const NOTHING: BattlePrevents & { cards: TableCard[]; asks: Ask[]; over: string[
  * A negated card outside the battle is only dimmed. The stamp is for the battle.
  *
  */
-export function usePrevents({ enabled, battleActive, actions, actionsReady, zones, handSizes, attackerId, forgeResolver, phase, asked }: {
+export function usePrevents({ enabled, battleActive, actions, actionsReady, zones, travelingIds, handSizes, attackerId, forgeResolver, phase, asked }: {
   enabled: boolean;
   battleActive: boolean;
   actions: readonly GameAction[];
   actionsReady: boolean;
+  /** Without the cards that are on their way from one place to another. */
   zones: readonly Record<string, CardInstance[]>[];
+  /** Those cards, with the zone each comes from. */
+  travelingIds: ReadonlyMap<string, string>;
   /** How many cards each player holds, by player id. */
   handSizes: ReadonlyMap<string, number>;
   attackerId: bigint | undefined;
@@ -40,8 +51,14 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
 }) {
   const { me, myTurn } = asked ?? {};
   const [mine, theirs] = zones;
+  // A card on its way from one place in play to another is on neither, and all it
+  // negates would come back for that second. Until it lands, everything stays as it was.
+  const onTheWay = [...travelingIds.values()].some((from) => IN_PLAY.includes(from));
+  const lastRef = useRef({ now: NOTHING, battleActive: false });
   const { waiting, mass, hits, standing, cards, asks, over, restricts, table, undone } = useMemo(() => {
     if (!enabled || !actionsReady) return NOTHING;
+    const last = lastRef.current;
+    if (onTheWay && last.now !== NOTHING) return last.battleActive && !battleActive ? afterBattle(last.now) : last.now;
     const cards: TableCard[] = [];
     for (const zone of [...Object.values(mine), ...Object.values(theirs)]) {
       for (const row of zone) {
@@ -56,8 +73,12 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
     const undone = undoneTosses(actions, attackerOwnerId, now);
     if (me === undefined) return { ...now, cards, restricts, undone, asks: [], over: [] };
     const context = { actions, cards, attackerOwnerId, handSizes, me, now, phase, myTurn: myTurn! };
-    return { ...now, cards, restricts, undone, asks: asksFor(context), over: woesOver(context) };
-  }, [enabled, battleActive, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver, me, phase, myTurn]);
+    return { ...now, cards, restricts, undone, asks: asksFor(context), over: [...woesOver(context), ...optionsOver(context)] };
+  }, [enabled, onTheWay, battleActive, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver, me, phase, myTurn]);
+
+  useEffect(() => {
+    if (enabled && actionsReady && !onTheWay) lastRef.current = { now: { waiting, mass, hits, standing, cards, asks, over, restricts, table, undone, plays: [], arrivals: new Map(), stands: () => false }, battleActive };
+  });
 
   // The hits that happened while this player was watching, for a moment each.
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
