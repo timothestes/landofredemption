@@ -31,9 +31,9 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
   attackerId: bigint | undefined;
   forgeResolver?: ForgeResolverMap | null;
   /** The player to put questions to; none for a spectator. */
-  asked?: { me: string; phase: string; turnNumber: bigint; myTurn: boolean };
+  asked?: { me: string; phase: string; myTurn: boolean };
 }) {
-  const { me, phase, turnNumber, myTurn } = asked ?? {};
+  const { me, phase, myTurn } = asked ?? {};
   const [mine, theirs] = zones;
   const { waiting, mass, hits, standing, cards, asks, over } = useMemo(() => {
     if (!enabled || !actionsReady) return NOTHING;
@@ -48,9 +48,9 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
     const attackerOwnerId = battleActive && attackerId !== undefined ? String(attackerId) : undefined;
     const now = preventsInBattle(actions, cards, attackerOwnerId, handSizes);
     if (me === undefined) return { ...now, cards, asks: [], over: [] };
-    const context = { actions, cards, attackerOwnerId, handSizes, me, now, phase: phase!, turnNumber: turnNumber!, myTurn: myTurn! };
+    const context = { actions, cards, attackerOwnerId, handSizes, me, now, phase: phase!, myTurn: myTurn! };
     return { ...now, cards, asks: asksFor(context), over: woesOver(context) };
-  }, [enabled, battleActive, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver, me, phase, turnNumber, myTurn]);
+  }, [enabled, battleActive, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver, me, phase, myTurn]);
 
   // The hits that happened while this player was watching, for a moment each.
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());

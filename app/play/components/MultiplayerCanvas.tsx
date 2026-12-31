@@ -2096,7 +2096,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     asked: isSpectator || !gameState.myPlayer || !gameState.game ? undefined : {
       me: String(gameState.myPlayer.id),
       phase: gameState.game.currentPhase,
-      turnNumber: gameState.game.turnNumber,
       myTurn: gameState.isMyTurn,
     },
   });

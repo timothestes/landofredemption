@@ -6,7 +6,7 @@ import type { TableCard } from '../tableCard';
 
 const ME = '1';
 const YOU = '2';
-type Logged = LoggedAction & { turnNumber: bigint };
+type Logged = LoggedAction;
 
 function card(id: string, name: string, ownerId: string, over: Partial<TableCard> = {}): TableCard {
   const c = CARDS.find((x) => x.name === name);
@@ -15,15 +15,15 @@ function card(id: string, name: string, ownerId: string, over: Partial<TableCard
     brigade: c.brigade, strength: c.strength, toughness: c.toughness, identifier: c.identifier, reference: c.reference, notes: '', ...over };
 }
 let nextId = 1n;
-const act = (actionType: string, payload: object, playerId = ME, turnNumber = 5n): Logged => ({
-  id: nextId++, playerId: BigInt(playerId), actionType, payload: JSON.stringify(payload), turnNumber, timestamp: { microsSinceUnixEpoch: nextId * 10_000_000n },
+const act = (actionType: string, payload: object, playerId = ME): Logged => ({
+  id: nextId++, playerId: BigInt(playerId), actionType, payload: JSON.stringify(payload), timestamp: { microsSinceUnixEpoch: nextId * 10_000_000n },
 });
 const move = (c: TableCard, to = 'battle', from = 'hand') => act('MOVE_CARD', { cardInstanceId: c.id, cardName: c.name, cardImgFile: c.img, from, to }, c.ownerId);
-const note = (id: string, text: string, by = ME, turn = 5n) => act('SET_NOTE', { cardInstanceId: id, note: text, previousNote: '' }, by, turn);
+const note = (id: string, text: string, by = ME) => act('SET_NOTE', { cardInstanceId: id, note: text, previousNote: '' }, by);
 
-const ask = (actions: Logged[], cards: TableCard[], { me = ME, attacker = ME as string | null, phase = 'battle', turnNumber = 5n, myTurn = true } = {}) => {
+const ask = (actions: Logged[], cards: TableCard[], { me = ME, attacker = ME as string | null, phase = 'battle', myTurn = true } = {}) => {
   const now = preventsInBattle(actions, cards, attacker ?? undefined);
-  return asksFor({ actions, cards, attackerOwnerId: attacker ?? undefined, handSizes: new Map(), me, now, phase, turnNumber, myTurn });
+  return asksFor({ actions, cards, attackerOwnerId: attacker ?? undefined, handSizes: new Map(), me, now, phase, myTurn });
 };
 const listed = (asks: ReturnType<typeof ask>) => asks.map((a) => `${a.text}: ${(a.negate?.cards.map((c) => c.id) ?? a.answers!.map((x) => x.label)).join(', ')}`);
 
@@ -117,31 +117,47 @@ it('asks good or evil of a two-sided Enhancement only when it matters', () => {
 
 describe('Three Woes', () => {
   const woes = card('woes', 'Three Woes (RoJ)', ME, { zone: 'territory' });
+  const good: TableCard = { ...woes, chosenSide: 'good' };
+  const evil: TableCard = { ...woes, chosenSide: 'evil' };
   const theirs = foe('fort', { type: 'Fortress', zone: 'territory' });
   const calf = foe('calf', { type: 'Artifact', zone: 'territory' });
   const cards = [woes, theirs, calf];
   const played = move(woes, 'territory');
   const quiet = { attacker: null, phase: 'preparation' };
 
-  it('first good or evil, then a card of a different alignment', () => {
-    expect(listed(ask([played], cards, quiet))).toEqual(['Three Woes is: Good, Evil']);
-    const good = [{ ...woes, notes: 'Good' }, theirs, calf];
-    expect(listed(ask([played, note('woes', 'Good')], good, quiet))).toEqual(['Three Woes: negate an evil or neutral card: fort, calf']);
-    const evil = [{ ...woes, notes: 'Evil' }, theirs, calf];
-    expect(listed(ask([played, note('woes', 'Evil')], evil, quiet))).toEqual(['Three Woes: negate a good or neutral card: calf']);
+  it('waits for good or evil, then lists a card of a different alignment', () => {
+    expect(listed(ask([played], cards, quiet))).toEqual([]);
+    const asGood = [good, theirs, calf];
+    expect(listed(ask([played], asGood, quiet))).toEqual(['Three Woes: negate an evil or neutral card: fort, calf']);
+    const asEvil = [evil, theirs, calf];
+    expect(listed(ask([played], asEvil, quiet))).toEqual(['Three Woes: negate a good or neutral card: calf']);
+  });
+
+  it('lists a character in a territory, and still negates it in the battle', () => {
+    const home = foe('home', { zone: 'territory' });
+    const all = [good, home, foe('blank', { zone: 'territory', specialAbility: '' })];
+    expect(listed(ask([played], all, quiet))).toEqual(['Three Woes: negate an evil or neutral card: home']);
+    const inBattle = foe('home', { specialAbility: 'Negate Heroes.', notes: WOES_NOTE });
+    const hero = plainHero('hero');
+    const log = [played, note('home', WOES_NOTE), move(hero), move(inBattle, 'battle', 'territory')];
+    expect(preventsInBattle(log, [all[0], inBattle, hero], ME).hits.get('hero')).toBeUndefined();
+    const plain = { ...inBattle, notes: '' };
+    expect(preventsInBattle([move(hero), move(plain)], [plain, hero], ME).hits.get('hero')?.result).toBe('stopped');
   });
 
   it('asks again each upkeep, and the old one ends after a round', () => {
     const put = note('fort', WOES_NOTE);
-    const log = [played, note('woes', 'Good'), put];
-    const after = [{ ...woes, notes: 'Good' }, { ...theirs, notes: WOES_NOTE }, calf];
+    const log = [played, put];
+    const after = [good, { ...theirs, notes: WOES_NOTE }, calf];
+    const theirTurn = [...log, act('END_TURN', { newTurn: '1' })];
+    const myNext = [...theirTurn, act('END_TURN', { newTurn: '2' }, YOU)];
     expect(ask(log, after, quiet)).toEqual([]);
-    expect(ask(log, after, { ...quiet, turnNumber: 6n, myTurn: false, phase: 'upkeep' })).toEqual([]);
-    expect(listed(ask(log, after, { ...quiet, turnNumber: 7n, phase: 'upkeep' }))).toEqual(['Three Woes: negate an evil or neutral card: calf']);
-    const over = (turnNumber: bigint, phase: string, me = ME) => woesOver({ actions: log, cards: after, me, phase, turnNumber });
-    expect(over(6n, 'battle')).toEqual([]);
-    expect(over(7n, 'draw')).toEqual([]);
-    expect(over(7n, 'upkeep')).toEqual(['fort']);
-    expect(over(7n, 'upkeep', YOU)).toEqual([]);
+    expect(ask(theirTurn, after, { ...quiet, myTurn: false, phase: 'upkeep' })).toEqual([]);
+    expect(listed(ask(myNext, after, { ...quiet, phase: 'upkeep' }))).toEqual(['Three Woes: negate an evil or neutral card: calf']);
+    const over = (actions: Logged[], phase: string, me = ME) => woesOver({ actions, cards: after, me, phase });
+    expect(over(theirTurn, 'battle')).toEqual([]);
+    expect(over(myNext, 'draw')).toEqual([]);
+    expect(over(myNext, 'upkeep')).toEqual(['fort']);
+    expect(over(myNext, 'upkeep', YOU)).toEqual([]);
   });
 });

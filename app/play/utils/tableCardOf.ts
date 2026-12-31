@@ -27,6 +27,7 @@ export function tableCardOf(row: CardInstance, forgeResolver?: ForgeResolverMap 
     reference: card.reference || (row.isToken && resolveTokenCard(row.cardName)?.reference) || '',
     cardClass: card.cardClass,
     notes: row.notes,
+    chosenSide: card.outlineColor,
     equippedTo: card.equippedTo,
     at: row.posX && row.posY ? { x: Number(row.posX), y: Number(row.posY) } : undefined,
     isMeek: row.isMeek,

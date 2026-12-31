@@ -23,7 +23,7 @@ export interface Ask {
 }
 
 export interface AskContext {
-  actions: readonly (LoggedAction & { turnNumber: bigint })[];
+  actions: readonly LoggedAction[];
   cards: readonly TableCard[];
   attackerOwnerId: string | undefined;
   handSizes: ReadonlyMap<string, number>;
@@ -32,13 +32,11 @@ export interface AskContext {
   /** What the table has worked out so far. */
   now: BattlePrevents;
   phase: string;
-  turnNumber: bigint;
   myTurn: boolean;
 }
 
 export const WOES_NOTE = 'Negated by Three Woes';
 const isWoes = (card: TableCard) => /^Three Woes\b/.test(card.name) && card.zone === 'territory' && !card.faceDown;
-const sideOf = (card: TableCard) => (/^(good|evil)$/i.test(card.notes.trim()) ? card.notes.trim().toLowerCase() as 'good' | 'evil' : null);
 
 const parse = (payload: string): Record<string, unknown> => {
   try {
@@ -114,33 +112,37 @@ function picks({ actions, attackerOwnerId, me, now }: AskContext): Ask[] {
   });
 }
 
+/** How many turns have ended since this action. The game's own turn number goes up only once both players have had a turn. */
+const turnsSince = (actions: readonly LoggedAction[], id: bigint) => actions.filter((a) => a.actionType === 'END_TURN' && a.id > id).length;
+
 /** "When put in play choose to be good or evil. Negate a card of a different alignment for one round", again each upkeep. */
-function woes({ actions, cards, me, now, phase, turnNumber, myTurn }: AskContext): Ask[] {
+function woes({ actions, cards, me, now, phase, myTurn }: AskContext): Ask[] {
+  const turnBegan = actions.findLast((a) => a.actionType === 'END_TURN')?.id ?? 0n;
   return cards.filter((c) => isWoes(c) && c.ownerId === me).flatMap((card): Ask[] => {
     const played = actions.findLast((a) => {
       const p = parse(a.payload);
       return (a.actionType === 'MOVE_CARD' && p.cardInstanceId === card.id && p.to === 'territory')
         || (a.actionType === 'MOVE_CARDS_BATCH' && p.toZone === 'territory' && Array.isArray(p.cards) && p.cards.some((c: any) => (c?.id ? c.id === card.id : c?.name === card.name)));
     });
-    const justPlayed = played?.turnNumber === turnNumber;
+    const justPlayed = !!played && played.id > turnBegan;
     if (!justPlayed && !(myTurn && phase === 'upkeep')) return [];
-    const side = sideOf(card);
+    // The table's "Choose Good" / "Choose Evil" asks for the side.
+    const side = card.chosenSide;
+    if (!side) return [];
     const name = shortName(card.name);
-    if (!side) return [{ key: `woes:${card.id}`, card, text: `${name} is`, answers: [{ label: 'Good', note: 'Good' }, { label: 'Evil', note: 'Evil' }] }];
-    const chosen = actions.some((a) => a.actionType === 'SET_NOTE' && String(a.playerId) === me && a.turnNumber === turnNumber && a.id > (justPlayed ? played!.id : 0n) && parse(a.payload).note === WOES_NOTE);
+    const chosen = actions.some((a) => a.actionType === 'SET_NOTE' && String(a.playerId) === me && a.id > (justPlayed ? played.id : turnBegan) && parse(a.payload).note === WOES_NOTE);
     if (chosen) return [];
     const source: TableCard = { ...card, alignment: side };
     const colors = side === 'good' ? ['evil', 'neutral'] as const : ['good', 'neutral'] as const;
-    const choices = choicesFor(source, { colors: [...colors], kind: 'card', place: null, last: false, count: 1, ifBlocking: false, conditions: [], label: '' }, now.table, (c, by) => now.stands(c, by));
-    return choices.length === 0 ? [] : [{ key: `woes:${card.id}:${turnNumber}`, card, text: `${name}: negate ${side === 'good' ? 'an evil' : 'a good'} or neutral card`, negate: { cards: choices, note: WOES_NOTE } }];
+    const choices = choicesFor(source, { colors: [...colors], kind: 'card', place: null, last: false, count: 1, ifBlocking: false, conditions: [], label: '' }, now.table, (c, by) => now.stands(c, by), [], true);
+    return choices.length === 0 ? [] : [{ key: `woes:${card.id}:${turnBegan}`, card, text: `${name}: negate ${side === 'good' ? 'an evil' : 'a good'} or neutral card`, negate: { cards: choices, note: WOES_NOTE } }];
   });
 }
 
-/** The cards on which this player's Three Woes has lasted its round: from the upkeep of the second turn after. */
-export function woesOver({ actions, cards, me, phase, turnNumber }: Pick<AskContext, 'actions' | 'cards' | 'me' | 'phase' | 'turnNumber'>): string[] {
-  if (phase === 'draw') return [];
+/** The cards on which this player's Three Woes has lasted its round: from the upkeep after both players' turns have ended. */
+export function woesOver({ actions, cards, me, phase }: Pick<AskContext, 'actions' | 'cards' | 'me' | 'phase'>): string[] {
   return cards.filter((c) => c.notes === WOES_NOTE).filter((c) => {
     const put = actions.findLast((a) => a.actionType === 'SET_NOTE' && parse(a.payload).cardInstanceId === c.id && parse(a.payload).note === WOES_NOTE);
-    return put && String(put.playerId) === me && turnNumber >= put.turnNumber + 2n;
+    return put && String(put.playerId) === me && turnsSince(actions, put.id) >= (phase === 'draw' ? 3 : 2);
   }).map((c) => c.id);
 }

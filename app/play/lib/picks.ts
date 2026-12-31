@@ -81,21 +81,25 @@ function fits(card: TableCard, pick: Pick): boolean {
   return color === null ? pick.colors.some((c) => c !== 'neutral') : pick.colors.includes(color);
 }
 
-/** Does it have an ability that is in use where it lies? A character in a Territory has one only if it is territory class. */
-function inUse(card: TableCard): boolean {
+/**
+ * Does it have an ability that is in use where it lies? A character in a
+ * Territory has one only if it is territory class, but a negate that lasts
+ * (`lasting`) is still on it when it enters battle.
+ */
+function inUse(card: TableCard, lasting: boolean): boolean {
   if (card.faceDown || card.isMeek || /dominant/i.test(card.type)) return false;
   if (card.zone === 'battle') return true;
   if (!['territory', 'land-of-bondage'].includes(card.zone)) return false;
   // An Enhancement in a Territory was placed there.
-  return /lost soul/i.test(card.type) || isEnhancement(card.type) || textInTerritory(card) !== null;
+  return /lost soul/i.test(card.type) || isEnhancement(card.type) || (lasting && isCharacter(card.type)) || textInTerritory(card) !== null;
 }
 
 /**
  * The cards `source` may negate. `stands` says a card is not negated yet, and
  * can be. A player's own cards are left out: the card menu can still negate one.
  */
-export function choicesFor(source: TableCard, pick: Pick, table: Table, stands: (card: TableCard, source: TableCard) => boolean, played: readonly TableCard[] = []): TableCard[] {
-  const choices = [...table.battle.map((c) => ({ ...c, zone: 'battle' })), ...table.others].filter((c) => c.ownerId !== source.ownerId && inUse(c) && fits(c, pick)
+export function choicesFor(source: TableCard, pick: Pick, table: Table, stands: (card: TableCard, source: TableCard) => boolean, played: readonly TableCard[] = [], lasting = false): TableCard[] {
+  const choices = [...table.battle.map((c) => ({ ...c, zone: 'battle' })), ...table.others].filter((c) => c.ownerId !== source.ownerId && inUse(c, lasting) && fits(c, pick)
     && (pick.place === null || (pick.place === 'battle') === (c.zone === 'battle'))
     && targeted(c, source).specialAbility !== '' && stands(c, source));
   if (!pick.last) return choices;
