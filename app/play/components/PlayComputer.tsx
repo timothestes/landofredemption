@@ -20,7 +20,7 @@ const LEVELS: { level: Level; name: string }[] = [
 interface PlayComputerProps {
   /** Says that no account is needed. */
   signedOut?: boolean;
-  /** At the end of another page: smaller cards and no win count. */
+  /** At the end of another page: smaller cards, a heading and no win count. */
   small?: boolean;
 }
 
@@ -34,10 +34,9 @@ export function PlayComputer({ signedOut = false, small = false }: PlayComputerP
   useEffect(() => setSaved(loadGame()), []);
 
   return (
-    <section data-play-computer aria-labelledby="play-computer" className="border-y border-border/60 py-5 text-left">
-      {/* Where the page has a green button of its own, this one is not green. */}
+    <section data-play-computer aria-labelledby="play-computer" className={cn(small && 'border-y border-border/60 py-5 text-left')}>
       {saved
-        ? <Unfinished game={saved} quiet={signedOut || small} onNew={() => setSaved(null)} />
+        ? <Unfinished game={saved} quiet={small} onNew={() => setSaved(null)} />
         : <FaceOff signedOut={signedOut} small={small} />}
       {!small && <Wins />}
     </section>
@@ -89,7 +88,7 @@ function FaceOff({ signedOut, small }: { signedOut: boolean; small: boolean }) {
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <h2 id="play-computer" className="text-lg font-semibold">Play the computer</h2>
+        <h2 id="play-computer" className="text-lg font-semibold">{small ? 'Play the computer' : 'Pick a starter deck'}</h2>
         <div role="group" aria-label="How well the computer plays" className="flex shrink-0 rounded-md border border-border p-0.5">
           {LEVELS.map((l) => (
             <button
@@ -123,6 +122,7 @@ function Unfinished({ game, quiet, onNew }: { game: SavedGame; quiet: boolean; o
   const picture = 'w-[84px] sm:w-[104px]';
   return (
     <>
+      {/* Where the page has a green button of its own, this one is not green. */}
       <h2 id="play-computer" className="text-lg font-semibold">Your game against the computer</h2>
       <div className="mt-4 grid grid-cols-[auto_1fr_auto] items-center gap-4">
         <Face card={STARTER_FACES[game.deck].hero} className={picture} />

@@ -10,7 +10,7 @@ import { Loader2, Pencil, ArrowLeftRight, Eye } from 'lucide-react';
 import { getCardImageUrl } from '@/lib/card-images';
 import { getCardImageUrl as getBlobCardImageUrl } from '@/app/shared/utils/cardImageUrl';
 import { useSpacetimeConnection } from '../hooks/useSpacetimeConnection';
-import { loadGame } from '../ai/savedGame';
+import { rememberPlayed } from '../lib/playTab';
 import { SpacetimeProvider } from '../lib/spacetimedb-provider';
 import { DeckPickerModal, type PickerTab } from './DeckPickerModal';
 import { hasStarterDecks } from '@/app/config/starterDecks';
@@ -25,14 +25,17 @@ import { paragonImageUrl } from "@/lib/paragons";
  *  Deliberately sessionStorage: scoped to this tab's visit, not a preference. */
 const SELECTED_DECK_KEY = 'play_selected_deck';
 
-interface GameLobbyProps {
+export interface GameLobbyProps {
   decks: DeckOption[];
   userId: string;
   displayName: string;
   hasUsername: boolean;
+  /** Told how many open games are waiting for a second player. */
+  onWaiting?: (count: number) => void;
+  onPlayComputer?: () => void;
 }
 
-export function GameLobby({ decks, userId, displayName: initialDisplayName, hasUsername: initialHasUsername }: GameLobbyProps) {
+export function GameLobby({ decks, userId, displayName: initialDisplayName, hasUsername: initialHasUsername, onWaiting, onPlayComputer }: GameLobbyProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -143,10 +146,6 @@ export function GameLobby({ decks, userId, displayName: initialDisplayName, hasU
 
   const [isPrivate, setIsPrivate] = useState(false);
 
-  // An unfinished game against the computer has the page's one green button, Continue.
-  const [hasUnfinished, setHasUnfinished] = useState(false);
-  useEffect(() => setHasUnfinished(loadGame() !== null), []);
-
   // SpacetimeDB connection for lobby
   const { connectionBuilder, error: connError } = useSpacetimeConnection();
 
@@ -184,6 +183,7 @@ export function GameLobby({ decks, userId, displayName: initialDisplayName, hasU
   }
 
   function handleWatchFromLobby(code: string) {
+    rememberPlayed('people');
     router.push(`/play/spectate/${code}`);
   }
 
@@ -214,6 +214,7 @@ export function GameLobby({ decks, userId, displayName: initialDisplayName, hasU
         paragon: selectedDeck.paragon || null,
       })
     );
+    rememberPlayed('people');
     router.push(`/play/${code}`);
   }
 
@@ -245,6 +246,7 @@ export function GameLobby({ decks, userId, displayName: initialDisplayName, hasU
         lobbyMessage: '',
       })
     );
+    rememberPlayed('people');
     router.push(`/play/${code}`);
   }
 
@@ -255,6 +257,7 @@ export function GameLobby({ decks, userId, displayName: initialDisplayName, hasU
       return;
     }
     if (isSpectate) {
+      rememberPlayed('people');
       router.push(`/play/spectate/${code}`);
       return;
     }
@@ -282,6 +285,7 @@ export function GameLobby({ decks, userId, displayName: initialDisplayName, hasU
         paragon: selectedDeck.paragon || null,
       })
     );
+    rememberPlayed('people');
     router.push(`/play/${code}`);
   }
 
@@ -496,7 +500,7 @@ export function GameLobby({ decks, userId, displayName: initialDisplayName, hasU
             </div>
           )}
           <a
-            href="/play"
+            href="/play?tab=people"
             className="text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors text-center"
           >
             Or create your own game
@@ -513,7 +517,6 @@ export function GameLobby({ decks, userId, displayName: initialDisplayName, hasU
             <div className="sm:basis-0 sm:flex-1 flex flex-col gap-2.5">
               <Button
                 size="lg"
-                variant={hasUnfinished ? 'outline' : 'default'}
                 onClick={() => handleCreateGame()}
                 disabled={isCreating || isJoining || !selectedDeck}
                 className="w-full h-12 text-base"
@@ -674,6 +677,8 @@ export function GameLobby({ decks, userId, displayName: initialDisplayName, hasU
                 joiningCode={isJoining ? gameCode : null}
                 onJoinGame={handleJoinFromLobby}
                 onWatchGame={handleWatchFromLobby}
+                onWaiting={onWaiting}
+                onPlayComputer={onPlayComputer}
               />
             </div>
           )}

@@ -22,7 +22,7 @@ export async function login(page: Page, user: SeededPlayer) {
  * alive until the caller closes its context.
  */
 export async function hostGame(page: Page): Promise<string> {
-  await page.goto("/play");
+  await page.goto("/play?tab=people");
   const createBtn = page.getByRole("button", { name: /create game/i });
   await expect(createBtn).toBeEnabled({ timeout: 15_000 });
   await createBtn.click();
@@ -36,7 +36,7 @@ export async function hostGame(page: Page): Promise<string> {
 
 /** Join an existing game by code from the lobby (Spectate off). */
 export async function joinGame(page: Page, code: string) {
-  await page.goto("/play");
+  await page.goto("/play?tab=people");
   const codeBox = page.getByRole("textbox", { name: /game code/i });
   await expect(codeBox).toBeVisible({ timeout: 15_000 });
   await codeBox.fill(code);

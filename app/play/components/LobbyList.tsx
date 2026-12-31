@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
-import Link from 'next/link';
 import { useTable, useSpacetimeDB } from 'spacetimedb/react';
 import { tables } from '@/lib/spacetimedb/module_bindings';
 import type { Game, Player, Spectator } from '@/lib/spacetimedb/module_bindings/types';
@@ -16,9 +15,11 @@ interface LobbyListProps {
   joiningCode: string | null;
   onJoinGame: (code: string) => void;
   onWatchGame: (code: string) => void;
+  onWaiting?: (count: number) => void;
+  onPlayComputer?: () => void;
 }
 
-export function LobbyList({ selectedDeckId, selectedDeckFormat, joiningCode, onJoinGame, onWatchGame }: LobbyListProps) {
+export function LobbyList({ selectedDeckId, selectedDeckFormat, joiningCode, onJoinGame, onWatchGame, onWaiting, onPlayComputer }: LobbyListProps) {
   // Follow existing codebase pattern: useSpacetimeDB() returns a context object,
   // not the connection directly. Use .getConnection() to get the actual DbConnection.
   const spacetimeCtx = useSpacetimeDB() as any;
@@ -104,6 +105,9 @@ export function LobbyList({ selectedDeckId, selectedDeckFormat, joiningCode, onJ
       return aTime - bTime;
     });
 
+  const waiting = openGames.filter((g) => g.status === 'waiting').length;
+  useEffect(() => onWaiting?.(waiting), [onWaiting, waiting]);
+
   // Build a map of gameId -> spectator count for the watching indicator
   const spectatorCounts = useMemo(() => {
     const counts = new Map<bigint, number>();
@@ -128,13 +132,13 @@ export function LobbyList({ selectedDeckId, selectedDeckFormat, joiningCode, onJ
           No games right now.
         </p>
         <p className="text-sm text-muted-foreground">
-          <Link
-            href="/play/ai"
-            prefetch={false}
+          <button
+            type="button"
+            onClick={onPlayComputer}
             className="inline-flex min-h-11 items-center underline underline-offset-2 transition-colors hover:text-foreground"
           >
             Play the computer with a starter deck
-          </Link>
+          </button>
         </p>
       </div>
     );

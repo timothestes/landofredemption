@@ -11,6 +11,7 @@ import { defOf } from '@/lib/battleRules/engine';
 import { cn } from '@/lib/utils';
 import { soulsRescuedBy } from '@/lib/battleRules/game';
 import type { Table } from './offers';
+import { rememberPlayed } from '../lib/playTab';
 import { loadGame, type Level, type SavedGame } from './savedGame';
 
 // The table draws on a canvas, so it is never rendered on the server.
@@ -52,6 +53,10 @@ export default function AiGame({ start, level = 'normal' }: AiGameProps) {
     setOpening(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // The Play page then opens on the computer.
+  useEffect(() => {
+    if (game) rememberPlayed('computer');
+  }, [game]);
   if (opening) return null;
   if (!game) return <PickDeck level={level} onPick={(deck, level) => setGame({ deck, level, ...fresh() })} onContinue={(saved) => setGame({ id: crypto.randomUUID(), ...saved })} />;
   return (
