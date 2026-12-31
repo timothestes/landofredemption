@@ -45,7 +45,7 @@ export const ACHIEVEMENT_GROUPS: AchievementGroup[] = [
     open: true,
     achievements: [
       { key: "ai-win", name: "First victory", how: "Win a starter deck game against the computer", icon: GiLaurelCrown },
-      { key: "ai-wins-10", name: "Battle-tested", how: "Win 10 starter deck games against the computer", icon: GiLaurelsTrophy },
+      { key: "ai-wins-10", name: "Battle-tested", how: "Win 5 starter deck games against the computer", icon: GiLaurelsTrophy },
     ],
   },
 ];
