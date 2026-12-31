@@ -25,11 +25,17 @@ const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render
  * holding the token, so a plain server-action form can omit onToken and read
  * the field from its FormData.
  */
-export function Turnstile({ onToken }: { onToken?: (token: string | null) => void }) {
+export function Turnstile({ onToken, onUnavailable }: {
+  onToken?: (token: string | null) => void;
+  /** The check could not load or run, as with some ad blockers. */
+  onUnavailable?: () => void;
+}) {
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   const host = useRef<HTMLDivElement>(null);
   const onTokenRef = useRef(onToken);
   onTokenRef.current = onToken;
+  const onUnavailableRef = useRef(onUnavailable);
+  onUnavailableRef.current = onUnavailable;
   const { resolvedTheme } = useTheme();
 
   useEffect(() => {
@@ -45,7 +51,10 @@ export function Turnstile({ onToken }: { onToken?: (token: string | null) => voi
         theme: resolvedTheme === "dark" ? "dark" : "light",
         callback: (token: string) => onTokenRef.current?.(token),
         "expired-callback": () => onTokenRef.current?.(null),
-        "error-callback": () => onTokenRef.current?.(null),
+        "error-callback": () => {
+          onTokenRef.current?.(null);
+          onUnavailableRef.current?.();
+        },
       });
     };
 
@@ -60,6 +69,11 @@ export function Turnstile({ onToken }: { onToken?: (token: string | null) => voi
         document.head.appendChild(script);
       }
       script.addEventListener("load", render);
+      // Taken out, so that the next widget on the page asks for it again.
+      script.addEventListener("error", () => {
+        script.remove();
+        if (!cancelled) onUnavailableRef.current?.();
+      });
     }
 
     return () => {

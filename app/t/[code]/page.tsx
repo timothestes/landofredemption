@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import TopNav from "@/components/top-nav";
+import { ReportBugLink } from "@/components/bug-report/ReportBugLink";
 import { getMyParticipantName, getPendingEvent, getPublicRoundView } from "./actions";
 import LiveRoundClient from "./LiveRoundClient";
 
@@ -50,6 +51,12 @@ export default async function LiveRoundPage({ params }: PageProps) {
         pendingName={pending?.name ?? null}
         registeredName={registeredName}
       />
+      {/* This page has no footer. */}
+      <p className="mx-auto w-full max-w-3xl px-4 pb-8">
+        <ReportBugLink className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground">
+          Report a bug
+        </ReportBugLink>
+      </p>
     </div>
   );
 }

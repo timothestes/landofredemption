@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { openBugReport } from '@/components/bug-report/open';
 import { resolveLobbyPath } from '@/app/play/lib/lobbyPath';
 
 export default function GameError({
@@ -55,6 +56,15 @@ export default function GameError({
         >
           Back to Lobby
         </a>
+        {!isGameNotFound && (
+          <button
+            type="button"
+            onClick={() => openBugReport({ error: error.digest ?? error.message })}
+            className="mx-auto mt-3 block min-h-11 px-5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Report this
+          </button>
+        )}
       </div>
     </div>
   );

@@ -156,6 +156,7 @@ import { SOUL_DECK_BACK_IMG } from '@/app/shared/paragon/soulDeck';
 import { Link2Off } from 'lucide-react';
 import { useCardScale } from '@/app/shared/hooks/useCardScale';
 import { useCardSounds } from '@/app/shared/hooks/useCardSounds';
+import { openBugReport } from '@/components/bug-report/open';
 import { CardScaleControl } from '@/app/shared/components/CardScaleControl';
 import { useLobArrivalEffect } from '@/app/shared/hooks/useLobArrivalEffect';
 import { useFoilEntrance } from '@/app/shared/hooks/useFoilEntrance';
@@ -7256,6 +7257,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     else gameState.organizeOpponentTerritory(ids, positions);
   }, [layOutTerritory, gameState]);
 
+  /** From the gear menu. The game's id and its start together name its saved record (lib/gameRecords). */
+  const reportProblem = () => {
+    const { game } = gameState;
+    openBugReport(game ? { game: { id: String(game.id), createdAtMicros: String(game.createdAt.microsSinceUnixEpoch), turn: Number(game.turnNumber) } } : {});
+  };
+
   // ---- Auto Organize (gear menu, on by default) ----
   // My Territory keeps itself in Organize order: once the table has been still
   // for a moment, a Territory that is not laid out as the button would lay it
@@ -11453,6 +11460,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         onToggleOpponentOrganize={isSpectator || isLesson || isSolo ? undefined : toggleOpponentOrganize}
         isAutoOrganizeOn={autoOrganizeEnabled}
         onToggleAutoOrganize={isSpectator || isLesson ? undefined : toggleAutoOrganize}
+        onReportProblem={isLesson || lessonGate ? undefined : reportProblem}
       />
 
       {/* ================================================================

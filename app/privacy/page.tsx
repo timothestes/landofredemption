@@ -38,6 +38,22 @@ export default function PrivacyPage() {
             is not kept in it, and neither are display names. If your account is deleted, its link to your games is removed.
           </p>
         </section>
+
+        <section id="bug-reports" className="mt-8 scroll-mt-20">
+          <h2 className="text-xl font-semibold text-foreground">Bug reports</h2>
+          <p className="mt-3 text-base leading-relaxed text-foreground">
+            A report holds what you write, your screenshots, the address of the page, your browser and screen size, and
+            your account if you are signed in, which shows your username and email address. From a game, it also says which game it was, or holds the moves of a game
+            against the computer. Only the site&apos;s owner reads it.
+          </p>
+          <ul className="mt-4 list-disc space-y-2 pl-5 text-base leading-relaxed text-foreground">
+            <li>A screenshot can show other players&apos; names and chat. Leave out what you don&apos;t want to share.</li>
+            <li>We use your email address only to answer you.</li>
+            <li>Reports are deleted 90 days after we finish with them, and after a year at the latest.</li>
+            <li>Most reports are also emailed to the owner, without the screenshots. That copy stays in the owner&apos;s inbox.</li>
+            <li>To have a report deleted sooner, send another one that says so.</li>
+          </ul>
+        </section>
       </main>
       <SiteFooter />
     </div>

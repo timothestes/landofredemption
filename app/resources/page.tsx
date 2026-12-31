@@ -1,5 +1,6 @@
 import Link from "next/link";
 import TopNav from "@/components/top-nav";
+import { ReportBugLink } from "@/components/bug-report/ReportBugLink";
 import SiteFooter from "@/components/site-footer";
 import { RESOURCE_SECTIONS, RESOURCE_APP_TOOLS, type ResourceLink } from "@/lib/resources";
 
@@ -151,9 +152,9 @@ export default function ResourcesPage() {
             Cactus Game Design
           </a>
           . Spotted a broken or out-of-date link?{" "}
-          <Link href="/tracker/bug" className="underline underline-offset-2 hover:text-foreground">
+          <ReportBugLink className="underline underline-offset-2 hover:text-foreground">
             Let us know
-          </Link>
+          </ReportBugLink>
           .
         </p>
       </main>

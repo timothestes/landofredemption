@@ -5,6 +5,7 @@ import Link from "next/link";
 import { HiArrowSmRight, HiDocumentText, HiHeart } from "react-icons/hi";
 import { Coffee } from "lucide-react";
 
+import { ReportBugLink } from "./bug-report/ReportBugLink";
 import { RESOURCE_SECTIONS, type ResourceLink } from "../lib/resources";
 
 /**
@@ -117,7 +118,7 @@ export function ResourcesMenu({
         );
       })}
 
-      {/* Sponsors + Report a Bug */}
+      {/* Sponsors + Report a bug */}
       <div className="border-t border-border mt-2 pt-2">
         <Link
           href="/sponsors"
@@ -135,14 +136,13 @@ export function ResourcesMenu({
           {isMobile && <Coffee className="w-4 h-4" />}
           Buy me a coffee
         </Link>
-        <Link
-          href="/tracker/bug"
+        <ReportBugLink
           onClick={onNavigate}
           className={`${row} text-muted-foreground hover:bg-muted hover:text-foreground`}
         >
           {isMobile && <HiArrowSmRight className="w-4 h-4" />}
-          Report a Bug
-        </Link>
+          Report a bug
+        </ReportBugLink>
       </div>
     </>
   );

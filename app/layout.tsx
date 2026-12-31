@@ -8,6 +8,7 @@ import ChunkErrorReloader from "../components/ChunkErrorReloader";
 import { InputModeReflector } from '@/app/shared/components/InputModeReflector';
 import { getSiteUrl } from "@/lib/siteUrl";
 import VercelInsights from "@/components/VercelInsights";
+import { BugReportHost } from "@/components/bug-report/BugReportHost";
 import { CustomThemePanel } from "@/components/custom-theme-panel";
 import { CUSTOM_THEME_SCRIPT } from "@/lib/theme/customTheme";
 import "./globals.css";
@@ -64,6 +65,7 @@ export default function RootLayout({
             </Background>
           </AdminProvider>
           <CustomThemePanel />
+          <BugReportHost />
         </ThemeProvider>
         <VercelInsights />
       </body>
