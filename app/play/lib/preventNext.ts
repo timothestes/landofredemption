@@ -258,29 +258,36 @@ type Place = Pick<TableCard, 'zone' | 'ownerId' | 'isMeek' | 'faceDown' | 'notes
 /**
  * Where every card was after each action, and which way up: "if a martyr is in
  * discard pile" is about the moment a card was played. Worked out backwards
- * from where they are now.
+ * from where they are now. `since`: the first action to tell it for.
  */
-function placesAfter(log: readonly LoggedAction[], cards: readonly TableCard[]): Map<string, Place>[] {
+function placesAfter(log: readonly LoggedAction[], cards: readonly TableCard[], since = 0): Map<string, Place>[] {
   const places = new Map<string, Place>(cards.map(({ id, zone, ownerId, isMeek, faceDown, notes }) => [id, { zone, ownerId, isMeek, faceDown, notes }]));
   const after: Map<string, Place>[] = [];
   const moves = log.map(loggedMoves);
   // The end of a battle in an older game does not log which cards it sent home.
   const fought = new Map<number, Set<string>>();
   let inBattle = new Set<string>();
+  // A card that leaves play is turned back from its meek side, which the log does not say.
+  const meek = new Set<string>();
+  const turnedBack = new Map<number, string[]>();
   moves.forEach((moved, i) => {
+    const turned = turnedBefore(log[i])?.was.isMeek;
+    if (turned !== undefined) meek[turned ? 'delete' : 'add'](String(parse(log[i].payload).cardInstanceId));
     for (const m of moved) {
       const same = m.id ? [m.id] : cards.filter((c) => c.name === m.name && c.img === m.img).map((c) => c.id);
       const id = same.find((one) => inBattle.has(one) === (m.to !== 'battle')) ?? same[0];
       if (id && m.to === 'battle') inBattle.add(id);
       else inBattle.delete(id);
+      if (!['territory', 'land-of-bondage', 'battle'].includes(m.to) && meek.delete(id)) turnedBack.set(i, [...(turnedBack.get(i) ?? []), id]);
     }
     if (log[i].actionType !== 'BATTLE_END') return;
     const sentHome = parse(log[i].payload).cards;
     fought.set(i, sentHome ? new Set(sentHome) : inBattle);
     inBattle = new Set();
   });
-  for (let i = log.length - 1; i >= 0; i--) {
+  for (let i = log.length - 1; i >= since; i--) {
     after.unshift(new Map(places));
+    for (const id of turnedBack.get(i) ?? []) if (places.has(id)) places.set(id, { ...places.get(id)!, isMeek: true });
     for (const id of fought.get(i) ?? []) if (places.has(id)) places.set(id, { ...places.get(id)!, zone: 'battle' });
     // A token was nowhere before it was made.
     if (log[i].actionType === 'SPAWN_TOKEN') for (const id of parse(log[i].payload).tokenIds ?? []) if (places.has(id)) places.set(id, { ...places.get(id)!, zone: '' });
@@ -477,7 +484,8 @@ export function preventsInBattle(
   };
   // A card that is itself stamped, or that something landed on, does nothing.
   const works = (c: TableCard, asking?: readonly string[]) => noteStampWord(noteOn(c)) === null && hitOn(c.id, asking)?.result !== 'stopped';
-  const places = placesAfter(log, cards);
+  // From the whole game: a card may have turned meek before the battle.
+  const places = placesAfter([...live.slice(0, start + 1), ...log], cards, start + 1);
   const hands = handsAfter(log, cards, handSizes);
   let table: Table = { others: [], battle: [] };
   let current = 0;
@@ -546,13 +554,26 @@ export function preventsInBattle(
     }
     for (const id of left) inBattle.delete(id);
     const came = plays.filter((p) => !isDominant(p.card.type)).map((p) => ({
-      card: p.card,
+      card: { ...p.card, isMeek: places[step].get(p.card.id)!.isMeek } as TableCard,
       // An Enhancement that comes in from a Territory was already in play.
       played: isCharacter(p.card.type) || !['territory', 'land-of-bondage'].includes(p.from),
     }));
+    // A card that turned over in battle. One that came in meek starts its ability now.
+    const opened: typeof came = [];
+    for (const here of inBattle.values()) {
+      const { isMeek } = places[step].get(here.card.id)!;
+      if (!isMeek === !here.card.isMeek) continue;
+      const card = { ...here.card, isMeek, began: true };
+      const starts = !!here.card.isMeek && !here.card.began;
+      if (starts) opened.push({ card, played: here.played });
+      inBattle.set(card.id, { ...here, card, step: starts ? step : here.step });
+      const last = allPlays.findLastIndex((c) => c.id === card.id);
+      if (last !== -1) allPlays[last] = card;
+    }
     for (const { card, played } of came) {
       landings = landings.filter((l) => l.on !== card.id);
-      mass = mass.filter((m) => m.outside || m.card.id !== card.id);
+      // What it began before it turned meek goes on; its ability does not start again.
+      if (!card.isMeek) mass = mass.filter((m) => m.outside || m.card.id !== card.id);
       for (const m of mass) m.struck.delete(card.id);
       inBattle.set(card.id, { card, step, played });
     }
@@ -592,7 +613,8 @@ export function preventsInBattle(
       });
     }
     // Cards that came in together do not prevent each other.
-    for (const { card, played } of came) {
+    for (const { card, played } of [...came, ...opened]) {
+      if (card.isMeek) continue;
       const attacking = card.ownerId === attackerOwnerId;
       const prevent = played ? preventNextOf(card.specialAbility) : null;
       if (prevent?.color === 'opposite') {
@@ -600,8 +622,8 @@ export function preventsInBattle(
         if (own) prevent.color = own === 'good' ? 'evil' : 'good';
       }
       if (prevent && !(prevent.ifBlocking && attacking)) waiting.push({ card, prevent, ifs: allHold(ifsOf(prevent.conditions), card) });
-      const onSouls = !card.isMeek ? negatesLostSouls(card.specialAbility) : null;
-      for (const effect of [...massEffectsOf(card.specialAbility, card.isMeek), ...territoryEffectsOf(card.isMeek ? '' : card.specialAbility), ...(onSouls ? [onSouls] : [])]) {
+      const onSouls = negatesLostSouls(card.specialAbility);
+      for (const effect of [...massEffectsOf(card.specialAbility), ...territoryEffectsOf(card.specialAbility), ...(onSouls ? [onSouls] : [])]) {
         if (effect.ifBlocking && attacking) continue;
         mass.push({ card, effect, ifs: allHold(ifsOf(effect.conditions), card), step, met: true, struck: new Set([card.id]) });
       }
@@ -630,8 +652,10 @@ export function preventsInBattle(
         for (const { card, step: since, played, outside } of reach) {
           if (m.struck.has(card.id) || !isOn(m) || !works(card)) continue;
           const wasThere = since <= m.step;
-          m.struck.add(card.id);
           m.from ??= step;
+          // Nothing on it to negate, until it is turned back.
+          if (card.isMeek) continue;
+          m.struck.add(card.id);
           if (m.held && since < m.from) continue;
           if (m.effect.verb === 'prevent' && !outside && (wasThere || !played)) continue;
           const answer = massHits(card, m.effect, source, table);
@@ -650,7 +674,9 @@ export function preventsInBattle(
 
   const doubtful = (c: TableCard) => hitOn(c.id)?.result === 'maybe';
   const hits = new Map<string, PreventHit>();
-  for (const { on } of landings) {
+  for (const { on, by } of landings) {
+    // It has turned to its meek side since: nothing on it to stamp.
+    if (by && byId.get(on)!.isMeek) continue;
     const hit = hitOn(on);
     if (hit) hits.set(on, hit);
   }

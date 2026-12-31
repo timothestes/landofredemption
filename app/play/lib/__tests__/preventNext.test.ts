@@ -65,6 +65,15 @@ describe('preventNextOf', () => {
   });
 });
 
+describe('a card that prevents the next one and has a meek side', () => {
+  it('waits on after it converts in battle, but not when it came in meek', () => {
+    const serug = card('serug', 'Serug, the Branch / Serug, the Pruned (LoC)', ATTACKER);
+    const meek = act('MEEK', { cardInstanceId: 'serug' });
+    expect(waitingIds([enter(serug), meek], [{ ...serug, isMeek: true }])).toEqual(['serug']);
+    expect(waitingIds([meek, enter(serug)], [{ ...serug, isMeek: true }])).toEqual([]);
+  });
+});
+
 describe('resistsPrevent', () => {
   const evil = made('src', 'Evil Character', BLOCKER);
   const good = made('src', 'Hero', BLOCKER);
