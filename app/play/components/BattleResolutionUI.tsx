@@ -110,6 +110,9 @@ interface BattleResolutionUIProps {
    *  the move. Hide the row until the arm resolves; the awaiting-soul UI is
    *  unaffected (no arm can be live behind its scrim). */
   suppressResolution?: boolean;
+  /** A card is being dragged. The row stands where cards are let go, so it
+   *  fades and lets presses through until a moment after the drop. */
+  isDragging?: boolean;
 }
 
 const BUTTON_COPY: Record<ResolutionAction, { label: string; compactLabel: string }> = {
@@ -119,6 +122,16 @@ const BUTTON_COPY: Record<ResolutionAction, { label: string; compactLabel: strin
   'battle-lost': { label: '🏳 Battle Lost', compactLabel: '🏳 Lost' },
   'end-battle': { label: '↩ End Battle', compactLabel: '↩ End' },
 };
+
+/** One button above the other, where the band has room between its header line and the totals. */
+function battleButtonsStacked(bandHeight: number, scale: number, compact: boolean): boolean {
+  return !compact && (bandHeight - 54) * scale >= 66;
+}
+
+/** The widest the buttons get, screen px. The cards keep clear of it. */
+export function battleButtonsWidth(bandHeight: number, scale: number, compact: boolean): number {
+  return battleButtonsStacked(bandHeight, scale, compact) ? 136 : 176;
+}
 
 type Tone = 'gold' | 'red' | 'neutral';
 
@@ -156,7 +169,8 @@ function ResolutionButton({
       disabled={disabled}
       title={title}
       style={{
-        padding: compact ? '4px 10px' : '6px 14px',
+        padding: compact ? '4px 6px' : '6px 10px',
+        minHeight: compact ? 44 : undefined,
         background: t.bg,
         border: `1px solid ${t.border}`,
         borderRadius: 6,
@@ -553,6 +567,7 @@ export default function BattleResolutionUI({
   canPickSoul,
   holdPhase,
   compact,
+  isDragging = false,
   suppressResolution,
 }: BattleResolutionUIProps) {
   // Guards against a double-fire from a fast repeat click while the pick is
@@ -579,6 +594,15 @@ export default function BattleResolutionUI({
   // Band horizontal midline = play-mat midline (the band spans the play area
   // edge to edge) — the soul picker centers on this, not the viewport.
   const bandCenterX = virtualToScreen(band.x + band.width / 2, band.y, scale, offsetX, offsetY).x;
+
+  // And a moment after the drop, so the press that lets go of a card can't land on a button.
+  const [justDropped, setJustDropped] = useState(false);
+  useEffect(() => {
+    if (!isDragging) return;
+    setJustDropped(true);
+    return () => { setTimeout(() => setJustDropped(false), 200); };
+  }, [isDragging]);
+  const handsOff = isDragging || justDropped;
 
   if (battleState === 'awaiting-soul') {
     return (
@@ -630,25 +654,33 @@ export default function BattleResolutionUI({
     ? `The turn is held — ${isAttacker ? opponentPlayerName : myPlayerName} has priority`
     : undefined;
 
+  // Between the two sides, above the totals (20 virtual px tall, 8 from the
+  // bottom). One above the other, or side by side where the band is too low.
+  const bottom = virtualToScreen(band.x, band.y + band.height - 34, scale, offsetX, offsetY).y;
+  const stacked = battleButtonsStacked(band.height, scale, !!compact);
+  const short = !stacked;
+
   return (
     <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 600 }}>
       <div
         data-battle-resolution
         style={{
           position: 'absolute',
-          left: topLeft.x,
-          top: topLeft.y,
-          transform: 'translateY(-100%)',
-          width: right.x - topLeft.x,
-          display: 'flex',
-          justifyContent: 'flex-start',
-          gap: compact ? 12 : 10,
-          pointerEvents: 'auto',
+          left: bandCenterX,
+          top: bottom,
+          transform: 'translate(-50%, -100%)',
+          display: 'grid',
+          gridAutoFlow: stacked ? 'row' : 'column',
+          gridAutoColumns: stacked ? undefined : '1fr',
+          gap: 6,
+          opacity: handsOff ? 0.35 : 1,
+          transition: 'opacity 0.15s',
+          pointerEvents: handsOff ? 'none' : 'auto',
         }}
       >
         {isAttacker && bandHasCards && (
           <ResolutionButton
-            label={compact ? BUTTON_COPY['claim-victory'].compactLabel : BUTTON_COPY['claim-victory'].label}
+            label={short ? BUTTON_COPY['claim-victory'].compactLabel : BUTTON_COPY['claim-victory'].label}
             tone="gold"
             lessonTarget="win-battle"
             onClick={onResolveBattle}
@@ -659,7 +691,7 @@ export default function BattleResolutionUI({
         )}
         {isDefender && bandHasCards && (
           <ResolutionButton
-            label={compact ? BUTTON_COPY['battle-lost'].compactLabel : BUTTON_COPY['battle-lost'].label}
+            label={short ? BUTTON_COPY['battle-lost'].compactLabel : BUTTON_COPY['battle-lost'].label}
             tone="red"
             lessonTarget="battle-lost"
             onClick={onResolveBattle}
@@ -677,7 +709,7 @@ export default function BattleResolutionUI({
             battle for the defender. */}
         {(isAttacker || isDefender) && (
           <ResolutionButton
-            label={compact ? BUTTON_COPY['end-battle'].compactLabel : BUTTON_COPY['end-battle'].label}
+            label={short ? BUTTON_COPY['end-battle'].compactLabel : BUTTON_COPY['end-battle'].label}
             tone="neutral"
             lessonTarget="end-battle"
             onClick={onEndBattle}
