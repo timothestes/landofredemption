@@ -69,7 +69,7 @@ describe('what can be tossed', () => {
     const reserve = () => act('RESERVE_TOP_OF_DECK', { sourceCardName: "Herod's Temple (GoC)", cards: [] });
     const cards = [temple, nt, foe, sword];
     expect(offers([move(nt), move(foe), move(sword)], cards)).toEqual([]);
-    expect(offers([move(nt), reserve(), move(foe), move(sword)], cards)).toEqual(['temple tosses sword at foe']);
+    expect(offers([move(nt), reserve(), move(foe), move(sword)], cards)).toEqual(['temple tosses sword at nt']);
     // Reserved after the Enhancement was played, or before the battle.
     expect(offers([move(nt), move(foe), move(sword), reserve()], cards)).toEqual([]);
     expect(offers([reserve(), move(nt), move(foe), move(sword)], cards)).toEqual([]);
@@ -85,7 +85,7 @@ describe('what can be tossed', () => {
     const reserve = act('RESERVE_TOP_OF_DECK', { sourceCardName: "Herod's Temple (GoC)", cards: [] });
     const [, joanna, spear, weapon] = cards;
     const log = [move(joanna), reserve, move(spear), move(weapon)];
-    expect(offers(log.map((a, i) => ({ ...a, id: BigInt(i + 1) })), cards)).toEqual(['temple tosses weapon at spear']);
+    expect(offers(log.map((a, i) => ({ ...a, id: BigInt(i + 1) })), cards)).toEqual(['temple tosses weapon at joanna']);
     expect(offers([joanna, spear].map((c) => move(c)).concat({ ...reserve, id: nextId++ }, move(weapon)), cards)).toEqual(['spear tosses weapon at joanna']);
   });
 
@@ -97,7 +97,7 @@ describe('what can be tossed', () => {
     const covenant = card('covenant', 'Covenant of Eden', ME);
     const reserve = act('RESERVE_TOP_OF_DECK', { sourceCardName: "Herod's Temple (GoC)", cards: [] });
     const log = [move(nt), { ...reserve, id: nextId++ }, move(foe)];
-    expect(offers([...log, move(curse), move(covenant)], [temple, nt, foe, curse, covenant])).toEqual(['temple tosses curse at foe', 'temple tosses covenant at foe']);
+    expect(offers([...log, move(curse), move(covenant)], [temple, nt, foe, curse, covenant])).toEqual(['temple tosses curse at nt', 'temple tosses covenant at foe']);
     expect(offers([...log, move(covenant, 'territory')], [temple, nt, foe, { ...covenant, zone: 'territory' }])).toEqual([]);
   });
 
@@ -111,11 +111,11 @@ describe('what can be tossed', () => {
     const battle = () => [move(h), move(foe), move(firm), move(blank), move(plain)];
     const cards = [cross, coliseum, h, foe, firm, blank, plain];
     const lay = (c: TableCard) => move(c, 'territory');
-    expect(offers([lay(cross), lay(coliseum), act('END_TURN', {}), ...battle()], cards)).toEqual(['cross tosses firm at foe', 'col tosses blank at h']);
-    expect(offers([lay(coliseum), lay(cross), act('END_TURN', {}), ...battle()], cards)).toEqual(['col tosses firm at h', 'col tosses blank at h']);
+    expect(offers([lay(cross), lay(coliseum), act('END_TURN', {}), ...battle()], cards)).toEqual(['cross tosses firm at h', 'col tosses blank at foe']);
+    expect(offers([lay(coliseum), lay(cross), act('END_TURN', {}), ...battle()], cards)).toEqual(['col tosses firm at h', 'col tosses blank at foe']);
     // Turned face up is when it becomes active, and it does not reach back.
     const up = () => act('FLIP', { cardInstanceId: 'cross', isFlipped: false });
-    expect(offers([lay(cross), lay(coliseum), up(), act('END_TURN', {}), ...battle()], cards)).toEqual(['col tosses firm at h', 'col tosses blank at h']);
+    expect(offers([lay(cross), lay(coliseum), up(), act('END_TURN', {}), ...battle()], cards)).toEqual(['col tosses firm at h', 'col tosses blank at foe']);
     expect(offers([lay(cross), act('END_TURN', {}), ...battle(), up()], [cross, h, foe, firm])).toEqual([]);
   });
 
@@ -132,7 +132,7 @@ describe('what can be tossed', () => {
     const boss = villain('boss', YOU, { specialAbility: 'Negate good cards.' });
     expect(offers([move(nt), reserve(), move(boss), move(sword)], [temple, nt, boss, sword])).toEqual([]);
     const here = villain('boss', YOU, { specialAbility: 'Negate good cards in battle.' });
-    expect(offers([move(nt), reserve(), move(here), move(sword)], [temple, nt, here, sword])).toEqual(['temple tosses 77 at boss']);
+    expect(offers([move(nt), reserve(), move(here), move(sword)], [temple, nt, here, sword])).toEqual(['temple tosses 77 at nt']);
 
     const inDiscard = { ...sword, zone: 'discard' };
     const undone = (log: LoggedAction[], cards: TableCard[]) => undoneTosses(log, ME, preventsInBattle(log, cards, ME)).map((u) => `${u.source.id} did not toss ${u.card.id}`);
@@ -143,6 +143,13 @@ describe('what can be tossed', () => {
     // Joanna may toss it too, but her "if blocked from hand" is not certain.
     const joanna = card('joanna', 'Joanna, the Generous / Joanna, Wife of Chuza (GoC)', ME);
     expect(undone([move(joanna), reserve(), move(foe), move(sword), ...tossed(sword, foe), negate()], [stamped, joanna, foe, inDiscard])).toEqual(['temple did not toss 77']);
+    // It goes back where it was played from, and is not played (Discord rulings, 2025-11-17).
+    const home = (from: string) => {
+      const log = [move(nt), reserve(), move(foe), move(sword, 'battle', from), ...tossed(sword, { ...nt, id: '66' }), negate()];
+      const cards = [stamped, nt, foe, inDiscard];
+      return undoneTosses(log, ME, preventsInBattle(log, cards, ME))[0].home;
+    };
+    expect(['hand', 'reserve', 'deck'].map(home)).toEqual(['hand', 'reserve', 'deck']);
     // Only what is certain goes back by itself.
     const sure = (log: LoggedAction[], cards: TableCard[]) => undoneTosses(log, ME, preventsInBattle(log, cards, ME)).map((u) => u.sure);
     expect(sure([...thrown, move(boss)], [temple, nt, foe, boss, inDiscard])).toEqual([true]);
@@ -159,14 +166,14 @@ describe('what can be tossed', () => {
     expect(ask(ME)).toEqual([]);
   });
 
-  it('Roman Spearmen: both players’ Enhancements, at the other side, while alone as they are played', () => {
+  it('Roman Spearmen: both players’ Enhancements, each at the opponent of its player, while alone as they are played', () => {
     const spearmen = card('spear', 'Roman Spearmen', YOU);
     const h = hero('h');
     const good = enh('good', ME, 'GE');
     const evil = enh('evil', YOU, 'EE');
-    expect(offers([move(h), move(spearmen), move(good), move(evil)], [spearmen, h, good, evil])).toEqual(['spear tosses good at h', 'spear tosses evil at h']);
+    expect(offers([move(h), move(spearmen), move(good), move(evil)], [spearmen, h, good, evil])).toEqual(['spear tosses good at spear', 'spear tosses evil at h']);
     const friend = villain('friend');
-    expect(offers([move(h), move(spearmen), move(good), move(friend), move(evil)], [spearmen, h, good, evil, friend])).toEqual(['spear tosses good at h']);
+    expect(offers([move(h), move(spearmen), move(good), move(friend), move(evil)], [spearmen, h, good, evil, friend])).toEqual(['spear tosses good at spear,friend']);
   });
 
   it('"The next" is one Enhancement, and is used up when that one is tossed', () => {
@@ -174,7 +181,7 @@ describe('what can be tossed', () => {
     const foe = villain('foe');
     const [a, b] = [enh('a', YOU, 'EE'), enh('b', YOU, 'EE')];
     const log = [move(jeremiah), move(foe), move(a)];
-    expect(offers(log, [jeremiah, foe, a])).toEqual(['jer tosses a at foe']);
+    expect(offers(log, [jeremiah, foe, a])).toEqual(['jer tosses a at jer']);
     expect(offers([...log, ...tossed(a, foe), move(b)], [jeremiah, foe, { ...a, zone: 'discard' }, b])).toEqual([]);
   });
 
@@ -183,12 +190,12 @@ describe('what can be tossed', () => {
     const foe = villain('foe');
     const firm = enh('firm', YOU, 'EE', { specialAbility: 'Discard a Hero. Cannot be negated.' });
     const plain = enh('plain', YOU, 'EE');
-    expect(offers([move(angel), move(foe), move(firm), move(plain)], [angel, foe, firm, plain])).toEqual(['angel tosses firm at foe']);
+    expect(offers([move(angel), move(foe), move(firm), move(plain)], [angel, foe, firm, plain])).toEqual(['angel tosses firm at angel']);
     const doubt = card('doubt', 'Doubt (LoC)', YOU, { type: 'Evil Character', alignment: 'Evil' });
     const h = hero('h');
     const both = enh('both', ME, 'GE', { brigade: 'Green/Red' });
     const red = enh('red', ME, 'GE');
-    expect(offers([move(h), move(doubt), move(both), move(red)], [h, doubt, both, red])).toEqual(['doubt tosses both at h']);
+    expect(offers([move(h), move(doubt), move(both), move(red)], [h, doubt, both, red])).toEqual(['doubt tosses both at doubt']);
   });
 
   it('stops for "Negate toss abilities", unless the card that tosses cannot be negated', () => {
@@ -198,19 +205,20 @@ describe('what can be tossed', () => {
     const cyrus = card('cyrus', 'Cyrus, the Great', YOU);
     const e = enh('e', ME, 'GE', { specialAbility: 'Interrupt the battle.' });
     expect(offers([move(h), move(spearmen), move(e)], [lampstand, h, spearmen, e])).toEqual([]);
-    expect(offers([move(h), move(cyrus), move(e)], [lampstand, h, cyrus, e])).toEqual(['cyrus tosses e at h']);
+    expect(offers([move(h), move(cyrus), move(e)], [lampstand, h, cyrus, e])).toEqual(['cyrus tosses e at cyrus']);
   });
 
-  it('asks the player of the card that tosses', () => {
+  it('asks the player of the Enhancement, whichever card tosses it', () => {
     const spearmen = card('spear', 'Roman Spearmen', YOU);
     const h = hero('h');
     const good = enh('good', ME, 'GE', { specialAbility: 'Negate an evil card.' });
     const cards = [h, spearmen, good];
     const actions = [move(h), move(spearmen), move(good)];
     const ask = (me: string) => asksFor({ actions, cards, attackerOwnerId: ME, handSizes: new Map(), me, now: preventsInBattle(actions, cards, ME), phase: 'battle', myTurn: me === ME });
-    expect(ask(YOU)).toMatchObject([{ text: 'Roman Spearmen: toss Enh good (−3) at', toss: { targets: [{ id: 'h' }] } }]);
     // It is not used, so nobody is asked what it negates.
-    expect(ask(ME)).toEqual([]);
+    expect(ask(ME)).toMatchObject([{ text: 'Roman Spearmen: toss Enh good (−3) at', toss: { targets: [{ id: 'spear' }] } }]);
+    expect(ask(ME)).toHaveLength(1);
+    expect(ask(YOU)).toEqual([]);
   });
 });
 
