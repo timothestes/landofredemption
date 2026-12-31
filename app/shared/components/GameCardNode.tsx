@@ -43,15 +43,14 @@ function stampOutsideBounds(node: Konva.Group | null) {
 }
 
 /** "X = 5" on the left edge, just under the printed numbers, upright for the viewer. */
-function XValueBadge({ cardWidth, cardHeight, x, turn, fontFamily }: { cardWidth: number; cardHeight: number; x: number; turn: number; fontFamily: string }) {
+function ValueBadge({ name, text, cardWidth, y, turn, fontFamily, color }: { name: string; text: string; cardWidth: number; y: number; turn: number; fontFamily: string; color: string }) {
   const fontSize = Math.max(9, cardWidth * 0.13);
-  const text = `X = ${x}`;
   const width = fontSize * (text.length * 0.56 + 0.8);
   const height = fontSize * 1.5;
   return (
-    <Group name="x-value" x={width / 2 + cardWidth * 0.03} y={cardHeight * 0.27} rotation={turn} listening={false}>
-      <Rect x={-width / 2} y={-height / 2} width={width} height={height} cornerRadius={3} fill="rgba(12, 14, 20, 0.92)" stroke="#f0d9a8" strokeWidth={1} perfectDrawEnabled={false} />
-      <Text x={-width / 2} y={-height / 2} width={width} height={height} text={text} fontSize={fontSize} fontFamily={fontFamily} fontStyle="700" fill="#f0d9a8" align="center" verticalAlign="middle" wrap="none" perfectDrawEnabled={false} />
+    <Group name={name} x={width / 2 + cardWidth * 0.03} y={y} rotation={turn} listening={false}>
+      <Rect x={-width / 2} y={-height / 2} width={width} height={height} cornerRadius={3} fill="rgba(12, 14, 20, 0.92)" stroke={color} strokeWidth={1} perfectDrawEnabled={false} />
+      <Text x={-width / 2} y={-height / 2} width={width} height={height} text={text} fontSize={fontSize} fontFamily={fontFamily} fontStyle="700" fill={color} align="center" verticalAlign="middle" wrap="none" perfectDrawEnabled={false} />
     </Group>
   );
 }
@@ -186,6 +185,8 @@ export interface GameCardNodeProps {
   /** What the card's X is now (xValue.ts); left out when it has none or it is in doubt.
    *  Shown where it counts: in battle, in the printed numbers, or while the card is pointed at. */
   xValue?: number;
+  /** What tosses have taken off this character: "−5/−5" (toss.ts). */
+  decrease?: string;
   mark?: CardMark;
   /** Drawn the right way up even where the card is turned around, on the far side of the table. */
   upright?: boolean;
@@ -231,6 +232,7 @@ export const GameCardNode = memo(function GameCardNode({
   restrictLink = false,
   isTraveling,
   xValue,
+  decrease,
   mark,
   upright,
 }: GameCardNodeProps) {
@@ -725,9 +727,10 @@ export const GameCardNode = memo(function GameCardNode({
 
         {xValue !== undefined && showFace && (
           <FadeGroup shown={card.zone === 'battle' || !!hoverProgress || isArmed || /X/i.test(`${card.strength}${card.toughness}`)}>
-            <XValueBadge cardWidth={cardWidth} cardHeight={cardHeight} x={xValue} turn={-rotation - innerRotation} fontFamily={uiFontFamily()} />
+            <ValueBadge name="x-value" text={`X = ${xValue}`} color="#f0d9a8" cardWidth={cardWidth} y={cardHeight * 0.27} turn={-rotation - innerRotation} fontFamily={uiFontFamily()} />
           </FadeGroup>
         )}
+        {decrease && showFace && <ValueBadge name="decrease" text={decrease} color="#ffb3a3" cardWidth={cardWidth} y={cardHeight * (xValue === undefined ? 0.27 : 0.42)} turn={-rotation - innerRotation} fontFamily={uiFontFamily()} />}
 
         {/* Per-card reveal progress ring — quiet circular countdown in the
             top-right corner. Sweeps from full circle down to empty over the

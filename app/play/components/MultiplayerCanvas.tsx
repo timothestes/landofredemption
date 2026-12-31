@@ -16,6 +16,7 @@ import { FadeGroup } from '@/app/shared/components/FadeGroup';
 import { LockedOver, RestrictLink } from '@/app/shared/components/NegationMarks';
 import { useXValues } from '../hooks/useXValues';
 import { shortName } from '../lib/lostSouls';
+import { isCharacter, isEnhancement } from '../lib/tableCard';
 import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import RequestWaitingNotice from './RequestWaitingNotice';
 import { useSpacetimeDB } from 'spacetimedb/react';
@@ -26,6 +27,7 @@ import {
 } from '../layout/multiplayerLayout';
 import { toScreenPos, toDbPos, cardCenter, adjustAnchorForRotationChange } from '../utils/coordinateTransforms';
 import { battleFacing, placeBattleCard } from '../utils/battleCardPlacement';
+import { battleSpots, layOutBattle, type BattleArea, type BattleRowCard } from '../utils/battleRow';
 import { arrangeTerritory } from '@/app/shared/layout/territoryArrange';
 import { OrganizeTerritoryButton } from '@/app/shared/components/OrganizeTerritoryButton';
 import { useBlockOpponentOrganizeSetting } from '@/app/shared/hooks/useBlockOpponentOrganizeSetting';
@@ -113,7 +115,7 @@ import type { ZoneId } from '@/app/shared/types/gameCard';
 import type { ZoneRect as GoldfishZoneRect } from '@/app/goldfish/layout/zoneLayout';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import DiceOverlay from './DiceOverlay';
-import BattleResolutionUI from './BattleResolutionUI';
+import BattleResolutionUI, { battleButtonsWidth } from './BattleResolutionUI';
 import PregameRail from './PregameRail';
 import { STAR_OF_DAVID_IMG, STAR_OF_DAVID_INSET } from './StarOfDavidIcon';
 import { getCardImageUrl as getSharedCardImageUrl } from '@/app/shared/utils/cardImageUrl';
@@ -134,11 +136,14 @@ import { TouchControls } from '@/app/play/components/TouchControls';
 import { BoardBrowseSheet, type BoardBrowseEntry } from './BoardBrowseSheet';
 import { CardReaderOverlay } from './CardReaderOverlay';
 import { CardTravelLayer, useCardTravel } from './CardTravel';
-import type { TravelCard } from '../lib/cardTravel';
+import { hopPose, hops, KNOCK_MS, knockPose, type Knock, type TravelCard } from '../lib/cardTravel';
 import { attachedChain, fanPaintOrder, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, placeFan, restackFans, type AttachLink } from '@/app/goldfish/utils/equipLayout';
 import { artifactHostsFor, attachKindOn, gameCardIsArtifact, gameCardIsPlaced, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, placedHostsFor } from '@/app/goldfish/utils/equipClass';
 import { attachesAsArtifact } from '@/spacetimedb/src/attachRules';
 import { cannotBeNegated } from '../lib/cannotBeNegated';
+import { decreaseLabel, decreasesFrom, tossesIn, tossStrength } from '../lib/toss';
+import { tossNote } from '../lib/tossNote';
+import { tableCardOf } from '../utils/tableCardOf';
 import { couldHaveCaused, onlyThisCard } from '../lib/couldHaveCaused';
 import { drawCauses } from '../lib/drawCause';
 import { negatableActions } from '@/spacetimedb/src/negate';
@@ -182,6 +187,8 @@ const NEGATE_PUTS_BACK = process.env.NODE_ENV !== 'production';
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
+
+const NO_DECREASES: ReturnType<typeof decreasesFrom> = new Map();
 
 /** Sidebar zones that display as a pile with a count badge (not individual cards). */
 const MILL_ROUTE = { toZone: 'discard', staggerMs: MILL_STAGGER_MS };
@@ -1049,11 +1056,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     tween.play();
   }, [battleActive]);
 
-  // Lesson: a reload can land in the middle of a battle. The effect above then
+  // A reload can land in the middle of a battle. The effect above then
   // runs before the header and totals have a node to fade in, and they stay
   // invisible until the next battle. With no fade in flight they are shown.
   useEffect(() => {
-    if (!isLesson || !battleActive || bandChromeTweenRef.current) return;
+    if (!battleActive || bandChromeTweenRef.current) return;
     const chrome = bandChromeRef.current;
     if (!chrome || chrome.opacity() !== 0) return;
     chrome.opacity(1);
@@ -1467,6 +1474,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // going there. In a lesson the script lays a card in its row a moment after it
   // is played: the picture follows it there, so the learner sees one move. Off in
   // the game against the computer, which has its own (app/play/ai/CardFlights.tsx).
+  /** The Enhancements tossed in this battle, and at whom (toss.ts). */
+  const tosses = useMemo(() => tossesIn(gameState.gameActions), [gameState.gameActions]);
   const travelCards = useMemo(() => {
     const all = new Map<string, TravelCard>();
     const now = Date.now();
@@ -1484,17 +1493,18 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             img: resolveCardImageUrl(c.cardImgFile, forgeResolver),
             isSoul: isLostSoulCard(c),
             host: c.equippedToInstanceId !== 0n ? String(c.equippedToInstanceId) : undefined,
+            ...(tosses.has(String(c.id)) && { tossedAt: tosses.get(String(c.id)), tossStrength: tossStrength(tableCardOf(c, forgeResolver)) }),
           });
         }
       }
     }
     return all;
-  }, [myCards, opponentCards, sharedCards, canViewMyReserve, canViewOppReserve, isCardFaceHiddenFromViewer, adaptCard, forgeResolver]);
+  }, [myCards, opponentCards, sharedCards, canViewMyReserve, canViewOppReserve, isCardFaceHiddenFromViewer, adaptCard, forgeResolver, tosses]);
   /** The lesson handle, set where it is made further down. */
   const tableHandleRef = useRef<LessonCanvasHandle | null>(null);
   /** Where a dragged card was let go, while that drop is handled (getDropPose). */
   const dropPoseRef = useRef<{ id: string; pose: CardPose } | null>(null);
-  const { travelingIds, markDropped, cancelTravel, layer: travelLayer } = useCardTravel(
+  const { travelingIds, tossedIds, markDropped, cancelTravel, layer: travelLayer } = useCardTravel(
     travelCards,
     tableHandleRef,
     lessonMySeat,
@@ -1512,6 +1522,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // the cards without the ones still on their way.
   const landedMyCards = useMemo(() => withoutCards(myCards, travelingIds), [myCards, travelingIds]);
   const landedOpponentCards = useMemo(() => withoutCards(opponentCards, travelingIds), [opponentCards, travelingIds]);
+
+  // What tosses have taken off each character, from the moment the card hits.
+  const decreases = useMemo(() => {
+    if (tosses.size === 0) return NO_DECREASES;
+    const rows = new Map([myCards, opponentCards].flatMap((zones) => Object.values(zones).flat()).map((c) => [String(c.id), c]));
+    return decreasesFrom(new Map([...tosses].filter(([id]) => !tossedIds.has(id))), (id) => {
+      const row = rows.get(id);
+      return row && tableCardOf(row, forgeResolver);
+    });
+  }, [tosses, tossedIds, myCards, opponentCards, forgeResolver]);
 
   // What the X on each card in play is now. Not in a lesson, whose script says what counts.
   const attackerIsMe = !!gameState.battleAttackerSeat && String(gameState.myPlayer?.seat) === gameState.battleAttackerSeat;
@@ -1968,16 +1988,19 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   /** The cards on their way across the table: nothing counts them in before they land. */
   const inTheAir = Object.keys(cardMarks ?? {}).filter((id) => cardMarks![id] === 'flying').join();
   const landed = <T extends { id: bigint }>(cards: T[]) => (inTheAir ? cards.filter((c) => cardMarks?.[String(c.id)] !== 'flying') : cards);
-  const getTargetingProps = useCallback((card: GameCard): Pick<GameCardNodeProps, 'isTraveling' | 'xValue' | 'mark' | 'upright' | 'isDimmed' | 'targetingMode'> => {
+  const getTargetingProps = useCallback((card: GameCard): Pick<GameCardNodeProps, 'isTraveling' | 'xValue' | 'decrease' | 'mark' | 'upright' | 'isDimmed' | 'targetingMode'> => {
     const isTraveling = travelingIds.has(card.instanceId);
     const xValue = xValues.get(card.instanceId);
+    const taken = card.zone === 'battle' ? decreases.get(card.instanceId) : undefined;
+    const decrease = taken && decreaseLabel(taken);
     const mark = cardMarks?.[card.instanceId];
     const upright = lessonGate?.uprightCards;
-    if (!targeting) return { isTraveling, xValue, mark, upright };
+    if (!targeting) return { isTraveling, xValue, decrease, mark, upright };
     const isEligible = targeting.isEligible(card);
     return {
       isTraveling,
       xValue,
+      decrease,
       mark,
       upright,
       isDimmed: !isEligible,
@@ -1989,7 +2012,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         },
       },
     };
-  }, [targeting, travelingIds, xValues, cardMarks, lessonGate?.uprightCards]);
+  }, [targeting, travelingIds, xValues, decreases, cardMarks, lessonGate?.uprightCards]);
 
   // ---- Turn 1 reserve protection ----
   // On each player's first turn, cards should not leave the reserve zone.
@@ -2116,6 +2139,29 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     setAskPointsAt(null);
     if (ask.negate.note) gameState.setNote(BigInt(id), ask.negate.note);
     else gameState.negateCard(BigInt(id), []);
+  };
+  /** Two calls in one click, so that one Undo takes the toss back. */
+  const toss = (id: string, target: { id: string; name: string }) => {
+    setAskPointsAt(null);
+    gameState.setNote(BigInt(id), tossNote(target));
+    gameState.moveCard(BigInt(id), 'discard');
+  };
+  /** The characters of the opponent, to toss at. */
+  const tossTargets = (opponentCards['battle'] ?? []).filter((c) => isCharacter(c.cardType) && !c.isFlipped)
+    .map((c) => ({ id: String(c.id), name: resolveForgeCardName(c, forgeResolver) }));
+  const startToss = (card: GameCard) => {
+    if (tossTargets.length === 1) return toss(card.instanceId, tossTargets[0]);
+    setTargeting({
+      prompt: `Toss ${shortCardName(card.cardName)} at which character?`,
+      isEligible: (c) => tossTargets.some((t) => t.id === c.instanceId),
+      onSelect: (id) => toss(card.instanceId, tossTargets.find((t) => t.id === id)!),
+      onCancel: () => {},
+    });
+  };
+  const askPicked = (id: string) => {
+    const target = ask?.toss?.targets.find((t) => t.id === id);
+    if (ask && target) toss(ask.card.id, { id, name: resolveForgeCardName({ cardImgFile: target.img, cardName: target.name }, forgeResolver) });
+    else negatePicked(id);
   };
   // A Three Woes negate ends by itself after its round.
   const liftedRef = useRef<Set<string>>(new Set());
@@ -3177,6 +3223,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const dragHoverZoneRef = useRef<DropZoneKey | null>(null);
   // Re-renderable signal so overlays (e.g. detach icons) can hide during drag.
   const [isCardDraggingUi, setIsCardDraggingUi] = useState(false);
+  // Both set further down, where the battle is laid out (battleTidy).
+  const battleTidyRef = useRef<{ x: Map<string, number>; order: string[]; y: number } | null>(null);
+  const tidyBattleDropRef = useRef<(positions: Record<string, { posX: string; posY: string }>) => Record<string, { posX: string; posY: string }>>((positions) => positions);
   // Timer that delays revealing drag-only overlays until DB state settles.
   const dragSettleTimerRef = useRef<number | null>(null);
 
@@ -3434,10 +3483,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const execute = () => {
           if (posX == null || posY == null || !battleBandRect) return;
           const db = toDbPos(posX, posY, battleBandRect, targetOwner, { cardWidth, cardHeight });
+          const at = tidyBattleDropRef.current({ [id]: { posX: String(db.x), posY: String(db.y) } })[id];
           if (battleNeedsEnter) {
-            gameState.enterBattle(BigInt(id), String(db.x), String(db.y));
+            gameState.enterBattle(BigInt(id), at.posX, at.posY);
           } else {
-            gameState.moveCard(BigInt(id), 'battle', undefined, String(db.x), String(db.y), '');
+            gameState.moveCard(BigInt(id), 'battle', undefined, at.posX, at.posY, '');
           }
         };
         const card = findMyCardById(id);
@@ -3503,13 +3553,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             const db = toDbPos(p.posX + i * BATTLE_FAN_OFFSET, p.posY, battleBandRect, sourceOwner, { cardWidth, cardHeight });
             normalized[id] = { posX: String(db.x), posY: String(db.y) };
           });
+          const places = tidyBattleDropRef.current(normalized);
           const leadId = ids[0];
-          if (battleNeedsEnter && leadId && normalized[leadId]) {
+          if (battleNeedsEnter && leadId && places[leadId]) {
             // Open the battle atomically with the lead card, same as
             // handleCardDragEnd's group-drag battleNeedsEnter branch.
-            gameState.enterBattle(BigInt(leadId), normalized[leadId].posX, normalized[leadId].posY);
+            gameState.enterBattle(BigInt(leadId), places[leadId].posX, places[leadId].posY);
           }
-          gameState.moveCardsBatch(JSON.stringify(ids), 'battle', JSON.stringify(normalized), '');
+          gameState.moveCardsBatch(JSON.stringify(ids), 'battle', JSON.stringify(places), '');
         };
         if (checkReserveBatchProtection(ids, 'battle', execute)) return;
         execute();
@@ -4878,6 +4929,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             targetZone === 'battle' ? { cardWidth, cardHeight } : owner === 'my' ? myTerritoryCard : oppTerritoryCard;
           return rows.map((c) => {
             const adapted = adapt(c);
+            const tidy = targetZone === 'battle' ? battleTidyRef.current?.x.get(adapted.instanceId) : undefined;
+            if (tidy !== undefined) return { ...adapted, posX: tidy, posY: battleTidyRef.current!.y };
             if (adapted.posX === undefined || adapted.posY === undefined) return adapted;
             const { x, y } = toScreenPos(adapted.posX, adapted.posY, rect, owner);
             return owner === 'my'
@@ -4935,6 +4988,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           const myHostRaw = isBattleTarget ? myCards['battle'] ?? [] : myCards['territory'] ?? [];
           const myHostCards = myHostRaw.map((c) => {
             const adapted = cardInstanceToGameCard(c, counters.get(c.id) ?? [], 'player1', forgeResolver);
+            const tidy = isBattleTarget ? battleTidyRef.current?.x.get(adapted.instanceId) : undefined;
+            if (tidy !== undefined) return { ...adapted, posX: tidy, posY: battleTidyRef.current!.y };
             if (adapted.posX !== undefined && adapted.posY !== undefined) {
               const { x, y } = toScreenPos(adapted.posX, adapted.posY, hostZoneRect, 'my');
               return { ...adapted, posX: x, posY: y };
@@ -5145,11 +5200,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       // the server redirects stray move_card battle drops to territory then,
       // so route non-'active' states through enter_battle only when closed.
       const battleNeedsEnter = targetZone === 'battle' && gameState.game?.battleState === '';
+      /** In the battle, the tidy places for a drop (see tidyBattleDrop). */
+      const settled = (positions: Record<string, { posX: string; posY: string }>) =>
+        targetZone === 'battle' ? tidyBattleDropRef.current(positions) : positions;
       const dropSingleCard = (db: { x: number; y: number }) => {
+        const at = settled({ [card.instanceId]: { posX: String(db.x), posY: String(db.y) } })[card.instanceId];
         if (battleNeedsEnter) {
-          gameState.enterBattle(cardId, String(db.x), String(db.y));
+          gameState.enterBattle(cardId, at.posX, at.posY);
         } else {
-          moveCard(cardId, targetZone, '', String(db.x), String(db.y), targetOwnerId);
+          moveCard(cardId, targetZone, '', at.posX, at.posY, targetOwnerId);
         }
       };
 
@@ -5158,6 +5217,30 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       // to the layer during dragStart and needs to go back so React-Konva's tree
       // stays in sync and the clipping Group works correctly.
       if (isSameZone && isFreeFormZone(targetZone)) {
+        if (targetZone === 'battle' && battleTidyRef.current && !sourceInstance?.equippedToInstanceId) {
+          // Same side, same character: nothing to send, so the cards go back to
+          // their places instead of staying where they were let go.
+          const lead = toDb(adjDropX, adjDropY);
+          const dropped: Record<string, { posX: string; posY: string }> = {
+            [card.instanceId]: { posX: String(lead.x), posY: String(lead.y) },
+          };
+          for (const [id, offset] of followerOffsets ?? []) {
+            const at = toDb(adjDropX + offset.dx, adjDropY + offset.dy);
+            dropped[id] = { posX: String(at.x), posY: String(at.y) };
+          }
+          const places = tidyBattleDropRef.current(dropped);
+          const stays = Object.keys(places).every((id) => {
+            const row = findAnyCardById(id);
+            return !row || row.equippedToInstanceId !== 0n || (row.posX === places[id].posX && row.posY === places[id].posY);
+          });
+          if (stays) {
+            for (const [id, offset] of followerOffsets ?? []) {
+              if (originalPos) cardNodeRefs.current.get(id)?.position({ x: originalPos.x + offset.dx, y: originalPos.y + offset.dy });
+            }
+            snapBack();
+            return;
+          }
+        }
         if (originalParent && node.parent !== originalParent) {
           const absPos = node.getAbsolutePosition();
           node.moveTo(originalParent);
@@ -5249,14 +5332,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             moveCardsBatch(
               JSON.stringify(cardIds),
               targetZone,
-              JSON.stringify(positions),
+              JSON.stringify(settled(positions)),
             );
           }
           clearSelection();
         } else {
-          const singleDb = toDb(adjDropX, adjDropY);
-          if (comesOff) gameState.detachCard(cardId, String(singleDb.x), String(singleDb.y));
-          else updateCardPosition(cardId, String(singleDb.x), String(singleDb.y));
+          const db = toDb(adjDropX, adjDropY);
+          const single = settled({ [card.instanceId]: { posX: String(db.x), posY: String(db.y) } })[card.instanceId];
+          if (comesOff) gameState.detachCard(cardId, single.posX, single.posY);
+          else updateCardPosition(cardId, single.posX, single.posY);
         }
         return;
       }
@@ -5360,13 +5444,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   positions[id] = { posX: String(fDb.x), posY: String(fDb.y) };
                 }
               }
+              const places = settled(positions);
               if (battleNeedsEnter) {
                 // Open the battle atomically with the lead card; the batch
                 // executes after it server-side (same-connection reducer
                 // ordering), so the group lands in an already-open band.
-                gameState.enterBattle(cardId, positions[card.instanceId].posX, positions[card.instanceId].posY);
+                gameState.enterBattle(cardId, places[card.instanceId].posX, places[card.instanceId].posY);
               }
-              moveCardsBatch(JSON.stringify(cardIds), targetZone, JSON.stringify(positions), targetOwnerId);
+              moveCardsBatch(JSON.stringify(cardIds), targetZone, JSON.stringify(places), targetOwnerId);
             } else {
               moveCardsBatch(JSON.stringify(cardIds), targetZone, undefined, targetOwnerId);
             }
@@ -5592,16 +5677,17 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               positions[id] = { posX: String(fDb.x), posY: String(fDb.y) };
             }
           }
+          const places = settled(positions);
           if (battleNeedsEnter) {
             // Open the battle atomically with the lead card; the batch
             // executes after it server-side (same-connection reducer
             // ordering), so the group lands in an already-open band.
-            gameState.enterBattle(cardId, positions[card.instanceId].posX, positions[card.instanceId].posY);
+            gameState.enterBattle(cardId, places[card.instanceId].posX, places[card.instanceId].posY);
           }
           moveCardsBatch(
             JSON.stringify(cardIds),
             targetZone,
-            JSON.stringify(positions),
+            JSON.stringify(places),
             targetOwnerId,
           );
         } else {
@@ -5999,7 +6085,48 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const battleTotalsRef = useRef<Konva.Group | null>(null);
   // The battle header's line of text; only the lesson handle reads it.
   const battleBannerTextRef = useRef<Konva.Text | null>(null);
+  const battleIdsRef = useRef<string[]>([]);
+  battleIdsRef.current = [myCards, opponentCards].flatMap((zones) => (zones['battle'] ?? []).map((c) => String(c.id)));
+  /** Cards that a toss has set moving, and how to put each back at rest. */
+  const knockedRef = useRef(new Map<string, () => void>());
   const lessonHandle = useMemo<LessonCanvasHandle>(() => {
+    const knockCard = (id: string, poseOf: (ms: number) => Knock) => {
+      knockedRef.current.get(id)?.();
+      const node = cardNodeRefs.current.get(id);
+      if (!node?.getStage()) return;
+      const own = node.getClientRect({ relativeTo: node, skipShadow: true, skipStroke: true });
+      const middle = { x: own.x + own.width / 2, y: own.y + own.height / 2 };
+      const spun = ({ x, y }: { x: number; y: number }, degrees: number) => {
+        const a = (degrees * Math.PI) / 180;
+        return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) };
+      };
+      let rest = node.rotation();
+      let set = rest;
+      const knock = new KonvaLib.Animation((frame) => {
+        const ms = frame?.time ?? 0;
+        if (ms >= KNOCK_MS) return stop();
+        // The table has turned the card meanwhile.
+        if (node.rotation() !== set) rest = node.rotation();
+        const { x, y, turn, size } = poseOf(ms);
+        set = rest + turn;
+        node.rotation(set);
+        node.scale({ x: size, y: size });
+        // About its middle, by way of its offset, which nothing else moves: a drag or a new layout meanwhile is not undone.
+        const kept = spun(middle, -turn);
+        const moved = spun({ x: x * own.width, y: y * own.width }, -set);
+        node.offset({ x: middle.x - (kept.x + moved.x) / size, y: middle.y - (kept.y + moved.y) / size });
+      }, node.getLayer());
+      const stop = () => {
+        knock.stop();
+        knockedRef.current.delete(id);
+        if (node.rotation() === set) node.rotation(rest);
+        node.scale({ x: 1, y: 1 });
+        node.offset({ x: 0, y: 0 });
+        node.getLayer()?.batchDraw();
+      };
+      knockedRef.current.set(id, stop);
+      knock.start();
+    };
     /** The stage's top-left corner in page coordinates. */
     const stageOrigin = () => {
       const stage = stageRef.current;
@@ -6028,6 +6155,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const turned = node.getAbsoluteRotation();
         const angle = lessonGateRef.current?.uprightCards && Math.abs(turned) > 90 ? turned - 180 : turned;
         return { x: origin.x + middle.x, y: origin.y + middle.y, width: own.width * node.getAbsoluteScale().x, angle };
+      },
+      strikeCard: (cardInstanceId, dir, power) => {
+        const struck = String(cardInstanceId);
+        knockCard(struck, (ms) => knockPose(ms, dir, power));
+        if (hops(power)) for (const id of battleIdsRef.current) if (id !== struck) knockCard(id, (ms) => hopPose(ms, power));
       },
       getDropPose: (cardInstanceId): CardPose | null =>
         dropPoseRef.current?.id === String(cardInstanceId) ? dropPoseRef.current.pose : null,
@@ -6213,7 +6345,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         cardWidth, cardHeight, false, cardIsOpponents,
       );
       const bdb = toDbPos(bAdj.x, bAdj.y, battleBandRect, bOwner, { cardWidth, cardHeight });
-      moveCard(id, 'battle', '', String(bdb.x), String(bdb.y), '');
+      const at = tidyBattleDropRef.current({ [String(id)]: { posX: String(bdb.x), posY: String(bdb.y) } })[String(id)];
+      moveCard(id, 'battle', '', at.posX, at.posY, '');
       return;
     }
 
@@ -7112,15 +7245,79 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // findZoneAtPosition). The local map also carries the seam for the unlink
   // icon, and both unequip paths read it to keep the detached weapon where it
   // was peeking out.
+  // ---- The battle keeps itself tidy (gear menu, Auto Organize) ----
+  // Drawing only: each screen lays out both rows for itself (battleRow.ts).
+  // What is stored is the side and the character a card was put with, written
+  // once, when it is set down. A lesson and the game against the computer place
+  // every card themselves.
+  const battleTidyOn = autoOrganizeEnabled && !isLesson && !lessonGate;
+  // No area until the table has been measured: with scale 0 the places are not
+  // numbers, and a card that starts from one never comes back.
+  const battleArea = useMemo<BattleArea | null>(() => battleBandRect && scale > 0 ? {
+    midX: battleBandRect.x + battleBandRect.width / 2,
+    // The wider of the buttons (screen px) and the totals (see the chips below).
+    middle: Math.max(battleButtonsWidth(battleBandRect.height, scale, useCompactLayout) / 2 / scale, 10 + 64 * fsGrowth(11)) + 8,
+    halfWidth: battleBandRect.width / 2 - 8,
+    cardWidth,
+    // fsGrowth is worked out from scale alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  } : null, [battleBandRect, cardWidth, scale, useCompactLayout]);
+  const asBattleRowCard = useCallback((c: CardInstance): Omit<BattleRowCard, 'posX' | 'posY'> => ({
+    id: String(c.id),
+    owner: c.ownerId === gameState.opponentPlayer?.id ? 'opponent' : 'my',
+    zoneIndex: Number(c.zoneIndex),
+    kind: c.isFlipped ? 'other' : isCharacterCard({ cardType: c.cardType }) ? 'character' : isEnhancement(c.cardType) ? 'enhancement' : 'other',
+  }), [gameState.opponentPlayer?.id]);
+  const battleRowCards = useMemo<BattleRowCard[]>(() => [myCards['battle'], opponentCards['battle']].flatMap((rows) => {
+    const { hosts, attached } = groupRows(rows ?? []);
+    return hosts.map((c) => ({
+      ...asBattleRowCard(c),
+      posX: parseFloat(c.posX || '0'),
+      posY: parseFloat(c.posY || '0'),
+      behind: attached.get(String(c.id))?.behind.length ?? 0,
+      inFront: attached.get(String(c.id))?.inFront.length ?? 0,
+    }));
+  }), [myCards, opponentCards, asBattleRowCard]);
+  const battleTidy = useMemo(() => {
+    if (!battleTidyOn || !battleArea || !battleBandRect) return null;
+    // In the middle of the room under the header line, or on the bottom edge where there is none.
+    const top = battleBandRect.y + 18;
+    const free = battleBandRect.y + battleBandRect.height - cardHeight - top;
+    return { ...layOutBattle(battleRowCards, battleArea), y: free > 0 ? top + free / 2 : top + free };
+  }, [battleTidyOn, battleArea, battleBandRect, battleRowCards, cardHeight]);
+  battleTidyRef.current = battleTidy;
+  tidyBattleDropRef.current = (positions) => {
+    if (!battleTidyOn || !battleArea || !battleBandRect) return positions;
+    const drops = Object.entries(positions).flatMap(([id, at]) => {
+      const row = findAnyCardById(id);
+      // One that stays attached goes where its host goes.
+      if (!row || (row.equippedToInstanceId !== 0n && String(row.equippedToInstanceId) in positions)) return [];
+      const card = asBattleRowCard(row);
+      const { x } = toScreenPos(parseFloat(at.posX), parseFloat(at.posY), battleBandRect, card.owner);
+      return [{ card: { ...card, zoneIndex: Infinity }, centerX: x + (card.owner === 'my' ? cardWidth : -cardWidth) / 2 }];
+    });
+    const spots = battleSpots(drops, battleRowCards, battleArea);
+    return Object.fromEntries(Object.entries(positions).map(([id, at]) =>
+      [id, spots[id] ? { posX: String(spots[id].x), posY: String(spots[id].y) } : at]));
+  };
+  /** Where a card in the battle is drawn. */
+  const placeInBattle = useCallback((card: CardInstance, owner: 'my' | 'opponent', band: NonNullable<typeof battleBandRect>) => {
+    const placed = placeBattleCard(card, owner, band, { cardWidth, cardHeight }, rawMain.cardWidth / (band.width || 1));
+    const x = battleTidy?.x.get(String(card.id));
+    if (!battleTidy || x === undefined) return placed;
+    return placed.rotation === 0
+      ? { x, y: battleTidy.y, rotation: placed.rotation }
+      : { x: x + cardWidth, y: battleTidy.y + cardHeight, rotation: placed.rotation };
+  }, [battleTidy, cardWidth, cardHeight, rawMain.cardWidth]);
+
   const battleFanPositions = useCallback((battle: CardInstance[] | undefined, owner: 'my' | 'opponent') => {
     const result = new Map<string, { x: number; y: number; rotation: 0 | 180; seamX: number; seamY: number }>();
     if (!battleBandRect || !battle || battle.length === 0) return result;
-    const cardRelW = rawMain.cardWidth / (battleBandRect.width || 1);
     for (const fan of groupRows(battle).attached.values()) {
       const { host } = fan;
       if (!host.posX) continue;
       // The host as drawn. Turned around, its fan runs the other way.
-      const { x, y, rotation } = placeBattleCard(host, owner, battleBandRect, { cardWidth, cardHeight }, cardRelW);
+      const { x, y, rotation } = placeInBattle(host, owner, battleBandRect);
       const dir = rotation === 0 || lessonGate?.uprightCards ? 1 : -1;
       const room = rotation === 0
         ? {
@@ -7135,7 +7332,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       }
     }
     return result;
-  }, [battleBandRect, rawMain.cardWidth, cardWidth, cardHeight, lessonGate?.uprightCards]);
+  }, [battleBandRect, placeInBattle, cardWidth, cardHeight, lessonGate?.uprightCards]);
   const myBattleDerivedWeaponPositions = useMemo(
     () => battleFanPositions(myCards['battle'], 'my'), [battleFanPositions, myCards]);
   const opponentBattleDerivedWeaponPositions = useMemo(
@@ -7211,20 +7408,28 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     const m = new Map<string, { x: number; y: number; rotation: number }>();
     const band = mpLayout?.zones.battle;
     if (!band) return m;
-    const cardRelW = rawMain.cardWidth / (band.width || 1);
     for (const [rows, owner, derived] of [
       [myCards['battle'], 'my', myBattleDerivedWeaponPositions],
       [opponentCards['battle'], 'opponent', opponentBattleDerivedWeaponPositions],
     ] as const) {
       for (const card of rows ?? []) {
         const { x, y, rotation } = (card.equippedToInstanceId !== 0n ? derived.get(String(card.id)) : undefined)
-          ?? placeBattleCard(card, owner, band, { cardWidth, cardHeight }, cardRelW);
+          ?? placeInBattle(card, owner, band);
         m.set(String(card.id), { x, y, rotation });
       }
     }
     return m;
-  }, [myCards, opponentCards, mpLayout, rawMain.cardWidth, cardWidth, cardHeight, myBattleDerivedWeaponPositions, opponentBattleDerivedWeaponPositions]);
+  }, [myCards, opponentCards, mpLayout, placeInBattle, myBattleDerivedWeaponPositions, opponentBattleDerivedWeaponPositions]);
   useHandLayoutTween(battleSlots, cardNodeRefs);
+  // Paint the tidy rows from the middle outward, whatever was dragged last.
+  useLayoutEffect(() => {
+    if (!battleTidy || isDraggingRef.current) return;
+    const fans = new Map([...groupRows(myCards['battle'] ?? []).attached, ...groupRows(opponentCards['battle'] ?? []).attached]);
+    for (const id of battleTidy.order) {
+      const fan = fans.get(id);
+      for (const each of fan ? fanPaintOrder(fan).map((c) => String(c.id)) : [id]) cardNodeRefs.current.get(each)?.moveToTop();
+    }
+  }, [battleTidy, myCards, opponentCards, isCardDraggingUi]);
 
   // ---- Battle Zone chrome derived state (spec §5/§6, Task 12) ----
   // BattleCardLike[] built from the live battle rows (my + opponent-owned).
@@ -7385,7 +7590,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       cardInstanceToGameCard(e.row, [], e.owner === 'my' ? 'player1' : 'player2', forgeResolver);
     const numberLikes = entries.flatMap((e) => {
       const host = e.row.equippedToInstanceId ? entryById.get(e.row.equippedToInstanceId) : undefined;
-      if (!host || attachKindOn(asGameCard(e), asGameCard(host)) !== 'placed') return [e.like];
+      const taken = decreases.get(String(e.row.id));
+      // What was tossed at it counts against its side.
+      const minus = taken ? [
+        { ...e.like, cardType: 'GE', strength: String(-taken.by), toughness: String(-taken.by) },
+        ...(taken.unsure ? [{ ...e.like, cardType: 'GE', strength: 'X', toughness: 'X' }] : []),
+      ] : [];
+      if (!host || attachKindOn(asGameCard(e), asGameCard(host)) !== 'placed') return [e.like, ...minus];
       const playedBy = (e.row.originalOwnerId || e.row.ownerId) === gameState.myPlayer?.id ? mySeatStr : oppSeatStr;
       const counted = playedBy ? placedCardForTotals(e.like, playedBy as BattleSeat) : null;
       return counted ? [counted] : [];
@@ -7613,6 +7824,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     gameStatus,
     mpLayout,
     battleCardEntries,
+    decreases,
     travelingIds,
     inTheAir,
     forgeResolver,
@@ -9028,7 +9240,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                 // A character faces the way of the side it fights for, so one
                 // banded in from the other player lines up with that side.
                 const { x, y, rotation } = overridePos
-                  ?? placeBattleCard(card, owner, band, { cardWidth, cardHeight }, rawMain.cardWidth / (band.width || 1));
+                  ?? placeInBattle(card, owner, band);
                 return (
                   <GameCardNode
                     key={String(card.id)}
@@ -11037,22 +11249,26 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const zone = myZones['territory'];
         const left = virtualToScreen(zone.x, zone.y, scale, offsetX, offsetY);
         const right = virtualToScreen(zone.x + zone.width, zone.y, scale, offsetX, offsetY);
+        // A phone zoomed in on the board shows only part of it.
+        const from = Math.max(left.x, 0);
+        const to = Math.min(right.x, containerWidth);
         return (
           <AskBar
             key={ask.key}
             ask={ask}
-            x={(left.x + right.x) / 2}
+            x={(from + to) / 2}
             y={left.y + 4}
-            maxWidth={right.x - left.x - 8}
+            maxWidth={to - from - 8}
             isTouch={isTouch}
             onAnswer={(note) => gameState.setNote(BigInt(ask.card.id), note)}
-            onNegate={negatePicked}
+            onPick={askPicked}
             onChoose={() => setTargeting({
-              prompt: ask.text,
-              isEligible: (card) => !!ask.negate?.cards.some((c) => c.id === card.instanceId),
-              onSelect: negatePicked,
+              prompt: ask.toss ? `${ask.text} which character?` : ask.text,
+              isEligible: (card) => !!(ask.negate?.cards ?? ask.toss?.targets)?.some((c) => c.id === card.instanceId),
+              onSelect: askPicked,
               onCancel: () => {},
             })}
+            onPutBack={() => gameState.enterBattle(BigInt(ask.card.id), '0.75', '0.5')}
             onDismiss={() => {
               setAskPointsAt(null);
               setAskedAlready((now) => new Set([...now, ask.key]));
@@ -11103,7 +11319,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                       derived.x, derived.y, cardWidth, cardHeight, 'rotation' in derived && derived.rotation === 180, false,
                     );
                     const db = toDbPos(at.x, at.y, zone, 'my', { cardWidth, cardHeight });
-                    gameState.detachCard(accessory.id, String(db.x), String(db.y));
+                    const peeking = { [String(accessory.id)]: { posX: String(db.x), posY: String(db.y) } };
+                    const spot = (inBattle ? tidyBattleDropRef.current(peeking) : peeking)[String(accessory.id)];
+                    gameState.detachCard(accessory.id, spot.posX, spot.posY);
                   }}
                   className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--gf-panel-rgb))] p-1.5 text-[var(--gf-accent)] shadow-md ring-1 ring-[rgba(var(--gf-accent-rgb),0.4)] transition hover:bg-[var(--gf-bg)] hover:ring-[var(--gf-accent)]"
                   style={{ left: `${seam.x}px`, top: `${seam.y}px` }}
@@ -11274,6 +11492,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           } : undefined}
           holdPhase={gameState.holdPhase}
           compact={useCompactLayout}
+          isDragging={isCardDraggingUi}
           suppressResolution={(isTouch && tapMoveState.kind === 'armed') || !!lessonGate?.rulesEndBattles}
         />
       )}
@@ -11363,7 +11582,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                       battleDerived.x, battleDerived.y, cardWidth, cardHeight, battleDerived.rotation === 180, false,
                     );
                     const db = toDbPos(at.x, at.y, battleBandRect, 'my', { cardWidth, cardHeight });
-                    gameState.detachCard(BigInt(weaponId), String(db.x), String(db.y));
+                    const spot = tidyBattleDropRef.current({ [weaponId]: { posX: String(db.x), posY: String(db.y) } })[weaponId];
+                    gameState.detachCard(BigInt(weaponId), spot.posX, spot.posY);
                     return;
                   }
                   const derived = myDerivedWeaponPositions.get(weaponId);
@@ -11386,6 +11606,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             });
             setContextMenu(null);
           }}
+          onToss={!lessonGate && contextMenu.card.zone === 'battle' && isEnhancement(contextMenu.card.type) && tossTargets.length > 0 ? startToss : undefined}
           onNegate={lessonGate || !NEGATE_PUTS_BACK ? undefined : startNegate}
           prevention={(() => {
             const { card } = contextMenu;

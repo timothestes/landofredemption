@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { CardPose, LessonCanvasHandle } from '../lesson/lessonCanvasHandle';
 import type { LessonSeat } from '../lesson/lessonGate';
-import { cardTravels, departsAfter, TRAVEL_MS, type CardTravel, type TravelCard } from '../lib/cardTravel';
+import { cardTravels, departsAfter, TOSS_HIT_MS, TOSS_MS, tossPose, tossPower, TRAVEL_MS, type CardTravel, type TravelCard } from '../lib/cardTravel';
 
 interface Flight {
   id: string;
@@ -21,6 +21,8 @@ interface Flight {
   startAt: number;
   /** It has arrived: the real card is back, and the picture goes once that is painted. */
   landed: boolean;
+  /** The character it is tossed at, and whether it has hit. */
+  toss?: { at: string; hit: boolean };
 }
 
 const NONE: (CardTravel & { pose: CardPose | null })[] = [];
@@ -90,7 +92,10 @@ export function useCardTravel(
     const lastTurn = Math.max(...leaving.map((t) => t.turn));
     const next = leaving.flatMap(({ id, from, to, turn, pose }): Flight[] =>
       table && pose && poseAt(table, id, to, mySeat)
-        ? [{ id, from: pose, before: from, after: to, startAt: now + departsAfter(turn, lastTurn), landed: false }]
+        ? [{
+          id, from: pose, before: from, after: to, startAt: now + departsAfter(turn, lastTurn), landed: false,
+          ...(from.zone === 'battle' && to.zone === 'discard' && to.tossedAt && { toss: { at: to.tossedAt, hit: false } }),
+        }]
         : []);
     // A picture on its way to a place its card has left again, or been dropped from.
     const isStale = ({ id, after }: Flight) => {
@@ -108,6 +113,9 @@ export function useCardTravel(
   const land = useCallback((flight: Flight) => {
     setFlights((old) => old.map((f) => (f === flight ? { ...f, landed: true } : f)));
   }, []);
+  const hit = useCallback((id: string) => {
+    setFlights((old) => old.map((f) => (f.id === id && f.toss ? { ...f, toss: { ...f.toss, hit: true } } : f)));
+  }, []);
   const remove = useCallback((id: string) => {
     setFlights((old) => (old.some((f) => f.id === id) ? old.filter((f) => f.id !== id) : old));
   }, []);
@@ -122,13 +130,20 @@ export function useCardTravel(
     ...flights.filter((f) => !f.landed).map((f) => [f.id, f.before.zone] as const),
     ...(leaving === sentOff ? [] : leaving.map((t) => [t.id, t.from.zone] as const)),
   ]), [flights, leaving, sentOff]);
-  return { travelingIds, markDropped, cancelTravel: remove, layer: { flights, land, remove, poses, tableRef, mySeat } };
+  /** Tossed cards that have not hit yet: their character is not decreased so far. */
+  const tossedIds = useMemo(() => new Set([
+    ...flights.filter((f) => f.toss && !f.toss.hit).map((f) => f.id),
+    ...(leaving === sentOff ? [] : leaving.filter((t) => t.to.tossedAt).map((t) => t.id)),
+  ]), [flights, leaving, sentOff]);
+  return { travelingIds, tossedIds, markDropped, cancelTravel: remove, layer: { flights, land, hit, remove, poses, tableRef, mySeat } };
 }
 
 type Layer = ReturnType<typeof useCardTravel>['layer'];
 
 export function CardTravelLayer({ flights, ...rest }: Layer) {
-  return flights.map((f) => <TravelingCard key={`${f.id}-${f.startAt}`} flight={f} {...rest} />);
+  return flights.map((f) => (f.toss
+    ? <TossedCard key={`${f.id}-${f.startAt}`} flight={f} toss={f.toss} {...rest} />
+    : <TravelingCard key={`${f.id}-${f.startAt}`} flight={f} {...rest} />));
 }
 
 function TravelingCard({ flight, land, remove, poses, tableRef, mySeat }: Omit<Layer, 'flights'> & { flight: Flight }) {
@@ -194,6 +209,71 @@ function TravelingCard({ flight, land, remove, poses, tableRef, mySeat }: Omit<L
       {/* A card that stays hidden from this viewer is never given a face. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {(before.faceUp || after.faceUp) && <img ref={face} crossOrigin="anonymous" src={after.faceUp ? after.img : before.img} alt="" style={picture} />}
+    </div>
+  );
+}
+
+/** A tossed Enhancement, thrown at a character on its way to the discard pile. */
+function TossedCard({ flight, toss, hit, land, remove, poses, tableRef, mySeat }: Omit<Layer, 'flights'> & { flight: Flight; toss: { at: string } }) {
+  const { id, from, before, after, startAt, landed } = flight;
+  const { at } = toss;
+  const box = useRef<HTMLDivElement>(null);
+  /** Where the character was last seen: it may be discarded meanwhile. */
+  const target = useRef<CardPose | null>(null);
+  const struck = useRef(false);
+  const power = tossPower(after.tossStrength);
+
+  const draw = useCallback((now: number) => {
+    const ms = now - startAt;
+    const table = tableRef.current;
+    if (ms < TOSS_HIT_MS || !target.current) target.current = table?.getCardPose(at) ?? target.current;
+    const to = (table && poseAt(table, id, after, mySeat)) ?? from;
+    const mark = target.current ?? to;
+    const p = tossPose(ms, from, mark, to, from.width, power);
+    const width = between(from.width, to.width, p.fallen) * p.size;
+    // The short way round.
+    const straighten = ((((to.angle - from.angle) % 360) + 540) % 360) - 180;
+    const angle = from.angle + p.turn + straighten * p.fallen;
+    poses.set(id, { x: p.x, y: p.y, width, angle });
+    if (box.current) {
+      box.current.style.transform = `translate(${p.x - 50}px, ${p.y - 70}px) rotate(${angle}deg) scale(${width / 100})`;
+      // The higher it is, the further below it the shadow falls, whichever way the card is turned.
+      const a = (-angle * Math.PI) / 180;
+      const [sx, sy] = [10 * p.lift, 6 + 44 * p.lift];
+      box.current.style.boxShadow = `${sx * Math.cos(a) - sy * Math.sin(a)}px ${sx * Math.sin(a) + sy * Math.cos(a)}px ${8 + 26 * p.lift}px rgba(0, 0, 0, ${p.lift < 0.02 ? 0 : 0.62 - 0.22 * p.lift})`;
+    }
+    if (ms >= TOSS_HIT_MS && !struck.current) {
+      struck.current = true;
+      const far = Math.hypot(mark.x - from.x, mark.y - from.y) || 1;
+      table?.strikeCard?.(at, { x: (mark.x - from.x) / far, y: (mark.y - from.y) / far }, power);
+      hit(id);
+    }
+    return ms >= TOSS_MS;
+  }, [id, at, from, after, startAt, power, mySeat, poses, tableRef, hit]);
+
+  // At its old place before the table is painted without it.
+  useLayoutEffect(() => {
+    draw(performance.now());
+    return () => { poses.delete(id); };
+  }, [draw, poses, id]);
+  useEffect(() => {
+    let frame = 0;
+    // Konva paints on the frame after a change, so the picture waits for the real card.
+    let framesLeft = 2;
+    const step = (now: number) => {
+      const arrived = draw(now);
+      if (landed && framesLeft-- === 0) return remove(id);
+      if (!landed && arrived) return land(flight);
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [draw, flight, id, landed, land, remove]);
+
+  return (
+    <div ref={box} aria-hidden data-traveling-card={id} data-tossed-at={at} style={{ position: 'fixed', left: 0, top: 0, width: 100, height: 140, pointerEvents: 'none', zIndex: 15, willChange: 'transform', borderRadius: 5 }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img crossOrigin="anonymous" src={before.img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', borderRadius: 5, objectFit: 'fill' }} />
     </div>
   );
 }

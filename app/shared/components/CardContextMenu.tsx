@@ -42,6 +42,8 @@ interface CardContextMenuProps {
   /** Multiplayer: "Negate" stamps the card and offers to put back what it did.
    *  When omitted (goldfish, lessons) the item only sets the "Negated" note. */
   onNegate?: (card: GameCard) => void;
+  /** Multiplayer: throws an Enhancement in battle at a character of the opponent (toss.ts). */
+  onToss?: (card: GameCard) => void;
   /** Set when the table has stamped this card "Prevented" by itself: adds "Not
    *  prevented", and "Prevented" when the stamp is only a question. */
   prevention?: { word: 'Prevented' | 'Negated'; maybe: boolean; /** The card that did it, when it is one that keeps doing so. */ by?: string; onNotPrevented: () => void };
@@ -105,7 +107,7 @@ const LESSON_MENU_CSS = `
   box-shadow: inset 0 0 0 2px var(--gf-accent), 0 0 10px rgba(var(--gf-accent-rgb), 0.45) !important;
 }`;
 
-export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onNegate, prevention, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, onSearchReserve, hiddenAbilityTypes }: CardContextMenuProps) {
+export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onNegate, onToss, prevention, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, onSearchReserve, hiddenAbilityTypes }: CardContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; ready: boolean }>({ left: x, top: y, ready: false });
   // Touch renders this menu as a bottom sheet (globals.css [data-context-menu]).
@@ -889,6 +891,17 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
           onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
         >
           {isArtifactKind(card.type) ? 'Detach' : 'Unequip'}
+        </button>
+      )}
+
+      {onToss && (
+        <button
+          style={itemStyle}
+          onClick={() => doAction(() => onToss(card))}
+          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+        >
+          Toss
         </button>
       )}
 
