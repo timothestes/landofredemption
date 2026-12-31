@@ -3225,6 +3225,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const [isCardDraggingUi, setIsCardDraggingUi] = useState(false);
   // Both set further down, where the battle is laid out (battleTidy).
   const battleTidyRef = useRef<{ x: Map<string, number>; order: string[]; y: number } | null>(null);
+  /** Where each card in the battle is drawn, attached ones too. */
+  const battleSlotsRef = useRef<Map<string, { x: number; y: number; rotation: number }>>(new Map());
+  /** Where each of my cards was last put in the battle, to put a tossed one back with its character. */
+  const lastBattleSpotRef = useRef(new Map<string, { posX: string; posY: string }>());
   const tidyBattleDropRef = useRef<(positions: Record<string, { posX: string; posY: string }>) => Record<string, { posX: string; posY: string }>>((positions) => positions);
   // Timer that delays revealing drag-only overlays until DB state settles.
   const dragSettleTimerRef = useRef<number | null>(null);
@@ -4521,9 +4525,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const handleCardDragEnd = useCallback(
     (card: GameCard, e: Konva.KonvaEventObject<DragEvent>) => {
       const followerOffsets = dragFollowerOffsets.current;
-      const originalPos = dragOriginalPosRef.current;
-      const originalLocalPos = dragOriginalLocalPosRef.current;
       const sourceZone = dragSourceZoneRef.current;
+      // The battle may have closed up while the card was held (another one was
+      // tossed, say): it goes back to its place as it is now.
+      const battleHome = sourceZone === 'battle' ? battleSlotsRef.current.get(card.instanceId) : undefined;
+      const originalPos = battleHome ?? dragOriginalPosRef.current;
+      const originalLocalPos = battleHome ?? dragOriginalLocalPosRef.current;
       const startFollowerZones = dragStartFollowerZonesRef.current;
       const originalParent = dragOriginalParentRef.current;
       const originalZIndex = dragOriginalZIndexRef.current;
@@ -5234,8 +5241,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             return !row || row.equippedToInstanceId !== 0n || (row.posX === places[id].posX && row.posY === places[id].posY);
           });
           if (stays) {
-            for (const [id, offset] of followerOffsets ?? []) {
-              if (originalPos) cardNodeRefs.current.get(id)?.position({ x: originalPos.x + offset.dx, y: originalPos.y + offset.dy });
+            for (const id of followerOffsets?.keys() ?? []) {
+              const home = battleSlotsRef.current.get(id);
+              if (home) cardNodeRefs.current.get(id)?.position({ x: home.x, y: home.y });
             }
             snapBack();
             return;
@@ -7420,7 +7428,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     }
     return m;
   }, [myCards, opponentCards, mpLayout, placeInBattle, myBattleDerivedWeaponPositions, opponentBattleDerivedWeaponPositions]);
+  battleSlotsRef.current = battleSlots;
   useHandLayoutTween(battleSlots, cardNodeRefs);
+  useEffect(() => {
+    for (const c of myCards['battle'] ?? []) if (c.posX) lastBattleSpotRef.current.set(String(c.id), { posX: c.posX, posY: c.posY });
+  }, [myCards]);
   // Paint the tidy rows from the middle outward, whatever was dragged last.
   useLayoutEffect(() => {
     if (!battleTidy || isDraggingRef.current) return;
@@ -11268,7 +11280,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               onSelect: askPicked,
               onCancel: () => {},
             })}
-            onPutBack={() => gameState.enterBattle(BigInt(ask.card.id), '0.75', '0.5')}
+            onPutBack={() => {
+              const id = ask.card.id;
+              const at = lastBattleSpotRef.current.get(id) ?? tidyBattleDropRef.current({ [id]: { posX: '0.75', posY: '0.5' } })[id];
+              gameState.enterBattle(BigInt(id), at.posX, at.posY);
+            }}
             onDismiss={() => {
               setAskPointsAt(null);
               setAskedAlready((now) => new Set([...now, ask.key]));

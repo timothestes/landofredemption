@@ -3,6 +3,7 @@ import { LEAVES } from './massNegate';
 import type { BattlePrevents, LoggedAction } from './preventNext';
 import { atWork, noted, textInTerritory } from './standingNegate';
 import { BRIGADES, colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
+import { tossOffers } from './toss';
 
 /**
  * "Restrict good Dominants", "restrict opponents from searching any Reserve":
@@ -180,7 +181,9 @@ export interface RestrictScene {
 /** Every restrict that is certainly working. */
 export function activeRestricts({ now, cards, actions, players, attackerId, phase }: RestrictScene): Restricting[] {
   const active: Restricting[] = [];
-  const works = (card: TableCard) => !noted(card) && now.stands(card) && now.hits.get(card.id)?.result !== 'maybe';
+  // An Enhancement that has to be tossed is not used, so it restricts nobody while its toss is still to be made.
+  const unused = new Set(tossOffers(actions, attackerId, now).filter((o) => o.sure).map((o) => o.card.id));
+  const works = (card: TableCard) => !noted(card) && !unused.has(card.id) && now.stands(card) && now.hits.get(card.id)?.result !== 'maybe';
   const add = (card: TableCard, text: RestrictText, atPlay: Table) => {
     const moment = { card, table: now.table, attackerId, phase };
     if (!text.ifs.every((test) => test({ ...moment, table: atPlay }) === 'yes') || !text.whiles.every((test) => test(moment) === 'yes')) return;

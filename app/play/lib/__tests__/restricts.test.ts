@@ -3,6 +3,7 @@ import { CARDS } from '@/lib/cards/lookup';
 import { preventsInBattle, type LoggedAction } from '../preventNext';
 import { activeRestricts, restrictsIn, stopsPlaying, wordsFor } from '../restricts';
 import type { TableCard } from '../tableCard';
+import { tossNote } from '../tossNote';
 
 const ME = '1';
 const OPP = '2';
@@ -161,6 +162,21 @@ describe('in battle', () => {
     const c = card('x', "Alexander's Destroyers", ME, { zone: 'battle' });
     const foe = card('foe', 'Adino, the Eznite', OPP, { zone: 'battle', specialAbility: 'Negate characters.' });
     expect(see([foe, c], { attacker: OPP, log: [plays(foe), plays(c)] })).toEqual([]);
+  });
+  it('never works on an Enhancement that is tossed, also before its toss is made', () => {
+    const greek = card('7', 'Greek Scholars (Roots)', OPP, { zone: 'battle', specialAbility: '' });
+    const touching = card('x', 'Without Touching', OPP, { zone: 'battle' });
+    const play = (hero: string) => {
+      const c = card('hero', hero, ME, { zone: 'battle' });
+      const log = [plays(c), plays(greek), plays(touching, 'hand')];
+      return { cards: [c, greek, touching], log };
+    };
+    const used = play('Adino, the Eznite');
+    expect(see(used.cards, { attacker: ME, log: used.log })).toEqual(['1 playing Enhancements (x)', '2 playing Enhancements (x)']);
+    const { cards: [jeremiah], log } = play('Jeremiah, Hope Bringer');
+    expect(see([jeremiah, greek, touching], { attacker: ME, log })).toEqual([]);
+    const toss = [did(ME, 'SET_NOTE', { cardInstanceId: 'x', note: tossNote(greek), previousNote: '' }), did(ME, 'MOVE_CARD', { cardInstanceId: 'x', cardName: touching.name, cardImgFile: touching.img, from: 'battle', to: 'discard' })];
+    expect(see([jeremiah, greek, { ...touching, zone: 'discard' }], { attacker: ME, log: [...log, ...toss] })).toEqual([]);
   });
 });
 
