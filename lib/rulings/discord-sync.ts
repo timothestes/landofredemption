@@ -1,23 +1,13 @@
 /**
  * Discord ruling channel sync.
- * Fetches messages from a readonly Discord channel and stages them
- * in discord_ruling_messages for admin review.
+ * Copies messages from a readonly Discord channel into the
+ * discord_ruling_messages archive.
  */
 
 import { getSupabaseAdmin } from '@/lib/pricing/supabase-admin';
 
 const DISCORD_API_BASE = 'https://discord.com/api/v10';
 const BATCH_SIZE = 100; // Discord max per request
-const SYNC_DAYS = 3; // Only fetch messages from the last N days
-
-/** Convert a Date to a Discord snowflake ID (for use as `after` cursor) */
-function dateToSnowflake(date: Date): string {
-  // Discord epoch: 2015-01-01T00:00:00.000Z = 1420070400000
-  const discordEpoch = 1420070400000;
-  const timestamp = date.getTime() - discordEpoch;
-  // Snowflake = (timestamp << 22) — use multiply since BigInt literals need ES2020+
-  return String(timestamp * 4194304);
-}
 
 interface DiscordMessage {
   id: string;
@@ -35,7 +25,6 @@ export interface SyncResult {
   fetched: number;
   newMessages: number;
   skipped: number;
-  errors: string[];
 }
 
 /**
@@ -85,13 +74,12 @@ function messagesToRows(messages: DiscordMessage[]) {
       author_name: m.author.username,
       content: m.content,
       message_date: m.timestamp,
-      status: 'pending' as const,
-      suggested_card_name: null,
     }));
 }
 
 /**
- * Upsert a batch of rows into the staging table.
+ * Upsert a batch of rows into the archive. Throws on failure, so the sync stops
+ * instead of moving past messages it did not save, and the cron sends its alert.
  */
 async function upsertBatch(
   supabase: ReturnType<typeof getSupabaseAdmin>,
@@ -105,20 +93,16 @@ async function upsertBatch(
     .upsert(rows, { onConflict: 'discord_message_id', ignoreDuplicates: true })
     .select('id');
 
-  if (error) {
-    result.errors.push(error.message);
-  } else {
-    result.newMessages += inserted?.length || 0;
-    result.skipped += rows.length - (inserted?.length || 0);
-  }
+  if (error) throw new Error(`Could not save Discord messages: ${error.message}`);
+
+  result.newMessages += inserted?.length || 0;
+  result.skipped += rows.length - (inserted?.length || 0);
 }
 
 /**
- * Main sync function: fetches new messages from Discord and inserts
- * them into the staging table for admin review.
- *
- * Forward sync (newer messages) collects all then inserts.
- * Backfill (older messages) inserts each page incrementally to avoid memory pressure.
+ * Main sync function: fetches everything posted since the newest message we have
+ * and saves it page by page, oldest first. A run that is cut short is picked up
+ * where it stopped by the next one, so an outage of any length leaves no gap.
  */
 export async function syncDiscordRulings(): Promise<SyncResult> {
   const token = process.env.DISCORD_TOKEN;
@@ -129,30 +113,19 @@ export async function syncDiscordRulings(): Promise<SyncResult> {
   }
 
   const supabase = getSupabaseAdmin();
-  const result: SyncResult = { fetched: 0, newMessages: 0, skipped: 0, errors: [] };
-
-  // Use a cutoff: only fetch messages from the last SYNC_DAYS days.
-  // On the first run this backfills 30 days; on subsequent runs it picks up
-  // anything new since the last sync. Much faster than paging the full history.
-  const cutoffDate = new Date(Date.now() - SYNC_DAYS * 24 * 60 * 60 * 1000);
-  const cutoffSnowflake = dateToSnowflake(cutoffDate);
+  const result: SyncResult = { fetched: 0, newMessages: 0, skipped: 0 };
 
   // Find the newest discord_message_id we've already stored
-  const { data: latest } = await supabase
+  const { data: latest, error } = await supabase
     .from('discord_ruling_messages')
     .select('discord_message_id')
     .order('message_date', { ascending: false })
     .limit(1)
-    .single();
+    .maybeSingle();
+  if (error) throw new Error(`Could not read the newest saved message: ${error.message}`);
 
-  // Start from whichever is more recent: the last synced message or the cutoff
-  const afterId = latest?.discord_message_id
-    ? (BigInt(latest.discord_message_id) > BigInt(cutoffSnowflake)
-        ? latest.discord_message_id
-        : cutoffSnowflake)
-    : cutoffSnowflake;
-
-  let cursor: string | undefined = afterId;
+  // '0' is before every message, so an empty table gets the full history
+  let cursor: string = latest?.discord_message_id ?? '0';
   // eslint-disable-next-line no-constant-condition
   while (true) {
     const page = await fetchDiscordPage(channelId, token, 'after', cursor);

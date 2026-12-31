@@ -4,7 +4,7 @@ import { giversOn, grantedBy, MODIFIER, PLAIN, SHIELD } from './grants';
 import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type HandSize, type Table } from './conditions';
 import { humbleFor } from './humble';
 import { negatesLostSouls, shortName } from './lostSouls';
-import { atWork, comesBack, hitsNeutral, overruled, reachesOutside, replay, standingEffects, targeted, type Moment, type Resists, type Standing } from './standingNegate';
+import { atWork, comesBack, hitsNeutral, OUTSIDE, overruled, reachesOutside, replay, standingEffects, targeted, type Moment, type Resists, type Standing } from './standingNegate';
 import { colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**
@@ -413,9 +413,11 @@ export function preventsInBattle(
     if (action.actionType === 'SET_NOTE' || action.actionType === 'NEGATE') {
       const data = parse(action.payload);
       const id = String(data.cardInstanceId ?? '');
-      if (ANSWER.test(String(data.note ?? ''))) continue;
-      if (!firstNote.has(id)) firstNote.set(id, String(data.previousNote ?? ''));
-      step.note = { id, text: action.actionType === 'NEGATE' ? 'Negated' : String(data.note ?? '') };
+      // An answer changes nothing, but keeps its step: places and hands are counted by them.
+      if (!ANSWER.test(String(data.note ?? ''))) {
+        if (!firstNote.has(id)) firstNote.set(id, String(data.previousNote ?? ''));
+        step.note = { id, text: action.actionType === 'NEGATE' ? 'Negated' : String(data.note ?? '') };
+      }
     }
     for (const move of movesIn(action)) {
       if (move.to === 'battle') {
@@ -483,8 +485,10 @@ export function preventsInBattle(
   let current = 0;
   /** `c` as it lay at this step. */
   const at = (c: TableCard, where = places[current]): TableCard => ({ ...c, ...where.get(c.id) });
-  /** The table as each card came into the battle, which is when "Humble" counts for it. */
+  /** The table as each card was played in this battle, which is when "Humble" counts for it. */
   const tableAtPlay = new Map<string, Table>();
+  /** When a card was played outside the battle while it went on: a Lost Soul that was drawn. */
+  const playedOutside = new Map<string, number>();
   /** For the cards that lie outside the battle, from before it began. */
   let playedAt: ReadonlyMap<string, Table> = new Map();
   /** Everything put in battle, in order, also what has left it. */
@@ -574,6 +578,14 @@ export function preventsInBattle(
       mass.push(m);
     }
     if (start) playedAt = start.playedAt;
+    else for (const c of table.others) {
+      const was = places[step - 1].get(c.id)!;
+      if (c.faceDown || !OUTSIDE.includes(c.zone) || (!was.faceDown && [...OUTSIDE, 'battle'].includes(was.zone))) continue;
+      playedOutside.set(c.id, step);
+      tableAtPlay.set(c.id, table);
+      landings = landings.filter((l) => l.on !== c.id);
+      for (const m of mass) if (m.card.id !== c.id) m.struck.delete(c.id);
+    }
     for (const { card, played } of came) {
       tableAtPlay.set(card.id, table);
       if (played) allPlays.push(card);
@@ -636,7 +648,10 @@ export function preventsInBattle(
           if (m.effect.verb === 'prevent' && !outside && (wasThere || !played)) continue;
           const answer = massHits(card, m.effect, source, table);
           if (answer === 'no') continue;
-          const result = resultOn(card, source, answer === 'yes' && isMet(m) === 'yes', wasThere ? SHIELD.fromLater : SHIELD.fromEarlier);
+          const playedLater = !wasThere || (outside && (playedOutside.get(card.id) ?? 0) > m.step);
+          const result = resultOn(card, source, answer === 'yes' && isMet(m) === 'yes', playedLater ? SHIELD.fromEarlier : SHIELD.fromLater);
+          // It is safe from what was there before it. The same effect may stop and start again after it.
+          if (outside && playedLater && result.result === 'resisted') m.struck.delete(card.id);
           // Outside the battle, only what is certain, and not each time what does not work.
           if (outside && (result.result === 'resisted' || (result.result === 'maybe' && !outsiders.some((o) => o.card.id === card.id)))) continue;
           landings.push({ on: card.id, by: m, ...result, word: m.effect.verb === 'negate' ? 'NEGATED' : 'PREVENTED', actionId: outside && m.outside ? 'standing' : actionId, wasThere });
