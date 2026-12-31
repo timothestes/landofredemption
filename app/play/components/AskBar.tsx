@@ -37,10 +37,10 @@ export function AskBar({ ask, x, y, maxWidth, isTouch, onAnswer, onPick, onChoos
       role="group"
       aria-label={ask.text}
       data-testid="ask-bar"
-      className="absolute flex items-center gap-1.5 overflow-x-auto rounded-md border border-[#c4955a]/50 bg-[rgba(20,14,8,0.95)] px-2 py-1 text-[12px] text-[#e8d5a3] shadow-lg motion-safe:animate-in motion-safe:fade-in"
+      className="absolute flex w-max flex-wrap items-center justify-center gap-1.5 rounded-md border border-[#c4955a]/50 bg-[rgba(20,14,8,0.95)] px-2 py-1 text-[12px] text-[#e8d5a3] shadow-lg motion-safe:animate-in motion-safe:fade-in"
       style={{ left: x, top: y, transform: 'translateX(-50%)', maxWidth, zIndex: 45 }}
     >
-      <span className="whitespace-nowrap pr-0.5">{ask.text}</span>
+      <span className="pr-0.5">{ask.text}</span>
       {ask.answers?.map(({ label, note }) => (
         <button key={note} type="button" className={button} style={{ height }} onClick={() => onAnswer(note)}>{label}</button>
       ))}

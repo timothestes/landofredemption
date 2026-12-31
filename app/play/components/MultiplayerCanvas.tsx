@@ -11046,13 +11046,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const zone = myZones['territory'];
         const left = virtualToScreen(zone.x, zone.y, scale, offsetX, offsetY);
         const right = virtualToScreen(zone.x + zone.width, zone.y, scale, offsetX, offsetY);
+        // A phone zoomed in on the board shows only part of it.
+        const from = Math.max(left.x, 0);
+        const to = Math.min(right.x, containerWidth);
         return (
           <AskBar
             key={ask.key}
             ask={ask}
-            x={(left.x + right.x) / 2}
+            x={(from + to) / 2}
             y={left.y + 4}
-            maxWidth={right.x - left.x - 8}
+            maxWidth={to - from - 8}
             isTouch={isTouch}
             onAnswer={(note) => gameState.setNote(BigInt(ask.card.id), note)}
             onPick={askPicked}
