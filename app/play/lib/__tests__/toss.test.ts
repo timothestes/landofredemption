@@ -162,7 +162,7 @@ describe('what can be tossed', () => {
     const actions = [...thrown, negate()];
     const cards = [stamped, nt, foe, inDiscard];
     const ask = (me: string) => asksFor({ actions, cards, attackerOwnerId: ME, handSizes: new Map(), me, now: preventsInBattle(actions, cards, ME), phase: 'battle', myTurn: me === ME });
-    expect(ask(YOU)).toMatchObject([{ text: "Enh 77 was not tossed: Herod's Temple is negated", putBack: true, putsBack: true }]);
+    expect(ask(YOU)).toMatchObject([{ text: "Enh 77 was not tossed", putBack: true, putsBack: true }]);
     expect(ask(ME)).toEqual([]);
   });
 
@@ -216,7 +216,7 @@ describe('what can be tossed', () => {
     const actions = [move(h), move(spearmen), move(good)];
     const ask = (me: string) => asksFor({ actions, cards, attackerOwnerId: ME, handSizes: new Map(), me, now: preventsInBattle(actions, cards, ME), phase: 'battle', myTurn: me === ME });
     // It is not used, so nobody is asked what it negates.
-    expect(ask(ME)).toMatchObject([{ text: 'Choose who to toss Enh good (−3) at', toss: { targets: [{ id: 'spear' }] } }]);
+    expect(ask(ME)).toMatchObject([{ text: 'Choose who to toss it at', toss: { targets: [{ id: 'spear' }] } }]);
     expect(ask(ME)).toHaveLength(1);
     expect(ask(YOU)).toEqual([]);
   });

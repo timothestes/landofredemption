@@ -496,7 +496,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     const surrender = s.decision?.kind === 'surrender' && s.decision.player === ME;
     const banner = after ? (after.ending ? 'The battle is decided' : ' ') : held ? ' ' : !mine ? (s.decision?.kind === 'surrender' ? 'You won. The computer chooses a Lost Soul to give up' : 'The computer is deciding')
       : question.source === undefined && s.decision?.kind !== 'choice' ? question.about
-        : (step.cards.length > 0 && askFor(s, question.choices, picked).replace(/\.$/, '')) || (question.source !== undefined ? `Resolving ${s.cards[question.source].name}` : question.about);
+        : (step.cards.length > 0 && askFor(s, question.choices, picked).replace(/\.$/, '')) || (question.source !== undefined ? ' ' : question.about);
     return {
       moves: drags.map((c) => ({ cardId: String(rowId(c.cards[0])), to: c.to.map((zone) => ({ zone, seat: ME })) })),
       controls: surrender ? ['soul-chooser'] : [],
