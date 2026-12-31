@@ -26,7 +26,7 @@ const OUT_DIR = path.resolve(process.cwd(), '.artifacts/mobile-shots');
 const ROUTES = [
   {
     id: 'play-lobby',
-    path: '/play',
+    path: '/play?tab=people',
     intent: 'Lobby: create or join a game. All controls must be tappable at 44px and readable.',
   },
   {

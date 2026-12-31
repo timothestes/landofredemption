@@ -37,7 +37,7 @@ export function GameOver({ title, detail, won, level, onAgain, onSwitch, onLevel
           <button type="button" autoFocus onClick={onAgain} style={{ ...button, color: 'var(--gf-bg-dark)', background: 'var(--gf-accent)' }}>Play again</button>
           <button type="button" onClick={onSwitch} style={button}>Switch decks</button>
           <Link href="/learn" style={button}>Back to lessons</Link>
-          <Link href="/play" style={button}>Play other people</Link>
+          <Link href="/play?tab=people" style={button}>Play other people</Link>
         </div>
         {won === (level === 'easy') && <button type="button" onClick={onLevel} style={quiet}>Play on {level === 'easy' ? 'Normal' : 'Easy'}</button>}
         <button type="button" onClick={onClose} style={quiet}>Look at the table</button>

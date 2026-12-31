@@ -99,7 +99,7 @@ test.describe("spectator mode", () => {
       viewerCtx = await browser.newContext();
       const viewerPage = await viewerCtx.newPage();
       await login(viewerPage, viewer);
-      await viewerPage.goto("/play");
+      await viewerPage.goto("/play?tab=people");
 
       const row = viewerPage.locator("div.bg-card", { hasText: host.username });
       await expect(row).toBeVisible({ timeout: 20_000 });
