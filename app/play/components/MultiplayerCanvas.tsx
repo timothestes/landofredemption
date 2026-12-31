@@ -11060,11 +11060,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             onAnswer={(note) => gameState.setNote(BigInt(ask.card.id), note)}
             onPick={askPicked}
             onChoose={() => setTargeting({
-              prompt: ask.text,
+              prompt: ask.toss ? `${ask.text} which character?` : ask.text,
               isEligible: (card) => !!(ask.negate?.cards ?? ask.toss?.targets)?.some((c) => c.id === card.instanceId),
               onSelect: askPicked,
               onCancel: () => {},
             })}
+            onPutBack={() => gameState.enterBattle(BigInt(ask.card.id), '0.75', '0.5')}
             onDismiss={() => {
               setAskPointsAt(null);
               setAskedAlready((now) => new Set([...now, ask.key]));

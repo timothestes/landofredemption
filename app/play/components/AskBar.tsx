@@ -19,6 +19,8 @@ interface AskBarProps {
   onPick: (cardId: string) => void;
   /** Choose on the table: the cards that fit light up. */
   onChoose: () => void;
+  /** Its toss was negated: back into the battle. */
+  onPutBack: () => void;
   onDismiss: () => void;
   /** The card whose name is under the mouse, to show which one it is. */
   onPoint: (cardId: string | null) => void;
@@ -28,7 +30,7 @@ interface AskBarProps {
  * One question at a time (see asks.ts), in a line under the battle. It never
  * blocks the table: a player who does not answer just plays on.
  */
-export function AskBar({ ask, x, y, maxWidth, isTouch, onAnswer, onPick, onChoose, onDismiss, onPoint }: AskBarProps) {
+export function AskBar({ ask, x, y, maxWidth, isTouch, onAnswer, onPick, onChoose, onPutBack, onDismiss, onPoint }: AskBarProps) {
   const button = `shrink-0 max-w-[180px] truncate rounded border border-[#c4955a]/60 bg-[#2a1f12] px-2.5 font-medium text-[#f0dcc0] hover:bg-[#3d2d1a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c4955a]`;
   const height = isTouch ? 34 : 26;
   const cards = ask.negate?.cards ?? ask.toss?.targets ?? [];
@@ -44,6 +46,7 @@ export function AskBar({ ask, x, y, maxWidth, isTouch, onAnswer, onPick, onChoos
       {ask.answers?.map(({ label, note }) => (
         <button key={note} type="button" className={button} style={{ height }} onClick={() => onAnswer(note)}>{label}</button>
       ))}
+      {ask.putBack && <button type="button" className={button} style={{ height }} onClick={onPutBack}>Put it back</button>}
       {cards.length > NAMED
         ? <button type="button" className={button} style={{ height }} onClick={onChoose}>Choose a {ask.toss ? 'character' : 'card'}</button>
         : cards.map((card) => (

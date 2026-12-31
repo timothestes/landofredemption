@@ -66,8 +66,8 @@ export const LEAVES = /\bwhile (in battle|blocking|attacking|rescuing|alone|equi
 const CLASSES = { warriors: 'Warrior', cloud: 'Cloud', '\\?': 'Cloud', '\\*': 'Star' } as const;
 const BOOKS = ['Genesis', 'Judges', 'Job', 'Daniel', 'Acts', 'Revelation'];
 
-/** The mass effects on a card, in the order they are printed. `isMeek`: turned to its other side. */
-export function massEffectsOf(ability: string, isMeek = false): MassEffect[] {
+/** The mass effects on a card, in the order they are printed. */
+export function massEffectsOf(ability: string): MassEffect[] {
   const effects: MassEffect[] = [];
   const sentences = sentencesOf(ability);
   sentences.forEach((sentence, i) => {
@@ -141,7 +141,7 @@ export function massEffectsOf(ability: string, isMeek = false): MassEffect[] {
       ...(conditions?.length && { conditions }),
       whileThere: LEAVES.test(condition),
       ...(/\bin (the )?(battle|field of battle)\b/i.test(found[2]) && { place: 'battle' as const }),
-      sure: (label === null || (label === 'TOP:' ? !isMeek : onlyLabel))
+      sure: (label === null || label === 'TOP:' || onlyLabel)
         && conditions !== null,
       label: `${except.length > 0 || targets.some((t) => !t.sure || t.number || t.notWeapon || t.dualIcon || t.match?.nameIncludes) ? 'some ' : ''}${labelOf(body, targets)}`,
     });

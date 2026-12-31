@@ -65,6 +65,15 @@ describe('preventNextOf', () => {
   });
 });
 
+describe('a card that prevents the next one and has a meek side', () => {
+  it('waits on after it converts in battle, but not when it came in meek', () => {
+    const serug = card('serug', 'Serug, the Branch / Serug, the Pruned (LoC)', ATTACKER);
+    const meek = act('MEEK', { cardInstanceId: 'serug' });
+    expect(waitingIds([enter(serug), meek], [{ ...serug, isMeek: true }])).toEqual(['serug']);
+    expect(waitingIds([meek, enter(serug)], [{ ...serug, isMeek: true }])).toEqual([]);
+  });
+});
+
 describe('resistsPrevent', () => {
   const evil = made('src', 'Evil Character', BLOCKER);
   const good = made('src', 'Hero', BLOCKER);
@@ -569,6 +578,68 @@ describe('"Humble" Lost Soul', () => {
   it('does not save from your own cards', () => {
     const own = made('own', 'Hero', ATTACKER, 'Prevent the next good card played in battle.');
     expect(hits([enter(own), enter(hero)], [humble, own, hero], sizes(3, 4))).toBe('stopped');
+  });
+
+  describe('with a card played outside the battle', () => {
+    // Negates its opponent's Lost Souls from a Territory, and John from the battle.
+    const enosh = card('enosh', 'Enosh, the Worshiper / Enosh (Mortal) (LoC)', BLOCKER, { zone: 'territory' });
+    const meek = card('meek', 'Obed, the Servant / Obed, the Gift (LoC)', BLOCKER, { zone: 'territory', isMeek: true });
+    const john = card('john', 'John, the Revelator (RoJ)', BLOCKER);
+    const soul = card('soul', 'Lost Soul "Awake" [Ephesians 5:14 - TPC]', ATTACKER, { zone: 'land-of-bondage' });
+    const moves = (c: TableCard, from: string, to: string) => act('MOVE_CARD', { cardInstanceId: c.id, cardName: c.name, cardImgFile: c.img, from, to });
+    const drawn = moves(soul, 'deck', 'land-of-bondage');
+    const onSoul = (actions: LoggedAction[], hands: Map<string, number>, cards = [humble, enosh, meek, soul, hero], attacker: string | undefined = ATTACKER) =>
+      preventsInBattle(actions, cards, attacker, hands).hits.get('soul')?.result;
+
+    it('saves a Lost Soul drawn during the battle, from a Territory and from the battle', () => {
+      expect(onSoul([enter(hero), drawn], sizes(3, 4))).toBeUndefined();
+      expect(onSoul([enter(hero), drawn], sizes(4, 4))).toBe('stopped');
+      expect(onSoul([enter(hero), drawn], sizes(3, 4), [enosh, meek, soul, hero])).toBe('stopped');
+      const cards = [humble, john, soul, hero];
+      expect(onSoul([enter(hero), enter(john), drawn], sizes(3, 4), cards)).toBeUndefined();
+      expect(onSoul([enter(hero), enter(john), drawn], sizes(4, 4), cards)).toBe('stopped');
+    });
+
+    it('saves an Artifact played in a Territory during the battle', () => {
+      const harp = card('soul', "David's Harp", ATTACKER, { zone: 'territory' });
+      const log = [enter(hero), moves(harp, 'hand', 'territory')];
+      expect(onSoul(log, sizes(3, 4), [humble, enosh, meek, harp, hero])).toBeUndefined();
+      expect(onSoul(log, sizes(4, 4), [humble, enosh, meek, harp, hero])).toBe('stopped');
+    });
+
+    it('lets a Lost Soul it saved do its work', () => {
+      const pigs = card('pigs', 'Lost Soul "Pigs" [Luke 15:16 - RR2]', ATTACKER, { zone: 'land-of-bondage' });
+      const nt = { ...made('nt', 'Evil Character', BLOCKER, 'Draw 2.'), reference: 'Acts 2:14' };
+      const log = [enter(hero), moves(pigs, 'deck', 'land-of-bondage'), enter(nt, 'territory')];
+      const on = (hands: Map<string, number>) => preventsInBattle(log, [humble, enosh, meek, pigs, hero, nt], ATTACKER, hands).hits.get('nt')?.by;
+      expect(on(sizes(3, 4))).toBe('pigs');
+      expect(on(sizes(4, 4))).toBeUndefined();
+    });
+
+    it('goes by the hands when it was drawn, and not by an earlier time on the table', () => {
+      expect(onSoul([enter(hero), drawn, act('DRAW_MULTIPLE', { count: '3', cards: [] })], sizes(6, 4))).toBeUndefined();
+      expect(onSoul([enter(hero), drawn, act('DRAW_MULTIPLE', { count: '3', cards: [] }, 0, BLOCKER)], sizes(4, 5))).toBe('stopped');
+      expect(onSoul([enter(hero), moves(soul, 'land-of-bondage', 'deck'), drawn], sizes(3, 4))).toBeUndefined();
+    });
+
+    it('does not save one that was there before the battle, or from a negate that comes later', () => {
+      expect(onSoul([enter(hero)], sizes(3, 4))).toBe('stopped');
+      expect(onSoul([enter(hero), drawn, enter(john)], sizes(3, 4), [humble, john, soul, hero])).toBe('stopped');
+      const turned = (actionType: string) => act(actionType, { cardInstanceId: 'meek' });
+      expect(onSoul([enter(hero), drawn, turned('UNMEEK'), turned('MEEK')], sizes(3, 4))).toBe('stopped');
+    });
+
+    // "During battle"
+    it('ends with the battle', () => {
+      expect(onSoul([enter(hero), drawn, act('BATTLE_END', { cards: [] })], sizes(3, 4), [humble, enosh, meek, soul], undefined)).toBe('stopped');
+    });
+
+    it('is not thrown off by an answer to one of the table’s questions', () => {
+      const ge = made('ge', 'GE', ATTACKER, 'Draw 2.');
+      const log = [enter(hero), enter(ge), note(ge, 'Used by hero'), drawn];
+      expect(onSoul(log, sizes(3, 4), [humble, enosh, meek, soul, hero, ge])).toBeUndefined();
+      expect(onSoul(log, sizes(4, 4), [humble, enosh, meek, soul, hero, ge])).toBe('stopped');
+    });
   });
 
   // REG 11.1, Modifiers: "they cannot be targeted by interrupt, prevent or negate effects".

@@ -4,7 +4,7 @@ import { asksFor } from '../asks';
 import { TOSS_HIT_MS, TOSS_MS, tossPose } from '../cardTravel';
 import { preventsInBattle, type LoggedAction } from '../preventNext';
 import type { TableCard } from '../tableCard';
-import { decreaseLabel, decreasesFrom, negatesTosses, tossesIn, tossOf, tossOffers, tossStrength } from '../toss';
+import { decreaseLabel, decreasesFrom, negatesTosses, tossesIn, tossOf, tossOffers, tossStrength, undoneTosses } from '../toss';
 import { readTossNote, tossNote } from '../tossNote';
 
 const ME = '1';
@@ -87,6 +87,70 @@ describe('what can be tossed', () => {
     const log = [move(joanna), reserve, move(spear), move(weapon)];
     expect(offers(log.map((a, i) => ({ ...a, id: BigInt(i + 1) })), cards)).toEqual(['temple tosses weapon at spear']);
     expect(offers([joanna, spear].map((c) => move(c)).concat({ ...reserve, id: nextId++ }, move(weapon)), cards)).toEqual(['spear tosses weapon at joanna']);
+  });
+
+  it('Curses and Covenants, but not one that is active as an Artifact', () => {
+    const temple = card('temple', "Herod's Temple (GoC)", ME, { zone: 'territory' });
+    const nt = hero('nt', ME, { reference: 'Luke 1:1', identifier: 'Disciple' });
+    const foe = villain('foe');
+    const curse = card('curse', 'Besieged', YOU);
+    const covenant = card('covenant', 'Covenant of Eden', ME);
+    const reserve = act('RESERVE_TOP_OF_DECK', { sourceCardName: "Herod's Temple (GoC)", cards: [] });
+    const log = [move(nt), { ...reserve, id: nextId++ }, move(foe)];
+    expect(offers([...log, move(curse), move(covenant)], [temple, nt, foe, curse, covenant])).toEqual(['temple tosses curse at foe', 'temple tosses covenant at foe']);
+    expect(offers([...log, move(covenant, 'territory')], [temple, nt, foe, { ...covenant, zone: 'territory' }])).toEqual([]);
+  });
+
+  it('The Cross and Coliseum: from the Territory, and the one that was there first when both fit', () => {
+    const cross = card('cross', 'The Cross (GoC UR+)', ME, { zone: 'territory' });
+    const coliseum = card('col', 'Coliseum', YOU, { zone: 'territory' });
+    const [h, foe] = [hero('h'), villain('foe')];
+    const firm = enh('firm', YOU, 'EE', { specialAbility: 'Discard a Hero. Cannot be negated.' });
+    const blank = enh('blank', ME, 'GE', { specialAbility: '' });
+    const plain = enh('plain', ME, 'GE');
+    const battle = () => [move(h), move(foe), move(firm), move(blank), move(plain)];
+    const cards = [cross, coliseum, h, foe, firm, blank, plain];
+    const lay = (c: TableCard) => move(c, 'territory');
+    expect(offers([lay(cross), lay(coliseum), act('END_TURN', {}), ...battle()], cards)).toEqual(['cross tosses firm at foe', 'col tosses blank at h']);
+    expect(offers([lay(coliseum), lay(cross), act('END_TURN', {}), ...battle()], cards)).toEqual(['col tosses firm at h', 'col tosses blank at h']);
+    // Turned face up is when it becomes active, and it does not reach back.
+    const up = () => act('FLIP', { cardInstanceId: 'cross', isFlipped: false });
+    expect(offers([lay(cross), lay(coliseum), up(), act('END_TURN', {}), ...battle()], cards)).toEqual(['col tosses firm at h', 'col tosses blank at h']);
+    expect(offers([lay(cross), act('END_TURN', {}), ...battle(), up()], [cross, h, foe, firm])).toEqual([]);
+  });
+
+  it('nothing is tossed by a card that is negated, and a toss it made before is undone', () => {
+    const temple = card('temple', "Herod's Temple (GoC)", ME, { zone: 'territory' });
+    const nt = hero('nt', ME, { reference: 'Luke 1:1', identifier: 'Disciple' });
+    const foe = villain('88');
+    const sword = enh('77', YOU, 'EE');
+    const reserve = () => act('RESERVE_TOP_OF_DECK', { sourceCardName: "Herod's Temple (GoC)", cards: [] });
+    const negate = () => act('SET_NOTE', { cardInstanceId: 'temple', note: 'Negated', previousNote: '' });
+    const stamped = { ...temple, notes: 'Negated' };
+    expect(offers([move(nt), reserve(), move(foe), negate(), move(sword)], [stamped, nt, foe, sword])).toEqual([]);
+    // "Negate good cards" is every one in play, not only those in battle.
+    const boss = villain('boss', YOU, { specialAbility: 'Negate good cards.' });
+    expect(offers([move(nt), reserve(), move(boss), move(sword)], [temple, nt, boss, sword])).toEqual([]);
+    const here = villain('boss', YOU, { specialAbility: 'Negate good cards in battle.' });
+    expect(offers([move(nt), reserve(), move(here), move(sword)], [temple, nt, here, sword])).toEqual(['temple tosses 77 at boss']);
+
+    const inDiscard = { ...sword, zone: 'discard' };
+    const undone = (log: LoggedAction[], cards: TableCard[]) => undoneTosses(log, ME, preventsInBattle(log, cards, ME)).map((u) => `${u.source.id} did not toss ${u.card.id}`);
+    const thrown = [move(nt), reserve(), move(foe), move(sword), ...tossed(sword, foe)];
+    expect(undone(thrown, [temple, nt, foe, inDiscard])).toEqual([]);
+    expect(undone([...thrown, negate()], [stamped, nt, foe, inDiscard])).toEqual(['temple did not toss 77']);
+    expect(undone([...thrown, move(boss)], [temple, nt, foe, boss, inDiscard])).toEqual(['temple did not toss 77']);
+    // Joanna may toss it too, but her "if blocked from hand" is not certain.
+    const joanna = card('joanna', 'Joanna, the Generous / Joanna, Wife of Chuza (GoC)', ME);
+    expect(undone([move(joanna), reserve(), move(foe), move(sword), ...tossed(sword, foe), negate()], [stamped, joanna, foe, inDiscard])).toEqual(['temple did not toss 77']);
+    // Negated before: another way tossed it. And once it is back there is nothing left to undo.
+    expect(undone([move(nt), reserve(), move(foe), negate(), move(sword), ...tossed(sword, foe)], [stamped, nt, foe, inDiscard])).toEqual([]);
+    expect(undone([...thrown, negate(), move(sword, 'battle', 'discard')], [stamped, nt, foe, sword])).toEqual([]);
+    const actions = [...thrown, negate()];
+    const cards = [stamped, nt, foe, inDiscard];
+    const ask = (me: string) => asksFor({ actions, cards, attackerOwnerId: ME, handSizes: new Map(), me, now: preventsInBattle(actions, cards, ME), phase: 'battle', myTurn: me === ME });
+    expect(ask(YOU)).toMatchObject([{ text: "Herod's Temple is negated, so Enh 77 was not tossed.", putBack: true }]);
+    expect(ask(ME)).toEqual([]);
   });
 
   it('Roman Spearmen: both players’ Enhancements, at the other side, while alone as they are played', () => {

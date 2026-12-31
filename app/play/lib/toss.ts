@@ -1,7 +1,8 @@
 import { matchesDeckCard } from '@/lib/cards/cardAbilities';
 import { every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type Table } from './conditions';
 import { liveLog, loggedMoves, resistsPrevent, startOf, type BattlePrevents, type LoggedAction } from './preventNext';
-import { atWork } from './standingNegate';
+import { massHits } from './massNegate';
+import { atWork, OUTSIDE, targeted } from './standingNegate';
 import { BRIGADES, colorOf, isCharacter, isEnhancement, sentencesOf, type Answer, type TableCard } from './tableCard';
 import { readTossNote } from './tossNote';
 import { valueOfX } from './xValue';
@@ -171,25 +172,43 @@ export interface TossOffer {
   sure: boolean;
 }
 
-/** Every toss that could be made now, one for each Enhancement. */
-export function tossOffers(actions: readonly LoggedAction[], attackerId: string | undefined, now: BattlePrevents): TossOffer[] {
-  if (attackerId === undefined) return [];
+type Tosser = { source: TableCard; toss: Toss; since: bigint };
+
+/** What tosses in this battle, the first active first, also what is negated. `stopped`: since when it is; null while it works. */
+function tossersIn(live: readonly LoggedAction[], now: BattlePrevents): (Tosser & { stopped: bigint | null })[] {
   const { table, arrivals } = now;
-  const live = liveLog(actions);
   const log = live.slice(startOf(live) + 1);
-  const entered = [...arrivals].map(([id, a]) => ({ id, ...a })).sort((a, b) => (a.actionId < b.actionId ? -1 : 1));
+  const first = [...arrivals.values()].reduce((min: bigint | null, a) => (min === null || a.actionId < min ? a.actionId : min), null);
   // "During battle, you may reserve the top card of deck to …"
-  const reserved = (source: TableCard) => log.find((a) => a.id > (entered[0]?.actionId ?? a.id) && a.actionType === 'RESERVE_TOP_OF_DECK' && String(a.playerId) === source.ownerId
+  const reserved = (source: TableCard) => log.find((a) => first !== null && a.id > first && a.actionType === 'RESERVE_TOP_OF_DECK' && String(a.playerId) === source.ownerId
     && a.payload.includes(JSON.stringify(source.name).slice(1, -1)))?.id;
+  const arrivedAt = (c: TableCard) => arrivals.get(c.id)?.actionId;
+  /** When a card outside the battle was last put there, or turned face up. */
+  const laid = (id: string) => live.findLast((a) => (a.actionType === 'FLIP'
+    ? String(JSON.parse(a.payload).cardInstanceId) === id
+    : loggedMoves(a).some((m) => m.id === id && OUTSIDE.includes(m.to) && !OUTSIDE.includes(m.from ?? ''))))?.id ?? 0n;
 
   const inPlay = [...table.battle, ...table.others.filter(atWork)];
   const stoppers = inPlay.filter((c) => now.stands(c) && negatesTosses(c.specialAbility)?.every((one) => holds(one, c, table) === 'yes'));
   // "Cannot be interrupted" helps only against one that comes later.
-  const stops = (stopper: TableCard, source: TableCard) => ((arrivals.get(stopper.id)?.actionId ?? 0n) <= (arrivals.get(source.id)?.actionId ?? 0n)
+  const stops = (stopper: TableCard, source: TableCard) => ((arrivedAt(stopper) ?? 0n) <= (arrivedAt(source) ?? 0n)
     ? resistsPrevent(source, stopper, undefined, table) !== 'yes' : now.stands(source, stopper));
+  // "Negate good cards", in battle, is every one in play (REG 11.1, Negate). The table shows that only on cards in battle.
+  const reaches = ({ card, effect }: BattlePrevents['mass'][number], source: TableCard) => effect.place !== 'battle' && source.zone !== 'battle'
+    && massHits(targeted(source, card), effect, card, table) === 'yes' && resistsPrevent(source, card, undefined, table) !== 'yes';
+  const noted = (id: string) => live.findLast((a) => ['SET_NOTE', 'NEGATE'].includes(a.actionType) && String(JSON.parse(a.payload).cardInstanceId) === id)?.id;
+  const stoppedSince = (source: TableCard): bigint | null => {
+    if (!now.stands(source)) {
+      const hit = now.hits.get(source.id);
+      return hit?.result === 'stopped' && /^\d+$/.test(hit.actionId) ? BigInt(hit.actionId) : noted(source.id) ?? 0n;
+    }
+    const by = stoppers.find((s) => s.id !== source.id && stops(s, source)) ?? now.mass.find((m) => m.card.id !== source.id && reaches(m, source))?.card;
+    return by ? arrivedAt(by) ?? laid(by.id) : null;
+  };
+
   const played = now.plays.map((p) => p.card).filter((c) => !table.battle.some((b) => b.id === c.id));
-  const tossers = [...new Map([...played, ...table.battle, ...table.others].map((c) => [c.id, c])).values()].flatMap((source) => {
-    const arrived = arrivals.get(source.id)?.actionId;
+  return [...new Map([...played, ...table.battle, ...table.others].map((c) => [c.id, c])).values()].flatMap((source) => {
+    const arrived = arrivedAt(source);
     // In the battle, or at work beside it: a character in a Territory does not toss.
     if (arrived === undefined && !(atWork(source) && !isCharacter(source.type) && !isEnhancement(source.type)
       || (atWork(source) && /\b(covenant|curse)\b/i.test(source.type)))) return [];
@@ -197,25 +216,40 @@ export function tossOffers(actions: readonly LoggedAction[], attackerId: string 
     if (!toss) return [];
     const since = toss.price === 'reserve' ? reserved(source)
       : toss.price === 'topdeck' && !table.others.some((c) => c.id === source.id && c.zone === 'deck') ? undefined
-      : arrived ?? 0n;
-    if (since === undefined || !now.stands(source) || stoppers.some((s) => s.id !== source.id && stops(s, source))) return [];
-    return [{ source, toss, since }];
+      : arrived ?? laid(source.id);
+    return since === undefined ? [] : [{ source, toss, since, stopped: stoppedSince(source) }];
   // Of two that would toss the same card, the one that was active first does (REG 11.1).
   }).sort((a, b) => Number(a.since - b.since));
-  if (tossers.length === 0) return [];
+}
 
-  const cardOf = new Map([...table.others, ...table.battle, ...now.plays.map((p) => p.card)].map((c) => [c.id, c]));
-  const wasPlayed = new Set(now.plays.map((p) => p.card.id));
+/** The table's cards, and those that were played and have left it. */
+const cardsOf = ({ table, plays }: BattlePrevents) => new Map([...plays.map((p) => p.card), ...table.others, ...table.battle].map((c) => [c.id, c]));
+
+/** Did `tosser` take the Enhancement with this id as it came into the battle? */
+function takesPlayed({ source, toss, since }: Tosser, card: TableCard, now: BattlePrevents, attackerId: string): Answer {
+  const arrival = now.arrivals.get(card.id);
+  if (!arrival || arrival.actionId <= since) return 'no';
+  // An Enhancement that was already in play comes along untouched, but not a weapon (REG 11.1, Toss).
+  if (!now.plays.some((p) => p.card.id === card.id) && !matchesDeckCard({ ...card, cardName: card.name }, [{ cardClass: 'Weapon' }])) return 'no';
+  return tossTakes(card, toss, source, arrival.table, attackerId, now.arrivals.get(source.id)?.table);
+}
+
+/** Every toss that could be made now, one for each Enhancement. */
+export function tossOffers(actions: readonly LoggedAction[], attackerId: string | undefined, now: BattlePrevents): TossOffer[] {
+  if (attackerId === undefined) return [];
+  const { table, arrivals } = now;
+  const tossers = tossersIn(liveLog(actions), now).filter((t) => t.stopped === null);
+  if (tossers.length === 0) return [];
+  const entered = [...arrivals].sort(([, a], [, b]) => (a.actionId < b.actionId ? -1 : 1));
+  const cardOf = cardsOf(now);
   const offers = new Map<string, TossOffer>();
-  for (const { source, toss, since } of tossers) {
+  for (const tosser of tossers) {
+    const { source, toss } = tosser;
     const targets = table.battle.filter((c) => isCharacter(c.type) && c.ownerId !== source.ownerId);
-    for (const { id, actionId, table: then } of entered) {
+    for (const [id] of entered) {
       const card = cardOf.get(id);
-      if (!card || actionId <= since) continue;
-      // An Enhancement that was already in play comes along untouched, but not a weapon (REG 11.1, Toss).
-      if (!wasPlayed.has(id) && !matchesDeckCard({ ...card, cardName: card.name }, [{ cardClass: 'Weapon' }])) continue;
-      const takes = tossTakes(card, toss, source, then, attackerId, arrivals.get(source.id)?.table);
-      if (takes === 'no') continue;
+      const takes = card ? takesPlayed(tosser, card, now, attackerId) : 'no';
+      if (!card || takes === 'no') continue;
       const here = table.battle.some((c) => c.id === id);
       const old = offers.get(id);
       const offer = { card, source, targets, sure: toss.sure && takes === 'yes' };
@@ -225,6 +259,27 @@ export function tossOffers(actions: readonly LoggedAction[], attackerId: string 
     }
   }
   return [...offers.values()];
+}
+
+/**
+ * The Enhancements whose toss was undone since: the card that tossed them was
+ * negated, so they go back where they were and the decrease ends (REG 11.1, Toss).
+ */
+export function undoneTosses(actions: readonly LoggedAction[], attackerId: string | undefined, now: BattlePrevents): { card: TableCard; source: TableCard }[] {
+  const tossed = tossesIn(actions);
+  if (attackerId === undefined || tossed.size === 0) return [];
+  const live = liveLog(actions);
+  const tossers = tossersIn(live, now);
+  const cardOf = cardsOf(now);
+  return [...tossed.keys()].flatMap((id) => {
+    const card = cardOf.get(id);
+    if (!card || card.zone !== 'discard') return [];
+    const at = live.findLast((a) => a.actionType === 'SET_NOTE' && String(JSON.parse(a.payload).cardInstanceId) === id)!.id;
+    // The one that was offered then: the first that worked, and a certain one before a doubtful one.
+    const could = tossers.filter((t) => (t.stopped === null || t.stopped > at) && t.since < at).map((t) => ({ ...t, takes: takesPlayed(t, card, now, attackerId) })).filter((t) => t.takes !== 'no');
+    const by = could.find((t) => t.toss.sure && t.takes === 'yes') ?? could[0];
+    return by && by.stopped !== null ? [{ card, source: by.source }] : [];
+  });
 }
 
 // ─── What has been tossed ───────────────────────────────────────────
