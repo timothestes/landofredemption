@@ -345,3 +345,102 @@ describe('in a battle', () => {
     });
   });
 });
+
+describe('"Distressed" and the characters in Territories', () => {
+  const distressed = card('d', 'Lost Soul "Distressed" [Zephaniah 1:17]', OPP);
+  const jonah = card('jonah', 'Jonah (PoC)', ME);
+  const jacob = card('jacob', 'Jacob (Israel) (CoW)', ME);
+  const S = did('GAME_STARTED', {});
+  const phase = () => did('SET_PHASE', { phase: 'x' });
+  const mark = (c: TableCard, note: string, previousNote: string) => did('SET_NOTE', { cardInstanceId: c.id, note, previousNote });
+  const fight = (cards: TableCard[], log: LoggedAction[]) =>
+    Object.fromEntries([...preventsInBattle([S, ...log], cards, ME).hits].map(([id, h]) => [id, `${h.result} ${h.by}`]));
+
+  it('negates territory class characters in other Territories, whichever came first', () => {
+    const theirs = { ...jonah, id: 'theirs', ownerId: OPP };
+    const stopped = { on: ['d: characters'], hits: { jonah: 'stopped' } };
+    expect(see([distressed, jonah, theirs], [S, plays(distressed), plays(jonah), plays(theirs)])).toEqual(stopped);
+    expect(see([distressed, jonah, theirs], [S, plays(jonah), plays(theirs), phase(), plays(distressed)])).toEqual(stopped);
+  });
+
+  it('leaves alone one that has no ability there', () => {
+    const others = [
+      card('none', 'Woman of Thebez', ME), card('battle', 'Jonathan, son of Shimei', ME), card('spirit', 'Possessing Spirit (GoC)', ME),
+      { ...jonah, id: 'captured', zone: 'land-of-bondage' }, { ...jonah, id: 'aside', zone: 'set-aside' }, { ...jonah, id: 'down', faceDown: true },
+      card('meekSide', 'Obed, the Servant / Obed, the Gift (LoC)', ME, { isMeek: true }),
+    ];
+    expect(see([distressed, ...others], [S, plays(distressed)]).hits).toEqual({});
+  });
+
+  it('goes by "cannot be negated"', () => {
+    const star = card('star', 'The Fallen Star', ME);
+    const samuel = card('sam', 'Samuel (CoW AB)', ME);
+    // "Cannot be negated in battle" does not help in a Territory (Discord, November 21, 2025).
+    expect(see([distressed, star, samuel], [S, plays(distressed), plays(star), plays(samuel)]).hits).toEqual({ star: 'stopped' });
+    // "Cannot be prevented" helps only one that comes later.
+    const spirit = card('spirit', 'The Ministering Spirit (GoC)', ME);
+    expect(see([distressed, spirit], [S, plays(distressed), plays(spirit)]).hits).toEqual({});
+    expect(see([distressed, spirit], [S, plays(spirit), plays(distressed)]).hits).toEqual({ spirit: 'stopped' });
+  });
+
+  it('leaves alone what became active while it was negated, and stops what comes later (Discord, September 30, 2024)', () => {
+    const later = { ...jacob, id: 'later' };
+    const log = [S, plays(distressed), plays(jonah), phase(), mark(distressed, 'Negated', ''), phase()];
+    expect(see([{ ...distressed, notes: 'Negated' }, jonah], log).hits).toEqual({});
+    const back = [...log, mark(distressed, '', 'Negated')];
+    expect(see([distressed, jonah], back).hits).toEqual({});
+    expect(see([distressed, jonah, later], [...back, plays(later)]).hits).toEqual({ later: 'stopped' });
+    // Within one phase it starts over.
+    expect(see([distressed, jonah], [S, plays(distressed), plays(jonah), phase(), mark(distressed, 'Negated', ''), mark(distressed, '', 'Negated')]).hits).toEqual({ jonah: 'stopped' });
+  });
+
+  it('is over when it is rescued (Discord, June 30, 2024)', () => {
+    expect(see([{ ...distressed, zone: 'land-of-redemption', ownerId: ME }, jonah], [S, plays(distressed), plays(jonah), plays(distressed, 'land-of-redemption', 'land-of-bondage')]).hits).toEqual({});
+  });
+
+  it('lets go of one that goes into battle, and has it again when it comes home (Discord, January 16, 2025)', () => {
+    const log = [plays(distressed), plays(jonah), phase(), plays(jonah, 'battle', 'territory')];
+    expect(fight([distressed, { ...jonah, zone: 'battle' }, jacob], [plays(jacob), ...log])).toEqual({ jacob: 'stopped d' });
+    expect(fight([distressed, jonah, jacob], [plays(jacob), ...log, plays(jonah, 'territory', 'battle')])).toEqual({ jacob: 'stopped d', jonah: 'stopped d' });
+    expect(see([distressed, jonah], [S, ...log, did('BATTLE_END', { cards: ['jonah'], kept: [] })]).hits).toEqual({ jonah: 'stopped' });
+  });
+
+  it('negates one played during a battle, also when it was off until then', () => {
+    const attacker = card('att', 'Jonathan, son of Shimei', ME);
+    const start = [plays(attacker), phase(), plays(attacker, 'battle', 'territory')];
+    const on = [{ ...attacker, zone: 'battle' }, distressed, jonah];
+    expect(fight(on, [plays(distressed), ...start, plays(jonah)])).toEqual({ jonah: 'stopped d' });
+    const off = [plays(distressed), plays(jacob), mark(distressed, 'Negated', ''), ...start, mark(distressed, '', 'Negated'), plays(jonah)];
+    expect(fight([...on, jacob], off)).toEqual({ jonah: 'stopped d' });
+  });
+
+  it('leaves Jonah alone when Enosh, who held it back, goes into battle in a later phase', () => {
+    const log = [plays(distressed), plays(jonah), did('END_TURN', {}), plays(meek), plays(enosh)];
+    expect(see([distressed, jonah, meek, enosh], [S, ...log]).hits).toEqual({ enosh: 'stopped', jonah: 'stopped' });
+    // This time he was there first.
+    const first = [plays(meek), plays(enosh), did('END_TURN', {}), plays(distressed), plays(jonah)];
+    const cards = [distressed, jonah, meek, enosh];
+    expect(see(cards, [S, ...first]).hits).toEqual({ d: 'stopped' });
+    const attacks = [...first, phase(), plays(enosh, 'battle', 'territory')];
+    // In battle he negates it again.
+    expect(fight([distressed, jonah, meek, { ...enosh, zone: 'battle' }], attacks)).toEqual({ d: 'stopped enosh' });
+    // His meek Hero leaves: it is back, and Jonah stays active.
+    const back = [...attacks, plays(meek, 'discard', 'territory')];
+    expect(fight([distressed, jonah, { ...meek, zone: 'discard' }, { ...enosh, zone: 'battle' }], back)).toEqual({});
+  });
+
+  it('has nothing to undo on one that did all it does as it was played', () => {
+    const egyptians = card('egy', 'Cursed Egyptians', ME);
+    expect(see([distressed, egyptians], [S, plays(egyptians), phase(), plays(distressed)]).hits).toEqual({});
+    expect(see([distressed, egyptians], [S, plays(distressed), phase(), plays(egyptians)]).hits).toEqual({ egy: 'stopped' });
+  });
+
+  it('is no different for Mary of Bethany, Moses and an active Artifact', () => {
+    const mary = card('m', 'Mary of Bethany / Mary, the Attentive (GoC)', OPP);
+    expect(see([mary, jonah], [S, plays(mary), plays(jonah)]).hits).toEqual({ jonah: 'stopped' });
+    // "(except cloud cards)"
+    const moses = card('mos', 'Moses (CoW)', OPP);
+    expect(see([moses, jonah, jacob], [S, plays(moses), plays(jonah), plays(jacob)]).hits).toEqual({ jonah: 'stopped' });
+    expect(see([theirArtifact, jonah], [S, plays(theirArtifact), plays(jonah)]).hits).toEqual({ jonah: 'stopped' });
+  });
+});

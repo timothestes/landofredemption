@@ -52,9 +52,11 @@ function readStanding(card: TableCard): MassEffect[] {
   return [...effects, ...[...territoryEffectsOf(text), ...plain].filter((e) => e.sure && [...e.targets, ...e.except].every((t) => t.sure))];
 }
 
+const STAYS = /\b(artifact|fortress|site|city|covenant|curse)\b/i;
+
 /** The part of `card`'s text that works in a Territory; null when none does. */
 export function textInTerritory(card: TableCard): string | null {
-  const stays = /\b(artifact|fortress|site|city|covenant|curse)\b/i.test(card.type);
+  const stays = STAYS.test(card.type);
   if (!stays && !/\bterritory\b/i.test(card.cardClass ?? findCard(card.name)?.class ?? '')) return null;
   const text = card.specialAbility.replace(/STAR:.*?(?= \/ |\b[A-Z]{2,}:|$)/g, '');
   if (!stays || !/\b[A-Z]+:/.test(text)) return text;
@@ -65,14 +67,29 @@ export function textInTerritory(card: TableCard): string | null {
 export const atWork = (card: TableCard) => !card.faceDown && !card.isMeek
   && (isCharacter(card.type) ? card.zone === 'territory' : OUTSIDE.includes(card.zone));
 
-/** Does `effect` reach a card that lies outside the battle? Neutral cards, and characters whose own ability works there. */
+/** Does `effect` reach a card that lies outside the battle? Neutral cards, and territory class characters: no other has an ability there. */
 export function reachesOutside(effect: MassEffect, card: TableCard): boolean {
   if (card.faceDown || !OUTSIDE.includes(card.zone) || effect.place === 'battle') return false;
   if (hitsNeutral(effect)) return isNeutral(card) !== 'no';
   // "Negate cards" is all of them; "evil cards" is no neutral card.
   if (isNeutral(card) !== 'no') return effect.place !== 'territories' && effect.targets.some((t) => t.kind === 'card' && !t.color);
-  return card.zone === 'territory' && isCharacter(card.type) && standingEffects(card).length > 0;
+  if (standingEffects(card).length > 0) return card.zone === 'territory' && isCharacter(card.type);
+  // Not one that may lie there as a Fortress.
+  return card.zone === 'territory' && isCharacter(card.type) && !STAYS.test(card.type) && (textInTerritory(card) ?? '').trim() !== ''
+    // It lies on a card in some Territory, which the table does not say.
+    && !/\bplace this card on\b/i.test(card.specialAbility);
 }
+
+/**
+ * Has a character, once it lies in a Territory, nothing left to do there
+ * ("If played from hand, …")? Then there is nothing for a negate that comes
+ * later to undo; one that was there first stops it as it is played.
+ */
+export function onlyAsPlayed(card: TableCard): boolean {
+  const text = (textInTerritory(card) ?? '').replace(/^\(star\).*?(?=\((?:hero|ec)\))/i, '').replace(/ GE: .*$/, '');
+  return sentencesOf(text).every((s) => ONCE.test(s.replace(/^(?:\((?:hero|ec)\)|(?:HERO|EC):) /i, '')));
+}
+const ONCE = /^(?:if (?:played from hand|blocking)|you may take|cannot be (?:negated|prevented|interrupted))\b/i;
 
 /**
  * What is left of `card`'s text for `source` to negate. "Contents cannot be
@@ -84,6 +101,7 @@ export function targeted(card: TableCard, source: TableCard): TableCard {
     const about = /^(.*?)\b(?:cannot|can't|may not) be (?:negated|interrupted|prevented)/i.exec(s)?.[1];
     if (about === undefined) return true;
     if (source.zone !== 'battle' && /\bby an? [\w ]+ in battle$/i.test(s)) return false;
+    if (card.zone !== 'battle' && /^cannot be \w+ in battle$/i.test(s)) return false;
     return /^(?:(?:if|while|unless) [^,]*, )?((this )?(card|(special )?ability) )?$/i.test(about);
   });
   const abilities = sentences.filter((s) => !/\b(cannot|can't|may not) be (negated|interrupted|prevented)/i.test(s) && !/^meek\b/i.test(s));
