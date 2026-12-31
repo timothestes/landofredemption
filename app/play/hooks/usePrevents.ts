@@ -6,7 +6,7 @@ import { tableCardOf } from '../utils/tableCardOf';
 import type { ForgeResolverMap } from '../utils/forgeResolver';
 import { asksFor, woesOver, type Ask } from '../lib/asks';
 import { preventsInBattle, type BattlePrevents } from '../lib/preventNext';
-import { isLostSoul, type TableCard } from '../lib/tableCard';
+import type { TableCard } from '../lib/tableCard';
 
 const NOTHING: BattlePrevents & { cards: TableCard[]; asks: Ask[]; over: string[] } = {
   asks: [], over: [], waiting: [], mass: [], standing: [], hits: new Map(), cards: [], table: { battle: [], others: [] }, plays: [], stands: () => false };
@@ -97,11 +97,5 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
     if (hit.by) acting.set(hit.by, 'stops');
     if (hit.savedBy) acting.set(hit.savedBy, 'saves');
   }
-  /** "Pigs" and the like that are negated, and by what. */
-  const negatedSouls = cards.flatMap((card) => {
-    const hit = isLostSoul(card) ? hits.get(card.id) : undefined;
-    const by = hit?.result === 'stopped' && hit.actionId !== 'standing' && cards.find((c) => c.id === hit.by);
-    return hit && by ? [{ card, by, actionId: hit.actionId }] : [];
-  });
-  return { waiting, mass, standing, marksOf, negatedBy, acting, negatedSouls, asks, over };
+  return { waiting, mass, standing, marksOf, negatedBy, acting, asks, over };
 }

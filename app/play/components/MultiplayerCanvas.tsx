@@ -14,7 +14,6 @@ import { PreventNextBadge } from './PreventNextBadge';
 import { usePrevents } from '../hooks/usePrevents';
 import { useXValues } from '../hooks/useXValues';
 import { shortName } from '../lib/lostSouls';
-import { isLostSoul } from '../lib/tableCard';
 import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import RequestWaitingNotice from './RequestWaitingNotice';
 import { useSpacetimeDB } from 'spacetimedb/react';
@@ -2084,7 +2083,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     [String(gameState.myPlayer?.id), myCards['hand']?.length ?? 0],
     [String(gameState.opponentPlayer?.id), opponentCards['hand']?.length ?? 0],
   ]), [gameState.myPlayer?.id, gameState.opponentPlayer?.id, myCards, opponentCards]);
-  const { waiting: waitingPrevents, mass: massNegates, marksOf: negationMarksOf, negatedBy, acting, negatedSouls, asks, over: woesOver } = usePrevents({
+  const { waiting: waitingPrevents, mass: massNegates, marksOf: negationMarksOf, negatedBy, acting, asks, over: woesOver } = usePrevents({
     enabled: !isLesson && !lessonGate,
     battleActive: battleActive && !!gameState.battleAttackerSeat,
     actions: gameState.gameActions,
@@ -11010,23 +11009,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           ...massNegates,
         ]
           .filter((e) => e.card.ownerId === String(player?.id))
-          .map((e) => ({ cardName: resolveForgeCardName({ cardImgFile: e.card.img, cardName: e.card.name }, forgeResolver), soul: isLostSoul(e.card), effect: e.effect }));
-        const negated: { key: string; souls: string[]; by: string }[] = [];
-        for (const { card, by, actionId } of negatedSouls) {
-          if (card.ownerId !== String(player?.id)) continue;
-          const key = `${by.id}@${actionId}`;
-          const same = negated.find((n) => n.key === key);
-          if (same) same.souls.push(shortName(card.name));
-          else negated.push({ key, souls: [shortName(card.name)], by: shortName(resolveForgeCardName({ cardImgFile: by.img, cardName: by.name }, forgeResolver)) });
-        }
-        if (effects.length === 0 && negated.length === 0) return null;
+          .map((e) => ({ cardName: resolveForgeCardName({ cardImgFile: e.card.img, cardName: e.card.name }, forgeResolver), effect: e.effect }));
+        if (effects.length === 0) return null;
         const band = mpLayout.zones.battle!;
         const anchor = virtualToScreen(owner === 'my' ? band.x + band.width - 4 : band.x + 4, band.y + 22, scale, offsetX, offsetY);
         return (
           <PreventNextBadge
             key={owner}
             effects={effects}
-            negated={negated}
             x={anchor.x}
             y={anchor.y}
             isTouch={isTouch}

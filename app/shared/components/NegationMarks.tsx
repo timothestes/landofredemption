@@ -20,15 +20,13 @@ export interface NegationMarksProps {
   stamped: boolean;
   /** This card is negating others now. */
   source: boolean;
-  /** The card being pointed at negates this one, or is negated by it. */
-  linked: boolean;
 }
 
 /** lucide "ban" and "zap", each in a 24 by 24 box. */
 const BAN = 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M6.3 6.3L17.7 17.7';
 const BOLT = 'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z';
 
-export function NegationMarks({ cardWidth, cardHeight, turn, negated, stamped, source, linked }: NegationMarksProps) {
+export function NegationMarks({ cardWidth, cardHeight, turn, negated, stamped, source }: NegationMarksProps) {
   const r = Math.max(7, cardWidth * 0.13);
   // Half-way down: a battle on a phone hides the top of the cards in a Territory, and the Land of Bondage their lower part.
   // A negated card does nothing, so it is never a source too.
@@ -37,9 +35,6 @@ export function NegationMarks({ cardWidth, cardHeight, turn, negated, stamped, s
     <Group listening={false}>
       {negated && (
         <Rect name="negated" width={cardWidth} height={cardHeight} fill="rgba(20, 18, 20, 0.44)" cornerRadius={4} perfectDrawEnabled={false} />
-      )}
-      {linked && (
-        <Rect name="negation-link" x={1.5} y={1.5} width={cardWidth - 3} height={cardHeight - 3} cornerRadius={4} stroke={EDGE} strokeWidth={3} perfectDrawEnabled={false} />
       )}
       {chip && (
         <Group name={`${chip}-chip`} x={cardWidth - r - 2} y={cardHeight * 0.6} rotation={turn}>
@@ -58,5 +53,12 @@ export function NegationMarks({ cardWidth, cardHeight, turn, negated, stamped, s
         </Group>
       )}
     </Group>
+  );
+}
+
+/** Around a card that negates the one being pointed at, or is negated by it. */
+export function NegationLink({ cardWidth, cardHeight }: Pick<NegationMarksProps, 'cardWidth' | 'cardHeight'>) {
+  return (
+    <Rect name="negation-link" x={1.5} y={1.5} width={cardWidth - 3} height={cardHeight - 3} cornerRadius={4} stroke={EDGE} strokeWidth={3} listening={false} perfectDrawEnabled={false} />
   );
 }

@@ -211,6 +211,16 @@ describe('massEffectsOf', () => {
     expect(read('Amazing Faith (GoC)')).toEqual(['negate evil cards']);
   });
 
+  it('says who is spared, or which ones it stops, in the words of the card', () => {
+    expect(read('The Annunciation (GoC)')).toEqual(['negate all but good nativity cards']);
+    expect(read('Haman [Fundraiser]')).toEqual(['negate characters except Persians']);
+    expect(read('Altar of Dagon (FoM)')).toEqual(['negate Heroes with toughness less than X']);
+    expect(read('Moses (CoW)')).toEqual(['negate Enhancements and characters except cloud cards']);
+    // "(or good Enhancements if …)": there is no saying which, so no banner.
+    expect(read('Not Among You')).toEqual(['negate ']);
+    expect(CARDS.flatMap((c) => massEffectsOf(c.specialAbility)).filter((e) => /\bsome\b/.test(e.label))).toEqual([]);
+  });
+
   it('leaves out one kind of ability, one card, other places, and "negate and discard"', () => {
     for (const text of [
       'Negate band abilities.', 'Negate all protect abilities on Heroes and Fortresses.', 'Negate an evil card.', 'Negate up to X evil cards.',
