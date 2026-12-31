@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { GiLaurelsTrophy } from 'react-icons/gi';
 import { Button } from '@/components/ui/button';
 import { getCardImageUrl, CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/cardImageUrl';
-import { countWins, MANY_WINS, winsOnAccount } from '@/lib/achievements/aiWins';
+import { countWins, earnedByWins, MANY_WINS, winsOnAccount } from '@/lib/achievements/aiWins';
+import { earn } from '@/lib/achievements/earn';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/utils/supabase/client';
 import { loadGame, savedScore, type Level, type SavedGame } from '../ai/savedGame';
@@ -144,11 +145,17 @@ function Unfinished({ game, quiet, onNew }: { game: SavedGame; quiet: boolean; o
   );
 }
 
-/** How far the player is to the achievement for ten wins. */
+/** How far the player is to the achievement for many wins. */
 function Wins() {
   const [wins, setWins] = useState<number | null>(null);
   useEffect(() => {
-    winsOnAccount(createClient()).then((onAccount) => setWins(countWins(onAccount)));
+    const supabase = createClient();
+    winsOnAccount(supabase).then((onAccount) => {
+      const count = countWins(onAccount);
+      setWins(count);
+      // It took ten wins at first: whoever already had enough gets it here.
+      if (count >= MANY_WINS) earn(supabase, earnedByWins(count));
+    });
   }, []);
   return (
     <Link href="/achievements" prefetch={false} className="group mt-4 flex items-center gap-3 border-t border-border/60 pt-4">
@@ -160,7 +167,7 @@ function Wins() {
             {wins !== null && (wins >= MANY_WINS ? `${wins} wins` : `${wins} of ${MANY_WINS} wins`)}
           </span>
         </span>
-        <span aria-hidden className="mt-2 grid grid-cols-10 gap-1">
+        <span aria-hidden className="mt-2 grid grid-cols-5 gap-1">
           {Array.from({ length: MANY_WINS }, (_, i) => (
             <span key={i} className={cn('h-1.5 rounded-full', wins !== null && i < wins ? 'bg-primary' : 'bg-muted')} />
           ))}
