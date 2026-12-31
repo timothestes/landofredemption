@@ -14,6 +14,8 @@ export interface TravelCard {
   host?: string;
   /** The character it is tossed at (toss.ts). */
   tossedAt?: string;
+  /** How hard it is tossed: its strength, null when that is not known. */
+  tossStrength?: number | null;
 }
 
 export interface CardTravel {
@@ -56,34 +58,79 @@ export const TRAVEL_MS = 650;
 const STAGGER_MS = 130;
 const MOST_SPREAD_MS = 780;
 
-/** A tossed Enhancement: it winds up, flies at the character, hits, and drops to the discard pile. */
-export const TOSS = { windUp: 200, throw: 330, hit: 110, fall: 560 };
-export const TOSS_HIT_MS = TOSS.windUp + TOSS.throw;
-export const TOSS_MS = TOSS_HIT_MS + TOSS.hit + TOSS.fall;
-/** Times it turns over in the air: whole turns, so that it can be read when it hits. */
-const SPINS = 2;
+/**
+ * A tossed Enhancement: it ducks, is lobbed up towards the viewer, slams down on
+ * the character, bounces off and drops on the discard pile. Face up all the way.
+ */
+const TOSS = { windUp: 170, air: 430, settle: 170 };
+export const TOSS_HIT_MS = TOSS.windUp + TOSS.air;
+export const TOSS_MS = 1440;
 
 interface Point { x: number; y: number }
+const clamp = (t: number) => Math.min(1, Math.max(0, t));
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const mixPoint = (a: Point, b: Point, t: number): Point => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t) });
+const heading = (a: Point, b: Point) => {
+  const far = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  return { x: (b.x - a.x) / far, y: (b.y - a.y) / far, far };
+};
+
+/** 0 to 1, how hard it hits: 1 strength .24, 5 .8, 7 and up 1. */
+export const tossPower = (strength: number | null | undefined) => Math.min(1, 0.1 + 0.14 * Math.abs(strength ?? 3));
+/** Both cards stand still for a moment when it hits: the harder, the longer. */
+const freezeMs = (power: number) => 35 + 75 * power;
+
 /** Where a tossed card is `ms` after it set off. `turn` is added to how it lies, `size` multiplies its width. */
-export function tossPose(ms: number, from: Point, at: Point, to: Point, width: number): Point & { turn: number; size: number; /** 0 to 1: how far down to the pile it is. */ fallen: number } {
+export function tossPose(ms: number, from: Point, at: Point, to: Point, width: number, power: number): Point & {
+  turn: number; size: number; /** 0 to 1: how high above the table. */ lift: number; /** 0 to 1: how far to the pile it is. */ fallen: number;
+} {
   const way = at.x < from.x ? -1 : 1;
-  const far = Math.hypot(at.x - from.x, at.y - from.y) || 1;
-  const back = { x: from.x - ((at.x - from.x) / far) * width * 0.4, y: from.y - ((at.y - from.y) / far) * width * 0.4 - width * 0.12 };
-  const mix = (a: Point, b: Point, t: number, arc = 0) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - arc * 4 * t * (1 - t) });
+  const dir = heading(from, at);
+  // On the side of the character nearest the pile: the rest of it can be seen, and it does not bounce back over it.
+  const out = heading(at, to);
+  const spot = { x: at.x + out.x * width * 0.5, y: at.y + out.y * width * 0.5 };
+  const ducked = { x: from.x - dir.x * width * 0.12, y: from.y - dir.y * width * 0.12 + width * 0.08 };
   if (ms < TOSS.windUp) {
-    const t = Math.max(0, ms) / TOSS.windUp;
-    const p = 1 - (1 - t) ** 2;
-    return { ...mix(from, back, p), turn: -way * 16 * p, size: 1 + 0.12 * p, fallen: 0 };
+    const p = Math.sin((clamp(ms / TOSS.windUp) * Math.PI) / 2);
+    return { ...mixPoint(from, ducked, p), turn: -way * 5 * p, size: 1 - 0.1 * p, lift: 0, fallen: 0 };
   }
   if (ms < TOSS_HIT_MS) {
-    const t = (ms - TOSS.windUp) / TOSS.throw;
-    const p = t ** 1.5;
-    return { ...mix(back, at, p, Math.min(far * 0.18, width)), turn: way * (-16 + (360 * SPINS + 16) * p), size: 1.12 - 0.27 * p, fallen: 0 };
+    const t = (ms - TOSS.windUp) / TOSS.air;
+    // Up fast, hangs, then comes down hard.
+    const h = t < 0.45 ? 1 - (1 - t / 0.45) ** 2 : 1 - ((t - 0.45) / 0.55) ** 2.6;
+    const g = mixPoint(ducked, spot, t ** 0.9);
+    return { x: g.x, y: g.y - Math.min(dir.far * 0.2, width * 0.55) * h, turn: way * mix(-5, 10, t), size: 0.9 + 0.75 * h + 0.04 * t, lift: h, fallen: 0 };
   }
-  if (ms < TOSS_HIT_MS + TOSS.hit) return { ...at, turn: 0, size: 0.85, fallen: 0 };
-  const t = Math.min(1, (ms - TOSS_HIT_MS - TOSS.hit) / TOSS.fall);
-  const p = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-  return { ...mix(at, to, p, width * 0.5), turn: way * -360 * p, size: 0.85 + 0.15 * p, fallen: p };
+  const since = ms - TOSS_HIT_MS - freezeMs(power);
+  if (since < 0) return { ...spot, turn: way * 10, size: 0.94 - 0.04 * power, lift: 0.05, fallen: 0 };
+  const t = clamp(since / (TOSS_MS - TOSS.settle - TOSS_HIT_MS - freezeMs(power)));
+  if (t < 1) {
+    // Bounces off, higher when it hit harder.
+    const h = 4 * t * (1 - t);
+    const p = t * (0.55 + 0.45 * t);
+    const g = mixPoint(spot, to, p);
+    return { x: g.x, y: g.y - width * (0.2 + 0.5 * power) * h, turn: way * mix(10, -11, t), size: mix(0.92, 1, t) + (0.1 + 0.22 * power) * h, lift: 0.7 * h, fallen: p };
+  }
+  // And once more, small, on the pile.
+  const s = clamp((ms - TOSS_MS + TOSS.settle) / TOSS.settle);
+  const h = 4 * s * (1 - s);
+  return { x: to.x, y: to.y - width * 0.07 * h, turn: way * -11 * (1 - s), size: 1 + 0.05 * h, lift: 0.18 * h, fallen: 1 };
+}
+
+/** What a hit does to a card, on top of how it lies; x and y in widths of a card. */
+export interface Knock { x: number; y: number; turn: number; size: number }
+export const KNOCK_MS = 1000;
+/** The character that is hit, `ms` after: pressed flat into the table, then it springs up. `dir` is the way the card came. */
+export function knockPose(ms: number, dir: Point, power: number): Knock {
+  const after = ms - freezeMs(power);
+  const s = after < 0 ? 1 : Math.cos((after / 250) * 2 * Math.PI) * Math.exp(-after / 170);
+  return { x: dir.x * 0.05 * power * s, y: dir.y * 0.05 * power * s, turn: 7 * power * s * (dir.x < 0 ? -1 : 1), size: 1 - (0.03 + 0.15 * power) * s };
+}
+/** The other cards in the battle hop when something heavy lands, from 4 strength. */
+export const hops = (power: number) => power >= 0.65;
+export function hopPose(ms: number, power: number): Knock {
+  const t = clamp((ms - 20) / 200);
+  return { x: 0, y: -0.11 * power * Math.sin(Math.PI * t) * (1 - t * 0.4), turn: 0, size: 1 };
 }
 
 /** How long after the first card the card with this turn sets off. */

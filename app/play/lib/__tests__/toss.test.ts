@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS } from '@/lib/cards/lookup';
 import { asksFor } from '../asks';
-import { TOSS_HIT_MS, TOSS_MS, tossPose } from '../cardTravel';
+import { hopPose, hops, KNOCK_MS, knockPose, TOSS_HIT_MS, TOSS_MS, tossPose, tossPower } from '../cardTravel';
 import { preventsInBattle, type LoggedAction } from '../preventNext';
 import type { TableCard } from '../tableCard';
 import { decreaseLabel, decreasesFrom, negatesTosses, tossesIn, tossOf, tossOffers, tossStrength, undoneTosses } from '../toss';
@@ -247,19 +247,30 @@ describe('what a toss does', () => {
 });
 
 describe('the throw', () => {
-  const pose = (ms: number) => tossPose(ms, { x: 0, y: 0 }, { x: 300, y: 0 }, { x: 800, y: 200 }, 80);
-  it('draws back, hits the character the right way up, and ends on the pile', () => {
-    expect(pose(0)).toMatchObject({ x: 0, y: 0, turn: -0 });
-    expect(pose(190).x).toBeLessThan(-20);
-    expect(pose(TOSS_HIT_MS)).toMatchObject({ x: 300, y: 0, turn: 0 });
+  const pose = (ms: number, power = 0.8) => tossPose(ms, { x: 0, y: 0 }, { x: 300, y: 0 }, { x: 800, y: 0 }, 80, power);
+  it('ducks, flies up at the viewer, slams on the character, and ends on the pile', () => {
+    expect(pose(0)).toMatchObject({ x: 0, y: 0, size: 1 });
+    expect(pose(165)).toMatchObject({ lift: 0, fallen: 0 });
+    expect(pose(165).size).toBeLessThan(0.95);
+    expect(pose(365).size).toBeGreaterThan(1.6);
+    expect(pose(TOSS_HIT_MS)).toMatchObject({ x: 340, y: 0, fallen: 0 });
     const end = pose(TOSS_MS);
-    expect(end).toMatchObject({ x: 800, size: 1, fallen: 1, turn: -360 });
-    expect(end.y).toBeCloseTo(200);
+    expect(end).toMatchObject({ x: 800, y: 0, size: 1, lift: 0, fallen: 1 });
+    expect(end.turn).toBeCloseTo(0);
   });
-  it('never jumps', () => {
-    for (let ms = 0; ms < TOSS_MS; ms += 5) {
-      const [a, b] = [pose(ms), pose(ms + 5)];
+  it('never turns over, and never jumps', () => {
+    for (const power of [tossPower(0), tossPower(null), tossPower(12)]) for (let ms = 0; ms < TOSS_MS; ms += 5) {
+      const [a, b] = [pose(ms, power), pose(ms + 5, power)];
+      expect(Math.abs(a.turn)).toBeLessThan(12);
       expect(Math.hypot(a.x - b.x, a.y - b.y), `${ms} ms`).toBeLessThan(20);
+      // The slam is fast, and squashes the card a little.
+      expect(Math.abs(a.size - b.size), `${ms} ms`).toBeLessThan(0.11);
     }
+  });
+  it('leaves the cards it shook at rest', () => {
+    const { x, y, turn, size } = knockPose(KNOCK_MS, { x: 1, y: 0 }, 1);
+    expect(Math.abs(x) + Math.abs(y) + Math.abs(turn) + Math.abs(size - 1)).toBeLessThan(0.05);
+    expect(hopPose(KNOCK_MS, 1).y).toBeCloseTo(0);
+    expect([3, 4].map((s) => hops(tossPower(s)))).toEqual([false, true]);
   });
 });

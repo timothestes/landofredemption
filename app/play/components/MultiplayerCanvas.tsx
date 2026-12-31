@@ -132,12 +132,12 @@ import { TouchControls } from '@/app/play/components/TouchControls';
 import { BoardBrowseSheet, type BoardBrowseEntry } from './BoardBrowseSheet';
 import { CardReaderOverlay } from './CardReaderOverlay';
 import { CardTravelLayer, useCardTravel } from './CardTravel';
-import type { TravelCard } from '../lib/cardTravel';
+import { hopPose, hops, KNOCK_MS, knockPose, type Knock, type TravelCard } from '../lib/cardTravel';
 import { attachedChain, fanPaintOrder, groupAttached, hitTestWarrior, MAX_EQUIPPED_WEAPONS_PER_WARRIOR, placeFan, restackFans, type AttachLink } from '@/app/goldfish/utils/equipLayout';
 import { artifactHostsFor, attachKindOn, gameCardIsArtifact, gameCardIsPlaced, gameCardIsWarrior, gameCardIsWeapon, hasRoomForWeapon, placedHostsFor } from '@/app/goldfish/utils/equipClass';
 import { attachesAsArtifact } from '@/spacetimedb/src/attachRules';
 import { cannotBeNegated } from '../lib/cannotBeNegated';
-import { decreaseLabel, decreasesFrom, tossesIn } from '../lib/toss';
+import { decreaseLabel, decreasesFrom, tossesIn, tossStrength } from '../lib/toss';
 import { tossNote } from '../lib/tossNote';
 import { tableCardOf } from '../utils/tableCardOf';
 import { couldHaveCaused, onlyThisCard } from '../lib/couldHaveCaused';
@@ -185,8 +185,6 @@ const NEGATE_PUTS_BACK = process.env.NODE_ENV !== 'production';
 // ---------------------------------------------------------------------------
 
 const NO_DECREASES: ReturnType<typeof decreasesFrom> = new Map();
-/** How long a character that a tossed card hits takes to come back to rest. */
-const JOLT_MS = 420;
 
 /** Sidebar zones that display as a pile with a count badge (not individual cards). */
 const MILL_ROUTE = { toZone: 'discard', staggerMs: MILL_STAGGER_MS };
@@ -1491,7 +1489,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             img: resolveCardImageUrl(c.cardImgFile, forgeResolver),
             isSoul: isLostSoulCard(c),
             host: c.equippedToInstanceId !== 0n ? String(c.equippedToInstanceId) : undefined,
-            tossedAt: tosses.get(String(c.id)),
+            ...(tosses.has(String(c.id)) && { tossedAt: tosses.get(String(c.id)), tossStrength: tossStrength(tableCardOf(c, forgeResolver)) }),
           });
         }
       }
@@ -6003,7 +6001,48 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const battleTotalsRef = useRef<Konva.Group | null>(null);
   // The battle header's line of text; only the lesson handle reads it.
   const battleBannerTextRef = useRef<Konva.Text | null>(null);
+  const battleIdsRef = useRef<string[]>([]);
+  battleIdsRef.current = [myCards, opponentCards].flatMap((zones) => (zones['battle'] ?? []).map((c) => String(c.id)));
+  /** Cards that a toss has set moving, and how to put each back at rest. */
+  const knockedRef = useRef(new Map<string, () => void>());
   const lessonHandle = useMemo<LessonCanvasHandle>(() => {
+    const knockCard = (id: string, poseOf: (ms: number) => Knock) => {
+      knockedRef.current.get(id)?.();
+      const node = cardNodeRefs.current.get(id);
+      if (!node?.getStage()) return;
+      const own = node.getClientRect({ relativeTo: node, skipShadow: true, skipStroke: true });
+      const middle = { x: own.x + own.width / 2, y: own.y + own.height / 2 };
+      const spun = ({ x, y }: { x: number; y: number }, degrees: number) => {
+        const a = (degrees * Math.PI) / 180;
+        return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) };
+      };
+      let rest = node.rotation();
+      let set = rest;
+      const knock = new KonvaLib.Animation((frame) => {
+        const ms = frame?.time ?? 0;
+        if (ms >= KNOCK_MS) return stop();
+        // The table has turned the card meanwhile.
+        if (node.rotation() !== set) rest = node.rotation();
+        const { x, y, turn, size } = poseOf(ms);
+        set = rest + turn;
+        node.rotation(set);
+        node.scale({ x: size, y: size });
+        // About its middle, by way of its offset, which nothing else moves: a drag or a new layout meanwhile is not undone.
+        const kept = spun(middle, -turn);
+        const moved = spun({ x: x * own.width, y: y * own.width }, -set);
+        node.offset({ x: middle.x - (kept.x + moved.x) / size, y: middle.y - (kept.y + moved.y) / size });
+      }, node.getLayer());
+      const stop = () => {
+        knock.stop();
+        knockedRef.current.delete(id);
+        if (node.rotation() === set) node.rotation(rest);
+        node.scale({ x: 1, y: 1 });
+        node.offset({ x: 0, y: 0 });
+        node.getLayer()?.batchDraw();
+      };
+      knockedRef.current.set(id, stop);
+      knock.start();
+    };
     /** The stage's top-left corner in page coordinates. */
     const stageOrigin = () => {
       const stage = stageRef.current;
@@ -6033,21 +6072,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const angle = lessonGateRef.current?.uprightCards && Math.abs(turned) > 90 ? turned - 180 : turned;
         return { x: origin.x + middle.x, y: origin.y + middle.y, width: own.width * node.getAbsoluteScale().x, angle };
       },
-      joltCard: (cardInstanceId, by) => {
-        const node = cardNodeRefs.current.get(String(cardInstanceId));
-        if (!node?.getStage()) return;
-        const scale = node.getAbsoluteScale().x || 1;
-        const turn = (-node.getAbsoluteRotation() * Math.PI) / 180;
-        const x = (by.x * Math.cos(turn) - by.y * Math.sin(turn)) / scale;
-        const y = (by.x * Math.sin(turn) + by.y * Math.cos(turn)) / scale;
-        // Its offset, which nothing else moves, so that a drag or a new layout meanwhile is not undone.
-        const jolt = new KonvaLib.Animation((frame) => {
-          const t = Math.min(1, (frame?.time ?? 0) / JOLT_MS);
-          const out = t < 0.25 ? t / 0.25 : ((1 - t) / 0.75) * Math.cos((t - 0.25) * 9);
-          node.offset(t < 1 ? { x: -x * out, y: -y * out } : { x: 0, y: 0 });
-          if (t >= 1) jolt.stop();
-        }, node.getLayer());
-        jolt.start();
+      strikeCard: (cardInstanceId, dir, power) => {
+        const struck = String(cardInstanceId);
+        knockCard(struck, (ms) => knockPose(ms, dir, power));
+        if (hops(power)) for (const id of battleIdsRef.current) if (id !== struck) knockCard(id, (ms) => hopPose(ms, power));
       },
       getDropPose: (cardInstanceId): CardPose | null =>
         dropPoseRef.current?.id === String(cardInstanceId) ? dropPoseRef.current.pose : null,
