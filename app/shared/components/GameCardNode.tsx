@@ -17,7 +17,7 @@ import {
 } from '../utils/negatedStamp';
 import { BreakOut, CrumblingStamp, LandingStamp, StampPlate } from './CardStamp';
 import { FadeGroup } from './FadeGroup';
-import { NegationLink, NegationMarks } from './NegationMarks';
+import { LockedOver, NegationLink, NegationMarks, RestrictLink, RestrictMark } from './NegationMarks';
 import { hasParalyzedBadge, paralyzedBadgeLayout } from '../utils/paralyzedBadge';
 
 const IMITATE_LABEL_HEIGHT = 18;
@@ -175,6 +175,12 @@ export interface GameCardNodeProps {
   mayNegate?: boolean;
   /** The card being pointed at negates this one, or is negated by it. */
   negationLink?: boolean;
+  /** The card restricts a player now: a light lock. */
+  restricts?: boolean;
+  /** A card in hand that a restrict keeps its player from playing: dimmed, with a dark lock. */
+  locked?: boolean;
+  /** The card pointed at locks this one, or is locked by it. */
+  restrictLink?: boolean;
   /** Out of sight, while a picture of it travels to this place (CardTravel). */
   isTraveling?: boolean;
   /** What the card's X is now (xValue.ts); left out when it has none or it is in doubt.
@@ -220,6 +226,9 @@ export const GameCardNode = memo(function GameCardNode({
   negates = false,
   mayNegate = false,
   negationLink = false,
+  restricts = false,
+  locked = false,
+  restrictLink = false,
   isTraveling,
   xValue,
   mark,
@@ -797,6 +806,16 @@ export const GameCardNode = memo(function GameCardNode({
             waits={mayNegate}
           />
         )}
+
+        <FadeGroup shown={locked}>
+          <LockedOver cardWidth={cardWidth} cardHeight={cardHeight} turn={-rotation - innerRotation} />
+        </FadeGroup>
+        <FadeGroup shown={restricts}>
+          <RestrictMark cardWidth={cardWidth} cardHeight={cardHeight} turn={-rotation - innerRotation} />
+        </FadeGroup>
+        <FadeGroup shown={restrictLink}>
+          <RestrictLink cardWidth={cardWidth} cardHeight={cardHeight} />
+        </FadeGroup>
 
         {preventionMotion === 'crumbles' && <BreakOut width={cardWidth} height={cardHeight} />}
 
