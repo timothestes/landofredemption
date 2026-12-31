@@ -838,6 +838,11 @@ html[data-input-mode='touch'] [data-game-toolbar] button svg {
    stays under the browse modals (500) and context menus (900).
    ────────────────────────────────────────────────────────────────────────── */
 @media (max-height: 560px), (max-width: 560px) {
+  /* So popups have the whole screen, too (app/shared/layout/boardArea.ts). */
+  html[data-input-mode='touch'] {
+    --board-left: 0px !important;
+    --board-right: 0px !important;
+  }
   html[data-input-mode='touch'] [data-right-panel][data-panel-open] {
     position: fixed !important;
     inset: 0 !important;

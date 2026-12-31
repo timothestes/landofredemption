@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { DrawCause } from '../lib/drawCause';
 import { formatActionType, nodeToText } from './ChatPanel';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 interface NegatePromptProps {
   cardId: string;
@@ -59,66 +60,67 @@ export function NegatePrompt({ cardId, cardName, actions, likely, ticked, causes
   });
 
   return (
-    <div
-      data-blocking-prompt
-      role="dialog"
-      aria-label={`Negate ${cardName}`}
-      onContextMenu={(e) => e.preventDefault()}
-      style={{
-        position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 900,
-        width: 'min(340px, calc(100% - 24px))', maxHeight: 'calc(100% - 24px)', display: 'flex', flexDirection: 'column',
-        background: 'var(--gf-bg)', border: '1px solid var(--gf-border)', borderRadius: 8, padding: 16,
-        boxShadow: '0 8px 32px rgba(0,0,0,0.7)', pointerEvents: 'auto',
-      }}
-    >
-      <div style={{ fontSize: 16, color: 'var(--gf-text-bright)', fontFamily: serif, marginBottom: 10 }}>Negate {shortCardName(cardName)}</div>
+    <div style={{ ...overBoard(), zIndex: 900 }}>
+      <div
+        data-blocking-prompt
+        role="dialog"
+        aria-label={`Negate ${cardName}`}
+        onContextMenu={(e) => e.preventDefault()}
+        style={{
+          width: 'min(340px, calc(100% - 24px))', maxHeight: 'calc(100% - 24px)', display: 'flex', flexDirection: 'column',
+          background: 'var(--gf-bg)', border: '1px solid var(--gf-border)', borderRadius: 8, padding: 16,
+          boxShadow: '0 8px 32px rgba(0,0,0,0.7)', pointerEvents: 'auto',
+        }}
+      >
+        <div style={{ fontSize: 16, color: 'var(--gf-text-bright)', fontFamily: serif, marginBottom: 10 }}>Negate {shortCardName(cardName)}</div>
 
-      <div style={{ overflowY: 'auto', minHeight: 0, borderTop: '1px solid var(--gf-border)' }}>
-        {shown.map((a) => {
-          const id = a.id.toString();
-          const cause = causes.get(id);
-          // No viewer: the names of cards drawn are not needed to tell the lines apart.
-          const did = shortCardName(nodeToText(formatActionType(a.actionType, a.payload, undefined, a.playerId.toString()))
-            .replace(/\s+/g, ' ').replace(/ ([:,;)])/g, '$1').trim());
-          const what = bothPlayers ? `${a.playerId === myPlayerId ? 'You' : opponentName} ${did}` : did.charAt(0).toUpperCase() + did.slice(1);
-          return (
-            <label
-              key={id}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '6px 4px', cursor: 'pointer',
-                borderBottom: '1px solid var(--gf-border)', fontSize: 14, lineHeight: 1.35, color: 'var(--gf-text-bright)',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={picked.has(id)}
-                onChange={() => toggle(id)}
-                style={{ width: 18, height: 18, flexShrink: 0, accentColor: 'var(--gf-accent)' }}
-              />
-              <span>
-                {what}
-                {cause?.cardName && !isThisCard(cause) && (
-                  <span style={{ color: 'var(--gf-text)' }}> · {cause.known ? '' : 'likely '}{shortCardName(cause.cardName)}</span>
-                )}
-              </span>
-            </label>
-          );
-        })}
-      </div>
+        <div style={{ overflowY: 'auto', minHeight: 0, borderTop: '1px solid var(--gf-border)' }}>
+          {shown.map((a) => {
+            const id = a.id.toString();
+            const cause = causes.get(id);
+            // No viewer: the names of cards drawn are not needed to tell the lines apart.
+            const did = shortCardName(nodeToText(formatActionType(a.actionType, a.payload, undefined, a.playerId.toString()))
+              .replace(/\s+/g, ' ').replace(/ ([:,;)])/g, '$1').trim());
+            const what = bothPlayers ? `${a.playerId === myPlayerId ? 'You' : opponentName} ${did}` : did.charAt(0).toUpperCase() + did.slice(1);
+            return (
+              <label
+                key={id}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '6px 4px', cursor: 'pointer',
+                  borderBottom: '1px solid var(--gf-border)', fontSize: 14, lineHeight: 1.35, color: 'var(--gf-text-bright)',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={picked.has(id)}
+                  onChange={() => toggle(id)}
+                  style={{ width: 18, height: 18, flexShrink: 0, accentColor: 'var(--gf-accent)' }}
+                />
+                <span>
+                  {what}
+                  {cause?.cardName && !isThisCard(cause) && (
+                    <span style={{ color: 'var(--gf-text)' }}> · {cause.known ? '' : 'likely '}{shortCardName(cause.cardName)}</span>
+                  )}
+                </span>
+              </label>
+            );
+          })}
+        </div>
 
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
-        {shown.length < actions.length && (
-          <button onClick={() => setShowAll(true)} style={{ ...button, background: 'transparent', borderColor: 'transparent', color: 'var(--gf-text)', padding: 0, marginRight: 'auto' }}>
-            Show all
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
+          {shown.length < actions.length && (
+            <button onClick={() => setShowAll(true)} style={{ ...button, background: 'transparent', borderColor: 'transparent', color: 'var(--gf-text)', padding: 0, marginRight: 'auto' }}>
+              Show all
+            </button>
+          )}
+          <button onClick={onCancel} style={{ ...button, background: 'transparent', color: 'var(--gf-text)' }}>Cancel</button>
+          <button
+            onClick={() => onConfirm(chosen)}
+            style={{ ...button, background: '#2d5a27', borderColor: '#4a8a42', color: '#c4e8bf' }}
+          >
+            {chosen.length === 0 ? 'Stamp only' : 'Negate'}
           </button>
-        )}
-        <button onClick={onCancel} style={{ ...button, background: 'transparent', color: 'var(--gf-text)' }}>Cancel</button>
-        <button
-          onClick={() => onConfirm(chosen)}
-          style={{ ...button, background: '#2d5a27', borderColor: '#4a8a42', color: '#c4e8bf' }}
-        >
-          {chosen.length === 0 ? 'Stamp only' : 'Negate'}
-        </button>
+        </div>
       </div>
     </div>
   );

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ThumbsUp } from 'lucide-react';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 export interface EmoteRow {
   id: bigint;
@@ -89,10 +90,6 @@ function EmoteInstance({ emote }: { emote: ActiveEmote }) {
   const entryY = fromOpponent ? -28 : 28;
   const peakOpacity = fromOpponent ? 1 : 0.85;
 
-  const anchorStyle: React.CSSProperties = fromOpponent
-    ? { position: 'fixed', top: 88, left: '50%', transform: 'translateX(-50%)' }
-    : { position: 'fixed', bottom: 92, left: '50%', transform: 'translateX(-50%)' };
-
   // Keyframe schedule — entry (slam) → hold → exit (drift)
   const t1 = SLAM_MS / LIFETIME_MS;
   const t2 = (SLAM_MS + 60) / LIFETIME_MS; // settle from overshoot
@@ -105,59 +102,62 @@ function EmoteInstance({ emote }: { emote: ActiveEmote }) {
     ) : null;
 
   return (
-    <div style={{ ...anchorStyle, pointerEvents: 'none', zIndex: 250 }} aria-hidden>
-      <motion.div
-        initial={{ opacity: 0, x: offsetX, y: entryY, scale: 0.55 }}
-        animate={{
-          opacity: [0, peakOpacity, peakOpacity, peakOpacity, 0],
-          y: [entryY, 0, 0, 0, exitY],
-          scale: [0.55, 1.12, 1, 1, 0.96],
-        }}
-        transition={{
-          duration: LIFETIME_MS / 1000,
-          times: [0, t1, t2, t3, 1],
-          ease: ['easeOut', 'easeOut', 'linear', 'easeIn'],
-        }}
-        style={{
-          position: 'absolute',
-          left: -size / 2,
-          top: -size / 2,
-          width: size,
-          height: size,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {/* Solid medallion — sharp edges, no blur. Inner stone, two rims. */}
-        <div
+    <div style={{ ...overBoard(fromOpponent ? 'top' : 'bottom'), zIndex: 250 }} aria-hidden>
+      {/* A point under the opponent's hand, or over yours, that the medallion is drawn around. */}
+      <div style={{ position: 'relative', ...(fromOpponent ? { marginTop: 40 } : { marginBottom: 92 }) }}>
+        <motion.div
+          initial={{ opacity: 0, x: offsetX, y: entryY, scale: 0.55 }}
+          animate={{
+            opacity: [0, peakOpacity, peakOpacity, peakOpacity, 0],
+            y: [entryY, 0, 0, 0, exitY],
+            scale: [0.55, 1.12, 1, 1, 0.96],
+          }}
+          transition={{
+            duration: LIFETIME_MS / 1000,
+            times: [0, t1, t2, t3, 1],
+            ease: ['easeOut', 'easeOut', 'linear', 'easeIn'],
+          }}
           style={{
             position: 'absolute',
-            inset: 0,
-            borderRadius: '50%',
-            background: `linear-gradient(180deg, ${STONE_TOP} 0%, ${STONE_BOT} 100%)`,
-            boxShadow: [
-              `inset 0 1px 0 ${RIM_HI}`,                // top highlight (bevel)
-              `inset 0 -1px 1px rgba(0,0,0,0.85)`,      // bottom shadow (bevel)
-              `0 0 0 1px ${RIM}`,                       // outer rim (crisp)
-              `0 0 0 3px rgba(0,0,0,0.55)`,             // outer ring (separation from bg)
-              `0 6px 14px rgba(0,0,0,0.65)`,            // ground shadow
-            ].join(', '),
-          }}
-        />
-        {/* Icon — crisp, no glow */}
-        <div
-          style={{
-            position: 'relative',
+            left: -size / 2,
+            top: -size / 2,
+            width: size,
+            height: size,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.9))',
           }}
         >
-          {renderIcon(Math.round(size * 0.55))}
-        </div>
-      </motion.div>
+          {/* Solid medallion — sharp edges, no blur. Inner stone, two rims. */}
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              borderRadius: '50%',
+              background: `linear-gradient(180deg, ${STONE_TOP} 0%, ${STONE_BOT} 100%)`,
+              boxShadow: [
+                `inset 0 1px 0 ${RIM_HI}`,                // top highlight (bevel)
+                `inset 0 -1px 1px rgba(0,0,0,0.85)`,      // bottom shadow (bevel)
+                `0 0 0 1px ${RIM}`,                       // outer rim (crisp)
+                `0 0 0 3px rgba(0,0,0,0.55)`,             // outer ring (separation from bg)
+                `0 6px 14px rgba(0,0,0,0.65)`,            // ground shadow
+              ].join(', '),
+            }}
+          />
+          {/* Icon — crisp, no glow */}
+          <div
+            style={{
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.9))',
+            }}
+          >
+            {renderIcon(Math.round(size * 0.55))}
+          </div>
+        </motion.div>
+      </div>
     </div>
   );
 }

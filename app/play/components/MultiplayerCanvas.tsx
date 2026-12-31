@@ -180,6 +180,7 @@ import {
   type BattleCardLike,
   type BattleSeat,
 } from '../lib/battleMath';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 /** Off on the live site: games between people keep the plain "Negated" stamp,
  *  since most of the card pool is untested. Meant for games against the AI. */
@@ -904,14 +905,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     () => calculateMultiplayerLayout(virtualWidth, VIRTUAL_HEIGHT, normalizedFormat, viewerKind === 'spectator' ? 'spectator' : 'player', battleActive, useCompactLayout),
     [virtualWidth, normalizedFormat, viewerKind, battleActive, useCompactLayout],
   );
-  // Horizontal midline of the play mat (play area sans sidebar piles) in
-  // screen px — dialogs that float over the board center on this rather than
-  // the viewport/container midline, both of which sit visibly right of the
-  // board (sidebar piles + chat column all live on the right).
-  const playCenterScreenX = virtualToScreen(mpLayout.playAreaWidth / 2, 0, scale, offsetX, offsetY).x;
-  // Vertical counterpart: midway between the bottom of the opponent's
-  // territory and the top of mine — the divider line, or the middle of the
-  // shared Land of Bondage band in Paragon.
+  // Midway between the bottom of the opponent's territory and the top of mine:
+  // the divider line, or the middle of the shared Land of Bondage band in
+  // Paragon. The Pre-Game panel lies on it.
   const oppTerritoryZone = mpLayout.zones.opponentTerritory;
   const playCenterScreenY = virtualToScreen(
     0,
@@ -12857,8 +12853,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       {pendingReserveMove && (
         <div
           style={{
-            position: 'fixed',
-            inset: 0,
+            ...overBoard(),
+            pointerEvents: 'auto',
             zIndex: 950,
             background: 'rgba(0,0,0,0.4)',
           }}
@@ -12866,13 +12862,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         >
           <div
             style={{
-              position: 'absolute',
-              // Camera-derived and unbounded (see CountPromptDialog): zoomed in
-              // near a board edge this panel rendered off-screen while its own
-              // scrim still covered the board. Half of maxWidth, plus a margin.
-              left: `clamp(190px, ${playCenterScreenX}px, calc(100% - 190px))`,
-              top: '50%',
-              transform: 'translate(-50%, -50%)',
               background: 'var(--gf-bg, #1a1510)',
               border: '1px solid var(--gf-border, #3a3428)',
               borderRadius: 10,
@@ -13049,7 +13038,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
 
       {countPrompt && (
         <CountPromptDialog
-          centerX={playCenterScreenX}
           req={{
             ...countPrompt,
             onConfirm: (count) => {

@@ -8,8 +8,8 @@ import type { DeckOption } from './DeckPickerCard';
 import { loadDeckForGame } from '../actions';
 import { loadForgeDeckForGame } from '@/app/forge/lib/playDecks';
 import type { GameState } from '../hooks/useGameState';
-import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -109,7 +109,6 @@ export default function GameOverOverlay({
   opponentLeft = false,
   onLeave,
 }: GameOverOverlayProps) {
-  const { isLoupeVisible } = useCardPreview();
   // Touch: interactive buttons get the 44px minimum target (min-height grows
   // the padding via the button's own vertical centering; fonts stay put).
   // Pointer rendering is untouched.
@@ -298,7 +297,6 @@ export default function GameOverOverlay({
           oppName={oppName}
           opponentRequested={!hideRematch && !opponentLeft && opponentRequested && !rematchResponse}
           opponentLeft={opponentLeft}
-          isLoupeVisible={isLoupeVisible}
           // If the opponent already requested a rematch while this modal was
           // up, "play again" / "change deck" must RESPOND to their request —
           // firing a second request is a server error.
@@ -331,30 +329,26 @@ export default function GameOverOverlay({
             ? { border: 'rgba(200, 80, 80, 0.55)', color: 'rgba(240, 160, 160, 0.95)' }
             : { border: 'rgba(var(--gf-border-rgb), 0.5)', color: 'var(--gf-text-bright)' };
         return (
-          <div style={{
-            position: 'absolute',
-            top: '50%',
-            left: '50%',
-            transform: 'translate(-50%, -50%)',
-            zIndex: 800,
-            background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
-            border: `1px solid ${accent.border}`,
-            borderRadius: 8,
-            padding: '14px 28px',
-            textAlign: 'center',
-            boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
-            pointerEvents: 'none',
-            animation: 'fadeInCenter 0.3s ease',
-          }}>
-            <p style={{
-              fontFamily: 'var(--font-cinzel), Georgia, serif',
-              fontSize: 14,
-              fontWeight: 700,
-              color: accent.color,
-              letterSpacing: '0.06em',
+          <div style={{ ...overBoard(), zIndex: 800 }}>
+            <div style={{
+              background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
+              border: `1px solid ${accent.border}`,
+              borderRadius: 8,
+              padding: '14px 28px',
+              textAlign: 'center',
+              boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
+              animation: 'fadeInCenter 0.3s ease',
             }}>
-              {label}
-            </p>
+              <p style={{
+                fontFamily: 'var(--font-cinzel), Georgia, serif',
+                fontSize: 14,
+                fontWeight: 700,
+                color: accent.color,
+                letterSpacing: '0.06em',
+              }}>
+                {label}
+              </p>
+            </div>
           </div>
         );
       })()}
@@ -372,67 +366,66 @@ export default function GameOverOverlay({
       )}
 
       {status && (
-        <div style={{
-          position: 'absolute',
-          bottom: 70,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 800,
-          maxWidth: 'calc(100vw - 24px)',
-          background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
-          border: '1px solid rgba(var(--gf-border-rgb), 0.4)',
-          borderRadius: 8,
-          padding: '10px 20px',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 16,
-          boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
-        }}>
-          <p style={{
-            fontFamily: 'Georgia, serif',
-            fontSize: 12,
-            color: 'rgba(var(--gf-accent-rgb), 0.5)',
+        <div style={{ ...overBoard('bottom'), zIndex: 800 }}>
+          <div style={{
+            pointerEvents: 'auto',
+            marginBottom: 70,
+            maxWidth: 'calc(100% - 24px)',
+            background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
+            border: '1px solid rgba(var(--gf-border-rgb), 0.4)',
+            borderRadius: 8,
+            padding: '10px 20px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 16,
+            boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
           }}>
-            {status.text}
-          </p>
-          {status.action && (
-            <button
-              onClick={status.action.onClick}
-              disabled={status.action.disabled}
-              style={{
-                padding: '5px 12px',
-                minHeight: isTouch ? 44 : undefined,
-                borderRadius: 4,
-                border: '1px solid rgba(var(--gf-border-rgb), 0.4)',
-                background: 'transparent',
-                color: 'rgba(var(--gf-accent-rgb), 0.6)',
-                fontFamily: 'var(--font-cinzel), Georgia, serif',
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                cursor: status.action.disabled ? 'default' : 'pointer',
-                opacity: status.action.disabled ? 0.5 : 1,
-                whiteSpace: 'nowrap',
-                transition: 'background 0.14s, color 0.14s, border-color 0.14s',
-              }}
-              onMouseEnter={(e) => {
-                if (status.action?.disabled) return;
-                e.currentTarget.style.background = 'rgba(var(--gf-accent-rgb), 0.12)';
-                e.currentTarget.style.color = 'rgba(var(--gf-accent-rgb), 0.85)';
-                e.currentTarget.style.borderColor = 'rgba(var(--gf-accent-rgb), 0.4)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'transparent';
-                e.currentTarget.style.color = 'rgba(var(--gf-accent-rgb), 0.6)';
-                e.currentTarget.style.borderColor = 'rgba(var(--gf-border-rgb), 0.4)';
-              }}
-            >
-              {status.action.label}
-            </button>
-          )}
+            <p style={{
+              fontFamily: 'Georgia, serif',
+              fontSize: 12,
+              color: 'rgba(var(--gf-accent-rgb), 0.5)',
+            }}>
+              {status.text}
+            </p>
+            {status.action && (
+              <button
+                onClick={status.action.onClick}
+                disabled={status.action.disabled}
+                style={{
+                  padding: '5px 12px',
+                  minHeight: isTouch ? 44 : undefined,
+                  borderRadius: 4,
+                  border: '1px solid rgba(var(--gf-border-rgb), 0.4)',
+                  background: 'transparent',
+                  color: 'rgba(var(--gf-accent-rgb), 0.6)',
+                  fontFamily: 'var(--font-cinzel), Georgia, serif',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  cursor: status.action.disabled ? 'default' : 'pointer',
+                  opacity: status.action.disabled ? 0.5 : 1,
+                  whiteSpace: 'nowrap',
+                  transition: 'background 0.14s, color 0.14s, border-color 0.14s',
+                }}
+                onMouseEnter={(e) => {
+                  if (status.action?.disabled) return;
+                  e.currentTarget.style.background = 'rgba(var(--gf-accent-rgb), 0.12)';
+                  e.currentTarget.style.color = 'rgba(var(--gf-accent-rgb), 0.85)';
+                  e.currentTarget.style.borderColor = 'rgba(var(--gf-accent-rgb), 0.4)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'transparent';
+                  e.currentTarget.style.color = 'rgba(var(--gf-accent-rgb), 0.6)';
+                  e.currentTarget.style.borderColor = 'rgba(var(--gf-border-rgb), 0.4)';
+                }}
+              >
+                {status.action.label}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -451,13 +444,9 @@ export default function GameOverOverlay({
 
       {/* Inline CSS animation */}
       <style>{`
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateX(-50%) translateY(12px); }
-          to { opacity: 1; transform: translateX(-50%) translateY(0); }
-        }
         @keyframes fadeInCenter {
-          from { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
-          to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+          from { opacity: 0; transform: scale(0.92); }
+          to { opacity: 1; transform: scale(1); }
         }
       `}</style>
     </>
@@ -481,7 +470,6 @@ function GameOverModal({
   oppName,
   opponentRequested,
   opponentLeft,
-  isLoupeVisible,
   onPlayAgain,
   onChangeDeck,
   onLeave,
@@ -495,7 +483,6 @@ function GameOverModal({
   opponentRequested?: boolean;
   /** The opponent is gone — Back to Lobby takes Play Again's place. */
   opponentLeft?: boolean;
-  isLoupeVisible: boolean;
   /** Omitted for bracket games and once the opponent is gone. */
   onPlayAgain?: () => void;
   /** Normal games only — open the deck picker instead of one-tap reuse. */
@@ -546,16 +533,9 @@ function GameOverModal({
   return (
     <div
       style={{
-        position: 'fixed',
-        inset: 0,
-        // The right inset dodges the DESKTOP loupe column. On touch the
-        // panel is a full-screen overlay (or a 45px rail), so the inset just
-        // squeezed the dialog into a ~113px gutter on portrait phones.
-        right: isTouch ? 0 : isLoupeVisible ? 'clamp(280px, 20vw, 380px)' : '36px',
+        ...overBoard(),
+        pointerEvents: 'auto',
         zIndex: 900,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
         background: 'rgba(var(--gf-deep-rgb), 0.7)',
         backdropFilter: 'blur(3px)',
       }}
@@ -734,110 +714,109 @@ function RematchRequestBanner({
   const declineFocused = focusedIndex === 1;
 
   return (
-    <div style={{
-      position: 'absolute',
-      bottom: 70,
-      left: '50%',
-      transform: 'translateX(-50%)',
-      // Above the result modal (z-900): this is a must-answer prompt, and at
-      // 800 it rendered under the modal backdrop — visible but unclickable.
-      zIndex: 950,
-      // The single nowrap row is ~540px intrinsic — on a portrait phone it
-      // clipped the name off the left edge and "Change deck" entirely off the
-      // right (the parent is overflow:hidden). Cap and wrap instead.
-      maxWidth: 'calc(100vw - 24px)',
-      background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
-      border: '1px solid rgba(var(--gf-accent-rgb), 0.4)',
-      borderRadius: 8,
-      padding: '12px 20px',
-      display: 'flex',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 12,
-      boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
-    }}>
-      <p style={{
-        fontFamily: 'Georgia, serif',
-        fontSize: 14,
-        color: 'var(--gf-text-bright)',
-        textAlign: 'center',
+    // 950, above the result modal (900): at 800 this must-answer prompt was
+    // under its backdrop, visible but unclickable.
+    <div style={{ ...overBoard('bottom'), zIndex: 950 }}>
+      <div style={{
+        pointerEvents: 'auto',
+        marginBottom: 70,
+        // The single nowrap row is ~540px intrinsic — on a portrait phone it
+        // clipped the name off the left edge and "Change deck" entirely off the
+        // right (the parent is overflow:hidden). Cap and wrap instead.
+        maxWidth: 'calc(100% - 24px)',
+        background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
+        border: '1px solid rgba(var(--gf-accent-rgb), 0.4)',
+        borderRadius: 8,
+        padding: '12px 20px',
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 12,
+        boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
       }}>
-        {oppName} wants to play again
-      </p>
-      <button
-        onClick={onAccept}
-        onMouseEnter={() => setFocusedIndex(0)}
-        disabled={isLoading}
-        style={{
-          padding: '8px 16px',
-          minHeight: isTouch ? 44 : undefined,
-          borderRadius: 4,
-          border: '1px solid rgba(var(--gf-accent-rgb), 0.45)',
-          background: acceptFocused ? 'rgba(var(--gf-accent-rgb), 0.30)' : 'rgba(var(--gf-accent-rgb), 0.15)',
+        <p style={{
+          fontFamily: 'Georgia, serif',
+          fontSize: 14,
           color: 'var(--gf-text-bright)',
-          fontFamily: 'var(--font-cinzel), Georgia, serif',
-          fontSize: 12,
-          fontWeight: 700,
-          letterSpacing: '0.08em',
-          textTransform: 'uppercase',
-          cursor: 'pointer',
-          whiteSpace: 'nowrap',
-          boxShadow: acceptFocused ? toastFocusShadow('rgba(var(--gf-accent-rgb), 0.85)', 'rgba(var(--gf-accent-rgb), 0.4)') : 'none',
-          transition: 'background 0.14s, box-shadow 0.14s, color 0.14s, border-color 0.14s',
-        }}
-      >
-        Accept
-      </button>
-      <button
-        onClick={onDecline}
-        onMouseEnter={() => setFocusedIndex(1)}
-        style={{
-          padding: '8px 16px',
-          minHeight: isTouch ? 44 : undefined,
-          borderRadius: 4,
-          border: `1px solid ${declineFocused ? 'rgba(var(--gf-accent-rgb), 0.4)' : 'rgba(var(--gf-border-rgb), 0.3)'}`,
-          background: declineFocused ? 'rgba(var(--gf-accent-rgb), 0.12)' : 'transparent',
-          color: declineFocused ? 'rgba(var(--gf-accent-rgb), 0.85)' : 'rgba(var(--gf-accent-rgb), 0.5)',
-          fontFamily: 'var(--font-cinzel), Georgia, serif',
-          fontSize: 12,
-          fontWeight: 700,
-          letterSpacing: '0.08em',
-          textTransform: 'uppercase',
-          cursor: 'pointer',
-          whiteSpace: 'nowrap',
-          boxShadow: declineFocused ? toastFocusShadow('rgba(var(--gf-accent-rgb), 0.5)', 'rgba(var(--gf-accent-rgb), 0.22)') : 'none',
-          transition: 'background 0.14s, box-shadow 0.14s, color 0.14s, border-color 0.14s',
-        }}
-      >
-        Decline
-      </button>
-      {/* Change deck — quiet secondary escape hatch (normal games only). */}
-      {onChangeDeck && (
+          textAlign: 'center',
+        }}>
+          {oppName} wants to play again
+        </p>
         <button
-          onClick={onChangeDeck}
+          onClick={onAccept}
+          onMouseEnter={() => setFocusedIndex(0)}
           disabled={isLoading}
           style={{
-            background: 'none',
-            border: 'none',
-            padding: 0,
+            padding: '8px 16px',
             minHeight: isTouch ? 44 : undefined,
-            color: 'rgba(var(--gf-accent-rgb), 0.5)',
-            fontFamily: 'Georgia, serif',
+            borderRadius: 4,
+            border: '1px solid rgba(var(--gf-accent-rgb), 0.45)',
+            background: acceptFocused ? 'rgba(var(--gf-accent-rgb), 0.30)' : 'rgba(var(--gf-accent-rgb), 0.15)',
+            color: 'var(--gf-text-bright)',
+            fontFamily: 'var(--font-cinzel), Georgia, serif',
             fontSize: 12,
-            letterSpacing: '0.04em',
-            textDecoration: 'underline',
-            textUnderlineOffset: 3,
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
             cursor: 'pointer',
             whiteSpace: 'nowrap',
-            transition: 'color 0.14s',
+            boxShadow: acceptFocused ? toastFocusShadow('rgba(var(--gf-accent-rgb), 0.85)', 'rgba(var(--gf-accent-rgb), 0.4)') : 'none',
+            transition: 'background 0.14s, box-shadow 0.14s, color 0.14s, border-color 0.14s',
           }}
-          onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(var(--gf-accent-rgb), 0.85)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(var(--gf-accent-rgb), 0.5)'; }}
         >
-          Change deck
+          Accept
         </button>
-      )}
+        <button
+          onClick={onDecline}
+          onMouseEnter={() => setFocusedIndex(1)}
+          style={{
+            padding: '8px 16px',
+            minHeight: isTouch ? 44 : undefined,
+            borderRadius: 4,
+            border: `1px solid ${declineFocused ? 'rgba(var(--gf-accent-rgb), 0.4)' : 'rgba(var(--gf-border-rgb), 0.3)'}`,
+            background: declineFocused ? 'rgba(var(--gf-accent-rgb), 0.12)' : 'transparent',
+            color: declineFocused ? 'rgba(var(--gf-accent-rgb), 0.85)' : 'rgba(var(--gf-accent-rgb), 0.5)',
+            fontFamily: 'var(--font-cinzel), Georgia, serif',
+            fontSize: 12,
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            boxShadow: declineFocused ? toastFocusShadow('rgba(var(--gf-accent-rgb), 0.5)', 'rgba(var(--gf-accent-rgb), 0.22)') : 'none',
+            transition: 'background 0.14s, box-shadow 0.14s, color 0.14s, border-color 0.14s',
+          }}
+        >
+          Decline
+        </button>
+        {/* Change deck — quiet secondary escape hatch (normal games only). */}
+        {onChangeDeck && (
+          <button
+            onClick={onChangeDeck}
+            disabled={isLoading}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              minHeight: isTouch ? 44 : undefined,
+              color: 'rgba(var(--gf-accent-rgb), 0.5)',
+              fontFamily: 'Georgia, serif',
+              fontSize: 12,
+              letterSpacing: '0.04em',
+              textDecoration: 'underline',
+              textUnderlineOffset: 3,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              transition: 'color 0.14s',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(var(--gf-accent-rgb), 0.85)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(var(--gf-accent-rgb), 0.5)'; }}
+          >
+            Change deck
+          </button>
+        )}
+      </div>
     </div>
   );
 }

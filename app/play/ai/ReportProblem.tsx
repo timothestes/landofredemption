@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { Bug, Mic, Square } from 'lucide-react';
 import { LONGEST_NOTE, type GameReport } from '@/lib/aiGames/replay';
 import { useDictation } from './useDictation';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 interface ReportProblemProps {
   /** Everything but the player's words. */
@@ -40,7 +41,7 @@ export function ReportProblem({ game, onClose }: ReportProblemProps) {
         e.stopPropagation();
         if (e.key === 'Escape') onClose();
       }}
-      style={{ position: 'absolute', inset: 0, zIndex: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0, 0, 0, 0.55)' }}
+      style={{ ...overBoard(), pointerEvents: 'auto', zIndex: 900, background: 'rgba(0, 0, 0, 0.55)' }}
     >
       <div
         role="dialog"

@@ -49,6 +49,9 @@ function Dialog({ open, onOpenChange, children, "aria-labelledby": labelledBy }:
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+      // Opened from a game, it lies over the middle of the board like every
+      // other popup there (app/shared/layout/boardArea.ts).
+      style={{ paddingTop: "var(--board-top, 0px)", paddingLeft: "var(--board-left, 0px)", paddingRight: "var(--board-right, 0px)" }}
       onClick={handleClose}
       role="dialog"
       aria-modal="true"

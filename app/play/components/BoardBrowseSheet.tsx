@@ -3,6 +3,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import type { ZoneId } from '@/app/shared/types/gameCard';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 export type BoardBrowseOwner = 'my' | 'opponent' | 'shared';
 
@@ -41,15 +42,12 @@ export function BoardBrowseSheet({ entries, onPick, onClose, ownerLabels }: Boar
       onClick={onClose}
       onContextMenu={(e) => e.preventDefault()}
       style={{
-        position: 'fixed',
-        inset: 0,
+        ...overBoard('bottom'),
+        pointerEvents: 'auto',
         // Over the floating toolbar/gear (200) and the phone right panel (300),
         // under the card menus (900) the grid itself opens.
         zIndex: 500,
         background: 'rgba(0,0,0,0.55)',
-        display: 'flex',
-        alignItems: 'flex-end',
-        justifyContent: 'center',
       }}
     >
       <div

@@ -15,6 +15,7 @@ import { resolveLobbyPath } from '@/app/play/lib/lobbyPath';
 import type { DbConnection, ErrorContext } from '@/lib/spacetimedb/module_bindings';
 import type { Identity } from 'spacetimedb';
 import type { ConnectionHealthKind } from '@/app/play/lib/connectionResetDecision';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 // Exponential backoff in ms. After MAX_ATTEMPTS we surface the fatal
 // "manual retry" screen — gives the user agency to wait it out (browser
@@ -291,11 +292,11 @@ function ReconnectBanner({ offline, health }: { offline: boolean; health: Connec
       ? 'Connection lost — retrying…'
       : 'Reconnecting…';
   return (
-    <div
-      className="pointer-events-none fixed inset-x-0 z-[820] flex justify-center"
-      style={{ top: 'calc(56px + env(safe-area-inset-top, 0px))' }}
-    >
-      <div className="flex items-center gap-2 rounded-full border border-amber-500/40 bg-black/80 px-4 py-2 text-[13px] font-medium text-amber-200 shadow-lg backdrop-blur-sm">
+    <div style={{ ...overBoard('top'), zIndex: 820 }}>
+      <div
+        style={{ marginTop: 'calc(56px - var(--board-top, 0px) + env(safe-area-inset-top, 0px))' }}
+        className="flex items-center gap-2 rounded-full border border-amber-500/40 bg-black/80 px-4 py-2 text-[13px] font-medium text-amber-200 shadow-lg backdrop-blur-sm"
+      >
         <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-amber-400" />
         {label}
       </div>

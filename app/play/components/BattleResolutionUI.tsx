@@ -28,6 +28,7 @@ import type { ZoneRect } from '../layout/multiplayerLayout';
 import type { CardInstance } from '@/lib/spacetimedb/module_bindings/types';
 import type { DeckFormat } from '@/lib/deck-format';
 import { resolveCardImageUrl, type ForgeResolverMap } from '../utils/forgeResolver';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 type ResolutionAction = 'claim-victory' | 'battle-lost' | 'end-battle';
 
@@ -205,10 +206,6 @@ function ResolutionButton({
  * the picker. No opaque full-screen backdrop — the picker's own bounds are
  * kept small (max-height + scroll) specifically so it doesn't block the
  * chooser's view of the band behind it (spec §8).
- *
- * The picker centers on `centerX` — the band's horizontal midline in screen
- * px, i.e. the middle of the play mat. Viewport centering sat visibly right
- * of the board (the sidebar piles + chat column all live on the right).
  */
 /** A lesson's soul chooser on a phone: just under the turn bar (about 52 px tall at 844×390). */
 const LESSON_PHONE_CHOOSER_TOP = 56;
@@ -216,7 +213,6 @@ const LESSON_PHONE_CHOOSER_TOP = 56;
 function AwaitingSoulUI({
   topLeft,
   right,
-  centerX,
   mySeat,
   opponentSeat,
   attackerSeat,
@@ -239,8 +235,6 @@ function AwaitingSoulUI({
 }: {
   topLeft: { x: number; y: number };
   right: { x: number; y: number };
-  /** Horizontal midline of the battle band (= the play mat) in screen px. */
-  centerX: number;
   mySeat: string;
   opponentSeat: string;
   attackerSeat: string;
@@ -315,8 +309,7 @@ function AwaitingSoulUI({
   return (
     <div
       style={{
-        position: 'absolute',
-        inset: 0,
+        ...overBoard(lessonPhone ? 'top' : 'center'),
         zIndex: 900,
         // Touch: a missed tap must not fall through to the live (possibly
         // armed) Konva stage underneath — the wrapper becomes a tap shield
@@ -330,13 +323,7 @@ function AwaitingSoulUI({
         data-soul-chooser
         data-lesson-target="soul-chooser"
         style={{
-          position: 'absolute',
-          // Compact anchors to the container centre — the band midline is a
-          // desktop nicety that pans off-viewport on a phone (the right rail
-          // is only 36px, so container centre ≈ board centre).
-          left: compact === true ? '50%' : centerX,
-          top: lessonPhone ? LESSON_PHONE_CHOOSER_TOP : '50%',
-          transform: lessonPhone ? 'translateX(-50%)' : 'translate(-50%, -50%)',
+          marginTop: lessonPhone ? LESSON_PHONE_CHOOSER_TOP : undefined,
           pointerEvents: 'auto',
           // Opaque: at 97% the battle band behind it (its header, a card, a
           // totals chip) showed through as a faint second window.
@@ -592,7 +579,7 @@ export default function BattleResolutionUI({
   const topLeft = virtualToScreen(band.x + 8, band.y + band.height - 8, scale, offsetX, offsetY);
   const right = virtualToScreen(band.x + 8 + rowVirtualWidth, band.y + band.height - 8, scale, offsetX, offsetY);
   // Band horizontal midline = play-mat midline (the band spans the play area
-  // edge to edge) — the soul picker centers on this, not the viewport.
+  // edge to edge), for the Win / End Battle buttons.
   const bandCenterX = virtualToScreen(band.x + band.width / 2, band.y, scale, offsetX, offsetY).x;
 
   // And a moment after the drop, so the press that lets go of a card can't land on a button.
@@ -609,7 +596,6 @@ export default function BattleResolutionUI({
       <AwaitingSoulUI
         topLeft={topLeft}
         right={right}
-        centerX={bandCenterX}
         mySeat={mySeat}
         opponentSeat={opponentSeat}
         attackerSeat={attackerSeat}

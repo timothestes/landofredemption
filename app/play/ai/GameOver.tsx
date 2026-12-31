@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { Level } from './savedGame';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 interface GameOverProps {
   title: string;
@@ -23,7 +24,7 @@ export function GameOver({ title, detail, won, level, onAgain, onSwitch, onLevel
   };
   const quiet: React.CSSProperties = { minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 8px', fontSize: 13, color: 'var(--gf-text)', textDecoration: 'underline', background: 'none', border: 0, cursor: 'pointer' };
   return (
-    <div style={{ position: 'absolute', inset: 0, zIndex: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0, 0, 0, 0.55)' }}>
+    <div style={{ ...overBoard(), pointerEvents: 'auto', zIndex: 800, background: 'rgba(0, 0, 0, 0.55)' }}>
       <div
         role="dialog"
         aria-modal="true"

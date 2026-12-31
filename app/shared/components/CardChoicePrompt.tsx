@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useToastKeyboardNav, toastFocusShadow } from './toastKeyboardNav';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 export interface CardChoiceButton {
   label: string;
@@ -100,16 +101,10 @@ export function CardChoicePromptContainer() {
   return (
     <div
       style={{
-        position: 'absolute',
-        top: '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
+        ...overBoard(),
         zIndex: 950,
-        display: 'flex',
         flexDirection: 'column',
-        alignItems: 'center',
         gap: 12,
-        pointerEvents: 'none',
       }}
     >
       <AnimatePresence>

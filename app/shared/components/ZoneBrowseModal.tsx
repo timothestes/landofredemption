@@ -16,6 +16,7 @@ import { DeckFilterBar, DeckEquipBar, type DeckCardFilter, type DeckEquip } from
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
 import { hasUsableAbilityInZone } from '@/lib/cards/cardAbilities';
 import { isOnScrollbar } from '@/app/shared/utils/scrollbarHit';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 const MOVE_ZONES: { id: ZoneId; label: string }[] = [
   { id: 'hand', label: 'Hand' },
@@ -534,9 +535,6 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
   // Determine if context card is part of a multi-selection
   const isMultiContext = contextCard && selectedIds.has(contextCard.card.instanceId) && selectedIds.size > 1;
 
-  // When the right panel (loupe + chat) is expanded, don't dim it
-  const panelWidth = isLoupeVisible ? 'clamp(280px, 20vw, 380px)' : '36px';
-
   const gridColumns = zoneId === 'hand' ? 4 : 5;
 
   return (
@@ -545,15 +543,8 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       style={{
-        position: 'fixed',
-        inset: 0,
-        right: panelWidth,
-        background: 'transparent',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
+        ...overBoard(),
         zIndex: 500,
-        pointerEvents: 'none',
       }}
     >
       {/* Holds the box's centred slot (see heldHeight); inherits pointer-events: none. */}

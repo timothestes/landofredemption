@@ -3,16 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import type { CountPromptRequest } from '../types/gameActions';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 interface CountPromptDialogProps {
   req: CountPromptRequest;
-  /** Screen-px X (relative to the positioned canvas container) to center on —
-   *  the play mat's midline. Defaults to the container's own midline, which
-   *  includes the sidebar piles and so sits right of the board. */
-  centerX?: number;
 }
 
-export function CountPromptDialog({ req, centerX }: CountPromptDialogProps) {
+export function CountPromptDialog({ req }: CountPromptDialogProps) {
   const [count, setCount] = useState(req.defaultCount);
   const inputRef = useRef<HTMLInputElement>(null);
   const isTouch = useInputMode() === 'touch';
@@ -43,28 +40,11 @@ export function CountPromptDialog({ req, centerX }: CountPromptDialogProps) {
   };
 
   return (
-    <div
-      data-blocking-prompt
-      style={{
-        position: 'absolute',
-        // Clamp vertically too — with the on-screen keyboard up the visual
-        // viewport is ~45% height and a bare 50% put the confirm row inside
-        // the keyboard region.
-        top: 'clamp(120px, 50%, calc(100% - 140px))',
-        // `centerX` is the play area's midpoint in SCREEN space, so it moves
-        // with the camera and is unbounded — pinch in on the right of your
-        // territory (exactly what you do before tapping a card there) and this
-        // prompt rendered fully off-screen, in a clipped container, with no
-        // backdrop and no dismissal but Escape. Keep the box on screen; the
-        // 190px is half its 320 min-width plus padding.
-        left: centerX != null ? `clamp(190px, ${centerX}px, calc(100% - 190px))` : '50%',
-        transform: 'translate(-50%, -50%)',
-        zIndex: 900,
-        pointerEvents: 'auto',
-      }}
-    >
+    <div style={{ ...overBoard(), zIndex: 900 }}>
       <div
+        data-blocking-prompt
         style={{
+          pointerEvents: 'auto',
           background: 'var(--gf-bg)',
           border: '1px solid var(--gf-border)',
           borderRadius: 8,

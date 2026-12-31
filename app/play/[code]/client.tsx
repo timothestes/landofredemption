@@ -67,6 +67,7 @@ import { startLesson } from '@/app/learn/startLesson';
 import { LESSON_GATE_CLOSED, gateAllowsControl, type LessonGate } from '@/app/play/lesson/lessonGate';
 import { useGatedGameState } from '@/app/play/lesson/useGatedGameState';
 import type { LessonCanvasHandle } from '@/app/play/lesson/lessonCanvasHandle';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 // Konva requires browser APIs — lazy-load to avoid SSR issues
 const MultiplayerCanvas = dynamic(
@@ -118,8 +119,7 @@ function ForgeSwapErrorDialog({ error, onClose }: { error: string | null; onClos
   if (!error) return null;
   return (
     <div style={{
-      position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+      ...overBoard(), pointerEvents: 'auto', background: 'rgba(0,0,0,0.7)', zIndex: 1000,
     }}>
       <div style={{
         background: 'rgba(var(--gf-bg-dark-rgb), 0.97)',
@@ -1881,8 +1881,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
 
           {practiceDeckConfirm && (
             <div style={{
-              position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+              ...overBoard(), pointerEvents: 'auto', background: 'rgba(0,0,0,0.7)', zIndex: 1000,
             }}>
               <div style={{
                 background: 'rgba(var(--gf-bg-dark-rgb), 0.97)',
@@ -2371,8 +2370,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
           {/* Deck reload confirmation dialog */}
           {reloadDeckConfirm && (
             <div style={{
-              position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+              ...overBoard(), pointerEvents: 'auto', background: 'rgba(0,0,0,0.7)', zIndex: 1000,
             }}>
               <div style={{
                 background: 'rgba(var(--gf-bg-dark-rgb), 0.97)',
@@ -2712,8 +2710,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
       {/* Deck reload confirmation dialog */}
       {reloadDeckConfirm && (
         <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+          ...overBoard(), pointerEvents: 'auto', background: 'rgba(0,0,0,0.7)', zIndex: 1000,
         }}>
           <div style={{
             background: 'rgba(var(--gf-bg-dark-rgb), 0.97)',
@@ -2782,8 +2779,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
         <div
           onClick={() => setShowBattleEndTurnConfirm(false)}
           style={{
-            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+            ...overBoard(), pointerEvents: 'auto', background: 'rgba(0,0,0,0.7)', zIndex: 1000,
           }}
         >
           <div

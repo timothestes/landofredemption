@@ -16,6 +16,7 @@ import type { DeckOption } from '@/app/play/components/DeckPickerCard';
 import { ParagonDrawer } from '@/app/shared/components/ParagonDrawer';
 import { useGameBackground } from '@/app/shared/hooks/useGameBackground';
 import { buildParagonEntries } from '@/app/shared/utils/paragonEntries';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 const GoldfishCanvas = dynamic(() => import('../components/GoldfishCanvas'), { ssr: false });
 
@@ -178,8 +179,7 @@ export default function GoldfishClient({ deck, username }: GoldfishClientProps) 
       {pendingDeck && (
         <div
           style={{
-            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+            ...overBoard(), pointerEvents: 'auto', background: 'rgba(0,0,0,0.7)', zIndex: 1000,
           }}
         >
           <div

@@ -13,6 +13,7 @@ import { useDraggableModal } from '@/app/shared/hooks/useDraggableModal';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { DraggableTitleBar } from './DraggableTitleBar';
 import { DeckFilterBar, type DeckCardFilter } from './DeckFilterBar';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 interface DeckExchangeModalProps {
   /** The card instance IDs being sent into the deck */
@@ -290,22 +291,13 @@ export function DeckExchangeModal({
         exit={{ opacity: 0 }}
         transition={{ duration: 0.15 }}
         style={{
-          position: 'fixed',
-          inset: 0,
-          // Desktop loupe-column dodge only — on touch the right panel is a
-          // full-screen overlay, and this inset shoved the 80vw modal mostly
-          // off the left edge of a portrait phone.
-          right: isTouch ? 0 : isLoupeVisible ? 'clamp(280px, 20vw, 380px)' : '36px',
+          ...overBoard(),
           background: 'rgba(0,0,0,0.6)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
           // 800, not 500: the battle-resolution row (Win/End Battle) renders
           // at 600 and floated ON TOP of an open exchange. A must-answer
           // modal sits with the other must-answer surfaces at 800 so the
           // board chrome stays behind its scrim.
           zIndex: 800,
-          pointerEvents: 'none',
         }}
       >
         <div
@@ -315,7 +307,7 @@ export function DeckExchangeModal({
             border: '1px solid var(--gf-border)',
             borderRadius: 8,
             padding: isTouch ? 12 : 20,
-            width: isTouch ? 'calc(100vw - 16px)' : '80vw',
+            width: isTouch ? 'calc(100% - 16px)' : '80vw',
             maxWidth: isTouch ? undefined : 700,
             // Touch: nearly the whole screen, as in DeckSearchModal — on a
             // landscape phone 80vh left no room for cards under the banner,

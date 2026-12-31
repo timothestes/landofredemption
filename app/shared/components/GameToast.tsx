@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 interface Toast {
   id: number;
@@ -27,7 +28,8 @@ export function clearGameToasts() {
   clearListeners.forEach(fn => fn());
 }
 
-export function GameToastContainer() {
+/** `inParent`: over the middle of the element it lies in, for a panel that shows its own messages. */
+export function GameToastContainer({ inParent = false }: { inParent?: boolean }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   useEffect(() => {
@@ -51,16 +53,11 @@ export function GameToastContainer() {
   return (
     <div
       style={{
-        position: 'absolute',
-        top: '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
+        ...overBoard(),
+        ...(inParent && { position: 'absolute', left: 0, right: 0, paddingTop: 0 }),
         zIndex: 900,
-        display: 'flex',
         flexDirection: 'column-reverse',
-        alignItems: 'center',
         gap: 8,
-        pointerEvents: 'none',
       }}
     >
       <AnimatePresence>

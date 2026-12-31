@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { useToastKeyboardNav, toastFocusShadow } from './toastKeyboardNav';
+import { overBoard } from '@/app/shared/layout/boardArea';
 
 interface BoardRequestBannerProps {
   /** The request description (may include <strong> emphasis). */
@@ -49,31 +50,24 @@ export function BoardRequestBanner({
   const denyFocused = focusedIndex === 1;
 
   return (
-    <div
-      // Grant/Deny (phase stops, action priority, initiative) are answered
-      // mid-battle with a thumb; the blocking-prompt rule raises the ~35px
-      // buttons to 44px on touch. A mis-tapped Deny is logged to the opponent.
-      data-blocking-prompt
-      data-lesson-target={lessonTarget}
-      style={{
-        position: 'absolute',
-        top: isTouch ? '28%' : '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
-        // 800, not 300: on a phone the chat panel is a full-screen `inset: 0`
-        // overlay at z-index 300 (globals.css), and it is rendered AFTER the
-        // canvas column, so at an equal z-index it won. A player with chat
-        // open saw only the log line ("… requested action priority") — the
-        // Grant/Deny buttons were painted over and untappable, and for a
-        // phase-stop hold that means their own turn stays frozen until the
-        // 60s server backstop. 800 matches the other must-answer surfaces
-        // (PauseConsentToast, SpectatorHandRequestBanner).
-        zIndex: 800,
-        pointerEvents: 'auto',
-      }}
-    >
+    // 800, not 300: on a phone the chat panel is a full-screen `inset: 0`
+    // overlay at z-index 300 (globals.css), and it is rendered AFTER the
+    // canvas column, so at an equal z-index it won. A player with chat
+    // open saw only the log line ("… requested action priority") — the
+    // Grant/Deny buttons were painted over and untappable, and for a
+    // phase-stop hold that means their own turn stays frozen until the
+    // 60s server backstop. 800 matches the other must-answer surfaces
+    // (PauseConsentToast, SpectatorHandRequestBanner).
+    <div style={{ ...overBoard(isTouch ? 'top' : 'center'), zIndex: 800 }}>
       <div
+        // Grant/Deny (phase stops, action priority, initiative) are answered
+        // mid-battle with a thumb; the blocking-prompt rule raises the ~35px
+        // buttons to 44px on touch. A mis-tapped Deny is logged to the opponent.
+        data-blocking-prompt
+        data-lesson-target={lessonTarget}
         style={{
+          pointerEvents: 'auto',
+          marginTop: isTouch ? '18vh' : undefined,
           background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
           border: '1px solid rgba(var(--gf-accent-rgb), 0.35)',
           borderRadius: 10,
