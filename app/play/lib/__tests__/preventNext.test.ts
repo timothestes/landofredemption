@@ -297,6 +297,20 @@ describe('mass effects in battle', () => {
     expect(massIds([enter({ ...overseer, ownerId: ATTACKER })], [{ ...overseer, ownerId: ATTACKER }])).toEqual([]);
   });
 
+  it('goes on for the rest of the battle when a Hero of the band is removed, wherever the Hero goes', () => {
+    const negator = made('negator', 'Hero', ATTACKER, 'Negate Evil Characters.');
+    const other = made('other', 'Hero', ATTACKER, 'Draw 1.');
+    const [first, later] = ['first', 'later'].map((id) => made(id, 'Evil Character', BLOCKER, 'Discard a Hero.'));
+    for (const to of ['discard', 'territory', 'deck', 'hand', 'banish', 'reserve']) {
+      const leave = act('MOVE_CARD', { cardInstanceId: 'negator', from: 'battle', to }, 60);
+      const cards = [{ ...negator, zone: to }, other, first, later];
+      const log = [enter(negator), enter(other), enter(first), leave, enter(later, 'territory', 70)];
+      expect(results(log, cards), to).toEqual({ first: 'NEGATED stopped', later: 'NEGATED stopped' });
+      // The next battle starts without it.
+      expect(results([...log, act('BATTLE_END', {}, 80), enter(later, 'territory', 90)], cards), to).toEqual({});
+    }
+  });
+
   it('"While equipped" works only with a weapon on', () => {
     const shammah = card('sham', 'Shammah, the Hararite', ATTACKER);
     const foe = made('foe', 'Evil Character', BLOCKER, 'Draw 1.');
@@ -669,6 +683,14 @@ describe('"Pigs" and "Accusers"', () => {
     expect(table([enter(nt), note(pigs, 'Negated')], [{ ...pigs, notes: 'Negated' }, nt])).toEqual({ banners: [], hits: { nt: 'stopped pigs' } });
     for (const over of [{ zone: 'deck' }, { zone: 'land-of-redemption' }, { isMeek: true }, { faceDown: true }]) {
       expect(table([enter(nt)], [{ ...pigs, ...over }, nt]), JSON.stringify(over)).toEqual({ banners: [], hits: {} });
+    }
+  });
+
+  it('stops when it leaves the Land of Bondage, rescued or not', () => {
+    const late = hero('late', 'Acts 2:14', 'Draw 2.');
+    for (const to of ['land-of-redemption', 'deck', 'discard']) {
+      const leaves = act('MOVE_CARD', { cardInstanceId: 'pigs', from: 'land-of-bondage', to, cardName: pigs.name, cardImgFile: pigs.img });
+      expect(table([enter(nt), leaves, enter(late)], [{ ...pigs, zone: to }, nt, late]).hits, to).toEqual({ nt: 'stopped pigs' });
     }
   });
 

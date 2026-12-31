@@ -472,15 +472,18 @@ export function preventsInBattle(
       battle: attackerOwnerId === undefined ? cards.filter((c) => c.zone === 'battle') : [...inBattle.values()].map((c) => c.card),
       others: cards.filter((c) => !inBattle.has(c.id) && (attackerOwnerId !== undefined || c.zone !== 'battle')).map((c) => at(c)),
       hands: hands[step],
+      left: allPlays.filter((c, i) => !inBattle.has(c.id) && allPlays.findLastIndex((one) => one.id === c.id) === i),
     };
   };
   const allHold = (conditions: readonly Condition[], c: TableCard) => every(conditions.map((one) => holds(one, c, table)));
   const ifsOf = (conditions: readonly Condition[] = []) => conditions.filter((c) => !c.lasting);
   const meets = (c: TableCard, conditions: readonly Condition[] = [], ifs: Answer): Answer => every([ifs, allHold(conditions.filter((one) => one.lasting), c)]);
   const isMet = (m: Mass) => meets(m.card, m.effect.conditions, m.ifs);
-  // A rescued Lost Soul has its say until the battle is over.
-  const staysOut = (m: Mass) => !inBattle.has(m.card.id) && (atWork(at(m.card)) || (isLostSoul(m.card) && at(m.card).zone === 'land-of-redemption'));
-  const isOn = (m: Mass, asking?: readonly string[]) => isMet(m) !== 'no' && (m.outside ? staysOut(m) : !m.effect.whileThere || inBattle.has(m.card.id)) && works(m.card, asking);
+  // REG 11.1, Duration: what a character or an Enhancement does in battle lasts until the battle is
+  // over, also when its card has left. An Artifact, Fortress, Site or Lost Soul stops as it leaves.
+  const staysOut = (m: Mass) => !inBattle.has(m.card.id) && atWork(at(m.card));
+  const lasts = (m: Mass) => !m.effect.whileThere && (isCharacter(m.card.type) || isEnhancement(m.card.type));
+  const isOn = (m: Mass, asking?: readonly string[]) => isMet(m) !== 'no' && (m.outside ? staysOut(m) : lasts(m) || inBattle.has(m.card.id)) && works(m.card, asking);
 
   const resultOn = (card: TableCard, source: TableCard, sure: boolean, shield: RegExp): Pick<PreventHit, 'result' | 'savedBy'> => {
     const resists = resistsPrevent(card, source, shield, table);

@@ -1,5 +1,6 @@
 import { CARDS } from '@/lib/cards/lookup';
 import { every, holds, inGroup, readConditions, readGroup, usedBy, type Group, type Table } from './conditions';
+import { LEAVES } from './massNegate';
 import { atWork, textInTerritory } from './standingNegate';
 import { colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
 
@@ -35,6 +36,8 @@ interface Grant {
   inBattle: boolean;
   /** "The first … each battle". */
   first: boolean;
+  /** "While in battle, …": ends when the card that gives it leaves. */
+  whileThere: boolean;
 }
 
 const some = (answers: Answer[]): Answer => (answers.includes('yes') ? 'yes' : answers.includes('maybe') ? 'maybe' : 'no');
@@ -266,6 +269,7 @@ export function readGrant(sentence: string, giver: TableCard): Grant | 'unread' 
     exceptBy,
     inBattle,
     first: /\bfirst\b/i.test(part),
+    whileThere: LEAVES.test(sentence),
   };
 }
 
@@ -298,6 +302,8 @@ function grantsOf(giver: TableCard, inBattle: boolean): (Grant | 'unread')[] {
 export function giversOn(table: Table): { giver: TableCard; grant: Grant }[] {
   return [
     ...table.battle.filter((c) => !c.faceDown && !c.isMeek).flatMap((giver) => grantsOf(giver, true).map((grant) => ({ giver, grant }))),
+    // Given for the rest of the battle, unless it says otherwise (REG 11.1, Modifiers).
+    ...(table.left ?? []).flatMap((giver) => grantsOf(giver, true).filter((g) => g === 'unread' || !g.whileThere).map((grant) => ({ giver, grant }))),
     ...table.others.filter(atWork).flatMap((giver) => grantsOf(giver, false).map((grant) => ({ giver, grant }))),
   ].filter((g): g is { giver: TableCard; grant: Grant } => g.grant !== 'unread');
 }
@@ -312,7 +318,7 @@ export function grantedBy(
 ): { card: TableCard; sure: boolean } | null {
   let unsure: TableCard | null = null;
   // Something is given that this cannot follow ("If you do, good Gospel Enhancements …").
-  for (const giver of table.battle) {
+  for (const giver of [...table.battle, ...(table.left ?? [])]) {
     const text = giver.specialAbility;
     if (giver.ownerId === card.ownerId && giver.id !== card.id && inBattle && !giver.isMeek && !giver.faceDown && grantsOf(giver, true).includes('unread')
       && (/enhancements?\b[^.]* (cannot|may not) be/i.test(text) ? isEnhancement(card.type) : isCharacter(card.type))) unsure = giver;

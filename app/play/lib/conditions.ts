@@ -20,6 +20,8 @@ export interface Table {
   battle: readonly TableCard[];
   /** Cards in each player's hand, by owner id. Fewest and most, where the log does not say. */
   hands?: ReadonlyMap<string, HandSize>;
+  /** Played in this battle and gone from it: what they gave others goes on. */
+  left?: readonly TableCard[];
   /** A whole hand that is being shown to the other player. */
   revealed?: readonly TableCard[];
 }

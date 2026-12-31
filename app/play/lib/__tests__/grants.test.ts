@@ -42,6 +42,19 @@ describe('cards that give others "cannot be negated, prevented or interrupted"',
     expect(fight([barak, deborah, hophni]).get('barak')?.result).toBe('stopped');
   });
 
+  it('goes on after the card that gives it has left the battle (REG 11.1, Modifiers)', () => {
+    const deborah = card('deborah', 'Deborah', ME);
+    const barak = card('barak', 'Barak', ME, 'battle', { specialAbility: 'Draw 1.' });
+    const gone = { ...deborah, zone: 'discard' };
+    const log = [move(deborah), move(deborah, 'discard', 'battle'), move(barak), move(hophni)];
+    expect(preventsInBattle(log, [gone, barak, hophni], ME).hits.get('barak')).toMatchObject({ result: 'resisted', savedBy: 'deborah' });
+    // An Artifact or Fortress stops as it leaves.
+    const horn = card('horn', "Ram's Horn [RR2]", ME, 'territory');
+    const priest = plain('priest', { identifier: 'Priest' });
+    const without = [move(hophni), move(horn, 'discard', 'territory'), move(priest)];
+    expect(preventsInBattle(without, [hophni, priest, { ...horn, zone: 'discard' }], ME).hits.get('priest')?.result).toBe('stopped');
+  });
+
   it('is given even by a card that is negated (Discord, November 8, 2025)', () => {
     const deborah = card('deborah', 'Deborah', ME);
     const barak = card('barak', 'Barak', ME, 'battle', { specialAbility: 'Draw 1.' });
@@ -80,6 +93,13 @@ describe('a Fortress that works "while occupied"', () => {
   const hero = { ...card('hero', 'Caleb (FoM)', ME), specialAbility: 'Draw 1.' };
   const tower = card('tower', 'Tower of Thebez', YOU, 'territory', { at });
   const jabin = (where: { x: number; y: number }) => card('jabin', 'Sisera, the Commander (Roots)', YOU, 'territory', { at: where, brigade: 'Black' });
+
+  it('stops when the Fortress leaves play', () => {
+    const later = { ...hero, id: 'later', name: 'later', img: 'later' };
+    const log = [move(hero), move(tower, 'discard', 'territory'), move(later)];
+    const hits = preventsInBattle(log, [hero, later, { ...tower, zone: 'discard' }, jabin(at)], ME).hits;
+    expect(hits.get('later')).toBeUndefined();
+  });
 
   it('Tower of Thebez negates Heroes with a black Canaanite lying on it', () => {
     expect(fight([hero], [tower, jabin({ x: 0.51, y: 0.2 })]).get('hero')).toMatchObject({ result: 'stopped', by: 'tower' });
