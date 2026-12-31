@@ -1047,11 +1047,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     tween.play();
   }, [battleActive]);
 
-  // Lesson: a reload can land in the middle of a battle. The effect above then
+  // A reload can land in the middle of a battle. The effect above then
   // runs before the header and totals have a node to fade in, and they stay
   // invisible until the next battle. With no fade in flight they are shown.
   useEffect(() => {
-    if (!isLesson || !battleActive || bandChromeTweenRef.current) return;
+    if (!battleActive || bandChromeTweenRef.current) return;
     const chrome = bandChromeRef.current;
     if (!chrome || chrome.opacity() !== 0) return;
     chrome.opacity(1);
@@ -7117,7 +7117,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // once, when it is set down. A lesson and the game against the computer place
   // every card themselves.
   const battleTidyOn = autoOrganizeEnabled && !isLesson && !lessonGate;
-  const battleArea = useMemo<BattleArea | null>(() => battleBandRect ? {
+  // No area until the table has been measured: with scale 0 the places are not
+  // numbers, and a card that starts from one never comes back.
+  const battleArea = useMemo<BattleArea | null>(() => battleBandRect && scale > 0 ? {
     midX: battleBandRect.x + battleBandRect.width / 2,
     // The wider of the buttons (screen px) and the totals (see the chips below).
     middle: Math.max(battleButtonsWidth(battleBandRect.height, scale, useCompactLayout) / 2 / scale, 10 + 64 * fsGrowth(11)) + 8,
