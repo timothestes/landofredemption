@@ -22,6 +22,8 @@ export interface Table {
   hands?: ReadonlyMap<string, HandSize>;
   /** Played in this battle and gone from it: what they gave others goes on. */
   left?: readonly TableCard[];
+  /** The Hero that came from deck in exchange for a card, by the id of the card that went back there. */
+  swapped?: ReadonlyMap<string, TableCard>;
   /** A whole hand that is being shown to the other player. */
   revealed?: readonly TableCard[];
 }
@@ -46,6 +48,8 @@ type Whose = 'any' | 'mine' | 'theirs';
 export type Condition = { unless?: boolean; lasting?: boolean } & (
   | { kind: 'equipped' | 'alone' | 'always' | 'handAdvantage' | 'occupied' }
   | { kind: 'usedBy'; of: Choice[] }
+  /** "If that Hero is a cloud Hero": the one this card was exchanged with. */
+  | { kind: 'swappedFor'; is: Group }
   /** Opponent has at least this many good brigades in play. */
   | { kind: 'goodBrigades'; min: number }
   | { kind: 'count'; of: Choice[]; min: number; zone: Zone; whose: Whose }
@@ -175,6 +179,11 @@ function readClause(text: string): Condition | null {
   if (found) {
     const of = readChoices(found[1]);
     return of && { kind: 'usedBy', of };
+  }
+  if ((found = /^that Hero is an? (.*)$/i.exec(t))) {
+    const is = readGroup(found[1]);
+    // Not known yet when the card is played: the exchange comes after.
+    return is && { kind: 'swappedFor', is, lasting: true };
   }
   if ((found = /^all (?:of )?your (.*?)(?: in play)? are (.*)$/i.exec(t))) {
     const of = readGroup(found[1]);
@@ -311,6 +320,10 @@ export function holds(condition: Condition, card: TableCard, table: Table): Answ
     case 'usedBy':
       // "If used by …" on a character's own text would be about its Enhancements.
       return isEnhancement(card.type) ? usedBy(card, table, (user) => any(condition.of.map((o) => inGroup(user, o.group)))) : 'maybe';
+    case 'swappedFor': {
+      const hero = table.swapped?.get(card.id);
+      return hero ? inGroup(hero, condition.is) : 'no';
+    }
     case 'goodBrigades': {
       const cards = cardsIn('play', 'theirs', card, table).filter((c) => c.zone !== 'land-of-bondage').map(goodBrigadesOf);
       const count = (of: typeof cards) => new Set(of.flatMap((c) => c.brigades)).size;
