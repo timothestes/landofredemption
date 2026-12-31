@@ -192,7 +192,8 @@ function StarSteps({ cards, step, onExecute, onOpen, onNext }: {
     .map((ability, index) => ({ ability, index }))
     .filter(({ ability }) => ability.sourceZones?.includes('hand'));
   return (
-    <div style={{ ...overBoard('top'), zIndex: 450 }}>
+    // In practice mode nobody reports the board's top, which is under the turn bar.
+    <div style={{ ...overBoard('top'), paddingTop: 'var(--board-top, 48px)', zIndex: 450 }}>
       <div
         role="status"
         data-testid="star-steps"
