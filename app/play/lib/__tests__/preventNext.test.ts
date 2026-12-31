@@ -484,6 +484,37 @@ describe('conditions', () => {
     expect(results([enter(guard), exchange, enter(faith)], cards)).toMatchObject({ ha: expect.stringContaining('NEGATED') });
   });
 
+  describe('The Angel of the Winds negates Evil Characters only when exchanged with a cloud Hero', () => {
+    const angel = card('winds', 'The Angel of the Winds (Promo)', ATTACKER);
+    const shepherds = card('shep', 'Shepherds of Bethlehem (GoC)', ATTACKER);
+    const cloud = { ...made('cloud', 'Hero', ATTACKER, 'Draw 1.'), cardClass: 'Cloud' };
+    const greek = card('greek', "Alexander's Destroyers [T2C AB]", BLOCKER);
+    const inDeck = { ...angel, zone: 'deck' };
+    const exchange = (hero: TableCard) => act('EXCHANGE', {
+      count: 1, cards: [{ id: angel.id, name: angel.name, img: angel.img, fromZone: 'battle' }], received: [{ id: hero.id, name: hero.name, img: hero.img }],
+    });
+    const move = (c: TableCard, from: string, to: string) => act('MOVE_CARD', { cardInstanceId: c.id, cardName: c.name, cardImgFile: c.img, from, to }, 60);
+
+    it('through the exchange', () => {
+      expect(results([enter(angel), exchange(shepherds), enter(greek)], [inDeck, shepherds, greek])).toEqual({});
+      expect(results([enter(angel), exchange(cloud), enter(greek)], [inDeck, cloud, greek])).toEqual({ greek: 'NEGATED stopped' });
+      // Also one that was there first.
+      expect(results([enter(greek), enter(angel), exchange(cloud)], [inDeck, cloud, greek])).toEqual({ greek: 'NEGATED stopped' });
+    });
+
+    it('by hand, in either order', () => {
+      const [back, out] = [move(angel, 'battle', 'deck'), (hero: TableCard) => move(hero, 'deck', 'battle')];
+      expect(results([enter(angel), out(cloud), back, enter(greek)], [inDeck, cloud, greek])).toEqual({ greek: 'NEGATED stopped' });
+      expect(results([enter(angel), back, out(cloud), enter(greek)], [inDeck, cloud, greek])).toEqual({ greek: 'NEGATED stopped' });
+      expect(results([enter(angel), back, out(shepherds), enter(greek)], [inDeck, shepherds, greek])).toEqual({});
+    });
+
+    it('and not while it stays in battle, or when it left for elsewhere', () => {
+      expect(results([enter(angel), enter(greek)], [angel, greek])).toEqual({});
+      expect(results([enter(angel), move(angel, 'battle', 'discard'), move(cloud, 'deck', 'battle'), enter(greek)], [{ ...angel, zone: 'discard' }, cloud, greek])).toEqual({});
+    });
+  });
+
   it('lets a helper save only the cards it names', () => {
     const helper = made('help', 'Hero', ATTACKER, 'Good Acts Enhancements cannot be prevented.');
     const guard = card('dath', 'Dathan, the Follower', BLOCKER);

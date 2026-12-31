@@ -507,6 +507,13 @@ export function preventsInBattle(
   /** Everything put in battle, in order, also what has left it. */
   const allPlays: TableCard[] = [];
   const playedWith = new Map<string, bigint>();
+  /** Heroes that came into the battle from deck, and the cards that went back there from it, with when they had come in. */
+  const fromDeck: { card: TableCard; step: number }[] = [];
+  const intoDeck = new Map<string, number>();
+  const swapped = () => new Map([...intoDeck].flatMap(([id, since]) => {
+    const hero = fromDeck.find((f) => f.step > since && f.card.ownerId === byId.get(id)!.ownerId);
+    return hero ? [[id, hero.card] as const] : [];
+  }));
   const playedEarlier = (id: string) => allPlays.slice(0, allPlays.findLastIndex((c) => c.id === id));
   const seeTable = (step: number) => {
     current = step;
@@ -516,6 +523,7 @@ export function preventsInBattle(
       others: cards.filter((c) => !inBattle.has(c.id) && (attackerOwnerId !== undefined || c.zone !== 'battle')).map((c) => at(c)),
       hands: hands[step],
       left: allPlays.filter((c, i) => !inBattle.has(c.id) && allPlays.findLastIndex((one) => one.id === c.id) === i),
+      swapped: swapped(),
     };
   };
   /** When a card came to lie outside the battle in this part of the log, from anywhere; and which came from the battle. */
@@ -569,7 +577,14 @@ export function preventsInBattle(
       landings = landings.filter((l) => l.on !== note.id);
       for (const m of mass) m.struck.add(note.id);
     }
-    for (const id of left) inBattle.delete(id);
+    for (const id of left) {
+      if (inBattle.has(id) && places[step].get(id)!.zone === 'deck') intoDeck.set(id, inBattle.get(id)!.step);
+      inBattle.delete(id);
+    }
+    for (const { card, from } of plays) {
+      intoDeck.delete(card.id);
+      if (from === 'deck' && /\bhero\b/i.test(card.type)) fromDeck.push({ card, step });
+    }
     const came = plays.filter((p) => !isDominant(p.card.type)).map((p) => ({
       card: { ...p.card, isMeek: places[step].get(p.card.id)!.isMeek } as TableCard,
       // An Enhancement that comes in from a Territory was already in play.
