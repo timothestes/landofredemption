@@ -333,14 +333,14 @@ export function BreakOut({ width, height }: { width: number; height: number }) {
 /** `beats`: when each starts. Saving a card has one as the stamp lands on that card, and one as it breaks. */
 const PULSES = {
   saves: { beats: [LAND_DELAY_MS + LAND_MS, FALL_AT_MS], ms: 620, swell: 0.32, light: '255, 214, 120' },
-  stops: { beats: [LAND_DELAY_MS + LAND_MS], ms: 1100, swell: 0, light: '232, 120, 100' },
+  stops: { beats: [LAND_DELAY_MS + LAND_MS], ms: 800, swell: 0.08, light: '232, 120, 100' },
 };
 
 /**
  * A Lost Soul that works on a card in the battle, in time with the stamp on
  * that card. It swells twice in a gold light when it keeps the card from being
- * prevented ("Humble"), and only glows once, in the stamp's own red, when it
- * negates it ("Pigs").
+ * prevented ("Humble"), and once, only a little, in the stamp's own red when
+ * it negates it ("Pigs").
  * Drawn over the table, because its own zone would cut it off.
  */
 export function SoulPulse({ does, x, y, upsideDown, width, height, image }: {
@@ -380,17 +380,13 @@ export function SoulPulse({ does, x, y, upsideDown, width, height, image }: {
         for (const [spread, alpha] of [[14, 0.14], [9, 0.22], [5, 0.4], [2, 1]]) {
           ctx.beginPath();
           ctx.roundRect(-spread, -spread, width + spread * 2, height + spread * 2, 4 + spread);
-          // Around the card only, so the shield on it stays in sight.
-          ctx.roundRect(0, 0, width, height, 4);
           ctx.fillStyle = `rgba(${light}, ${alpha * beat})`;
-          ctx.fill('evenodd');
+          ctx.fill();
         }
-        if (scale > 1) {
-          ctx.beginPath();
-          ctx.roundRect(0, 0, width, height, 4);
-          ctx.clip();
-          ctx.drawImage(image, 0, 0, width, height);
-        }
+        ctx.beginPath();
+        ctx.roundRect(0, 0, width, height, 4);
+        ctx.clip();
+        ctx.drawImage(image, 0, 0, width, height);
         ctx.restore();
       }}
     />
