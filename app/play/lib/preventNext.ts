@@ -175,8 +175,8 @@ export interface BattlePrevents {
   hits: Map<string, PreventHit>;
   /** The table as it is now, a card in battle by the half it is played as. */
   table: Table;
-  /** What was played in this battle, in order, and with which action. */
-  plays: { card: TableCard; actionId: bigint }[];
+  /** What was played in this battle, in order, with which action, and the table as it was then. */
+  plays: { card: TableCard; actionId: bigint; table: Table }[];
   /** Is this card's ability working, and would it be negated by `source`? */
   stands: (card: TableCard, source?: TableCard) => boolean;
 }
@@ -220,7 +220,7 @@ interface Move { card: TableCard; from: string; to: string }
 interface LoggedMove { id?: string; name: unknown; img: unknown; from?: string; to: string }
 
 /** The cards an action moved. Games logged before 2027 have a dragged or exchanged group by name and image only. */
-function loggedMoves(action: LoggedAction): LoggedMove[] {
+export function loggedMoves(action: LoggedAction): LoggedMove[] {
   const data = parse(action.payload);
   const one = { id: typeof data.cardInstanceId === 'string' ? data.cardInstanceId : undefined, name: data.cardName, img: data.cardImgFile };
   switch (action.actionType) {
@@ -705,7 +705,7 @@ export function preventsInBattle(
     standing: mass.filter((m) => (hitsNeutral(m.effect) || m.effect.place === 'territories') && isOn(m)).map((m) => ({ card: m.card, effect: unsureIf(m.effect, m.card, isMet(m)) })),
     hits,
     table,
-    plays: allPlays.map((card) => ({ card, actionId: playedWith.get(card.id)! })),
+    plays: allPlays.map((card) => ({ card, actionId: playedWith.get(card.id)!, table: tableAtPlay.get(card.id)! })),
     stands: (card, source) => works(byId.get(card.id)!) && (!source || resultOn(card, source, true, SHIELD.fromLater).result !== 'resisted'),
   };
 }

@@ -55,7 +55,7 @@ export interface MassEffect {
   place?: 'battle' | 'territories';
   /** False when the text has a choice or a condition the table cannot check. */
   sure: boolean;
-  /** The group in words, for the badge: "evil cards". */
+  /** The group in words, for the tests: "evil cards". */
   label: string;
 }
 
