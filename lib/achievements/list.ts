@@ -19,6 +19,8 @@ export interface AchievementGroup {
   where: string;
   /** Whether they can still be earned. After that, only those who have one see it. */
   open: boolean;
+  /** Said in place of `where` once they can no longer be earned. */
+  closed?: string;
   achievements: Achievement[];
 }
 
@@ -31,6 +33,7 @@ export const ACHIEVEMENT_GROUPS: AchievementGroup[] = [
     name: "Christmas 2026",
     where: "Press the star on the Land of Redemption logo, then follow it with the wise men.",
     open: CHRISTMAS,
+    closed: "These could be earned at Christmas 2026.",
     achievements: [
       { key: "magi-crown", name: "Uncrowned", how: "Knock off Herod’s crown with a stone", icon: GiCrown },
       { key: "magi-unharmed", name: "No man left behind", how: "Reach the house without a single wise man getting hit", icon: GiFootsteps },

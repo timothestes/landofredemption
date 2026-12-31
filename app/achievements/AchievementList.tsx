@@ -14,7 +14,7 @@ export default function AchievementList({ earned, onlyEarned = false }: { earned
           {group.achievements.filter((a) => a.earned).length} of {group.total}
         </p>
       </div>
-      {group.open && !onlyEarned && <p className="mt-3 text-sm text-muted-foreground">{group.where}</p>}
+      {!onlyEarned && <p className="mt-3 text-sm text-muted-foreground">{group.open ? group.where : group.closed}</p>}
       <ul className="divide-y divide-border/60">
         {group.achievements.map(({ key, name, how, icon: Icon, earned }) => (
           <li key={key} className="flex items-center gap-4 py-3">
