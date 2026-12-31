@@ -176,10 +176,10 @@ export interface BattlePrevents {
   hits: Map<string, PreventHit>;
   /** The table as it is now, a card in battle by the half it is played as. */
   table: Table;
-  /** What was played in this battle, in order, and with which action. */
-  plays: { card: TableCard; actionId: bigint }[];
   /** Each card that came into the battle, also one from a Territory: with which action, and the table right then. */
   arrivals: ReadonlyMap<string, { actionId: bigint; table: Table }>;
+  /** What was played in this battle, in order, with which action, and the table as it was then. */
+  plays: { card: TableCard; actionId: bigint; table: Table }[];
   /** Is this card's ability working, and would it be negated by `source`? */
   stands: (card: TableCard, source?: TableCard) => boolean;
 }
@@ -711,7 +711,7 @@ export function preventsInBattle(
     hits,
     table,
     arrivals: new Map([...playedWith].map(([id, actionId]) => [id, { actionId, table: tableAtPlay.get(id)! }])),
-    plays: allPlays.map((card) => ({ card, actionId: playedWith.get(card.id)! })),
+    plays: allPlays.map((card) => ({ card, actionId: playedWith.get(card.id)!, table: tableAtPlay.get(card.id)! })),
     stands: (card, source) => works(byId.get(card.id)!) && (!source || resultOn(card, source, true, SHIELD.fromLater).result !== 'resisted'),
   };
 }

@@ -77,6 +77,53 @@ describe('"Negate an evil card"', () => {
   });
 });
 
+// Tim's game, 31 Dec 2026: The Fire Speaker asked to negate a Lost Soul drawn long after it came in.
+describe('a pick belongs to the moment its card is played', () => {
+  const fire = card('fire', 'The Fire Speaker', ME);
+  const annunciation = card('annunciation', 'The Annunciation (GoC)', ME);
+  const outsiders = card('outsiders', 'Outsiders (Black/Gold) (RoJ AB)', YOU);
+  const crowds = card('crowds', 'Lost Soul "Crowds" [Luke 5:15] [2025 - Worker]', YOU, { zone: 'land-of-bondage' });
+  const start = move(fire);
+  const block = move(outsiders, 'battle', 'territory');
+  const drawn = move(crowds, 'land-of-bondage', 'deck');
+
+  it('does not offer what came later', () => {
+    const home = { ...outsiders, zone: 'territory' };
+    expect(ask([start], [fire, home])).toEqual([]);
+    expect(ask([start, block], [fire, outsiders])).toEqual([]);
+    expect(ask([start, drawn], [fire, home, crowds])).toEqual([]);
+    expect(ask([start, block, drawn, move(annunciation)], [fire, outsiders, crowds, annunciation])).toEqual([]);
+    // It was there already.
+    expect(listed(ask([drawn, start], [fire, home, crowds]))).toEqual(['The Fire Speaker: negate an evil or neutral card: crowds']);
+  });
+
+  it('is over once the battle goes on, but not when a Hero joins', () => {
+    const soul = { ...crowds };
+    const cards = [fire, soul];
+    const band = plainHero('band');
+    expect(ask([start, move(band)], [...cards, band])).toHaveLength(1);
+    expect(ask([start, block], [...cards, outsiders])).toEqual([]);
+    const plain = card('plain', 'Caleb (FoM)', ME, { name: 'plain', img: 'plain', type: 'GE', specialAbility: 'Draw 1.' });
+    expect(ask([start, move(plain)], [...cards, plain])).toEqual([]);
+  });
+
+  it('goes by its condition at that moment', () => {
+    const ahimaaz = card('ahimaaz', 'Ahimaaz (FoM)', ME);
+    const david = card('david', 'Caleb (FoM)', ME, { name: 'David', img: 'david' });
+    const evil = foe('evil');
+    expect(ask([move(evil), move(ahimaaz), move(david)], [evil, ahimaaz, david])).toEqual([]);
+  });
+
+  it('holds for Three Woes too', () => {
+    const woes = card('woes', 'Three Woes (RoJ)', ME, { zone: 'territory', chosenSide: 'good' });
+    const quiet = { attacker: null, phase: 'preparation' };
+    const played = move(woes, 'territory');
+    expect(ask([played, drawn], [woes, crowds], quiet)).toHaveLength(1);
+    const later = move(crowds, 'land-of-bondage', 'deck');
+    expect(ask([played, later], [woes, crowds], quiet)).toEqual([]);
+  });
+});
+
 describe('who used an Enhancement', () => {
   const thief = foe('Thief A', { identifier: 'Thief' });
   const king = foe('King B', { identifier: 'King' });
