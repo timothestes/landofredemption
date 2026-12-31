@@ -2,7 +2,7 @@ import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import { usersOf } from './conditions';
 import { shortName } from './lostSouls';
 import { choicesFor, mayPick, pickOf } from './picks';
-import { loggedMoves, preventsInBattle, type BattlePrevents, type LoggedAction, type Supposed } from './preventNext';
+import { liveLog, loggedMoves, preventsInBattle, type BattlePrevents, type LoggedAction, type Supposed } from './preventNext';
 import { tossOffers, tossStrength, undoneTosses, type TossOffer } from './toss';
 import { isEnhancement, type TableCard } from './tableCard';
 
@@ -20,7 +20,9 @@ export interface Ask {
   /** Answers with words of their own. */
   answers?: { label: string; note: string }[];
   /** Cards to negate. */
-  negate?: { cards: TableCard[]; /** Written on the card; null for the battle's own "Negated". */ note: string | null };
+  negate?: { cards: TableCard[]; /** Written on the card; null for the battle's own "Negated". */ note: string | null; /** In the battle and of the kind asked for, but cannot be negated. */ firm?: string[] };
+  /** The characters that may have used the Enhancement. */
+  users?: TableCard[];
   /** Characters to toss the card at. */
   toss?: { targets: TableCard[] };
   /** The card goes back into battle: its toss was negated. The table does that itself when it is certain (`putsBack`). */
@@ -102,11 +104,14 @@ function questions({ actions, cards, attackerOwnerId, handSizes, me, now }: AskC
     const users = usersOf(card, now.table);
     if (card.equippedTo || users.length < 2 || users.some((u) => u.id === card.user)) continue;
     if (new Set(users.map((u) => suppose(card, { user: u.id }))).size > 1) {
-      asks.push({ key: `user:${card.id}`, card, text: `Who used ${name}?`, answers: users.map((u) => ({ label: shortName(u.name), note: usedByNote(u.name) })) });
+      asks.push({ key: `user:${card.id}`, card, text: `Who used ${name}?`, users });
     }
   }
   return asks;
 }
+
+/** The cards on the table that answer the question. */
+export const answersOnTable = (ask: Ask): TableCard[] => ask.negate?.cards ?? ask.toss?.targets ?? ask.users ?? [];
 
 /** A note holds 40 characters. */
 export const usedByNote = (name: string) => `Used by ${shortName(name)}`.slice(0, 40).trim();
@@ -127,7 +132,7 @@ function picks({ actions, attackerOwnerId, me, now }: AskContext): Ask[] {
       ? [{ card, pick, since: actionId, left: pick.count ?? Infinity, table, before: now.plays.slice(0, i).map((p) => p.card) }] : [];
   });
   // Each negate this player has made since goes to the latest card that could have made it.
-  for (const action of actions) {
+  for (const action of liveLog(actions)) {
     const data = parse(action.payload);
     if (String(action.playerId) !== me || !(action.actionType === 'NEGATE' || (action.actionType === 'SET_NOTE' && data.note !== data.previousNote && /^negated$/i.test(String(data.note))))) continue;
     const by = open.filter((o) => o.since < action.id && o.left > 0).at(-1);
@@ -137,7 +142,9 @@ function picks({ actions, attackerOwnerId, me, now }: AskContext): Ask[] {
     if (!now.stands(card)) return [];
     const there = new Set(choicesFor(card, pick, table, () => true, before).map((c) => c.id));
     const choices = choicesFor(card, { ...pick, last: false }, now.table, (c, source) => now.stands(c, source)).filter((c) => there.has(c.id));
-    return choices.length === 0 ? [] : [{ key: `pick:${card.id}:${since}`, card, text: `${shortName(card.name)}: negate ${pick.label}`, negate: { cards: choices, note: null } }];
+    const firm = choicesFor(card, { ...pick, last: false }, now.table, () => true)
+      .filter((c) => c.zone === 'battle' && there.has(c.id) && !choices.some((x) => x.id === c.id) && now.hits.get(c.id)?.result !== 'stopped' && !noteStampWord(c.notes)).map((c) => c.id);
+    return choices.length === 0 ? [] : [{ key: `pick:${card.id}:${since}`, card, text: `${shortName(card.name)}: negate ${pick.label}`, negate: { cards: choices, note: null, firm } }];
   });
 }
 
@@ -149,7 +156,8 @@ const cameIntoPlay = (actions: readonly LoggedAction[], since: bigint, id: strin
 const turnsSince = (actions: readonly LoggedAction[], id: bigint) => actions.filter((a) => a.actionType === 'END_TURN' && a.id > id).length;
 
 /** "When put in play choose to be good or evil. Negate a card of a different alignment for one round", again each upkeep. */
-function woes({ actions, cards, me, now, phase, myTurn }: AskContext): Ask[] {
+function woes({ actions: logged, cards, me, now, phase, myTurn }: AskContext): Ask[] {
+  const actions = liveLog(logged);
   const turnBegan = actions.findLast((a) => a.actionType === 'END_TURN')?.id ?? 0n;
   return cards.filter((c) => isWoes(c) && c.ownerId === me).flatMap((card): Ask[] => {
     const played = actions.findLast((a) => {
@@ -167,7 +175,7 @@ function woes({ actions, cards, me, now, phase, myTurn }: AskContext): Ask[] {
     if (chosen) return [];
     const source: TableCard = { ...card, alignment: side };
     const colors = side === 'good' ? ['evil', 'neutral'] as const : ['good', 'neutral'] as const;
-    const choices = choicesFor(source, { colors: [...colors], kind: 'card', place: null, last: false, count: 1, ifBlocking: false, conditions: [], label: '' }, now.table, (c, by) => now.stands(c, by), [], true)
+    const choices = choicesFor(source, { colors: [...colors], kind: 'card', place: null, last: false, count: 1, ifBlocking: false, conditions: [], label: '' }, now.table, (c, by) => now.stands(c, by))
       .filter((c) => !justPlayed || !cameIntoPlay(actions, played.id, c.id));
     return choices.length === 0 ? [] : [{ key: `woes:${card.id}:${turnBegan}`, card, text: `${name}: negate ${side === 'good' ? 'an evil' : 'a good'} or neutral card`, negate: { cards: choices, note: WOES_NOTE } }];
   });

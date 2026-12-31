@@ -606,7 +606,9 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
         if (choosing ? onTable(c) && c.zone !== 'bondage' : c.owner === ME && (c.zone === 'hand' || (c.zone === 'territory' && isCharacter(c)))) cardMarks[String(rowId(c.id))] = 'dim';
       }
     } else if (!mine) for (const id of news.ringed) cardMarks[String(rowId(id))] = 'news';
-    for (const id of playable) cardMarks[String(rowId(id))] = choosing ? 'pick' : 'ready';
+    // As in online games: among many, the ones in battle stand out.
+    const quietFar = playable.length > 6 && playable.some((id) => s.cards[id].zone === 'battle');
+    for (const id of playable) cardMarks[String(rowId(id))] = !choosing ? 'ready' : quietFar && s.cards[id].zone !== 'battle' ? 'pick-quiet' : 'pick';
     for (const id of picked) cardMarks[String(rowId(id))] = 'asking';
   }
   for (const id of [...negating, ...negated, ...(askerId === undefined ? [] : [askerId]), ...joining]) cardMarks[String(rowId(id))] = 'asking';

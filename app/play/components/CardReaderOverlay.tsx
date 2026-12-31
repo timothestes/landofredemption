@@ -9,6 +9,8 @@ interface CardReaderOverlayProps {
   /** Already resolved (forge-aware) image URL, or '' when unavailable. */
   imageUrl: string;
   onClose: () => void;
+  /** The table asks for a card, and this can be the one. */
+  action?: { label: string; onPress: () => void };
 }
 
 // Phones never reach this. Lessons and spectators also open the reader on
@@ -30,7 +32,7 @@ const MAX_SCAN_HEIGHT = 560;
  * layout is a row: the scan fills the height, the text column scrolls beside it.
  * Portrait is the opposite shape and gets a column instead — see `isPortrait`.
  */
-export function CardReaderOverlay({ card, imageUrl, onClose }: CardReaderOverlayProps) {
+export function CardReaderOverlay({ card, imageUrl, onClose, action }: CardReaderOverlayProps) {
   // The row layout above assumes a short, wide viewport. A player who took
   // "Continue anyway" past the rotate gate reads cards in portrait, where a row
   // squeezed the scan into 205px of a 393px screen (a third of the height it
@@ -158,6 +160,26 @@ export function CardReaderOverlay({ card, imageUrl, onClose }: CardReaderOverlay
           {stats && <span>{stats}</span>}
           {card.identifier && <span>{card.identifier}</span>}
         </div>
+        {action && (
+          <button
+            type="button"
+            onClick={action.onPress}
+            data-testid="card-reader-action"
+            style={{
+              marginTop: 10,
+              minHeight: 44,
+              padding: '0 16px',
+              borderRadius: 8,
+              border: '1px solid var(--gf-accent)',
+              background: 'rgba(var(--gf-panel-rgb), 0.9)',
+              color: 'var(--gf-text-bright)',
+              fontSize: 14,
+              fontWeight: 600,
+            }}
+          >
+            {action.label}
+          </button>
+        )}
         {card.specialAbility && (
           <p style={{
             marginTop: 10,
