@@ -46,3 +46,9 @@ export function nativityHeroes(cards: readonly { zone: string; type: string; ide
     && /\bHero\b/.test(c.type) && /\bnativity\b/i.test(c.identifier)).length;
   return Math.min(6, count);
 }
+
+/** Star of Bethlehem: "Limit twice per game", counted for each player. A rematch goes on in the same log. */
+export function starActivations(log: readonly { actionType: string; playerId: bigint }[], playerId: bigint | undefined): number {
+  return log.slice(log.findLastIndex((a) => a.actionType === 'GAME_STARTED') + 1)
+    .filter((a) => a.actionType === 'ACTIVATE_STARS' && a.playerId === playerId).length;
+}

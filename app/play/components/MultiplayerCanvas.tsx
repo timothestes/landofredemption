@@ -150,7 +150,7 @@ import { couldHaveCaused, onlyThisCard } from '../lib/couldHaveCaused';
 import { drawCauses } from '../lib/drawCause';
 import { negatableActions } from '@/spacetimedb/src/negate';
 import { findCard, isSite } from '@/lib/cards/lookup';
-import { isStarAbilityText, nativityHeroes } from '@/lib/cards/starCards';
+import { isStarAbilityText, nativityHeroes, starActivations } from '@/lib/cards/starCards';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
 import { normalizeDeckFormat } from '@/lib/deck-format';
 import { SOUL_DECK_BACK_IMG } from '@/app/shared/paragon/soulDeck';
@@ -13124,8 +13124,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       {starActivation && (
         <StarActivation
           key={starActivation.sourceId}
-          sourceId={starActivation.sourceId}
           limit={starActivation.limit}
+          uses={starActivations(gameState.gameActions, gameState.myPlayer?.id)}
           zones={modalGameValue.zones as Record<string, GameCard[]>}
           onActivate={(ids) => gameState.activateStars(BigInt(starActivation.sourceId), ids)}
           onExecute={(id, index) => multiplayerActions.executeCardAbility(id, index)}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hasGoodStar, isStarAbilityText, nativityHeroes, starPiles, starText, STAR_ABILITY_RE } from '@/lib/cards/starCards';
+import { hasGoodStar, isStarAbilityText, nativityHeroes, starActivations, starPiles, starText, STAR_ABILITY_RE } from '@/lib/cards/starCards';
 import { CARDS } from '@/lib/cards/lookup';
 
 describe('isStarAbilityText', () => {
@@ -81,5 +81,19 @@ describe('Star of Bethlehem', () => {
     const magi = { zone: 'territory', type: 'Hero', identifier: 'Gospel, Nativity', isFlipped: false };
     expect(nativityHeroes([magi, { ...magi, zone: 'hand' }, { ...magi, type: 'GE' }, { ...magi, zone: 'battle' }, { ...magi, identifier: 'Gospel' }])).toBe(2);
     expect(nativityHeroes(Array(8).fill(magi))).toBe(6);
+  });
+});
+
+describe('starActivations', () => {
+  const log = (...entries: [string, bigint][]) => entries.map(([actionType, playerId]) => ({ actionType, playerId }));
+
+  it('counts the uses of this player alone', () => {
+    const actions = log(['GAME_STARTED', 1n], ['ACTIVATE_STARS', 1n], ['ACTIVATE_STARS', 2n], ['DRAW', 1n], ['ACTIVATE_STARS', 1n]);
+    expect(starActivations(actions, 1n)).toBe(2);
+    expect(starActivations(actions, 2n)).toBe(1);
+  });
+
+  it('starts again in a rematch, which keeps the log', () => {
+    expect(starActivations(log(['GAME_STARTED', 1n], ['ACTIVATE_STARS', 1n], ['REMATCH_STARTED', 1n], ['GAME_STARTED', 2n]), 1n)).toBe(0);
   });
 });

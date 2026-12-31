@@ -11,6 +11,9 @@ import { hasGoodStar, starPiles, starText, type StarPile } from '@/lib/cards/sta
 
 const OPEN: Record<StarPile, string> = { deck: 'Search deck', reserve: 'Open Reserve', discard: 'Open discard pile' };
 
+/** "Limit twice per game." */
+const USES_PER_GAME = 2;
+
 const CINZEL = 'var(--font-cinzel), Georgia, serif';
 
 const PANEL: React.CSSProperties = {
@@ -46,11 +49,12 @@ function useHover() {
  * Activate up to X good * abilities on those cards and/or cards you control."
  * First the cards are picked, then their stars are used one by one.
  */
-export function StarActivation({ sourceId, zones, limit, onActivate, onExecute, onOpen, onClose }: {
-  sourceId: string;
+export function StarActivation({ zones, limit, uses, onActivate, onExecute, onOpen, onClose }: {
   /** This player's cards. */
   zones: Record<string, GameCard[]>;
   limit: number;
+  /** How often this player has done this in this game ("Limit twice per game"). */
+  uses: number;
   /** The cards are chosen: show them. */
   onActivate: (ids: string[]) => void;
   onExecute: (instanceId: string, abilityIndex: number) => void;
@@ -72,7 +76,7 @@ export function StarActivation({ sourceId, zones, limit, onActivate, onExecute, 
       />
     );
   }
-  const stars = (...from: string[]) => from.flatMap((zone) => zones[zone] ?? []).filter((c) => c.instanceId !== sourceId && !c.isFlipped && hasGoodStar(c));
+  const stars = (...from: string[]) => from.flatMap((zone) => zones[zone] ?? []).filter((c) => !c.isFlipped && hasGoodStar(c));
   return (
     <StarPicker
       groups={[
@@ -81,6 +85,7 @@ export function StarActivation({ sourceId, zones, limit, onActivate, onExecute, 
         { label: 'Discard pile', cards: stars('discard') },
       ]}
       limit={limit}
+      uses={uses}
       onConfirm={(cards) => {
         onActivate(cards.map((c) => c.instanceId));
         setPicked(cards);
@@ -91,9 +96,10 @@ export function StarActivation({ sourceId, zones, limit, onActivate, onExecute, 
 }
 
 /** The cards are clicked in the order they will be used. */
-function StarPicker({ groups, limit, onConfirm, onCancel }: {
+function StarPicker({ groups, limit, uses, onConfirm, onCancel }: {
   groups: { label: string; cards: GameCard[] }[];
   limit: number;
+  uses: number;
   onConfirm: (cards: GameCard[]) => void;
   onCancel: () => void;
 }) {
@@ -104,6 +110,8 @@ function StarPicker({ groups, limit, onConfirm, onCancel }: {
   // A card may leave while the window is open.
   const picked = picks.flatMap((id) => all.find((c) => c.instanceId === id) ?? []);
   const full = picked.length >= limit;
+  // Asked, never blocked: a use may have been taken back by hand.
+  const spent = uses >= USES_PER_GAME;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel(); };
@@ -124,7 +132,12 @@ function StarPicker({ groups, limit, onConfirm, onCancel }: {
         onContextMenu={(e) => e.preventDefault()}
         style={{ ...PANEL, padding: '16px 20px', width: 'min(640px, 94vw)', maxHeight: '80vh', display: 'flex', flexDirection: 'column', gap: 12 }}
       >
-        <div style={{ fontSize: 16, fontFamily: CINZEL }}>Activate up to {limit} star{limit === 1 ? '' : 's'}</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '2px 12px' }}>
+          <div style={{ fontSize: 16, fontFamily: CINZEL }}>Activate up to {limit} star{limit === 1 ? '' : 's'}</div>
+          <div data-testid="star-uses" style={{ fontSize: 12, color: spent ? 'var(--gf-text-bright)' : 'var(--gf-text-dim)' }}>
+            {spent ? `Limit reached: used ${uses} times this game` : `Use ${uses + 1} of ${USES_PER_GAME} this game`}
+          </div>
+        </div>
         <div style={{ overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {shown.length === 0 && <div style={{ fontSize: 13, color: 'var(--gf-text-dim)' }}>You have no good star cards.</div>}
           {shown.map(({ label, cards }) => (
@@ -168,7 +181,7 @@ function StarPicker({ groups, limit, onConfirm, onCancel }: {
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button type="button" style={button(false)} onClick={onCancel}>Cancel</button>
           <button type="button" style={button(true, picked.length === 0)} disabled={picked.length === 0} onClick={() => onConfirm(picked)}>
-            Activate{picked.length > 0 ? ` ${picked.length}` : ''}
+            {spent ? 'Activate Anyway' : `Activate${picked.length > 0 ? ` ${picked.length}` : ''}`}
           </button>
         </div>
       </div>

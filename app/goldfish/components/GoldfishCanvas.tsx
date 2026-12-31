@@ -282,6 +282,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   const [resurrectReq, setResurrectReq] = useState<{ sourceInstanceId: string; abilityIndex: number; only?: ResurrectOnly } | null>(null);
   // Star of Bethlehem's picker, and then its stars one by one.
   const [starActivation, setStarActivation] = useState<{ sourceId: string; limit: number } | null>(null);
+  // "Limit twice per game": counted for this game alone.
+  const [starUses, setStarUses] = useState({ game: '', count: 0 });
   const [keepOneReq, setKeepOneReq] = useState<{ sourceInstanceId: string; abilityIndex: number; draw: boolean } | null>(null);
   const [reserveEnhReq, setReserveEnhReq] = useState<{ sourceInstanceId: string; abilityIndex: number } | null>(null);
   const [reserveExchangeSourceId, setReserveExchangeSourceId] = useState<string | null>(null);
@@ -3844,10 +3846,13 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
       {starActivation && (
         <StarActivation
           key={starActivation.sourceId}
-          sourceId={starActivation.sourceId}
           limit={starActivation.limit}
+          uses={starUses.game === state.sessionId ? starUses.count : 0}
           zones={Object.fromEntries(Object.entries(state.zones).map(([zone, cards]) => [zone, cards.filter((c) => c.ownerId === 'player1')]))}
-          onActivate={(ids) => state.zones.hand.filter((c) => ids.includes(c.instanceId)).forEach((c) => revealCardInHand(c.instanceId))}
+          onActivate={(ids) => {
+            state.zones.hand.filter((c) => ids.includes(c.instanceId)).forEach((c) => revealCardInHand(c.instanceId));
+            setStarUses((prev) => ({ game: state.sessionId, count: prev.game === state.sessionId ? prev.count + 1 : 1 }));
+          }}
           onExecute={(id, index) => goldfishActions.executeCardAbility?.(id, index)}
           onOpen={(pile) => {
             if (pile !== 'deck') return setBrowseZone(pile);
