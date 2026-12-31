@@ -11012,13 +11012,30 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           .map((e) => ({ cardName: resolveForgeCardName({ cardImgFile: e.card.img, cardName: e.card.name }, forgeResolver), effect: e.effect }));
         if (effects.length === 0) return null;
         const band = mpLayout.zones.battle!;
-        const anchor = virtualToScreen(owner === 'my' ? band.x + band.width - 4 : band.x + 4, band.y + 22, scale, offsetX, offsetY);
+        const onScreen = (x: number, y: number, width: number, height: number) =>
+          ({ ...virtualToScreen(x, y, scale, offsetX, offsetY), width: width * scale, height: height * scale });
+        const midX = band.x + band.width / 2;
+        const cardRects = ([['my', myCards, myBattleDerivedWeaponPositions], ['opponent', opponentCards, opponentBattleDerivedWeaponPositions]] as const)
+          .flatMap(([cardOwner, cards, attached]) => (cards['battle'] ?? []).map((card) => {
+            const at = attached.get(String(card.id)) ?? placeBattleCard(card, cardOwner, band, { cardWidth, cardHeight }, rawMain.cardWidth / (band.width || 1));
+            const [x, y] = at.rotation === 180 ? [at.x - cardWidth, at.y - cardHeight] : [at.x, at.y];
+            // A little more than the card: a stamp sticks out.
+            return onScreen(x - 6, y - 2, cardWidth + 12, cardHeight + 4);
+          }));
+        const corner = virtualToScreen(band.x + 8, band.y + band.height - 8, scale, offsetX, offsetY);
+        // The battle's buttons, and both totals.
+        const buttons = useCompactLayout ? { width: 190, height: 46 } : { width: 265, height: 34 };
+        const taken = [
+          ...cardRects,
+          onScreen(midX - 84, band.y + band.height - 30, 168, 24),
+          ...(owner === 'opponent' && !isSpectator ? [{ ...buttons, x: corner.x, y: corner.y - buttons.height }] : []),
+        ];
         return (
           <PreventNextBadge
             key={owner}
             effects={effects}
-            x={anchor.x}
-            y={anchor.y}
+            area={onScreen(owner === 'my' ? midX : band.x + 4, band.y + 22, band.width / 2 - 4, band.height - 26)}
+            taken={taken}
             isTouch={isTouch}
             opponent={owner === 'opponent'}
             spectator={isSpectator}
