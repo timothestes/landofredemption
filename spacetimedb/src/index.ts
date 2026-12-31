@@ -39,6 +39,7 @@ import { pickSoloRow, type SeatHint } from './soloSeat';
 import { rematchRequestOutcome, pregameSinceMicros } from './rematchFlow';
 import { landsFaceDownInLesson, lessonInputError, lessonPriorityError, writtenOrderZoneIndices, seatInHandAfterFlip, ownsLessonGame, lessonGamesOwnedBy } from './lessonGame';
 import { deleteGameRows } from './gameRows';
+import { addConnection, removeConnection, clearConnections, LOBBY_GRACE_MICROS, PLAYING_GRACE_MICROS } from './presence';
 import { decodeChange, encodeChange, isDeckOrderOnly, isEmptyChange, planUndo, tookFromDeck, recordingDb, type LoggedAction, type UndoChange, type UndoPlan } from './undoJournal';
 import { negatableActions } from './negate';
 
@@ -1197,6 +1198,8 @@ function createGameCore(
     blockOpponentOrganize: false,
   });
 
+  addConnection(ctx.db, player, ctx.connectionId);
+
   logAction(ctx, game.id, player.id, 'GAME_CREATED', JSON.stringify({ code }), 0n, 'draw');
 }
 
@@ -1270,6 +1273,8 @@ function joinGameCore(
     keepOneUndo: '',
     blockOpponentOrganize: false,
   });
+
+  addConnection(ctx.db, player, ctx.connectionId);
 
   // Log join
   logAction(ctx, game.id, player.id, 'PLAYER_JOINED', '', 0n, 'pregame');
@@ -1469,6 +1474,8 @@ function createSoloGameCore(
     keepOneUndo: '',
     blockOpponentOrganize: false,
   }));
+
+  for (const p of players) addConnection(ctx.db, p, ctx.connectionId);
 
   logAction(ctx, game.id, players[0].id, 'GAME_CREATED', JSON.stringify({ code }), 0n, 'draw');
   logAction(ctx, game.id, players[1].id, 'PLAYER_JOINED', '', 0n, 'pregame');
@@ -2112,6 +2119,20 @@ function startGameFromReveal(ctx: any, game: any, fallbackWinnerPlayerId: bigint
     turnNumber: 1n,
     playingStartedAtMicros: 0n,
   });
+
+  // A player who dropped during the roll has a 30-second timer running. The
+  // game is in play now, so give them the same time as any other drop in play.
+  for (const p of [...ctx.db.Player.player_game_id.filter(gameId)]) {
+    for (const timeout of [...ctx.db.DisconnectTimeout.disconnect_timeout_player_id.filter(p.id)]) {
+      ctx.db.DisconnectTimeout.scheduledId.delete(timeout.scheduledId);
+      ctx.db.DisconnectTimeout.insert({
+        scheduledId: 0n,
+        scheduledAt: ScheduleAt.time(ctx.timestamp.microsSinceUnixEpoch + PLAYING_GRACE_MICROS),
+        gameId,
+        playerId: p.id,
+      });
+    }
+  }
 
   ctx.db.PregameState.insert({
     gameId,
@@ -2827,6 +2848,7 @@ export const leave_game = spacetimedb.reducer(
     for (const player of [...ctx.db.Player.player_game_id.filter(gameId)]) {
       if (player.identity.toHexString() !== ctx.sender.toHexString()) continue;
       leftAsPlayer = true;
+      clearConnections(ctx.db, player.id);
       ctx.db.Player.id.update({ ...player, isConnected: false });
     }
     if (leftAsPlayer) {
@@ -2912,6 +2934,7 @@ export const register_presence = spacetimedb.reducer(
     for (const player of [...ctx.db.Player.player_game_id.filter(gameId)]) {
       if (player.identity.toHexString() !== ctx.sender.toHexString()) continue;
       found = true;
+      addConnection(ctx.db, player, ctx.connectionId);
 
       if (!player.isConnected) {
         ctx.db.Player.id.update({ ...player, isConnected: true });
@@ -10741,6 +10764,10 @@ setSpectatorHandRequestExpiryReducer(expire_spectator_hand_request);
 export const onDisconnect = spacetimedb.clientDisconnected((ctx) => {
   // Find all player rows for this identity and set disconnected
   for (const player of ctx.db.Player.player_identity.filter(ctx.sender)) {
+    // Still here on another connection: this one was the page before a reload,
+    // or another tab.
+    if (!removeConnection(ctx.db, player.id, ctx.connectionId)) continue;
+
     const gameForPlayer = ctx.db.Game.id.find(player.gameId);
     ctx.db.Player.id.update({ ...player, isConnected: false });
 
@@ -10762,8 +10789,8 @@ export const onDisconnect = spacetimedb.clientDisconnected((ctx) => {
     // crashes/network drops.
     // For playing games, use the normal 5-minute timeout.
     const timeoutMicros = gameForPlayer && gameForPlayer.status === 'playing'
-      ? 300_000_000n  // 5 minutes for active games
-      : 30_000_000n;  // 30 seconds for waiting and pregame
+      ? PLAYING_GRACE_MICROS
+      : LOBBY_GRACE_MICROS;
     const futureTime = ctx.timestamp.microsSinceUnixEpoch + timeoutMicros;
     ctx.db.DisconnectTimeout.insert({
       scheduledId: 0n,

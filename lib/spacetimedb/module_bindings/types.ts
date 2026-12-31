@@ -215,6 +215,14 @@ export const Player = __t.object("Player", {
 });
 export type Player = __Infer<typeof Player>;
 
+export const PlayerConnection = __t.object("PlayerConnection", {
+  id: __t.u64(),
+  gameId: __t.u64(),
+  playerId: __t.u64(),
+  connectionId: __t.string(),
+});
+export type PlayerConnection = __Infer<typeof PlayerConnection>;
+
 export const PregameIdleTimeout = __t.object("PregameIdleTimeout", {
   scheduledId: __t.u64(),
   scheduledAt: __t.scheduleAt(),
