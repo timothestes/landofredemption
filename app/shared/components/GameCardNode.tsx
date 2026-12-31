@@ -16,7 +16,8 @@ import {
   noteStampWord, NEGATED_STAMP_TILT, NEGATED_STAMP_CENTRE_Y, type Prevention, type PreventionMotion,
 } from '../utils/negatedStamp';
 import { BreakOut, CrumblingStamp, LandingStamp, StampPlate } from './CardStamp';
-import { NegationMarks } from './NegationMarks';
+import { FadeGroup } from './FadeGroup';
+import { NegationLink, NegationMarks } from './NegationMarks';
 import { hasParalyzedBadge, paralyzedBadgeLayout } from '../utils/paralyzedBadge';
 
 const IMITATE_LABEL_HEIGHT = 18;
@@ -170,6 +171,8 @@ export interface GameCardNodeProps {
   negated?: boolean;
   /** The card is negating others now. */
   negates?: boolean;
+  /** This card may still stop one: a hollow bolt. */
+  mayNegate?: boolean;
   /** The card being pointed at negates this one, or is negated by it. */
   negationLink?: boolean;
   /** Out of sight, while a picture of it travels to this place (CardTravel). */
@@ -215,6 +218,7 @@ export const GameCardNode = memo(function GameCardNode({
   preventionMotion,
   negated = false,
   negates = false,
+  mayNegate = false,
   negationLink = false,
   isTraveling,
   xValue,
@@ -710,7 +714,11 @@ export const GameCardNode = memo(function GameCardNode({
           );
         })}
 
-        {xValue !== undefined && showFace && (card.zone === 'battle' || !!hoverProgress || isArmed || /X/i.test(`${card.strength}${card.toughness}`)) && <XValueBadge cardWidth={cardWidth} cardHeight={cardHeight} x={xValue} turn={-rotation - innerRotation} fontFamily={uiFontFamily()} />}
+        {xValue !== undefined && showFace && (
+          <FadeGroup shown={card.zone === 'battle' || !!hoverProgress || isArmed || /X/i.test(`${card.strength}${card.toughness}`)}>
+            <XValueBadge cardWidth={cardWidth} cardHeight={cardHeight} x={xValue} turn={-rotation - innerRotation} fontFamily={uiFontFamily()} />
+          </FadeGroup>
+        )}
 
         {/* Per-card reveal progress ring — quiet circular countdown in the
             top-right corner. Sweeps from full circle down to empty over the
@@ -774,7 +782,11 @@ export const GameCardNode = memo(function GameCardNode({
           />
         )}
 
-        {(negated || stampWord === 'NEGATED' || negates || negationLink) && (
+        <FadeGroup shown={negationLink}>
+          <NegationLink cardWidth={cardWidth} cardHeight={cardHeight} />
+        </FadeGroup>
+
+        {(negated || stampWord === 'NEGATED' || negates || mayNegate) && (
           <NegationMarks
             cardWidth={cardWidth}
             cardHeight={cardHeight}
@@ -782,7 +794,7 @@ export const GameCardNode = memo(function GameCardNode({
             negated={negated || stampWord === 'NEGATED'}
             stamped={!!stampWord || !!prevention}
             source={negates}
-            linked={negationLink}
+            waits={mayNegate}
           />
         )}
 

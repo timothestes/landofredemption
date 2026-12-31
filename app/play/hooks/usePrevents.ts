@@ -6,7 +6,7 @@ import { tableCardOf } from '../utils/tableCardOf';
 import type { ForgeResolverMap } from '../utils/forgeResolver';
 import { asksFor, woesOver, type Ask } from '../lib/asks';
 import { preventsInBattle, type BattlePrevents } from '../lib/preventNext';
-import { isLostSoul, type TableCard } from '../lib/tableCard';
+import type { TableCard } from '../lib/tableCard';
 
 const NOTHING: BattlePrevents & { cards: TableCard[]; asks: Ask[]; over: string[] } = {
   asks: [], over: [], waiting: [], mass: [], standing: [], hits: new Map(), cards: [], table: { battle: [], others: [] }, plays: [], stands: () => false };
@@ -69,12 +69,14 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
 
   const inBattle = useMemo(() => new Set(cards.filter((c) => c.zone === 'battle').map((c) => c.id)), [cards]);
   const sources = useMemo(() => new Set([...standing, ...mass].filter((s) => s.effect.sure).map((s) => s.card.id)), [standing, mass]);
+  /** What waits for the next card, and what the table is not sure of. */
+  const mayStop = useMemo(() => new Set([...waiting.map((w) => w.card.id), ...mass.filter((m) => !m.effect.sure).map((m) => m.card.id)]), [waiting, mass]);
   /** `pointedAt`: the card under the mouse, or tapped. What it negates, and what negates it, is outlined. */
-  const marksOf = (id: string, pointedAt: string | null): Pick<GameCardNodeProps, 'prevention' | 'preventionMotion' | 'negated' | 'negates' | 'negationLink'> => {
+  const marksOf = (id: string, pointedAt: string | null): Pick<GameCardNodeProps, 'prevention' | 'preventionMotion' | 'negated' | 'negates' | 'mayNegate' | 'negationLink'> => {
     const hit = hits.get(id);
     const pointedHit = pointedAt === null ? undefined : hits.get(pointedAt);
     const negationLink = (pointedHit?.result === 'stopped' && pointedHit.by === id) || (hit?.result === 'stopped' && pointedAt !== null && hit.by === pointedAt);
-    const marks = { negates: sources.has(id), negationLink };
+    const marks = { negates: sources.has(id), mayNegate: mayStop.has(id), negationLink };
     if (!hit) return marks;
     const isFresh = fresh.has(`${id}@${hit.actionId}`);
     if (hit.result === 'resisted') return isFresh ? { ...marks, prevention: hit.word, preventionMotion: 'crumbles' } : marks;
@@ -97,11 +99,5 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
     if (hit.by) acting.set(hit.by, 'stops');
     if (hit.savedBy) acting.set(hit.savedBy, 'saves');
   }
-  /** "Pigs" and the like that are negated, and by what. */
-  const negatedSouls = cards.flatMap((card) => {
-    const hit = isLostSoul(card) ? hits.get(card.id) : undefined;
-    const by = hit?.result === 'stopped' && hit.actionId !== 'standing' && cards.find((c) => c.id === hit.by);
-    return hit && by ? [{ card, by, actionId: hit.actionId }] : [];
-  });
-  return { waiting, mass, standing, marksOf, negatedBy, acting, negatedSouls, asks, over };
+  return { marksOf, negatedBy, acting, asks, over };
 }
