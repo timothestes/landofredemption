@@ -1511,7 +1511,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     travelCards,
     tableHandleRef,
     lessonMySeat,
-    (!lessonGate || isLesson) && !gameState.isLoading && (gameStatus === 'playing' || gameStatus === 'finished'),
+    (!lessonGate || (isLesson && !lessonGate.rulesEndBattles)) && !gameState.isLoading && (gameStatus === 'playing' || gameStatus === 'finished'),
   );
 
   // The cinematic darkens the table, so it waits for a rescued soul to be home.
