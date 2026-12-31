@@ -31,36 +31,48 @@ export function battleEffectOf(soul: TableCard): MassEffect | null {
     : target.kind === 'enhancement' && !target.color)) ?? null;
 }
 
-/** "“Pigs”" for 'Lost Soul "Pigs" [Luke 15:16 - RR2]', any other card by its name without the set. */
+/** "“Pigs”" for 'Lost Soul "Pigs" [Luke 15:16 - RR2]', any other card by its name without the set or its other side. */
 export function shortName(name: string): string {
   const nickname = /^Lost Soul "([^"]+)"/.exec(name)?.[1];
-  return nickname ? `“${nickname}”` : name.replace(/\s*[([][^)\]]*[)\]]/g, '').trim();
+  return nickname ? `“${nickname}”` : name.replace(/ \/ .*$/, '').replace(/\s*[([][^)\]]*[)\]]/g, '').trim();
 }
 
-/** "Negate Lost Souls", "Negate Evil Characters and N.T. Lost Souls": what of it hits a Lost Soul, or null. */
+/** "Negate opponents' neutral cards", "Negate evil and neutral cards in opponent's territory". */
+const NEUTRAL = /\b(opponents?['’]?s?['’]? (?:evil and )?)?neutral cards\b(?: in (opponent))?/i;
+
+/**
+ * "Negate Lost Souls", "Negate Evil Characters and N.T. Lost Souls", "Negate
+ * neutral cards": what of it hits a Lost Soul, or null. Neutral cards are Lost
+ * Souls, Sites and Artifacts.
+ */
 export function negatesLostSouls(ability: string): MassEffect | null {
   for (const sentence of sentencesOf(ability)) {
     const found = /\bnegates? (?!(?:an?|and|the|up to)\b)(.*)$/i.exec(sentence);
     const except = found && /\(except ([^)]*)\)/i.exec(found[1])?.[1];
-    const souls = /(?:\b(OT|NT) )?\bLost Souls?\b/i.exec(found?.[1].replace(/\(except [^)]*\)/gi, '') ?? '');
-    if (!found || !souls) continue;
+    const what = found?.[1].replace(/\(except [^)]*\)/gi, '') ?? '';
+    const souls = /(?:\b(OT|NT) )?\bLost Souls?\b/i.exec(what);
+    const neutral = NEUTRAL.exec(what);
+    if (!found || !(souls || neutral)) continue;
     const lead = sentence.slice(0, found.index).trim()
       .replace(/^\/? ?[A-Z]+: ?/, '')
       .replace(/^Place in territory: ?/i, '')
       // Another ability in the same sentence.
       .replace(/^(?!if |while |place )[^,:]* and$/i, '');
     const conditions = lead && !/^while in battle,$/i.test(lead) ? readConditions(lead) : [];
-    const book = /^(\w+) Lost Souls/i.exec(except ?? '')?.[1];
+    const book = /^(\w+) (?:Lost Souls|cards)/i.exec(except ?? '')?.[1];
+    const kind = neutral ? 'neutral' : 'lost soul';
+    const byOpponent = !!(neutral?.[1] || neutral?.[2]);
+    const testament = neutral ? undefined : souls?.[1] as 'OT' | 'NT' | undefined;
     return {
       verb: 'negate',
-      targets: [{ kind: 'lost soul', sure: true, ...(souls[1] && { match: { testament: souls[1] as 'OT' | 'NT' } }) }],
-      except: book ? [{ kind: 'lost soul', sure: true, match: { books: [book] } }] : [],
+      targets: [{ kind, sure: true, ...(byOpponent && { byOpponent }), ...(testament && { match: { testament } }) }],
+      except: book ? [{ kind, sure: true, match: { books: [book] } }] : [],
       exceptBand: false,
       ifBlocking: false,
       ...(conditions?.length && { conditions }),
       whileThere: /\bwhile\b/i.test(lead),
       sure: conditions !== null,
-      label: 'Lost Souls',
+      label: [byOpponent && 'opponent’s', testament, neutral ? 'neutral cards' : 'Lost Souls', book && `(except ${book})`].filter(Boolean).join(' '),
     };
   }
   return null;

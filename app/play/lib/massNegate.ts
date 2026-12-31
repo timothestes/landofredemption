@@ -1,7 +1,7 @@
 import { matchesDeckCard, type DeckCardMatch } from '@/lib/cards/cardAbilities';
 import { every, inGroup, readConditions, readGroup, traitIn, usedBy, type Condition, type Group, type Table } from './conditions';
 import { valueOfX } from './xValue';
-import { BRIGADES, colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
+import { BRIGADES, colorOf, isCharacter, isEnhancement, isLostSoul, isNeutral, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**
  * "Negate Heroes", "Negate evil cards in battle", "Prevent Enhancements": read
@@ -15,12 +15,12 @@ import { BRIGADES, colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf,
  * stop one kind of ability ("Negate protect abilities"), or that name one card
  * ("Negate an evil card"). Lost Souls, Sites, Artifacts and neutral cards are
  * skipped as targets: in a battle every card is played as good or as evil.
- * What negates Lost Souls is read by lostSouls.ts.
+ * What negates Lost Souls and neutral cards is read by lostSouls.ts.
  */
 
 /** One of the groups a mass effect hits; every field that is set must hold. */
 interface Target {
-  kind: 'card' | 'character' | 'hero' | 'evil character' | 'enhancement' | 'lost soul';
+  kind: 'card' | 'character' | 'hero' | 'evil character' | 'enhancement' | 'lost soul' | 'neutral';
   color?: 'good' | 'evil';
   byOpponent?: boolean;
   multiBrigade?: boolean;
@@ -237,7 +237,7 @@ function labelOf(body: string, targets: Target[]): string {
   if (targets.length === 1 && only.kind === 'card' && !only.color && !only.match && !only.multiBrigade && !only.number) {
     return /\bother\b/i.test(body) ? 'all other cards' : 'cards';
   }
-  const names = { card: 'cards', character: 'characters', hero: 'Heroes', 'evil character': 'Evil Characters', enhancement: 'Enhancements', 'lost soul': 'Lost Souls' };
+  const names = { card: 'cards', character: 'characters', hero: 'Heroes', 'evil character': 'Evil Characters', enhancement: 'Enhancements', 'lost soul': 'Lost Souls', neutral: 'neutral cards' };
   return targets.map((t) => [
     t.byOpponent && 'opponent’s',
     t.match?.testament,
@@ -257,10 +257,12 @@ function fits(card: TableCard, target: Target, source: TableCard, table: Table):
     const is =
       target.kind === 'enhancement' ? isEnhancement(card.type)
       : target.kind === 'lost soul' ? isLostSoul(card)
+      : target.kind === 'neutral' ? isNeutral(card) !== 'no'
       : target.kind === 'character' ? isCharacter(card.type)
       : target.kind === 'hero' ? /\bhero\b/i.test(card.type)
       : /\bevil character\b/i.test(card.type);
     if (!is) return 'no';
+    if (target.kind === 'neutral') answer = every([answer, isNeutral(card)]);
     if (dual && !(target.kind === 'character' && !isEnhancement(card.type))) answer = 'maybe';
   }
   if (target.color) {

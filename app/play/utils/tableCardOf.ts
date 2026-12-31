@@ -1,4 +1,5 @@
 import type { CardInstance } from '@/lib/spacetimedb/module_bindings/types';
+import { resolveTokenCard } from '@/lib/cards/cardAbilities';
 import { findCard } from '@/lib/cards/lookup';
 import type { TableCard } from '../lib/tableCard';
 import { cardInstanceToGameCard } from './cardAdapter';
@@ -23,7 +24,7 @@ export function tableCardOf(row: CardInstance, forgeResolver?: ForgeResolverMap 
     strength: card.strength,
     toughness: card.toughness,
     identifier: card.identifier,
-    reference: card.reference ?? '',
+    reference: card.reference || (row.isToken && resolveTokenCard(row.cardName)?.reference) || '',
     cardClass: card.cardClass,
     notes: row.notes,
     equippedTo: card.equippedTo,

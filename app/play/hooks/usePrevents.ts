@@ -5,18 +5,24 @@ import { CRUMBLE_MS } from '@/app/shared/components/CardStamp';
 import { tableCardOf } from '../utils/tableCardOf';
 import type { ForgeResolverMap } from '../utils/forgeResolver';
 import { preventsInBattle, type BattlePrevents } from '../lib/preventNext';
+import { overruled, standingNegates, type StandingNegates } from '../lib/standingNegate';
 import { isLostSoul, type TableCard } from '../lib/tableCard';
 
-const NOTHING: BattlePrevents & { cards: TableCard[] } = { waiting: [], mass: [], hits: new Map(), cards: [] };
+const NO_BATTLE: BattlePrevents = { waiting: [], mass: [], hits: new Map() };
+const NOTHING: BattlePrevents & { standing: StandingNegates['working']; cards: TableCard[] } = { ...NO_BATTLE, standing: [], cards: [] };
 
 /**
  * The "prevent the next …" and "negate all …" abilities of the battle in
  * progress: which are working, and what to stamp on each card one has landed on. A card that
  * cannot be prevented or negated has its stamp only while it crumbles, and only for
  * someone who was watching: not after a reload.
+ *
+ * `standing` is what negates neutral cards or Lost Souls from a Territory, with
+ * or without a battle (see standingNegate.ts).
  */
-export function usePrevents({ active, actions, actionsReady, zones, handSizes, attackerId, forgeResolver }: {
-  active: boolean;
+export function usePrevents({ enabled, battleActive, actions, actionsReady, zones, handSizes, attackerId, forgeResolver }: {
+  enabled: boolean;
+  battleActive: boolean;
   actions: readonly GameAction[];
   actionsReady: boolean;
   zones: readonly Record<string, CardInstance[]>[];
@@ -26,8 +32,8 @@ export function usePrevents({ active, actions, actionsReady, zones, handSizes, a
   forgeResolver?: ForgeResolverMap | null;
 }) {
   const [mine, theirs] = zones;
-  const { waiting, mass, hits, cards } = useMemo(() => {
-    if (!active || !actionsReady || attackerId === undefined) return NOTHING;
+  const { waiting, mass, hits, standing, cards } = useMemo(() => {
+    if (!enabled || !actionsReady) return NOTHING;
     const cards: TableCard[] = [];
     for (const zone of [...Object.values(mine), ...Object.values(theirs)]) {
       for (const row of zone) {
@@ -36,8 +42,18 @@ export function usePrevents({ active, actions, actionsReady, zones, handSizes, a
         cards.push(tableCardOf(row, forgeResolver));
       }
     }
-    return { ...preventsInBattle(actions, cards, String(attackerId), handSizes), cards };
-  }, [active, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver]);
+    const battle = battleActive && attackerId !== undefined ? preventsInBattle(actions, cards, String(attackerId), handSizes) : NO_BATTLE;
+    const standing = standingNegates(cards, overruled(actions), battle.hits);
+    // The battle has the last word on its own cards and Lost Souls, but a stamp
+    // that was already there does not come down again as the battle begins.
+    const hits = new Map(standing.hits);
+    for (const card of cards) {
+      const hit = battle.hits.get(card.id);
+      const was = hits.get(card.id);
+      if (hit && card.zone !== 'territory' && !(was && was.result === hit.result && was.by === hit.by)) hits.set(card.id, hit);
+    }
+    return { ...battle, hits, standing: standing.working, cards };
+  }, [enabled, battleActive, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver]);
 
   // The hits that happened while this player was watching, for a moment each.
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
@@ -46,7 +62,8 @@ export function usePrevents({ active, actions, actionsReady, zones, handSizes, a
     if (!actionsReady) return;
     const keys = [...hits].map(([id, hit]) => `${id}@${hit.actionId}`);
     const seen = seenRef.current;
-    seenRef.current = new Set([...(seen ?? []), ...keys]);
+    // What negates from a Territory can stop and start again, and then its stamps land again.
+    seenRef.current = new Set([...[...(seen ?? [])].filter((key) => !key.endsWith('@standing')), ...keys]);
     const added = seen ? keys.filter((key) => !seen.has(key)) : [];
     if (added.length === 0) return;
     setFresh((now) => new Set([...now, ...added]));
@@ -70,8 +87,8 @@ export function usePrevents({ active, actions, actionsReady, zones, handSizes, a
   /** "Pigs" and the like that are negated, and by what. */
   const negatedSouls = cards.flatMap((card) => {
     const hit = isLostSoul(card) ? hits.get(card.id) : undefined;
-    const by = hit?.result === 'stopped' && cards.find((c) => c.id === hit.by);
+    const by = hit?.result === 'stopped' && hit.actionId !== 'standing' && cards.find((c) => c.id === hit.by);
     return hit && by ? [{ card, by, actionId: hit.actionId }] : [];
   });
-  return { waiting, mass, preventionOf, acting, negatedSouls };
+  return { waiting, mass, standing, preventionOf, acting, negatedSouls };
 }
