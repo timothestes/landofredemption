@@ -798,6 +798,26 @@ export const HandRevealTimeout = table(
 );
 
 // ---------------------------------------------------------------------------
+// 27. PlayerConnection — the connections a player has open on their game's page
+//     (presence.ts). Private: only the module reads it.
+// ---------------------------------------------------------------------------
+export const PlayerConnection = table(
+  {
+    name: 'player_connection',
+    indexes: [
+      { accessor: 'player_connection_player_id', algorithm: 'btree' as const, columns: ['playerId'] },
+      { accessor: 'player_connection_game_id', algorithm: 'btree' as const, columns: ['gameId'] },
+    ],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    gameId: t.u64(),
+    playerId: t.u64(),
+    connectionId: t.string(),     // hex
+  }
+);
+
+// ---------------------------------------------------------------------------
 // Schema export
 // ---------------------------------------------------------------------------
 const spacetimedb = schema({
@@ -831,6 +851,7 @@ const spacetimedb = schema({
   UndoStatus,
   HandRevealTimeout,
   CardDraw,
+  PlayerConnection,
 });
 
 export default spacetimedb;

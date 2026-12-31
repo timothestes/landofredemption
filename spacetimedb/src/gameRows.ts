@@ -44,6 +44,9 @@ export function deleteGameRows(db: any, gameId: bigint): void {
     db.Player.id.delete(player.id);
   }
 
+  for (const row of [...db.PlayerConnection.player_connection_game_id.filter(gameId)]) {
+    db.PlayerConnection.id.delete(row.id);
+  }
   for (const entry of [...db.UndoEntry.undo_entry_game_id.filter(gameId)]) {
     db.UndoEntry.id.delete(entry.id);
   }
