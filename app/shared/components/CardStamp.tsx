@@ -101,9 +101,9 @@ export function LandingStamp({ lands, ...stamp }: StampProps & { lands: boolean 
   );
 }
 
-const CRACK_AT_MS = 900;
-const FALL_AT_MS = 1150;
-const FALL_MS = 950;
+const CRACK_AT_MS = 750;
+const FALL_AT_MS = 900;
+const FALL_MS = 500;
 /** How long a crumbling stamp is on the card, start to finish. */
 export const CRUMBLE_MS = FALL_AT_MS + FALL_MS;
 
@@ -262,7 +262,7 @@ export function CrumblingStamp({ cardWidth, word, fontFamily }: StampProps) {
 }
 
 /** How long the light runs out from the card. */
-const BURST_MS = 700;
+const BURST_MS = 450;
 
 /**
  * Under a crumbling stamp: the card dims like any that is negated, and then
@@ -332,7 +332,7 @@ export function BreakOut({ width, height }: { width: number; height: number }) {
 
 /** `beats`: when each starts. Saving a card has one as the stamp lands on that card, and one as it breaks. */
 const PULSES = {
-  saves: { beats: [LAND_DELAY_MS + LAND_MS, FALL_AT_MS], ms: 620, swell: 0.32, light: '255, 214, 120' },
+  saves: { beats: [LAND_DELAY_MS + LAND_MS, FALL_AT_MS], ms: 400, swell: 0.32, light: '255, 214, 120' },
   stops: { beats: [LAND_DELAY_MS + LAND_MS], ms: 800, swell: 0.08, light: '232, 120, 100' },
 };
 
