@@ -4,7 +4,7 @@ import Link from 'next/link';
 import TopNav from '@/components/top-nav';
 import { GameLobby } from './components/GameLobby';
 import { PlayTabs } from './components/PlayTabs';
-import { asPlayTab, PLAY_TAB_COOKIE } from './lib/playTab';
+import { asPlayTab, firstTab, PLAY_TAB_COOKIE } from './lib/playTab';
 import { Button } from '@/components/ui/button';
 
 export const metadata = {
@@ -15,11 +15,11 @@ export const metadata = {
 export default async function PlayPage({ searchParams }: { searchParams: Promise<{ join?: string; tab?: string }> }) {
   const params = await searchParams;
   const asked = asPlayTab(params.tab);
-  const first = asPlayTab((await cookies()).get(PLAY_TAB_COOKIE)?.value) ?? 'computer';
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  const first = asPlayTab((await cookies()).get(PLAY_TAB_COOKIE)?.value) ?? firstTab(user?.created_at);
 
   if (!user) {
     const returnPath = params.join ? `/play?join=${encodeURIComponent(params.join)}` : '/play?tab=people';
@@ -56,7 +56,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         <TopNav />
         {params.join ? (
           <div className="container mx-auto px-4 py-16 max-w-md text-center">
-            <h1 className="text-3xl font-bold mb-3 font-cinzel custom-gradient-text">Play Online</h1>
+            <h1 className="text-3xl font-bold mb-3 font-cinzel custom-gradient-text">Play</h1>
             {signIn}
             {learnFirst}
           </div>
@@ -100,7 +100,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
     <>
     <TopNav />
     <div className="container mx-auto px-4 py-8 max-w-lg">
-      <h1 className="text-3xl font-bold mb-6 font-cinzel custom-gradient-text">{params.join ? 'Play Online' : 'Play'}</h1>
+      <h1 className="text-3xl font-bold mb-6 font-cinzel custom-gradient-text">Play</h1>
       {params.join ? <GameLobby {...lobby} /> : <PlayTabs asked={asked} first={first} lobby={lobby} />}
     </div>
     </>
