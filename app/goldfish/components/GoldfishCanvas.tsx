@@ -72,6 +72,8 @@ import { findCard } from '@/lib/cards/lookup';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
 import { countRedeemedSouls, deckCardFilter, getEffectiveAbilities, isDanielCard, isLostSoulCard, isHeroCard, simplifyLostSoulName, type CardAbility } from '@/lib/cards/cardAbilities';
 import { ResurrectHeroesModal } from '@/app/shared/components/ResurrectHeroesModal';
+import { StarActivation } from '@/app/shared/components/StarActivation';
+import { nativityHeroes } from '@/lib/cards/starCards';
 import { KeepOneModal } from '@/app/shared/components/KeepOneModal';
 import { ReserveEnhancementModal, isReserveEnhancement } from '@/app/shared/components/ReserveEnhancementModal';
 import { ReserveExchangeModal } from '@/app/shared/components/ReserveExchangeModal';
@@ -278,6 +280,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   const [targeting, setTargeting] = useState<TargetingRequest | null>(null);
   const [countPrompt, setCountPrompt] = useState<CountPromptRequest | null>(null);
   const [resurrectReq, setResurrectReq] = useState<{ sourceInstanceId: string; abilityIndex: number; only?: ResurrectOnly } | null>(null);
+  // Star of Bethlehem's picker, and then its stars one by one.
+  const [starActivation, setStarActivation] = useState<{ sourceId: string; limit: number } | null>(null);
   const [keepOneReq, setKeepOneReq] = useState<{ sourceInstanceId: string; abilityIndex: number; draw: boolean } | null>(null);
   const [reserveEnhReq, setReserveEnhReq] = useState<{ sourceInstanceId: string; abilityIndex: number } | null>(null);
   const [reserveExchangeSourceId, setReserveExchangeSourceId] = useState<string | null>(null);
@@ -376,6 +380,22 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
       const ability = source ? getEffectiveAbilities(source)[abilityIndex] : undefined;
       if (ability?.type === 'reveal_own_deck' || ability?.type === 'look_at_own_deck') {
         openOwnDeckPeek(ability.position, ability.count, source, ability.type === 'look_at_own_deck' && ability.underdeckOnTake);
+        return;
+      }
+      if (ability?.type === 'draw_up_to_x' || ability?.type === 'activate_stars') {
+        const x = nativityHeroes(Object.values(state.zones).flat().filter((c) => c.ownerId === 'player1'));
+        if (ability.type === 'draw_up_to_x') {
+          if (source!.zone === 'hand') revealCardInHand(cardId);
+          setCountPrompt({
+            title: 'Draw up to X',
+            cardName: source!.cardName,
+            defaultCount: Math.max(1, x),
+            maxCount: ability.maxCount,
+            onConfirm: (count) => drawMultiple(count),
+            onCancel: () => {},
+          });
+        } else if (x === 0) showGameToast('X is 0: you have no nativity Heroes in play');
+        else setStarActivation({ sourceId: cardId, limit: x });
         return;
       }
       if (ability?.type === 'search_deck') {
@@ -3820,6 +3840,27 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
           />
         );
       })()}
+
+      {starActivation && (
+        <StarActivation
+          key={starActivation.sourceId}
+          sourceId={starActivation.sourceId}
+          limit={starActivation.limit}
+          zones={Object.fromEntries(Object.entries(state.zones).map(([zone, cards]) => [zone, cards.filter((c) => c.ownerId === 'player1')]))}
+          onActivate={(ids) => state.zones.hand.filter((c) => ids.includes(c.instanceId)).forEach((c) => revealCardInHand(c.instanceId))}
+          onExecute={(id, index) => goldfishActions.executeCardAbility?.(id, index)}
+          onOpen={(pile) => {
+            if (pile !== 'deck') return setBrowseZone(pile);
+            setDeckSearchAbility(null);
+            setShowDeckSearch(true);
+          }}
+          onClose={(used) => {
+            // A Dominant is discarded once it has been used.
+            if (used && state.zones.territory.some((c) => c.instanceId === starActivation.sourceId)) moveCard(starActivation.sourceId, 'discard');
+            setStarActivation(null);
+          }}
+        />
+      )}
 
       {keepOneReq && (
         <KeepOneModal

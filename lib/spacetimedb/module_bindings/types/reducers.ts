@@ -6,6 +6,7 @@
 import { type Infer as __Infer } from "spacetimedb";
 
 // Import all reducer arg schemas
+import ActivateStarsReducer from "../activate_stars_reducer";
 import AddCounterReducer from "../add_counter_reducer";
 import ApproveZoneSearchReducer from "../approve_zone_search_reducer";
 import AttachCardReducer from "../attach_card_reducer";
@@ -123,6 +124,7 @@ import UnmeekCardReducer from "../unmeek_card_reducer";
 import UpdateCardPositionReducer from "../update_card_position_reducer";
 import UpdateLobbyMessageReducer from "../update_lobby_message_reducer";
 
+export type ActivateStarsParams = __Infer<typeof ActivateStarsReducer>;
 export type AddCounterParams = __Infer<typeof AddCounterReducer>;
 export type ApproveZoneSearchParams = __Infer<typeof ApproveZoneSearchReducer>;
 export type AttachCardParams = __Infer<typeof AttachCardReducer>;

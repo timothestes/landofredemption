@@ -143,6 +143,12 @@ export type CardAbility = AbilityBase & (
   | { type: 'search_discard'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
   // Client-side (see lib/cards/cardAbilities.ts): never run by execute_card_ability.
   | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage'; exchange?: true }
+  // Star of Bethlehem. "Draw up to X" is its own (Star); the other is what it
+  // does as a Dominant: reveal cards and use their good (Star) abilities. Both
+  // are run by the client: a count prompt, and the picker and list in
+  // StarActivation.tsx (which calls the activate_stars reducer).
+  | { type: 'draw_up_to_x'; maxCount: number }
+  | { type: 'activate_stars'; maxCount: number }
   | { type: 'custom'; reducerName: string; label: string }
 );
 
@@ -171,6 +177,11 @@ export type DeckCardType =
   | 'Hero' | 'Evil Character' | 'character' | 'Enhancement' | 'GE' | 'EE'
   | 'Fortress' | 'Site' | 'City' | 'Artifact' | 'Dominant' | 'Curse' | 'Covenant' | 'Lost Soul';
 
+const STAR_OF_BETHLEHEM: CardAbility[] = [
+  { type: 'draw_up_to_x', maxCount: 6, sourceZones: ['hand', 'territory', 'battle', 'discard'] },
+  { type: 'activate_stars', maxCount: 6 },
+];
+
 const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Two Possessed (GoC)':                                 [{ type: 'spawn_token', tokenName: 'Violent Possessor Token', count: 2 }],
   'The Accumulator (GoC)':                               [{ type: 'spawn_token', tokenName: 'Wicked Spirit Token', count: 7 }],
@@ -189,6 +200,9 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Lost Soul "Imitate" [III John 1:11]  [AB - RoJ]':     [{ type: 'imitate_lost_soul' }],
   'Lost Soul "The First" [Luke 13:30]':                  [{ type: 'draw_and_topdeck_self' }],
   'Lost Soul "Covet" [Deuteronomy 5:21]':                [{ type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage', exchange: true }],
+  // X = # of your nativity Heroes (limit 6).
+  'Star of Bethlehem (GoC)':                             STAR_OF_BETHLEHEM,
+  'Star of Bethlehem [Fundraiser]':                      STAR_OF_BETHLEHEM,
   'Four-Drachma Coin':                                   [{ type: 'discard_self_and_draw', count: 4 }],
   'Four-Drachma Coin (GoC)':                             [{ type: 'discard_self_and_draw', count: 4 }],
   'Concealed Riches (GoC)':                              [{ type: 'discard_self_shuffle_reserve' }, { type: 'discard_self_exchange_hand_with_reserve' }],
@@ -265,7 +279,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   // registered entry takes the hand override. Only entries encoding the card's
   // STAR clause qualify — the 12 star cards whose entry encodes their in-play
   // clause (Manna (PoC), The Outcasts, Redeeming Branch, …) deliberately do not.
-  'The Coming Prince':                                   [{ type: 'look_at_own_deck', position: 'top', count: 1, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }, { type: 'underdeck_top_of_deck', count: 1, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
+  'The Coming Prince':                                   [{ type: 'look_at_own_deck', position: 'top', count: 1, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }, { type: 'underdeck_top_of_deck', count: 1, sourceZones: ['hand', 'territory', 'battle', 'discard', 'land-of-bondage', 'land-of-redemption'] }],
   'Abed-nego (Azariah) (PoC)':                           [{ type: 'underdeck_top_of_deck', count: 1 }],
   'Sign of Jonah':                                       [{ type: 'look_at_own_deck', position: 'top', count: 3, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
   'Virgin Birth':                                        [{ type: 'look_at_own_deck', position: 'top', count: 6, underdeckOnTake: true, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],

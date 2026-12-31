@@ -219,6 +219,8 @@ export interface GameState {
   clearRevealedCards: () => void;
   logSearchDeck: () => void;
   logLookAtTop: (count: number, sourceCardName?: string, position?: 'top' | 'bottom' | 'random') => void;
+  /** Star of Bethlehem: shows and logs the cards whose stars are about to be used. */
+  activateStars: (sourceInstanceId: bigint, cardInstanceIds: string[]) => void;
   logDeckSearchNoShuffle: (topCount: number, bottomCount: number) => void;
   requestZoneSearch: (zone: string) => void;
   requestLessonPriority: (requesterId: bigint) => void;
@@ -1114,6 +1116,13 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     [conn, gameId],
   );
 
+  const activateStars = useCallback(
+    (sourceInstanceId: bigint, cardInstanceIds: string[]) => {
+      conn?.reducers.activateStars({ gameId, sourceInstanceId, cardInstanceIds: JSON.stringify(cardInstanceIds) });
+    },
+    [conn, gameId],
+  );
+
   const logDeckSearchNoShuffle = useCallback(
     (topCount: number, bottomCount: number) => {
       conn?.reducers.logDeckSearchNoShuffle({
@@ -1365,6 +1374,7 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
     approvedSearchRequest,
     logSearchDeck,
     logLookAtTop,
+    activateStars,
     logDeckSearchNoShuffle,
     requestZoneSearch,
     requestLessonPriority,
@@ -1754,6 +1764,7 @@ export function useSpectatorGameState(gameId: bigint | null, forgeResolver?: For
     revealCards: useCallback((_cardIds: string, _context?: string) => {}, []),
     clearRevealedCards: noop,
     logSearchDeck: noop,
+    activateStars: useCallback((_sourceInstanceId: bigint, _cardInstanceIds: string[]) => {}, []),
     logLookAtTop: useCallback((_count: number, _sourceCardName?: string, _position?: 'top' | 'bottom' | 'random') => {}, []),
     logDeckSearchNoShuffle: useCallback((_topCount: number, _bottomCount: number) => {}, []),
     requestZoneSearch: noopString,

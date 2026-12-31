@@ -169,6 +169,7 @@ const ACTION_TYPE_LABELS: Record<string, string> = {
   // fallbacks.
   PREGAME_STAR_PHASE: 'began the pre-game phase',
   PREGAME_STARS_REVEALED: 'revealed star cards',
+  ACTIVATE_STARS: 'activated star abilities',
   PREGAME_STARS_NONE: 'revealed no star cards',
   PREGAME_STAR_RESOLVED: 'resolved a star card',
   PREGAME_SOULS_DONE: 'finished activating Lost Souls',
@@ -506,6 +507,16 @@ export function formatActionType(actionType: string, payload?: string, playerNam
           </>
         );
       }
+    } catch { /* fall through */ }
+  }
+  if (actionType === 'ACTIVATE_STARS' && payload) {
+    try {
+      const data = JSON.parse(payload);
+      return (
+        <>
+          used <HoverableCard name={data.sourceCardName} img={data.sourceCardImgFile} /> to activate <CardNameList cards={data.cards} />
+        </>
+      );
     } catch { /* fall through */ }
   }
   if (actionType === 'PREGAME_STAR_RESOLVED' && payload) {

@@ -34,6 +34,7 @@ import {
 } from "spacetimedb";
 
 // Import all reducer arg schemas
+import ActivateStarsReducer from "./activate_stars_reducer";
 import AddCounterReducer from "./add_counter_reducer";
 import ApproveZoneSearchReducer from "./approve_zone_search_reducer";
 import AttachCardReducer from "./attach_card_reducer";
@@ -560,6 +561,7 @@ const tablesSchema = __schema({
 
 /** The schema information for all reducers in this module. This is defined the same way as the reducers would have been defined in the server, except the body of the reducer is omitted in code generation. */
 const reducersSchema = __reducers(
+  __reducerSchema("activate_stars", ActivateStarsReducer),
   __reducerSchema("add_counter", AddCounterReducer),
   __reducerSchema("approve_zone_search", ApproveZoneSearchReducer),
   __reducerSchema("attach_card", AttachCardReducer),
