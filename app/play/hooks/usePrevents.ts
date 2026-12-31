@@ -6,9 +6,11 @@ import { tableCardOf } from '../utils/tableCardOf';
 import type { ForgeResolverMap } from '../utils/forgeResolver';
 import { asksFor, woesOver, type Ask } from '../lib/asks';
 import { preventsInBattle, type BattlePrevents } from '../lib/preventNext';
+import { activeRestricts, type Restricting } from '../lib/restricts';
 import type { TableCard } from '../lib/tableCard';
 
-const NOTHING: BattlePrevents & { cards: TableCard[]; asks: Ask[]; over: string[] } = {
+const NOTHING: BattlePrevents & { cards: TableCard[]; asks: Ask[]; over: string[]; restricts: Restricting[] } = {
+  restricts: [],
   asks: [], over: [], waiting: [], mass: [], standing: [], hits: new Map(), cards: [], table: { battle: [], others: [] }, plays: [], arrivals: new Map(), stands: () => false };
 
 /**
@@ -20,7 +22,7 @@ const NOTHING: BattlePrevents & { cards: TableCard[]; asks: Ask[]; over: string[
  * A negated card outside the battle is only dimmed. The stamp is for the battle.
  *
  */
-export function usePrevents({ enabled, battleActive, actions, actionsReady, zones, handSizes, attackerId, forgeResolver, asked }: {
+export function usePrevents({ enabled, battleActive, actions, actionsReady, zones, handSizes, attackerId, forgeResolver, phase, asked }: {
   enabled: boolean;
   battleActive: boolean;
   actions: readonly GameAction[];
@@ -30,12 +32,13 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
   handSizes: ReadonlyMap<string, number>;
   attackerId: bigint | undefined;
   forgeResolver?: ForgeResolverMap | null;
+  phase: string;
   /** The player to put questions to; none for a spectator. */
-  asked?: { me: string; phase: string; myTurn: boolean };
+  asked?: { me: string; myTurn: boolean };
 }) {
-  const { me, phase, myTurn } = asked ?? {};
+  const { me, myTurn } = asked ?? {};
   const [mine, theirs] = zones;
-  const { waiting, mass, hits, standing, cards, asks, over } = useMemo(() => {
+  const { waiting, mass, hits, standing, cards, asks, over, restricts, table } = useMemo(() => {
     if (!enabled || !actionsReady) return NOTHING;
     const cards: TableCard[] = [];
     for (const zone of [...Object.values(mine), ...Object.values(theirs)]) {
@@ -47,9 +50,10 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
     }
     const attackerOwnerId = battleActive && attackerId !== undefined ? String(attackerId) : undefined;
     const now = preventsInBattle(actions, cards, attackerOwnerId, handSizes);
-    if (me === undefined) return { ...now, cards, asks: [], over: [] };
-    const context = { actions, cards, attackerOwnerId, handSizes, me, now, phase: phase!, myTurn: myTurn! };
-    return { ...now, cards, asks: asksFor(context), over: woesOver(context) };
+    const restricts = activeRestricts({ now, cards, actions, players: [...handSizes.keys()], attackerId: attackerOwnerId, phase });
+    if (me === undefined) return { ...now, cards, restricts, asks: [], over: [] };
+    const context = { actions, cards, attackerOwnerId, handSizes, me, now, phase, myTurn: myTurn! };
+    return { ...now, cards, restricts, asks: asksFor(context), over: woesOver(context) };
   }, [enabled, battleActive, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver, me, phase, myTurn]);
 
   // The hits that happened while this player was watching, for a moment each.
@@ -99,5 +103,5 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
     if (hit.by) acting.set(hit.by, 'stops');
     if (hit.savedBy) acting.set(hit.savedBy, 'saves');
   }
-  return { marksOf, negatedBy, acting, asks, over };
+  return { marksOf, negatedBy, acting, asks, over, restricts, table, cards };
 }

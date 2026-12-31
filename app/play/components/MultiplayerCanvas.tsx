@@ -11,6 +11,9 @@ import { SOUL_DECK } from '../lib/deckShuffleSignal';
 import { isTerritoryClassEnhancement, playedTerritoryClassEnhancement } from '../lib/territoryClassPlayed';
 import { TerritoryClassPlayedBadge } from './TerritoryClassPlayedBadge';
 import { usePrevents } from '../hooks/usePrevents';
+import { useRestricts, type Stopped } from '../hooks/useRestricts';
+import { FadeGroup } from '@/app/shared/components/FadeGroup';
+import { LockedOver, RestrictLink } from '@/app/shared/components/NegationMarks';
 import { useXValues } from '../hooks/useXValues';
 import { shortName } from '../lib/lostSouls';
 import { isCharacter, isEnhancement } from '../lib/tableCard';
@@ -2105,7 +2108,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     [String(gameState.myPlayer?.id), myCards['hand']?.length ?? 0],
     [String(gameState.opponentPlayer?.id), opponentCards['hand']?.length ?? 0],
   ]), [gameState.myPlayer?.id, gameState.opponentPlayer?.id, myCards, opponentCards]);
-  const { marksOf: negationMarksOf, negatedBy, acting, asks, over: woesOver } = usePrevents({
+  const { marksOf: negationMarksOf, negatedBy, acting, asks, over: woesOver, restricts, table: battleTable, cards: tableCards } = usePrevents({
     enabled: !isLesson && !lessonGate,
     battleActive: battleActive && !!gameState.battleAttackerSeat,
     actions: gameState.gameActions,
@@ -2114,12 +2117,19 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     handSizes,
     attackerId,
     forgeResolver,
+    phase: gameState.game?.currentPhase ?? '',
     asked: isSpectator || !gameState.myPlayer || !gameState.game ? undefined : {
       me: String(gameState.myPlayer.id),
-      phase: gameState.game.currentPhase,
       myTurn: gameState.isMyTurn,
     },
   });
+  // "Restrict …": the piles this player can't search and the cards in hand they can't play.
+  const { marksOf: restrictMarksOf, pileLock, searching: stopsSearching, moving: stopsMoving } = useRestricts({
+    restricts, table: battleTable, cards: tableCards,
+    me: isSpectator || !gameState.myPlayer ? undefined : String(gameState.myPlayer.id),
+  });
+  // The locked pile under the mouse: "my:reserve".
+  const [pointedPile, setPointedPile] = useState<string | null>(null);
   // The question the table has for this player, one at a time, less the ones waved away.
   const [askedAlready, setAskedAlready] = useState<ReadonlySet<string>>(new Set());
   const [askPointsAt, setAskPointsAt] = useState<string | null>(null);
@@ -2320,6 +2330,22 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     }
   }, [hoveredCard, liveHoveredNotes, setPreviewCard]);
 
+  /** Ask before something an active restrict keeps this player from. The table never blocks it. Returns true if it asked. */
+  const askRestricted = useCallback((stopped: Stopped | null, execute: () => void): boolean => {
+    if (!stopped) return false;
+    setPendingReserveMove({
+      kind: 'single',
+      execute,
+      message: (
+        <>
+          <strong style={{ color: 'var(--gf-text-bright, #e8d5a3)' }}>{shortName(resolveForgeCardName({ cardImgFile: stopped.by.img, cardName: stopped.by.name }, forgeResolver))}</strong> restricts you from {stopped.from}.
+        </>
+      ),
+      confirmLabel: `${stopped.verb} Anyway`,
+    });
+    return true;
+  }, [forgeResolver]);
+
   /**
    * Check if a move should be intercepted by the Turn 1 reserve protection rule.
    * Returns true if the move was intercepted (dialog shown), false if it should proceed.
@@ -2328,7 +2354,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     fromZone: string | undefined,
     toZone: string,
     execute: () => void,
+    cardId: string | undefined,
   ): boolean => {
+    if (cardId && exchangeStateRef.current === null && askRestricted(stopsMoving([cardId], toZone), execute)) return true;
     if (!isMyFirstTurn || !hasOpponent) return false;
     // In a lesson the gate answers a move out of the Reserve, not this prompt.
     if (lessonGate) return false;
@@ -2337,7 +2365,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     if (fromZone !== 'reserve' || toZone === 'reserve') return false;
     setPendingReserveMove({ kind: 'single', execute });
     return true;
-  }, [isMyFirstTurn, hasOpponent, lessonGate]);
+  }, [isMyFirstTurn, hasOpponent, lessonGate, askRestricted, stopsMoving]);
 
   /**
    * Check if a batch move contains any cards leaving the reserve on Turn 1.
@@ -2348,6 +2376,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     toZone: string,
     execute: () => void,
   ): boolean => {
+    if (exchangeStateRef.current === null && askRestricted(stopsMoving(cardIds, toZone), execute)) return true;
     if (!isMyFirstTurn || !hasOpponent) return false;
     if (lessonGate) return false;
     if (exchangeStateRef.current?.targetZone === 'reserve') return false;
@@ -2359,7 +2388,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     if (!anyFromReserve) return false;
     setPendingReserveMove({ kind: 'batch', execute });
     return true;
-  }, [isMyFirstTurn, hasOpponent, findMyCardById, lessonGate]);
+  }, [isMyFirstTurn, hasOpponent, findMyCardById, lessonGate, askRestricted, stopsMoving]);
 
   // Equip to <card> for a window an equip ability opened — offered only while
   // that card can carry a weapon: your warrior, in territory or battle, with
@@ -2375,7 +2404,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       hostName: host.cardName,
       onEquip: (weaponId: string) => {
         const execute = () => gameState.attachCard(BigInt(weaponId), host.id);
-        if (checkReserveProtection(findMyCardById(weaponId)?.zone, host.zone, execute)) return;
+        if (checkReserveProtection(findMyCardById(weaponId)?.zone, host.zone, execute, weaponId)) return;
         execute();
       },
     };
@@ -2390,7 +2419,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       const execute = () => {
         gameState.moveCard(BigInt(cardId), toZone, undefined, posX, posY);
       };
-      if (checkReserveProtection(fromZone, toZone, execute)) return;
+      if (checkReserveProtection(fromZone, toZone, execute, cardId)) return;
       execute();
     },
     moveCardsBatch: (cardIds, toZone) => {
@@ -2495,10 +2524,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       if (ability?.type === 'search_deck') {
         // Same search as the deck menu's (same log line for the opponent),
         // opened narrowed to the cards this ability can take.
-        gameState.logSearchDeck();
-        setDeckSearchAbility(ability);
-        setEquipSourceId(ability.equip ? sourceInstanceId : null);
-        setShowDeckSearch(true);
+        const open = () => {
+          gameState.logSearchDeck();
+          setDeckSearchAbility(ability);
+          setEquipSourceId(ability.equip ? sourceInstanceId : null);
+          setShowDeckSearch(true);
+        };
+        if (!askRestricted(stopsSearching('my', 'deck'), open)) open();
         return;
       }
       if (ability?.type === 'exchange_with_deck') {
@@ -2506,7 +2538,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // window and its exchange_from_deck reducer do the rest, as for the
         // card menu's own Exchange with Deck.
         if (!findMyCardById(sourceInstanceId)) return;
-        setExchangeState({ cardIds: [sourceInstanceId], targetZone: 'deck', ability });
+        // Taking a card out of the deck is a search of it (REG 11.1).
+        const open = () => setExchangeState({ cardIds: [sourceInstanceId], targetZone: 'deck', ability });
+        if (!askRestricted(stopsSearching('my', 'deck'), open)) open();
         return;
       }
       if (ability?.type === 'exchange_with_reserve') {
@@ -2516,6 +2550,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // or a Cancel there would strand this card in the Reserve.
         if (!findMyCardById(sourceInstanceId)) return;
         const open = () => setExchangeState({ cardIds: [sourceInstanceId], targetZone: 'reserve', ability });
+        if (askRestricted(stopsSearching('my', 'reserve'), open)) return;
         if (isMyFirstTurn && hasOpponent) {
           setPendingReserveMove({
             kind: 'single',
@@ -2570,9 +2605,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // that plays the picked card where the ability says. An exchange
         // gives this card away, so it has to be yours.
         if (ability.exchange && !findMyCardById(sourceInstanceId)) return;
-        setOpponentSearch({ ability, sourceId: sourceInstanceId });
-        if (!isSolo) showGameToast("Asking your opponent to look through their deck…");
-        requestZoneSearch('deck');
+        const ask = () => {
+          setOpponentSearch({ ability, sourceId: sourceInstanceId });
+          if (!isSolo) showGameToast("Asking your opponent to look through their deck…");
+          requestZoneSearch('deck');
+        };
+        if (!askRestricted(stopsSearching('opponent', 'deck'), ask)) ask();
         return;
       }
       if (ability?.type === 'discard_opponent_deck') {
@@ -2774,7 +2812,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const card = findMyCardById(String(id));
         const fromZone = card?.zone;
         const execute = () => gameState.moveCard(BigInt(id), String(toZone), undefined, posX?.toString(), posY?.toString());
-        if (checkReserveProtection(fromZone, String(toZone), execute)) return;
+        if (checkReserveProtection(fromZone, String(toZone), execute, String(id))) return;
         execute();
         // A lesson's open Reserve: a card the step takes out of it by Move to...
         // (how a phone takes one) closes the window, as a drag out of it does.
@@ -3453,7 +3491,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           }
         };
         const card = findMyCardById(id);
-        if (checkReserveProtection(card?.zone, 'battle', execute)) return;
+        if (checkReserveProtection(card?.zone, 'battle', execute, id)) return;
         execute();
         return;
       }
@@ -3479,7 +3517,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         }
       };
       const card = findMyCardById(id);
-      if (checkReserveProtection(card?.zone, String(toZone), execute)) return;
+      if (checkReserveProtection(card?.zone, String(toZone), execute, id)) return;
       execute();
     },
     moveCardsBatch: (ids: string[], toZone: ZoneId, positions?: Record<string, { posX: number; posY: number }>) => {
@@ -4839,7 +4877,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         }
         if (hitHost && !nudged) {
           const execute = () => gameState.attachCard(cardId, BigInt(hitHost.instanceId));
-          if (!checkReserveProtection(sourceZone ?? undefined, 'territory', execute)) execute();
+          if (!checkReserveProtection(sourceZone ?? undefined, 'territory', execute, card.instanceId)) execute();
           if (followerOffsets && originalPos) {
             for (const [id, offset] of followerOffsets) {
               const fNode = cardNodeRefs.current.get(id);
@@ -4915,7 +4953,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         );
         if (hitHost) {
           const execute = () => gameState.attachCard(cardId, BigInt(hitHost.instanceId));
-          if (!checkReserveProtection(sourceZone ?? undefined, targetZone, execute)) execute();
+          if (!checkReserveProtection(sourceZone ?? undefined, targetZone, execute, card.instanceId)) execute();
           snapBack();
           return;
         }
@@ -4973,7 +5011,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             card.instanceId,
           );
           if (hitWarrior) {
-            gameState.attachCard(cardId, BigInt(hitWarrior.instanceId));
+            const equip = () => gameState.attachCard(cardId, BigInt(hitWarrior.instanceId));
+            if (!askRestricted(stopsMoving([card.instanceId], targetZone), equip)) equip();
             snapBack();
             return;
           }
@@ -5386,7 +5425,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
 
       // Turn 1 reserve protection — check before executing the move
       // (Not in a lesson: the gate answers a move out of the Reserve.)
-      if (sourceZone === 'reserve' && targetZone !== 'reserve' && isMyFirstTurn && hasOpponent && !lessonGateRef.current) {
+      // An active restrict asks here too, but not on the way to the deck, whose own question (top, bottom, …) comes next.
+      const stopped = targetZone === 'deck' ? null : stopsMoving(cardIds.map(String), targetZone);
+      if (stopped || (sourceZone === 'reserve' && targetZone !== 'reserve' && isMyFirstTurn && hasOpponent && !lessonGateRef.current)) {
         const executeDragMove = () => {
           // Re-execute the move logic without protection check
           if (isGroupDrag) {
@@ -5424,7 +5465,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           }
           if (isGroupDrag) clearSelection();
         };
-        setPendingReserveMove({ kind: isGroupDrag ? 'batch' : 'single', execute: executeDragMove });
+        if (!askRestricted(stopped, executeDragMove)) setPendingReserveMove({ kind: isGroupDrag ? 'batch' : 'single', execute: executeDragMove });
         snapBack();
         return;
       }
@@ -5680,6 +5721,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       dropZoneAt,
       findAnyCardById,
       checkReserveProtection,
+      askRestricted,
+      stopsMoving,
       moveCard,
       moveCardsBatch,
       updateCardPosition,
@@ -6398,7 +6441,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const armedCardId = isTouch && tapMoveState.kind === 'armed' ? tapMoveState.cardId : null;
   // Pointing at a card, by mouse, tap or its menu, outlines what it negates and what negates it.
   const pointedAtId = contextMenu?.card.instanceId ?? hoveredInstanceId ?? armedCardId;
-  const marksOf = (cardId: bigint) => ({ ...negationMarksOf(String(cardId), pointedAtId), ...(askPointsAt === String(cardId) && { negationLink: true }) });
+  const marksOf = (cardId: bigint) => ({ ...negationMarksOf(String(cardId), pointedAtId), ...restrictMarksOf(String(cardId), pointedAtId, pointedPile), ...(askPointsAt === String(cardId) && { negationLink: true }) });
 
   // ---- Stage-level touch handlers ----
   const collectPointers = useCallback((evt: TouchEvent): PointerSample[] => {
@@ -9934,9 +9977,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             // own deck takes its top card: the same gesture on a phone and a
             // desktop, with nothing to open first.
             const lessonDraw = zoneKey === 'deck' && !!lessonGate && gateAllowsControl(lessonGate, 'draw');
+            const lock = pileLock('my', zoneKey, pointedAtId);
             return (
               <Group
                 key={`my-pile-${zoneKey}`}
+                onMouseEnter={lock ? () => setPointedPile(`my:${zoneKey}`) : undefined}
+                onMouseLeave={() => setPointedPile(null)}
                 onClick={lessonDraw ? (e: Konva.KonvaEventObject<PointerEvent>) => {
                   if (isPrimaryPointer(e.evt)) gameState.drawCard();
                 } : zoneKey !== 'deck' && !(zoneKey === 'reserve' && !canViewMyReserve) ? (e: Konva.KonvaEventObject<PointerEvent>) => {
@@ -10064,6 +10110,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                         cardHeight={cellCardH}
                         image={img}
                         {...getTargetingProps(gameCard)}
+                        {...restrictMarksOf(String(c.id), pointedAtId, pointedPile)}
                         isSelected={isSelected(String(c.id))}
                         isDraggable={!isSpectator}
                         nodeRef={registerCardNode}
@@ -10222,6 +10269,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     )}
                   </Group>
                 )}
+                {/* A restrict keeps this player from searching the pile. */}
+                <Group x={cx} y={cy} listening={false}>
+                  <FadeGroup shown={!!lock}><LockedOver cardWidth={cellCardW} cardHeight={cellCardH} /></FadeGroup>
+                  <FadeGroup shown={!!lock?.linked}><RestrictLink cardWidth={cellCardW} cardHeight={cellCardH} /></FadeGroup>
+                </Group>
               </Group>
             );
           })}
@@ -10306,9 +10358,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               else if (zoneKey === 'reserve') setOpponentReserveMenu(pt);
               else if (zoneKey === 'discard' || zoneKey === 'banish') setBrowseOpponentZone(zoneKey);
             };
+            const lock = pileLock('opponent', zoneKey, pointedAtId);
             return (
               <Group
                 key={`opp-pile-${zoneKey}`}
+                onMouseEnter={lock ? () => setPointedPile(`opponent:${zoneKey}`) : undefined}
+                onMouseLeave={() => setPointedPile(null)}
                 name="zone-click"
                 onClick={zoneKey !== 'deck' && !(zoneKey === 'reserve' && !canViewOppReserve) ? (e: Konva.KonvaEventObject<PointerEvent>) => {
                   if (!isPrimaryPointer(e.evt)) return;  // TouchEvent has no `button`
@@ -10402,6 +10457,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                         cardHeight={cellCardH}
                         image={img}
                         {...getTargetingProps(gameCard)}
+                        {...restrictMarksOf(String(c.id), pointedAtId, pointedPile)}
                         isSelected={isSelected(String(c.id))}
                         isDraggable={!isSpectator}
                         nodeRef={registerCardNode}
@@ -10524,6 +10580,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     )}
                   </Group>
                 )}
+                {/* A restrict keeps this player from searching the pile. */}
+                <Group x={cx} y={cy} listening={false}>
+                  <FadeGroup shown={!!lock}><LockedOver cardWidth={cellCardW} cardHeight={cellCardH} /></FadeGroup>
+                  <FadeGroup shown={!!lock?.linked}><RestrictLink cardWidth={cellCardW} cardHeight={cellCardH} /></FadeGroup>
+                </Group>
               </Group>
             );
           })}
@@ -10765,6 +10826,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                       cardHeight={handCardHeight}
                       image={getCardImage(card)}
                       {...getTargetingProps(gameCard)}
+                      {...restrictMarksOf(idStr, pointedAtId, pointedPile)}
                       // A pre-game star pick borrows the same golden outline.
                       // It rides inside the card's own Konva group, so it
                       // tracks the node through the hand-reflow glide.
@@ -11688,7 +11750,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               : undefined
           }
           onClose={() => setDeckMenu(null)}
-          onSearchDeck={() => { logSearchDeck(); setDeckMenu(null); setDeckSearchAbility(null); setShowDeckSearch(true); }}
+          onSearchDeck={() => {
+            setDeckMenu(null);
+            const open = () => { logSearchDeck(); setDeckSearchAbility(null); setShowDeckSearch(true); };
+            if (!askRestricted(stopsSearching('my', 'deck'), open)) open();
+          }}
           onLookAtTop={(n) => { logLookAtTop(n, undefined, 'top'); setDeckMenu(null); setLookState({ count: n, position: 'top' }); }}
           onLookAtBottom={(n) => { logLookAtTop(n, undefined, 'bottom'); setDeckMenu(null); setLookState({ count: n, position: 'bottom' }); }}
           onLookAtRandom={(n) => { logLookAtTop(n, undefined, 'random'); setDeckMenu(null); setLookState({ count: n, position: 'random' }); }}
@@ -11826,7 +11892,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             isRevealed={oppReserveRevealed}
             onLookAtReserve={oppReserveRevealed ? () => { setOpponentReserveMenu(null); setBrowseOpponentZone('reserve'); } : undefined}
             onSearchRequest={!oppReserveRevealed ? () => {
-              requestZoneSearch('reserve');
+              const ask = () => requestZoneSearch('reserve');
+              if (!askRestricted(stopsSearching('opponent', 'reserve'), ask)) ask();
               setOpponentReserveMenu(null);
             } : undefined}
             onRandomToDiscard={(count) => { setOpponentReserveMenu(null); randomOppReserveToDiscard(count); }}
@@ -11850,7 +11917,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             hideDrawActions
             onSearchDeck={() => {
               setOpponentDeckMenu(null);
-              requestZoneSearch('deck');
+              const ask = () => requestZoneSearch('deck');
+              if (!askRestricted(stopsSearching('opponent', 'deck'), ask)) ask();
             }}
             onShuffleDeck={() => requestAction('shuffle_deck')}
             onLookAtTop={(n) => requestAction('look_deck_top', n)}
@@ -11961,7 +12029,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           zone={opponentZoneMenu.zone}
           zoneName={opponentZoneMenu.zoneName}
           onSearch={() => {
-            requestZoneSearch(opponentZoneMenu.zone);
+            const { zone } = opponentZoneMenu;
+            const ask = () => requestZoneSearch(zone);
+            if (!askRestricted(stopsSearching('opponent', zone), ask)) ask();
             setOpponentZoneMenu(null);
           }}
           onRevealHand={opponentZoneMenu.zone === 'hand' && !isSolo ? () => {
