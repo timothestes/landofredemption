@@ -3,6 +3,7 @@ import { usersOf } from './conditions';
 import { shortName } from './lostSouls';
 import { choicesFor, mayPick, pickOf } from './picks';
 import { loggedMoves, preventsInBattle, type BattlePrevents, type LoggedAction, type Supposed } from './preventNext';
+import { tossOffers, tossStrength, undoneTosses, type TossOffer } from './toss';
 import { isEnhancement, type TableCard } from './tableCard';
 
 /**
@@ -20,6 +21,10 @@ export interface Ask {
   answers?: { label: string; note: string }[];
   /** Cards to negate. */
   negate?: { cards: TableCard[]; /** Written on the card; null for the battle's own "Negated". */ note: string | null };
+  /** Characters to toss the card at. */
+  toss?: { targets: TableCard[] };
+  /** The card goes back into battle: its toss was negated. */
+  putBack?: true;
 }
 
 export interface AskContext {
@@ -47,8 +52,22 @@ const parse = (payload: string): Record<string, unknown> => {
 };
 
 export function asksFor(context: AskContext): Ask[] {
-  return [...questions(context), ...picks(context), ...woes(context)];
+  const offers = tossOffers(context.actions, context.attackerOwnerId, context.now);
+  // An Enhancement that has to be tossed is not used, so nothing is asked about using it.
+  const unused = new Set(offers.filter((o) => o.sure).map((o) => o.card.id));
+  return [...putBacks(context), ...tosses(offers, context), ...[...questions(context), ...picks(context)].filter((a) => !unused.has(a.card.id)), ...woes(context)];
 }
+
+/** An Enhancement that a card of this player tosses: at whom? */
+const tosses = (offers: TossOffer[], { me, now }: AskContext): Ask[] => offers.filter((o) => o.source.ownerId === me).map(({ card, source, targets }) => {
+  const strength = tossStrength(card);
+  const by = strength === null ? '−X' : strength < 0 ? `+${-strength}` : `−${strength}`;
+  return { key: `toss:${card.id}:${now.arrivals.get(card.id)!.actionId}`, card, text: `${shortName(source.name)}: toss ${shortName(card.name)} (${by}) at`, toss: { targets } };
+});
+
+/** An Enhancement of this player that was tossed by a card that has been negated since. */
+const putBacks = ({ actions, attackerOwnerId, me, now }: AskContext): Ask[] => undoneTosses(actions, attackerOwnerId, now).filter((u) => u.card.ownerId === me).map(({ card, source }) => (
+  { key: `putBack:${card.id}:${now.arrivals.get(card.id)!.actionId}`, card, text: `${shortName(source.name)} is negated, so ${shortName(card.name)} was not tossed.`, putBack: true }));
 
 /** Everything that would look different, in one string. */
 const outcome = ({ hits, waiting, mass, standing }: BattlePrevents) => JSON.stringify([

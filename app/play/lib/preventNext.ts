@@ -4,6 +4,7 @@ import { grantedBy, MODIFIER, PLAIN, SHIELD } from './grants';
 import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type HandSize, type Table } from './conditions';
 import { humbleFor } from './humble';
 import { negatesLostSouls, shortName } from './lostSouls';
+import { isTossNote } from './tossNote';
 import { atWork, comesBack, hitsNeutral, noted, onlyAsPlayed, OUTSIDE, overruled, placedAcross, reachesOutside, replay, standingEffects, targeted, type Moment, type Resists, type Standing } from './standingNegate';
 import { colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
 
@@ -175,6 +176,8 @@ export interface BattlePrevents {
   hits: Map<string, PreventHit>;
   /** The table as it is now, a card in battle by the half it is played as. */
   table: Table;
+  /** Each card that came into the battle, also one from a Territory: with which action, and the table right then. */
+  arrivals: ReadonlyMap<string, { actionId: bigint; table: Table }>;
   /** What was played in this battle, in order, with which action, and the table as it was then. */
   plays: { card: TableCard; actionId: bigint; table: Table }[];
   /** Is this card's ability working, and would it be negated by `source`? */
@@ -198,7 +201,7 @@ const parse = (payload: string): any => {
 };
 
 /** The log without what Undo took back. */
-function liveLog(actions: readonly LoggedAction[]): LoggedAction[] {
+export function liveLog(actions: readonly LoggedAction[]): LoggedAction[] {
   const live: LoggedAction[] = [];
   for (const action of actions) {
     if (action.actionType !== 'UNDO') {
@@ -213,7 +216,7 @@ function liveLog(actions: readonly LoggedAction[]): LoggedAction[] {
   return live;
 }
 
-const startOf = (live: readonly LoggedAction[]) => live.findLastIndex((a) => ['BATTLE_END', 'END_TURN', 'GAME_STARTED'].includes(a.actionType));
+export const startOf = (live: readonly LoggedAction[]) => live.findLastIndex((a) => ['BATTLE_END', 'END_TURN', 'GAME_STARTED'].includes(a.actionType));
 
 interface Move { card: TableCard; from: string; to: string }
 
@@ -486,7 +489,8 @@ export function preventsInBattle(
     return best;
   };
   // A card that is itself stamped, or that something landed on, does nothing.
-  const works = (c: TableCard, asking?: readonly string[]) => noteStampWord(noteOn(c)) === null && hitOn(c.id, asking)?.result !== 'stopped';
+  // Nor does a tossed Enhancement: it is discarded instead of used (REG 11.1, Toss).
+  const works = (c: TableCard, asking?: readonly string[]) => noteStampWord(noteOn(c)) === null && !isTossNote(noteOn(c)) && hitOn(c.id, asking)?.result !== 'stopped';
   // From the whole game: a card may have turned meek before the battle.
   const places = placesAfter([...live.slice(0, start + 1), ...log], cards, start + 1);
   const hands = handsAfter(log, cards, handSizes);
@@ -589,6 +593,7 @@ export function preventsInBattle(
       if (!card.isMeek) mass = mass.filter((m) => m.outside || m.card.id !== card.id);
       for (const m of mass) m.struck.delete(card.id);
       inBattle.set(card.id, { card, step, played });
+      if (isTossNote(notes.get(card.id) ?? '')) notes.delete(card.id);
     }
     // Which half of a two-part card this is, the characters first: an Enhancement goes by them.
     for (const c of [...came].sort((a, b) => Number(isCharacter(b.card.type)) - Number(isCharacter(a.card.type)))) {
@@ -742,6 +747,7 @@ export function preventsInBattle(
     standing: mass.filter((m) => (hitsNeutral(m.effect) || m.effect.place === 'territories') && isOn(m)).map((m) => ({ card: m.card, effect: unsureIf(m.effect, m.card, isMet(m)) })),
     hits,
     table,
+    arrivals: new Map([...playedWith].map(([id, actionId]) => [id, { actionId, table: tableAtPlay.get(id)! }])),
     plays: allPlays.map((card) => ({ card, actionId: playedWith.get(card.id)!, table: tableAtPlay.get(card.id)! })),
     stands: (card, source) => works(byId.get(card.id)!) && (!source || resultOn(card, source, true, SHIELD.fromLater).result !== 'resisted'),
   };
