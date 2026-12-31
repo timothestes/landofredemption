@@ -509,6 +509,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       soulsRoom,
       // On a phone the words would lie on the cards, so the panel says them. A space keeps the table's own words away.
       battleBanner: opened ? 'Put a Hero here to attack' : s.game.stage === 'battle' && !surrender ? (compact ? ' ' : banner) : undefined,
+      battleBannerPicks: mine && !opened && !after && !held && step.cards.length > 0 && (question.source !== undefined || s.decision?.kind === 'choice' || picked.length > 0),
       onDenied: denied,
     };
   }, [question, mine, picked, step, s, press, denied, opened, isTouch, compact, after, held, soulsRoom]);

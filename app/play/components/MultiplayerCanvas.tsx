@@ -52,7 +52,7 @@ import {
   CardBackShape,
   cardBackListeners,
   cardBackLoaded,
-  type GameCardNodeProps, type CardMark } from '../../shared/components/GameCardNode';
+  PICK_COLOR, type GameCardNodeProps, type CardMark } from '../../shared/components/GameCardNode';
 import {
   gateAllowsControl,
   gateAllowsSoul,
@@ -80,7 +80,7 @@ import type {
 } from '@/lib/spacetimedb/module_bindings/types';
 import { CardContextMenu } from '@/app/shared/components/CardContextMenu';
 import { CardNotePopover } from './CardNotePopover';
-import { AskBar } from './AskBar';
+import { AskBar, askWidth } from './AskBar';
 import { answersOnTable, usedByNote, type Ask } from '../lib/asks';
 import { NegatePrompt, shortCardName } from './NegatePrompt';
 import { MultiCardContextMenu } from '@/app/shared/components/MultiCardContextMenu';
@@ -2206,6 +2206,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // The one wanted is mostly in the battle: with many to choose from, the others are marked more quietly.
   const quietFar = askCards.length > 6 && askCards.some((c) => c.zone === 'battle');
   const firmCardIds = ask?.negate?.firm?.join() ?? '';
+  const askingCardId = targeting ? undefined : ask?.card.id;
   // Per-card props derived from the active targeting request. Spread onto every
   // GameCardNode render site so ineligible cards dim and eligible cards route
   // their next click through `targeting.onSelect`.
@@ -2215,7 +2216,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     const taken = card.zone === 'battle' ? decreases.get(card.instanceId) : undefined;
     const decrease = taken && decreaseLabel(taken);
     const asked = !targeting && askCardIds.split(',').includes(card.instanceId);
-    const mark = cardMarks?.[card.instanceId] ?? (asked ? (quietFar && card.zone !== 'battle' ? 'pick-quiet' : 'pick') : undefined);
+    const mark = cardMarks?.[card.instanceId] ?? (asked ? (quietFar && card.zone !== 'battle' ? 'pick-quiet' : 'pick') : card.instanceId === askingCardId ? 'asking' : undefined);
     const upright = lessonGate?.uprightCards;
     if (asked) {
       const onSelect = () => {
@@ -2249,7 +2250,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         },
       },
     };
-  }, [targeting, askCardIds, firmCardIds, quietFar, isTouch, travelingIds, xValues, decreases, cardMarks, lessonGate?.uprightCards]);
+  }, [targeting, askCardIds, askingCardId, firmCardIds, quietFar, isTouch, travelingIds, xValues, decreases, cardMarks, lessonGate?.uprightCards]);
   // A Three Woes negate ends by itself after its round.
   const liftedRef = useRef<Set<string>>(new Set());
   const woesOverIds = woesOver.join();
@@ -7623,6 +7624,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     return siteAttachedSoulIds(stakesLostSoulRows, allRows);
   }, [stakesLostSoulRows, myCards, opponentCards, sharedCards]);
 
+  const askShown = !!ask && !targeting && !isCardDraggingUi;
+  /** How wide the question in the battle's header is, on the table. */
+  const askInHeader = askShown && battleActive ? askWidth(ask, fs(12)) : null;
+
   // Field of Battle band — chrome (Task 12, spec §5/§6): totals chips,
   // header line, initiative banner. Rendered AFTER the battle card groups
   // (below, in JSX) so it sits above card art. listening={false}
@@ -7759,6 +7764,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       lessonBattleBanner ||
       statusText ||
       `${attackerLabel} — ${stakesLostSoulCount >= 1 ? 'Rescue attempt' : 'Battle challenge'}`;
+    // A question stands in the middle of the header (AskBar). Whose initiative it is moves to the left, if there is room.
+    // Not on a phone: it would lie on the cards there.
+    const askRoom = askInHeader === null ? 0 : band.width / 2 - askInHeader / 2 - (24 + 8) - 12;
+    const headerFits = askInHeader === null || !useCompactLayout && headerText.length * (fs(12) * 0.58 + 1) < askRoom;
 
     const chipWidth = 64 * fsGrowth(11);
     const chipHeight = 20;
@@ -7790,12 +7799,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           x={band.x + countBadgeW + 8}
           y={band.y + 2}
           width={band.width - 2 * (countBadgeW + 8)}
-          text={headerText}
+          text={headerFits ? headerText : ''}
           fontSize={fs(12)}
           fontFamily="Cinzel, Georgia, serif"
           fontStyle="bold"
-          fill="#e8b3a3"
-          align="center"
+          fill={lessonBattleBanner && lessonGate?.battleBannerPicks ? PICK_COLOR : '#e8b3a3'}
+          align={askInHeader === null ? 'center' : 'left'}
           letterSpacing={1}
           ellipsis
           wrap="none"
@@ -7925,6 +7934,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     isSolo,
     isLesson,
     lessonBattleBanner,
+    lessonGate?.battleBannerPicks,
+    askInHeader,
+    useCompactLayout,
   ]);
 
   // Drag-target guidance cue (PR #197 product direction: "if it's the
@@ -11330,9 +11342,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         );
       })}
 
-      {/* Which card to negate, or who used an Enhancement: a line over the battle's
+      {/* Which card to negate, or who used an Enhancement: in the battle's
           header while there is a battle, or at the top of my Territory. */}
-      {ask && !targeting && !isCardDraggingUi && myZones['territory'] && (() => {
+      {askShown && ask && myZones['territory'] && (() => {
         const zone = myZones['territory'];
         const left = virtualToScreen(zone.x, zone.y, scale, offsetX, offsetY);
         const right = virtualToScreen(zone.x + zone.width, zone.y, scale, offsetX, offsetY);
@@ -11340,15 +11352,23 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const from = Math.max(left.x, 0);
         const to = Math.min(right.x, containerWidth);
         const band = battleActive ? mpLayout?.zones.battle : undefined;
-        // Nothing lies there. A phone has no room between the cards.
-        const header = band && !isTouch ? virtualToScreen(band.x + band.width / 2, band.y, scale, offsetX, offsetY) : null;
+        const at = band ? virtualToScreen(band.x + band.width / 2, band.y, scale, offsetX, offsetY) : left;
+        // Zoomed in on another part of the board, it stays at the edge of the screen:
+        // under the phases, left of the buttons that move the view.
+        const corner = isTouch && at.y < 48;
+        const y = corner ? 54 : Math.min(at.y, containerHeight - 50);
+        const strip = !band || y !== at.y;
         return (
           <AskBar
             key={ask.key}
             ask={ask}
-            x={header?.x ?? (from + to) / 2}
-            y={header ? header.y - 6 : left.y + 4}
-            maxWidth={to - from - 8}
+            x={corner ? 8 : (from + to) / 2}
+            y={y}
+            corner={corner}
+            height={strip ? 18 : 4 * scale + fs(12) * scale}
+            fontSize={fs(12) * scale}
+            maxWidth={corner ? 360 : to - from - 72}
+            strip={strip}
             isTouch={isTouch}
             onAnswer={(note) => gameState.setNote(BigInt(ask.card.id), note)}
             onPutBack={() => putTossedBack(ask.card.id)}

@@ -25,7 +25,7 @@ const ask = (actions: Logged[], cards: TableCard[], { me = ME, attacker = ME as 
   const now = preventsInBattle(actions, cards, attacker ?? undefined);
   return asksFor({ actions, cards, attackerOwnerId: attacker ?? undefined, handSizes: new Map(), me, now, phase, myTurn });
 };
-const listed = (asks: ReturnType<typeof ask>) => asks.map((a) => `${a.text}: ${(a.answers?.map((x) => x.label) ?? answersOnTable(a).map((c) => c.id)).join(', ')}`);
+const listed = (asks: ReturnType<typeof ask>) => asks.map((a) => `${a.negate ? `${a.card.name.replace(/ \(.*/, '')}: ` : ''}${a.text}: ${(a.answers?.map((x) => x.label) ?? answersOnTable(a).map((c) => c.id)).join(', ')}`);
 
 const plainHero = (id: string, over: Partial<TableCard> = {}) => card(id, 'Caleb (FoM)', ME, { name: id, img: id, specialAbility: 'Draw 1.', ...over });
 const foe = (id: string, over: Partial<TableCard> = {}) => card(id, 'Naaman', YOU, { name: id, img: id, specialAbility: 'Discard a Hero.', ...over });
@@ -40,7 +40,7 @@ describe('"Negate an evil card"', () => {
       foe('fort', { type: 'Fortress', zone: 'territory', alignment: 'Evil' }), plainHero('mine'), chariots];
     const log = cards.filter((c) => c.zone === 'battle').map((c) => move(c));
     // "Cannot be prevented" does not help against a negate that comes later.
-    expect(listed(ask(log, cards))).toEqual(['Angel Chariots: negate an evil card: evil, ignored, home, tc, fort']);
+    expect(listed(ask(log, cards))).toEqual(['Angel Chariots: Choose an evil card to negate: evil, ignored, home, tc, fort']);
     // The other player is not asked.
     expect(ask(log, cards, { me: YOU })).toEqual([]);
   });
@@ -71,7 +71,7 @@ describe('"Negate an evil card"', () => {
     const two = card('two', 'Potential in the Land', ME);
     const cards = [hero, foe('evil'), foe('other'), two];
     const log = [...cards.map((c) => move(c)), act('NEGATE', { cardInstanceId: 'evil', previousNote: '' })];
-    expect(listed(ask(log, cards.map((c) => (c.id === 'evil' ? { ...c, notes: 'Negated' } : c))))).toEqual(['Potential in the Land: negate an evil or neutral card: other']);
+    expect(listed(ask(log, cards.map((c) => (c.id === 'evil' ? { ...c, notes: 'Negated' } : c))))).toEqual(['Potential in the Land: Choose an evil or neutral card to negate: other']);
   });
 
   it('does not ask for a card that is itself negated, or when its condition fails', () => {
@@ -86,7 +86,7 @@ describe('"Negate an evil card"', () => {
   it('"The last good card played" is only that one', () => {
     const sin = card('sin', "Achan's Sin (I)", YOU);
     const cards = [plainHero('one'), plainHero('two'), foe('evil'), sin];
-    expect(listed(ask(cards.map((c) => move(c)), cards, { me: YOU }))).toEqual(["Achan's Sin: negate the last good card: two"]);
+    expect(listed(ask(cards.map((c) => move(c)), cards, { me: YOU }))).toEqual(["Achan's Sin: Choose the last good card to negate: two"]);
   });
 });
 
@@ -103,12 +103,12 @@ describe('a pick belongs to the moment its card is played', () => {
   it('does not offer what came later', () => {
     const home = { ...outsiders, zone: 'territory' };
     // It was in the Territory, and a negate would still be on it when it enters battle.
-    expect(listed(ask([start], [fire, home]))).toEqual(['The Fire Speaker: negate an evil or neutral card: outsiders']);
+    expect(listed(ask([start], [fire, home]))).toEqual(['The Fire Speaker: Choose an evil or neutral card to negate: outsiders']);
     expect(ask([start, block], [fire, outsiders])).toEqual([]);
-    expect(listed(ask([start, drawn], [fire, home, crowds]))).toEqual(['The Fire Speaker: negate an evil or neutral card: outsiders']);
+    expect(listed(ask([start, drawn], [fire, home, crowds]))).toEqual(['The Fire Speaker: Choose an evil or neutral card to negate: outsiders']);
     expect(ask([start, block, drawn, move(annunciation)], [fire, outsiders, crowds, annunciation])).toEqual([]);
     // It was there already.
-    expect(listed(ask([drawn, start], [fire, home, crowds]))).toEqual(['The Fire Speaker: negate an evil or neutral card: outsiders, crowds']);
+    expect(listed(ask([drawn, start], [fire, home, crowds]))).toEqual(['The Fire Speaker: Choose an evil or neutral card to negate: outsiders, crowds']);
   });
 
   it('is over once the battle goes on, but not when a Hero joins', () => {
@@ -169,7 +169,7 @@ it('asks good or evil of a two-sided Enhancement only when it matters', () => {
   const sword = card('sword', 'Philosophy (Roots)', ME);
   const both = [plainHero('hero'), foe('traitor', { ownerId: ME }), foe('stop', { specialAbility: 'Negate good Enhancements.' }), sword];
   const log = both.map((c) => move(c));
-  expect(listed(ask(log, both))).toContain('Philosophy was played as: Good, Evil');
+  expect(listed(ask(log, both))).toContain('Was Philosophy played as good or evil?: Good, Evil');
   expect(preventsInBattle([...log, note('sword', 'Played as good')], both, ME).hits.get('sword')?.result).toBe('stopped');
   expect(preventsInBattle([...log, note('sword', 'Played as evil')], both, ME).hits.get('sword')).toBeUndefined();
   const calm = both.filter((c) => c.id !== 'stop');
@@ -189,15 +189,15 @@ describe('Three Woes', () => {
   it('waits for good or evil, then lists a card of a different alignment', () => {
     expect(listed(ask([played], cards, quiet))).toEqual([]);
     const asGood = [good, theirs, calf];
-    expect(listed(ask([played], asGood, quiet))).toEqual(['Three Woes: negate an evil or neutral card: fort, calf']);
+    expect(listed(ask([played], asGood, quiet))).toEqual(['Three Woes: Choose an evil or neutral card to negate: fort, calf']);
     const asEvil = [evil, theirs, calf];
-    expect(listed(ask([played], asEvil, quiet))).toEqual(['Three Woes: negate a good or neutral card: calf']);
+    expect(listed(ask([played], asEvil, quiet))).toEqual(['Three Woes: Choose a good or neutral card to negate: calf']);
   });
 
   it('lists a character in a territory, and still negates it in the battle', () => {
     const home = foe('home', { zone: 'territory' });
     const all = [good, home, foe('blank', { zone: 'territory', specialAbility: '' })];
-    expect(listed(ask([played], all, quiet))).toEqual(['Three Woes: negate an evil or neutral card: home']);
+    expect(listed(ask([played], all, quiet))).toEqual(['Three Woes: Choose an evil or neutral card to negate: home']);
     const inBattle = foe('home', { specialAbility: 'Negate Heroes.', notes: WOES_NOTE });
     const hero = plainHero('hero');
     const log = [played, note('home', WOES_NOTE), move(hero), move(inBattle, 'battle', 'territory')];
@@ -214,7 +214,7 @@ describe('Three Woes', () => {
     const myNext = [...theirTurn, act('END_TURN', { newTurn: '2' }, YOU)];
     expect(ask(log, after, quiet)).toEqual([]);
     expect(ask(theirTurn, after, { ...quiet, myTurn: false, phase: 'upkeep' })).toEqual([]);
-    expect(listed(ask(myNext, after, { ...quiet, phase: 'upkeep' }))).toEqual(['Three Woes: negate an evil or neutral card: calf']);
+    expect(listed(ask(myNext, after, { ...quiet, phase: 'upkeep' }))).toEqual(['Three Woes: Choose an evil or neutral card to negate: calf']);
     const over = (actions: Logged[], phase: string, me = ME) => woesOver({ actions, cards: after, me, phase });
     expect(over(theirTurn, 'battle')).toEqual([]);
     expect(over(myNext, 'draw')).toEqual([]);
