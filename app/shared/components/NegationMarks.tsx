@@ -4,7 +4,7 @@ import { Circle, Group, Path, Rect } from 'react-konva';
 
 // How a card that is negated, or that negates others, looks on the table: a
 // negated card is dimmed and has a small "no" sign, and the card that does it
-// has a small shield. Drawn in the card's own frame by GameCardNode.
+// has a small lightning bolt. Drawn in the card's own frame by GameCardNode.
 
 const INK = '#ffd9cf';
 const EDGE = '#e8a090';
@@ -24,9 +24,9 @@ export interface NegationMarksProps {
   linked: boolean;
 }
 
-/** lucide "ban" and "shield", each in a 24 by 24 box. */
+/** lucide "ban" and "zap", each in a 24 by 24 box. */
 const BAN = 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M6.3 6.3L17.7 17.7';
-const SHIELD = 'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z';
+const BOLT = 'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z';
 
 export function NegationMarks({ cardWidth, cardHeight, turn, negated, stamped, source, linked }: NegationMarksProps) {
   const r = Math.max(7, cardWidth * 0.13);
@@ -45,7 +45,8 @@ export function NegationMarks({ cardWidth, cardHeight, turn, negated, stamped, s
         <Group name={`${chip}-chip`} x={cardWidth - r - 2} y={cardHeight * 0.6} rotation={turn}>
           <Circle radius={r} fill={chip === 'source' ? EDGE : DARK} stroke={chip === 'source' ? '#2a0c08' : EDGE} strokeWidth={1.25} perfectDrawEnabled={false} />
           <Path
-            data={chip === 'source' ? SHIELD : BAN}
+            data={chip === 'source' ? BOLT : BAN}
+            fill={chip === 'source' ? '#2a0c08' : undefined}
             offsetX={12}
             offsetY={12}
             scaleX={r / 16}
