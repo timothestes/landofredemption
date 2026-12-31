@@ -2,6 +2,7 @@
 
 import { createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode, type CSSProperties, type UIEvent } from 'react';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
+import { readTossNote } from '@/app/play/lib/tossNote';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
 
@@ -1601,6 +1602,8 @@ export function formatActionType(actionType: string, payload?: string, playerNam
       if (data.cardName) {
         const note = typeof data.note === 'string' ? data.note : '';
         const previous = typeof data.previousNote === 'string' ? data.previousNote : '';
+        const tossed = readTossNote(note);
+        if (tossed) return <>tossed <HoverableCard name={data.cardName} img={data.cardImgFile} /> at {tossed.name}</>;
         // Only "Not prevented" and "Not negated" send an empty note for a card without one.
         if (!note && !previous) {
           return <>marked <HoverableCard name={data.cardName} img={data.cardImgFile} /> as still working</>;

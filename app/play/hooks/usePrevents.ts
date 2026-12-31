@@ -9,7 +9,7 @@ import { preventsInBattle, type BattlePrevents } from '../lib/preventNext';
 import { isLostSoul, type TableCard } from '../lib/tableCard';
 
 const NOTHING: BattlePrevents & { cards: TableCard[]; asks: Ask[]; over: string[] } = {
-  asks: [], over: [], waiting: [], mass: [], standing: [], hits: new Map(), cards: [], table: { battle: [], others: [] }, plays: [], stands: () => false };
+  asks: [], over: [], waiting: [], mass: [], standing: [], hits: new Map(), cards: [], table: { battle: [], others: [] }, plays: [], arrivals: new Map(), stands: () => false };
 
 /**
  * The "prevent the next …" and "negate all …" abilities of the battle in

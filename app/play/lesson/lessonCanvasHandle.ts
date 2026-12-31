@@ -44,6 +44,8 @@ export interface LessonCanvasHandle {
   getCardRect: (cardInstanceId: string | bigint) => LessonRect | null;
   /** The same card's middle, width and turn, for something that has to lie exactly over it. Null as above. */
   getCardPose: (cardInstanceId: string | bigint) => CardPose | null;
+  /** Knock a card this far aside, in px on the page, and let it come back. */
+  joltCard?: (cardInstanceId: string | bigint, by: { x: number; y: number }) => void;
   /**
    * Where the player has just let go of a card they dragged. Only while the
    * table handles that drop, so ask from the reducer call or refusal it leads

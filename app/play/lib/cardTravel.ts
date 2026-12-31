@@ -12,6 +12,8 @@ export interface TravelCard {
   isSoul: boolean;
   /** The card it is attached to. */
   host?: string;
+  /** The character it is tossed at (toss.ts). */
+  tossedAt?: string;
 }
 
 export interface CardTravel {
@@ -53,6 +55,36 @@ export function cardTravels(was: ReadonlyMap<string, TravelCard>, now: ReadonlyM
 export const TRAVEL_MS = 650;
 const STAGGER_MS = 130;
 const MOST_SPREAD_MS = 780;
+
+/** A tossed Enhancement: it winds up, flies at the character, hits, and drops to the discard pile. */
+export const TOSS = { windUp: 200, throw: 330, hit: 110, fall: 560 };
+export const TOSS_HIT_MS = TOSS.windUp + TOSS.throw;
+export const TOSS_MS = TOSS_HIT_MS + TOSS.hit + TOSS.fall;
+/** Times it turns over in the air: whole turns, so that it can be read when it hits. */
+const SPINS = 2;
+
+interface Point { x: number; y: number }
+/** Where a tossed card is `ms` after it set off. `turn` is added to how it lies, `size` multiplies its width. */
+export function tossPose(ms: number, from: Point, at: Point, to: Point, width: number): Point & { turn: number; size: number; /** 0 to 1: how far down to the pile it is. */ fallen: number } {
+  const way = at.x < from.x ? -1 : 1;
+  const far = Math.hypot(at.x - from.x, at.y - from.y) || 1;
+  const back = { x: from.x - ((at.x - from.x) / far) * width * 0.4, y: from.y - ((at.y - from.y) / far) * width * 0.4 - width * 0.12 };
+  const mix = (a: Point, b: Point, t: number, arc = 0) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - arc * 4 * t * (1 - t) });
+  if (ms < TOSS.windUp) {
+    const t = Math.max(0, ms) / TOSS.windUp;
+    const p = 1 - (1 - t) ** 2;
+    return { ...mix(from, back, p), turn: -way * 16 * p, size: 1 + 0.12 * p, fallen: 0 };
+  }
+  if (ms < TOSS_HIT_MS) {
+    const t = (ms - TOSS.windUp) / TOSS.throw;
+    const p = t ** 1.5;
+    return { ...mix(back, at, p, Math.min(far * 0.18, width)), turn: way * (-16 + (360 * SPINS + 16) * p), size: 1.12 - 0.27 * p, fallen: 0 };
+  }
+  if (ms < TOSS_HIT_MS + TOSS.hit) return { ...at, turn: 0, size: 0.85, fallen: 0 };
+  const t = Math.min(1, (ms - TOSS_HIT_MS - TOSS.hit) / TOSS.fall);
+  const p = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+  return { ...mix(at, to, p, width * 0.5), turn: way * -360 * p, size: 0.85 + 0.15 * p, fallen: p };
+}
 
 /** How long after the first card the card with this turn sets off. */
 export const departsAfter = (turn: number, lastTurn: number) =>

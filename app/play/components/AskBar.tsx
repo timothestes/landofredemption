@@ -15,7 +15,8 @@ interface AskBarProps {
   maxWidth: number;
   isTouch: boolean;
   onAnswer: (note: string) => void;
-  onNegate: (cardId: string) => void;
+  /** The card to negate, or the character to toss at. */
+  onPick: (cardId: string) => void;
   /** Choose on the table: the cards that fit light up. */
   onChoose: () => void;
   onDismiss: () => void;
@@ -27,10 +28,10 @@ interface AskBarProps {
  * One question at a time (see asks.ts), in a line under the battle. It never
  * blocks the table: a player who does not answer just plays on.
  */
-export function AskBar({ ask, x, y, maxWidth, isTouch, onAnswer, onNegate, onChoose, onDismiss, onPoint }: AskBarProps) {
+export function AskBar({ ask, x, y, maxWidth, isTouch, onAnswer, onPick, onChoose, onDismiss, onPoint }: AskBarProps) {
   const button = `shrink-0 max-w-[180px] truncate rounded border border-[#c4955a]/60 bg-[#2a1f12] px-2.5 font-medium text-[#f0dcc0] hover:bg-[#3d2d1a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c4955a]`;
   const height = isTouch ? 34 : 26;
-  const cards = ask.negate?.cards ?? [];
+  const cards = ask.negate?.cards ?? ask.toss?.targets ?? [];
   return (
     <div
       role="group"
@@ -44,7 +45,7 @@ export function AskBar({ ask, x, y, maxWidth, isTouch, onAnswer, onNegate, onCho
         <button key={note} type="button" className={button} style={{ height }} onClick={() => onAnswer(note)}>{label}</button>
       ))}
       {cards.length > NAMED
-        ? <button type="button" className={button} style={{ height }} onClick={onChoose}>Choose a card</button>
+        ? <button type="button" className={button} style={{ height }} onClick={onChoose}>Choose a {ask.toss ? 'character' : 'card'}</button>
         : cards.map((card) => (
           <button
             key={card.id}
@@ -55,7 +56,7 @@ export function AskBar({ ask, x, y, maxWidth, isTouch, onAnswer, onNegate, onCho
             onMouseLeave={() => onPoint(null)}
             onFocus={() => onPoint(card.id)}
             onBlur={() => onPoint(null)}
-            onClick={() => onNegate(card.id)}
+            onClick={() => onPick(card.id)}
           >
             {shortName(card.name)}
           </button>
