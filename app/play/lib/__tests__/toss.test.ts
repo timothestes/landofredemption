@@ -143,13 +143,19 @@ describe('what can be tossed', () => {
     // Joanna may toss it too, but her "if blocked from hand" is not certain.
     const joanna = card('joanna', 'Joanna, the Generous / Joanna, Wife of Chuza (GoC)', ME);
     expect(undone([move(joanna), reserve(), move(foe), move(sword), ...tossed(sword, foe), negate()], [stamped, joanna, foe, inDiscard])).toEqual(['temple did not toss 77']);
+    // Only what is certain goes back by itself.
+    const sure = (log: LoggedAction[], cards: TableCard[]) => undoneTosses(log, ME, preventsInBattle(log, cards, ME)).map((u) => u.sure);
+    expect(sure([...thrown, move(boss)], [temple, nt, foe, boss, inDiscard])).toEqual([true]);
+    const stampedJoanna = { ...joanna, notes: 'Negated' };
+    const negateJoanna = () => act('SET_NOTE', { cardInstanceId: 'joanna', note: 'Negated', previousNote: '' });
+    expect(sure([move(joanna), move(foe), move(sword), ...tossed(sword, foe), negateJoanna()], [stampedJoanna, foe, inDiscard])).toEqual([false]);
     // Negated before: another way tossed it. And once it is back there is nothing left to undo.
     expect(undone([move(nt), reserve(), move(foe), negate(), move(sword), ...tossed(sword, foe)], [stamped, nt, foe, inDiscard])).toEqual([]);
     expect(undone([...thrown, negate(), move(sword, 'battle', 'discard')], [stamped, nt, foe, sword])).toEqual([]);
     const actions = [...thrown, negate()];
     const cards = [stamped, nt, foe, inDiscard];
     const ask = (me: string) => asksFor({ actions, cards, attackerOwnerId: ME, handSizes: new Map(), me, now: preventsInBattle(actions, cards, ME), phase: 'battle', myTurn: me === ME });
-    expect(ask(YOU)).toMatchObject([{ text: "Herod's Temple is negated, so Enh 77 was not tossed.", putBack: true }]);
+    expect(ask(YOU)).toMatchObject([{ text: "Herod's Temple is negated, so Enh 77 was not tossed.", putBack: true, putsBack: true }]);
     expect(ask(ME)).toEqual([]);
   });
 

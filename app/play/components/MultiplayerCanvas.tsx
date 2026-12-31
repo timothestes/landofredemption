@@ -188,6 +188,9 @@ const NEGATE_PUTS_BACK = process.env.NODE_ENV !== 'production';
 // Constants
 // ---------------------------------------------------------------------------
 
+/** The negate is seen first, and then the card it brings back; and how long the server may take over that. */
+const PUT_BACK_AFTER_MS = 700;
+const PUT_BACK_ANSWER_MS = 2500;
 const NO_DECREASES: ReturnType<typeof decreasesFrom> = new Map();
 
 /** Sidebar zones that display as a pile with a count badge (not individual cards). */
@@ -2108,7 +2111,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     [String(gameState.myPlayer?.id), myCards['hand']?.length ?? 0],
     [String(gameState.opponentPlayer?.id), opponentCards['hand']?.length ?? 0],
   ]), [gameState.myPlayer?.id, gameState.opponentPlayer?.id, myCards, opponentCards]);
-  const { marksOf: negationMarksOf, negatedBy, acting, asks, over: woesOver, restricts, table: battleTable, cards: tableCards } = usePrevents({
+  const { marksOf: negationMarksOf, negatedBy, acting, asks, over: woesOver, restricts, table: battleTable, cards: tableCards, undone: undoneTosses } = usePrevents({
     enabled: !isLesson && !lessonGate,
     battleActive: battleActive && !!gameState.battleAttackerSeat,
     actions: gameState.gameActions,
@@ -2130,10 +2133,48 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   });
   // The locked pile under the mouse: "my:reserve".
   const [pointedPile, setPointedPile] = useState<string | null>(null);
+  /** The card that tossed it was negated: back into the battle, where it was. */
+  const putTossedBack = (id: string) => {
+    const at = lastBattleSpotRef.current.get(id) ?? tidyBattleDropRef.current({ [id]: { posX: '0.75', posY: '0.5' } })[id];
+    gameState.enterBattle(BigInt(id), at.posX, at.posY);
+  };
+  // The table does that by itself, once for each toss, while this player is watching.
+  // After an Undo or a reload the line under the battle offers it instead.
+  const [leftToPlayer, setLeftToPlayer] = useState<ReadonlySet<string>>(new Set());
+  const putBackSeenRef = useRef<Set<string> | null>(null);
+  const undoneTossesRef = useRef(undoneTosses);
+  undoneTossesRef.current = undoneTosses;
+  const putTossedBackRef = useRef(putTossedBack);
+  putTossedBackRef.current = putTossedBack;
+  const undoneKeys = undoneTosses.filter((u) => u.sure).map((u) => u.key).join();
+  const watchingTosses = !gameState.isLoading && gameState.isActionsReady;
+  const myPlayerId = isSpectator ? undefined : String(gameState.myPlayer?.id);
+  useEffect(() => {
+    if (!watchingTosses) return;
+    const keys = undoneKeys.split(',').filter(Boolean);
+    const leave = (key: string) => setLeftToPlayer((now) => new Set([...now, key]));
+    if (!putBackSeenRef.current) {
+      putBackSeenRef.current = new Set(keys);
+      keys.forEach(leave);
+      return;
+    }
+    const seen = putBackSeenRef.current;
+    for (const key of keys.filter((k) => !seen.has(k))) {
+      seen.add(key);
+      setTimeout(() => {
+        const undone = undoneTossesRef.current.find((u) => u.key === key && u.sure);
+        // The negate was taken back meanwhile.
+        if (!undone) return void seen.delete(key);
+        showGameToast(`${shortCardName(undone.source.name)} is negated, so ${shortCardName(undone.card.name)} was not tossed`);
+        if (undone.card.ownerId === myPlayerId) putTossedBackRef.current(undone.card.id);
+        setTimeout(() => leave(key), PUT_BACK_ANSWER_MS);
+      }, PUT_BACK_AFTER_MS);
+    }
+  }, [undoneKeys, watchingTosses, myPlayerId]);
   // The question the table has for this player, one at a time, less the ones waved away.
   const [askedAlready, setAskedAlready] = useState<ReadonlySet<string>>(new Set());
   const [askPointsAt, setAskPointsAt] = useState<string | null>(null);
-  const ask = asks.find((a) => !askedAlready.has(a.key));
+  const ask = asks.find((a) => !askedAlready.has(a.key) && (!a.putsBack || leftToPlayer.has(a.key)));
   const negatePicked = (id: string) => {
     if (!ask?.negate) return;
     setAskPointsAt(null);
@@ -11280,11 +11321,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               onSelect: askPicked,
               onCancel: () => {},
             })}
-            onPutBack={() => {
-              const id = ask.card.id;
-              const at = lastBattleSpotRef.current.get(id) ?? tidyBattleDropRef.current({ [id]: { posX: '0.75', posY: '0.5' } })[id];
-              gameState.enterBattle(BigInt(id), at.posX, at.posY);
-            }}
+            onPutBack={() => putTossedBack(ask.card.id)}
             onDismiss={() => {
               setAskPointsAt(null);
               setAskedAlready((now) => new Set([...now, ask.key]));

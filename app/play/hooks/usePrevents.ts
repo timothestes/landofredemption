@@ -8,8 +8,10 @@ import { asksFor, woesOver, type Ask } from '../lib/asks';
 import { preventsInBattle, type BattlePrevents } from '../lib/preventNext';
 import { activeRestricts, type Restricting } from '../lib/restricts';
 import type { TableCard } from '../lib/tableCard';
+import { undoneTosses, type UndoneToss } from '../lib/toss';
 
-const NOTHING: BattlePrevents & { cards: TableCard[]; asks: Ask[]; over: string[]; restricts: Restricting[] } = {
+const NOTHING: BattlePrevents & { cards: TableCard[]; asks: Ask[]; over: string[]; restricts: Restricting[]; undone: UndoneToss[] } = {
+  undone: [],
   restricts: [],
   asks: [], over: [], waiting: [], mass: [], standing: [], hits: new Map(), cards: [], table: { battle: [], others: [] }, plays: [], arrivals: new Map(), stands: () => false };
 
@@ -38,7 +40,7 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
 }) {
   const { me, myTurn } = asked ?? {};
   const [mine, theirs] = zones;
-  const { waiting, mass, hits, standing, cards, asks, over, restricts, table } = useMemo(() => {
+  const { waiting, mass, hits, standing, cards, asks, over, restricts, table, undone } = useMemo(() => {
     if (!enabled || !actionsReady) return NOTHING;
     const cards: TableCard[] = [];
     for (const zone of [...Object.values(mine), ...Object.values(theirs)]) {
@@ -51,9 +53,10 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
     const attackerOwnerId = battleActive && attackerId !== undefined ? String(attackerId) : undefined;
     const now = preventsInBattle(actions, cards, attackerOwnerId, handSizes);
     const restricts = activeRestricts({ now, cards, actions, players: [...handSizes.keys()], attackerId: attackerOwnerId, phase });
-    if (me === undefined) return { ...now, cards, restricts, asks: [], over: [] };
+    const undone = undoneTosses(actions, attackerOwnerId, now);
+    if (me === undefined) return { ...now, cards, restricts, undone, asks: [], over: [] };
     const context = { actions, cards, attackerOwnerId, handSizes, me, now, phase, myTurn: myTurn! };
-    return { ...now, cards, restricts, asks: asksFor(context), over: woesOver(context) };
+    return { ...now, cards, restricts, undone, asks: asksFor(context), over: woesOver(context) };
   }, [enabled, battleActive, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver, me, phase, myTurn]);
 
   // The hits that happened while this player was watching, for a moment each.
@@ -103,5 +106,5 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
     if (hit.by) acting.set(hit.by, 'stops');
     if (hit.savedBy) acting.set(hit.savedBy, 'saves');
   }
-  return { marksOf, negatedBy, acting, asks, over, restricts, table, cards };
+  return { marksOf, negatedBy, acting, asks, over, restricts, table, cards, undone };
 }
