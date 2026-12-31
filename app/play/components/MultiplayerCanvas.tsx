@@ -10,7 +10,7 @@ import { useDeckShuffleTicks } from '../hooks/useDeckShuffleTicks';
 import { SOUL_DECK } from '../lib/deckShuffleSignal';
 import { isTerritoryClassEnhancement, playedTerritoryClassEnhancement } from '../lib/territoryClassPlayed';
 import { TerritoryClassPlayedBadge } from './TerritoryClassPlayedBadge';
-import { PreventNextBadge } from './PreventNextBadge';
+import { PreventNextBadge, StandingNegateBadge } from './PreventNextBadge';
 import { usePrevents } from '../hooks/usePrevents';
 import { shortName } from '../lib/lostSouls';
 import { isLostSoul } from '../lib/tableCard';
@@ -2061,8 +2061,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     [String(gameState.myPlayer?.id), myCards['hand']?.length ?? 0],
     [String(gameState.opponentPlayer?.id), opponentCards['hand']?.length ?? 0],
   ]), [gameState.myPlayer?.id, gameState.opponentPlayer?.id, myCards, opponentCards]);
-  const { waiting: waitingPrevents, mass: massNegates, preventionOf, acting, negatedSouls } = usePrevents({
-    active: battleActive && !isLesson && !lessonGate && !!gameState.battleAttackerSeat,
+  const { waiting: waitingPrevents, mass: massNegates, standing: standingNegates, preventionOf, acting, negatedSouls } = usePrevents({
+    enabled: !isLesson && !lessonGate,
+    battleActive: battleActive && !!gameState.battleAttackerSeat,
     actions: gameState.gameActions,
     actionsReady: gameState.isActionsReady,
     zones: [landedMyCards, landedOpponentCards],
@@ -8789,6 +8790,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={myTerritoryCard.cardWidth}
                   cardHeight={myTerritoryCard.cardHeight}
                   image={getCardImage(card)}
+                  {...preventionOf(card.id)}
                   {...getTargetingProps(gameCard)}
                   isSelected={isSelected(String(card.id))}
                   isDraggable={!isSpectator}
@@ -8867,6 +8869,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={oppTerritoryCard.cardWidth}
                   cardHeight={oppTerritoryCard.cardHeight}
                   image={getCardImage(card)}
+                  {...preventionOf(card.id)}
                   {...getTargetingProps(gameCard)}
                   isSelected={isSelected(String(card.id))}
                   isDraggable={!isSpectator}
@@ -10914,6 +10917,27 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         );
       })}
 
+      {/* What negates neutral cards or Lost Souls from each Territory, under "TC played". */}
+      {(['my', 'opponent'] as const).map((owner) => {
+        const zone = (owner === 'my' ? myZones : opponentZones)['territory'];
+        const player = owner === 'my' ? gameState.myPlayer : gameState.opponentPlayer;
+        const working = standingNegates.filter((s) => s.card.ownerId === String(player?.id));
+        if (!zone || working.length === 0) return null;
+        const anchor = virtualToScreen(zone.x + zone.width, zone.y + territoryLabelBandH, scale, offsetX, offsetY);
+        return (
+          <StandingNegateBadge
+            key={owner}
+            working={working.map(({ card, effect }) => ({ cardName: resolveForgeCardName({ cardImgFile: card.img, cardName: card.name }, forgeResolver), effect }))}
+            // On a phone in battle, "Organize" takes this corner.
+            x={anchor.x - (isTouch && battleActive ? 112 : 0)}
+            y={anchor.y + (territoryClassPlayed[owner] ? 28 : 0)}
+            isTouch={isTouch}
+            opponent={owner === 'opponent'}
+            spectator={isSpectator}
+          />
+        );
+      })}
+
       {/* What each side prevents or negates, under the battle's header line. */}
       {battleActive && mpLayout?.zones.battle && (['my', 'opponent'] as const).map((owner) => {
         const player = owner === 'my' ? gameState.myPlayer : gameState.opponentPlayer;
@@ -11274,7 +11298,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           }}
           onNegate={lessonGate || !NEGATE_PUTS_BACK ? undefined : startNegate}
           prevention={(() => {
-            const { prevention, preventionMotion } = ['battle', 'land-of-bondage'].includes(contextMenu.card.zone) ? preventionOf(BigInt(contextMenu.card.instanceId)) : {};
+            const { prevention, preventionMotion } = ['battle', 'territory', 'land-of-bondage'].includes(contextMenu.card.zone) ? preventionOf(BigInt(contextMenu.card.instanceId)) : {};
             if (!prevention || preventionMotion === 'crumbles' || noteStampWord(contextMenu.card.notes)) return undefined;
             return {
               word: prevention.startsWith('NEGATED') ? 'Negated' : 'Prevented',

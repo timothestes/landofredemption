@@ -153,7 +153,7 @@ function readChoices(text: string): Choice[] | null {
 const numberOf = (word: string) => (/^\d+$/.test(word) ? Number(word) : NUMBERS.indexOf(word.toLowerCase()));
 
 function counted(text: string, zone: Zone, whose: Whose): Condition | null {
-  const many = /^(\w+) or more (.*)$/i.exec(text) ?? /^more than (\w+) (.*)$/i.exec(text);
+  const many = /^(\w+) or more (.*)$/i.exec(text) ?? /^at least (\w+) (.*)$/i.exec(text) ?? /^more than (\w+) (.*)$/i.exec(text);
   const min = many ? numberOf(many[1]) + (/^more/i.test(text) ? 1 : 0) : 1;
   if (min < 1) return null;
   const what = many ? many[2] : text;
@@ -227,7 +227,10 @@ function identifiersOf(name: string): string {
 }
 
 export function inGroup(card: TableCard, group: Group): Answer {
-  if (group.meek && !card.isMeek && !/^meek\b/i.test(card.specialAbility)) return 'no';
+  // REG 11.1, Meek: a card without a special ability is meek, so most tokens are.
+  if (group.meek && !card.isMeek && !/^(meek\b|\s*$)/i.test(card.specialAbility)) return 'no';
+  // A captured character is no longer a Hero or an Evil Character (REG 11.1).
+  if (card.zone === 'land-of-bondage' && isCharacter(card.type) && group.match?.every((m) => m.types?.every((t) => t === 'Hero' || t === 'Evil Character'))) return 'no';
   // A Lost Soul is neither good nor evil.
   if (group.color && isLostSoul(card)) return 'no';
   const color = group.color ? colorOf(card) : null;
@@ -235,7 +238,8 @@ export function inGroup(card: TableCard, group: Group): Answer {
   const sure: Answer = group.color && !color ? 'maybe' : 'yes';
   if (group.site) return !/\b(site|city)\b/i.test(card.type) ? 'no' : new RegExp(`\\b${group.site}\\b`, 'i').test(card.name) ? 'yes' : 'maybe';
   if (!group.match) return sure;
-  const fields = { ...card, cardName: card.name };
+  // "Hero Token": a token counts as any other card of its type (REG 11.1, Token).
+  const fields = { ...card, type: card.type.replace(/ Token$/, ''), cardName: card.name };
   if (matchesDeckCard(fields, group.match)) return sure;
   // Goliath's first printing does not say he is a Philistine, but a later one does.
   if (card.identifier.trim() === '' && group.match.some((m) => m.traits) && isCharacter(card.type)

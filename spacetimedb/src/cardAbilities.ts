@@ -899,7 +899,8 @@ export const TOKEN_CARD_DATA: Record<string, TokenCardData> = {
     alignment: 'Neutral',
     identifier: '',
     specialAbility: '',
-    reference: '',
+    // The picture says "Old Testament: Daniel", without a verse.
+    reference: 'Daniel',
   },
   // Special cycling Heavenly Host tokens (easter egg). Metadata mirrors the
   // standard Heavenly Host Token; only the art differs (blue/purple/silver).

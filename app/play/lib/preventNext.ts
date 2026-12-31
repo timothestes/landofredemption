@@ -3,7 +3,7 @@ import { massEffectsOf, massHits, type MassEffect } from './massNegate';
 import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type HandSize, type Table } from './conditions';
 import { humbleFor } from './humble';
 import { battleEffectOf, negatesLostSouls, negatesLostSoulsFromOutside } from './lostSouls';
-import { colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
+import { colorOf, isCharacter, isEnhancement, isLostSoul, isNeutral, sentencesOf, type Answer, type TableCard } from './tableCard';
 
 /**
  * "Prevent the next good card played in battle" and "Negate evil cards in
@@ -406,7 +406,7 @@ export function preventsInBattle(
   // is undone when that effect is itself negated: a card that was already in
   // the battle gets its ability back, but one played later may not (REG 11.1:
   // an instant ability that was prevented stays lost, an ongoing one returns).
-  const negatesSouls = (m: Mass) => m.effect.targets[0].kind === 'lost soul';
+  const negatesSouls = (m: Mass) => ['lost soul', 'neutral'].includes(m.effect.targets[0].kind);
   const RANK = { resisted: 0, maybe: 1, stopped: 2 };
   const hitOn = (id: string, asking: readonly string[] = []): PreventHit | null => {
     let best: PreventHit | null = null;
@@ -535,7 +535,7 @@ export function preventsInBattle(
       for (const m of mass) {
         // Step 0: a Lost Soul has its ability back as soon as nothing negates it.
         const reach = negatesSouls(m)
-          ? outsiders.filter((o) => isLostSoul(o.card) && zoneOf(o.card) === 'land-of-bondage').map((o) => ({ card: o.card, step: 0, played: true }))
+          ? outsiders.filter((o) => isNeutral(o.card) !== 'no' && OUTSIDE.includes(zoneOf(o.card))).map((o) => ({ card: o.card, step: 0, played: true }))
           : inBattle.values();
         for (const { card, step: since, played } of reach) {
           if (m.struck.has(card.id) || !isOn(m) || !works(card)) continue;
