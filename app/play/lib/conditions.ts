@@ -20,6 +20,10 @@ export interface Table {
   battle: readonly TableCard[];
   /** Cards in each player's hand, by owner id. Fewest and most, where the log does not say. */
   hands?: ReadonlyMap<string, HandSize>;
+  /** Played in this battle and gone from it: what they gave others goes on. */
+  left?: readonly TableCard[];
+  /** A whole hand that is being shown to the other player. */
+  revealed?: readonly TableCard[];
 }
 
 export interface HandSize { low: number; high: number }
@@ -40,7 +44,7 @@ type Whose = 'any' | 'mine' | 'theirs';
 
 /** `lasting`: a "while", which can stop and start; an "if" counts when its card is played. */
 export type Condition = { unless?: boolean; lasting?: boolean } & (
-  | { kind: 'equipped' | 'alone' | 'always' | 'handAdvantage' }
+  | { kind: 'equipped' | 'alone' | 'always' | 'handAdvantage' | 'occupied' }
   | { kind: 'usedBy'; of: Choice[] }
   /** Opponent has at least this many good brigades in play. */
   | { kind: 'goodBrigades'; min: number }
@@ -51,9 +55,9 @@ export type Condition = { unless?: boolean; lasting?: boolean } & (
 /** Identifiers a group may name, longest first so "Temple priest" is read before "priest". */
 const TRAITS = [
   'flood survivor', 'king of Israel', 'king of Judah', 'Israelite king', 'Armor of God', 'minor prophet', 'false prophet', 'Temple priest', 'high priest', 'empty tomb',
-  'antediluvian', 'Assyrian', 'Babylonian', 'Bethany', 'Canaanite', 'Corinth', 'Deacon', 'Disciple', 'Edomite', 'Egyptian', 'emperor', 'giant', 'Greek', 'heretic', 'idol',
-  'judge', 'king', 'magician', 'martyr', 'missionary', 'Moabite', 'musician', 'nativity', 'patriarch', 'Persian', 'Pharisee', 'Philippi', 'Philistine', 'priest', 'prophet',
-  'Roman', 'Sadducee', 'Samaritan', 'Syrian', 'thief', 'wilderness', 'animal', 'Herod', 'Pharaoh', 'lion',
+  'antediluvian', 'Assyrian', 'Babylonian', 'Bethany', 'Canaanite', 'Corinth', 'Deacon', 'Disciple', 'Edomite', 'Egyptian', 'emperor', 'giant', 'Greek', 'heretic', 'idol', 'Jerusalem',
+  'judge', 'king', 'magician', 'martyr', 'missionary', 'Moabite', 'musician', 'nativity', 'patriarch', 'Persian', 'Pharisee', 'Philippi', 'Philistine', 'postexilic', 'priest', 'prophet',
+  'Roman', 'Sadducee', 'Samaritan', 'Syrian', 'Thessalonica', 'thief', 'wilderness', 'animal', 'Herod', 'Pharaoh', 'lion',
 ];
 const BOOKS = ['Genesis', 'Exodus', 'Numbers', 'Joshua', 'Judges', 'Ruth', 'Job', 'Isaiah', 'Ezekiel', 'Daniel', 'Acts', 'Revelation'];
 const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -153,7 +157,7 @@ function readChoices(text: string): Choice[] | null {
 const numberOf = (word: string) => (/^\d+$/.test(word) ? Number(word) : NUMBERS.indexOf(word.toLowerCase()));
 
 function counted(text: string, zone: Zone, whose: Whose): Condition | null {
-  const many = /^(\w+) or more (.*)$/i.exec(text) ?? /^more than (\w+) (.*)$/i.exec(text);
+  const many = /^(\w+) or more (.*)$/i.exec(text) ?? /^at least (\w+) (.*)$/i.exec(text) ?? /^more than (\w+) (.*)$/i.exec(text);
   const min = many ? numberOf(many[1]) + (/^more/i.test(text) ? 1 : 0) : 1;
   if (min < 1) return null;
   const what = many ? many[2] : text;
@@ -164,7 +168,7 @@ function counted(text: string, zone: Zone, whose: Whose): Condition | null {
 /** One condition, without its "if" or "while". */
 function readClause(text: string): Condition | null {
   const t = text.trim().replace(/’/g, "'").replace(/^holder has /i, 'you have ');
-  if (/^(equipped|alone)$/i.test(t)) return { kind: t.toLowerCase() as 'equipped' | 'alone' };
+  if (/^(equipped|alone|occupied)$/i.test(t)) return { kind: t.toLowerCase() as 'equipped' | 'alone' | 'occupied' };
   if (/^(played )?in battle$/i.test(t)) return { kind: 'always' };
   if (/^opponent has (hand advantage|more cards in hand than you)$/i.test(t)) return { kind: 'handAdvantage' };
   let found = /^used by (.*)$/i.exec(t);
@@ -172,7 +176,7 @@ function readClause(text: string): Condition | null {
     const of = readChoices(found[1]);
     return of && { kind: 'usedBy', of };
   }
-  if ((found = /^all of your (.*?)(?: in play)? are (.*)$/i.exec(t))) {
+  if ((found = /^all (?:of )?your (.*?)(?: in play)? are (.*)$/i.exec(t))) {
     const of = readGroup(found[1]);
     const are = readGroup(found[2]);
     return of && are && { kind: 'all', of, are };
@@ -227,7 +231,10 @@ function identifiersOf(name: string): string {
 }
 
 export function inGroup(card: TableCard, group: Group): Answer {
-  if (group.meek && !card.isMeek && !/^meek\b/i.test(card.specialAbility)) return 'no';
+  // REG 11.1, Meek: a card without a special ability is meek, so most tokens are.
+  if (group.meek && !card.isMeek && !/^(meek\b|\s*$)/i.test(card.specialAbility)) return 'no';
+  // A captured character is no longer a Hero or an Evil Character (REG 11.1).
+  if (card.zone === 'land-of-bondage' && isCharacter(card.type) && group.match?.every((m) => m.types?.every((t) => t === 'Hero' || t === 'Evil Character'))) return 'no';
   // A Lost Soul is neither good nor evil.
   if (group.color && isLostSoul(card)) return 'no';
   const color = group.color ? colorOf(card) : null;
@@ -235,7 +242,8 @@ export function inGroup(card: TableCard, group: Group): Answer {
   const sure: Answer = group.color && !color ? 'maybe' : 'yes';
   if (group.site) return !/\b(site|city)\b/i.test(card.type) ? 'no' : new RegExp(`\\b${group.site}\\b`, 'i').test(card.name) ? 'yes' : 'maybe';
   if (!group.match) return sure;
-  const fields = { ...card, cardName: card.name };
+  // "Hero Token": a token counts as any other card of its type (REG 11.1, Token).
+  const fields = { ...card, type: card.type.replace(/ Token$/, ''), cardName: card.name };
   if (matchesDeckCard(fields, group.match)) return sure;
   // Goliath's first printing does not say he is a Philistine, but a later one does.
   if (card.identifier.trim() === '' && group.match.some((m) => m.traits) && isCharacter(card.type)
@@ -265,6 +273,20 @@ function cardsIn(zone: Zone, whose: Whose, card: TableCard, table: Table): Table
 export const isEquipped = (card: TableCard, table: Table) =>
   table.battle.some((c) => c.equippedTo === card.id && matchesDeckCard({ ...c, cardName: c.name }, [{ cardClass: 'Weapon' }]));
 
+/** How far apart, in parts of the Territory, two cards may lie for one to be on the other: about half a card. */
+const ON_TOP = { x: 0.04, y: 0.25 };
+/**
+ * Does `card` hold someone? "Holds any # of angels": a character of that kind
+ * lies on it. The game does not record who is in a Fortress, only where each card lies.
+ */
+function isOccupied(card: TableCard, table: Table): boolean {
+  const held = /\bholds (?:any (?:#|number) of|an?|\d+) (?:good |evil )?([^,\]]+)/i.exec(card.identifier)?.[1].replace(/\bBlack\b/, 'black');
+  const group = held ? readGroup(held) : null;
+  return table.others.some((c) => c.id !== card.id && c.zone === card.zone && c.ownerId === card.ownerId && !c.faceDown && isCharacter(c.type)
+    && (c.equippedTo === card.id || (!!c.at && !!card.at && Math.abs(c.at.x - card.at.x) < ON_TOP.x && Math.abs(c.at.y - card.at.y) < ON_TOP.y))
+    && (!group || inGroup(c, group) !== 'no'));
+}
+
 /** Does `condition`, printed on `card`, hold? */
 export function holds(condition: Condition, card: TableCard, table: Table): Answer {
   const { unless, ...plain } = condition;
@@ -272,6 +294,7 @@ export function holds(condition: Condition, card: TableCard, table: Table): Answ
   switch (condition.kind) {
     case 'always': return 'yes';
     case 'equipped': return isEquipped(card, table) ? 'yes' : 'no';
+    case 'occupied': return isOccupied(card, table) ? 'yes' : 'no';
     case 'alone': return table.battle.some((c) => c.id !== card.id && c.ownerId === card.ownerId && isCharacter(c.type)) ? 'no' : 'yes';
     case 'handAdvantage': {
       const mine = table.hands?.get(card.ownerId);
@@ -299,21 +322,6 @@ export function holds(condition: Condition, card: TableCard, table: Table): Answ
       return answers.filter((a) => a !== 'no').length >= condition.min ? 'maybe' : 'no';
     }
   }
-}
-
-/** The X in "X = # of your Edomites in battle", or null when it cannot be read or counted. */
-export function valueOfX(card: TableCard, table: Table): number | null {
-  const text = /\bX\s*=\s*(?:#|number) of ([^,\]]*)/i.exec(card.identifier)?.[1].replace(/’/g, "'").replace(/\b([ON])\.T\./g, '$1T').replace(/\.$/, '').trim();
-  if (!text) return null;
-  const found = /^(.*?)(?: in (?:(your|opponent's|an?) )?(battle|play|territory|discard pile|banish pile|hand))?$/i.exec(text)!;
-  const zone = ({ battle: 'battle', 'discard pile': 'discard', 'banish pile': 'banish', hand: 'hand' } as Record<string, Zone>)[found[3]?.toLowerCase()] ?? 'play';
-  const mine = /^your /i.test(found[1]) || found[2] === 'your' || zone === 'hand' || (zone === 'discard' && !found[2]);
-  const group = readGroup(found[1].replace(/^your /i, ''));
-  if (!group) return null;
-  const answers = cardsIn(zone, mine ? 'mine' : /^opp/i.test(found[2] ?? '') ? 'theirs' : 'any', card, table)
-    // A card in hand is only counted; what it is stays hidden.
-    .map((c) => (zone === 'hand' && !group.match && !group.color ? 'yes' : zone === 'hand' ? 'maybe' : inGroup(c, group)));
-  return answers.includes('maybe') ? null : answers.filter((a) => a === 'yes').length;
 }
 
 const LABEL = /[\s/]*\b(STAR|HERO|HE|H|EC|GE|EE|GOOD|EVIL|FORTRESS|FORT|F|ART|A|CURSE|SITE):\s*/;
@@ -351,7 +359,7 @@ export function asPlayed(card: TableCard, attacking: boolean, own: readonly Tabl
   const readable = parts.length === 1 || kept.length > 1 || kept[0].trim() !== '';
   return {
     ...card,
-    ...(types.length > 1 && { type, alignment }),
+    ...(types.length > 1 && { type, alignment, dual: true }),
     specialAbility: readable ? kept.map((k) => k.trim()).filter(Boolean).join(' ') : card.specialAbility,
   };
 }

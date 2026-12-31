@@ -12,6 +12,7 @@ import { isTerritoryClassEnhancement, playedTerritoryClassEnhancement } from '..
 import { TerritoryClassPlayedBadge } from './TerritoryClassPlayedBadge';
 import { PreventNextBadge } from './PreventNextBadge';
 import { usePrevents } from '../hooks/usePrevents';
+import { useXValues } from '../hooks/useXValues';
 import { shortName } from '../lib/lostSouls';
 import { isLostSoul } from '../lib/tableCard';
 import { noteStampWord } from '@/app/shared/utils/negatedStamp';
@@ -164,6 +165,7 @@ import {
   sideTotals,
   placedCardForTotals,
   computeInitiative,
+  withX,
   parseAlignmentStats,
   siteAttachedSoulIds,
   parseMeekStats,
@@ -1509,6 +1511,25 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const landedMyCards = useMemo(() => withoutCards(myCards, travelingIds), [myCards, travelingIds]);
   const landedOpponentCards = useMemo(() => withoutCards(opponentCards, travelingIds), [opponentCards, travelingIds]);
 
+  // What the X on each card in play is now. Not in a lesson, whose script says what counts.
+  const attackerIsMe = !!gameState.battleAttackerSeat && String(gameState.myPlayer?.seat) === gameState.battleAttackerSeat;
+  const attackerId = attackerIsMe ? gameState.myPlayer?.id : gameState.opponentPlayer?.id;
+  // A hand that is shown whole: an X that counts "brigades revealed" goes by it (Hannah, Matthew).
+  const nowMicros = BigInt(Date.now()) * 1000n;
+  const revealedHands = [[myCards, gameState.myPlayer], [opponentCards, gameState.opponentPlayer]] as const;
+  const revealedOwners = revealedHands
+    .filter(([cards, player]) => player && cards['hand']?.length > 0 && cards['hand'].every((c) => isHandCardFaceVisible(c, 'opponent', player, nowMicros)))
+    .map(([, player]) => String(player!.id)).join();
+  const xValues = useXValues({
+    revealedOwners,
+    active: gameStatus === 'playing' && !isLesson,
+    mine: landedMyCards,
+    theirs: landedOpponentCards,
+    attackerId,
+    sharedSouls: normalizedFormat === 'Paragon',
+    forgeResolver,
+  });
+
   // ---- Card sound effects (joke easter-egg, once per game; fires on each
   // client independently so both players hear it). ----
   const territoryCards = useMemo(
@@ -1945,14 +1966,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   /** The cards on their way across the table: nothing counts them in before they land. */
   const inTheAir = Object.keys(cardMarks ?? {}).filter((id) => cardMarks![id] === 'flying').join();
   const landed = <T extends { id: bigint }>(cards: T[]) => (inTheAir ? cards.filter((c) => cardMarks?.[String(c.id)] !== 'flying') : cards);
-  const getTargetingProps = useCallback((card: GameCard): Pick<GameCardNodeProps, 'isTraveling' | 'mark' | 'upright' | 'isDimmed' | 'targetingMode'> => {
+  const getTargetingProps = useCallback((card: GameCard): Pick<GameCardNodeProps, 'isTraveling' | 'xValue' | 'mark' | 'upright' | 'isDimmed' | 'targetingMode'> => {
     const isTraveling = travelingIds.has(card.instanceId);
+    const xValue = xValues.get(card.instanceId);
     const mark = cardMarks?.[card.instanceId];
     const upright = lessonGate?.uprightCards;
-    if (!targeting) return { isTraveling, mark, upright };
+    if (!targeting) return { isTraveling, xValue, mark, upright };
     const isEligible = targeting.isEligible(card);
     return {
       isTraveling,
+      xValue,
       mark,
       upright,
       isDimmed: !isEligible,
@@ -1964,7 +1987,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         },
       },
     };
-  }, [targeting, travelingIds, cardMarks, lessonGate?.uprightCards]);
+  }, [targeting, travelingIds, xValues, cardMarks, lessonGate?.uprightCards]);
 
   // ---- Turn 1 reserve protection ----
   // On each player's first turn, cards should not leave the reserve zone.
@@ -2056,18 +2079,18 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
 
   // "Prevent the next …" and "negate all …": what is working, and which cards it landed on. Not in
   // a lesson, whose script places its own stamps.
-  const attackerIsMe = !!gameState.battleAttackerSeat && String(gameState.myPlayer?.seat) === gameState.battleAttackerSeat;
   const handSizes = useMemo(() => new Map([
     [String(gameState.myPlayer?.id), myCards['hand']?.length ?? 0],
     [String(gameState.opponentPlayer?.id), opponentCards['hand']?.length ?? 0],
   ]), [gameState.myPlayer?.id, gameState.opponentPlayer?.id, myCards, opponentCards]);
-  const { waiting: waitingPrevents, mass: massNegates, preventionOf, acting, negatedSouls } = usePrevents({
-    active: battleActive && !isLesson && !lessonGate && !!gameState.battleAttackerSeat,
+  const { waiting: waitingPrevents, mass: massNegates, marksOf: negationMarksOf, negatedBy, acting, negatedSouls } = usePrevents({
+    enabled: !isLesson && !lessonGate,
+    battleActive: battleActive && !!gameState.battleAttackerSeat,
     actions: gameState.gameActions,
     actionsReady: gameState.isActionsReady,
     zones: [landedMyCards, landedOpponentCards],
     handSizes,
-    attackerId: attackerIsMe ? gameState.myPlayer?.id : gameState.opponentPlayer?.id,
+    attackerId,
     forgeResolver,
   });
 
@@ -6214,6 +6237,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // Armed-card cue: the instanceId the destination rail is about to move.
   // Every GameCardNode compares against this to draw its amber ring.
   const armedCardId = isTouch && tapMoveState.kind === 'armed' ? tapMoveState.cardId : null;
+  // Pointing at a card, by mouse, tap or its menu, outlines what it negates and what negates it.
+  const pointedAtId = contextMenu?.card.instanceId ?? hoveredInstanceId ?? armedCardId;
+  const marksOf = (cardId: bigint) => negationMarksOf(String(cardId), pointedAtId);
 
   // ---- Stage-level touch handlers ----
   const collectPointers = useCallback((evt: TouchEvent): PointerSample[] => {
@@ -7164,8 +7190,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // parseAlignmentStats. Runs BEFORE the meek read so a meek value is
         // looked for inside the already-chosen side.
         const sideStats = parseAlignmentStats(resolved.strength, resolved.toughness, row.alignment);
-        const sidedStr = sideStats ? sideStats.strength : resolved.strength;
-        const sidedTgh = sideStats ? sideStats.toughness : resolved.toughness;
+        const x = xValues.get(String(row.id));
+        const sidedStr = withX(sideStats ? sideStats.strength : resolved.strength, x);
+        const sidedTgh = withX(sideStats ? sideStats.toughness : resolved.toughness, x);
         // Meek hero/character in battle must count its meek-side power/
         // toughness, not its normal-side stats (spec: Matthias converted to
         // meek is 7/7). The meek value lives in the row's own strength/
@@ -7196,7 +7223,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     pushRows(myCards['battle'], 'my', mySeat);
     pushRows(opponentCards['battle'], 'opponent', oppSeat);
     return entries;
-  }, [battleActive, mpLayout, rawMain.cardWidth, gameState.myPlayer, gameState.opponentPlayer, myCards, opponentCards, forgeResolver]);
+  }, [battleActive, mpLayout, rawMain.cardWidth, gameState.myPlayer, gameState.opponentPlayer, myCards, opponentCards, forgeResolver, xValues]);
 
   // Stakes Lost Soul rows (spec §5 header: Rescue attempt vs. Battle
   // challenge; spec §7/§8: Task 14's awaiting-soul picker eligibility).
@@ -8789,6 +8816,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={myTerritoryCard.cardWidth}
                   cardHeight={myTerritoryCard.cardHeight}
                   image={getCardImage(card)}
+                  {...marksOf(card.id)}
                   {...getTargetingProps(gameCard)}
                   isSelected={isSelected(String(card.id))}
                   isDraggable={!isSpectator}
@@ -8867,6 +8895,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={oppTerritoryCard.cardWidth}
                   cardHeight={oppTerritoryCard.cardHeight}
                   image={getCardImage(card)}
+                  {...marksOf(card.id)}
                   {...getTargetingProps(gameCard)}
                   isSelected={isSelected(String(card.id))}
                   isDraggable={!isSpectator}
@@ -8942,7 +8971,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     cardWidth={cardWidth}
                     cardHeight={cardHeight}
                     image={getCardImage(card)}
-                    {...preventionOf(card.id)}
+                    {...marksOf(card.id)}
                     {...getTargetingProps(gameCard)}
                     isSelected={isSelected(String(card.id))}
                     isDraggable={!isSpectator}
@@ -9032,7 +9061,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={lobCard.cardWidth}
                   cardHeight={lobCard.cardHeight}
                   image={getCardImage(card)}
-                  {...preventionOf(card.id)}
+                  {...marksOf(card.id)}
                   {...getTargetingProps(gameCard)}
                   isSelected={isSelected(cardIdStr)}
                   isDraggable={!isSpectator}
@@ -9111,7 +9140,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   cardWidth={lobCard.cardWidth}
                   cardHeight={lobCard.cardHeight}
                   image={getCardImage(card)}
-                  {...preventionOf(card.id)}
+                  {...marksOf(card.id)}
                   {...getTargetingProps(gameCard)}
                   isSelected={isSelected(cardIdStr)}
                   isDraggable={!isSpectator}
@@ -11274,13 +11303,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           }}
           onNegate={lessonGate || !NEGATE_PUTS_BACK ? undefined : startNegate}
           prevention={(() => {
-            const { prevention, preventionMotion } = ['battle', 'land-of-bondage'].includes(contextMenu.card.zone) ? preventionOf(BigInt(contextMenu.card.instanceId)) : {};
-            if (!prevention || preventionMotion === 'crumbles' || noteStampWord(contextMenu.card.notes)) return undefined;
+            const { card } = contextMenu;
+            if (!['battle', 'territory', 'land-of-bondage'].includes(card.zone) || noteStampWord(card.notes)) return undefined;
+            const hit = negatedBy(card.instanceId);
+            if (!hit) return undefined;
             return {
-              word: prevention.startsWith('NEGATED') ? 'Negated' : 'Prevented',
-              maybe: prevention.endsWith('?'),
+              word: hit.word === 'NEGATED' ? 'Negated' : 'Prevented',
+              maybe: hit.maybe,
+              by: hit.by && shortName(resolveForgeCardName({ cardImgFile: hit.by.img, cardName: hit.by.name }, forgeResolver)),
               // Any note set after the stamp overrules it, so the one the card has is sent again.
-              onNotPrevented: () => gameState.setNote(BigInt(contextMenu.card.instanceId), contextMenu.card.notes ?? ''),
+              onNotPrevented: () => gameState.setNote(BigInt(card.instanceId), card.notes ?? ''),
             };
           })()}
           onSurrender={(cardInstanceId) => {

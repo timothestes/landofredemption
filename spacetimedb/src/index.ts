@@ -3995,7 +3995,7 @@ function runBattleAutoReturn(ctx: any, gameId: bigint, actingPlayerId: bigint) {
 
   logAction(
     ctx, gameId, actingPlayerId, 'BATTLE_END',
-    JSON.stringify({ kept: keptNames }),
+    JSON.stringify({ kept: keptNames, cards: inBattle.map((c: any) => c.id.toString()) }),
     game.turnNumber, game.currentPhase,
   );
 
@@ -5036,8 +5036,9 @@ export const move_cards_batch = spacetimedb.reducer(
     const newOwnerId = targetOwnerId ? BigInt(targetOwnerId) : null;
     const batchIdSet = new Set(ids.map((s) => BigInt(s)));
     const cards: { name: string; img: string }[] = [];
-    const movedCards: { name: string; img: string; from: string }[] = [];
-    const redirectedLostSouls: { name: string; img: string }[] = [];
+    // Ids, so the log says which of two copies of a card moved.
+    const movedCards: { id: string; name: string; img: string; from: string }[] = [];
+    const redirectedLostSouls: { id: string; name: string; img: string; from: string }[] = [];
     // If cards being moved belong to someone other than the actor (e.g. the
     // requester is acting on the opponent's deck through an approved request),
     // record that owner so the log can say "from X's deck" instead of just
@@ -5186,7 +5187,7 @@ export const move_cards_batch = spacetimedb.reducer(
       if (card.zone !== toZone || cardOwnerChanged) {
         // The log line names the batch target, so a card redirected to
         // Discard is left out of it: it did not go there.
-        if (cardFinalZone === toZone) movedCards.push({ name: logName, img: logImg, from: card.zone });
+        if (cardFinalZone === toZone) movedCards.push({ id: idStr, name: logName, img: logImg, from: card.zone });
         if (card.zone === 'hand') {
           handCompactOwners.add(card.ownerId);
         }
@@ -5235,7 +5236,7 @@ export const move_cards_batch = spacetimedb.reducer(
           ownerId: lobOwnerId,
           ...leavePlayFieldOverrides(card, card.zone, 'land-of-bondage'),
         });
-        redirectedLostSouls.push({ name: logName, img: logImg });
+        redirectedLostSouls.push({ id: idStr, name: logName, img: logImg, from: card.zone });
         continue;
       }
 
@@ -5265,7 +5266,7 @@ export const move_cards_batch = spacetimedb.reducer(
           ownerId: homeOwnerId,
           ...leavePlayFieldOverrides(card, card.zone, 'land-of-bondage'),
         });
-        redirectedLostSouls.push({ name: logName, img: logImg });
+        redirectedLostSouls.push({ id: idStr, name: logName, img: logImg, from: card.zone });
         // Queue a replacement from the same end of the deck. Append to `ids`
         // so the main loop processes it with the rest of the batch; seed the
         // pre-pass maps since the replacement wasn't in the original ids.
@@ -5726,11 +5727,12 @@ function spawnTokenImpl(
 
   // Phase 3 — all-or-nothing inserts. SpacetimeDB rolls back the whole
   // reducer if any insert throws.
+  const tokenIds: string[] = [];
   for (let i = 0; i < count; i++) {
     maxIdx += 1n;
     const posX = targetZone === 'territory' ? String(slots[i].x) : '';
     const posY = targetZone === 'territory' ? String(slots[i].y) : '';
-    ctx.db.CardInstance.insert({
+    const token = ctx.db.CardInstance.insert({
       id: 0n,
       gameId,
       ownerId: tokenOwnerId,
@@ -5765,6 +5767,7 @@ function spawnTokenImpl(
       isRotated: false,
       imitatingName: '',
     });
+    tokenIds.push(token.id.toString());
   }
 
   const game = ctx.db.Game.id.find(gameId);
@@ -5779,6 +5782,7 @@ function spawnTokenImpl(
         tokenImgFile: tokenData.imgFile,
         count,
         targetZone,
+        tokenIds,
       }),
       game.turnNumber, game.currentPhase,
     );
@@ -7919,7 +7923,7 @@ export const shuffle_card_into_deck = spacetimedb.reducer(
       deleteTokenWithCounters(ctx, card);
       if (fromZone === 'hand') compactHandIndices(ctx, gameId, card.ownerId);
       if (fromZone === 'land-of-bondage') compactLobIndices(ctx, gameId, card.ownerId);
-      logAction(ctx, gameId, player.id, 'SHUFFLE_INTO_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), cardName: card.cardName, cardImgFile: card.cardImgFile, tokenCleanup: true, deckOwnerId: (card.originalOwnerId !== 0n ? card.originalOwnerId : card.ownerId).toString() }), game0.turnNumber, game0.currentPhase);
+      logAction(ctx, gameId, player.id, 'SHUFFLE_INTO_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), from: fromZone, cardName: card.cardName, cardImgFile: card.cardImgFile, tokenCleanup: true, deckOwnerId: (card.originalOwnerId !== 0n ? card.originalOwnerId : card.ownerId).toString() }), game0.turnNumber, game0.currentPhase);
       return;
     }
 
@@ -7978,7 +7982,7 @@ export const shuffle_card_into_deck = spacetimedb.reducer(
     const hideIdentity = !isCrossPlayerMove && fromZone === 'hand' && player.id === card.ownerId;
     const logName = hideIdentity ? 'a face-down card' : card.cardName;
     const logImg = hideIdentity ? '' : card.cardImgFile;
-    logAction(ctx, gameId, player.id, 'SHUFFLE_INTO_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), cardName: logName, cardImgFile: logImg, deckOwnerId: deckOwnerId.toString() }), game.turnNumber, game.currentPhase);
+    logAction(ctx, gameId, player.id, 'SHUFFLE_INTO_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), from: fromZone, cardName: logName, cardImgFile: logImg, deckOwnerId: deckOwnerId.toString() }), game.turnNumber, game.currentPhase);
   })
 );
 
@@ -9169,13 +9173,13 @@ export const exchange_cards = spacetimedb.reducer(
     // Collect card details for the log BEFORE mutating. Each card's home
     // owner is captured so taken opponent cards log as going to the opponent's
     // deck, not the actor's.
-    const exchangedCards: { name: string; img: string; fromZone: string; deckOwnerId: string }[] = [];
+    const exchangedCards: { id: string; name: string; img: string; fromZone: string; deckOwnerId: string }[] = [];
     const affectedDeckOwners = new Set<bigint>();
     for (const idStr of ids) {
       const card = ctx.db.CardInstance.id.find(BigInt(idStr));
       if (!card) continue;
       const deckOwnerId = card.originalOwnerId !== 0n ? card.originalOwnerId : card.ownerId;
-      exchangedCards.push({ name: card.cardName, img: card.cardImgFile, fromZone: card.zone, deckOwnerId: deckOwnerId.toString() });
+      exchangedCards.push({ id: idStr, name: card.cardName, img: card.cardImgFile, fromZone: card.zone, deckOwnerId: deckOwnerId.toString() });
       affectedDeckOwners.add(deckOwnerId);
     }
 
@@ -9276,19 +9280,19 @@ export const exchange_from_deck = spacetimedb.reducer(
     // Collect card details for the log BEFORE mutating. Each exchanged card
     // records its home-owner so taken opponent cards log as going to the
     // opponent's deck.
-    const exchangedCards: { name: string; img: string; fromZone: string; deckOwnerId: string }[] = [];
+    const exchangedCards: { id: string; name: string; img: string; fromZone: string; deckOwnerId: string }[] = [];
     const affectedDeckOwners = new Set<bigint>();
     for (const idStr of exchangeIds) {
       const card = ctx.db.CardInstance.id.find(BigInt(idStr));
       if (!card) continue;
       const deckOwnerId = card.originalOwnerId !== 0n ? card.originalOwnerId : card.ownerId;
-      exchangedCards.push({ name: card.cardName, img: card.cardImgFile, fromZone: card.zone, deckOwnerId: deckOwnerId.toString() });
+      exchangedCards.push({ id: idStr, name: card.cardName, img: card.cardImgFile, fromZone: card.zone, deckOwnerId: deckOwnerId.toString() });
       affectedDeckOwners.add(deckOwnerId);
     }
-    const receivedCards: { name: string; img: string }[] = [];
+    const receivedCards: { id: string; name: string; img: string }[] = [];
     for (const move of moves) {
       const card = ctx.db.CardInstance.id.find(BigInt(move.cardId));
-      if (card) receivedCards.push({ name: card.cardName, img: card.cardImgFile });
+      if (card) receivedCards.push({ id: move.cardId, name: card.cardName, img: card.cardImgFile });
     }
 
     // Step 1: Move replacement cards from deck to their target zones
@@ -9407,7 +9411,7 @@ export const move_card_to_top_of_deck = spacetimedb.reducer(
       deleteTokenWithCounters(ctx, card);
       if (fromZone === 'hand') compactHandIndices(ctx, gameId, card.ownerId);
       if (fromZone === 'land-of-bondage') compactLobIndices(ctx, gameId, card.ownerId);
-      logAction(ctx, gameId, player.id, 'MOVE_TO_TOP_OF_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), cardName: card.cardName, cardImgFile: card.cardImgFile, tokenCleanup: true, targetOwnerId: homeOwnerId.toString() }), game.turnNumber, game.currentPhase);
+      logAction(ctx, gameId, player.id, 'MOVE_TO_TOP_OF_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), from: fromZone, cardName: card.cardName, cardImgFile: card.cardImgFile, tokenCleanup: true, targetOwnerId: homeOwnerId.toString() }), game.turnNumber, game.currentPhase);
       return;
     }
 
@@ -9450,7 +9454,7 @@ export const move_card_to_top_of_deck = spacetimedb.reducer(
     const hideIdentity = card.isFlipped || (fromZone === 'hand' && player.id === card.ownerId);
     const topLogName = hideIdentity ? 'a face-down card' : card.cardName;
     const topLogImg = hideIdentity ? '' : card.cardImgFile;
-    logAction(ctx, gameId, player.id, 'MOVE_TO_TOP_OF_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), cardName: topLogName, cardImgFile: topLogImg, targetOwnerId: homeOwnerId.toString() }), game.turnNumber, game.currentPhase);
+    logAction(ctx, gameId, player.id, 'MOVE_TO_TOP_OF_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), from: fromZone, cardName: topLogName, cardImgFile: topLogImg, targetOwnerId: homeOwnerId.toString() }), game.turnNumber, game.currentPhase);
   })
 );
 
@@ -9484,7 +9488,7 @@ export const move_card_to_bottom_of_deck = spacetimedb.reducer(
       deleteTokenWithCounters(ctx, card);
       if (fromZone === 'hand') compactHandIndices(ctx, gameId, card.ownerId);
       if (fromZone === 'land-of-bondage') compactLobIndices(ctx, gameId, card.ownerId);
-      logAction(ctx, gameId, player.id, 'MOVE_TO_BOTTOM_OF_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), cardName: card.cardName, cardImgFile: card.cardImgFile, tokenCleanup: true, targetOwnerId: homeOwnerId.toString() }), game.turnNumber, game.currentPhase);
+      logAction(ctx, gameId, player.id, 'MOVE_TO_BOTTOM_OF_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), from: fromZone, cardName: card.cardName, cardImgFile: card.cardImgFile, tokenCleanup: true, targetOwnerId: homeOwnerId.toString() }), game.turnNumber, game.currentPhase);
       return;
     }
 
@@ -9527,7 +9531,7 @@ export const move_card_to_bottom_of_deck = spacetimedb.reducer(
     const hideIdentity = card.isFlipped || (fromZone === 'hand' && player.id === card.ownerId);
     const bottomLogName = hideIdentity ? 'a face-down card' : card.cardName;
     const bottomLogImg = hideIdentity ? '' : card.cardImgFile;
-    logAction(ctx, gameId, player.id, 'MOVE_TO_BOTTOM_OF_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), cardName: bottomLogName, cardImgFile: bottomLogImg, targetOwnerId: homeOwnerId.toString() }), game.turnNumber, game.currentPhase);
+    logAction(ctx, gameId, player.id, 'MOVE_TO_BOTTOM_OF_DECK', JSON.stringify({ cardInstanceId: cardInstanceId.toString(), from: fromZone, cardName: bottomLogName, cardImgFile: bottomLogImg, targetOwnerId: homeOwnerId.toString() }), game.turnNumber, game.currentPhase);
   })
 );
 

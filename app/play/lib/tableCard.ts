@@ -22,15 +22,24 @@ export interface TableCard {
   notes: string;
   /** The card this one is attached to. */
   equippedTo?: string;
+  /** Where it lies in its zone, as parts of the width and the height. */
+  at?: { x: number; y: number };
   /** Turned to its meek side, which has no ability. */
   isMeek?: boolean;
   /** Turned face down outside the battle: nobody's business, so it counts for nothing. */
   faceDown?: boolean;
+  /** Only one of its two printed types is in use (asPlayed). */
+  dual?: boolean;
+  /** Controlled by a player who does not own it, so not one of "your" cards (REG, Your). */
+  borrowed?: boolean;
+  /** A Forge card the viewer may not see: what it is, is unknown. */
+  hidden?: boolean;
 }
 
 export const BRIGADES = ['pale green', 'black', 'blue', 'brown', 'clay', 'crimson', 'gold', 'gray', 'green', 'orange', 'purple', 'red', 'silver', 'teal', 'white'];
 
 const GOOD_BRIGADES = ['blue', 'clay', 'gold', 'green', 'purple', 'red', 'silver', 'teal', 'white'];
+export const EVIL_BRIGADES = ['black', 'brown', 'crimson', 'gold', 'gray', 'orange', 'pale green'];
 
 /** The card's sentences, without abbreviation dots or its STAR ability (used before the game). */
 export function sentencesOf(ability: string): string[] {
@@ -68,4 +77,11 @@ export function goodBrigadesOf(card: TableCard): { brigades: string[]; sure: boo
 
 export const isCharacter = (type: string) => /\b(hero|evil character)\b/i.test(type);
 export const isLostSoul = (card: Pick<TableCard, 'type'>) => /\blost soul\b/i.test(card.type);
+/** REG 11.1, Neutral Card: an Artifact, a Site or a Lost Soul. So is a Covenant or a Curse that is active as an Artifact. */
+export function isNeutral(card: Pick<TableCard, 'type' | 'zone'>): Answer {
+  if (card.zone !== 'battle' && /\b(artifact|covenant|curse)\b/i.test(card.type)) return 'yes';
+  // A City is a Site in a Land of Bondage, and a Fortress anywhere else.
+  if (/\bcity\b/i.test(card.type)) return card.zone === 'land-of-bondage' ? 'yes' : 'no';
+  return isLostSoul(card) || /\bsite\b/i.test(card.type) ? 'yes' : 'no';
+}
 export const isEnhancement = (type: string) => /\b(ge|ee|covenant|curse)\b|enhancement/i.test(type);

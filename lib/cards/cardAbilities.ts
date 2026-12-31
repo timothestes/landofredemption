@@ -759,7 +759,8 @@ export const SPECIAL_TOKEN_CARDS: Record<string, CardData> = {
     identifier: '',
     specialAbility: '',
     rarity: 'Token',
-    reference: '',
+    // The picture says "Old Testament: Daniel", without a verse.
+    reference: 'Daniel',
     alignment: 'Neutral',
     legality: '',
     artist: '',
@@ -1010,6 +1011,8 @@ const NEW_TESTAMENT = new Set(BIBLE_BOOKS.slice(BIBLE_BOOKS.indexOf('Matthew')))
  * every reference it prints, so filters test them all.
  */
 function referenceParts(reference: string): Array<{ book: string; chapter: number }> {
+  // A token may print the book without a verse.
+  if (BIBLE_BOOKS.includes(reference)) return [{ book: reference, chapter: 0 }];
   const out: Array<{ book: string; chapter: number }> = [];
   for (const m of reference.matchAll(/((?:I{1,3}|IV)\s+)?([A-Z][a-z]+(?: of [A-Z][a-z]+)?)\.?\s+(\d+)/g)) {
     out.push({ book: `${m[1] ? `${m[1].trim()} ` : ''}${m[2]}`, chapter: Number(m[3]) });

@@ -157,6 +157,13 @@ describe('preventsInBattle', () => {
     expect(waitingIds([enter(dathan), enter(goodEnh, 'hand', 1), back], cards)).toEqual(['d']);
   });
 
+  it('knows which of two copies was dragged, when the log has its id', () => {
+    const copies = ['one', 'two'].map((id) => ({ ...dathan, id }));
+    const drag = (id: string) => act('MOVE_CARDS_BATCH', { toZone: 'battle', cards: [{ id, name: dathan.name, img: dathan.img, from: 'hand' }] });
+    expect(waitingIds([drag('one')], copies)).toEqual(['one']);
+    expect(waitingIds([drag('two')], copies)).toEqual(['two']);
+  });
+
   it('starts over with the next battle', () => {
     expect(waitingIds([enter(dathan), act('BATTLE_END', {})], cards)).toEqual([]);
   });
@@ -190,7 +197,7 @@ describe('preventsInBattle', () => {
     const both = { ...made('both', 'GE/EE', ATTACKER, 'Draw 1.'), alignment: 'Neutral' };
     expect(hitOn([enter(dathan), enter(both)], [dathan, both], both)).toBe('maybe');
     const helper = made('hero', 'Hero', ATTACKER, 'Enhancements used by this Hero cannot be negated.');
-    expect(hitOn([enter(helper), enter(dathan), enter(goodEnh)], [helper, dathan, goodEnh], goodEnh)).toBe('maybe');
+    expect(hitOn([enter(helper), enter(dathan), enter(goodEnh)], [helper, dathan, goodEnh], goodEnh)).toBe('resisted');
   });
 });
 
@@ -260,8 +267,8 @@ describe('mass effects in battle', () => {
   });
 
   it('stops when its own card is negated, by another card or by a note', () => {
-    // hero was there first, so it gets its ability back; hero2 came later and may not.
-    expect(results([enter(hero), enter(hophni), enter(hero2), enter(faith)])).toEqual({ hop: 'NEGATED stopped', hero2: 'NEGATED maybe' });
+    // hero was there first, so it gets its ability back; hero2 came later, and its "Draw 1" was lost for good.
+    expect(results([enter(hero), enter(hophni), enter(hero2), enter(faith)])).toEqual({ hop: 'NEGATED stopped', hero2: 'NEGATED stopped' });
     expect(massIds([enter(hero), enter(hophni), enter(faith)])).toEqual(['faith']);
     const noted = [enter(hero), enter(hophni), note(hophni, 'Negated')];
     expect(results(noted)).toEqual({});
@@ -288,6 +295,20 @@ describe('mass effects in battle', () => {
     expect(massIds([enter(overseer)], [overseer])).toEqual(['over']);
     expect(massIds([enter(overseer), leave(overseer)], [overseer])).toEqual([]);
     expect(massIds([enter({ ...overseer, ownerId: ATTACKER })], [{ ...overseer, ownerId: ATTACKER }])).toEqual([]);
+  });
+
+  it('goes on for the rest of the battle when a Hero of the band is removed, wherever the Hero goes', () => {
+    const negator = made('negator', 'Hero', ATTACKER, 'Negate Evil Characters.');
+    const other = made('other', 'Hero', ATTACKER, 'Draw 1.');
+    const [first, later] = ['first', 'later'].map((id) => made(id, 'Evil Character', BLOCKER, 'Discard a Hero.'));
+    for (const to of ['discard', 'territory', 'deck', 'hand', 'banish', 'reserve']) {
+      const leave = act('MOVE_CARD', { cardInstanceId: 'negator', from: 'battle', to }, 60);
+      const cards = [{ ...negator, zone: to }, other, first, later];
+      const log = [enter(negator), enter(other), enter(first), leave, enter(later, 'territory', 70)];
+      expect(results(log, cards), to).toEqual({ first: 'NEGATED stopped', later: 'NEGATED stopped' });
+      // The next battle starts without it.
+      expect(results([...log, act('BATTLE_END', {}, 80), enter(later, 'territory', 90)], cards), to).toEqual({});
+    }
   });
 
   it('"While equipped" works only with a weapon on', () => {
@@ -460,7 +481,7 @@ describe('conditions', () => {
     const other = { ...made('ge', 'GE', ATTACKER, 'Draw 2.'), reference: 'Genesis 1:1' };
     expect(results([enter(helper), enter(guard), enter(other)], [helper, guard, other])).toEqual({ ge: 'PREVENTED stopped' });
     const acts = { ...other, reference: 'Acts 1:1' };
-    expect(results([enter(helper), enter(guard), enter(acts)], [helper, guard, acts])).toEqual({ ge: 'PREVENTED maybe' });
+    expect(results([enter(helper), enter(guard), enter(acts)], [helper, guard, acts])).toEqual({ ge: 'PREVENTED resisted' });
   });
 });
 
@@ -617,8 +638,11 @@ describe('"Pigs" and "Accusers"', () => {
     expect(table([enter(ot)], [accusers, blind, ot])).toEqual({ banners: ['acc: OT humans'], hits: { ot: 'stopped acc' } });
     expect(table([enter(ot)], [accusers, mockers, ot])).toEqual({ banners: [], hits: { acc: 'stopped mock' } });
     expect(table([], [pigs, accusers, fbtn])).toEqual({ banners: [], hits: { pigs: 'stopped fbtn', acc: 'stopped fbtn' } });
-    // Those two negate each other, and which came first is not known.
-    expect(table([enter(nt)], [pigs, blind, mockers, nt])).toEqual({ banners: ['pigs?: NT humans'], hits: { pigs: 'maybe blind', nt: 'maybe pigs' } });
+    // Those two negate each other: the one that was there first works.
+    const drawn = (c: TableCard) => act('MOVE_CARD', { cardInstanceId: c.id, from: 'deck', to: 'land-of-bondage', cardName: c.name, cardImgFile: c.img });
+    const on = [pigs, blind, mockers, nt];
+    expect(table([drawn(blind), drawn(mockers), act('END_TURN', {}), enter(nt)], on)).toEqual({ banners: [], hits: { pigs: 'stopped blind', mock: 'stopped blind' } });
+    expect(table([drawn(mockers), drawn(blind), act('END_TURN', {}), enter(nt)], on)).toEqual({ banners: ['pigs: NT humans'], hits: { blind: 'stopped mock', nt: 'stopped pigs' } });
   });
 
   it('is off while an Artifact, a Fortress or a territory class character negates Lost Souls', () => {
@@ -650,15 +674,23 @@ describe('"Pigs" and "Accusers"', () => {
     // An ordinary Hero is negated before it can negate anything.
     const simon = hero('simon', 'Luke 6:15', 'Negate Lost Souls.');
     expect(table([enter(simon)], [pigs, simon])).toEqual({ banners: ['pigs: NT humans'], hits: { simon: 'stopped pigs' } });
-    // What came before may have lost its ability for good.
-    expect(table([enter(ot), enter(abram)], [accusers, abram, ot]).hits).toEqual({ acc: 'stopped abram', ot: 'maybe acc' });
+    // What came before has lost its "Draw 2" for good.
+    expect(table([enter(ot), enter(abram)], [accusers, abram, ot]).hits).toEqual({ acc: 'stopped abram', ot: 'stopped acc' });
   });
 
   it('goes by the "Negated" note, and by where it is', () => {
     expect(table([enter(nt)], [{ ...pigs, notes: 'Negated' }, nt])).toEqual({ banners: [], hits: {} });
-    expect(table([enter(nt), note(pigs, 'Negated')], [{ ...pigs, notes: 'Negated' }, nt])).toEqual({ banners: [], hits: { nt: 'maybe pigs' } });
+    expect(table([enter(nt), note(pigs, 'Negated')], [{ ...pigs, notes: 'Negated' }, nt])).toEqual({ banners: [], hits: { nt: 'stopped pigs' } });
     for (const over of [{ zone: 'deck' }, { zone: 'land-of-redemption' }, { isMeek: true }, { faceDown: true }]) {
       expect(table([enter(nt)], [{ ...pigs, ...over }, nt]), JSON.stringify(over)).toEqual({ banners: [], hits: {} });
+    }
+  });
+
+  it('stops when it leaves the Land of Bondage, rescued or not', () => {
+    const late = hero('late', 'Acts 2:14', 'Draw 2.');
+    for (const to of ['land-of-redemption', 'deck', 'discard']) {
+      const leaves = act('MOVE_CARD', { cardInstanceId: 'pigs', from: 'land-of-bondage', to, cardName: pigs.name, cardImgFile: pigs.img });
+      expect(table([enter(nt), leaves, enter(late)], [{ ...pigs, zone: to }, nt, late]).hits, to).toEqual({ nt: 'stopped pigs' });
     }
   });
 
@@ -670,13 +702,13 @@ describe('"Pigs" and "Accusers"', () => {
     expect(table([enter(late)], [{ ...pigs, zone: 'deck' }, late]).hits).toEqual({});
   });
 
-  it('does not follow the other Lost Souls, and stays out of it without these', () => {
+  it('does not follow what the other Lost Souls do in battle', () => {
     const others = CARDS.filter((c) => c.type === 'Lost Soul' && battleEffectOf({ ...pigs, name: c.name, specialAbility: c.specialAbility })).map((c) => c.name);
     expect(others.sort()).toEqual([
       ACCUSERS, PIGS, 'Lost Soul "Punisher" [Jeremiah 17:9 - LR]', 'Lost Soul "Punisher" [Jeremiah 17:9 - RR]', 'Lost Soul "Salty" [Matthew 5:13]', 'Lost Soul Jeremiah 17:9 (Punisher)',
     ]);
     const fbtn = soul('fbtn', 'Lost Soul "Fight by the Numbers" [Luke 19:10 - RR2]');
-    expect(table([enter(nt)], [fbtn, soul('fg', 'Lost Soul "Forgotten" [Ezekiel 34:4]'), nt])).toEqual({ banners: [], hits: {} });
+    expect(table([enter(nt)], [fbtn, soul('fg', 'Lost Soul "Forgotten" [Ezekiel 34:4]'), nt])).toEqual({ banners: [], hits: { fg: 'stopped fbtn' } });
   });
 
   it('"Salty" prevents Enhancements until there is an Evil Character', () => {
@@ -688,10 +720,8 @@ describe('"Pigs" and "Accusers"', () => {
     const cards = [salty, ot, early, firm, late, evil];
     expect(table([enter(ot), enter(early), enter(firm)], cards)).toEqual({ banners: ['salty: Enhancements'], hits: { early: 'stopped salty', firm: 'resisted salty' } });
     expect(table([enter(ot), enter(evil), enter(late)], cards)).toEqual({ banners: [], hits: {} });
-    // Negated by "Blind", but that says nothing once there is an Evil Character.
     const blind = soul('blind', 'Lost Soul "Blind" [Job 29:15]', ATTACKER);
     expect(table([enter(ot), enter(early)], [...cards, blind])).toEqual({ banners: [], hits: { salty: 'stopped blind' } });
-    expect(table([enter(ot), enter(evil)], [...cards, blind]).hits).toEqual({});
   });
 
   describe('"Punisher"', () => {
