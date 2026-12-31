@@ -173,9 +173,10 @@ export interface TossOffer {
 }
 
 type Tosser = { source: TableCard; toss: Toss; since: bigint };
+type Stopped = { at: bigint; sure: boolean };
 
-/** What tosses in this battle, the first active first, also what is negated. `stopped`: since when it is; null while it works. */
-function tossersIn(live: readonly LoggedAction[], now: BattlePrevents): (Tosser & { stopped: bigint | null })[] {
+/** What tosses in this battle, the first active first, also what is negated. `stopped`: since when it is, and is that certain; null while it works. */
+function tossersIn(live: readonly LoggedAction[], now: BattlePrevents): (Tosser & { stopped: Stopped | null })[] {
   const { table, arrivals } = now;
   const log = live.slice(startOf(live) + 1);
   const first = [...arrivals.values()].reduce((min: bigint | null, a) => (min === null || a.actionId < min ? a.actionId : min), null);
@@ -197,13 +198,15 @@ function tossersIn(live: readonly LoggedAction[], now: BattlePrevents): (Tosser 
   const reaches = ({ card, effect }: BattlePrevents['mass'][number], source: TableCard) => effect.place !== 'battle' && source.zone !== 'battle'
     && massHits(targeted(source, card), effect, card, table) === 'yes' && resistsPrevent(source, card, undefined, table) !== 'yes';
   const noted = (id: string) => live.findLast((a) => ['SET_NOTE', 'NEGATE'].includes(a.actionType) && String(JSON.parse(a.payload).cardInstanceId) === id)?.id;
-  const stoppedSince = (source: TableCard): bigint | null => {
+  const stoppedSince = (source: TableCard): Stopped | null => {
     if (!now.stands(source)) {
       const hit = now.hits.get(source.id);
-      return hit?.result === 'stopped' && /^\d+$/.test(hit.actionId) ? BigInt(hit.actionId) : noted(source.id) ?? 0n;
+      return { at: hit?.result === 'stopped' && /^\d+$/.test(hit.actionId) ? BigInt(hit.actionId) : noted(source.id) ?? 0n, sure: hit?.result !== 'maybe' };
     }
-    const by = stoppers.find((s) => s.id !== source.id && stops(s, source)) ?? now.mass.find((m) => m.card.id !== source.id && reaches(m, source))?.card;
-    return by ? arrivedAt(by) ?? laid(by.id) : null;
+    const stopper = stoppers.find((s) => s.id !== source.id && stops(s, source));
+    const reaching = now.mass.filter((m) => m.card.id !== source.id && reaches(m, source));
+    const by = stopper ?? (reaching.find((m) => m.effect.sure) ?? reaching[0])?.card;
+    return by ? { at: arrivedAt(by) ?? laid(by.id), sure: !!stopper || reaching.some((m) => m.effect.sure) } : null;
   };
 
   const played = now.plays.map((p) => p.card).filter((c) => !table.battle.some((b) => b.id === c.id));
@@ -261,11 +264,21 @@ export function tossOffers(actions: readonly LoggedAction[], attackerId: string 
   return [...offers.values()];
 }
 
+export interface UndoneToss {
+  /** The same for as long as it is the same toss. */
+  key: string;
+  card: TableCard;
+  /** The card that tossed it. */
+  source: TableCard;
+  /** Certain, so the table puts it back by itself. */
+  sure: boolean;
+}
+
 /**
  * The Enhancements whose toss was undone since: the card that tossed them was
  * negated, so they go back where they were and the decrease ends (REG 11.1, Toss).
  */
-export function undoneTosses(actions: readonly LoggedAction[], attackerId: string | undefined, now: BattlePrevents): { card: TableCard; source: TableCard }[] {
+export function undoneTosses(actions: readonly LoggedAction[], attackerId: string | undefined, now: BattlePrevents): UndoneToss[] {
   const tossed = tossesIn(actions);
   if (attackerId === undefined || tossed.size === 0) return [];
   const live = liveLog(actions);
@@ -276,9 +289,10 @@ export function undoneTosses(actions: readonly LoggedAction[], attackerId: strin
     if (!card || card.zone !== 'discard') return [];
     const at = live.findLast((a) => a.actionType === 'SET_NOTE' && String(JSON.parse(a.payload).cardInstanceId) === id)!.id;
     // The one that was offered then: the first that worked, and a certain one before a doubtful one.
-    const could = tossers.filter((t) => (t.stopped === null || t.stopped > at) && t.since < at).map((t) => ({ ...t, takes: takesPlayed(t, card, now, attackerId) })).filter((t) => t.takes !== 'no');
-    const by = could.find((t) => t.toss.sure && t.takes === 'yes') ?? could[0];
-    return by && by.stopped !== null ? [{ card, source: by.source }] : [];
+    const could = tossers.filter((t) => (t.stopped === null || t.stopped.at > at) && t.since < at).map((t) => ({ ...t, takes: takesPlayed(t, card, now, attackerId) })).filter((t) => t.takes !== 'no');
+    const certain = could.find((t) => t.toss.sure && t.takes === 'yes');
+    const by = certain ?? could[0];
+    return by && by.stopped !== null ? [{ key: `putBack:${id}:${now.arrivals.get(id)!.actionId}`, card, source: by.source, sure: !!certain && by.stopped.sure }] : [];
   });
 }
 

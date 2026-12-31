@@ -23,8 +23,9 @@ export interface Ask {
   negate?: { cards: TableCard[]; /** Written on the card; null for the battle's own "Negated". */ note: string | null };
   /** Characters to toss the card at. */
   toss?: { targets: TableCard[] };
-  /** The card goes back into battle: its toss was negated. */
+  /** The card goes back into battle: its toss was negated. The table does that itself when it is certain (`putsBack`). */
   putBack?: true;
+  putsBack?: boolean;
 }
 
 export interface AskContext {
@@ -66,8 +67,8 @@ const tosses = (offers: TossOffer[], { me, now }: AskContext): Ask[] => offers.f
 });
 
 /** An Enhancement of this player that was tossed by a card that has been negated since. */
-const putBacks = ({ actions, attackerOwnerId, me, now }: AskContext): Ask[] => undoneTosses(actions, attackerOwnerId, now).filter((u) => u.card.ownerId === me).map(({ card, source }) => (
-  { key: `putBack:${card.id}:${now.arrivals.get(card.id)!.actionId}`, card, text: `${shortName(source.name)} is negated, so ${shortName(card.name)} was not tossed.`, putBack: true }));
+const putBacks = ({ actions, attackerOwnerId, me, now }: AskContext): Ask[] => undoneTosses(actions, attackerOwnerId, now).filter((u) => u.card.ownerId === me).map(({ key, card, source, sure }) => (
+  { key, card, putsBack: sure, text: `${shortName(source.name)} is negated, so ${shortName(card.name)} was not tossed.`, putBack: true }));
 
 /** Everything that would look different, in one string. */
 const outcome = ({ hits, waiting, mass, standing }: BattlePrevents) => JSON.stringify([
