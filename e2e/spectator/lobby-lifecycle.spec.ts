@@ -53,7 +53,7 @@ test.describe("lobby game lifecycle", () => {
       viewerCtx = await browser.newContext();
       const viewerPage = await viewerCtx.newPage();
       await login(viewerPage, viewer);
-      await viewerPage.goto("/play");
+      await viewerPage.goto("/play?tab=people");
 
       // Control: while the host is connected, the viewer sees the row.
       await expect(lobbyRow(viewerPage, host.username)).toBeVisible({
@@ -83,7 +83,7 @@ test.describe("lobby game lifecycle", () => {
       viewerCtx = await browser.newContext();
       const viewerPage = await viewerCtx.newPage();
       await login(viewerPage, viewer);
-      await viewerPage.goto("/play");
+      await viewerPage.goto("/play?tab=people");
 
       const row = lobbyRow(viewerPage, host.username);
       await expect(row).toBeVisible({ timeout: 20_000 });
@@ -133,7 +133,7 @@ test.describe("lobby game lifecycle", () => {
       viewerCtx = await browser.newContext();
       const viewerPage = await viewerCtx.newPage();
       await login(viewerPage, viewer);
-      await viewerPage.goto("/play");
+      await viewerPage.goto("/play?tab=people");
 
       // A playing game shows as a LIVE row with a Watch button.
       const row = lobbyRow(viewerPage, host.username);
@@ -186,7 +186,7 @@ test.describe("lobby game lifecycle", () => {
       viewerCtx = await browser.newContext();
       const viewerPage = await viewerCtx.newPage();
       await login(viewerPage, viewer);
-      await viewerPage.goto("/play");
+      await viewerPage.goto("/play?tab=people");
 
       const row = lobbyRow(viewerPage, host.username);
       await expect(row).toBeVisible({ timeout: 20_000 });
