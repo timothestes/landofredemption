@@ -6,6 +6,7 @@ import { newGame } from '@/lib/aiGames/replay';
 
 const insert = vi.fn(async (..._: unknown[]) => ({ error: null as null | { message: string } }));
 const sendEmail = vi.fn(async (..._: unknown[]) => ({ success: true }));
+/** In each of the two tables of reports. */
 let count = 1;
 vi.mock('@/utils/supabase/admin', () => ({ createAdminClient: () => ({ from: () => ({ insert, select: () => ({ gte: async () => ({ count }) }) }) }) }));
 vi.mock('@/utils/supabase/server', () => ({ createClient: async () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }) }));
@@ -38,9 +39,13 @@ describe('POST /api/ai-games/reports', () => {
   });
 
   it('stops emailing when many come in, but keeps them', async () => {
+    count = 10;
+    await send(report);
+    expect(sendEmail.mock.calls[0][0]).toMatchObject({ subject: expect.stringContaining('Problem reported') });
+    sendEmail.mockClear();
     count = 11;
     expect((await send(report)).status).toBe(200);
-    expect(insert).toHaveBeenCalled();
+    expect(insert).toHaveBeenCalledTimes(2);
     expect(sendEmail).not.toHaveBeenCalled();
   });
 

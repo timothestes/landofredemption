@@ -7,6 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Coffee } from "lucide-react";
 
+import { ReportBugLink } from "./bug-report/ReportBugLink";
 import { SPONSORS } from "@/lib/sponsors";
 
 // Routes that intentionally skip the footer because they own the full
@@ -60,6 +61,8 @@ export const COLUMNS: { heading: string; links: FooterLink[] }[] = [
 ];
 
 const LABEL_CLASS = "text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground";
+
+const LINK_CLASS = "flex min-h-11 items-center py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground sm:min-h-0";
 
 // The sponsor logos swap by theme through next-themes. Scoped to this subtree
 // so only the logos wait on `mounted`: they stay invisible until the client
@@ -118,12 +121,17 @@ export default function SiteFooter() {
                     <Link
                       href={link.href}
                       prefetch={link.prefetch}
-                      className="flex min-h-11 items-center py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground sm:min-h-0"
+                      className={LINK_CLASS}
                     >
                       {link.label}
                     </Link>
                   </li>
                 ))}
+                {column.heading === "Play" && (
+                  <li>
+                    <ReportBugLink className={LINK_CLASS}>Report a bug</ReportBugLink>
+                  </li>
+                )}
               </ul>
             </div>
           ))}

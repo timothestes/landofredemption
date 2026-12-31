@@ -7,6 +7,7 @@ import { GiCrossedSwords, GiAnvil } from "react-icons/gi";
 import { IoClose } from "react-icons/io5";
 import { FaTrophy, FaBookOpen } from "react-icons/fa6";
 import { TbCardsFilled, TbSearch } from "react-icons/tb";
+import { Bug } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -360,6 +361,16 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
                         >
                           <HiAcademicCap className="w-4 h-4" />
                           Lesson Lines
+                        </Link>
+                      )}
+                      {isSuperuser && (
+                        <Link
+                          href="/admin/reports"
+                          onClick={() => setIsAdminOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2 text-sm text-foreground hover:bg-muted"
+                        >
+                          <Bug className="w-4 h-4" />
+                          Bug Reports
                         </Link>
                       )}
                       {isSuperuser && (
@@ -787,6 +798,16 @@ const TopNav: React.FC<{ hideGameLinks?: boolean }> = ({ hideGameLinks = false }
                       >
                         <HiAcademicCap className="w-4 h-4" />
                         Lesson Lines
+                      </Link>
+                    )}
+                    {isSuperuser && (
+                      <Link
+                        href="/admin/reports"
+                        onClick={closeMobileMenu}
+                        className="flex items-center gap-2 px-3 py-2 rounded-md text-sm text-muted-foreground hover:bg-muted"
+                      >
+                        <Bug className="w-4 h-4" />
+                        Bug Reports
                       </Link>
                     )}
                     {isSuperuser && (

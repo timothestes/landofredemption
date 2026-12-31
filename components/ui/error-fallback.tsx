@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { openBugReport } from "@/components/bug-report/open";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -28,6 +29,7 @@ export default function ErrorFallback({ error, reset, label }: Props) {
         <p className="text-sm text-muted-foreground">Loading this page failed. Please try again.</p>
         <div className="mt-6 flex flex-col items-center gap-3">
           <Button onClick={() => reset()}>Try again</Button>
+          <Button variant="outline" onClick={() => openBugReport({ error: error.digest ?? error.message })}>Report this</Button>
           <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
             Back to home
           </Link>

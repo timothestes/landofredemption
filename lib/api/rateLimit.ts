@@ -124,3 +124,22 @@ export async function rateLimitForJoinIp(bucket: "lookup" | "guest-join", ip: st
     reset: Math.ceil(r.reset / 1000),
   };
 }
+
+let _bugReports: { account: Ratelimit; ip: Ratelimit; site: Ratelimit } | null = null;
+function bugReports() {
+  if (!_bugReports) {
+    const anHour = (most: number, name: string) =>
+      new Ratelimit({ redis: redis(), limiter: Ratelimit.slidingWindow(most, "1 h"), analytics: false, prefix: `rtt:bug:${name}` });
+    // Players at an event share the venue's connection.
+    _bugReports = { account: anHour(5, "account"), ip: anHour(20, "ip"), site: anHour(100, "site") };
+  }
+  return _bugReports;
+}
+
+/** Whether one more bug report may come in. The whole site's allowance is only spent by a report that passed the others. */
+export async function rateLimitForBugReport(ip: string, userId?: string): Promise<boolean> {
+  const { account, ip: connection, site } = bugReports();
+  if (userId && !(await account.limit(userId)).success) return false;
+  if (!(await connection.limit(ip)).success) return false;
+  return (await site.limit("all")).success;
+}

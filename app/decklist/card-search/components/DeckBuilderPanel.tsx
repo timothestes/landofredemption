@@ -70,6 +70,8 @@ import { useExternalDropTarget, useIsExternalDragActive, useNearMissDropTarget, 
 import { useLassoSelect } from '../hooks/useLassoSelect';
 import { DeckSelectionContext, selectionKey, type DeckSelection } from './DeckSelectionContext';
 import { countCopies, describeZoneMoves, invertZoneMoves, findEntry, stackMoves, zoneLabel, type CardRef, type ZoneMove } from '../utils/zoneMoves';
+import { Bug } from 'lucide-react';
+import { openBugReport } from '@/components/bug-report/open';
 import BrigadeBar from '@/components/decks/BrigadeBar';
 
 function getTagContrastColor(hex: string): string {
@@ -1567,6 +1569,13 @@ export default function DeckBuilderPanel({
                       Check my collection
                     </button>
                   )}
+                  <button
+                    onClick={() => { openBugReport(); setShowMenu(false); }}
+                    className="w-full px-4 py-2.5 text-left hover:bg-muted flex items-center gap-2.5 text-foreground text-sm"
+                  >
+                    <Bug className="w-4 h-4 text-muted-foreground" aria-hidden />
+                    Report a bug
+                  </button>
                   {canDelete && isAuthenticated && (
                     <>
                       <div className="border-t border-border my-1" />
@@ -2027,6 +2036,13 @@ export default function DeckBuilderPanel({
                 </button>
               )}
 
+              <button
+                onClick={() => { openBugReport(); setShowMenu(false); }}
+                className="w-full px-4 py-2 text-left hover:bg-muted flex items-center gap-2 text-foreground text-sm"
+              >
+                <Bug className="w-4 h-4 text-muted-foreground" aria-hidden />
+                Report a bug
+              </button>
               {canDelete && isAuthenticated && (
                 <>
                   <div className="border-t border-border my-1"></div>

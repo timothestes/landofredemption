@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Settings, RotateCcw, RefreshCw, Clock, EyeOff, Link, Unlink, LayoutGrid, Layers, Lock, Unlock } from 'lucide-react';
+import { Settings, RotateCcw, RefreshCw, Clock, EyeOff, Link, Unlink, LayoutGrid, Layers, Lock, Unlock, Bug } from 'lucide-react';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { GameBackgroundSetting } from './GameBackgroundSetting';
 
@@ -42,6 +42,8 @@ interface CardScaleControlProps {
   isAutoOrganizeOn?: boolean;
   /** Toggle Auto Organize (multiplayer only). */
   onToggleAutoOrganize?: () => void;
+  /** Report a bug in this game (online games only). */
+  onReportProblem?: () => void;
 }
 
 export function CardScaleControl({
@@ -68,6 +70,7 @@ export function CardScaleControl({
   onToggleOpponentOrganize,
   isAutoOrganizeOn,
   onToggleAutoOrganize,
+  onReportProblem,
 }: CardScaleControlProps) {
   const [open, setOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -116,8 +119,8 @@ export function CardScaleControl({
       {/* Gear button */}
       <button
         onClick={() => setOpen(prev => !prev)}
-        title="Card size settings (+/- keys)"
-        aria-label="Card size settings"
+        title="Settings"
+        aria-label="Settings"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -596,6 +599,49 @@ export function CardScaleControl({
           )}
 
           <GameBackgroundSetting />
+
+          {/* Report a problem — online games only */}
+          {onReportProblem && (
+            <>
+              <div style={{
+                height: 1,
+                background: 'var(--gf-border, #3d2e1f)',
+                margin: '4px 0',
+              }} />
+              <button
+                onClick={() => {
+                  onReportProblem();
+                  setOpen(false);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  width: '100%',
+                  padding: '6px 4px',
+                  background: 'transparent',
+                  border: 'none',
+                  borderRadius: 4,
+                  cursor: 'pointer',
+                  color: 'var(--gf-text, #e8d5a3)',
+                  fontFamily: 'var(--font-cinzel), Georgia, serif',
+                  fontSize: 11,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  transition: 'background 0.15s',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = 'var(--gf-hover, #2a1f12)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'transparent';
+                }}
+              >
+                <Bug size={14} />
+                Report a Problem
+              </button>
+            </>
+          )}
 
         </div>
       )}

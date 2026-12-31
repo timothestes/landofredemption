@@ -80,6 +80,9 @@ export default function GlobalError({
             >
               Try again
             </button>
+            <a href="/tracker/bug" className="ge-link" style={{ fontSize: 14, textDecoration: "none" }}>
+              Report this
+            </a>
             <a href="/" className="ge-link" style={{ fontSize: 14, textDecoration: "none" }}>
               Back to home
             </a>
