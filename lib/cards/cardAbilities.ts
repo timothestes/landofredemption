@@ -168,6 +168,11 @@ export type CardAbility = AbilityBase & (
   // to territory to give this card to that player's territory"): the picked
   // card comes to YOUR `to` zone instead, and this card goes to theirs.
   | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage'; exchange?: true }
+  // "Discard a Hero from a deck or a Reserve" (Lost Soul "Grieve"). Client-side:
+  // the pile's window opens narrowed to `match`, with one button that discards
+  // the picked card. An opponent's pile asks them first, as any look does.
+  | { type: 'discard_from_own_pile'; pile: 'deck' | 'reserve'; target: string; match: DeckCardMatch[] }
+  | { type: 'discard_from_opponent_pile'; pile: 'deck' | 'reserve'; target: string; match: DeckCardMatch[] }
   // Star of Bethlehem. "Draw up to X" is its own (Star); the other is what it
   // does as a Dominant: reveal cards and use their good (Star) abilities. Both
   // are run by the client: a count prompt, and the picker and list in
@@ -250,6 +255,14 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   // "…you may take a Lost Soul from an opponent's deck to territory to give
   // this card to that player's territory": the two Lost Souls trade places.
   'Lost Soul "Covet" [Deuteronomy 5:21]':                [{ type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage', exchange: true }],
+  // "You may discard a Hero from a deck or a Reserve" (Grieve): any player's, so
+  // one item for each of the four piles, the opponent's first.
+  'Lost Soul "Grieve" [I Thessalonians 4:13]':           [
+    { type: 'discard_from_opponent_pile', pile: 'deck', target: 'a Hero', match: [{ types: ['Hero'] }] },
+    { type: 'discard_from_opponent_pile', pile: 'reserve', target: 'a Hero', match: [{ types: ['Hero'] }] },
+    { type: 'discard_from_own_pile', pile: 'deck', target: 'a Hero', match: [{ types: ['Hero'] }] },
+    { type: 'discard_from_own_pile', pile: 'reserve', target: 'a Hero', match: [{ types: ['Hero'] }] },
+  ],
   // X = # of your nativity Heroes (limit 6).
   'Star of Bethlehem (GoC)':                             STAR_OF_BETHLEHEM,
   'Star of Bethlehem [Fundraiser]':                      STAR_OF_BETHLEHEM,
@@ -1436,6 +1449,10 @@ export function abilityLabel(a: CardAbility): string {
       return `Exchange this card with ${a.target} from deck…`;
     case 'search_opponent_deck':
       return a.exchange ? `Exchange this card with ${a.target} from opponent's deck…` : `Play ${a.target} from opponent's deck…`;
+    case 'discard_from_own_pile':
+      return `Discard ${a.target} from your ${a.pile === 'deck' ? 'deck' : 'Reserve'}…`;
+    case 'discard_from_opponent_pile':
+      return `Discard ${a.target} from opponent's ${a.pile === 'deck' ? 'deck' : 'Reserve'}…`;
     case 'search_reserve':
       return a.equip ? `${equipVerb(a.equip)} ${a.target} from Reserve…` : `Search Reserve for ${a.target}…`;
     case 'exchange_with_reserve':

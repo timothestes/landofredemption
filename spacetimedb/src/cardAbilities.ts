@@ -145,6 +145,8 @@ export type CardAbility = AbilityBase & (
   | { type: 'search_discard'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; needs?: { target: string; match: DeckCardMatch[] } }
   // Client-side (see lib/cards/cardAbilities.ts): never run by execute_card_ability.
   | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage'; exchange?: true }
+  | { type: 'discard_from_own_pile'; pile: 'deck' | 'reserve'; target: string; match: DeckCardMatch[] }
+  | { type: 'discard_from_opponent_pile'; pile: 'deck' | 'reserve'; target: string; match: DeckCardMatch[] }
   // Star of Bethlehem. "Draw up to X" is its own (Star); the other is what it
   // does as a Dominant: reveal cards and use their good (Star) abilities. Both
   // are run by the client: a count prompt, and the picker and list in
@@ -202,6 +204,14 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Lost Soul "Imitate" [III John 1:11]  [AB - RoJ]':     [{ type: 'imitate_lost_soul' }],
   'Lost Soul "The First" [Luke 13:30]':                  [{ type: 'draw_and_topdeck_self' }],
   'Lost Soul "Covet" [Deuteronomy 5:21]':                [{ type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage', exchange: true }],
+  // "You may discard a Hero from a deck or a Reserve" (Grieve): any player's, so
+  // one item for each of the four piles, the opponent's first.
+  'Lost Soul "Grieve" [I Thessalonians 4:13]':           [
+    { type: 'discard_from_opponent_pile', pile: 'deck', target: 'a Hero', match: [{ types: ['Hero'] }] },
+    { type: 'discard_from_opponent_pile', pile: 'reserve', target: 'a Hero', match: [{ types: ['Hero'] }] },
+    { type: 'discard_from_own_pile', pile: 'deck', target: 'a Hero', match: [{ types: ['Hero'] }] },
+    { type: 'discard_from_own_pile', pile: 'reserve', target: 'a Hero', match: [{ types: ['Hero'] }] },
+  ],
   // X = # of your nativity Heroes (limit 6).
   'Star of Bethlehem (GoC)':                             STAR_OF_BETHLEHEM,
   'Star of Bethlehem [Fundraiser]':                      STAR_OF_BETHLEHEM,

@@ -80,6 +80,17 @@ describe('CARD_ABILITIES registry', () => {
     expect(abilityLabel(covet[0])).toBe("Exchange this card with a Lost Soul from opponent's deck…");
   });
 
+  it("Grieve discards a Hero from either player's deck or Reserve", () => {
+    const name = 'Lost Soul "Grieve" [I Thessalonians 4:13]';
+    expect(findCard(name)!.specialAbility).toContain('discard a Hero from a deck or a Reserve');
+    expect(CARD_ABILITIES[name].map(abilityLabel)).toEqual([
+      "Discard a Hero from opponent's deck…",
+      "Discard a Hero from opponent's Reserve…",
+      'Discard a Hero from your deck…',
+      'Discard a Hero from your Reserve…',
+    ]);
+  });
+
   it('every spawn_token.tokenName resolves via resolveTokenCard()', () => {
     // Real carddata tokens (Proselyte, etc.) resolve via findCard; handcrafted
     // tokens (Harvest Soul, Daniel Soul, etc.) resolve via SPECIAL_TOKEN_CARDS.

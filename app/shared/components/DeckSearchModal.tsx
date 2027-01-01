@@ -13,7 +13,7 @@ import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import { getCardImageUrl, CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/cardImageUrl';
 import { useDraggableModal } from '@/app/shared/hooks/useDraggableModal';
 import { DraggableTitleBar } from './DraggableTitleBar';
-import { DeckFilterBar, DeckEquipBar, type DeckCardFilter, type DeckEquip } from './DeckFilterBar';
+import { DeckFilterBar, DeckEquipBar, DeckPlaceBar, type DeckCardFilter, type DeckEquip, type DeckPlace } from './DeckFilterBar';
 import { isOnScrollbar } from '@/app/shared/utils/scrollbarHit';
 import { overBoard } from '@/app/shared/layout/boardArea';
 
@@ -37,6 +37,9 @@ interface DeckSearchModalProps {
   // Set when that ability equips what it finds ("equip a gold weapon from
   // deck"): adds the Equip to <card> button.
   equip?: DeckEquip;
+  // Set when that ability discards what it finds (Lost Soul "Grieve"): adds
+  // the Discard button. Goes with `filter`.
+  place?: DeckPlace;
 }
 
 function CardContextPopup({
@@ -149,7 +152,7 @@ function rectsOverlap(
   return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
 }
 
-export function DeckSearchModal({ onClose, onStartDrag, onStartMultiDrag, didDragRef, isDragActive, filter, equip }: DeckSearchModalProps) {
+export function DeckSearchModal({ onClose, onStartDrag, onStartMultiDrag, didDragRef, isDragActive, filter, equip, place }: DeckSearchModalProps) {
   const { dragHandleProps, modalStyle } = useDraggableModal();
   const { zones, actions } = useModalGame();
   const { moveCard, moveCardsBatch, moveCardToTopOfDeck, moveCardToBottomOfDeck, shuffleDeck, logDeckSearchNoShuffle } = actions;
@@ -757,6 +760,15 @@ export function DeckSearchModal({ onClose, onStartDrag, onStartMultiDrag, didDra
           <DeckEquipBar
             equip={equip}
             selected={deckCards.filter(c => selectedIds.has(c.instanceId))}
+            onDone={handleClose}
+          />
+        )}
+
+        {place && filter && (
+          <DeckPlaceBar
+            place={place}
+            selected={deckCards.filter(c => selectedIds.has(c.instanceId))}
+            fits={filter.matches}
             onDone={handleClose}
           />
         )}
