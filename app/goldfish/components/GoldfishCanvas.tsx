@@ -3519,7 +3519,15 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             isDragActive={modalDrag.isDragging}
             filter={deckSearchAbility ? deckCardFilter(deckSearchAbility) : undefined}
             equip={equipOffer(deckSearchAbility)}
-            place={discardOffer(deckSearchAbility)}
+            place={deckSearchAbility?.type === 'discard_from_own_pile' ? discardOffer(deckSearchAbility) : deckSearchAbility?.play ? {
+              target: deckSearchAbility.target,
+              label: deckSearchAbility.mayNegate ? 'Play' : 'Play to your Land of Bondage',
+              onPlace: (cardId) => moveCard(cardId, deckSearchAbility.play!),
+              onPlaceNegated: deckSearchAbility.mayNegate ? (cardId) => {
+                moveCard(cardId, deckSearchAbility.play!);
+                addNote(cardId, 'Negated');
+              } : undefined,
+            } : undefined}
           />
         )}
 
