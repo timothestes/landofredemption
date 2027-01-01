@@ -13,6 +13,7 @@
 // cardData.ts, which the lib-side registry test verifies).
 // -----------------------------------------------------------------------------
 
+import { CHOOSE_OPPONENT_ABILITIES } from './chooseOpponentAbilities';
 import { DECK_SEARCH_ABILITIES } from './deckSearchAbilities';
 import { DRAW_ABILITIES } from './drawAbilities';
 import { NON_HUMAN_CHARACTERS } from './nonHumanCharacters';
@@ -171,6 +172,7 @@ export type CardAbility = AbilityBase & (
   // StarActivation.tsx (which calls the activate_stars reducer).
   | { type: 'draw_up_to_x'; maxCount: number }
   | { type: 'activate_stars'; maxCount: number }
+  | { type: 'choose_opponent'; to: 'block' | 'attack' | 'oppose'; target: string; match: DeckCardMatch[] }
   // "You may draw 2", "draw X (limit 3)", "each player must draw 1", "opponent
   // must draw 1": generated from card text into drawAbilities.ts. An X is asked
   // for, filled in when the table can count it; `maxCount` is the printed limit.
@@ -835,7 +837,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
 
 // Hand-written entries first, then the generated search/exchange entries —
 // same merge as lib/cards/cardAbilities.ts, so ability indexes line up.
-export const CARD_ABILITIES: Record<string, CardAbility[]> = mergeAbilities(BASE_CARD_ABILITIES, DECK_SEARCH_ABILITIES, DRAW_ABILITIES);
+export const CARD_ABILITIES: Record<string, CardAbility[]> = mergeAbilities(BASE_CARD_ABILITIES, DECK_SEARCH_ABILITIES, DRAW_ABILITIES, CHOOSE_OPPONENT_ABILITIES);
 
 function mergeAbilities(...maps: Array<Record<string, CardAbility[]>>): Record<string, CardAbility[]> {
   const out: Record<string, CardAbility[]> = {};

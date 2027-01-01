@@ -94,6 +94,26 @@ describe('CARD_ABILITIES registry', () => {
     }
   });
 
+  it('every card that chooses who blocks or attacks has it in the menu', () => {
+    const PRINTED = /\b(?:chooses?|choose one|choosing) (?!who\b|which\b)[^.]{0,60}?\b(?:to (?:block|attack|rescue|oppose)|(?:uses?) (?:to|in))\b/i;
+    // Their abilities come later, when the card itself is out of the way.
+    const LEFT_OUT = ['Provisions'];
+    const printed = CARDS.filter(c => PRINTED.test(c.specialAbility.replace(/\b([ON])\.T\./g, '$1T')) && !LEFT_OUT.includes(c.name));
+    const registered = Object.keys(CARD_ABILITIES).filter(n => CARD_ABILITIES[n].some(a => a.type === 'choose_opponent'));
+    expect(printed.map(c => c.name).sort()).toEqual(registered.sort());
+    for (const c of printed) {
+      const a = CARD_ABILITIES[c.name].find(x => x.type === 'choose_opponent');
+      if (a?.type !== 'choose_opponent') throw new Error(c.name);
+      const word = /\boppose\b/i.test(c.specialAbility) ? 'oppose' : /to block/i.test(c.specialAbility) ? 'block' : 'attack';
+      expect(a.to, c.name).toBe(word);
+      // Somebody fits.
+      const type = a.to === 'attack' ? 'Hero' : 'Evil Character';
+      expect(CARDS.some(x => matchesDeckCard(x, a.match.map(m => ({ ...m, types: [type] })))), c.name).toBe(true);
+    }
+    expect(abilityLabel(CARD_ABILITIES['Daniel, the Treasured'].at(-1)!)).toBe('Choose an Evil Character to block…');
+    expect(abilityLabel(CARD_ABILITIES['Snatched Spear'].at(-1)!)).toBe('Choose a human to oppose yours…');
+  });
+
   it('Shepherds of Bethlehem plays, and may negate, a Lost Soul from either deck', () => {
     expect(findCard('Shepherds of Bethlehem (GoC)')!.specialAbility).toMatch(/^You may play and negate a Lost Soul from a deck\./);
     expect(CARD_ABILITIES['Shepherds of Bethlehem (GoC)'].map(abilityLabel)).toEqual([

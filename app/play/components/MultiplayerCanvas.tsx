@@ -29,7 +29,7 @@ import {
 } from '../layout/multiplayerLayout';
 import { toScreenPos, toDbPos, cardCenter, adjustAnchorForRotationChange } from '../utils/coordinateTransforms';
 import { battleFacing, placeBattleCard } from '../utils/battleCardPlacement';
-import { battleSpots, layOutBattle, type BattleArea, type BattleRowCard } from '../utils/battleRow';
+import { battleSpots, FIRST_SLOT, layOutBattle, type BattleArea, type BattleRowCard } from '../utils/battleRow';
 import { arrangeTerritory } from '@/app/shared/layout/territoryArrange';
 import { OrganizeTerritoryButton } from '@/app/shared/components/OrganizeTerritoryButton';
 import { useBlockOpponentOrganizeSetting } from '@/app/shared/hooks/useBlockOpponentOrganizeSetting';
@@ -85,6 +85,7 @@ import { CardNotePopover } from './CardNotePopover';
 import { AskBar, askWidth } from './AskBar';
 import { losersOf, type LoserQuestion } from '../lib/battleLosers';
 import { answersOnTable, usedByNote, type Ask } from '../lib/asks';
+import { chosenSide, opponentsToChoose, type ChooseOpponent } from '../lib/chooseOpponent';
 import { NegatePrompt, shortCardName } from './NegatePrompt';
 import { MultiCardContextMenu } from '@/app/shared/components/MultiCardContextMenu';
 import { ZoneContextMenu } from '@/app/shared/components/ZoneContextMenu';
@@ -2181,7 +2182,25 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const endingAsk: Ask | undefined = ending && endingCard
     ? { key: `ending:${endingCard.id}`, card: endingCard, text: ending.ask[0].text, answers: [{ label: 'Discard', note: 'discard' }, { label: 'Keep', note: 'keep' }] }
     : undefined;
-  const ask = negating ? undefined : endingAsk ?? asks.find((a) => !askedAlready.has(a.key) && (!a.putsBack || leftToPlayer.has(a.key)) && questionOf(a) !== justAnswered);
+  // "Choose an Evil Character to block", from the card menu: who can be chosen is lit until one is clicked.
+  const [choosing, setChoosing] = useState<{ sourceId: string; ability: ChooseOpponent } | null>(null);
+  const choiceFor = (sourceId: string, ability: ChooseOpponent) => {
+    const source = battleActive && attackerId ? tableCards.find((c) => c.id === sourceId) : undefined;
+    const to = source && chosenSide(ability, source, String(attackerId));
+    const isNegated = (id: string) => {
+      const hit = negatedBy(id);
+      return !!hit && !hit.maybe;
+    };
+    return source && to ? { card: source, to, ...opponentsToChoose(ability, source, to, tableCards, isNegated) } : null;
+  };
+  const choice = choosing && choiceFor(choosing.sourceId, choosing.ability);
+  const choosingAsk: Ask | undefined = choosing && choice
+    ? { key: `choose:${choosing.sourceId}`, card: choice.card, text: abilityLabel(choosing.ability).replace('…', ''), choose: choice }
+    : undefined;
+  useEffect(() => {
+    if (!battleActive) setChoosing(null);
+  }, [battleActive]);
+  const ask = negating ? undefined : endingAsk ?? choosingAsk ?? asks.find((a) => !askedAlready.has(a.key) && (!a.putsBack || leftToPlayer.has(a.key)) && questionOf(a) !== justAnswered);
   const negatePicked = (id: string) => {
     if (!ask?.negate) return;
     if (ask.negate.note) gameState.setNote(BigInt(id), ask.negate.note);
@@ -2211,7 +2230,31 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       onCancel: () => {},
     });
   };
+  /**
+   * The chosen character goes into the battle and the characters on its side go
+   * home (REG, Choose Opponent). Enhancements stay for it to use, so it takes
+   * the place they lie at. Calls of one click, so one Undo takes it all back.
+   */
+  const putInBattle = (id: string, to: 'block' | 'attack') => {
+    const attacker = gameState.battleAttackerSeat;
+    const player = [gameState.myPlayer, gameState.opponentPlayer].find((p) => p && (String(p.seat) === attacker) === (to === 'attack'));
+    const chosen = findAnyCardById(id);
+    if (!player || !chosen || gameState.battleState !== 'active') return;
+    const leaving = battleCardEntries.filter((e) => isCharacter(e.row.cardType) && !e.row.equippedToInstanceId && battleSideOf(e.like) === String(player.seat)).map((e) => e.row);
+    leaving.forEach((c, i) => {
+      // To where it stood, or the top of the Territory. What is attached to it comes along.
+      const home = c.originZone === 'territory' && c.originPosX !== '';
+      gameState.moveCard(c.id, 'territory', undefined, home ? c.originPosX : String(0.03 + i * 0.04), home ? c.originPosY : '0.05');
+    });
+    const before = leaving.find((c) => c.ownerId === player.id);
+    gameState.moveCard(chosen.id, 'battle', undefined, before?.posX || String(FIRST_SLOT.x), before?.posY || String(FIRST_SLOT.y), chosen.ownerId === player.id ? undefined : String(player.id));
+  };
   const askPicked = (id: string) => {
+    if (ask?.choose) {
+      setChoosing(null);
+      putInBattle(id, ask.choose.to);
+      return;
+    }
     if (ask) {
       setJustAnswered(questionOf(ask));
       setTimeout(() => setJustAnswered(null), 1500);
@@ -2741,6 +2784,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           : ability.position === 'bottom' ? 'reveal_deck_bottom'
           : 'reveal_deck_random';
         requestOpponentAction(action, JSON.stringify({ count: ability.count, lostSoulsInPlay: ability.lostSoulsInPlay }));
+        return;
+      }
+      if (ability?.type === 'choose_opponent') {
+        const found = choiceFor(sourceInstanceId, ability);
+        if (!battleActive) showGameToast('There is no battle');
+        else if (!found) showGameToast(ability.to === 'block' ? 'Only the attacker can choose who blocks' : 'Only the defender can choose who attacks');
+        else if (found.by) showGameToast(`${shortCardName(found.by.name)} protects them`);
+        else if (found.targets.length === 0) showGameToast('Your opponent has no such character in a Territory');
+        else setChoosing({ sourceId: sourceInstanceId, ability });
         return;
       }
       if (ability?.type === 'search_opponent_deck') {
@@ -11611,8 +11663,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             isTouch={isTouch}
             onAnswer={(note) => (endingAsk ? answerEnding(note === 'discard') : gameState.setNote(BigInt(ask.card.id), note))}
             onPutBack={() => putTossedBack(ask.card.id)}
-            dismissLabel={endingAsk ? 'Cancel' : 'Skip'}
-            onDismiss={() => (endingAsk ? setEnding(null) : setAskedAlready((now) => new Set([...now, ask.key])))}
+            dismissLabel={endingAsk || choosingAsk ? 'Cancel' : 'Skip'}
+            onDismiss={() => (endingAsk ? setEnding(null) : choosingAsk ? setChoosing(null) : setAskedAlready((now) => new Set([...now, ask.key])))}
           />
         );
       })()}
@@ -13575,7 +13627,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           imageUrl={resolveCardImageUrl(readerCard.cardImgFile, forgeResolver)}
           onClose={() => setReaderCard(null)}
           action={ask && askCardIds.split(',').includes(readerCard.instanceId) ? {
-            label: ask.toss ? `Toss at ${shortCardName(readerCard.cardName)}` : ask.users ? `Used by ${shortCardName(readerCard.cardName)}` : `Negate ${shortCardName(readerCard.cardName)}`,
+            label: ask.choose ? `Choose ${shortCardName(readerCard.cardName)}` : ask.toss ? `Toss at ${shortCardName(readerCard.cardName)}` : ask.users ? `Used by ${shortCardName(readerCard.cardName)}` : `Negate ${shortCardName(readerCard.cardName)}`,
             onPress: () => { askPicked(readerCard.instanceId); setReaderCard(null); },
           } : undefined}
         />

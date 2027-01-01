@@ -3231,8 +3231,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
           card={contextMenu.card}
           x={contextMenu.x}
           y={contextMenu.y}
-          // No opponent deck to search in goldfish.
-          hiddenAbilityTypes={['search_opponent_deck', 'reveal_opponent_deck', 'discard_from_opponent_pile']}
+          // No opponent in goldfish.
+          hiddenAbilityTypes={['search_opponent_deck', 'reveal_opponent_deck', 'discard_from_opponent_pile', 'choose_opponent']}
           noOpponent
           actions={goldfishActions}
           zones={state.zones}

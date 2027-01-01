@@ -39,6 +39,8 @@ const CARD_H = 0.65;
 /** Slots for characters: along the row, then a little higher and lower. */
 const SLOT_X = [0, 1, 2, 3].map((n) => 0.6 + n * CARD_W * 1.1);
 const SLOT_Y = [0.19, 0.05, 0.33, 0.12];
+/** Where the first character of a side goes, in its owner's frame. */
+export const FIRST_SLOT = { x: SLOT_X[0], y: SLOT_Y[0] };
 /** How far out on its character each Enhancement lies, in card widths: less than
  *  the distance to the next slot, so a place names one character. A player with
  *  Auto Organize off sees the cards here. */
