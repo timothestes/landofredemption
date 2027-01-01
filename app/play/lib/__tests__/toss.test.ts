@@ -238,6 +238,12 @@ describe('what a toss does', () => {
     expect(take([move(foe), move(sword), ...tossed(sword, foe)], [foe, inDiscard])).toEqual(['77 −5/−5']);
     expect(tossStrength({ ...sword, strength: '' })).toBe(0);
     expect(tossStrength({ ...sword, strength: 'X' })).toBeNull();
+    // An X is fixed as the card is played.
+    const love = { ...sword, strength: 'X', identifier: 'X = # of your Evil Characters' };
+    const played = [{ card: love, actionId: 1n, table: { battle: [foe, love], others: [] } }];
+    const loveGone = { ...love, zone: 'discard' };
+    expect([...decreasesFrom(new Map([['12', '77']]), () => loveGone, played)]).toEqual([['77', { by: 1, unsure: false }]]);
+    expect([...decreasesFrom(new Map([['12', '77']]), () => loveGone)]).toEqual([['77', { by: 0, unsure: true }]]);
     // Extortion, the evil half of Restitution.
     expect(tossStrength({ ...sword, strength: '4(2)', dual: true })).toBe(2);
     expect(take([...tossed(sword, foe)], [{ ...inDiscard, strength: '-2' }])).toEqual(['77 +2/+2']);

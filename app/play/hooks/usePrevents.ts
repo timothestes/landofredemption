@@ -55,7 +55,7 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
   // negates would come back for that second. Until it lands, everything stays as it was.
   const onTheWay = [...travelingIds.values()].some((from) => IN_PLAY.includes(from));
   const lastRef = useRef({ now: NOTHING, battleActive: false });
-  const { waiting, mass, hits, standing, cards, asks, over, restricts, table, undone } = useMemo(() => {
+  const { waiting, mass, hits, standing, cards, asks, over, restricts, table, undone, plays } = useMemo(() => {
     if (!enabled || !actionsReady) return NOTHING;
     const last = lastRef.current;
     if (onTheWay && last.now !== NOTHING) return last.battleActive && !battleActive ? afterBattle(last.now) : last.now;
@@ -77,7 +77,7 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
   }, [enabled, onTheWay, battleActive, actions, actionsReady, mine, theirs, handSizes, attackerId, forgeResolver, me, phase, myTurn]);
 
   useEffect(() => {
-    if (enabled && actionsReady && !onTheWay) lastRef.current = { now: { waiting, mass, hits, standing, cards, asks, over, restricts, table, undone, plays: [], arrivals: new Map(), stands: () => false }, battleActive };
+    if (enabled && actionsReady && !onTheWay) lastRef.current = { now: { waiting, mass, hits, standing, cards, asks, over, restricts, table, undone, plays, arrivals: new Map(), stands: () => false }, battleActive };
   });
 
   // The hits that happened while this player was watching, for a moment each.
@@ -127,5 +127,5 @@ export function usePrevents({ enabled, battleActive, actions, actionsReady, zone
     if (hit.by) acting.set(hit.by, 'stops');
     if (hit.savedBy) acting.set(hit.savedBy, 'saves');
   }
-  return { marksOf, negatedBy, acting, asks, over, restricts, table, cards, undone };
+  return { marksOf, negatedBy, acting, asks, over, restricts, table, cards, undone, plays };
 }

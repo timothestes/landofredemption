@@ -115,9 +115,14 @@ function printed(stat: string, card: TableCard): string {
   return both ? both[evil && card.dual ? 2 : 1] : stat.trim();
 }
 
-/** What tossing `card` takes off a character. Null when its strength is an X. */
-export function tossStrength(card: TableCard): number | null {
+/**
+ * What tossing `card` takes off a character. An X is what it was as the card was
+ * played, on `table`, since the decrease is instant (REG 11.1, Toss). Null when
+ * that is not known.
+ */
+export function tossStrength(card: TableCard, table?: Table): number | null {
   const strength = printed(card.strength, card);
+  if (strength === 'X' && table) return valueOfX(card, table);
   return strength === '' ? 0 : /^-?\d+$/.test(strength) ? Number(strength) : null;
 }
 
@@ -328,13 +333,13 @@ export function tossesIn(actions: readonly LoggedAction[]): Map<string, string> 
 }
 
 /** What tosses have taken off each character. `unsure`: one of them had an X for its strength. */
-export function decreasesFrom(tosses: ReadonlyMap<string, string>, cardOf: (id: string) => TableCard | undefined): Map<string, { by: number; unsure: boolean }> {
+export function decreasesFrom(tosses: ReadonlyMap<string, string>, cardOf: (id: string) => TableCard | undefined, plays: BattlePrevents['plays'] = []): Map<string, { by: number; unsure: boolean }> {
   const decreases = new Map<string, { by: number; unsure: boolean }>();
   for (const [id, target] of tosses) {
     const card = cardOf(id);
     // Back where it was: the toss was negated, and the decrease goes with it.
     if (!card || ['battle', 'hand', 'reserve', 'deck'].includes(card.zone)) continue;
-    const strength = tossStrength(card);
+    const strength = tossStrength(card, plays.findLast((p) => p.card.id === id)?.table);
     const was = decreases.get(target) ?? { by: 0, unsure: false };
     decreases.set(target, { by: was.by + (strength ?? 0), unsure: was.unsure || strength === null });
   }

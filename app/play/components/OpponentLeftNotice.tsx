@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { overBoard } from '@/app/shared/layout/boardArea';
+import { noticeTop, overBoard } from '@/app/shared/layout/boardArea';
 
 /** A page refresh or a network blip is back within this, so it shows nothing. */
 const GRACE_MS = 5_000;
@@ -45,7 +45,7 @@ export default function OpponentLeftNotice({ name, deadlineMicros, canClaim }: O
     <div style={{ ...overBoard('top'), zIndex: 700 /* under the consent prompts (800) */ }}>
       <div
         style={{
-          marginTop: 72,
+          marginTop: noticeTop(72),
           maxWidth: 'min(calc(100% - 24px), 420px)',
           background: 'rgba(var(--gf-bg-dark-rgb), 0.95)',
           border: '1px solid rgba(234, 179, 8, 0.45)',

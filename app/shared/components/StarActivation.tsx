@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import { ModalCardHoverPreview, useModalCardHover } from '@/app/shared/components/ModalCardHoverPreview';
 import { overBoard } from '@/app/shared/layout/boardArea';
@@ -204,13 +204,26 @@ function StarSteps({ cards, step, onExecute, onOpen, onNext }: {
   const abilities = getEffectiveAbilities(card)
     .map((ability, index) => ({ ability, index }))
     .filter(({ ability }) => ability.sourceZones?.includes('hand'));
+  const bar = useRef<HTMLDivElement>(null);
+  // Notices go under it (noticeTop). Its height follows its text.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty('--star-bar-bottom', `${bar.current!.getBoundingClientRect().bottom}px`);
+    const resized = new ResizeObserver(publish);
+    resized.observe(bar.current!);
+    return () => {
+      resized.disconnect();
+      root.style.removeProperty('--star-bar-bottom');
+    };
+  }, []);
   return (
-    // In practice mode nobody reports the board's top, which is under the turn bar.
-    <div style={{ ...overBoard('top'), paddingTop: 'var(--board-top, 48px)', zIndex: 450 }}>
+    <div style={{ ...overBoard('top'), zIndex: 450 }}>
       <div
+        ref={bar}
         role="status"
         data-testid="star-steps"
-        style={{ ...PANEL, marginTop: 10, padding: 10, maxWidth: 'min(560px, 94vw)', display: 'flex', alignItems: 'center', gap: 12 }}
+        // Under the turn bar, which lies over the board on a phone and in practice mode.
+        style={{ ...PANEL, marginTop: 'calc(58px - var(--board-top, 0px) + env(safe-area-inset-top, 0px))', padding: 10, maxWidth: 'min(560px, 94vw)', display: 'flex', alignItems: 'center', gap: 12 }}
       >
         <img
           src={getCardImageUrl(card.cardImgFile)}
