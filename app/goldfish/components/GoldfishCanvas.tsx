@@ -400,6 +400,18 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         openOwnDeckPeek(ability.position, ability.count, source, ability.type === 'look_at_own_deck' && ability.underdeckOnTake, ability.type === 'reveal_own_deck' && ability.lostSoulsInPlay);
         return;
       }
+      if (ability?.type === 'draw_cards' && ability.count === 'X') {
+        if (source!.zone === 'hand') revealCardInHand(cardId);
+        setCountPrompt({
+          title: `Draw X${ability.maxCount ? ` (limit ${ability.maxCount})` : ''}`,
+          cardName: source!.cardName,
+          defaultCount: 1,
+          maxCount: ability.maxCount,
+          onConfirm: (count) => drawMultiple(count),
+          onCancel: () => {},
+        });
+        return;
+      }
       if (ability?.type === 'draw_up_to_x' || ability?.type === 'activate_stars') {
         const x = nativityHeroes(Object.values(state.zones).flat().filter((c) => c.ownerId === 'player1'));
         if (ability.type === 'draw_up_to_x') {
@@ -3209,6 +3221,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
           y={contextMenu.y}
           // No opponent deck to search in goldfish.
           hiddenAbilityTypes={['search_opponent_deck', 'reveal_opponent_deck', 'discard_from_opponent_pile']}
+          noOpponent
           actions={goldfishActions}
           zones={state.zones}
           searchPiles={state.zones}

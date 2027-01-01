@@ -1870,6 +1870,10 @@ function reduceGame(state: GameState, action: GameAction): GameState {
           return drawAndTopdeckSelfInState(state, source, history);
         case 'discard_self_and_draw':
           return discardSelfAndDrawInState(state, source, ability, history);
+        case 'draw_cards':
+          // Draw X: GoldfishCanvas asks for the number. "Opponent draws": nobody there.
+          if (ability.count === 'X' || ability.who === 'opponent') return state;
+          return reduceGame(state, { id: '', playerId: 'player1', timestamp: 0, type: 'DRAW_MULTIPLE', payload: { quantity: ability.count } });
         case 'discard_self_shuffle_reserve':
           return discardSelfShuffleReserveInState(state, source, history);
         case 'discard_self_exchange_hand_with_reserve':

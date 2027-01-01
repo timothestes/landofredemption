@@ -28,14 +28,13 @@ export interface CardDef {
   /** An Artifact, or a Covenant or Curse that can be used as one. */
   artifactUse: boolean;
   generic: boolean;
-  /** Female is not in the catalog; only Jethro's band asks for it. */
-  female: boolean;
-  identifiers: string;
   book: string;
   oldTestament: boolean;
   text: string;
   /** The picture, for getCardImageUrl. */
   imgFile: string;
+  /** The catalog's own row, for matchesDeckCard. */
+  printed: CardData;
 }
 
 const KINDS: Record<string, Kind> = {
@@ -51,10 +50,6 @@ const KINDS: Record<string, Kind> = {
   Artifact: 'artifact',
   Fortress: 'fortress',
 };
-
-const FEMALE = new Set([
-  'Abigail', 'Hannah', 'Miriam', 'Daughters of Midian', 'Women of Israel',
-]);
 
 /** "4 (0)" on a GE/EE card is 4 when good and 0 when evil. */
 function sides(raw: string): [number, number] {
@@ -82,12 +77,11 @@ function toDef(c: CardData): CardDef {
     territoryClass: c.class.includes('Territory'),
     artifactUse: ['Artifact', 'Covenant', 'Curse'].includes(c.type),
     generic: /\bGeneric\b/.test(c.identifier),
-    female: FEMALE.has(name),
-    identifiers: c.identifier,
     book: c.reference.replace(/ \d.*$/, ''),
     oldTestament: c.reference !== '' && !c.reference.startsWith('Luke'),
     text: c.specialAbility,
     imgFile: c.imgFile,
+    printed: c,
   };
 }
 

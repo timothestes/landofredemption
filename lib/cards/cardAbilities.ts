@@ -8,6 +8,7 @@
 import type { ZoneId } from '@/app/shared/types/gameCard';
 import { findCard, type CardData } from './lookup';
 import { DECK_SEARCH_ABILITIES } from './deckSearchAbilities';
+import { DRAW_ABILITIES } from './drawAbilities';
 import { NON_HUMAN_CHARACTERS } from './nonHumanCharacters';
 
 // Per-ability override for the zones the source card may fire from. When
@@ -187,11 +188,20 @@ export type CardAbility = AbilityBase & (
   // StarActivation.tsx (which calls the activate_stars reducer).
   | { type: 'draw_up_to_x'; maxCount: number }
   | { type: 'activate_stars'; maxCount: number }
+  // "You may draw 2", "draw X (limit 3)", "each player must draw 1", "opponent
+  // must draw 1": generated from card text into drawAbilities.ts. An X is asked
+  // for, filled in when the table can count it; `maxCount` is the printed limit.
+  // The opponent's half asks them first, as every ability that touches their
+  // deck does. Costs and conditions are the players' to see to.
+  | { type: 'draw_cards'; count: number | 'X'; maxCount?: number; who?: 'opponent' | 'each' }
   | { type: 'custom'; reducerName: string; label: string }
 );
 
 /**
- * One kind of deck card a search_deck / exchange_with_deck ability may pick.
+ * One kind of card an ability means: "an evil O.T. human". The one way to say
+ * it, for the right-click menu, the marks on the table (`Group` in
+ * app/play/lib/conditions.ts) and the battle rules (lib/battleRules). When an
+ * ability needs something new, add a field here and to fitsDeckCardMatch.
  * Every field that is set must hold. List fields accept any listed value,
  * except `traits`, which must all appear ("a Canaanite giant"). A card
  * qualifies when it fits ANY entry of the ability's `match` list ("a Site or
@@ -215,6 +225,9 @@ export type DeckCardMatch = {
   traits?: string[];
   /** Not Generic. */
   unique?: boolean;
+  generic?: boolean;
+  /** "with strength 10 or greater": the printed number. */
+  minStrength?: number;
   /** Card names ("David" also finds "David, the Shepherd"). */
   names?: string[];
   /** Names a broader `names` entry would catch but must not ("Philip" is not "Philip the Evangelist"). */
@@ -896,7 +909,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
  * target narrow enough to filter). A card in both keeps its hand-written
  * abilities first, so their indexes don't move.
  */
-export const CARD_ABILITIES: Record<string, CardAbility[]> = mergeAbilities(BASE_CARD_ABILITIES, DECK_SEARCH_ABILITIES);
+export const CARD_ABILITIES: Record<string, CardAbility[]> = mergeAbilities(BASE_CARD_ABILITIES, DECK_SEARCH_ABILITIES, DRAW_ABILITIES);
 
 function mergeAbilities(...maps: Array<Record<string, CardAbility[]>>): Record<string, CardAbility[]> {
   const out: Record<string, CardAbility[]> = {};
@@ -1197,6 +1210,7 @@ export type DeckCardFields = {
   alignment?: string; reference?: string; brigade?: string; identifier?: string;
   cardClass?: string; class?: string;
   specialAbility?: string;
+  strength?: string;
 };
 
 const BIBLE_BOOKS = [
@@ -1421,6 +1435,8 @@ function fitsDeckCardMatch(c: DeckCardFields, m: DeckCardMatch): boolean {
   }
   if (m.traits && !m.traits.every((t) => wordPattern(t).test(identifierText(c)) || nameHasTrait(name, t))) return false;
   if (m.unique && /\bgeneric\b/i.test(c.identifier ?? '')) return false;
+  if (m.generic && !/\bgeneric\b/i.test(c.identifier ?? '')) return false;
+  if (m.minStrength !== undefined && !(parseInt(c.strength ?? '', 10) >= m.minStrength)) return false;
   if (m.names) {
     const character = parts.includes('Hero') || parts.includes('Evil Character');
     if (!m.names.some((n) => isNamed(name, n, character))) return false;
@@ -1616,6 +1632,10 @@ export function abilityLabel(a: CardAbility): string {
       return 'Draw up to X…';
     case 'activate_stars':
       return 'Activate stars…';
+    case 'draw_cards': {
+      const n = a.count === 'X' ? 'X…' : a.count;
+      return a.who === 'opponent' ? `Opponent draws ${n}` : a.who === 'each' ? `Each player draws ${n}` : `Draw ${n}`;
+    }
     case 'resurrect_heroes':
       {
         const verb = a.spend ? `${a.spend === 'discard' ? 'Discard' : 'Banish'} this card to resurrect` : 'Resurrect';
