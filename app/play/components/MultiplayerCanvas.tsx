@@ -7580,15 +7580,23 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   }, [myCards, opponentCards, mpLayout, placeInBattle, myBattleDerivedWeaponPositions, opponentBattleDerivedWeaponPositions]);
   battleSlotsRef.current = battleSlots;
   useHandLayoutTween(battleSlots, cardNodeRefs);
-  // Paint the tidy rows from the middle outward, whatever was dragged last.
+  // Paint the tidy rows from the middle outward, and untidy ones in the order
+  // they are rendered below, whatever was dragged last. A dragged card stays on
+  // top of everything otherwise, and a new Enhancement goes in under it.
   useLayoutEffect(() => {
-    if (!battleTidy || isDraggingRef.current) return;
-    const fans = new Map([...groupRows(myCards['battle'] ?? []).attached, ...groupRows(opponentCards['battle'] ?? []).attached]);
-    for (const id of battleTidy.order) {
+    if (!battleBandRect || isDraggingRef.current) return;
+    const mine = groupRows(myCards['battle'] ?? []);
+    const theirs = groupRows(opponentCards['battle'] ?? []);
+    const fans = new Map([...mine.attached, ...theirs.attached]);
+    const isBorrowed = (c: CardInstance) => battleFacing(c, 'opponent', rawMain.cardWidth / (battleBandRect.width || 1)) === 'my';
+    const order = battleTidy?.order ?? [
+      ...theirs.hosts.filter(isBorrowed), ...mine.hosts, ...theirs.hosts.filter((c) => !isBorrowed(c)),
+    ].map((c) => String(c.id));
+    for (const id of order) {
       const fan = fans.get(id);
       for (const each of fan ? fanPaintOrder(fan).map((c) => String(c.id)) : [id]) cardNodeRefs.current.get(each)?.moveToTop();
     }
-  }, [battleTidy, myCards, opponentCards, isCardDraggingUi]);
+  }, [battleTidy, battleBandRect, rawMain.cardWidth, myCards, opponentCards, isCardDraggingUi]);
 
   // ---- Battle Zone chrome derived state (spec §5/§6, Task 12) ----
   // BattleCardLike[] built from the live battle rows (my + opponent-owned).

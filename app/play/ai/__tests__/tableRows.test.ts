@@ -37,6 +37,15 @@ describe('the rows of the table', () => {
     expect(new Set(rows.map((r) => r.id)).size).toBe(s.cards.length);
   });
 
+  it('lay a card that waits for a second pick on top of what it was dropped on', () => {
+    const s = createGame({ seed: 1 });
+    const card = s.cards.find((c) => c.owner === 0 && c.zone === 'hand')!;
+    const rows = cardRows(s, new Map(), undefined, { card: card.id, zone: 'battle', posX: '0.6', posY: '0.1' });
+    const held = rows.find((r) => r.id === rowId(card.id))!;
+    expect(held.zone).toBe('battle');
+    expect(rows.every((r) => r === held || r.zoneIndex < held.zoneIndex)).toBe(true);
+  });
+
   it('lie apart in battle while one must be picked, weapons too', () => {
     for (let seed = 1; seed <= 15; seed++) {
       let a = seed;
