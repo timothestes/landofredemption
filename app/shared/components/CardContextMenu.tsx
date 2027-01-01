@@ -104,6 +104,8 @@ interface CardContextMenuProps {
    *  still line up with the dispatch path). Goldfish has no opponent deck, so
    *  it hides `search_opponent_deck`. */
   hiddenAbilityTypes?: readonly CardAbility['type'][];
+  /** Goldfish: leaves out "Opponent draws 1". */
+  noOpponent?: boolean;
   /** The local player's own piles, for a card that is only offered the piles
    *  holding what it looks for (Justin Martyr). */
   searchPiles?: SearchPiles;
@@ -121,7 +123,7 @@ const LESSON_MENU_CSS = `
   box-shadow: inset 0 0 0 2px var(--gf-accent), 0 0 10px rgba(var(--gf-accent-rgb), 0.45) !important;
 }`;
 
-export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onNegate, onPutBack, onToss, prevention, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, onSearchReserve, hiddenAbilityTypes, searchPiles }: CardContextMenuProps) {
+export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onNegate, onPutBack, onToss, prevention, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, onSearchReserve, hiddenAbilityTypes, noOpponent, searchPiles }: CardContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; ready: boolean }>({ left: x, top: y, ready: false });
   // Touch renders this menu as a bottom sheet (globals.css [data-context-menu]).
@@ -276,6 +278,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
   const showsAbility = (ability: CardAbility, index: number) =>
     whereFound?.get(index) !== 'hidden' &&
     !hiddenAbilityTypes?.includes(ability.type) &&
+    !(noOpponent && ability.type === 'draw_cards' && ability.who === 'opponent') &&
     (ability.sourceZones ?? DEFAULT_ABILITY_SOURCE_ZONES).includes(card.zone) &&
     !(ability.type === 'set_rotation' && (card.isRotated ?? false) === ability.rotated);
   // Philip's Daughters undo — your own half only (the opponent undoes theirs

@@ -14,6 +14,7 @@
 // -----------------------------------------------------------------------------
 
 import { DECK_SEARCH_ABILITIES } from './deckSearchAbilities';
+import { DRAW_ABILITIES } from './drawAbilities';
 import { NON_HUMAN_CHARACTERS } from './nonHumanCharacters';
 
 // Zone ids as strings (matches the stringified zone column on CardInstance).
@@ -157,6 +158,12 @@ export type CardAbility = AbilityBase & (
   // StarActivation.tsx (which calls the activate_stars reducer).
   | { type: 'draw_up_to_x'; maxCount: number }
   | { type: 'activate_stars'; maxCount: number }
+  // "You may draw 2", "draw X (limit 3)", "each player must draw 1", "opponent
+  // must draw 1": generated from card text into drawAbilities.ts. An X is asked
+  // for, filled in when the table can count it; `maxCount` is the printed limit.
+  // The opponent's half asks them first, as every ability that touches their
+  // deck does. Costs and conditions are the players' to see to.
+  | { type: 'draw_cards'; count: number | 'X'; maxCount?: number; who?: 'opponent' | 'each' }
   | { type: 'custom'; reducerName: string; label: string }
 );
 
@@ -743,7 +750,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
 
 // Hand-written entries first, then the generated search/exchange entries —
 // same merge as lib/cards/cardAbilities.ts, so ability indexes line up.
-export const CARD_ABILITIES: Record<string, CardAbility[]> = mergeAbilities(BASE_CARD_ABILITIES, DECK_SEARCH_ABILITIES);
+export const CARD_ABILITIES: Record<string, CardAbility[]> = mergeAbilities(BASE_CARD_ABILITIES, DECK_SEARCH_ABILITIES, DRAW_ABILITIES);
 
 function mergeAbilities(...maps: Array<Record<string, CardAbility[]>>): Record<string, CardAbility[]> {
   const out: Record<string, CardAbility[]> = {};
