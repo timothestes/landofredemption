@@ -97,6 +97,16 @@ export function CardBackShape({ width, height }: { width: number; height: number
   );
 }
 
+/** A face-up card whose picture is still loading, or cannot be loaded: its name, so that it never looks face down. */
+function PendingFace({ name, width, height }: { name: string; width: number; height: number }) {
+  return (
+    <>
+      <Rect width={width} height={height} fill="#1c1812" stroke="#6b4e27" strokeWidth={1} cornerRadius={4} perfectDrawEnabled={false} />
+      <Text x={width * 0.06} y={height * 0.06} width={width * 0.88} height={height * 0.88} text={name.replace(/\s*\[[^\]]*\]$/, '')} fontSize={Math.max(8, width * 0.14)} fontFamily={uiFontFamily()} fill="#d8c9a8" align="center" ellipsis perfectDrawEnabled={false} />
+    </>
+  );
+}
+
 /**
  * How a card stands out in a game that knows what can be done: 'ready' can be
  * used now (only a card in hand shows it, by standing a little higher), 'dim'
@@ -243,7 +253,8 @@ export const GameCardNode = memo(function GameCardNode({
     typeof card.revealUntil === 'number' && card.revealUntil > Date.now();
   // A per-card reveal temporarily shows the face even when the card would
   // otherwise render face-down (opponent hand view).
-  const showFace = (!card.isFlipped || isActivelyRevealed) && image;
+  const isFaceUp = !card.isFlipped || isActivelyRevealed;
+  const showFace = isFaceUp && image;
   const [isDragging, setIsDragging] = useState(false);
   // Meek (180) and sideways (90) turn the card about its centre; see the inner group.
   const turnedBack = upright && Math.abs(rotation) > 90 ? 180 : 0;
@@ -644,6 +655,9 @@ export const GameCardNode = memo(function GameCardNode({
             cornerRadius={4}
             perfectDrawEnabled={false}
           />
+        ) : isFaceUp && card.zone !== 'deck' ? (
+          // The top card of a deck is a secret, so without a picture it stays a card back.
+          <PendingFace name={card.cardName} width={cardWidth} height={cardHeight} />
         ) : (
           <CardBackShape width={cardWidth} height={cardHeight} />
         )}

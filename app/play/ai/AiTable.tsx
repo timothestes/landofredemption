@@ -14,7 +14,6 @@ import { CardPreviewProvider, useCardPreview } from '@/app/goldfish/state/CardPr
 import type { CardMark } from '@/app/shared/components/GameCardNode';
 import { useFollowed, sameRects } from '@/app/learn/components/LessonHighlight';
 import { CardReaderOverlay } from '@/app/play/components/CardReaderOverlay';
-import { ImageLoadingGate } from '@/app/play/components/ImageLoadingGate';
 import MultiplayerCanvas from '@/app/play/components/MultiplayerCanvas';
 import { PregameCeremonyOverlay } from '@/app/play/components/PregameScreen';
 import RightPanel from '@/app/play/components/RightPanel';
@@ -188,8 +187,6 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     ? { lines: s.log.slice(-2).map((l) => retell(l.trim(), s.names, ME)), ringed: [], until: 0 }
     : { lines: [], ringed: [], until: 0 }));
   const [begun, setBegun] = useState(!!saved);
-  /** The pictures are loaded and the table is in view. */
-  const [shown, setShown] = useState(false);
   const seen = useRef<Seen[]>([]);
   /** What the computer takes in the open lies face up in its hand for a moment. */
   const reveals = useRef(new Map<number, Reveal>());
@@ -274,7 +271,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   const until = useRef(0);
   until.current = news.until;
   useEffect(() => {
-    if (!shown || rolling || !s.decision || s.decision.player !== AI || toLookAt || table.stopped || failed) return;
+    if (rolling || !s.decision || s.decision.player !== AI || toLookAt || table.stopped || failed) return;
     const { decision } = s;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Nothing to think about, and a win is not kept waiting.
@@ -296,7 +293,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       worker.terminate();
       clearTimeout(timer);
     };
-  }, [shown, rolling, s, table, go, toLookAt, level, failed]);
+  }, [rolling, s, table, go, toLookAt, level, failed]);
 
   // How the battle was lost is seen before a Lost Soul has to be chosen.
   const [endSeen, setEndSeen] = useState<GameState | null>(null);
@@ -630,16 +627,12 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
 
   /** Lost Souls still on their way to be rescued. */
   const arriving = (side: Player) => flights.filter((f) => f.to === 'redeemed' && f.side === side).length;
-  const faceUp = useMemo(() => s.cards.filter((c) => onTable(c) || c.zone === 'redeemed').map((c) => getCardImageUrl(defOf(c).imgFile)), [s]);
-  // What is on the table loads first.
-  const [urls] = useState(() => [...new Set([...faceUp, ...IMAGE_URLS])]);
-  const { getImage, areUrlsLoaded, progress } = useMultiplayerImagePreloader(urls);
-  const loaded = areUrlsLoaded(faceUp);
-  useEffect(() => {
-    if (loaded) setShown(true);
-    const timer = setTimeout(() => setShown(true), 15000);
-    return () => clearTimeout(timer);
-  }, [loaded]);
+  // What the player sees first loads first.
+  const [urls] = useState(() => {
+    const inView = s.cards.filter((c) => onTable(c) || c.zone === 'redeemed');
+    return [...new Set([...inView.map((c) => getCardImageUrl(defOf(c).imgFile)), ...IMAGE_URLS])];
+  });
+  const { getImage } = useMultiplayerImagePreloader(urls);
   const chat = useChatScale();
   const background = useGameBackground(false);
   const [portraitOk, setPortraitOk] = useState(false);
@@ -679,7 +672,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
         text: question.about,
       };
 
-  const panelShown = shown && !rolling && !!place && !(surrendering && endSeen === s && !held) && !looking && !asking;
+  const panelShown = !rolling && !!place && !(surrendering && endSeen === s && !held) && !looking && !asking;
   const panel: PanelContentProps = {
     compact,
     news,
@@ -750,7 +743,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
             onLessonHandle={setCanvas}
             cardMarks={cardMarks}
           />
-          {shown && rolling && (
+          {rolling && (
             <PregameCeremonyOverlay
               vsComputer
               gameState={{
@@ -764,7 +757,6 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
             />
           )}
           <ReportButton isTouch={isTouch} onClick={() => setReporting(true)} />
-          <ImageLoadingGate open={!shown} progress={progress} />
           {!panelShown && <GameToastContainer />}
         </div>
         {/* In here, so that they lie over the middle of the table and leave the log in view. */}
@@ -782,7 +774,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       />
 
       <CardFlights canvas={canvas} flights={flights} land={land} poses={poses} />
-      {shown && tags.map(({ r, text }, i) => (
+      {tags.map(({ r, text }, i) => (
         <div
           key={i}
           aria-hidden

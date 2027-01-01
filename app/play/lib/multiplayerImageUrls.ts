@@ -76,24 +76,3 @@ export function buildPrioritizedImageUrls(
 
   return out;
 }
-
-/**
- * Tier-1 subset: the cards visible the instant the board reveals. The gate
- * stays up until these are cached (or exhausted retries).
- */
-export function buildCriticalImageUrls(
-  myCards: CardsByZone,
-  opponentCards: CardsByZone,
-  sharedCards: CardsByZone,
-  forgeResolver?: ForgeResolverMap | null,
-): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  pushZone(out, seen, myCards['hand'], forgeResolver);
-  pushZone(out, seen, myCards['territory'], forgeResolver);
-  pushZone(out, seen, myCards['land-of-bondage'], forgeResolver);
-  pushZone(out, seen, opponentCards['territory'], forgeResolver);
-  pushZone(out, seen, opponentCards['land-of-bondage'], forgeResolver);
-  for (const zoneCards of Object.values(sharedCards)) pushZone(out, seen, zoneCards, forgeResolver);
-  return out;
-}

@@ -33,11 +33,10 @@ import WaitingRoomGoldfish from '../components/WaitingRoomGoldfish';
 import { SpreadHandProvider, useSpreadHand } from '../contexts/SpreadHandContext';
 import { convertToGoldfishDeck, type GameCardData } from '../utils/convertToGoldfishDeck';
 import PregameScreen, { PregameCeremonyOverlay, OpponentJoinedToast } from '../components/PregameScreen';
-import { ImageLoadingGate } from '../components/ImageLoadingGate';
 import { DebugOverlay } from '../components/DebugOverlay';
 import { undoToastText } from '../components/ChatPanel';
 import { useMultiplayerImagePreloader } from '@/app/play/hooks/useMultiplayerImagePreloader';
-import { buildPrioritizedImageUrls, buildCriticalImageUrls } from '@/app/play/lib/multiplayerImageUrls';
+import { buildPrioritizedImageUrls } from '@/app/play/lib/multiplayerImageUrls';
 import { DeckPickerModal } from '../components/DeckPickerModal';
 import { ForgeDeckPickerModal } from '@/app/forge/play/games/ForgeDeckPicker';
 import { getRandomLoadingMessage } from '@/app/shared/constants/loadingMessages';
@@ -251,20 +250,6 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   // already closed by the time the server action resolves, so surface it in a
   // dedicated dialog rather than failing silently.
   const [forgeSwapError, setForgeSwapError] = useState<string | null>(null);
-
-  // Image preload gate — keeps the board obscured until the tier-1 (visible)
-  // card images have loaded, so slow-wifi users aren't dropped into a board
-  // full of generic card backs. Capped at IMAGE_GATE_TIMEOUT_MS so a truly
-  // offline user is never held hostage.
-  //
-  // The preloader is deliberately hoisted to this component (rather than
-  // MultiplayerCanvas) because MultiplayerCanvas is remounted across
-  // lifecycle transitions (ceremony → awaiting-start → playing). Hoisting
-  // keeps the image cache alive across those transitions — otherwise each
-  // remount fires duplicate requests and the browser aborts the originals.
-  const IMAGE_GATE_TIMEOUT_MS = 8_000;
-  const [imagesGateOpen, setImagesGateOpen] = useState(false);
-  const gateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Card preview hook — must be called before any early returns (Rules of Hooks)
   const { isLoupeVisible, toggleLoupe, previewCard, isPreviewFlipped } = useCardPreview();
@@ -610,7 +595,10 @@ function GameInner({ code, isConnected }: GameInnerProps) {
   }, [gameParams, forgeResolver]);
 
   // ---- Image preload — hoisted from MultiplayerCanvas so the cache survives
-  // the canvas remounts that happen at every lifecycle transition.
+  // the canvas remounts that happen at every lifecycle transition (ceremony →
+  // awaiting-start → playing). Otherwise each remount fires duplicate requests
+  // and the browser aborts the originals. Nothing waits for it: a card whose
+  // picture is still on its way shows its name (GameCardNode).
   //
   // Warm-up URLs come from the host's loaded deckData (available while
   // waiting for an opponent). They're appended as the lowest-priority tier
@@ -649,28 +637,7 @@ function GameInner({ code, isConnected }: GameInnerProps) {
     return out;
   }, [gameState.myCards, gameState.opponentCards, gameState.sharedCards, myDeckImageUrls, forgeResolver]);
 
-  const criticalImageUrls = useMemo(
-    () => buildCriticalImageUrls(gameState.myCards, gameState.opponentCards, gameState.sharedCards, forgeResolver),
-    [gameState.myCards, gameState.opponentCards, gameState.sharedCards, forgeResolver],
-  );
-  const { getImage, areUrlsLoaded, progress: imageLoadProgress } = useMultiplayerImagePreloader(allImageUrls);
-  const criticalReady = criticalImageUrls.length > 0 && areUrlsLoaded(criticalImageUrls);
-  useEffect(() => {
-    if (criticalReady) setImagesGateOpen(true);
-  }, [criticalReady]);
-  // Safety timer — never hold a truly-offline user hostage.
-  useEffect(() => {
-    if (imagesGateOpen) return;
-    if (gateTimerRef.current !== null) return;
-    if (gameId === null) return;
-    gateTimerRef.current = setTimeout(() => setImagesGateOpen(true), IMAGE_GATE_TIMEOUT_MS);
-    return () => {
-      if (gateTimerRef.current) {
-        clearTimeout(gateTimerRef.current);
-        gateTimerRef.current = null;
-      }
-    };
-  }, [imagesGateOpen, gameId]);
+  const { getImage } = useMultiplayerImagePreloader(allImageUrls);
 
   // Game timer — anchored to server-recorded playingStartedAtMicros so elapsed
   // time survives navigating away and back to the game. Server-authoritative
@@ -2115,11 +2082,6 @@ function GameInner({ code, isConnected }: GameInnerProps) {
             )}
             <PregameCeremonyOverlay gameState={gameState} />
             {justJoinedToast && <OpponentJoinedToast name={justJoinedToast} />}
-            {/* Suppress the load gate during the pregame ceremony — its 30s
-                choose-first timer is server-anchored and ticks regardless of
-                client preloading, so we don't want a full-screen loader
-                covering the decision buttons and eating into the budget. */}
-            <ImageLoadingGate open={!imagesGateOpen && !isCeremonyPhase} progress={imageLoadProgress} />
             <GameToastContainer />
             {!gameState.isSolo && (
               <PauseConsentToast
@@ -2173,7 +2135,6 @@ function GameInner({ code, isConnected }: GameInnerProps) {
             {gameId !== null && (
               <MultiplayerCanvas gameId={gameId} onLoadDeck={() => setShowReloadDeckPicker(true)} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} />
             )}
-            <ImageLoadingGate open={!imagesGateOpen} progress={imageLoadProgress} />
             <GameToastContainer />
             {!gameState.isSolo && (
               <PauseConsentToast
@@ -2588,7 +2549,6 @@ function GameInner({ code, isConnected }: GameInnerProps) {
             // layer where cards and zones are.
             <MultiplayerCanvas gameId={gameId} onLoadDeck={isLesson ? undefined : () => setShowReloadDeckPicker(true)} isTimerVisible={gameTimer.isTimerVisible} onToggleTimer={gameTimer.toggleTimerVisibility} getImage={getImage} chatScale={chatScale} setChatScale={setChatScale} resetChatScale={resetChatScale} minChatScale={CHAT_MIN_SCALE} maxChatScale={CHAT_MAX_SCALE} chatStep={CHAT_STEP} forgeResolver={forgeResolver} compactLayout={compactTouchShell} lessonGate={activeLessonGate} onLessonHandle={isLesson ? setLessonCanvas : undefined} />
           )}
-          <ImageLoadingGate open={!imagesGateOpen} progress={imageLoadProgress} />
           {/* Quick action toolbar — floating above hand area */}
           <GameToolbar
             actions={{
