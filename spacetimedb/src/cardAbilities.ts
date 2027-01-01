@@ -142,7 +142,7 @@ export type CardAbility = AbilityBase & (
   // that puts the picked card there. `mayNegate` ("you may play and negate
   // a Lost Soul", Shepherds of Bethlehem) adds a second button that also stamps it
   // Negated, here and in search_opponent_deck.
-  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; play?: 'land-of-bondage'; mayNegate?: true }
+  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; play?: 'land-of-bondage'; each?: true; mayNegate?: true }
   | { type: 'exchange_with_deck'; target: string; match: DeckCardMatch[] }
   | { type: 'search_reserve'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true }
   | { type: 'exchange_with_reserve'; target: string; match: DeckCardMatch[] }

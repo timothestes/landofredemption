@@ -10,6 +10,7 @@ import {
   DEFAULT_ABILITY_SOURCE_ZONES,
   SPECIAL_TOKEN_CARDS,
   abilityLabel,
+  opponentHalf,
   getAbilitiesForCard,
   resolveTokenCard,
   IMITATE_SOUL_IMAGES as libImitateImages,
@@ -68,6 +69,29 @@ describe('CARD_ABILITIES registry', () => {
 
   it("labels Samuel's search of the opponent's deck by what it plays", () => {
     expect(abilityLabel(CARD_ABILITIES['Samuel'][0])).toBe("Play a Lost Soul from opponent's deck…");
+  });
+
+  it('every card that plays a Lost Soul from a deck offers both decks, from hand when it is a (Star)', () => {
+    const offers = ['Play a Lost Soul from your deck…', "Play a Lost Soul from opponent's deck…"];
+    const labels = (name: string) => CARD_ABILITIES[name].map(abilityLabel);
+    const printed = CARDS.filter(c => /\bplay a Lost Soul (?:or a Hero )?from a deck\b/i.test(c.specialAbility));
+    expect(printed.length).toBeGreaterThan(30);
+    for (const c of printed) expect(labels(c.name), c.name).toEqual(expect.arrayContaining(offers));
+    const fromHand = (name: string) => CARD_ABILITIES[name].filter(a => offers.includes(abilityLabel(a))).map(a => !!a.sourceZones?.includes('hand'));
+    expect(fromHand('Amos (PoC)')).toEqual([true, true]);
+    // (Star) Topdeck …, then its Hero ability: Play a Lost Soul.
+    expect(fromHand('The Comforting Cherubs (GoC)')).toEqual([false, false]);
+  });
+
+  it('"from each deck" is one item that goes on to the opponent\'s deck', () => {
+    const printed = CARDS.filter(c => /\bplay a Lost Soul from each deck\b/i.test(c.specialAbility));
+    expect(printed.length).toBe(4);
+    for (const c of printed) {
+      const a = CARD_ABILITIES[c.name].find(x => x.type === 'search_deck' && x.each);
+      if (a?.type !== 'search_deck') throw new Error(c.name);
+      expect(abilityLabel(a)).toBe('Play a Lost Soul from each deck…');
+      expect(opponentHalf(a)).toMatchObject({ type: 'search_opponent_deck', to: 'land-of-bondage' });
+    }
   });
 
   it('Shepherds of Bethlehem plays, and may negate, a Lost Soul from either deck', () => {
@@ -965,7 +989,7 @@ describe('generated search / exchange registry', () => {
     const actual: Record<string, number> = {};
     for (const [card, list] of Object.entries(DECK_SEARCH_ABILITIES)) {
       list.forEach((a, i) => {
-        if (a.type !== 'search_deck' && a.type !== 'exchange_with_deck' && a.type !== 'search_reserve' && a.type !== 'exchange_with_reserve' && a.type !== 'search_discard') return;
+        if (a.type !== 'search_deck' && a.type !== 'search_opponent_deck' && a.type !== 'exchange_with_deck' && a.type !== 'search_reserve' && a.type !== 'exchange_with_reserve' && a.type !== 'search_discard') return;
         a.match.forEach((m, j) => { actual[`${card} #${i}.${j}`] = count(m); });
       });
     }

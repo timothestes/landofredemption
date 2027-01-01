@@ -110,7 +110,7 @@ import { isHeroCard } from '@/lib/cards/cardAbilities';
 import { ModalGameProvider, type ModalGameContextValue } from '@/app/shared/contexts/ModalGameContext';
 import { DeckSearchModal } from '@/app/shared/components/DeckSearchModal';
 import { DeckPeekModal } from '@/app/shared/components/DeckPeekModal';
-import { countRedeemedSouls, deckCardFilter, getEffectiveAbilities, matchesDeckCard, isCharacterCard, isDanielCard, isHumanCharacter, isLostSoulCard, simplifyLostSoulName, type CardAbility } from '@/lib/cards/cardAbilities';
+import { countRedeemedSouls, deckCardFilter, getEffectiveAbilities, matchesDeckCard, opponentHalf, isCharacterCard, isDanielCard, isHumanCharacter, isLostSoulCard, simplifyLostSoulName, type CardAbility } from '@/lib/cards/cardAbilities';
 import { DeckExchangeModal } from '@/app/shared/components/DeckExchangeModal';
 import { ZoneBrowseModal } from '@/app/shared/components/ZoneBrowseModal';
 import { useModalCardDrag } from '@/app/shared/hooks/useModalCardDrag';
@@ -2452,6 +2452,16 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     return true;
   }, [forgeResolver]);
 
+  /** Ask to look through the far seat's deck for what `ability` may take. */
+  const askOpponentDeck = (ability: Extract<CardAbility, { type: 'search_opponent_deck' }>, sourceId: string) => {
+    const ask = () => {
+      setOpponentSearch({ ability, sourceId });
+      if (!isSolo) showGameToast("Asking your opponent to look through their deck…");
+      requestZoneSearch('deck');
+    };
+    if (!askRestricted(stopsSearching('opponent', 'deck'), ask)) ask();
+  };
+
   /**
    * Check if a move should be intercepted by the Turn 1 reserve protection rule.
    * Returns true if the move was intercepted (dialog shown), false if it should proceed.
@@ -2721,12 +2731,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // that plays the picked card where the ability says. An exchange
         // gives this card away, so it has to be yours.
         if (ability.exchange && !findMyCardById(sourceInstanceId)) return;
-        const ask = () => {
-          setOpponentSearch({ ability, sourceId: sourceInstanceId });
-          if (!isSolo) showGameToast("Asking your opponent to look through their deck…");
-          requestZoneSearch('deck');
-        };
-        if (!askRestricted(stopsSearching('opponent', 'deck'), ask)) ask();
+        askOpponentDeck(ability, sourceInstanceId);
         return;
       }
       if (ability?.type === 'discard_from_own_pile') {
@@ -12718,7 +12723,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
 
         {showDeckSearch && (
           <DeckSearchModal
-            onClose={() => setShowDeckSearch(false)}
+            onClose={() => {
+              setShowDeckSearch(false);
+              // "From each deck": yours is done, now theirs.
+              const theirs = deckSearchAbility?.type === 'search_deck' ? opponentHalf(deckSearchAbility) : null;
+              if (theirs && gameState.opponentPlayer) askOpponentDeck(theirs, '');
+            }}
             onStartDrag={modalStartDrag}
             onStartMultiDrag={modalStartMultiDrag}
             didDragRef={modalDidDragRef}
