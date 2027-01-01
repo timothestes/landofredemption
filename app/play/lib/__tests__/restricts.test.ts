@@ -199,6 +199,26 @@ describe('Glory of the Lord, for the rest of the turn', () => {
     expect(see([glory('discard')], { log: [move('hand', 'discard')] })).toEqual([]);
     expect(see([glory('hand')], { log: [move('hand', 'territory'), move('territory', 'hand')] })).toEqual([]);
   });
+  it('locks territory class Enhancements outside a battle, even for a priest in a Territory', () => {
+    const tc = card('t', 'Chastisement of the Lord (PoC)', ME, { zone: 'hand' });
+    expect(tc.cardClass).toBe('Territory');
+    const priest = card('p', 'Joshua the High Priest (PoC)', ME);
+    const put = [move('hand', 'territory'), move('territory', 'discard')];
+    const locked = (at: TableCard, log: LoggedAction[], attacker?: string) => {
+      const cards = [glory('discard'), at, tc];
+      const now = preventsInBattle(log, cards, attacker, new Map([[ME, 5], [OPP, 5]]));
+      return activeRestricts({ now, cards, actions: log, players: [ME, OPP], attackerId: attacker, phase: 'discard' }).some((r) => stopsPlaying(r.stop, tc, now.table));
+    };
+    const fighting = { ...priest, zone: 'battle' };
+    // Played in the Preparation Phase, with no battle yet.
+    expect(locked(priest, [end(), ...put])).toBe(true);
+    // Played in battle: free while the priest is alone there, locked once they are home.
+    const battle = [end(), plays(fighting), ...put];
+    expect(locked(fighting, battle, ME)).toBe(false);
+    expect(locked(priest, [...battle, did(ME, 'BATTLE_END', { cards: ['p'] })])).toBe(true);
+    // The next turn.
+    expect(locked(priest, [...battle, did(ME, 'BATTLE_END', { cards: ['p'] }), end()])).toBe(false);
+  });
   it('the older ones restrict nobody', () => {
     const old = card('g', 'Glory of the Lord (2020 Promo)', ME, { zone: 'discard' });
     expect(see([old], { log: [move('hand', 'territory'), move('territory', 'discard')] })).toEqual([]);
