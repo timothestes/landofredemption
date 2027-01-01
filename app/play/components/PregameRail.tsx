@@ -31,8 +31,7 @@ import { useModalCardHover, ModalCardHoverPreview } from '@/app/shared/component
 import StarOfDavidIcon from './StarOfDavidIcon';
 
 // Sits below ZoneBrowseModal's overlay (z 500) so a deck/reserve browse opened
-// from a star ability is never covered, and above the canvas. BattleResolutionUI
-// uses 600, which would float over that modal — deliberately not copied.
+// from a star ability is never covered, and above the canvas.
 const RAIL_Z = 450;
 
 // Chrome copied from AwaitingSoulUI's panel so the two read as the same object

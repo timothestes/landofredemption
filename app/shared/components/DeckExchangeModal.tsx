@@ -293,10 +293,7 @@ export function DeckExchangeModal({
         style={{
           ...overBoard(),
           background: 'rgba(0,0,0,0.6)',
-          // 800, not 500: the battle-resolution row (Win/End Battle) renders
-          // at 600 and floated ON TOP of an open exchange. A must-answer
-          // modal sits with the other must-answer surfaces at 800 so the
-          // board chrome stays behind its scrim.
+          // A must-answer modal sits with the other must-answer surfaces.
           zIndex: 800,
         }}
       >

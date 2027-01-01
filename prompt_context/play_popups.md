@@ -24,7 +24,7 @@
 
 | What | Lies on | Why |
 |---|---|---|
-| The question in a battle's header, Win / End Battle | the battle | part of the battle, which leaves out the piles on the right |
+| The question in a battle's header, Win / End Battle | the battle, both at `zIndex: 45`, so every popup and the phone's side window cover them | part of the battle, which leaves out the piles on the right |
 | Pre-Game panel | the line between the two Territories, in the board's middle | both Territories are empty then (#746) |
 | The computer game's panel, and its messages | your Land of Bondage | leaves the battle in view |
 | Card menus, card previews | the card or the pointer | about that one card |
