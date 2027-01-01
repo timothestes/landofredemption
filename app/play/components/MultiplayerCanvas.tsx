@@ -11698,7 +11698,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           } : undefined}
           holdPhase={gameState.holdPhase}
           compact={useCompactLayout}
-          isDragging={isCardDraggingUi}
+          isDragging={isCardDraggingUi || modalDrag.isDragging || opponentModalDrag.isDragging}
           suppressResolution={!!ending || (isTouch && tapMoveState.kind === 'armed') || !!lessonGate?.rulesEndBattles}
         />
       )}

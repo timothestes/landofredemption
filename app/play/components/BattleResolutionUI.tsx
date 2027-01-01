@@ -653,7 +653,8 @@ export default function BattleResolutionUI({
   const short = !stacked;
 
   return (
-    <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 600 }}>
+    // Part of the battle, like its question line (AskBar): over the table, under every popup.
+    <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 45 }}>
       <div
         data-battle-resolution
         style={{
