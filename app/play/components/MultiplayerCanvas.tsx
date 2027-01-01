@@ -2935,7 +2935,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // Same opponent-consent flow as the fixed-count variants — the request
         // payload already carries an arbitrary count, so the only difference is
         // where the number comes from.
-        const n = Math.min(count, ability.maxCount);
+        const n = Math.min(count, ability.maxCount ?? count);
         const verb =
           ability.type === 'look_at_opponent_deck_choose' ? 'look'
           : ability.type === 'reveal_opponent_deck_choose' ? 'reveal'

@@ -564,7 +564,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
                     const whose = ability.type.includes('opponent') ? "opponent's deck" : 'deck';
                     const where = ability.position === 'random' ? 'X random' : `${ability.position} X`;
                     actions.beginCountPrompt?.({
-                      title: `${verb} ${where} cards of ${whose} (limit ${ability.maxCount})`,
+                      title: `${verb} ${where} cards of ${whose}${ability.maxCount === undefined ? '' : ` (limit ${ability.maxCount})`}`,
                       cardName: card.cardName,
                       defaultCount: ability.defaultCount,
                       maxCount: ability.maxCount,
