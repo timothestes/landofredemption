@@ -290,7 +290,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   // The search_deck ability that opened Search Deck (Abraham, Joseph, the
   // Dreamer) — narrows the window to the cards it can take. Null when the
   // player opened the search from the deck menu.
-  const [deckSearchAbility, setDeckSearchAbility] = useState<Extract<CardAbility, { type: 'search_deck' }> | null>(null);
+  const [deckSearchAbility, setDeckSearchAbility] = useState<Extract<CardAbility, { type: 'search_deck' | 'discard_from_own_pile' }> | null>(null);
   // Same for Exchange with Deck (exchange_with_deck, e.g. Benjamin, the Young)
   // or with Reserve (exchange_with_reserve). Cleared whenever the exchange
   // window closes — its only exits.
@@ -298,18 +298,27 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   // The search_reserve / search_discard ability that opened the Reserve or
   // Discard browse window ("take a clay card from Reserve"). Only applies
   // while that window shows the pile it opened.
-  const [pileSearchAbility, setPileSearchAbility] = useState<Extract<CardAbility, { type: 'search_reserve' | 'search_discard' }> | null>(null);
+  const [pileSearchAbility, setPileSearchAbility] = useState<Extract<CardAbility, { type: 'search_reserve' | 'search_discard' | 'discard_from_own_pile' }> | null>(null);
   const pileSearchZone: ZoneId = pileSearchAbility?.type === 'search_discard' ? 'discard' : 'reserve';
   // The card whose equip ability opened one of those windows ("equip a gold
   // weapon from deck"). The window offers Equip to <that card> only while it
   // can carry a weapon: a warrior in territory with nothing equipped.
   const [equipSourceId, setEquipSourceId] = useState<string | null>(null);
-  const equipOffer = (ability: { equip?: string } | null) => {
-    if (!ability?.equip || !equipSourceId) return undefined;
+  const equipOffer = (ability: CardAbility | null) => {
+    if (!ability || !('equip' in ability) || !ability.equip || !equipSourceId) return undefined;
     const host = state.zones.territory.find(c => c.instanceId === equipSourceId);
     if (!host || !gameCardIsWarrior(host)) return undefined;
     if (!hasRoomForWeapon(host, state.zones.territory)) return undefined;
     return { hostName: host.cardName, onEquip: (weaponId: string) => attachCard(weaponId, host.instanceId) };
+  };
+
+  // The Discard button for a window that a "discard a Hero from deck" ability
+  // opened over your own deck or Reserve (Lost Soul "Grieve").
+  const discardOffer = (ability: CardAbility | null) => ability?.type !== 'discard_from_own_pile' ? undefined : {
+    target: ability.target,
+    label: 'Discard',
+    verb: 'discard',
+    onPlace: (cardId: string) => moveCard(cardId, 'discard'),
   };
 
   // Opens the "look at / reveal top N" peek modal for an own-deck inspection
@@ -422,6 +431,16 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         setPileSearchAbility(ability);
         setEquipSourceId(ability.equip ? cardId : null);
         setBrowseZone(ability.type === 'search_discard' ? 'discard' : 'reserve');
+        return;
+      }
+      if (ability?.type === 'discard_from_own_pile') {
+        if (ability.pile === 'deck') {
+          setDeckSearchAbility(ability);
+          setShowDeckSearch(true);
+        } else {
+          setPileSearchAbility(ability);
+          setBrowseZone('reserve');
+        }
         return;
       }
       if (ability?.type === 'exchange_with_deck' || ability?.type === 'exchange_with_reserve') {
@@ -3187,7 +3206,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
           x={contextMenu.x}
           y={contextMenu.y}
           // No opponent deck to search in goldfish.
-          hiddenAbilityTypes={['search_opponent_deck', 'reveal_opponent_deck']}
+          hiddenAbilityTypes={['search_opponent_deck', 'reveal_opponent_deck', 'discard_from_opponent_pile']}
           actions={goldfishActions}
           zones={state.zones}
           searchPiles={state.zones}
@@ -3474,6 +3493,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             onClose={() => setBrowseZone(null)}
             filter={pileSearchAbility && browseZone === pileSearchZone ? deckCardFilter(pileSearchAbility) : undefined}
             equip={browseZone === pileSearchZone ? equipOffer(pileSearchAbility) : undefined}
+            place={browseZone === pileSearchZone ? discardOffer(pileSearchAbility) : undefined}
             onStartDrag={modalStartDrag}
             onStartMultiDrag={modalStartMultiDrag}
             didDragRef={modalDidDragRef}
@@ -3499,6 +3519,15 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             isDragActive={modalDrag.isDragging}
             filter={deckSearchAbility ? deckCardFilter(deckSearchAbility) : undefined}
             equip={equipOffer(deckSearchAbility)}
+            place={deckSearchAbility?.type === 'discard_from_own_pile' ? discardOffer(deckSearchAbility) : deckSearchAbility?.play ? {
+              target: deckSearchAbility.target,
+              label: deckSearchAbility.mayNegate ? 'Play' : 'Play to your Land of Bondage',
+              onPlace: (cardId) => moveCard(cardId, deckSearchAbility.play!),
+              onPlaceNegated: deckSearchAbility.mayNegate ? (cardId) => {
+                moveCard(cardId, deckSearchAbility.play!);
+                addNote(cardId, 'Negated');
+              } : undefined,
+            } : undefined}
           />
         )}
 

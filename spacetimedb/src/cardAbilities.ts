@@ -138,13 +138,19 @@ export type CardAbility = AbilityBase & (
   | { type: 'take_enhancement_from_reserve'; testament?: 'OT' }
   // Filtered deck search / exchange (entries generated into
   // deckSearchAbilities.ts). Client-side, no reducer — see lib/cards/cardAbilities.ts.
-  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true }
+  // `play` ("play a Lost Soul from a deck", your own): the window gets one button
+  // that puts the picked card there. `mayNegate` ("you may play and negate
+  // a Lost Soul", Shepherds of Bethlehem) adds a second button that also stamps it
+  // Negated, here and in search_opponent_deck.
+  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; play?: 'land-of-bondage'; mayNegate?: true }
   | { type: 'exchange_with_deck'; target: string; match: DeckCardMatch[] }
   | { type: 'search_reserve'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true }
   | { type: 'exchange_with_reserve'; target: string; match: DeckCardMatch[] }
   | { type: 'search_discard'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; needs?: { target: string; match: DeckCardMatch[] } }
   // Client-side (see lib/cards/cardAbilities.ts): never run by execute_card_ability.
-  | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage'; exchange?: true }
+  | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage'; exchange?: true; mayNegate?: true }
+  | { type: 'discard_from_own_pile'; pile: 'deck' | 'reserve'; target: string; match: DeckCardMatch[] }
+  | { type: 'discard_from_opponent_pile'; pile: 'deck' | 'reserve'; target: string; match: DeckCardMatch[] }
   // Star of Bethlehem. "Draw up to X" is its own (Star); the other is what it
   // does as a Dominant: reveal cards and use their good (Star) abilities. Both
   // are run by the client: a count prompt, and the picker and list in
@@ -202,9 +208,19 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Lost Soul "Imitate" [III John 1:11]  [AB - RoJ]':     [{ type: 'imitate_lost_soul' }],
   'Lost Soul "The First" [Luke 13:30]':                  [{ type: 'draw_and_topdeck_self' }],
   'Lost Soul "Covet" [Deuteronomy 5:21]':                [{ type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage', exchange: true }],
+  // "You may discard a Hero from a deck or a Reserve" (Grieve): any player's, so
+  // one item for each of the four piles, the opponent's first.
+  'Lost Soul "Grieve" [I Thessalonians 4:13]':           [
+    { type: 'discard_from_opponent_pile', pile: 'deck', target: 'a Hero', match: [{ types: ['Hero'] }] },
+    { type: 'discard_from_opponent_pile', pile: 'reserve', target: 'a Hero', match: [{ types: ['Hero'] }] },
+    { type: 'discard_from_own_pile', pile: 'deck', target: 'a Hero', match: [{ types: ['Hero'] }] },
+    { type: 'discard_from_own_pile', pile: 'reserve', target: 'a Hero', match: [{ types: ['Hero'] }] },
+  ],
   // X = # of your nativity Heroes (limit 6).
   'Star of Bethlehem (GoC)':                             STAR_OF_BETHLEHEM,
   'Star of Bethlehem [Fundraiser]':                      STAR_OF_BETHLEHEM,
+  // "You may play and negate a Lost Soul from a deck." Either deck, so one item for each.
+  'Shepherds of Bethlehem (GoC)':                        [{ type: 'search_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], play: 'land-of-bondage', mayNegate: true }, { type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage', mayNegate: true }],
   'Four-Drachma Coin':                                   [{ type: 'discard_self_and_draw', count: 4 }],
   'Four-Drachma Coin (GoC)':                             [{ type: 'discard_self_and_draw', count: 4 }],
   'Concealed Riches (GoC)':                              [{ type: 'discard_self_shuffle_reserve' }, { type: 'discard_self_exchange_hand_with_reserve' }],

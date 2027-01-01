@@ -70,6 +70,14 @@ describe('CARD_ABILITIES registry', () => {
     expect(abilityLabel(CARD_ABILITIES['Samuel'][0])).toBe("Play a Lost Soul from opponent's deck…");
   });
 
+  it('Shepherds of Bethlehem plays, and may negate, a Lost Soul from either deck', () => {
+    expect(findCard('Shepherds of Bethlehem (GoC)')!.specialAbility).toMatch(/^You may play and negate a Lost Soul from a deck\./);
+    expect(CARD_ABILITIES['Shepherds of Bethlehem (GoC)'].map(abilityLabel)).toEqual([
+      'Play (and negate) a Lost Soul from your deck…',
+      "Play (and negate) a Lost Soul from opponent's deck…",
+    ]);
+  });
+
   it("Covet trades places with a Lost Soul from an opponent's deck", () => {
     // "…you may take a Lost Soul from an opponent's deck to territory to give
     // this card to that player's territory."
@@ -78,6 +86,17 @@ describe('CARD_ABILITIES registry', () => {
       { type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage', exchange: true },
     ]);
     expect(abilityLabel(covet[0])).toBe("Exchange this card with a Lost Soul from opponent's deck…");
+  });
+
+  it("Grieve discards a Hero from either player's deck or Reserve", () => {
+    const name = 'Lost Soul "Grieve" [I Thessalonians 4:13]';
+    expect(findCard(name)!.specialAbility).toContain('discard a Hero from a deck or a Reserve');
+    expect(CARD_ABILITIES[name].map(abilityLabel)).toEqual([
+      "Discard a Hero from opponent's deck…",
+      "Discard a Hero from opponent's Reserve…",
+      'Discard a Hero from your deck…',
+      'Discard a Hero from your Reserve…',
+    ]);
   });
 
   it('every spawn_token.tokenName resolves via resolveTokenCard()', () => {

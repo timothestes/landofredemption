@@ -1896,7 +1896,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const [browseMyZone, setBrowseMyZone] = useState<string | null>(null);
   // The search_reserve / search_discard ability that opened your Reserve or
   // Discard ("take a clay card from Reserve"); never outlives that window.
-  const [pileSearchAbility, setPileSearchAbility] = useState<Extract<CardAbility, { type: 'search_reserve' | 'search_discard' }> | null>(null);
+  const [pileSearchAbility, setPileSearchAbility] = useState<Extract<CardAbility, { type: 'search_reserve' | 'search_discard' | 'discard_from_own_pile' }> | null>(null);
   const pileSearchZone = pileSearchAbility?.type === 'search_discard' ? 'discard' : 'reserve';
   useEffect(() => {
     if (browseMyZone !== pileSearchZone) setPileSearchAbility(null);
@@ -1950,11 +1950,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // The search_deck ability that opened Search Deck (Abraham, Joseph, the
   // Dreamer) — narrows the window to the cards it can take. Null when the
   // player opened the search from the deck menu.
-  const [deckSearchAbility, setDeckSearchAbility] = useState<Extract<CardAbility, { type: 'search_deck' }> | null>(null);
-  // A search of the far seat's deck (Samuel's), from the card menu: narrows
-  // their deck window once the look is approved. `sourceId` is the card that
+  const [deckSearchAbility, setDeckSearchAbility] = useState<Extract<CardAbility, { type: 'search_deck' | 'discard_from_own_pile' }> | null>(null);
+  // A search of the far seat's deck (Samuel's) or Reserve (Grieve's), from the
+  // card menu: narrows their window once the look is approved. `sourceId` is the card that
   // asked, which an exchange (Lost Soul "Covet") gives to their side.
-  const [opponentSearch, setOpponentSearch] = useState<{ ability: Extract<CardAbility, { type: 'search_opponent_deck' }>; sourceId: string } | null>(null);
+  const [opponentSearch, setOpponentSearch] = useState<{ ability: Extract<CardAbility, { type: 'search_opponent_deck' | 'discard_from_opponent_pile' }>; sourceId: string } | null>(null);
+  const opponentSearchPile = opponentSearch?.ability.type === 'discard_from_opponent_pile' ? opponentSearch.ability.pile : 'deck';
   // The card whose equip ability opened Search Deck or your Reserve / Discard
   // ("equip a gold weapon from deck") — see equipOffer.
   const [equipSourceId, setEquipSourceId] = useState<string | null>(null);
@@ -2495,8 +2496,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // Equip to <card> for a window an equip ability opened — offered only while
   // that card can carry a weapon: your warrior, in territory or battle, with
   // nothing equipped. attach_card moves the weapon out of its pile itself.
-  const equipOffer = (ability: { equip?: string } | null) => {
-    if (!ability?.equip || !equipSourceId) return undefined;
+  const equipOffer = (ability: CardAbility | null) => {
+    if (!ability || !('equip' in ability) || !ability.equip || !equipSourceId) return undefined;
     const host = findMyCardById(equipSourceId);
     if (!host || (host.zone !== 'territory' && host.zone !== 'battle')) return undefined;
     const adapt = (c: CardInstance) => cardInstanceToGameCard(c, [], 'player1', forgeResolver);
@@ -2510,6 +2511,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         execute();
       },
     };
+  };
+
+  // The Discard button for a window that a "discard a Hero from deck" ability
+  // opened over your own deck or Reserve (Lost Soul "Grieve").
+  const discardOffer = (ability: CardAbility | null) => ability?.type !== 'discard_from_own_pile' ? undefined : {
+    target: ability.target,
+    label: 'Discard',
+    verb: 'discard',
+    onPlace: (cardId: string) => multiplayerActions.moveCard(cardId, 'discard'),
   };
 
   // ---- Multiplayer GameActions adapter ----
@@ -2714,6 +2724,32 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           requestZoneSearch('deck');
         };
         if (!askRestricted(stopsSearching('opponent', 'deck'), ask)) ask();
+        return;
+      }
+      if (ability?.type === 'discard_from_own_pile') {
+        // Grieve on your own deck or Reserve: the same windows, with a Discard button.
+        const open = () => {
+          if (ability.pile === 'reserve') {
+            setPileSearchAbility(ability);
+            setBrowseMyZone('reserve');
+            return;
+          }
+          gameState.logSearchDeck();
+          setDeckSearchAbility(ability);
+          setShowDeckSearch(true);
+        };
+        // The Reserve asks when a card is taken out of it, not on a look.
+        if (ability.pile === 'reserve' || !askRestricted(stopsSearching('my', 'deck'), open)) open();
+        return;
+      }
+      if (ability?.type === 'discard_from_opponent_pile') {
+        // Grieve on theirs: ask to look through it, as Samuel does.
+        const ask = () => {
+          setOpponentSearch({ ability, sourceId: sourceInstanceId });
+          if (!isSolo) showGameToast(`Asking your opponent to look through their ${ability.pile === 'deck' ? 'deck' : 'Reserve'}…`);
+          requestZoneSearch(ability.pile);
+        };
+        if (!askRestricted(stopsSearching('opponent', ability.pile), ask)) ask();
         return;
       }
       if (ability?.type === 'discard_opponent_deck') {
@@ -3946,17 +3982,17 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     completeZoneSearch(BigInt(req.id), true);
   }, [approvedSearchRequest, lessonGate, lessonSearchCardZone, completeZoneSearch, gameState.myPlayer?.id]);
 
-  // The remembered search ability is dropped once its look through their deck
+  // The remembered search ability is dropped once its look through their pile
   // has come and gone (closed, or refused), so a later plain look is not narrowed.
   const opponentSearchSeenRef = useRef(false);
-  const myDeckLookOpen = zoneSearchRequests.some(
-    (r: any) => r.zone === 'deck' && !r.action && r.requesterId === gameState.myPlayer?.id,
+  const myLookOpen = zoneSearchRequests.some(
+    (r: any) => r.zone === opponentSearchPile && !r.action && r.requesterId === gameState.myPlayer?.id,
   );
   useEffect(() => {
     if (!opponentSearch) { opponentSearchSeenRef.current = false; return; }
-    if (myDeckLookOpen) opponentSearchSeenRef.current = true;
+    if (myLookOpen) opponentSearchSeenRef.current = true;
     else if (opponentSearchSeenRef.current) setOpponentSearch(null);
-  }, [opponentSearch, myDeckLookOpen]);
+  }, [opponentSearch, myLookOpen]);
 
   // Dispatch approved opponent-action requests — fires the appropriate reducer
   // client-side, then completes the request so the row is cleaned up.
@@ -12478,7 +12514,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const lessonSource = lessonGate?.search
           ? findAnyCardById(lessonGate.menus?.find((m) => m.items.includes('ability'))?.cardId ?? '')
           : undefined;
-        const search = approvedSearchRequest.zone !== 'deck' ? null
+        const search = approvedSearchRequest.zone !== opponentSearchPile ? null
           : opponentSearch?.ability ?? (lessonSource
             ? getEffectiveAbilities({ cardName: resolveForgeCardName(lessonSource, forgeResolver), imitatingName: lessonSource.imitatingName })
                 .find((a): a is Extract<CardAbility, { type: 'search_opponent_deck' }> => a.type === 'search_opponent_deck') ?? null
@@ -12491,8 +12527,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             filter={search ? deckCardFilter(search) : undefined}
             place={search ? {
               target: search.target,
-              label: search.exchange ? 'Take to your Land of Bondage' : 'Play to their Land of Bondage',
+              verb: search.type === 'discard_from_opponent_pile' ? 'discard' : undefined,
+              label: search.type === 'discard_from_opponent_pile' ? 'Discard' : search.mayNegate ? 'Play' : search.exchange ? 'Take to your Land of Bondage' : 'Play to their Land of Bondage',
               onPlace: (cardId) => {
+                if (search.type === 'discard_from_opponent_pile') {
+                  moveOpponentCard(reqIdForPlace, BigInt(cardId), 'discard');
+                  return;
+                }
                 if (!search.exchange) {
                   moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
                   return;
@@ -12505,6 +12546,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   moveCard(BigInt(sourceId), search.to, undefined, undefined, undefined, String(gameState.opponentPlayer.id));
                 }
               },
+              onPlaceNegated: search.type === 'search_opponent_deck' && search.mayNegate ? (cardId) => {
+                moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
+                gameState.setNote(BigInt(cardId), 'Negated');
+              } : undefined,
             } : undefined}
             lessonSearch={!!search && !!lessonGate?.search}
             onMoveCard={(cardId, action) => {
@@ -12616,6 +12661,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             onClose={() => setBrowseMyZone(null)}
             filter={pileSearchAbility && browseMyZone === pileSearchZone ? deckCardFilter(pileSearchAbility) : undefined}
             equip={browseMyZone === pileSearchZone ? equipOffer(pileSearchAbility) : undefined}
+            place={browseMyZone === pileSearchZone ? discardOffer(pileSearchAbility) : undefined}
             onStartDrag={modalStartDrag}
             onStartMultiDrag={modalStartMultiDrag}
             didDragRef={modalDidDragRef}
@@ -12640,6 +12686,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             isDragActive={modalDrag.isDragging}
             filter={deckSearchAbility ? deckCardFilter(deckSearchAbility) : undefined}
             equip={equipOffer(deckSearchAbility)}
+            place={deckSearchAbility?.type === 'discard_from_own_pile' ? discardOffer(deckSearchAbility) : deckSearchAbility?.play ? {
+              target: deckSearchAbility.target,
+              label: deckSearchAbility.mayNegate ? 'Play' : 'Play to your Land of Bondage',
+              onPlace: (cardId) => gameState.moveCard(BigInt(cardId), deckSearchAbility.play!),
+              onPlaceNegated: deckSearchAbility.mayNegate ? (cardId) => {
+                gameState.moveCard(BigInt(cardId), deckSearchAbility.play!);
+                gameState.setNote(BigInt(cardId), 'Negated');
+              } : undefined,
+            } : undefined}
           />
         )}
 

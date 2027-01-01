@@ -12,7 +12,7 @@ import { useCardPreview } from '@/app/goldfish/state/CardPreviewContext';
 import { getCardImageUrl, CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/cardImageUrl';
 import { useDraggableModal } from '@/app/shared/hooks/useDraggableModal';
 import { DraggableTitleBar } from './DraggableTitleBar';
-import { DeckFilterBar, DeckEquipBar, type DeckCardFilter, type DeckEquip } from './DeckFilterBar';
+import { DeckFilterBar, DeckEquipBar, DeckPlaceBar, type DeckCardFilter, type DeckEquip, type DeckPlace } from './DeckFilterBar';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
 import { hasUsableAbilityInZone } from '@/lib/cards/cardAbilities';
 import { isOnScrollbar } from '@/app/shared/utils/scrollbarHit';
@@ -183,6 +183,9 @@ interface ZoneBrowseModalProps {
   /** Set when that ability equips what it finds ("equip an evil weapon from
    *  Reserve"): adds the Equip to <card> button. */
   equip?: DeckEquip;
+  /** Set when that ability discards what it finds (Lost Soul "Grieve"): adds
+   *  the Discard button. Goes with `filter`. */
+  place?: DeckPlace;
   /** The window only asks for one card: its own title and hint, and a click or
    *  tap on a card is the answer. Goes with `readOnly` and `onReadCard`.
    *  `footer` holds the question and the ways out of it. `badge` is a word or
@@ -190,7 +193,7 @@ interface ZoneBrowseModalProps {
   pick?: { title: string; hint?: string; footer?: React.ReactNode; badge?: (card: GameCard) => string; faded?: (card: GameCard) => boolean };
 }
 
-export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag, didDragRef, isDragActive, readOnly, onRequestCardMenu, alwaysUseCardMenu, isCardFaceHidden, onReadCard, filter, equip, pick }: ZoneBrowseModalProps) {
+export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag, didDragRef, isDragActive, readOnly, onRequestCardMenu, alwaysUseCardMenu, isCardFaceHidden, onReadCard, filter, equip, place, pick }: ZoneBrowseModalProps) {
   const { dragHandleProps, modalStyle } = useDraggableModal();
   // Touch has no clicks, lassos or right-clicks — say what actually works.
   const isTouchInput = useInputMode() === 'touch';
@@ -674,6 +677,15 @@ export function ZoneBrowseModal({ zoneId, onClose, onStartDrag, onStartMultiDrag
           <DeckEquipBar
             equip={equip}
             selected={cards.filter(c => selectedIds.has(c.instanceId))}
+            onDone={onClose}
+          />
+        )}
+
+        {place && filter && (
+          <DeckPlaceBar
+            place={place}
+            selected={cards.filter(c => selectedIds.has(c.instanceId))}
+            fits={filter.matches}
             onDone={onClose}
           />
         )}
