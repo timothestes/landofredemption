@@ -53,7 +53,7 @@ function Panel() {
       onKeyDown={(e) => {
         if (e.key === "Escape") setCustomPanelOpen(false);
       }}
-      className="fixed inset-x-0 bottom-0 z-[60] rounded-t-lg border border-border bg-popover p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-popover-foreground shadow-lg outline-none sm:inset-x-auto sm:bottom-auto sm:right-4 sm:top-16 sm:w-72 sm:rounded-lg sm:pb-4"
+      className="fixed inset-x-0 bottom-0 z-[60] max-h-dvh overflow-y-auto overscroll-contain rounded-t-lg border border-border bg-popover p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-popover-foreground shadow-lg outline-none sm:inset-x-auto sm:bottom-auto sm:right-4 sm:top-16 sm:max-h-[calc(100dvh-5rem)] sm:w-72 sm:rounded-lg sm:pb-4"
     >
       <div className="-mr-2 -mt-2 mb-2 flex items-center justify-between">
         <h2 className="text-sm font-semibold">Your colors</h2>

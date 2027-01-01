@@ -1,23 +1,24 @@
 'use client';
 
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
-import { overBoard } from '@/app/shared/layout/boardArea';
+import { noticeTop, overBoard } from '@/app/shared/layout/boardArea';
 
 interface RequestWaitingNoticeProps {
   /** Who has to answer. */
   name: string;
-  top: number;
+  /** The OpponentLeftNotice is up, and has the top spot. */
+  second: boolean;
   onCancel: () => void;
 }
 
 /** Stays up for as long as the opponent has a request of ours to answer. */
-export default function RequestWaitingNotice({ name, top, onCancel }: RequestWaitingNoticeProps) {
+export default function RequestWaitingNotice({ name, second, onCancel }: RequestWaitingNoticeProps) {
   const isTouch = useInputMode() === 'touch';
   return (
     <div style={{ ...overBoard('top'), zIndex: 700 /* under the consent prompts (800) */ }}>
       <div
         style={{
-          marginTop: top,
+          marginTop: noticeTop(72, second ? 72 : 0),
           maxWidth: 'min(calc(100% - 24px), 420px)',
           display: 'flex',
           alignItems: 'center',

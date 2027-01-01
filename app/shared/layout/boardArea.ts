@@ -24,6 +24,13 @@ export function clearBoardArea() {
 }
 
 /**
+ * The top margin of a notice `px` down the board, or under the bar with the
+ * stars (StarActivation) while that is up, since a notice would cover its buttons.
+ */
+export const noticeTop = (px: number, below = 0) =>
+  `calc(max(${px}px, var(--star-bar-bottom, 0px) - var(--board-top, 0px) + 12px) + ${below}px)`;
+
+/**
  * The wrapper of a popup, or its scrim. Clicks pass through it: give the popup
  * `pointerEvents: 'auto'`, or the wrapper itself when it is a scrim. Set `top`
  * and `bottom` popups off the edge with a margin on the popup.

@@ -13,6 +13,7 @@
 ```
 
 - `overBoard('top')` and `overBoard('bottom')` for notices at an edge, with a margin on the box.
+- A notice at the top takes its margin from `noticeTop()`, which keeps it under the Star of Bethlehem's bar while that is up.
 - A scrim is the wrapper itself: add `pointerEvents: 'auto'` and a background.
 - The canvas measures the board and publishes its edges (`--board-left`, `--board-right`, `--board-top`), in online games, games against the computer, lessons, spectating and goldfish.
 - The site's own `Dialog` (`components/ui/dialog.tsx`) follows the same edges, so a site dialog opened from a game is right without doing anything.

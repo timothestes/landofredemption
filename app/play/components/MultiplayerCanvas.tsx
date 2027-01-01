@@ -1526,16 +1526,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const landedMyCards = useMemo(() => withoutCards(myCards, travelingIds), [myCards, travelingIds]);
   const landedOpponentCards = useMemo(() => withoutCards(opponentCards, travelingIds), [opponentCards, travelingIds]);
 
-  // What tosses have taken off each character, from the moment the card hits.
-  const decreases = useMemo(() => {
-    if (tosses.size === 0) return NO_DECREASES;
-    const rows = new Map([myCards, opponentCards].flatMap((zones) => Object.values(zones).flat()).map((c) => [String(c.id), c]));
-    return decreasesFrom(new Map([...tosses].filter(([id]) => !tossedIds.has(id))), (id) => {
-      const row = rows.get(id);
-      return row && tableCardOf(row, forgeResolver);
-    });
-  }, [tosses, tossedIds, myCards, opponentCards, forgeResolver]);
-
   // What the X on each card in play is now. Not in a lesson, whose script says what counts.
   const attackerIsMe = !!gameState.battleAttackerSeat && String(gameState.myPlayer?.seat) === gameState.battleAttackerSeat;
   const attackerId = attackerIsMe ? gameState.myPlayer?.id : gameState.opponentPlayer?.id;
@@ -2086,7 +2076,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     [String(gameState.myPlayer?.id), myCards['hand']?.length ?? 0],
     [String(gameState.opponentPlayer?.id), opponentCards['hand']?.length ?? 0],
   ]), [gameState.myPlayer?.id, gameState.opponentPlayer?.id, myCards, opponentCards]);
-  const { marksOf: negationMarksOf, negatedBy, acting, asks, over: notesOver, restricts, table: battleTable, cards: tableCards, undone: undoneTosses } = usePrevents({
+  const { marksOf: negationMarksOf, negatedBy, acting, asks, over: notesOver, restricts, table: battleTable, cards: tableCards, undone: undoneTosses, plays: battlePlays } = usePrevents({
     enabled: !isLesson && !lessonGate,
     battleActive: battleActive && !!gameState.battleAttackerSeat,
     actions: gameState.gameActions,
@@ -2102,6 +2092,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       myTurn: gameState.isMyTurn,
     },
   });
+  // What tosses have taken off each character, from the moment the card hits.
+  const decreases = useMemo(() => {
+    if (tosses.size === 0) return NO_DECREASES;
+    const rows = new Map([myCards, opponentCards].flatMap((zones) => Object.values(zones).flat()).map((c) => [String(c.id), c]));
+    return decreasesFrom(new Map([...tosses].filter(([id]) => !tossedIds.has(id))), (id) => {
+      const row = rows.get(id);
+      return row && tableCardOf(row, forgeResolver);
+    }, battlePlays);
+  }, [tosses, tossedIds, myCards, opponentCards, forgeResolver, battlePlays]);
   // "Restrict …": the piles this player can't search and the cards in hand they can't play.
   const { marksOf: restrictMarksOf, pileLock, searching: stopsSearching, moving: stopsMoving } = useRestricts({
     restricts, table: battleTable, cards: tableCards,
@@ -12225,8 +12224,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       {myPendingRequest && (
         <RequestWaitingNotice
           name={gameState.opponentPlayer?.displayName ?? 'your opponent'}
-          // Clear of the OpponentLeftNotice, which takes the top spot.
-          top={gameState.opponentConnectionStatus === 'connected' ? 72 : 144}
+          second={gameState.opponentConnectionStatus !== 'connected'}
           onCancel={() => {
             pendingSearchRef.current = null; // ours to cancel, so no "Opponent declined"
             cancelZoneSearch(BigInt(myPendingRequest.id));

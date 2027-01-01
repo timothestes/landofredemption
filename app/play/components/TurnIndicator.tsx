@@ -652,7 +652,8 @@ export default function TurnIndicator({
           display: 'flex',
           alignItems: 'center',
           gap: 12,
-          minWidth: 0,
+          // Never narrower than what is in it, or the phase arrow lies on the pause button.
+          minWidth: isTouchBar ? 0 : 'max-content',
           flexShrink: isTouchBar ? 0 : undefined,
         }}
       >
@@ -1664,7 +1665,7 @@ export default function TurnIndicator({
       )}
 
       {/* Leave game confirmation modal */}
-      {showLeaveConfirm && (
+      {showLeaveConfirm && createPortal(
         <div
           onClick={() => setShowLeaveConfirm(false)}
           style={{
@@ -1764,7 +1765,8 @@ export default function TurnIndicator({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
