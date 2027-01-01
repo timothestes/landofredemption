@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { soulsRescuedBy } from '@/lib/battleRules/game';
 import type { Table } from './offers';
 import { rememberPlayed } from '../lib/playTab';
+import { newSeed } from './opening';
 import { loadGame, type Level, type SavedGame } from './savedGame';
 
 // The table draws on a canvas, so it is never rendered on the server.
@@ -27,7 +28,7 @@ const LEVELS = [
   { level: 'normal', name: 'Normal', about: 'Thinks ahead.' },
 ] as const;
 
-const fresh = () => ({ id: crypto.randomUUID() as string, seed: Math.floor(Math.random() * 2 ** 31) });
+const fresh = (deck: 'K' | 'L', level: Level) => ({ deck, level, id: crypto.randomUUID() as string, seed: newSeed(deck, level) });
 
 /** A game to open with, in place of the deck picker. */
 export type Start = 'continue' | { deck: 'K' | 'L'; level: Level };
@@ -47,7 +48,7 @@ export default function AiGame({ start, level = 'normal' }: AiGameProps) {
     if (start === 'continue') {
       const saved = loadGame();
       if (saved) setGame({ id: crypto.randomUUID(), ...saved });
-    } else setGame({ ...start, ...fresh() });
+    } else setGame(fresh(start.deck, start.level));
     // A reload offers the game to go on with, not a new one.
     window.history.replaceState(null, '', '/play/ai');
     setOpening(false);
@@ -58,14 +59,14 @@ export default function AiGame({ start, level = 'normal' }: AiGameProps) {
     if (game) rememberPlayed('computer');
   }, [game]);
   if (opening) return null;
-  if (!game) return <PickDeck level={level} onPick={(deck, level) => setGame({ deck, level, ...fresh() })} onContinue={(saved) => setGame({ id: crypto.randomUUID(), ...saved })} />;
+  if (!game) return <PickDeck level={level} onPick={(deck, level) => setGame(fresh(deck, level))} onContinue={(saved) => setGame({ id: crypto.randomUUID(), ...saved })} />;
   return (
     <AiTable
       key={game.seed}
       {...game}
-      onAgain={() => setGame({ deck: game.deck, level: game.level, ...fresh() })}
-      onSwitch={() => setGame({ deck: game.deck === 'K' ? 'L' : 'K', level: game.level, ...fresh() })}
-      onLevel={() => setGame({ deck: game.deck, level: game.level === 'easy' ? 'normal' : 'easy', ...fresh() })}
+      onAgain={() => setGame(fresh(game.deck, game.level))}
+      onSwitch={() => setGame(fresh(game.deck === 'K' ? 'L' : 'K', game.level))}
+      onLevel={() => setGame(fresh(game.deck, game.level === 'easy' ? 'normal' : 'easy'))}
     />
   );
 }

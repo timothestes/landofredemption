@@ -284,6 +284,18 @@ export function quickMove(s: GameState, random: Random, wander = 0.1): number {
   return best;
 }
 
+/**
+ * The Easy level: first glances, and a third of its moves at random. It keeps
+ * Son of God for its own turn: a new player does not see a score coming in theirs.
+ */
+export function easyMove(s: GameState, random: Random): number {
+  const { options, player } = s.decision!;
+  const i = quickMove(s, random, 0.35);
+  const scores = s.active !== player && options[i].then.some((t) => t.t === 'playDominant' && isSonOfGod(s.cards[t.card]));
+  // Not playing one is always the last option.
+  return scores ? options.length - 1 : i;
+}
+
 // ─── Planning ───────────────────────────────────────────────────────
 
 /** A quick copy to play on. Tasks and changes are never altered once made, so those can be shared. */

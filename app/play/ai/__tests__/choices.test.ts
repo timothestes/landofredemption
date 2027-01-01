@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { quickMove } from '@/lib/battleRules/ai';
-import { defOf, isCharacter, isProtectedFromHeroes } from '@/lib/battleRules/engine';
+import { defOf, isCharacter, isProtectedFromHeroes, standing } from '@/lib/battleRules/engine';
 import { createGame } from '@/lib/battleRules/game';
 import { STARTER_CARDS } from '@/lib/battleRules/cards';
 import { askFor, attackers, furtherLabel, menuLabel, questionFor, stepAfter, whyNot, type Question } from '../choices';
@@ -96,6 +96,19 @@ describe('what the person is asked', () => {
       }
     }
     expect(warned).toBeGreaterThan(0);
+  });
+
+  it('says when a battle both sides would lose still costs or rescues a Lost Soul', () => {
+    const seen = new Set<string>();
+    for (const { question, state } of asked.filter((x) => x.state.decision!.kind === 'initiative')) {
+      const { attackerBeaten, defenderBeaten } = standing(state);
+      if (!attackerBeaten || !defenderBeaten) continue;
+      const souls = state.cards.some((c) => c.zone === 'bondage' && c.owner !== state.active);
+      const says = !souls ? 'Both sides would lose, and the computer' : `Both sides would lose, but ${state.active === 0 ? 'you still rescue' : 'the computer still rescues'} a Lost Soul`;
+      expect(question.about!.startsWith(says)).toBe(true);
+      seen.add(says);
+    }
+    expect([...seen].filter((x) => x.includes('Lost Soul'))).toHaveLength(2);
   });
 
   it('leaves only a few things to do with the cards picked', () => {

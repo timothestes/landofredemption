@@ -696,7 +696,7 @@ function WaitingActions({
 // phases, rendered on top of the game board in client.tsx
 // ---------------------------------------------------------------------------
 
-/** `vsComputer`: no time limit, and a word on what the choice means. */
+/** `vsComputer`: no time limit, the goal of the game, and a word on what the choice means. */
 export function PregameCeremonyOverlay({ gameState, vsComputer = false }: { gameState: GameState; vsComputer?: boolean }) {
   const { game, myPlayer, opponentPlayer } = gameState;
   if (!game || !myPlayer) return null;
@@ -726,8 +726,14 @@ export function PregameCeremonyOverlay({ gameState, vsComputer = false }: { game
           showDice={true}
         />
 
+        {vsComputer && (
+          <p className="mt-4 text-sm text-amber-200/90 [@media(max-height:500px)]:mt-2 [@media(max-height:500px)]:text-xs">
+            Rescue 5 of the computer&rsquo;s Lost Souls to win. Stop it from rescuing yours.
+          </p>
+        )}
+
         {/* Action area */}
-        <div className="mt-5">
+        <div className={vsComputer ? 'mt-4 [@media(max-height:500px)]:mt-3' : 'mt-5'}>
           {phase === 'rolling' || phase === 'choosing' ? (
             <RollAndChooseArea
               gameState={gameState}

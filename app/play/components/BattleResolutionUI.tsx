@@ -57,6 +57,8 @@ interface BattleResolutionUIProps {
   lesson?: boolean;
   /** The rules run the battle: a soul has to be given up, so there is no declining. */
   soulOwed?: boolean;
+  /** Why, when it is not that the attacker won. */
+  soulReason?: string;
   /** Deck format (normalizeDeckFormat mirror) — drives the awaiting-soul chooser rule
    *  (spec §7 / server surrender_soul: T1 defender picks, T2 & Paragon attacker picks). */
   format: DeckFormat;
@@ -220,6 +222,7 @@ function AwaitingSoulUI({
   isSolo,
   lesson,
   soulOwed,
+  soulReason,
   format,
   myPlayerName,
   opponentPlayerName,
@@ -242,6 +245,7 @@ function AwaitingSoulUI({
   isSolo?: boolean;
   lesson?: boolean;
   soulOwed?: boolean;
+  soulReason?: string;
   format: DeckFormat;
   myPlayerName: string;
   opponentPlayerName: string;
@@ -293,7 +297,7 @@ function AwaitingSoulUI({
   // wasn't watching the band (UX review F8): who won, where the soul goes.
   const attackerName = attackerSeat === mySeat ? myPlayerName : opponentPlayerName;
   const chooserName = chooserSeat === mySeat ? myPlayerName : opponentPlayerName;
-  const subtitle = isSolo === true
+  const subtitle = soulReason ? soulReason : isSolo === true
     ? `Choose a soul for ${chooserName}`
     : chooserSeat === attackerSeat
       ? 'You won the battle — the soul you pick moves to your Land of Redemption.'
@@ -541,6 +545,7 @@ export default function BattleResolutionUI({
   isSolo,
   lesson,
   soulOwed,
+  soulReason,
   format,
   myPlayerName,
   opponentPlayerName,
@@ -603,6 +608,7 @@ export default function BattleResolutionUI({
         isSolo={isSolo}
         lesson={lesson}
         soulOwed={soulOwed}
+        soulReason={soulReason}
         format={format}
         myPlayerName={myPlayerName}
         opponentPlayerName={opponentPlayerName}
