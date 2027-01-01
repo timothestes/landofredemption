@@ -36,6 +36,8 @@ export interface Target {
   kind: 'card' | 'character' | 'hero' | 'evil character' | 'enhancement' | 'lost soul' | 'neutral' | Place;
   color?: 'good' | 'evil';
   byOpponent?: boolean;
+  /** Only cards of the player on whose side the source lies. */
+  sameSide?: boolean;
   multiBrigade?: boolean;
   /** "toughness X or less" is `max: 'X'`; "less than X" is one below it. */
   number?: { stat: 'strength' | 'toughness'; max?: number | 'X'; min?: number | 'X'; below?: boolean };
@@ -177,7 +179,14 @@ export function massEffectsOf(ability: string): MassEffect[] {
 
 /** "Negate characters in territories", "Negate Heroes and good Enhancements in opponents' territories". */
 export function territoryEffectsOf(ability: string): MassEffect[] {
-  return sentencesOf(ability).flatMap((sentence) => {
+  return sentencesOf(ability).flatMap((whole): MassEffect[] => {
+    // Possessing Spirit, for as long as it lies on the other player's card.
+    if (/\bplace this card on a good card: negate good cards in that good card['’]s controller['’]s territory\b/i.test(whole)) {
+      return [{ verb: 'negate', targets: [{ kind: 'card', color: 'good', sameSide: true, sure: true }], except: [], exceptBand: false, ifBlocking: false,
+        conditions: [{ kind: 'placedAcross', lasting: true }], whileThere: true, place: 'territories', sure: true, label: 'good cards' }];
+    }
+    // "Negate evil and neutral cards in territories and Evil Characters in battle": massEffectsOf has the second half.
+    const sentence = whole.replace(/( in territories) and [^,]* in battle$/i, '$1');
     const found = /^(.*\b(?:negate|prevent)s? .*?) in (?:the )?(opponents?['’]?s? |other )?territor(?:y|ies)\b(.*)$/i.exec(sentence);
     if (!found || /\bin battle\b/i.test(sentence)) return [];
     return massEffectsOf(`${found[1]}${found[3]}`).map((effect): MassEffect => ({
@@ -306,6 +315,7 @@ export const isPlaceKind = (kind: Target['kind']): kind is Place => PLACES.some(
 
 function fits(card: TableCard, target: Target, source: TableCard, table: Table): Answer {
   if (target.byOpponent && card.ownerId === source.ownerId) return 'no';
+  if (target.sameSide && card.ownerId !== source.ownerId) return 'no';
   if (target.dualIcon && !card.dual && !/\/|\b(city|covenant|curse)\b/i.test(card.type)) return 'no';
   const met = every((target.when ?? []).map((c) => holds(c, source, table)));
   if (met === 'no') return 'no';

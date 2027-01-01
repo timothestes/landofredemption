@@ -511,3 +511,88 @@ describe('"Distressed" and the characters in Territories', () => {
     expect(see([theirArtifact, jonah], [S, plays(theirArtifact), plays(jonah)]).hits).toEqual({ jonah: 'stopped' });
   });
 });
+
+describe('"Negate evil cards" and "Negate good cards" reach every one in play with a working ability', () => {
+  const S = did('GAME_STARTED', {});
+  const theirs = [
+    card('fort', "Pharaoh's Throne Room [IR]", OPP),
+    card('placed', 'Continuous Evil', OPP),
+    card('onHero', 'Leprosy', ME),
+    card('onSoul', 'Consumed by Wants', OPP, { zone: 'land-of-bondage' }),
+    card('class', 'The Overseer', OPP),
+  ];
+  const bright = [
+    card('plain', 'Selfish Kinsman', OPP),
+    card('weapon', 'Blade of Death', OPP, { equippedTo: 'plain' }),
+    card('done', 'Corrupted (Roots)', OPP),
+    card('golden', 'Love of Money (CoW AB)', OPP),
+    { ...card('down', "Pharaoh's Throne Room [IR]", OPP), faceDown: true },
+    card('good', 'Goshen', ME), card('goodPlaced', 'Faithfulness', ME), card('goodClass', 'Jonah (PoC)', ME),
+  ];
+  const all = theirs.map((c) => c.id);
+  const hitBy = (source: TableCard, cards: TableCard[], log = [S, plays(source, 'battle')]) =>
+    [...preventsInBattle(log, [source, ...cards], ME).hits].filter(([, h]) => h.result === 'stopped' && h.by === undefined).map(([id]) => id).sort();
+
+  it('Fortresses, placed Enhancements and territory class characters, not only the cards in battle', () => {
+    const paul = card('paul', 'Commitment of Paul [RR2]', ME, { zone: 'battle' });
+    expect(hitBy(paul, [...theirs, ...bright])).toEqual([...all].sort());
+    // Used and discarded, it goes on for the rest of the battle, and no longer.
+    const used = { ...paul, zone: 'discard' };
+    const log = [S, plays(paul, 'battle'), plays(paul, 'discard', 'battle')];
+    expect(hitBy(used, [...theirs, ...bright], log)).toEqual([...all].sort());
+    expect(see([used, ...theirs], [...log, did('BATTLE_END', { cards: [] })]).hits).toEqual({});
+  });
+
+  it('leaves an active Curse alone: that is neutral', () => {
+    const elders = card('elders', 'The Twenty-Four Elders (RoJ AB)', ME, { zone: 'battle' });
+    const curse = card('curse', 'Blemished Sacrifice [RR2]', OPP);
+    const log = [S, plays(elders, 'battle'), did('SET_NOTE', { cardInstanceId: 'elders', note: 'Negate used', previousNote: '' })];
+    expect(hitBy(elders, [...theirs, curse], log)).toEqual([...all].sort());
+  });
+
+  it('the good ones', () => {
+    const arba = card('arba', 'Arba, Greatest Anakim', ME, { zone: 'battle' });
+    const log = [S, plays(arba, 'battle'), did('SET_NOTE', { cardInstanceId: 'arba', note: 'Negate used', previousNote: '' })];
+    expect(hitBy(arba, [...theirs, ...bright], log)).toEqual(['good', 'goodClass', 'goodPlaced']);
+  });
+
+  it('only those "in battle" when it says so', () => {
+    expect(hitBy(card('faith', 'Amazing Faith (GoC)', ME, { zone: 'battle' }), theirs)).toEqual([]);
+  });
+
+  it('"Negate characters and Enhancements" reaches what is placed, and no Fortress', () => {
+    expect(hitBy(card('b', 'Blessings [RR2]', ME, { zone: 'battle' }), [...theirs, ...bright])).toEqual(['class', 'goodClass', 'goodPlaced', 'onHero', 'onSoul', 'placed']);
+  });
+
+  it('The Faithful Followers reach those in territories', () => {
+    expect(hitBy(card('ff', 'The Faithful Followers', ME, { zone: 'battle' }), [...theirs, ...bright])).toEqual([...all].sort());
+  });
+
+  it('a Fortress that is negated no longer negates', () => {
+    const occupied = [card('tower', 'Tower of Thebez', OPP, { at: { x: 0.5, y: 0.5 } }), card('in', 'Sisera, the Commander (Roots)', OPP, { equippedTo: 'tower', brigade: 'Black' })];
+    const hero = card('hero', 'Jonathan, son of Shimei', ME, { zone: 'battle' });
+    const paul = card('paul', 'Commitment of Paul [RR2]', ME, { zone: 'battle' });
+    const fight = (...more: TableCard[]) => preventsInBattle([S, plays(hero, 'battle'), ...more.map((c) => plays(c, 'battle'))], [...occupied, hero, ...more], ME).hits;
+    expect(fight().get('hero')).toMatchObject({ result: 'stopped', by: 'tower' });
+    expect(fight(paul).get('tower')).toMatchObject({ result: 'stopped' });
+    expect(fight(paul).get('hero')).toBeUndefined();
+  });
+
+  it('Elizabeth and Chamber of Angels do so without a battle', () => {
+    const elizabeth = card('e', 'Elizabeth (GoC)', ME);
+    const nativity = card('n', 'Magnifying Multitude (GoC)', ME);
+    expect(Object.keys(see([elizabeth, nativity, ...theirs, ...bright]).hits).sort()).toEqual(['class', 'fort', 'onSoul', 'placed']);
+  });
+
+  it('Possessing Spirit, once it lies on a good card of the other player', () => {
+    const spirit = card('ps', 'Possessing Spirit (GoC)', OPP);
+    const cards = [...theirs, ...bright, card('ownGood', 'Goshen', OPP)];
+    expect(see([spirit, ...cards]).hits).toEqual({});
+    expect(see([{ ...spirit, ownerId: ME, borrowed: true }, ...cards])).toEqual({ on: ['ps: good cards'], hits: { good: 'stopped', goodPlaced: 'stopped', goodClass: 'stopped' } });
+  });
+
+  it('Banner of Truth goes on from a Territory', () => {
+    const banner = card('banner', 'Banner of Truth (Pi)', ME);
+    expect(see([banner, card('false', 'False Dreams (PoC)', OPP), ...theirs]).hits).toEqual({ false: 'stopped' });
+  });
+});

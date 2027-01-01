@@ -4,7 +4,7 @@ import { every, holds, type Table } from './conditions';
 import { battleEffectOf, negatesLostSouls, negatesLostSoulsFromOutside, negatesPlaces } from './lostSouls';
 import { isPlace, isPlaceKind, massEffectsOf, massHits, territoryEffectsOf, type MassEffect } from './massNegate';
 import type { LoggedAction } from './preventNext';
-import { isCharacter, isLostSoul, isNeutral, sentencesOf, type TableCard } from './tableCard';
+import { isCharacter, isEnhancement, isLostSoul, isNeutral, sentencesOf, type TableCard } from './tableCard';
 
 /**
  * Cards that negate others for as long as they lie on the table, in a battle or
@@ -60,7 +60,8 @@ const STAYS = /\b(artifact|fortress|site|city|covenant|curse)\b/i;
 /** The part of `card`'s text that works in a Territory; null when none does. */
 export function textInTerritory(card: TableCard): string | null {
   const stays = STAYS.test(card.type);
-  if (!stays && !/\bterritory\b/i.test(card.cardClass ?? findCard(card.name)?.class ?? '')) return null;
+  // Banner of Truth, placed in a Territory: "It remains active until discarded".
+  if (!stays && !/\bremains active\b/i.test(card.specialAbility) && !/\bterritory\b/i.test(card.cardClass ?? findCard(card.name)?.class ?? '')) return null;
   const text = card.specialAbility.replace(/STAR:.*?(?= \/ |\b[A-Z]{2,}:|$)/g, '');
   if (!stays || !/\b[A-Z]+:/.test(text)) return text;
   return /\b(?:ART|A|FORTRESS|FORT|F):\s*(.*?)(?=\s\/\s|\b[A-Z]+:|$)/.exec(text)?.[1] ?? null;
@@ -70,13 +71,24 @@ export function textInTerritory(card: TableCard): string | null {
 export const atWork = (card: TableCard) => !card.faceDown && !card.isMeek
   && (isCharacter(card.type) ? card.zone === 'territory' : OUTSIDE.includes(card.zone));
 
-/** Does `effect` reach a card that lies outside the battle? Neutral cards, and territory class characters: no other has an ability there. */
+/** "Place on a Hero: …", "Place in territory: …": an Enhancement whose ability works for as long as it lies there. */
+const PLACED = /\bplace this (?:(?:card|enhancement) )?(?:on|in)\b|(?:^|[.:,)] |\byou may )place (?:on\b(?! top)|in (?:[\w'’]+ ){0,2}territor)/i;
+/** "Place on a human: Convert human to …" has done all it does. */
+const PLACED_AND_DONE = /\bplace (?:this card )?on [^.:]*(?:: (?:convert|take)\b| and convert\b)[^.]*\.?\s*$/i;
+
+/**
+ * Does `effect` reach a card that lies outside the battle? Neutral cards, Fortresses,
+ * placed Enhancements and territory class characters: no other has an ability there.
+ */
 export function reachesOutside(effect: MassEffect, card: TableCard): boolean {
   if (card.faceDown || !OUTSIDE.includes(card.zone) || effect.place === 'battle') return false;
   if (isPlaceKind(effect.targets[0].kind)) return effect.targets.some((t) => isPlaceKind(t.kind) && isPlace(card, t.kind) !== 'no');
   if (hitsNeutral(effect)) return isNeutral(card) !== 'no';
   // "Negate cards" is all of them; "evil cards" is no neutral card.
   if (isNeutral(card) !== 'no') return effect.place !== 'territories' && effect.targets.some((t) => t.kind === 'card' && !t.color);
+  if (isEnhancement(card.type) && !isCharacter(card.type)) return PLACED.test(card.specialAbility) && !PLACED_AND_DONE.test(card.specialAbility);
+  // One that may lie there as a character too is the same colour either way.
+  if (/\b(fortress|city)\b/i.test(card.type) && effect.targets.some((t) => t.kind === 'card')) return card.zone === 'territory';
   if (standingEffects(card).length > 0) return card.zone === 'territory' && isCharacter(card.type);
   // Not one that may lie there as a Fortress.
   return card.zone === 'territory' && isCharacter(card.type) && !STAYS.test(card.type) && (textInTerritory(card) ?? '').trim() !== '';

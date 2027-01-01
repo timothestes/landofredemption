@@ -4,14 +4,20 @@ import { useEffect, useRef, useMemo, useState } from 'react';
 import { GameCard, ZoneId, ZONE_LABELS, COUNTER_COLORS, CounterColorId } from '../../goldfish/types';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { GameActions } from '@/app/shared/types/gameActions';
-import { getEffectiveAbilities, abilityLabel, DEFAULT_ABILITY_SOURCE_ZONES, isNewTestamentLostSoul, type CardAbility } from '@/lib/cards/cardAbilities';
+import { getEffectiveAbilities, abilityLabel, DEFAULT_ABILITY_SOURCE_ZONES, isCharacterCard, isNewTestamentLostSoul, type CardAbility } from '@/lib/cards/cardAbilities';
 import { whereFoundItems, type SearchPiles } from '@/lib/cards/pileSearch';
 import { isArtifactKind } from '@/spacetimedb/src/attachRules';
+import { noteStampWord } from '@/app/shared/utils/negatedStamp';
+import { hasParalyzedBadge } from '@/app/shared/utils/paralyzedBadge';
+import { MenuChip, MenuChipRow } from './MenuChips';
 
 const MOVE_TARGETS: ZoneId[] = [
   'territory',
   'discard', 'reserve',
 ];
+
+/** Where a card's marks (Negated, Paralyzed, Meek) mean something. */
+const IN_PLAY_ZONES: ZoneId[] = ['territory', 'land-of-bondage', 'land-of-redemption', 'battle'];
 
 const LOST_SOUL_EXCLUDED_TARGETS: ZoneId[] = ['territory', 'discard', 'reserve'];
 
@@ -43,10 +49,13 @@ interface CardContextMenuProps {
   /** Multiplayer: "Negate" stamps the card and offers to put back what it did.
    *  When omitted (goldfish, lessons) the item only sets the "Negated" note. */
   onNegate?: (card: GameCard) => void;
+  /** Multiplayer: for a card that is negated already, when it did something that can still be put back. */
+  onPutBack?: () => void;
   /** Multiplayer: throws an Enhancement in battle at a character of the opponent (toss.ts). */
   onToss?: (card: GameCard) => void;
-  /** Set when the table has stamped this card "Prevented" by itself: adds "Not
-   *  prevented", and "Prevented" when the stamp is only a question. */
+  /** Set when the table has stamped this card "Prevented" or "Negated" by itself.
+   *  Its mark is then lit, and taking it off says that it is not. When the stamp
+   *  is only a question, the menu asks it ("Negated?" Yes, No). */
   prevention?: { word: 'Prevented' | 'Negated'; maybe: boolean; /** The card that did it, when it is one that keeps doing so. */ by?: string; onNotPrevented: () => void };
   /** Invoked when the user clicks "Surrender" on a Lost Soul in their own (or
    *  the shared Paragon) Land of Bondage. Sends the soul to the opponent's
@@ -102,16 +111,17 @@ interface CardContextMenuProps {
 
 /** The lesson menu's look: see `lessonItems`. Only rendered in a lesson. */
 const LESSON_MENU_CSS = `
-[data-lesson-menu] > :not([data-lesson-item]):not([data-lesson-keep]) {
+[data-lesson-menu] > :not([data-lesson-item]):not([data-lesson-keep]):not([data-menu-chips]),
+[data-lesson-menu] [data-menu-chips] button:not([data-lesson-item]) {
   opacity: 0.35 !important;
   pointer-events: none !important;
 }
-[data-lesson-menu] > [data-lesson-item] {
+[data-lesson-menu] [data-lesson-item] {
   border-radius: 4px !important;
   box-shadow: inset 0 0 0 2px var(--gf-accent), 0 0 10px rgba(var(--gf-accent-rgb), 0.45) !important;
 }`;
 
-export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onNegate, onToss, prevention, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, onSearchReserve, hiddenAbilityTypes, searchPiles }: CardContextMenuProps) {
+export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onNegate, onPutBack, onToss, prevention, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, onSearchReserve, hiddenAbilityTypes, searchPiles }: CardContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; ready: boolean }>({ left: x, top: y, ready: false });
   // Touch renders this menu as a bottom sheet (globals.css [data-context-menu]).
@@ -259,9 +269,24 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
   // Each ability decides which zones it can fire from. Default is in-play
   // (territory + both lands). (Star) abilities like Virgin Birth's
   // look-at-top-6 override this to also allow 'hand'.
-  const hasAbilities =
-    abilities.some((a) => !hiddenAbilityTypes?.includes(a.type)) &&
-    typeof actions.executeCardAbility === 'function';
+  const canUseAbilities = typeof actions.executeCardAbility === 'function';
+  // An ability that does not work from where the card is now is left out, as is
+  // the direction of set_rotation that would change nothing (it is a toggle
+  // registered as two entries: Turn Sideways and Turn Upright).
+  const showsAbility = (ability: CardAbility, index: number) =>
+    whereFound?.get(index) !== 'hidden' &&
+    !hiddenAbilityTypes?.includes(ability.type) &&
+    (ability.sourceZones ?? DEFAULT_ABILITY_SOURCE_ZONES).includes(card.zone) &&
+    !(ability.type === 'set_rotation' && (card.isRotated ?? false) === ability.rotated);
+  // Philip's Daughters undo — your own half only (the opponent undoes theirs
+  // the same way). Not zone-gated: the card may well have left play by the
+  // time a negate gets sorted out.
+  const canUndoKeepOne =
+    !!keepOneUndoAvailable &&
+    typeof actions.undoKeepOneShuffleDraw === 'function' &&
+    abilities.some((a) => a.type === 'all_players_keep_one_shuffle_draw');
+  const isImitating = (card.imitatingName ?? '') !== '';
+  const hasAbilities = canUseAbilities && (abilities.some(showsAbility) || canUndoKeepOne || isImitating);
 
   // Per-card hand reveal — gated to local player's own hand cards and
   // suppressed when the whole hand is already publicly revealed.
@@ -334,6 +359,20 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
     isLostSoulInLob &&
     !!onRescue &&
     (card.ownerId === 'player2' || isParagonSharedSoul);
+
+  const inPlay = IN_PLAY_ZONES.includes(card.zone);
+  const stamped = noteStampWord(card.notes) !== null;
+  const paralyzed = hasParalyzedBadge(card.notes);
+  // A note that is drawn as a mark is one of the marks below, not a text to edit.
+  const textNote = stamped || paralyzed ? '' : card.notes;
+  // A used card can still be negated from the discard pile, to put back what it
+  // did. A Dominant's ability cannot be negated.
+  const canMarkNegated =
+    stamped || (!!onEditNote && (inPlay || (!!onNegate && card.zone === 'discard')) && !(onNegate && card.type === 'Dominant'));
+  // Only a character can be paralyzed or meek.
+  const canMarkParalyzed = paralyzed || (!!onEditNote && inPlay && isCharacterCard(card));
+  const canMarkMeek = card.isMeek || (inPlay && isCharacterCard(card));
+  const moveTargets = MOVE_TARGETS.filter((z) => z !== card.zone && (!isLostSoul(card) || !LOST_SOUL_EXCLUDED_TARGETS.includes(z)));
 
   return (
     <div
@@ -485,23 +524,14 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
 
       {/* Card abilities from CARD_ABILITIES registry. Either player may fire an
           ability on any card (effects route to the activator). Rendered disabled
-          only when the card isn't in a valid source zone, or when a brigade-draw
-          needs the opponent's hand revealed — the server would reject those. */}
+          only when a brigade-draw needs the opponent's hand revealed, or the card
+          is not yours to exchange: the server would reject those. */}
       {hasAbilities && (
         <>
           {abilities.map((ability, index) => {
-            // set_rotation is a stateful toggle registered as two entries:
-            // show only the direction that changes the card (an upright card
-            // offers Turn Sideways, a sideways card offers Turn Upright).
             // Returning null keeps `index` aligned with the dispatch path.
-            if (ability.type === 'set_rotation' && (card.isRotated ?? false) === ability.rotated) {
-              return null;
-            }
-            if (hiddenAbilityTypes?.includes(ability.type)) return null;
             const found = whereFound?.get(index);
-            if (found === 'hidden') return null;
-            const allowedZones = ability.sourceZones ?? DEFAULT_ABILITY_SOURCE_ZONES;
-            const isInAbilityZone = allowedZones.includes(card.zone);
+            if (found === 'hidden' || !showsAbility(ability, index)) return null;
             // Brigade-draw abilities read the opponent's revealed hand —
             // disable when the opponent isn't currently revealing.
             const needsOpponentReveal = ability.type === 'draw_brigades';
@@ -509,7 +539,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
             // "Exchange this card…" sends THIS card into the activator's deck
             // (or Reserve), so it only works on your own card (the canvases refuse it too).
             const notYourCard = (ability.type === 'exchange_with_deck' || ability.type === 'exchange_with_reserve') && card.ownerId !== 'player1';
-            const disabled = !isInAbilityZone || opponentRevealMissing || notYourCard || !!found?.disabled;
+            const disabled = opponentRevealMissing || notYourCard || !!found?.disabled;
             const disabledReason = opponentRevealMissing
               ? "Opponent's hand isn't revealed"
               : notYourCard
@@ -601,12 +631,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
               </button>
             );
           })}
-          {/* Philip's Daughters undo — your own half only (the opponent undoes
-              theirs the same way). Not zone-gated: the card may well have left
-              play by the time a negate gets sorted out. */}
-          {keepOneUndoAvailable
-            && typeof actions.undoKeepOneShuffleDraw === 'function'
-            && abilities.some((a) => a.type === 'all_players_keep_one_shuffle_draw') && (
+          {canUndoKeepOne && (
             <button
               style={itemStyle}
               onClick={() => {
@@ -619,7 +644,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
               Undo Philip’s Daughters (restore your hand and deck)
             </button>
           )}
-          {(card.imitatingName ?? '') !== '' && (
+          {isImitating && (
             <button
               style={itemStyle}
               onClick={() => {
@@ -636,31 +661,165 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
         </>
       )}
 
-      {canRevealInHand && (
+      {(canSurrender || canRescue) && (
         <>
+          {canRescue && (
+            <button
+              style={itemStyle}
+              data-lesson-item={lessonItem('rescue')}
+              onClick={() => doAction(() => onRescue!(card.instanceId))}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+            >
+              Rescue
+            </button>
+          )}
+          {canSurrender && (
+            <button
+              style={itemStyle}
+              onClick={() => doAction(() => onSurrender!(card.instanceId))}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+            >
+              Surrender
+            </button>
+          )}
+        </>
+      )}
+
+      {canRevealInHand && (
+        <button
+          style={itemStyle}
+          onClick={() => doAction(() => actions.revealCardInHand!(card.instanceId))}
+          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+        >
+          {isActivelyRevealed
+            ? `Reveal for 30s (${secondsRemaining}s left — reset)`
+            : 'Reveal for 30s'}
+        </button>
+      )}
+
+      {card.equippedTo && onDetach && (
+        <button
+          style={itemStyle}
+          onClick={() => doAction(() => onDetach(card.instanceId))}
+          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+        >
+          {isArtifactKind(card.type) ? 'Detach' : 'Unequip'}
+        </button>
+      )}
+
+      {onToss && (
+        <button
+          style={itemStyle}
+          onClick={() => doAction(() => onToss(card))}
+          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+        >
+          Toss
+        </button>
+      )}
+
+      {onPutBack && (stamped || (prevention && !prevention.maybe)) && (
+        <button
+          style={itemStyle}
+          onClick={() => doAction(onPutBack)}
+          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+        >
+          Put back what it did…
+        </button>
+      )}
+
+      <button
+        style={itemStyle}
+        data-lesson-item={lessonItem('flip')}
+        onClick={() => doAction(() => actions.flipCard(card.instanceId))}
+        onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+      >
+        {card.isFlipped ? 'Turn Face-Up' : 'Turn Face-Down'}
+      </button>
+
+      {onEditNote && (
+        <div style={{ display: 'flex', alignItems: 'center' }}>
           <button
             style={itemStyle}
-            onClick={() => doAction(() => actions.revealCardInHand!(card.instanceId))}
+            onClick={() => doAction(() => onEditNote(card))}
             onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
             onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
           >
-            {isActivelyRevealed
-              ? `Reveal for 30s (${secondsRemaining}s left — reset)`
-              : 'Reveal for 30s'}
+            {textNote
+              ? `Edit note: "${textNote.length > 20 ? textNote.slice(0, 20) + '…' : textNote}"`
+              : 'Add text note'}
           </button>
-          <div style={separatorStyle} />
-        </>
+          {textNote && (
+            <button
+              style={{ ...itemStyle, width: 'auto', color: 'var(--gf-text-dim)' }}
+              aria-label="Clear note"
+              onClick={() => doAction(() => actions.setNote(card.instanceId, ''))}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+
+      <div style={separatorStyle} />
+
+      {/* What the card is: each mark is lit when the card has it, and a click puts it on or takes it off. */}
+      {canMarkNegated && prevention?.maybe && (
+        <MenuChipRow label={`${prevention.word}?`}>
+          <MenuChip onClick={() => doAction(() => (prevention.word === 'Negated' && onNegate ? onNegate(card) : actions.setNote(card.instanceId, prevention.word)))}>Yes</MenuChip>
+          <MenuChip onClick={() => doAction(prevention.onNotPrevented)}>No</MenuChip>
+        </MenuChipRow>
+      )}
+      {(canMarkNegated || canMarkParalyzed || canMarkMeek) && (
+        <MenuChipRow label="Mark">
+          {canMarkNegated && (stamped ? (
+            <MenuChip on onClick={() => doAction(() => actions.setNote(card.instanceId, ''))}>{card.notes!.trim()}</MenuChip>
+          ) : prevention && !prevention.maybe ? (
+            <MenuChip on onClick={() => doAction(prevention.onNotPrevented)}>
+              {prevention.word}{prevention.by && ` by ${prevention.by}`}
+            </MenuChip>
+          ) : !prevention && (
+            <MenuChip
+              on={false}
+              lessonItem={lessonItem('negated')}
+              onClick={() => doAction(() => (onNegate ? onNegate(card) : actions.setNote(card.instanceId, 'Negated')))}
+            >
+              Negated
+            </MenuChip>
+          ))}
+          {canMarkParalyzed && (
+            <MenuChip
+              on={paralyzed}
+              lessonItem={lessonItem('paralyzed')}
+              onClick={() => doAction(() => actions.setNote(card.instanceId, paralyzed ? '' : 'Paralyzed'))}
+            >
+              Paralyzed
+            </MenuChip>
+          )}
+          {canMarkMeek && (
+            <MenuChip on={card.isMeek} onClick={() => doAction(() => (card.isMeek ? actions.unmeekCard(card.instanceId) : actions.meekCard(card.instanceId)))}>
+              Meek
+            </MenuChip>
+          )}
+        </MenuChipRow>
       )}
 
       {/* Counter swatches — territory, land-of-bondage and battle always; land-of-redemption only when counters already exist */}
       {(card.zone === 'territory' || card.zone === 'land-of-bondage' || card.zone === 'battle' || (card.zone === 'land-of-redemption' && card.counters.some(c => c.count > 0))) && (
         <>
-          <div style={labelStyle}>Counters</div>
           {/* Touch: explicit +/− steppers per color — the pointer row's
               left-click/right-click semantics don't exist on touch. The
               existing add/remove handlers are reused verbatim. */}
           {isTouchMenu && (
-            <div style={{ display: 'flex', gap: 12, padding: '4px 16px 8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <MenuChipRow label="Counters">
               {COUNTER_COLORS.filter(c => c.id === 'red' || c.id === 'green' || c.id === 'blue').map((color) => {
                 const count = getCount(color.id);
                 const stepStyle: React.CSSProperties = {
@@ -750,16 +909,16 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
                   Clear
                 </button>
               )}
-            </div>
+            </MenuChipRow>
           )}
           {!isTouchMenu && (
-          <div style={{ display: 'flex', gap: 6, padding: '4px 16px 2px', alignItems: 'center' }}>
+          <MenuChipRow label="Counters">
             {COUNTER_COLORS.filter(c => c.id === 'red' || c.id === 'green' || c.id === 'blue').map((color) => {
               const count = getCount(color.id);
               return (
                 <button
                   key={color.id}
-                  title={`${color.label}${count > 0 ? ` (${count})` : ''}`}
+                  title={`${color.label} counter: click to add one, right-click to take one off`}
                   onClick={(e) => {
                     e.stopPropagation();
                     actions.addCounter(card.instanceId, color.id);
@@ -770,8 +929,8 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
                     if (count > 0) actions.removeCounter(card.instanceId, color.id);
                   }}
                   style={{
-                    width: 32,
-                    height: 32,
+                    width: 26,
+                    height: 26,
                     borderRadius: '50%',
                     background: color.hex,
                     border: count > 0 ? '2px solid rgba(255,255,255,0.8)' : '2px solid rgba(255,255,255,0.2)',
@@ -835,218 +994,44 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
                 ×
               </button>
             )}
-          </div>
-          )}
-          {!isTouchMenu && (
-          <div style={{ padding: '0 16px 4px', fontSize: 9, color: 'var(--gf-border)', fontFamily: 'var(--font-cinzel), Georgia, serif' }}>
-            Left-click +1 · Right-click -1
-          </div>
+          </MenuChipRow>
           )}
         </>
       )}
 
-      {(canSurrender || canRescue) && (
-        <>
-          {canRescue && (
-            <button
-              style={itemStyle}
-              data-lesson-item={lessonItem('rescue')}
-              onClick={() => doAction(() => onRescue!(card.instanceId))}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-            >
-              Rescue
-            </button>
-          )}
-          {canSurrender && (
-            <button
-              style={itemStyle}
-              onClick={() => doAction(() => onSurrender!(card.instanceId))}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-            >
-              Surrender
-            </button>
-          )}
-        </>
+      {moveTargets.length > 0 && (
+        <MenuChipRow label="Move to">
+          {moveTargets.map((zoneId) => (
+            <MenuChip key={zoneId} onClick={() => doAction(() => actions.moveCard(card.instanceId, zoneId))}>
+              {ZONE_LABELS[zoneId]}
+            </MenuChip>
+          ))}
+        </MenuChipRow>
       )}
 
-      <button
-        style={itemStyle}
-        onClick={() => doAction(() => card.isMeek ? actions.unmeekCard(card.instanceId) : actions.meekCard(card.instanceId))}
-        onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-      >
-        {card.isMeek ? 'Unmeek' : 'Make Meek'}
-      </button>
-
-      <button
-        style={itemStyle}
-        data-lesson-item={lessonItem('flip')}
-        onClick={() => doAction(() => actions.flipCard(card.instanceId))}
-        onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-      >
-        {card.isFlipped ? 'Turn Face-Up' : 'Turn Face-Down'}
-      </button>
-
-      {card.equippedTo && onDetach && (
-        <button
-          style={itemStyle}
-          onClick={() => doAction(() => onDetach(card.instanceId))}
-          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-        >
-          {isArtifactKind(card.type) ? 'Detach' : 'Unequip'}
-        </button>
-      )}
-
-      {onToss && (
-        <button
-          style={itemStyle}
-          onClick={() => doAction(() => onToss(card))}
-          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-        >
-          Toss
-        </button>
-      )}
-
-      {prevention?.by && !prevention.maybe && (
-        <div style={labelStyle}>{prevention.word} by {prevention.by}</div>
-      )}
-      {prevention && (
-        <button
-          style={itemStyle}
-          onClick={() => doAction(prevention.onNotPrevented)}
-          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-        >
-          Not {prevention.word.toLowerCase()}
-        </button>
-      )}
-      {prevention?.maybe && (
-        <button
-          style={itemStyle}
-          onClick={() => doAction(() => actions.setNote(card.instanceId, prevention.word))}
-          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-        >
-          {prevention.word}
-        </button>
-      )}
-
-      {onEditNote && (
-        <>
-          <button
-            style={itemStyle}
-            onClick={() => doAction(() => onEditNote(card))}
-            onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-          >
-            {card.notes
-              ? `Edit note: "${card.notes.length > 20 ? card.notes.slice(0, 20) + '…' : card.notes}"`
-              : 'Add text note'}
-          </button>
-          {/* A Dominant's ability cannot be negated. */}
-          {!(onNegate && card.type === 'Dominant') && (
-            <button
-              style={itemStyle}
-              data-lesson-item={lessonItem('negated')}
-              onClick={() => doAction(() => (onNegate ? onNegate(card) : actions.setNote(card.instanceId, 'Negated')))}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-            >
-              {onNegate ? 'Negate' : 'Negated'}
-            </button>
-          )}
-          <button
-            style={itemStyle}
-            data-lesson-item={lessonItem('paralyzed')}
-            onClick={() => doAction(() => actions.setNote(card.instanceId, 'Paralyzed'))}
-            onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-          >
-            Paralyzed
-          </button>
-          {card.notes && (
-            <button
-              style={itemStyle}
-              onClick={() => doAction(() => actions.setNote(card.instanceId, ''))}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-            >
-              Clear note
-            </button>
-          )}
-        </>
-      )}
-
-      <div style={separatorStyle} />
-
-      {/* Zone targets */}
-      <div style={labelStyle}>Move to...</div>
-      {MOVE_TARGETS
-        .filter(z => z !== card.zone)
-        .filter(z => !isLostSoul(card) || !LOST_SOUL_EXCLUDED_TARGETS.includes(z))
-        .map(zoneId => (
-          <button
-            key={zoneId}
-            style={itemStyle}
-            onClick={() => doAction(() => actions.moveCard(card.instanceId, zoneId))}
-            onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-          >
-            {ZONE_LABELS[zoneId]}
-          </button>
-        ))}
-
-      <div style={separatorStyle} />
-      <div style={labelStyle}>Deck...</div>
-
-      {/* Deck actions */}
-      {actions.moveCardToTopOfDeck && (
-        <button
-          style={itemStyle}
-          data-lesson-item={lessonItem('top-of-deck')}
-          onClick={() => doAction(() => actions.moveCardToTopOfDeck!(card.instanceId))}
-          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-        >
-          Top of Deck
-        </button>
-      )}
-      {actions.moveCardToBottomOfDeck && (
-        <button
-          style={itemStyle}
-          data-lesson-item={lessonItem('bottom-of-deck')}
-          onClick={() => doAction(() => actions.moveCardToBottomOfDeck!(card.instanceId))}
-          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-        >
-          Bottom of Deck
-        </button>
-      )}
-      {!card.isToken && (
-        <button
-          style={itemStyle}
-          onClick={() => doAction(() => actions.shuffleCardIntoDeck(card.instanceId))}
-          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-        >
-          Shuffle into Deck
-        </button>
-      )}
-      {onExchange && card.zone !== 'deck' && (
-        <button
-          style={itemStyle}
-          onClick={() => { onClose(); onExchange([card.instanceId]); }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gf-hover)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-        >
-          Exchange with Deck
-        </button>
-      )}
+      {/* A lesson's line names its item in full ("choose Bottom of Deck"), so the one that works there does too. */}
+      <MenuChipRow label="Deck">
+        {actions.moveCardToTopOfDeck && (
+          <MenuChip name="Top of Deck" lessonItem={lessonItem('top-of-deck')} onClick={() => doAction(() => actions.moveCardToTopOfDeck!(card.instanceId))}>
+            {lessonItem('top-of-deck') ? 'Top of Deck' : 'Top'}
+          </MenuChip>
+        )}
+        {actions.moveCardToBottomOfDeck && (
+          <MenuChip name="Bottom of Deck" lessonItem={lessonItem('bottom-of-deck')} onClick={() => doAction(() => actions.moveCardToBottomOfDeck!(card.instanceId))}>
+            {lessonItem('bottom-of-deck') ? 'Bottom of Deck' : 'Bottom'}
+          </MenuChip>
+        )}
+        {!card.isToken && (
+          <MenuChip name="Shuffle into Deck" onClick={() => doAction(() => actions.shuffleCardIntoDeck(card.instanceId))}>
+            Shuffle
+          </MenuChip>
+        )}
+        {onExchange && card.zone !== 'deck' && (
+          <MenuChip name="Exchange with Deck" onClick={() => { onClose(); onExchange([card.instanceId]); }}>
+            Exchange
+          </MenuChip>
+        )}
+      </MenuChipRow>
     </div>
   );
 }

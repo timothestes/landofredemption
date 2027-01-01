@@ -11868,6 +11868,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           }}
           onToss={!lessonGate && contextMenu.card.zone === 'battle' && isEnhancement(contextMenu.card.type) && tossTargetsOf(contextMenu.card).length > 0 ? startToss : undefined}
           onNegate={lessonGate || !NEGATE_PUTS_BACK ? undefined : startNegate}
+          onPutBack={(() => {
+            if (lessonGate || !NEGATE_PUTS_BACK) return undefined;
+            const target = { id: contextMenu.card.instanceId, name: contextMenu.card.cardName };
+            const { actions, likely } = negateOptions(target);
+            // For a card stamped by hand, whatever happened this phase.
+            return likely.size > 0 || (contextMenu.card.notes === 'Negated' && actions.length > 0) ? () => setNegating(target) : undefined;
+          })()}
           prevention={(() => {
             const { card } = contextMenu;
             if (!['battle', 'territory', 'land-of-bondage'].includes(card.zone) || noteStampWord(card.notes)) return undefined;
