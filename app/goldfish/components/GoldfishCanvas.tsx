@@ -319,7 +319,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   // before calling. setPeekState is a stable useState setter — intentionally
   // omitted from the deps to avoid a TDZ access (it's declared further down).
   const openOwnDeckPeek = useCallback(
-    (position: 'top' | 'bottom' | 'random', requestedCount: number, source: GameCard | undefined, underdeckOnTake?: boolean) => {
+    (position: 'top' | 'bottom' | 'random', requestedCount: number, source: GameCard | undefined, underdeckOnTake?: boolean, lostSoulsInPlay?: boolean) => {
       const deck = state.zones.deck;
       if (deck.length === 0) { showGameToast('Deck is empty'); return; }
       const n = Math.min(requestedCount, deck.length);
@@ -348,8 +348,14 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         title,
         underdeckSource: underdeckOnTake && source ? { id: source.instanceId, name: source.cardName } : undefined,
       });
+      // "Put Lost Souls in play" (Lawless), as in multiplayer.
+      const souls = lostSoulsInPlay ? deck.filter(c => ids.includes(c.instanceId) && isLostSoulCard(c)).map(c => c.instanceId) : [];
+      if (souls.length > 0) {
+        moveCardsBatch(souls, 'land-of-bondage');
+        showGameToast(`${souls.length} Lost Soul${souls.length === 1 ? '' : 's'} put in play`);
+      }
     },
-    [state.zones, revealCardInHand],
+    [state.zones, revealCardInHand, moveCardsBatch],
   );
 
   // Adapter: bridge goldfish game context to shared GameActions interface
@@ -381,7 +387,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
       }
       const ability = source ? getEffectiveAbilities(source)[abilityIndex] : undefined;
       if (ability?.type === 'reveal_own_deck' || ability?.type === 'look_at_own_deck') {
-        openOwnDeckPeek(ability.position, ability.count, source, ability.type === 'look_at_own_deck' && ability.underdeckOnTake);
+        openOwnDeckPeek(ability.position, ability.count, source, ability.type === 'look_at_own_deck' && ability.underdeckOnTake, ability.type === 'reveal_own_deck' && ability.lostSoulsInPlay);
         return;
       }
       if (ability?.type === 'draw_up_to_x' || ability?.type === 'activate_stars') {
@@ -3181,7 +3187,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
           x={contextMenu.x}
           y={contextMenu.y}
           // No opponent deck to search in goldfish.
-          hiddenAbilityTypes={['search_opponent_deck']}
+          hiddenAbilityTypes={['search_opponent_deck', 'reveal_opponent_deck']}
           actions={goldfishActions}
           zones={state.zones}
           isHandRevealed={false}
