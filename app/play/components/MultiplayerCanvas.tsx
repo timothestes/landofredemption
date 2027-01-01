@@ -1877,6 +1877,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     if (likely.size > 0 || (card.notes === 'Negated' && actions.length > 0)) setNegating(target);
     else gameState.negateCard(BigInt(target.id), []);
   };
+  // The card went elsewhere while the list was open: the other player moved it or ended the battle.
+  const negatingZone = negating ? [myCards, opponentCards].flatMap((zones) => Object.values(zones).flat()).find((c) => String(c.id) === negating.id)?.zone : undefined;
+  const negatingFromRef = useRef<{ id: string; zone?: string } | null>(null);
+  useEffect(() => {
+    const from = negatingFromRef.current;
+    if (negating && from?.id === negating.id && from.zone !== negatingZone) setNegating(null);
+    negatingFromRef.current = negating && { id: negating.id, zone: negatingZone };
+  }, [negating, negatingZone]);
   const [notePopover, setNotePopover] = useState<{
     cardIds: string[];
     x: number;

@@ -18,7 +18,7 @@ export interface Pick {
   place: 'battle' | 'outside' | null;
   /** "The last good card played". */
   last: boolean;
-  /** "up to X" has no number here: the player says when it is enough. */
+  /** Null for "up to X": what its X is, if the table can tell, or else the player says when it is enough. */
   count: number | null;
   ifBlocking: boolean;
   conditions: Condition[];

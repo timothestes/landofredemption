@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveTokenCard } from '@/lib/cards/cardAbilities';
 import { CARDS } from '@/lib/cards/lookup';
-import { negatesLostSoulsFromOutside } from '../lostSouls';
+import { negatesLostSoulsFromOutside, negatesPlaces } from '../lostSouls';
 import { preventsInBattle, type LoggedAction } from '../preventNext';
 import { isLostSoul, type TableCard } from '../tableCard';
 
@@ -343,6 +343,42 @@ describe('in a battle', () => {
       expect(fight([attacks, meek, distressed], log)).toEqual({ d: 'stopped enosh' });
       expect(see([enosh, meek, distressed], [...log, did('BATTLE_END', { kept: [] })]).hits).toEqual({ d: 'stopped' });
     });
+  });
+});
+
+describe('Heroes that negate Sites, Artifacts or Fortresses', () => {
+  const fight = (hero: string, others: TableCard[]) => {
+    const h = card('hero', hero, ME, { zone: 'battle' });
+    const now = preventsInBattle([plays(h)], [h, ...others], ME);
+    return Object.fromEntries([...now.hits].map(([id, x]) => [id, x.result]));
+  };
+  const site = card('site', 'Dragon Raid (Promo)', OPP);
+  const city = (zone: string) => card('city', 'Damascus (LoC)', OPP, { zone });
+  const fort = card('fort', "Herod's Temple (Di)", OPP);
+
+  it('Sites, and a City only in a Land of Bondage', () => {
+    const inBondage = { ...site, zone: 'land-of-bondage' };
+    expect(fight('Ananias of Damascus (EC)', [inBondage, harmless, fort, city('land-of-bondage')])).toEqual({ site: 'stopped', city: 'stopped' });
+    expect(fight('Ananias of Damascus (EC)', [city('territory')])).toEqual({});
+  });
+  it('Fortresses, and a City in a Territory', () => {
+    expect(fight('Daniel, the Apocalyptist (PoC)', [harmless, fort, city('territory')])).toEqual({ fort: 'stopped', city: 'stopped' });
+  });
+  it('active Artifacts, also what they restrict or negate', () => {
+    const inactive = { ...harmless, id: 'off', faceDown: true };
+    expect(fight('Cornelius (EC)', [harmless, inactive, fort, site])).toEqual({ art: 'stopped' });
+  });
+  it('only what the text names: O.T. Artifacts, all but Joshua Artifacts, and none it only discards', () => {
+    expect(negatesPlaces('Negate O.T. Artifacts.')?.targets).toEqual([{ kind: 'artifact', sure: true, match: { testament: 'OT' } }]);
+    expect(negatesPlaces('Negate Artifacts (except Joshua Artifacts).')?.except).toEqual([{ kind: 'artifact', sure: true, match: { books: ['Joshua'] } }]);
+    for (const text of ['Negate all protect abilities on Heroes and Fortresses.', 'Negate and discard all idols and Curses.', 'Negate your idols and Curses.', 'Negate those Artifacts.', 'Negate Heroes and Sites in battle.']) {
+      expect(negatesPlaces(text), text).toBeNull();
+    }
+  });
+  it('an active Artifact negates Covenants', () => {
+    const altar = card('altar', "Manasseh's Altar (FoM)", ME);
+    const covenant = card('cov', "David's Harp", OPP, { type: 'Covenant' });
+    expect(see([altar, covenant, harmless]).hits).toEqual({ cov: 'stopped' });
   });
 });
 

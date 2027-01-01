@@ -51,6 +51,8 @@ export function losersOf({ won, attacker, fighters, totals, cards, isNegated }: 
     if (unknown) return everyone();
     if (!beaten(seat)) return lostByButton ? everyone() : none;
     if (!won && seat === defender) return everyone();
+    // The attacker won though only the attacker's side is beaten: something the numbers do not show.
+    if (won && !mutual && seat === attacker) return everyone();
     const doubtful = !mutual ? [] : side.filter((c) => quick.some((q) => (isCharacter(q.type) ? q.id === c.id : q.ownerId === c.ownerId)));
     return {
       discard: side.filter((c) => !doubtful.includes(c)).map((c) => c.id),

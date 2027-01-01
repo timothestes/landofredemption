@@ -5,6 +5,7 @@ import { choicesFor, mayPick, pickOf } from './picks';
 import { liveLog, loggedMoves, optionOf, preventsInBattle, startOf, type BattlePrevents, type LoggedAction, type Supposed } from './preventNext';
 import { tossOffers, undoneTosses, type TossOffer } from './toss';
 import { isEnhancement, type TableCard } from './tableCard';
+import { valueOfX } from './xValue';
 
 /**
  * What the table asks a player: which card to negate, and what it cannot see
@@ -139,7 +140,7 @@ function picks({ actions, attackerOwnerId, me, now }: AskContext): Ask[] {
     if (now.plays.slice(i + 1).some((p) => p.actionId !== actionId && (p.card.ownerId !== me || isEnhancement(p.card.type)))) return [];
     const pick = pickOf(card);
     return pick && mayPick(card, pick, table, me === attackerOwnerId)
-      ? [{ card, pick, since: actionId, left: pick.count ?? Infinity, table, before: now.plays.slice(0, i).map((p) => p.card) }] : [];
+      ? [{ card, pick, since: actionId, left: pick.count ?? valueOfX(card, table) ?? Infinity, table, before: now.plays.slice(0, i).map((p) => p.card) }] : [];
   });
   // Each negate made since goes to the latest card that could have made it. The
   // other player may have marked their own card for this one.
