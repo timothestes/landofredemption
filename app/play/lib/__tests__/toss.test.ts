@@ -140,7 +140,7 @@ describe('what can be tossed', () => {
     expect(undone(thrown, [temple, nt, foe, inDiscard])).toEqual([]);
     expect(undone([...thrown, negate()], [stamped, nt, foe, inDiscard])).toEqual(['temple did not toss 77']);
     expect(undone([...thrown, move(boss)], [temple, nt, foe, boss, inDiscard])).toEqual(['temple did not toss 77']);
-    // Joanna may toss it too, but her "if blocked from hand" is not certain.
+    // Joanna would toss it too, but only from when she is blocked, and the Temple was there before that.
     const joanna = card('joanna', 'Joanna, the Generous / Joanna, Wife of Chuza (GoC)', ME);
     expect(undone([move(joanna), reserve(), move(foe), move(sword), ...tossed(sword, foe), negate()], [stamped, joanna, foe, inDiscard])).toEqual(['temple did not toss 77']);
     // It goes back where it was played from, and is not played (Discord rulings, 2025-11-17).
@@ -155,7 +155,7 @@ describe('what can be tossed', () => {
     expect(sure([...thrown, move(boss)], [temple, nt, foe, boss, inDiscard])).toEqual([true]);
     const stampedJoanna = { ...joanna, notes: 'Negated' };
     const negateJoanna = () => act('SET_NOTE', { cardInstanceId: 'joanna', note: 'Negated', previousNote: '' });
-    expect(sure([move(joanna), move(foe), move(sword), ...tossed(sword, foe), negateJoanna()], [stampedJoanna, foe, inDiscard])).toEqual([false]);
+    expect(sure([move(joanna), move(foe), move(sword), ...tossed(sword, foe), negateJoanna()], [stampedJoanna, foe, inDiscard])).toEqual([true]);
     // Negated before: another way tossed it. And once it is back there is nothing left to undo.
     expect(undone([move(nt), reserve(), move(foe), negate(), move(sword), ...tossed(sword, foe)], [stamped, nt, foe, inDiscard])).toEqual([]);
     expect(undone([...thrown, negate(), move(sword, 'battle', 'discard')], [stamped, nt, foe, sword])).toEqual([]);

@@ -418,6 +418,22 @@ describe('conditions', () => {
     expect(badges([...log.slice(0, 3), back], [prophets, { ...second, zone: 'deck' }, early])).toEqual([]);
   });
 
+  it('Spirit of False Wisdom cannot be prevented or negated once there are two Heroes, which are never its own', () => {
+    const gate = card('gate', 'Gate Guardians', ATTACKER);
+    const noah = { ...card('noah', 'Noah, the Righteous / Noah (Rest and Comfort) (LoC)', ATTACKER), zone: 'territory' };
+    const second = made('second', 'Hero', ATTACKER);
+    const spirit = card('spirit', 'Spirit of False Wisdom', BLOCKER);
+    expect(results([enter(gate), enter(spirit)], [gate, noah, spirit])).toEqual({ spirit: 'PREVENTED stopped' });
+    expect(results([enter(gate), enter(second), enter(spirit)], [gate, noah, second, spirit])).toEqual({ spirit: 'PREVENTED resisted' });
+  });
+
+  it('takes only "While Hero is in battle" to be about your own Hero', () => {
+    expect(readConditions('While Hero is in battle')).toMatchObject([{ whose: 'mine' }]);
+    for (const text of ['if more than one Hero is in battle', 'while no Hero is in battle', 'while a Hero is in battle']) {
+      expect(readConditions(text), text).toMatchObject([{ whose: 'any' }]);
+    }
+  });
+
   it('counts what a player controls, but nothing face down', () => {
     const gate = card('gate', 'Gate Guardians', ATTACKER);
     const noah = { ...card('noah', 'Noah, the Righteous / Noah (Rest and Comfort) (LoC)', ATTACKER), zone: 'territory' };

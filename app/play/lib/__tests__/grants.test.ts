@@ -56,16 +56,44 @@ describe('cards that give others "cannot be negated, prevented or interrupted"',
   });
 
   it('goes on when the card that gives it converts to meek in battle, but not when it came in meek', () => {
-    // "If blocked from hand, good Gospel Enhancements cannot be negated": the table cannot tell, so it is in doubt.
+    // "If blocked from hand, good Gospel Enhancements cannot be negated"
     const mary = card('mary', 'Mary, Mother of James / Mary, the Caregiver (GoC)', ME);
     const gospel = { ...plain('ge', { type: 'GE', reference: 'Mark 1:1' }) };
     const evil = card('evil', 'Hophni, the Profane', YOU, 'battle', { specialAbility: 'Negate good Enhancements.' });
     const meek: LoggedAction = { ...move(mary), actionType: 'MEEK' };
     const hit = (log: LoggedAction[], over: Partial<TableCard>) => preventsInBattle(log, [{ ...mary, ...over }, gospel, evil], ME).hits.get('ge')?.result;
-    expect(hit([move(mary), move(gospel), move(evil)], {})).toBe('maybe');
-    expect(hit([move(mary), meek, move(gospel), move(evil)], { isMeek: true })).toBe('maybe');
-    expect(hit([meek, move(mary), move(gospel), move(evil)], { isMeek: true })).toBe('stopped');
+    expect(hit([move(mary), move(evil), move(gospel)], {})).toBe('resisted');
+    expect(hit([move(mary), move(evil, 'battle', 'territory'), move(gospel)], {})).toBe('stopped');
+    // Played before the block: then it does not have the modifier.
+    expect(hit([move(mary), move(gospel), move(evil)], {})).toBe('stopped');
+    expect(hit([move(mary), move(evil), meek, move(gospel)], { isMeek: true })).toBe('resisted');
+    expect(hit([meek, move(mary), move(evil), move(gospel)], { isMeek: true })).toBe('stopped');
     expect(hit([meek, move(mary), move(mary, 'discard', 'battle'), move(gospel), move(evil)], { zone: 'discard' })).toBe('stopped');
+  });
+
+  it('Flesh Feeders: it and its N.T. Enhancements, only when it blocked from hand', () => {
+    const hushai = card('hushai', 'Hushai, the Archite [RR2]', ME, 'battle', { specialAbility: 'Negate evil cards.' });
+    const feeders = card('feeders', 'Flesh Feeders', YOU);
+    const evil = (id: string, reference: string) => card(id, 'Reap the Whirlwind', YOU, 'battle', { specialAbility: 'Discard a Hero.', reference });
+    const [nt, ot] = [evil('nt', 'Mark 1:1'), evil('ot', 'Genesis 1:1')];
+    const results = (log: LoggedAction[], cards: TableCard[]) =>
+      Object.fromEntries([...preventsInBattle(log, cards, ME).hits].map(([id, h]) => [id, h.result]));
+    const cards = [hushai, feeders, nt, ot];
+    expect(results([move(hushai), move(feeders), move(nt), move(ot)], cards)).toEqual({ feeders: 'resisted', nt: 'resisted', ot: 'stopped' });
+    expect(results([move(hushai), move(feeders, 'battle', 'territory'), move(nt), move(ot)], cards)).toEqual({ feeders: 'stopped', nt: 'stopped', ot: 'stopped' });
+    // Banded in after an Enhancement was played, it does not block (REG 11.1, Block). Banded in at once, it does.
+    const first = card('first', 'The Rab-saris (LoC)', YOU, 'battle', { specialAbility: '' });
+    const early = [move(hushai), move(first, 'battle', 'territory'), move(feeders)];
+    expect(results(early, [hushai, first, feeders]).feeders).toBe('resisted');
+    expect(results([move(hushai), move(first, 'battle', 'territory'), move(ot), move(feeders)], [hushai, first, ot, feeders]).feeders).toBe('stopped');
+  });
+
+  it('The Rab-saris cannot be negated, and maybe those beside him', () => {
+    const hushai = card('hushai', 'Hushai, the Archite [RR2]', ME, 'battle', { specialAbility: 'Negate evil cards.' });
+    const [saris, other] = [card('saris', 'The Rab-saris (LoC)', YOU), card('other', 'Flesh Feeders', YOU, 'battle', { specialAbility: 'Draw 1.' })];
+    const hits = fight([hushai, saris, other]);
+    expect(hits.get('saris')?.result).toBe('resisted');
+    expect(hits.get('other')?.result).toBe('maybe');
   });
 
   it('is given even by a card that is negated (Discord, November 8, 2025)', () => {
