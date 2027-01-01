@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS } from '@/lib/cards/lookup';
 import { preventsInBattle, type LoggedAction } from '../preventNext';
-import { activeRestricts, restrictsIn, stopsPlaying, wordsFor } from '../restricts';
+import { activeRestricts, isSpared, restrictsIn, stopsPlaying, wordsFor } from '../restricts';
 import type { TableCard } from '../tableCard';
 import { tossNote } from '../tossNote';
 
@@ -50,6 +50,7 @@ it('reads these cards in the catalog', () => {
       "Darius' Decree: playing good Enhancements",
       "Eldad: searching Reserves",
       "Epaphroditus (PC): playing evil Enhancements",
+      "Glory of the Lord [2024 - Winner]: playing Enhancements, except on a lone priest",
       "Golden Calf (FoM): playing Enhancements",
       "Herodias (GoC): searching Reserves",
       "Hezekiah's Signet Ring [RR2]: searching decks",
@@ -177,6 +178,45 @@ describe('in battle', () => {
     expect(see([jeremiah, greek, touching], { attacker: ME, log })).toEqual([]);
     const toss = [did(ME, 'SET_NOTE', { cardInstanceId: 'x', note: tossNote(greek), previousNote: '' }), did(ME, 'MOVE_CARD', { cardInstanceId: 'x', cardName: touching.name, cardImgFile: touching.img, from: 'battle', to: 'discard' })];
     expect(see([jeremiah, greek, { ...touching, zone: 'discard' }], { attacker: ME, log: [...log, ...toss] })).toEqual([]);
+  });
+});
+
+describe('Glory of the Lord, for the rest of the turn', () => {
+  const NAME = 'Glory of the Lord [2024 - Winner]';
+  const what = 'playing Enhancements, except on a lone priest (g)';
+  const both = [`1 ${what}`, `2 ${what}`];
+  const glory = (zone: string) => card('g', NAME, ME, { zone });
+  const move = (from: string, to: string) => did(ME, 'MOVE_CARD', { cardInstanceId: 'g', cardName: NAME, cardImgFile: glory('hand').img, from, to });
+  const end = () => did(ME, 'END_TURN');
+  it('from when it is put down until the turn ends, also from the discard pile', () => {
+    expect(see([glory('territory')], { log: [end(), move('hand', 'territory')] })).toEqual(both);
+    const played = [end(), move('hand', 'territory'), move('territory', 'discard')];
+    expect(see([glory('discard')], { log: played })).toEqual(both);
+    expect(see([glory('discard')], { log: [end(), move('hand', 'battle'), move('battle', 'discard'), did(ME, 'BATTLE_END', { cards: [] })] })).toEqual(both);
+    expect(see([glory('discard')], { log: [...played, end()] })).toEqual([]);
+  });
+  it('not when it is discarded from hand, or taken straight back', () => {
+    expect(see([glory('discard')], { log: [move('hand', 'discard')] })).toEqual([]);
+    expect(see([glory('hand')], { log: [move('hand', 'territory'), move('territory', 'hand')] })).toEqual([]);
+  });
+  it('the older ones restrict nobody', () => {
+    const old = card('g', 'Glory of the Lord (2020 Promo)', ME, { zone: 'discard' });
+    expect(see([old], { log: [move('hand', 'territory'), move('territory', 'discard')] })).toEqual([]);
+  });
+  it('spares a priest who is alone in battle, and no one outside it', () => {
+    const { stop } = restrictsIn(glory('discard').specialAbility)[0];
+    const priest = card('p', 'Saph (I)', ME, { zone: 'battle', identifier: 'Israelite, high priest' });
+    const other = card('o', 'Saph (I)', ME, { zone: 'battle', identifier: 'Philistine' });
+    const foe = card('f', 'Saph (I)', OPP, { zone: 'battle' });
+    const sabbath = (ownerId: string) => card('c', 'Strict Sabbath (GoC)', ownerId, { zone: 'hand' });
+    const at = (battle: TableCard[], others: TableCard[] = []) => ({ battle, others });
+    const alone = at([priest, foe]);
+    expect(isSpared(stop, priest, alone)).toBe('yes');
+    expect(stopsPlaying(stop, sabbath(ME), alone)).toBe(false);
+    expect(stopsPlaying(stop, sabbath(OPP), alone)).toBe(true);
+    expect(isSpared(stop, priest, at([priest, other]))).toBe('no');
+    expect(stopsPlaying(stop, sabbath(ME), at([priest, other]))).toBe(true);
+    expect(stopsPlaying(stop, sabbath(ME), at([], [{ ...priest, zone: 'territory' }]))).toBe(true);
   });
 });
 
