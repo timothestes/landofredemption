@@ -526,7 +526,19 @@ const DISCIPLE = [{
   types: ['Hero'],
 }];
 const DESCENDANT_STAR = { kind: 'search_deck', label: 'a Hero', match: [{ types: ['Hero'] }], star: true }; // "STAR: Reveal hand: If there is no Hero, take one from deck."
+// "You may search deck or Reserve (or discard pile if it contains a martyr) for
+// Blood of the Lamb or Word of Their Testimony." The scan stops at the
+// parenthesis between the piles and "for".
+const JUSTIN = ['search_deck', 'search_reserve', 'search_discard'].map((kind) => ({
+  kind,
+  label: 'Blood of the Lamb or Word of Their Testimony',
+  match: [{ names: ['Blood of the Lamb'] }, { names: ['Word of Their Testimony'] }],
+  onlyWhereFound: true,
+  ...(kind === 'search_discard' ? { needs: { target: 'a martyr', match: MARTYR } } : {}),
+}));
 const EXTRA = {
+  'Justin Martyr (RoJ AB)': JUSTIN,
+  'Justin Martyr (RoJ)': JUSTIN,
   'Boaz’ Offspring (LoC)': [DESCENDANT_STAR],
   "David's Descendant (LoC)": [DESCENDANT_STAR],
   "Abraham's Descendant (LoC)": [DESCENDANT_STAR],
@@ -659,9 +671,9 @@ const val = (v) => (Array.isArray(v) ? `[${v.map((x) => (typeof x === 'number' ?
 const STAR_ZONES = "['hand', 'territory', 'land-of-bondage', 'land-of-redemption']";
 const lines = [];
 for (const card of [...final.keys()].sort((a, b) => a.localeCompare(b))) {
+  const filters = (list) => `[${list.map((m) => `{ ${Object.entries(m).map(([k, v]) => `${k}: ${val(v)}`).join(', ')} }`).join(', ')}]`;
   const items = final.get(card).map((x) => {
-    const match = x.match.map((m) => `{ ${Object.entries(m).map(([k, v]) => `${k}: ${val(v)}`).join(', ')} }`).join(', ');
-    return `{ type: '${x.kind}', target: ${q(x.label)}, match: [${match}]${x.equip ? `, equip: '${x.equip}'` : ''}${x.star ? `, sourceZones: ${STAR_ZONES}` : ''} }`;
+    return `{ type: '${x.kind}', target: ${q(x.label)}, match: ${filters(x.match)}${x.equip ? `, equip: '${x.equip}'` : ''}${x.onlyWhereFound ? ', onlyWhereFound: true' : ''}${x.needs ? `, needs: { target: ${q(x.needs.target)}, match: ${filters(x.needs.match)} }` : ''}${x.star ? `, sourceZones: ${STAR_ZONES}` : ''} }`;
   });
   lines.push(`  ${q(card)}: [${items.join(', ')}],`);
 }

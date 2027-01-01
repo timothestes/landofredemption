@@ -765,6 +765,12 @@ describe('generated search / exchange registry', () => {
     expect(CARD_ABILITIES['The Watchman (Promo)'].map(a => a.type)).not.toContain('search_discard');
   });
 
+  it('Justin Martyr looks in deck, Reserve and discard pile, on both printings', () => {
+    for (const name of ['Justin Martyr (RoJ AB)', 'Justin Martyr (RoJ)']) {
+      expect(CARD_ABILITIES[name].map(a => a.type), name).toEqual(['search_deck', 'search_reserve', 'search_discard']);
+    }
+  });
+
   it('equip clauses carry the printed verb and read that way in the menu', () => {
     // "If blocked by an O.T. character, you may equip a gold weapon from deck."
     const ehud = CARD_ABILITIES['Ehud, the Benjaminite [RR2]'][0];
@@ -1170,9 +1176,10 @@ describe('getEffectiveAbilities', () => {
       cardName: 'Lost Soul "Imitate" [III John 1:11]',
       imitatingName: 'Lost Soul "Lawless" [Hebrews 12:8]',
     });
-    expect(out).toHaveLength(2);
+    expect(out).toHaveLength(3);
     expect(out[0]?.type).toBe('imitate_lost_soul');
-    expect(out[1]).toEqual({ type: 'reveal_own_deck', position: 'top', count: 6 });
+    expect(out[1]).toEqual({ type: 'reveal_own_deck', position: 'top', count: 6, lostSoulsInPlay: true });
+    expect(out[2]).toEqual({ type: 'reveal_opponent_deck', position: 'top', count: 6, lostSoulsInPlay: true });
   });
 
   it('filters nested imitate_lost_soul so chained imitation does not duplicate the entry', () => {
@@ -1191,9 +1198,10 @@ describe('getEffectiveAbilities', () => {
       cardName: 'Three Nails (GoC)',  // has its own three_nails_reset ability
       imitatingName: 'Lost Soul "Lawless" [Hebrews 12:8]',
     });
-    expect(out).toHaveLength(2);
+    expect(out).toHaveLength(3);
     expect(out[0]?.type).toBe('three_nails_reset');
     expect(out[1]?.type).toBe('reveal_own_deck');
+    expect(out[2]?.type).toBe('reveal_opponent_deck');
   });
 });
 

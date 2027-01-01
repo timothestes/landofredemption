@@ -39,7 +39,9 @@ export type CardAbility = AbilityBase & (
   // each hand happens to hold — so both sides pick their keeper in a modal
   // before anything moves.
   | { type: 'all_players_keep_one_shuffle_draw'; skipDraw?: boolean }
-  | { type: 'reveal_own_deck'; position: 'top' | 'bottom' | 'random'; count: number }
+  // lostSoulsInPlay: "Put Lost Souls in play" (Lawless). Once revealed, every Lost
+  // Soul among the cards goes to the deck owner's Land of Bondage by itself.
+  | { type: 'reveal_own_deck'; position: 'top' | 'bottom' | 'random'; count: number; lostSoulsInPlay?: boolean }
   // underdeckOnTake: "you may underdeck this card to take a card" (Virgin Birth).
   // Moving any looked-at card to hand sends the source card to the bottom of
   // its owner's deck. Client-side, like the look itself.
@@ -62,7 +64,7 @@ export type CardAbility = AbilityBase & (
   | { type: 'reveal_opponent_deck_choose'; position: 'top' | 'bottom' | 'random'; defaultCount: number; maxCount: number }
   | { type: 'discard_opponent_deck_choose'; position: 'top' | 'bottom' | 'random'; defaultCount: number; maxCount: number }
   | { type: 'look_at_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number }
-  | { type: 'reveal_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number }
+  | { type: 'reveal_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number; lostSoulsInPlay?: boolean }
   | { type: 'discard_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number }
   // `spendSelf` (Samaritan Water Jar): "discard this card (or reserve it if you
   // control a Samaritan)". The source card is spent only once the opponent
@@ -143,16 +145,19 @@ export type CardAbility = AbilityBase & (
   // gold weapon from deck", "take or equip a black weapon from Reserve"). The
   // menu item reads that way, and the window offers Equip to <this card> when
   // this card is a warrior in play with no weapon yet.
-  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
+  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true }
   | { type: 'exchange_with_deck'; target: string; match: DeckCardMatch[] }
   // The same for the Reserve ("take a clay card from Reserve", "exchange this
   // card with a Curse from Reserve"): the Reserve browse window, or Exchange
   // with Reserve, narrowed the same way. "From deck or Reserve" gets both.
-  | { type: 'search_reserve'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
+  | { type: 'search_reserve'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true }
   | { type: 'exchange_with_reserve'; target: string; match: DeckCardMatch[] }
   // And the discard pile ("search deck or discard pile for a good Dominant"):
   // the Discard browse window, narrowed the same way.
-  | { type: 'search_discard'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
+  // `onlyWhereFound` (Justin Martyr, who looks for cards by name in three
+  // piles): the menu offers only the piles that hold one (pileSearch.ts).
+  // `needs`: what the pile must also hold ("if it contains a martyr").
+  | { type: 'search_discard'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; needs?: { target: string; match: DeckCardMatch[] } }
   // "Play a lost soul from opponent's deck." (Samuel, Beginnings). Client-side:
   // asks to look through the far seat's deck, opens that window narrowed to
   // `match`, and offers one button that puts the picked card into the far
@@ -261,9 +266,9 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Mayhem (2020 Promo)':                                 [{ type: 'all_players_shuffle_and_draw', shuffleCount: 6, drawCount: 6 }],
   'Mayhem [Fundraiser]':                                 [{ type: 'all_players_shuffle_and_draw', shuffleCount: 6, drawCount: 6 }],
   'Mayhem (FoM)':                                        [{ type: 'all_players_shuffle_and_draw', shuffleCount: 6, drawCount: 6 }],
-  'Lost Soul "Lawless" [Hebrews 12:8]':                  [{ type: 'reveal_own_deck', position: 'top', count: 6 }],
-  'Lost Soul "Lawless" [Hebrews 12:8] [2021 - 1st Place]': [{ type: 'reveal_own_deck', position: 'top', count: 6 }],
-  'Lost Soul "Lawless" [Hebrews 12:8] [AB - CoW]':       [{ type: 'reveal_own_deck', position: 'top', count: 6 }],
+  'Lost Soul "Lawless" [Hebrews 12:8]':                  [{ type: 'reveal_own_deck', position: 'top', count: 6, lostSoulsInPlay: true }, { type: 'reveal_opponent_deck', position: 'top', count: 6, lostSoulsInPlay: true }],
+  'Lost Soul "Lawless" [Hebrews 12:8] [2021 - 1st Place]': [{ type: 'reveal_own_deck', position: 'top', count: 6, lostSoulsInPlay: true }, { type: 'reveal_opponent_deck', position: 'top', count: 6, lostSoulsInPlay: true }],
+  'Lost Soul "Lawless" [Hebrews 12:8] [AB - CoW]':       [{ type: 'reveal_own_deck', position: 'top', count: 6, lostSoulsInPlay: true }, { type: 'reveal_opponent_deck', position: 'top', count: 6, lostSoulsInPlay: true }],
   'The Ancient of Days':                                 [{ type: 'reveal_own_deck', position: 'top', count: 3 }],
   'The Ancient of Days [T2C AB]':                        [{ type: 'reveal_own_deck', position: 'top', count: 3 }],
   'Given from God':                                      [{ type: 'look_at_own_deck', position: 'top', count: 7 }],
@@ -1000,7 +1005,7 @@ export function hasReferenceBook(reference: string, book: string): boolean {
 // ---------------------------------------------------------------------------
 
 /** The fields a filter reads; GameCard and CardData both fit. */
-type DeckCardFields = {
+export type DeckCardFields = {
   cardName?: string; name?: string;
   type?: string; cardType?: string;
   alignment?: string; reference?: string; brigade?: string; identifier?: string;

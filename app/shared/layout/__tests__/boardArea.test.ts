@@ -59,4 +59,14 @@ describe('popups in a game', () => {
     const wrong = files.filter(({ file, text }) => file !== 'app/play/components/RightPanel.tsx' && text.includes('20vw')).map((f) => f.file);
     expect(wrong, 'overBoard() follows the side window by itself').toEqual([]);
   });
+
+  it('cover the buttons and the question of a battle', () => {
+    const layer = (name: string, before: RegExp) => {
+      const { text } = files.find(({ file }) => file === `app/play/components/${name}.tsx`)!;
+      return Number(text.match(new RegExp(`${before.source}[^}]*zIndex: (\\d+)`))?.[1]);
+    };
+    // The phone's side window is the lowest thing that has to cover them (300, app/globals.css).
+    expect(layer('BattleResolutionUI', /position: 'absolute', inset: 0/)).toBeLessThan(300);
+    expect(layer('AskBar', /left: x, top: y/)).toBeLessThan(300);
+  });
 });

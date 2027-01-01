@@ -428,8 +428,9 @@ describe('getEffectiveAbilities — Imitate inherits the imitated soul abilities
     const abilities = getEffectiveAbilities(card);
     // First entry is the source card's own imitate_lost_soul, then inherited.
     expect(abilities[0]?.type).toBe('imitate_lost_soul');
-    expect(abilities[1]).toEqual({ type: 'reveal_own_deck', position: 'top', count: 6 });
-    expect(abilities).toHaveLength(2);
+    expect(abilities[1]).toEqual({ type: 'reveal_own_deck', position: 'top', count: 6, lostSoulsInPlay: true });
+    expect(abilities[2]).toEqual({ type: 'reveal_opponent_deck', position: 'top', count: 6, lostSoulsInPlay: true });
+    expect(abilities).toHaveLength(3);
   });
 
   it('drops nested imitate_lost_soul so chained imitation does not duplicate the Imitate item', () => {
