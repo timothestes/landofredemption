@@ -74,14 +74,14 @@ export function DeckFilterBar({
  * `onEquip` puts the picked weapon on that card.
  */
 /**
- * What a search of the opponent's deck plays (Samuel's "Play a lost soul from
- * opponent's deck."): `target` is the card it may take ("a Lost Soul"), and
+ * What a search of a deck plays (Samuel's "Play a lost soul from opponent's
+ * deck."): `target` is the card it may take ("a Lost Soul"), and
  * `label` the button ("Play to their Land of Bondage").
  */
 export type DeckPlace = { target: string; label: string; onPlace: (cardId: string) => void };
 
 /**
- * Under the filter line of the opponent's deck window: pick one card that
+ * Under the filter line of the deck window: pick one card that
  * fits the filter, then this button plays it. On a phone the window has no
  * drag, so this is the way; with a mouse a drag works too.
  */

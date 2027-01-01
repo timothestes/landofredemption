@@ -12488,6 +12488,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               onPlace: (cardId) => {
                 if (!search.exchange) {
                   moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
+                  if (search.negate) gameState.setNote(BigInt(cardId), 'Negated');
                   return;
                 }
                 // Covet: their card comes to your side, and the card that
@@ -12633,6 +12634,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             isDragActive={modalDrag.isDragging}
             filter={deckSearchAbility ? deckCardFilter(deckSearchAbility) : undefined}
             equip={equipOffer(deckSearchAbility)}
+            place={deckSearchAbility?.play ? {
+              target: deckSearchAbility.target,
+              label: 'Play to your Land of Bondage',
+              onPlace: (cardId) => {
+                gameState.moveCard(BigInt(cardId), deckSearchAbility.play!);
+                if (deckSearchAbility.negate) gameState.setNote(BigInt(cardId), 'Negated');
+              },
+            } : undefined}
           />
         )}
 

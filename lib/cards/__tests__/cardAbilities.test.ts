@@ -70,6 +70,14 @@ describe('CARD_ABILITIES registry', () => {
     expect(abilityLabel(CARD_ABILITIES['Samuel'][0])).toBe("Play a Lost Soul from opponent's deck…");
   });
 
+  it('Shepherds of Bethlehem plays and negates a Lost Soul from either deck', () => {
+    expect(findCard('Shepherds of Bethlehem (GoC)')!.specialAbility).toMatch(/^You may play and negate a Lost Soul from a deck\./);
+    expect(CARD_ABILITIES['Shepherds of Bethlehem (GoC)'].map(abilityLabel)).toEqual([
+      'Play and negate a Lost Soul from your deck…',
+      "Play and negate a Lost Soul from opponent's deck…",
+    ]);
+  });
+
   it("Covet trades places with a Lost Soul from an opponent's deck", () => {
     // "…you may take a Lost Soul from an opponent's deck to territory to give
     // this card to that player's territory."
