@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AchievementNotice } from "@/components/achievement-notice";
 import { earn, earnedBefore } from "@/lib/achievements/earn";
 import { ACHIEVEMENT_GROUPS, type Achievement } from "@/lib/achievements/list";
 import { cn } from "@/lib/utils";
@@ -47,17 +48,11 @@ type Earned = ReturnType<typeof useEarned>;
  */
 export function EarnedNotice({ showing, end, panel }: Pick<Earned, "showing"> & { end: boolean; panel: boolean }) {
   return (
-    <div role="status" className={cn("pointer-events-none absolute left-3 flex flex-col items-start gap-2", end ? "top-3" : "top-16", panel && "[@media(max-height:500px)]:sr-only")}>
-      {showing.map(({ key, name, icon: Icon }) => (
-        <p key={key} className="flex items-center gap-3 rounded-md bg-[#FFF1C4] py-2 pl-3 pr-4 text-left text-[#0A1230] duration-300 animate-in fade-in slide-in-from-left-4">
-          <Icon aria-hidden className="h-6 w-6 shrink-0" />
-          <span>
-            <span className="block text-sm">Achievement earned</span>
-            <span className="block text-base font-semibold">{name}</span>
-          </span>
-        </p>
-      ))}
-    </div>
+    <AchievementNotice
+      earned={showing}
+      className={cn("absolute left-0", end ? "top-3" : "top-16", panel && "[@media(max-height:500px)]:sr-only")}
+      card="bg-[#FFF1C4] text-[#0A1230]"
+    />
   );
 }
 
