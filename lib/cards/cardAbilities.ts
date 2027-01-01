@@ -146,9 +146,10 @@ export type CardAbility = AbilityBase & (
   // menu item reads that way, and the window offers Equip to <this card> when
   // this card is a warrior in play with no weapon yet.
   // `play` ("play a Lost Soul from a deck", your own): the window gets one button
-  // that puts the picked card there. `negate` ("play and negate a Lost Soul",
-  // Shepherds of Bethlehem) also stamps it Negated, here and in search_opponent_deck.
-  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; play?: 'land-of-bondage'; negate?: true }
+  // that puts the picked card there. `mayNegate` ("you may play and negate
+  // a Lost Soul", Shepherds of Bethlehem) adds a second button that also stamps it
+  // Negated, here and in search_opponent_deck.
+  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; play?: 'land-of-bondage'; mayNegate?: true }
   | { type: 'exchange_with_deck'; target: string; match: DeckCardMatch[] }
   // The same for the Reserve ("take a clay card from Reserve", "exchange this
   // card with a Curse from Reserve"): the Reserve browse window, or Exchange
@@ -170,7 +171,7 @@ export type CardAbility = AbilityBase & (
   // `exchange` (Lost Soul "Covet": "take a Lost Soul from an opponent's deck
   // to territory to give this card to that player's territory"): the picked
   // card comes to YOUR `to` zone instead, and this card goes to theirs.
-  | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage'; exchange?: true; negate?: true }
+  | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage'; exchange?: true; mayNegate?: true }
   // Star of Bethlehem. "Draw up to X" is its own (Star); the other is what it
   // does as a Dominant: reveal cards and use their good (Star) abilities. Both
   // are run by the client: a count prompt, and the picker and list in
@@ -257,7 +258,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Star of Bethlehem (GoC)':                             STAR_OF_BETHLEHEM,
   'Star of Bethlehem [Fundraiser]':                      STAR_OF_BETHLEHEM,
   // "You may play and negate a Lost Soul from a deck." Either deck, so one item for each.
-  'Shepherds of Bethlehem (GoC)':                        [{ type: 'search_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], play: 'land-of-bondage', negate: true }, { type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage', negate: true }],
+  'Shepherds of Bethlehem (GoC)':                        [{ type: 'search_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], play: 'land-of-bondage', mayNegate: true }, { type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage', mayNegate: true }],
   'Four-Drachma Coin':                                   [{ type: 'discard_self_and_draw', count: 4 }],
   'Four-Drachma Coin (GoC)':                             [{ type: 'discard_self_and_draw', count: 4 }],
   'Concealed Riches (GoC)':                              [{ type: 'discard_self_shuffle_reserve' }, { type: 'discard_self_exchange_hand_with_reserve' }],
@@ -1436,12 +1437,12 @@ export function abilityLabel(a: CardAbility): string {
     case 'take_enhancement_from_reserve':
       return a.testament === 'OT' ? 'Take an O.T. Enhancement from Reserve…' : 'Take an Enhancement from Reserve…';
     case 'search_deck':
-      if (a.play) return `${a.negate ? 'Play and negate' : 'Play'} ${a.target} from your deck…`;
+      if (a.play) return `${a.mayNegate ? 'Play (and negate)' : 'Play'} ${a.target} from your deck…`;
       return a.equip ? `${equipVerb(a.equip)} ${a.target} from deck…` : `Search deck for ${a.target}…`;
     case 'exchange_with_deck':
       return `Exchange this card with ${a.target} from deck…`;
     case 'search_opponent_deck':
-      return a.exchange ? `Exchange this card with ${a.target} from opponent's deck…` : `${a.negate ? 'Play and negate' : 'Play'} ${a.target} from opponent's deck…`;
+      return a.exchange ? `Exchange this card with ${a.target} from opponent's deck…` : `${a.mayNegate ? 'Play (and negate)' : 'Play'} ${a.target} from opponent's deck…`;
     case 'search_reserve':
       return a.equip ? `${equipVerb(a.equip)} ${a.target} from Reserve…` : `Search Reserve for ${a.target}…`;
     case 'exchange_with_reserve':
