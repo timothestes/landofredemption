@@ -81,6 +81,7 @@ import type {
 import { CardContextMenu } from '@/app/shared/components/CardContextMenu';
 import { CardNotePopover } from './CardNotePopover';
 import { AskBar, askWidth } from './AskBar';
+import { losersOf, type LoserQuestion } from '../lib/battleLosers';
 import { answersOnTable, usedByNote, type Ask } from '../lib/asks';
 import { NegatePrompt, shortCardName } from './NegatePrompt';
 import { MultiCardContextMenu } from '@/app/shared/components/MultiCardContextMenu';
@@ -2157,7 +2158,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // Just answered with a click: gone at once, before the server has the answer, so that a second click is not a second answer.
   const [justAnswered, setJustAnswered] = useState<string | null>(null);
   const questionOf = (a: Ask) => `${a.key}:${answersOnTable(a).map((c) => c.id)}`;
-  const ask = negating ? undefined : asks.find((a) => !askedAlready.has(a.key) && (!a.putsBack || leftToPlayer.has(a.key)) && questionOf(a) !== justAnswered);
+  // Win Battle, Battle Lost or End Battle was pressed, and the table is not sure who was defeated: asked one at a time before the battle ends.
+  const [ending, setEnding] = useState<{ won: boolean; discard: string[]; ask: LoserQuestion[] } | null>(null);
+  const endingCard = ending ? tableCards.find((c) => c.id === ending.ask[0].ids[0]) : undefined;
+  const endingAsk: Ask | undefined = ending && endingCard
+    ? { key: `ending:${endingCard.id}`, card: endingCard, text: ending.ask[0].text, answers: [{ label: 'Discard', note: 'discard' }, { label: 'Keep', note: 'keep' }] }
+    : undefined;
+  const ask = negating ? undefined : endingAsk ?? asks.find((a) => !askedAlready.has(a.key) && (!a.putsBack || leftToPlayer.has(a.key)) && questionOf(a) !== justAnswered);
   const negatePicked = (id: string) => {
     if (!ask?.negate) return;
     if (ask.negate.note) gameState.setNote(BigInt(id), ask.negate.note);
@@ -7627,6 +7634,72 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     return siteAttachedSoulIds(stakesLostSoulRows, allRows);
   }, [stakesLostSoulRows, myCards, opponentCards, sharedCards]);
 
+  // Not memoized with the entries: `decreases` and the seats come from elsewhere.
+  const numberLikesOf = (entries: BattleCardEntry[]) => {
+    const mySeatStr = gameState.myPlayer ? String(gameState.myPlayer.seat) : '';
+    const oppSeatStr = gameState.opponentPlayer ? String(gameState.opponentPlayer.seat) : '';
+    // The cards whose numbers count. An Enhancement placed on a card is not
+    // just another card on that card's side: see placedCardForTotals.
+    const entryById = new Map(entries.map((e) => [e.row.id, e]));
+    const asGameCard = (e: BattleCardEntry) =>
+      cardInstanceToGameCard(e.row, [], e.owner === 'my' ? 'player1' : 'player2', forgeResolver);
+    return entries.flatMap((e) => {
+      const host = e.row.equippedToInstanceId ? entryById.get(e.row.equippedToInstanceId) : undefined;
+      const taken = decreases.get(String(e.row.id));
+      // What was tossed at it counts against its side.
+      const minus = taken ? [
+        { ...e.like, cardType: 'GE', strength: String(-taken.by), toughness: String(-taken.by) },
+        ...(taken.unsure ? [{ ...e.like, cardType: 'GE', strength: 'X', toughness: 'X' }] : []),
+      ] : [];
+      if (!host || attachKindOn(asGameCard(e), asGameCard(host)) !== 'placed') return [e.like, ...minus];
+      const playedBy = (e.row.originalOwnerId || e.row.ownerId) === gameState.myPlayer?.id ? mySeatStr : oppSeatStr;
+      const counted = playedBy ? placedCardForTotals(e.like, playedBy as BattleSeat) : null;
+      return counted ? [counted] : [];
+    });
+  };
+
+  /** Ends the battle, with who was defeated discarded first. Calls of one click, so one Undo takes it all back. */
+  const closeBattle = (won: boolean, discard: string[]) => {
+    setEnding(null);
+    // One batch for each owner: a batch is stacked on the discard pile of its first card.
+    for (const owner of ['my', 'opponent'] as const) {
+      const ids = battleCardEntries.filter((e) => e.owner === owner && discard.includes(String(e.row.id))).map((e) => String(e.row.id));
+      if (ids.length > 0) gameState.moveCardsBatch(JSON.stringify(ids), 'discard');
+    }
+    if (won) gameState.resolveBattle();
+    else gameState.endBattle();
+  };
+  const finishBattle = (won: boolean) => {
+    const attacker = gameState.battleAttackerSeat;
+    // A lesson has the learner discard them. While a soul is being chosen, the battle is already decided.
+    if (isLesson || lessonGate || gameState.battleState !== 'active' || (attacker !== '0' && attacker !== '1')) return closeBattle(won, []);
+    const numbers = numberLikesOf(battleCardEntries);
+    const { discard, ask: unsure } = losersOf({
+      won,
+      attacker,
+      fighters: battleCardEntries.filter((e) => /hero|evil character/i.test(e.row.cardType) && !e.row.equippedToInstanceId)
+        .map((e) => ({ card: tableCardOf(e.row, forgeResolver), seat: battleSideOf(e.like) })),
+      totals: { 0: sideTotals(numbers, '0'), 1: sideTotals(numbers, '1') },
+      cards: tableCards,
+      isNegated: (id) => {
+        const hit = negatedBy(id);
+        return !!hit && !hit.maybe;
+      },
+    });
+    if (unsure.length > 0) setEnding({ won, discard, ask: unsure });
+    else closeBattle(won, discard);
+  };
+  const answerEnding = (discarded: boolean) => {
+    if (!ending) return;
+    const discard = discarded ? [...ending.discard, ...ending.ask[0].ids] : ending.discard;
+    const left = ending.ask.slice(1);
+    if (left.length > 0) setEnding({ ...ending, discard, ask: left });
+    else closeBattle(ending.won, discard);
+  };
+  // The battle went on meanwhile, or somebody else ended it.
+  const inThisBattle = gameState.battleState === 'active' ? battleCardEntries.map((e) => String(e.row.id)).sort().join() : '';
+  useEffect(() => setEnding(null), [inThisBattle]);
+
   const askShown = !!ask && !targeting && !isCardDraggingUi;
   /** How wide the question in the battle's header is, on the table. */
   const askInHeader = askShown && battleActive ? askWidth(ask, fs(12)) : null;
@@ -7677,24 +7750,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     const air = new Set(inTheAir.split(','));
     const entries = battleCardEntries.filter((e) => !air.has(String(e.row.id)) && !travelingIds.has(String(e.row.id)));
     const battleLikes = entries.map((e) => e.like);
-    // The cards whose numbers count. An Enhancement placed on a card is not
-    // just another card on that card's side: see placedCardForTotals.
-    const entryById = new Map(entries.map((e) => [e.row.id, e]));
-    const asGameCard = (e: BattleCardEntry) =>
-      cardInstanceToGameCard(e.row, [], e.owner === 'my' ? 'player1' : 'player2', forgeResolver);
-    const numberLikes = entries.flatMap((e) => {
-      const host = e.row.equippedToInstanceId ? entryById.get(e.row.equippedToInstanceId) : undefined;
-      const taken = decreases.get(String(e.row.id));
-      // What was tossed at it counts against its side.
-      const minus = taken ? [
-        { ...e.like, cardType: 'GE', strength: String(-taken.by), toughness: String(-taken.by) },
-        ...(taken.unsure ? [{ ...e.like, cardType: 'GE', strength: 'X', toughness: 'X' }] : []),
-      ] : [];
-      if (!host || attachKindOn(asGameCard(e), asGameCard(host)) !== 'placed') return [e.like, ...minus];
-      const playedBy = (e.row.originalOwnerId || e.row.ownerId) === gameState.myPlayer?.id ? mySeatStr : oppSeatStr;
-      const counted = playedBy ? placedCardForTotals(e.like, playedBy as BattleSeat) : null;
-      return counted ? [counted] : [];
-    });
+    const numberLikes = numberLikesOf(entries);
     const myTotals = mySeatStr ? sideTotals(numberLikes, mySeatStr as BattleSeat) : { str: 0, tgh: 0, hasUnknown: false };
     const oppTotals = oppSeatStr ? sideTotals(numberLikes, oppSeatStr as BattleSeat) : { str: 0, tgh: 0, hasUnknown: false };
 
@@ -11373,9 +11429,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             maxWidth={corner ? 360 : to - from - 72}
             strip={strip}
             isTouch={isTouch}
-            onAnswer={(note) => gameState.setNote(BigInt(ask.card.id), note)}
+            onAnswer={(note) => (endingAsk ? answerEnding(note === 'discard') : gameState.setNote(BigInt(ask.card.id), note))}
             onPutBack={() => putTossedBack(ask.card.id)}
-            onDismiss={() => setAskedAlready((now) => new Set([...now, ask.key]))}
+            dismissLabel={endingAsk ? 'Cancel' : 'Skip'}
+            onDismiss={() => (endingAsk ? setEnding(null) : setAskedAlready((now) => new Set([...now, ask.key])))}
           />
         );
       })()}
@@ -11579,8 +11636,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           siteAttachedSoulIds={stakesSiteAttachedSoulIds}
           forgeResolver={forgeResolver}
           bandHasCards={battleCardEntries.length > 0}
-          onResolveBattle={gameState.resolveBattle}
-          onEndBattle={gameState.endBattle}
+          onResolveBattle={() => finishBattle(true)}
+          onEndBattle={() => finishBattle(false)}
           onSurrenderSoul={gameState.surrenderSoul}
           // Lesson gate: a pick the gate refuses is never sent, so the chooser
           // must not lock itself waiting on it.
@@ -11596,7 +11653,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           holdPhase={gameState.holdPhase}
           compact={useCompactLayout}
           isDragging={isCardDraggingUi}
-          suppressResolution={(isTouch && tapMoveState.kind === 'armed') || !!lessonGate?.rulesEndBattles}
+          suppressResolution={!!ending || (isTouch && tapMoveState.kind === 'armed') || !!lessonGate?.rulesEndBattles}
         />
       )}
 
