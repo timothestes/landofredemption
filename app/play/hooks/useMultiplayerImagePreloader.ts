@@ -4,15 +4,6 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 
 interface UseMultiplayerImagePreloaderReturn {
   getImage: (url: string) => HTMLImageElement | null;
-  isReady: boolean;
-  progress: number;
-  /**
-   * Returns true iff every URL in the given subset has settled — either
-   * cached successfully, or failed past its retry budget. Useful for gating
-   * UI on "the cards the user actually needs to see" rather than every
-   * card in the game.
-   */
-  areUrlsLoaded: (subsetUrls: string[]) => boolean;
 }
 
 // Max parallel image requests. Browsers cap concurrent connections per host
@@ -62,17 +53,12 @@ export function useMultiplayerImagePreloader(
   // Every URL we've ever seen — lets us detect new URLs in later renders.
   const knownUrlsRef = useRef<Set<string>>(new Set());
 
-  // Counters for progress/isReady.
-  const loadedCountRef = useRef(0);
-  const totalCountRef = useRef(0);
-
-  const [version, setVersion] = useState(0);
-  const [isReady, setIsReady] = useState(false);
+  const [, setVersion] = useState(0);
 
   // Coalesces rapid version bumps into at most one re-render per animation
   // frame. Without this, a burst of cached images all firing onload in the
-  // same microtask window cascades through to the parent (via the progress
-  // callback) and can trip React's "Maximum update depth exceeded" guard.
+  // same microtask window cascades through to the parent and can
+  // trip React's "Maximum update depth exceeded" guard.
   const pendingBumpRef = useRef<number | null>(null);
   const scheduleBump = useCallback(() => {
     if (pendingBumpRef.current !== null) return;
@@ -81,8 +67,7 @@ export function useMultiplayerImagePreloader(
       // Bump the counter — do NOT re-enter scheduleBump(). Recursing here made
       // this a self-perpetuating rAF that ran at display refresh rate for the
       // whole game (a phone's "why is this app hot?") while `version` stayed
-      // pinned at 0, so a finished image never re-rendered its consumers and
-      // `isReady` could never flip.
+      // pinned at 0, so a finished image never re-rendered its consumers.
       setVersion((v) => v + 1);
     });
   }, []);
@@ -106,7 +91,6 @@ export function useMultiplayerImagePreloader(
       imageMapRef.current.set(url, img);
       runningRef.current.delete(url);
       failureCountRef.current.delete(url);
-      loadedCountRef.current++;
       scheduleBump();
       pumpRef.current();
     };
@@ -130,10 +114,6 @@ export function useMultiplayerImagePreloader(
           }
         }, backoff);
         retryTimersRef.current.set(url, timer);
-      } else {
-        // Gave up. Count toward total so progress/isReady can still settle.
-        loadedCountRef.current++;
-        scheduleBump();
       }
       pumpRef.current();
     };
@@ -165,34 +145,16 @@ export function useMultiplayerImagePreloader(
   useEffect(() => {
     if (urls.length === 0) return;
 
-    let addedToTotal = 0;
     for (const url of urls) {
       if (knownUrlsRef.current.has(url)) continue;
       knownUrlsRef.current.add(url);
-      addedToTotal++;
 
       if (imageMapRef.current.has(url) || runningRef.current.has(url)) continue;
       queueRef.current.push(url);
     }
 
-    if (addedToTotal > 0) {
-      totalCountRef.current += addedToTotal;
-      pump();
-      // Bump version so consumers relying on progress re-read.
-      scheduleBump();
-    }
+    pump();
   }, [urls, pump]);
-
-  // Flip isReady once the initial batch settles (covers every URL we know
-  // about). `version` is the trigger — it bumps whenever a load finishes.
-  useEffect(() => {
-    void version;
-    if (isReady) return;
-    if (totalCountRef.current === 0) return;
-    if (loadedCountRef.current >= totalCountRef.current) {
-      setIsReady(true);
-    }
-  }, [isReady, version]);
 
   // Cancel pending retry timers + coalesced-bump frame on unmount.
   useEffect(() => {
@@ -207,18 +169,6 @@ export function useMultiplayerImagePreloader(
     };
   }, []);
 
-  const areUrlsLoaded = useCallback((subsetUrls: string[]): boolean => {
-    for (const url of subsetUrls) {
-      if (imageMapRef.current.has(url)) continue;
-      // Given up after exhausting retries counts as "settled" — we can't
-      // wait forever for a URL that's going to keep 404ing.
-      const failures = failureCountRef.current.get(url) ?? 0;
-      if (failures > MAX_RETRIES) continue;
-      return false;
-    }
-    return true;
-  }, []);
-
   const getImage = useCallback((url: string): HTMLImageElement | null => {
     const cached = imageMapRef.current.get(url);
     if (cached) return cached;
@@ -227,20 +177,11 @@ export function useMultiplayerImagePreloader(
     // are inherently high-priority: a consumer is asking about it *right now*).
     if (!knownUrlsRef.current.has(url)) {
       knownUrlsRef.current.add(url);
-      totalCountRef.current++;
       queueRef.current.unshift(url);
       pumpRef.current();
     }
     return null;
   }, []);
 
-  return {
-    getImage,
-    isReady,
-    progress:
-      totalCountRef.current > 0
-        ? Math.min(loadedCountRef.current / totalCountRef.current, 1)
-        : 1,
-    areUrlsLoaded,
-  };
+  return { getImage };
 }

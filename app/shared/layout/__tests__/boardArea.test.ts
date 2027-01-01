@@ -17,7 +17,6 @@ const ALLOWED: Record<string, [count: number, why: string]> = {
   'app/play/components/BracketRecoveryScreen.tsx': [1, 'a whole page'],
   'app/play/components/RotateDevicePrompt.tsx': [1, 'a whole page'],
   'app/play/components/SpacetimeConnectionResetWrapper.tsx': [1, 'a whole page: the connection is gone'],
-  'app/play/components/ImageLoadingGate.tsx': [1, 'covers the board itself while cards load'],
   'app/play/lesson/LessonLayer.tsx': [1, 'covers the table while a lesson sets it up'],
   'app/play/components/CardReaderOverlay.tsx': [1, 'one card over the whole screen, on touch'],
   'app/play/components/CardPreviewSystem.tsx': [2, 'one card over the whole screen, and its spinner'],
