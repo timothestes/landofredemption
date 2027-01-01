@@ -26,6 +26,15 @@ export const DEFAULT_ABILITY_SOURCE_ZONES: ReadonlyArray<ZoneId> = [
   'territory', 'land-of-bondage', 'land-of-redemption', 'battle',
 ];
 
+type ExchangeZone = 'hand' | 'territory' | 'battle' | 'land-of-bondage';
+type Exchange = {
+  target: string;
+  match: DeckCardMatch[];
+  whose?: 'own' | 'opponent';
+  same?: 'brigade' | 'type' | 'alignment';
+  give?: { target: string; match: DeckCardMatch[]; zones: ExchangeZone[]; whose: 'own' | 'opponent' | 'any' };
+};
+
 export type CardAbility = AbilityBase & (
   // `cyclingTokenNames` + `cyclingAllowedUsers`: easter egg — when both are set
   // and the activating player's displayName (lowercased) is in cyclingAllowedUsers,
@@ -143,9 +152,11 @@ export type CardAbility = AbilityBase & (
   // a Lost Soul", Shepherds of Bethlehem) adds a second button that also stamps it
   // Negated, here and in search_opponent_deck.
   | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; play?: 'land-of-bondage'; each?: true; mayNegate?: true }
-  | { type: 'exchange_with_deck'; target: string; match: DeckCardMatch[] }
+  | ({ type: 'exchange_with_deck' } & Exchange)
   | { type: 'search_reserve'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true }
-  | { type: 'exchange_with_reserve'; target: string; match: DeckCardMatch[] }
+  | ({ type: 'exchange_with_reserve' } & Exchange)
+  | ({ type: 'exchange_with_discard' } & Exchange)
+  | ({ type: 'exchange_in_play'; zones: ExchangeZone[] } & Exchange)
   | { type: 'search_discard'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; needs?: { target: string; match: DeckCardMatch[] } }
   // Client-side (see lib/cards/cardAbilities.ts): never run by execute_card_ability.
   | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage'; exchange?: true; mayNegate?: true }
@@ -179,6 +190,7 @@ export type DeckCardMatch = {
   nameIncludes?: string[];
   human?: boolean;
   underdeck?: boolean;
+  meek?: boolean;
 };
 
 export type DeckCardType =

@@ -781,8 +781,8 @@ describe('matchesDeckCard rules', () => {
 describe('generated search / exchange registry', () => {
   const entries = Object.entries(CARD_ABILITIES).flatMap(([card, list]) =>
     list
-      .filter((a): a is Extract<typeof a, { type: 'search_deck' | 'exchange_with_deck' | 'search_reserve' | 'exchange_with_reserve' | 'search_discard' }> =>
-        a.type === 'search_deck' || a.type === 'exchange_with_deck' || a.type === 'search_reserve' || a.type === 'exchange_with_reserve' || a.type === 'search_discard')
+      .filter((a): a is Extract<typeof a, { type: 'search_deck' | 'exchange_with_deck' | 'search_reserve' | 'exchange_with_reserve' | 'search_discard' | 'exchange_with_discard' | 'exchange_in_play' }> =>
+        a.type === 'search_deck' || a.type === 'exchange_with_deck' || a.type === 'search_reserve' || a.type === 'exchange_with_reserve' || a.type === 'search_discard' || a.type === 'exchange_with_discard' || a.type === 'exchange_in_play')
       .map(a => ({ card, a })));
 
   it('covers the scanned card pool', () => {
@@ -803,9 +803,9 @@ describe('generated search / exchange registry', () => {
     // The hand-written "reserve the top card of a deck" item stays first.
     expect(CARD_ABILITIES['Bartimaeus (2022 - Regional)'].map(a => a.type)).toEqual(['reserve_opponent_deck', 'search_reserve', 'search_discard']);
     expect(CARD_ABILITIES['Bartimaeus (2022 - Regional)'][2]).toMatchObject({ type: 'search_discard', target: 'a good gold Gospel Enhancement' });
-    // Exchanges have no discard window: The Watchman ("…in deck, territory,
-    // discard pile or Reserve") keeps only its deck and Reserve exchanges.
-    expect(CARD_ABILITIES['The Watchman (Promo)'].map(a => a.type)).not.toContain('search_discard');
+    // The Watchman ("…in deck, territory, discard pile or Reserve") exchanges
+    // with each of them, which is not a search.
+    expect(CARD_ABILITIES['The Watchman (Promo)'].map(a => a.type)).toEqual(['exchange_with_deck', 'exchange_with_reserve', 'exchange_with_discard', 'exchange_in_play']);
   });
 
   it('Justin Martyr looks in deck, Reserve and discard pile, on both printings', () => {
@@ -923,7 +923,7 @@ describe('generated search / exchange registry', () => {
   it('Angel from the Sun exchanges itself with a martyr (ORDIR) from deck or Reserve', () => {
     for (const name of ['Angel from the Sun (RoJ AB)', 'Angel from the Sun (RoJ)']) {
       const list = CARD_ABILITIES[name] as Array<{ type: string; target: string; match: DeckCardMatch[] }>;
-      expect(list.map(a => [a.type, a.target]), name).toEqual([['exchange_with_deck', 'a martyr'], ['exchange_with_reserve', 'a martyr']]);
+      expect(list.map(a => [a.type, a.target]), name).toEqual([['exchange_with_deck', 'a martyr'], ['exchange_with_reserve', 'a martyr'], ['exchange_in_play', 'a martyr in hand or territory']]);
     }
     const [ex] = CARD_ABILITIES['Angel from the Sun (RoJ)'] as Array<{ match: DeckCardMatch[] }>;
     const picks = new Set(CARDS.filter(c => matchesDeckCard(c, ex.match)).map(c => c.name));
@@ -942,7 +942,7 @@ describe('generated search / exchange registry', () => {
 
   it('Reassuring Angel (EC) exchanges itself for a disciple (ORDIR) from deck', () => {
     const list = CARD_ABILITIES['Reassuring Angel (EC)'] as Array<{ type: string; target: string; match: DeckCardMatch[] }>;
-    expect(list.map(a => [a.type, a.target])).toEqual([['exchange_with_deck', 'a Disciple']]);
+    expect(list.map(a => [a.type, a.target])).toEqual([['exchange_with_deck', 'a Disciple'], ['exchange_with_discard', 'a Disciple'], ['exchange_in_play', 'a Disciple in hand']]);
     expect(abilityLabel(CARD_ABILITIES['Reassuring Angel (EC)'][0])).toBe('Exchange this card with a Disciple from deck…');
     const picks = new Set(CARDS.filter(c => matchesDeckCard(c, list[0].match)).map(c => c.name));
     // Untagged printings of the twelve, and Judas before he turned.
@@ -989,7 +989,7 @@ describe('generated search / exchange registry', () => {
     const actual: Record<string, number> = {};
     for (const [card, list] of Object.entries(DECK_SEARCH_ABILITIES)) {
       list.forEach((a, i) => {
-        if (a.type !== 'search_deck' && a.type !== 'search_opponent_deck' && a.type !== 'exchange_with_deck' && a.type !== 'search_reserve' && a.type !== 'exchange_with_reserve' && a.type !== 'search_discard') return;
+        if (a.type !== 'search_deck' && a.type !== 'search_opponent_deck' && a.type !== 'exchange_with_deck' && a.type !== 'search_reserve' && a.type !== 'exchange_with_reserve' && a.type !== 'search_discard' && a.type !== 'exchange_with_discard' && a.type !== 'exchange_in_play') return;
         a.match.forEach((m, j) => { actual[`${card} #${i}.${j}`] = count(m); });
       });
     }
@@ -1335,7 +1335,7 @@ describe('star abilities are fireable from hand', () => {
     expect(abilities, `${name} missing from registry`).toBeDefined();
     // Generated search/exchange entries encode the card's in-play half (The
     // Three Visitors' "(Hero) exchange this Hero…"), not its STAR.
-    for (const a of abilities.filter(a => !['search_deck', 'exchange_with_deck', 'search_reserve', 'exchange_with_reserve', 'search_discard'].includes(a.type))) {
+    for (const a of abilities.filter(a => !['search_deck', 'exchange_with_deck', 'search_reserve', 'exchange_with_reserve', 'search_discard', 'exchange_with_discard', 'exchange_in_play'].includes(a.type))) {
       expect(a.sourceZones ?? DEFAULT_ABILITY_SOURCE_ZONES).toContain('hand');
     }
   });

@@ -20,6 +20,21 @@ export const DEFAULT_ABILITY_SOURCE_ZONES: ReadonlyArray<ZoneId> = [
   'territory', 'land-of-bondage', 'land-of-redemption', 'battle',
 ];
 
+type ExchangeZone = 'hand' | 'territory' | 'battle' | 'land-of-bondage';
+/**
+ * "Exchange <give, or this card> with <target>". `give`: the card given up when
+ * it is not this one ("a good card from hand"), clicked on the table first.
+ * `whose`: 'own' or 'opponent' when only one player's cards qualify. `same`:
+ * what the two must share ("of matching brigade").
+ */
+type Exchange = {
+  target: string;
+  match: DeckCardMatch[];
+  whose?: 'own' | 'opponent';
+  same?: 'brigade' | 'type' | 'alignment';
+  give?: { target: string; match: DeckCardMatch[]; zones: ExchangeZone[]; whose: 'own' | 'opponent' | 'any' };
+};
+
 export type CardAbility = AbilityBase & (
   // `cyclingTokenNames` + `cyclingAllowedUsers` are an opt-in easter egg: when
   // both are set and the activating player's display name (lowercased) is in
@@ -152,12 +167,16 @@ export type CardAbility = AbilityBase & (
   // Negated, here and in search_opponent_deck. `each` ("play a Lost Soul from each
   // deck"): the opponent's deck follows when your window closes (opponentHalf).
   | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; play?: 'land-of-bondage'; each?: true; mayNegate?: true }
-  | { type: 'exchange_with_deck'; target: string; match: DeckCardMatch[] }
+  | ({ type: 'exchange_with_deck' } & Exchange)
   // The same for the Reserve ("take a clay card from Reserve", "exchange this
   // card with a Curse from Reserve"): the Reserve browse window, or Exchange
   // with Reserve, narrowed the same way. "From deck or Reserve" gets both.
   | { type: 'search_reserve'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true }
-  | { type: 'exchange_with_reserve'; target: string; match: DeckCardMatch[] }
+  | ({ type: 'exchange_with_reserve' } & Exchange)
+  // And the discard pile, and a card in hand or in play: that one is clicked on
+  // the table (exchangeAbility.ts). All four may give up another card than this one.
+  | ({ type: 'exchange_with_discard' } & Exchange)
+  | ({ type: 'exchange_in_play'; zones: ExchangeZone[] } & Exchange)
   // And the discard pile ("search deck or discard pile for a good Dominant"):
   // the Discard browse window, narrowed the same way.
   // `onlyWhereFound` (Justin Martyr, who looks for cards by name in three
@@ -223,6 +242,8 @@ export type DeckCardMatch = {
   human?: boolean;
   /** "with an underdeck ability": its special ability underdecks (see hasUnderdeckAbility). */
   underdeck?: boolean;
+  /** Meek (REG): no special ability, or a dual icon card with a meek identity. */
+  meek?: boolean;
 };
 
 export type DeckCardType =
@@ -1357,12 +1378,23 @@ function fitsDeckCardMatch(c: DeckCardFields, m: DeckCardMatch): boolean {
     if (!character || NON_HUMAN_CHARACTERS.has(name)) return false;
   }
   if (m.underdeck && !hasUnderdeckAbility(c.specialAbility || findCard(name)?.specialAbility || '')) return false;
+  if (m.meek && !/^$|\bMeek\.?$/i.test((c.specialAbility ?? findCard(name)?.specialAbility ?? '').trim())) return false;
   return true;
 }
 
 /** True when a deck card fits any of the ability's match entries. */
 export function matchesDeckCard(card: DeckCardFields, match: DeckCardMatch[]): boolean {
   return match.some((m) => fitsDeckCardMatch(card, m));
+}
+
+/** "Of matching brigade / type / alignment": do two cards share one? */
+export function sharesWith(a: DeckCardFields, b: DeckCardFields, same: 'brigade' | 'type' | 'alignment'): boolean {
+  if (same === 'brigade') {
+    const words = brigadeWords(a.brigade ?? '');
+    return [...brigadeWords(b.brigade ?? '')].some((w) => words.has(w));
+  }
+  if (same === 'type') return typeParts(a).some((t) => typeParts(b).includes(t));
+  return (['good', 'evil', 'neutral'] as const).some((x) => hasAlignment(a, typeParts(a), x) && hasAlignment(b, typeParts(b), x));
 }
 
 /** The opponent's half of "play a Lost Soul from each deck". */
@@ -1552,7 +1584,7 @@ export function abilityLabel(a: CardAbility): string {
       if (a.play) return `${a.mayNegate ? 'Play (and negate)' : 'Play'} ${a.target} from ${a.each ? 'each' : 'your'} deck…`;
       return a.equip ? `${equipVerb(a.equip)} ${a.target} from deck…` : `Search deck for ${a.target}…`;
     case 'exchange_with_deck':
-      return `Exchange this card with ${a.target} from deck…`;
+      return `Exchange ${a.give?.target ?? 'this card'} with ${a.target} from deck…`;
     case 'search_opponent_deck':
       return a.exchange ? `Exchange this card with ${a.target} from opponent's deck…` : `${a.mayNegate ? 'Play (and negate)' : 'Play'} ${a.target} from opponent's deck…`;
     case 'discard_from_own_pile':
@@ -1562,7 +1594,11 @@ export function abilityLabel(a: CardAbility): string {
     case 'search_reserve':
       return a.equip ? `${equipVerb(a.equip)} ${a.target} from Reserve…` : `Search Reserve for ${a.target}…`;
     case 'exchange_with_reserve':
-      return `Exchange this card with ${a.target} from Reserve…`;
+      return `Exchange ${a.give?.target ?? 'this card'} with ${a.target} from Reserve…`;
+    case 'exchange_with_discard':
+      return `Exchange ${a.give?.target ?? 'this card'} with ${a.target} from ${a.whose === 'opponent' ? 'their ' : ''}discard pile…`;
+    case 'exchange_in_play':
+      return `Exchange ${a.give?.target ?? 'this card'} with ${a.target}…`;
     case 'search_discard':
       return a.equip ? `${equipVerb(a.equip)} ${a.target} from discard pile…` : `Search discard pile for ${a.target}…`;
     case 'custom':

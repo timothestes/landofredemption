@@ -1886,6 +1886,8 @@ function reduceGame(state: GameState, action: GameAction): GameState {
         case 'exchange_with_deck':
         case 'search_reserve':
         case 'exchange_with_reserve':
+        case 'exchange_with_discard':
+        case 'exchange_in_play':
         case 'search_discard':
           // GoldfishCanvas opens the filtered Search Deck / Exchange with Deck
           // (or the Reserve / Discard browse, or Exchange with Reserve)

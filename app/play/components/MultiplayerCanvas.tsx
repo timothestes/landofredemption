@@ -112,6 +112,7 @@ import { DeckSearchModal } from '@/app/shared/components/DeckSearchModal';
 import { DeckPeekModal } from '@/app/shared/components/DeckPeekModal';
 import { countRedeemedSouls, deckCardFilter, getEffectiveAbilities, matchesDeckCard, opponentHalf, isCharacterCard, isDanielCard, isHumanCharacter, isLostSoulCard, simplifyLostSoulName, type CardAbility } from '@/lib/cards/cardAbilities';
 import { DeckExchangeModal } from '@/app/shared/components/DeckExchangeModal';
+import { exchangeFilter, exchangePile, isExchange, startExchange, type PileExchange } from '@/app/shared/utils/exchangeAbility';
 import { ZoneBrowseModal } from '@/app/shared/components/ZoneBrowseModal';
 import { useModalCardDrag } from '@/app/shared/hooks/useModalCardDrag';
 import { useRevealTick } from '@/app/shared/hooks/useRevealTick';
@@ -1964,10 +1965,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const [equipSourceId, setEquipSourceId] = useState<string | null>(null);
   const [peekState, setPeekState] = useState<{ position: 'top' | 'bottom' | 'random'; count: number; cardIds: string[]; source?: { cardName: string }; lostSoulsInPlay?: boolean } | null>(null);
   const [lookState, setLookState] = useState<{ count: number; position: 'top' | 'bottom' | 'random'; underdeckSource?: { id: string; name: string } } | null>(null);
-  // `ability` is set when a card's exchange_with_deck / exchange_with_reserve
+  // `ability` is set when a card's exchange_with_deck / _reserve / _discard
   // ability opened it (Benjamin, the Young) — the window then starts filtered
   // to valid picks.
-  type ExchangeState = { cardIds: string[]; targetZone: ZoneId; ability?: Extract<CardAbility, { type: 'exchange_with_deck' | 'exchange_with_reserve' }> };
+  type ExchangeState = { cardIds: string[]; targetZone: ZoneId; ability?: PileExchange };
   const [exchangeState, setExchangeState] = useState<ExchangeState | null>(null);
   const exchangeStateRef = useRef<ExchangeState | null>(null);
   useEffect(() => {
@@ -2259,14 +2260,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       isTraveling,
       xValue,
       decrease,
-      mark,
+      mark: isEligible ? 'pick' : mark,
       upright,
       isDimmed: !isEligible,
       targetingMode: {
         isEligible,
         onSelect: () => {
-          targeting.onSelect(card.instanceId);
+          // First, as the answer may ask for the next card.
           setTargeting(null);
+          targeting.onSelect(card.instanceId);
         },
       },
     };
@@ -2659,40 +2661,51 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         if (!askRestricted(stopsSearching('my', 'deck'), open)) open();
         return;
       }
-      if (ability?.type === 'exchange_with_deck') {
-        // Exchange THIS card into your deck — so it has to be yours. The
-        // window and its exchange_from_deck reducer do the rest, as for the
-        // card menu's own Exchange with Deck.
-        if (!findMyCardById(sourceInstanceId)) return;
-        // Taking a card out of the deck is a search of it (REG 11.1).
-        const open = () => setExchangeState({ cardIds: [sourceInstanceId], targetZone: 'deck', ability });
-        if (!askRestricted(stopsSearching('my', 'deck'), open)) open();
-        return;
-      }
-      if (ability?.type === 'exchange_with_reserve') {
-        // Same, into your Reserve: the window moves both cards with plain moves.
-        // A card leaves the Reserve, so Turn 1 asks once, up front — the
-        // window's own moves skip the per-move prompt (checkReserveProtection),
-        // or a Cancel there would strand this card in the Reserve.
-        if (!findMyCardById(sourceInstanceId)) return;
-        const open = () => setExchangeState({ cardIds: [sourceInstanceId], targetZone: 'reserve', ability });
-        if (askRestricted(stopsSearching('my', 'reserve'), open)) return;
-        if (isMyFirstTurn && hasOpponent) {
-          setPendingReserveMove({
-            kind: 'single',
-            execute: open,
-            message: (
-              <>
-                Cards typically cannot leave the reserve on{' '}
-                <strong style={{ color: 'var(--gf-text-bright, #e8d5a3)' }}>Turn 1</strong>.
-                {' '}Exchange with your reserve anyway?
-              </>
-            ),
-            confirmLabel: 'Exchange Anyway',
-          });
-          return;
-        }
-        open();
+      if (isExchange(ability)) {
+        startExchange(ability, sourceInstanceId, {
+          cards: [
+            ...Object.values(myCards).flat().map((c) => cardInstanceToGameCard(c, [], 'player1', forgeResolver)),
+            ...Object.values(opponentCards).flat().map((c) => cardInstanceToGameCard(c, [], 'player2', forgeResolver)),
+          ],
+          beginTargeting: setTargeting,
+          say: showGameToast,
+          openPile: (exchange, given) => {
+            // The window and its exchange_from_deck reducer do the rest for a
+            // deck; for the other piles it moves both cards with plain moves.
+            const pile = exchangePile(exchange);
+            const open = () => setExchangeState({ cardIds: [given.instanceId], targetZone: pile, ability: exchange });
+            // Taking a card out of a pile is a search of it (REG 11.1).
+            if (askRestricted(stopsSearching(exchange.whose === 'opponent' ? 'opponent' : 'my', pile), open)) return;
+            // A card leaves the Reserve, so Turn 1 asks once, up front — the
+            // window's own moves skip the per-move prompt (checkReserveProtection),
+            // or a Cancel there would strand this card in the Reserve.
+            if (pile === 'reserve' && isMyFirstTurn && hasOpponent) {
+              setPendingReserveMove({
+                kind: 'single',
+                execute: open,
+                message: (
+                  <>
+                    Cards typically cannot leave the reserve on{' '}
+                    <strong style={{ color: 'var(--gf-text-bright, #e8d5a3)' }}>Turn 1</strong>.
+                    {' '}Exchange with your reserve anyway?
+                  </>
+                ),
+                confirmLabel: 'Exchange Anyway',
+              });
+              return;
+            }
+            open();
+          },
+          // Each takes the other's place and, across the table, its player (REG).
+          // The one that comes in goes first, so that a battle is never empty.
+          swap: (given, taken) => {
+            const a = findAnyCardById(given.instanceId);
+            const b = findAnyCardById(taken.instanceId);
+            if (!a || !b) return;
+            gameState.moveCard(b.id, a.zone, undefined, a.posX, a.posY, String(a.ownerId));
+            gameState.moveCard(a.id, b.zone, undefined, b.posX, b.posY, String(b.ownerId));
+          },
+        });
         return;
       }
       if (ability?.type === 'search_reserve' || ability?.type === 'search_discard') {
@@ -3085,6 +3098,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     ...modalGameValue,
     zones: { ...modalGameValue.zones, battle: allZonesForContextMenu['battle'] ?? [] },
   }), [modalGameValue, allZonesForContextMenu]);
+
+  // An exchange with the opponent's discard pile: the card given up is in the
+  // battle, where either player's may be.
+  const theirExchangeValue = useMemo<ModalGameContextValue>(() => ({
+    ...opponentModalGameValue,
+    zones: { ...opponentModalGameValue.zones, battle: allZonesForContextMenu['battle'] ?? [] },
+  }), [opponentModalGameValue, allZonesForContextMenu]);
 
   // ---- Close all menus helper ----
   const closeAllMenus = useCallback(() => {
@@ -12784,6 +12804,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         )}
 
         {exchangeState && exchangeState.targetZone !== 'soul-deck' && (
+          <ModalGameProvider value={exchangeState.ability?.whose === 'opponent' ? theirExchangeValue : modalGameValue}>
           <DeckExchangeModal
             exchangeCardIds={exchangeState.cardIds}
             targetZone={exchangeState.targetZone}
@@ -12793,8 +12814,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             didDragRef={modalDidDragRef}
             isDragActive={modalDrag.isDragging}
             validDropRef={modalValidDropRef}
-            filter={exchangeState.ability ? deckCardFilter(exchangeState.ability) : undefined}
+            filter={exchangeState.ability ? exchangeFilter(exchangeState.ability, Object.values(allZonesForContextMenu).flat().find((c) => c.instanceId === exchangeState.cardIds[0])) : undefined}
           />
+          </ModalGameProvider>
         )}
       </ModalGameProvider>
 
