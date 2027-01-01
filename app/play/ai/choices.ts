@@ -182,6 +182,10 @@ function protectedFrom(s: GameState, me: Player, c: Choice): string | undefined 
   return line && `${line.trim().split(' is protected from ')[0]} is protected from it`;
 }
 
+/** Who can be put into battle to attack. A Dominant can be dropped there too, but does not attack. */
+export const attackers = (s: GameState, choices: Choice[]) =>
+  [...new Set(choices.filter((c) => c.cards.length > 0 && c.to.includes('battle') && isCharacter(s.cards[c.cards[0]])).map((c) => c.cards[0]))];
+
 /** Whether one of these moves negates this card or takes it away. */
 export const hits = (choices: Choice[], id: number) =>
   choices.some((c) => c.cards.includes(id) && /^(Negate|Discard|Underdeck|Topdeck|Bounce|Shuffle) /.test(c.label));
