@@ -78,6 +78,7 @@ import { KeepOneModal } from '@/app/shared/components/KeepOneModal';
 import { ReserveEnhancementModal, isReserveEnhancement } from '@/app/shared/components/ReserveEnhancementModal';
 import { ReserveExchangeModal } from '@/app/shared/components/ReserveExchangeModal';
 import { Link2Off } from 'lucide-react';
+import { useLinkIconsFollowCards } from '@/app/shared/hooks/useLinkIconsFollowCards';
 
 import { getCardImageUrl } from '@/app/shared/utils/cardImageUrl';
 import { SOUL_DECK_BACK_IMG } from '@/app/shared/paragon/soulDeck';
@@ -290,7 +291,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   // The search_deck ability that opened Search Deck (Abraham, Joseph, the
   // Dreamer) — narrows the window to the cards it can take. Null when the
   // player opened the search from the deck menu.
-  const [deckSearchAbility, setDeckSearchAbility] = useState<Extract<CardAbility, { type: 'search_deck' }> | null>(null);
+  const [deckSearchAbility, setDeckSearchAbility] = useState<Extract<CardAbility, { type: 'search_deck' | 'discard_from_own_pile' }> | null>(null);
   // Same for Exchange with Deck (exchange_with_deck, e.g. Benjamin, the Young)
   // or with Reserve (exchange_with_reserve). Cleared whenever the exchange
   // window closes — its only exits.
@@ -298,18 +299,27 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   // The search_reserve / search_discard ability that opened the Reserve or
   // Discard browse window ("take a clay card from Reserve"). Only applies
   // while that window shows the pile it opened.
-  const [pileSearchAbility, setPileSearchAbility] = useState<Extract<CardAbility, { type: 'search_reserve' | 'search_discard' }> | null>(null);
+  const [pileSearchAbility, setPileSearchAbility] = useState<Extract<CardAbility, { type: 'search_reserve' | 'search_discard' | 'discard_from_own_pile' }> | null>(null);
   const pileSearchZone: ZoneId = pileSearchAbility?.type === 'search_discard' ? 'discard' : 'reserve';
   // The card whose equip ability opened one of those windows ("equip a gold
   // weapon from deck"). The window offers Equip to <that card> only while it
   // can carry a weapon: a warrior in territory with nothing equipped.
   const [equipSourceId, setEquipSourceId] = useState<string | null>(null);
-  const equipOffer = (ability: { equip?: string } | null) => {
-    if (!ability?.equip || !equipSourceId) return undefined;
+  const equipOffer = (ability: CardAbility | null) => {
+    if (!ability || !('equip' in ability) || !ability.equip || !equipSourceId) return undefined;
     const host = state.zones.territory.find(c => c.instanceId === equipSourceId);
     if (!host || !gameCardIsWarrior(host)) return undefined;
     if (!hasRoomForWeapon(host, state.zones.territory)) return undefined;
     return { hostName: host.cardName, onEquip: (weaponId: string) => attachCard(weaponId, host.instanceId) };
+  };
+
+  // The Discard button for a window that a "discard a Hero from deck" ability
+  // opened over your own deck or Reserve (Lost Soul "Grieve").
+  const discardOffer = (ability: CardAbility | null) => ability?.type !== 'discard_from_own_pile' ? undefined : {
+    target: ability.target,
+    label: 'Discard',
+    verb: 'discard',
+    onPlace: (cardId: string) => moveCard(cardId, 'discard'),
   };
 
   // Opens the "look at / reveal top N" peek modal for an own-deck inspection
@@ -422,6 +432,16 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         setPileSearchAbility(ability);
         setEquipSourceId(ability.equip ? cardId : null);
         setBrowseZone(ability.type === 'search_discard' ? 'discard' : 'reserve');
+        return;
+      }
+      if (ability?.type === 'discard_from_own_pile') {
+        if (ability.pile === 'deck') {
+          setDeckSearchAbility(ability);
+          setShowDeckSearch(true);
+        } else {
+          setPileSearchAbility(ability);
+          setBrowseZone('reserve');
+        }
         return;
       }
       if (ability?.type === 'exchange_with_deck' || ability?.type === 'exchange_with_reserve') {
@@ -613,9 +633,6 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   const [canvasDragZone, setCanvasDragZone] = useState<ZoneId | null>(null);
   const isCanvasDragging = useRef(false);
   // Set of card instanceIds currently being dragged (drag card + followers).
-  // Used to hide a specific unlink icon only when its warrior or weapon is
-  // part of the active drag — the HTML overlay reads from state, which lags
-  // behind the dragged Konva node, so the icon would visibly drift otherwise.
   const [draggingCardIds, setDraggingCardIds] = useState<ReadonlySet<string>>(() => new Set());
   // Tracks the source zone of an active drag. Used to disable clipping ONLY
   // for that zone so a card dragged out of a clipped zone (territory,
@@ -662,6 +679,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
       cardNodeRefs.current.delete(instanceId);
     }
   }, []);
+  // Filled in once the attached cards have their places (useLinkIconsFollowCards).
+  const carryLinkIconsRef = useRef<(node: Konva.Node) => void>(() => {});
   // Where attached cards are drawn, for the drop handler (which is declared first)
   const derivedWeaponPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
   // Offsets of follower cards relative to the dragged card during group drag
@@ -1008,6 +1027,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         y: dragLeaderNode.y(),
         zIndex: startZIndex,
       };
+      carryLinkIconsRef.current(dragLeaderNode);
     }
 
     if (hoverTimerRef.current) {
@@ -1109,6 +1129,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
               ghostLayer.moveToTop();
               ghostLayer.batchDraw();
               dragGhostRef.current = ghostImage;
+              dragGhostOffsetRef.current = { dx: ghostImage.x() - baseX, dy: ghostImage.y() - baseY };
             }
 
             // Hide the real follower nodes
@@ -1152,16 +1173,10 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
 
       // Multi-card drag: move the single ghost image (one node, not N)
       const ghost = dragGhostRef.current;
-      if (ghost) {
-        // On first move, compute the ghost's offset relative to the drag card
-        if (!dragGhostOffsetRef.current) {
-          dragGhostOffsetRef.current = {
-            dx: ghost.x() - x,
-            dy: ghost.y() - y,
-          };
-        }
-        ghost.x(x + dragGhostOffsetRef.current.dx);
-        ghost.y(y + dragGhostOffsetRef.current.dy);
+      const ghostOffset = dragGhostOffsetRef.current;
+      if (ghost && ghostOffset) {
+        ghost.x(x + ghostOffset.dx);
+        ghost.y(y + ghostOffset.dy);
         dragGhostLayerRef.current?.batchDraw();
       }
     },
@@ -1909,6 +1924,12 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
     return result;
   }, [state.zones.territory, zoneLayout, cardWidth, cardHeight]);
   derivedWeaponPositionsRef.current = derivedWeaponPositions;
+  const { iconsRef: linkIconsRef, carry: carryLinkIcons } = useLinkIconsFollowCards(
+    cardNodeRefs,
+    (id) => derivedWeaponPositions.get(id),
+    draggingCardIds.size > 0,
+  );
+  carryLinkIconsRef.current = carryLinkIcons;
 
   useLayoutEffect(() => {
     restackFans(groupAttached(state.zones.territory, GAME_CARD_LINK).attached, GAME_CARD_LINK, cardNodeRefs.current);
@@ -3049,19 +3070,14 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
 
       {/* Unlink icons — one per attached card, anchored at that card's seam
           (top-left of whatever sits in front of it: its host for index 0, card N-1 otherwise).
-          Hidden only when this specific link's warrior or weapon is part of the active drag —
-          the overlay reads from state (which lags behind the Konva node mid-drag), so leaving
-          it visible for the moving card would make the icon drift. Other links stay put. */}
+          They stay during a drag, each on its card (useLinkIconsFollowCards). */}
       <div
+        ref={linkIconsRef}
         className="pointer-events-none absolute inset-0 z-10"
         aria-hidden="false"
       >
         {state.zones.territory
           .filter(c => c.equippedTo)
-          .filter(weapon =>
-            !draggingCardIds.has(weapon.instanceId) &&
-            !(weapon.equippedTo && draggingCardIds.has(weapon.equippedTo))
-          )
           .map(weapon => {
             const derived = derivedWeaponPositions.get(weapon.instanceId);
             if (!derived) return null;
@@ -3073,9 +3089,10 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             return (
               <button
                 key={weapon.instanceId}
+                data-link-id={weapon.instanceId}
                 type="button"
                 onClick={() => detachCard(weapon.instanceId, derived.x, derived.y)}
-                className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--gf-panel-rgb))] p-1.5 text-[var(--gf-accent)] shadow-md ring-1 ring-[rgba(var(--gf-accent-rgb),0.4)] transition hover:bg-[var(--gf-bg)] hover:ring-[var(--gf-accent)]"
+                className={`${draggingCardIds.size > 0 ? '' : 'pointer-events-auto'} absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--gf-panel-rgb))] p-1.5 text-[var(--gf-accent)] shadow-md ring-1 ring-[rgba(var(--gf-accent-rgb),0.4)] transition hover:bg-[var(--gf-bg)] hover:ring-[var(--gf-accent)]`}
                 style={{ left: `${seam.x}px`, top: `${seam.y}px` }}
                 title={verb}
                 aria-label={warrior ? `${verb} ${weapon.cardName} from ${warrior.cardName}` : verb}
@@ -3187,7 +3204,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
           x={contextMenu.x}
           y={contextMenu.y}
           // No opponent deck to search in goldfish.
-          hiddenAbilityTypes={['search_opponent_deck', 'reveal_opponent_deck']}
+          hiddenAbilityTypes={['search_opponent_deck', 'reveal_opponent_deck', 'discard_from_opponent_pile']}
           actions={goldfishActions}
           zones={state.zones}
           searchPiles={state.zones}
@@ -3474,6 +3491,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             onClose={() => setBrowseZone(null)}
             filter={pileSearchAbility && browseZone === pileSearchZone ? deckCardFilter(pileSearchAbility) : undefined}
             equip={browseZone === pileSearchZone ? equipOffer(pileSearchAbility) : undefined}
+            place={browseZone === pileSearchZone ? discardOffer(pileSearchAbility) : undefined}
             onStartDrag={modalStartDrag}
             onStartMultiDrag={modalStartMultiDrag}
             didDragRef={modalDidDragRef}
@@ -3499,7 +3517,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
             isDragActive={modalDrag.isDragging}
             filter={deckSearchAbility ? deckCardFilter(deckSearchAbility) : undefined}
             equip={equipOffer(deckSearchAbility)}
-            place={deckSearchAbility?.play ? {
+            place={deckSearchAbility?.type === 'discard_from_own_pile' ? discardOffer(deckSearchAbility) : deckSearchAbility?.play ? {
               target: deckSearchAbility.target,
               label: deckSearchAbility.mayNegate ? 'Play' : 'Play to your Land of Bondage',
               onPlace: (cardId) => moveCard(cardId, deckSearchAbility.play!),

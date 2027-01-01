@@ -621,6 +621,21 @@ export function preventsInBattle(
       // An Enhancement that comes in from a Territory was already in play.
       played: isCharacter(p.card.type) || !['territory', 'land-of-bondage'].includes(p.from),
     }));
+    // REG 11.1, Block: a character that comes in for the defender blocks the Heroes there, until an
+    // Enhancement is played or another character joins the attack.
+    const firstBlock = allPlays.findIndex((c) => isCharacter(c.type) && c.ownerId !== attackerOwnerId);
+    const canBlock = firstBlock === -1 || allPlays.slice(firstBlock).every((c) => isCharacter(c.type) && c.ownerId !== attackerOwnerId);
+    const blockers = plays.filter((p) => canBlock && p.from === 'hand' && isCharacter(p.card.type) && p.card.ownerId !== attackerOwnerId).map((p) => p.card.id);
+    for (const c of came) if (blockers.includes(c.card.id)) c.card.blockedFromHand = action.id;
+    if (blockers.length > 0) {
+      for (const here of inBattle.values()) {
+        if (here.card.ownerId !== attackerOwnerId || !isCharacter(here.card.type)) continue;
+        const card = { ...here.card, blockedFromHand: here.card.blockedFromHand ?? action.id };
+        inBattle.set(card.id, { ...here, card });
+        const last = allPlays.findLastIndex((c) => c.id === card.id);
+        if (last !== -1) allPlays[last] = card;
+      }
+    }
     // A card that turned over in battle. One that came in meek starts its ability now.
     const opened: typeof came = [];
     for (const here of inBattle.values()) {

@@ -1881,6 +1881,8 @@ function reduceGame(state: GameState, action: GameAction): GameState {
           return state;
         case 'search_deck':
         case 'search_opponent_deck':
+        case 'discard_from_own_pile':
+        case 'discard_from_opponent_pile':
         case 'exchange_with_deck':
         case 'search_reserve':
         case 'exchange_with_reserve':

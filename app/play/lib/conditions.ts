@@ -46,7 +46,7 @@ type Whose = 'any' | 'mine' | 'theirs';
 
 /** `lasting`: a "while", which can stop and start; an "if" counts when its card is played. */
 export type Condition = { unless?: boolean; lasting?: boolean } & (
-  | { kind: 'equipped' | 'alone' | 'always' | 'handAdvantage' | 'occupied' }
+  | { kind: 'equipped' | 'alone' | 'always' | 'handAdvantage' | 'occupied' | 'blockedFromHand' }
   /** It lies on the side of a player who does not own it. */
   | { kind: 'placedAcross' }
   | { kind: 'usedBy'; of: Choice[] }
@@ -168,7 +168,7 @@ function counted(text: string, zone: Zone, whose: Whose): Condition | null {
   if (min < 1) return null;
   const what = many ? many[2] : text;
   const of = readChoices(what);
-  return of && { kind: 'count', of, min, zone, whose: /^your |^Hero$/i.test(what) ? 'mine' : whose };
+  return of && { kind: 'count', of, min, zone, whose: /^your /i.test(what) ? 'mine' : whose };
 }
 
 /** One condition, without its "if" or "while". */
@@ -176,6 +176,7 @@ function readClause(text: string): Condition | null {
   const t = text.trim().replace(/’/g, "'").replace(/^holder has /i, 'you have ');
   if (/^(equipped|alone|occupied)$/i.test(t)) return { kind: t.toLowerCase() as 'equipped' | 'alone' | 'occupied' };
   if (/^(played )?in battle$/i.test(t)) return { kind: 'always' };
+  if (/^(this (character|card) )?blocked from hand$/i.test(t)) return { kind: 'blockedFromHand' };
   if (/^opponent has (hand advantage|more cards in hand than you)$/i.test(t)) return { kind: 'handAdvantage' };
   let found = /^used by (.*)$/i.exec(t);
   if (found) {
@@ -197,7 +198,8 @@ function readClause(text: string): Condition | null {
     const some = counted(found[1], 'battle', 'any');
     return some && { ...some, unless: true };
   }
-  if ((found = /^(.*) (?:is|are) in (battle|play)$/i.exec(t))) return counted(found[1], found[2].toLowerCase() as Zone, 'any');
+  // "While Hero is in battle" is the player's own; "more than one Hero" and "no Hero" are anyone's.
+  if ((found = /^(.*) (?:is|are) in (battle|play)$/i.exec(t))) return counted(found[1], found[2].toLowerCase() as Zone, /^Hero$/i.test(found[1]) ? 'mine' : 'any');
   if ((found = /^(.*) (?:is|are) in (?:(your|opponent's|an?) )?discard pile$/i.exec(t))) {
     return counted(found[1], 'discard', /^opp/i.test(found[2] ?? '') ? 'theirs' : /^a/i.test(found[2] ?? '') ? 'any' : 'mine');
   }
@@ -312,6 +314,7 @@ export function holds(condition: Condition, card: TableCard, table: Table): Answ
     case 'always': return 'yes';
     case 'equipped': return isEquipped(card, table) ? 'yes' : 'no';
     case 'occupied': return isOccupied(card, table) ? 'yes' : 'no';
+    case 'blockedFromHand': return card.blockedFromHand !== undefined ? 'yes' : 'no';
     case 'placedAcross': return card.borrowed ? 'yes' : 'no';
     case 'alone': return table.battle.some((c) => c.id !== card.id && c.ownerId === card.ownerId && isCharacter(c.type)) ? 'no' : 'yes';
     case 'handAdvantage': {

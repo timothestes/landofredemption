@@ -158,6 +158,7 @@ import { compareCardsDefault } from '@/lib/cards/defaultSort';
 import { normalizeDeckFormat } from '@/lib/deck-format';
 import { SOUL_DECK_BACK_IMG } from '@/app/shared/paragon/soulDeck';
 import { Link2Off } from 'lucide-react';
+import { useLinkIconsFollowCards } from '@/app/shared/hooks/useLinkIconsFollowCards';
 import { useCardScale } from '@/app/shared/hooks/useCardScale';
 import { useCardSounds } from '@/app/shared/hooks/useCardSounds';
 import { openBugReport } from '@/components/bug-report/open';
@@ -1898,7 +1899,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const [browseMyZone, setBrowseMyZone] = useState<string | null>(null);
   // The search_reserve / search_discard ability that opened your Reserve or
   // Discard ("take a clay card from Reserve"); never outlives that window.
-  const [pileSearchAbility, setPileSearchAbility] = useState<Extract<CardAbility, { type: 'search_reserve' | 'search_discard' }> | null>(null);
+  const [pileSearchAbility, setPileSearchAbility] = useState<Extract<CardAbility, { type: 'search_reserve' | 'search_discard' | 'discard_from_own_pile' }> | null>(null);
   const pileSearchZone = pileSearchAbility?.type === 'search_discard' ? 'discard' : 'reserve';
   useEffect(() => {
     if (browseMyZone !== pileSearchZone) setPileSearchAbility(null);
@@ -1952,11 +1953,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // The search_deck ability that opened Search Deck (Abraham, Joseph, the
   // Dreamer) — narrows the window to the cards it can take. Null when the
   // player opened the search from the deck menu.
-  const [deckSearchAbility, setDeckSearchAbility] = useState<Extract<CardAbility, { type: 'search_deck' }> | null>(null);
-  // A search of the far seat's deck (Samuel's), from the card menu: narrows
-  // their deck window once the look is approved. `sourceId` is the card that
+  const [deckSearchAbility, setDeckSearchAbility] = useState<Extract<CardAbility, { type: 'search_deck' | 'discard_from_own_pile' }> | null>(null);
+  // A search of the far seat's deck (Samuel's) or Reserve (Grieve's), from the
+  // card menu: narrows their window once the look is approved. `sourceId` is the card that
   // asked, which an exchange (Lost Soul "Covet") gives to their side.
-  const [opponentSearch, setOpponentSearch] = useState<{ ability: Extract<CardAbility, { type: 'search_opponent_deck' }>; sourceId: string } | null>(null);
+  const [opponentSearch, setOpponentSearch] = useState<{ ability: Extract<CardAbility, { type: 'search_opponent_deck' | 'discard_from_opponent_pile' }>; sourceId: string } | null>(null);
+  const opponentSearchPile = opponentSearch?.ability.type === 'discard_from_opponent_pile' ? opponentSearch.ability.pile : 'deck';
   // The card whose equip ability opened Search Deck or your Reserve / Discard
   // ("equip a gold weapon from deck") — see equipOffer.
   const [equipSourceId, setEquipSourceId] = useState<string | null>(null);
@@ -2497,8 +2499,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // Equip to <card> for a window an equip ability opened — offered only while
   // that card can carry a weapon: your warrior, in territory or battle, with
   // nothing equipped. attach_card moves the weapon out of its pile itself.
-  const equipOffer = (ability: { equip?: string } | null) => {
-    if (!ability?.equip || !equipSourceId) return undefined;
+  const equipOffer = (ability: CardAbility | null) => {
+    if (!ability || !('equip' in ability) || !ability.equip || !equipSourceId) return undefined;
     const host = findMyCardById(equipSourceId);
     if (!host || (host.zone !== 'territory' && host.zone !== 'battle')) return undefined;
     const adapt = (c: CardInstance) => cardInstanceToGameCard(c, [], 'player1', forgeResolver);
@@ -2512,6 +2514,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         execute();
       },
     };
+  };
+
+  // The Discard button for a window that a "discard a Hero from deck" ability
+  // opened over your own deck or Reserve (Lost Soul "Grieve").
+  const discardOffer = (ability: CardAbility | null) => ability?.type !== 'discard_from_own_pile' ? undefined : {
+    target: ability.target,
+    label: 'Discard',
+    verb: 'discard',
+    onPlace: (cardId: string) => multiplayerActions.moveCard(cardId, 'discard'),
   };
 
   // ---- Multiplayer GameActions adapter ----
@@ -2718,6 +2729,32 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         if (!askRestricted(stopsSearching('opponent', 'deck'), ask)) ask();
         return;
       }
+      if (ability?.type === 'discard_from_own_pile') {
+        // Grieve on your own deck or Reserve: the same windows, with a Discard button.
+        const open = () => {
+          if (ability.pile === 'reserve') {
+            setPileSearchAbility(ability);
+            setBrowseMyZone('reserve');
+            return;
+          }
+          gameState.logSearchDeck();
+          setDeckSearchAbility(ability);
+          setShowDeckSearch(true);
+        };
+        // The Reserve asks when a card is taken out of it, not on a look.
+        if (ability.pile === 'reserve' || !askRestricted(stopsSearching('my', 'deck'), open)) open();
+        return;
+      }
+      if (ability?.type === 'discard_from_opponent_pile') {
+        // Grieve on theirs: ask to look through it, as Samuel does.
+        const ask = () => {
+          setOpponentSearch({ ability, sourceId: sourceInstanceId });
+          if (!isSolo) showGameToast(`Asking your opponent to look through their ${ability.pile === 'deck' ? 'deck' : 'Reserve'}…`);
+          requestZoneSearch(ability.pile);
+        };
+        if (!askRestricted(stopsSearching('opponent', ability.pile), ask)) ask();
+        return;
+      }
       if (ability?.type === 'discard_opponent_deck') {
         // Requires opponent consent — routes through the existing
         // request_opponent_action flow. On approve, the approvedSearchRequest
@@ -2901,7 +2938,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // Same opponent-consent flow as the fixed-count variants — the request
         // payload already carries an arbitrary count, so the only difference is
         // where the number comes from.
-        const n = Math.min(count, ability.maxCount);
+        const n = Math.min(count, ability.maxCount ?? count);
         const verb =
           ability.type === 'look_at_opponent_deck_choose' ? 'look'
           : ability.type === 'reveal_opponent_deck_choose' ? 'reveal'
@@ -3362,6 +3399,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       cardNodeRefs.current.delete(instanceId);
     }
   }, []);
+
+  // Filled in once the attached cards have their places (useLinkIconsFollowCards).
+  const carryLinkIconsRef = useRef<(node: Konva.Node) => void>(() => {});
 
   // Face-down cards in the far hand are drawn as plain card backs, outside
   // the map above. Kept apart so nothing else here ever treats one as a card
@@ -3948,17 +3988,17 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     completeZoneSearch(BigInt(req.id), true);
   }, [approvedSearchRequest, lessonGate, lessonSearchCardZone, completeZoneSearch, gameState.myPlayer?.id]);
 
-  // The remembered search ability is dropped once its look through their deck
+  // The remembered search ability is dropped once its look through their pile
   // has come and gone (closed, or refused), so a later plain look is not narrowed.
   const opponentSearchSeenRef = useRef(false);
-  const myDeckLookOpen = zoneSearchRequests.some(
-    (r: any) => r.zone === 'deck' && !r.action && r.requesterId === gameState.myPlayer?.id,
+  const myLookOpen = zoneSearchRequests.some(
+    (r: any) => r.zone === opponentSearchPile && !r.action && r.requesterId === gameState.myPlayer?.id,
   );
   useEffect(() => {
     if (!opponentSearch) { opponentSearchSeenRef.current = false; return; }
-    if (myDeckLookOpen) opponentSearchSeenRef.current = true;
+    if (myLookOpen) opponentSearchSeenRef.current = true;
     else if (opponentSearchSeenRef.current) setOpponentSearch(null);
-  }, [opponentSearch, myDeckLookOpen]);
+  }, [opponentSearch, myLookOpen]);
 
   // Dispatch approved opponent-action requests — fires the appropriate reducer
   // client-side, then completes the request so the row is cleaned up.
@@ -4454,6 +4494,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         }
         // Capture position after reparenting so drag-move logic uses layer coords
         dragOriginalPosRef.current = { x: node.x(), y: node.y() };
+        carryLinkIconsRef.current(node);
         node.moveToTop();
         layer?.batchDraw();
       }
@@ -4593,6 +4634,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                 ghostLayer.moveToTop();
                 ghostLayer.batchDraw();
                 dragGhostRef.current = ghostImage;
+                dragGhostOffsetRef.current = { dx: ghostImage.x() - baseX, dy: ghostImage.y() - baseY };
               }
 
               for (const f of followers) {
@@ -4644,15 +4686,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
 
       // Multi-card drag: move the single ghost image
       const ghost = dragGhostRef.current;
-      if (ghost) {
-        if (!dragGhostOffsetRef.current) {
-          dragGhostOffsetRef.current = {
-            dx: ghost.x() - x,
-            dy: ghost.y() - y,
-          };
-        }
-        ghost.x(x + dragGhostOffsetRef.current.dx);
-        ghost.y(y + dragGhostOffsetRef.current.dy);
+      const ghostOffset = dragGhostOffsetRef.current;
+      if (ghost && ghostOffset) {
+        ghost.x(x + ghostOffset.dx);
+        ghost.y(y + ghostOffset.dy);
         dragGhostLayerRef.current?.batchDraw();
       }
     },
@@ -4678,10 +4715,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       // Reset drag state
       isDraggingRef.current = false;
       notifyLessonLayoutRef.current();
-      // Delay revealing drag-only overlays (e.g. detach icons) until the
-      // SpacetimeDB subscription has a chance to deliver the new posX/posY.
-      // Without the delay, the overlay renders from stale state for a frame
-      // and the icon visibly flashes at the pre-drag position.
+      // Delay revealing what is hidden during a drag until the SpacetimeDB
+      // subscription has a chance to deliver the new posX/posY.
       if (dragSettleTimerRef.current !== null) {
         clearTimeout(dragSettleTimerRef.current);
       }
@@ -7514,6 +7549,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     () => battleFanPositions(myCards['battle'], 'my'), [battleFanPositions, myCards]);
   const opponentBattleDerivedWeaponPositions = useMemo(
     () => battleFanPositions(opponentCards['battle'], 'opponent'), [battleFanPositions, opponentCards]);
+  const { iconsRef: linkIconsRef, carry: carryLinkIcons } = useLinkIconsFollowCards(
+    cardNodeRefs,
+    (id) => myBattleDerivedWeaponPositions.get(id) ?? myDerivedWeaponPositions.get(id),
+    isCardDraggingUi,
+  );
+  carryLinkIconsRef.current = carryLinkIcons;
 
   // ---- FLIP glides: territory + battle-band reflows (Task 15 spec §4) ----
   // Extends the useHandLayoutTween slot-map pattern used above for hand
@@ -7599,15 +7640,23 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   }, [myCards, opponentCards, mpLayout, placeInBattle, myBattleDerivedWeaponPositions, opponentBattleDerivedWeaponPositions]);
   battleSlotsRef.current = battleSlots;
   useHandLayoutTween(battleSlots, cardNodeRefs);
-  // Paint the tidy rows from the middle outward, whatever was dragged last.
+  // Paint the tidy rows from the middle outward, and untidy ones in the order
+  // they are rendered below, whatever was dragged last. A dragged card stays on
+  // top of everything otherwise, and a new Enhancement goes in under it.
   useLayoutEffect(() => {
-    if (!battleTidy || isDraggingRef.current) return;
-    const fans = new Map([...groupRows(myCards['battle'] ?? []).attached, ...groupRows(opponentCards['battle'] ?? []).attached]);
-    for (const id of battleTidy.order) {
+    if (!battleBandRect || isDraggingRef.current) return;
+    const mine = groupRows(myCards['battle'] ?? []);
+    const theirs = groupRows(opponentCards['battle'] ?? []);
+    const fans = new Map([...mine.attached, ...theirs.attached]);
+    const isBorrowed = (c: CardInstance) => battleFacing(c, 'opponent', rawMain.cardWidth / (battleBandRect.width || 1)) === 'my';
+    const order = battleTidy?.order ?? [
+      ...theirs.hosts.filter(isBorrowed), ...mine.hosts, ...theirs.hosts.filter((c) => !isBorrowed(c)),
+    ].map((c) => String(c.id));
+    for (const id of order) {
       const fan = fans.get(id);
       for (const each of fan ? fanPaintOrder(fan).map((c) => String(c.id)) : [id]) cardNodeRefs.current.get(each)?.moveToTop();
     }
-  }, [battleTidy, myCards, opponentCards, isCardDraggingUi]);
+  }, [battleTidy, battleBandRect, rawMain.cardWidth, myCards, opponentCards, isCardDraggingUi]);
 
   // ---- Battle Zone chrome derived state (spec §5/§6, Task 12) ----
   // BattleCardLike[] built from the live battle rows (my + opponent-owned).
@@ -11528,12 +11577,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           Detach ("unlink") icons at each weapon/warrior seam.
           HTML overlay — only local-player weapons get the icon, since
           you can't unequip the opponent's cards.
-          Hidden during drag because the overlay reads from state which
-          doesn't update live while dragging. Never in a lesson: the learner
-          does not take a weapon off its warrior there.
+          They stay during a drag, each on its card (useLinkIconsFollowCards).
+          Never in a lesson: the learner does not take a weapon off its warrior
+          there.
           ================================================================ */}
-      {!isCardDraggingUi && !lessonGate && !isSpectator && (
-        <div className="pointer-events-none absolute inset-0 z-30">
+      {!lessonGate && !isSpectator && (
+        <div ref={linkIconsRef} className="pointer-events-none absolute inset-0 z-30">
           {[
             ...(myCards['territory'] ?? []),
             ...(myCards['land-of-bondage'] ?? []),
@@ -11551,6 +11600,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               return (
                 <button
                   key={String(accessory.id)}
+                  data-link-id={String(accessory.id)}
                   type="button"
                   onClick={() => {
                     if (isLob) {
@@ -11569,7 +11619,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     const spot = (inBattle ? tidyBattleDropRef.current(peeking) : peeking)[String(accessory.id)];
                     gameState.detachCard(accessory.id, spot.posX, spot.posY);
                   }}
-                  className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--gf-panel-rgb))] p-1.5 text-[var(--gf-accent)] shadow-md ring-1 ring-[rgba(var(--gf-accent-rgb),0.4)] transition hover:bg-[var(--gf-bg)] hover:ring-[var(--gf-accent)]"
+                  className={`${isCardDraggingUi ? '' : 'pointer-events-auto'} absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--gf-panel-rgb))] p-1.5 text-[var(--gf-accent)] shadow-md ring-1 ring-[rgba(var(--gf-accent-rgb),0.4)] transition hover:bg-[var(--gf-bg)] hover:ring-[var(--gf-accent)]`}
                   style={{ left: `${seam.x}px`, top: `${seam.y}px` }}
                   title="Detach"
                   aria-label="Detach accessory"
@@ -12503,7 +12553,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const lessonSource = lessonGate?.search
           ? findAnyCardById(lessonGate.menus?.find((m) => m.items.includes('ability'))?.cardId ?? '')
           : undefined;
-        const search = approvedSearchRequest.zone !== 'deck' ? null
+        const search = approvedSearchRequest.zone !== opponentSearchPile ? null
           : opponentSearch?.ability ?? (lessonSource
             ? getEffectiveAbilities({ cardName: resolveForgeCardName(lessonSource, forgeResolver), imitatingName: lessonSource.imitatingName })
                 .find((a): a is Extract<CardAbility, { type: 'search_opponent_deck' }> => a.type === 'search_opponent_deck') ?? null
@@ -12516,8 +12566,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             filter={search ? deckCardFilter(search) : undefined}
             place={search ? {
               target: search.target,
-              label: search.mayNegate ? 'Play' : search.exchange ? 'Take to your Land of Bondage' : 'Play to their Land of Bondage',
+              verb: search.type === 'discard_from_opponent_pile' ? 'discard' : undefined,
+              label: search.type === 'discard_from_opponent_pile' ? 'Discard' : search.mayNegate ? 'Play' : search.exchange ? 'Take to your Land of Bondage' : 'Play to their Land of Bondage',
               onPlace: (cardId) => {
+                if (search.type === 'discard_from_opponent_pile') {
+                  moveOpponentCard(reqIdForPlace, BigInt(cardId), 'discard');
+                  return;
+                }
                 if (!search.exchange) {
                   moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
                   return;
@@ -12530,7 +12585,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   moveCard(BigInt(sourceId), search.to, undefined, undefined, undefined, String(gameState.opponentPlayer.id));
                 }
               },
-              onPlaceNegated: search.mayNegate ? (cardId) => {
+              onPlaceNegated: search.type === 'search_opponent_deck' && search.mayNegate ? (cardId) => {
                 moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
                 gameState.setNote(BigInt(cardId), 'Negated');
               } : undefined,
@@ -12645,6 +12700,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             onClose={() => setBrowseMyZone(null)}
             filter={pileSearchAbility && browseMyZone === pileSearchZone ? deckCardFilter(pileSearchAbility) : undefined}
             equip={browseMyZone === pileSearchZone ? equipOffer(pileSearchAbility) : undefined}
+            place={browseMyZone === pileSearchZone ? discardOffer(pileSearchAbility) : undefined}
             onStartDrag={modalStartDrag}
             onStartMultiDrag={modalStartMultiDrag}
             didDragRef={modalDidDragRef}
@@ -12669,7 +12725,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             isDragActive={modalDrag.isDragging}
             filter={deckSearchAbility ? deckCardFilter(deckSearchAbility) : undefined}
             equip={equipOffer(deckSearchAbility)}
-            place={deckSearchAbility?.play ? {
+            place={deckSearchAbility?.type === 'discard_from_own_pile' ? discardOffer(deckSearchAbility) : deckSearchAbility?.play ? {
               target: deckSearchAbility.target,
               label: deckSearchAbility.mayNegate ? 'Play' : 'Play to your Land of Bondage',
               onPlace: (cardId) => gameState.moveCard(BigInt(cardId), deckSearchAbility.play!),

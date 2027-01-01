@@ -127,7 +127,8 @@ export function cardRows(s: GameState, territory: ReadonlyMap<number, Spot>, car
       ownerId: playerId(c.zone === 'redeemed' ? c.side : c.owner),
       originalOwnerId: playerId(c.owner),
       zone,
-      zoneIndex: BigInt(c.zone === 'deck' ? deckOrder.get(c.id) ?? 0 : order.get(c.id)!),
+      // One just put down lies on top, though the rules have not moved it yet.
+      zoneIndex: BigInt(held ? s.cards.length : c.zone === 'deck' ? deckOrder.get(c.id) ?? 0 : order.get(c.id)!),
       posX: spot?.posX ?? '',
       posY: spot?.posY ?? '',
       isMeek: false,

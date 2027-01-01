@@ -183,6 +183,9 @@ export interface TossOffer {
 type Tosser = { source: TableCard; toss: Toss; since: bigint };
 type Stopped = { at: bigint; sure: boolean };
 
+/** "If blocked from hand, toss …" */
+const onBlock = (toss: Toss) => toss.conditions.some((c) => c.kind === 'blockedFromHand');
+
 /** What tosses in this battle, the first active first, also what is negated. `stopped`: since when it is, and is that certain; null while it works. */
 function tossersIn(live: readonly LoggedAction[], now: BattlePrevents): (Tosser & { stopped: Stopped | null })[] {
   const { table, arrivals } = now;
@@ -227,10 +230,11 @@ function tossersIn(live: readonly LoggedAction[], now: BattlePrevents): (Tosser 
     if (!toss) return [];
     const since = toss.price === 'reserve' ? reserved(source)
       : toss.price === 'topdeck' && !table.others.some((c) => c.id === source.id && c.zone === 'deck') ? undefined
-      : arrived ?? laid(source.id);
+      : (onBlock(toss) ? source.blockedFromHand : undefined) ?? arrived ?? laid(source.id);
     return since === undefined ? [] : [{ source, toss, since, stopped: stoppedSince(source) }];
   // Of two that would toss the same card, the one that was active first does (REG 11.1).
-  }).sort((a, b) => Number(a.since - b.since));
+  // What the block sets off waits for the blocker's own ability (REG 11.1, Triggered Effect).
+  }).sort((a, b) => Number(a.since - b.since) || Number(onBlock(a.toss)) - Number(onBlock(b.toss)));
 }
 
 /** The table's cards, and those that were played and have left it. */

@@ -76,14 +76,16 @@ export function DeckFilterBar({
 /**
  * What a search of a deck plays (Samuel's "Play a lost soul from opponent's
  * deck."): `target` is the card it may take ("a Lost Soul"), and
- * `label` the button ("Play to their Land of Bondage"). `onPlaceNegated` adds a
- * second button, for a card that may also negate what it plays.
+ * `label` the button ("Play to their Land of Bondage"). `verb` is what the
+ * hint says to do with it, "play" unless given (Grieve: "discard").
+ * `onPlaceNegated` adds a second button, for a card that may also negate what
+ * it plays.
  */
-export type DeckPlace = { target: string; label: string; onPlace: (cardId: string) => void; onPlaceNegated?: (cardId: string) => void };
+export type DeckPlace = { target: string; label: string; verb?: string; onPlace: (cardId: string) => void; onPlaceNegated?: (cardId: string) => void };
 
 /**
- * Under the filter line of the deck window: pick one card that
- * fits the filter, then this button plays it. On a phone the window has no
+ * Under the filter line of a search window: pick one card that fits the
+ * filter, then this button plays (or discards) it. On a phone the window has no
  * drag, so this is the way; with a mouse a drag works too.
  */
 export function DeckPlaceBar({
@@ -133,7 +135,7 @@ export function DeckPlaceBar({
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12 }}>
       <span style={{ color: 'var(--gf-text-dim)', fontSize: 11, minWidth: 0 }}>
-        {isTouch ? `Tap ${place.target}, then play it` : `Click ${place.target}, then play it`}
+        {`${isTouch ? 'Tap' : 'Click'} ${place.target}, then ${place.verb ?? 'play'} it`}
       </span>
       <div style={{ display: 'flex', gap: 8, minWidth: 0 }}>
         {button(place.label, place.onPlace, 'search-place')}
