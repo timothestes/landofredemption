@@ -1170,9 +1170,10 @@ describe('getEffectiveAbilities', () => {
       cardName: 'Lost Soul "Imitate" [III John 1:11]',
       imitatingName: 'Lost Soul "Lawless" [Hebrews 12:8]',
     });
-    expect(out).toHaveLength(2);
+    expect(out).toHaveLength(3);
     expect(out[0]?.type).toBe('imitate_lost_soul');
-    expect(out[1]).toEqual({ type: 'reveal_own_deck', position: 'top', count: 6 });
+    expect(out[1]).toEqual({ type: 'reveal_own_deck', position: 'top', count: 6, lostSoulsInPlay: true });
+    expect(out[2]).toEqual({ type: 'reveal_opponent_deck', position: 'top', count: 6, lostSoulsInPlay: true });
   });
 
   it('filters nested imitate_lost_soul so chained imitation does not duplicate the entry', () => {
@@ -1191,9 +1192,10 @@ describe('getEffectiveAbilities', () => {
       cardName: 'Three Nails (GoC)',  // has its own three_nails_reset ability
       imitatingName: 'Lost Soul "Lawless" [Hebrews 12:8]',
     });
-    expect(out).toHaveLength(2);
+    expect(out).toHaveLength(3);
     expect(out[0]?.type).toBe('three_nails_reset');
     expect(out[1]?.type).toBe('reveal_own_deck');
+    expect(out[2]?.type).toBe('reveal_opponent_deck');
   });
 });
 

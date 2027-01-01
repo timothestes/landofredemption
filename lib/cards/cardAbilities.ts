@@ -39,7 +39,9 @@ export type CardAbility = AbilityBase & (
   // each hand happens to hold — so both sides pick their keeper in a modal
   // before anything moves.
   | { type: 'all_players_keep_one_shuffle_draw'; skipDraw?: boolean }
-  | { type: 'reveal_own_deck'; position: 'top' | 'bottom' | 'random'; count: number }
+  // lostSoulsInPlay: "Put Lost Souls in play" (Lawless). Once revealed, every Lost
+  // Soul among the cards goes to the deck owner's Land of Bondage by itself.
+  | { type: 'reveal_own_deck'; position: 'top' | 'bottom' | 'random'; count: number; lostSoulsInPlay?: boolean }
   // underdeckOnTake: "you may underdeck this card to take a card" (Virgin Birth).
   // Moving any looked-at card to hand sends the source card to the bottom of
   // its owner's deck. Client-side, like the look itself.
@@ -62,7 +64,7 @@ export type CardAbility = AbilityBase & (
   | { type: 'reveal_opponent_deck_choose'; position: 'top' | 'bottom' | 'random'; defaultCount: number; maxCount: number }
   | { type: 'discard_opponent_deck_choose'; position: 'top' | 'bottom' | 'random'; defaultCount: number; maxCount: number }
   | { type: 'look_at_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number }
-  | { type: 'reveal_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number }
+  | { type: 'reveal_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number; lostSoulsInPlay?: boolean }
   | { type: 'discard_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number }
   // `spendSelf` (Samaritan Water Jar): "discard this card (or reserve it if you
   // control a Samaritan)". The source card is spent only once the opponent
@@ -261,9 +263,9 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Mayhem (2020 Promo)':                                 [{ type: 'all_players_shuffle_and_draw', shuffleCount: 6, drawCount: 6 }],
   'Mayhem [Fundraiser]':                                 [{ type: 'all_players_shuffle_and_draw', shuffleCount: 6, drawCount: 6 }],
   'Mayhem (FoM)':                                        [{ type: 'all_players_shuffle_and_draw', shuffleCount: 6, drawCount: 6 }],
-  'Lost Soul "Lawless" [Hebrews 12:8]':                  [{ type: 'reveal_own_deck', position: 'top', count: 6 }],
-  'Lost Soul "Lawless" [Hebrews 12:8] [2021 - 1st Place]': [{ type: 'reveal_own_deck', position: 'top', count: 6 }],
-  'Lost Soul "Lawless" [Hebrews 12:8] [AB - CoW]':       [{ type: 'reveal_own_deck', position: 'top', count: 6 }],
+  'Lost Soul "Lawless" [Hebrews 12:8]':                  [{ type: 'reveal_own_deck', position: 'top', count: 6, lostSoulsInPlay: true }, { type: 'reveal_opponent_deck', position: 'top', count: 6, lostSoulsInPlay: true }],
+  'Lost Soul "Lawless" [Hebrews 12:8] [2021 - 1st Place]': [{ type: 'reveal_own_deck', position: 'top', count: 6, lostSoulsInPlay: true }, { type: 'reveal_opponent_deck', position: 'top', count: 6, lostSoulsInPlay: true }],
+  'Lost Soul "Lawless" [Hebrews 12:8] [AB - CoW]':       [{ type: 'reveal_own_deck', position: 'top', count: 6, lostSoulsInPlay: true }, { type: 'reveal_opponent_deck', position: 'top', count: 6, lostSoulsInPlay: true }],
   'The Ancient of Days':                                 [{ type: 'reveal_own_deck', position: 'top', count: 3 }],
   'The Ancient of Days [T2C AB]':                        [{ type: 'reveal_own_deck', position: 'top', count: 3 }],
   'Given from God':                                      [{ type: 'look_at_own_deck', position: 'top', count: 7 }],

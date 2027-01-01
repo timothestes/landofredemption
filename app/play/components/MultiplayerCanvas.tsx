@@ -419,7 +419,7 @@ function describeOpponentAction(action: string, paramsJson: string): string {
     case 'look_deck_top': return `look at the top ${count} card${plural} of your deck`;
     case 'look_deck_bottom': return `look at the bottom ${count} card${plural} of your deck`;
     case 'look_deck_random': return `look at ${count} random card${plural} from your deck`;
-    case 'reveal_deck_top': return `reveal the top ${count} card${plural} of your deck`;
+    case 'reveal_deck_top': return `reveal the top ${count} card${plural} of your deck${parsed.lostSoulsInPlay ? ' and put Lost Souls in play' : ''}`;
     case 'reveal_deck_bottom': return `reveal the bottom ${count} card${plural} of your deck`;
     case 'reveal_deck_random': return `reveal ${count} random card${plural} from your deck`;
     case 'draw_deck_top': return `draw ${count} from the top of your deck`;
@@ -1958,7 +1958,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // The card whose equip ability opened Search Deck or your Reserve / Discard
   // ("equip a gold weapon from deck") — see equipOffer.
   const [equipSourceId, setEquipSourceId] = useState<string | null>(null);
-  const [peekState, setPeekState] = useState<{ position: 'top' | 'bottom' | 'random'; count: number; cardIds: string[]; source?: { cardName: string } } | null>(null);
+  const [peekState, setPeekState] = useState<{ position: 'top' | 'bottom' | 'random'; count: number; cardIds: string[]; source?: { cardName: string }; lostSoulsInPlay?: boolean } | null>(null);
   const [lookState, setLookState] = useState<{ count: number; position: 'top' | 'bottom' | 'random'; underdeckSource?: { id: string; name: string } } | null>(null);
   // `ability` is set when a card's exchange_with_deck / exchange_with_reserve
   // ability opened it (Benjamin, the Young) — the window then starts filtered
@@ -1971,7 +1971,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   }, [exchangeState]);
   const [opponentZoneMenu, setOpponentZoneMenu] = useState<{ x: number; y: number; zone: string; zoneName: string } | null>(null);
   const [opponentDeckMenu, setOpponentDeckMenu] = useState<{ x: number; y: number } | null>(null);
-  const [opponentPeekState, setOpponentPeekState] = useState<{ position: 'top' | 'bottom' | 'random'; count: number; cardIds: string[] } | null>(null);
+  const [opponentPeekState, setOpponentPeekState] = useState<{ position: 'top' | 'bottom' | 'random'; count: number; cardIds: string[]; lostSoulsInPlay?: boolean } | null>(null);
   const [opponentLookState, setOpponentLookState] = useState<{ position: 'top' | 'bottom' | 'random'; count: number } | null>(null);
   const [opponentRevealDismissed, setOpponentRevealDismissed] = useState(false);
   const [opponentRevealSnapshot, setOpponentRevealSnapshot] = useState<string[]>([]);
@@ -2605,6 +2605,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           count: ability.count,
           cardIds: sampleDeckCardIds(ability.position, ability.count),
           source: { cardName: source!.cardName },
+          lostSoulsInPlay: ability.lostSoulsInPlay,
         });
         return;
       }
@@ -2697,7 +2698,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           ability.position === 'top' ? 'reveal_deck_top'
           : ability.position === 'bottom' ? 'reveal_deck_bottom'
           : 'reveal_deck_random';
-        requestOpponentAction(action, JSON.stringify({ count: ability.count }));
+        requestOpponentAction(action, JSON.stringify({ count: ability.count, lostSoulsInPlay: ability.lostSoulsInPlay }));
         return;
       }
       if (ability?.type === 'search_opponent_deck') {
@@ -3967,7 +3968,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     dispatchedActionRef.current = reqId;
 
     const { action, actionParams } = approvedSearchRequest;
-    let params: { count?: number; shuffleCount?: number; drawCount?: number; sourceInstanceId?: string; sourceTo?: 'discard' | 'reserve'; draw?: boolean } = {};
+    let params: { count?: number; shuffleCount?: number; drawCount?: number; sourceInstanceId?: string; sourceTo?: 'discard' | 'reserve'; draw?: boolean; lostSoulsInPlay?: boolean } = {};
     try { params = actionParams ? JSON.parse(actionParams) : {}; } catch {}
     const count = params.count ?? 0;
     const reqIdBig = BigInt(approvedSearchRequest.id);
@@ -3996,7 +3997,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         complete();
         break;
       case 'reveal_deck_top':
-        setOpponentPeekState({ position: 'top', count, cardIds: sampleOpponentDeckCardIds('top', count) });
+        setOpponentPeekState({ position: 'top', count, cardIds: sampleOpponentDeckCardIds('top', count), lostSoulsInPlay: params.lostSoulsInPlay });
         complete();
         break;
       case 'reveal_deck_bottom':
@@ -4186,6 +4187,20 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     return selected.map(c => String(c.id));
   }, [lookState, myCards]);
 
+  // "Put Lost Souls in play" (Lawless): the Lost Souls among the cards just
+  // revealed go to the Land of Bondage of the deck's owner, in one move so that
+  // one Undo takes them back. Called after the reveal is sent, so the log reads
+  // in that order. The owner is named: without it the server gives a card taken
+  // from the opponent's deck to the player who took it.
+  const putRevealedSoulsInPlay = (cardIds: string[], whose: 'my' | 'opponent') => {
+    const deck = (whose === 'my' ? myCards : opponentCards)['deck'] ?? [];
+    const owner = whose === 'my' ? gameState.myPlayer : gameState.opponentPlayer;
+    const souls = deck.filter(c => cardIds.includes(String(c.id)) && isLostSoulCard(c)).map(c => String(c.id));
+    if (!owner || souls.length === 0) return;
+    gameState.moveCardsBatch(JSON.stringify(souls), 'land-of-bondage', undefined, String(owner.id));
+    showGameToast(`${souls.length} Lost Soul${souls.length === 1 ? '' : 's'} put in play`);
+  };
+
   // Broadcast revealed cards to opponent via SpacetimeDB. Dedup: peekCardIds
   // returns a fresh array reference whenever myCards updates (which happens
   // on any subscription event), so compare serialized contents against the
@@ -4207,6 +4222,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         })
       : '';
     gameState.revealCards(serialized, context);
+    if (peekState?.lostSoulsInPlay) putRevealedSoulsInPlay(peekCardIds, 'my');
   }, [peekCardIds, peekState]);
 
   // Broadcast the soul-deck reveal to both players. The soul-deck IDs already
@@ -4323,7 +4339,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     if (opponentPeekBroadcastRef.current === serialized) return;
     opponentPeekBroadcastRef.current = serialized;
     gameState.revealCards(serialized);
-  }, [opponentPeekCardIds, gameState]);
+    if (opponentPeekState?.lostSoulsInPlay) putRevealedSoulsInPlay(opponentPeekCardIds, 'opponent');
+  }, [opponentPeekCardIds, opponentPeekState, gameState]);
 
   // Private look at opponent's deck — never broadcasts
   const opponentLookCardIds = useMemo(() => {
