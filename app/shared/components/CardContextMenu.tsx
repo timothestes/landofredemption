@@ -609,10 +609,6 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
                     // opponent is asked separately so each picks their own.
                     // The menu item decides whether anyone draws afterwards.
                     actions.beginKeepOnePrompt?.(card.instanceId, index, { draw: !ability.skipDraw });
-                  } else if (ability.type === 'resurrect_heroes') {
-                    // The canvas builds the per-player discard pages from its
-                    // own state and shows ResurrectHeroesModal.
-                    actions.beginResurrectPrompt?.(card.instanceId, index, ability.only);
                   } else if (ability.type === 'take_enhancement_from_reserve') {
                     actions.beginReserveEnhancementPrompt?.(card.instanceId, index);
                   } else if (ability.type === 'discard_self_exchange_hand_with_reserve') {

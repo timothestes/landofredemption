@@ -99,7 +99,7 @@ import { BoardRequestBanner } from '@/app/shared/components/BoardRequestBanner';
 import { OpponentBrowseModal } from '@/app/shared/components/OpponentBrowseModal';
 import { showGameToast } from '@/app/shared/components/GameToast';
 import { TargetCardOverlay } from '@/app/shared/components/TargetCardOverlay';
-import type { GameActions, TargetingRequest, CountPromptRequest, ResurrectOnly } from '@/app/shared/types/gameActions';
+import type { GameActions, TargetingRequest, CountPromptRequest, ResurrectRequest } from '@/app/shared/types/gameActions';
 import { CountPromptDialog } from '@/app/shared/components/CountPromptDialog';
 import { ResurrectHeroesModal } from '@/app/shared/components/ResurrectHeroesModal';
 import { StarActivation } from '@/app/shared/components/StarActivation';
@@ -1824,7 +1824,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // Cleared by Esc, the banner's Cancel button, or any eligible card click.
   const [targeting, setTargeting] = useState<TargetingRequest | null>(null);
   const [countPrompt, setCountPrompt] = useState<CountPromptRequest | null>(null);
-  const [resurrectReq, setResurrectReq] = useState<{ sourceInstanceId: string; abilityIndex: number; only?: ResurrectOnly } | null>(null);
+  const [resurrectReq, setResurrectReq] = useState<ResurrectRequest | null>(null);
   const [reserveEnhReq, setReserveEnhReq] = useState<{ sourceInstanceId: string; abilityIndex: number } | null>(null);
   // Star of Bethlehem's picker, and then its stars one by one.
   const [starActivation, setStarActivation] = useState<{ sourceId: string; limit: number } | null>(null);
@@ -2695,6 +2695,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         open();
         return;
       }
+      if (ability?.type === 'resurrect_heroes') {
+        setResurrectReq({ sourceInstanceId, abilityIndex, ability });
+        return;
+      }
       if (ability?.type === 'search_reserve' || ability?.type === 'search_discard') {
         // Your own Reserve / Discard browse, opened narrowed to the cards this ability can take.
         setPileSearchAbility(ability);
@@ -2955,7 +2959,6 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       gameState.executeCardAbilityWithCount(sourceInstanceId, abilityIndex, count);
     },
     beginCountPrompt: (req) => setCountPrompt(req),
-    beginResurrectPrompt: (sourceInstanceId, abilityIndex, only) => setResurrectReq({ sourceInstanceId, abilityIndex, only }),
     beginReserveEnhancementPrompt: (sourceInstanceId, abilityIndex) => setReserveEnhReq({ sourceInstanceId, abilityIndex }),
     beginReserveExchangePrompt: (sourceInstanceId, abilityIndex) => setReserveExchangeReq({ sourceInstanceId, abilityIndex }),
     beginKeepOnePrompt: (sourceInstanceId, _abilityIndex, opts) =>
@@ -13298,13 +13301,14 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         // so list their discard page first. Each page carries the drag handlers
         // for its owner — your own zones via modalStartDrag, the opponent's via
         // opponentModalStartDrag (same infra the zone-browse modals use).
-        // "Your angels" lists your page alone, narrowed to what the card names.
-        const { only } = resurrectReq;
+        // "Your angels" lists your page alone.
+        const { ability } = resurrectReq;
+        const wanted = ability.only ? deckCardFilter(ability.only).matches : isHeroCard;
         const pages = [
           {
             ownerId: 'player1',
             playerName: gameState.myPlayer?.displayName || 'You',
-            heroes: (myZones['discard'] ?? []).filter(only ? deckCardFilter(only).matches : isHeroCard),
+            cards: (myZones['discard'] ?? []).filter(wanted),
             onStartDrag: modalStartDrag,
             onStartMultiDrag: modalStartMultiDrag,
             didDragRef: modalDidDragRef,
@@ -13312,7 +13316,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           {
             ownerId: 'player2',
             playerName: gameState.opponentPlayer?.displayName || 'Opponent',
-            heroes: (oppZones['discard'] ?? []).filter(isHeroCard),
+            cards: (oppZones['discard'] ?? []).filter(wanted),
             onStartDrag: opponentModalStartDrag,
             onStartMultiDrag: opponentModalStartMultiDrag,
             didDragRef: opponentModalDidDragRef,
@@ -13320,8 +13324,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         ];
         return (
           <ResurrectHeroesModal
-            pages={only ? pages.slice(0, 1) : pages}
-            noun={only?.target}
+            pages={ability.yours ? pages.slice(0, 1) : pages}
+            ability={ability}
             isDragActive={modalDrag.isDragging || opponentModalDrag.isDragging}
             onConfirm={(ids) => {
               gameState.resurrectHeroes(resurrectReq.sourceInstanceId, resurrectReq.abilityIndex, ids);

@@ -1,8 +1,8 @@
 import type { GameCard } from '@/app/goldfish/types';
 import type { CardAbility } from '@/lib/cards/cardAbilities';
 
-/** The narrowing on a `resurrect_heroes` ability ("all of YOUR angels"). */
-export type ResurrectOnly = Extract<CardAbility, { type: 'resurrect_heroes' }>['only'];
+/** What the resurrect picker is open for. */
+export type ResurrectRequest = { sourceInstanceId: string; abilityIndex: number; ability: Extract<CardAbility, { type: 'resurrect_heroes' }> };
 
 /**
  * Targeting request issued by the menu when the player picks an ability that
@@ -99,13 +99,6 @@ export interface GameActions {
   stopImitatingLostSoul?(sourceInstanceId: string): void;
   beginTargeting?(req: TargetingRequest): void;
 
-  // Resurrect Heroes ability (optional — implemented by both goldfish and
-  // multiplayer). The CardContextMenu calls beginResurrectPrompt for the
-  // `resurrect_heroes` variant; the canvas builds the per-player discard
-  // pages from its own state, shows ResurrectHeroesModal, and on confirm
-  // invokes resurrectHeroes with the chosen card instance ids. Each selected
-  // Hero returns to its own owner's Territory (ownerId unchanged).
-  beginResurrectPrompt?(sourceInstanceId: string, abilityIndex: number, only?: ResurrectOnly): void;
   // Storehouse (`take_enhancement_from_reserve`). The canvas lists the local
   // player's qualifying Reserve Enhancements in ReserveEnhancementModal and
   // moves the confirmed pick to hand with moveCard.
@@ -114,6 +107,9 @@ export interface GameActions {
   // shows ReserveExchangeModal over the local player's hand and Reserve; on
   // confirm it discards the card and swaps the picked cards in one step.
   beginReserveExchangePrompt?(sourceInstanceId: string, abilityIndex: number): void;
+  // Resurrect (`resurrect_heroes`). The canvas shows ResurrectHeroesModal over
+  // the discard piles; on confirm the chosen cards go to their own owners'
+  // Territories.
   resurrectHeroes?(sourceInstanceId: string, abilityIndex: number, selectedInstanceIds: string[]): void;
 
   // Philip's Daughters (`all_players_keep_one_shuffle_draw`). CardContextMenu

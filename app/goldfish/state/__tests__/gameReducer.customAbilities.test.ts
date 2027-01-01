@@ -509,6 +509,19 @@ describe('RESURRECT_HEROES', () => {
     expect(gameReducer(state, resurrect([]))).toBe(state);
   });
 
+  it('takes any card the ability names, and discards the card that says so', () => {
+    const outpost = makeCard({ instanceId: 'o1', cardName: 'Philistine Outpost (I/J+)', type: 'Fortress', zone: 'territory' });
+    const evil = makeCard({ instanceId: 'e1', cardName: 'Evil One', type: 'Evil Character', zone: 'discard' });
+    const state = makeState([outpost, evil]);
+    const abilityIndex = getEffectiveAbilities(outpost).findIndex((a) => a.type === 'resurrect_heroes');
+
+    const action = resurrect(['e1']);
+    const next = gameReducer(state, { ...action, payload: { ...action.payload, cardInstanceId: 'o1', abilityIndex } });
+
+    expect(next.zones.territory.map((c) => c.instanceId)).toEqual(['e1']);
+    expect(next.zones.discard.map((c) => c.instanceId)).toEqual(['o1']);
+  });
+
   it('does not resurrect Heroes that are not in the discard pile', () => {
     const heroInPlay = makeCard({ instanceId: 'h1', cardName: 'Aaron (Di)', type: 'Hero', zone: 'territory' });
     const state = makeState([heroInPlay]);
