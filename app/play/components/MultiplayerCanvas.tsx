@@ -12491,7 +12491,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             filter={search ? deckCardFilter(search) : undefined}
             place={search ? {
               target: search.target,
-              label: search.exchange ? 'Take to your Land of Bondage' : 'Play to their Land of Bondage',
+              label: search.mayNegate ? 'Play' : search.exchange ? 'Take to your Land of Bondage' : 'Play to their Land of Bondage',
               onPlace: (cardId) => {
                 if (!search.exchange) {
                   moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
@@ -12505,6 +12505,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   moveCard(BigInt(sourceId), search.to, undefined, undefined, undefined, String(gameState.opponentPlayer.id));
                 }
               },
+              onPlaceNegated: search.mayNegate ? (cardId) => {
+                moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
+                gameState.setNote(BigInt(cardId), 'Negated');
+              } : undefined,
             } : undefined}
             lessonSearch={!!search && !!lessonGate?.search}
             onMoveCard={(cardId, action) => {
@@ -12640,6 +12644,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             isDragActive={modalDrag.isDragging}
             filter={deckSearchAbility ? deckCardFilter(deckSearchAbility) : undefined}
             equip={equipOffer(deckSearchAbility)}
+            place={deckSearchAbility?.play ? {
+              target: deckSearchAbility.target,
+              label: deckSearchAbility.mayNegate ? 'Play' : 'Play to your Land of Bondage',
+              onPlace: (cardId) => gameState.moveCard(BigInt(cardId), deckSearchAbility.play!),
+              onPlaceNegated: deckSearchAbility.mayNegate ? (cardId) => {
+                gameState.moveCard(BigInt(cardId), deckSearchAbility.play!);
+                gameState.setNote(BigInt(cardId), 'Negated');
+              } : undefined,
+            } : undefined}
           />
         )}
 
