@@ -1879,6 +1879,9 @@ function reduceGame(state: GameState, action: GameAction): GameState {
           // Interactive picker — GoldfishCanvas moves the chosen card to hand
           // with a plain MOVE_CARD. No-op here.
           return state;
+        case 'choose_opponent':
+          // Goldfish has no opponent, so the menu leaves it out.
+          return state;
         case 'search_deck':
         case 'search_opponent_deck':
         case 'discard_from_own_pile':

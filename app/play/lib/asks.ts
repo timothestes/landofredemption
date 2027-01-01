@@ -26,6 +26,8 @@ export interface Ask {
   users?: TableCard[];
   /** Characters to toss the card at. */
   toss?: { targets: TableCard[] };
+  /** Characters to choose from, for a "choose opponent" ability used from the card menu. */
+  choose?: { targets: TableCard[]; to: 'block' | 'attack' };
   /** The card goes back where it was played from: its toss was negated. The table does that itself when it is certain (`putsBack`). */
   putBack?: true;
   putsBack?: boolean;
@@ -120,7 +122,7 @@ function questions({ actions, cards, attackerOwnerId, handSizes, me, now }: AskC
 }
 
 /** The cards on the table that answer the question. */
-export const answersOnTable = (ask: Ask): TableCard[] => ask.negate?.cards ?? ask.toss?.targets ?? ask.users ?? [];
+export const answersOnTable = (ask: Ask): TableCard[] => ask.negate?.cards ?? ask.toss?.targets ?? ask.choose?.targets ?? ask.users ?? [];
 
 /** A note holds 40 characters. */
 export const usedByNote = (name: string) => `Used by ${shortName(name)}`.slice(0, 40).trim();

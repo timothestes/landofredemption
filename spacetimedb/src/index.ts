@@ -7024,6 +7024,8 @@ export const execute_card_ability = spacetimedb.reducer(
         throw new SenderError('search_deck is dispatched by the client, not this reducer');
       case 'search_opponent_deck':
         throw new SenderError('search_opponent_deck is dispatched by the client, not this reducer');
+      case 'choose_opponent':
+        throw new SenderError('choose_opponent is dispatched by the client, not this reducer');
       case 'discard_from_own_pile':
         throw new SenderError('discard_from_own_pile is dispatched by the client, not this reducer');
       case 'discard_from_opponent_pile':

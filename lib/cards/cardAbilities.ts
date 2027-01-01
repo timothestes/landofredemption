@@ -7,6 +7,7 @@
 // -----------------------------------------------------------------------------
 import type { ZoneId } from '@/app/shared/types/gameCard';
 import { findCard, type CardData } from './lookup';
+import { CHOOSE_OPPONENT_ABILITIES } from './chooseOpponentAbilities';
 import { DECK_SEARCH_ABILITIES } from './deckSearchAbilities';
 import { NON_HUMAN_CHARACTERS } from './nonHumanCharacters';
 
@@ -185,6 +186,11 @@ export type CardAbility = AbilityBase & (
   // StarActivation.tsx (which calls the activate_stars reducer).
   | { type: 'draw_up_to_x'; maxCount: number }
   | { type: 'activate_stars'; maxCount: number }
+  // "Choose an Evil Character to block", "choose a Hero to attack" (REG, Choose
+  // Opponent). `oppose`: whichever of the two the other side is. Client-side: a
+  // character is clicked on the table, and trades places with the opponent's
+  // characters in the battle (chooseOpponent.ts).
+  | { type: 'choose_opponent'; to: 'block' | 'attack' | 'oppose'; target: string; match: DeckCardMatch[] }
   | { type: 'custom'; reducerName: string; label: string }
 );
 
@@ -823,7 +829,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
  * target narrow enough to filter). A card in both keeps its hand-written
  * abilities first, so their indexes don't move.
  */
-export const CARD_ABILITIES: Record<string, CardAbility[]> = mergeAbilities(BASE_CARD_ABILITIES, DECK_SEARCH_ABILITIES);
+export const CARD_ABILITIES: Record<string, CardAbility[]> = mergeAbilities(BASE_CARD_ABILITIES, DECK_SEARCH_ABILITIES, CHOOSE_OPPONENT_ABILITIES);
 
 function mergeAbilities(...maps: Array<Record<string, CardAbility[]>>): Record<string, CardAbility[]> {
   const out: Record<string, CardAbility[]> = {};
@@ -1565,6 +1571,8 @@ export function abilityLabel(a: CardAbility): string {
       return `Exchange this card with ${a.target} from Reserve…`;
     case 'search_discard':
       return a.equip ? `${equipVerb(a.equip)} ${a.target} from discard pile…` : `Search discard pile for ${a.target}…`;
+    case 'choose_opponent':
+      return `Choose ${a.target} to ${a.to}${a.to === 'oppose' ? ' yours' : ''}…`;
     case 'custom':
       return a.label;
   }
