@@ -111,6 +111,27 @@ describe('what the person is asked', () => {
     expect([...seen].filter((x) => x.includes('Lost Soul'))).toHaveLength(2);
   });
 
+  it('names the Enhancement it would take when none can be played', () => {
+    let held = 0;
+    for (const { question, state: s } of asked) {
+      const said = question.ask.match(/^You have no (good|evil) (.+) Enhancement to play/);
+      const none = s.decision!.kind === 'initiative' && !question.choices.some((c) => c.cards.length > 0 && defOf(s.cards[c.cards[0]]).kind === 'enhancement');
+      expect(!!said, question.ask).toBe(none);
+      if (!said) continue;
+      const enhancements = s.cards.filter((c) => c.owner === 0 && c.zone === 'hand' && defOf(c).kind === 'enhancement').map(defOf);
+      if (enhancements.length > 0) held++;
+      for (const e of enhancements) expect((said[1] === 'good' ? e.goodUse : e.evilUse) && e.brigades.some((b) => said[2].split(' or ').includes(b))).toBe(false);
+    }
+    expect(held).toBeGreaterThan(0);
+  });
+
+  it('says so when an attack cannot cost a Lost Soul', () => {
+    const blocks = asked.filter(({ state }) => state.decision!.kind === 'block');
+    const free = blocks.filter(({ question }) => question.ask.startsWith('You have no Lost Soul to lose now'));
+    expect(free.length).toBeGreaterThan(0);
+    for (const b of blocks) expect(free.includes(b)).toBe(!b.state.cards.some((c) => c.zone === 'bondage' && c.owner === 0));
+  });
+
   it('leaves only a few things to do with the cards picked', () => {
     for (const { question } of asked) {
       for (const c of question.choices) {
@@ -229,7 +250,7 @@ it('says what letting a lost battle end costs, and it comes true', () => {
         const after = q.choices.at(-1)!.play().state;
         const lost = s.cards.filter((c) => c.owner === 0 && c.zone === 'battle' && isCharacter(c) && after.cards[c.id].zone === 'discard');
         if (lost.length === 1) expect(q.ask).toContain(`lose ${lost[0].name}`);
-        said.add(q.ask.replace(/lose (?!your|a Lost Soul).*?( and a Lost Soul)?\.$/, 'lose X$1.'));
+        said.add(q.ask.replace(/no (good|evil) .+ Enhancement/, 'no Enhancement').replace(/lose (?!your|a Lost Soul).*?( and a Lost Soul)?\.$/, 'lose X$1.'));
       }
       table = advanceTable(table, quickMove(s, () => 0.5, 0), 0);
     }

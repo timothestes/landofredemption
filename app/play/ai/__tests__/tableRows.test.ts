@@ -3,7 +3,7 @@ import { easyMove, quickMove } from '@/lib/battleRules/ai';
 import { numbersOf } from '@/lib/battleRules/engine';
 import { createGame, playGame } from '@/lib/battleRules/game';
 import { sideTotals } from '@/app/play/lib/battleMath';
-import { cardRows, negatedNote, condense, playerId, newsOf, retell, rowId, SCORED } from '../tableRows';
+import { cardRows, negatedNote, condense, holdFor, playerId, newsOf, retell, rowId, SCORED } from '../tableRows';
 
 describe('the log, told to the person', () => {
   const s = createGame({ seed: 1, decks: ['K', 'L'] });
@@ -107,6 +107,20 @@ it('tells cards going back to the same place in one line', () => {
 it('tells a card that is played and what it negates in one line', () => {
   expect(condense(['You play Ruthless.', 'Ruthless negates Swept into the Sea.', 'Ruthless discards Swept into the Sea.']))
     .toEqual(['You play Ruthless, which negates Swept into the Sea.', 'Ruthless discards Swept into the Sea.']);
+});
+
+it('says when a Hero the computer brings in is the person’s own', () => {
+  const { names } = createGame({ seed: 1 });
+  const tell = (line: string, borrowed: string[]) => newsOf([line], 0, names, 0, borrowed)[0];
+  expect(tell('Loyalty to David brings in Moses, the Deliverer, Miriam.', ['Moses, the Deliverer']))
+    .toBe('Loyalty to David brings in Moses, the Deliverer from your territory, Miriam.');
+  expect(tell('Loyalty to David brings in Miriam.', [])).toBe('Loyalty to David brings in Miriam.');
+});
+
+it('gives a card put down less time than a play', () => {
+  expect(holdFor(['Turn 4: the computer’s turn.', 'The computer draws 3 for the turn.'])).toBe(1000);
+  expect(holdFor(['The computer puts Goliath, Fear Bringer in territory.'])).toBe(1000);
+  expect(holdFor(['The computer plays Ruthless, which negates Evade.'])).toBe(2100);
 });
 
 describe('Son of God', () => {

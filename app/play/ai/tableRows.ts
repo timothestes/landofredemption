@@ -203,13 +203,20 @@ export function retell(line: string, names: readonly [string, string], me: Playe
 /** The computer has just scored with a card alone: told whatever else is going on. */
 export const SCORED = 'The computer plays Son of God and rescues a Lost Soul.';
 
-/** What happened since line `from` of the log, for the panel. */
-export function newsOf(log: string[], from: number, names: readonly [string, string], me: Player): string[] {
+/** What happened since line `from` of the log, for the panel. `borrowed`: the person's own characters, fighting for the computer. */
+export function newsOf(log: string[], from: number, names: readonly [string, string], me: Player, borrowed: string[] = []): string[] {
   const fresh = log.slice(from);
   // Which Lost Soul it rescues can be a move of its own: who played it was told a move earlier.
   const played = fresh[0]?.startsWith('Son of God negates ') ? log.slice(0, from).findLast((l) => l.endsWith(' plays Son of God.')) : undefined;
-  return condense([...(played ? [played] : []), ...fresh].map((l) => retell(l.trim(), names, me)));
+  return condense([...(played ? [played] : []), ...fresh].map((l) => retell(l.trim(), names, me))).map((l) => {
+    const [who, whom] = l.split(' brings in ');
+    return whom ? `${who} brings in ${borrowed.reduce((text, name) => text.replace(name, `${name} from your territory`), whom)}` : l;
+  });
 }
+
+/** How long what the computer did stays up before it does the next thing: a card put down is seen at a glance, a play is read. `lines` as the panel shows them. */
+export const holdFor = (lines: string[]) =>
+  lines.every((l) => / (puts|equips|passes|draws) /.test(l) || / (pass|passes|turn)\.$/.test(l)) ? 1000 : Math.min(1500 + 600 * lines.length, 3800);
 
 /** Told lines for the panel: Lost Souls drawn one after another are one piece of news, and so are the cards one card removes. */
 export function condense(lines: string[]): string[] {

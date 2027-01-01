@@ -105,6 +105,8 @@ export function questionFor(table: Table, me: Player): Question | null {
       shown = attackers[0]?.id;
       about = attackers.length === 1 ? `The computer is attacking with ${attackers[0].name}` : `The computer is attacking with ${attackers.length} Heroes`;
       ask = choices.length > 1 ? 'Put an Evil Character into battle to block.' : 'You have no Evil Character to block with.';
+      // Easy attacks then too, and not blocking is often the better answer.
+      if (!s.cards.some((c) => c.zone === 'bondage' && c.owner === me)) ask = choices.length > 1 ? 'You have no Lost Soul to lose now, so you don’t have to block.' : `You have no Lost Soul to lose now. ${ask}`;
       break;
     }
     case 'initiative': {
@@ -112,10 +114,10 @@ export function questionFor(table: Table, me: Player): Question | null {
       about = losing
         ? shieldNote(s, me) ?? 'You’re losing, so you play next: you have initiative'
         : rescueAnyway(s, me) ?? `${standing(s).attackerBeaten ? 'Both sides would lose' : 'Nobody is losing'}, and the computer ${s.passes > 0 ? 'passed' : 'played last'}, so you play next`;
-      ask = choices.length > 1 ? 'Play an Enhancement, or pass.' : 'You have no Enhancement to play.';
+      ask = choices.length > 1 ? 'Play an Enhancement, or pass.' : `${nothingToPlay(s, me)}.`;
       if (losing) {
         const cost = costOfPassing(s, choices.at(-1)!.play().state, me);
-        ask = choices.length > 1 ? `Play an Enhancement, or ${cost}.` : `You have no Enhancement to play${cost.startsWith('lose') ? `, so you ${cost}` : ''}.`;
+        ask = choices.length > 1 ? `Play an Enhancement, or ${cost}.` : `${nothingToPlay(s, me)}${cost.startsWith('lose') ? `, so you ${cost}` : ''}.`;
       }
       choices = choices.map((c) => (c.cards.length > 0 ? { ...c, warn: protectedFrom(s, me, c) } : losing ? { ...c, label: 'Let the battle end' } : c));
       break;
@@ -165,6 +167,12 @@ export function questionFor(table: Table, me: Player): Question | null {
   }
   const waits = s.tasks.flatMap((t) => ((t.t === 'activate' || t.t === 'triggered') && t.card !== d.source && abilityOf(defOf(s.cards[t.card]).text)?.effects ? [t.card] : []));
   return { source: d.source, shown, next: [...new Set(waits.reverse())], about, ask, choices: [...dominants, ...choices], quiet };
+}
+
+/** "You have no good Green Enhancement to play": what it would take, as the hand may hold others. */
+function nothingToPlay(s: GameState, me: Player): string {
+  const brigades = [...new Set(charactersOf(s, me).flatMap((c) => defOf(c).brigades))];
+  return `You have no ${s.active === me ? 'good' : 'evil'} ${brigades.join(' or ')} Enhancement to play`;
 }
 
 /** Both sides would fall, and that still rescues a Lost Soul: a tie is not a tie. */
