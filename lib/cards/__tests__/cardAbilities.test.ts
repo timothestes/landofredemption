@@ -550,6 +550,17 @@ describe('matchesDeckCard rules', () => {
     expect(fits({ type: 'Fortress' }, { types: ['City'] })).toBe(false);
   });
 
+  it('tells generic from unique, and reads a printed strength', () => {
+    expect(fits({ identifier: 'Generic, Prophet' }, { generic: true })).toBe(true);
+    expect(fits({ identifier: 'Prophet' }, { generic: true })).toBe(false);
+    expect(fits({ identifier: 'Generic, Prophet' }, { unique: true })).toBe(false);
+    expect(fits({ strength: '10' }, { minStrength: 10 })).toBe(true);
+    expect(fits({ strength: '9' }, { minStrength: 10 })).toBe(false);
+    // "X", or no strength at all, is not known to be enough.
+    expect(fits({ strength: 'X' }, { minStrength: 1 })).toBe(false);
+    expect(fits({}, { minStrength: 1 })).toBe(false);
+  });
+
   it('treats a GE/EE card as both good and evil', () => {
     expect(fits({ type: 'GE/EE', alignment: 'Neutral' }, { alignments: ['good'] })).toBe(true);
     expect(fits({ type: 'GE/EE', alignment: 'Neutral' }, { alignments: ['evil'] })).toBe(true);
