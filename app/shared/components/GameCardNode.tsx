@@ -17,7 +17,7 @@ import {
 } from '../utils/negatedStamp';
 import { BreakOut, CrumblingStamp, LandingStamp, StampPlate } from './CardStamp';
 import { FadeGroup } from './FadeGroup';
-import { LockedOver, NegationLink, NegationMarks, RestrictLink, RestrictMark } from './NegationMarks';
+import { LockedOver, NegationLink, NegationMarks, RestrictLink, RestrictMark, SparedMark } from './NegationMarks';
 import { hasParalyzedBadge, paralyzedBadgeLayout } from '../utils/paralyzedBadge';
 
 const IMITATE_LABEL_HEIGHT = 18;
@@ -190,6 +190,8 @@ export interface GameCardNodeProps {
   restricts?: boolean;
   /** A card in hand that a restrict keeps its player from playing: dimmed, with a dark lock. */
   locked?: boolean;
+  /** A character a restrict leaves free, as the lone priest of Glory of the Lord: an open lock. */
+  spared?: boolean;
   /** The card pointed at locks this one, or is locked by it. */
   restrictLink?: boolean;
   /** Out of sight, while a picture of it travels to this place (CardTravel). */
@@ -241,6 +243,7 @@ export const GameCardNode = memo(function GameCardNode({
   negationLink = false,
   restricts = false,
   locked = false,
+  spared = false,
   restrictLink = false,
   isTraveling,
   xValue,
@@ -855,6 +858,9 @@ export const GameCardNode = memo(function GameCardNode({
         </FadeGroup>
         <FadeGroup shown={restricts}>
           <RestrictMark cardWidth={cardWidth} cardHeight={cardHeight} turn={-rotation - innerRotation} />
+        </FadeGroup>
+        <FadeGroup shown={spared}>
+          <SparedMark cardWidth={cardWidth} cardHeight={cardHeight} turn={-rotation - innerRotation} />
         </FadeGroup>
         <FadeGroup shown={restrictLink}>
           <RestrictLink cardWidth={cardWidth} cardHeight={cardHeight} />

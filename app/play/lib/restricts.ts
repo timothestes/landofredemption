@@ -1,6 +1,7 @@
-import { holds, readConditions, type Table } from './conditions';
+import { findCard } from '@/lib/cards/lookup';
+import { holds, inGroup, readConditions, readGroup, type Group, type Table } from './conditions';
 import { LEAVES } from './massNegate';
-import type { BattlePrevents, LoggedAction } from './preventNext';
+import { liveLog, loggedMoves, type BattlePrevents, type LoggedAction } from './preventNext';
 import { atWork, noted, textInTerritory } from './standingNegate';
 import { BRIGADES, colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
 import { tossOffers } from './toss';
@@ -23,7 +24,9 @@ export type Pile = (typeof PILES)[number];
 
 type Stop =
   | { do: 'search'; piles: Pile[]; ownOnly: boolean }
-  | { do: 'play'; kind: 'Dominants' | 'Enhancements'; color?: 'good' | 'evil'; brigadesInBattle?: boolean };
+  | { do: 'play'; kind: 'Dominants' | 'Enhancements'; color?: 'good' | 'evil'; brigadesInBattle?: boolean; exceptLone?: Lone };
+/** "(except lone priests)": Enhancements can still be played on one of these while it is alone in battle. */
+interface Lone { group: Group; label: string }
 
 interface Moment { card: TableCard; table: Table; attackerId?: string; phase: string }
 type When = (now: Moment) => Answer;
@@ -40,6 +43,8 @@ export interface RestrictText {
   whileThere: boolean;
   /** "If rescued": works for the rescuer, after the Lost Soul has gone. */
   ifRescued: boolean;
+  /** "This turn" (Glory of the Lord): from when it is played until the turn ends, wherever its card is by then. */
+  thisTurn: boolean;
 }
 
 const is = (yes: boolean): Answer => (yes ? 'yes' : 'no');
@@ -100,6 +105,10 @@ function readStop(text: string): Stop | null {
     const known = search.replace(/\b(any|all|their|decks?|discard piles?|reserves?|and|or)\b|,/gi, '').trim() === '';
     return known && piles.length > 0 ? { do: 'search', piles, ownOnly: /^their\b/i.test(search) } : null;
   }
+  // "Enhancements on characters" is every Enhancement.
+  const [, lone] = /^playing enhancements on characters \(except lone ([a-z]+?)s\)$/i.exec(t) ?? [];
+  const group = lone ? readGroup(lone) : null;
+  if (group) return { do: 'play', kind: 'Enhancements', exceptLone: { group, label: lone } };
   const play = /^(?:play(?:ing)? )?(?:(good|evil) )?(dominants|enhancements)( with a brigade not already in battle)?$/i.exec(t);
   if (!play) return null;
   return {
@@ -129,6 +138,8 @@ function readSentence(sentence: string): RestrictText[] {
   let rest = found[2].replace(/ and negate Lost Souls$/i, '');
   const conditions = lead === '' ? [] : lead.replace(/,$/, '').replace(/^while blocking alone and /i, 'while blocking, while alone, while ').split(/, (?=if |while |unless )/i);
   let duringPhase = false;
+  const thisTurn = lead === '' && / this turn$/i.test(rest);
+  if (thisTurn) rest = rest.replace(/ this turn$/i, '');
   rest = rest.replace(/ until the end of their next turn$/i, () => (/^if rescued,$/i.test(lead) ? '' : ' (unread)'))
     .replace(/ during (?:the )?battle phase$/i, () => { duringPhase = true; return ''; })
     .replace(/ during battle$/i, () => { conditions.push('while during battle'); return ''; })
@@ -147,6 +158,7 @@ function readSentence(sentence: string): RestrictText[] {
     whiles: [...whens.filter((w) => w!.lasting).map((w) => w!.test), ...(duringPhase ? [(({ phase }) => is(phase === 'battle')) as When] : [])],
     whileThere: LEAVES.test(lead) || /\bwhile .* is blocking\b/i.test(lead),
     ifRescued,
+    thisTurn,
   }];
 }
 
@@ -166,6 +178,8 @@ export interface Restricting {
   stop: Stop;
   /** The players it restricts now, by id. */
   players: string[];
+  /** It lasts until the turn ends, and its card is mostly in the discard pile by then. */
+  thisTurn?: boolean;
 }
 
 export interface RestrictScene {
@@ -197,17 +211,47 @@ export function activeRestricts({ now, cards, actions, players, attackerId, phas
     if ((card.isMeek && !card.began) || !works(card)) continue;
     for (const text of restrictsIn(card.specialAbility)) {
       // REG 11.1, Duration: what it does in battle lasts out the battle, also when its card has left.
-      if (!text.ifRescued && (there.has(card.id) || !text.whileThere)) add({ ...card, zone: 'battle' }, text, table);
+      if (!text.ifRescued && !text.thisTurn && (there.has(card.id) || !text.whileThere)) add({ ...card, zone: 'battle' }, text, table);
     }
   }
   for (const card of now.table.others) {
-    if (atWork(card) && works(card)) for (const text of restrictsIn(textOutside(card))) if (!text.ifRescued) add(card, text, now.table);
+    if (atWork(card) && works(card)) for (const text of restrictsIn(textOutside(card))) if (!text.ifRescued && !text.thisTurn) add(card, text, now.table);
     if (card.zone !== 'land-of-redemption' || !isLostSoul(card)) continue;
     for (const text of restrictsIn(card.specialAbility)) {
       if (text.ifRescued && isInForce(card, actions)) active.push({ card, stop: text.stop, players: players.filter((id) => id === card.ownerId) });
     }
   }
+  for (const card of playedThisTurn(cards, actions)) {
+    for (const text of restrictsIn(card.specialAbility)) {
+      if (text.thisTurn) active.push({ card, stop: text.stop, players: players.filter((id) => text.who(id, { card, table: now.table, attackerId, phase }) === 'yes'), thisTurn: true });
+    }
+  }
   return active.filter((r) => cards.some((c) => c.id === r.card.id) && r.players.length > 0);
+}
+
+/**
+ * The Dominants with a "this turn" played since the turn began. One is put down in a
+ * Territory or the battle and then discarded; straight from hand to the discard pile is no play.
+ */
+function playedThisTurn(cards: readonly TableCard[], actions: readonly LoggedAction[]): TableCard[] {
+  const timed = cards.filter((c) => /^dominant$/i.test(c.type.trim()) && !c.faceDown && restrictsIn(c.specialAbility).some((t) => t.thisTurn));
+  if (timed.length === 0) return [];
+  const live = liveLog(actions);
+  const moves = live.slice(live.findLastIndex((a) => ['GAME_STARTED', 'END_TURN'].includes(a.actionType)) + 1).flatMap(loggedMoves);
+  const inPlay = (zone: string | undefined) => zone === 'territory' || zone === 'battle';
+  return timed.filter((card) => {
+    const mine = moves.filter((m) => m.id === card.id);
+    const at = mine.findLastIndex((m) => inPlay(m.to) && !inPlay(m.from));
+    // Taken straight back: a change of mind.
+    return at !== -1 && !['hand', 'deck', 'reserve'].includes(mine.slice(at + 1).find((m) => !inPlay(m.to))?.to ?? '');
+  });
+}
+
+/** Is `card` one that Enhancements can still be played on: alone on its side of the battle, and of the right kind? */
+export function isSpared(stop: Stop, card: TableCard, table: Table): Answer {
+  if (stop.do !== 'play' || !stop.exceptLone || !isCharacter(card.type)) return 'no';
+  const side = fighters(table, card.ownerId);
+  return side.length === 1 && side[0].id === card.id ? inGroup(card, stop.exceptLone.group) : 'no';
 }
 
 /** Has the player who rescued `soul` not yet ended their next turn? */
@@ -226,6 +270,7 @@ export function stopsPlaying(stop: Stop, card: TableCard, table: Table): boolean
   const kinds = card.type.split('/').map((t) => t.trim());
   if (!kinds.every((k) => (stop.kind === 'Dominants' ? /^dominant$/i.test(k) : /^(ge|ee)$/i.test(k)))) return false;
   if (stop.color && colorOf(card) !== stop.color) return false;
+  if (stop.exceptLone && fighters(table, card.ownerId).some((c) => isSpared(stop, c, table) !== 'no')) return false;
   if (!stop.brigadesInBattle) return true;
   const brigadesOf = (c: TableCard) => BRIGADES.filter((b) => new RegExp(`(?<!pale )\\b${b}\\b`, 'i').test(c.brigade));
   const all = [card, ...table.battle];
@@ -235,8 +280,11 @@ export function stopsPlaying(stop: Stop, card: TableCard, table: Table): boolean
   return !brigadesOf(card).some((b) => inBattle.has(b));
 }
 
+/** A weapon is played only when it comes into battle: one can always be equipped in a Territory (Discord, January 16, 2025). */
+export const isWeapon = (card: TableCard) => /\bweapon\b/i.test(card.cardClass ?? findCard(card.name)?.class ?? '');
+
 /** "searching Reserves", "playing good Dominants": what the player is kept from, in words. */
 export function wordsFor(stop: Stop, pile?: Pile): string {
   if (stop.do === 'search') return `searching ${{ deck: 'decks', discard: 'discard piles', reserve: 'Reserves' }[pile ?? stop.piles[0]]}`;
-  return `playing ${stop.color ? `${stop.color} ` : ''}${stop.kind}${stop.brigadesInBattle ? ' of a brigade that is not in battle' : ''}`;
+  return `playing ${stop.color ? `${stop.color} ` : ''}${stop.kind}${stop.brigadesInBattle ? ' of a brigade that is not in battle' : ''}${stop.exceptLone ? `, except on a lone ${stop.exceptLone.label}` : ''}`;
 }

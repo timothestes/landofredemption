@@ -12,6 +12,8 @@ import { isTerritoryClassEnhancement, playedTerritoryClassEnhancement } from '..
 import { TerritoryClassPlayedBadge } from './TerritoryClassPlayedBadge';
 import { usePrevents } from '../hooks/usePrevents';
 import { useRestricts, type Stopped } from '../hooks/useRestricts';
+import { RestrictedThisTurn } from './RestrictedThisTurn';
+import { wordsFor } from '../lib/restricts';
 import { FadeGroup } from '@/app/shared/components/FadeGroup';
 import { LockedOver, RestrictLink } from '@/app/shared/components/NegationMarks';
 import { useXValues } from '../hooks/useXValues';
@@ -7077,6 +7079,23 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     setHoverReady(false);
   }, [stopHoverAnimation, cancelPendingMousePos]);
 
+  /** Glory of the Lord's restrict, for as long as the turn lasts. Two of them the same turn do the same. */
+  const restrictedThisTurn = (size: number) => {
+    const lasting = restricts.find((r) => r.thisTurn);
+    const row = lasting && findAnyCardById(lasting.card.id);
+    if (!row) return null;
+    return (
+      <RestrictedThisTurn
+        name={shortName(resolveForgeCardName(row, forgeResolver))}
+        imageUrl={resolveCardImageUrl(row.cardImgFile, forgeResolver)}
+        from={wordsFor(lasting.stop)}
+        size={size}
+        onPointerEnter={(e) => handleMouseEnter(adaptCard(row, row.ownerId === gameState.myPlayer?.id ? 'player1' : 'player2'), { evt: e.nativeEvent } as unknown as Konva.KonvaEventObject<MouseEvent>)}
+        onPointerLeave={handleMouseLeave}
+      />
+    );
+  };
+
   // ---- LOB layout: host + attached-accessory positions ----
   // LOB packs cards in a horizontal strip. Attached sites render BEHIND the
   // host, with a small portion peeking upward (my side) or downward (opponent
@@ -11401,11 +11420,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           number there instead (TurnIndicator, touch only).
           ================================================================ */}
       {gameState.game && gameState.myPlayer && !isTouch && gameStatus !== 'pregame' && (
+        <div className="pointer-events-none absolute z-20 flex items-center gap-2" style={{ top: 8, left: 12 }}>
         <div
-          className="pointer-events-none absolute z-20"
           style={{
-            top: 8,
-            left: 12,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'flex-start',
@@ -11455,7 +11472,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               : `${gameState.opponentPlayer?.displayName ?? 'Opponent'}'s turn`}
           </span>
         </div>
+        {restrictedThisTurn(44)}
+        </div>
       )}
+      {/* On a phone the bar names the turn, and this goes in the corner of the board. */}
+      {isTouch && gameStatus === 'playing' && opponentZones['land-of-bondage'] && (() => {
+        const zone = opponentZones['land-of-bondage'];
+        const corner = virtualToScreen(zone.x, zone.y, scale, offsetX, offsetY);
+        return <div className="pointer-events-none absolute z-20" style={{ left: corner.x + 4, top: corner.y + 4 }}>{restrictedThisTurn(34)}</div>;
+      })()}
 
       {/* Territory "Organize" button — bottom-right corner of my Territory.
           Not for spectators, not in a lesson (it lays both out by itself),
