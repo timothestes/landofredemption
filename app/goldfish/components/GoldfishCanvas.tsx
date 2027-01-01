@@ -29,6 +29,7 @@ import { DeckContextMenu } from '@/app/shared/components/DeckContextMenu';
 import { DeckPeekModal } from '@/app/shared/components/DeckPeekModal';
 import { DeckDropPopup } from '@/app/shared/components/DeckDropPopup';
 import { DeckExchangeModal } from '@/app/shared/components/DeckExchangeModal';
+import { exchangeFilter, exchangePile, isExchange, startExchange, type PileExchange } from '@/app/shared/utils/exchangeAbility';
 import { ModalGameProvider, type ModalGameContextValue } from '@/app/shared/contexts/ModalGameContext';
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { ZoneContextMenu } from '@/app/shared/components/ZoneContextMenu';
@@ -293,9 +294,9 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   // player opened the search from the deck menu.
   const [deckSearchAbility, setDeckSearchAbility] = useState<Extract<CardAbility, { type: 'search_deck' | 'discard_from_own_pile' }> | null>(null);
   // Same for Exchange with Deck (exchange_with_deck, e.g. Benjamin, the Young)
-  // or with Reserve (exchange_with_reserve). Cleared whenever the exchange
+  // or with Reserve or discard pile. Cleared whenever the exchange
   // window closes — its only exits.
-  const [exchangeAbility, setExchangeAbility] = useState<Extract<CardAbility, { type: 'exchange_with_deck' | 'exchange_with_reserve' }> | null>(null);
+  const [exchangeAbility, setExchangeAbility] = useState<PileExchange | null>(null);
   // The search_reserve / search_discard ability that opened the Reserve or
   // Discard browse window ("take a clay card from Reserve"). Only applies
   // while that window shows the pile it opened.
@@ -461,12 +462,21 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         }
         return;
       }
-      if (ability?.type === 'exchange_with_deck' || ability?.type === 'exchange_with_reserve') {
-        // Exchange THIS card: only your own card goes into your deck / Reserve.
-        // setExchangeCardIds is declared further down — read only when this runs.
-        if (!source || source.ownerId !== 'player1') return;
-        setExchangeAbility(ability);
-        setExchangeCardIds([cardId]);
+      if (isExchange(ability)) {
+        startExchange(ability, cardId, {
+          cards: Object.values(state.zones).flat(),
+          beginTargeting: setTargeting,
+          say: showGameToast,
+          openPile: (exchange, given) => {
+            // setExchangeCardIds is declared further down — read only when this runs.
+            setExchangeAbility(exchange);
+            setExchangeCardIds([given.instanceId]);
+          },
+          swap: (given, taken) => {
+            moveCard(taken.instanceId, given.zone, undefined, given.posX, given.posY);
+            moveCard(given.instanceId, taken.zone, undefined, taken.posX, taken.posY);
+          },
+        });
         return;
       }
       // Non-modal abilities fired from hand still flash the source so the
@@ -672,15 +682,17 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   // GameCardNode render site so ineligible cards dim and eligible cards route
   // their next click through `targeting.onSelect`.
   const getTargetingProps = useCallback((card: GameCard) => {
-    if (!targeting) return undefined as undefined | { isDimmed: boolean; targetingMode: { isEligible: boolean; onSelect: () => void } };
+    if (!targeting) return undefined as undefined | { isDimmed: boolean; mark?: 'pick'; targetingMode: { isEligible: boolean; onSelect: () => void } };
     const isEligible = targeting.isEligible(card);
     return {
       isDimmed: !isEligible,
+      mark: isEligible ? 'pick' as const : undefined,
       targetingMode: {
         isEligible,
         onSelect: () => {
-          targeting.onSelect(card.instanceId);
+          // First, as the answer may ask for the next card.
           setTargeting(null);
+          targeting.onSelect(card.instanceId);
         },
       },
     };
@@ -3825,8 +3837,8 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
               setExchangeAbility(null);
               setCardRenderKey(k => k + 1);
             }}
-            filter={exchangeAbility ? deckCardFilter(exchangeAbility) : undefined}
-            targetZone={exchangeAbility?.type === 'exchange_with_reserve' ? 'reserve' : undefined}
+            filter={exchangeAbility ? exchangeFilter(exchangeAbility, Object.values(state.zones).flat().find((c) => c.instanceId === exchangeCardIds[0])) : undefined}
+            targetZone={exchangeAbility ? exchangePile(exchangeAbility) : undefined}
             onStartDrag={modalStartDrag}
             didDragRef={modalDidDragRef}
             isDragActive={modalDrag.isDragging}

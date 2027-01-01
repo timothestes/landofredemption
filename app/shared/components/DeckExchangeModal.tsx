@@ -26,7 +26,7 @@ interface DeckExchangeModalProps {
   isDragActive?: boolean;
   /** Set by useModalCardDrag — true only when the drag ended on a valid zone */
   validDropRef?: React.MutableRefObject<boolean>;
-  /** Which zone the exchange cards land in. Defaults to 'deck'; set to 'soul-deck' for Paragon shared-soul exchange. */
+  /** Which zone the exchange cards land in. Defaults to 'deck'; 'reserve' or 'discard' for a card ability, 'soul-deck' for Paragon shared-soul exchange. */
   targetZone?: ZoneId;
   /** Set when a card ability opened the exchange (exchange_with_deck, e.g.
    *  Benjamin's "exchange this card with a son of Jacob from deck"): the grid
@@ -50,6 +50,9 @@ export function DeckExchangeModal({
   const isTouch = useInputMode() === 'touch';
   const { zones, actions } = useModalGame();
   const { moveCardToTopOfDeck, shuffleDeck, exchangeFromDeck } = actions;
+  // A pile with no order to shuffle: both cards simply move.
+  const plainPile = targetZone === 'reserve' || targetZone === 'discard' ? targetZone : null;
+  const pileName = targetZone === 'soul-deck' ? 'Soul Deck' : targetZone === 'reserve' ? 'Reserve' : targetZone === 'discard' ? 'Discard Pile' : 'Deck';
   const [search, setSearch] = useState('');
   const [searchField, setSearchField] = useState<'all' | 'type' | 'name' | 'brigade' | 'alignment' | 'ability' | 'identifier' | 'reference'>('all');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -202,10 +205,10 @@ export function DeckExchangeModal({
   }, [didDragRef, handleCardClick]);
 
   // The exchanged-away cards go into the pile: shuffled into a deck, or simply
-  // into the Reserve (exchange_with_reserve) — never a deck shuffle for that.
+  // into the Reserve or discard pile — never a deck shuffle for that.
   const sendExchangeCardsAway = () => {
-    if (targetZone === 'reserve') {
-      for (const id of exchangeCardIds) actions.moveCard(id, 'reserve');
+    if (plainPile) {
+      for (const id of exchangeCardIds) actions.moveCard(id, plainPile);
       return;
     }
     for (const id of exchangeCardIds) {
@@ -268,8 +271,8 @@ export function DeckExchangeModal({
         const source = exchangeCards[i];
         actions.moveCard(pickedIds[i], source.zone, undefined, source.posX, source.posY);
       }
-      if (targetZone === 'reserve') {
-        for (const id of exchangeCardIds) actions.moveCard(id, 'reserve');
+      if (plainPile) {
+        for (const id of exchangeCardIds) actions.moveCard(id, plainPile);
       } else {
         for (const id of exchangeCardIds) {
           moveCardToTopOfDeck(id);
@@ -279,7 +282,7 @@ export function DeckExchangeModal({
     }
 
     onComplete();
-  }, [selectedIds, needCount, exchangeCards, exchangeCardIds, exchangeFromDeck, actions, moveCardToTopOfDeck, shuffleDeck, onComplete, targetZone]);
+  }, [selectedIds, needCount, exchangeCards, exchangeCardIds, exchangeFromDeck, actions, moveCardToTopOfDeck, shuffleDeck, onComplete, targetZone, plainPile]);
 
   return (
     <>
@@ -322,7 +325,7 @@ export function DeckExchangeModal({
         >
           <DraggableTitleBar
             dragHandleProps={dragHandleProps}
-            title={`Exchange — Pick ${needCount} card${needCount > 1 ? 's' : ''} from ${targetZone === 'soul-deck' ? 'Soul Deck' : targetZone === 'reserve' ? 'Reserve' : 'Deck'}`}
+            title={`Exchange — Pick ${needCount} card${needCount > 1 ? 's' : ''} from ${pileName}`}
             bottomGap={12}
             onClose={onCancel}
           >
@@ -341,7 +344,7 @@ export function DeckExchangeModal({
             marginBottom: 12,
           }}>
             <span style={{ color: 'var(--gf-text)', fontSize: 12, fontFamily: 'var(--font-cinzel), Georgia, serif' }}>
-              Sending to {targetZone === 'soul-deck' ? 'soul deck' : targetZone === 'reserve' ? 'Reserve' : 'deck'}:
+              Sending to {targetZone === 'reserve' ? pileName : pileName.toLowerCase()}:
             </span>
             {exchangeCards.map(c => (
               <span key={c.instanceId} style={{

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getAbilitiesForCard } from '@/lib/cards/cardAbilities';
+import { PRINTED_NAMESAKES } from '@/app/learn/lessons/lessonAbilityCards';
 import { seatCards } from '../../../runner/seatCards';
 import { toDeckData } from '../../cards';
 import { COURSE } from '../../registry';
@@ -43,7 +44,7 @@ describe('Picking your fight: its cards', () => {
   });
 
   it('have no right-click abilities, and fit the game server', () => {
-    for (const c of cards) if (c.type !== 'Dominant') expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
+    for (const c of cards) if (c.type !== 'Dominant' && !PRINTED_NAMESAKES.includes(c.name)) expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
     for (const s of lesson.seats) expect(JSON.parse(toDeckData(s.deck)).length).toBeLessThanOrEqual(40);
   });
 });

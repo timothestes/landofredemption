@@ -30,7 +30,7 @@ describe('draw abilities read from card text', () => {
     expect(DRAW_ABILITIES['Sin and Blasphemy (GoC)']).toEqual([{ type: 'draw_bottom_of_deck', count: 1 }]);
     expect(DRAW_ABILITIES['Denarius (I/J+)']).toEqual([{ type: 'discard_self_and_draw', count: 3 }]);
     // Written by hand for the bottom; the top is added.
-    expect(CARD_ABILITIES['High Places (LoC)'].map(abilityLabel)).toEqual(['Draw 1 from bottom of deck', 'Draw 1']);
+    expect(CARD_ABILITIES['High Places (LoC)'].map(abilityLabel)).toEqual(['Draw 1 from bottom of deck', "Exchange your Lost Soul with opponent's Lost Soul…", 'Draw 1']);
   });
 
   it('only a (Star) draw is used from hand', () => {

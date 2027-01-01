@@ -176,6 +176,8 @@ function matchOne(c, m) {
   if (m.nameIncludes && !m.nameIncludes.some((n) => c.name.toLowerCase().includes(n.toLowerCase()))) return false;
   if (m.human && (!isCharacter(c) || NON_HUMAN.has(c.name))) return false;
   if (m.underdeck && !hasUnderdeckAbility(c.specialAbility)) return false;
+  // REG: meek = no special ability, or a dual icon card with a meek identity.
+  if (m.meek && !/^$|\bMeek\.?$/i.test(c.specialAbility.trim())) return false;
   return true;
 }
 // REG (Topdeck and Underdeck): "underdeck", and the older "place/put under
@@ -560,22 +562,13 @@ const EXTRA = {
   'Angel from the Sun (RoJ AB)': ['exchange_with_deck', 'exchange_with_reserve'].map((kind) => ({ kind, label: 'a martyr', match: MARTYR })),
   'Angel from the Sun (RoJ)': ['exchange_with_deck', 'exchange_with_reserve'].map((kind) => ({ kind, label: 'a martyr', match: MARTYR })),
   // "Exchange this Hero FOR a Disciple in hand, deck, or discard pile" — the
-  // scan reads "exchange … with". There is no exchange-with-discard window.
+  // scan reads "exchange … with".
   'Reassuring Angel (EC)': [{ kind: 'exchange_with_deck', label: 'a Disciple', match: DISCIPLE }],
   'The Thief (GoC)': [{ kind: 'exchange_with_deck', label: 'a thief or generic demon', match: [{ traits: ['thief'], types: ['character'] }, { traits: ['demon', 'generic'], types: ['Evil Character'] }, { traits: ['generic'], types: ['Evil Character'], brigades: ['Orange'], singleBrigade: true }] }],
-  // Lost Souls whose wording the scan doesn't read. "Exchange a card from
-  // hand with X from deck": the window takes X; the hand card goes back by hand.
-  'Lost Soul "Dread" [Exodus 15:16 - K]': [{ kind: 'search_deck', label: 'an evil Egyptian', match: [{ alignments: ['evil'], traits: ['egyptian'], types: ['character'] }] }],
-  'Lost Soul "Outcry" [I Samuel 5:12 - L]': [{ kind: 'search_deck', label: 'an evil Philistine', match: [{ alignments: ['evil'], traits: ['philistine'], types: ['character'] }] }],
-  // The 1st prints carry the same wording since the Errata List (REL 1.1.0).
-  'Lost Soul "Dread" [Exodus 15:16] [1st Print - K]': [{ kind: 'search_deck', label: 'an evil Egyptian', match: [{ alignments: ['evil'], traits: ['egyptian'], types: ['character'] }] }],
-  'Lost Soul "Outcry" [I Samuel 5:12] [1st Print - L]': [{ kind: 'search_deck', label: 'an evil Philistine', match: [{ alignments: ['evil'], traits: ['philistine'], types: ['character'] }] }],
   // "Play Noah's Ark from deck or resurrect Noah's Ark" (REL 1.1.0): the scan
   // reads the deck half; resurrect is the discard half.
   'Pitch and Gopher Wood': [{ kind: 'search_discard', label: "Noah's Ark", match: [{ names: ["Noah's Ark"] }] }],
   'Pitch and Gopher Wood (CoW AB)': [{ kind: 'search_discard', label: "Noah's Ark", match: [{ names: ["Noah's Ark"] }] }],
-  // "…of matching brigade": the brigade depends on the hand card, so the player picks.
-  'Lost Soul "Galileans" [Luke 13:2]': [{ kind: 'search_deck', label: 'an evil N.T. card of matching brigade', match: [{ alignments: ['evil'], testament: 'NT' }] }],
   // "Search a deck or discard pile for a Lost Soul and put it in play" — your deck.
   'Lost Soul "Awake" [Ephesians 5:14 - TPC]': [{ kind: 'search_deck', label: 'a Lost Soul', match: [{ types: ['Lost Soul'] }] }],
   // "Take an O.T. Lost Soul from a deck to territory to shuffle this card" — your deck.
@@ -593,13 +586,6 @@ const EXTRA = {
   'The Golden Altar [EoT]': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a Revelation martyr', match: [{ books: ['Revelation'], traits: ['martyr'], types: ['character'] }] })),
   'Four Horsemen [EoT]': [{ kind: 'search_deck', label: 'up to 4 symbolic Evil Characters', match: [{ traits: ['symbolic'], types: ['Evil Character'] }] }],
   'Killed by Animals': [{ kind: 'search_deck', label: 'an animal or symbolic Evil Character', match: [{ traits: ['animal'], types: ['Evil Character'] }, { names: ['Leviathan', 'The Serpent'], types: ['Evil Character'] }, { traits: ['symbolic'], types: ['Evil Character'] }] }],
-  // "Exchange a card from hand (or a character from hand or territory) with X
-  // from deck or Reserve": the window takes X; the other card goes back by hand.
-  'Letters to Thessalonica': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a good I or II Thessalonians card', match: [{ alignments: ['good'], books: THESSALONIANS }] })),
-  'Silas, Faithful Brother': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a N.T. clay Enhancement', match: [{ testament: 'NT', brigades: ['Clay'], types: ['Enhancement'] }] })),
-  'Taught Thessalonians': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a N.T. clay Hero', match: [{ testament: 'NT', brigades: ['Clay'], types: ['Hero'] }] })),
-  // "…of matching type": the player picks, as with Lost Soul "Galileans".
-  'Word of the Lord': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a I or II Thessalonians card of matching type', match: [{ books: THESSALONIANS }] })),
   'The False Prophet [EoT]': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'an evil card with an underdeck ability', match: [{ alignments: ['evil'], underdeck: true }] })),
   // The Reserve half the scan drops: "…from deck or a good Revelation card from
   // Reserve", "…from deck (or Reserve if …)", "…from hand (or deck or Reserve if …)".
@@ -667,12 +653,147 @@ for (const [card, list] of Object.entries(OVERRIDES)) {
   final.set(card, [...deckItems, ...reserveItems, ...discardItems]);
 }
 for (const [card, list] of Object.entries(EXTRA)) for (const x of list) add(card, { star: false, ...x });
+// ---------- exchanges the scan above leaves out ----------
+// "Exchange <this card, or one of these> with <X> from <places>". The card given
+// up is clicked on the table first, unless it is this card. X comes from a
+// window (deck, Reserve, discard pile) or is clicked on the table too (hand,
+// territory, battle, Land of Bondage). "Territory" alone is your own; a target
+// with no place named may be anyone's, in play (REG).
+const ANY_CARD = [{ exceptTypes: ['Lost Soul'] }]; // a Lost Soul is a target only when named (REG)
+const PLACE = String.raw`(?:(?:your|the|own)\s+)?(?:deck|draw pile|discard pile|Reserve|hand|territory|set-aside area)`;
+const PLACES = String.raw`${PLACE}(?:(?:,\s*(?:or\s+)?|\s+or\s+)${PLACE})*`;
+const NOT_PLACE = String.raw`(?:(?!\b(?:from|in)\b)[^.:;])+?`;
+const EXCHANGE = new RegExp(String.raw`\bexchange (${NOT_PLACE})(?: (?:from|in) (?:your )?(hand(?: or territory)?))? (?:with|for) (${NOT_PLACE})\s+(?:from|in) (${PLACES})(\s*\(or (?:from )?(?:your )?deck\b[^)]*\))?`, 'gi');
+const printed = (t) => t.replace(/\bOT\b/g, 'O.T.').replace(/\bNT\b/g, 'N.T.');
+function exchangeFilter(text) {
+  if (/^an? card$/i.test(text.trim())) return ANY_CARD;
+  const { clean, parsed } = parseTarget(text.replace(/\bof matching (?:brigade|type|alignment)\b/i, '').replace(/\bthat involves music\b/i, 'involves music').trim());
+  if (JUDGEMENT.test(clean.replace(LEAD, '').replace(/\bmeek\b/i, '')) || parsed.some((p) => p.leftover && p.leftover !== 'meek')) return null;
+  const match = expandGroups(parsed.map(({ leftover, ...m }) => (leftover ? { ...m, meek: true } : m)))
+    .filter((m) => !m._x || cards.some((c) => matchOne(c, m))).map(({ _x, ...m }) => m);
+  return match.length && match.every((m) => Object.keys(m).length && cards.some((c) => matchOne(c, m))) ? match : null;
+}
+/** Items for X in these places: one window for each pile, and one for all that is clicked on the table. */
+function exchangeItems({ give, target, places, whose, same, match }) {
+  const items = [];
+  const more = { match, ...(give ? { give } : {}), ...(same ? { same } : {}), ...(whose === 'opponent' ? { whose } : {}) };
+  for (const [pile, kind] of [['deck', 'exchange_with_deck'], ['reserve', 'exchange_with_reserve'], ['discard', 'exchange_with_discard']]) {
+    if (places.includes(pile)) items.push({ kind, label: target, ...more });
+  }
+  const zones = places.filter((p) => ['hand', 'territory', 'battle', 'land-of-bondage'].includes(p));
+  if (zones.length) {
+    const where = zones.includes('battle') ? 'in play' : zones.includes('land-of-bondage') ? '' : zones.length > 1 ? 'in hand or territory' : `in ${zones[0]}`;
+    items.push({ kind: 'exchange_in_play', label: `${target} ${where}`.trim(), zones, ...more, ...(where === 'in play' || whose ? {} : { whose: 'own' }), ...(whose ? { whose } : {}) });
+  }
+  return items;
+}
+const IN_PLAY = ['territory', 'battle'];
+const HERO = [{ types: ['Hero'] }];
+const SOUL = [{ types: ['Lost Soul'] }];
+const give = (target, zones, match, whose = 'own') => ({ target, zones, match, whose });
+const THESSALONIANS_CARD = [{ alignments: ['good'], books: THESSALONIANS }];
+// "Exchange 2 Lost Souls" means a Lost Soul for a Lost Soul (REG).
+const TWO_SOULS = [{ give: give('your Lost Soul', ['land-of-bondage'], SOUL), target: "opponent's Lost Soul", places: ['land-of-bondage'], whose: 'opponent', match: SOUL }];
+const THEIR_HERO_FOR_BATTLE = (places) => [{ give: give('a Hero in battle', ['battle'], HERO, 'any'), target: "opponent's Hero", places, whose: 'opponent', match: HERO }];
+const WANDERER = [{ target: "opponent's Lost Soul", places: ['land-of-bondage'], whose: 'opponent', match: [{ types: ['Lost Soul'], exceptNames: ['Lost Soul "Wanderer"', 'Lost Soul Ezekiel 34:6'] }] }];
+// What the scan can't read, by name without the set. Where the card data can't
+// make the printed judgement (female, royal), the filter is wider than the label
+// and the player judges, as with any condition.
+const EXCHANGES = {
+  // "Exchange a Hero in battle with opponent's Hero."
+  'afflicting spirit': [{ give: give('a Hero in battle', ['battle'], HERO, 'any'), target: "opponent's Hero", places: ['territory'], whose: 'opponent', match: HERO }],
+  'angel from the sun': [{ target: 'a martyr', places: ['hand', 'territory'], match: MARTYR }],
+  'angel with a secret name': [{ target: 'a gold judge', places: IN_PLAY, match: [{ brigades: ['Gold'], traits: ['judge'], types: ['character'] }] }],
+  'apphia': [{ give: give('a clay card from hand', ['hand'], [{ brigades: ['Clay'] }]), target: 'a clay Enhancement with “Christ” or “Jesus”', places: ['discard'], match: [{ brigades: ['Clay'], types: ['Enhancement'] }] }],
+  'assyrian forces': TWO_SOULS,
+  'centurion at jerusalem': TWO_SOULS,
+  'complainers': THEIR_HERO_FOR_BATTLE(['discard', 'territory']),
+  'defrauders': [{ give: give('an evil card from hand', ['hand'], [{ alignments: ['evil'] }]), target: 'an evil Enhancement with a convert ability', places: ['discard'], match: [{ alignments: ['evil'], types: ['Enhancement'] }] }],
+  'fortify site': [{ give: give('a character', IN_PLAY, [{ types: ['character'] }]), target: 'a character', places: ['deck', 'reserve'], match: [{ types: ['character'] }] }],
+  'high places': TWO_SOULS,
+  'house of prayer': [{ give: give('a card from hand', ['hand'], ANY_CARD), target: 'a Bible icon card', places: ['deck', 'reserve'], match: ANY_CARD }],
+  'judah, the replacement': [{ target: 'O.T. Joseph or Benjamin', places: ['discard'], match: [{ names: ['Joseph', 'Benjamin'], testament: 'OT' }] }],
+  'king jehu': [{ target: 'a non-royal human', places: ['territory'], match: [{ human: true, types: ['character'] }] }],
+  'king osnappar': TWO_SOULS,
+  'king sennacherib': [{ target: 'your Assyrian warrior', places: IN_PLAY, whose: 'own', match: [{ cardClass: 'Warrior', traits: ['assyrian'], types: ['character'] }] }],
+  'laban': [{ give: give('your Genesis female Hero', IN_PLAY, [{ books: ['Genesis'], types: ['Hero'] }]), target: "opponent's male human Hero", places: IN_PLAY, whose: 'opponent', match: [{ human: true, types: ['Hero'] }] }],
+  'letters to thessalonica': [{ give: give('a card from hand', ['hand'], ANY_CARD), target: 'a good I or II Thessalonians card', places: ['deck', 'reserve'], match: THESSALONIANS_CARD }],
+  'letters to the thessalonians': [{ give: give('a card from hand', ['hand'], ANY_CARD), target: 'a good I or II Thessalonians card', places: ['discard'], match: THESSALONIANS_CARD }],
+  'lost soul "wanderer"': WANDERER,
+  'lost soul ezekiel 34:6': WANDERER,
+  'marketplace': [{ give: give('a card from hand', ['hand'], ANY_CARD), target: 'a generic N.T. human Evil Character of matching brigade', places: ['discard'], same: 'brigade', match: [{ traits: ['generic'], testament: 'NT', human: true, types: ['Evil Character'] }] }],
+  'medium in endor': THEIR_HERO_FOR_BATTLE(['discard', 'territory']),
+  'nebushasban': TWO_SOULS,
+  'nebushazban, rab-saris': TWO_SOULS,
+  // "An O.T. Enhancement matching this card's brigade": Ninevites' own, either side.
+  'ninevites': [{ give: give('a card from hand', ['hand'], ANY_CARD), target: 'an O.T. Enhancement matching this card’s brigade', places: ['reserve'], match: null }],
+  // "Up to X cards … with an equal number": one at a time.
+  'patrollers of the earth': [{ give: give('a card from hand', ['hand'], ANY_CARD), target: 'a good O.T. card', places: ['reserve'], match: [{ alignments: ['good'], testament: 'OT' }] }],
+  // An opponent's Reserve is theirs to show, through its own menu.
+  'pontius pilate': THEIR_HERO_FOR_BATTLE(['discard', 'territory']),
+  'prisoner transfer': TWO_SOULS,
+  'reassuring angel': [{ target: 'a Disciple', places: ['hand', 'discard'], match: DISCIPLE }],
+  'rhoda': [{ target: 'your clay Jerusalem Hero', places: IN_PLAY, whose: 'own', match: [{ brigades: ['Clay'], traits: ['jerusalem'], types: ['Hero'] }] }],
+  'sarah': [{ target: 'a Genesis female', places: ['territory'], match: [{ books: ['Genesis'], types: ['character'] }] }],
+  'seven wicked spirits': [{ target: 'an Evil Character', places: IN_PLAY, match: [{ types: ['Evil Character'] }] }],
+  // "2 O.T. human Heroes in territory with 2 Heroes in an opponent's territory": one pair at a time.
+  'stalks of flax': [{ give: give('an O.T. human Hero in territory', ['territory'], [{ testament: 'OT', human: true, types: ['Hero'] }]), target: "opponent's Hero", places: ['territory'], whose: 'opponent', match: HERO }],
+  'the brood of vipers': [{ target: 'a Pharisee or Sadducee', places: IN_PLAY, match: [{ traits: ['pharisee'], types: ['character'] }, { traits: ['sadducee'], types: ['character'] }] }],
+  'the tabernacle': [{ give: give('a good card from hand', ['hand'], [{ alignments: ['good'] }]), target: 'a single-brigade, teal or white Enhancement', places: ['discard', 'reserve'], match: [{ types: ['Enhancement'], singleBrigade: true }, { types: ['Enhancement'], brigades: ['Teal'] }, { types: ['Enhancement'], brigades: ['White'] }] }],
+  'the thief': [{ target: 'a thief or generic demon', places: ['territory'], match: EXTRA['The Thief (GoC)'][0].match }],
+  'the watchman': [{ target: 'a Major or Minor prophet', places: ['territory', 'discard'], match: EXTRA['The Watchman (Promo)'][0].match, only: 'The Watchman (Promo)' }],
+  // "A card from a player's hand with a card … from that player's Reserve": yours.
+  'tekoan woman': [{ give: give('a card from hand', ['hand'], ANY_CARD), target: 'a card of matching alignment', places: ['reserve'], same: 'alignment', match: ANY_CARD }],
+  'word of the lord': [{ give: give('your N.T. clay card in battle', ['battle'], [{ testament: 'NT', brigades: ['Clay'] }]), target: 'a I or II Thessalonians card of matching type', places: ['deck', 'reserve'], same: 'type', match: [{ books: THESSALONIANS }] }],
+  'work with your hands': [{ target: 'a I or II Thessalonians clay Enhancement', places: ['discard'], match: [{ books: THESSALONIANS, brigades: ['Clay'], types: ['Enhancement'] }] }],
+};
+// Rotation cards that say "exchange" and get nothing for it, with the reason.
+// Any other fails the run, so that a new card is never skipped without a word.
+const NO_EXCHANGE = {
+  'concealed riches': 'hand-written (cardAbilities.ts)',
+  'envy': 'answers an exchange',
+  'fire foxes': 'answers an exchange',
+  'lost soul "thorns"': 'protects from exchange',
+  'mattan, priiest of baal': "swaps two cards of a deck: done from the window its look opens",
+  'prophets of samaria': "an opponent's hand and Reserve",
+};
+const selfNamed = (given, name) => /^(?:this (?:card|hero|evil character|enhancement|artifact)|it)$/i.test(given) || ` ${base(name)} `.replace(/[,/]/g, ' ').includes(` ${given.toLowerCase()} `);
+const unread = [];
+for (const c of cards) {
+  if (!/\bexchang/i.test(c.specialAbility)) continue;
+  const key = base(c.name);
+  const text = c.specialAbility.replace(/\bO\.\s?T\./g, 'OT').replace(/\bN\.\s?T\./g, 'NT').replace(/[’‘]/g, "'").replace(/[“”]/g, '"');
+  const hand = EXCHANGES[key]?.filter((x) => !x.only || x.only === c.name) ?? [];
+  const rows = hand.map(({ only, ...x }) => (x.match ? x : { ...x, match: [{ testament: 'OT', types: ['Enhancement'], brigades: c.brigade.split(/[/()]/).map((b) => b.trim()).filter(Boolean) }] }));
+  if (!rows.length) for (const hit of text.matchAll(EXCHANGE)) {
+    const given = hit[1].trim(), mine = selfNamed(given, c.name);
+    const giveMatch = mine ? undefined : hit[2] && exchangeFilter(given);
+    const match = exchangeFilter(hit[3]);
+    if (!match || giveMatch === null || (!mine && !giveMatch)) continue;
+    const list = hit[4] + (hit[5] ? ' or deck' : '');
+    const places = [[/deck|draw pile/i, 'deck'], [/\bReserve\b/, 'reserve'], [/discard pile/i, 'discard'], [/\bhand\b/i, 'hand'], [/territory/i, 'territory']].filter(([re]) => re.test(list)).map(([, p]) => p);
+    rows.push({
+      ...(mine ? {} : { give: give(`${printed(given)} from ${hit[2].toLowerCase()}`, hit[2].toLowerCase().split(' or '), giveMatch) }),
+      target: printed(hit[3].trim()), places, match, same: /\bof matching (brigade|type|alignment)\b/i.exec(hit[3])?.[1].toLowerCase(),
+    });
+  }
+  const had = final.get(c.name) ?? [];
+  const has = new Set(had.map((x) => x.kind));
+  // A pile the scan above already covers keeps its entry.
+  for (const x of rows.flatMap(exchangeItems)) if (x.give || !had.some((h) => h.kind === x.kind)) add(c.name, { star: false, ...x });
+  if (!rows.length && ![...has].some((k) => k.startsWith('exchange')) && !(key in NO_EXCHANGE)) unread.push({ name: c.name, rotation: c.legality === 'Rotation', text });
+}
+if (process.env.SHOW_UNREAD) for (const u of unread) console.log('exchange not read:', u.name, '—', u.text);
+const missed = unread.filter((u) => u.rotation);
+if (missed.length) throw new Error(`exchange not read (add it to EXCHANGES or NO_EXCHANGE):\n${missed.map((u) => `${u.name}: ${u.text}`).join('\n')}`);
+
 // Deck items, then Reserve items, then discard items (hand additions are deck
 // items). Stable sort, so each group keeps its order.
-const pileRank = (k) => (k === 'search_reserve' || k === 'exchange_with_reserve' ? 1 : k === 'search_discard' ? 2 : 0);
+const pileRank = (k) => (k === 'search_reserve' || k === 'exchange_with_reserve' ? 1 : k === 'search_discard' || k === 'exchange_with_discard' ? 2 : k === 'exchange_in_play' ? 3 : 0);
 for (const [card, list] of final) final.set(card, [...list].sort((a, b) => pileRank(a.kind) - pileRank(b.kind)));
 for (const [card, list] of final) {
   for (const x of list) {
+    for (const m of x.give?.match ?? []) if (!cards.some((c) => matchOne(c, m))) throw new Error(`dead filter for the card given up: ${card} ${x.label}`);
     const counts = x.match.map((m) => cards.filter((c) => matchOne(c, m)).length);
     if (counts.some((n) => n === 0)) throw new Error(`dead filter in final set: ${card} ${x.label} ${counts}`);
     // Every listed name must find a card, or a typo silently drops it from the list.
@@ -689,7 +810,7 @@ const lines = [];
 for (const card of [...final.keys()].sort((a, b) => a.localeCompare(b))) {
   const filters = (list) => `[${list.map((m) => `{ ${Object.entries(m).map(([k, v]) => `${k}: ${val(v)}`).join(', ')} }`).join(', ')}]`;
   const items = final.get(card).map((x) => {
-    return `{ type: '${x.kind}', target: ${q(x.label)}, match: ${filters(x.match)}${x.equip ? `, equip: '${x.equip}'` : ''}${x.onlyWhereFound ? ', onlyWhereFound: true' : ''}${x.play ? ", play: 'land-of-bondage'" : ''}${x.each ? ', each: true' : ''}${x.kind === 'search_opponent_deck' ? ", to: 'land-of-bondage'" : ''}${x.needs ? `, needs: { target: ${q(x.needs.target)}, match: ${filters(x.needs.match)} }` : ''}${x.star ? `, sourceZones: ${STAR_ZONES}` : ''} }`;
+    return `{ type: '${x.kind}', target: ${q(x.label)}, match: ${filters(x.match)}${x.equip ? `, equip: '${x.equip}'` : ''}${x.onlyWhereFound ? ', onlyWhereFound: true' : ''}${x.play ? ", play: 'land-of-bondage'" : ''}${x.each ? ', each: true' : ''}${x.kind === 'search_opponent_deck' ? ", to: 'land-of-bondage'" : ''}${x.needs ? `, needs: { target: ${q(x.needs.target)}, match: ${filters(x.needs.match)} }` : ''}${x.zones ? `, zones: ${val(x.zones)}` : ''}${x.whose ? `, whose: '${x.whose}'` : ''}${x.same ? `, same: '${x.same}'` : ''}${x.give ? `, give: { target: ${q(x.give.target)}, match: ${filters(x.give.match)}, zones: ${val(x.give.zones)}, whose: '${x.give.whose}' }` : ''}${x.star ? `, sourceZones: ${STAR_ZONES}` : ''} }`;
   });
   lines.push(`  ${q(card)}: [${items.join(', ')}],`);
 }
@@ -710,6 +831,9 @@ const header = (copyNote) => `// GENERATED by scripts/generate-deck-search-abili
 // "Equip X from deck" is read the same way and carries the printed verb in
 // \`equip\`, so the window can equip the pick to the card that found it.
 // "Play a Lost Soul from a deck" gets an item for each player's deck.
+// An exchange with the discard pile gets exchange_with_discard, one with a card
+// in hand or in play exchange_in_play. \`give\`: the card given up when it is not
+// this card ("a good card from hand").
 // Hand corrections live in the generator's OVERRIDES. Merged after the
 // hand-written registry (cardAbilities.ts), so existing ability indexes hold.
 import type { CardAbility } from './cardAbilities';

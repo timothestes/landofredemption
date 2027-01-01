@@ -3,7 +3,7 @@ import { getAbilitiesForCard } from '@/lib/cards/cardAbilities';
 import { findCard } from '@/lib/cards/lookup';
 import { CARD_NAMES } from '../cardNames';
 import { ALL_LESSON_CARDS as cards } from '../cards';
-import { LESSON_ABILITY_CARDS } from '../lessonAbilityCards';
+import { LESSON_ABILITY_CARDS, PRINTED_NAMESAKES } from '../lessonAbilityCards';
 import { PINNED_PRINTINGS } from '../pinnedPrintings';
 import { COURSE } from '../registry';
 import { SON_OF_GOD, SON_OF_GOD_NEGATE } from '../cards';
@@ -68,6 +68,10 @@ describe('the teaching cards', () => {
       if (LESSON_ABILITY_CARDS.includes(c.name)) {
         expect(findCard(c.name), c.name).toBeUndefined();
         expect(getAbilitiesForCard(c.name), c.name).toHaveLength(1);
+      } else if (PRINTED_NAMESAKES.includes(c.name)) {
+        // The card menu leaves the printed card's ability out for these.
+        expect(c.ability, c.name).toBe('');
+        expect(getAbilitiesForCard(c.name), c.name).not.toEqual([]);
       } else {
         expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
       }
