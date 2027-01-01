@@ -11868,6 +11868,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           }}
           onToss={!lessonGate && contextMenu.card.zone === 'battle' && isEnhancement(contextMenu.card.type) && tossTargetsOf(contextMenu.card).length > 0 ? startToss : undefined}
           onNegate={lessonGate || !NEGATE_PUTS_BACK ? undefined : startNegate}
+          onPutBack={(() => {
+            if (lessonGate || !NEGATE_PUTS_BACK) return undefined;
+            const target = { id: contextMenu.card.instanceId, name: contextMenu.card.cardName };
+            const { actions, likely } = negateOptions(target);
+            // For a card stamped by hand, whatever happened this phase.
+            return likely.size > 0 || (contextMenu.card.notes === 'Negated' && actions.length > 0) ? () => setNegating(target) : undefined;
+          })()}
           prevention={(() => {
             const { card } = contextMenu;
             if (!['battle', 'territory', 'land-of-bondage'].includes(card.zone) || noteStampWord(card.notes)) return undefined;
@@ -12521,7 +12528,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             place={search ? {
               target: search.target,
               verb: search.type === 'discard_from_opponent_pile' ? 'discard' : undefined,
-              label: search.type === 'discard_from_opponent_pile' ? 'Discard' : search.exchange ? 'Take to your Land of Bondage' : 'Play to their Land of Bondage',
+              label: search.type === 'discard_from_opponent_pile' ? 'Discard' : search.mayNegate ? 'Play' : search.exchange ? 'Take to your Land of Bondage' : 'Play to their Land of Bondage',
               onPlace: (cardId) => {
                 if (search.type === 'discard_from_opponent_pile') {
                   moveOpponentCard(reqIdForPlace, BigInt(cardId), 'discard');
@@ -12539,6 +12546,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                   moveCard(BigInt(sourceId), search.to, undefined, undefined, undefined, String(gameState.opponentPlayer.id));
                 }
               },
+              onPlaceNegated: search.type === 'search_opponent_deck' && search.mayNegate ? (cardId) => {
+                moveOpponentCard(reqIdForPlace, BigInt(cardId), search.to);
+                gameState.setNote(BigInt(cardId), 'Negated');
+              } : undefined,
             } : undefined}
             lessonSearch={!!search && !!lessonGate?.search}
             onMoveCard={(cardId, action) => {
@@ -12675,7 +12686,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             isDragActive={modalDrag.isDragging}
             filter={deckSearchAbility ? deckCardFilter(deckSearchAbility) : undefined}
             equip={equipOffer(deckSearchAbility)}
-            place={discardOffer(deckSearchAbility)}
+            place={deckSearchAbility?.type === 'discard_from_own_pile' ? discardOffer(deckSearchAbility) : deckSearchAbility?.play ? {
+              target: deckSearchAbility.target,
+              label: deckSearchAbility.mayNegate ? 'Play' : 'Play to your Land of Bondage',
+              onPlace: (cardId) => gameState.moveCard(BigInt(cardId), deckSearchAbility.play!),
+              onPlaceNegated: deckSearchAbility.mayNegate ? (cardId) => {
+                gameState.moveCard(BigInt(cardId), deckSearchAbility.play!);
+                gameState.setNote(BigInt(cardId), 'Negated');
+              } : undefined,
+            } : undefined}
           />
         )}
 

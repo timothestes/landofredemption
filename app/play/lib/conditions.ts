@@ -47,6 +47,8 @@ type Whose = 'any' | 'mine' | 'theirs';
 /** `lasting`: a "while", which can stop and start; an "if" counts when its card is played. */
 export type Condition = { unless?: boolean; lasting?: boolean } & (
   | { kind: 'equipped' | 'alone' | 'always' | 'handAdvantage' | 'occupied' }
+  /** It lies on the side of a player who does not own it. */
+  | { kind: 'placedAcross' }
   | { kind: 'usedBy'; of: Choice[] }
   /** "If that Hero is a cloud Hero": the one this card was exchanged with. */
   | { kind: 'swappedFor'; is: Group }
@@ -310,6 +312,7 @@ export function holds(condition: Condition, card: TableCard, table: Table): Answ
     case 'always': return 'yes';
     case 'equipped': return isEquipped(card, table) ? 'yes' : 'no';
     case 'occupied': return isOccupied(card, table) ? 'yes' : 'no';
+    case 'placedAcross': return card.borrowed ? 'yes' : 'no';
     case 'alone': return table.battle.some((c) => c.id !== card.id && c.ownerId === card.ownerId && isCharacter(c.type)) ? 'no' : 'yes';
     case 'handAdvantage': {
       const mine = table.hands?.get(card.ownerId);

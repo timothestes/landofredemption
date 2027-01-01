@@ -37,8 +37,8 @@ interface DeckSearchModalProps {
   // Set when that ability equips what it finds ("equip a gold weapon from
   // deck"): adds the Equip to <card> button.
   equip?: DeckEquip;
-  // Set when that ability discards what it finds (Lost Soul "Grieve"): adds
-  // the Discard button. Goes with `filter`.
+  // Set when it plays what it finds ("play a Lost Soul from a deck") or
+  // discards it (Lost Soul "Grieve"): adds the button that does.
   place?: DeckPlace;
 }
 
