@@ -9,6 +9,7 @@ import type { ZoneId } from '@/app/shared/types/gameCard';
 import { findCard, type CardData } from './lookup';
 import { CHOOSE_OPPONENT_ABILITIES } from './chooseOpponentAbilities';
 import { DECK_SEARCH_ABILITIES } from './deckSearchAbilities';
+import { DRAW_ABILITIES } from './drawAbilities';
 import { NON_HUMAN_CHARACTERS } from './nonHumanCharacters';
 
 // Per-ability override for the zones the source card may fire from. When
@@ -191,6 +192,12 @@ export type CardAbility = AbilityBase & (
   // character is clicked on the table, and trades places with the opponent's
   // characters in the battle (chooseOpponent.ts).
   | { type: 'choose_opponent'; to: 'block' | 'attack' | 'oppose'; target: string; match: DeckCardMatch[] }
+  // "You may draw 2", "draw X (limit 3)", "each player must draw 1", "opponent
+  // must draw 1": generated from card text into drawAbilities.ts. An X is asked
+  // for, filled in when the table can count it; `maxCount` is the printed limit.
+  // The opponent's half asks them first, as every ability that touches their
+  // deck does. Costs and conditions are the players' to see to.
+  | { type: 'draw_cards'; count: number | 'X'; maxCount?: number; who?: 'opponent' | 'each' }
   | { type: 'custom'; reducerName: string; label: string }
 );
 
@@ -835,7 +842,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
  * target narrow enough to filter). A card in both keeps its hand-written
  * abilities first, so their indexes don't move.
  */
-export const CARD_ABILITIES: Record<string, CardAbility[]> = mergeAbilities(BASE_CARD_ABILITIES, DECK_SEARCH_ABILITIES, CHOOSE_OPPONENT_ABILITIES);
+export const CARD_ABILITIES: Record<string, CardAbility[]> = mergeAbilities(BASE_CARD_ABILITIES, DECK_SEARCH_ABILITIES, DRAW_ABILITIES, CHOOSE_OPPONENT_ABILITIES);
 
 function mergeAbilities(...maps: Array<Record<string, CardAbility[]>>): Record<string, CardAbility[]> {
   const out: Record<string, CardAbility[]> = {};
@@ -1552,6 +1559,10 @@ export function abilityLabel(a: CardAbility): string {
       return 'Draw up to X…';
     case 'activate_stars':
       return 'Activate stars…';
+    case 'draw_cards': {
+      const n = a.count === 'X' ? 'X…' : a.count;
+      return a.who === 'opponent' ? `Opponent draws ${n}` : a.who === 'each' ? `Each player draws ${n}` : `Draw ${n}`;
+    }
     case 'resurrect_heroes':
       return a.only ? `Resurrect your ${a.only.target}…` : 'Resurrect Heroes…';
     case 'draw_brigades': {

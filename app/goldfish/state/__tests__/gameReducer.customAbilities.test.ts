@@ -714,6 +714,32 @@ describe('EXECUTE_CARD_ABILITY — discard_self_and_draw (Four-Drachma Coin)', (
   });
 });
 
+describe('EXECUTE_CARD_ABILITY — draw_cards', () => {
+  const draw = (cardName: string) => {
+    const state = makeState([
+      makeCard({ instanceId: 'src', cardName, zone: 'territory' }),
+      ...[1, 2, 3].map(n => makeCard({ instanceId: `d${n}`, cardName: `Deck ${n}`, zone: 'deck', isFlipped: true })),
+    ]);
+    const i = getEffectiveAbilities({ cardName }).findIndex(a => a.type === 'draw_cards');
+    return { state, next: gameReducer(state, act('src', i)) };
+  };
+
+  it('draws from the top of the deck in one undo step', () => {
+    const { next } = draw('Heavy Taxes (Roots)'); // "… and you may draw 2"
+    expect(next.zones.hand.map(c => c.instanceId)).toEqual(['d1', 'd2']);
+    expect(next.history).toHaveLength(1);
+    expect(next.history[0].zones.hand).toHaveLength(0);
+  });
+
+  it('"each player must draw 1" draws yours; "opponent must draw 1" and Draw X do nothing here', () => {
+    expect(draw('Titus (EC)').next.zones.hand).toHaveLength(1);
+    for (const name of ['Without Touching', 'Emperor Vitellius']) {
+      const { state, next } = draw(name);
+      expect(next).toBe(state);
+    }
+  });
+});
+
 describe('Concealed Riches (GoC)', () => {
   const riches = (overrides: Partial<GameCard> = {}) => makeCard({
     instanceId: 'riches', cardName: 'Concealed Riches (GoC)', type: 'Artifact', zone: 'territory', posX: 300, posY: 200, ...overrides,

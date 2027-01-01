@@ -6131,6 +6131,65 @@ function discardSelfAndDrawImpl(
 }
 
 // ---------------------------------------------------------------------------
+// Helper: drawCardsImpl
+// "You may draw 2", "each player must draw 1", "opponent must draw 1". The
+// activator draws at once, through the same path as the Draw button. The
+// opponent is asked first (a ZoneSearchRequest with action='draw_cards'); on
+// approval the activator's client fires opponent_shuffle_and_draw.
+// ---------------------------------------------------------------------------
+function drawCardsImpl(
+  ctx: any,
+  source: any,
+  who: 'opponent' | 'each' | undefined,
+  count: number,
+  player: any,
+  gameId: bigint,
+) {
+  if (count < 1) throw new SenderError('Invalid count');
+
+  const game = ctx.db.Game.id.find(gameId);
+  if (!game) throw new SenderError('Game not found');
+
+  if (who) {
+    const opponent = [...ctx.db.Player.player_game_id.filter(gameId)].find((p: any) => p.id !== player.id);
+    if (!opponent) throw new SenderError('Opponent not found');
+    for (const req of ctx.db.ZoneSearchRequest.zone_search_request_game_id.filter(gameId)) {
+      if (req.requesterId === player.id && req.status === 'pending') {
+        throw new SenderError('You already have a pending request');
+      }
+    }
+    const actionParams = JSON.stringify({ count, sourceCardName: source.cardName, sourceCardImgFile: source.cardImgFile });
+    ctx.db.ZoneSearchRequest.insert({
+      id: 0n,
+      gameId,
+      requesterId: player.id,
+      targetPlayerId: opponent.id,
+      zone: 'deck',
+      // Solo: the one human is both sides, as in request_opponent_action.
+      status: soloGameRow(ctx, gameId) ? 'approved' : 'pending',
+      createdAt: ctx.timestamp,
+      action: 'draw_cards',
+      actionParams,
+    });
+    logAction(ctx, gameId, player.id, 'REQUEST_OPPONENT_ACTION', JSON.stringify({ action: 'draw_cards', actionParams, targetName: opponent.displayName }), game.turnNumber, game.currentPhase);
+  }
+
+  if (who !== 'opponent') drawForCard(ctx, game, player, count, source.cardName, source.cardImgFile);
+}
+
+/** Draws for a card's ability: a DRAW_MULTIPLE entry that names the card. */
+function drawForCard(ctx: any, game: any, player: any, count: number, sourceCardName: string, sourceCardImgFile: string) {
+  const result = drawCardsForPlayer(ctx, game, player, count);
+  // Only auto-routed Lost Souls: their own entries tell the story (see draw_multiple).
+  if (result.drawn === 0) return;
+  logAction(
+    ctx, game.id, player.id, 'DRAW_MULTIPLE',
+    JSON.stringify({ count: result.drawn.toString(), cards: result.cards, sourceCardName, sourceCardImgFile }),
+    game.turnNumber, game.currentPhase,
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Helper: discardAbilitySource
 // "Discard this card" as the cost of an ability (Four-Drachma Coin, Concealed
 // Riches). Sends the source to the top of its true owner's discard pile, with
@@ -7066,6 +7125,9 @@ export const execute_card_ability = spacetimedb.reducer(
         return drawAndTopdeckSelfImpl(ctx, source, player, gameId);
       case 'discard_self_and_draw':
         return discardSelfAndDrawImpl(ctx, source, ability, player, gameId);
+      case 'draw_cards':
+        if (ability.count === 'X') throw new SenderError('Draw X is dispatched via execute_card_ability_with_count');
+        return drawCardsImpl(ctx, source, ability.who, ability.count, player, gameId);
       case 'discard_self_shuffle_reserve':
         return discardSelfShuffleReserveImpl(ctx, source, player, gameId);
       case 'discard_self_exchange_hand_with_reserve':
@@ -7103,7 +7165,7 @@ export const execute_card_ability = spacetimedb.reducer(
 // Reducer: execute_card_ability_with_count
 //
 // Variant of execute_card_ability for abilities whose count is chosen by the
-// player at activation time (currently only draw_bottom_of_deck_choose).
+// player at activation time (draw_bottom_of_deck_choose, and draw_cards with an X).
 // Validates the same ownership/zone preconditions, then dispatches to the
 // underlying impl with the client-supplied count.
 // ---------------------------------------------------------------------------
@@ -7133,10 +7195,16 @@ export const execute_card_ability_with_count = spacetimedb.reducer(
       throw new SenderError('Source card must be in play');
     }
 
-    if (ability.type !== 'draw_bottom_of_deck_choose') {
+    const drawsX = ability.type === 'draw_cards' && ability.count === 'X';
+    if (ability.type !== 'draw_bottom_of_deck_choose' && !drawsX) {
       throw new SenderError('Ability does not accept a chosen count');
     }
     if (chosenCount < 1n) throw new SenderError('Count must be at least 1');
+
+    if (ability.type === 'draw_cards') {
+      drawCardsImpl(ctx, source, ability.who, Math.min(Number(chosenCount), ability.maxCount ?? Infinity), player, gameId);
+      return;
+    }
 
     drawBottomOfDeckImpl(
       ctx,
@@ -8228,7 +8296,8 @@ export const random_opponent_hand_to_zone = spacetimedb.reducer(
 
 // ---------------------------------------------------------------------------
 // Reducer: opponent_shuffle_and_draw
-// Authorised via an approved ZoneSearchRequest (action='shuffle_and_draw').
+// Authorised via an approved ZoneSearchRequest (action='shuffle_and_draw', or
+// 'draw_cards': the opponent's half of "each player must draw 1", no shuffle).
 // Applies a shuffle-N-and-draw-N effect to the target player (opponent of the
 // caster). Used by the Mayhem ability after opponent consent.
 // ---------------------------------------------------------------------------
@@ -8254,6 +8323,12 @@ export const opponent_shuffle_and_draw = spacetimedb.reducer(
     const allPlayers = [...ctx.db.Player.player_game_id.filter(gameId)];
     const target = allPlayers.find((p: any) => p.id === req.targetPlayerId);
     if (!target) throw new SenderError('Target player not found');
+
+    if (req.action === 'draw_cards') {
+      const params = JSON.parse(req.actionParams);
+      drawForCard(ctx, game, target, Number(params.count), params.sourceCardName, params.sourceCardImgFile);
+      return;
+    }
 
     shuffleAndDrawForPlayerImpl(ctx, gameId, target, Number(shuffleCount), Number(drawCount));
   })
