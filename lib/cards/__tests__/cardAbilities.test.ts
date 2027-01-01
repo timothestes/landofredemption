@@ -397,6 +397,72 @@ describe('resurrect_heroes registration', () => {
     expect(abilityLabel({ type: 'resurrect_heroes' })).toBe('Resurrect Heroes…');
   });
 
+  const resurrects = (name: string) => CARD_ABILITIES[name].filter((a) => a.type === 'resurrect_heroes');
+  const finds = (name: string, card: string) => resurrects(name).some((a) => !a.only || matchesDeckCard(findCard(card)!, a.only.match));
+
+  it('says what it costs and whose pile it takes from', () => {
+    const label = (name: string) => resurrects(name).map(abilityLabel);
+    expect(label('Convincing Miracle (GoC)')).toEqual(['Resurrect a N.T. human Hero…']);
+    expect(label('Philistine Outpost (I/J+)')).toEqual(['Discard this card to resurrect an evil Philistine…']);
+    expect(label("Pharaoh's Cupbearer [IR]")).toEqual(['Banish this card to resurrect a Genesis Egyptian…']);
+    expect(label('Valley of Dry Bones (PoC)')).toEqual(['Resurrect a Hero from each player…']);
+    expect(label('Raised to Life')).toEqual(['Resurrect a Hero from your discard pile…']);
+    expect(label('Unbound [RR2]')).toEqual(['Resurrect a Hero…', 'Resurrect 3 Daniel Heroes…']);
+  });
+
+  it('a (Star) works from hand, what a card does in play does not', () => {
+    const fromHand = (name: string) => resurrects(name).map((a) => (a.sourceZones ?? DEFAULT_ABILITY_SOURCE_ZONES).includes('hand'));
+    for (const c of CARDS) {
+      if (/^(STAR:|\(Star\)) Resurrect/i.test(c.specialAbility)) expect(fromHand(c.name), c.name).toEqual([true]);
+    }
+    for (const name of ['Talitha Kum! (GoC)', "Leah, Weary-Eyed / Leah, God's Choice (LoC)", 'Sign of Jonah']) expect(fromHand(name), name).toEqual([false]);
+  });
+
+  it('finds the cards the text names', () => {
+    expect(finds('Convincing Miracle (GoC)', 'Peter (EC)')).toBe(true);
+    expect(finds('Convincing Miracle (GoC)', 'Michael, the Archangel (RoJ)')).toBe(false);
+    expect(finds('Corrupted Temple', "Solomon's Temple (RoA)")).toBe(true);
+    expect(finds('Disciples of the Pharisees (GoC)', 'Proud Pharisee (GoC)')).toBe(true);
+    expect(finds('Disciples of the Pharisees (GoC)', 'Simon the Host (GoC)')).toBe(false);
+    expect(finds("High Priest's Palace (GoC)", 'Captain of the Guard (GoC)')).toBe(true);
+    expect(finds('Matthan, the Defender / Matthan, the Denigrated (LoC)', 'Ezra, Favored by God (LoC)')).toBe(true);
+    expect(finds('Syntyche (PC)', 'The Generous Givers')).toBe(true);
+    expect(finds('Resurrection of Martyrs [EoT]', 'Michael, the Archangel (RoJ)')).toBe(false);
+  });
+
+  it('meek: no special ability, or a meek side', () => {
+    const meek = (name: string) => finds('Feast of Atonement (LoC)', name);
+    expect(meek('Gideon (J)')).toBe(true);
+    expect(meek('Jesse, the Ephrathite / Jesse, the Root (LoC)')).toBe(true);
+    expect(meek('Saint Patrick (GoC)')).toBe(true);
+    expect(meek('Abraham (CoW)')).toBe(false);
+    // Its text only mentions meek cards.
+    expect(meek('Nehemiah, the Vigilant (Promo)')).toBe(false);
+  });
+
+  it('every filter finds cards', () => {
+    for (const [name, list] of Object.entries(CARD_ABILITIES)) {
+      for (const a of list) {
+        if (a.type !== 'resurrect_heroes') continue;
+        for (const m of a.only?.match ?? []) expect(CARDS.some((c) => matchesDeckCard(c, [m])), `${name}: ${a.only!.target}`).toBe(true);
+      }
+    }
+  });
+
+  // Catches a new card: give it an ability, or name it here with the reason.
+  const NOT_COVERED: Record<string, string> = {
+    'Incurable (PoC)': 'negates them',
+    "Slayer's Glee (RoJ)": 'negates them',
+    "Slayer's Glee (RoJ AB)": 'negates them',
+    'Justice Seekers': 'reacts to being resurrected',
+    'Pitch and Gopher Wood': "opens the discard pile for Noah's Ark",
+    'Pitch and Gopher Wood (CoW AB)': 'the same',
+  };
+  it('leaves out no card that says it', () => {
+    const missing = CARDS.filter((c) => /\bresurrect/i.test(c.specialAbility) && !(c.name in NOT_COVERED) && !(CARD_ABILITIES[c.name] ?? []).some((a) => a.type === 'resurrect_heroes'));
+    expect(missing.map((c) => c.name)).toEqual([]);
+  });
+
   it('narrows Everlasting Beings (RoJ) to your own angels', () => {
     for (const name of ['Everlasting Beings (RoJ)', 'Everlasting Beings (RoJ AB)']) {
       const [ability] = libCardAbilities[name];
@@ -1343,8 +1409,9 @@ describe('star abilities are fireable from hand', () => {
     const abilities = CARD_ABILITIES[name];
     expect(abilities, `${name} missing from registry`).toBeDefined();
     // Generated search/exchange entries encode the card's in-play half (The
-    // Three Visitors' "(Hero) exchange this Hero…"), not its STAR.
-    for (const a of abilities.filter(a => !['search_deck', 'exchange_with_deck', 'search_reserve', 'exchange_with_reserve', 'search_discard'].includes(a.type))) {
+    // Three Visitors' "(Hero) exchange this Hero…"), not its STAR. So does Sign of
+    // Jonah's "GE: … resurrect a Hero".
+    for (const a of abilities.filter(a => !['search_deck', 'exchange_with_deck', 'search_reserve', 'exchange_with_reserve', 'search_discard', 'resurrect_heroes'].includes(a.type))) {
       expect(a.sourceZones ?? DEFAULT_ABILITY_SOURCE_ZONES).toContain('hand');
     }
   });

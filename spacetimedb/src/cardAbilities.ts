@@ -116,9 +116,11 @@ export type CardAbility = AbilityBase & (
   // picker and runs through the exchange_hand_with_reserve reducer.
   | { type: 'discard_self_shuffle_reserve' }
   | { type: 'discard_self_exchange_hand_with_reserve' }
-  // `only` is for "resurrect all of YOUR angels": the picker lists just the
-  // activator's discard pile, narrowed to `match`.
-  | { type: 'resurrect_heroes'; only?: { target: string; match: DeckCardMatch[] } }
+  // Without `only` the picker lists every Hero; with it, the cards that fit, of
+  // any type. `yours` ("resurrect all of YOUR angels"): your discard pile alone.
+  // `limit`: how many cards ("a Hero" is 1), of each discard pile with `perPlayer`.
+  // `spend`: "discard (or banish) this card to resurrect …".
+  | { type: 'resurrect_heroes'; only?: { target: string; match: DeckCardMatch[] }; yours?: true; limit?: number; perPlayer?: true; spend?: 'discard' | 'banish' }
   // Draw cards equal to the number of distinct brigades of a given alignment in
   // the opponent's revealed hand. `alignment: 'total'` counts all brigades
   // (Matthew); 'good'/'evil' count only that alignment. `limit` caps the draw
@@ -186,6 +188,7 @@ export type DeckCardMatch = {
   nameIncludes?: string[];
   human?: boolean;
   underdeck?: boolean;
+  meek?: boolean;
 };
 
 export type DeckCardType =
@@ -216,6 +219,37 @@ const A_GOOD_ENHANCEMENT: DeckCardMatch[] = [{ types: ['Enhancement'], alignment
 const AN_EVIL_CARD: DeckCardMatch[] = [{ alignments: ['evil'] }];
 // A Lost Soul is a target only for an ability that says "Lost Soul" (REG).
 const ANY_CARD: DeckCardMatch[] = [{ exceptTypes: ['Lost Soul'] }];
+
+// Resurrect: what each card names. A resurrect takes from any player's discard
+// pile unless the text says otherwise (REG, Effect Targeting), one card unless
+// it says more. A (Star) also works from hand, and from where Star of Bethlehem
+// can use it.
+const STAR_ZONES: ZoneId[] = ['hand', 'territory', 'battle', 'discard'];
+function resurrect(target: string, match: DeckCardMatch[], more: Omit<Extract<CardAbility, { type: 'resurrect_heroes' }>, 'type' | 'only'> = {}): CardAbility {
+  return { type: 'resurrect_heroes', only: { target, match }, limit: 1, ...more };
+}
+const GOSPEL = ['Matthew', 'Mark', 'Luke', 'John'];
+const A_HUMAN_HERO: DeckCardMatch[] = [{ types: ['Hero'], human: true }];
+const A_GOSPEL_HUMAN_HERO: DeckCardMatch[] = [{ types: ['Hero'], human: true, books: GOSPEL }];
+const A_MEEK_BLUE_HERO: DeckCardMatch[] = [{ types: ['Hero'], brigades: ['Blue'], meek: true }];
+const AN_ANGEL: DeckCardMatch[] = [{ traits: ['angel'], types: ['Hero'] }, { types: ['Hero'], brigades: ['Silver'], singleBrigade: true }];
+const A_DEMON: DeckCardMatch[] = [{ traits: ['demon'], types: ['Evil Character'] }, { types: ['Evil Character'], brigades: ['Orange'], singleBrigade: true }];
+// Only Evil Characters are Pharisees or Sadducees (ORDIR).
+const A_GENERIC_PHARISEE: DeckCardMatch[] = [{ traits: ['generic', 'pharisee'], types: ['Evil Character'] }];
+const A_GENERIC_SADDUCEE: DeckCardMatch[] = [{ traits: ['generic', 'sadducee'], types: ['Evil Character'] }];
+// Many older printings carry no tag, so ORDIR's lists find them by name.
+const A_MARTYR: DeckCardMatch[] = [
+  { traits: ['martyr'], types: ['Hero'] },
+  { names: ['Ananias of Damascus', 'Andrew', 'Antipas', 'Apphia', 'Archippus', 'Barsabbas', 'Bartholomew', 'James', 'Jude', 'Mark', 'Matthew', 'Matthias', 'Onesimus', 'Parmenas', 'Paul', 'Peter', 'Philemon', 'Philip', 'Polycarp', 'Saint Simon', 'Simon Peter', 'Simon the Zealot', 'Simon the Zealous', 'Stephen', 'Thaddaeus', 'Thaddeus', 'Thomas', 'Timon', 'Timothy'], exceptNames: ['Philip the Evangelist'], types: ['Hero'] },
+];
+const A_POSTEXILIC_HERO: DeckCardMatch[] = [
+  { traits: ['postexilic'], types: ['Hero'] },
+  { names: ['Eliashib the High Priest', 'Ezra', 'Haggai', 'Jaddua', 'Joiada, Son of Eliashib', 'Joiakim, Son of Joshua', 'Jonathan, son of Joiada', 'Joshua the High Priest', 'Malachi', 'Nehemiah', 'Shelemiah the Priest', 'Zechariah', 'Zerubbabel'], exceptNames: ['Zechariah, Son of Jehoiada', 'Zechariah, the Silent'], types: ['Hero'] },
+];
+const A_PHILIPPI_HERO: DeckCardMatch[] = [
+  { traits: ['philippi'], types: ['Hero'] },
+  { names: ['Epaphroditus', 'Euodia', 'Lydia', 'Syntyche'], types: ['Hero'] },
+];
 
 const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Two Possessed (GoC)':                                 [{ type: 'spawn_token', tokenName: 'Violent Possessor Token', count: 2 }],
@@ -314,7 +348,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   "Jairus' Daughter (GoC)":                              [{ type: 'reserve_opponent_deck', position: 'top', count: 1, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
   'Massacre of Innocents (GoC)':                         [{ type: 'reserve_opponent_deck', position: 'top', count: 1, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
   'Submission to Christ (GoC)':                          [{ type: 'reserve_opponent_deck', position: 'top', count: 1, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
-  'Talitha Kum! (GoC)':                                  [{ type: 'reserve_opponent_deck', position: 'top', count: 1, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
+  'Talitha Kum! (GoC)':                                  [{ type: 'reserve_opponent_deck', position: 'top', count: 1, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }, resurrect('a Gospel human Hero', A_GOSPEL_HUMAN_HERO)],
   'Teaching in Parables (GoC)':                          [{ type: 'reserve_opponent_deck', position: 'top', count: 1, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
   'Omen Interpreter':                                    [{ type: 'reveal_own_deck', position: 'top', count: 6 }],
   "Balaam's Prophecy":                                   [{ type: 'reveal_own_deck', position: 'top', count: 6 }],
@@ -326,7 +360,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   // clause (Manna (PoC), The Outcasts, Redeeming Branch, …) deliberately do not.
   'The Coming Prince':                                   [{ type: 'look_at_own_deck', position: 'top', count: 1, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }, { type: 'underdeck_top_of_deck', count: 1, sourceZones: ['hand', 'territory', 'battle', 'discard', 'land-of-bondage', 'land-of-redemption'] }],
   'Abed-nego (Azariah) (PoC)':                           [{ type: 'underdeck_top_of_deck', count: 1 }],
-  'Sign of Jonah':                                       [{ type: 'look_at_own_deck', position: 'top', count: 3, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
+  'Sign of Jonah':                                       [{ type: 'look_at_own_deck', position: 'top', count: 3, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }, resurrect('a Hero', A_HERO)],
   'Virgin Birth':                                        [{ type: 'look_at_own_deck', position: 'top', count: 6, underdeckOnTake: true, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
   'Eve, Mother of All (Roots)':                          [{ type: 'look_at_own_deck', position: 'top', count: 7 }],
   'The Thankful Leper (GoC)':                            [{ type: 'look_at_own_deck', position: 'top', count: 10, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
@@ -557,7 +591,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Necromancer':                                         [{ type: 'discard_opponent_deck', position: 'bottom', count: 1 }],
   'Out of Egypt':                                        [{ type: 'discard_opponent_deck', position: 'bottom', count: 1 }],
   'Panic Demon (Gold)':                                  [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
-  "Pharaoh's Cupbearer [IR]":                            [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
+  "Pharaoh's Cupbearer [IR]":                            [{ type: 'discard_opponent_deck', position: 'top', count: 1 }, resurrect('a Genesis Egyptian', [{ traits: ['egyptian'], types: ['character'], books: ['Genesis'] }], { spend: 'banish' })],
   "Pharaoh's Dream":                                     [{ type: 'discard_opponent_deck', position: 'top', count: 3 }],
   "Pharaoh's Gifts":                                     [{ type: 'discard_opponent_deck', position: 'top', count: 1 }, { type: 'discard_top_of_deck' }],
   "Pharaoh's Throne Room [IR]":                          [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
@@ -594,7 +628,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Ridicule (GoC)':                                      [{ type: 'reserve_opponent_deck', position: 'top', count: 2, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
   'Samaritan Water Jar (GoC)':                           [{ type: 'reserve_opponent_deck', position: 'top', count: 3, spendSelf: 'discard_or_reserve_with_samaritan' }],
   'Simon of Cyrene (Roots)':                             [{ type: 'reserve_opponent_deck', position: 'top', count: 1 }, { type: 'reserve_top_of_deck', count: 1 }],
-  'The Good Samaritan (GoC)':                            [{ type: 'reserve_opponent_deck', position: 'top', count: 1 }],
+  'The Good Samaritan (GoC)':                            [{ type: 'reserve_opponent_deck', position: 'top', count: 1 }, resurrect('a N.T. gold Hero', [{ types: ['Hero'], testament: 'NT', brigades: ['Gold'] }])],
   'Watchful Servant (GoC)':                              [{ type: 'reserve_opponent_deck', position: 'bottom', count: 1 }],
 
   // Reserve the top of your own deck
@@ -612,8 +646,48 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Valley of Dry Bones':                                 [{ type: 'resurrect_heroes' }],
   // "Resurrect all of your angels." The picker shows only your own discard
   // pile, narrowed to angels. The release and band halves are done by hand.
-  'Everlasting Beings (RoJ)':                            [{ type: 'resurrect_heroes', only: { target: 'angels', match: [{ traits: ['angel'], types: ['Hero'] }, { types: ['Hero'], brigades: ['Silver'], singleBrigade: true }] } }],
-  'Everlasting Beings (RoJ AB)':                         [{ type: 'resurrect_heroes', only: { target: 'angels', match: [{ traits: ['angel'], types: ['Hero'] }, { types: ['Hero'], brigades: ['Silver'], singleBrigade: true }] } }],
+  'Everlasting Beings (RoJ)':                            [resurrect('angels', AN_ANGEL, { yours: true, limit: undefined })],
+  'Everlasting Beings (RoJ AB)':                         [resurrect('angels', AN_ANGEL, { yours: true, limit: undefined })],
+
+  // One card, or what the text says, from a discard pile to its owner's
+  // territory. What it costs in other cards is paid by hand first. Leah's Star
+  // topdecks, and Foolish Edomites works once it is discarded, for each player.
+  'Convincing Miracle (GoC)':                           [resurrect('a N.T. human Hero', [{ types: ['Hero'], human: true, testament: 'NT' }])],
+  'Corrupted Temple':                                   [resurrect("Solomon's Temple", [{ names: ["Solomon's Temple"], types: ['Fortress'] }]), { type: 'search_deck', target: "Solomon's Temple", match: [{ names: ["Solomon's Temple"], types: ['Fortress'] }] }],
+  'Disciples of the Pharisees (GoC)':                   [resurrect('a generic Pharisee', A_GENERIC_PHARISEE)],
+  'Feast of Atonement (LoC)':                           [resurrect('a meek Hero', [{ types: ['Hero'], meek: true }])],
+  'Foolish Edomites':                                   [resurrect('a Hero', A_HERO, { sourceZones: ['discard'] })],
+  'Gathering of Angels (GoC)':                          [resurrect('an angel', AN_ANGEL, { sourceZones: STAR_ZONES })],
+  "High Priest's Palace (GoC)":                         [resurrect('a generic Pharisee or Sadducee', [...A_GENERIC_PHARISEE, ...A_GENERIC_SADDUCEE])],
+  'Jared, the Beholder / Jared (Shall Come Down) (LoC)':[resurrect('a meek blue Hero', A_MEEK_BLUE_HERO, { sourceZones: STAR_ZONES })],
+  'Judah, the Leader / Judah, the Substitute (LoC)':    [resurrect('a meek blue Hero', A_MEEK_BLUE_HERO, { sourceZones: STAR_ZONES })],
+  'Jerusalem (GoC)':                                    [resurrect('an evil N.T. human', [{ types: ['Evil Character'], human: true, testament: 'NT' }])],
+  'Jesus Appears (GoC)':                                [resurrect('a Hero', A_HERO, { sourceZones: STAR_ZONES })],
+  'Lazarus, the Called / Lazarus of Bethany (GoC)':     [resurrect('a Gospel human Hero', A_GOSPEL_HUMAN_HERO, { sourceZones: STAR_ZONES })],
+  "Leah, Weary-Eyed / Leah, God's Choice (LoC)":        [resurrect('a patriarch or a meek blue Hero', [{ traits: ['patriarch'], types: ['Hero'] }, ...A_MEEK_BLUE_HERO])],
+  'Life in the Son (GoC)':                              [resurrect('a Hero', A_HERO, { sourceZones: STAR_ZONES })],
+  'Marriage Covenant (LoC)':                            [resurrect('a Ruth Hero', [{ types: ['Hero'], books: ['Ruth'] }])],
+  'Matthan, the Defender / Matthan, the Denigrated (LoC)':[resurrect('a postexilic Hero', A_POSTEXILIC_HERO, { sourceZones: STAR_ZONES })],
+  'New Covenant':                                       [...discardAny('an evil card', AN_EVIL_CARD, ['reserve']), resurrect('a human Hero', A_HUMAN_HERO)],
+  'Philistine Outpost (I/J+)':                          [resurrect('an evil Philistine', [{ traits: ['philistine'], types: ['Evil Character'] }], { spend: 'discard' })],
+  "Potter's Field [RR2]":                               [resurrect('a human Hero', A_HUMAN_HERO)],
+  'Restoring the Afflicted (GoC)':                      [resurrect('a Hero', A_HERO, { sourceZones: STAR_ZONES })],
+  'Resurrection of Martyrs (RoJ)':                      [resurrect('any number of martyrs', A_MARTYR, { limit: undefined, spend: 'discard' })],
+  'Resurrection of Martyrs (RoJ AB)':                   [resurrect('any number of martyrs', A_MARTYR, { limit: undefined, spend: 'discard' })],
+  'Syntyche (PC)':                                      [resurrect('a Philippi Hero', A_PHILIPPI_HERO), { type: 'search_deck', target: 'a Philippi Hero', match: A_PHILIPPI_HERO }],
+  'Unbound [RR2]':                                      [resurrect('a Hero', A_HERO), resurrect('3 Daniel Heroes', [{ types: ['Hero'], books: ['Daniel'] }], { limit: 3 })],
+  'Valley of Dry Bones (PoC)':                          [resurrect('a Hero', A_HERO, { perPlayer: true })],
+  // Older wordings: "search discard pile for X and put it in territory" is a
+  // resurrect too (REG). These name your own pile, and some say "male", which
+  // the card data does not.
+  'Doctrine Like Leaven':                               [resurrect('a generic Pharisee or Sadducee', [...A_GENERIC_PHARISEE, ...A_GENERIC_SADDUCEE], { yours: true })],
+  'Midwives (G)':                                       [resurrect('male Exodus Heroes', [{ types: ['Hero'], books: ['Exodus'] }], { yours: true, limit: undefined })],
+  'Midwives (Wo)':                                      [resurrect('all green male Heroes', [{ types: ['Hero'], brigades: ['Green'] }], { limit: undefined })],
+  'Raised to Life':                                     [resurrect('a Hero', A_HERO, { yours: true })],
+  'Resurrection (Di)':                                  [resurrect('a N.T. human Hero', [{ types: ['Hero'], human: true, testament: 'NT' }], { yours: true })],
+  'Satan Released':                                     [resurrect('a demon', A_DEMON, { yours: true })],
+  'The Song of Moses (RoJ)':                            [resurrect('up to 5 Heroes', A_HERO, { yours: true, limit: 5 }), { type: 'search_deck', target: 'up to 5 Heroes', match: A_HERO }],
+  'The Song of Moses (RoJ AB)':                         [resurrect('up to 5 Heroes', A_HERO, { yours: true, limit: 5 }), { type: 'search_deck', target: 'up to 5 Heroes', match: A_HERO }],
 
   // ---------------------------------------------------------------------------
   // Player-chosen count — opponent-facing and reveal variants
@@ -665,8 +739,8 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Fire from the Sky':                                   [{ type: 'draw_bottom_of_deck', count: 2 }],
   'The Accuser':                                         [{ type: 'draw_bottom_of_deck', count: 1 }],
   'The Warring Beast':                                   [{ type: 'draw_bottom_of_deck', count: 2 }],
-  'Resurrection of Martyrs [EoT]':                       [{ type: 'resurrect_heroes' }],
-  'The Book of Life [EoT]':                              [{ type: 'resurrect_heroes' }],
+  'Resurrection of Martyrs [EoT]':                       [resurrect('any number of martyrs', A_MARTYR, { limit: undefined })],
+  'The Book of Life [EoT]':                              [resurrect('a Revelation Hero', [{ types: ['Hero'], books: ['Revelation'] }])],
 
   // ---------------------------------------------------------------------------
   // Beginnings, the Forge set the Learn to Play lessons are dealt from (see

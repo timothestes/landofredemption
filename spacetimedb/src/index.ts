@@ -6114,7 +6114,7 @@ function discardSelfAndDrawImpl(
   const game = ctx.db.Game.id.find(gameId);
   if (!game) throw new SenderError('Game not found');
 
-  discardAbilitySource(ctx, source, gameId);
+  spendAbilitySource(ctx, source, gameId);
 
   const result = drawCardsForPlayer(ctx, game, player, ability.count);
 
@@ -6190,30 +6190,31 @@ function drawForCard(ctx: any, game: any, player: any, count: number, sourceCard
 }
 
 // ---------------------------------------------------------------------------
-// Helper: discardAbilitySource
-// "Discard this card" as the cost of an ability (Four-Drachma Coin, Concealed
-// Riches). Sends the source to the top of its true owner's discard pile, with
-// the same field clearing as a manual drag to discard.
+// Helper: spendAbilitySource
+// "Discard this card" (or "banish this card") as the cost of an ability
+// (Four-Drachma Coin, Concealed Riches, Pharaoh's Cupbearer). Sends the source
+// to the top of its true owner's pile, with the same field clearing as a manual
+// drag there.
 // ---------------------------------------------------------------------------
-function discardAbilitySource(ctx: any, source: any, gameId: bigint) {
+function spendAbilitySource(ctx: any, source: any, gameId: bigint, pile: 'discard' | 'banish' = 'discard') {
   const fromZone = source.zone;
   const gameCards = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)];
-  const discardOwnerId = resolveTrueHomeOwnerId(source);
+  const pileOwnerId = resolveTrueHomeOwnerId(source);
 
-  let maxDiscardIdx = -1n;
+  let maxIdx = -1n;
   for (const c of gameCards) {
-    if (c.ownerId === discardOwnerId && c.zone === 'discard' && c.zoneIndex > maxDiscardIdx) {
-      maxDiscardIdx = c.zoneIndex;
+    if (c.ownerId === pileOwnerId && c.zone === pile && c.zoneIndex > maxIdx) {
+      maxIdx = c.zoneIndex;
     }
   }
 
-  clearCountersIfLeavingPlay(ctx, source.id, fromZone, 'discard');
+  clearCountersIfLeavingPlay(ctx, source.id, fromZone, pile);
   ctx.db.CardInstance.id.update({
     ...source,
-    ...leavePlayFieldOverrides(source, fromZone, 'discard'),
-    zone: 'discard',
-    zoneIndex: maxDiscardIdx + 1n,
-    ownerId: discardOwnerId,
+    ...leavePlayFieldOverrides(source, fromZone, pile),
+    zone: pile,
+    zoneIndex: maxIdx + 1n,
+    ownerId: pileOwnerId,
     posX: '',
     posY: '',
     isFlipped: false,
@@ -6236,7 +6237,7 @@ function discardSelfShuffleReserveImpl(ctx: any, source: any, player: any, gameI
   const game = ctx.db.Game.id.find(gameId);
   if (!game) throw new SenderError('Game not found');
 
-  discardAbilitySource(ctx, source, gameId);
+  spendAbilitySource(ctx, source, gameId);
 
   const reserveCards = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)].filter(
     (c: any) => c.ownerId === player.id && c.zone === 'reserve'
@@ -6357,7 +6358,7 @@ export const exchange_hand_with_reserve = spacetimedb.reducer(
       fromReserve.push(card);
     }
 
-    discardAbilitySource(ctx, source, gameId);
+    spendAbilitySource(ctx, source, gameId);
 
     const afterDiscard = [...ctx.db.CardInstance.card_instance_game_id.filter(gameId)];
     const limit = afterDiscard.filter((c: any) => c.ownerId === player.id && c.zone === 'discard').length;
@@ -7218,11 +7219,12 @@ export const execute_card_ability_with_count = spacetimedb.reducer(
 // Reducer: resurrect_heroes
 //
 // Interactive ability (Emptying the Tombs / Redemption [National]). The client
-// gathers the player's selection of Heroes across every player's discard pile
-// and sends their instance ids as a JSON array. Each selected Hero returns to
-// its OWN owner's Territory — ownerId never changes. Selections are re-validated
-// server-side (must be in this game, in 'discard', and a Hero); invalid ids are
-// skipped rather than aborting the whole batch.
+// gathers the player's selection of cards across the discard piles and sends
+// their instance ids as a JSON array. Each selected card returns to its OWN
+// owner's Territory — ownerId never changes. Selections are re-validated
+// server-side (must be in this game, in 'discard', within the ability's limit,
+// and a Hero unless the ability names other cards, which only the client can
+// match); invalid ids are skipped rather than aborting the whole batch.
 // ---------------------------------------------------------------------------
 export const resurrect_heroes = spacetimedb.reducer(
   {
@@ -7240,14 +7242,14 @@ export const resurrect_heroes = spacetimedb.reducer(
     // Ownership intentionally not enforced — either player may activate a
     // card's right-click ability; effects route to the activator (player).
 
-    if (!ABILITY_SOURCE_ZONES.includes(source.zone)) {
-      throw new SenderError('Source card must be in play');
-    }
-
     const ability = getEffectiveAbilities(source)[Number(abilityIndex)];
     if (!ability) throw new SenderError('No such ability');
     if (ability.type !== 'resurrect_heroes') {
       throw new SenderError('Ability is not resurrect_heroes');
+    }
+    // (Star) ones work from hand.
+    if (!(ability.sourceZones ?? ABILITY_SOURCE_ZONES).includes(source.zone)) {
+      throw new SenderError('Source card cannot use this ability from its current zone');
     }
 
     let selectedIds: string[];
@@ -7275,7 +7277,7 @@ export const resurrect_heroes = spacetimedb.reducer(
     const BASE_Y = 0.4;
     const placedByOwner = new Map<bigint, number>();
 
-    let resurrectedCount = 0;
+    const resurrected: { name: string; img: string }[] = [];
     const byOwner: Record<string, number> = {};
     for (const idStr of selectedIds) {
       let id: bigint;
@@ -7284,9 +7286,11 @@ export const resurrect_heroes = spacetimedb.reducer(
       if (!card) continue;
       if (card.gameId !== gameId) continue;
       if (card.zone !== 'discard') continue;
-      if (!isHeroCard({ cardType: card.cardType })) continue;
+      if (!ability.only && !isHeroCard({ cardType: card.cardType })) continue;
 
       const owner = card.ownerId;
+      const taken = ability.perPlayer ? byOwner[owner.toString()] ?? 0 : resurrected.length;
+      if (ability.limit !== undefined && taken >= ability.limit) continue;
       const nextIdx = (maxIdxByOwner.get(owner) ?? -1n) + 1n;
       maxIdxByOwner.set(owner, nextIdx);
       const placed = placedByOwner.get(owner) ?? 0;
@@ -7299,11 +7303,12 @@ export const resurrect_heroes = spacetimedb.reducer(
         posX: String(BASE_X + (placed + 1) * STAGGER_X),
         posY: String(BASE_Y + (placed + 1) * STAGGER_Y),
       });
-      resurrectedCount++;
+      resurrected.push({ name: card.cardName, img: card.cardImgFile });
       byOwner[owner.toString()] = (byOwner[owner.toString()] ?? 0) + 1;
     }
 
-    if (resurrectedCount === 0) return;
+    if (resurrected.length === 0) return;
+    if (ability.spend) spendAbilitySource(ctx, source, gameId, ability.spend);
 
     const game = ctx.db.Game.id.find(gameId);
     if (game) {
@@ -7313,7 +7318,9 @@ export const resurrect_heroes = spacetimedb.reducer(
           sourceInstanceId: source.id.toString(),
           sourceCardName: source.cardName,
           sourceCardImgFile: source.cardImgFile,
-          count: resurrectedCount,
+          count: resurrected.length,
+          cards: resurrected,
+          spend: ability.spend,
           byOwner,
         }),
         game.turnNumber, game.currentPhase,

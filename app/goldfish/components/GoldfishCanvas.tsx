@@ -41,7 +41,7 @@ import { useModalCardDrag } from '@/app/shared/hooks/useModalCardDrag';
 import { useSelectionState, type CardBound } from '../hooks/useSelectionState';
 import { MultiCardContextMenu } from '@/app/shared/components/MultiCardContextMenu';
 import { TargetCardOverlay } from '@/app/shared/components/TargetCardOverlay';
-import { GameActions, TargetingRequest, CountPromptRequest, type ResurrectOnly } from '@/app/shared/types/gameActions';
+import { GameActions, TargetingRequest, CountPromptRequest, type ResurrectRequest } from '@/app/shared/types/gameActions';
 import { CountPromptDialog } from '@/app/shared/components/CountPromptDialog';
 import { GameToastContainer, showGameToast } from './GameToast';
 import { DiceRollOverlay } from './DiceRollOverlay';
@@ -280,7 +280,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   // eligible card click.
   const [targeting, setTargeting] = useState<TargetingRequest | null>(null);
   const [countPrompt, setCountPrompt] = useState<CountPromptRequest | null>(null);
-  const [resurrectReq, setResurrectReq] = useState<{ sourceInstanceId: string; abilityIndex: number; only?: ResurrectOnly } | null>(null);
+  const [resurrectReq, setResurrectReq] = useState<ResurrectRequest | null>(null);
   // Star of Bethlehem's picker, and then its stars one by one.
   const [starActivation, setStarActivation] = useState<{ sourceId: string; limit: number } | null>(null);
   // "Limit twice per game": counted for this game alone.
@@ -438,6 +438,11 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         setShowDeckSearch(true);
         return;
       }
+      if (ability?.type === 'resurrect_heroes') {
+        if (source!.zone === 'hand') revealCardInHand(cardId);
+        setResurrectReq({ sourceInstanceId: cardId, abilityIndex, ability });
+        return;
+      }
       if (ability?.type === 'search_reserve' || ability?.type === 'search_discard') {
         // setBrowseZone is declared further down — read only when this runs.
         if (source && source.zone === 'hand') revealCardInHand(cardId);
@@ -507,7 +512,6 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
       dispatch(gameActionCreators.executeCardAbilityWithCount(cardId, abilityIndex, count));
     },
     beginCountPrompt: (req) => setCountPrompt(req),
-    beginResurrectPrompt: (sourceInstanceId, abilityIndex, only) => setResurrectReq({ sourceInstanceId, abilityIndex, only }),
     beginKeepOnePrompt: (sourceInstanceId, abilityIndex, opts) => setKeepOneReq({ sourceInstanceId, abilityIndex, draw: opts?.draw ?? true }),
     beginReserveEnhancementPrompt: (sourceInstanceId, abilityIndex) => setReserveEnhReq({ sourceInstanceId, abilityIndex }),
     beginReserveExchangePrompt: (sourceInstanceId) => setReserveExchangeSourceId(sourceInstanceId),
@@ -3866,23 +3870,24 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
       )}
 
       {resurrectReq && (() => {
-        // Goldfish is single-seat — only player1 has a discard pile of Heroes.
-        const wanted = resurrectReq.only ? deckCardFilter(resurrectReq.only).matches : isHeroCard;
-        const heroes = state.zones.discard.filter(c => c.ownerId === 'player1' && wanted(c));
+        // Goldfish is single-seat — only player1 has a discard pile.
+        const { ability, sourceInstanceId, abilityIndex } = resurrectReq;
+        const wanted = ability.only ? deckCardFilter(ability.only).matches : isHeroCard;
+        const cards = state.zones.discard.filter(c => c.ownerId === 'player1' && wanted(c));
         return (
           <ResurrectHeroesModal
-            noun={resurrectReq.only?.target}
+            ability={ability}
             pages={[{
               ownerId: 'player1',
               playerName: 'You',
-              heroes,
+              cards,
               onStartDrag: modalStartDrag,
               onStartMultiDrag: modalStartMultiDrag,
               didDragRef: modalDidDragRef,
             }]}
             isDragActive={modalDrag.isDragging}
             onConfirm={(ids) => {
-              dispatch(gameActionCreators.resurrectHeroes(ids));
+              dispatch(gameActionCreators.resurrectHeroes(ids, sourceInstanceId, abilityIndex));
               setResurrectReq(null);
             }}
             onCancel={() => setResurrectReq(null)}

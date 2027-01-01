@@ -1011,9 +1011,15 @@ export function formatActionType(actionType: string, payload?: string, playerNam
       const sourceName: string = data.sourceCardName ?? '';
       const sourceImg: string = data.sourceCardImgFile ?? '';
       const noun = count === 1 ? 'Hero' : 'Heroes';
+      // Lines from before the cards were logged, and Forge cards (no name), have the count alone.
+      const named = Array.isArray(data.cards) && data.cards.every((c: { name?: string }) => c.name);
+      const what = named ? <CardNameList cards={data.cards} /> : <>{count} {Array.isArray(data.cards) ? `card${count === 1 ? '' : 's'}` : noun}</>;
+      if (data.spend) {
+        return <>{data.spend === 'banish' ? 'banished' : 'discarded'} <HoverableCard name={sourceName || 'a card'} img={sourceImg} /> to resurrect {what}</>;
+      }
       return (
         <>
-          resurrected {count} {noun}
+          resurrected {what}
           {sourceName ? (
             <>
               {' '}via <HoverableCard name={sourceName} img={sourceImg} />
