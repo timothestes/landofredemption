@@ -538,7 +538,11 @@ export function formatActionType(actionType: string, payload?: string, playerNam
         const count = data.count ? Number(data.count) : undefined;
         const isViewer = actorPlayerId && viewerPlayerId && actorPlayerId === viewerPlayerId;
         const hasCards = data.cards && Array.isArray(data.cards) && data.cards.length > 0;
-        const countText = count ? `drew ${count} card${count === 1 ? '' : 's'}` : 'drew multiple cards';
+        const drewText = count ? `drew ${count} card${count === 1 ? '' : 's'}` : 'drew multiple cards';
+        // A card's own draw ability names the card.
+        const countText = data.sourceCardName
+          ? <>{drewText} via <HoverableCard name={data.sourceCardName} img={data.sourceCardImgFile ?? ''} /></>
+          : drewText;
         if (isViewer && hasCards) {
           return (
             <>
@@ -1007,9 +1011,15 @@ export function formatActionType(actionType: string, payload?: string, playerNam
       const sourceName: string = data.sourceCardName ?? '';
       const sourceImg: string = data.sourceCardImgFile ?? '';
       const noun = count === 1 ? 'Hero' : 'Heroes';
+      // Lines from before the cards were logged, and Forge cards (no name), have the count alone.
+      const named = Array.isArray(data.cards) && data.cards.every((c: { name?: string }) => c.name);
+      const what = named ? <CardNameList cards={data.cards} /> : <>{count} {Array.isArray(data.cards) ? `card${count === 1 ? '' : 's'}` : noun}</>;
+      if (data.spend) {
+        return <>{data.spend === 'banish' ? 'banished' : 'discarded'} <HoverableCard name={sourceName || 'a card'} img={sourceImg} /> to resurrect {what}</>;
+      }
       return (
         <>
-          resurrected {count} {noun}
+          resurrected {what}
           {sourceName ? (
             <>
               {' '}via <HoverableCard name={sourceName} img={sourceImg} />
@@ -1452,6 +1462,10 @@ export function formatActionType(actionType: string, payload?: string, playerNam
         case 'discard_deck_top': return `asked to discard the top ${count} card${plural} of ${targetName}'s deck`;
         case 'discard_deck_bottom': return `asked to discard the bottom ${count} card${plural} of ${targetName}'s deck`;
         case 'discard_deck_random': return `asked to discard ${count} random card${plural} from ${targetName}'s deck`;
+        case 'draw_cards': {
+          const p = JSON.parse(data.actionParams);
+          return <>asked {targetName} to draw {p.count} for <HoverableCard name={p.sourceCardName} img={p.sourceCardImgFile} /></>;
+        }
         case 'reserve_deck_top': return `asked to send the top ${count} card${plural} of ${targetName}'s deck to reserve`;
         case 'reserve_deck_bottom': return `asked to send the bottom ${count} card${plural} of ${targetName}'s deck to reserve`;
         case 'reserve_deck_random': return `asked to send ${count} random card${plural} from ${targetName}'s deck to reserve`;

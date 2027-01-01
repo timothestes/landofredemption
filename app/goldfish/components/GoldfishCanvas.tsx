@@ -42,7 +42,7 @@ import { useModalCardDrag } from '@/app/shared/hooks/useModalCardDrag';
 import { useSelectionState, type CardBound } from '../hooks/useSelectionState';
 import { MultiCardContextMenu } from '@/app/shared/components/MultiCardContextMenu';
 import { TargetCardOverlay } from '@/app/shared/components/TargetCardOverlay';
-import { GameActions, TargetingRequest, CountPromptRequest, type ResurrectOnly } from '@/app/shared/types/gameActions';
+import { GameActions, TargetingRequest, CountPromptRequest, type ResurrectRequest } from '@/app/shared/types/gameActions';
 import { CountPromptDialog } from '@/app/shared/components/CountPromptDialog';
 import { GameToastContainer, showGameToast } from './GameToast';
 import { DiceRollOverlay } from './DiceRollOverlay';
@@ -281,7 +281,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
   // eligible card click.
   const [targeting, setTargeting] = useState<TargetingRequest | null>(null);
   const [countPrompt, setCountPrompt] = useState<CountPromptRequest | null>(null);
-  const [resurrectReq, setResurrectReq] = useState<{ sourceInstanceId: string; abilityIndex: number; only?: ResurrectOnly } | null>(null);
+  const [resurrectReq, setResurrectReq] = useState<ResurrectRequest | null>(null);
   // Star of Bethlehem's picker, and then its stars one by one.
   const [starActivation, setStarActivation] = useState<{ sourceId: string; limit: number } | null>(null);
   // "Limit twice per game": counted for this game alone.
@@ -401,6 +401,18 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         openOwnDeckPeek(ability.position, ability.count, source, ability.type === 'look_at_own_deck' && ability.underdeckOnTake, ability.type === 'reveal_own_deck' && ability.lostSoulsInPlay);
         return;
       }
+      if (ability?.type === 'draw_cards' && ability.count === 'X') {
+        if (source!.zone === 'hand') revealCardInHand(cardId);
+        setCountPrompt({
+          title: `Draw X${ability.maxCount ? ` (limit ${ability.maxCount})` : ''}`,
+          cardName: source!.cardName,
+          defaultCount: 1,
+          maxCount: ability.maxCount,
+          onConfirm: (count) => drawMultiple(count),
+          onCancel: () => {},
+        });
+        return;
+      }
       if (ability?.type === 'draw_up_to_x' || ability?.type === 'activate_stars') {
         const x = nativityHeroes(Object.values(state.zones).flat().filter((c) => c.ownerId === 'player1'));
         if (ability.type === 'draw_up_to_x') {
@@ -425,6 +437,11 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
         setDeckSearchAbility(ability);
         setEquipSourceId(ability.equip ? cardId : null);
         setShowDeckSearch(true);
+        return;
+      }
+      if (ability?.type === 'resurrect_heroes') {
+        if (source!.zone === 'hand') revealCardInHand(cardId);
+        setResurrectReq({ sourceInstanceId: cardId, abilityIndex, ability });
         return;
       }
       if (ability?.type === 'search_reserve' || ability?.type === 'search_discard') {
@@ -505,7 +522,6 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
       dispatch(gameActionCreators.executeCardAbilityWithCount(cardId, abilityIndex, count));
     },
     beginCountPrompt: (req) => setCountPrompt(req),
-    beginResurrectPrompt: (sourceInstanceId, abilityIndex, only) => setResurrectReq({ sourceInstanceId, abilityIndex, only }),
     beginKeepOnePrompt: (sourceInstanceId, abilityIndex, opts) => setKeepOneReq({ sourceInstanceId, abilityIndex, draw: opts?.draw ?? true }),
     beginReserveEnhancementPrompt: (sourceInstanceId, abilityIndex) => setReserveEnhReq({ sourceInstanceId, abilityIndex }),
     beginReserveExchangePrompt: (sourceInstanceId) => setReserveExchangeSourceId(sourceInstanceId),
@@ -3217,6 +3233,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
           y={contextMenu.y}
           // No opponent deck to search in goldfish.
           hiddenAbilityTypes={['search_opponent_deck', 'reveal_opponent_deck', 'discard_from_opponent_pile']}
+          noOpponent
           actions={goldfishActions}
           zones={state.zones}
           searchPiles={state.zones}
@@ -3865,23 +3882,24 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
       )}
 
       {resurrectReq && (() => {
-        // Goldfish is single-seat — only player1 has a discard pile of Heroes.
-        const wanted = resurrectReq.only ? deckCardFilter(resurrectReq.only).matches : isHeroCard;
-        const heroes = state.zones.discard.filter(c => c.ownerId === 'player1' && wanted(c));
+        // Goldfish is single-seat — only player1 has a discard pile.
+        const { ability, sourceInstanceId, abilityIndex } = resurrectReq;
+        const wanted = ability.only ? deckCardFilter(ability.only).matches : isHeroCard;
+        const cards = state.zones.discard.filter(c => c.ownerId === 'player1' && wanted(c));
         return (
           <ResurrectHeroesModal
-            noun={resurrectReq.only?.target}
+            ability={ability}
             pages={[{
               ownerId: 'player1',
               playerName: 'You',
-              heroes,
+              cards,
               onStartDrag: modalStartDrag,
               onStartMultiDrag: modalStartMultiDrag,
               didDragRef: modalDidDragRef,
             }]}
             isDragActive={modalDrag.isDragging}
             onConfirm={(ids) => {
-              dispatch(gameActionCreators.resurrectHeroes(ids));
+              dispatch(gameActionCreators.resurrectHeroes(ids, sourceInstanceId, abilityIndex));
               setResurrectReq(null);
             }}
             onCancel={() => setResurrectReq(null)}

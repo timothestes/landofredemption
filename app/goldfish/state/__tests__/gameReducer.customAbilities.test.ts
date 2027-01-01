@@ -509,6 +509,19 @@ describe('RESURRECT_HEROES', () => {
     expect(gameReducer(state, resurrect([]))).toBe(state);
   });
 
+  it('takes any card the ability names, and discards the card that says so', () => {
+    const outpost = makeCard({ instanceId: 'o1', cardName: 'Philistine Outpost (I/J+)', type: 'Fortress', zone: 'territory' });
+    const evil = makeCard({ instanceId: 'e1', cardName: 'Evil One', type: 'Evil Character', zone: 'discard' });
+    const state = makeState([outpost, evil]);
+    const abilityIndex = getEffectiveAbilities(outpost).findIndex((a) => a.type === 'resurrect_heroes');
+
+    const action = resurrect(['e1']);
+    const next = gameReducer(state, { ...action, payload: { ...action.payload, cardInstanceId: 'o1', abilityIndex } });
+
+    expect(next.zones.territory.map((c) => c.instanceId)).toEqual(['e1']);
+    expect(next.zones.discard.map((c) => c.instanceId)).toEqual(['o1']);
+  });
+
   it('does not resurrect Heroes that are not in the discard pile', () => {
     const heroInPlay = makeCard({ instanceId: 'h1', cardName: 'Aaron (Di)', type: 'Hero', zone: 'territory' });
     const state = makeState([heroInPlay]);
@@ -710,6 +723,32 @@ describe('EXECUTE_CARD_ABILITY — discard_self_and_draw (Four-Drachma Coin)', (
   it('both Four-Drachma Coin printings are registered', () => {
     for (const name of ['Four-Drachma Coin', 'Four-Drachma Coin (GoC)']) {
       expect(getEffectiveAbilities({ cardName: name })).toEqual([{ type: 'discard_self_and_draw', count: 4 }]);
+    }
+  });
+});
+
+describe('EXECUTE_CARD_ABILITY — draw_cards', () => {
+  const draw = (cardName: string) => {
+    const state = makeState([
+      makeCard({ instanceId: 'src', cardName, zone: 'territory' }),
+      ...[1, 2, 3].map(n => makeCard({ instanceId: `d${n}`, cardName: `Deck ${n}`, zone: 'deck', isFlipped: true })),
+    ]);
+    const i = getEffectiveAbilities({ cardName }).findIndex(a => a.type === 'draw_cards');
+    return { state, next: gameReducer(state, act('src', i)) };
+  };
+
+  it('draws from the top of the deck in one undo step', () => {
+    const { next } = draw('Heavy Taxes (Roots)'); // "… and you may draw 2"
+    expect(next.zones.hand.map(c => c.instanceId)).toEqual(['d1', 'd2']);
+    expect(next.history).toHaveLength(1);
+    expect(next.history[0].zones.hand).toHaveLength(0);
+  });
+
+  it('"each player must draw 1" draws yours; "opponent must draw 1" and Draw X do nothing here', () => {
+    expect(draw('Titus (EC)').next.zones.hand).toHaveLength(1);
+    for (const name of ['Without Touching', 'Emperor Vitellius']) {
+      const { state, next } = draw(name);
+      expect(next).toBe(state);
     }
   });
 });

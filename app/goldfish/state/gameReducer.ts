@@ -236,19 +236,23 @@ function spawnTokenInState(
 }
 
 /**
- * Resurrect Heroes: move the selected Heroes from the discard pile into
- * Territory. Each Hero stays owned by its current owner (goldfish is single-
- * seat, so this is player1's own discard). Atomic — returns the original
- * state reference when nothing valid is selected.
+ * Resurrect: move the selected cards from the discard pile into Territory —
+ * Heroes, unless the ability names other cards (the picker did the matching).
+ * "Discard this card to resurrect …" then spends the source. Each card stays
+ * owned by its current owner (goldfish is single-seat, so this is player1's own
+ * discard). Atomic — returns the original state reference when nothing valid is
+ * selected.
  */
 function resurrectHeroesInState(
   state: GameState,
   selectedInstanceIds: string[],
   history: GameState[],
+  source?: GameCard,
+  ability?: Extract<CardAbility, { type: 'resurrect_heroes' }>,
 ): GameState {
-  // Phase 1 — validate. Only Heroes currently in the discard pile qualify.
+  // Phase 1 — validate. Only cards currently in the discard pile qualify.
   const idSet = new Set(selectedInstanceIds);
-  const toResurrect = state.zones.discard.filter(c => idSet.has(c.instanceId) && isHeroCard(c));
+  const toResurrect = state.zones.discard.filter(c => idSet.has(c.instanceId) && (ability?.only || isHeroCard(c)));
   if (toResurrect.length === 0) return state;
 
   // Phase 2 — build. Stagger the resurrected Heroes into Territory.
@@ -268,7 +272,12 @@ function resurrectHeroesInState(
   const zones = cloneZones(state.zones);
   zones.discard = zones.discard.filter(c => !movedIds.has(c.instanceId));
   zones.territory = [...zones.territory, ...resurrected];
-  return { ...state, zones, history };
+  if (!source || !ability?.spend) return { ...state, zones, history };
+  const spent = reduceGame(
+    { ...state, zones, history: [] },
+    { id: '', playerId: 'player1', timestamp: 0, type: 'MOVE_CARD', payload: { cardInstanceId: source.instanceId, toZone: ability.spend } },
+  );
+  return { ...spent, history };
 }
 
 function imitateLostSoulInState(
@@ -1861,6 +1870,10 @@ function reduceGame(state: GameState, action: GameAction): GameState {
           return drawAndTopdeckSelfInState(state, source, history);
         case 'discard_self_and_draw':
           return discardSelfAndDrawInState(state, source, ability, history);
+        case 'draw_cards':
+          // Draw X: GoldfishCanvas asks for the number. "Opponent draws": nobody there.
+          if (ability.count === 'X' || ability.who === 'opponent') return state;
+          return reduceGame(state, { id: '', playerId: 'player1', timestamp: 0, type: 'DRAW_MULTIPLE', payload: { quantity: ability.count } });
         case 'discard_self_shuffle_reserve':
           return discardSelfShuffleReserveInState(state, source, history);
         case 'discard_self_exchange_hand_with_reserve':
@@ -1933,7 +1946,9 @@ function reduceGame(state: GameState, action: GameAction): GameState {
     case 'RESURRECT_HEROES': {
       const { cardInstanceIds } = action.payload;
       if (!Array.isArray(cardInstanceIds) || cardInstanceIds.length === 0) return state;
-      return resurrectHeroesInState(state, cardInstanceIds, history);
+      const source = Object.values(state.zones).flat().find((c) => c.instanceId === action.payload.cardInstanceId);
+      const ability = source && getEffectiveAbilities(source)[action.payload.abilityIndex ?? -1];
+      return resurrectHeroesInState(state, cardInstanceIds, history, source, ability?.type === 'resurrect_heroes' ? ability : undefined);
     }
 
     case 'EXCHANGE_HAND_WITH_RESERVE': {
