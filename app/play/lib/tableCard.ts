@@ -36,6 +36,8 @@ export interface TableCard {
   isMeek?: boolean;
   /** In a battle: its ability has started there, so what that does goes on when the card turns to its meek side. */
   began?: boolean;
+  /** In a battle: it blocked from hand, or is a Hero that was blocked from hand, with this action. */
+  blockedFromHand?: bigint;
   /** Turned face down outside the battle: nobody's business, so it counts for nothing. */
   faceDown?: boolean;
   /** Only one of its two printed types is in use (asPlayed). */

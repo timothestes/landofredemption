@@ -128,6 +128,8 @@ function readTarget(text: string, giver: TableCard): Test | null {
   };
   const yours: Test = (card, by) => is(card.ownerId === by.ownerId);
   if (/^(this (card|hero)|it)$/i.test(rest) || isNameOf(rest, giver)) return (card, by) => is(card.id === by.id);
+  // The Rab-saris: who was banded in by whom, the table does not know.
+  if (/^characters he bands to$/i.test(rest)) return (card, by) => (card.id !== by.id && card.ownerId === by.ownerId && isCharacter(card.type) ? 'maybe' : 'no');
   // "Contents": what lies on it.
   if (/^contents$/i.test(rest)) return (card, by) => is(card.equippedTo === by.id);
   if (/^(special abilities on )?that hero('s special ability)?$/i.test(rest)) return (card, by) => is(by.equippedTo !== undefined && card.id === by.equippedTo);
