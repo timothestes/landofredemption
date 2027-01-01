@@ -110,7 +110,7 @@ import { isHeroCard } from '@/lib/cards/cardAbilities';
 import { ModalGameProvider, type ModalGameContextValue } from '@/app/shared/contexts/ModalGameContext';
 import { DeckSearchModal } from '@/app/shared/components/DeckSearchModal';
 import { DeckPeekModal } from '@/app/shared/components/DeckPeekModal';
-import { countRedeemedSouls, deckCardFilter, getEffectiveAbilities, matchesDeckCard, opponentHalf, isCharacterCard, isDanielCard, isHumanCharacter, isLostSoulCard, simplifyLostSoulName, type CardAbility } from '@/lib/cards/cardAbilities';
+import { abilityLabel, countRedeemedSouls, deckCardFilter, getEffectiveAbilities, matchesDeckCard, opponentHalf, isCharacterCard, isDanielCard, isHumanCharacter, isLostSoulCard, simplifyLostSoulName, type CardAbility } from '@/lib/cards/cardAbilities';
 import { DeckExchangeModal } from '@/app/shared/components/DeckExchangeModal';
 import { ZoneBrowseModal } from '@/app/shared/components/ZoneBrowseModal';
 import { useModalCardDrag } from '@/app/shared/hooks/useModalCardDrag';
@@ -425,6 +425,7 @@ function describeOpponentAction(action: string, paramsJson: string): string {
     case 'reveal_deck_top': return `reveal the top ${count} card${plural} of your deck${parsed.lostSoulsInPlay ? ' and put Lost Souls in play' : ''}`;
     case 'reveal_deck_bottom': return `reveal the bottom ${count} card${plural} of your deck`;
     case 'reveal_deck_random': return `reveal ${count} random card${plural} from your deck`;
+    case 'draw_cards': return `have you draw ${count} (${parsed.sourceCardName})`;
     case 'draw_deck_top': return `draw ${count} from the top of your deck`;
     case 'draw_deck_bottom': return `draw ${count} from the bottom of your deck`;
     case 'draw_deck_random': return `draw ${count} random card${plural} from your deck`;
@@ -468,6 +469,7 @@ function describeRequesterAction(action: string, paramsJson: string): string {
     case 'reveal_deck_top': return `reveal top ${count} of opponent's deck`;
     case 'reveal_deck_bottom': return `reveal bottom ${count} of opponent's deck`;
     case 'reveal_deck_random': return `reveal ${count} random card${plural} from opponent's deck`;
+    case 'draw_cards': return `opponent draws ${count}`;
     case 'draw_deck_top': return `draw ${count} from top of opponent's deck`;
     case 'draw_deck_bottom': return `draw ${count} from bottom of opponent's deck`;
     case 'draw_deck_random': return `draw ${count} random from opponent's deck`;
@@ -2803,6 +2805,19 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         );
         return;
       }
+      if (ability?.type === 'draw_cards' && ability.count === 'X') {
+        // X as the card shows it, when the table can count it.
+        const x = xValues.get(sourceInstanceId);
+        setCountPrompt({
+          title: `${ability.who ? abilityLabel(ability).replace('…', '') : 'Draw X'}${ability.maxCount ? ` (limit ${ability.maxCount})` : ''}${x === undefined ? '' : `: X is ${x}`}`,
+          cardName: source!.cardName,
+          defaultCount: Math.max(1, Math.min(x ?? 1, ability.maxCount ?? Infinity)),
+          maxCount: ability.maxCount,
+          onConfirm: (count) => gameState.executeCardAbilityWithCount(sourceInstanceId, abilityIndex, count),
+          onCancel: () => {},
+        });
+        return;
+      }
       if (ability?.type === 'draw_up_to_x' || ability?.type === 'activate_stars') {
         // Star of Bethlehem. The X shown on the card, or counted here while it is not in play.
         const x = xValues.get(sourceInstanceId)
@@ -4111,6 +4126,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         gameState.randomOpponentHandToZone(reqIdBig, count, 'deck', 'shuffle');
         complete();
         break;
+      case 'draw_cards': // The server reads the count from the request.
       case 'shuffle_and_draw':
         gameState.opponentShuffleAndDraw(reqIdBig, params.shuffleCount ?? 0, params.drawCount ?? 0);
         complete();

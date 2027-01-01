@@ -390,7 +390,7 @@ describe('resurrect_heroes registration', () => {
   it('both cards are registered with the resurrect_heroes ability', () => {
     // Its "take a good Gospel Fortress from deck" half is appended after.
     expect(libCardAbilities['Emptying the Tombs (GoC)'][0]).toEqual({ type: 'resurrect_heroes' });
-    expect(libCardAbilities['Redemption [2025 - National]']).toEqual([{ type: 'resurrect_heroes' }]);
+    expect(libCardAbilities['Redemption [2025 - National]'][0]).toEqual({ type: 'resurrect_heroes' });
   });
 
   it('labels the ability', () => {
@@ -842,9 +842,7 @@ describe('generated search / exchange registry', () => {
   it('Reserve clauses get the Reserve window; "deck or Reserve" gets both, deck first', () => {
     const types = (card: string) => CARD_ABILITIES[card].map(a => a.type);
     // "You may take a clay card from Reserve."
-    expect(CARD_ABILITIES['Baptism of Jesus (GoC)']).toEqual([
-      expect.objectContaining({ type: 'search_reserve', target: 'a clay card' }),
-    ]);
+    expect(CARD_ABILITIES['Baptism of Jesus (GoC)'][0]).toMatchObject({ type: 'search_reserve', target: 'a clay card' });
     expect(abilityLabel(CARD_ABILITIES['Baptism of Jesus (GoC)'][0])).toBe('Search Reserve for a clay card…');
     // "take a good card from deck or Reserve"
     expect(types("Crowd's Choice (GoC)").filter(t => t === 'search_deck' || t === 'search_reserve'))
@@ -922,7 +920,7 @@ describe('generated search / exchange registry', () => {
 
   it('Angel from the Sun exchanges itself with a martyr (ORDIR) from deck or Reserve', () => {
     for (const name of ['Angel from the Sun (RoJ AB)', 'Angel from the Sun (RoJ)']) {
-      const list = CARD_ABILITIES[name] as Array<{ type: string; target: string; match: DeckCardMatch[] }>;
+      const list = CARD_ABILITIES[name].filter(a => a.type !== 'draw_cards') as Array<{ type: string; target: string; match: DeckCardMatch[] }>;
       expect(list.map(a => [a.type, a.target]), name).toEqual([['exchange_with_deck', 'a martyr'], ['exchange_with_reserve', 'a martyr']]);
     }
     const [ex] = CARD_ABILITIES['Angel from the Sun (RoJ)'] as Array<{ match: DeckCardMatch[] }>;
@@ -1530,7 +1528,7 @@ describe('Samaritan Water Jar spends itself', () => {
   const samaritan: DeckCardMatch[] = [{ traits: ['samaritan'], types: ['character'] }];
 
   it('reserves the top 3 and spends the jar', () => {
-    expect(jar).toEqual([{ type: 'reserve_opponent_deck', position: 'top', count: 3, spendSelf: 'discard_or_reserve_with_samaritan' }]);
+    expect(jar[0]).toEqual({ type: 'reserve_opponent_deck', position: 'top', count: 3, spendSelf: 'discard_or_reserve_with_samaritan' });
   });
 
   it('the Samaritan check sees a Samaritan Hero but not Sychar, which only mentions the jar', () => {
