@@ -6171,12 +6171,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // whoever holds it never has a stale copy.
   const lessonGeometryRef = useRef({
     myZones, opponentZones, myHandRect, opponentHandRect, battleBandRect, restingLob,
-    scale, offsetX, offsetY, mySeat: lessonMySeat, battleCardRelW: 0, battleCardRelH: 0,
+    scale, offsetX, offsetY, resting: { scale, offsetX, offsetY }, mySeat: lessonMySeat, battleCardRelW: 0, battleCardRelH: 0,
     showWholeBoard: () => {},
   });
   lessonGeometryRef.current = {
     myZones, opponentZones, myHandRect, opponentHandRect, battleBandRect, restingLob,
-    scale, offsetX, offsetY, mySeat: lessonMySeat,
+    scale, offsetX, offsetY,
+    // Held upright, a phone never shows the whole board.
+    resting: portraitBoard ? { scale, offsetX, offsetY } : fit,
+    mySeat: lessonMySeat,
     // The same value battleCardEntries gives battleSideOf.
     battleCardRelW: battleBandRect && battleBandRect.width > 0 ? rawMain.cardWidth / battleBandRect.width : 0,
     battleCardRelH: battleBandRect && battleBandRect.height > 0 ? cardHeight / battleBandRect.height : 0,
@@ -6282,8 +6285,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       },
       getDropPose: (cardInstanceId): CardPose | null =>
         dropPoseRef.current?.id === String(cardInstanceId) ? dropPoseRef.current.pose : null,
-      getZoneRect: (zone, seat): LessonRect | null => {
+      getZoneRect: (zone, seat, zoomed = true): LessonRect | null => {
         const g = lessonGeometryRef.current;
+        const view = zoomed ? g : g.resting;
         const origin = stageOrigin();
         if (!origin) return null;
         const mine = seat === g.mySeat;
@@ -6293,8 +6297,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
             : zone === 'hand' ? (mine ? g.myHandRect : g.opponentHandRect)
             : (mine ? g.myZones : g.opponentZones)[zone];
         if (!rect || rect.width <= 0 || rect.height <= 0) return null;
-        const topLeft = virtualToScreen(rect.x, rect.y, g.scale, g.offsetX, g.offsetY);
-        const bottomRight = virtualToScreen(rect.x + rect.width, rect.y + rect.height, g.scale, g.offsetX, g.offsetY);
+        const topLeft = virtualToScreen(rect.x, rect.y, view.scale, view.offsetX, view.offsetY);
+        const bottomRight = virtualToScreen(rect.x + rect.width, rect.y + rect.height, view.scale, view.offsetX, view.offsetY);
         return {
           x: origin.x + topLeft.x,
           y: origin.y + topLeft.y,
@@ -11670,6 +11674,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           isSolo={isSolo && !isLesson}
           lesson={isLesson}
           soulOwed={lessonGate?.rulesEndBattles}
+          soulReason={lessonGate?.soulReason}
           format={normalizedFormat}
           myPlayerName={gameState.myPlayer?.displayName || 'Player 1'}
           opponentPlayerName={gameState.opponentPlayer?.displayName || 'Player 2'}

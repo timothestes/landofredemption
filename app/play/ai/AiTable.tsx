@@ -44,14 +44,14 @@ import { askFor, attackers, buttonLabel, explain, furtherLabel, hits, menuLabel,
 import { CardFlights, useCardFlights, type Dropped } from './CardFlights';
 import { CardMenu } from './CardMenu';
 import { GameOver } from './GameOver';
-import { GamePanel, PANEL_Z, PanelContent, panelPlace, type PanelButton, type PanelContentProps } from './GamePanel';
+import { GamePanel, PANEL_Z, PanelContent, panelInView, type PanelButton, type PanelContentProps } from './GamePanel';
 import { ReportButton, ReportProblem } from './ReportProblem';
 import { LocalConnection } from './localTable';
 import { advanceTable, needsTime, settle, type Table } from './offers';
 import { saveGame, type Level } from './savedGame';
 import { finishGame } from './finishedGame';
 import {
-  cardOfRow, cardRows, cardsIn, gameRow, GAME_ID, logRows, playerRows, condense, retell, negatedNote, negaters, rowId, seatRows,
+  cardOfRow, cardRows, cardsIn, gameRow, GAME_ID, logRows, playerRows, retell, negatedNote, negaters, rowId, seatRows, newsOf,
   REVEAL_MS, type Pending, type Reveal, type Seen, type Spot,
 } from './tableRows';
 
@@ -229,7 +229,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       // The card that negates or removes others is the one to read, not the card it is done to.
       const card = (/ (negates|discards|underdecks|bounces|shuffles|withdraws) /.test(fresh[0]) ? undefined : named.find((c) => inLog.some((x) => x.name === c.name))) ?? inLog[0];
       setNews({
-        lines: [...(before?.lines ?? []), ...condense(fresh.map((l) => retell(l.trim(), next.state.names, ME)))],
+        lines: [...(before?.lines ?? []), ...newsOf(next.state.log, was, next.state.names, ME)],
         ended: !!before,
         card: before?.card ?? card,
         ringed: cards,
@@ -490,24 +490,29 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   const compact = isCompactTouchViewport(viewport.w, viewport.h, inputMode);
   /** One of these cards must be picked, for an ability or to finish a move. */
   const choosing = mine && (question.source !== undefined || s.decision?.kind === 'choice' || picked.length > 0) && step.cards.length > 0;
-  // The person's Land of Bondage and hand, as they lie on screen. A battle moves the row down a little: the panel
-  // stays where it was, but on a phone it goes along, to keep off the battle.
-  const [souls, hand] = useFollowed(canvas, () => [compact ? 'land-of-bondage' : 'resting-land-of-bondage', 'hand'].flatMap((zone) => {
-    const r = canvas?.getZoneRect(zone, ME);
+  // The person's Land of Bondage and hand, as they lie on screen, and as they do when a phone is not zoomed in. A battle
+  // moves the row down a little: the panel stays where it was, but on a phone it goes along, to keep off the battle.
+  const [lob, hand, wholeLob, wholeHand] = useFollowed(canvas, () => [true, false].flatMap((zoomed) => [compact ? 'land-of-bondage' : 'resting-land-of-bondage', 'hand'].flatMap((zone) => {
+    const r = canvas?.getZoneRect(zone, ME, zoomed);
     return r ? [{ left: r.x, top: r.y, width: r.width, height: r.height }] : [];
-  }), sameRects);
-  const place = useMemo(() => (souls && hand ? panelPlace(souls, hand.left + hand.width / 2, compact) : undefined), [souls, hand, compact]);
+  })), sameRects);
+  const { row: souls, place } = useMemo(() => {
+    const seen = (row: typeof lob, h: typeof hand) => ({ row, center: h.left + h.width / 2 });
+    return wholeHand ? panelInView(seen(lob, hand), seen(wholeLob, wholeHand), compact, viewport) : { row: undefined, place: undefined };
+  }, [lob, hand, wholeLob, wholeHand, compact, viewport]);
   /** The Lost Souls keep to the part of the row beside the panel. */
   const soulsRoom = souls && place ? (place.left - 8 - souls.left) / souls.width : undefined;
   const gate = useMemo((): LessonGate => {
     const drags = question && picked.length === 0 ? [...question.choices, ...question.quiet].filter((c) => c.cards.length > 0 && c.to.length > 0) : [];
     const surrender = s.decision?.kind === 'surrender' && s.decision.player === ME;
-    const banner = after ? (after.ending ? 'The battle is decided' : ' ') : held ? ' ' : !mine ? (s.decision?.kind === 'surrender' ? 'You won. The computer chooses a Lost Soul to give up' : deciding ? 'The computer waits for you' : 'The computer is deciding')
+    const bothFell = s.outcome?.winner === 'mutual destruction';
+    const banner = after ? (after.ending ? 'The battle is decided' : ' ') : held ? ' ' : !mine ? (s.decision?.kind === 'surrender' ? `${bothFell ? 'Both sides lost, but you still rescue a Lost Soul' : 'You won'}. The computer chooses ${bothFell ? 'which' : 'a Lost Soul to give up'}` : deciding ? 'The computer waits for you' : 'The computer is deciding')
       : question.source === undefined && s.decision?.kind !== 'choice' ? question.about
         : (step.cards.length > 0 && askFor(s, question.choices, picked).replace(/\.$/, '')) || (question.source !== undefined ? ' ' : question.about);
     return {
       moves: drags.map((c) => ({ cardId: String(rowId(c.cards[0])), to: c.to.map((zone) => ({ zone, seat: ME })) })),
       controls: surrender ? ['soul-chooser'] : [],
+      soulReason: surrender && bothFell ? 'Both sides lost, but the computer still rescues a Lost Soul.' : undefined,
       souls: surrender ? s.decision!.options.map((o) => String(rowId(o.cards[0]))) : undefined,
       onCardPress: press,
       onCardDrag: setDragged,
@@ -702,7 +707,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     buttons,
     // Offered where it matters: when asked about one, and at the start of a move while it is on.
     autoPass: s.decision?.player === ME && (s.decision.kind === 'dominant' || (table.autoPass && s.decision.kind === 'turn'))
-      ? { on: !!table.autoPass, set: (on) => setTable(on ? { ...settle(s, ME, { held: table.held, autoPass: true, stops: table.stops }) } : { ...table, autoPass: false }) }
+      ? { on: !!table.autoPass, set: (on) => setTable(on ? { ...settle(s, ME, { held: table.held, autoPass: true, stops: table.stops, letGo: table.letGo }) } : { ...table, autoPass: false }) }
       : undefined,
     waiting: mine || held || over || failed || after ? undefined : s.decision?.kind === 'surrender' ? 'The computer is choosing a Lost Soul to give up' : deciding ? 'The computer waits for you' : 'The computer is playing',
     word: mine ? explain(`${about?.text ?? ''} ${ask}`) : undefined,

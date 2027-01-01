@@ -7,7 +7,7 @@
 import { charactersOf, defOf, isCharacter, isProtectedFromHeroes, reserveClosed, standing, type Decision, type Player } from '@/lib/battleRules/engine';
 import { abilityOf } from '@/lib/battleRules/abilities';
 import { playInSteps, soulsRescuedBy, type GameState } from '@/lib/battleRules/game';
-import { advanceTable, SAVES_BATTLE, type Table } from './offers';
+import { advanceTable, isLosing, SAVES_BATTLE, type Table } from './offers';
 
 export interface Choice {
   label: string;
@@ -108,10 +108,10 @@ export function questionFor(table: Table, me: Player): Question | null {
       break;
     }
     case 'initiative': {
-      const losing = d.prompt.startsWith('You are losing');
+      const losing = isLosing(s);
       about = losing
         ? shieldNote(s, me) ?? 'You’re losing, so you play next: you have initiative'
-        : `${standing(s).attackerBeaten ? 'Both sides would lose' : 'Nobody is losing'}, and the computer ${s.passes > 0 ? 'passed' : 'played last'}, so you play next`;
+        : rescueAnyway(s, me) ?? `${standing(s).attackerBeaten ? 'Both sides would lose' : 'Nobody is losing'}, and the computer ${s.passes > 0 ? 'passed' : 'played last'}, so you play next`;
       ask = choices.length > 1 ? 'Play an Enhancement, or pass.' : 'You have no Enhancement to play.';
       if (losing) {
         const cost = costOfPassing(s, choices.at(-1)!.play().state, me);
@@ -128,6 +128,7 @@ export function questionFor(table: Table, me: Player): Question | null {
       const named = saving.length > 0 ? saving : offered;
       shown = named[0];
       about = shieldNote(s, me)
+        ?? rescueAnyway(s, me)
         ?? (standing(s).attackerBeaten !== standing(s).defenderBeaten ? 'You’re losing this battle' : standing(s).attackerBeaten ? 'Both sides would lose' : 'Nobody is losing');
       const after = withoutDominants(s);
       const ends = after.game.stage !== 'battle' || after.decision?.kind === 'surrender';
@@ -164,6 +165,13 @@ export function questionFor(table: Table, me: Player): Question | null {
   }
   const waits = s.tasks.flatMap((t) => ((t.t === 'activate' || t.t === 'triggered') && t.card !== d.source && abilityOf(defOf(s.cards[t.card]).text)?.effects ? [t.card] : []));
   return { source: d.source, shown, next: [...new Set(waits.reverse())], about, ask, choices: [...dominants, ...choices], quiet };
+}
+
+/** Both sides would fall, and that still rescues a Lost Soul: a tie is not a tie. */
+function rescueAnyway(s: GameState, me: Player): string | undefined {
+  const { attackerBeaten, defenderBeaten } = standing(s);
+  if (!attackerBeaten || !defenderBeaten || !s.cards.some((c) => c.zone === 'bondage' && c.owner !== s.active)) return undefined;
+  return `Both sides would lose, but ${s.active === me ? 'you still rescue' : 'the computer still rescues'} a Lost Soul`;
 }
 
 /** The numbers alone say the person's lone Hero wins, but the blocker is protected from it. */

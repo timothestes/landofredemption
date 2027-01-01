@@ -85,6 +85,9 @@ export interface LessonGate {
   /** Notes the learner may write on a card (compared trimmed, ignoring
    *  case). Absent: none. */
   notes?: readonly { cardId: string; text: string }[];
+  /** Why a soul has to be given up, for the soul chooser. Absent: the other
+   *  player won the battle. */
+  soulReason?: string;
   /** With the 'soul-chooser' control: the souls (card ids) that may be
    *  given up. A pick of any other is refused as a 'card' with that card's
    *  id. Absent: any soul. */

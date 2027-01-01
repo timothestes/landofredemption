@@ -200,6 +200,17 @@ export function retell(line: string, names: readonly [string, string], me: Playe
     .replace(/!\.$/, '!');
 }
 
+/** The computer has just scored with a card alone: told whatever else is going on. */
+export const SCORED = 'The computer plays Son of God and rescues a Lost Soul.';
+
+/** What happened since line `from` of the log, for the panel. */
+export function newsOf(log: string[], from: number, names: readonly [string, string], me: Player): string[] {
+  const fresh = log.slice(from);
+  // Which Lost Soul it rescues can be a move of its own: who played it was told a move earlier.
+  const played = fresh[0]?.startsWith('Son of God negates ') ? log.slice(0, from).findLast((l) => l.endsWith(' plays Son of God.')) : undefined;
+  return condense([...(played ? [played] : []), ...fresh].map((l) => retell(l.trim(), names, me)));
+}
+
 /** Told lines for the panel: Lost Souls drawn one after another are one piece of news, and so are the cards one card removes. */
 export function condense(lines: string[]): string[] {
   const out: string[] = [];
@@ -215,6 +226,11 @@ export function condense(lines: string[]): string[] {
     const played = (out.at(-1) ?? '').match(/^(?:You play|The computer plays) (.+)\.$/)?.[1];
     if (played && line.startsWith(`${played} negates `)) {
       out[out.length - 1] = `${out.at(-1)!.slice(0, -1)}, which negates ${line.slice(`${played} negates `.length)}`;
+      continue;
+    }
+    const saved = (out.at(-1) ?? '').match(/^(You play|The computer plays) Son of God, which negates (.+)\.$/);
+    if (saved && line === `${saved[2]} is rescued.`) {
+      out[out.length - 1] = `${saved[1]} Son of God and ${saved[1] === 'You play' ? 'rescue' : 'rescues'} a Lost Soul.`;
       continue;
     }
     const [here, there] = [line, out.at(-1) ?? ''].map((l) => l.match(/^(.+) (?:goes|go) back to (.+)\.$/));

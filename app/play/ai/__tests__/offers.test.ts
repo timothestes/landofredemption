@@ -3,7 +3,7 @@ import { quickMove } from '@/lib/battleRules/ai';
 import { charactersOf, defOf } from '@/lib/battleRules/engine';
 import { createGame, type GameState } from '@/lib/battleRules/game';
 import { questionFor } from '../choices';
-import { advanceTable, needsTime, settle, type Table } from '../offers';
+import { advanceTable, isLosing, needsTime, settle, type Table } from '../offers';
 
 /** A game where the person holds a Dominant, on their own turn, with something to rescue. */
 function withDominant(): Table {
@@ -158,6 +158,30 @@ describe('The end of a battle', () => {
       }
     }
   }, 30000);
+});
+
+describe('Letting a lost battle end', () => {
+  it('is the last the person is asked about it while they are losing, whatever the computer adds', () => {
+    let addedTo = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      let a = seed;
+      const random = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
+      let table = settle(createGame({ seed }), 0);
+      let gone: GameState | undefined;
+      while (table.state.decision) {
+        const was = table.state;
+        const mine = was.decision!.player === 0;
+        if (was.game.stage !== 'battle') gone = undefined;
+        if (mine && isLosing(was)) expect(gone).toBeUndefined();
+        const index = mine && isLosing(was) ? was.decision!.options.length - 1 : quickMove(was, random, 0.3);
+        table = advanceTable(table, index, 0);
+        if (mine && isLosing(was)) gone = was;
+        else if (gone && !mine && was.decision!.options[index].cards.length > 0 && was.decision!.kind === 'dominant') addedTo++;
+      }
+    }
+    // The computer did play on in some of them.
+    expect(addedTo).toBeGreaterThan(0);
+  }, 60000);
 });
 
 describe('Stops', () => {

@@ -8,6 +8,7 @@ import WaitingSpinner from '@/app/learn/components/WaitingSpinner';
 import type { Rect } from '@/app/learn/components/tutorBubblePlacement';
 import { GameToastContainer } from '@/app/shared/components/GameToast';
 import { getCardImageUrl, CARD_IMAGE_ASPECT_RATIO } from '@/app/shared/utils/cardImageUrl';
+import { SCORED } from './tableRows';
 
 export interface PanelButton { label: string; main?: boolean; /** Only a magnifier: the label is read out. */ zoom?: boolean; onClick: () => void }
 const ONE_LINE = { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } as const;
@@ -54,6 +55,21 @@ export function panelPlace(row: Rect, center: number, compact: boolean): { left:
   return { left: Math.min(center - width / 2, right - width), width };
 }
 
+interface Seen { row: Rect; /** The middle of the hand. */ center: number }
+
+/**
+ * Zoomed in on a phone, the row can be off the screen, or the panel with it:
+ * then it lies along the foot of the screen, so its buttons are always there.
+ * `whole` is how the table lies with all of it in view.
+ */
+export function panelInView(now: Seen, whole: Seen, compact: boolean, screen: { w: number; h: number }): { row: Rect; place: { left: number; width: number } } {
+  const place = panelPlace(now.row, now.center, compact);
+  const { row } = now;
+  const inView = row.top >= 0 && row.top + row.height <= screen.h && place.left >= 0 && place.left + place.width <= screen.w;
+  if (inView || Math.abs(row.width - whole.row.width) < 1) return { row, place };
+  return { row: { ...whole.row, top: screen.h - whole.row.height }, place: panelPlace(whole.row, whole.center, compact) };
+}
+
 /** One slim row just over the hand. It is as tall as the row it lies in, and only a long question makes it grow upward. */
 export function GamePanel({ row, place, ...content }: GamePanelProps) {
   const { compact } = content;
@@ -98,7 +114,9 @@ export function PanelContent({ compact, news, intro, about, ask, card, word, but
   // How a battle ended is always told.
   // The question below them says the same.
   const told = news.lines.filter((l) => !/^Turn \d+: your| would leave you with no character in battle/.test(l));
-  const lines = compact ? (ask || about?.text ? (news.ended && !about?.source ? told.slice(-2) : []) : intro ? news.lines.slice(-1) : news.ended || news.lines.length < 3 ? news.lines.slice(-2) : [news.lines[0], news.lines.at(-1)!]) : ask || about?.source ? told.slice(about?.source ? -1 : news.ended ? -5 : -2) : news.lines.slice(-4);
+  const shown = compact ? (ask || about?.text ? (news.ended && !about?.source ? told.slice(-2) : []) : intro ? news.lines.slice(-1) : news.ended || news.lines.length < 3 ? news.lines.slice(-2) : [news.lines[0], news.lines.at(-1)!]) : ask || about?.source ? told.slice(about?.source ? -1 : news.ended ? -5 : -2) : news.lines.slice(-4);
+  // So is a Lost Soul the computer rescues without a battle: the score never changes unexplained.
+  const lines = news.lines.includes(SCORED) && !shown.includes(SCORED) ? [SCORED, ...shown] : shown;
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 12, color: 'var(--gf-text-bright)', fontSize: compact ? 12 : 14, lineHeight: 1.3 }}>
       {pictured && (

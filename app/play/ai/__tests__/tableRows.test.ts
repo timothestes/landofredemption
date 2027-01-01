@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { quickMove } from '@/lib/battleRules/ai';
+import { easyMove, quickMove } from '@/lib/battleRules/ai';
 import { numbersOf } from '@/lib/battleRules/engine';
 import { createGame, playGame } from '@/lib/battleRules/game';
 import { sideTotals } from '@/app/play/lib/battleMath';
-import { cardRows, negatedNote, condense, playerId, retell, rowId } from '../tableRows';
+import { cardRows, negatedNote, condense, playerId, newsOf, retell, rowId, SCORED } from '../tableRows';
 
 describe('the log, told to the person', () => {
   const s = createGame({ seed: 1, decks: ['K', 'L'] });
@@ -107,4 +107,38 @@ it('tells cards going back to the same place in one line', () => {
 it('tells a card that is played and what it negates in one line', () => {
   expect(condense(['You play Ruthless.', 'Ruthless negates Swept into the Sea.', 'Ruthless discards Swept into the Sea.']))
     .toEqual(['You play Ruthless, which negates Swept into the Sea.', 'Ruthless discards Swept into the Sea.']);
+});
+
+describe('Son of God', () => {
+  const names = createGame({ seed: 1 }).names;
+  const soul = 'Lost Soul "Dread" [Exodus 15:16]';
+  const log = (who: string) => [`${who} plays Son of God.`, `Son of God negates ${soul}.`, `${soul} is rescued.`];
+
+  it('is told in one line, and by whom, also when the Lost Soul was chosen in a move of its own', () => {
+    expect(newsOf(log(names[1]), 0, names, 0)).toEqual([SCORED]);
+    expect(newsOf(log(names[1]), 1, names, 0)).toEqual([SCORED]);
+    expect(newsOf(log(names[0]), 1, names, 0)).toEqual(['You play Son of God and rescue a Lost Soul.']);
+  });
+
+  it('is kept for its own turn on Easy', () => {
+    let kept = 0;
+    let played = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      let a = seed;
+      const random = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
+      for (let s = createGame({ seed }); s.decision;) {
+        const { player, options } = s.decision;
+        const i = player === 1 ? easyMove(s, random) : quickMove(s, random, 0.3);
+        if (player === 1 && options.some((o) => o.label === 'Play Son of God')) {
+          if (options[i].label === 'Play Son of God') {
+            expect(s.active).toBe(1);
+            played++;
+          } else if (s.active === 0) kept++;
+        }
+        s = playGame(s, i);
+      }
+    }
+    expect(played).toBeGreaterThan(0);
+    expect(kept).toBeGreaterThan(0);
+  }, 30000);
 });

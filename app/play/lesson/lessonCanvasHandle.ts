@@ -59,9 +59,10 @@ export interface LessonCanvasHandle {
    * shared band). The battle rect is where the band is, or will be once it
    * opens. 'resting-land-of-bondage' is where the learner's Land of Bondage
    * is while no battle is open, whatever the seat. Null for a zone the table
-   * does not have.
+   * does not have. `zoomed` false: where it is while the whole board is in
+   * view, however a phone is zoomed or panned now.
    */
-  getZoneRect: (zone: string, seat: LessonSeat) => LessonRect | null;
+  getZoneRect: (zone: string, seat: LessonSeat, zoomed?: boolean) => LessonRect | null;
   /**
    * Where a pile's card is drawn in its cell ('deck', 'discard', 'reserve'):
    * the card, not the whole cell `getZoneRect` gives. The place is kept while
