@@ -149,8 +149,9 @@ export type CardAbility = AbilityBase & (
   // `play` ("play a Lost Soul from a deck", your own): the window gets one button
   // that puts the picked card there. `mayNegate` ("you may play and negate
   // a Lost Soul", Shepherds of Bethlehem) adds a second button that also stamps it
-  // Negated, here and in search_opponent_deck.
-  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; play?: 'land-of-bondage'; mayNegate?: true }
+  // Negated, here and in search_opponent_deck. `each` ("play a Lost Soul from each
+  // deck"): the opponent's deck follows when your window closes (opponentHalf).
+  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; play?: 'land-of-bondage'; each?: true; mayNegate?: true }
   | { type: 'exchange_with_deck'; target: string; match: DeckCardMatch[] }
   // The same for the Reserve ("take a clay card from Reserve", "exchange this
   // card with a Curse from Reserve"): the Reserve browse window, or Exchange
@@ -1364,6 +1365,11 @@ export function matchesDeckCard(card: DeckCardFields, match: DeckCardMatch[]): b
   return match.some((m) => fitsDeckCardMatch(card, m));
 }
 
+/** The opponent's half of "play a Lost Soul from each deck". */
+export function opponentHalf(a: Extract<CardAbility, { type: 'search_deck' }>): Extract<CardAbility, { type: 'search_opponent_deck' }> | null {
+  return a.play && a.each ? { type: 'search_opponent_deck', target: a.target, match: a.match, to: a.play } : null;
+}
+
 /** The filter a search/exchange window takes for one of these abilities. */
 export function deckCardFilter(a: { target: string; match: DeckCardMatch[] }) {
   return { label: a.target, matches: (card: DeckCardFields) => matchesDeckCard(card, a.match) };
@@ -1543,7 +1549,7 @@ export function abilityLabel(a: CardAbility): string {
     case 'take_enhancement_from_reserve':
       return a.testament === 'OT' ? 'Take an O.T. Enhancement from Reserve…' : 'Take an Enhancement from Reserve…';
     case 'search_deck':
-      if (a.play) return `${a.mayNegate ? 'Play (and negate)' : 'Play'} ${a.target} from your deck…`;
+      if (a.play) return `${a.mayNegate ? 'Play (and negate)' : 'Play'} ${a.target} from ${a.each ? 'each' : 'your'} deck…`;
       return a.equip ? `${equipVerb(a.equip)} ${a.target} from deck…` : `Search deck for ${a.target}…`;
     case 'exchange_with_deck':
       return `Exchange this card with ${a.target} from deck…`;

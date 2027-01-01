@@ -416,15 +416,17 @@ const CLAUSES = [
   { kind: 'search_deck', re: new RegExp(String.raw`\b(?:take|play|add|activate|equip)\s+((?:(?!\b(?:from|take|play|add|activate|equip)\b)[^.:;])+?)\s+from (${PILES})`, 'gi'), target: 1, piles: 2 },
   { kind: 'exchange_with_deck', re: new RegExp(String.raw`\bexchange (?:this (?:card|Hero)|it) with((?:(?!\b(?:from|in)\b)[^.:;])+?)\s+(?:from|in) (${PILES})`, 'gi'), target: 1, piles: 2 },
 ];
+// Any icon marker starts a new ability: "(Star)", "(HE)", "(Hero)", "STAR:",
+// "H:", "FORT:", "ART:", … or a dual card's " / " half.
+const ABILITY_START = /(?=\((?:Star|Hero|[A-Z]{1,6})\)|\b[A-Z]{1,6}:|\s\/\s)/;
+const isStar = (seg) => /^\s*(?:\(Star\)|STAR:)/.test(seg);
 const entries = [];
 for (const c of cards) {
   let text = c.specialAbility.replace(/\bO\.\s?T\./g, 'OT').replace(/\bN\.\s?T\./g, 'NT').replace(/[’‘]/g, "'").replace(/[“”]/g, '"');
   // Split into ability segments, remembering which are (Star) / STAR.
-  // Any icon marker starts a new ability: "(Star)", "(HE)", "(Hero)", "STAR:",
-  // "H:", "FORT:", "ART:", … or a dual card's " / " half.
-  const segs = text.split(/(?=\((?:Star|Hero|[A-Z]{1,6})\)|\b[A-Z]{1,6}:|\s\/\s)/);
+  const segs = text.split(ABILITY_START);
   for (const seg of segs) {
-    const star = /^\s*(?:\(Star\)|STAR:)/.test(seg);
+    const star = isStar(seg);
     for (const cl of CLAUSES) {
       for (const hit of seg.matchAll(cl.re)) {
         // "from Reserve (or deck if you control a meek Lost Soul)": the deck is
@@ -599,9 +601,6 @@ const EXTRA = {
   // "…of matching type": the player picks, as with Lost Soul "Galileans".
   'Word of the Lord': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'a I or II Thessalonians card of matching type', match: [{ books: THESSALONIANS }] })),
   'The False Prophet [EoT]': ['search_deck', 'search_reserve'].map((kind) => ({ kind, label: 'an evil card with an underdeck ability', match: [{ alignments: ['evil'], underdeck: true }] })),
-  // "You may play a Lost Soul from a deck" — your deck, as with Lost Soul "Awake".
-  'Seven Lamps of Fire [EoT]': [{ kind: 'search_deck', label: 'a Lost Soul', match: [{ types: ['Lost Soul'] }] }],
-  'The Blameless Believers': [{ kind: 'search_deck', label: 'a Lost Soul', match: [{ types: ['Lost Soul'] }] }],
   // The Reserve half the scan drops: "…from deck or a good Revelation card from
   // Reserve", "…from deck (or Reserve if …)", "…from hand (or deck or Reserve if …)".
   'Heavenly Temple [EoT]': [{ kind: 'search_reserve', label: 'a good Revelation card', match: [{ alignments: ['good'], books: ['Revelation'] }] }],
@@ -622,6 +621,23 @@ const add = (card, entry) => {
 };
 // The same clause from the Reserve: "take X from deck or Reserve" gets both.
 const RESERVE_KIND = { search_deck: 'search_reserve', exchange_with_deck: 'exchange_with_reserve' };
+// "Play a Lost Soul from a deck": either player's, so one item for each, whose
+// window has a button that plays the pick to its owner's Land of Bondage. "From
+// each deck" is one item that does both. Patience's "a Lost Soul or a Hero" gets
+// the Lost Soul half. Shepherds of Bethlehem (play AND NEGATE) is hand-written.
+for (const c of cards) {
+  if (registered.get(c.name)?.includes('search_opponent_deck')) continue;
+  for (const seg of c.specialAbility.split(ABILITY_START)) {
+    const hit = seg.match(/\bplay a Lost Soul (?:or a Hero )?from (a|each) deck\b/i);
+    if (!hit) continue;
+    const soul = { label: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], star: isStar(seg) };
+    if (hit[1] === 'each') add(c.name, { kind: 'search_deck', ...soul, play: true, each: true });
+    else {
+      add(c.name, { kind: 'search_deck', ...soul, play: true });
+      add(c.name, { kind: 'search_opponent_deck', ...soul });
+    }
+  }
+}
 // Deck items first, then Reserve items, so a card's deck items keep their place.
 for (const e of out) {
   if (e.card in OVERRIDES || e.flags.length || !e.toDeck) continue;
@@ -673,7 +689,7 @@ const lines = [];
 for (const card of [...final.keys()].sort((a, b) => a.localeCompare(b))) {
   const filters = (list) => `[${list.map((m) => `{ ${Object.entries(m).map(([k, v]) => `${k}: ${val(v)}`).join(', ')} }`).join(', ')}]`;
   const items = final.get(card).map((x) => {
-    return `{ type: '${x.kind}', target: ${q(x.label)}, match: ${filters(x.match)}${x.equip ? `, equip: '${x.equip}'` : ''}${x.onlyWhereFound ? ', onlyWhereFound: true' : ''}${x.needs ? `, needs: { target: ${q(x.needs.target)}, match: ${filters(x.needs.match)} }` : ''}${x.star ? `, sourceZones: ${STAR_ZONES}` : ''} }`;
+    return `{ type: '${x.kind}', target: ${q(x.label)}, match: ${filters(x.match)}${x.equip ? `, equip: '${x.equip}'` : ''}${x.onlyWhereFound ? ', onlyWhereFound: true' : ''}${x.play ? ", play: 'land-of-bondage'" : ''}${x.each ? ', each: true' : ''}${x.kind === 'search_opponent_deck' ? ", to: 'land-of-bondage'" : ''}${x.needs ? `, needs: { target: ${q(x.needs.target)}, match: ${filters(x.needs.match)} }` : ''}${x.star ? `, sourceZones: ${STAR_ZONES}` : ''} }`;
   });
   lines.push(`  ${q(card)}: [${items.join(', ')}],`);
 }
@@ -693,6 +709,7 @@ const header = (copyNote) => `// GENERATED by scripts/generate-deck-search-abili
 // search naming the discard pile gets search_discard (the Discard window).
 // "Equip X from deck" is read the same way and carries the printed verb in
 // \`equip\`, so the window can equip the pick to the card that found it.
+// "Play a Lost Soul from a deck" gets an item for each player's deck.
 // Hand corrections live in the generator's OVERRIDES. Merged after the
 // hand-written registry (cardAbilities.ts), so existing ability indexes hold.
 import type { CardAbility } from './cardAbilities';
