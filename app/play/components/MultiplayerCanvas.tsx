@@ -4360,6 +4360,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       isDraggingRef.current = true;
       cancelTravel(card.instanceId);
       draggedCardIdRef.current = card.instanceId;
+      lessonGateRef.current?.onCardDrag?.(card.instanceId);
       dragCancelledRef.current = false;
       if (dragSettleTimerRef.current !== null) {
         clearTimeout(dragSettleTimerRef.current);
@@ -4717,6 +4718,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       // tracks. Runs on every dragend — including the stopDrag()-triggered
       // cancel path below — so the deferral can never wedge open.
       draggedCardIdRef.current = null;
+      lessonGateRef.current?.onCardDrag?.(null);
       setBattleActive(rawBattleActiveRef.current);
 
       // Destroy a reparented drag node that react-konva failed to clean up.

@@ -7,7 +7,9 @@
  * as nothing else has happened. They are asked outright only when the computer's
  * attack would get through because they have no Evil Character left in battle,
  * and they hold a Dominant that adds one. Never with auto-pass on. A stop the
- * person set always pauses the computer, whatever they hold.
+ * person set always pauses the computer, whatever they hold. While they have a
+ * Dominant in hand to play from `held`, the computer gives them time to reach
+ * for it (`needsTime`), and waits while it is picked up (`deciding` in AiTable).
  */
 
 import { charactersOf, defOf, type Player } from '@/lib/battleRules/engine';
@@ -60,6 +62,13 @@ function lastChance(s: GameState, me: Player): boolean {
   while (after.decision?.kind === 'dominant') after = decline(after).state;
   return battleOver(s, after);
 }
+
+/**
+ * The person could play a Dominant in this battle before the computer's next move: it must not come too soon.
+ * Son of God alone is no reason to wait: it does the same at any other time.
+ */
+export const needsTime = ({ held, autoPass }: Table): boolean =>
+  !autoPass && held?.game.stage === 'battle' && held.decision!.options.some((o) => o.cards.length > 0 && held.cards[o.cards[0]].name !== 'Son of God');
 
 const without = (stops: string[] | undefined, gate: string) => stops?.filter((g) => g !== gate);
 
