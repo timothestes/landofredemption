@@ -41,7 +41,7 @@ test('a card held while the computer moves does not lock the table', async ({ pa
   const { index, saved } = findGame();
   await page.setViewportSize({ width: 1440, height: 800 });
   await page.addInitScript((game) => {
-    localStorage.setItem('lor-ai-game-3', game);
+    localStorage.setItem('lor-ai-game-4', game);
     // The computer moves when the test says so.
     (window as any).Worker = class {
       onmessage?: (e: { data: number }) => void;
