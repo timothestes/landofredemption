@@ -4360,6 +4360,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       isDraggingRef.current = true;
       cancelTravel(card.instanceId);
       draggedCardIdRef.current = card.instanceId;
+      lessonGateRef.current?.onCardDrag?.(card.instanceId);
       dragCancelledRef.current = false;
       if (dragSettleTimerRef.current !== null) {
         clearTimeout(dragSettleTimerRef.current);
@@ -4717,6 +4718,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       // tracks. Runs on every dragend — including the stopDrag()-triggered
       // cancel path below — so the deferral can never wedge open.
       draggedCardIdRef.current = null;
+      lessonGateRef.current?.onCardDrag?.(null);
       setBattleActive(rawBattleActiveRef.current);
 
       // Destroy a reparented drag node that react-konva failed to clean up.
@@ -7210,6 +7212,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const room = {
           right: myTerrZone.x + myTerrZone.width - hostX - w,
           bottom: myTerrZone.y + myTerrZone.height - hostY - h,
+          top: hostY - myTerrZone.y,
         };
         for (const { card, dx, dy, seamDx, seamDy } of placeFan(fan, w, h, room)) {
           result.set(String(card.id), { x: hostX + dx, y: hostY + dy, seamX: hostX + seamDx, seamY: hostY + seamDy });
@@ -7257,7 +7260,13 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     if (!zone || territory.length === 0) return null;
     // zoneIndex order is the order the cards came in, which the layout keeps.
     const { hosts, attached } = groupRows(territory);
+    // Their cards drawn upright: a weapon peeks out up-left on the screen,
+    // which is down-right from their seat, where a card in front would go.
+    const upright = owner === 'opponent' && lessonGate?.uprightCards;
     const inputs = hosts.map((c) => {
+      const fan = attached.get(String(c.id));
+      const behind = fan?.behind.length ?? 0;
+      const inFront = fan?.inFront.length ?? 0;
       const lies = c.posX && c.posY ? toScreenPos(parseFloat(c.posX), parseFloat(c.posY), zone, 'my') : null;
       return {
         id: String(c.id),
@@ -7265,8 +7274,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         type: c.cardType,
         isFaceDown: c.isFlipped,
         isToken: c.isToken,
-        attachedBehind: attached.get(String(c.id))?.behind.length ?? 0,
-        attachedInFront: attached.get(String(c.id))?.inFront.length ?? 0,
+        attachedBehind: upright ? inFront : behind,
+        attachedInFront: upright ? behind : inFront,
         x: lies ? lies.x : null,
         y: lies ? lies.y : null,
       };
@@ -7280,7 +7289,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       dbPositions[id] = { posX: String(db.x), posY: String(db.y) };
     }
     return { orderedIds, positions: dbPositions };
-  }, [myZones, opponentZones, myCards, opponentCards, idleTerritoryHeights, cardWidth, cardHeight]);
+  }, [myZones, opponentZones, myCards, opponentCards, idleTerritoryHeights, cardWidth, cardHeight, lessonGate?.uprightCards]);
   layOutTerritoryRef.current = layOutTerritory;
   const handleOrganizeTerritory = useCallback((owner: 'my' | 'opponent') => {
     const layout = layOutTerritory(owner, true);
@@ -7343,10 +7352,15 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const hostY = Math.max(rawY, oppTerrZone.y + h);
         // Rotation=180 anchors cards at their visual bottom-right, so the owner's
         // right and bottom are my left and top, and every offset flips its sign.
-        const room = { right: hostX - w - oppTerrZone.x, bottom: hostY - h - oppTerrZone.y };
+        // Drawn upright, a card behind peeks out where its own numbers are.
+        const upright = lessonGate?.uprightCards;
+        const dir = upright ? 1 : -1;
+        const room = {
+          right: hostX - w - oppTerrZone.x,
+          bottom: hostY - h - oppTerrZone.y,
+          top: upright ? hostY - h - oppTerrZone.y : oppTerrZone.y + oppTerrZone.height - hostY,
+        };
         for (const { card, dx, dy } of placeFan(fan, w, h, room)) {
-          // Drawn upright, a card behind peeks out where its own numbers are.
-          const dir = lessonGate?.uprightCards ? 1 : -1;
           result.set(String(card.id), { x: hostX + dir * dx, y: hostY + dir * dy });
         }
       }

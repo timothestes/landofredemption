@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AchievementNotice } from "@/components/achievement-notice";
 import { earnedByWinning, winsOnAccount } from "@/lib/achievements/aiWins";
 import { earn, earnedBefore } from "@/lib/achievements/earn";
 import { ACHIEVEMENT_GROUPS, type Achievement } from "@/lib/achievements/list";
 import { createClient } from "@/utils/supabase/client";
-import { overBoard } from '@/app/shared/layout/boardArea';
 
 const ALL = ACHIEVEMENT_GROUPS.flatMap((group) => group.achievements);
 
@@ -41,29 +41,18 @@ export default function WinAchievements() {
 
   return (
     // Above the end-of-game window (800), and only its link takes a press.
-    <div role="status" className="px-3" style={{ ...overBoard("top"), zIndex: 810 }}>
-      {news && (
-        <div
-          className="mt-3 flex items-center gap-3 rounded-md border py-2 pl-3 pr-4 text-left duration-300 animate-in fade-in slide-in-from-top-4"
-          style={{ background: "var(--gf-bg)", borderColor: "var(--gf-accent)", color: "var(--gf-text-bright)" }}
-        >
-          {news.earned.map(({ key, name, icon: Icon }) => (
-            <p key={key} className="flex items-center gap-3">
-              <Icon aria-hidden className="h-7 w-7 shrink-0" style={{ color: "var(--gf-accent)" }} />
-              <span>
-                <span className="block text-xs">Achievement earned</span>
-                <span className="block text-base font-semibold">{name}</span>
-              </span>
-            </p>
-          ))}
-          <a
-            href={news.signedIn ? "/achievements" : "/sign-in?redirectTo=/achievements"}
-            className="pointer-events-auto inline-flex min-h-11 items-center text-sm underline underline-offset-4"
-          >
-            {news.signedIn ? "All achievements" : "Sign in to keep it"}
-          </a>
-        </div>
-      )}
-    </div>
+    <AchievementNotice
+      earned={news?.earned ?? []}
+      className="pt-3"
+      style={{ position: "fixed", top: "var(--board-top, 0px)", left: "var(--board-left, 0px)", zIndex: 810 }}
+      card="border border-[var(--gf-accent)] bg-[var(--gf-bg)] text-[var(--gf-text-bright)] [&_svg]:text-[var(--gf-accent)]"
+    >
+      <a
+        href={news?.signedIn ? "/achievements" : "/sign-in?redirectTo=/achievements"}
+        className="pointer-events-auto inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+      >
+        {news?.signedIn ? "All achievements" : "Sign in to keep it"}
+      </a>
+    </AchievementNotice>
   );
 }

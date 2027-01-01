@@ -87,14 +87,20 @@ export function fanPaintOrder<T>({ host, behind, inFront }: Fan<T>): T[] {
  *  top-left corner where the card meets the one it overlaps, for the unlink
  *  button. `room` is the space between the host and the right and bottom edges
  *  of its zone: a card in front stops at an edge, as long as it still clears the
- *  host the other way. */
+ *  host the other way. `top`, if given, is the space above the host: a card
+ *  behind stops there, so that its top edge is never cut off. */
 export function placeFan<T>(
   { behind, inFront }: Pick<Fan<T>, 'behind' | 'inFront'>,
   cardWidth: number,
   cardHeight: number,
-  room: { right: number; bottom: number },
+  room: { right: number; bottom: number; top?: number },
 ): { card: T; dx: number; dy: number; seamDx: number; seamDy: number }[] {
-  const behindAt = (i: number) => (i < 0 ? { dx: 0, dy: 0 } : computeEquipOffset(cardWidth, cardHeight, i));
+  const highest = -Math.max(0, room.top ?? Infinity);
+  const behindAt = (i: number) => {
+    if (i < 0) return { dx: 0, dy: 0 };
+    const { dx, dy } = computeEquipOffset(cardWidth, cardHeight, i);
+    return { dx, dy: Math.max(dy, highest) };
+  };
   return [
     ...behind.map((card, i) => {
       const next = behindAt(i - 1);

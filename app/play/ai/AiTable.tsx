@@ -40,14 +40,14 @@ import { STARTER_CARDS } from '@/lib/battleRules/cards';
 import { chooseMove } from '@/lib/battleRules/ai';
 import { defOf, isCharacter, numbersOf, type Card, type Player } from '@/lib/battleRules/engine';
 import { soulsRescuedBy, SOULS_TO_WIN, type GameState } from '@/lib/battleRules/game';
-import { askFor, buttonLabel, explain, furtherLabel, hits, menuLabel, questionFor, result, stepAfter, whyNot, type Choice } from './choices';
+import { askFor, attackers, buttonLabel, explain, furtherLabel, hits, menuLabel, questionFor, result, stepAfter, whyNot, type Choice } from './choices';
 import { CardFlights, useCardFlights, type Dropped } from './CardFlights';
 import { CardMenu } from './CardMenu';
 import { GameOver } from './GameOver';
 import { GamePanel, PANEL_Z, PanelContent, panelPlace, type PanelButton, type PanelContentProps } from './GamePanel';
 import { ReportButton, ReportProblem } from './ReportProblem';
 import { LocalConnection } from './localTable';
-import { advanceTable, settle, type Table } from './offers';
+import { advanceTable, needsTime, settle, type Table } from './offers';
 import { saveGame, type Level } from './savedGame';
 import { finishGame } from './finishedGame';
 import {
@@ -66,6 +66,8 @@ const holdFor = (lines: string[]) =>
 const AFTER_LANDING_MS = 450;
 /** How long the last card of a battle lies there before the battle ends. */
 const LAST_PLAY_MS = 1500;
+/** The least time to reach for a Dominant in a battle before the computer moves. */
+const REACH_MS = 3000;
 
 const IMAGE_URLS = STARTER_CARDS.map((c) => getCardImageUrl(c.imgFile));
 /** Drawn on the table, so they are picked there. Everything else is picked from a window. */
@@ -177,6 +179,8 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   /** The card under the pointer, or last touched. */
   const [hovered, setHovered] = useState<number | null>(null);
   const [reading, setReading] = useState<GameCard | null>(null);
+  /** The card being dragged. */
+  const [dragged, setDragged] = useState<string | null>(null);
   /** The game is over but the table is still in view: at first, and when the person asks for it. */
   const [left, setLeft] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -270,8 +274,15 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   lastNews.current = news;
   const until = useRef(0);
   until.current = news.until;
+  /** The person has picked up or clicked a Dominant, or is reading a card before they do: the computer waits. */
+  const deciding = s.decision?.player === AI && !!table.held && (dragged !== null || menu !== null || picked.length > 0 || reading !== null);
+  /** Since when their Dominant can be played. */
+  const heldSince = useRef(0);
   useEffect(() => {
-    if (rolling || !s.decision || s.decision.player !== AI || toLookAt || table.stopped || failed) return;
+    heldSince.current = Date.now();
+  }, [table.held]);
+  useEffect(() => {
+    if (rolling || !s.decision || s.decision.player !== AI || toLookAt || table.stopped || failed || deciding) return;
     const { decision } = s;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Nothing to think about, and a win is not kept waiting.
@@ -284,7 +295,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       timer = setTimeout(
         () => go(advanceTable(table, index, ME), decision.options[index].cards),
         // Turning a Dominant down is nothing to watch.
-        decision.kind === 'dominant' && index === decision.options.length - 1 ? 0 : Math.max(0, until.current - Date.now(), landedAt.current + AFTER_LANDING_MS - Date.now()),
+        decision.kind === 'dominant' && index === decision.options.length - 1 ? 0 : Math.max(0, until.current - Date.now(), landedAt.current + AFTER_LANDING_MS - Date.now(), needsTime(table) ? heldSince.current + REACH_MS - Date.now() : 0),
       );
     };
     worker.onerror = () => setFailed(true);
@@ -293,7 +304,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       worker.terminate();
       clearTimeout(timer);
     };
-  }, [rolling, s, table, go, toLookAt, level, failed]);
+  }, [rolling, s, table, go, toLookAt, level, failed, deciding]);
 
   // How the battle was lost is seen before a Lost Soul has to be chosen.
   const [endSeen, setEndSeen] = useState<GameState | null>(null);
@@ -491,7 +502,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   const gate = useMemo((): LessonGate => {
     const drags = question && picked.length === 0 ? [...question.choices, ...question.quiet].filter((c) => c.cards.length > 0 && c.to.length > 0) : [];
     const surrender = s.decision?.kind === 'surrender' && s.decision.player === ME;
-    const banner = after ? (after.ending ? 'The battle is decided' : ' ') : held ? ' ' : !mine ? (s.decision?.kind === 'surrender' ? 'You won. The computer chooses a Lost Soul to give up' : 'The computer is deciding')
+    const banner = after ? (after.ending ? 'The battle is decided' : ' ') : held ? ' ' : !mine ? (s.decision?.kind === 'surrender' ? 'You won. The computer chooses a Lost Soul to give up' : deciding ? 'The computer waits for you' : 'The computer is deciding')
       : question.source === undefined && s.decision?.kind !== 'choice' ? question.about
         : (step.cards.length > 0 && askFor(s, question.choices, picked).replace(/\.$/, '')) || (question.source !== undefined ? ' ' : question.about);
     return {
@@ -499,6 +510,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       controls: surrender ? ['soul-chooser'] : [],
       souls: surrender ? s.decision!.options.map((o) => String(rowId(o.cards[0]))) : undefined,
       onCardPress: press,
+      onCardDrag: setDragged,
       onCardHover: (row) => { if (row || !isTouch) setHovered(row ? cardOfRow(row) : null); },
       rulesEndBattles: true,
       narrowLabels: true,
@@ -509,7 +521,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       battleBannerPicks: mine && !opened && !after && !held && step.cards.length > 0 && (question.source !== undefined || s.decision?.kind === 'choice' || picked.length > 0),
       onDenied: denied,
     };
-  }, [question, mine, picked, step, s, press, denied, opened, isTouch, compact, after, held, soulsRoom]);
+  }, [question, mine, picked, step, s, press, denied, opened, isTouch, compact, after, held, soulsRoom, deciding]);
 
   // ─── Windows of cards ───────────────────────────────────────────────
 
@@ -543,6 +555,9 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   // ─── The panel ──────────────────────────────────────────────────────
 
   const over = s.game.stage === 'over';
+  /** Before the battle: the Heroes who can start it. */
+  const skip = question?.choices.find((c) => c.label === 'Skip the battle');
+  const canAttack = question && skip ? attackers(s, question.choices) : [];
   const buttons: PanelButton[] = [];
   let ask = '';
   if (over) {
@@ -554,6 +569,10 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     buttons.push({ label: 'Try again', main: true, onClick: () => setFailed(false) }, { label: 'New game', onClick: onAgain });
   } else if (question && !surrendering && (mine || picked.length > 0)) {
     ask = picked.length === 0 ? question.ask || askFor(s, question.choices, picked) : askFor(s, question.choices, picked);
+    if (canAttack.length > 0 && picked.length === 0) {
+      if (opened) ask = 'Put a Hero into battle to attack.';
+      buttons.push(opened ? { label: 'Back', onClick: () => setOpened(false) } : { label: 'Go to battle', main: true, onClick: () => setOpened(true) });
+    }
     if (windowCards.length + alsoSeen.length > 0 && !asking) {
       buttons.push({ label: `Look through ${places}`, onClick: () => setWindowOpen(auto) });
     }
@@ -570,7 +589,8 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   // ─── Rings ──────────────────────────────────────────────────────────
 
   const covered = surrendering || asking || !!looking;
-  const playable = covered ? [] : boardCards;
+  /** With the battle open for a Hero, only those who can attack are lit. The rest can still be put down. */
+  const playable = covered ? [] : opened && picked.length === 0 ? canAttack : boardCards;
   /** The card whose ability is asking, or showing cards. */
   const askerId = looking ? looking.by : mine && !over ? question?.source : undefined;
   /** What negates the card pointed at, and what that card negates. */
@@ -651,9 +671,8 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     showGameToast(s.game.stage === 'preparation' ? 'Attack or skip the battle first' : 'Answer the question first');
   };
   const setPhase = (phase: string) => {
-    const skip = question?.choices.find((c) => c.label === 'Skip the battle');
     if (phase === 'discard' && skip) play(skip);
-    else if (skip && question?.choices.some((c) => c.to.includes('battle'))) setOpened(phase === 'battle');
+    else if (canAttack.length > 0) setOpened(phase === 'battle');
     else if (phase === 'battle' && skip) showGameToast('You have no Hero to attack with');
   };
 
@@ -685,7 +704,7 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     autoPass: s.decision?.player === ME && (s.decision.kind === 'dominant' || (table.autoPass && s.decision.kind === 'turn'))
       ? { on: !!table.autoPass, set: (on) => setTable(on ? { ...settle(s, ME, { held: table.held, autoPass: true, stops: table.stops }) } : { ...table, autoPass: false }) }
       : undefined,
-    waiting: mine || held || over || failed || after ? undefined : s.decision?.kind === 'surrender' ? 'The computer is choosing a Lost Soul to give up' : 'The computer is playing',
+    waiting: mine || held || over || failed || after ? undefined : s.decision?.kind === 'surrender' ? 'The computer is choosing a Lost Soul to give up' : deciding ? 'The computer waits for you' : 'The computer is playing',
     word: mine ? explain(`${about?.text ?? ''} ${ask}`) : undefined,
     // Until they have used one: the gates on the bar are easy to miss.
     hint: question?.waiting && s.active === AI && s.game.stage !== 'battle' && !table.stops ? 'To stop the computer before a phase and play a Dominant, click the line before that phase at the top.' : undefined,

@@ -99,6 +99,13 @@ describe('placeFan', () => {
     expect(spots({ behind: [a, b] })).toEqual([[-18, -36, 0, 0], [-36, -72, -18, -36]]);
   });
 
+  it('keeps a weapon below the top edge, still peeking out to the left', () => {
+    const at = (top: number) => placeFan({ behind: [a], inFront: [] }, 100, 200, { right: 1000, bottom: 1000, top })[0];
+    expect(at(50)).toMatchObject({ dx: -18, dy: -36 });
+    expect(at(10)).toMatchObject({ dx: -18, dy: -10 });
+    expect(at(0).dy).toBeCloseTo(0);
+  });
+
   it('fans Artifacts down and to the right, each seam at its own corner', () => {
     expect(spots({ inFront: [a, b] })).toEqual([[18, 36, 18, 36], [36, 72, 36, 72]]);
   });

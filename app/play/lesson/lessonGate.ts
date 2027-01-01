@@ -116,6 +116,8 @@ export interface LessonGate {
   onCardPress?: (cardId: string) => void;
   /** Called as the pointer comes over a card, and with null as it leaves. */
   onCardHover?: (cardId: string | null) => void;
+  /** Called as a card is picked up to drag, and with null as it is let go, however the drag ends. */
+  onCardDrag?: (cardId: string | null) => void;
   /** The rules decide when a battle is over: no Win, Lost or End Battle buttons. */
   rulesEndBattles?: true;
   /** The Land of Bondage labels take two short lines, to leave room for a panel beside them, and a Territory's label shows only while it is empty. */

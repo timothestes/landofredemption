@@ -28,6 +28,7 @@
 | Pre-Game panel | the line between the two Territories, in the board's middle | both Territories are empty then (#746) |
 | The computer game's panel, and its messages | your Land of Bondage | leaves the battle in view |
 | Card menus, card previews | the card or the pointer | about that one card |
+| "Achievement earned" | the top left of the board | the same side in every game on the site (`components/achievement-notice.tsx`), and clear of the end-of-game window |
 | Dice, gear menu, Paragon drawer | a corner or an edge | out of the way |
 | Card reader on touch, loading and error pages | the whole screen | nothing else is to be seen |
 
