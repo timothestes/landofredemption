@@ -2184,7 +2184,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const choiceFor = (sourceId: string, ability: ChooseOpponent) => {
     const source = battleActive && attackerId ? tableCards.find((c) => c.id === sourceId) : undefined;
     const to = source && chosenSide(ability, source, String(attackerId));
-    return source && to ? { card: source, to, targets: opponentsToChoose(ability, source, to, tableCards) } : null;
+    const isNegated = (id: string) => {
+      const hit = negatedBy(id);
+      return !!hit && !hit.maybe;
+    };
+    return source && to ? { card: source, to, ...opponentsToChoose(ability, source, to, tableCards, isNegated) } : null;
   };
   const choice = choosing && choiceFor(choosing.sourceId, choosing.ability);
   const choosingAsk: Ask | undefined = choosing && choice
@@ -2767,6 +2771,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         const found = choiceFor(sourceInstanceId, ability);
         if (!battleActive) showGameToast('There is no battle');
         else if (!found) showGameToast(ability.to === 'block' ? 'Only the attacker can choose who blocks' : 'Only the defender can choose who attacks');
+        else if (found.by) showGameToast(`${shortCardName(found.by.name)} protects them`);
         else if (found.targets.length === 0) showGameToast('Your opponent has no such character in a Territory');
         else setChoosing({ sourceId: sourceInstanceId, ability });
         return;

@@ -294,15 +294,17 @@ export const isEquipped = (card: TableCard, table: Table) =>
 
 /** How far apart, in parts of the Territory, two cards may lie for one to be on the other: about half a card. */
 const ON_TOP = { x: 0.04, y: 0.25 };
+/** Is `card` on `holder`? The game does not record who is in a Fortress, only where each card lies. */
+export const liesOn = (card: TableCard, holder: TableCard) => card.zone === holder.zone && card.ownerId === holder.ownerId
+  && (card.equippedTo === holder.id || (!!card.at && !!holder.at && Math.abs(card.at.x - holder.at.x) < ON_TOP.x && Math.abs(card.at.y - holder.at.y) < ON_TOP.y));
 /**
  * Does `card` hold someone? "Holds any # of angels": a character of that kind
- * lies on it. The game does not record who is in a Fortress, only where each card lies.
+ * lies on it.
  */
 function isOccupied(card: TableCard, table: Table): boolean {
   const held = /\bholds (?:any (?:#|number) of|an?|\d+) (?:good |evil )?([^,\]]+)/i.exec(card.identifier)?.[1].replace(/\bBlack\b/, 'black');
   const group = held ? readGroup(held) : null;
-  return table.others.some((c) => c.id !== card.id && c.zone === card.zone && c.ownerId === card.ownerId && !c.faceDown && isCharacter(c.type)
-    && (c.equippedTo === card.id || (!!c.at && !!card.at && Math.abs(c.at.x - card.at.x) < ON_TOP.x && Math.abs(c.at.y - card.at.y) < ON_TOP.y))
+  return table.others.some((c) => c.id !== card.id && liesOn(c, card) && !c.faceDown && isCharacter(c.type)
     && (!group || inGroup(c, group) !== 'no'));
 }
 
