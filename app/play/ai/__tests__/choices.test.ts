@@ -3,7 +3,7 @@ import { quickMove } from '@/lib/battleRules/ai';
 import { defOf, isCharacter, isProtectedFromHeroes } from '@/lib/battleRules/engine';
 import { createGame } from '@/lib/battleRules/game';
 import { STARTER_CARDS } from '@/lib/battleRules/cards';
-import { askFor, furtherLabel, menuLabel, questionFor, stepAfter, whyNot, type Question } from '../choices';
+import { askFor, attackers, furtherLabel, menuLabel, questionFor, stepAfter, whyNot, type Question } from '../choices';
 import { advanceTable, settle } from '../offers';
 
 /** Every question put to the person over a few whole games. */
@@ -70,6 +70,18 @@ describe('what the person is asked', () => {
         if (why) expect([why, isProtectedFromHeroes(s, c)]).toEqual([`${c.name} is protected from a Hero alone`, true]);
       }
     }
+  });
+
+  it('counts only Heroes as attackers, though Evil Characters can be put down then too', () => {
+    const turns = asked.filter(({ question }) => question.ask === 'Attack with a Hero, or put cards down first.');
+    let evil = 0;
+    for (const { question, state } of turns) {
+      const ids = attackers(state, question.choices);
+      expect(ids.length).toBeGreaterThan(0);
+      for (const id of ids) expect(defOf(state.cards[id]).kind).toBe('hero');
+      if (question.choices.some((c) => c.cards.length > 0 && defOf(state.cards[c.cards[0]]).kind === 'evilCharacter')) evil++;
+    }
+    expect(evil).toBeGreaterThan(0);
   });
 
   it('warns about a card that would hit a protected character, and only then', () => {

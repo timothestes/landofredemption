@@ -41,7 +41,7 @@ import { STARTER_CARDS } from '@/lib/battleRules/cards';
 import { chooseMove } from '@/lib/battleRules/ai';
 import { defOf, isCharacter, numbersOf, type Card, type Player } from '@/lib/battleRules/engine';
 import { soulsRescuedBy, SOULS_TO_WIN, type GameState } from '@/lib/battleRules/game';
-import { askFor, buttonLabel, explain, furtherLabel, hits, menuLabel, questionFor, result, stepAfter, whyNot, type Choice } from './choices';
+import { askFor, attackers, buttonLabel, explain, furtherLabel, hits, menuLabel, questionFor, result, stepAfter, whyNot, type Choice } from './choices';
 import { CardFlights, useCardFlights, type Dropped } from './CardFlights';
 import { CardMenu } from './CardMenu';
 import { GameOver } from './GameOver';
@@ -558,6 +558,9 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   // ─── The panel ──────────────────────────────────────────────────────
 
   const over = s.game.stage === 'over';
+  /** Before the battle: the Heroes who can start it. */
+  const skip = question?.choices.find((c) => c.label === 'Skip the battle');
+  const canAttack = question && skip ? attackers(s, question.choices) : [];
   const buttons: PanelButton[] = [];
   let ask = '';
   if (over) {
@@ -569,6 +572,10 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     buttons.push({ label: 'Try again', main: true, onClick: () => setFailed(false) }, { label: 'New game', onClick: onAgain });
   } else if (question && !surrendering && (mine || picked.length > 0)) {
     ask = picked.length === 0 ? question.ask || askFor(s, question.choices, picked) : askFor(s, question.choices, picked);
+    if (canAttack.length > 0 && picked.length === 0) {
+      if (opened) ask = 'Put a Hero into battle to attack.';
+      buttons.push(opened ? { label: 'Back', onClick: () => setOpened(false) } : { label: 'Go to battle', main: true, onClick: () => setOpened(true) });
+    }
     if (windowCards.length + alsoSeen.length > 0 && !asking) {
       buttons.push({ label: `Look through ${places}`, onClick: () => setWindowOpen(auto) });
     }
@@ -585,7 +592,8 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   // ─── Rings ──────────────────────────────────────────────────────────
 
   const covered = surrendering || asking || !!looking;
-  const playable = covered ? [] : boardCards;
+  /** With the battle open for a Hero, only those who can attack are lit. The rest can still be put down. */
+  const playable = covered ? [] : opened && picked.length === 0 ? canAttack : boardCards;
   /** The card whose ability is asking, or showing cards. */
   const askerId = looking ? looking.by : mine && !over ? question?.source : undefined;
   /** What negates the card pointed at, and what that card negates. */
@@ -670,9 +678,8 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     showGameToast(s.game.stage === 'preparation' ? 'Attack or skip the battle first' : 'Answer the question first');
   };
   const setPhase = (phase: string) => {
-    const skip = question?.choices.find((c) => c.label === 'Skip the battle');
     if (phase === 'discard' && skip) play(skip);
-    else if (skip && question?.choices.some((c) => c.to.includes('battle'))) setOpened(phase === 'battle');
+    else if (canAttack.length > 0) setOpened(phase === 'battle');
     else if (phase === 'battle' && skip) showGameToast('You have no Hero to attack with');
   };
 
