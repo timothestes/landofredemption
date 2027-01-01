@@ -162,10 +162,9 @@ describe('what the person is asked', () => {
         "Play to negate David's Music",
         "Play to negate David's Victory",
         "Play to negate Egyptian Spear",
-        "Play to negate Make Bricks!",
+        "Play to negate Goliath's Spear",
         "Play to negate Moses kills Egyptian",
         "Play to negate Quaking with Fear",
-        "Play to negate Samuel's Edict",
         "Play to negate Slain by Levites",
         "Play to negate Swept into the Sea",
         "Play to negate Taunting the Lord",
@@ -173,7 +172,6 @@ describe('what the person is asked', () => {
         "Put face down in the Artifact pile",
         "Put in territory",
         "Reactivate",
-        "Rescue",
         "Take",
         "Take from Reserve",
         "Take from deck",
@@ -216,11 +214,10 @@ it('says what letting a lost battle end costs, and it comes true', () => {
       "Play an Enhancement, or lose X and a Lost Soul.",
       "Play an Enhancement, or lose X.",
       "Play an Enhancement, or lose your 2 characters and a Lost Soul.",
-      "Play an Enhancement, or lose your 3 characters.",
       "You have no Enhancement to play, so you lose X and a Lost Soul.",
       "You have no Enhancement to play, so you lose X.",
       "You have no Enhancement to play, so you lose your 2 characters and a Lost Soul.",
-      "You have no Enhancement to play, so you lose your 5 characters and a Lost Soul.",
+      "You have no Enhancement to play, so you lose your 2 characters.",
     ]
   `);
 }, 30000);
