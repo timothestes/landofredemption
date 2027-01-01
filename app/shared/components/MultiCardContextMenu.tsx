@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { GameCard, ZoneId, ZONE_LABELS } from '../../goldfish/types';
 import { GameActions } from '@/app/shared/types/gameActions';
+import { isNegatedNote } from '@/app/shared/utils/negatedStamp';
+import { hasParalyzedBadge } from '@/app/shared/utils/paralyzedBadge';
+import { MenuChip, MenuChipRow } from './MenuChips';
 
 const MOVE_TARGETS: ZoneId[] = [
   'territory', 'hand', 'discard', 'reserve',
@@ -122,6 +125,7 @@ export function MultiCardContextMenu({ selectedIds, x, y, actions, onClose, onCl
     padding: '4px 0',
     zIndex: 900,
     minWidth: 180,
+    maxWidth: 360,
     maxHeight: '80vh',
     overflowY: 'auto',
     boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
@@ -165,7 +169,11 @@ export function MultiCardContextMenu({ selectedIds, x, y, actions, onClose, onCl
     onClose();
   };
 
-  const meekCount = selectedCards.filter(c => c.isMeek).length;
+  const allOf = (has: (c: GameCard) => boolean) => selectedCards.length > 0 && selectedCards.every(has);
+  const allNegated = allOf(c => isNegatedNote(c.notes));
+  const allParalyzed = allOf(c => hasParalyzedBadge(c.notes));
+  const allMeek = allOf(c => c.isMeek);
+  const nonTokenIds = selectedCards.filter(c => !c.isToken).map(c => c.instanceId);
   const flippedCount = selectedCards.filter(c => c.isFlipped).length;
   const allTokens = selectedCards.length > 0 && selectedCards.every(c => c.isToken);
 
@@ -212,22 +220,6 @@ export function MultiCardContextMenu({ selectedIds, x, y, actions, onClose, onCl
       </div>
       <div style={separatorStyle} />
 
-      {/* Card state toggles — near top for consistency with single-card menu */}
-      <button
-        style={itemStyle}
-        onClick={() => doAction(() => {
-          // If most are meek, unmeek all; otherwise meek all
-          const shouldUnmeek = meekCount > selectedCards.length / 2;
-          for (const card of selectedCards) {
-            if (shouldUnmeek && card.isMeek) actions.unmeekCard(card.instanceId);
-            else if (!shouldUnmeek && !card.isMeek) actions.meekCard(card.instanceId);
-          }
-        })}
-        {...hoverHandlers}
-      >
-        {meekCount > selectedCards.length / 2 ? 'Unmeek All' : 'Meek All'}
-      </button>
-
       {flippedCount < selectedCards.length && (
         <button
           style={itemStyle}
@@ -258,26 +250,6 @@ export function MultiCardContextMenu({ selectedIds, x, y, actions, onClose, onCl
 
       {onEditNotes && (
         <>
-          <div style={separatorStyle} />
-          <div style={labelStyle}>Note</div>
-          <button
-            style={itemStyle}
-            onClick={() => doAction(() => {
-              for (const id of selectedIds) actions.setNote(id, 'Negated');
-            })}
-            {...hoverHandlers}
-          >
-            Mark All &ldquo;Negated&rdquo;
-          </button>
-          <button
-            style={itemStyle}
-            onClick={() => doAction(() => {
-              for (const id of selectedIds) actions.setNote(id, 'Paralyzed');
-            })}
-            {...hoverHandlers}
-          >
-            Mark All &ldquo;Paralyzed&rdquo;
-          </button>
           {/* Captures ids at click time — the popover outlives the menu and any
               selection clearing (same pattern as Exchange with Deck). */}
           <button
@@ -287,7 +259,7 @@ export function MultiCardContextMenu({ selectedIds, x, y, actions, onClose, onCl
           >
             Add Note to All...
           </button>
-          {selectedCards.some(c => c.notes) && (
+          {selectedCards.some(c => c.notes && !isNegatedNote(c.notes) && !hasParalyzedBadge(c.notes)) && (
             <button
               style={itemStyle}
               onClick={() => doAction(() => {
@@ -305,75 +277,62 @@ export function MultiCardContextMenu({ selectedIds, x, y, actions, onClose, onCl
 
       <div style={separatorStyle} />
 
-      {/* Move to zones */}
-      <div style={labelStyle}>Move to...</div>
-      {filteredTargets.map(zoneId => (
-        <button
-          key={zoneId}
-          style={itemStyle}
-          onClick={() => doAction(() => actions.moveCardsBatch(selectedIds, zoneId))}
-          {...hoverHandlers}
-        >
-          {ZONE_LABELS[zoneId]}
-        </button>
-      ))}
-
-      <div style={separatorStyle} />
-
-      {/* Deck operations */}
-      <div style={labelStyle}>Deck...</div>
-      {actions.moveCardToTopOfDeck && (
-        <button
-          style={itemStyle}
+      {/* A mark is lit when every card has it; a click then takes it off them all. */}
+      <MenuChipRow label="Mark all">
+        {onEditNotes && (
+          <>
+            <MenuChip on={allNegated} onClick={() => doAction(() => { for (const id of selectedIds) actions.setNote(id, allNegated ? '' : 'Negated'); })}>
+              Negated
+            </MenuChip>
+            <MenuChip on={allParalyzed} onClick={() => doAction(() => { for (const id of selectedIds) actions.setNote(id, allParalyzed ? '' : 'Paralyzed'); })}>
+              Paralyzed
+            </MenuChip>
+          </>
+        )}
+        <MenuChip
+          on={allMeek}
           onClick={() => doAction(() => {
-            // Move each card to top of deck in order
-            for (const id of selectedIds) {
-              actions.moveCardToTopOfDeck!(id);
+            for (const card of selectedCards) {
+              if (allMeek) actions.unmeekCard(card.instanceId);
+              else if (!card.isMeek) actions.meekCard(card.instanceId);
             }
           })}
-          {...hoverHandlers}
         >
-          Top of Deck
-        </button>
-      )}
-      {actions.moveCardToBottomOfDeck && (
-        <button
-          style={itemStyle}
-          onClick={() => doAction(() => {
-            for (const id of selectedIds) {
-              actions.moveCardToBottomOfDeck!(id);
-            }
-          })}
-          {...hoverHandlers}
-        >
-          Bottom of Deck
-        </button>
-      )}
-      {(() => {
-        const nonTokenIds = selectedCards.filter(c => !c.isToken).map(c => c.instanceId);
-        if (nonTokenIds.length === 0) return null;
-        return (
-          <button
-            style={itemStyle}
-            onClick={() => doAction(() => {
-              actions.moveCardsBatch(nonTokenIds, 'deck');
-              actions.shuffleDeck();
-            })}
-            {...hoverHandlers}
-          >
-            Shuffle into Deck
-          </button>
-        );
-      })()}
-      {onExchange && (
-        <button
-          style={itemStyle}
-          onClick={() => { onClose(); onExchange(selectedIds); }}
-          {...hoverHandlers}
-        >
-          Exchange with Deck
-        </button>
-      )}
+          Meek
+        </MenuChip>
+      </MenuChipRow>
+
+      <MenuChipRow label="Move to">
+        {filteredTargets.map(zoneId => (
+          <MenuChip key={zoneId} onClick={() => doAction(() => actions.moveCardsBatch(selectedIds, zoneId))}>
+            {ZONE_LABELS[zoneId]}
+          </MenuChip>
+        ))}
+      </MenuChipRow>
+
+      <MenuChipRow label="Deck">
+        {actions.moveCardToTopOfDeck && (
+          // Move each card to top of deck in order
+          <MenuChip name="Top of Deck" onClick={() => doAction(() => { for (const id of selectedIds) actions.moveCardToTopOfDeck!(id); })}>
+            Top
+          </MenuChip>
+        )}
+        {actions.moveCardToBottomOfDeck && (
+          <MenuChip name="Bottom of Deck" onClick={() => doAction(() => { for (const id of selectedIds) actions.moveCardToBottomOfDeck!(id); })}>
+            Bottom
+          </MenuChip>
+        )}
+        {nonTokenIds.length > 0 && (
+          <MenuChip name="Shuffle into Deck" onClick={() => doAction(() => { actions.moveCardsBatch(nonTokenIds, 'deck'); actions.shuffleDeck(); })}>
+            Shuffle
+          </MenuChip>
+        )}
+        {onExchange && (
+          <MenuChip name="Exchange with Deck" onClick={() => { onClose(); onExchange(selectedIds); }}>
+            Exchange
+          </MenuChip>
+        )}
+      </MenuChipRow>
 
       <div style={separatorStyle} />
 

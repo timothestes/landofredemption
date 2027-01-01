@@ -716,6 +716,15 @@ html[data-input-mode='touch'] [data-context-menu] button[style*='width: 36px'] {
   padding-right: 0 !important;
 }
 
+/* The small buttons that share a line (MenuChips.tsx). */
+html[data-input-mode='touch'] [data-context-menu] button[data-menu-chip] {
+  padding: 0 12px !important;
+  font-size: 14px !important;
+}
+html[data-input-mode='touch'] [data-menu-chips] > :first-child {
+  min-height: 44px !important;
+}
+
 /* Section labels stay small but must clear the 11px legibility floor. */
 html[data-input-mode='touch'] [data-context-menu] [style*='font-size: 9px'],
 html[data-input-mode='touch'] [data-context-menu] [style*='font-size: 10px'] {
