@@ -1,6 +1,6 @@
 import { findCard } from '@/lib/cards/lookup';
 import { readConditions } from './conditions';
-import { conditionsOfOption, LEAVES, massEffectsOf, type MassEffect } from './massNegate';
+import { conditionsOfOption, labelOf, LEAVES, massEffectsOf, type MassEffect, type Place, type Target } from './massNegate';
 import { isLostSoul, sentencesOf, type TableCard } from './tableCard';
 
 /**
@@ -75,6 +75,51 @@ export function negatesLostSouls(ability: string): MassEffect | null {
       sure: conditions !== null && !option,
       ...(option && { optional: true as const }),
       label: [byOpponent && 'opponent’s', testament, neutral ? 'neutral cards' : 'Lost Souls', book && `(except ${book})`].filter(Boolean).join(' '),
+    };
+  }
+  return null;
+}
+
+const PLACE = /^(?:all )?(opponents?['’]?s?['’]? )?(good |evil )?(OT |NT )?(artifact|site|fortress|covenant|curse)(?:e?s)$/i;
+
+/**
+ * "Negate Sites", "Negate special abilities on Artifacts and Characters": what
+ * of it hits cards that stay on the table, or null. Only what is certain: a
+ * part that cannot be read is left out, a condition that cannot be read leaves
+ * out everything.
+ */
+export function negatesPlaces(ability: string): MassEffect | null {
+  for (const sentence of sentencesOf(ability)) {
+    const found = /\bnegates? (.*)$/i.exec(sentence);
+    if (!found) continue;
+    const excepted = /\(except ([^)]*)\)/i.exec(found[1])?.[1];
+    const what = found[1].replace(/\(except [^)]*\)/i, '').replace(/,? except .*$/i, '').replace(/ this turn$/i, '')
+      .replace(/^(?:all )?(?:the )?special abilities on /i, '').replace(/\s+/g, ' ').trim();
+    // "protect abilities on Fortresses", "its owner's good Fortresses and Covenants"
+    if (/^and\b|\babilit|\b(your|owner['’]s|that|those)\b/i.test(what)) continue;
+    const targets = what.split(/, and |, | and /).flatMap((part): Target[] => {
+      const [, theirs, color, testament, kind] = PLACE.exec(part.trim()) ?? [];
+      return !kind ? [] : [{
+        kind: kind.toLowerCase() as Place, sure: true,
+        ...(theirs && { byOpponent: true }),
+        ...(color && { color: color.trim().toLowerCase() as 'good' | 'evil' }),
+        ...(testament && { match: { testament: testament.trim().toUpperCase() as 'OT' | 'NT' } }),
+      }];
+    });
+    if (targets.length === 0) continue;
+    const spared = /^(.*) (artifact|site|fortress|covenant|curse)(?:e?s)$/i.exec(excepted ?? '');
+    const book = spared && /^[A-Z]\w+$/.test(spared[1]) ? spared[1] : null;
+    if (spared && !book) return null;
+    const lead = sentence.slice(0, found.index).trim().replace(/^\/? ?[A-Z]+: ?/, '');
+    const ifBlocking = /^(if|while) blocking,$/i.test(lead);
+    const conditions = lead && !ifBlocking && !/^while in battle,$/i.test(lead) ? readConditions(lead) : [];
+    if (!conditions) return null;
+    return {
+      verb: 'negate', targets,
+      except: book ? [{ kind: spared![2].toLowerCase() as Place, sure: true, match: { books: [book] } }] : [],
+      exceptBand: false, ifBlocking,
+      ...(conditions.length > 0 && { conditions }),
+      whileThere: LEAVES.test(lead), sure: true, label: labelOf(what, targets),
     };
   }
   return null;

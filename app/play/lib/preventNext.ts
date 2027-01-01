@@ -3,7 +3,7 @@ import { conditionsOfOption, massEffectsOf, massHits, territoryEffectsOf, type M
 import { grantedBy, MODIFIER, PLAIN, SHIELD } from './grants';
 import { asPlayed, every, holds, inGroup, readConditions, readGroup, usedBy, type Condition, type Group, type HandSize, type Table } from './conditions';
 import { humbleFor } from './humble';
-import { negatesLostSouls, shortName } from './lostSouls';
+import { negatesLostSouls, negatesPlaces, shortName } from './lostSouls';
 import { isTossNote } from './tossNote';
 import { atWork, comesBack, hitsNeutral, noted, onlyAsPlayed, OUTSIDE, overruled, placedAcross, reachesOutside, replay, standingEffects, targeted, type Moment, type Resists, type Standing } from './standingNegate';
 import { colorOf, isCharacter, isEnhancement, isLostSoul, sentencesOf, type Answer, type TableCard } from './tableCard';
@@ -536,6 +536,8 @@ export function preventsInBattle(
   const playedWith = new Map<string, bigint>();
   /** Heroes that came into the battle from deck, and the cards that went back there from it, with when they had come in. */
   const fromDeck: { card: TableCard; step: number }[] = [];
+  /** Cards taken from deck to hand, and when: a Hero may be exchanged by way of the hand. */
+  const taken = new Map<string, number>();
   const intoDeck = new Map<string, number>();
   const swapped = () => new Map([...intoDeck].flatMap(([id, since]) => {
     const hero = fromDeck.find((f) => f.step > since && f.card.ownerId === byId.get(id)!.ownerId);
@@ -608,9 +610,11 @@ export function preventsInBattle(
       if (inBattle.has(id) && places[step].get(id)!.zone === 'deck') intoDeck.set(id, inBattle.get(id)!.step);
       inBattle.delete(id);
     }
+    for (const m of loggedMoves(action)) if (m.id && m.from === 'deck' && m.to === 'hand') taken.set(m.id, step);
     for (const { card, from } of plays) {
       intoDeck.delete(card.id);
-      if (from === 'deck' && /\bhero\b/i.test(card.type)) fromDeck.push({ card, step });
+      const left = from === 'deck' ? step : from === 'hand' ? taken.get(card.id) : undefined;
+      if (left !== undefined && /\bhero\b/i.test(card.type)) fromDeck.push({ card, step: left });
     }
     const came = plays.filter((p) => !isDominant(p.card.type)).map((p) => ({
       card: { ...p.card, isMeek: places[step].get(p.card.id)!.isMeek } as TableCard,
@@ -694,8 +698,8 @@ export function preventsInBattle(
         if (own) prevent.color = own === 'good' ? 'evil' : 'good';
       }
       if (prevent && !(prevent.ifBlocking && attacking) && asSaid(prevent, card)) waiting.push({ card, prevent, ifs: allHold(ifsOf(prevent.conditions), card) });
-      const onSouls = negatesLostSouls(card.specialAbility);
-      for (const effect of [...massEffectsOf(card.specialAbility), ...territoryEffectsOf(card.specialAbility), ...(onSouls ? [onSouls] : [])]) {
+      const onTable = [negatesLostSouls(card.specialAbility), negatesPlaces(card.specialAbility)].filter((e) => e !== null);
+      for (const effect of [...massEffectsOf(card.specialAbility), ...territoryEffectsOf(card.specialAbility), ...onTable]) {
         if ((effect.ifBlocking && attacking) || !asSaid(effect, card)) continue;
         mass.push({ card, effect, ifs: allHold(ifsOf(effect.conditions), card), step, met: true, struck: new Set([card.id]) });
       }

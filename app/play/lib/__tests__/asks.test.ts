@@ -67,6 +67,19 @@ describe('"Negate an evil card"', () => {
     expect(ask(log, cards, { attacker: null })).toEqual([]);
   });
 
+  it('asks as often as its X says', () => {
+    const joel = (id = 'joel') => card(id, 'Joel (PoC)', ME);
+    const foes = [foe('evil'), foe('other'), foe('third')];
+    const negated = (cards: TableCard[], ids: string[]) => ask([...cards.map((c) => move(c)), ...ids.map((id) => act('NEGATE', { cardInstanceId: id, previousNote: '' }))],
+      cards.map((c) => (ids.includes(c.id) ? { ...c, notes: 'Negated' } : c)));
+    // X = # of your minor prophets: himself, or one more.
+    expect(negated([...foes, joel()], [])).toHaveLength(1);
+    expect(negated([...foes, joel()], ['evil'])).toEqual([]);
+    const second = card('second', 'Joel (PoC)', ME, { zone: 'territory' });
+    expect(ask([...foes, joel()].map((c) => move(c)).concat(act('NEGATE', { cardInstanceId: 'evil', previousNote: '' })),
+      [{ ...foes[0], notes: 'Negated' }, ...foes.slice(1), joel(), second])).toHaveLength(1);
+  });
+
   it('asks twice for "Select up to 2", and leaves out the first pick', () => {
     const two = card('two', 'Potential in the Land', ME);
     const cards = [hero, foe('evil'), foe('other'), two];

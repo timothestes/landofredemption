@@ -18,9 +18,22 @@ import { BRIGADES, colorOf, isCharacter, isEnhancement, isLostSoul, isNeutral, s
  * What negates Lost Souls and neutral cards is read by lostSouls.ts.
  */
 
+export const PLACES = ['artifact', 'site', 'fortress', 'covenant', 'curse'] as const;
+/** What stays on the table outside the battle: read by negatesPlaces in lostSouls.ts. */
+export type Place = (typeof PLACES)[number];
+
+/** Is `card`, lying outside the battle, one of these? A Covenant or Curse there is active as an Artifact; a City is a Site in a Land of Bondage and a Fortress anywhere else. */
+export function isPlace(card: TableCard, kind: Place): Answer {
+  const is = new RegExp(`\\b${kind}\\b`, 'i').test(card.type)
+    || (kind === 'artifact' && /\b(covenant|curse)\b/i.test(card.type))
+    || (/\bcity\b/i.test(card.type) && kind === (card.zone === 'land-of-bondage' ? 'site' : 'fortress'));
+  // An Evil Character/Fortress lies in a Territory as either.
+  return !is ? 'no' : isCharacter(card.type) ? 'maybe' : 'yes';
+}
+
 /** One of the groups a mass effect hits; every field that is set must hold. */
-interface Target {
-  kind: 'card' | 'character' | 'hero' | 'evil character' | 'enhancement' | 'lost soul' | 'neutral';
+export interface Target {
+  kind: 'card' | 'character' | 'hero' | 'evil character' | 'enhancement' | 'lost soul' | 'neutral' | Place;
   color?: 'good' | 'evil';
   byOpponent?: boolean;
   multiBrigade?: boolean;
@@ -273,12 +286,12 @@ function targetOf(text: string): Target | null {
   return target;
 }
 
-function labelOf(body: string, targets: Target[]): string {
+export function labelOf(body: string, targets: Target[]): string {
   const [only] = targets;
   if (targets.length === 1 && only.kind === 'card' && !only.color && !only.match && !only.multiBrigade && !only.number) {
     return /\bother\b/i.test(body) ? 'all other cards' : 'cards';
   }
-  const names = { card: 'cards', character: 'characters', hero: 'Heroes', 'evil character': 'Evil Characters', enhancement: 'Enhancements', 'lost soul': 'Lost Souls', neutral: 'neutral cards' };
+  const names = { card: 'cards', character: 'characters', hero: 'Heroes', 'evil character': 'Evil Characters', enhancement: 'Enhancements', 'lost soul': 'Lost Souls', neutral: 'neutral cards', artifact: 'Artifacts', site: 'Sites', fortress: 'Fortresses', covenant: 'Covenants', curse: 'Curses' };
   return targets.map((t) => [
     t.byOpponent && 'opponent’s',
     t.match?.testament,
@@ -288,6 +301,8 @@ function labelOf(body: string, targets: Target[]): string {
     t.match?.cardClass ? 'weapons' : t.match?.traits?.[0] === 'demon' ? 'demons' : t.match?.human && t.kind === 'character' ? 'humans' : names[t.kind],
   ].filter(Boolean).join(' ')).join(' and ');
 }
+
+export const isPlaceKind = (kind: Target['kind']): kind is Place => PLACES.some((p) => p === kind);
 
 function fits(card: TableCard, target: Target, source: TableCard, table: Table): Answer {
   if (target.byOpponent && card.ownerId === source.ownerId) return 'no';
@@ -302,11 +317,13 @@ function fits(card: TableCard, target: Target, source: TableCard, table: Table):
       target.kind === 'enhancement' ? isEnhancement(card.type)
       : target.kind === 'lost soul' ? isLostSoul(card)
       : target.kind === 'neutral' ? isNeutral(card) !== 'no'
+      : isPlaceKind(target.kind) ? isPlace(card, target.kind) !== 'no'
       : target.kind === 'character' ? isCharacter(card.type)
       : target.kind === 'hero' ? /\bhero\b/i.test(card.type)
       : /\bevil character\b/i.test(card.type);
     if (!is) return 'no';
     if (target.kind === 'neutral') answer = every([answer, isNeutral(card)]);
+    if (isPlaceKind(target.kind)) answer = every([answer, isPlace(card, target.kind)]);
     if (dual && !(target.kind === 'character' && !isEnhancement(card.type))) answer = 'maybe';
   }
   if (target.color) {

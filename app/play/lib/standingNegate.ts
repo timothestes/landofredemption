@@ -1,8 +1,8 @@
 import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import { findCard } from '@/lib/cards/lookup';
 import { every, holds, type Table } from './conditions';
-import { battleEffectOf, negatesLostSouls, negatesLostSoulsFromOutside } from './lostSouls';
-import { massEffectsOf, massHits, territoryEffectsOf, type MassEffect } from './massNegate';
+import { battleEffectOf, negatesLostSouls, negatesLostSoulsFromOutside, negatesPlaces } from './lostSouls';
+import { isPlace, isPlaceKind, massEffectsOf, massHits, territoryEffectsOf, type MassEffect } from './massNegate';
 import type { LoggedAction } from './preventNext';
 import { isCharacter, isLostSoul, isNeutral, sentencesOf, type TableCard } from './tableCard';
 
@@ -27,7 +27,8 @@ export const noted = (card: TableCard) => noteStampWord(card.notes) !== null;
 
 export interface Standing { card: TableCard; effect: MassEffect }
 
-export const hitsNeutral = (effect: MassEffect) => ['lost soul', 'neutral'].includes(effect.targets[0].kind);
+/** It reaches cards that stay outside the battle, and none in it. */
+export const hitsNeutral = (effect: MassEffect) => ['lost soul', 'neutral'].includes(effect.targets[0].kind) || isPlaceKind(effect.targets[0].kind);
 
 /** What `card` does from a Territory or a Land of Bondage, as printed. Whether it lies there is for `atWork`. */
 export function standingEffects(card: TableCard): MassEffect[] {
@@ -48,6 +49,8 @@ function readStanding(card: TableCard): MassEffect[] {
   const text = textInTerritory(card);
   if (text === null) return effects;
   // Only a card that is not a character reaches into the battle from a Territory.
+  const onPlaces = negatesPlaces(text);
+  if (onPlaces && !onPlaces.ifBlocking) effects.push(onPlaces);
   const plain = isCharacter(card.type) ? [] : massEffectsOf(text).filter((e) => !e.ifBlocking);
   return [...effects, ...[...territoryEffectsOf(text), ...plain].filter((e) => e.sure && [...e.targets, ...e.except].every((t) => t.sure))];
 }
@@ -70,6 +73,7 @@ export const atWork = (card: TableCard) => !card.faceDown && !card.isMeek
 /** Does `effect` reach a card that lies outside the battle? Neutral cards, and territory class characters: no other has an ability there. */
 export function reachesOutside(effect: MassEffect, card: TableCard): boolean {
   if (card.faceDown || !OUTSIDE.includes(card.zone) || effect.place === 'battle') return false;
+  if (isPlaceKind(effect.targets[0].kind)) return effect.targets.some((t) => isPlaceKind(t.kind) && isPlace(card, t.kind) !== 'no');
   if (hitsNeutral(effect)) return isNeutral(card) !== 'no';
   // "Negate cards" is all of them; "evil cards" is no neutral card.
   if (isNeutral(card) !== 'no') return effect.place !== 'territories' && effect.targets.some((t) => t.kind === 'card' && !t.color);

@@ -48,6 +48,9 @@ describe('asks', () => {
   it('when the numbers say that the loser holds', () => {
     expect(end([hero('h', 3, 8)], [evil('e', 3, 8)])).toEqual({ discard: [], ask: [['e']] });
   });
+  it('about both sides when the numbers say that the attacker lost the battle they won', () => {
+    expect(end([hero('h', 3, 5)], [evil('e', 5, 10)])).toEqual({ discard: [], ask: [['e'], ['h']] });
+  });
   it('when a number is unknown', () => {
     expect(end([hero('h', 3, 8)], [evil('e', 3, 8)], { unknown: true })).toEqual({ discard: [], ask: [['e'], ['h']] });
   });

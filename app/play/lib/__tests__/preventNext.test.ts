@@ -513,6 +513,16 @@ describe('conditions', () => {
       expect(results([enter(angel), back, out(shepherds), enter(greek)], [inDeck, shepherds, greek])).toEqual({});
     });
 
+    it('by way of the hand', () => {
+      const [back, toHand] = [move(angel, 'battle', 'deck'), (hero: TableCard) => move(hero, 'deck', 'hand')];
+      const played = (hero: TableCard) => enter(hero, 'hand', 120);
+      expect(results([enter(angel), toHand(cloud), back, played(cloud), enter(greek)], [inDeck, cloud, greek])).toEqual({ greek: 'NEGATED stopped' });
+      expect(results([enter(angel), back, toHand(cloud), played(cloud), enter(greek)], [inDeck, cloud, greek])).toEqual({ greek: 'NEGATED stopped' });
+      expect(results([enter(angel), back, toHand(shepherds), played(shepherds), enter(greek)], [inDeck, shepherds, greek])).toEqual({});
+      // One that was in hand all along was not exchanged.
+      expect(results([enter(angel), back, played(cloud), enter(greek)], [inDeck, cloud, greek])).toEqual({});
+    });
+
     it('and not while it stays in battle, or when it left for elsewhere', () => {
       expect(results([enter(angel), enter(greek)], [angel, greek])).toEqual({});
       expect(results([enter(angel), move(angel, 'battle', 'discard'), move(cloud, 'deck', 'battle'), enter(greek)], [{ ...angel, zone: 'discard' }, cloud, greek])).toEqual({});
