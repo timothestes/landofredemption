@@ -51,19 +51,15 @@ import { advanceTable, needsTime, settle, type Table } from './offers';
 import { saveGame, type Level } from './savedGame';
 import { finishGame } from './finishedGame';
 import {
-  cardOfRow, cardRows, cardsIn, gameRow, GAME_ID, logRows, playerRows, retell, negatedNote, negaters, rowId, seatRows, newsOf,
+  cardOfRow, cardRows, cardsIn, gameRow, GAME_ID, logRows, playerRows, retell, negatedNote, negaters, rowId, seatRows, newsOf, holdFor,
   REVEAL_MS, type Pending, type Reveal, type Seen, type Spot,
 } from './tableRows';
 
 const ME: Player = 0;
 const AI: Player = 1;
 
-/** How long what the computer did stays up before it does the next thing: a card put down is seen at a glance, a play is read. */
-const holdFor = (lines: string[]) =>
-  lines.every((l) => / (puts|passes|draws) /.test(l) || l.endsWith(' passes.')) ? 1300 : Math.min(1500 + 600 * lines.length, 3800);
-
 /** A moment to see where a card landed before the computer moves another. */
-const AFTER_LANDING_MS = 450;
+const AFTER_LANDING_MS = 350;
 /** How long the last card of a battle lies there before the battle ends. */
 const LAST_PLAY_MS = 1500;
 /** The least time to reach for a Dominant in a battle before the computer moves. */
@@ -108,6 +104,9 @@ export default function AiTable(props: AiTableProps) {
 
 /** The computer gives up the Lost Soul that wins the person the game. */
 const nextSoulWins = (s: GameState) => s.decision?.kind === 'surrender' && s.decision.player === AI && soulsRescuedBy(s, ME) === SOULS_TO_WIN - 1;
+
+/** The person's own characters, fighting for the computer. */
+const borrowed = (s: GameState) => s.cards.filter((c) => c.zone === 'battle' && c.owner === ME && c.side === AI && isCharacter(c));
 
 /** What just happened: the last lines of the log, and the card they are about. */
 interface News { lines: string[]; card?: { name: string; img: string }; ringed: number[]; until: number; /** A battle just ended: every line tells why. */ ended?: boolean }
@@ -228,12 +227,13 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       const inLog = fresh.flatMap(cardsIn);
       // The card that negates or removes others is the one to read, not the card it is done to.
       const card = (/ (negates|discards|underdecks|bounces|shuffles|withdraws) /.test(fresh[0]) ? undefined : named.find((c) => inLog.some((x) => x.name === c.name))) ?? inLog[0];
+      const lines = newsOf(next.state.log, was, next.state.names, ME, borrowed(next.state).map((c) => c.name));
       setNews({
-        lines: [...(before?.lines ?? []), ...newsOf(next.state.log, was, next.state.names, ME)],
+        lines: [...(before?.lines ?? []), ...lines],
         ended: !!before,
         card: before?.card ?? card,
         ringed: cards,
-        until: Date.now() + holdFor(fresh),
+        until: Date.now() + holdFor(lines.slice(isTouch ? -2 : -4)),
       });
       // The card is held up to be read, as a person would.
       if (card) setPreviewCard({ cardName: card.name, cardImgFile: card.img });
@@ -314,10 +314,10 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
     return () => clearTimeout(timer);
   }, [s]);
 
-  // The last play is seen before the result covers it.
+  // The last play is seen before the result covers it. After a win the result waits until it is asked for.
   useEffect(() => {
-    if (s.game.stage !== 'over') return;
-    const timer = setTimeout(() => setLeft(false), Math.max(s.game.winner === ME ? 1500 : 2500, landedAt.current - Date.now() + 600));
+    if (s.game.stage !== 'over' || s.game.winner === ME) return;
+    const timer = setTimeout(() => setLeft(false), Math.max(2500, landedAt.current - Date.now() + 600));
     return () => clearTimeout(timer);
   }, [s]);
 
@@ -379,12 +379,15 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       return pick(id, [], question.choices);
     }
     const why = picked.length > 0 ? 'Choose one of the bright cards, or go back' : whyNot(s, ME, id);
-    if (why) showGameToast(why);
-    else if (isTouch) {
-      const r = cardRows(s, new Map()).find((x) => x.id === rowId(id));
-      if (r && !(card.zone === 'pile' && card.owner === AI) && !(card.zone === 'hand' && card.owner === AI && !inView(card))) {
-        setReading(cardInstanceToGameCard(r.notes ? { ...r, notes: negatedNote(s, id) } : r, [], card.owner === ME ? 'player1' : 'player2'));
-      }
+    if (!isTouch) {
+      if (why) showGameToast(why);
+      return;
+    }
+    // A finger has no other way to read a card, so it opens whether it can be used or not.
+    const r = cardRows(s, new Map()).find((x) => x.id === rowId(id));
+    if (r && !(card.zone === 'pile' && card.owner === AI) && !(card.zone === 'hand' && card.owner === AI && !inView(card))) {
+      const notes = [...(why ? [`${why}.`] : []), ...(r.notes ? [negatedNote(s, id)] : [])].join('\n');
+      setReading(cardInstanceToGameCard({ ...r, notes }, [], card.owner === ME ? 'player1' : 'player2'));
     }
   }, [s, step, picked, question, back, pick, isTouch, held]);
 
@@ -613,7 +616,11 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
   const bandIn = s.decision?.player === ME ? s.decision.options.at(-1)!.then.find((t) => t.t === 'bandIn') : undefined;
   const joining = bandIn?.t === 'bandIn' ? bandIn.picked : [];
   const joiningRects = useCardRects(canvas, s, joining);
-  const tags = [...askerRects.map((r) => ({ r, text: 'Asks you' })), ...negatingRects.map((r) => ({ r, text: 'Negates it' })), ...ownRects.map((r) => ({ r, text: 'Yours' })), ...joiningRects.map((r) => ({ r, text: 'Joining' })), ...theirRects.map((r) => ({ r, text: 'Computer’s' }))];
+  /** Their own Heroes on the computer's side, once there. */
+  const lent = covered ? [] : borrowed(s).map((c) => c.id).filter((id) => !strikes.includes(id) && !flights.some((f) => f.card === id));
+  const lentRects = useCardRects(canvas, s, lent);
+  // `edge`: at the card's left edge, clear of the Enhancements lying on it.
+  const tags: { r: (typeof lentRects)[number]; text: string; edge?: boolean }[] = [...askerRects.map((r) => ({ r, text: 'Asks you' })), ...negatingRects.map((r) => ({ r, text: 'Negates it' })), ...ownRects.map((r) => ({ r, text: 'Yours' })), ...lentRects.map((r) => ({ r, text: 'Yours', edge: true })), ...joiningRects.map((r) => ({ r, text: 'Joining' })), ...theirRects.map((r) => ({ r, text: 'Computer’s' }))];
   useEffect(() => {
     if (askerId === undefined) return;
     const def = defOf(s.cards[askerId]);
@@ -798,12 +805,12 @@ function Game({ conn, id: gameId, deck, seed, level, table: saved, onAgain, onSw
       />
 
       <CardFlights canvas={canvas} flights={flights} land={land} poses={poses} />
-      {tags.map(({ r, text }, i) => (
+      {tags.map(({ r, text, edge }, i) => (
         <div
           key={i}
           aria-hidden
           style={{
-            position: 'fixed', left: r.left + r.width / 2, top: r.top + r.height / 2, transform: 'translate(-50%, -50%)', zIndex: PANEL_Z - 1, pointerEvents: 'none',
+            position: 'fixed', left: edge ? r.left - 4 : r.left + r.width / 2, top: r.top + r.height / 2, transform: `translate(${edge ? 0 : '-50%'}, -50%)`, zIndex: PANEL_Z - 1, pointerEvents: 'none',
             padding: '1px 5px', borderRadius: 3, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', color: 'var(--gf-bg-dark)', background: 'var(--gf-accent)',
           }}
         >
