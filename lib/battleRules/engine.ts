@@ -28,7 +28,8 @@
  *  - Numbers are never negated.
  */
 
-import { abilityOf, type Effect, type Filter, type Pile, type RemoveTo } from './abilities';
+import { GOOD, HERO, abilityOf, type Effect, type Filter, type Pile, type RemoveTo } from './abilities';
+import { matchesDeckCard, type DeckCardFields } from '@/lib/cards/cardAbilities';
 import { cardDef, starterCard, type Align, type CardDef, type Kind } from './cards';
 
 /** A seat. `state.active` attacks with Heroes, the other defends with Evil Characters. */
@@ -113,7 +114,7 @@ export type Task =
   | { t: 'negate'; card: number; target: number; discard?: true }
   /** What negated `card` is gone, so its abilities start again. `chain` is as in `turnOff`. */
   | { t: 'reactivate'; card: number; chain: number[]; inPlay: boolean }
-  | { t: 'remove'; card: number; targets: number[] | Filter; to: RemoveTo; asked?: true }
+  | { t: 'remove'; card: number; targets: number[] | { all: Filter }; to: RemoveTo; asked?: true }
   /** Characters leaving battle because a band or a discard was reversed or restored. */
   | { t: 'leave'; card: number; owner: number; changes: Change[]; restoring: boolean; asked?: true }
   | { t: 'move'; card: number; target: number; to: Place }
@@ -302,24 +303,29 @@ export function kindOf(c: Card): Kind {
   return def.artifactUse && c.zone === 'territory' ? 'artifact' : def.kind;
 }
 
-function matches(s: BattleState, c: Card, f: Filter): boolean {
+/** How a card counts now: as printed, as an Artifact, or as one half of a GE/EE card. */
+type Use = 'printed' | 'Artifact' | 'GE' | 'EE';
+function useOf(s: BattleState, c: Card): Use {
+  if (kindOf(c) === 'artifact') return 'Artifact';
   const def = defOf(c);
-  // Outside battle a GE/EE card counts as either alignment.
-  const align = alignOf(s, c);
-  const eitherWay = align === 'neutral' && def.goodUse && def.evilUse;
-  return (
-    (!f.align || align === f.align || eitherWay) &&
-    (!f.kind || kindOf(c) === f.kind) &&
-    (!f.book || def.book === f.book) &&
-    (!f.oldTestament || def.oldTestament) &&
-    (!f.brigade || def.brigades.includes(f.brigade)) &&
-    (!f.identifier || def.identifiers.includes(f.identifier)) &&
-    (!f.generic || def.generic) &&
-    (!f.warrior || def.warrior) &&
-    (!f.weapon || def.weapon) &&
-    (!f.female || def.female) &&
-    (!f.minStrength || def.good[0] >= f.minStrength)
-  );
+  if (c.zone !== 'battle' || !def.goodUse || !def.evilUse) return 'printed';
+  return alignOf(s, c) === 'good' ? 'GE' : 'EE';
+}
+const ALIGNMENT = { Artifact: 'Neutral', GE: 'Good', EE: 'Evil' };
+function asUsed(def: CardDef, use: Use): DeckCardFields {
+  return use === 'printed' ? def.printed : { ...def.printed, type: use, alignment: ALIGNMENT[use] };
+}
+
+/** The AI asks millions of times, so each answer is worked out once. */
+const answers = new WeakMap<Filter, Record<Use, Map<CardDef, boolean>>>();
+function matches(s: BattleState, c: Card, f: Filter): boolean {
+  let known = answers.get(f);
+  if (!known) answers.set(f, known = { printed: new Map(), Artifact: new Map(), GE: new Map(), EE: new Map() });
+  const use = useOf(s, c);
+  const def = defOf(c);
+  let answer = known[use].get(def);
+  if (answer === undefined) known[use].set(def, answer = matchesDeckCard(asUsed(def, use), f));
+  return answer;
 }
 
 /** Pharaoh and Goliath: on while their ability is not negated and one Hero is attacking alone. */
@@ -997,7 +1003,7 @@ function choices(s: BattleState, source: Card, e: Effect): Move[] {
       return removeTargets(s, source, e.what, e.where).filter((c) => e.to !== 'hand' || handRoom(s, c.owner)).map((c) =>
         move(`${REMOVE_WORDS[e.to]} ${c.name}${whereNote(c)}`, [c.id], { t: 'remove', card: id, targets: [c.id], to: e.to }));
     case 'removeAll':
-      return [move('All', [], { t: 'remove', card: id, targets: e.what, to: e.to })];
+      return [move('All', [], { t: 'remove', card: id, targets: { all: e.what }, to: e.to })];
     case 'discardSelfToDiscard':
       return removeTargets(s, source, e.what, 'play').map((c) =>
         move(`Discard ${source.name} to discard ${c.name}${whereNote(c)}`, [c.id], { t: 'remove', card: id, targets: [c.id, id], to: 'discard' }));
@@ -1038,7 +1044,7 @@ function choices(s: BattleState, source: Card, e: Effect): Move[] {
       return removeTargets(s, source, e.what, 'territory').map((c) =>
         move(`Underdeck ${source.name} to underdeck ${c.name}`, [c.id], { t: 'remove', card: id, targets: [c.id, id], to: 'underdeck' }));
     case 'archer':
-      return removeTargets(s, source, { kind: 'hero' }, 'territory').map((c) =>
+      return removeTargets(s, source, HERO, 'territory').map((c) =>
         move(`Underdeck ${c.name} in a territory`, [c.id], { t: 'archerAnswer', card: id, target: c.id }));
     case 'playSoul': {
       const from: Player[] = e.from === 'opponentDeck' ? [other(me)] : [other(me), me];
@@ -1050,7 +1056,7 @@ function choices(s: BattleState, source: Card, e: Effect): Move[] {
         move(`Play ${c.name} from the opponent’s deck`, [c.id], { t: 'move', card: id, target: c.id, to: { zone: 'territory', side: c.owner, searched: true } }));
     case 'discardToAdd': {
       // The cost can be paid even if there is nothing to add. Heroes in battle are not in a territory.
-      return removeTargets(s, source, { kind: 'hero' }, 'territory').flatMap((h) => {
+      return removeTargets(s, source, HERO, 'territory').flatMap((h) => {
         // Only a defender has a side of the battle for an Evil Character, and only while there is a battle.
         const adds = s.phase === 'done' || me === s.active ? [] : s.cards.filter((c) => matches(s, c, e.what) && mayEnter(c) && (c.zone === 'territory' || (c.zone === 'hand' && c.owner === me)));
         const cost: Task[] = [{ t: 'remove', card: id, targets: [h.id], to: 'discard' }];
@@ -1159,7 +1165,7 @@ function takeTop(s: BattleState, task: Extract<Task, { t: 'top' }>) {
 function archerAnswer(s: BattleState, task: Extract<Task, { t: 'archerAnswer' }>) {
   const [source, hero] = [s.cards[task.card], s.cards[task.target]];
   const accept: Task = { t: 'remove', card: source.id, targets: [hero.id], to: 'underdeck' };
-  const instead = handOf(s, hero.owner).filter((c) => matches(s, c, { align: 'good' }));
+  const instead = handOf(s, hero.owner).filter((c) => matches(s, c, GOOD));
   if (instead.length === 0) return push(s, accept);
   ask(s, hero.owner, 'choice', `${source.name}: underdeck ${hero.name}, or a good card from hand instead.`, [
     move(`Underdeck ${hero.name}`, [hero.id], accept),
@@ -1202,19 +1208,20 @@ function specialInitiative(s: BattleState, source: Card, leaving: number[], agai
 
 function remove(s: BattleState, task: Extract<Task, { t: 'remove' }>) {
   const source = s.cards[task.card];
+  const all = Array.isArray(task.targets) ? undefined : task.targets.all;
   const targets = (Array.isArray(task.targets)
     ? task.targets.map((id) => s.cards[id]).filter(inPlay)
-    : s.cards.filter((c) => c.zone === 'battle' && matches(s, c, task.targets as Filter))
+    : s.cards.filter((c) => c.zone === 'battle' && matches(s, c, all!))
   ).filter((c) => c.id === source.id || canTouch(s, source, c));
   const ids = targets.map((c) => c.id);
-  if (!Array.isArray(task.targets) && !task.asked) {
+  if (all && !task.asked) {
     for (const c of s.cards) {
-      if (c.zone === 'battle' && matches(s, c, task.targets) && !canTouch(s, source, c)) say(s, `${c.name} is protected from ${source.name}.`);
+      if (c.zone === 'battle' && matches(s, c, all) && !canTouch(s, source, c)) say(s, `${c.name} is protected from ${source.name}.`);
     }
   }
   if (!task.asked && specialInitiative(s, source, ids, { ...task, asked: true })) return;
   // Something played in special initiative discarded it halfway.
-  if (!Array.isArray(task.targets) && source.zone === 'discard' && targets.length > 0) say(s, `${source.name} was discarded but not negated, so it still finishes.`);
+  if (all && source.zone === 'discard' && targets.length > 0) say(s, `${source.name} was discarded but not negated, so it still finishes.`);
   for (const c of targets) {
     // A weapon may already have gone with the character carrying it.
     if (!inPlay(c)) continue;

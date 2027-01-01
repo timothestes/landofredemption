@@ -4,21 +4,10 @@
  * instead of quietly keeping its old behaviour.
  */
 
-import type { Align } from './cards';
+import type { DeckCardMatch } from '@/lib/cards/cardAbilities';
 
-export interface Filter {
-  align?: Align;
-  kind?: 'hero' | 'evilCharacter' | 'enhancement';
-  book?: string;
-  oldTestament?: true;
-  brigade?: string;
-  identifier?: string;
-  generic?: true;
-  warrior?: true;
-  weapon?: true;
-  female?: true;
-  minStrength?: number;
-}
+/** Which cards an ability means, said the same way as in the right-click menu: any one of these. */
+export type Filter = DeckCardMatch[];
 
 export type Pile = 'deck' | 'reserve' | 'discard';
 export type RemoveTo = 'discard' | 'underdeck' | 'hand' | 'shuffle' | 'territory';
@@ -68,12 +57,15 @@ export interface Ability {
   drawIfRescued?: true;
 }
 
-const HERO: Filter = { kind: 'hero' };
-const EVIL_CHARACTER: Filter = { kind: 'evilCharacter' };
-const GOOD_ENH: Filter = { kind: 'enhancement', align: 'good' };
-const EVIL_ENH: Filter = { kind: 'enhancement', align: 'evil' };
-const GOOD: Filter = { align: 'good' };
-const EVIL: Filter = { align: 'evil' };
+export const HERO: Filter = [{ types: ['Hero'] }];
+const EVIL_CHARACTER: Filter = [{ types: ['Evil Character'] }];
+const GOOD_ENH: Filter = [{ types: ['Enhancement'], alignments: ['good'] }];
+const EVIL_ENH: Filter = [{ types: ['Enhancement'], alignments: ['evil'] }];
+export const GOOD: Filter = [{ alignments: ['good'] }];
+const EVIL: Filter = [{ alignments: ['evil'] }];
+const ANY: Filter = [{}];
+/** The females in the two decks, by name: the catalog does not say who is one. */
+const FEMALE = ['Abigail', 'Hannah', 'Miriam', 'Daughters of Midian', 'Women of Israel'];
 
 const draw = (count: number): Effect => ({ do: 'draw', count });
 const may = (...options: Effect[]): Effect => ({ do: 'choose', may: true, options });
@@ -83,7 +75,7 @@ const CURSE: Effect[] = [may({ do: 'underdeckSelfToUnderdeck', what: GOOD })];
 
 const entries: [string, Ability][] = [
   // ─── Good Enhancements ───
-  ['Negate a card.', { effects: [{ do: 'negate', what: {} }] }],
+  ['Negate a card.', { effects: [{ do: 'negate', what: ANY }] }],
   ['Negate and discard an evil Enhancement. You may draw 1.', { effects: [{ do: 'negate', what: EVIL_ENH, discard: true }, may(draw(1))] }],
   ['Opponent must underdeck an evil card from hand. Bounce an Evil Character.', { effects: [
     { do: 'opponentHand', what: EVIL, to: 'underdeck' },
@@ -93,7 +85,7 @@ const entries: [string, Ability][] = [
   ['Underdeck all Evil Characters in battle.', { effects: [{ do: 'removeAll', what: EVIL_CHARACTER, to: 'underdeck' }] }],
   ['You may play a Lost Soul and an Evil Character from an opponent’s deck.', { effects: [may({ do: 'playSoul', from: 'opponentDeck' }), may({ do: 'playEvilCharacter' })] }],
   ['Negate an evil Enhancement. Discard all evil Enhancements in battle.', { effects: [{ do: 'negate', what: EVIL_ENH }, { do: 'removeAll', what: EVIL_ENH, to: 'discard' }] }],
-  ['Negate an evil card. Hero may band to an O.T. Hero.', { effects: [{ do: 'negate', what: EVIL }, may(band({ kind: 'hero', oldTestament: true }))] }],
+  ['Negate an evil card. Hero may band to an O.T. Hero.', { effects: [{ do: 'negate', what: EVIL }, may(band([{ types: ['Hero'], testament: 'OT' }]))] }],
   ['Discard an evil card.', { effects: [{ do: 'remove', what: EVIL, to: 'discard', where: 'play' }] }],
   ['Negate an evil card. Opponent must topdeck an evil card from hand.', { effects: [{ do: 'negate', what: EVIL }, { do: 'opponentHand', what: EVIL, to: 'topdeck' }] }],
 
@@ -113,23 +105,23 @@ const entries: [string, Ability][] = [
   // ─── Evil Characters ───
   ['Negate a Hero. You may topdeck an evil card from Reserve.', { effects: [{ do: 'negate', what: HERO }, may(fetch(EVIL, ['reserve'], 'topdeck'))] }],
   ['You may underdeck a Hero in a territory. Hero’s owner may underdeck a good card from hand instead.', { effects: [may({ do: 'archer' })] }],
-  ['You may take an evil weapon from Reserve or underdeck an evil weapon from discard pile.', { effects: [may(fetch({ align: 'evil', weapon: true }, ['reserve'], 'hand'), fetch({ align: 'evil', weapon: true }, ['discard'], 'underdeck'))] }],
+  ['You may take an evil weapon from Reserve or underdeck an evil weapon from discard pile.', { effects: [may(fetch([{ alignments: ['evil'], cardClass: 'Weapon' }], ['reserve'], 'hand'), fetch([{ alignments: ['evil'], cardClass: 'Weapon' }], ['discard'], 'underdeck'))] }],
   ['Protect this character from lone Heroes. You may look at a hand.', { protectFromLoneHeroes: true, effects: [may({ do: 'look', at: 'a hand' })] }],
-  ['You may take an evil O.T. card from Reserve.', { effects: [may(fetch({ align: 'evil', oldTestament: true }, ['reserve'], 'hand'))] }],
+  ['You may take an evil O.T. card from Reserve.', { effects: [may(fetch([{ alignments: ['evil'], testament: 'OT' }], ['reserve'], 'hand'))] }],
 
   // ─── Heroes ───
-  ['You may look at a hand or take a good O.T. card from Reserve.', { effects: [may({ do: 'look', at: 'a hand' }, fetch({ align: 'good', oldTestament: true }, ['reserve'], 'hand'))] }],
+  ['You may look at a hand or take a good O.T. card from Reserve.', { effects: [may({ do: 'look', at: 'a hand' }, fetch([{ alignments: ['good'], testament: 'OT' }], ['reserve'], 'hand'))] }],
   ['You may play a Lost Soul from a deck or draw 1.', { effects: [may({ do: 'playSoul', from: 'aDeck' }, draw(1))] }],
   ['Negate an evil card. You may draw 1.', { effects: [{ do: 'negate', what: EVIL }, may(draw(1))] }],
-  ['You may look at the top 3 cards of deck: Take up to 1 and underdeck the rest.', { effects: [may({ do: 'takeFromTop', look: 3, what: {} })] }],
-  ['May band to a generic warrior, or you may draw 1.', { effects: [may(band({ kind: 'hero', generic: true, warrior: true }), draw(1))] }],
-  ['May band to a generic prophet, or you may draw 2.', { effects: [may(band({ kind: 'hero', generic: true, identifier: 'Prophet' }), draw(2))] }],
-  ['May band to a generic priest, or you may draw 2.', { effects: [may(band({ kind: 'hero', generic: true, identifier: 'Priest' }), draw(2))] }],
-  ['May band to a generic Exodus female, or you may draw 1.', { effects: [may(band({ kind: 'hero', generic: true, book: 'Exodus', female: true }), draw(1))] }],
-  ['May band to a purple I Samuel Hero, or you may draw 2.', { effects: [may(band({ kind: 'hero', brigade: 'Purple', book: 'I Samuel' }), draw(2))] }],
-  ['May band to a white Exodus Hero, or you may draw 2.', { effects: [may(band({ kind: 'hero', brigade: 'White', book: 'Exodus' }), draw(2))] }],
+  ['You may look at the top 3 cards of deck: Take up to 1 and underdeck the rest.', { effects: [may({ do: 'takeFromTop', look: 3, what: ANY })] }],
+  ['May band to a generic warrior, or you may draw 1.', { effects: [may(band([{ types: ['Hero'], generic: true, cardClass: 'Warrior' }]), draw(1))] }],
+  ['May band to a generic prophet, or you may draw 2.', { effects: [may(band([{ types: ['Hero'], generic: true, traits: ['prophet'] }]), draw(2))] }],
+  ['May band to a generic priest, or you may draw 2.', { effects: [may(band([{ types: ['Hero'], generic: true, traits: ['priest'] }]), draw(2))] }],
+  ['May band to a generic Exodus female, or you may draw 1.', { effects: [may(band([{ types: ['Hero'], generic: true, books: ['Exodus'], names: FEMALE }]), draw(1))] }],
+  ['May band to a purple I Samuel Hero, or you may draw 2.', { effects: [may(band([{ types: ['Hero'], brigades: ['Purple'], books: ['I Samuel'] }]), draw(2))] }],
+  ['May band to a white Exodus Hero, or you may draw 2.', { effects: [may(band([{ types: ['Hero'], brigades: ['White'], books: ['Exodus'] }]), draw(2))] }],
   ['You may look at opponent’s hand. You may withdraw this Hero.', { effects: [may({ do: 'look', at: 'opponent’s hand' }), may({ do: 'withdrawSelf' })] }],
-  ['You may take a good O.T. card from Reserve or draw 1.', { effects: [may(fetch({ align: 'good', oldTestament: true }, ['reserve'], 'hand'), draw(1))] }],
+  ['You may take a good O.T. card from Reserve or draw 1.', { effects: [may(fetch([{ alignments: ['good'], testament: 'OT' }], ['reserve'], 'hand'), draw(1))] }],
 
   // ─── Dominant, Artifacts, Lost Souls ───
   ['Negate and rescue a Lost Soul.', { effects: [{ do: 'rescue' }] }],
@@ -145,21 +137,21 @@ const PEOPLES: [adjective: string, article: string, dominant: string, evilBook: 
   ['Philistine', 'a', 'You may take an evil Philistine from deck or Reserve. Discard a Hero in a territory to add an evil Philistine to battle.', 'I Samuel', 'Philistine may band to up to 3 Philistines.'],
 ];
 for (const [people, a, dominant, book, mass] of PEOPLES) {
-  const them: Filter = { kind: 'evilCharacter', identifier: people };
+  const them: DeckCardMatch = { types: ['Evil Character'], traits: [people] };
   entries.push(
-    [`May band to ${a} ${people}, or you may draw 1.`, { effects: [may(band(them), draw(1))] }],
-    [`May band to ${a} ${people} with strength 10 or greater, or you may draw 1.`, { effects: [may(band({ ...them, minStrength: 10 }), draw(1))] }],
-    [mass, { effects: [may(band(them, 3))] }],
-    [dominant, { effects: [may(fetch(them, ['deck', 'reserve'], 'hand')), { do: 'discardToAdd', what: them }] }],
-    [`You may draw 2 or take an evil ${book} card from Reserve.`, { effects: [may(draw(2), fetch({ align: 'evil', book }, ['reserve'], 'hand'))] }],
-    [`You may underdeck an evil ${book} Enhancement from discard pile.`, { effects: [may(fetch({ ...EVIL_ENH, book }, ['discard'], 'underdeck'))] }],
-    [`If put in play, you may exchange a card from hand with an evil ${people} from deck.`, { effects: [may({ do: 'exchangeFromHand', what: them })] }],
+    [`May band to ${a} ${people}, or you may draw 1.`, { effects: [may(band([them]), draw(1))] }],
+    [`May band to ${a} ${people} with strength 10 or greater, or you may draw 1.`, { effects: [may(band([{ ...them, minStrength: 10 }]), draw(1))] }],
+    [mass, { effects: [may(band([them], 3))] }],
+    [dominant, { effects: [may(fetch([them], ['deck', 'reserve'], 'hand')), { do: 'discardToAdd', what: [them] }] }],
+    [`You may draw 2 or take an evil ${book} card from Reserve.`, { effects: [may(draw(2), fetch([{ alignments: ['evil'], books: [book] }], ['reserve'], 'hand'))] }],
+    [`You may underdeck an evil ${book} Enhancement from discard pile.`, { effects: [may(fetch([{ ...EVIL_ENH[0], books: [book] }], ['discard'], 'underdeck'))] }],
+    [`If put in play, you may exchange a card from hand with an evil ${people} from deck.`, { effects: [may({ do: 'exchangeFromHand', what: [them] })] }],
   );
 }
 
 for (const [book, a] of [['I Samuel', 'a'], ['Exodus', 'an']]) {
-  const heroes: Filter = { kind: 'hero', book };
-  const enhancements: Filter = { ...GOOD_ENH, book };
+  const heroes: Filter = [{ types: ['Hero'], books: [book] }];
+  const enhancements: Filter = [{ ...GOOD_ENH[0], books: [book] }];
   entries.push(
     [`GE: Negate and discard an evil card. / A: You may underdeck ${a} ${book} Hero from discard pile or Reserve.`, { effects: [{ do: 'negate', what: EVIL, discard: true }], asArtifact: [may(fetch(heroes, ['discard', 'reserve'], 'underdeck'))] }],
     [`O.T. human may band to up to 3 ${book} Heroes.`, { effects: [may(band(heroes, 3))] }],
