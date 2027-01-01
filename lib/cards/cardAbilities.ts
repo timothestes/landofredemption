@@ -195,7 +195,10 @@ export type CardAbility = AbilityBase & (
 );
 
 /**
- * One kind of deck card a search_deck / exchange_with_deck ability may pick.
+ * One kind of card an ability means: "an evil O.T. human". The one way to say
+ * it, for the right-click menu, the marks on the table (`Group` in
+ * app/play/lib/conditions.ts) and the battle rules (lib/battleRules). When an
+ * ability needs something new, add a field here and to fitsDeckCardMatch.
  * Every field that is set must hold. List fields accept any listed value,
  * except `traits`, which must all appear ("a Canaanite giant"). A card
  * qualifies when it fits ANY entry of the ability's `match` list ("a Site or
@@ -219,6 +222,9 @@ export type DeckCardMatch = {
   traits?: string[];
   /** Not Generic. */
   unique?: boolean;
+  generic?: boolean;
+  /** "with strength 10 or greater": the printed number. */
+  minStrength?: number;
   /** Card names ("David" also finds "David, the Shepherd"). */
   names?: string[];
   /** Names a broader `names` entry would catch but must not ("Philip" is not "Philip the Evangelist"). */
@@ -1130,6 +1136,7 @@ export type DeckCardFields = {
   alignment?: string; reference?: string; brigade?: string; identifier?: string;
   cardClass?: string; class?: string;
   specialAbility?: string;
+  strength?: string;
 };
 
 const BIBLE_BOOKS = [
@@ -1349,6 +1356,8 @@ function fitsDeckCardMatch(c: DeckCardFields, m: DeckCardMatch): boolean {
   }
   if (m.traits && !m.traits.every((t) => wordPattern(t).test(identifierText(c)) || nameHasTrait(name, t))) return false;
   if (m.unique && /\bgeneric\b/i.test(c.identifier ?? '')) return false;
+  if (m.generic && !/\bgeneric\b/i.test(c.identifier ?? '')) return false;
+  if (m.minStrength !== undefined && !(parseInt(c.strength ?? '', 10) >= m.minStrength)) return false;
   if (m.names) {
     const character = parts.includes('Hero') || parts.includes('Evil Character');
     if (!m.names.some((n) => isNamed(name, n, character))) return false;

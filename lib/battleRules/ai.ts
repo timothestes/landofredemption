@@ -172,7 +172,7 @@ function glanceEnhancement(s: BattleState, me: Player, c: Card): number {
       case 'choose': return Math.max(...e.options.map(reach));
       case 'negate': return Math.max(0, ...theirs.map((x) => (isNegated(s, x.id) ? 0 : x.changes.length ? T.negateUsed : T.negateIdle)));
       case 'remove': return e.where === 'play' && theirs.some(isCharacter) ? (turnsIt ? T.removeTurns : e.to === 'hand' ? T.bounce : T.remove) : T.other;
-      case 'removeAll': return e.what.kind === 'enhancement' ? theirs.filter((x) => !isCharacter(x)).length * T.removeEnhancements : T.removeAll;
+      case 'removeAll': return e.what.every((m) => m.types?.includes('Enhancement')) ? theirs.filter((x) => !isCharacter(x)).length * T.removeEnhancements : T.removeAll;
       case 'discardSelfToDiscard': return T.spear;
       case 'opponentHand': return T.theirHand;
       case 'band': return T.band;
