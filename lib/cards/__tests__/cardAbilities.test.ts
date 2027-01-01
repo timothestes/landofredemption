@@ -368,6 +368,16 @@ describe('resurrect_heroes registration', () => {
   });
 });
 
+describe('Star of Bethlehem', () => {
+  it('offers its star and its Dominant ability on both printings', () => {
+    for (const name of ['Star of Bethlehem (GoC)', 'Star of Bethlehem [Fundraiser]']) {
+      expect(CARD_ABILITIES[name].map(abilityLabel)).toEqual(['Draw up to X…', 'Activate stars…']);
+      // Only the star can be used before the game, from hand.
+      expect(CARD_ABILITIES[name].map((a) => a.sourceZones?.includes('hand') ?? false)).toEqual([true, false]);
+    }
+  });
+});
+
 describe('Concealed Riches (GoC)', () => {
   it('offers one menu item per choice on the card', () => {
     const abilities = CARD_ABILITIES['Concealed Riches (GoC)'];

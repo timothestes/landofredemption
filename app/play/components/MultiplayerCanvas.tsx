@@ -100,6 +100,7 @@ import { TargetCardOverlay } from '@/app/shared/components/TargetCardOverlay';
 import type { GameActions, TargetingRequest, CountPromptRequest, ResurrectOnly } from '@/app/shared/types/gameActions';
 import { CountPromptDialog } from '@/app/shared/components/CountPromptDialog';
 import { ResurrectHeroesModal } from '@/app/shared/components/ResurrectHeroesModal';
+import { StarActivation } from '@/app/shared/components/StarActivation';
 import { KeepOneModal } from '@/app/shared/components/KeepOneModal';
 import { ReserveEnhancementModal, isReserveEnhancement } from '@/app/shared/components/ReserveEnhancementModal';
 import { ReserveExchangeModal } from '@/app/shared/components/ReserveExchangeModal';
@@ -150,7 +151,7 @@ import { couldHaveCaused, onlyThisCard } from '../lib/couldHaveCaused';
 import { drawCauses } from '../lib/drawCause';
 import { negatableActions } from '@/spacetimedb/src/negate';
 import { findCard, isSite } from '@/lib/cards/lookup';
-import { isStarAbilityText } from '@/lib/cards/starCards';
+import { isStarAbilityText, nativityHeroes, starActivations } from '@/lib/cards/starCards';
 import { compareCardsDefault } from '@/lib/cards/defaultSort';
 import { normalizeDeckFormat } from '@/lib/deck-format';
 import { SOUL_DECK_BACK_IMG } from '@/app/shared/paragon/soulDeck';
@@ -1832,6 +1833,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const [countPrompt, setCountPrompt] = useState<CountPromptRequest | null>(null);
   const [resurrectReq, setResurrectReq] = useState<{ sourceInstanceId: string; abilityIndex: number; only?: ResurrectOnly } | null>(null);
   const [reserveEnhReq, setReserveEnhReq] = useState<{ sourceInstanceId: string; abilityIndex: number } | null>(null);
+  // Star of Bethlehem's picker, and then its stars one by one.
+  const [starActivation, setStarActivation] = useState<{ sourceId: string; limit: number } | null>(null);
   const [reserveExchangeReq, setReserveExchangeReq] = useState<{ sourceInstanceId: string; abilityIndex: number } | null>(null);
   // Philip's Daughters. The caster's picker carries the source card; the
   // responder's carries the request id it has to answer. Only one is ever set.
@@ -2748,6 +2751,23 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         );
         return;
       }
+      if (ability?.type === 'draw_up_to_x' || ability?.type === 'activate_stars') {
+        // Star of Bethlehem. The X shown on the card, or counted here while it is not in play.
+        const x = xValues.get(sourceInstanceId)
+          ?? nativityHeroes(Object.values(myCards).flat().map((c) => cardInstanceToGameCard(c, [], 'player1', forgeResolver)));
+        if (ability.type === 'draw_up_to_x') {
+          setCountPrompt({
+            title: 'Draw up to X',
+            cardName: source!.cardName,
+            defaultCount: Math.max(1, x),
+            maxCount: ability.maxCount,
+            onConfirm: (count) => gameState.drawMultiple(BigInt(count)),
+            onCancel: () => {},
+          });
+        } else if (x === 0) showGameToast('X is 0: you have no nativity Heroes in play');
+        else setStarActivation({ sourceId: sourceInstanceId, limit: x });
+        return;
+      }
       if (ability?.type === 'draw_brigades') {
         // Draw cards equal to distinct brigades of the given alignment in the
         // opponent's revealed hand (Matthew = total, Ahijah/Hannah/Mighty Men =
@@ -2889,7 +2909,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     beginKeepOnePrompt: (sourceInstanceId, _abilityIndex, opts) =>
       setKeepOneReq({ mode: 'caster', sourceInstanceId, draw: opts?.draw ?? true }),
     undoKeepOneShuffleDraw: () => gameState.undoKeepOneShuffleDraw(),
-  }), [gameState, findAnyCardById, findMyCardById, checkReserveProtection, checkReserveBatchProtection, opponentHandRevealed, opponentHandBrigadeCounts, isMyFirstTurn, isOpponentFirstTurn, hasOpponent]);
+  }), [gameState, findAnyCardById, findMyCardById, checkReserveProtection, checkReserveBatchProtection, opponentHandRevealed, opponentHandBrigadeCounts, isMyFirstTurn, isOpponentFirstTurn, hasOpponent, xValues]);
 
   // ---- ModalGameProvider value (for shared deck modals) ----
   const modalGameValue = useMemo<ModalGameContextValue>(() => ({
@@ -13157,6 +13177,28 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           />
         );
       })()}
+
+      {starActivation && (
+        <StarActivation
+          key={starActivation.sourceId}
+          limit={starActivation.limit}
+          uses={starActivations(gameState.gameActions, gameState.myPlayer?.id)}
+          zones={modalGameValue.zones as Record<string, GameCard[]>}
+          onActivate={(ids) => gameState.activateStars(BigInt(starActivation.sourceId), ids)}
+          onExecute={(id, index) => multiplayerActions.executeCardAbility(id, index)}
+          onOpen={(pile) => {
+            if (pile !== 'deck') return setBrowseMyZone(pile);
+            const open = () => { logSearchDeck(); setDeckSearchAbility(null); setShowDeckSearch(true); };
+            if (!askRestricted(stopsSearching('my', 'deck'), open)) open();
+          }}
+          onClose={(used) => {
+            // A Dominant is discarded once it has been used.
+            const source = findMyCardById(starActivation.sourceId);
+            if (used && (source?.zone === 'territory' || source?.zone === 'battle')) gameState.moveCard(source.id, 'discard');
+            setStarActivation(null);
+          }}
+        />
+      )}
 
       {reserveEnhReq && (() => {
         const source = findAnyCardById(reserveEnhReq.sourceInstanceId);

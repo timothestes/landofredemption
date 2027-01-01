@@ -33,6 +33,7 @@ const NOT_UNDOABLE: Record<string, string[]> = {
   ],
   'what was seen was seen': [
     'reveal_card_in_hand', 'toggle_reveal_hand', 'toggle_reveal_reserve', 'reveal_cards', 'clear_revealed_cards',
+    'activate_stars',
   ],
   'tidying within a zone': ['reorder_hand', 'reorder_lob', 'update_card_position', 'organize_my_territory'],
   'undo itself': ['undo_last_action', 'undo_keep_one_shuffle_draw'],

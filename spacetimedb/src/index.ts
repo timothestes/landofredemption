@@ -70,7 +70,7 @@ const ABILITY_SOURCE_ZONES = ['territory', 'land-of-bondage', 'land-of-redemptio
 // NOTE: Forge cards blank specialAbility on the public row (the leak spine in
 // app/forge/lib/playSerialize.ts), so forge star cards are invisible here and
 // the star step auto-skips for them. Known limitation, see the design doc.
-const STAR_ABILITY_RE = /^\s*(\(star\)|star:)/i;
+const STAR_ABILITY_RE = /^\s*(\(star\)|star:|\*:)/i;
 function isStarAbilityText(text: string): boolean {
   return STAR_ABILITY_RE.test(text ?? '');
 }
@@ -7014,6 +7014,10 @@ export const execute_card_ability = spacetimedb.reducer(
         throw new SenderError('imitate_lost_soul is dispatched directly by the client');
       case 'resurrect_heroes':
         throw new SenderError('resurrect_heroes is dispatched via the resurrect_heroes reducer');
+      case 'draw_up_to_x':
+        throw new SenderError('draw_up_to_x is dispatched by the client, not this reducer');
+      case 'activate_stars':
+        throw new SenderError('activate_stars is dispatched via the activate_stars reducer');
       case 'take_enhancement_from_reserve':
         throw new SenderError('take_enhancement_from_reserve is dispatched by the client, not this reducer');
       case 'search_deck':
@@ -9008,6 +9012,52 @@ export const reveal_card_in_hand = spacetimedb.reducer(
       expiresAtMicros: expiresAtMicros.toString(),
     };
     logAction(ctx, gameId, player.id, 'REVEAL_CARD', JSON.stringify(payload), game.turnNumber, game.currentPhase);
+  }
+);
+
+// ---------------------------------------------------------------------------
+// Reducer: activate_stars (Star of Bethlehem)
+// ---------------------------------------------------------------------------
+// The cards whose (Star) abilities the player is about to use, in order. Those
+// in hand are shown for 30 seconds, as reveal_card_in_hand does, and the log
+// names them all. The abilities themselves are used one by one by the client.
+export const activate_stars = spacetimedb.reducer(
+  {
+    gameId: t.u64(),
+    sourceInstanceId: t.u64(),
+    cardInstanceIds: t.string(), // JSON array of card instance ID strings
+  },
+  (ctx, { gameId, sourceInstanceId, cardInstanceIds }) => {
+    const game = ctx.db.Game.id.find(gameId);
+    if (!game) throw new SenderError('Game not found');
+    if (game.status !== 'playing') throw new SenderError('Game is not in playing state');
+    const player = findPlayerBySender(ctx, gameId);
+    const source = ctx.db.CardInstance.id.find(sourceInstanceId);
+    if (!source || source.gameId !== gameId) throw new SenderError('Card not found');
+
+    let ids: bigint[];
+    try {
+      ids = [...new Set((JSON.parse(cardInstanceIds) as string[]).map((id) => BigInt(id)))];
+    } catch {
+      throw new SenderError('Invalid star selection');
+    }
+    if (ids.length === 0 || ids.length > MAX_PREGAME_STARS) throw new SenderError('Invalid star selection');
+
+    const revealExpiresAt = new Timestamp(ctx.timestamp.microsSinceUnixEpoch + 30_000_000n);
+    const cards = ids.map((id) => {
+      const card = ctx.db.CardInstance.id.find(id);
+      if (!card || card.gameId !== gameId) throw new SenderError('Card not found');
+      if (card.ownerId !== player.id) throw new SenderError('Not your card');
+      // The log is public, so a card in a hidden pile is never named.
+      if (!['hand', 'territory', 'battle', 'discard'].includes(card.zone)) throw new SenderError('Card must be in hand, in play or in the discard pile');
+      if (card.zone === 'hand') {
+        ctx.db.CardInstance.id.update({ ...card, revealExpiresAt, revealStartedAt: ctx.timestamp });
+      }
+      return { name: card.cardName, img: card.cardImgFile };
+    });
+    logAction(ctx, gameId, player.id, 'ACTIVATE_STARS',
+      JSON.stringify({ sourceCardName: source.cardName, sourceCardImgFile: source.cardImgFile, cards }),
+      game.turnNumber, game.currentPhase);
   }
 );
 
