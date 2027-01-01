@@ -156,6 +156,7 @@ import { compareCardsDefault } from '@/lib/cards/defaultSort';
 import { normalizeDeckFormat } from '@/lib/deck-format';
 import { SOUL_DECK_BACK_IMG } from '@/app/shared/paragon/soulDeck';
 import { Link2Off } from 'lucide-react';
+import { useLinkIconsFollowCards } from '@/app/shared/hooks/useLinkIconsFollowCards';
 import { useCardScale } from '@/app/shared/hooks/useCardScale';
 import { useCardSounds } from '@/app/shared/hooks/useCardSounds';
 import { openBugReport } from '@/components/bug-report/open';
@@ -3397,6 +3398,9 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     }
   }, []);
 
+  // Filled in once the attached cards have their places (useLinkIconsFollowCards).
+  const carryLinkIconsRef = useRef<(node: Konva.Node) => void>(() => {});
+
   // Face-down cards in the far hand are drawn as plain card backs, outside
   // the map above. Kept apart so nothing else here ever treats one as a card
   // node; only the lesson handle's getCardRect reads it.
@@ -4488,6 +4492,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
         }
         // Capture position after reparenting so drag-move logic uses layer coords
         dragOriginalPosRef.current = { x: node.x(), y: node.y() };
+        carryLinkIconsRef.current(node);
         node.moveToTop();
         layer?.batchDraw();
       }
@@ -4627,6 +4632,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                 ghostLayer.moveToTop();
                 ghostLayer.batchDraw();
                 dragGhostRef.current = ghostImage;
+                dragGhostOffsetRef.current = { dx: ghostImage.x() - baseX, dy: ghostImage.y() - baseY };
               }
 
               for (const f of followers) {
@@ -4678,15 +4684,10 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
 
       // Multi-card drag: move the single ghost image
       const ghost = dragGhostRef.current;
-      if (ghost) {
-        if (!dragGhostOffsetRef.current) {
-          dragGhostOffsetRef.current = {
-            dx: ghost.x() - x,
-            dy: ghost.y() - y,
-          };
-        }
-        ghost.x(x + dragGhostOffsetRef.current.dx);
-        ghost.y(y + dragGhostOffsetRef.current.dy);
+      const ghostOffset = dragGhostOffsetRef.current;
+      if (ghost && ghostOffset) {
+        ghost.x(x + ghostOffset.dx);
+        ghost.y(y + ghostOffset.dy);
         dragGhostLayerRef.current?.batchDraw();
       }
     },
@@ -4712,10 +4713,8 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
       // Reset drag state
       isDraggingRef.current = false;
       notifyLessonLayoutRef.current();
-      // Delay revealing drag-only overlays (e.g. detach icons) until the
-      // SpacetimeDB subscription has a chance to deliver the new posX/posY.
-      // Without the delay, the overlay renders from stale state for a frame
-      // and the icon visibly flashes at the pre-drag position.
+      // Delay revealing what is hidden during a drag until the SpacetimeDB
+      // subscription has a chance to deliver the new posX/posY.
       if (dragSettleTimerRef.current !== null) {
         clearTimeout(dragSettleTimerRef.current);
       }
@@ -7531,6 +7530,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
     () => battleFanPositions(myCards['battle'], 'my'), [battleFanPositions, myCards]);
   const opponentBattleDerivedWeaponPositions = useMemo(
     () => battleFanPositions(opponentCards['battle'], 'opponent'), [battleFanPositions, opponentCards]);
+  const { iconsRef: linkIconsRef, carry: carryLinkIcons } = useLinkIconsFollowCards(
+    cardNodeRefs,
+    (id) => myBattleDerivedWeaponPositions.get(id) ?? myDerivedWeaponPositions.get(id),
+    isCardDraggingUi,
+  );
+  carryLinkIconsRef.current = carryLinkIcons;
 
   // ---- FLIP glides: territory + battle-band reflows (Task 15 spec §4) ----
   // Extends the useHandLayoutTween slot-map pattern used above for hand
@@ -11539,12 +11544,12 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           Detach ("unlink") icons at each weapon/warrior seam.
           HTML overlay — only local-player weapons get the icon, since
           you can't unequip the opponent's cards.
-          Hidden during drag because the overlay reads from state which
-          doesn't update live while dragging. Never in a lesson: the learner
-          does not take a weapon off its warrior there.
+          They stay during a drag, each on its card (useLinkIconsFollowCards).
+          Never in a lesson: the learner does not take a weapon off its warrior
+          there.
           ================================================================ */}
-      {!isCardDraggingUi && !lessonGate && !isSpectator && (
-        <div className="pointer-events-none absolute inset-0 z-30">
+      {!lessonGate && !isSpectator && (
+        <div ref={linkIconsRef} className="pointer-events-none absolute inset-0 z-30">
           {[
             ...(myCards['territory'] ?? []),
             ...(myCards['land-of-bondage'] ?? []),
@@ -11562,6 +11567,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
               return (
                 <button
                   key={String(accessory.id)}
+                  data-link-id={String(accessory.id)}
                   type="button"
                   onClick={() => {
                     if (isLob) {
@@ -11580,7 +11586,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
                     const spot = (inBattle ? tidyBattleDropRef.current(peeking) : peeking)[String(accessory.id)];
                     gameState.detachCard(accessory.id, spot.posX, spot.posY);
                   }}
-                  className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--gf-panel-rgb))] p-1.5 text-[var(--gf-accent)] shadow-md ring-1 ring-[rgba(var(--gf-accent-rgb),0.4)] transition hover:bg-[var(--gf-bg)] hover:ring-[var(--gf-accent)]"
+                  className={`${isCardDraggingUi ? '' : 'pointer-events-auto'} absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--gf-panel-rgb))] p-1.5 text-[var(--gf-accent)] shadow-md ring-1 ring-[rgba(var(--gf-accent-rgb),0.4)] transition hover:bg-[var(--gf-bg)] hover:ring-[var(--gf-accent)]`}
                   style={{ left: `${seam.x}px`, top: `${seam.y}px` }}
                   title="Detach"
                   aria-label="Detach accessory"
