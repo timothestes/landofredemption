@@ -3,7 +3,7 @@ import { quickMove } from '@/lib/battleRules/ai';
 import { charactersOf, defOf } from '@/lib/battleRules/engine';
 import { createGame, type GameState } from '@/lib/battleRules/game';
 import { questionFor } from '../choices';
-import { advanceTable, settle, type Table } from '../offers';
+import { advanceTable, needsTime, settle, type Table } from '../offers';
 
 /** A game where the person holds a Dominant, on their own turn, with something to rescue. */
 function withDominant(): Table {
@@ -100,6 +100,28 @@ describe('Dominant offers', () => {
       expect(table.state.game.winner).toBeDefined();
       expect(asked).toBeLessThan(10);
     }
+  }, 30000);
+});
+
+describe('Time to reach for a Dominant', () => {
+  it('is given in a battle while the computer is to move, for any Dominant but Son of God', () => {
+    let given = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      let a = seed;
+      const random = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
+      let table = settle(createGame({ seed }), 0);
+      while (table.state.decision) {
+        if (table.state.decision.player === 1) {
+          const playable = questionFor(table, 0)?.choices.map((c) => c.label) ?? [];
+          const timely = table.held?.game.stage === 'battle' && playable.some((l) => l !== 'Play Son of God');
+          expect(needsTime(table)).toBe(timely);
+          expect(needsTime({ ...table, autoPass: true })).toBe(false);
+          if (timely) given++;
+        }
+        table = advanceTable(table, quickMove(table.state, random, 0.3), 0);
+      }
+    }
+    expect(given).toBeGreaterThan(0);
   }, 30000);
 });
 
