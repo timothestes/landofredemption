@@ -238,9 +238,10 @@ function spawnTokenInState(
 /**
  * Resurrect: move the selected cards from the discard pile into Territory —
  * Heroes, unless the ability names other cards (the picker did the matching).
- * "Discard this card to resurrect …" then spends the source. Each card stays owned by its current owner (goldfish is single-
- * seat, so this is player1's own discard). Atomic — returns the original
- * state reference when nothing valid is selected.
+ * "Discard this card to resurrect …" then spends the source. Each card stays
+ * owned by its current owner (goldfish is single-seat, so this is player1's own
+ * discard). Atomic — returns the original state reference when nothing valid is
+ * selected.
  */
 function resurrectHeroesInState(
   state: GameState,
