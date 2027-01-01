@@ -245,6 +245,14 @@ export const GameCardNode = memo(function GameCardNode({
   // otherwise render face-down (opponent hand view).
   const showFace = (!card.isFlipped || isActivelyRevealed) && image;
   const [isDragging, setIsDragging] = useState(false);
+  // While a card is held, it stays draggable and keeps its place in the props,
+  // whatever happens on the table meanwhile. Konva ends a drag as soon as
+  // `draggable` turns false, and react-konva has taken the onDragEnd handler
+  // off at that moment, so the canvas would never hear that the drag is over
+  // and would stop answering clicks. Whether the card may still be played is
+  // checked when it is dropped.
+  const home = useRef({ x, y, rotation });
+  if (!isDragging) home.current = { x, y, rotation };
   // Meek (180) and sideways (90) turn the card about its centre; see the inner group.
   const turnedBack = upright && Math.abs(rotation) > 90 ? 180 : 0;
   const innerRotation = (card.isMeek ? 180 : card.isRotated ? 90 : 0) + turnedBack;
@@ -446,10 +454,10 @@ export const GameCardNode = memo(function GameCardNode({
   return (
     <Group
       ref={groupRefCb as any}
-      x={x}
-      y={y}
-      rotation={rotation}
-      draggable={isDraggable}
+      x={home.current.x}
+      y={home.current.y}
+      rotation={home.current.rotation}
+      draggable={isDraggable || isDragging}
       // Touch only (onLongPress is passed on touch devices only). Konva's 3px
       // default lets a drag begin INSIDE the long-press movement tolerance,
       // and Konva suppresses shape-level touchmove once a drag is live
@@ -485,7 +493,8 @@ export const GameCardNode = memo(function GameCardNode({
         onDragStart(card);
       }}
       onDragMove={onDragMove}
-      onDragEnd={(e) => { setIsDragging(false); onDragEnd(card, e); }}
+      // The drop is handled first: once it is no longer held, the card goes to its place.
+      onDragEnd={(e) => { onDragEnd(card, e); setIsDragging(false); }}
       onContextMenu={(e) => onContextMenu(card, e)}
       onClick={(e) => {
         // Konva calls this for the right button too: that opens the card's menu.
