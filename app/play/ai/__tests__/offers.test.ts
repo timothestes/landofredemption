@@ -14,12 +14,12 @@ function withDominant(): Table {
 }
 
 /** Plays whole games and collects the times the person is asked outright about a Dominant. */
-function askedOver(seeds: number, autoPass?: boolean) {
+function askedOver(seeds: number, autoPass?: boolean, decks?: ['K' | 'L', 'K' | 'L']) {
   const asked: GameState[] = [];
   for (let seed = 1; seed <= seeds; seed++) {
     let a = seed;
     const random = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296);
-    let table = settle(createGame({ seed }), 0, { autoPass });
+    let table = settle(createGame({ seed, decks }), 0, { autoPass });
     for (let s = table.state; s.decision; s = table.state) {
       if (s.decision.player === 0 && s.decision.kind === 'dominant') asked.push(s);
       table = advanceTable(table, quickMove(s, random, 0.3), 0);
@@ -29,11 +29,17 @@ function askedOver(seeds: number, autoPass?: boolean) {
 }
 
 describe('Dominant offers', () => {
-  it('ask only about a Dominant other than Son of God', () => {
-    const asked = askedOver(20);
-    expect(asked.length).toBeGreaterThan(0);
-    for (const s of asked) {
-      expect(s.decision!.options.some((o) => o.cards.length > 0 && s.cards[o.cards[0]].name !== 'Son of God')).toBe(true);
+  it('ask only when an attack is getting through an empty side and a Dominant can add an Evil Character', () => {
+    for (const decks of [['K', 'L'], ['L', 'K']] as const) {
+      const asked = askedOver(20, false, [...decks]);
+      expect(asked.length).toBeGreaterThan(0);
+      for (const s of asked) {
+        expect(s.active).toBe(1);
+        expect(charactersOf(s, 0)).toEqual([]);
+        const saves = decks[0] === 'K' ? 'Murderous Command' : 'Warrior Overtaken';
+        expect(s.decision!.options.map((o) => o.label)).toContain(`Play ${saves}`);
+        expect(questionFor({ state: s }, 0)!.ask).toMatch(new RegExp(`^Play ${saves} now, or (lose a Lost Soul|let the battle end)\\?$`));
+      }
     }
   }, 30000);
 
@@ -55,7 +61,7 @@ describe('Dominant offers', () => {
         // The Lost Soul is only given up once a Dominant that adds an Evil Character has been turned down.
         if (s.decision?.kind === 'surrender' && s.decision.player === 0 && s.cards.some((c) => c.owner === 0 && c.zone === 'hand' && c.name === 'Murderous Command') && ending && charactersOf(ending, 0).length === 0) {
           expect(was.decision).toMatchObject({ player: 0, kind: 'dominant' });
-          expect(questionFor({ state: was }, 0)!.ask).toMatch(/^Play .*Murderous Command.* now, or lose .*a Lost Soul\?$/);
+          expect(questionFor({ state: was }, 0)!.ask).toBe('Play Murderous Command now, or lose a Lost Soul?');
           asked++;
         }
       }
@@ -92,7 +98,7 @@ describe('Dominant offers', () => {
         if (table.held?.game.stage === 'battle') expect(table.state.game.stage).toBe('battle');
       }
       expect(table.state.game.winner).toBeDefined();
-      expect(asked).toBeLessThan(60);
+      expect(asked).toBeLessThan(10);
     }
   }, 30000);
 });

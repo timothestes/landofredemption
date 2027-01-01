@@ -7,7 +7,7 @@
 import { charactersOf, defOf, isCharacter, isProtectedFromHeroes, reserveClosed, standing, type Decision, type Player } from '@/lib/battleRules/engine';
 import { abilityOf } from '@/lib/battleRules/abilities';
 import { playInSteps, soulsRescuedBy, type GameState } from '@/lib/battleRules/game';
-import { advanceTable, type Table } from './offers';
+import { advanceTable, SAVES_BATTLE, type Table } from './offers';
 
 export interface Choice {
   label: string;
@@ -122,12 +122,16 @@ export function questionFor(table: Table, me: Player): Question | null {
     }
     case 'dominant': {
       if (atStop) return { ...atStop, choices: choices.map((c) => (c.cards.length > 0 ? c : { ...c, label: 'Go on' })) };
-      shown = choices.find((c) => c.cards.length > 0)?.cards[0];
+      const offered = [...new Set(choices.flatMap((c) => c.cards.slice(0, 1)))];
+      // Son of God can be played too, but would not save the battle. A game saved earlier may ask about others.
+      const saving = offered.filter((id) => SAVES_BATTLE.includes(s.cards[id].name));
+      const named = saving.length > 0 ? saving : offered;
+      shown = named[0];
       about = shieldNote(s, me)
         ?? (standing(s).attackerBeaten !== standing(s).defenderBeaten ? 'You’re losing this battle' : standing(s).attackerBeaten ? 'Both sides would lose' : 'Nobody is losing');
       const after = withoutDominants(s);
       const ends = after.game.stage !== 'battle' || after.decision?.kind === 'surrender';
-      ask = `Play ${[...new Set(choices.flatMap((c) => c.cards.slice(0, 1)))].map((id) => s.cards[id].name).join(' or ')} now, or ${ends ? costOfPassing(s, after, me) : 'let the battle go on'}?`;
+      ask = `Play ${named.map((id) => s.cards[id].name).join(' or ')} now, or ${ends ? costOfPassing(s, after, me) : 'let the battle go on'}?`;
       if (ends) choices = choices.map((c) => (c.cards.length > 0 ? c : { ...c, label: 'Let the battle end' }));
       break;
     }
