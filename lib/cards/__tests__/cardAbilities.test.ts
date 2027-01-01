@@ -1139,6 +1139,61 @@ describe('hasUsableAbilityInZone', () => {
   });
 });
 
+describe('cards that discard from a deck', () => {
+  const labels = (name: string) => CARD_ABILITIES[name].map(abilityLabel);
+
+  it('opens the piles the text names, and only those', () => {
+    expect(labels('Vultures [1 Bird]')).toEqual([
+      "Discard a Hero from opponent's deck…",
+      'Discard a Hero from your deck…',
+    ]);
+    expect(labels('Gabriel (Wa)')).toEqual(["Discard an evil Enhancement from opponent's deck…"]);
+    expect(labels('Confusion (Roots)')).toEqual([
+      "Discard a card from opponent's deck…",
+      "Discard a card from opponent's Reserve…",
+    ]);
+    expect(labels('The Golden Altar [EoT]')[0]).toBe('Discard a card from your deck…');
+  });
+
+  it('never offers a Lost Soul for "a card"', () => {
+    const [confusion] = CARD_ABILITIES['Confusion'];
+    if (confusion.type !== 'discard_from_opponent_pile') throw new Error('wrong ability');
+    expect(CARDS.filter((c) => c.type === 'Lost Soul' && matchesDeckCard(c, confusion.match))).toEqual([]);
+  });
+
+  it('every filter finds cards', () => {
+    for (const [name, list] of Object.entries(CARD_ABILITIES)) {
+      for (const a of list) {
+        if (a.type !== 'discard_from_own_pile' && a.type !== 'discard_from_opponent_pile') continue;
+        for (const m of a.match) expect(CARDS.some((c) => matchesDeckCard(c, [m])), `${name}: ${a.target}`).toBe(true);
+      }
+    }
+  });
+
+  // Catches a new card: give it an ability, or name it here with the reason.
+  const NOT_COVERED: Record<string, string> = {
+    'Broken Covenant': 'a random card of your own deck: Random > Discard in the deck menu',
+    'Broken Covenant (CoW AB)': 'the same',
+    'Oppressed and Robbed': 'protects such abilities',
+    'Philistine Outpost': 'a lesson has a card of this name with other text',
+    'Zipporah': 'a lesson has a card of this name with other text',
+    'The Wages of Sin (FoM)': 'takes a card "that has a discard ability" from deck',
+    'Wash Basin': 'reveals the cards first, which has its own ability',
+  };
+  it('leaves out no card that says it', () => {
+    // "discard … from / of / in … deck" with no other verb on the way, so not
+    // "discard this card to take X from deck".
+    const gap = String.raw`(?:(?!\b(?:to|take|play|add|draw|search|activate|return|reserve|reveal)\b).)*?`;
+    const SAYS = new RegExp(String.raw`\bdiscards?\b(?! pile)${gap}\b(?:from|of|in)\b${gap}\b(?:decks?|draw piles?)\b|\bsearch any draw pile\b.*\bdiscard it\b`);
+    const missing = CARDS.filter((c) => {
+      const clauses = (c.specialAbility ?? '').replace(/\b([ON])\.T\./g, '$1T').split(/[.:;]/);
+      return clauses.some((s) => SAYS.test(s.toLowerCase())) && !(c.name in NOT_COVERED)
+        && !(CARD_ABILITIES[c.name] ?? []).some((a) => /^discard_(from|opponent|top|bottom)/.test(a.type));
+    }).map((c) => `${c.name}: ${c.specialAbility}`);
+    expect(missing).toEqual([]);
+  });
+});
+
 describe('player-chosen-count (*_choose) abilities', () => {
   const CHOOSE_TYPES = [
     'look_at_own_deck_choose',
@@ -1150,7 +1205,7 @@ describe('player-chosen-count (*_choose) abilities', () => {
   const chooseEntries = Object.entries(CARD_ABILITIES).flatMap(([name, abilities]) =>
     abilities
       .filter((a) => CHOOSE_TYPES.includes(a.type))
-      .map((a) => [name, a] as [string, typeof a & { defaultCount: number; maxCount: number }]),
+      .map((a) => [name, a] as [string, typeof a & { defaultCount: number; maxCount?: number }]),
   );
 
   it('covers every card that has one', () => {
@@ -1161,14 +1216,15 @@ describe('player-chosen-count (*_choose) abilities', () => {
   // default above the cap would open the dialog already past its own limit.
   it('never seeds a default above its own cap', () => {
     const bad = chooseEntries
-      .filter(([, a]) => a.defaultCount > a.maxCount)
+      .filter(([, a]) => a.defaultCount > (a.maxCount ?? Infinity))
       .map(([name, a]) => `${name}: default ${a.defaultCount} > max ${a.maxCount}`);
     expect(bad).toEqual([]);
   });
 
-  it('has a positive, finite cap', () => {
+  it('has a positive, finite cap, or none for a discard without a printed limit', () => {
     const bad = chooseEntries
-      .filter(([, a]) => !Number.isInteger(a.maxCount) || a.maxCount < 1)
+      .filter(([, a]) => !(a.type === 'discard_opponent_deck_choose' && a.maxCount === undefined))
+      .filter(([, a]) => !Number.isInteger(a.maxCount) || a.maxCount! < 1)
       .map(([name, a]) => `${name}: maxCount ${a.maxCount}`);
     expect(bad).toEqual([]);
   });

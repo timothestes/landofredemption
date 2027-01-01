@@ -59,10 +59,11 @@ export type CardAbility = AbilityBase & (
   // canvas either opens the peek locally (own deck) or forwards the chosen
   // count through the existing opponent-consent flow, whose request payload
   // already carries an arbitrary count. No reducer is involved.
+  // A discard without a printed limit has no maxCount.
   | { type: 'reveal_own_deck_choose'; position: 'top' | 'bottom' | 'random'; defaultCount: number; maxCount: number }
   | { type: 'look_at_opponent_deck_choose'; position: 'top' | 'bottom' | 'random'; defaultCount: number; maxCount: number }
   | { type: 'reveal_opponent_deck_choose'; position: 'top' | 'bottom' | 'random'; defaultCount: number; maxCount: number }
-  | { type: 'discard_opponent_deck_choose'; position: 'top' | 'bottom' | 'random'; defaultCount: number; maxCount: number }
+  | { type: 'discard_opponent_deck_choose'; position: 'top' | 'bottom' | 'random'; defaultCount: number; maxCount?: number }
   | { type: 'look_at_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number }
   | { type: 'reveal_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number; lostSoulsInPlay?: boolean }
   | { type: 'discard_opponent_deck'; position: 'top' | 'bottom' | 'random'; count: number }
@@ -231,6 +232,26 @@ const STAR_OF_BETHLEHEM: CardAbility[] = [
   { type: 'draw_up_to_x', maxCount: 6, sourceZones: ['hand', 'territory', 'battle', 'discard'] },
   { type: 'activate_stars', maxCount: 6 },
 ];
+
+// "Discard X from a deck / an opponent's deck / deck": the piles the text names,
+// the opponent's first. "A deck" is any player's, as on Lost Soul "Grieve".
+type DiscardPile = 'deck' | 'reserve';
+function discardTheirs(target: string, match: DeckCardMatch[], piles: DiscardPile[] = ['deck']): CardAbility[] {
+  return piles.map((pile) => ({ type: 'discard_from_opponent_pile', pile, target, match }));
+}
+function discardMine(target: string, match: DeckCardMatch[], piles: DiscardPile[] = ['deck']): CardAbility[] {
+  return piles.map((pile) => ({ type: 'discard_from_own_pile', pile, target, match }));
+}
+function discardAny(target: string, match: DeckCardMatch[], piles: DiscardPile[] = ['deck']): CardAbility[] {
+  return [...discardTheirs(target, match, piles), ...discardMine(target, match, piles)];
+}
+const A_HERO: DeckCardMatch[] = [{ types: ['Hero'] }];
+const AN_EVIL_CHARACTER: DeckCardMatch[] = [{ types: ['Evil Character'] }];
+const AN_EVIL_ENHANCEMENT: DeckCardMatch[] = [{ types: ['Enhancement'], alignments: ['evil'] }];
+const A_GOOD_ENHANCEMENT: DeckCardMatch[] = [{ types: ['Enhancement'], alignments: ['good'] }];
+const AN_EVIL_CARD: DeckCardMatch[] = [{ alignments: ['evil'] }];
+// A Lost Soul is a target only for an ability that says "Lost Soul" (REG).
+const ANY_CARD: DeckCardMatch[] = [{ exceptTypes: ['Lost Soul'] }];
 
 /**
  * Registry keyed by GameCard.cardName (which embeds the set suffix for the
@@ -452,7 +473,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Wonders Forgotten [RR2]':                             [{ type: 'discard_opponent_deck', position: 'top', count: 2 }],
   // Curse. The EE half ("Discard a card from opponent's deck") is played from
   // hand, so hand joins the source zones the way Delivered's (Star) half does.
-  'Confusion of Mind [RR2]':                             [{ type: 'discard_opponent_deck', position: 'random', count: 1, sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
+  'Confusion of Mind [RR2]':                             [{ type: 'discard_from_opponent_pile', pile: 'deck', target: 'a card', match: ANY_CARD, sourceZones: ['hand', 'territory', 'battle', 'land-of-bondage', 'land-of-redemption'] }],
   // Covenant — "A: You may create a Lost Soul token in each Land of Bondage."
   // The identifier prints the token as ("Harvest", John 4:35), which is the
   // same handcrafted token Lost Soul "Harvest" spawns. Exposed as two items so
@@ -588,7 +609,7 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   'Panic Demon (Gold)':                                  [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
   "Pharaoh's Cupbearer [IR]":                            [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
   "Pharaoh's Dream":                                     [{ type: 'discard_opponent_deck', position: 'top', count: 3 }],
-  "Pharaoh's Gifts":                                     [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
+  "Pharaoh's Gifts":                                     [{ type: 'discard_opponent_deck', position: 'top', count: 1 }, { type: 'discard_top_of_deck' }],
   "Pharaoh's Throne Room [IR]":                          [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
   'Pithom':                                              [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
   'Pithom (Roots)':                                      [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
@@ -720,6 +741,78 @@ const BASE_CARD_ABILITIES: Record<string, CardAbility[]> = {
   // ---------------------------------------------------------------------------
   'Cruel Taskmaster':                                    [{ type: 'discard_opponent_deck', position: 'top', count: 2 }],
   'Samuel':                                              [{ type: 'search_opponent_deck', target: 'a Lost Soul', match: [{ types: ['Lost Soul'] }], to: 'land-of-bondage' }],
+  // Discard a card you pick from a deck. Naming a card in a deck without saying
+  // where it lies includes a search (REG), so the pile opens and you choose.
+  "Adino's Spear [II]":                                 discardAny('an Evil Character', AN_EVIL_CHARACTER),
+  'Amasai the Raider':                                  discardTheirs('an evil Enhancement', AN_EVIL_ENHANCEMENT),
+  'Amos of Tekoa':                                      discardAny('an evil Enhancement', AN_EVIL_ENHANCEMENT),
+  'Amos of Tekoa [T2C AB]':                             discardAny('an evil Enhancement', AN_EVIL_ENHANCEMENT),
+  'Arrest in Gethsemane [RR2]':                         discardTheirs('a good card', [{ alignments: ['good'] }], ['deck', 'reserve']),
+  'Captain Potiphar':                                   discardAny('a good Enhancement', A_GOOD_ENHANCEMENT),
+  'Confusion':                                          discardTheirs('a card', ANY_CARD),
+  'Confusion (Roots)':                                  discardTheirs('a card', ANY_CARD, ['deck', 'reserve']),
+  // "Discard all copies of the named Hero from opponent's hand, deck and Reserve."
+  'Betraying Christ (GoC)':                             discardTheirs('the named Hero', A_HERO, ['deck', 'reserve']),
+  'Crucify! Crucify! (GoC)':                            discardTheirs('the named Hero', A_HERO, ['deck', 'reserve']),
+  'Dance of Death (GoC)':                               discardTheirs('the named Hero', A_HERO, ['deck', 'reserve']),
+  'Desecrate the Temple':                               discardTheirs('an Artifact, Temple or good Dominant', [{ types: ['Artifact'] }, { types: ['Fortress', 'Site'], traits: ['temple'] }, { types: ['Dominant'], alignments: ['good'] }]),
+  'Desecrate the Temple [RR2]':                         discardAny('a Fortress, Artifact or Dominant', [{ types: ['Fortress', 'Artifact', 'Dominant'] }]),
+  "Eleazar's Sword [II]":                               discardAny('an evil Enhancement', AN_EVIL_ENHANCEMENT),
+  // "…from a Reserve (or a deck if equipped)": the player judges the condition.
+  'Elhanan, Son of Dodo [RR2]':                         discardAny('an evil card', AN_EVIL_CARD, ['deck', 'reserve']),
+  'Elisha (PoC)':                                       discardTheirs('an evil Enhancement', AN_EVIL_ENHANCEMENT),
+  'Gabriel (Ki)':                                       discardAny('an evil Enhancement', AN_EVIL_ENHANCEMENT),
+  'Gabriel (Wa)':                                       discardTheirs('an evil Enhancement', AN_EVIL_ENHANCEMENT),
+  'Gabriel, Sent by God':                               discardAny('an evil Enhancement', AN_EVIL_ENHANCEMENT),
+  'Gabriel, Sent by God [Fundraiser]':                  discardAny('an evil Enhancement', AN_EVIL_ENHANCEMENT),
+  'Gabriel, Sent by God [T2C AB]':                      discardAny('an evil Enhancement', AN_EVIL_ENHANCEMENT),
+  // "Remove a Dominant … to search his deck for a card with the same icon."
+  'Gibeonite Curse':                                    discardTheirs('a Dominant', [{ types: ['Dominant'] }]),
+  'Gibeonite Curse [RR2]':                              discardAny('a card', ANY_CARD),
+  'Hidden Treasures':                                   discardTheirs('an evil Enhancement', AN_EVIL_ENHANCEMENT),
+  'Hidden Treasures (Roots)':                           discardAny('an evil Enhancement', AN_EVIL_ENHANCEMENT),
+  'Huge Egyptian (Roots)':                              discardAny('a Hero', A_HERO),
+  // Opposite to the side he is on, which the card data can't say: every Enhancement.
+  'Joab, the General':                                  discardAny('an Enhancement of opposite alignment', [{ types: ['Enhancement'] }]),
+  "Mary's Prophetic Act":                               discardAny('an evil Dominant', [{ types: ['Dominant'], alignments: ['evil'] }]),
+  'Melchizedek':                                        discardTheirs('an evil card', AN_EVIL_CARD),
+  'Selfish Belongings':                                 discardAny('a good Enhancement', A_GOOD_ENHANCEMENT),
+  'Servant Angel [EoT]':                                discardAny('a Curse or idol', [{ types: ['Curse'] }, { types: ['Artifact'], traits: ['idol'] }], ['deck', 'reserve']),
+  'Sword of Punishment [RR2]':                          discardAny('an Artifact', [{ types: ['Artifact'] }]),
+  'The Fourth Trumpet [EoT]':                           discardAny('an evil card', AN_EVIL_CARD, ['deck', 'reserve']),
+  'The Golden Altar [EoT]':                             discardMine('a card', ANY_CARD),
+  'The Restored Land':                                  discardAny('an Evil Character', AN_EVIL_CHARACTER),
+  'The Restored Land [T2C AB]':                         discardAny('an Evil Character', AN_EVIL_CHARACTER),
+  'Vultures [1 Bird]':                                  discardAny('a Hero', A_HERO),
+  'War, the Red Rider':                                 discardAny('a character', [{ types: ['character'] }]),
+  'Women of Israel [RR2]':                              discardAny('an evil Enhancement', AN_EVIL_ENHANCEMENT),
+
+  // Discard the top (or bottom) of a deck: the ones the audit above missed.
+  // "Opponent may / must discard the top N" asks them, as Plague of Boils does.
+  'Boasting of Riches':                                 [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
+  'Egypt [RR2]':                                        [{ type: 'discard_opponent_deck', position: 'top', count: 1 }, { type: 'discard_top_of_deck' }],
+  'Evil Spawn (D)':                                     [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
+  'Herod Agrippa I (EC)':                               [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
+  "Herod's Sword":                                      [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
+  'King Shishak':                                       [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
+  'Oholiab, the Engraver':                              [{ type: 'discard_opponent_deck', position: 'top', count: 2 }],
+  'Pagan Sacrifices':                                   [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
+  'Pharaoh’s Servants':                                 [{ type: 'discard_opponent_deck', position: 'top', count: 1 }, { type: 'discard_opponent_deck', position: 'bottom', count: 1 }],
+  'Quail from Above':                                   [{ type: 'discard_opponent_deck', position: 'top', count: 3 }],
+  'Seemingly Insignificant':                            [{ type: 'discard_opponent_deck', position: 'top', count: 2 }],
+  'Steady till Sunset':                                 [{ type: 'discard_opponent_deck', position: 'top', count: 1 }],
+  'The Rabsaris Attacks':                               [{ type: 'discard_opponent_deck', position: 'top', count: 5 }],
+  // X is counted on the table, so the player picks the number. Without a
+  // printed limit there is no maxCount: a guessed one would cut X short.
+  'Assyria Conquers Israel':                            [{ type: 'discard_opponent_deck_choose', position: 'top', defaultCount: 1 }],
+  'Egyptian Army':                                      [{ type: 'discard_opponent_deck_choose', position: 'top', defaultCount: 3 }],
+  'Hard Bondage (FoM)':                                 [{ type: 'discard_opponent_deck_choose', position: 'top', defaultCount: 1, maxCount: 3 }],
+  'Queen Tahpenes [2024 - Seasonal]':                   [{ type: 'discard_opponent_deck_choose', position: 'top', defaultCount: 3 }],
+  'Sun Worship (FoM)':                                  [{ type: 'discard_opponent_deck_choose', position: 'top', defaultCount: 1 }],
+  // Your own deck. Herod's Temple discards X: one press for each card.
+  'Beelzebub (GoC)':                                    [{ type: 'discard_top_of_deck', sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
+  'Beelzebub [UR+] (GoC)':                              [{ type: 'discard_top_of_deck', sourceZones: ['hand', 'territory', 'land-of-bondage', 'land-of-redemption'] }],
+  "Herod's Temple (Di)":                                [{ type: 'discard_top_of_deck' }],
 };
 
 /**
