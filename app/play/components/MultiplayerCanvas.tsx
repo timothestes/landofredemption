@@ -469,7 +469,7 @@ function describeRequesterAction(action: string, paramsJson: string): string {
     case 'reveal_deck_top': return `reveal top ${count} of opponent's deck`;
     case 'reveal_deck_bottom': return `reveal bottom ${count} of opponent's deck`;
     case 'reveal_deck_random': return `reveal ${count} random card${plural} from opponent's deck`;
-    case 'draw_cards': return `opponent draws ${count}`;
+    case 'draw_cards': return `draw ${count} (${parsed.sourceCardName})`;
     case 'draw_deck_top': return `draw ${count} from top of opponent's deck`;
     case 'draw_deck_bottom': return `draw ${count} from bottom of opponent's deck`;
     case 'draw_deck_random': return `draw ${count} random from opponent's deck`;
