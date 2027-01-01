@@ -417,6 +417,72 @@ describe('resurrect_heroes registration', () => {
     expect(abilityLabel({ type: 'resurrect_heroes' })).toBe('Resurrect Heroes…');
   });
 
+  const resurrects = (name: string) => CARD_ABILITIES[name].filter((a) => a.type === 'resurrect_heroes');
+  const finds = (name: string, card: string) => resurrects(name).some((a) => !a.only || matchesDeckCard(findCard(card)!, a.only.match));
+
+  it('says what it costs and whose pile it takes from', () => {
+    const label = (name: string) => resurrects(name).map(abilityLabel);
+    expect(label('Convincing Miracle (GoC)')).toEqual(['Resurrect a N.T. human Hero…']);
+    expect(label('Philistine Outpost (I/J+)')).toEqual(['Discard this card to resurrect an evil Philistine…']);
+    expect(label("Pharaoh's Cupbearer [IR]")).toEqual(['Banish this card to resurrect a Genesis Egyptian…']);
+    expect(label('Valley of Dry Bones (PoC)')).toEqual(['Resurrect a Hero from each player…']);
+    expect(label('Raised to Life')).toEqual(['Resurrect a Hero from your discard pile…']);
+    expect(label('Unbound [RR2]')).toEqual(['Resurrect a Hero…', 'Resurrect 3 Daniel Heroes…']);
+  });
+
+  it('a (Star) works from hand, what a card does in play does not', () => {
+    const fromHand = (name: string) => resurrects(name).map((a) => (a.sourceZones ?? DEFAULT_ABILITY_SOURCE_ZONES).includes('hand'));
+    for (const c of CARDS) {
+      if (/^(STAR:|\(Star\)) Resurrect/i.test(c.specialAbility)) expect(fromHand(c.name), c.name).toEqual([true]);
+    }
+    for (const name of ['Talitha Kum! (GoC)', "Leah, Weary-Eyed / Leah, God's Choice (LoC)", 'Sign of Jonah']) expect(fromHand(name), name).toEqual([false]);
+  });
+
+  it('finds the cards the text names', () => {
+    expect(finds('Convincing Miracle (GoC)', 'Peter (EC)')).toBe(true);
+    expect(finds('Convincing Miracle (GoC)', 'Michael, the Archangel (RoJ)')).toBe(false);
+    expect(finds('Corrupted Temple', "Solomon's Temple (RoA)")).toBe(true);
+    expect(finds('Disciples of the Pharisees (GoC)', 'Proud Pharisee (GoC)')).toBe(true);
+    expect(finds('Disciples of the Pharisees (GoC)', 'Simon the Host (GoC)')).toBe(false);
+    expect(finds("High Priest's Palace (GoC)", 'Captain of the Guard (GoC)')).toBe(true);
+    expect(finds('Matthan, the Defender / Matthan, the Denigrated (LoC)', 'Ezra, Favored by God (LoC)')).toBe(true);
+    expect(finds('Syntyche (PC)', 'The Generous Givers')).toBe(true);
+    expect(finds('Resurrection of Martyrs [EoT]', 'Michael, the Archangel (RoJ)')).toBe(false);
+  });
+
+  it('meek: no special ability, or a meek side', () => {
+    const meek = (name: string) => finds('Feast of Atonement (LoC)', name);
+    expect(meek('Gideon (J)')).toBe(true);
+    expect(meek('Jesse, the Ephrathite / Jesse, the Root (LoC)')).toBe(true);
+    expect(meek('Saint Patrick (GoC)')).toBe(true);
+    expect(meek('Abraham (CoW)')).toBe(false);
+    // Its text only mentions meek cards.
+    expect(meek('Nehemiah, the Vigilant (Promo)')).toBe(false);
+  });
+
+  it('every filter finds cards', () => {
+    for (const [name, list] of Object.entries(CARD_ABILITIES)) {
+      for (const a of list) {
+        if (a.type !== 'resurrect_heroes') continue;
+        for (const m of a.only?.match ?? []) expect(CARDS.some((c) => matchesDeckCard(c, [m])), `${name}: ${a.only!.target}`).toBe(true);
+      }
+    }
+  });
+
+  // Catches a new card: give it an ability, or name it here with the reason.
+  const NOT_COVERED: Record<string, string> = {
+    'Incurable (PoC)': 'negates them',
+    "Slayer's Glee (RoJ)": 'negates them',
+    "Slayer's Glee (RoJ AB)": 'negates them',
+    'Justice Seekers': 'reacts to being resurrected',
+    'Pitch and Gopher Wood': "opens the discard pile for Noah's Ark",
+    'Pitch and Gopher Wood (CoW AB)': 'the same',
+  };
+  it('leaves out no card that says it', () => {
+    const missing = CARDS.filter((c) => /\bresurrect/i.test(c.specialAbility) && !(c.name in NOT_COVERED) && !(CARD_ABILITIES[c.name] ?? []).some((a) => a.type === 'resurrect_heroes'));
+    expect(missing.map((c) => c.name)).toEqual([]);
+  });
+
   it('narrows Everlasting Beings (RoJ) to your own angels', () => {
     for (const name of ['Everlasting Beings (RoJ)', 'Everlasting Beings (RoJ AB)']) {
       const [ability] = libCardAbilities[name];
@@ -812,8 +878,8 @@ describe('matchesDeckCard rules', () => {
 describe('generated search / exchange registry', () => {
   const entries = Object.entries(CARD_ABILITIES).flatMap(([card, list]) =>
     list
-      .filter((a): a is Extract<typeof a, { type: 'search_deck' | 'exchange_with_deck' | 'search_reserve' | 'exchange_with_reserve' | 'search_discard' }> =>
-        a.type === 'search_deck' || a.type === 'exchange_with_deck' || a.type === 'search_reserve' || a.type === 'exchange_with_reserve' || a.type === 'search_discard')
+      .filter((a): a is Extract<typeof a, { type: 'search_deck' | 'exchange_with_deck' | 'search_reserve' | 'exchange_with_reserve' | 'search_discard' | 'exchange_with_discard' | 'exchange_in_play' }> =>
+        a.type === 'search_deck' || a.type === 'exchange_with_deck' || a.type === 'search_reserve' || a.type === 'exchange_with_reserve' || a.type === 'search_discard' || a.type === 'exchange_with_discard' || a.type === 'exchange_in_play')
       .map(a => ({ card, a })));
 
   it('covers the scanned card pool', () => {
@@ -834,9 +900,9 @@ describe('generated search / exchange registry', () => {
     // The hand-written "reserve the top card of a deck" item stays first.
     expect(CARD_ABILITIES['Bartimaeus (2022 - Regional)'].map(a => a.type)).toEqual(['reserve_opponent_deck', 'search_reserve', 'search_discard']);
     expect(CARD_ABILITIES['Bartimaeus (2022 - Regional)'][2]).toMatchObject({ type: 'search_discard', target: 'a good gold Gospel Enhancement' });
-    // Exchanges have no discard window: The Watchman ("…in deck, territory,
-    // discard pile or Reserve") keeps only its deck and Reserve exchanges.
-    expect(CARD_ABILITIES['The Watchman (Promo)'].map(a => a.type)).not.toContain('search_discard');
+    // The Watchman ("…in deck, territory, discard pile or Reserve") exchanges
+    // with each of them, which is not a search.
+    expect(CARD_ABILITIES['The Watchman (Promo)'].map(a => a.type)).toEqual(['exchange_with_deck', 'exchange_with_reserve', 'exchange_with_discard', 'exchange_in_play', 'draw_cards']);
   });
 
   it('Justin Martyr looks in deck, Reserve and discard pile, on both printings', () => {
@@ -952,7 +1018,7 @@ describe('generated search / exchange registry', () => {
   it('Angel from the Sun exchanges itself with a martyr (ORDIR) from deck or Reserve', () => {
     for (const name of ['Angel from the Sun (RoJ AB)', 'Angel from the Sun (RoJ)']) {
       const list = CARD_ABILITIES[name].filter(a => a.type !== 'draw_cards') as Array<{ type: string; target: string; match: DeckCardMatch[] }>;
-      expect(list.map(a => [a.type, a.target]), name).toEqual([['exchange_with_deck', 'a martyr'], ['exchange_with_reserve', 'a martyr']]);
+      expect(list.map(a => [a.type, a.target]), name).toEqual([['exchange_with_deck', 'a martyr'], ['exchange_with_reserve', 'a martyr'], ['exchange_in_play', 'a martyr in hand or territory']]);
     }
     const [ex] = CARD_ABILITIES['Angel from the Sun (RoJ)'] as Array<{ match: DeckCardMatch[] }>;
     const picks = new Set(CARDS.filter(c => matchesDeckCard(c, ex.match)).map(c => c.name));
@@ -971,7 +1037,7 @@ describe('generated search / exchange registry', () => {
 
   it('Reassuring Angel (EC) exchanges itself for a disciple (ORDIR) from deck', () => {
     const list = CARD_ABILITIES['Reassuring Angel (EC)'] as Array<{ type: string; target: string; match: DeckCardMatch[] }>;
-    expect(list.map(a => [a.type, a.target])).toEqual([['exchange_with_deck', 'a Disciple']]);
+    expect(list.map(a => [a.type, a.target])).toEqual([['exchange_with_deck', 'a Disciple'], ['exchange_with_discard', 'a Disciple'], ['exchange_in_play', 'a Disciple in hand']]);
     expect(abilityLabel(CARD_ABILITIES['Reassuring Angel (EC)'][0])).toBe('Exchange this card with a Disciple from deck…');
     const picks = new Set(CARDS.filter(c => matchesDeckCard(c, list[0].match)).map(c => c.name));
     // Untagged printings of the twelve, and Judas before he turned.
@@ -1018,7 +1084,7 @@ describe('generated search / exchange registry', () => {
     const actual: Record<string, number> = {};
     for (const [card, list] of Object.entries(DECK_SEARCH_ABILITIES)) {
       list.forEach((a, i) => {
-        if (a.type !== 'search_deck' && a.type !== 'search_opponent_deck' && a.type !== 'exchange_with_deck' && a.type !== 'search_reserve' && a.type !== 'exchange_with_reserve' && a.type !== 'search_discard') return;
+        if (a.type !== 'search_deck' && a.type !== 'search_opponent_deck' && a.type !== 'exchange_with_deck' && a.type !== 'search_reserve' && a.type !== 'exchange_with_reserve' && a.type !== 'search_discard' && a.type !== 'exchange_with_discard' && a.type !== 'exchange_in_play') return;
         a.match.forEach((m, j) => { actual[`${card} #${i}.${j}`] = count(m); });
       });
     }
@@ -1363,8 +1429,9 @@ describe('star abilities are fireable from hand', () => {
     const abilities = CARD_ABILITIES[name];
     expect(abilities, `${name} missing from registry`).toBeDefined();
     // Generated search/exchange entries encode the card's in-play half (The
-    // Three Visitors' "(Hero) exchange this Hero…"), not its STAR.
-    for (const a of abilities.filter(a => !['search_deck', 'exchange_with_deck', 'search_reserve', 'exchange_with_reserve', 'search_discard'].includes(a.type))) {
+    // Three Visitors' "(Hero) exchange this Hero…"), not its STAR. So does Sign of
+    // Jonah's "GE: … resurrect a Hero".
+    for (const a of abilities.filter(a => !['search_deck', 'exchange_with_deck', 'search_reserve', 'exchange_with_reserve', 'search_discard', 'exchange_with_discard', 'exchange_in_play', 'resurrect_heroes'].includes(a.type))) {
       expect(a.sourceZones ?? DEFAULT_ABILITY_SOURCE_ZONES).toContain('hand');
     }
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getAbilitiesForCard } from '@/lib/cards/cardAbilities';
-import { LESSON_ABILITY_CARDS } from '@/app/learn/lessons/lessonAbilityCards';
+import { LESSON_ABILITY_CARDS, PRINTED_NAMESAKES } from '@/app/learn/lessons/lessonAbilityCards';
 import { getLessonSetup } from '@/app/play/lesson/lessonHost';
 import { planSpeech } from '../../../components/baboonyTimMotion';
 import { scriptAt } from '../../../runner/lessonRunner';
@@ -130,7 +130,7 @@ describe('Lost Souls lesson: its cards', () => {
 
   it("have no right-click abilities registered under their names, but Samuel's search", () => {
     for (const c of cards) {
-      if (LESSON_ABILITY_CARDS.includes(c.name)) continue;
+      if (LESSON_ABILITY_CARDS.includes(c.name) || PRINTED_NAMESAKES.includes(c.name)) continue;
       expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
     }
     expect(getAbilitiesForCard('Samuel').map((a) => a.type)).toEqual(['search_opponent_deck']);

@@ -5,3 +5,8 @@
 // and lesson tests) exempts exactly these. Dependency-free, so the scripts can
 // import it.
 export const LESSON_ABILITY_CARDS: readonly string[] = ['Cruel Taskmaster', 'Samuel'];
+
+// Teaching cards without an ability that share their name with a printed card
+// that has one. The card menu leaves it out for a teaching card
+// (CardContextMenu), so a learner never sees it.
+export const PRINTED_NAMESAKES: readonly string[] = ['Miriam'];

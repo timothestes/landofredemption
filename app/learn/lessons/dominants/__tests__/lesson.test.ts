@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getAbilitiesForCard } from '@/lib/cards/cardAbilities';
+import { PRINTED_NAMESAKES } from '@/app/learn/lessons/lessonAbilityCards';
 import { getLessonSetup } from '@/app/play/lesson/lessonHost';
 import { planSpeech } from '../../../components/baboonyTimMotion';
 import { scriptAt } from '../../../runner/lessonRunner';
@@ -138,7 +139,7 @@ describe('dominants lesson: its cards', () => {
   });
 
   it('have no right-click abilities registered under their names', () => {
-    for (const c of cards) expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
+    for (const c of cards) if (!PRINTED_NAMESAKES.includes(c.name)) expect(getAbilitiesForCard(c.name), c.name).toEqual([]);
   });
 });
 

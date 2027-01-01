@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { getAbilitiesForCard } from "@/lib/cards/cardAbilities";
 import { CARDS } from "@/lib/cards/lookup";
-import { LESSON_ABILITY_CARDS } from "@/app/learn/lessons/lessonAbilityCards";
+import { LESSON_ABILITY_CARDS, PRINTED_NAMESAKES } from "@/app/learn/lessons/lessonAbilityCards";
 import type { BeginningsCard } from "./render";
 
 const cards: BeginningsCard[] = JSON.parse(readFileSync(path.join(__dirname, "cards.json"), "utf8"));
@@ -18,7 +18,8 @@ let bad = 0;
 const asked = process.argv.slice(2);
 for (const name of asked.length ? asked : cards.map((c) => c.data.name ?? "")) {
   // A card a lesson has the learner use from its menu has its own entry.
-  const abilities = LESSON_ABILITY_CARDS.includes(name) ? 0 : getAbilitiesForCard(name).length;
+  // One that shares its name with a printed card keeps that card's ability out of its menu.
+  const abilities = LESSON_ABILITY_CARDS.includes(name) || PRINTED_NAMESAKES.includes(name) ? 0 : getAbilitiesForCard(name).length;
   const inCatalog = catalog.has(name);
   if (abilities) bad++;
   console.log(`${abilities ? "ABILITIES" : "ok       "} ${inCatalog ? "catalog-name" : "            "} ${name}`);

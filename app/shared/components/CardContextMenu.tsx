@@ -5,8 +5,10 @@ import { GameCard, ZoneId, ZONE_LABELS, COUNTER_COLORS, CounterColorId } from '.
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { GameActions } from '@/app/shared/types/gameActions';
 import { getEffectiveAbilities, abilityLabel, DEFAULT_ABILITY_SOURCE_ZONES, isCharacterCard, isNewTestamentLostSoul, type CardAbility } from '@/lib/cards/cardAbilities';
+import { isExchange } from '@/app/shared/utils/exchangeAbility';
 import { whereFoundItems, type SearchPiles } from '@/lib/cards/pileSearch';
 import { isArtifactKind } from '@/spacetimedb/src/attachRules';
+import { LESSON_ABILITY_CARDS } from '@/app/learn/lessons/lessonAbilityCards';
 import { noteStampWord } from '@/app/shared/utils/negatedStamp';
 import { hasParalyzedBadge } from '@/app/shared/utils/paralyzedBadge';
 import { MenuChip, MenuChipRow } from './MenuChips';
@@ -261,7 +263,8 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
   // field is a taxonomy descriptor, not a stable lookup key.
   // Effective abilities = card's own + inherited from imitated soul (if any).
   // abilityIndex in the dispatch path lines up with this list.
-  const abilities = getEffectiveAbilities(card);
+  // A teaching card that only shares its name with a printed card has none.
+  const abilities = card.cardSet === 'Lesson' && !LESSON_ABILITY_CARDS.includes(card.cardName) ? [] : getEffectiveAbilities(card);
   const whereFound = searchPiles ? whereFoundItems(abilities, searchPiles) : undefined;
   // True when the local player controls this card. Abilities are NOT gated on
   // this — either player may fire any card's right-click ability and the effect
@@ -539,9 +542,9 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
             // disable when the opponent isn't currently revealing.
             const needsOpponentReveal = ability.type === 'draw_brigades';
             const opponentRevealMissing = needsOpponentReveal && !opponentHandRevealed;
-            // "Exchange this card…" sends THIS card into the activator's deck
-            // (or Reserve), so it only works on your own card (the canvases refuse it too).
-            const notYourCard = (ability.type === 'exchange_with_deck' || ability.type === 'exchange_with_reserve') && card.ownerId !== 'player1';
+            // "Exchange this card…" sends THIS card into the activator's pile
+            // or swaps it, so it only works on your own card (the canvases refuse it too).
+            const notYourCard = isExchange(ability) && !ability.give && card.ownerId !== 'player1';
             const disabled = opponentRevealMissing || notYourCard || !!found?.disabled;
             const disabledReason = opponentRevealMissing
               ? "Opponent's hand isn't revealed"
@@ -612,10 +615,6 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
                     // opponent is asked separately so each picks their own.
                     // The menu item decides whether anyone draws afterwards.
                     actions.beginKeepOnePrompt?.(card.instanceId, index, { draw: !ability.skipDraw });
-                  } else if (ability.type === 'resurrect_heroes') {
-                    // The canvas builds the per-player discard pages from its
-                    // own state and shows ResurrectHeroesModal.
-                    actions.beginResurrectPrompt?.(card.instanceId, index, ability.only);
                   } else if (ability.type === 'take_enhancement_from_reserve') {
                     actions.beginReserveEnhancementPrompt?.(card.instanceId, index);
                   } else if (ability.type === 'discard_self_exchange_hand_with_reserve') {
