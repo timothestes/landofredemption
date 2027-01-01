@@ -765,6 +765,12 @@ describe('generated search / exchange registry', () => {
     expect(CARD_ABILITIES['The Watchman (Promo)'].map(a => a.type)).not.toContain('search_discard');
   });
 
+  it('Justin Martyr looks in deck, Reserve and discard pile, on both printings', () => {
+    for (const name of ['Justin Martyr (RoJ AB)', 'Justin Martyr (RoJ)']) {
+      expect(CARD_ABILITIES[name].map(a => a.type), name).toEqual(['search_deck', 'search_reserve', 'search_discard']);
+    }
+  });
+
   it('equip clauses carry the printed verb and read that way in the menu', () => {
     // "If blocked by an O.T. character, you may equip a gold weapon from deck."
     const ehud = CARD_ABILITIES['Ehud, the Benjaminite [RR2]'][0];

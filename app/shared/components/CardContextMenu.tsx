@@ -5,6 +5,7 @@ import { GameCard, ZoneId, ZONE_LABELS, COUNTER_COLORS, CounterColorId } from '.
 import { useInputMode } from '@/app/shared/hooks/useInputMode';
 import { GameActions } from '@/app/shared/types/gameActions';
 import { getEffectiveAbilities, abilityLabel, DEFAULT_ABILITY_SOURCE_ZONES, isNewTestamentLostSoul, type CardAbility } from '@/lib/cards/cardAbilities';
+import { whereFoundItems, type SearchPiles } from '@/lib/cards/pileSearch';
 import { isArtifactKind } from '@/spacetimedb/src/attachRules';
 
 const MOVE_TARGETS: ZoneId[] = [
@@ -94,6 +95,9 @@ interface CardContextMenuProps {
    *  still line up with the dispatch path). Goldfish has no opponent deck, so
    *  it hides `search_opponent_deck`. */
   hiddenAbilityTypes?: readonly CardAbility['type'][];
+  /** The local player's own piles, for a card that is only offered the piles
+   *  holding what it looks for (Justin Martyr). */
+  searchPiles?: SearchPiles;
 }
 
 /** The lesson menu's look: see `lessonItems`. Only rendered in a lesson. */
@@ -107,7 +111,7 @@ const LESSON_MENU_CSS = `
   box-shadow: inset 0 0 0 2px var(--gf-accent), 0 0 10px rgba(var(--gf-accent-rgb), 0.45) !important;
 }`;
 
-export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onNegate, onToss, prevention, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, onSearchReserve, hiddenAbilityTypes }: CardContextMenuProps) {
+export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onExchange, onDetach, onEditNote, onNegate, onToss, prevention, onSurrender, onRescue, zones, isHandRevealed, opponentHandRevealed, topDeckRevealed, keepOneUndoAvailable, onViewCard, cardImageUrl, lessonItems, onSearchReserve, hiddenAbilityTypes, searchPiles }: CardContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; ready: boolean }>({ left: x, top: y, ready: false });
   // Touch renders this menu as a bottom sheet (globals.css [data-context-menu]).
@@ -246,6 +250,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
   // Effective abilities = card's own + inherited from imitated soul (if any).
   // abilityIndex in the dispatch path lines up with this list.
   const abilities = getEffectiveAbilities(card);
+  const whereFound = searchPiles ? whereFoundItems(abilities, searchPiles) : undefined;
   // True when the local player controls this card. Abilities are NOT gated on
   // this — either player may fire any card's right-click ability and the effect
   // routes to whoever clicks (the server enforces the same). Still used below to
@@ -493,6 +498,8 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
               return null;
             }
             if (hiddenAbilityTypes?.includes(ability.type)) return null;
+            const found = whereFound?.get(index);
+            if (found === 'hidden') return null;
             const allowedZones = ability.sourceZones ?? DEFAULT_ABILITY_SOURCE_ZONES;
             const isInAbilityZone = allowedZones.includes(card.zone);
             // Brigade-draw abilities read the opponent's revealed hand —
@@ -502,7 +509,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
             // "Exchange this card…" sends THIS card into the activator's deck
             // (or Reserve), so it only works on your own card (the canvases refuse it too).
             const notYourCard = (ability.type === 'exchange_with_deck' || ability.type === 'exchange_with_reserve') && card.ownerId !== 'player1';
-            const disabled = !isInAbilityZone || opponentRevealMissing || notYourCard;
+            const disabled = !isInAbilityZone || opponentRevealMissing || notYourCard || !!found?.disabled;
             const disabledReason = opponentRevealMissing
               ? "Opponent's hand isn't revealed"
               : notYourCard
@@ -590,7 +597,7 @@ export function CardContextMenu({ card: initialCard, x, y, actions, onClose, onE
               >
                 {ability.type === 'toggle_top_deck_reveal' && topDeckRevealed
                   ? 'Turn top card of deck face down'
-                  : abilityLabel(ability)}
+                  : found?.label ?? abilityLabel(ability)}
               </button>
             );
           })}

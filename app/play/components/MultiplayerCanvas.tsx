@@ -11758,6 +11758,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
           x={contextMenu.x}
           y={contextMenu.y}
           actions={{ ...multiplayerActions, ...(sharedSoulActions ?? {}) }}
+          searchPiles={myCards}
           isHandRevealed={gameState.myPlayer?.handRevealed ?? false}
           opponentHandRevealed={opponentHandRevealed}
           topDeckRevealed={gameState.myPlayer?.topDeckRevealed ?? false}

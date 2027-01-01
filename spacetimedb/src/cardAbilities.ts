@@ -136,11 +136,11 @@ export type CardAbility = AbilityBase & (
   | { type: 'take_enhancement_from_reserve'; testament?: 'OT' }
   // Filtered deck search / exchange (entries generated into
   // deckSearchAbilities.ts). Client-side, no reducer — see lib/cards/cardAbilities.ts.
-  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
+  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true }
   | { type: 'exchange_with_deck'; target: string; match: DeckCardMatch[] }
-  | { type: 'search_reserve'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
+  | { type: 'search_reserve'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true }
   | { type: 'exchange_with_reserve'; target: string; match: DeckCardMatch[] }
-  | { type: 'search_discard'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
+  | { type: 'search_discard'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; needs?: { target: string; match: DeckCardMatch[] } }
   // Client-side (see lib/cards/cardAbilities.ts): never run by execute_card_ability.
   | { type: 'search_opponent_deck'; target: string; match: DeckCardMatch[]; to: 'land-of-bondage'; exchange?: true }
   // Star of Bethlehem. "Draw up to X" is its own (Star); the other is what it
