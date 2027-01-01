@@ -3190,6 +3190,7 @@ export default function GoldfishCanvas({ containerWidth, containerHeight, scale,
           hiddenAbilityTypes={['search_opponent_deck', 'reveal_opponent_deck']}
           actions={goldfishActions}
           zones={state.zones}
+          searchPiles={state.zones}
           isHandRevealed={false}
           topDeckRevealed={!!state.topDeckRevealed}
           onClose={() => setContextMenu(null)}

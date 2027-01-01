@@ -145,16 +145,19 @@ export type CardAbility = AbilityBase & (
   // gold weapon from deck", "take or equip a black weapon from Reserve"). The
   // menu item reads that way, and the window offers Equip to <this card> when
   // this card is a warrior in play with no weapon yet.
-  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
+  | { type: 'search_deck'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true }
   | { type: 'exchange_with_deck'; target: string; match: DeckCardMatch[] }
   // The same for the Reserve ("take a clay card from Reserve", "exchange this
   // card with a Curse from Reserve"): the Reserve browse window, or Exchange
   // with Reserve, narrowed the same way. "From deck or Reserve" gets both.
-  | { type: 'search_reserve'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
+  | { type: 'search_reserve'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true }
   | { type: 'exchange_with_reserve'; target: string; match: DeckCardMatch[] }
   // And the discard pile ("search deck or discard pile for a good Dominant"):
   // the Discard browse window, narrowed the same way.
-  | { type: 'search_discard'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip' }
+  // `onlyWhereFound` (Justin Martyr, who looks for cards by name in three
+  // piles): the menu offers only the piles that hold one (pileSearch.ts).
+  // `needs`: what the pile must also hold ("if it contains a martyr").
+  | { type: 'search_discard'; target: string; match: DeckCardMatch[]; equip?: 'equip' | 'take or equip'; onlyWhereFound?: true; needs?: { target: string; match: DeckCardMatch[] } }
   // "Play a lost soul from opponent's deck." (Samuel, Beginnings). Client-side:
   // asks to look through the far seat's deck, opens that window narrowed to
   // `match`, and offers one button that puts the picked card into the far
@@ -1002,7 +1005,7 @@ export function hasReferenceBook(reference: string, book: string): boolean {
 // ---------------------------------------------------------------------------
 
 /** The fields a filter reads; GameCard and CardData both fit. */
-type DeckCardFields = {
+export type DeckCardFields = {
   cardName?: string; name?: string;
   type?: string; cardType?: string;
   alignment?: string; reference?: string; brigade?: string; identifier?: string;
