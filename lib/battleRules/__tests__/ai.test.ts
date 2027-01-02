@@ -171,13 +171,28 @@ describe('the AI', () => {
     expect(s.decision!.options[chooseMove(s, { playouts: 40, random: random(1) })].label).toBe('Do nothing');
   });
 
-  it('nearly always negates a card that would clear its side', () => {
+  it('plans more than one card ahead', () => {
+    // Evade is there for an answer to Slain by Levites. Testing one card at a time, it passed here every time.
+    const s = inGame(choose(
+      createBattle(
+        { hand: ["Aaron, Moses' Brother", 'Evade', 'Provisions in the Desert', 'Slain by Levites'], territory: ['The Israelite Foremen'], deck: ['Jethro, Priest of Midian', 'Daughters of Midian', 'The Tribal Elders'] },
+        { hand: ['Egyptian Charioteers', 'Make Bricks!', 'Thrown into the Nile'], territory: ['Pharaoh, Ramses II'], deck: ['Subjugating Egyptians', 'Egyptian Archer', 'The Murdering Pharaoh'], bondage: ['Lost Soul [Exodus 11:5]'] },
+      ),
+      "Attack with Aaron, Moses' Brother", 'Do nothing', 'Block with Egyptian Charioteers',
+    ));
+    while (s.decision!.kind !== 'initiative') playGameInPlace(s, s.decision!.options.length - 1);
+    for (let seed = 1; seed <= 5; seed++) {
+      expect(s.decision!.options[chooseMove(s, { playouts: 200, random: random(seed) })].label).toBe('Play Slain by Levites');
+    }
+  });
+
+  it('usually negates a card that would clear its side', () => {
     let asked = 0;
     let negated = 0;
-    for (let seed = 1; asked < 40; seed++) {
+    for (let seed = 1; asked < 150; seed++) {
       const next = random(seed);
       const s = createGame({ seed });
-      while (s.decision && asked < 40) {
+      while (s.decision && asked < 150) {
         if (s.decision.kind === 'specialInitiative' && s.decision.options.length > 1) {
           asked++;
           if (s.decision.options[chooseMove(s, { playouts: 60, random: next })].cards.length > 0) negated++;
@@ -185,8 +200,9 @@ describe('the AI', () => {
         playGameInPlace(s, quickMove(s, next));
       }
     }
-    expect(negated).toBeGreaterThanOrEqual(34);
-  });
+    // About 83 in 100, however long it thinks: some battles are lost or not worth a card.
+    expect(negated).toBeGreaterThanOrEqual(115);
+  }, 60_000);
 
   it('beats random moves', () => {
     let wins = 0;

@@ -286,7 +286,9 @@ export const isNegated = (s: BattleState, id: number): boolean => s.cards[id].ne
 const stillNegated = (s: BattleState, c: Card) => c.negatedBy.some((n) => !s.cards[n].negated);
 
 export function charactersOf(s: BattleState, side: Player): Card[] {
-  return s.cards.filter((c) => c.zone === 'battle' && c.side === side && isCharacter(c));
+  const found: Card[] = [];
+  for (const c of s.cards) if (c.zone === 'battle' && c.side === side && isCharacter(c)) found.push(c);
+  return found;
 }
 
 /** The alignment a card has now. A GE/EE card is good for the attacker and evil for the defender. */
@@ -389,7 +391,11 @@ function canUse(s: BattleState, player: Player, c: Card): boolean {
   );
 }
 
-export const handOf = (s: BattleState, player: Player) => s.cards.filter((c) => c.zone === 'hand' && c.owner === player);
+export function handOf(s: BattleState, player: Player): Card[] {
+  const found: Card[] = [];
+  for (const c of s.cards) if (c.zone === 'hand' && c.owner === player) found.push(c);
+  return found;
+}
 
 // ─── Moving cards ───────────────────────────────────────────────────
 
@@ -1084,8 +1090,8 @@ function bandTargets(s: BattleState, source: Card, what: Filter, picked: number[
   if (charactersOf(s, source.side).length === 0) return [];
   if (isCharacter(source) && source.zone !== 'battle') return [];
   return s.cards.filter((c) =>
-    matches(s, c, what) && !picked.includes(c.id) && mayEnter(c) &&
-    (c.zone === 'territory' || (c.zone === 'hand' && c.owner === source.side)));
+    (c.zone === 'territory' || (c.zone === 'hand' && c.owner === source.side)) &&
+    matches(s, c, what) && !picked.includes(c.id) && mayEnter(c));
 }
 
 function bandPick(s: BattleState, task: Extract<Task, { t: 'bandPick' }>) {
