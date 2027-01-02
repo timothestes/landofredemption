@@ -958,7 +958,7 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
         gameId,
         cardInstanceId: BigInt(sourceInstanceId),
         abilityIndex: BigInt(abilityIndex),
-      });
+      }).catch(toastReducerError);
     },
     [conn, gameId],
   );
@@ -970,7 +970,7 @@ export function useGameState(gameId: bigint, forgeResolver?: ForgeResolverMap | 
         cardInstanceId: BigInt(sourceInstanceId),
         abilityIndex: BigInt(abilityIndex),
         chosenCount: BigInt(count),
-      });
+      }).catch(toastReducerError);
     },
     [conn, gameId],
   );

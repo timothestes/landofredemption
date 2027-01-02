@@ -2185,7 +2185,7 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   // "Choose an Evil Character to block", from the card menu: who can be chosen is lit until one is clicked.
   const [choosing, setChoosing] = useState<{ sourceId: string; ability: ChooseOpponent } | null>(null);
   const choiceFor = (sourceId: string, ability: ChooseOpponent) => {
-    const source = battleActive && attackerId ? tableCards.find((c) => c.id === sourceId) : undefined;
+    const source = battleActive && attackerId ? tableCards.find((c) => c.id === sourceId && ability.sourceZones?.some((z) => z === c.zone)) : undefined;
     const to = source && chosenSide(ability, source, String(attackerId));
     const isNegated = (id: string) => {
       const hit = negatedBy(id);
@@ -2197,9 +2197,11 @@ export default function MultiplayerCanvas({ gameId, onLoadDeck, isTimerVisible, 
   const choosingAsk: Ask | undefined = choosing && choice
     ? { key: `choose:${choosing.sourceId}`, card: choice.card, text: abilityLabel(choosing.ability).replace('…', ''), choose: choice }
     : undefined;
+  // The battle has moved on: it is over, this card has left it, or no one is left to choose.
+  const choiceGone = !!choosing && !choice?.targets.length;
   useEffect(() => {
-    if (!battleActive) setChoosing(null);
-  }, [battleActive]);
+    if (choiceGone) setChoosing(null);
+  }, [choiceGone]);
   const ask = negating ? undefined : endingAsk ?? choosingAsk ?? asks.find((a) => !askedAlready.has(a.key) && (!a.putsBack || leftToPlayer.has(a.key)) && questionOf(a) !== justAnswered);
   const negatePicked = (id: string) => {
     if (!ask?.negate) return;
