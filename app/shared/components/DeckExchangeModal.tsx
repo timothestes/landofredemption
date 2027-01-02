@@ -594,6 +594,9 @@ export function DeckExchangeModal({
             marginTop: 12,
             paddingTop: 12,
             borderTop: '1px solid rgba(var(--gf-border-rgb), 0.3)',
+            // Touch: the window itself scrolls, with Confirm below the fold. Once the
+            // pick is made it is kept in view; before that it would hide the cards.
+            ...(isTouch && selectedIds.size === needCount ? { position: 'sticky', bottom: -12, marginBottom: -12, paddingBottom: 12, background: 'var(--gf-bg)', zIndex: 1 } : {}),
           }}>
             <button
               onClick={onCancel}

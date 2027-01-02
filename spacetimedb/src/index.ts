@@ -7155,7 +7155,7 @@ export const execute_card_ability = spacetimedb.reducer(
             sourceCardName: source.cardName,
             sourceCardImgFile: source.cardImgFile,
           }),
-          game ? game.currentTurn : 0n,
+          game ? game.turnNumber : 0n,
           game ? game.currentPhase : 'draw',
         );
         return;
@@ -10117,7 +10117,7 @@ function setHandRevealed(ctx: any, player: any, revealed: boolean): void {
     player.id,
     revealed ? 'REVEAL_HAND' : 'HIDE_HAND',
     '',
-    game ? game.currentTurn : 0n,
+    game ? game.turnNumber : 0n,
     game ? game.currentPhase : 'draw',
   );
 }
@@ -10164,7 +10164,7 @@ export const toggle_reveal_reserve = spacetimedb.reducer(
       player.id,
       revealed ? 'REVEAL_RESERVE' : 'HIDE_RESERVE',
       '',
-      game ? game.currentTurn : 0n,
+      game ? game.turnNumber : 0n,
       game ? game.currentPhase : 'draw',
     );
   }
@@ -10203,7 +10203,7 @@ export const reveal_cards = spacetimedb.reducer(
       player.id,
       'REVEAL_CARDS',
       logPayload,
-      game ? game.currentTurn : 0n,
+      game ? game.turnNumber : 0n,
       game ? game.currentPhase : 'draw',
     );
   }
