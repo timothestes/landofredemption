@@ -4,11 +4,14 @@
  * It never sees anything a person in its seat would not. Before thinking, it
  * reshuffles every card hidden from it (the other hand and deck, face-down
  * Artifacts, and the order of its own deck), so it plans against hands that
- * COULD be there. Cards in the other hand that it has been shown stay known. For each legal move it then plays the game on many times with
- * quick instincts for both players, and picks the move that turns out best.
+ * COULD be there. Cards in the other hand that it has been shown stay known. For each legal move it then plays the turn on many times,
+ * and picks the move that turns out best. It remembers how those play-outs went,
+ * so the next ones try the better replies more often, its own and the other
+ * player's. Past what it has tried before, both play on quick instincts.
  *
  *  - `quickMove` is the instincts: one cheap look at the options, no planning.
  *  - `chooseMove` is the AI: it tests the options by playing on.
+ *  - `follow` picks the next move in a play-out from what came of the ones before.
  */
 
 import { abilityOf, type Effect } from './abilities';
@@ -298,14 +301,19 @@ export function easyMove(s: GameState, random: Random): number {
 
 // ─── Planning ───────────────────────────────────────────────────────
 
+/** Written out, because this runs for every card of every play-out and a spread is slower. */
+const copyCard = (c: Card): Card => ({
+  id: c.id, name: c.name, deck: c.deck, owner: c.owner, zone: c.zone, side: c.side,
+  equippedTo: c.equippedTo, shown: c.shown, movedAt: c.movedAt, entered: c.entered, used: c.used, negated: c.negated,
+  negatedBy: c.negatedBy.slice(), changes: c.changes.slice(), undone: c.undone.slice(), stopped: c.stopped.slice(),
+});
+
 /** A quick copy to play on. Tasks and changes are never altered once made, so those can be shared. */
 function copyGame(s: GameState): GameState {
   return {
     ...s,
     game: { ...s.game },
-    cards: s.cards.map((c) => ({
-      ...c, negatedBy: [...c.negatedBy], changes: [...c.changes], undone: [...c.undone], stopped: [...c.stopped],
-    })),
+    cards: s.cards.map(copyCard),
     decks: [[...s.decks[0]], [...s.decks[1]]],
     tasks: [...s.tasks],
     dominantOffers: [...s.dominantOffers],
@@ -357,6 +365,71 @@ export interface Thinking {
   /** How many more turns each play-out runs after this one. */
   turnsAhead?: number;
   random?: Random;
+}
+
+/** What came of the play-outs that went through one line of play. */
+interface Line {
+  runs: number;
+  /** Their outlooks for the thinking player, added up. */
+  total: number;
+  /** By the label of the move that comes next. */
+  next: Map<string, Line>;
+}
+const newLine = (): Line => ({ runs: 0, total: 0, next: new Map() });
+
+/** How much a move that looks good, or was tried little, is tried again. */
+const CURIOSITY = 0.6;
+/** How far apart two moves have to look at a glance before one is hardly tried. */
+const GLANCE_SPREAD = 3;
+
+/**
+ * The next move in a play-out: what did best for whoever chooses there, plus a
+ * bonus for what looks good at a glance and was tried little (the PUCT rule of
+ * tree search). The cards are dealt anew for every play-out, so a move counts
+ * only while it is there to be made.
+ */
+function follow(s: GameState, line: Line, me: Player, random: Random): { index: number; next: Line } {
+  const { options, player } = s.decision!;
+  const looks = options.map((m) => (tooSoon(s, m) || tooKind(s, m) ? -Infinity : glance(s, m)));
+  const top = Math.max(...looks);
+  const shares = looks.map((look) => (top === -Infinity ? 1 : Math.exp((look - top) / GLANCE_SPREAD)));
+  const bonus = CURIOSITY * Math.sqrt(line.runs) / shares.reduce((sum, share) => sum + share, 0);
+  const soFar = line.total / line.runs;
+  let index = 0;
+  let bestScore = -Infinity;
+  options.forEach((m, i) => {
+    const tried = line.next.get(m.label);
+    const runs = tried?.runs ?? 0;
+    // Counted as if it had gone once like the rest, so one bad play-out does not rule it out.
+    const chance = ((tried?.total ?? 0) + soFar) / (runs + 1);
+    const score = (player === me ? chance : 1 - chance) + bonus * shares[i] / (1 + runs) + random() * 1e-6;
+    if (score > bestScore) [index, bestScore] = [i, score];
+  });
+  const { label } = options[index];
+  let next = line.next.get(label);
+  if (!next) line.next.set(label, next = newLine());
+  return { index, next };
+}
+
+/** Plays on until the end of turn `until`, and notes how it went. */
+function playOut(s: GameState, start: Line, me: Player, until: number, random: Random) {
+  const lines = [start];
+  // Along what was tried before, and one move further.
+  while (lines.at(-1)!.runs > 0 && s.decision && s.game.turn <= until) {
+    if (s.decision.options.length === 1) {
+      playGameInPlace(s, 0);
+      continue;
+    }
+    const { index, next } = follow(s, lines.at(-1)!, me, random);
+    playGameInPlace(s, index);
+    lines.push(next);
+  }
+  while (s.decision && s.game.turn <= until) playGameInPlace(s, quickMove(s, random));
+  const chance = outlook(s, me);
+  for (const line of lines) {
+    line.runs++;
+    line.total += chance;
+  }
 }
 
 /** At most this many options are worth testing; the rest look bad at a glance. */
@@ -493,7 +566,7 @@ export function chooseMove(
   const worthwhile = notWasted(s, me, random);
   if (worthwhile.length === 1) return worthwhile[0];
   let field = options
-    .map((m, index) => ({ index, glance: glance(s, m), habit: habit(s, m), total: 0, runs: 0 }))
+    .map((m, index) => ({ index, glance: glance(s, m), habit: habit(s, m), ...newLine() }))
     .filter((o) => worthwhile.includes(o.index) && !tooKind(s, options[o.index]) && !tooSoon(s, options[o.index]))
     .sort((a, b) => b.glance - a.glance)
     .slice(0, SHORTLIST);
@@ -514,9 +587,7 @@ export function chooseMove(
       for (const o of field) {
         const copy = copyGame(world);
         playGameInPlace(copy, o.index);
-        while (copy.decision && copy.game.turn <= s.game.turn + turnsAhead) playGameInPlace(copy, quickMove(copy, random));
-        o.total += outlook(copy, me);
-        o.runs++;
+        playOut(copy, o, me, s.game.turn + turnsAhead, random);
       }
     }
     field.sort((a, b) => average(b) - average(a) || b.glance - a.glance);

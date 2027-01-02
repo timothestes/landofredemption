@@ -135,8 +135,11 @@ export function playInSteps(state: GameState, index: number): { state: GameState
 /** The same on the state itself, for the AI's own copies. It does not note the move. */
 export const playGameInPlace = (s: GameState, index: number) => playInPlace(s, index, GAME);
 
-export const soulsRescuedBy = (s: BattleState, player: Player) =>
-  s.cards.filter((c) => c.zone === 'redeemed' && c.side === player).length;
+export function soulsRescuedBy(s: BattleState, player: Player): number {
+  let count = 0;
+  for (const c of s.cards) if (c.zone === 'redeemed' && c.side === player) count++;
+  return count;
+}
 
 const GAME: Driver = {
   next: (s) => nextTurnStep(s as GameState),
@@ -144,8 +147,10 @@ const GAME: Driver = {
   over(state) {
     const s = state as GameState;
     if (s.game.stage === 'over') return true;
-    const winner = ([0, 1] as const).find((p) => soulsRescuedBy(s, p) >= SOULS_TO_WIN);
-    if (winner === undefined) return false;
+    const rescued = [0, 0];
+    for (const c of s.cards) if (c.zone === 'redeemed') rescued[c.side]++;
+    if (rescued[0] < SOULS_TO_WIN && rescued[1] < SOULS_TO_WIN) return false;
+    const winner: Player = rescued[0] >= SOULS_TO_WIN ? 0 : 1;
     say(s, `${s.names[winner]} wins with ${SOULS_TO_WIN} Lost Souls.`);
     finish(s, winner);
     return true;
@@ -223,10 +228,10 @@ function enterPhase(s: GameState, stage: GameInfo['stage']) {
   s.cards = s.cards.filter((c) => c.zone !== 'past');
   for (const c of s.cards) {
     c.negated = false;
-    c.negatedBy = [];
-    c.changes = [];
-    c.undone = [];
-    c.stopped = [];
+    if (c.negatedBy.length) c.negatedBy = [];
+    if (c.changes.length) c.changes = [];
+    if (c.undone.length) c.undone = [];
+    if (c.stopped.length) c.stopped = [];
     if (!inPlay(c)) c.equippedTo = undefined;
   }
 }
